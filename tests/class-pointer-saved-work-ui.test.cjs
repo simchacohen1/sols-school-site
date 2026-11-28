@@ -197,7 +197,7 @@ test('Student Save is one click: no name box, an automatic Hebrew-day name, save
   assert.equal(h.puts.filter(put=>put.path.endsWith('.json')).length,1,'saved without another click');
   const first=h.puts[0].metadata.customMetadata;
   assert.equal(first.folderId,'p1');
-  assert.match(first.displayName,/^יום [א-ו]׳ [א-ת׳״]+ [א-ת]+$/,'Hebrew weekday, day and month');
+  assert.match(first.displayName,/^(יום [א-ו]׳|שבת) [א-ת׳״]+ [א-ת]+$/,'Hebrew weekday, day and month');
   assert.ok(texts(dialog).includes('Saved as "'+first.displayName+'".'));
   // The same day again: (2), then (3).
   await h.api.saveCurrent();await tick();
@@ -210,10 +210,10 @@ test('Student Save puts the lesson name first when the page has one',async()=>{
   // The page title "Chumash | Fun Torah Tools" names the lesson; the site's own names do not.
   const titled=harness({title:'Chumash | Fun Torah Tools'});
   await titled.api.saveCurrent();await tick();
-  assert.match(titled.puts[0].metadata.customMetadata.displayName,/^Chumash · יום /);
+  assert.match(titled.puts[0].metadata.customMetadata.displayName,/^Chumash · (יום|שבת) /);
   const plain=harness({title:'Class Pointer | Fun Torah Tools'});
   await plain.api.saveCurrent();await tick();
-  assert.match(plain.puts[0].metadata.customMetadata.displayName,/^יום /);
+  assert.match(plain.puts[0].metadata.customMetadata.displayName,/^(יום|שבת) /);
 });
 
 test('Save window says so plainly when there is no whiteboard code, no sign-in, or the rules refuse',async()=>{

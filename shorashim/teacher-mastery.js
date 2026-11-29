@@ -43,10 +43,10 @@
   function allItems() {
     const out = [], seen = new Set();
     const add = (key, track, item) => { if (!item || seen.has(key)) return; seen.add(key); out.push({ key, track, front: item.front || item.hebrew || '', english: item.english || '', list: listLabel(item, track) }); };
-    ['shorashim', 'prefix', 'suffix'].forEach(track => ((state.catalog && state.catalog[track]) || []).forEach(it => { if (it && !it.hidden) add(track + ':' + it.id, track, it); }));
+    ['shorashim', 'prefix', 'suffix'].forEach(track => ((state.catalog && state.catalog[track]) || []).forEach(it => { if (it && (!window.ShorashimClass || window.ShorashimClass.isAvailable(it))) add(track + ':' + it.id, track, it); }));
     Object.values(studentMap()).forEach(s => {
       const keys = new Set([...Object.keys((s && s.cards) || {}), ...Object.keys((s && s.practice) || {})]);
-      keys.forEach(k => { if (!seen.has(k)) { const it = itemFor(k); if (it) add(k, k.split(':')[0], it); } });
+      keys.forEach(k => { if (!seen.has(k)) { const it = itemFor(k); if (it && (!window.ShorashimClass || window.ShorashimClass.isAvailable(it))) add(k, k.split(':')[0], it); } });
     });
     return out;
   }

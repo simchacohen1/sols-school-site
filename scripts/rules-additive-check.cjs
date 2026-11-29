@@ -22,6 +22,9 @@ const ALLOWED_NEW = [
   // Issue #611 (PENDING OWNER REVIEW): per-teacher Shorashim libraries. New, private node only:
   // each teacher reads/writes only their own uid; owner and active admins may read/write any.
   ['shorashimLibraries'],
+  // 2026-11-29 (owner approved): Shorashim lists teachers choose to share. Active teachers, admins and the owner read; only the
+  // sharing teacher writes their own uid. Students have no access.
+  ['shorashimSharedLists'],
   // Issue #634 Mishnayos Practice: copies of the Posuk Practice rules for the new tool's own data,
   // plus a teacher-only answer key. Requested by the owner 2026-11-08; the owner reviews these on
   // the PR, and they go live only with a separately approved rules deploy.

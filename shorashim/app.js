@@ -225,7 +225,9 @@ function chumashExtra(){const have=new Set(((db.catalog&&db.catalog.shorashim)||
 function getItem(key){const [track,id]=splitKey(key);return (db.catalog[track]||[]).find(x=>x.id===id)||(track==='shorashim'?bookletCatalog().find(x=>x.id===id)||chumashCatalog().find(x=>x.id===id):null)||null;}
 function commonnessOf(item){const n=Number(item?.commonness??item?.commonnessScore??item?.frequency);return Number.isFinite(n)?Math.max(1,Math.min(10,Math.round(n))):null;}
 function isTeacherApproved(item){const score=commonnessOf(item);return !score||score>=6||item?.teacherApproved===true||item?.approved===true;}
-function isStudentAvailable(item){return !!item&&!item.hidden&&isTeacherApproved(item);}
+function isStudentAvailable(item){return !!item&&!item.hidden&&isTeacherApproved(item)&&(typeof listAllowedForStudent!=='function'||listAllowedForStudent(item));}
+/* A teacher can assign a list to specific boys or not at all (class settings.listAssignments). No record = the whole class, as before. */
+function listAllowedForStudent(item){return !window.FTT_LIBRARY||window.FTT_LIBRARY.studentMayUse(item,db.settings,cloudStudentId);}
 function visibleCatalog(track){return (db.catalog[track]||[]).filter(isStudentAvailable);}
 function learningCatalog(track=currentTrack){const list=visibleCatalog(track);if(track!=='shorashim')return list;if(learningPerek==='booklet')return bookletCatalog().filter(item=>isStudentAvailable(item)&&(bookletWeek==='all'||item.bookletWeek===bookletWeek));const unit=currentLearningUnit();return list.concat(chumashExtra()).filter(item=>!item.bookletWeek&&unitKeyOf(item)===unit);}
 function nextLearningUncreated(track=currentTrack,s=student()){return learningCatalog(track).find(item=>!s.cards[keyFor(track,item.id)])||null;}

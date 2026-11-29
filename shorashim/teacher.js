@@ -115,6 +115,38 @@ teacherArtStyle.textContent=`
 .picture-cell{gap:3px;padding:4px 6px}
 .picture-count{font-size:1.1rem;font-weight:800;margin:4px 0}
 .picture-group{margin:12px 0 2px}
+.lib-wrap{margin:8px 0 16px}
+.lib-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.lib-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.lib-tab{border:1px solid #c5cbe6;background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer}
+.lib-tab.on{background:#4338ca;color:#fff;border-color:#4338ca}
+.lib-count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:.75rem;text-align:center}
+.lib-tab.on .lib-count{background:#fff;color:#4338ca}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.lib-card{border:1px solid #d7dbea;border-left:5px solid #cbd5e1;background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.lib-card.is-assigned{border-left-color:#16a34a}
+.lib-head{display:flex;gap:8px;align-items:center}
+.lib-title{font-size:1.05rem}
+.lib-badge{font-size:.7rem;font-weight:900;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.lib-badge.mine{background:#dbeafe;color:#1e40af}
+.lib-badge.shared{background:#fef3c7;color:#92400e}
+.lib-meta{color:#475569;font-size:.85rem}
+.lib-assigned{font-size:.85rem;font-weight:700}
+.lib-assigned.on{color:#166534}.lib-assigned.off{color:#94a3b8}
+.lib-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.lib-btn{padding:4px 10px;font-size:.8rem;border-radius:8px}
+.lib-share{font-size:.8rem;font-weight:700;display:flex;align-items:center;gap:4px}
+.danger-text{color:#b91c1c}
+.lib-empty{color:#94a3b8;padding:18px}
+.lib-opt{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}
+.lib-opt input{width:auto;margin:0;flex:none}
+.lib-share input{width:auto;margin:0}
+.lib-dialog h3{margin:0 0 8px}
+.lib-dialog .lib-opt{flex-direction:row!important;justify-content:flex-start!important;text-align:left!important}
+.lib-dialog .lib-opt input{width:auto!important}
+.lib-students{margin:4px 0 8px 22px;max-height:240px;overflow:auto}
+.lib-preview{max-height:320px;overflow:auto;margin:8px 0}
+.lib-prow{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid #eef0f7}
 .picture-move-label{font-size:10px;color:#556;display:flex;flex-direction:column;align-items:center;gap:1px}
 .picture-move{max-width:92px;font-size:10px;padding:1px 2px}
 .own-pic-grid{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
@@ -775,7 +807,7 @@ async function loadAll(){
   status(updates.length?`☁️ Connected • ${updates.join(' • ')}`:'☁️ Connected');
   applyRequestedTeacherView();
 }
-function renderAll(){renderDashboard();renderCatalog();renderLeaderboard();if(window.renderShorashimMastery)window.renderShorashimMastery()}
+function renderAll(){if(window.renderShorashimLibrary)window.renderShorashimLibrary();renderDashboard();renderCatalog();renderLeaderboard();if(window.renderShorashimMastery)window.renderShorashimMastery()}
 /* ===== Perakim, lists and labels: all teacher-configurable ===== */
 function refreshPerekFilter(){
   const sel=$('teacherPerekFilter');if(!sel)return;
@@ -837,9 +869,10 @@ async function loadTeacherLibrary(){
     // gets them in their own library. Nothing in the class is moved or changed.
     if(!window.B3ShorashimUnits.countWords(teacherLibrary.catalog)&&window.B3ShorashimUnits.countWords(state.catalog)){
       const added=await saveClassToLibrary();
-      renderLibraryStatus(added?`(${added} word${added===1?' was':'s were'} copied from this class to start your library.)`:'');return;
+      renderLibraryStatus(added?`(${added} word${added===1?' was':'s were'} copied from this class to start your library.)`:'');if(window.initShorashimLibrary)window.initShorashimLibrary();return;
     }
     renderLibraryStatus();
+    if(window.initShorashimLibrary)window.initShorashimLibrary();
   }catch(err){console.error('Could not load teacher library',err);if($('teacherLibraryStatus'))$('teacherLibraryStatus').textContent='Could not load your library. Please reload the page.';}
 }
 async function saveClassToLibrary(){

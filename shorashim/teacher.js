@@ -506,15 +506,35 @@ function ensureChumashVocabLists(){
 }
 /* ===== Blocked pictures: one simple list for the whole class ===== */
 const blockedSettingsPath=()=>`${teacherSettingsPath()}/blockedArt`;
-// Every picture a student can see on any word (any track/list), once each, in first-seen order:
-// emojis, uploaded/drawn/AI pictures, built-in drawings, and each word's suggested pictures.
+// Every picture a student can see on any word (any track/list/level), once each, in first-seen order.
+// This mirrors what the student Art Lab offers (review-categories.js renderArtChoices):
+//  - the word's own selected pictures (item.art), exactly as saved (even ones the teacher-side
+//    safety filter would reject, because students still see them and the teacher must be able to block them),
+//  - the automatic suggestions students get when a word has no real picture of its own (smartArt),
+//  - the emoji suggestions every Chumash Vocab word gets (FTT_CHUMASH_EMOJI),
+//  - the built-in picture files, and
+//  - each word's teacher-side suggested pictures (artPool / waiting pictures).
+// Blocked pictures are left out here; they are listed in their own Blocked group.
+function pictureValues(a){return(Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[])).map(v=>String(v==null?'':v).trim()).filter(Boolean);}
+function studentVisiblePictures(item){
+  const out=[],sa=window.FTT_STUDENT_ART,ce=window.FTT_CHUMASH_EMOJI;
+  const own=pictureValues(item.art);
+  if(sa&&(item.autoArt||sa.genericArt(own)))out.push(...pictureValues(sa.smartArt(item)));else out.push(...own);
+  if(ce&&String(item.id||'').startsWith('chumash-vocab-'))out.push(...pictureValues(ce.suggest(item)));
+  return out;
+}
 function usedPictureList(){
-  const seen=new Set(),out=[];
-  const add=a=>{for(const v of (Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]))){const x=String(v||'').trim();if(x&&!seen.has(x)&&isClassSafeArtChoice(x)){seen.add(x);out.push(x);}}};
-  const take=i=>{if(i){add(i.art);add(i.artPool);add(i.pendingArt);}};
+  const seen=new Set(),out=[],blocked=new Set(blockedArtList());
+  const addRaw=a=>{for(const x of a){if(x&&!seen.has(x)&&!blocked.has(x)){seen.add(x);out.push(x);}}};
+  const take=i=>{
+    if(!i)return;
+    addRaw(studentVisiblePictures(i));
+    addRaw(pictureValues(i.artPool).filter(isClassSafeArtChoice));
+    addRaw(pictureValues(i.pendingArt).filter(isClassSafeArtChoice));
+  };
   for(const t of Object.keys(state.catalog||{}))for(const i of (Array.isArray(state.catalog[t])?state.catalog[t]:[]))take(i);
   for(const l of [window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB])for(const i of (Array.isArray(l)?l:[]))take(i);
-  const bi=window.FTT_BUILTIN_PICTURES;if(bi)add(bi.allBuiltIn().map(p=>p.key));
+  const bi=window.FTT_BUILTIN_PICTURES;if(bi)addRaw(bi.allBuiltIn().map(p=>p.key).filter(k=>/^builtin:file:/.test(k)));
   return out;
 }
 const PICTURE_GROUPS=['Animals','People','Food','Nature','Objects','Places','Symbols','Uploaded / Drawn / AI pictures'];
@@ -575,10 +595,12 @@ function renderPictureBlockPanel(){
   const groups=new Map(PICTURE_GROUPS.map(g=>[g,[]]));
   for(const v of used)groups.get(pictureGroupOf(v)).push(v);
   const blockBtn=v=>`<button type="button" class="danger picture-btn" data-block-art="${esc(v)}">Block</button>`;
-  const sections=PICTURE_GROUPS.filter(g=>groups.get(g).length).map(g=>`<h4 class="picture-group">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(v=>pictureCellHtml(v,blockBtn(v))).join('')}</div>`).join('');
-  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${blocked.length?` · ${blocked.length} blocked`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, including suggested pictures. <b>Block</b> removes it from every word and it is never used again, including new automatic pictures. Students' progress, points and recordings are not changed.</p>
+  const shown=PICTURE_GROUPS.filter(g=>groups.get(g).length);
+  const sections=shown.map(g=>`<h4 class="picture-group">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(v=>pictureCellHtml(v,blockBtn(v))).join('')}</div>`).join('');
+  const breakdown=shown.map(g=>`${esc(g)} ${groups.get(g).length}`).join(' + ');
+  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${blocked.length?` · ${blocked.length} blocked`:''}</p><p id="pictureBreakdown" class="mini-note">${breakdown?`${breakdown} = ${used.length}`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, including suggested pictures. <b>Block</b> removes it from every word and it is never used again, including new automatic pictures. Students' progress, points and recordings are not changed.</p>
   <div id="pictureGrid">${sections||'<span class="mini-note">No pictures yet.</span>'}</div>
-  <h3>🚫 Blocked <span class="mini-note">(${blocked.length})</span></h3><div id="blockedGrid" class="picture-grid">${blocked.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>`;
+  <h4 class="picture-group" id="blockedHeading">🚫 Blocked <span class="mini-note">(${blocked.length})</span></h4><div id="blockedGrid" class="picture-grid">${blocked.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>`;
   box.querySelectorAll('[data-block-art]').forEach(b=>b.onclick=()=>blockPicture(b.dataset.blockArt));
   box.querySelectorAll('[data-unblock-art]').forEach(b=>b.onclick=()=>unblockPicture(b.dataset.unblockArt));
 }
@@ -626,11 +648,11 @@ async function loadAll(){
   // Kept for the life of the page: the live score listener sits one level below
   // `leaderboards`, so letting go of this would download the scores a second time.
   holdPaths([`${SPACE}/catalog`,`${SPACE}/settings`,`${SPACE}/students`,`${SPACE}/leaderboards`]);
-  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value')]);
+  const[a,b,c,d]=await Promise.all([db.ref(`${SPACE}/catalog`).once('value'),db.ref(`${SPACE}/settings`).once('value'),db.ref(`${SPACE}/students`).once('value').catch(err=>{studentListBlocked=true;console.warn('Could not read the class student list',err);return null;}),db.ref(`${SPACE}/leaderboards`).once('value').catch(err=>{console.warn('Could not read the class leaderboards',err);return null;})]);
   state.catalog=withAllTracks(a.val()||state.catalog);
   state.settings={minReviewMs:500,studentSiteOpen:true,...(b.val()||{})};
   state.students=(c&&c.val())||{};
-  state.leaderboards=d.val()||{};
+  state.leaderboards=(d&&d.val())||{};
   // Seed the Perek-unit catalog only once.  The version flag is stored in Firebase,
   // so a word deleted later stays deleted even after page reloads or file updates.
   const needsCatalogSeed=!CLASS_MODE&&!legacyScoped()&&Number(state.settings.catalogSeedVersion||0)<CATALOG_SEED_VERSION;

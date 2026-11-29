@@ -1,0 +1,66 @@
+/* Teacher Prize Store: the same look as the student Prize Store (styles.css "Prize Store redesign"),
+   scoped under .tstore so it cannot change the rest of the teacher page. Teacher-only edit buttons
+   and the "+ Add prize" card are at the bottom. */
+.tstore{color:#17233c;font-family:Arial,Helvetica,sans-serif}
+.tstore .prize-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 26px;border-radius:26px;color:#fff;background:radial-gradient(circle at 12% 30%,#8f78ff 0,transparent 22%),radial-gradient(circle at 70% 110%,#5a3bd0 0,transparent 40%),linear-gradient(135deg,#7a5cf0,#4f34c4)}
+.tstore .prize-hero-title{display:flex;align-items:center;gap:14px}
+.tstore .prize-hero-icon{display:grid;place-items:center;filter:drop-shadow(0 4px 6px #2a1a7a66)}
+.tstore .prize-hero h2{margin:0;font-size:clamp(2rem,6vw,3.2rem);font-weight:900;color:#fff;text-shadow:0 3px 0 #2f1d8f}
+.tstore .prize-points-pill{display:flex;align-items:center;gap:8px;background:#fff;color:#2c1c7a;border-radius:999px;padding:10px 22px;font-size:clamp(1.1rem,3.5vw,1.6rem);font-weight:800;box-shadow:0 4px 0 #cfc6f5;text-decoration:none}
+.tstore .prize-points-pill b{font-size:1em;font-weight:900}
+.tstore .prize-banner{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:14px;padding:12px 18px;border-radius:22px;background:#ece9f9}
+.tstore .prize-open-pill{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:999px;font-size:1.25rem;font-weight:900;color:#fff;background:#1f9d36;box-shadow:0 3px 0 #167a29}
+.tstore .prize-banner.closed .prize-open-pill{background:#c4464f;box-shadow:0 3px 0 #9a3139}
+.tstore .prize-banner-text{font-size:1.2rem;font-weight:800;color:#3a2a9a;flex:1;min-width:200px}
+.tstore .prize-banner.closed .prize-banner-text{color:#6b4a4e}
+.tstore .prize-banner-btn{border:0;border-radius:14px;padding:10px 18px;font-weight:900;font-size:.95rem;cursor:pointer;background:#fff;color:#4f34c4;box-shadow:0 3px 0 #cfc6f5}
+.tstore .waiting-store{margin-top:18px}
+.tstore .prize-section{margin-top:22px}
+.tstore .prize-section-head{display:flex;align-items:center;gap:13px;margin-bottom:14px}
+.tstore .prize-section-head .kind{width:46px;height:46px;border-radius:13px;background:#f0edff;display:grid;place-items:center;font-size:24px;flex:none}
+.tstore .prize-section-head h2{margin:2px 0 3px;font-size:21px}
+.tstore .prize-section-head p{margin:0;color:#59667b;font-size:12px}
+.tstore .prize-section.class-store{background:#fdfcff;border:1px solid #d8cffb;border-radius:24px;padding:20px}
+.tstore .prize-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.tstore .class-goal-store-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.tstore .prize-card,.tstore .class-goal-card{position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:center;background:#fff;border:2px solid #e3def8;border-radius:24px;padding:12px 12px 14px;box-shadow:0 5px 0 #ddd6f6}
+.tstore .class-goal-card.complete{border-color:#9fd8c4}
+.tstore .prize-pic,.tstore .class-goal-icon{width:100%;height:150px;border-radius:18px;display:grid;place-items:center;font-size:84px;line-height:1;background:#d9ecff}
+.tstore .prize-pic span{filter:drop-shadow(0 4px 4px #0000001f)}
+.tstore .prize-grid .prize-card:nth-child(5n+1) .prize-pic,.tstore .class-goal-card:nth-child(5n+1) .class-goal-icon{background:#d9ecff}
+.tstore .prize-grid .prize-card:nth-child(5n+2) .prize-pic,.tstore .class-goal-card:nth-child(5n+2) .class-goal-icon{background:#e6dcfb}
+.tstore .prize-grid .prize-card:nth-child(5n+3) .prize-pic,.tstore .class-goal-card:nth-child(5n+3) .class-goal-icon{background:#ffd9ea}
+.tstore .prize-grid .prize-card:nth-child(5n+4) .prize-pic,.tstore .class-goal-card:nth-child(5n+4) .class-goal-icon{background:#d4f5d8}
+.tstore .prize-grid .prize-card:nth-child(5n) .prize-pic,.tstore .class-goal-card:nth-child(5n) .class-goal-icon{background:#ffe9c7}
+.tstore .prize-card h3{margin:12px 6px 10px;font-size:1.3rem;line-height:1.15;font-weight:900;min-height:2.4em;display:grid;place-items:center;color:#17233c}
+.tstore .prize-price,.tstore .class-goal-top>strong{align-self:center;display:inline-block;background:#fff0c2;color:#5a3a00;border-radius:14px;padding:8px 16px;font-size:1.15rem;font-weight:900}
+.tstore .prize-card .prize-price{margin-bottom:8px}
+.tstore .prize-meta{margin:0 0 6px;font-size:.85rem;color:#6b7180}
+.tstore .prize-classes{margin:0 0 6px;font-size:.78rem;color:#788398}
+.tstore .prize-card.reward-closed .prize-pic,.tstore .class-goal-card.reward-closed .class-goal-icon{filter:grayscale(.45);opacity:.75}
+.tstore .prize-card.reward-closed,.tstore .class-goal-card.reward-closed{background:#f8f8fb;border-color:#d9dde5}
+.tstore .prize-hidden-tag{position:absolute;top:18px;left:18px;z-index:1;background:#fff0f1;color:#a43743;border:1px solid #f1c3c8;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.6px;padding:5px 10px}
+.tstore .class-goal-top{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+.tstore .class-goal-top small{font-size:.7rem;font-weight:900;letter-spacing:.8px;color:#7e70bc}
+.tstore .class-goal-top h3{font-size:1.3rem;font-weight:900;margin:6px 0;color:#17233c}
+.tstore .class-goal-progress{height:22px;border-radius:12px;background:#ebe8f6;overflow:hidden;margin:14px 0 10px}
+.tstore .class-goal-progress i{display:block;height:100%;background:linear-gradient(90deg,#6849df,#8b72ee);border-radius:12px}
+.tstore .class-goal-card.complete .class-goal-progress i{background:#168463}
+.tstore .class-goal-numbers{display:flex;justify-content:center;gap:8px 16px;flex-wrap:wrap;font-size:12px;color:#59667b;margin-bottom:10px}
+.tstore .class-goal-numbers .need{font-size:1.05rem;flex-basis:100%}
+.tstore .class-goal-complete{margin:0 0 10px;padding:10px;border-radius:10px;background:#dff5ec;color:#0d7655;font-weight:900;text-align:center}
+/* Teacher-only editing on each card */
+.tstore .prize-admin{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:10px}
+.tstore .prize-admin.four{grid-template-columns:repeat(2,1fr)}
+.tstore .prize-admin button{border:2px solid #e3def8;background:#faf9ff;color:#4f34c4;border-radius:12px;padding:10px 6px;min-height:44px;font-weight:900;font-size:.9rem;cursor:pointer}
+.tstore .prize-admin button:hover{background:#f0edff}
+.tstore .prize-admin .rewarddelete{border-color:#f0cdd1;background:#fff6f6;color:#a43743}
+.tstore .prize-admin .reward-toggle{border-color:#f1d493;background:#fff6df;color:#875d0d}
+.tstore .prize-admin .reward-toggle.show{border-color:#bde9d8;background:#e7f8f1;color:#0d7152}
+/* Big "+ Add prize" card */
+.tstore .prize-add-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:300px;border:3px dashed #b9a9f2;border-radius:24px;background:#f8f5ff;color:#5b3fd1;cursor:pointer;font-weight:900;padding:20px}
+.tstore .prize-add-card span{font-size:84px;line-height:1}
+.tstore .prize-add-card b{font-size:1.5rem}
+.tstore .prize-add-card:hover{background:#efe9ff;border-color:#8b72ee}
+.tstore .gimkit-mode-race{margin:6px 0 10px;text-align:left}
+@media(max-width:600px){.tstore .prize-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tstore .prize-card,.tstore .class-goal-card{min-width:0;padding:8px 8px 12px}.tstore .prize-admin{gap:5px}.tstore .prize-admin button{padding:8px 2px;min-width:0}.tstore .class-goal-store-grid{grid-template-columns:minmax(0,1fr)}.tstore .prize-pic,.tstore .class-goal-icon{height:110px;font-size:62px}.tstore .prize-card h3{font-size:1.05rem}.tstore .prize-price,.tstore .class-goal-top>strong{font-size:1rem;padding:6px 10px;white-space:nowrap}.tstore .prize-hero{padding:16px}.tstore .prize-banner{padding:10px}.tstore .prize-admin button{font-size:.8rem}.tstore .prize-add-card{min-height:200px}.tstore .prize-add-card span{font-size:56px}}

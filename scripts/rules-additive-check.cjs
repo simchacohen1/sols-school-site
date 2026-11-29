@@ -16,6 +16,10 @@ const ALLOWED_NEW = [
   // Issue #460: isolated class-scoped rooms and invitation summaries; no broad grants at this root.
   ['multiplayerCenter'],
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'classPointerSessions'],
+  // Issue #770 (owner approved 2026-11-29 for staging; production after staging passes): Class Pointer saved-work
+  // class folders. Same .write expression as classPointerSessions plus shape checks. No .read on the live file
+  // (workspaces are already publicly readable there).
+  ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'pointerFileFolders'],
   // Not Pointer: already on main since a804b7e (2026-10-11, owner) but never published to the live database.
   // Approved by the owner on 2026-10-18 to go live together with the Pointer additive step.
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'halachaAccess'],

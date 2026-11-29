@@ -184,22 +184,22 @@ test('errors are shown in plain words; a rules refusal says saving is not turned
 
 // ---------- Firebase rules (HIGH RISK; nothing here is deployed by tests) ----------
 test('class folder rule: only the class teacher, admin or owner may write; shape and depth are validated',()=>{
-  // The rule is a proposal in the doc only; the live rules file must not carry it until the owner approves.
-  const live=JSON.parse(fs.readFileSync(path.join(base,'firebase-rules.json'),'utf8')).rules.b3Games.workspaces.$workspaceId.classes.$classId;
-  assert.equal(live.pointerFileFolders,undefined,'not added to the live rules file without owner approval');
-  const doc=fs.readFileSync(path.join(base,'class-pointer-prototype/SAVED-WORK-RULES.md'),'utf8');
-  const at=doc.indexOf('"pointerFileFolders": {'),end=doc.indexOf('```',at);
-  assert.ok(at>=0);
-  const rule=JSON.parse('{'+doc.slice(at,end)+'}').pointerFileFolders;
-  assert.match(rule['.write'],/exactly the classPointerSessions \.write expression/,'same teacher-of-this-class condition as live Pointer sessions');
-  assert.equal(rule['.read'],undefined,'no new read grant');
-  const folder=rule.folders.$folderId;
-  assert.match(folder['.validate'],/hasChildren\(\['name', 'order', 'createdAt'\]\)/);
-  assert.match(folder.name['.validate'],/length <= 40/);
-  assert.match(folder.parentId['.validate'],/child\('parentId'\)\.exists\(\)/,'a subfolder cannot hold another folder');
-  assert.equal(folder.$other['.validate'],false);
-  assert.equal(rule.$other['.validate'],false);
-  assert.match(rule.saveTarget['.validate'],/child\('folders'\)\.child\(newData\.val\(\)\)\.exists\(\)/);
+  // Owner approved (2026-11-29): the node is in the live rules file, the hardened candidate and the staging rules.
+  const classes=file=>JSON.parse(fs.readFileSync(path.join(base,file),'utf8')).rules.b3Games.workspaces.$workspaceId.classes.$classId;
+  for(const file of ['firebase-rules.json','firebase-rules.hardened.json','staging/database.rules.json']){
+    const cls=classes(file),rule=cls.pointerFileFolders;
+    assert.ok(rule,file+' has the class folder node');
+    assert.equal(rule['.write'],cls.classPointerSessions['.write'],file+': same teacher-of-this-class condition as Pointer sessions');
+    assert.equal(rule['.read'],cls.classPointerSessions['.read'],file+': read matches sessions (none on the live file, whose workspaces are already readable)');
+    const folder=rule.folders.$folderId;
+    assert.ok(folder['.validate'].includes("hasChildren(['name', 'order', 'createdAt'])"));
+    assert.match(folder.name['.validate'],/length <= 40/);
+    assert.ok(folder.parentId['.validate'].includes("child('parentId').exists()"),'a subfolder cannot hold another folder');
+    assert.equal(folder.$other['.validate'],false);
+    assert.equal(rule.$other['.validate'],false);
+    assert.ok(rule.saveTarget['.validate'].includes("child('folders').child(newData.val()).exists()"));
+  }
+  assert.equal(classes('firebase-rules.json').pointerFileFolders['.read'],undefined,'no new read grant on the live file');
 });
 
 test('proposed Storage rules keep student files private to that student in that class, with type and size limits',()=>{

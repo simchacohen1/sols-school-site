@@ -47,6 +47,9 @@ const ALLOWED_NEW = [
   // teacher or student can never write it from a browser). The student/teacher read rule is in the hardened file; the
   // live file has none here, like its sibling `access` node.
   ['b3Games', 'workspaces', '$workspaceId', 'classes', '$classId', 'locks'],
+  // 2026-11-29 (owner approved): Class Gallery stars. One tiny record per classmate (classGalleryStars/<class>/<post>/<student> = true);
+  // a boy writes only his own star, the class's boys and teachers read, teachers may clear a removed post's stars.
+  ['classGalleryStars'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

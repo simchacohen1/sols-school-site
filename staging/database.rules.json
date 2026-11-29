@@ -540,6 +540,18 @@
         }
       }
     },
+    "classGalleryStars": {
+      "$classId": {
+        ".read": "auth != null && (auth.token.b3ClassId == $classId || auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+        "$postId": {
+          ".write": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+          "$studentId": {
+            ".write": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
     "b3Quiz": {
       "weeklyPracticeNigri": {
         "$classId": {

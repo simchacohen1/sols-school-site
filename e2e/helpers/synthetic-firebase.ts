@@ -97,6 +97,8 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
         generateTranslationChunks:{levels:[{chunks:[{hebrew:'וַיֵּרָ֤א אֵלָיו֙',english:['appeared to him'],posukNum:1}]}]},
         generateComprehensionQuestions:{items:[{question:'What happened to Abraham?',expectedAnswer:'Hashem appeared to him.',answerHebrewPhrases:['וַיֵּרָ֤א אֵלָיו֙'],answerWordSets:[[0,1]]}]},
         privateMediaUrl:{url:'data:audio/webm;base64,AA=='},
+        // Teacher Home asks for new Prize Store purchases (not in the emulator): none.
+        studentRewardsTeacher:{ok:true,count:0,items:[]},
       };
       const functionName=path.basename(url.pathname);
       if(functionName in syntheticFunctions)return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(syntheticFunctions[functionName]),headers:{'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type'}});

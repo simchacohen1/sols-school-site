@@ -30,11 +30,22 @@
   }
   function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  // Names a page already knows (the Prize Store's own classes are not in the workspace class list),
+  // so a class is never shown by its raw id.
+  var known = {};
+  function setNames(map) {
+    var changed = false;
+    Object.keys(map || {}).forEach(function (id) {
+      var n = map[id] == null ? '' : String(map[id]).trim();
+      if (n && n !== id && known[id] !== n) { known[id] = n; changed = true; }
+    });
+    if (changed) { try { root.dispatchEvent(new root.CustomEvent('b3-class-names')); } catch (e) {} }
+  }
   // One naming rule everywhere: B3 ET, B3 WT; any other class keeps its own name.
   function label(id, name) {
     if (id === ALL) return 'All classes';
     if (id === 'et' || id === 'wt') return 'B3 ' + id.toUpperCase();
-    return name || String(id);
+    return name || known[id] || String(id);
   }
   // The account's saved class. Before sign-in settles (no account id yet) the
   // newest teacher's choice on this browser is used; once the account is known
@@ -94,6 +105,7 @@
   function choose1(opts) {
     opts = opts || {};
     var ids = opts.ids || [], names = opts.names || {};
+    setNames(names);
     var requested = opts.requested === undefined
       ? (new URLSearchParams(root.location.search).get('class') || '').trim() : opts.requested;
     api.allowAll = !!opts.allowAll;
@@ -253,6 +265,7 @@
       var t = e.target;
       if (!e.isTrusted || !t || t.tagName !== 'SELECT' || !SELECT_IDS[t.id]) return;
       var v = t.value;
+      if (SAFE.test(v || '') && t.selectedOptions && t.selectedOptions[0]) { var m = {}; m[v] = t.selectedOptions[0].textContent; setNames(m); }
       if (v === '' && t.id === 'fClass') v = ALL; // Activity History: "All classes"
       if (v === ALL || SAFE.test(v || '')) { if (v !== readSite()) setSite(v); api.effective = v; }
     }, true);
@@ -273,7 +286,7 @@
 
   var api = {
     choose: choose, plan: plan, requireInUrl: requireInUrl, KEY: KEY,
-    label: label, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
+    label: label, setNames: setNames, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
     effective: '', allowAll: false
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.B3ClassGate = api;

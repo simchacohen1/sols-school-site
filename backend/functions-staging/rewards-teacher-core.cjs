@@ -1,5 +1,7 @@
 'use strict';
 const balanceCore=require('./rewards-balance-core.cjs');
+const rewardsStore=require('./rewards-store.cjs');
+const notify=require('./rewards-notify.cjs');
 // Student Rewards for every teacher: a signed-in teacher can award points,
 // save daily points, comment, and approve activity points for students in
 // their own classes (classes with the Student Rewards tool turned on).
@@ -69,7 +71,9 @@ async function scopeFor(store,access){
 function requireClass(scope,classId){if(!scope.rewardClassIds.includes(classId))fail(403,'This class is not one of your Student Rewards classes.');}
 function requireStudent(scope,classId,studentId){requireClass(scope,classId);if(scope.enrollments[classId]?.[studentId]!==true)fail(403,'This student is not in your class.');}
 
-async function loadRoot(store,scope){
+// A prize belongs to the teacher who made it; it can be opened to several of that teacher's classes.
+const mine=(scope,email,r)=>Boolean(r)&&rewardsStore.itemClassIds(r).some(id=>scope.rewardClassIds.includes(id))&&(!r.createdBy||String(r.createdBy).toLowerCase()===String(email||'').toLowerCase());
+async function loadRoot(store,scope,email){
  const {rewardClassIds,enrollments,studentIds}=scope;
  const [classes,students,categories,rewards,catalog,settings,requests,adjustments,rounds]=await Promise.all(
   ['classes','students','categories','rewards','classRewardCatalog','settings','pointRequests','pointAdjustments','classRewardRounds'].map(p=>store.get(SR+'/'+p)));
@@ -77,7 +81,7 @@ async function loadRoot(store,scope){
   classes:pick(classes||{},rewardClassIds),enrollments,students:pick(students||{},studentIds),
   categories:categories||{},
   // Each teacher class has its own store: only that class's items.
-  rewards:Object.fromEntries(Object.entries(rewards||{}).filter(([,r])=>rewardClassIds.includes(r?.ownerClassId))),
+  rewards:Object.fromEntries(Object.entries(rewards||{}).filter(([,r])=>mine(scope,email,r))),
   classRewardCatalog:Object.fromEntries(Object.entries(catalog||{}).filter(([,r])=>rewardClassIds.includes(r?.ownerClassId))),
   settings:{studentWebsiteEnabled:settings?.studentWebsiteEnabled,schoolYear:settings?.schoolYear,
    classStoreEnabled:pick(settings?.classStoreEnabled||{},rewardClassIds),
@@ -135,14 +139,15 @@ async function decideRequest(store,scope,email,requestId,approve,now){
 // ---- Teacher-run class stores --------------------------------------------
 const num=(v,min,max,dflt)=>{const n=Number(v);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):dflt};
 const text=(v,max,dflt='')=>String(v??dflt).slice(0,max);
-function cleanReward(v,ownerClassId,id){
+function cleanReward(v,ownerClassId,id,extra={}){
  if(!v||typeof v!=='object')fail(400,'Invalid reward.');
  const name=text(v.name,100).trim();if(!name)fail(400,'Enter a reward name.');
  const qty=Math.round(num(v.quantity,-1,100000,-1));
  return {id,name,cost:Math.round(num(v.cost,0,100000,0)),icon:text(v.icon,12,'🎁'),color:/^#[0-9a-f]{6}$/i.test(String(v.color||''))?v.color:'#ede9fe',
   active:v.active!==false,available:v.available!==false,quantity:qty<0?-1:qty,rewardType:'personal',cooldownDays:num(v.cooldownDays,0,365,0),
   lastRedeemedAt:Number.isFinite(Number(v.lastRedeemedAt))&&v.lastRedeemedAt?Number(v.lastRedeemedAt):null,
-  cooldownUntil:Number.isFinite(Number(v.cooldownUntil))&&v.cooldownUntil?Number(v.cooldownUntil):null,ownerClassId};
+  cooldownUntil:Number.isFinite(Number(v.cooldownUntil))&&v.cooldownUntil?Number(v.cooldownUntil):null,ownerClassId,
+  ownerClassIds:Object.fromEntries((extra.classIds||[ownerClassId]).map(c=>[c,true])),...(extra.createdBy?{createdBy:extra.createdBy}:{})};
 }
 function cleanClassReward(v,ownerClassId,id){
  if(!v||typeof v!=='object')fail(400,'Invalid class reward.');
@@ -156,7 +161,7 @@ function cleanClassReward(v,ownerClassId,id){
 }
 // Applies the database writes the store editor makes, but only to this
 // teacher's own class items, with every value checked and cleaned.
-async function storeWrite(store,scope,classId,updates){
+async function storeWrite(store,scope,classId,updates,email){
  requireClass(scope,classId);
  const entries=Object.entries(updates||{});if(!entries.length||entries.length>20)fail(400,'Nothing to save.');
  const out={},created=new Set();
@@ -165,7 +170,7 @@ async function storeWrite(store,scope,classId,updates){
   if(created.has(kind+'/'+id))return classId;
   const item=await store.get(SR+'/'+kind+'/'+id);
   if(!item)return null;
-  if(!scope.rewardClassIds.includes(item.ownerClassId))fail(403,'You can only change your own class store.');
+  if(!(kind==='rewards'?mine(scope,email,item):scope.rewardClassIds.includes(item.ownerClassId)))fail(403,'You can only change your own class store.');
   return item.ownerClassId;
  };
  // Whole-item saves first, so a new item and its availability can be saved together.
@@ -176,7 +181,13 @@ async function storeWrite(store,scope,classId,updates){
   const [,kind,id,field,...rest]=p;
   if((kind==='rewards'||kind==='classRewardCatalog')&&id&&!field){
    const owner=await owned(kind,id)||classId;
-   out[path]=kind==='rewards'?cleanReward(value,owner,id):cleanClassReward(value,owner,id);
+   if(kind==='rewards'){
+    // Which of this teacher's classes can see and buy the prize (default: the class he is in now).
+    const asked=Object.keys(value&&value.ownerClassIds&&typeof value.ownerClassIds==='object'?value.ownerClassIds:{}).filter(c=>value.ownerClassIds[c]===true&&scope.rewardClassIds.includes(c));
+    const classIds=asked.length?asked:[owner];
+    const old=created.has(kind+'/'+id)?null:await store.get(SR+'/rewards/'+id);
+    out[path]=cleanReward(value,classIds.includes(owner)?owner:classIds[0],id,{classIds,createdBy:old&&old.createdBy||email});
+   }else out[path]=cleanClassReward(value,owner,id);
    created.add(kind+'/'+id);
   }else if((kind==='rewards'||kind==='classRewardCatalog')&&['available','active'].includes(field)&&!rest.length){
    if(!await owned(kind,id))fail(404,'That item no longer exists.');
@@ -202,19 +213,19 @@ async function returnStock(store,item,reward){
  if(reserved)await store.tx(SR+'/rewards/'+item.rewardId+'/quantity',cur=>{const n=Number(cur);return Number.isFinite(n)&&n>=0?n+1:undefined}).catch(()=>{});
 }
 
-async function reviewRedemption(store,scope,email,studentId,keyId,decision,now){
+async function reviewRedemption(store,scope,email,studentId,keyId,decision,now,reason=''){
  if(!scope.studentIds.includes(studentId)||!key(keyId))fail(403,'This request is not for a student in your class.');
  const path=SR+'/redemptionsByStudent/'+studentId+'/'+keyId,item=await store.get(path);
  if(!item)fail(404,'That request no longer exists.');
  const reward=await store.get(SR+'/rewards/'+item.rewardId);
- if(!reward||!scope.rewardClassIds.includes(reward.ownerClassId))fail(403,'This request is not from your class store.');
+ if(!mine(scope,email,reward))fail(403,'This request is not from your class store.');
  const status=decision==='approve'?'ready':decision==='collect'?'collected':decision==='decline'?'declined':null;
  if(!status)fail(400,'Choose approve, given or decline.');
  const expected=decision==='collect'?'ready':'pending';
  if(String(item.status||'pending')!==expected)fail(409,item.status==='canceled'?'The student canceled this request.':'This request was already handled.');
  const claim=await store.tx(path+'/status',cur=>String(cur||'pending')===expected?status:undefined);
  if(!claim?.committed)fail(409,'This request was already handled.');
- await store.update({[path+'/reviewedBy']:email,[path+'/reviewedAt']:now});
+ await store.update({[path+'/reviewedBy']:email,[path+'/reviewedAt']:now,...(decision==='decline'?{[path+'/declineReason']:String(reason||'').trim().slice(0,120)||null}:{})});
  if(decision==='decline'){
   try{await addToBalance(store,studentId,Number(item.cost||0))}
   catch(error){
@@ -274,7 +285,7 @@ async function undoPurchase(store,scope,email,studentId,keyId,now,owner){
  const path=SR+'/redemptionsByStudent/'+studentId+'/'+keyId,item=await store.get(path);
  if(!item)fail(404,'That purchase no longer exists.');
  const reward=await store.get(SR+'/rewards/'+item.rewardId);
- if(!reward||!(scope.rewardClassIds.includes(reward.ownerClassId)||(owner&&!reward.ownerClassId)))fail(403,'This purchase is not from your class store.');
+ if(!reward||!(mine(scope,email,reward)||(owner&&!reward.ownerClassId)))fail(403,'This purchase is not from your class store.');
  const before=String(item.status||'pending');
  const claim=await store.tx(path+'/status',cur=>['declined','canceled','refunded'].includes(String(cur||'pending'))?undefined:'refunded');
  if(!claim?.committed)fail(409,'These points were already returned.');
@@ -354,7 +365,11 @@ async function rewardsTeacher(store,identity,body,nowMs=Date.now()){
  const access=await teacherAccess(store,identity);
  const scope=await scopeFor(store,access);
  const action=String(body?.action||''),email=access.email;
- if(action==='load')return {ok:true,root:await loadRoot(store,scope)};
+ if(action==='load')return {ok:true,root:await loadRoot(store,scope,email)};
+ // New purchases waiting for this teacher (badge + pop-up), and his email on/off switch.
+ if(action==='pending')return {ok:true,...await notify.pendingFor(store,{visible:r=>mine(scope,email,r),inScope:sid=>scope.studentIds.includes(sid)})};
+ if(action==='getPrefs')return {ok:true,...await notify.getPrefs(store,email)};
+ if(action==='setPrefs')return {ok:true,...await notify.setPrefs(store,email,{emailOnPurchase:body.emailOnPurchase!==false})};
  if(action==='saveDaily'){
   const classId=String(body.classId||''),date=String(body.date||'');requireClass(scope,classId);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))fail(400,'Choose a valid date.');
@@ -430,9 +445,9 @@ async function rewardsTeacher(store,identity,body,nowMs=Date.now()){
   return {ok:true};
  }
  if(action==='approve'||action==='reject')return decideRequest(store,scope,email,String(body.requestId||''),action==='approve',now);
- if(action==='storeWrite')return storeWrite(store,scope,String(body.classId||''),body.updates);
+ if(action==='storeWrite')return storeWrite(store,scope,String(body.classId||''),body.updates,email);
  if(action==='setStore'){const classId=String(body.classId||'');requireClass(scope,classId);await store.update({[SR+'/settings/classStoreEnabled/'+classId]:body.open===true});return {ok:true,open:body.open===true}}
- if(action==='review')return reviewRedemption(store,scope,email,String(body.studentId||''),String(body.key||''),String(body.decision||''),now);
+ if(action==='review')return reviewRedemption(store,scope,email,String(body.studentId||''),String(body.key||''),String(body.decision||''),now,body.reason);
  fail(400,'Unknown action.');
 }
 module.exports={rewardsTeacher,PROGRESS,RATING_POINTS};

@@ -83,7 +83,7 @@
 <button id="signOut" class="signout-pill hidden">Sign out</button>
 <h1 id="homeTitle">Fun Torah Tools</h1>
 <div id="homeSubtitle" class="subtitle">Learning games and practice tools</div>
-<div id="homeTopBar" class="home-topbar hidden"><label for="homeClassPick">Class <select id="homeClassPick" aria-label="Choose class"></select></label><button type="button" id="homeApprovalsBtn">🔔 Approvals</button><button type="button" id="homeTeacherToolsBtn">👨‍🏫 Teacher Tools</button></div>
+<div id="homeTopBar" class="home-topbar hidden"><label for="homeClassPick">Class <select id="homeClassPick" aria-label="Choose class"></select></label><button type="button" id="homeApprovalsBtn" data-prize-badge-host>🔔 Approvals</button><button type="button" id="homeTeacherToolsBtn">👨‍🏫 Teacher Tools</button></div>
 <div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
 <div id="gate" class="gate">Checking your teacher account…</div>
 <div id="app" class="hidden"><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
@@ -228,4 +228,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
  return done;
 });
 })();
-</script><script src="back-nav.js" data-mode="inline" data-href="index.html" data-label="← Fun Torah Tools"></script></body></html>
+</script><script src="prize-alerts.js?v=20261128-prize-alerts" defer></script><script src="back-nav.js" data-mode="inline" data-href="index.html" data-label="← Fun Torah Tools"></script></body></html>

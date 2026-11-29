@@ -415,6 +415,7 @@
     document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && e.target !== classBtn && !classMenu.contains(e.target)) closeClassMenu(); });
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', syncClassButton);
+    window.addEventListener('b3-class-names', function(){ syncClassButton(); });
     bar.append(grip, classBtn, lock, follow, pointer);
     document.body.appendChild(bar); document.body.appendChild(classMenu);
     setupMove(grip);

@@ -125,7 +125,7 @@
     {grant:"chazara",title:"Chazara recordings",icon:"🔁",href:"chazara/teacher.html"},
     {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html"},
     {grant:"posuk-practice-scroll",title:"Posuk recordings",icon:"📜",href:"record_pesukim/teacher.html"},
-    {grant:"student-rewards",title:"Point requests",icon:"🌟",href:"student-rewards/teacher.html"},
+    {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
   root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,esc:esc});

@@ -14,9 +14,17 @@ function storeOpenFor(root,classId){
  if(isTeacherStore(root,classId))return root?.settings?.classStoreEnabled?.[classId]===true;
  const v=root?.settings?.rewardStoreEnabled;return v===true||String(v)==='true';
 }
+// A prize can be opened to several of one teacher's classes: ownerClassIds {classId:true}.
+// Older prizes only have ownerClassId, which still counts.
+function itemClassIds(item){
+ const out=new Set();
+ if(item&&item.ownerClassId)out.add(String(item.ownerClassId));
+ if(item&&item.ownerClassIds&&typeof item.ownerClassIds==='object')for(const [id,on] of Object.entries(item.ownerClassIds))if(on===true)out.add(String(id));
+ return [...out];
+}
 function itemInStore(root,classId,item){
  if(!item)return false;
- return isTeacherStore(root,classId)?item.ownerClassId===classId:!item.ownerClassId;
+ return isTeacherStore(root,classId)?itemClassIds(item).includes(classId):!item.ownerClassId;
 }
 function studentClassIds(root,studentId){
  const out=[];
@@ -32,4 +40,4 @@ function storeClassFor(root,studentId,preferred=''){
  const ids=studentClassIds(root,studentId),wanted=String(preferred||'').trim();
  return ids.includes(wanted)?wanted:(ids[0]||'');
 }
-module.exports={isTeacherStore,storeOpenFor,itemInStore,studentClassIds,storeClassFor};
+module.exports={isTeacherStore,storeOpenFor,itemInStore,itemClassIds,studentClassIds,storeClassFor};

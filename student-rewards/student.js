@@ -378,7 +378,7 @@ function progressHTML(){
 function rewardsHTML(){
   const balance=state.serverRewardBalance!==null?Number(state.serverRewardBalance):(Number(state.student.rewardBalance)||0),
         storeOpen=isStoreOpen(),
-        personalRewards=Object.values(state.root.rewards||{}).filter(r=>(state.teacherStore?r.ownerClassId===state.storeClassId:!r.ownerClassId)&&r.active!==false&&String(r.rewardType||'personal')!=='class'&&String(r.rewardType||'personal')!=='class-migrated').sort((a,b)=>(a.cost||0)-(b.cost||0)),
+        personalRewards=Object.values(state.root.rewards||{}).filter(r=>(state.teacherStore?(r.ownerClassId===state.storeClassId||r.ownerClassIds?.[state.storeClassId]===true):!r.ownerClassId)&&r.active!==false&&String(r.rewardType||'personal')!=='class'&&String(r.rewardType||'personal')!=='class-migrated').sort((a,b)=>(a.cost||0)-(b.cost||0)),
         goals=(state.classGoals||[]).filter(g=>g.active!==false).sort((a,b)=>(a.perStudentCost||0)-(b.perStudentCost||0)||(a.name||'').localeCompare(b.name||'')),
         byCost={};
   personalRewards.forEach(r=>(byCost[r.cost]??=[]).push(r));
@@ -398,7 +398,7 @@ function myActivityRows(){
   const rows=[];
   for(const [key,p0] of Object.entries(state.root?.redemptions||{})){
     const p=p0||{};
-    rows.push({kind:'purchase',key,cancelKey:p.id||key,name:state.root.rewards?.[p.rewardId]?.name||'Reward',type:'Personal reward',cost:Number(p.cost)||0,status:String(p.status||'pending'),when:historyTime(p.requestedAt)});
+    rows.push({kind:'purchase',key,cancelKey:p.id||key,name:state.root.rewards?.[p.rewardId]?.name||'Reward',type:'Personal reward',cost:Number(p.cost)||0,status:String(p.status||'pending'),reason:String(p.declineReason||''),when:historyTime(p.requestedAt)});
   }
   // The server history also lists every class contribution. If the direct read of the contribution
   // records is blocked or empty, fall back to it so a boy never sees his contributions vanish.
@@ -422,7 +422,10 @@ function activityRowHTML(r){
   else if(rr)action=`<mark class="badge refund-${e(rr.status)}">${e(labels[rr.status]||rr.status)}</mark>${rr.status==='pending'?`<button class="ghost cancel-request" data-refund-withdraw="${e(r.key)}" ${busy}>Never mind</button>`:''}`;
   else action=`<button class="ghost cancel-request" data-refund-request="${e(r.kind)}|${e(r.key)}" ${busy}>Ask for refund</button>`;
   const when=r.when?new Date(r.when).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
-  return `<article><b>${e(r.name)}<small style="display:block;font-weight:400;opacity:.7">${e(r.type)}${when?` · ${e(when)}`:''}</small></b><span>${r.cost} ★</span><mark class="badge ${e(r.status)}">${e(r.status)}</mark>${action}</article>`;
+  const buyLabels={pending:'Pending',ready:'Approved',collected:'Given',declined:'Declined',canceled:'Canceled',refunded:'Refunded'};
+  const shown=r.kind==='purchase'?(buyLabels[r.status]||r.status):r.status;
+  const note=r.kind==='purchase'&&r.status==='pending'?'Waiting for your teacher — your points are held, not spent yet':(r.kind==='purchase'&&r.status==='declined'&&r.reason?`Your teacher says: ${r.reason}`:'');
+  return `<article><b>${e(r.name)}<small style="display:block;font-weight:400;opacity:.7">${e(r.type)}${when?` · ${e(when)}`:''}${note?` · ${e(note)}`:''}</small></b><span>${r.cost} ★</span><mark class="badge ${e(r.status)}">${e(shown)}</mark>${action}</article>`;
 }
 async function requestRefund(kind,key){
   const row=myActivityRows().find(r=>r.kind===kind&&r.key===key);

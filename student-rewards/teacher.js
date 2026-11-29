@@ -22,7 +22,12 @@ async function teacherApi(action,extra={}){
 // Classes made in Teacher Center run their own prize store; ET/WT and older
 // classes share the main store.
 function isTeacherStore(classId){const c=state.root?.classes?.[classId];return Boolean(c&&c.b3ClassId&&!["et","wt"].includes(String(c.b3ClassId)))}
-function itemInStore(item,classId=state.classId){return item&&(isTeacherStore(classId)?item.ownerClassId===classId:!item.ownerClassId)}
+// A prize can be opened to several of one teacher's classes (ownerClassIds). Older prizes only have ownerClassId.
+function rewardClassIds(item){const s=new Set();if(item?.ownerClassId)s.add(String(item.ownerClassId));for(const [k,v] of Object.entries(item?.ownerClassIds||{}))if(v===true)s.add(k);return [...s]}
+function itemInStore(item,classId=state.classId){return item&&(isTeacherStore(classId)?rewardClassIds(item).includes(classId):!item.ownerClassId)}
+function myPrizeClassIds(){return activeClasses().filter(c=>isTeacherStore(c.id)).map(c=>c.id)}
+// One prize list per teacher: every prize that belongs to any of his classes.
+function inMyPrizeList(item){if(!isTeacherStore(state.classId))return itemInStore(item);const mine=myPrizeClassIds();return Boolean(item)&&rewardClassIds(item).some(id=>mine.includes(id))}
 function classStoreOpen(classId=state.classId){if(isTeacherStore(classId))return state.root?.settings?.classStoreEnabled?.[classId]===true;const v=state.root?.settings?.rewardStoreEnabled;return v===true||String(v)==="true"}
 // In teacher mode, store edits go to the backend, which checks every change.
 const teacherDb={ref(path){
@@ -166,7 +171,7 @@ async function sweepAutomaticPosukPoints(){
   catch(err){console.warn("Automatic Posuk point approval failed",err)}
   finally{automaticPointSweepRunning=false}
 }
-function waitingStoreCount(){return getRedemptions().filter(x=>x.item.status==="pending"||x.item.status==="ready").length+pendingRefundRequests().length}
+function waitingStoreCount(){return getRedemptions().filter(x=>x.item.status==="pending").length+pendingRefundRequests().length}
 function pendingCount(){return waitingStoreCount()+pendingActivityPointRequests().length}
 // REFUND REQUESTS - 2026-10-08
 // Students ask for points back on any purchase or class contribution; nothing
@@ -286,6 +291,7 @@ function renderClassSelect(){
   const el=$("#classSelect"), rows=activeClasses().slice();
   const cur=state.root?.classes?.[state.classId];if(cur&&!rows.some(c=>c.id===cur.id))rows.push(cur);
   el.innerHTML=rows.map(c=>`<option value="${esc(c.id)}" ${c.id===state.classId?"selected":""}>${esc(c.name)}</option>`).join("");
+  try{window.B3ClassGate?.setNames(Object.fromEntries(rows.map(c=>[c.id,c.name])))}catch{}
   el.onchange=()=>{state.classId=el.value;state.selectedId="";state.studentOpen="";prepareDraft();render()};
 }
 const OWNER_ROOT_PATHS=["classes","students","categories","rewards","classRewardCatalog","settings","dailyRatings","dailyAwards","dailyAttendance","commentsByStudent","redemptionsByStudent","enrollments","pointAdjustments","audit","pointRequests","classRewardContributionsByStudent","refundRequests","classRewardRounds","dailyAwardLog"];
@@ -863,7 +869,7 @@ function classRewardSnapshot(item,classId=state.classId){
 }
 function waitingBuyRow(x){
   const s=state.root.students?.[x.sid]||{},r=state.root.rewards?.[x.item.rewardId],status=x.item.status||"pending",when=timeMs(x.item.requestedAt);
-  return `<div class="request waiting-row"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★ · ${status==="ready"?"approved, not handed over yet":"just bought"}${when?` · ${esc(new Date(when).toLocaleString())}`:""}</small></span><button type="button" class="primary small" data-give="${esc(x.sid)}|${esc(x.key)}">Give ✓</button><button type="button" class="points-undo refund" data-undo="${esc(JSON.stringify({kind:"purchase",studentId:x.sid,key:x.key}))}">↩ Refund</button></div>`;
+  return `<div class="request waiting-row"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★ · ${status==="ready"?"approved, not handed over yet":"Pending — points are held until you approve or decline"}${when?` · ${esc(new Date(when).toLocaleString())}`:""}</small></span>${status==="pending"?`<button type="button" class="primary small" data-approve-prize="${esc(x.sid)}|${esc(x.key)}">Approve ✓</button><button type="button" class="deny small" data-decline-prize="${esc(x.sid)}|${esc(x.key)}">Decline ✕</button>`:`<button type="button" class="primary small" data-give="${esc(x.sid)}|${esc(x.key)}">Give ✓</button><button type="button" class="points-undo refund" data-undo="${esc(JSON.stringify({kind:"purchase",studentId:x.sid,key:x.key}))}">↩ Refund</button>`}</div>`;
 }
 function waitingStoreHTML(){
   const rows=[];
@@ -871,17 +877,22 @@ function waitingStoreHTML(){
   for(const x of pendingRefundRequests())rows.push({when:timeMs(x.item.requestedAt),html:refundRequestRow(x)});
   rows.sort((a,b)=>a.when-b.when);
   const handled=getRedemptions().filter(x=>!(x.item.status==="pending"||x.item.status==="ready")).slice(0,12);
-  return `<section class="teacher-reward-section waiting-store"><div class="teacher-reward-heading"><span>📬</span><div><h2>Waiting for you</h2><p>Prizes boys bought that you still need to hand over, and refund requests. “Give” marks the prize as given; “Refund” returns the points.</p></div><b class="queue-count">${rows.length}</b></div><div class="approvals-inline">${rows.map(r=>r.html).join("")||`<div class="empty"><h3>All caught up</h3><p>Nothing is waiting for you.</p></div>`}</div>${handled.length?`<details class="reports-box"><summary>Recently handled (${handled.length})</summary><div class="approvals-inline">${handled.map(x=>{const s=state.root.students?.[x.sid]||{},r=state.root.rewards?.[x.item.rewardId];return `<div class="request"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★</small></span>${prizePill(prizeState(x.item.status))}</div>`}).join("")}</div></details>`:""}</section>`;
+  return `<section class="teacher-reward-section waiting-store"><div class="teacher-reward-heading"><span>📬</span><div><h2>Waiting for you</h2><p>New purchases are Pending: the boy's points are held, not spent. “Approve” spends them; “Decline” returns them (add a short reason he will see). Then “Give” marks the prize as handed over.</p></div><b class="queue-count">${rows.length}</b></div><div class="approvals-inline">${rows.map(r=>r.html).join("")||`<div class="empty"><h3>All caught up</h3><p>Nothing is waiting for you.</p></div>`}</div>${handled.length?`<details class="reports-box"><summary>Recently handled (${handled.length})</summary><div class="approvals-inline">${handled.map(x=>{const s=state.root.students?.[x.sid]||{},r=state.root.rewards?.[x.item.rewardId];return `<div class="request"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★</small></span>${prizePill(prizeState(x.item.status))}</div>`}).join("")}</div></details>`:""}</section>`;
+}
+function prizeClassesLine(r){
+  if(!isTeacherStore(state.classId))return "";
+  const names=rewardClassIds(r).map(id=>state.root?.classes?.[id]?.name||id);
+  return `<p class="prize-classes" style="font-size:12px;color:#788398">Open to: ${esc(names.join(", ")||"no class")}${rewardClassIds(r).includes(state.classId)?"":` <b style="color:#c2410c">(not this class)</b>`}</p>`;
 }
 function prizeStorePage(){
-  const rewards=vals(state.root.rewards||{}).filter(r=>itemInStore(r)&&r.active!==false&&String(r.rewardType||"personal")!=="class"&&String(r.rewardType||"personal")!=="class-migrated").sort((a,b)=>(a.cost||0)-(b.cost||0)), req=getRedemptions(), classRewards=vals(state.root.classRewardCatalog||{}).filter(x=>itemInStore(x)&&x.active!==false).sort((a,b)=>(a.costPerStudent||0)-(b.costPerStudent||0)||(a.name||"").localeCompare(b.name||""));
+  const rewards=vals(state.root.rewards||{}).filter(r=>inMyPrizeList(r)&&r.active!==false&&String(r.rewardType||"personal")!=="class"&&String(r.rewardType||"personal")!=="class-migrated").sort((a,b)=>(a.cost||0)-(b.cost||0)), req=getRedemptions(), classRewards=vals(state.root.classRewardCatalog||{}).filter(x=>itemInStore(x)&&x.active!==false).sort((a,b)=>(a.costPerStudent||0)-(b.costPerStudent||0)||(a.name||"").localeCompare(b.name||""));
   const storeOpen=classStoreOpen();
   return `<section class="workspace"><div class="workhead"><div><p class="eyebrow">PRIZE STORE${isTeacherStore(state.classId)?" · "+esc((cls()?.name||"").toUpperCase())+" STORE":""}</p><h1>Prize Store</h1><p>The prizes, and everything waiting for you. Personal prizes are bought by one boy; class prizes are shared goals funded by contributions.</p></div><a class="primary linkbutton" href="student.html">Open student portal</a></div>
   <div class="storecontrol ${storeOpen?"open":"closed"}"><div><strong>Prize Store purchasing is ${storeOpen?"OPEN":"CLOSED"}</strong><small>${storeOpen?"Students can buy personal rewards and contribute to class goals.":"Students can browse, but cannot spend points."} Open or close it under Settings → Prize Store.</small></div><button type="button" class="primary" data-settings-go="store">Change in Settings</button></div>
   ${waitingStoreHTML()}
 
   <div class="reward-type-stack">
-    <section class="teacher-reward-section personal-rewards"><div class="teacher-reward-heading"><span>👤</span><div><h2>Personal Rewards</h2><p>One boy spends his points and receives this reward himself. Each reward can also have its own time cooldown.</p></div><button class="primary" id="addReward">+ Add personal reward</button></div><div class="rewardgrid">${rewards.length?rewards.map(r=>{const available=r.available!==false,cd=personalCooldownInfo(r);return `<article class="${available?"reward-open":"reward-closed"}"><div class="reward-availability ${available?"open":"closed"}">${available?"OPEN":"CLOSED"}</div><div class="rewardicon" style="background:${esc(r.color||"#ede9fe")}">${esc(r.icon||"🎁")}</div><h3>${esc(r.name)}</h3><p>${Number(r.cost)||0} ★ · ${Number(r.quantity)<0?"unlimited":`${r.quantity} left`}</p><p><strong>${esc(cd.label)}</strong></p><div class="rewardactions"><button class="reward-toggle ${available?"close":"open"}" data-toggle-reward="${esc(r.id)}">${available?"Close":"Open"}</button><button data-editreward="${esc(r.id)}">Edit</button><button class="rewarddelete" data-deletereward="${esc(r.id)}">Delete</button></div></article>`}).join(""):`<div class="empty"><h3>No personal rewards</h3></div>`}</div></section>
+    <section class="teacher-reward-section personal-rewards"><div class="teacher-reward-heading"><span>👤</span><div><h2>Personal Rewards</h2><p>One boy spends his points and receives this reward himself. Each reward can also have its own time cooldown.</p></div><button class="primary" id="addReward">+ Add personal reward</button></div><div class="rewardgrid">${rewards.length?rewards.map(r=>{const available=r.available!==false,cd=personalCooldownInfo(r);return `<article class="${available?"reward-open":"reward-closed"}"><div class="reward-availability ${available?"open":"closed"}">${available?"OPEN":"CLOSED"}</div><div class="rewardicon" style="background:${esc(r.color||"#ede9fe")}">${esc(r.icon||"🎁")}</div><h3>${esc(r.name)}</h3><p>${Number(r.cost)||0} ★ · ${Number(r.quantity)<0?"unlimited":`${r.quantity} left`}</p><p><strong>${esc(cd.label)}</strong></p>${prizeClassesLine(r)}<div class="rewardactions"><button class="reward-toggle ${available?"close":"open"}" data-toggle-reward="${esc(r.id)}">${available?"Close":"Open"}</button><button data-editreward="${esc(r.id)}">Edit</button><button class="rewarddelete" data-deletereward="${esc(r.id)}">Delete</button></div></article>`}).join(""):`<div class="empty"><h3>No personal rewards</h3></div>`}</div></section>
     <section class="teacher-reward-section class-rewards"><div class="teacher-reward-heading"><span>👥</span><div><h2>Class Rewards — ${esc(cls()?.name||"Class")}</h2><p>Prices are set per student, so ET and WT goals scale automatically. You can set a cooldown (for example 14 days) after the class earns each prize.</p></div><button class="primary" id="addClassReward">+ Add class reward</button></div><div class="teacher-class-goal-grid">${classRewards.length?classRewards.map(x=>{const g=classRewardSnapshot(x),available=x.available!==false,cdLabel=g.cooling?`Available again in ${cooldownText(g.cooldownUntil)}`:(g.cooldownDays?`Cooldown: ${g.cooldownDays} day${g.cooldownDays===1?"":"s"}`:"No cooldown");return `<article class="teacher-class-goal ${g.status==="completed"||g.status==="cooldown"?"complete":""} ${available?"reward-open":"reward-closed"}"><div class="reward-availability ${available?"open":"closed"}">${available?"OPEN":"CLOSED"}</div><div class="teacher-class-goal-top"><span>${esc(x.icon||"⭐")}</span><div><h3>${esc(x.name)}</h3><p>${g.perStudent} ★ per student · ${g.count} students · goal ${g.goal} ★</p><p><strong>${esc(cdLabel)}</strong></p></div><strong>${g.total} / ${g.goal} ★</strong></div><div class="teacher-class-progress"><i style="width:${g.pct}%"></i></div>${gimkitTeacherModesHTML(g)}<div class="teacher-class-meta"><span>${g.contributors} contributor${g.contributors===1?"":"s"}</span><span>${g.status==="cooldown"?`⏳ ${esc(cdLabel)}`:g.status==="completed"?"✓ Goal reached":`${Math.max(0,g.goal-g.total)} ★ still needed`}</span></div><div class="rewardactions"><button class="reward-toggle ${available?"close":"open"}" data-toggle-class-reward="${esc(x.id)}">${available?"Close":"Open"}</button><button data-editclassreward="${esc(x.id)}">Edit</button>${g.live?`<button data-resetclassreward="${esc(x.id)}">${isGimkitClassReward(x)?(g.cooling?"End cooldown":"Reset all mode bars"):(g.cooling?"End cooldown / start new goal":"Reset goal")}</button>`:""}<button class="rewarddelete" data-deleteclassreward="${esc(x.id)}">Delete</button></div></article>`}).join(""):`<div class="empty"><h3>No class rewards</h3></div>`}</div></section>
   </div></section>`;
 }
@@ -958,6 +969,12 @@ function rewardEditorBackdrop(title,subtitle,bodyHtml){
   document.addEventListener("keydown",onKey);
   return overlay;
 }
+// Which of this teacher's classes can see and buy the prize (new prizes start with the class he is in now).
+function prizeClassChecks(old){
+  if(!isTeacherStore(state.classId))return "";
+  const picked=old?rewardClassIds(old):[state.classId];
+  return `<fieldset class="wide prize-class-checks" style="border:1px solid #e8eaf0;border-radius:10px;padding:10px 12px"><legend style="font-size:12px;color:#788398">Classes that can see and buy this prize</legend>${activeClasses().filter(c=>isTeacherStore(c.id)).map(c=>`<label class="reward-editor-check"><input type="checkbox" data-prize-class="${esc(c.id)}" ${picked.includes(c.id)?"checked":""}> ${esc(c.name)}</label>`).join("")}</fieldset>`;
+}
 function editReward(id=""){
   const old=id?state.root.rewards?.[id]:null;
   const quantity=Number(old?.quantity??-1), unlimited=quantity<0, color=/^#[0-9a-f]{6}$/i.test(String(old?.color||""))?old.color:"#ede9fe";
@@ -971,6 +988,7 @@ function editReward(id=""){
       <label>Quantity<input id="rewardEditQuantity" type="number" min="0" step="1" value="${unlimited?1:Math.max(0,quantity)}" ${unlimited?"disabled":""}><small>How many are available.</small></label>
       <label class="reward-editor-check"><input id="rewardEditUnlimited" type="checkbox" ${unlimited?"checked":""}> Unlimited quantity</label>
       <label class="reward-editor-check"><input id="rewardEditAvailable" type="checkbox" ${old?.available!==false?"checked":""}> Reward is open for students</label>
+      ${prizeClassChecks(old)}
       <div class="reward-editor-actions wide"><button type="button" class="reward-editor-cancel">Cancel</button><button class="primary" type="submit">${id?"Save changes":"Add reward"}</button></div>
       <p class="reward-editor-error wide" aria-live="polite"></p>
     </form>`);
@@ -987,6 +1005,8 @@ function editReward(id=""){
     const selectedColor=overlay.querySelector("#rewardEditColor").value||"#ede9fe";
     const quantityValue=unlimitedBox.checked?-1:Number(quantityInput.value);
     const available=overlay.querySelector("#rewardEditAvailable").checked;
+    const classBoxes=[...overlay.querySelectorAll("[data-prize-class]")],pickedClasses=classBoxes.filter(b=>b.checked).map(b=>b.dataset.prizeClass);
+    if(classBoxes.length&&!pickedClasses.length){error.textContent="Choose at least one class for this prize.";return}
     if(!name){error.textContent="Enter a reward name.";return}
     if(!Number.isFinite(cost)||cost<0){error.textContent="Point cost must be 0 or more.";return}
     if(!Number.isFinite(cooldownDays)||cooldownDays<0){error.textContent="Cooldown must be 0 or more.";return}
@@ -995,7 +1015,8 @@ function editReward(id=""){
     try{
       const rid=id||`reward-${crypto.randomUUID?crypto.randomUUID():Date.now()}`,lastRedeemedAt=timeMs(old?.lastRedeemedAt);
       const cooldownUntil=cooldownDays>0&&lastRedeemedAt?lastRedeemedAt+cooldownDays*DAY_MS:null;
-      await sdb().ref(`${ROOT}/rewards/${rid}`).set({...(isTeacherStore(state.classId)?{ownerClassId:old?.ownerClassId||state.classId}:{}),id:rid,name,cost:Math.round(cost),icon,color:selectedColor,active:true,available,quantity:unlimitedBox.checked?-1:Math.round(quantityValue),rewardType:"personal",cooldownDays,lastRedeemedAt:lastRedeemedAt||null,cooldownUntil});
+      const multi=isTeacherStore(state.classId)&&pickedClasses.length?{ownerClassId:pickedClasses.includes(old?.ownerClassId)?old.ownerClassId:pickedClasses[0],ownerClassIds:Object.fromEntries(pickedClasses.map(c=>[c,true])),createdBy:old?.createdBy||state.user?.email||null}:null;
+      await sdb().ref(`${ROOT}/rewards/${rid}`).set({...(multi||(isTeacherStore(state.classId)?{ownerClassId:old?.ownerClassId||state.classId}:{})),id:rid,name,cost:Math.round(cost),icon,color:selectedColor,active:true,available,quantity:unlimitedBox.checked?-1:Math.round(quantityValue),rewardType:"personal",cooldownDays,lastRedeemedAt:lastRedeemedAt||null,cooldownUntil});
       closeRewardEditor();toast(id?"Personal reward updated":"Personal reward added");
     }catch(err){console.error(err);save.disabled=false;error.textContent="Could not save this reward. Please try again."}
   };
@@ -1070,8 +1091,8 @@ async function returnStock(item){
   const reserved=item.quantityReserved===true||(item.quantityReserved===undefined&&q!=null&&Number.isFinite(Number(q))&&Number(q)>=0);
   if(reserved)await sdb().ref(`${ROOT}/rewards/${item.rewardId}/quantity`).transaction(cur=>{const n=Number(cur);return Number.isFinite(n)&&n>=0?n+1:undefined}).catch(()=>{});
 }
-async function review(sid,key,decision,{quiet=false}={}){
-  if(state.teacherMode){try{const r=await teacherApi("review",{studentId:sid,key,decision});if(!quiet)toast(`Request ${r.status}`);return true}catch(err){toast(err.message,"error");return false}}
+async function review(sid,key,decision,{quiet=false,reason=""}={}){
+  if(state.teacherMode){try{const r=await teacherApi("review",{studentId:sid,key,decision,reason});if(!quiet)toast(`Request ${r.status}`);return true}catch(err){toast(err.message,"error");return false}}
   const item=state.root.redemptionsByStudent?.[sid]?.[key];if(!item)return;
   const updates={}, stamp=now(),status=decision==="approve"?"ready":decision==="collect"?"collected":"declined";
   const expected=decision==="collect"?"ready":"pending";
@@ -1079,6 +1100,7 @@ async function review(sid,key,decision,{quiet=false}={}){
   if(!claim.committed){toast("The student already canceled or this request was already handled.","error");return false}
   updates[`${ROOT}/redemptionsByStudent/${sid}/${key}/reviewedBy`]=state.user.email;
   updates[`${ROOT}/redemptionsByStudent/${sid}/${key}/reviewedAt`]=stamp;
+  if(decision==="decline")updates[`${ROOT}/redemptionsByStudent/${sid}/${key}/declineReason`]=String(reason||"").trim().slice(0,120)||null;
   if(decision==="decline"){
     await changeBalance(sid,Number(item.cost||0));
     await returnStock(item);
@@ -1095,9 +1117,12 @@ function exportCSV(){const q=v=>`"${String(v).replaceAll('"','""')}"`;const csv=
 async function addStudent(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newStudentName").value.trim();if(!name)return;const id=`student-${crypto.randomUUID?crypto.randomUUID():Date.now()}`,ini=initials(name),colors=["#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#9333ea","#4f46e5"],color=colors[Math.floor(Math.random()*colors.length)];await db.ref().update({[`${ROOT}/students/${id}`]:{id,classId:state.classId,name,initials:ini,color,rewardBalance:0,active:true},[`${ROOT}/enrollments/${state.classId}/${id}`]:true});toast("Student added")}
 async function addClass(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newClassName").value.trim();if(!name)return;const id=`class-${crypto.randomUUID?crypto.randomUUID():Date.now()}`;await db.ref(`${ROOT}/classes/${id}`).set({id,name,schoolYear:state.root.settings?.schoolYear||"2026–27",active:true});toast("Class added")}
 function schoolSection(){const enabled=String(state.root.settings?.studentWebsiteEnabled)!=="false";return `<div class="settings"><article><h2>School</h2><label>Display name <input id="displayName" value="${esc(state.root.settings?.displayName||"BrightPath")}"></label><label>Active school year <input id="schoolYear" value="${esc(state.root.settings?.schoolYear||"2026–27")}"></label></article><article><h2>Student website access</h2><label>Current status <b>${enabled?"Enabled":"Blocked"}</b></label><button class="primary" id="settingsAccess">${enabled?"Block student website":"Enable student website"}</button></article><article><h2>Daily rating scale</h2><label>Excellent <b>110%</b></label><label>Good (default) <b>100%</b></label><label>Fair <b>80%</b></label><label>Needs Improvement <b>50%</b></label></article><button class="primary" id="saveSettings">Save settings</button></div>`}
+async function loadEmailPref(){if(state.emailPref!==undefined)return;state.emailPref=null;try{const r=await teacherApi("getPrefs");state.emailPref=r.emailOnPurchase!==false}catch{state.emailPref=undefined;return}if(state.tab==="Settings"&&state.settingsSection==="store")render()}
+function emailArticle(){const v=state.emailPref;return `<article><h2>New purchase notifications</h2><label class="reward-editor-check"><input id="emailPrefToggle" type="checkbox" ${v?"checked":""} ${v==null?"disabled":""}> Email me when a boy buys one of my prizes</label><p style="font-size:13px;color:#788398;margin:0">You always get the red count and the pop-up. Email is not connected on the site yet, so this switch is saved and takes effect once it is.</p></article>`}
 function storeSection(){
+  loadEmailPref();
   const open=classStoreOpen();
-  return `<div class="settings"><article><h2>Prize Store open / closed — ${esc(cls()?.name||"class")}</h2><label>Right now <b>${open?"OPEN":"CLOSED"}</b></label><p style="font-size:13px;color:#788398;margin:0">${open?"Students can buy personal rewards and contribute to class goals.":"Students can browse rewards and progress, but cannot spend points."}</p><button class="primary" id="storeToggle">${open?"Close Prize Store":"Open Prize Store"}</button></article></div>`;
+  return `<div class="settings"><article><h2>Prize Store open / closed — ${esc(cls()?.name||"class")}</h2><label>Right now <b>${open?"OPEN":"CLOSED"}</b></label><p style="font-size:13px;color:#788398;margin:0">${open?"Students can buy personal rewards and contribute to class goals.":"Students can browse rewards and progress, but cannot spend points."}</p><button class="primary" id="storeToggle">${open?"Close Prize Store":"Open Prize Store"}</button></article>${emailArticle()}</div>`;
 }
 function classesSection(){
   const classes=allActiveClasses();
@@ -1122,6 +1147,8 @@ function bindPage(){
   document.querySelectorAll("[data-open-student]").forEach(b=>b.onclick=()=>openStudent(b.dataset.openStudent));
   document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>document.getElementById("activityQueue")?.scrollIntoView({behavior:"smooth"}));
   document.querySelectorAll("[data-give]").forEach(b=>b.onclick=()=>{const [s,k]=b.dataset.give.split("|");givePrize(s,k)});
+  document.querySelectorAll("[data-approve-prize]").forEach(b=>b.onclick=async()=>{const [s,k]=b.dataset.approvePrize.split("|");b.disabled=true;if(await review(s,k,"approve",{quiet:true}))toast("Approved — points spent");await loadRoot();render();window.B3PrizeAlerts?.refresh()});
+  document.querySelectorAll("[data-decline-prize]").forEach(b=>b.onclick=async()=>{const [s,k]=b.dataset.declinePrize.split("|");const reason=prompt("Decline this prize and return the points.\nOptional short reason (the boy will see it):","");if(reason===null)return;b.disabled=true;if(await review(s,k,"decline",{quiet:true,reason}))toast("Declined — points returned");await loadRoot();render();window.B3PrizeAlerts?.refresh()});
   document.querySelectorAll("[data-refund-contribution]").forEach(b=>b.onclick=()=>{const [s,k]=b.dataset.refundContribution.split("|");refundContributionNow(s,k)});
   document.querySelectorAll("[data-refund-approve]").forEach(b=>b.onclick=()=>{const [s,k]=b.dataset.refundApprove.split("|");decideRefund(s,k,"approve").then(()=>loadRoot().then(render))});
   document.querySelectorAll("[data-refund-decline]").forEach(b=>b.onclick=()=>{const [s,k]=b.dataset.refundDecline.split("|");decideRefund(s,k,"decline").then(()=>loadRoot().then(render))});
@@ -1151,6 +1178,7 @@ function bindPage(){
     document.querySelectorAll("[data-settings-section]").forEach(b=>b.onclick=()=>{state.settingsSection=b.dataset.settingsSection;render()});
     if($("#settingsAccess"))$("#settingsAccess").onclick=toggleAccess;if($("#saveSettings"))$("#saveSettings").onclick=saveSettings;
     if($("#storeToggle"))$("#storeToggle").onclick=toggleRewardStore;
+    if($("#emailPrefToggle"))$("#emailPrefToggle").onchange=async e=>{const want=e.target.checked;try{const r=await teacherApi("setPrefs",{emailOnPurchase:want});state.emailPref=r.emailOnPurchase!==false;toast(state.emailPref?"Purchase emails on":"Purchase emails off")}catch(err){e.target.checked=!want;toast(err.message,"error")}}
     if($("#addCategory"))$("#addCategory").onclick=addCategory;document.querySelectorAll("[data-catdelete]").forEach(b=>b.onclick=()=>removeCategory(b.dataset.catdelete));
     if($("#commentPicker"))$("#commentPicker").onchange=e=>{state.selectedId=e.target.value;render()};if($("#commentForm"))$("#commentForm").onsubmit=addComment;
     document.querySelectorAll("[data-openclass]").forEach(b=>b.onclick=()=>{state.classId=b.dataset.openclass;renderClassSelect();prepareDraft();render()});

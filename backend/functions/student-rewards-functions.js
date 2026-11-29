@@ -18,6 +18,7 @@ const studentTools=require('./student-tool-policy.js');
 const rewardsStore=require('./rewards-store.cjs');
 const {cancelRedemption}=require("./rewards-cancel-core.cjs");
 const purchase=require("./rewards-purchase-core.cjs");
+const notify=require("./rewards-notify.cjs");
 if (!admin.apps.length) admin.initializeApp();
 const rtdb = admin.database();
 const SR_ROOT = "studentRewards";
@@ -272,6 +273,13 @@ exports.studentRewardsRedeem = onRequest(
         throw err;
       }
       await purchase.confirm(purchaseStore, studentId, purchaseId).catch(err=>console.warn("purchase confirm; repair will clear", err));
+      // Tell the prize's teacher (badge, pop-up, optional email). Never blocks or fails the purchase.
+      try{
+        const nstore={get:async p=>(await rtdb.ref(p).get()).val(),update:u=>rtdb.ref().update(u)};
+        await notify.indexPurchase(nstore,{purchaseId,studentId,rewardId,createdBy:reward.createdBy,at:Date.now()});
+        const stu=await nstore.get(`${SR_ROOT}/students/${studentId}`);
+        await notify.queueEmail(nstore,{reward,student:stu,purchaseId,cost,now:new Date().toISOString()});
+      }catch(err){console.warn("purchase notify",err)}
       return res.status(200).json({ok:true,balance:charged.balance,requestId:purchaseId});
     } catch (err) {
       console.error("studentRewardsRedeem", err);

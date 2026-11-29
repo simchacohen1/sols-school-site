@@ -27,6 +27,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="question-types.js"></script>
 <style>
 :root{--ink:#18324a;--blue:#2d6ea3;--line:#bdd5e8;--good:#2e8b57;--warn:#9a6b00;--bad:#b43e45;--muted:#667b8c}
 *{box-sizing:border-box}body{margin:0;font-family:Calibri,Arial,sans-serif;background:#f4f8fb;color:var(--ink)}
@@ -224,7 +225,8 @@ function renderHistory(){
 function questions(l){return arr(l&&l.quizSnapshot&&l.quizSnapshot.questions);}
 function rawScore(lid,sid){
   const l=launches[lid];if(!l)return null;const qs=questions(l),sr=(responses[lid]||{})[sid]||{};
-  let correct=0,answered=0;qs.forEach((q,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;if(r.correct)correct++;}});
+  let correct=0,answered=0;qs.forEach((q,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;correct+=(r.points!=null&&isFinite(Number(r.points)))?Number(r.points):(r.correct?1:0);}});
+  correct=Math.round(correct*100)/100;
   const done=!!(completions[lid]&&completions[lid][sid])||(qs.length>0&&answered===qs.length);
   return{correct,answered,total:qs.length,pct:qs.length?Math.round(correct/qs.length*100):null,done};
 }
@@ -374,8 +376,9 @@ function buildStudentReportPDF(meta,questions,studentResponses){
   drawPageHeader();
   (questions||[]).forEach((q,i)=>{
     const resp=studentResponses[i]||studentResponses[String(i)]||null;
-    const chosenText=resp?choiceLabel(q.choices,Number(resp.choiceIndex)):'— no answer —';
-    const correctText=choiceLabel(q.choices,Number(q.correctIndex));
+    const T=window.WQTypes,special=!!(T&&T.typeOf(q)!=='mc'),view=special?T.publicQuestion(q,{reveal:true,seed:meta&&meta.launchId||''}):null;
+    const chosenText=resp?(special?(T.answerText(view,T.answerOf(resp))||'— no answer —'):choiceLabel(q.choices,Number(resp.choiceIndex))):'— no answer —';
+    const correctText=special?T.keyText(view):choiceLabel(q.choices,Number(q.correctIndex));
     const isCorrect=!!(resp&&resp.correct);
 
     doc.setFontSize(9);
@@ -461,6 +464,7 @@ async function prepareNigri(){
     try{
       const l=launches[s.lid],qs=questions(l),sr=(responses[s.lid]||{})[s.id]||{};
       const pdfBase64=buildStudentReportPDF({
+        launchId:s.lid,
         quizTitle:packet.name,
         className:packet.grade,
         dateStr:packet.date,

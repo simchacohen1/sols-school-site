@@ -22,45 +22,8 @@
     button.addEventListener('click', () => { more.open = false; });
   }
 
-  const library = $('stepLibrary');
-  const newCard = library.querySelector('.card');
-  const newOptions = document.createElement('details');
-  newOptions.className = 'new-quiz-options';
-  newOptions.innerHTML = '<summary>+ New quiz</summary>';
-  newOptions.append(newCard.querySelector('.start-tiles'));
-  newCard.replaceWith(newOptions);
-  const savedCard = library.querySelector('.quiz-grid');
-  library.insertBefore(savedCard, newOptions);
-  savedCard.querySelector('.small').textContent = 'Choose a quiz, then edit it or give it to your class.';
-  $('quizSearch').setAttribute('aria-label', 'Search saved quizzes');
-
-  function addQuizActions() {
-    document.querySelectorAll('#quizList .quiz-item').forEach(item => {
-      if (item.querySelector('.quiz-item-actions')) return;
-      const load = item.onclick;
-      item.onclick = null;
-      const actions = document.createElement('div');
-      actions.className = 'quiz-item-actions';
-      for (const [label, style, assign] of [['Give to class', 'primary', true], ['Edit', 'secondary', false]]) {
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = style; button.textContent = label;
-        button.setAttribute('aria-label', label + ': ' + item.querySelector('.quiz-item-title').textContent);
-        button.onclick = () => { load.call(item); if (assign) { makeupSourceLaunchId = ''; selectDelivery('live'); showSetupStep('assign'); } };
-        actions.append(button);
-      }
-      item.append(actions);
-    });
-  }
-  const renderLibrary = window.renderQuizList;
-  window.renderQuizList = function(...args) { const result = renderLibrary.apply(this, args); addQuizActions(); return result; };
-  addQuizActions();
-  const originalStep = window.showSetupStep;
-  window.showSetupStep = function(step) {
-    const result = originalStep(step);
-    $('setupStepper').hidden = step === 'library';
-    if (step !== 'library') newOptions.open = false;
-    return result;
-  };
+  // The home page (Create a quiz + My quizzes) is built in teacher-builder.js.
+  $('tabSetup').innerHTML = '<span class="tab-ico">⌂</span>Home';
 
   // Hide specialist launch options until requested, while retaining all inputs.
   const makeupCard = $('deliveryCardMakeup');

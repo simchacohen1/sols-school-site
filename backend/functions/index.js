@@ -2400,6 +2400,12 @@ async function weeklyQuizBuildTrustedComprehension(refs) {
  *   choiceCount  — 3 (default) or 4
  *   count        — requested total number of questions
  *   mixedCounts  — optional { shorashim, translation, comprehension }
+ *   questionTypes — optional array of mc | checkbox | truefalse | highlight | gap |
+ *                   sorter | categorizer (default ["mc"]). With anything beyond mc, each
+ *                   item also carries "type" plus that type's stored-question fields.
+ *
+ * NOTE: the questionTypes support is repo code only — deploying it to production
+ * needs the owner's explicit approval.
  *
  * RESPONSE:
  *   { warning: "", items: [{ skillType, focus, question, choices,
@@ -2436,6 +2442,12 @@ exports.generateWeeklyQuiz = onRequest(
       const choiceCount = Math.max(3, Math.min(4, Number(body.choiceCount) || 3));
       const count = Math.max(1, Math.min(40, Number(body.count) || 10));
       const mixedCounts = body.mixedCounts || {};
+      const WQT_TYPES = ["mc", "checkbox", "truefalse", "highlight", "gap", "sorter", "categorizer"];
+      const requestedTypes = Array.isArray(body.questionTypes)
+        ? [...new Set(body.questionTypes.map((t) => String(t || "").toLowerCase()).filter((t) => WQT_TYPES.includes(t)))]
+        : [];
+      const questionTypes = requestedTypes.length ? requestedTypes : ["mc"];
+      const richTypes = questionTypes.some((t) => t !== "mc");
 
       if (!sourceText) {
         res.status(400).json({ error: "Paste the pesukim/source text first." });
@@ -2524,6 +2536,30 @@ Create a deliberate combination of all three quiz skills, using these requested 
 For shorashim, test actual roots represented in the pesukim. For translation, choose only primary words/phrases and translate the Hebrew literally and accurately. For comprehension, use ONLY the common basic understanding supported by BOTH Metsudah and Kehot in the TRUSTED COMPREHENSION REFERENCES below; ignore Kehot-only additions and do not use simplified Meaning lines as comprehension authority. If one category cannot support the requested number of good questions, return fewer in that category rather than inventing or lowering quality.`,
       };
 
+      // Spread the requested count roughly evenly over the requested question types.
+      const perType = {};
+      questionTypes.forEach((t, i) => { perType[t] = Math.floor(count / questionTypes.length) + (i < count % questionTypes.length ? 1 : 0); });
+      const typeShapes = {
+        mc: `"type": "mc", "question": "...", "choices": [${choiceCount} strings], "correctIndex": 0`,
+        checkbox: `"type": "checkbox", "question": "... (pick all that apply)", "choices": [3 to 5 strings], "correctIndexes": [0, 2]  // two or more correct, never all`,
+        truefalse: `"type": "truefalse", "question": "a single clear statement taken from the source", "correctIndex": 0  // 0 = True, 1 = False; make about half false`,
+        highlight: `"type": "highlight", "question": "Tap the word that ...", "text": "an exact pasuk or line copied from the source", "correctWords": ["exact word(s) copied from text"]`,
+        gap: `"type": "gap", "question": "Fill in the missing word.", "markup": "a sentence from the source with each missing word written like [[answer|accepted alternative]]", "gapMode": "typed or dropdown", "options": ["wrong words for the drop-down"]`,
+        sorter: `"type": "sorter", "question": "Put these in the order they happened.", "items": [3 to 5 short strings from the source, written in the CORRECT order]`,
+        categorizer: `"type": "categorizer", "question": "Drag each item into the right group.", "categories": [2 or 3 group names], "items": [{"t": "item text", "categoryIndex": 0}]`,
+      };
+      const richTypesPrompt = `Create these question types, in about these numbers: ${questionTypes.map((t) => t + " x " + perType[t]).join(", ")}.
+Return ONLY one valid JSON object in exactly this shape; every item has a "type" and the fields for that type, plus skillType, focus and whySelected:
+{
+  "warning": "",
+  "items": [
+    { "skillType": "general|shorashim|translation|comprehension", "focus": "short label", "whySelected": "short teacher-facing reason", <type fields> }
+  ]
+}
+Type fields:
+${questionTypes.map((t) => "- " + typeShapes[t]).join("\n")}
+Every answer must be fully supported by the source. Keep wording short and simple for 8-year-olds. For highlight, correctWords and text must be copied exactly (Hebrew letters and nekudos as given).`;
+
       const systemPrompt = `You are preparing a multiple-choice classroom quiz for Rabbi Cohen's third-grade boys.
 
 The teacher will REVIEW every generated draft before saving it. Your job is to produce accurate, useful candidates — not to pad the requested count at the expense of quality.
@@ -2562,7 +2598,7 @@ ${safeQuizType === "general" ? `Use ${difficulty} difficulty for third graders. 
 TARGET NUMBER OF QUESTIONS: ${count}
 CHOICES PER QUESTION: ${choiceCount}
 
-Return ONLY one valid JSON object in exactly this shape:
+${richTypes ? richTypesPrompt : `Return ONLY one valid JSON object in exactly this shape:
 {
   "warning": "",
   "items": [
@@ -2577,7 +2613,7 @@ Return ONLY one valid JSON object in exactly this shape:
   ]
 }
 
-The choices array must contain exactly ${choiceCount} strings.`;
+The choices array must contain exactly ${choiceCount} strings.`}`;
 
       let response = null;
       let lastApiError = "";
@@ -2675,6 +2711,58 @@ The choices array must contain exactly ${choiceCount} strings.`;
       }
 
       const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+      if (richTypes) {
+        const WQT = require("./weekly-quiz-question-types.cjs");
+        const skills = ["general", "shorashim", "translation", "comprehension"];
+        const richItems = [];
+        for (const item of rawItems) {
+          const type = WQT_TYPES.includes(String(item.type || "").toLowerCase()) ? String(item.type).toLowerCase() : "mc";
+          if (!questionTypes.includes(type)) continue;
+          let skillType = String(item.skillType || "").toLowerCase();
+          if (safeQuizType === "general") skillType = "general";
+          if (!skills.includes(skillType)) skillType = safeQuizType === "mixed" || safeQuizType === "general" ? "comprehension" : safeQuizType;
+          const row = WQT.blankRow(type, skillType);
+          row.q = String(item.question || "").trim();
+          if (type === "mc") {
+            row.choices = (Array.isArray(item.choices) ? item.choices : []).map((v) => String(v || "").trim()).slice(0, choiceCount);
+            row.correctIndex = Number(item.correctIndex) || 0;
+          } else if (type === "checkbox") {
+            row.choices = (Array.isArray(item.choices) ? item.choices : []).map((v) => String(v || "").trim());
+            row.correctIndexes = (Array.isArray(item.correctIndexes) ? item.correctIndexes : []).map(Number);
+          } else if (type === "truefalse") {
+            row.correctIndex = Number(item.correctIndex) === 1 ? 1 : 0;
+          } else if (type === "highlight") {
+            row.text = String(item.text || "").trim();
+            const toks = WQT.tokenize(row.text), used = {};
+            row.correctWords = [];
+            for (const w of Array.isArray(item.correctWords) ? item.correctWords : []) {
+              const want = WQT.norm(w);
+              const at = toks.findIndex((tk, k) => !used[k] && WQT.norm(tk) === want);
+              if (at >= 0) { used[at] = true; row.correctWords.push(at); }
+            }
+          } else if (type === "gap") {
+            row.markup = String(item.markup || "").trim();
+            row.gapMode = item.gapMode === "dropdown" ? "dropdown" : "typed";
+            row.options = (Array.isArray(item.options) ? item.options : []).map((v) => String(v || "").trim());
+          } else if (type === "sorter") {
+            row.items = (Array.isArray(item.items) ? item.items : []).map((v) => String(v || "").trim());
+          } else if (type === "categorizer") {
+            row.categories = (Array.isArray(item.categories) ? item.categories : []).map((v) => String(v || "").trim());
+            row.items = (Array.isArray(item.items) ? item.items : []).map((it) => ({ t: String((it && it.t) || "").trim(), c: Number(it && it.categoryIndex) || 0 }));
+          }
+          const cleaned = WQT.cleanQuestion(row, skillType);
+          if (!cleaned.question) continue;
+          richItems.push({
+            ...cleaned.question,
+            skillType,
+            focus: String(item.focus || "").trim(),
+            whySelected: String(item.whySelected || "").trim(),
+            question: cleaned.question.q,
+          });
+        }
+        res.status(200).json({ items: richItems.slice(0, count), warning: String(parsed.warning || "").trim() });
+        return;
+      }
       const normalized = rawItems
         .map((item) => {
           const choices = Array.isArray(item.choices)

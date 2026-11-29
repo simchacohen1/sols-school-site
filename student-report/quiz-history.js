@@ -29,16 +29,19 @@ function kindOf(l){
 /* One launch, for one student. Score comes from the saved answers (they carry any
    teacher adjustments, like the Weekly Quiz Results screen); the completion record
    is only used when no answers were kept. */
+function pointsOf(r){if(r&&r.points!=null&&isFinite(Number(r.points)))return Number(r.points);return r&&r.correct===true?1:0}
 function attemptFor(id,l,responses,completion,joinedAt){
  const qs=list(l.quizSnapshot&&l.quizSnapshot.questions).filter(q=>q&&typeof q==='object');
  const sr=obj(responses),comp=completion&&typeof completion==='object'?completion:null;
  let answered=0,correct=0,lastAnswerAt=0;
  const questions=qs.map((q,i)=>{
   const r=answerAt(sr,i),choices=list(q.choices).map(String);
-  if(r){answered++;if(r.correct===true)correct++;if(num(r.submittedAt)>lastAnswerAt)lastAnswerAt=num(r.submittedAt)}
-  return {n:i+1,q:String(q.q||''),answer:r?(r.noAnswer?'(no answer — teacher graded)':(choices[Number(r.choiceIndex)]??'(unknown choice)')):'',
-   key:choices[Number(q.correctIndex)]??'',result:r?(r.correct===true?'correct':'incorrect'):'unanswered',adjusted:!!(r&&r.adjusted)};
+  if(r){answered++;correct+=pointsOf(r);if(num(r.submittedAt)>lastAnswerAt)lastAnswerAt=num(r.submittedAt)}
+  const T=globalThis.WQTypes,special=!!(T&&T.typeOf(q)!=='mc'),view=special?T.publicQuestion(q,{reveal:true,seed:id}):null;
+  return {n:i+1,q:String(q.q||''),answer:r?(r.noAnswer?'(no answer — teacher graded)':(special?(T.answerText(view,T.answerOf(r))||'(no answer)'):(choices[Number(r.choiceIndex)]??'(unknown choice)'))):'',
+   key:special?T.keyText(view):(choices[Number(q.correctIndex)]??''),result:r?(r.correct===true?'correct':'incorrect'):'unanswered',adjusted:!!(r&&r.adjusted)};
  });
+ correct=Math.round(correct*100)/100;
  let total=qs.length,source='answers';
  if(!answered&&comp&&num(comp.total)){total=num(comp.total);correct=Number(comp.correct)||0;answered=Number(comp.answered)||total;source='completion'}
  const closed=!!l.endedAt,date=num(l.startedAt)||num(l.createdAt);

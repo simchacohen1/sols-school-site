@@ -1,6 +1,7 @@
 'use strict';
 
 const {readClassForStudent}=require('./student-practice-auth.cjs');
+const WQT=require('./weekly-quiz-question-types.cjs');
 const validKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value);
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const rootFor=classId=>['et','wt'].includes(classId)?'b3Quiz':`b3Quiz/classes/${classId}`;
@@ -11,9 +12,9 @@ function safeLaunch(id,launch){
   const questionStates={};
   for(const [index,state] of Object.entries(launch.questionStates||{}))questionStates[index]={open:state?.open===true,reveal:state?.reveal===true};
   const questions=Array.isArray(snapshot.questions)?snapshot.questions.map((question,index)=>{
-    const safe={q:String(question?.q||''),choices:Array.isArray(question?.choices)?question.choices.map(String):[],skillType:String(question?.skillType||'')};
     const state=launch.questionStates?.[index]||launch.questionStates?.[String(index)]||{};
-    if(launch.showScore===true||state.reveal===true)safe.correctIndex=Number(question?.correctIndex);
+    const safe=WQT.publicQuestion(question||{},{reveal:launch.showScore===true||state.reveal===true,seed:id});
+    safe.skillType=String(question?.skillType||'');
     return safe;
   }):[];
   return {
@@ -111,7 +112,9 @@ function safeResponses(launch,responses){
     if(!response||typeof response!=='object')continue;
     const questionIndex=Number(index),state=launch.questionStates?.[questionIndex]||launch.questionStates?.[String(questionIndex)]||{};
     const row={choiceIndex:Number(response.choiceIndex),submittedAt:response.submittedAt||null};
-    if(launch.showScore===true||state.reveal===true)row.correct=response.correct===true;
+    if(response.type)row.type=String(response.type);
+    if(response.answer&&typeof response.answer==='object')row.answer=response.answer;
+    if(launch.showScore===true||state.reveal===true){row.correct=response.correct===true;if(response.points!=null)row.points=Number(response.points);}
     safe[index]=row;
   }
   return safe;
@@ -126,14 +129,15 @@ function safeCompletion(launch,completion){
 
 function completedRecord(launch,answers,now){
   const questions=Array.isArray(launch?.quizSnapshot?.questions)?launch.quizSnapshot.questions:[];
-  let correct=0,answered=0;
+  let points=0,answered=0;
   for(let i=0;i<questions.length;i++){
     const response=answers?.[i]||answers?.[String(i)];
     if(!response)continue;
     answered++;
-    if(response.correct===true)correct++;
+    points+=WQT.pointsOf(response);
   }
-  return {completedAt:now,correct,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0,answered};
+  const correct=Math.round(points*100)/100;
+  return {completedAt:now,correct,total:questions.length,pct:questions.length?Math.round(points/questions.length*100):0,answered};
 }
 
 async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now()}){
@@ -173,19 +177,22 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
   }
   if(action==='answer'){
     if(launch.started!==true||launch.endedAt)fail(409,'This quiz is not open yet.');
-    if(typeof body.questionIndex!=='number'||typeof body.choiceIndex!=='number')fail(400,'Choose a valid answer.');
-    const questionIndex=Number(body.questionIndex),choiceIndex=Number(body.choiceIndex);
+    if(typeof body.questionIndex!=='number')fail(400,'Choose a valid answer.');
+    const questionIndex=Number(body.questionIndex);
     const questions=Array.isArray(launch.quizSnapshot?.questions)?launch.quizSnapshot.questions:[];
     const question=questions[questionIndex];
-    if(!Number.isInteger(questionIndex)||questionIndex<0||!question||!Number.isInteger(choiceIndex)||choiceIndex<0||choiceIndex>=question.choices?.length)
-      fail(400,'Choose a valid answer.');
+    if(!Number.isInteger(questionIndex)||questionIndex<0||!question)fail(400,'Choose a valid answer.');
+    const qType=WQT.typeOf(question);
+    const payload=qType==='mc'||qType==='truefalse'?{choiceIndex:body.choiceIndex}:(body.answer&&typeof body.answer==='object'?body.answer:{});
+    const graded=WQT.grade(question,payload,{seed:launchId});
+    if(!graded.valid)fail(400,graded.error||'Choose a valid answer.');
     const state=launch.questionStates?.[questionIndex]||launch.questionStates?.[String(questionIndex)]||{};
     const mode=String(launch.mode||'paced');
     const canAnswer=mode==='test'||state.open===true||questionIndex<Number(launch.activeQuestion||0);
     if(!canAnswer)fail(409,'This question is not open yet.');
     const finished=await get(`${student.root}/completions/${launchId}/${student.studentId}`);
     if(finished)fail(409,'This quiz has already been completed.');
-    const answer={choiceIndex,originalCorrect:choiceIndex===Number(question.correctIndex),correct:choiceIndex===Number(question.correctIndex),adjusted:false,name:student.name,submittedAt:now};
+    const answer={type:qType,answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,originalCorrect:graded.correct,originalPoints:graded.points,correct:graded.correct,points:graded.points,adjusted:false,name:student.name,submittedAt:now};
     const result=await tx(`${student.root}/responses/${launchId}/${student.studentId}/${questionIndex}`,current=>current===null?answer:undefined);
     if(!result?.committed)fail(409,'An answer is already saved for this question.');
     return {ok:true};

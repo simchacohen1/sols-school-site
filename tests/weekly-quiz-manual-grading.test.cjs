@@ -14,6 +14,9 @@ const end=html.indexOf('// ---------- Results / history ----------');
 assert.ok(start>0&&startReview>0&&end>start,'teacher.html sections found');
 const adjustSrc=html.slice(start,end);
 const reviewSrc=html.slice(startReview,start);
+const builder=fs.readFileSync(path.join(__dirname,'..','weekly-quiz','teacher-builder.js'),'utf8');
+const helperSrc=builder.slice(builder.indexOf('function launchSeedFor'),builder.indexOf('/* =====================  Navigation'));
+const WQTypes=require('../weekly-quiz/question-types.js');
 const launchQuestionsSrc=html.match(/function launchQuestions\(l\)\{[^\n]*\}/)[0];
 
 function makeDb(initial){
@@ -44,11 +47,11 @@ function setup(data,QROOT){
     allLaunches:{L1:{classId:'et',quizSnapshot:{questions:[{q:'Q1',choices:['A','B'],correctIndex:1},{q:'Q2',choices:['A','B'],correctIndex:0},{q:'Q3',choices:['A','B'],correctIndex:0}]}}},
     allResponses:{},completions:{},liveResponses:{},activeLaunchId:'L1',liveLaunch:null,resultsLaunchId:'L1',modalContext:null,
     asArray:v=>Array.isArray(v)?v:(v&&typeof v==='object'?Object.values(v):[]),esc:s=>String(s),
-    refreshQuizLaunch,renderLaunchHistory(){},renderResults(){},renderStudentProgress(){},
+    WQTypes,WQT:WQTypes,refreshQuizLaunch,renderLaunchHistory(){},renderResults(){},renderStudentProgress(){},
     confirm:()=>true,alert:m=>alerts.push(m),console};
   ctx.document={getElementById:()=>({get value(){return ctx.note;},set value(v){},innerHTML:'',classList:{add(){},remove(){},toggle(){}}})};
   vm.createContext(ctx);
-  vm.runInContext(launchQuestionsSrc+'\nfunction responseFor(sid,i,rs){const r=(rs||liveResponses)[sid]||{};return r[i]||r[String(i)]||null;}\n'+reviewSrc+'\n'+adjustSrc,ctx);
+  vm.runInContext(helperSrc+'\n'+launchQuestionsSrc+'\nfunction responseFor(sid,i,rs){const r=(rs||liveResponses)[sid]||{};return r[i]||r[String(i)]||null;}\n'+reviewSrc+'\n'+adjustSrc,ctx);
   return ctx;
 }
 const root=ctx=>ctx.QROOT.split('/').reduce((o,k)=>o&&o[k],ctx.db.data);

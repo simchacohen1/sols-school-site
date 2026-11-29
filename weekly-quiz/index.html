@@ -115,6 +115,10 @@
   .status{margin-top:16px;padding:14px;border-radius:14px;text-align:center;font-weight:700;background:var(--soft)}
   .status.good{background:var(--good-bg);color:#17683d}
   .status.bad{background:var(--bad-bg);color:#a3333a}
+  .status.part{background:#fff3d6;color:#7a5200}
+  .review-question.partial{border-color:#e7cd88;background:#fffaf0}
+  .review-result.part{color:#8a5a00}
+  .review-key{margin:6px 0;overflow-wrap:anywhere}
   .nav{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
   .nav button{width:44px;height:44px;padding:0;background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:12px}
   .nav button.answered{background:var(--good-bg);border-color:#8fd0ac;color:#17683d}
@@ -176,6 +180,8 @@
   }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
+<script src="question-types.js?v=20261128-types"></script>
+<script src="question-ui.js?v=20261129-inline"></script>
 <script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="weekly-quiz"></script>
 </head>
@@ -312,7 +318,8 @@ let classLaunchRef=null, personalLaunchRef=null, assignmentQueueRef=null, launch
 let assignmentQueueIds=[];
 let allLaunches={}, allCompletions={};
 let markingComplete=false;
-window.addEventListener('ftt:before-follow-navigation',e=>{if(markingComplete||(selectedChoice!==null&&!responseFor(displayedQuestion)))e.preventDefault();});
+let currentAnswer=null,answerView=null,answerSig='',lastQKey='',submitting=false;
+window.addEventListener('ftt:before-follow-navigation',e=>{if(markingComplete||(currentAnswer&&!responseFor(displayedQuestion)))e.preventDefault();});
 
 // A direct link from the teacher (e.g. index.html?launch=xxxx) always wins over
 // whatever launch would otherwise be chosen for this student, so a teacher can
@@ -361,7 +368,8 @@ function launchAssignedTo(launch,studentId,classId){
 async function dbGet(path){return (await db.ref(path).once('value')).val();}
 function scoreRecord(questions,answers){
   let correct=0,answered=0;
-  questions.forEach((_,i)=>{const r=answers[i]||answers[String(i)];if(r){answered++;if(r.correct===true)correct++;}});
+  questions.forEach((_,i)=>{const r=answers[i]||answers[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});
+  correct=Math.round(correct*100)/100;
   return {correct,answered,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0};
 }
 async function directStudentQuiz(action,payload={}){
@@ -403,13 +411,14 @@ async function directStudentQuiz(action,payload={}){
   const questions=asArray(launch.quizSnapshot&&launch.quizSnapshot.questions);
   if(action==='answer'){
     if(launch.started!==true||launch.endedAt)throw quizError(409,'This quiz is not open yet.');
-    const qi=Number(payload.questionIndex),ci=Number(payload.choiceIndex),question=questions[qi];
-    if(!Number.isInteger(qi)||!question||!Number.isInteger(ci)||ci<0||ci>=asArray(question.choices).length)throw quizError(400,'Choose a valid answer.');
+    const qi=Number(payload.questionIndex),question=questions[qi];
+    const graded=question?WQTypes.grade(question,payload.answer||{choiceIndex:payload.choiceIndex},{seed:launchId}):null;
+    if(!Number.isInteger(qi)||!question||!graded.valid)throw quizError(400,(graded&&graded.error)||'Choose a valid answer.');
     const state=(launch.questionStates||{})[qi]||(launch.questionStates||{})[String(qi)]||{};
     if(!((launch.mode||'paced')==='test'||state.open===true||qi<Number(launch.activeQuestion||0)))throw quizError(409,'This question is not open yet.');
     if(await dbGet(root+'/completions/'+launchId+'/'+sid))throw quizError(409,'This quiz has already been completed.');
-    const correct=ci===Number(question.correctIndex);
-    const answer={choiceIndex:ci,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
+    const correct=graded.correct;
+    const answer={type:WQTypes.typeOf(question),answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,points:graded.points,originalPoints:graded.points,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
     const result=await db.ref(root+'/responses/'+launchId+'/'+sid+'/'+qi).transaction(current=>current===null?answer:undefined);
     if(!result.committed)throw quizError(409,'An answer is already saved for this question.');
     return {ok:true};
@@ -765,7 +774,7 @@ function chooseActiveLaunch(id){
   id=id||'';
   if(id===activeLaunchId&&(launchData||launchPollTimer))return;
   if(launchPollTimer)clearTimeout(launchPollTimer);launchPollTimer=null;refreshActiveLaunch=null;
-  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;displayedQuestion=0;quizLoadError='';
+  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=0;quizLoadError='';
   if(!id){render();return;}
   const cached=assignedInfo[id];
   if(cached&&cached.error&&!cached.launch){quizLoadError=cached.error;render();}
@@ -811,7 +820,16 @@ function chooseActiveLaunch(id){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&refreshActiveLaunch)refreshActiveLaunch();});
 
-function getQuestions(){return launchData&&launchData.quizSnapshot?asArray(launchData.quizSnapshot.questions):[];}
+function rawQuestions(){return launchData&&launchData.quizSnapshot?asArray(launchData.quizSnapshot.questions):[];}
+// Every question as a PUBLIC question. The secure function already sends public ones;
+// teacher preview (and any older function) sends raw ones, converted here.
+function publicView(q,i,launch,reveal){
+  if(q&&q.pub===true)return q;
+  return WQTypes.publicQuestion(q||{},{reveal:!!reveal,seed:launch&&launch.id||''});
+}
+function getQuestions(){
+  return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
+}
 function questionState(i){const qs=(launchData&&launchData.questionStates)||{};return qs[i]||qs[String(i)]||{open:false,reveal:false};}
 function responseFor(i){return myResponses[i]||myResponses[String(i)]||null;}
 function studentEffectiveQuestionState(i,mode){
@@ -905,8 +923,7 @@ function render(){
   document.getElementById('qmeta').textContent='Question '+(displayedQuestion+1)+' of '+questions.length;
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
   document.getElementById('questionListenBtn').onclick=()=>speakStudentText(questionParts.text,questionTextEl);
-  selectedChoice=resp?Number(resp.choiceIndex):null;
-  renderChoices(q,resp,st);renderNav(mode,questions);
+  renderAnswer(q,resp,st);renderNav(mode,questions);
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
   const fill=document.getElementById('progressFill');if(fill)fill.style.width=Math.round(answeredCount/questions.length*100)+'%';
   renderPastQuizzes();
@@ -914,7 +931,8 @@ function render(){
 
 function scoreFromResponses(questions,responses){
   const rr=responses||{};let correct=0,answered=0;
-  questions.forEach((_,i)=>{const r=rr[i]||rr[String(i)];if(r){answered++;if(r.correct===true)correct++;}});
+  questions.forEach((_,i)=>{const r=rr[i]||rr[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});
+  correct=Math.round(correct*100)/100;
   return {correct,answered,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0};
 }
 function renderCompletionCard(questions){
@@ -922,7 +940,7 @@ function renderCompletionCard(questions){
   card.classList.remove('hidden');
   const score=scoreFromResponses(questions,myResponses);
   if(launchData&&launchData.showScore===true){
-    scoreEl.textContent=score.correct+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');
+    scoreEl.textContent=WQTypes.fmtPoints(score.correct)+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');
     msg.textContent='Great job! Tap below to see your answers. You can also find this quiz later in My past quizzes.';
     btn.classList.remove('hidden');
   }else{
@@ -932,24 +950,38 @@ function renderCompletionCard(questions){
   }
 }
 
-function renderChoices(q,resp,st){
-  const box=document.getElementById('choices');box.innerHTML='';const choices=asArray(q.choices);
-  choices.forEach((choice,i)=>{
-    const row=document.createElement('div');row.className='choice-row';
-    const b=document.createElement('button');b.className='choice';b.type='button';b.dir='auto';renderAudioAwareText(b,choice,String.fromCharCode(65+i)+'. ');
-    if(selectedChoice===i)b.classList.add('selected');
-    if(st.reveal){if(Number(q.correctIndex)===i)b.classList.add('correct-reveal');else if(resp&&Number(resp.choiceIndex)===i)b.classList.add('wrong-reveal');}
-    b.disabled=!!resp||!st.open||!!st.reveal;
-    b.onclick=()=>{selectedChoice=i;document.querySelectorAll('.choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');};
-    const sp=document.createElement('button');sp.className='choice-audio';sp.type='button';sp.textContent='🔊';sp.title='Hear this answer';sp.setAttribute('aria-label','Hear answer '+String.fromCharCode(65+i));sp.onclick=()=>speakStudentText(choice,b);
-    row.appendChild(b);row.appendChild(sp);box.appendChild(row);
-  });
-  const submit=document.getElementById('submitBtn');submit.disabled=!!resp||!st.open||!!st.reveal;submit.classList.toggle('hidden',!!resp||!st.open||!!st.reveal);
-  const status=document.getElementById('answerStatus');status.className='status hidden';
+let curLocked=false;
+function updateSubmit(){
+  const submit=document.getElementById('submitBtn');if(!submit)return;
+  submit.classList.toggle('hidden',curLocked);submit.disabled=curLocked||!currentAnswer||submitting;
+}
+function renderAnswer(q,resp,st){
+  const box=document.getElementById('choices'),status=document.getElementById('answerStatus');
+  const locked=!!resp||!st.open||!!st.reveal;curLocked=locked;
+  const key=activeLaunchId+':'+displayedQuestion;
+  const sig=JSON.stringify([key,locked,!!st.reveal,resp||0,q]);
+  if(sig!==answerSig){
+    answerSig=sig;
+    if(answerView)answerView.destroy();
+    const draft=(key===lastQKey&&!locked&&answerView)?answerView.getDraft():null;
+    lastQKey=key;currentAnswer=null;
+    answerView=WQUI.mount(box,q,{
+      response:resp,locked,reveal:!!st.reveal,draft,
+      onChange:a=>{currentAnswer=a;updateSubmit();},
+      onSubmit:()=>submitAnswer(),
+      speak:(text,el)=>speakStudentText(text,el),
+      renderText:(el,text,prefix)=>renderAudioAwareText(el,text,prefix)
+    });
+    if(locked)currentAnswer=null;
+  }
+  updateSubmit();
+  status.className='status hidden';
   if(resp&&!st.reveal){status.textContent='Answer recorded.';status.classList.remove('hidden');}
   if(st.reveal){
-    status.classList.remove('hidden');const correct=resp&&!!resp.correct;status.classList.add(correct?'good':'bad');
-    status.textContent=resp?(correct?'Correct!':'Your answer is marked. The correct answer is shown above.'):'The correct answer is shown above.';
+    status.classList.remove('hidden');
+    const kind=resp?WQTypes.status(resp):'none';
+    status.classList.add(kind==='correct'?'good':(kind==='partial'?'part':'bad'));
+    status.textContent=kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
   }
 }
 
@@ -964,12 +996,24 @@ function renderNav(mode,questions){
 }
 
 async function submitAnswer(){
-  if(selectedChoice===null){const s=document.getElementById('answerStatus');s.textContent='Choose an answer first.';s.className='status bad';return;}
+  if(submitting)return;
   const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||responseFor(displayedQuestion))return;
-  if(teacherPreview){myResponses[displayedQuestion]={choiceIndex:selectedChoice,correct:Number(selectedChoice)===Number(q.correctIndex)};render();return;}
+  const s=document.getElementById('answerStatus');
+  if(!currentAnswer){s.textContent=q.type==='mc'||q.type==='truefalse'?'Choose an answer first.':'Finish your answer first.';s.className='status bad';return;}
+  const answer=currentAnswer,simple=answer.choiceIndex!==undefined;
+  if(teacherPreview){
+    const g=WQTypes.grade(rawQuestions()[displayedQuestion],answer,{seed:launchData.id||''});
+    if(!g.valid){s.textContent=g.error;s.className='status bad';return;}
+    myResponses[displayedQuestion]={type:q.type,answer:g.answer,choiceIndex:simple?answer.choiceIndex:-1,points:g.points,correct:g.correct};render();return;
+  }
   // Never permit another submission for a finished attempt.
-  try{await callStudentQuiz('answer',{launchId:activeLaunchId,questionIndex:displayedQuestion,choiceIndex:selectedChoice});if(refreshActiveLaunch)await refreshActiveLaunch();}
-  catch(e){console.error(e);const s=document.getElementById('answerStatus');s.textContent=e.message||'Could not save your answer. Try again.';s.className='status bad';}
+  submitting=true;updateSubmit();
+  try{
+    const payload=simple?{launchId:activeLaunchId,questionIndex:displayedQuestion,choiceIndex:answer.choiceIndex}:{launchId:activeLaunchId,questionIndex:displayedQuestion,answer};
+    await callStudentQuiz('answer',payload);if(refreshActiveLaunch)await refreshActiveLaunch();
+  }
+  catch(e){console.error(e);s.textContent=e.message||'Could not save your answer. Try again.';s.className='status bad';}
+  finally{submitting=false;updateSubmit();}
 }
 
 async function markCompletion(){
@@ -1000,7 +1044,7 @@ function renderPastQuizzes(){
   box.innerHTML=rows.map(({id,launch,comp})=>{
     const snap=launch.quizSnapshot||{},title=snap.title||'Weekly Quiz',retake=launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'',date=fmtDate(comp.completedAt||launch.createdAt),released=launch.showScore===true;
     let scoreText='Score not released yet';
-    if(released&&Number.isFinite(Number(comp.total))&&Number(comp.total)>0)scoreText=Number(comp.correct||0)+' / '+Number(comp.total)+' — '+Number(comp.pct||0)+'%';
+    if(released&&Number.isFinite(Number(comp.total))&&Number(comp.total)>0)scoreText=WQTypes.fmtPoints(comp.correct||0)+' / '+Number(comp.total)+' — '+Number(comp.pct||0)+'%';
     return '<div class="past-row"><div><div class="past-title">'+esc(title)+'</div><div class="past-meta">'+esc(date)+esc(retake)+'</div><span class="score-pill '+(released?'':'hidden-score')+'">'+esc(scoreText)+'</span></div><button class="secondary" onclick="openPastQuiz(\''+esc(id)+'\')">Review</button></div>';
   }).join('');
 }
@@ -1016,15 +1060,18 @@ async function openPastQuiz(launchId){
     document.getElementById('reviewTitle').textContent=snap.title||'Weekly Quiz';
     document.getElementById('reviewMeta').textContent=fmtDate(completion.completedAt||launch.createdAt)+(launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'');
     const scoreEl=document.getElementById('reviewScore'),notice=document.getElementById('reviewNotice');
-    if(released){scoreEl.textContent=score.correct+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');notice.textContent='This review is read-only. Green answers were correct; red answers were incorrect.';notice.className='status good';}
+    if(released){scoreEl.textContent=WQTypes.fmtPoints(score.correct)+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');notice.textContent='This review is read-only. Green answers were correct; red answers were incorrect.';notice.className='status good';}
     else{scoreEl.textContent='';scoreEl.classList.add('hidden');notice.textContent='Your answers are saved. Your teacher has not released the score/right-wrong review yet.';notice.className='status';}
-    document.getElementById('reviewQuestions').innerHTML=questions.map((q,i)=>{
-      const r=responses[i]||responses[String(i)]||null,choices=asArray(q.choices),chosen=r?choices[Number(r.choiceIndex)]:'No answer',correct=choices[Number(q.correctIndex)]||'';
-      const cls=released&&r?(r.correct===true?' correct':' incorrect'):'';
-      const result=released?(r?(r.correct===true?'✓ Correct':'✗ Incorrect'):'No answer'):'';
-      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(q.q||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(r&&r.correct===true?'good':'bad')+'">'+esc(result)+'</div>':'')+'</div>';
+    const views=questions.map((q,i)=>publicView(q,i,launch,released));
+    const hasKey=v=>(v.correctIndex!==undefined&&!Number.isNaN(v.correctIndex))||v.correctIndexes!==undefined||v.correctWords!==undefined||v.answers!==undefined||v.solution!==undefined;
+    const texts=views.map((v,i)=>{const r=responses[i]||responses[String(i)]||null;return{r,chosen:r?(WQTypes.answerText(v,WQTypes.answerOf(r))||'No answer'):'No answer',correct:released&&hasKey(v)?WQTypes.keyText(v):''};});
+    document.getElementById('reviewQuestions').innerHTML=views.map((v,i)=>{
+      const {r,chosen,correct}=texts[i],kind=released?WQTypes.status(r):'';
+      const cls=released&&r?(kind==='correct'?' correct':kind==='partial'?' partial':' incorrect'):'';
+      const result=released?(r?(kind==='correct'?'✓ Correct':kind==='partial'?'◐ Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(r))+' of 1 point':'✗ Incorrect'):'No answer'):'';
+      return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(WQTypes.questionLine(v)||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(kind==='correct'?'good':kind==='partial'?'part':'bad')+'">'+esc(result)+'</div>':'')+'</div>';
     }).join('');
-    questions.forEach((q,i)=>{const r=responses[i]||responses[String(i)],choices=asArray(q.choices),chosen=r?choices[Number(r.choiceIndex)]||'No answer':'No answer',correct=choices[Number(q.correctIndex)]||'';renderAudioAwareText(document.getElementById('rq_'+i),q.q||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,correct);});
+    views.forEach((v,i)=>{renderAudioAwareText(document.getElementById('rq_'+i),WQTypes.questionLine(v)||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),texts[i].chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,texts[i].correct);});
     document.querySelectorAll('#reviewQuestions [data-speak]').forEach(btn=>{btn.onclick=()=>speakStudentText(decodeURIComponent(btn.dataset.speak||''),document.getElementById(btn.dataset.target));});
   }catch(e){console.error(e);document.getElementById('reviewQuestions').innerHTML='<div class="status bad">Could not load this review. Please try again.</div>';}
 }

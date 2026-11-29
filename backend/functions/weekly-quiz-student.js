@@ -12,7 +12,7 @@ exports.weeklyQuizStudent=onRequest({
 },async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
-  if(Buffer.byteLength(JSON.stringify(req.body||{}))>4000)return res.status(413).json({error:'Request too large.'});
+  if(Buffer.byteLength(JSON.stringify(req.body||{}))>6000)return res.status(413).json({error:'Request too large.'});
   const bearer=String(req.headers.authorization||'');
   if(!bearer.startsWith('Bearer '))return res.status(401).json({error:'Student sign-in required.'});
   try{

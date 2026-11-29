@@ -1,0 +1,690 @@
+/* Weekly Quiz — teacher home, quiz editor, import and generator (all question types).
+ * Loaded by teacher.html AFTER its main script, so it can use that script's globals
+ * (db, QROOT, quizzes, currentQuizId, editorQuestions, esc, asArray, skillLabel, …).
+ * Question logic (shapes, checking, CSV import) lives in question-types.js (WQTypes). */
+const WQT = window.WQTypes;
+const byId = id => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in (props || {})) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(c => { if (c == null || c === false) return; el.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return el;
+}
+const TYPE_ORDER = WQT.TYPE_IDS;
+function typeLabel(t) { return WQT.LABELS[t] || WQT.LABELS.mc; }
+function typeOptionsHtml(selected) { return TYPE_ORDER.map(t => '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>').join(''); }
+
+/* =====================  HOME: my quizzes  ===================== */
+let quizTab = 'current';
+function setQuizTab(tab) { quizTab = tab === 'past' ? 'past' : 'current'; renderQuizList(); }
+function quizTypeSummary(q) {
+  const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
+  return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
+}
+function renderQuizList() {
+  const box = byId('quizList'); if (!box) return;
+  const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase();
+  const all = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
+  const isPast = x => x.q.archived === true;
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length };
+  ['current', 'past'].forEach(k => {
+    const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
+    if (n) n.textContent = counts[k];
+    if (tab) { tab.classList.toggle('active', quizTab === k); tab.setAttribute('aria-selected', quizTab === k ? 'true' : 'false'); }
+  });
+  const rows = all.filter(x => isPast(x) === (quizTab === 'past'))
+    .filter(x => !search || (String(x.q.title || '') + ' ' + skillLabel(x.q.skillType || 'comprehension')).toLowerCase().includes(search))
+    .sort((a, b) => Number(b.q.updatedAt || b.q.createdAt || 0) - Number(a.q.updatedAt || a.q.createdAt || 0));
+  box.innerHTML = '';
+  if (!rows.length) {
+    const empty = all.length === 0
+      ? 'You have no quizzes yet. Pick one of the three ways to start on the left.'
+      : (search ? 'No quizzes match “' + search + '”.' : (quizTab === 'past' ? 'No past quizzes yet. When you are done with a quiz, use “Move to Past” on it.' : 'No current quizzes. Create one, or restore one from Past.'));
+    box.appendChild(h('div', { class: 'empty', text: empty }));
+    return;
+  }
+  rows.forEach(({ id, q }) => {
+    const n = asArray(q.questions).length, types = quizTypeSummary(q);
+    const card = h('div', { class: 'quiz-item' + (id === currentQuizId ? ' active' : ''), 'data-quiz-id': id },
+      h('div', { class: 'quiz-item-title', text: q.title || 'Untitled' }),
+      h('div', { class: 'quiz-item-meta' },
+        h('span', { class: 'chip blue', text: skillLabel(q.skillType || 'comprehension') }),
+        h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
+        types ? h('span', { class: 'quiz-item-types', text: types }) : null),
+      h('div', { class: 'quiz-item-actions' },
+        h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + (q.title || 'Untitled'), onclick: () => giveQuizToClass(id) }),
+        h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + (q.title || 'Untitled'), onclick: () => loadQuizEditor(id) }),
+        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) })));
+    box.appendChild(card);
+  });
+}
+function applyQuizFilters() { renderQuizList(); }
+function filterQuizList() { renderQuizList(); }
+function giveQuizToClass(id) {
+  loadQuizEditor(id, true);
+  makeupSourceLaunchId = '';
+  const m = byId('makeupSourceMsg'); if (m) { m.textContent = ''; m.classList.add('hidden'); }
+  selectDelivery('live'); showSetupStep('assign');
+}
+async function setQuizArchived(id, archived) {
+  if (!quizzes[id] || (quizzes[id].archived === true) === archived) return;
+  quizzes[id].archived = archived; quizTab = archived ? 'current' : 'past'; renderQuizList();
+  try { await db.ref(QROOT + '/quizzes/' + id + '/archived').set(archived); }
+  catch (e) { console.warn(e); quizzes[id].archived = !archived; renderQuizList(); alert('Could not move the quiz. Please try again.'); }
+}
+
+/* =====================  EDITOR  ===================== */
+let lastNewType = 'mc';
+function newQuizDraft() {
+  currentQuizId = ''; byId('editorTitle').value = ''; byId('editorSkillType').value = 'general'; byId('editorSourceLabel').value = '';
+  editorQuestions = []; renderEditorRows(); byId('deleteQuizBtn').disabled = true; setupMsg(''); renderQuizList();
+}
+function loadQuizEditor(id, stay) {
+  currentQuizId = id; const q = quizzes[id] || {};
+  byId('editorTitle').value = q.title || ''; byId('editorSkillType').value = q.skillType || 'comprehension'; byId('editorSourceLabel').value = q.sourceLabel || '';
+  editorQuestions = asArray(q.questions).map(x => WQT.toEditor(x, q.skillType || 'comprehension'));
+  renderEditorRows(); byId('deleteQuizBtn').disabled = false; setupMsg('');
+  renderQuizList(); if (!stay) showSetupStep('edit');
+}
+function defaultMcChoices() { return byId('generatorChoices') && byId('generatorChoices').value === '4' ? ['', '', '', ''] : ['', '', '']; }
+function addEditorRow(type) {
+  const t = TYPE_ORDER.includes(type) ? type : (byId('newQuestionType') ? byId('newQuestionType').value : lastNewType);
+  lastNewType = t;
+  const skill = isMultiSkill(byId('editorSkillType').value) ? 'comprehension' : byId('editorSkillType').value;
+  const row = WQT.blankRow(t, skill);
+  if (t === 'mc') row.choices = defaultMcChoices();
+  editorQuestions.push(row); renderEditorRows();
+  const rows = byId('editorRows').children; const last = rows[rows.length - 1];
+  if (last) { last.scrollIntoView({ block: 'center', behavior: 'smooth' }); const f = last.querySelector('input[type=text],textarea'); if (f) setTimeout(() => f.focus(), 250); }
+}
+function editorSkillChanged() { const t = byId('editorSkillType').value; if (!isMultiSkill(t)) editorQuestions.forEach(x => x.skillType = t); renderEditorRows(); }
+function removeEditorRow(i) { editorQuestions.splice(i, 1); renderEditorRows(); }
+function moveEditorRow(i, d) { const j = i + d; if (j < 0 || j >= editorQuestions.length) return; const [r] = editorQuestions.splice(i, 1); editorQuestions.splice(j, 0, r); renderEditorRows(); }
+function changeRowType(i, t) {
+  const old = editorQuestions[i], row = WQT.blankRow(t, old.skillType);
+  row.q = old.q;
+  if ((t === 'mc' || t === 'checkbox') && (old.type === 'mc' || old.type === 'checkbox')) row.choices = old.choices.slice(0, t === 'mc' ? 4 : 6);
+  if (t === 'checkbox' && old.type === 'mc') row.correctIndexes = [old.correctIndex];
+  if (t === 'mc' && old.type === 'checkbox') row.correctIndex = old.correctIndexes[0] || 0;
+  if (t === 'mc' && row.choices.length < 3) while (row.choices.length < 3) row.choices.push('');
+  if (t === 'checkbox') while (row.choices.length < 4) row.choices.push('');
+  if (t === 'highlight' && old.text) { row.text = old.text; }
+  if (t === 'gap' && old.markup) { row.markup = old.markup; }
+  editorQuestions[i] = row; renderEditorRows();
+}
+function rowIsBlank(r) {
+  const empty = v => !String(v == null ? '' : v).trim();
+  return empty(r.q) && (r.choices || []).every(empty) && empty(r.text) && empty(r.markup)
+    && (r.items || []).every(x => empty(x && typeof x === 'object' ? x.t : x)) && (r.categories || []).every(empty);
+}
+function updateEditorCount() {
+  const ct = byId('editorCountTitle'); if (ct) ct.textContent = 'Questions (' + editorQuestions.length + ')';
+}
+function textInput(value, placeholder, oninput, extra) {
+  return h('input', Object.assign({ type: 'text', dir: 'auto', value: value || '', placeholder: placeholder || '', oninput: e => oninput(e.target.value) }, extra || {}));
+}
+function fieldLabel(text, hint) { return h('label', { class: 'ed-label' }, text, hint ? h('span', { class: 'ed-hint', text: ' ' + hint }) : null); }
+function smallBtn(text, onclick, cls) { return h('button', { type: 'button', class: cls || 'secondary small-btn', text, onclick }); }
+
+function editorRowEl(r, i, quizSkill) {
+  const t = r.type, multi = isMultiSkill(quizSkill);
+  const head = h('div', { class: 'editor-head' },
+    h('b', { text: 'Question ' + (i + 1) }),
+    h('div', { class: 'controls' },
+      h('label', { class: 'ed-inline' }, 'Type ', h('select', { 'aria-label': 'Question type', html: typeOptionsHtml(t), onchange: e => changeRowType(i, e.target.value) })),
+      h('select', { 'aria-label': 'Subject', disabled: !multi, html: ['general:Any subject', 'shorashim:Shoroshim', 'translation:Chumash Translation', 'comprehension:Chumash Comprehension'].map(s => { const [v, l] = s.split(':'); return '<option value="' + v + '"' + (r.skillType === v ? ' selected' : '') + '>' + l + '</option>'; }).join(''), onchange: e => { r.skillType = e.target.value; } }),
+      i > 0 ? smallBtn('↑', () => moveEditorRow(i, -1), 'secondary small-btn') : null,
+      i < editorQuestions.length - 1 ? smallBtn('↓', () => moveEditorRow(i, 1), 'secondary small-btn') : null,
+      h('button', { type: 'button', class: 'danger', style: 'padding:5px 9px', text: 'Remove', onclick: () => removeEditorRow(i) })));
+  const row = h('div', { class: 'editor-row type-' + t, 'data-row': i }, head, h('div', { class: 'ed-hint type-hint', text: WQT.HINTS[t] }));
+  const body = h('div', { class: 'ed-body' });
+  ({ mc: editMc, checkbox: editCheckbox, truefalse: editTf, highlight: editHighlight, gap: editGap, sorter: editSorter, categorizer: editCategorizer })[t](r, body, i);
+  row.appendChild(body);
+  if (r._problems && r._problems.length) row.appendChild(h('div', { class: 'ed-problems' }, r._problems.map(p => h('div', { text: '⚠ ' + p }))));
+  return row;
+}
+function renderEditorRows() {
+  const box = byId('editorRows'); box.innerHTML = '';
+  const quizSkill = byId('editorSkillType').value;
+  editorQuestions.forEach((r, i) => box.appendChild(editorRowEl(r, i, quizSkill)));
+  if (!editorQuestions.length) box.appendChild(h('div', { class: 'empty', style: 'margin-top:12px', html: 'No questions yet. Choose a question type above and click <b>+ Add question</b>, or import a file.' }));
+  updateEditorCount(); if (typeof updateCurrentQuizBar === 'function') updateCurrentQuizBar();
+}
+function questionField(r, placeholder, label) {
+  return h('div', { class: 'ed-field' }, fieldLabel(label || 'Question'), textInput(r.q, placeholder, v => { r.q = v; }));
+}
+// ----- multiple choice
+function editMc(r, body, i) {
+  body.appendChild(questionField(r, 'Question'));
+  const list = h('div', { class: 'choice-grid' });
+  r.choices.forEach((c, ci) => {
+    list.appendChild(h('div', { class: 'choice-edit' + (Number(r.correctIndex) === ci ? ' correct' : '') },
+      h('label', { class: 'ed-radio', title: 'This is the correct answer' }, h('input', { type: 'radio', name: 'mc' + i, checked: Number(r.correctIndex) === ci, onchange: () => { r.correctIndex = ci; renderEditorRows(); } }), ' ' + String.fromCharCode(65 + ci) + (Number(r.correctIndex) === ci ? ' ✓ correct' : '')),
+      textInput(c, 'Answer ' + String.fromCharCode(65 + ci), v => { r.choices[ci] = v; })));
+  });
+  body.appendChild(list);
+  body.appendChild(h('div', { class: 'controls', style: 'margin-top:7px' },
+    r.choices.length < 4 ? smallBtn('+ 4th choice', () => { r.choices.push(''); renderEditorRows(); }) : smallBtn('Use 3 choices', () => { r.choices = r.choices.slice(0, 3); if (r.correctIndex > 2) r.correctIndex = 0; renderEditorRows(); }),
+    h('span', { class: 'ed-hint', text: 'Pick the round button next to the correct answer.' })));
+}
+// ----- checkboxes
+function editCheckbox(r, body) {
+  body.appendChild(questionField(r, 'Question — for example “Which of these did Avraham give the guests?”'));
+  const list = h('div', { class: 'cb-list' });
+  r.choices.forEach((c, ci) => {
+    const on = r.correctIndexes.includes(ci);
+    list.appendChild(h('div', { class: 'choice-edit' + (on ? ' correct' : '') },
+      h('label', { class: 'ed-radio', title: 'Tick every correct answer' }, h('input', { type: 'checkbox', checked: on, onchange: e => { r.correctIndexes = e.target.checked ? [...new Set([...r.correctIndexes, ci])] : r.correctIndexes.filter(x => x !== ci); renderEditorRows(); } }), ' ' + (on ? '✓ correct' : 'correct?')),
+      textInput(c, 'Choice ' + (ci + 1), v => { r.choices[ci] = v; }),
+      r.choices.length > 2 ? smallBtn('×', () => { r.choices.splice(ci, 1); r.correctIndexes = r.correctIndexes.filter(x => x !== ci).map(x => x > ci ? x - 1 : x); renderEditorRows(); }, 'danger small-btn') : null));
+  });
+  body.appendChild(list);
+  body.appendChild(h('div', { class: 'controls', style: 'margin-top:7px' },
+    r.choices.length < WQT.LIMITS.checkboxMax ? smallBtn('+ Add a choice', () => { r.choices.push(''); renderEditorRows(); }) : null,
+    h('span', { class: 'ed-hint', text: 'Tick every correct answer. Students get partial credit: credit for each right pick, minus wrong picks.' })));
+}
+// ----- true / false
+function editTf(r, body, i) {
+  body.appendChild(questionField(r, 'A statement, for example “Avraham ran to greet the three men.”', 'Statement'));
+  body.appendChild(h('div', { class: 'tf-pick' }, h('span', { class: 'ed-label', text: 'The statement is:' }),
+    [['True', 0], ['False', 1]].map(([lab, v]) => h('label', { class: 'ed-radio big' + (Number(r.correctIndex) === v ? ' correct' : '') }, h('input', { type: 'radio', name: 'tf' + i, checked: Number(r.correctIndex) === v, onchange: () => { r.correctIndex = v; renderEditorRows(); } }), ' ' + lab))));
+}
+// ----- highlight text
+function editHighlight(r, body) {
+  body.appendChild(questionField(r, 'Instruction — for example “Tap the word that means ‘tent’.”', 'Instruction'));
+  const ta = h('textarea', { class: 'heb-text', dir: 'auto', rows: 2, placeholder: 'Paste the pasuk here…', value: r.text || '', oninput: e => {
+    const before = WQT.tokenize(r.text), chosen = r.correctWords.map(k => before[k]); r.text = e.target.value;
+    const now = WQT.tokenize(r.text), used = new Set();
+    r.correctWords = chosen.map(w => { const k = now.findIndex((x, ix) => x === w && !used.has(ix)); if (k >= 0) used.add(k); return k; }).filter(k => k >= 0);
+    drawChips();
+  } });
+  const chips = h('div', { class: 'word-chips', dir: 'rtl' });
+  const sum = h('div', { class: 'ed-hint' });
+  function drawChips() {
+    chips.innerHTML = ''; const toks = WQT.tokenize(r.text);
+    toks.forEach((w, k) => chips.appendChild(h('button', { type: 'button', class: 'word-chip' + (r.correctWords.includes(k) ? ' on' : ''), text: w, 'aria-pressed': r.correctWords.includes(k) ? 'true' : 'false', onclick: () => { r.correctWords = r.correctWords.includes(k) ? r.correctWords.filter(x => x !== k) : [...r.correctWords, k].sort((a, b) => a - b); drawChips(); } })));
+    sum.textContent = toks.length ? 'Tap the word(s) students should find. Selected: ' + (r.correctWords.length ? r.correctWords.map(k => toks[k]).join(' · ') : 'none yet') : 'The words will appear here so you can tap the correct ones.';
+  }
+  body.appendChild(h('div', { class: 'ed-field' }, fieldLabel('The pasuk or sentence students will tap'), ta));
+  body.appendChild(chips); body.appendChild(sum); drawChips();
+}
+// ----- fill in the gap
+function editGap(r, body) {
+  const gapGroup = 'gm' + Math.random().toString(36).slice(2);
+  body.appendChild(questionField(r, 'Instruction (optional) — for example “Fill in the missing word.”', 'Instruction'));
+  const ta = h('textarea', { dir: 'auto', rows: 2, placeholder: 'Avraham sat at the [[tent]] opening', value: r.markup || '', oninput: e => { r.markup = e.target.value; drawPreview(); } });
+  const makeGap = smallBtn('[[ ]] Make the selected word a gap', () => {
+    const s = ta.selectionStart, e = ta.selectionEnd; if (s === e) { alert('Select a word in the sentence first, then click this.'); return; }
+    ta.value = ta.value.slice(0, s) + '[[' + ta.value.slice(s, e) + ']]' + ta.value.slice(e); r.markup = ta.value; drawPreview();
+  });
+  const preview = h('div', { class: 'gap-preview' });
+  const bank = h('div', { class: 'ed-field' + (r.gapMode === 'dropdown' ? '' : ' hidden') },
+    fieldLabel('Wrong words for the drop-down', '(the correct words are added automatically; separate with commas)'),
+    textInput((r.options || []).filter(Boolean).join(', '), 'house, cave, field', v => { r.options = v.split(/[,;،]/).map(s => s.trim()).filter(Boolean); }));
+  function drawPreview() {
+    const p = WQT.parseGapMarkup(r.markup || ''); const parts = WQT.gapParts(p.text);
+    preview.innerHTML = '';
+    if (!p.answers.length) { preview.textContent = 'Wrap each missing word in double brackets, like [[tent]]. Add alternatives with a bar: [[tent|ohel]].'; return; }
+    parts.forEach((part, k) => { preview.append(document.createTextNode(part)); if (k < p.answers.length) preview.append(h('span', { class: 'gap-blank', text: p.answers[k].join(' / ') || '?' })); });
+  }
+  body.appendChild(h('div', { class: 'ed-field' }, fieldLabel('The sentence — wrap each missing word in [[double brackets]]'), ta));
+  body.appendChild(h('div', { class: 'controls', style: 'margin:6px 0' }, makeGap));
+  body.appendChild(preview);
+  body.appendChild(h('div', { class: 'tf-pick' }, h('span', { class: 'ed-label', text: 'Students:' }),
+    [['typed', 'type the word'], ['dropdown', 'pick from a drop-down']].map(([v, lab]) => h('label', { class: 'ed-radio' + (r.gapMode === v ? ' correct' : '') }, h('input', { type: 'radio', name: gapGroup, checked: r.gapMode === v, onchange: () => { r.gapMode = v; renderEditorRows(); } }), ' ' + lab))));
+  body.appendChild(bank); drawPreview();
+}
+// ----- sorter
+function editSorter(r, body) {
+  body.appendChild(questionField(r, 'Instruction — for example “Put these in the order they happened.”', 'Instruction'));
+  body.appendChild(h('div', { class: 'ed-hint', text: 'Write the items in the CORRECT order, top to bottom. Students see them mixed up and drag them into order.' }));
+  const list = h('div', { class: 'item-list' });
+  r.items.forEach((it, k) => list.appendChild(h('div', { class: 'item-edit' },
+    h('span', { class: 'item-num', text: k + 1 }), textInput(it, 'Item ' + (k + 1), v => { r.items[k] = v; }),
+    k > 0 ? smallBtn('↑', () => { [r.items[k - 1], r.items[k]] = [r.items[k], r.items[k - 1]]; renderEditorRows(); }, 'secondary small-btn') : h('span', { class: 'small-btn-gap' }),
+    k < r.items.length - 1 ? smallBtn('↓', () => { [r.items[k + 1], r.items[k]] = [r.items[k], r.items[k + 1]]; renderEditorRows(); }, 'secondary small-btn') : h('span', { class: 'small-btn-gap' }),
+    r.items.length > 2 ? smallBtn('×', () => { r.items.splice(k, 1); renderEditorRows(); }, 'danger small-btn') : null)));
+  body.appendChild(list);
+  if (r.items.length < WQT.LIMITS.sorterMax) body.appendChild(h('div', { class: 'controls', style: 'margin-top:7px' }, smallBtn('+ Add an item', () => { r.items.push(''); renderEditorRows(); })));
+}
+// ----- categorizer
+function editCategorizer(r, body) {
+  body.appendChild(questionField(r, 'Instruction — for example “Sort each item into the right group.”', 'Instruction'));
+  body.appendChild(fieldLabel('Groups (2 to 4)'));
+  const cats = h('div', { class: 'cat-names' });
+  r.categories.forEach((c, k) => cats.appendChild(h('div', { class: 'item-edit' }, textInput(c, 'Group ' + (k + 1), v => { r.categories[k] = v; }, { oninput: e => { r.categories[k] = e.target.value; refreshSelects(); } }),
+    r.categories.length > 2 ? smallBtn('×', () => { r.categories.splice(k, 1); r.items.forEach(it => { if (it.c === k) it.c = 0; else if (it.c > k) it.c--; }); renderEditorRows(); }, 'danger small-btn') : null)));
+  body.appendChild(cats);
+  if (r.categories.length < WQT.LIMITS.categoriesMax) body.appendChild(h('div', { class: 'controls', style: 'margin:6px 0' }, smallBtn('+ Add a group', () => { r.categories.push(''); renderEditorRows(); })));
+  body.appendChild(fieldLabel('Items — pick the group each one belongs in'));
+  const list = h('div', { class: 'item-list' }), selects = [];
+  function opts(sel) { sel.innerHTML = r.categories.map((c, k) => '<option value="' + k + '">' + esc(c.trim() || 'Group ' + (k + 1)) + '</option>').join(''); }
+  function refreshSelects() { selects.forEach(([sel, it]) => { opts(sel); sel.value = Math.min(it.c, r.categories.length - 1); }); }
+  r.items.forEach((it, k) => {
+    const sel = h('select', { 'aria-label': 'Group for item ' + (k + 1), onchange: e => { it.c = Number(e.target.value); } }); opts(sel); sel.value = Math.min(it.c, r.categories.length - 1); selects.push([sel, it]);
+    list.appendChild(h('div', { class: 'item-edit' }, h('span', { class: 'item-num', text: k + 1 }), textInput(it.t, 'Item ' + (k + 1), v => { it.t = v; }), sel,
+      r.items.length > 2 ? smallBtn('×', () => { r.items.splice(k, 1); renderEditorRows(); }, 'danger small-btn') : null));
+  });
+  body.appendChild(list);
+  if (r.items.length < WQT.LIMITS.categorizerItemsMax) body.appendChild(h('div', { class: 'controls', style: 'margin-top:7px' }, smallBtn('+ Add an item', () => { r.items.push({ t: '', c: 0 }); renderEditorRows(); })));
+}
+
+// Rows -> questions to save. Blank rows are ignored; anything half-written is reported, not dropped.
+function collectEditorQuestions() {
+  const quizSkill = byId('editorSkillType').value, good = [], bad = [];
+  editorQuestions.forEach((r, i) => {
+    r._problems = [];
+    if (rowIsBlank(r)) return;
+    const res = WQT.cleanQuestion(r, isMultiSkill(quizSkill) ? (r.skillType || 'comprehension') : quizSkill);
+    if (res.question) good.push(res.question); else { r._problems = res.problems; bad.push({ n: i + 1, problems: res.problems }); }
+  });
+  return { questions: good, problems: bad };
+}
+function cleanedEditorQuestions() { return collectEditorQuestions().questions; }
+function reportEditorProblems(bad) {
+  renderEditorRows();
+  const first = byId('editorRows').querySelector('.ed-problems'); if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const msg = 'Fix these before saving: ' + bad.slice(0, 3).map(b => 'Question ' + b.n + ' — ' + b.problems[0]).join(' · ') + (bad.length > 3 ? ' (and ' + (bad.length - 3) + ' more)' : '');
+  setupMsg(msg); const el = byId('setupMsg'); if (el) { el.style.color = 'var(--bad)'; setTimeout(() => { el.style.color = ''; }, 6000); }
+}
+async function saveQuiz() {
+  const title = byId('editorTitle').value.trim(), skillType = byId('editorSkillType').value, sourceLabel = byId('editorSourceLabel').value.trim();
+  const { questions, problems } = collectEditorQuestions();
+  if (!title) { alert('Give the quiz a title.'); byId('editorTitle').focus(); return null; }
+  if (problems.length) { reportEditorProblems(problems); return null; }
+  if (!questions.length) { alert('Add at least one complete question.'); return null; }
+  let id = currentQuizId; if (!id) id = Date.now() + '_' + slugTitle(title);
+  const existing = quizzes[id] || {};
+  try {
+    await db.ref(QROOT + '/quizzes/' + id).set({ title, skillType, sourceLabel, questions, archived: existing.archived === true, createdAt: existing.createdAt || firebase.database.ServerValue.TIMESTAMP, updatedAt: firebase.database.ServerValue.TIMESTAMP });
+  } catch (e) { console.error(e); alert('Could not save the quiz. Check your connection and try again.'); return null; }
+  currentQuizId = id; setupMsg('Saved ✓'); byId('deleteQuizBtn').disabled = false; renderQuizList(); return id;
+}
+async function deleteCurrentQuiz() {
+  if (!currentQuizId) return; const title = (quizzes[currentQuizId] && quizzes[currentQuizId].title) || 'this quiz';
+  if (!confirm('Delete "' + title + '" from your quizzes? Quizzes already given to students, and their results, will NOT be deleted.')) return;
+  await db.ref(QROOT + '/quizzes/' + currentQuizId).remove(); newQuizDraft(); showSetupStep('library');
+}
+
+/* =====================  IMPORT  ===================== */
+let importPending = null;
+function downloadSampleCSV() {
+  const blob = new Blob(['﻿' + WQT.sampleCSV()], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'weekly-quiz-sample.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function buildImportHelp() {
+  const el = byId('importHelp'); if (!el || el.dataset.built) return; el.dataset.built = '1';
+  el.innerHTML = '<table class="import-help-table"><thead><tr><th>Type</th><th>Fill in</th></tr></thead><tbody>'
+    + '<tr><td>Multiple choice</td><td><b>Question</b>, <b>Choice A–D</b>, <b>Correct answer</b> = A, B, C or D.</td></tr>'
+    + '<tr><td>Checkboxes</td><td><b>Question</b>, <b>Choice A–F</b>, <b>Correct answer</b> = every right letter, like <code>A; C; D</code>.</td></tr>'
+    + '<tr><td>True/False</td><td><b>Question</b> = the statement, <b>Correct answer</b> = True or False.</td></tr>'
+    + '<tr><td>Highlight</td><td><b>Text</b> = the pasuk, <b>Correct answer</b> = the word(s) to tap, like <code>האהל</code>.</td></tr>'
+    + '<tr><td>Fill in the gap</td><td><b>Text</b> = sentence with <code>___</code> for each blank, <b>Correct answer</b> = the word (use <code>;</code> between blanks, <code>|</code> for another accepted answer). Fill <b>Choice A–F</b> to make it a drop-down.</td></tr>'
+    + '<tr><td>Sorter</td><td><b>Choice A–F</b> = the items in the CORRECT order. Students see them mixed up.</td></tr>'
+    + '<tr><td>Categorizer</td><td><b>Extra</b> = the group names (<code>Food; Animals</code>), <b>Choice A–F</b> = the items, <b>Correct answer</b> = each item’s group number (<code>1; 1; 2</code>).</td></tr>'
+    + '</tbody></table><div style="margin-top:8px">No heading row? Rows like <code>Question, A, B, C, D, Correct</code> still work as multiple choice.</div>';
+}
+function showImportStep(addToCurrent) {
+  buildImportHelp(); importPending = null; importAddToCurrent = !!addToCurrent;
+  byId('importPaste').value = ''; byId('importFile').value = ''; byId('importFileName').textContent = '';
+  byId('importPreview').classList.add('hidden');
+  const sel = byId('importSkillType'); if (!sel.options.length) sel.innerHTML = byId('editorSkillType').innerHTML;
+  showSetupStep('import');
+}
+let importAddToCurrent = false;
+function uiImportQuiz(addToCurrent) { if (!addToCurrent) newQuizDraft(); showImportStep(addToCurrent); }
+function importPasteChanged() {
+  const text = byId('importPaste').value; byId('importFileName').textContent = '';
+  if (!text.trim()) { byId('importPreview').classList.add('hidden'); importPending = null; return; }
+  runImport(WQT.parseCSV(text), 'pasted rows');
+}
+async function readTextFile(file) {
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder('utf-8').decode(buf);
+  if (text.includes('�')) { try { text = new TextDecoder('windows-1255').decode(buf); } catch (e) { /* keep utf-8 */ } }
+  return text;
+}
+function loadSheetJs() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('Excel reader did not load.')); s.onerror = () => reject(new Error('Could not load the Excel reader. Save the sheet as CSV and try again.'));
+    document.head.appendChild(s);
+  });
+}
+async function importFileChosen(input) {
+  const file = input.files && input.files[0]; if (!file) return;
+  byId('importPaste').value = ''; byId('importFileName').textContent = 'Reading ' + file.name + '…';
+  try {
+    let rows;
+    if (/\.(xlsx|xls)$/i.test(file.name)) {
+      const X = await loadSheetJs(); const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+      rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    } else rows = WQT.parseCSV(await readTextFile(file));
+    byId('importFileName').textContent = file.name;
+    if (!byId('importTitle').value) byId('importTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    runImport(rows, file.name);
+  } catch (e) { console.error(e); byId('importFileName').textContent = ''; alert(e.message || 'Could not read that file.'); }
+}
+function importRowSummary(q) {
+  const v = WQT.publicQuestion(q, { reveal: true, seed: 'import' });
+  return { question: WQT.questionLine(v), answer: WQT.keyText(v) };
+}
+function runImport(rows, label) {
+  const skill = byId('editorSkillType').value;
+  const res = WQT.importRows(rows, { skillType: skill === 'mixed' ? 'comprehension' : skill });
+  importPending = res; byId('importPreview').classList.remove('hidden');
+  const n = res.questions.length, bad = res.problems.length;
+  byId('importSummary').innerHTML = '<b>' + n + ' question' + (n === 1 ? '' : 's') + ' ready</b>' + (bad ? ' · <span style="color:var(--bad)">' + bad + ' row' + (bad === 1 ? '' : 's') + ' need a fix</span>' : '') + ' <span class="muted">(from ' + esc(label) + ')</span>';
+  const pb = byId('importProblems'); pb.classList.toggle('hidden', !bad);
+  pb.innerHTML = bad ? '<b>These rows were skipped — fix them in your file and choose it again:</b><ul>' + res.problems.map(p => '<li>Row ' + p.row + ': ' + esc(p.message) + '</li>').join('') + '</ul>' : '';
+  const table = byId('importTable');
+  table.innerHTML = '<thead><tr><th>#</th><th>Type</th><th style="text-align:left">Question</th><th style="text-align:left">Correct answer</th></tr></thead><tbody>'
+    + res.questions.map((x, i) => { const s = importRowSummary(x.question); return '<tr><td>' + (i + 1) + '</td><td><span class="chip blue">' + esc(typeLabel(WQT.typeOf(x.question))) + '</span></td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.question) + '</td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.answer) + '</td></tr>'; }).join('') + '</tbody>';
+  byId('importSaveBtn').disabled = !n; byId('importMsg').textContent = n ? '' : 'No usable questions were found. Check the sample file for the layout.';
+  byId('importSkillType').value = skill;
+}
+async function applyImport(saveNow) {
+  if (!importPending || !importPending.questions.length) { alert('Nothing to import yet.'); return; }
+  const title = byId('importTitle').value.trim(), skill = byId('importSkillType').value;
+  if (saveNow && !title) { alert('Give the quiz a name first.'); byId('importTitle').focus(); return; }
+  const rows = importPending.questions.map(x => WQT.toEditor(x.question, skill));
+  if (!importAddToCurrent) { byId('editorTitle').value = title; byId('editorSkillType').value = skill; editorQuestions = rows; }
+  else { editorQuestions.push(...rows); if (!byId('editorTitle').value.trim() && title) byId('editorTitle').value = title; }
+  renderEditorRows();
+  if (saveNow) { const id = await saveQuiz(); if (!id) { showSetupStep('edit'); return; } showSetupStep('library'); setQuizTab('current'); return; }
+  showSetupStep('edit'); setupMsg('Imported ' + rows.length + ' question' + (rows.length === 1 ? '' : 's') + '. Check them, then save.');
+}
+
+/* =====================  GENERATOR  ===================== */
+function buildGeneratorTypePicker() {
+  const box = byId('generatorTypePicker'); if (!box || box.dataset.built) return; box.dataset.built = '1';
+  TYPE_ORDER.forEach(t => box.appendChild(h('label', { class: 'type-chip' + (t === 'mc' ? ' on' : ''), title: WQT.HINTS[t] },
+    h('input', { type: 'checkbox', value: t, checked: t === 'mc', onchange: e => { e.target.parentNode.classList.toggle('on', e.target.checked); generatorTypesChanged(); } }),
+    h('span', { class: 'type-chip-ico', text: WQT.ICONS[t] }), h('span', { text: typeLabel(t) }))));
+}
+function selectedGeneratorTypes() { return [...document.querySelectorAll('#generatorTypePicker input:checked')].map(x => x.value); }
+function generatorTypesChanged() {
+  const wrap = byId('generatorChoicesWrap'); if (wrap) wrap.classList.toggle('hidden', !selectedGeneratorTypes().includes('mc'));
+}
+function generatorTypeChanged() {
+  buildGeneratorTypePicker();
+  const t = byId('generatorType').value;
+  byId('mixedCounts').classList.toggle('hidden', t !== 'mixed');
+  if (t !== 'mixed') byId('editorSkillType').value = t; generatorTypesChanged();
+}
+function uiGenerateQuiz() { newQuizDraft(); generatorTypeChanged(); byId('generatorReview').classList.add('hidden'); byId('generatorStatus').textContent = ''; showSetupStep('generate'); }
+
+// Pesukim from Sefaria when the text box is empty. Returns {text, ref}.
+function sefariaRefFromLabel(label) {
+  const refs = generatorReferences(label, ''); if (!refs.length) return '';
+  const byChapter = {};
+  refs.forEach(r => { const m = r.match(/^(\w+) (\d+):(\d+)$/); if (m) { const k = m[1] + '.' + m[2]; (byChapter[k] = byChapter[k] || []).push(Number(m[3])); } });
+  return Object.entries(byChapter).map(([k, v]) => k + '.' + Math.min(...v) + (Math.max(...v) > Math.min(...v) ? '-' + Math.max(...v) : ''));
+}
+async function fetchSefariaText(label) {
+  const refs = sefariaRefFromLabel(label);
+  if (!refs || !refs.length) throw new Error('I could not tell which pesukim “' + label + '” means. Try a form like “Vayeira 18:1-5” or “Genesis 18:1-5”, or paste the text.');
+  const lines = [];
+  for (const ref of refs) {
+    const resp = await fetch('https://www.sefaria.org/api/texts/' + encodeURIComponent(ref).replace(/%2E/g, '.') + '?context=0&commentary=0&pad=0&wrapLinks=0&stripItags=1');
+    if (!resp.ok) throw new Error('Sefaria could not find ' + ref + '.');
+    const data = await resp.json(); if (data.error) throw new Error('Sefaria: ' + data.error);
+    const he = asArray(data.he).flat(), en = asArray(data.text).flat(), start = Number(String(ref).split('.').pop().split('-')[0]) || 1;
+    he.forEach((v, k) => {
+      const clean = String(v || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/[֑-֯]/g, '').replace(/\s+/g, ' ').trim();
+      if (clean) lines.push((start + k) + '. ' + clean);
+    });
+  }
+  if (!lines.length) throw new Error('Sefaria returned no text for “' + label + '”.');
+  return lines.join('\n');
+}
+
+// How many of each type to ask for.
+function allocateTypes(types, total) {
+  const out = {}; types.forEach(t => out[t] = 0);
+  for (let i = 0; i < total; i++) out[types[i % types.length]]++;
+  return out;
+}
+async function generateQuizDraft() {
+  buildGeneratorTypePicker();
+  const status = byId('generatorStatus'), btn = byId('generateBtn');
+  let rawSource = byId('generatorSource').value.trim();
+  const sourceLabel = byId('generatorSourceLabel').value.trim(), quizType = byId('generatorType').value;
+  const types = selectedGeneratorTypes();
+  if (!types.length) { alert('Pick at least one question type.'); return; }
+  const choiceCount = Number(byId('generatorChoices').value) || 3;
+  const mixedCounts = { shorashim: Number(byId('mixedShoreshim').value) || 0, translation: Number(byId('mixedTranslation').value) || 0, comprehension: Number(byId('mixedComprehension').value) || 0 };
+  const count = quizType === 'mixed' ? (mixedCounts.shorashim + mixedCounts.translation + mixedCounts.comprehension) : Math.max(1, Math.min(40, Number(byId('generatorCount').value) || 10));
+  btn.disabled = true; byId('generatorReview').classList.add('hidden');
+  const notes = [];
+  try {
+    if (!rawSource) {
+      if (!sourceLabel) { alert('Paste some text, or type a source like “Vayeira 18:1-5”.'); return; }
+      status.textContent = 'Fetching ' + sourceLabel + ' from Sefaria…';
+      rawSource = await fetchSefariaText(sourceLabel);
+      byId('generatorSource').value = rawSource; notes.push('Fetched the pesukim from Sefaria (shown above).');
+    }
+    status.textContent = 'Making your draft…';
+    const alloc = allocateTypes(types, count);
+    const references = quizType === 'general' ? [] : generatorReferences(sourceLabel, rawSource);
+    const items = await requestDraftFromServer({ rawSource, quizType, types, alloc, count, choiceCount, mixedCounts, references }).catch(err => { notes.push('The question writer could not be reached (' + err.message + '), so these were built from your text.'); return []; });
+    const result = assembleCandidates(items, types, alloc, rawSource, quizType, notes);
+    if (!result.length) throw new Error('No usable questions came back. Try different question types or more text.');
+    generatorCandidates = result;
+    byId('generatorReview').classList.remove('hidden'); renderCandidates();
+    if (sourceLabel) byId('editorSourceLabel').value = sourceLabel;
+    byId('editorSkillType').value = quizType === 'mixed' ? 'mixed' : quizType;
+    status.textContent = 'Made ' + result.length + ' draft question' + (result.length === 1 ? '' : 's') + '. ' + notes.join(' ');
+    byId('generatorReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    console.error(e); status.textContent = e.message || 'Something went wrong. Please try again.';
+  } finally { btn.disabled = false; }
+}
+async function requestDraftFromServer({ rawSource, quizType, types, alloc, count, choiceCount, mixedCounts, references }) {
+  const sourceText = skillsSource(rawSource, quizType, count);
+  const payload = { sourceText, quizType, choiceCount, count, mixedCounts, questionTypes: types };
+  if (references && references.length) payload.references = references;
+  const resp = await B3PaidApi.fetch(GENERATE_WEEKLY_QUIZ_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || 'generator service error');
+  return asArray(data.items);
+}
+// Server items -> candidate rows (editor rows plus review fields).
+function candidateFromItem(x, quizType) {
+  const stored = Object.assign({}, x, { q: x.q || x.question || '' });
+  stored.skillType = x.skillType || (quizType === 'mixed' ? 'comprehension' : quizType);
+  if (stored.type && !WQT.TYPE_IDS.includes(stored.type)) delete stored.type;
+  if (!stored.type || stored.type === 'mc') {
+    stored.choices = asArray(x.choices); stored.correctIndex = Number(x.correctIndex) || 0; delete stored.type;
+  }
+  const row = WQT.toEditor(stored, stored.skillType);
+  const c = WQT.cleanQuestion(row, stored.skillType);
+  if (!c.question) return null;
+  return { selected: true, row, question: c.question, focus: x.focus || '', whySelected: x.whySelected || '' };
+}
+function assembleCandidates(items, types, alloc, rawSource, quizType, notes) {
+  const out = [], words = t => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+  const got = {}; types.forEach(t => got[t] = 0);
+  items.map(x => candidateFromItem(x, quizType)).filter(Boolean).forEach(c => {
+    const t = WQT.typeOf(c.question);
+    if (!types.includes(t) || got[t] >= alloc[t]) return;
+    got[t]++;
+    if (t === 'mc' && (words(c.question.q) > 12 || c.question.choices.some(ch => words(ch) > 6))) { c.selected = false; c.tooLong = true; }
+    out.push(c);
+  });
+  const mcDraftsForTf = out.filter(c => WQT.typeOf(c.question) === 'mc').map(c => c.question);
+  const missing = [];
+  types.forEach(t => {
+    const need = alloc[t] - got[t]; if (need <= 0) return;
+    const made = (window.WQDraft ? window.WQDraft.build(t, need, rawSource, { mcQuestions: mcDraftsForTf, skillType: quizType === 'mixed' ? 'comprehension' : quizType }) : []);
+    made.forEach(question => out.push({ selected: true, row: WQT.toEditor(question, question.skillType), question, focus: '', whySelected: 'Built from your text — please check it.' }));
+    if (made.length < need) missing.push(typeLabel(t));
+  });
+  if (missing.length) notes.push(missing.join(' and ') + ' could not be made from this text' + (missing.some(m => m === 'Checkboxes' || m === 'Categorizer') ? ' (those two need the updated question writer — add them by hand for now)' : '') + '.');
+  return out.sort((a, b) => TYPE_ORDER.indexOf(WQT.typeOf(a.question)) - TYPE_ORDER.indexOf(WQT.typeOf(b.question)));
+}
+function renderCandidates() {
+  const box = byId('candidateList'); box.innerHTML = '';
+  generatorCandidates.forEach((c, i) => {
+    const t = WQT.typeOf(c.question), v = WQT.publicQuestion(c.question, { reveal: true, seed: 'draft' });
+    box.appendChild(h('div', { class: 'candidate' },
+      h('input', { type: 'checkbox', checked: c.selected, 'aria-label': 'Include question ' + (i + 1), onchange: e => { c.selected = e.target.checked; } }),
+      h('div', null,
+        h('div', { class: 'focus' }, c.focus || '', h('span', { class: 'skill-tag', text: typeLabel(t) }), h('span', { class: 'skill-tag', style: 'background:var(--gray);color:#4b5d70', text: skillLabel(c.question.skillType) }), c.tooLong ? h('span', { class: 'skill-tag', style: 'background:#fff6e0;color:#7a5200', text: 'Too long' }) : null),
+        h('div', { dir: 'auto', text: WQT.questionLine(v) }),
+        t === 'mc' || t === 'truefalse' || t === 'checkbox' ? h('div', { class: 'ed-hint', dir: 'auto', text: 'Choices: ' + v.choices.join('  ·  ') }) : null,
+        t === 'sorter' || t === 'categorizer' ? h('div', { class: 'ed-hint', dir: 'auto', text: 'Items: ' + (t === 'sorter' ? v.items.join('  ·  ') : v.items.map(x => x.t).join('  ·  ')) }) : null,
+        h('div', { class: 'answer', dir: 'auto', text: 'Correct: ' + WQT.keyText(v) }),
+        c.whySelected ? h('div', { class: 'reason', text: c.whySelected }) : null)));
+  });
+}
+function setAllCandidates(v) { generatorCandidates.forEach(x => x.selected = !!v); renderCandidates(); }
+function addSelectedCandidates(replace) {
+  const chosen = generatorCandidates.filter(x => x.selected).map(x => WQT.toEditor(x.question, x.question.skillType));
+  if (!chosen.length) { alert('Nothing is selected.'); return; }
+  if (replace) editorQuestions = [];
+  editorQuestions.push(...chosen); renderEditorRows();
+  showSetupStep('edit'); setupMsg((replace ? 'Started the quiz with ' : 'Added ') + chosen.length + ' draft question' + (chosen.length === 1 ? '' : 's') + '. Review them, give the quiz a title, then save.');
+  if (!byId('editorTitle').value.trim()) { const l = byId('generatorSourceLabel').value.trim(); if (l) byId('editorTitle').value = l + ' quiz'; }
+}
+
+/* =====================  TRY IT OUT (teacher preview)  ===================== */
+let previewAnswer = null, previewMount = null;
+function openQuizPreview() {
+  const { questions, problems } = collectEditorQuestions();
+  if (problems.length) { reportEditorProblems(problems); return; }
+  if (!questions.length) { alert('Add at least one complete question before previewing.'); return; }
+  previewQuestions = questions; previewIndex = 0; previewAnswer = null; previewChecked = false;
+  byId('previewTitle').textContent = byId('editorTitle').value.trim() || 'Quiz Preview';
+  byId('previewMeta').textContent = skillLabel(byId('editorSkillType').value) + ' • ' + questions.length + ' question' + (questions.length === 1 ? '' : 's');
+  byId('quizPreviewOverlay').classList.remove('hidden'); renderQuizPreview();
+}
+function closeQuizPreview() { byId('quizPreviewOverlay').classList.add('hidden'); if (previewMount) { previewMount.destroy(); previewMount = null; } }
+function previewSeed(i) { return 'preview' + i; }
+function renderQuizPreview() {
+  if (!previewQuestions.length) return;
+  previewIndex = Math.max(0, Math.min(previewQuestions.length - 1, previewIndex));
+  const q = previewQuestions[previewIndex], t = WQT.typeOf(q);
+  byId('previewQMeta').textContent = 'Question ' + (previewIndex + 1) + ' of ' + previewQuestions.length + ' • ' + typeLabel(t) + (q.skillType ? ' • ' + skillLabel(q.skillType) : '');
+  const qEl = byId('previewQuestion'); renderPreviewQuestion(qEl, q.q || '');
+  const oldAudio = byId('previewQuestionAudio'); if (oldAudio) oldAudio.remove();
+  const box = byId('previewChoices'); box.innerHTML = '';
+  if (previewMount) { previewMount.destroy(); previewMount = null; }
+  const view = WQT.publicQuestion(q, { reveal: previewChecked, seed: previewSeed(previewIndex) });
+  if (window.WQUI) {
+    previewMount = window.WQUI.mount(box, view, {
+      locked: previewChecked, reveal: previewChecked, response: previewChecked ? { answer: previewAnswer, points: previewGrade.points, correct: previewGrade.correct } : null,
+      onChange: a => { previewAnswer = a; byId('previewCheckBtn').disabled = previewChecked || !a; },
+      speak: (text, el) => playPreviewAudio(text, null, el),
+      renderText: (el, text, prefix) => renderPreviewAudioAwareText(el, text, prefix)
+    });
+  } else box.textContent = 'Preview is not available.';
+  const status = byId('previewStatus'); status.className = 'preview-status';
+  if (!previewChecked) status.textContent = 'Answer it like a student, then click Check Answer.';
+  else {
+    const p = previewGrade.points;
+    if (p >= 1) status.classList.add('good'); else if (p <= 0) status.classList.add('bad');
+    status.textContent = p >= 1 ? 'Correct!' : (p > 0 ? 'Partly correct — ' + WQT.fmtPoints(p) + ' of 1 point.' : 'Not correct.') + (p >= 1 ? '' : ' Correct answer: ' + WQT.keyText(view));
+  }
+  byId('previewCheckBtn').disabled = previewChecked || !previewAnswer;
+  const nav = byId('previewNav'); nav.innerHTML = '';
+  previewQuestions.forEach((_, i) => { const b = h('button', { text: i + 1, onclick: () => { previewIndex = i; previewAnswer = null; previewChecked = false; renderQuizPreview(); } }); if (i === previewIndex) b.classList.add('active'); nav.appendChild(b); });
+}
+let previewGrade = { points: 0, correct: false };
+function checkPreviewAnswer() {
+  if (!previewAnswer) return;
+  const q = previewQuestions[previewIndex], t = WQT.typeOf(q);
+  const answer = t === 'mc' || t === 'truefalse' ? { choiceIndex: previewAnswer.choiceIndex } : previewAnswer;
+  previewGrade = WQT.grade(q, answer, { seed: previewSeed(previewIndex) }); previewChecked = true; renderQuizPreview();
+}
+function previewNext() { if (previewIndex < previewQuestions.length - 1) previewIndex++; previewAnswer = null; previewChecked = false; renderQuizPreview(); }
+function previewPrevious() { if (previewIndex > 0) previewIndex--; previewAnswer = null; previewChecked = false; renderQuizPreview(); }
+
+/* =====================  Showing any question to the teacher (live view, answer review)  ===================== */
+function launchSeedFor(launchId) { return String(launchId || ''); }
+function viewOf(q, launchId, reveal) { return WQT.publicQuestion(q, { reveal: reveal !== false, seed: launchSeedFor(launchId) }); }
+// The details of a question laid out for the teacher (what students are shown + the key).
+function questionDetailHtml(q, launchId) {
+  const v = viewOf(q, launchId, true), t = v.type, ok = x => '<span class="qd-ok">' + x + '</span>';
+  if (t === 'mc' || t === 'truefalse' || t === 'checkbox') {
+    const keys = t === 'checkbox' ? v.correctIndexes : [v.correctIndex];
+    return '<ul class="qd-list">' + v.choices.map((c, i) => '<li class="' + (keys.includes(i) ? 'qd-key' : '') + '"><b>' + (t === 'truefalse' ? '' : (t === 'checkbox' ? '☐ ' : String.fromCharCode(65 + i) + '. ')) + '</b>' + esc(c) + (keys.includes(i) ? ' ' + ok('✓') : '') + '</li>').join('') + '</ul>';
+  }
+  if (t === 'highlight') return '<div class="qd-text" dir="rtl">' + v.words.map((w, i) => '<span class="qd-word' + (v.correctWords.includes(i) ? ' qd-key' : '') + '">' + esc(w) + '</span>').join(' ') + '</div>';
+  if (t === 'gap') { const parts = WQT.gapParts(v.text); return '<div class="qd-text" dir="auto">' + parts.map((p, k) => esc(p) + (k < v.answers.length ? '<span class="qd-gap">' + esc(v.answers[k].join(' / ')) + '</span>' : '')).join('') + '</div>' + (v.gapMode === 'dropdown' ? '<div class="small">Drop-down: ' + esc(v.options.join(' · ')) + '</div>' : '<div class="small">Students type the word.</div>'); }
+  if (t === 'sorter') return '<ol class="qd-list">' + v.solution.map(k => '<li class="qd-key">' + esc(v.items[k]) + '</li>').join('') + '</ol><div class="small">Students see these mixed up and drag them into order.</div>';
+  if (t === 'categorizer') return '<div class="qd-cats">' + v.categories.map((c, ci) => '<div class="qd-cat"><b>' + esc(c) + '</b><ul>' + v.items.map((it, k) => v.solution[k] === ci ? '<li>' + esc(it.t) + '</li>' : '').join('') + '</ul></div>').join('') + '</div>';
+  return '';
+}
+function questionKeyText(q, launchId) { return WQT.keyText(viewOf(q, launchId, true)); }
+function responseText(q, r, launchId) {
+  if (!r) return '(no answer submitted)'; if (r.noAnswer) return '(no answer — teacher graded)';
+  const a = WQT.answerOf(r); if (!a) return '(unknown)';
+  return WQT.answerText(viewOf(q, launchId, true), a) || '(unknown)';
+}
+
+/* =====================  Navigation between the steps  ===================== */
+(function () {
+  const STEP_IDS = { library: 'stepLibrary', import: 'stepImport', generate: 'stepGenerate', edit: 'stepEdit', assign: 'stepAssign' };
+  let setupStep = 'library';
+  window.showSetupStep = function (step) {
+    if (!STEP_IDS[step]) step = 'library';
+    setupStep = step;
+    Object.entries(STEP_IDS).forEach(([k, id]) => { const el = byId(id); if (el) el.classList.toggle('hidden', k !== step); });
+    const order = ['library', 'edit', 'assign'], cur = (step === 'generate' || step === 'import') ? 0 : order.indexOf(step);
+    document.querySelectorAll('#setupStepper .step-btn').forEach(b => {
+      const i = order.indexOf(b.dataset.step);
+      b.classList.toggle('active', b.dataset.step === step || ((step === 'generate' || step === 'import') && b.dataset.step === 'library'));
+      b.classList.toggle('done', i < cur);
+    });
+    const stepper = byId('setupStepper'); if (stepper) stepper.hidden = step === 'library';
+    updateCurrentQuizBar(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  window.currentSetupStep = () => setupStep;
+  window.updateCurrentQuizBar = function () {
+    const bar = byId('currentQuizBar'); if (!bar) return;
+    const title = (byId('editorTitle') && byId('editorTitle').value.trim()) || (currentQuizId && quizzes[currentQuizId] && quizzes[currentQuizId].title) || '';
+    const n = editorQuestions.length, makeup = typeof makeupSourceLaunchId !== 'undefined' && makeupSourceLaunchId && allLaunches[makeupSourceLaunchId];
+    if (setupStep === 'assign' && makeup) {
+      byId('currentQuizName').textContent = ((makeup.quizSnapshot && makeup.quizSnapshot.title) || 'Original test') + ' (make-up)';
+      byId('currentQuizType').textContent = skillLabel(makeup.quizSnapshot && makeup.quizSnapshot.skillType);
+      byId('currentQuizCount').textContent = asArray(makeup.quizSnapshot && makeup.quizSnapshot.questions).length + ' questions';
+    } else {
+      byId('currentQuizName').textContent = title || (currentQuizId ? 'Untitled quiz' : 'New quiz (not saved yet)');
+      byId('currentQuizType').textContent = skillLabel(byId('editorSkillType').value);
+      byId('currentQuizCount').textContent = n + ' question' + (n === 1 ? '' : 's');
+    }
+    bar.classList.toggle('hidden', setupStep === 'library' || setupStep === 'generate' || setupStep === 'import');
+  };
+  window.uiNewQuiz = function () { newQuizDraft(); showSetupStep('edit'); addEditorRow('mc'); setTimeout(() => { const t = byId('editorTitle'); if (t) t.focus(); }, 300); };
+  window.uiSaveAndAssign = async function () {
+    const id = await saveQuiz();
+    if (id) { makeupSourceLaunchId = ''; const m = byId('makeupSourceMsg'); if (m) { m.textContent = ''; m.classList.add('hidden'); } if (byId('launchDeliveryType').value === 'makeup') selectDelivery('live'); showSetupStep('assign'); }
+  };
+  const orig = window.openMakeupFromResults; if (typeof orig === 'function') window.openMakeupFromResults = function () { const r = orig.apply(this, arguments); showSetupStep('assign'); return r; };
+  const origTab = window.showTab; window.showTab = function (name) { const r = origTab.apply(this, arguments); if (name === 'setup') showSetupStep(setupStep); return r; };
+  const t = byId('editorTitle'); if (t) t.addEventListener('input', updateCurrentQuizBar);
+  // "More" menus close after a choice or a click elsewhere.
+  document.addEventListener('click', e => { document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-list button')) d.removeAttribute('open'); }); });
+})();
+
+// First paint.
+(function () {
+  const sel = byId('newQuestionType'); if (sel) sel.innerHTML = typeOptionsHtml('mc');
+  buildGeneratorTypePicker(); generatorTypeChanged(); newQuizDraft(); populateProgressStudents(); updateLaunchTargetUI(); showSetupStep('library');
+})();
+
+// Result cells: ✓ correct, ◐ partial credit, × incorrect.
+function cellClass(r) { return WQT.status(r) === 'none' ? 'blank' : WQT.status(r); }
+function cellMark(r) { const s = WQT.status(r); return s === 'correct' ? '✓' : (s === 'partial' ? '◐' : '×'); }

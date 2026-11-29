@@ -142,7 +142,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await expect.poll(async()=> (await readFixture(`${quizRoot}/responses/quiz_one/${ariId}/0`))?.choiceIndex).toBe(1);
   await page.reload();
   await expect(page.locator('#progressText')).toHaveText('1 of 2 answered');
-  await expect(page.locator('#choices .choice.selected')).toBeDisabled();
+  await expect(page.locator('#choices .wq-choice.selected')).toBeDisabled();
   await page.locator('#questionNav').getByRole('button',{name:'2',exact:true}).click();
   await page.getByRole('button',{name:/B\. Two/}).click();
   await page.locator('#submitBtn').click();

@@ -256,8 +256,8 @@ test('scrapbook and coloring stay put through pending or failed account saves',(
   assert.equal(workGuard('sefer-hamitzvos/index.html',{followPaintPending:false,paintLoading:false,active:null}),false);
 });
 test('unsubmitted quiz choices and in-flight reward requests veto following',()=>{
-  assert.equal(workGuard('weekly-quiz/index.html',{markingComplete:false,selectedChoice:0,responseFor:()=>null,displayedQuestion:0}),true);
-  assert.equal(workGuard('weekly-quiz/index.html',{markingComplete:false,selectedChoice:0,responseFor:()=>({saved:true}),displayedQuestion:0}),false);
+  assert.equal(workGuard('weekly-quiz/index.html',{markingComplete:false,currentAnswer:{choiceIndex:0},selectedChoice:0,responseFor:()=>null,displayedQuestion:0}),true);
+  assert.equal(workGuard('weekly-quiz/index.html',{markingComplete:false,currentAnswer:{choiceIndex:0},selectedChoice:0,responseFor:()=>({saved:true}),displayedQuestion:0}),false);
   assert.equal(workGuard('student-rewards/student.js',{state:{busy:true}}),true);
   assert.equal(workGuard('student-rewards/student.js',{state:{busy:false}}),false);
 });

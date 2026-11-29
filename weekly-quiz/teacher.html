@@ -385,8 +385,11 @@
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-assignments.js?v=20261026-376"></script>
+<script src="question-types.js?v=20261128-types"></script>
+<script src="question-ui.js?v=20261129-inline"></script>
 <script src="../student-report/quiz-history.js?v=20261027-376"></script>
-<link rel="stylesheet" href="teacher-simple.css?v=20261020-1">
+<link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
+<link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
 </head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -566,6 +569,7 @@
     <div class="card question-card">
       <div class="qnum" id="liveQnum">Question —</div>
       <div class="qtext" id="liveQtext" dir="auto">No test is running. Go to Quizzes → Give to students to set one up.</div>
+      <div class="qdetail" id="liveQDetail"></div>
       <div class="answer-line" id="liveAnswer"></div>
       <div class="controls q-controls">
         <button class="secondary" onclick="prevQuestion()">← Previous</button>
@@ -584,6 +588,7 @@
       <div class="legend">
         <span><span class="sw" style="background:#fff;border-color:#c9d6e3"></span>No answer</span>
         <span><span class="sw" style="background:#e6f5ec"></span>Correct</span>
+        <span><span class="sw" style="background:#fff3cf"></span>Partly correct</span>
         <span><span class="sw" style="background:#fbe9ea"></span>Incorrect</span>
         <span><span class="sw" style="background:#fff;box-shadow:inset 0 0 0 2px #c98a12"></span>Adjusted by teacher</span>
       </div>
@@ -601,43 +606,97 @@
     </nav>
     <div class="current-quiz-bar" id="currentQuizBar">Working on: <b id="currentQuizName">—</b> <span class="chip blue" id="currentQuizType"></span> <span class="chip" id="currentQuizCount"></span></div>
 
-    <!-- Step 1: library -->
+    <!-- Home: create a quiz + my quizzes -->
     <div class="setup-step" id="stepLibrary">
-      <div class="card">
-        <div class="card-head"><h2>Make a new quiz</h2></div>
-        <div class="start-tiles">
-          <button type="button" class="start-tile ai" onclick="showSetupStep('generate')">
-            <span class="tile-ico">✨</span>
-            <span><span class="tile-title" style="display:block">Generate from source text</span><span class="tile-desc">Paste a lesson or source text, pick a quiz type, and get draft questions to review.</span></span>
-          </button>
-          <button type="button" class="start-tile" onclick="uiNewQuiz()">
-            <span class="tile-ico">✎</span>
-            <span><span class="tile-title" style="display:block">Write or paste questions</span><span class="tile-desc">Start a blank quiz, type questions, or paste rows from Google Sheets.</span></span>
-          </button>
-        </div>
-      </div>
-      <div class="card quiz-grid">
-        <div class="card-head">
-          <div><h2>Saved quizzes</h2><div class="small">Click a quiz to open it. A saved quiz is just the questions — you choose ET or WT when you give it.</div></div>
-          <input type="text" id="quizSearch" placeholder="Search quizzes…" style="min-width:220px" oninput="filterQuizList()">
-        </div>
-        <div class="quiz-filters">
-          <label>Topic <select id="quizTopicFilter" onchange="filterQuizList()"><option value="all">All topics</option></select></label>
-          <label>Created <select id="quizDateFilter" onchange="filterQuizList()"><option value="all">Any time</option><option value="week">This week</option><option value="month">Last 30 days</option><option value="3months">Last 3 months</option><option value="older">Older than 3 months</option></select></label>
-          <label>Sort <select id="quizSort" onchange="renderQuizList()"><option value="updated">Recently edited</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="title">Title A–Z</option></select></label>
-          <button type="button" class="link-btn" id="quizFilterReset" onclick="resetQuizFilters()" hidden>Clear filters</button>
-        </div>
-        <div id="quizList" class="quiz-list"></div>
+      <div class="home-grid">
+        <section class="card home-create" aria-labelledby="homeCreateTitle">
+          <h2 id="homeCreateTitle">Create a quiz</h2>
+          <p class="home-sub">Pick one way to start. You can look everything over before it is saved.</p>
+          <div class="create-cards">
+            <button type="button" class="create-card" id="createWrite" onclick="uiNewQuiz()">
+              <span class="create-ico" aria-hidden="true">✎</span>
+              <span class="create-text"><span class="create-title">Write it myself</span><span class="create-desc">Type the questions in. Choose a question type for each one.</span></span>
+            </button>
+            <button type="button" class="create-card" id="createImport" onclick="uiImportQuiz()">
+              <span class="create-ico" aria-hidden="true">⇪</span>
+              <span class="create-text"><span class="create-title">Import a file</span><span class="create-desc">CSV, Excel, or rows pasted from Google Sheets. Includes a sample file and a preview.</span></span>
+            </button>
+            <button type="button" class="create-card ai" id="createGenerate" onclick="uiGenerateQuiz()">
+              <span class="create-ico" aria-hidden="true">✨</span>
+              <span class="create-text"><span class="create-title">Let the computer make it</span><span class="create-desc">Paste text or type a source like “Vayeira 18:1-5”, and get a draft to review.</span></span>
+            </button>
+          </div>
+        </section>
+        <section class="card home-quizzes" aria-labelledby="homeQuizzesTitle">
+          <div class="home-quizzes-head">
+            <h2 id="homeQuizzesTitle">My quizzes</h2>
+            <input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()">
+          </div>
+          <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
+            <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')">Current <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
+            <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')">Past <span class="quiz-tab-count" id="quizCountPast">0</span></button>
+          </div>
+          <div id="quizList" class="quiz-list" role="tabpanel"></div>
+        </section>
       </div>
     </div>
 
-    <!-- Step 1b: generator -->
-    <div class="setup-step hidden" id="stepGenerate">
-      <button type="button" class="link-btn back-link" onclick="showSetupStep('library')">← Back to quizzes</button>
+    <!-- Import a file -->
+    <div class="setup-step hidden" id="stepImport">
+      <button type="button" class="link-btn back-link" onclick="showSetupStep('library')">← Back to my quizzes</button>
       <div class="card">
-        <div class="card-head"><div><h2>Generate a quiz from source text</h2><div class="small">Nothing is saved or given to students until you review it.</div></div></div>
-        <div class="generator-grid">
-          <label>Quiz type
+        <div class="card-head"><div><h2>Import a file</h2><div class="small">One question per row. Nothing is saved until you check the preview and click save.</div></div></div>
+        <div class="import-grid">
+          <div class="import-step">
+            <div class="step-title"><span class="step-number">1</span> Start from the sample</div>
+            <p class="small">Open it in Excel or Google Sheets, replace the example rows with your own, and keep the first row (the headings). The <b>Type</b> column says what kind of question each row is.</p>
+            <div class="controls"><button type="button" class="secondary" onclick="downloadSampleCSV()">⬇ Download sample file (.csv)</button></div>
+            <details class="paste-panel" style="margin-top:12px">
+              <summary>How each column works</summary>
+              <div class="paste-body"><div class="paste-help" id="importHelp"></div></div>
+            </details>
+          </div>
+          <div class="import-step">
+            <div class="step-title"><span class="step-number">2</span> Add your questions</div>
+            <label class="file-drop" for="importFile"><input type="file" id="importFile" accept=".csv,.tsv,.txt,.xlsx,.xls" onchange="importFileChosen(this)"><span><b>Choose a file</b> (CSV or Excel)</span></label>
+            <div class="small" style="margin:10px 0 4px">or paste rows copied from Google Sheets / Excel (include the heading row):</div>
+            <textarea id="importPaste" placeholder="Type&#9;Question&#9;Choice A&#9;Choice B&#9;…" oninput="importPasteChanged()" style="min-height:96px"></textarea>
+            <div id="importFileName" class="small" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div id="importPreview" class="import-preview hidden">
+          <div class="step-title" style="margin-top:20px"><span class="step-number">3</span> Preview</div>
+          <div id="importSummary" class="import-summary"></div>
+          <div id="importProblems" class="import-problems hidden"></div>
+          <div class="grid-wrap" style="max-height:46vh"><table id="importTable" class="import-table"></table></div>
+          <div class="generator-grid g2" style="margin-top:14px">
+            <label>Quiz name <input type="text" id="importTitle" placeholder="e.g. Vayeira quiz"></label>
+            <label>Topic <select id="importSkillType"></select></label>
+          </div>
+          <div class="step-footer">
+            <span id="importMsg" class="small"></span>
+            <div class="controls">
+              <button type="button" class="secondary" onclick="applyImport(false)">Review in the editor</button>
+              <button type="button" class="primary" id="importSaveBtn" onclick="applyImport(true)">Save this quiz</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Let the computer make it -->
+    <div class="setup-step hidden" id="stepGenerate">
+      <button type="button" class="link-btn back-link" onclick="showSetupStep('library')">← Back to my quizzes</button>
+      <div class="card">
+        <div class="card-head"><div><h2>Let the computer make it</h2><div class="small">You review every question before anything is saved or given to students.</div></div></div>
+        <label for="generatorSource">1. The text <span class="muted" style="font-weight:500">— or leave this empty and type a source below</span></label>
+        <textarea id="generatorSource" dir="auto" placeholder="Paste a lesson, notes, or pesukim here…" style="margin-top:5px"></textarea>
+        <div class="generator-grid g3">
+          <label>Source, like “Vayeira 18:1-5”
+            <input type="text" id="generatorSourceLabel" placeholder="e.g. Vayeira 18:1-5">
+            <span class="small" id="generatorSourceHelp">If the text box is empty, the pesukim are fetched from Sefaria.</span>
+          </label>
+          <label>Subject
             <select id="generatorType" onchange="generatorTypeChanged()">
               <option value="general">Any subject</option>
               <option value="shorashim">Shoroshim</option>
@@ -649,27 +708,24 @@
           <label>How many questions
             <input type="number" id="generatorCount" min="1" max="40" value="10">
           </label>
-          <label>Choices per question
-            <select id="generatorChoices"><option value="3" selected>3 choices</option><option value="4">4 choices</option></select>
-          </label>
-          <label>Source (optional)
-            <input type="text" id="generatorSourceLabel" placeholder="e.g. Vayeira 18:1–5">
-          </label>
         </div>
+        <div class="field-title">2. Question types <span class="muted" style="font-weight:500">— pick as many as you like</span></div>
+        <div class="type-picker" id="generatorTypePicker" role="group" aria-label="Question types"></div>
+        <label id="generatorChoicesWrap" class="inline-field">Choices per question (multiple choice)
+          <select id="generatorChoices"><option value="3" selected>3 choices</option><option value="4">4 choices</option></select>
+        </label>
         <div id="mixedCounts" class="generator-grid hidden">
           <label>Shoroshim questions<input type="number" id="mixedShoreshim" min="0" max="30" value="5"></label>
           <label>Translation questions<input type="number" id="mixedTranslation" min="0" max="30" value="5"></label>
           <label>Comprehension questions<input type="number" id="mixedComprehension" min="0" max="30" value="5"></label>
         </div>
-        <label for="generatorSource">Lesson / source text</label>
-        <textarea id="generatorSource" dir="auto" placeholder="Paste any lesson, notes, or source text here…" style="margin-top:5px"></textarea>
-        <div class="controls" style="margin-top:12px">
-          <button id="generateBtn" class="purple btn-lg" onclick="generateQuizDraft()">✨ Generate draft</button>
+        <div class="controls" style="margin-top:14px">
+          <button id="generateBtn" class="purple btn-lg" onclick="generateQuizDraft()">✨ Make a draft</button>
           <span id="generatorStatus" class="small"></span>
         </div>
         <div id="generatorReview" class="hidden" style="margin-top:20px;padding-top:18px;border-top:1px solid var(--line)">
           <div class="card-head" style="margin-bottom:4px">
-            <div><h3>Draft questions</h3><div class="small">Everything is checked. Uncheck anything you don't want.</div></div>
+            <div><h3>Draft questions</h3><div class="small">Everything is checked. Uncheck anything you don't want — you can edit every question next.</div></div>
             <div class="controls"><button class="link-btn" onclick="setAllCandidates(true)">Check all</button><span class="muted">·</span><button class="link-btn" onclick="setAllCandidates(false)">Uncheck all</button></div>
           </div>
           <div id="candidateList" class="generator-candidates"></div>
@@ -686,13 +742,14 @@
 
     <!-- Step 2: editor -->
     <div class="setup-step hidden" id="stepEdit">
+      <button type="button" class="link-btn back-link" onclick="showSetupStep('library')">← My quizzes</button>
       <div class="card">
         <div class="card-head"><h2>Quiz details</h2><button class="danger" id="deleteQuizBtn" onclick="deleteCurrentQuiz()">Delete quiz</button></div>
         <div class="generator-grid details-grid" style="margin-top:0">
           <label>Quiz title
             <input type="text" id="editorTitle" placeholder="e.g. Vayeira 18:1–8 Comprehension">
           </label>
-          <label>Quiz type (Nigri topic)
+          <label>Topic
             <select id="editorSkillType" onchange="editorSkillChanged()">
               <option value="general">Any subject</option>
               <option value="shorashim">Shoroshim</option>
@@ -706,24 +763,16 @@
           </label>
         </div>
 
-        <details class="paste-panel">
-          <summary>Paste questions from Google Sheets / Excel</summary>
-          <div class="paste-body">
-            <div class="paste-help">
-              Copy rows with these columns and paste them below:<br>
-              <b>Question | Choice A | Choice B | Choice C | Choice D | Correct</b><br>
-              The tabs come in automatically when you copy from a spreadsheet. "Correct" can be A/B/C/D, 1/2/3/4, or the exact answer.
-            </div>
-            <textarea id="pasteBox" placeholder="What did Avrohom see? | Three men | Two men | A camel | A"></textarea>
-            <div class="controls" style="margin-top:8px">
-              <button class="secondary" onclick="loadPasted(false)">Add pasted questions</button>
-              <button class="secondary" onclick="loadPasted(true)">Replace all with pasted</button>
-            </div>
+        <div class="card-head editor-bar" style="margin:18px 0 0">
+          <h3 id="editorCountTitle">Questions</h3>
+          <div class="controls">
+            <button type="button" class="link-btn" onclick="uiImportQuiz(true)">⇪ Import more</button>
+            <label class="add-type">Add a <select id="newQuestionType" aria-label="Question type for the next question"></select></label>
+            <button class="primary" onclick="addEditorRow()">+ Add question</button>
           </div>
-        </details>
-
-        <div class="card-head" style="margin:18px 0 0"><h3 id="editorCountTitle">Questions</h3><button class="secondary" onclick="addEditorRow()">+ Add question</button></div>
+        </div>
         <div id="editorRows"></div>
+        <div class="controls" style="margin-top:12px"><button class="secondary" onclick="addEditorRow()">+ Add another question</button></div>
 
         <div class="step-footer">
           <span id="setupMsg" class="small"></span>
@@ -1113,14 +1162,6 @@ function attachQuizListeners(){
 }
 
 // ---------- Built-in generator ----------
-function generatorTypeChanged(){
-  const t=document.getElementById('generatorType').value;
-  document.getElementById('mixedCounts').classList.toggle('hidden',t!=='mixed');
-  const help=document.getElementById('integratedModeHelp');
-  if(help)help.classList.toggle('hidden',t!=='integrated');
-  if(t==='integrated')document.getElementById('editorSkillType').value='integrated';
-  else if(t!=='mixed')document.getElementById('editorSkillType').value=t;
-}
 
 /*
   Build Sefaria-style references for the secure generator.
@@ -1313,114 +1354,6 @@ ${rules.join('\n\n')}
 Keep every question clear, fair, easy-to-moderate, and appropriate for an 8-year-old third grader. The Hebrew itself is authoritative. Do not make any question about these teacher directions. Test only the ACTUAL PESUKIM section.`;
 }
 
-async function generateQuizDraft(){
-  const rawSource=document.getElementById('generatorSource').value.trim();
-  const sourceLabel=document.getElementById('generatorSourceLabel').value.trim();
-  const requestedType=document.getElementById('generatorType').value;
-  const choiceCount=Number(document.getElementById('generatorChoices').value)||3;
-
-  const normalMixedCounts={
-    shorashim:Number(document.getElementById('mixedShoreshim').value)||0,
-    translation:Number(document.getElementById('mixedTranslation').value)||0,
-    comprehension:Number(document.getElementById('mixedComprehension').value)||0
-  };
-
-  const integrated=requestedType==='integrated';
-  const requestedCount=Number(document.getElementById('generatorCount').value)||10;
-  const mixedCounts=normalMixedCounts;
-  const quizType=integrated?'mixed':requestedType;
-  const count=integrated
-    ? requestedCount
-    : (quizType==='mixed'
-        ? (mixedCounts.shorashim+mixedCounts.translation+mixedCounts.comprehension)
-        : requestedCount);
-
-  const sourceText=skillsSource(rawSource,quizType,count);
-  const references=quizType==='general'?[]:generatorReferences(sourceLabel,rawSource);
-
-  if(!rawSource){alert('Paste the lesson/source text first.');return;}
-
-  const btn=document.getElementById('generateBtn');
-  const status=document.getElementById('generatorStatus');
-  btn.disabled=true;
-  status.textContent=integrated?'Generating Chumash Havana skill questions…':'Generating…';
-
-  try{
-    const payload={sourceText,quizType,choiceCount,count,mixedCounts};
-
-    // This is the key fix: comprehension/mixed generation receives the actual
-    // verse references so the deployed secure backend can load its trusted
-    // Kehot/Metsudah grounding sources.
-    if(references.length)payload.references=references;
-
-    const resp=await B3PaidApi.fetch(GENERATE_WEEKLY_QUIZ_URL,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
-
-    const data=await resp.json().catch(()=>({}));
-    if(!resp.ok)throw new Error(data.error||'Generator service error');
-
-    generatorCandidates=(data.items||[]).map(x=>({
-      selected:true,
-      skillType:x.skillType||quizType,
-      focus:x.focus||'',
-      q:x.question||'',
-      choices:asArray(x.choices),
-      correctIndex:Number(x.correctIndex)||0,
-      whySelected:x.whySelected||''
-    }));
-
-    if(!generatorCandidates.length)throw new Error('No usable questions were returned.');
-
-    // Short & direct: anything over 12 words (question) or 6 words (a choice) comes back unchecked and tagged.
-    const words=t=>String(t||'').trim().split(/\s+/).filter(Boolean).length;
-    let tooLong=0;
-    generatorCandidates.forEach(x=>{if(words(x.q)>12||x.choices.some(c=>words(c)>6)){x.selected=false;x.tooLong=true;tooLong++;}});
-    // Chumash Havana: only skill questions. Anything else comes back unchecked.
-    let offType=0;
-    if(integrated){
-      const SKILL_TAG=/^\s*\[(Word Parts|מי אמר אל מי|על מי נאמר)\]/;
-      generatorCandidates.forEach(x=>{if(!SKILL_TAG.test(x.whySelected||'')){x.selected=false;offType++;}});
-    }
-
-    document.getElementById('generatorReview').classList.remove('hidden');
-    renderCandidates();
-
-    const warning=data.warning?' '+data.warning:'';
-    status.textContent=(integrated
-      ? 'Generated '+(generatorCandidates.length-offType)+' Chumash Havana skill question(s).'+(offType?' '+offType+' other question(s) were unchecked because they are not skill questions.':'')
-      : 'Generated '+generatorCandidates.length+' question(s).')+(tooLong?' '+tooLong+' long question(s) were unchecked — check them or delete them.':'')+warning;
-
-    if(sourceLabel)document.getElementById('editorSourceLabel').value=sourceLabel;
-    document.getElementById('editorSkillType').value=integrated?'integrated':quizType;
-  }catch(e){
-    console.error(e);
-    const needsRefs=(quizType==='comprehension'||quizType==='mixed')&&!references.length;
-    status.textContent='Generator could not run: '+e.message+
-      (needsRefs
-        ? ' I could not automatically identify the pesukim. You may optionally enter a Source label such as "Vayeira 18:1-10" and try again.'
-        : ' If the Cloud Function is not deployed yet, use the included weekly-quiz-cloud-function.js.');
-  }finally{
-    btn.disabled=false;
-  }
-}
-function renderCandidates(){
-  const box=document.getElementById('candidateList');box.innerHTML='';
-  generatorCandidates.forEach((x,i)=>{
-    const div=document.createElement('div');div.className='candidate';
-    const ans=x.choices[Number(x.correctIndex)]||'';
-    div.innerHTML='<input type="checkbox" '+(x.selected?'checked':'')+' onchange="generatorCandidates['+i+'].selected=this.checked"><div><div class="focus">'+esc(x.focus||x.q)+' <span class="skill-tag">'+esc(skillLabel(x.skillType))+'</span>'+(x.tooLong?'<span class="skill-tag" style="background:#fff6e0;color:#7a5200">Too long</span>':'')+'</div><div>'+esc(x.q)+'</div><div class="answer">Correct: '+esc(ans)+'</div><div class="reason">'+esc(x.whySelected||'')+'</div></div>';
-    box.appendChild(div);
-  });
-}
-function setAllCandidates(v){generatorCandidates.forEach(x=>x.selected=!!v);renderCandidates();}
-function addSelectedCandidates(replace){
-  const chosen=generatorCandidates.filter(x=>x.selected).map(x=>({q:x.q,choices:x.choices.slice(),correctIndex:Number(x.correctIndex)||0,skillType:x.skillType}));
-  if(!chosen.length){alert('Nothing is selected.');return;}
-  if(replace)editorQuestions=[];editorQuestions.push(...chosen);renderEditorRows();setupMsg((replace?'Replaced editor with ':'Added ')+chosen.length+' generated question(s). Review them, then save.');
-}
 
 // ---------- Hebrew keyboard for Quiz Setup ----------
 const HEBREW_TEXT_RE=/[\u0590-\u05FF]/;
@@ -1524,23 +1457,6 @@ document.addEventListener('mousedown',e=>{
   closeHebrewKeyboard();
 });
 
-// ---------- Teacher preview / try-out ----------
-function openQuizPreview(){
-  const questions=cleanedEditorQuestions();
-  if(!questions.length){alert('Add at least one complete question before previewing.');return;}
-  previewQuestions=questions.map(q=>({q:q.q,choices:asArray(q.choices).slice(),correctIndex:Number(q.correctIndex)||0,skillType:q.skillType||document.getElementById('editorSkillType').value}));
-  previewIndex=0;previewSelected=null;previewChecked=false;
-  document.getElementById('previewTitle').textContent=(document.getElementById('editorTitle').value.trim()||'Quiz Preview');
-  document.getElementById('previewMeta').textContent=skillLabel(document.getElementById('editorSkillType').value)+' • '+previewQuestions.length+' question'+(previewQuestions.length===1?'':'s');
-  document.getElementById('quizPreviewOverlay').classList.remove('hidden');
-  renderQuizPreview();
-}
-function closeQuizPreview(){document.getElementById('quizPreviewOverlay').classList.add('hidden');}
-function choosePreviewAnswer(i){
-  if(previewChecked)return;
-  previewSelected=i;
-  renderQuizPreview();
-}
 // ---------- Audio for Teacher Try-Out Quiz ----------
 const PREVIEW_TTS_URL='https://us-central1-b3-games.cloudfunctions.net/synthesizeSpeech';
 const previewAudioCache=new Map();
@@ -1588,163 +1504,7 @@ async function playPreviewAudio(text,btn,rootEl){
 function makePreviewAudioButton(text,label,rootEl){
   const b=document.createElement('button');b.type='button';b.className='secondary';b.style.margin='6px 0';b.style.padding='7px 11px';b.textContent='🔊 '+label;b.onclick=(e)=>{e.stopPropagation();playPreviewAudio(text,b,rootEl);};return b;
 }
-function renderQuizPreview(){
-  if(!previewQuestions.length)return;
-  previewIndex=Math.max(0,Math.min(previewQuestions.length-1,previewIndex));
-  const q=previewQuestions[previewIndex],choices=asArray(q.choices);
-  document.getElementById('previewQMeta').textContent='Question '+(previewIndex+1)+' of '+previewQuestions.length+(q.skillType?' • '+skillLabel(q.skillType):'');
-  const previewQuestionEl=document.getElementById('previewQuestion'),previewQuestionParts=renderPreviewQuestion(previewQuestionEl,q.q||'');
-  let qAudio=document.getElementById('previewQuestionAudio');
-  if(!qAudio){qAudio=document.createElement('div');qAudio.id='previewQuestionAudio';previewQuestionEl.insertAdjacentElement('afterend',qAudio);}
-  qAudio.innerHTML='';qAudio.appendChild(makePreviewAudioButton(previewQuestionParts.text,'Hear question',previewQuestionEl));
-  const box=document.getElementById('previewChoices');box.innerHTML='';
-  choices.forEach((choice,i)=>{
-    const b=document.createElement('button');
-    b.type='button';b.className='preview-choice';
-    renderPreviewAudioAwareText(b,choice,String.fromCharCode(65+i)+'. ');
-    if(previewSelected===i)b.classList.add('selected');
-    if(previewChecked){
-      if(i===Number(q.correctIndex))b.classList.add('correct');
-      else if(i===previewSelected)b.classList.add('wrong');
-    }
-    b.disabled=previewChecked;
-    b.onclick=()=>choosePreviewAnswer(i);
-    const row=document.createElement('div');row.style.display='grid';row.style.gridTemplateColumns='1fr auto';row.style.gap='8px';row.style.alignItems='center';
-    row.appendChild(b);row.appendChild(makePreviewAudioButton(choice,'Hear',b));
-    box.appendChild(row);
-  });
-  const status=document.getElementById('previewStatus');
-  status.className='preview-status';
-  if(!previewChecked){
-    status.textContent=previewSelected===null?'Choose an answer, then click Check Answer.':'Answer selected. Click Check Answer.';
-  }else{
-    const correct=previewSelected===Number(q.correctIndex);
-    status.classList.add(correct?'good':'bad');
-    status.textContent=correct?'Correct!':'Not correct. The correct answer is shown in green.';
-  }
-  document.getElementById('previewCheckBtn').disabled=previewSelected===null||previewChecked;
-  const nav=document.getElementById('previewNav');nav.innerHTML='';
-  previewQuestions.forEach((_,i)=>{
-    const b=document.createElement('button');b.textContent=i+1;
-    if(i===previewIndex)b.classList.add('active');
-    b.onclick=()=>{previewIndex=i;previewSelected=null;previewChecked=false;renderQuizPreview();};
-    nav.appendChild(b);
-  });
-}
-function checkPreviewAnswer(){
-  if(previewSelected===null)return;
-  previewChecked=true;renderQuizPreview();
-}
-function previewNext(){
-  if(!previewQuestions.length)return;
-  if(previewIndex<previewQuestions.length-1)previewIndex++;
-  previewSelected=null;previewChecked=false;renderQuizPreview();
-}
-function previewPrevious(){
-  if(!previewQuestions.length)return;
-  if(previewIndex>0)previewIndex--;
-  previewSelected=null;previewChecked=false;renderQuizPreview();
-}
 
-// ---------- Quiz library / editor ----------
-function renderQuizList(){
-  const box=document.getElementById('quizList');if(!box)return;box.innerHTML='';
-  const sortBy=(document.getElementById('quizSort')||{}).value||'updated',ts=(q,k)=>Number(q[k]||q.createdAt||0);
-  const ids=Object.keys(quizzes).sort((a,b)=>{const A=quizzes[a]||{},B=quizzes[b]||{};if(sortBy==='title')return String(A.title||'').localeCompare(String(B.title||''),undefined,{sensitivity:'base',numeric:true});if(sortBy==='newest')return ts(B,'createdAt')-ts(A,'createdAt');if(sortBy==='oldest')return ts(A,'createdAt')-ts(B,'createdAt');return ts(B,'updatedAt')-ts(A,'updatedAt');});
-  updateQuizTopicOptions();
-  if(!ids.length){box.innerHTML='<div class="small">No quizzes yet. Click + New or use the generator.</div>';return;}
-  // Current vs. past: teachers drag a quiz between the two sections .
-  const groups=[['current','Current quizzes','Drag a quiz down to Past quizzes when you are done with it.'],['past','Past quizzes','Drag a quiz back up to Current to use it again.']];
-  groups.forEach(([key,label,hint])=>{
-    const list=ids.filter(id=>(quizzes[id]&&quizzes[id].archived===true)===(key==='past'));
-    const sec=document.createElement(key==='past'?'details':'section');sec.className='quiz-section quiz-section-'+key;sec.dataset.group=key;
-    if(key==='past'&&quizSectionPastOpen)sec.open=true;
-    if(key==='past')sec.addEventListener('toggle',()=>{quizSectionPastOpen=sec.open;});
-    const head=document.createElement(key==='past'?'summary':'div');head.className='quiz-section-head';head.innerHTML='<span class="quiz-section-title">'+label+' <span class="quiz-section-count">'+list.length+'</span></span><span class="small">'+hint+'</span>';sec.appendChild(head);
-    const grid=document.createElement('div');grid.className='quiz-section-list';
-    if(!list.length)grid.innerHTML='<div class="quiz-drop-empty">'+(key==='past'?'No past quizzes. Drag a quiz here to move it out of the way.':'No current quizzes. Drag one up from Past quizzes, or make a new one.')+'</div>';
-    list.forEach(id=>{const q=quizzes[id]||{},div=document.createElement('div');div.className='quiz-item'+(id===currentQuizId?' active':'');div.draggable=true;div.dataset.quizId=id;div.dataset.skill=q.skillType||'comprehension';div.dataset.created=String(Number(q.createdAt)||0);div.innerHTML='<div class="quiz-item-title">'+esc(q.title||'Untitled')+'</div><div class="small">'+esc(skillLabel(q.skillType||'comprehension'))+' • '+asArray(q.questions).length+' questions</div>';div.onclick=()=>loadQuizEditor(id);
-      div.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';div.classList.add('dragging');box.classList.add('quiz-dragging');});
-      div.addEventListener('dragend',()=>{div.classList.remove('dragging');box.classList.remove('quiz-dragging');box.querySelectorAll('.drop-over').forEach(x=>x.classList.remove('drop-over'));});
-      grid.appendChild(div);});
-    sec.appendChild(grid);
-    sec.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move';sec.classList.add('drop-over');});
-    sec.addEventListener('dragleave',e=>{if(!sec.contains(e.relatedTarget))sec.classList.remove('drop-over');});
-    sec.addEventListener('drop',e=>{e.preventDefault();sec.classList.remove('drop-over');const id=e.dataTransfer.getData('text/plain');if(id&&quizzes[id])setQuizArchived(id,key==='past');});
-    box.appendChild(sec);
-  });
-}
-let quizSectionPastOpen=false;
-function updateQuizTopicOptions(){
-  const sel=document.getElementById('quizTopicFilter');if(!sel)return;const cur=sel.value||'all';
-  const types=[...new Set(Object.values(quizzes).map(q=>(q&&q.skillType)||'comprehension'))].sort((a,b)=>skillLabel(a).localeCompare(skillLabel(b)));
-  sel.innerHTML='<option value="all">All topics</option>'+types.map(t=>'<option value="'+esc(t)+'">'+esc(skillLabel(t))+'</option>').join('');
-  sel.value=types.includes(cur)?cur:'all';
-}
-function quizPassesFilters(el){
-  const q=((document.getElementById('quizSearch')||{}).value||'').trim().toLowerCase(),topic=(document.getElementById('quizTopicFilter')||{}).value||'all',range=(document.getElementById('quizDateFilter')||{}).value||'all';
-  if(q&&!el.textContent.toLowerCase().includes(q))return false;
-  if(topic!=='all'&&el.dataset.skill!==topic)return false;
-  if(range!=='all'){const c=Number(el.dataset.created)||0,now=new Date(),day=86400000,weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)).getTime(),cut3=Date.now()-90*day;
-    if(range==='week'&&c<weekStart)return false;if(range==='month'&&c<Date.now()-30*day)return false;if(range==='3months'&&c<cut3)return false;if(range==='older'&&c>=cut3)return false;}
-  return true;
-}
-function applyQuizFilters(){
-  const box=document.getElementById('quizList');if(!box)return;
-  box.querySelectorAll('.quiz-section').forEach(sec=>{let n=0,total=0;sec.querySelectorAll('.quiz-item').forEach(el=>{total++;const ok=quizPassesFilters(el);el.style.display=ok?'':'none';if(ok)n++;});const c=sec.querySelector('.quiz-section-count');if(c)c.textContent=n===total?String(total):n+' of '+total;});
-  const active=['quizTopicFilter','quizDateFilter'].some(id=>{const e=document.getElementById(id);return e&&e.value!=='all';})||!!((document.getElementById('quizSearch')||{}).value||'').trim();
-  const r=document.getElementById('quizFilterReset');if(r)r.hidden=!active;
-}
-function resetQuizFilters(){['quizTopicFilter','quizDateFilter'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='all';});const s=document.getElementById('quizSearch');if(s)s.value='';applyQuizFilters();}
-async function setQuizArchived(id,archived){
-  if(!quizzes[id]||(quizzes[id].archived===true)===archived)return;
-  if(archived)quizSectionPastOpen=true;
-  quizzes[id].archived=archived;renderQuizList();
-  try{await db.ref(QROOT+'/quizzes/'+id+'/archived').set(archived);}catch(e){console.warn(e);alert('Could not move the quiz. Please try again.');}
-}
-function newQuizDraft(){
-  currentQuizId='';document.getElementById('editorTitle').value='';document.getElementById('editorSkillType').value='general';document.getElementById('editorSourceLabel').value='';editorQuestions=[];renderEditorRows();document.getElementById('deleteQuizBtn').disabled=true;setupMsg('New quiz draft.');renderQuizList();
-}
-function loadQuizEditor(id){
-  currentQuizId=id;const q=quizzes[id]||{};document.getElementById('editorTitle').value=q.title||'';document.getElementById('editorSkillType').value=q.skillType||'comprehension';document.getElementById('editorSourceLabel').value=q.sourceLabel||'';
-  editorQuestions=asArray(q.questions).map(x=>({q:x.q||'',choices:asArray(x.choices),correctIndex:Number(x.correctIndex)||0,skillType:x.skillType||q.skillType||'comprehension'}));renderEditorRows();document.getElementById('deleteQuizBtn').disabled=false;setupMsg('Loaded saved quiz.');renderQuizList();
-}
-function defaultEditorChoices(){return document.getElementById('generatorChoices').value==='4'?['','','','']:['','',''];}
-function addEditorRow(data){editorQuestions.push(data||{q:'',choices:defaultEditorChoices(),correctIndex:0,skillType:isMultiSkill(document.getElementById('editorSkillType').value)?'comprehension':document.getElementById('editorSkillType').value});renderEditorRows();}
-function editorSkillChanged(){const t=document.getElementById('editorSkillType').value;if(!isMultiSkill(t))editorQuestions.forEach(x=>x.skillType=t);renderEditorRows();}
-function renderEditorRows(){
-  const box=document.getElementById('editorRows');box.innerHTML='';const quizSkill=document.getElementById('editorSkillType').value;
-  editorQuestions.forEach((r,i)=>{
-    if(!Array.isArray(r.choices))r.choices=[];while(r.choices.length<3)r.choices.push('');if(r.choices.length>4)r.choices=r.choices.slice(0,4);
-    const d=document.createElement('div');d.className='editor-row';
-    d.innerHTML='<div class="editor-head"><b>Question '+(i+1)+'</b><div class="controls"><select onchange="editorQuestions['+i+'].skillType=this.value" '+(!isMultiSkill(quizSkill)?'disabled':'')+'><option value="general" '+(r.skillType==='general'?'selected':'')+'>Any subject</option><option value="shorashim" '+(r.skillType==='shorashim'?'selected':'')+'>Shoroshim</option><option value="translation" '+(r.skillType==='translation'?'selected':'')+'>Chumash Translation</option><option value="comprehension" '+(r.skillType==='comprehension'?'selected':'')+'>Chumash Comprehension</option></select><button class="danger" style="padding:5px 9px" onclick="removeEditorRow('+i+')">Remove</button></div></div><input type="text" dir="auto" value="'+esc(r.q)+'" oninput="editorQuestions['+i+'].q=this.value" placeholder="Question"><div class="choice-grid">'+r.choices.map((c,ci)=>'<div><label style="font-size:12px">'+String.fromCharCode(65+ci)+(Number(r.correctIndex)===ci?' ✓ correct':'')+'</label><input type="text" dir="auto" value="'+esc(c)+'" oninput="editorQuestions['+i+'].choices['+ci+']=this.value"></div>').join('')+'</div><div class="controls" style="margin-top:7px"><label style="font-size:12px">Correct answer <select onchange="editorQuestions['+i+'].correctIndex=Number(this.value);renderEditorRows()">'+r.choices.map((_,ci)=>'<option value="'+ci+'" '+(Number(r.correctIndex)===ci?'selected':'')+'>'+String.fromCharCode(65+ci)+'</option>').join('')+'</select></label>'+(r.choices.length<4?'<button class="secondary" onclick="addChoice('+i+')">+ 4th choice</button>':'<button class="secondary" onclick="removeFourthChoice('+i+')">Use 3 choices</button>')+'</div>';
-    box.appendChild(d);
-  });
-}
-function addChoice(i){if(editorQuestions[i].choices.length<4)editorQuestions[i].choices.push('');renderEditorRows();}
-function removeFourthChoice(i){if(editorQuestions[i].choices.length>3){editorQuestions[i].choices=editorQuestions[i].choices.slice(0,3);if(editorQuestions[i].correctIndex>2)editorQuestions[i].correctIndex=0;}renderEditorRows();}
-function removeEditorRow(i){editorQuestions.splice(i,1);renderEditorRows();}
-function parseCorrectToken(token,choices){const t=String(token||'').trim();if(/^[A-Da-d]$/.test(t))return t.toUpperCase().charCodeAt(0)-65;if(/^[1-4]$/.test(t))return Number(t)-1;const idx=choices.findIndex(c=>c.trim().toLowerCase()===t.toLowerCase());return idx>=0?idx:0;}
-function parsePasted(text){
-  return text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
-    let cells=line.includes('\t')?line.split('\t'):line.split(',');cells=cells.map(x=>x.trim());const q=(cells.shift()||'').trim(),correct=(cells.pop()||'').trim();const choices=cells.filter(Boolean).slice(0,4);return{q,choices,correctIndex:parseCorrectToken(correct,choices),skillType:isMultiSkill(document.getElementById('editorSkillType').value)?'comprehension':document.getElementById('editorSkillType').value};
-  }).filter(x=>x.q&&x.choices.length>=2);
-}
-function loadPasted(replace){const rows=parsePasted(document.getElementById('pasteBox').value);if(!rows.length){alert('Nothing usable was found. Copy rows from Sheets/Excel, or use comma-separated rows.');return;}if(replace)editorQuestions=[];editorQuestions.push(...rows);document.getElementById('pasteBox').value='';renderEditorRows();setupMsg('Loaded '+rows.length+' question(s) into the editor.');}
-function cleanedEditorQuestions(){
-  const quizSkill=document.getElementById('editorSkillType').value;
-  return editorQuestions.map(r=>{const choices=r.choices.map(x=>String(x||'').trim()).filter(Boolean).slice(0,4);let ci=Number(r.correctIndex)||0;if(ci>=choices.length)ci=0;return{q:String(r.q||'').trim(),choices,correctIndex:ci,skillType:isMultiSkill(quizSkill)?(r.skillType||'comprehension'):quizSkill};}).filter(r=>r.q&&r.choices.length>=2);
-}
-async function saveQuiz(){
-  const title=document.getElementById('editorTitle').value.trim(),skillType=document.getElementById('editorSkillType').value,sourceLabel=document.getElementById('editorSourceLabel').value.trim(),questions=cleanedEditorQuestions();
-  if(!title){alert('Give the quiz a title.');return null;}if(!questions.length){alert('Add at least one question with at least two choices.');return null;}
-  let id=currentQuizId;if(!id)id=Date.now()+'_'+slugTitle(title);const existing=quizzes[id]||{};
-  await db.ref(QROOT+'/quizzes/'+id).set({title,skillType,sourceLabel,questions,archived:existing.archived===true,createdAt:existing.createdAt||firebase.database.ServerValue.TIMESTAMP,updatedAt:firebase.database.ServerValue.TIMESTAMP});currentQuizId=id;setupMsg('Saved.');document.getElementById('deleteQuizBtn').disabled=false;renderQuizList();return id;
-}
-async function deleteCurrentQuiz(){
-  if(!currentQuizId)return;const title=(quizzes[currentQuizId]&&quizzes[currentQuizId].title)||'this quiz';if(!confirm('Delete "'+title+'" from the saved quiz library? Historical launches and results will NOT be deleted.'))return;
-  await db.ref(QROOT+'/quizzes/'+currentQuizId).remove();newQuizDraft();
-}
 
 // ---------- Launching: class or individual student ----------
 function makeQuestionStates(questions,mode){const out={};questions.forEach((_,i)=>out[i]={open:mode==='test'||i===0,reveal:false});return out;}
@@ -1969,9 +1729,9 @@ function renderLive(){
   document.getElementById('modeSelect').value=liveLaunch&&liveLaunch.mode||'paced';
   const scoreBtn=document.getElementById('scoreReleaseBtn');
   if(scoreBtn){scoreBtn.disabled=!liveLaunch;scoreBtn.textContent=liveLaunch&&liveLaunch.showScore===true?'Score & review shown':'Score & review hidden';}
-  if(!qs.length){document.getElementById('liveQnum').textContent='Question —';document.getElementById('liveQtext').textContent='No test is running. Go to Quizzes → Give to students to set one up.';document.getElementById('liveAnswer').textContent='';document.getElementById('questionStrip').innerHTML='';return;}
+  if(!qs.length){document.getElementById('liveQnum').textContent='Question —';document.getElementById('liveQtext').textContent='No test is running. Go to Quizzes → Give to students to set one up.';{const d=document.getElementById('liveQDetail');if(d)d.innerHTML='';}document.getElementById('liveAnswer').textContent='';document.getElementById('questionStrip').innerHTML='';return;}
   currentQ=Math.max(0,Math.min(qs.length-1,currentQ));const q=qs[currentQ],st=qState(currentQ),choices=asArray(q.choices);
-  document.getElementById('liveQnum').textContent='Question '+(currentQ+1)+' of '+qs.length+(st.open?' • OPEN':' • LOCKED');document.getElementById('liveQtext').textContent=q.q||'';document.getElementById('liveAnswer').textContent='Correct answer: '+(choices[Number(q.correctIndex)]||'');document.getElementById('revealBtn').textContent=st.reveal?'Hide answer from students':'Reveal answer to students';
+  document.getElementById('liveQnum').textContent='Question '+(currentQ+1)+' of '+qs.length+' • '+WQTypes.label(WQTypes.typeOf(q))+(st.open?' • OPEN':' • LOCKED');document.getElementById('liveQtext').textContent=WQTypes.typeOf(q)==='mc'||WQTypes.typeOf(q)==='truefalse'||WQTypes.typeOf(q)==='checkbox'?(q.q||''):WQTypes.questionLine(WQTypes.publicQuestion(q,{reveal:true,seed:activeLaunchId}));{const d=document.getElementById('liveQDetail');if(d)d.innerHTML=questionDetailHtml(q,activeLaunchId);}document.getElementById('liveAnswer').textContent='Correct answer: '+questionKeyText(q,activeLaunchId);document.getElementById('revealBtn').textContent=st.reveal?'Hide answer from students':'Reveal answer to students';
   const strip=document.getElementById('questionStrip');strip.innerHTML='';qs.forEach((_,i)=>{const s=qState(i),b=document.createElement('button');b.textContent=i+1;if(i===currentQ)b.classList.add('active');if(s.open)b.classList.add('open');if(s.reveal)b.classList.add('reveal');b.onclick=()=>goQuestion(i);strip.appendChild(b);});
 }
 function goQuestion(i){currentQ=i;if(activeLaunchId)db.ref(QROOT+'/launches/'+activeLaunchId+'/activeQuestion').set(i);else renderLive();}
@@ -2000,8 +1760,8 @@ function renderLiveGrid(){
   const table=document.getElementById('liveGrid');if(!table)return;const qs=liveQuestions(),students=rosterRowsForLaunch();
   if(!qs.length){table.innerHTML='<tr><td>No active launch.</td></tr>';document.getElementById('liveSummary').innerHTML='';return;}
   let html='<thead><tr><th>Student</th>'+qs.map((_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'<th>Score</th></tr></thead><tbody>';
-  students.forEach(st=>{let correct=0,answered=0;html+='<tr><td>'+esc(st.name)+'</td>';qs.forEach((q,i)=>{const r=responseFor(st.id,i),locked=!qState(i).open;let cls='blank',txt='—';if(r){answered++;if(r.correct){correct++;cls='correct';txt='✓';}else{cls='incorrect';txt='×';}if(r.adjusted)cls+=' adjusted';}if(locked)cls+=' locked';html+='<td class="cell '+cls+'" onclick="openAnswerModal(\''+esc(st.id)+'\','+i+',\'live\')">'+txt+'</td>';});html+='<td><b>'+correct+'/'+qs.length+'</b> ('+Math.round(correct/qs.length*100)+'%)</td></tr>';});table.innerHTML=html+'</tbody>';
-  let totalAnswered=0,totalCorrect=0;Object.values(liveResponses).forEach(sr=>Object.values(sr||{}).forEach(r=>{if(r){totalAnswered++;if(r.correct)totalCorrect++;}}));document.getElementById('liveSummary').innerHTML='<div class="summary"><div>Students</div><b>'+students.length+'</b></div><div class="summary"><div>Answers submitted</div><b>'+totalAnswered+'</b></div><div class="summary"><div>Final correct</div><b>'+totalCorrect+'</b></div>';
+  students.forEach(st=>{let correct=0,answered=0;html+='<tr><td>'+esc(st.name)+'</td>';qs.forEach((q,i)=>{const r=responseFor(st.id,i),locked=!qState(i).open;let cls='blank',txt='—';if(r){answered++;const pt=WQTypes.pointsOf(r);correct+=pt;if(pt>=1){cls='correct';txt='✓';}else if(pt>0){cls='partial';txt='◐';}else{cls='incorrect';txt='×';}if(r.adjusted)cls+=' adjusted';}if(locked)cls+=' locked';html+='<td class="cell '+cls+'" onclick="openAnswerModal(\''+esc(st.id)+'\','+i+',\'live\')">'+txt+'</td>';});html+='<td><b>'+WQTypes.fmtPoints(correct)+'/'+qs.length+'</b> ('+Math.round(correct/qs.length*100)+'%)</td></tr>';});table.innerHTML=html+'</tbody>';
+  let totalAnswered=0,totalCorrect=0;Object.values(liveResponses).forEach(sr=>Object.values(sr||{}).forEach(r=>{if(r){totalAnswered++;totalCorrect+=WQTypes.pointsOf(r);}}));document.getElementById('liveSummary').innerHTML='<div class="summary"><div>Students</div><b>'+students.length+'</b></div><div class="summary"><div>Answers submitted</div><b>'+totalAnswered+'</b></div><div class="summary"><div>Final correct</div><b>'+WQTypes.fmtPoints(totalCorrect)+'</b></div>';
 }
 
 // ---------- Answer review / adjustment audit ----------
@@ -2009,8 +1769,8 @@ function launchById(id){return allLaunches[id]||(id===activeLaunchId?liveLaunch:
 function responsesByLaunch(id){return allResponses[id]||(id===activeLaunchId?liveResponses:{});}
 function openAnswerModal(studentId,i,source,launchId){
   const lid=launchId||(source==='live'?activeLaunchId:resultsLaunchId),launch=launchById(lid),responses=responsesByLaunch(lid),r=responseFor(studentId,i,responses);if(!launch)return;
-  const q=asArray(launch.quizSnapshot&&launch.quizSnapshot.questions)[i];if(!q)return;const choices=asArray(q.choices),chosen=r?(r.noAnswer?'(no answer — teacher graded)':choices[Number(r.choiceIndex)]||'(unknown)'):'(no answer submitted)',correct=choices[Number(q.correctIndex)]||'(unknown)',st=roster[studentId]||{};
-  modalContext={launchId:lid,studentId,i,response:r||null};document.getElementById('modalAdjustmentNote').value='';document.getElementById('modalAnswerInfo').innerHTML='<b>'+esc(st.name||(r&&r.name)||studentId)+'</b> — Question '+(i+1)+'<br><br><b>Question:</b> '+esc(q.q||'')+'<br><b>Student answer:</b> '+esc(chosen)+'<br><b>Answer key:</b> '+esc(correct)+'<br><b>Current final result:</b> '+(r?(r.correct?'Correct':'Incorrect'):'Not answered')+(r&&r.adjusted?' <span class="audit-note">(teacher adjusted)</span>':'');document.getElementById('modalClearBtn').classList.toggle('hidden',!r);document.getElementById('answerModal').classList.remove('hidden');
+  const q=asArray(launch.quizSnapshot&&launch.quizSnapshot.questions)[i];if(!q)return;const chosen=responseText(q,r,lid),correct=questionKeyText(q,lid)||'(unknown)',st=roster[studentId]||{},pts=r?WQTypes.pointsOf(r):0;
+  modalContext={launchId:lid,studentId,i,response:r||null};document.getElementById('modalAdjustmentNote').value='';document.getElementById('modalAnswerInfo').innerHTML='<b>'+esc(st.name||(r&&r.name)||studentId)+'</b> — Question '+(i+1)+'<br><span class="small">'+esc(WQTypes.label(WQTypes.typeOf(q)))+'</span><br><br><b>Question:</b> <span dir="auto">'+esc(WQTypes.questionLine(viewOf(q,lid,true)))+'</span><br><b>Student answer:</b> <span dir="auto">'+esc(chosen)+'</span><br><b>Answer key:</b> <span dir="auto">'+esc(correct)+'</span><br><b>Current final result:</b> '+(r?(pts>=1?'Correct':(pts>0?'Partial credit ('+WQTypes.fmtPoints(pts)+' of 1)':'Incorrect')):'Not answered')+(r&&r.adjusted?' <span class="audit-note">(teacher adjusted)</span>':'');document.getElementById('modalClearBtn').classList.toggle('hidden',!r);document.getElementById('answerModal').classList.remove('hidden');
 }
 function closeAnswerModal(){document.getElementById('answerModal').classList.add('hidden');modalContext=null;}
 async function writeAudit(type,before,after,note,extra={}){if(!modalContext)return;const ref=db.ref(QROOT+'/audit/'+modalContext.launchId+'/'+modalContext.studentId).push();await ref.set({type,questionIndex:modalContext.i,before,after,note:note||'',at:firebase.database.ServerValue.TIMESTAMP,...extra});}
@@ -2019,7 +1779,7 @@ async function writeAudit(type,before,after,note,extra={}){if(!modalContext)retu
 async function syncCompletionScore(launchId,studentId){
   const cref=db.ref(QROOT+'/completions/'+launchId+'/'+studentId);if(!(await cref.once('value')).exists())return;
   const qs=launchQuestions(launchById(launchId)),sr=(await db.ref(QROOT+'/responses/'+launchId+'/'+studentId).once('value')).val()||{};let correct=0,answered=0;
-  qs.forEach((_,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;if(r.correct===true)correct++;}});
+  qs.forEach((_,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});correct=Math.round(correct*100)/100;
   await cref.update({correct,answered,total:qs.length,pct:qs.length?Math.round(correct/qs.length*100):0});
 }
 async function adjustCurrentAnswer(markCorrect){
@@ -2027,14 +1787,14 @@ async function adjustCurrentAnswer(markCorrect){
   try{
     if(!r){
       // Unanswered: create a teacher-graded record, but never over a real answer that arrived meanwhile.
-      const st=roster[ctx.studentId]||{},rec={choiceIndex:-1,noAnswer:true,manual:true,originalCorrect:false,correct:!!markCorrect,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||'',name:st.name||ctx.studentId};
+      const st=roster[ctx.studentId]||{},rec={choiceIndex:-1,noAnswer:true,manual:true,originalCorrect:false,originalPoints:0,correct:!!markCorrect,points:markCorrect?1:0,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||'',name:st.name||ctx.studentId};
       const res=await ref.transaction(cur=>cur===null?rec:undefined);
       if(!res.committed){alert('The student just submitted an answer for this question. Please click the box again to review it.');closeAnswerModal();return;}
       await writeAudit('score_adjustment',null,!!markCorrect,note,{wasUnanswered:true,originalCorrect:false});
     }else{
-      const before=!!r.correct;if(before===!!markCorrect&&!note){closeAnswerModal();return;}
-      await writeAudit('score_adjustment',before,!!markCorrect,note,{originalCorrect:r.originalCorrect!==undefined?!!r.originalCorrect:before});
-      await ref.update({correct:!!markCorrect,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||''});
+      const beforePts=WQTypes.pointsOf(r),afterPts=markCorrect?1:0,before=beforePts>=1;if(beforePts===afterPts&&!note){closeAnswerModal();return;}
+      await writeAudit('score_adjustment',before,!!markCorrect,note,{originalCorrect:r.originalCorrect!==undefined?!!r.originalCorrect:before,beforePoints:beforePts,afterPoints:afterPts});
+      await ref.update({correct:!!markCorrect,points:afterPts,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||''});
     }
     await syncCompletionScore(ctx.launchId,ctx.studentId);
   }catch(e){console.error(e);alert('Could not save the change. Please check your connection and try again.');return;}
@@ -2057,7 +1817,7 @@ async function clearCurrentAnswer(){
 function launchResponses(id){return allResponses[id]||{};}
 function launchQuestions(l){return l&&l.quizSnapshot?asArray(l.quizSnapshot.questions):[];}
 function launchStudentRows(l){return rosterRowsForLaunch(l);}
-function launchScore(lid,studentId){const l=allLaunches[lid],qs=launchQuestions(l),rr=allResponses[lid]||{},sr=rr[studentId]||{};let correct=0,answered=0;qs.forEach((_,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;if(r.correct)correct++;}});return{correct,answered,total:qs.length,pct:qs.length?Math.round(correct/qs.length*100):0};}
+function launchScore(lid,studentId){const l=allLaunches[lid],qs=launchQuestions(l),rr=allResponses[lid]||{},sr=rr[studentId]||{};let correct=0,answered=0;qs.forEach((_,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});correct=Math.round(correct*100)/100;return{correct,answered,total:qs.length,pct:qs.length?Math.round(correct/qs.length*100):0};}
 function renderLaunchHistory(){
   renderPendingAssignments();
   const box=document.getElementById('launchHistory');if(!box)return;const filter=document.getElementById('resultsClassFilter')?.value||'all',dateFilter=document.getElementById('resultsDateFilter')?.value||'all',search=(document.getElementById('resultsQuizSearch')?.value||'').trim().toLowerCase();const now=new Date(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)).getTime();let ids=Object.keys(allLaunches).filter(id=>{const l=allLaunches[id]||{},ts=Number(l.createdAt)||0;if(filter!=='all'&&l.classId!==filter)return false;if(dateFilter==='today'&&ts<todayStart)return false;if(dateFilter==='week'&&ts<weekStart)return false;if(search&&!String(l.quizSnapshot?.title||'').toLowerCase().includes(search))return false;return true;}).sort((a,b)=>(Number(allLaunches[b].createdAt)||0)-(Number(allLaunches[a].createdAt)||0));box.innerHTML='';
@@ -2193,7 +1953,7 @@ function renderStudentResults(studentId){
   let html='<thead><tr><th>Quiz</th><th>Score</th><th>Percent</th><th>Completed</th>'+Array.from({length:maxQ},(_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'</tr></thead><tbody>';
   quizzes.forEach(q=>{
     const shown=shownAttempt(q),displayId=shown.launchId,l=allLaunches[displayId]||{},first=allLaunches[q.attempts[0].launchId]||l,dqs=launchQuestions(l),dsr=(allResponses[displayId]||{})[studentId]||{},score=launchScore(displayId,studentId),comp=completions[displayId]&&completions[displayId][studentId];
-    const cells=dqs.map((_,i)=>{const r=dsr[i]||dsr[String(i)];const open='onclick="event.stopPropagation();openAnswerModal(\''+esc(studentId)+'\','+i+',\'results\',\''+esc(displayId)+'\')"';if(!r)return'<td class="cell blank" '+open+'>—</td>';const cls=(r.correct?'correct':'incorrect')+(r.adjusted?' adjusted':'');return'<td class="cell '+cls+'" '+open+'>'+(r.correct?'✓':'×')+(r.adjusted?'*':'')+'</td>';}).join('')+'<td></td>'.repeat(maxQ-dqs.length);
+    const cells=dqs.map((_,i)=>{const r=dsr[i]||dsr[String(i)];const open='onclick="event.stopPropagation();openAnswerModal(\''+esc(studentId)+'\','+i+',\'results\',\''+esc(displayId)+'\')"';if(!r)return'<td class="cell blank" '+open+'>—</td>';const cls=cellClass(r)+(r.adjusted?' adjusted':'');return'<td class="cell '+cls+'" '+open+'>'+cellMark(r)+(r.adjusted?'*':'')+'</td>';}).join('')+'<td></td>'.repeat(maxQ-dqs.length);
     // Later tries he has not finished yet (and the teacher has not closed or revoked).
     const pending=q.attempts.filter(a=>a.date>shown.date&&a.status!=='completed'&&!a.closed&&!WeeklyQuizAssignments.isRevoked(allLaunches[a.launchId],studentId));
     const notes=[];
@@ -2222,7 +1982,7 @@ function renderResults(){
   let html='<thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Completed</th>'+qs.map((_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'<th>Retake</th></tr></thead><tbody>';
   students.forEach(st=>{
     const display=studentDisplayAttempt(resultsLaunchId,st.id),showingOther=display.id!==resultsLaunchId,dqs=showingOther?launchQuestions(allLaunches[display.id]):qs,dr=allResponses[display.id]||{},dsr=dr[st.id]||{},score=launchScore(display.id,st.id),comp=completions[display.id]&&completions[display.id][st.id];
-    const cells=dqs.map((q,i)=>{const r=dsr[i]||dsr[String(i)];if(!r)return'<td class="cell blank" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">—</td>';const cls=(r.correct?'correct':'incorrect')+(r.adjusted?' adjusted':'');return'<td class="cell '+cls+'" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">'+(r.correct?'✓':'×')+(r.adjusted?'*':'')+'</td>';}).join('');
+    const cells=dqs.map((q,i)=>{const r=dsr[i]||dsr[String(i)];if(!r)return'<td class="cell blank" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">—</td>';const cls=cellClass(r)+(r.adjusted?' adjusted':'');return'<td class="cell '+cls+'" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">'+cellMark(r)+(r.adjusted?'*':'')+'</td>';}).join('');
     const nameCell=esc(st.name)+(showingOther?'<div class="small" style="color:var(--blue);cursor:pointer" onclick="event.stopPropagation();resultsLaunchId=\''+esc(display.id)+'\';renderLaunchHistory();renderResults();" title="This score is from a later retake — click to open it directly">showing Retake '+display.attempt+'</div>':'');
     let retakeCell;
     if(display.pendingNewer.length){
@@ -2339,7 +2099,7 @@ function studentDisplayAttempt(baseId,studentId){
 }
 function resultsMatrix(){
   const l=allLaunches[resultsLaunchId];if(!l)return[];const qs=launchQuestions(l),students=launchStudentRows(l),rr=allResponses[resultsLaunchId]||{},rows=[['Quiz',l.quizSnapshot&&l.quizSnapshot.title||''],['Class',classLabel(l.classId)],['Date',fmtDate(l.createdAt)],['Attempt',l.retakeOf?'Retake '+(l.attemptNumber||2):'First attempt'],[],['Student','Score','Percent',...qs.map((_,i)=>'Q'+(i+1))]];
-  students.forEach(st=>{const score=launchScore(resultsLaunchId,st.id),sr=rr[st.id]||{},answers=qs.map((q,i)=>{const r=sr[i]||sr[String(i)];if(!r)return'';const choices=asArray(q.choices);return(r.correct?'Correct: ':'Incorrect: ')+(r.noAnswer?'(no answer)':(choices[Number(r.choiceIndex)]||''))+(r.adjusted?' [adjusted]':'');});rows.push([st.name,score.correct+'/'+score.total,score.pct+'%',...answers]);});return rows;
+  students.forEach(st=>{const score=launchScore(resultsLaunchId,st.id),sr=rr[st.id]||{},answers=qs.map((q,i)=>{const r=sr[i]||sr[String(i)];if(!r)return'';const choices=asArray(q.choices);const stt=WQTypes.status(r);return(stt==='correct'?'Correct: ':(stt==='partial'?'Partial: ':'Incorrect: '))+(r.noAnswer?'(no answer)':responseText(q,r,resultsLaunchId))+(r.adjusted?' [adjusted]':'');});rows.push([st.name,score.correct+'/'+score.total,score.pct+'%',...answers]);});return rows;
 }
 function csvEscape(v){const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function downloadCSV(){const rows=resultsMatrix(),l=allLaunches[resultsLaunchId];if(!rows.length||!l)return;const csv=rows.map(r=>r.map(csvEscape).join(',')).join('\r\n'),blob=new Blob(["\uFEFF"+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=((l.quizSnapshot&&l.quizSnapshot.title)||'B3_Quiz').replace(/[^a-z0-9]+/gi,'_')+'_'+l.classId+'_'+resultsLaunchId.slice(0,13)+'.csv';a.click();URL.revokeObjectURL(a.href);}
@@ -2352,7 +2112,7 @@ function populateProgressStudents(){
   const cls=document.getElementById('progressClass').value,sel=document.getElementById('progressStudent'),old=sel.value,ids=((CLASS_ROSTERS[cls]||{}).students||[]).filter(id=>id!=='simcha_cohen');sel.innerHTML='';ids.map(id=>({id,name:(roster[id]&&roster[id].name)||id})).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;sel.appendChild(o);});if(ids.includes(old))sel.value=old;renderStudentProgress();
 }
 function studentLaunchRecords(studentId){
-  const records=[];Object.entries(allLaunches).forEach(([lid,l])=>{const targets=l.targetStudents&&Object.keys(l.targetStudents).filter(k=>l.targetStudents[k]);const belongs=targets&&targets.length?targets.includes(studentId):((CLASS_ROSTERS[l.classId]||{}).students||[]).includes(studentId);if(!belongs)return;const qs=launchQuestions(l),sr=(allResponses[lid]||{})[studentId]||{};if(!Object.keys(sr).length)return;const bySkill={};qs.forEach((q,i)=>{const skill=q.skillType||(l.quizSnapshot&&l.quizSnapshot.skillType)||'comprehension',r=sr[i]||sr[String(i)];if(!bySkill[skill])bySkill[skill]={correct:0,total:0,answered:0};bySkill[skill].total++;if(r){bySkill[skill].answered++;if(r.correct)bySkill[skill].correct++;}});const adjusted=Object.values(sr).filter(r=>r&&r.adjusted).length;records.push({launchId:lid,launch:l,title:l.quizSnapshot&&l.quizSnapshot.title||'Untitled',date:Number(l.createdAt)||0,attemptGroupId:l.attemptGroupId||lid,attemptNumber:Number(l.attemptNumber)||1,retake:!!l.retakeOf,bySkill,adjusted});});return records.sort((a,b)=>a.date-b.date);
+  const records=[];Object.entries(allLaunches).forEach(([lid,l])=>{const targets=l.targetStudents&&Object.keys(l.targetStudents).filter(k=>l.targetStudents[k]);const belongs=targets&&targets.length?targets.includes(studentId):((CLASS_ROSTERS[l.classId]||{}).students||[]).includes(studentId);if(!belongs)return;const qs=launchQuestions(l),sr=(allResponses[lid]||{})[studentId]||{};if(!Object.keys(sr).length)return;const bySkill={};qs.forEach((q,i)=>{const skill=q.skillType||(l.quizSnapshot&&l.quizSnapshot.skillType)||'comprehension',r=sr[i]||sr[String(i)];if(!bySkill[skill])bySkill[skill]={correct:0,total:0,answered:0};bySkill[skill].total++;if(r){bySkill[skill].answered++;bySkill[skill].correct+=WQTypes.pointsOf(r);}});const adjusted=Object.values(sr).filter(r=>r&&r.adjusted).length;records.push({launchId:lid,launch:l,title:l.quizSnapshot&&l.quizSnapshot.title||'Untitled',date:Number(l.createdAt)||0,attemptGroupId:l.attemptGroupId||lid,attemptNumber:Number(l.attemptNumber)||1,retake:!!l.retakeOf,bySkill,adjusted});});return records.sort((a,b)=>a.date-b.date);
 }
 function currentSkillStats(studentId){
   const records=studentLaunchRecords(studentId),latestByGroup={};records.forEach(r=>{const g=r.attemptGroupId;if(!latestByGroup[g]||r.attemptNumber>=latestByGroup[g].attemptNumber)latestByGroup[g]=r;});const stats={general:{correct:0,total:0,groups:0},shorashim:{correct:0,total:0,groups:0},translation:{correct:0,total:0,groups:0},comprehension:{correct:0,total:0,groups:0}};Object.values(latestByGroup).forEach(r=>Object.entries(r.bySkill).forEach(([skill,v])=>{if(!stats[skill])return;stats[skill].correct+=v.correct;stats[skill].total+=v.total;stats[skill].groups++;}));Object.values(stats).forEach(s=>s.pct=s.total?Math.round(s.correct/s.total*100):null);return{stats,records,latestByGroup};
@@ -2388,82 +2148,14 @@ async function copyLaunchLink(id){
   catch(e){prompt('Copy this direct link:',link);}
 }
 
-newQuizDraft();generatorTypeChanged();populateProgressStudents();updateLaunchTargetUI();
+populateProgressStudents();updateLaunchTargetUI();
 </script>
-<script>
-// ===== UI navigation for the 2026-10 redesign (layout only; no data changes) =====
-(function(){
-  const $=id=>document.getElementById(id);
-  const STEP_IDS={library:'stepLibrary',generate:'stepGenerate',edit:'stepEdit',assign:'stepAssign'};
-  let setupStep='library';
-
-  window.showSetupStep=function(step){
-    if(!STEP_IDS[step])step='library';
-    setupStep=step;
-    Object.entries(STEP_IDS).forEach(([k,id])=>{const el=$(id);if(el)el.classList.toggle('hidden',k!==step);});
-    const order=['library','edit','assign'],cur=step==='generate'?0:order.indexOf(step);
-    document.querySelectorAll('#setupStepper .step-btn').forEach(b=>{
-      const i=order.indexOf(b.dataset.step);
-      b.classList.toggle('active',b.dataset.step===step||(step==='generate'&&b.dataset.step==='library'));
-      b.classList.toggle('done',i<cur);
-    });
-    updateCurrentQuizBar();
-    window.scrollTo({top:0,behavior:'smooth'});
-  };
-
-  function updateCurrentQuizBar(){
-    const bar=$('currentQuizBar');if(!bar)return;
-    const title=($('editorTitle')&&$('editorTitle').value.trim())||(currentQuizId&&quizzes[currentQuizId]&&quizzes[currentQuizId].title)||'';
-    const n=(typeof editorQuestions!=='undefined'?editorQuestions.length:0);
-    const makeup=typeof makeupSourceLaunchId!=='undefined'&&makeupSourceLaunchId&&allLaunches[makeupSourceLaunchId];
-    if(setupStep==='assign'&&makeup){
-      $('currentQuizName').textContent=((makeup.quizSnapshot&&makeup.quizSnapshot.title)||'Original test')+' (make-up)';
-      $('currentQuizType').textContent=skillLabel(makeup.quizSnapshot&&makeup.quizSnapshot.skillType);
-      $('currentQuizCount').textContent=asArray(makeup.quizSnapshot&&makeup.quizSnapshot.questions).length+' questions';
-    }else{
-      $('currentQuizName').textContent=title||(currentQuizId?'Untitled quiz':'New quiz (not saved yet)');
-      $('currentQuizType').textContent=skillLabel($('editorSkillType').value);
-      $('currentQuizCount').textContent=n+' question'+(n===1?'':'s');
-    }
-    bar.classList.toggle('hidden',setupStep==='library'||setupStep==='generate');
-    const ct=$('editorCountTitle');if(ct)ct.textContent='Questions ('+n+')';
-  }
-  window.updateCurrentQuizBar=updateCurrentQuizBar;
-
-  window.uiNewQuiz=function(){newQuizDraft();showSetupStep('edit');setTimeout(()=>{const t=$('editorTitle');if(t)t.focus();},250);};
-  window.uiSaveAndAssign=async function(){const id=await saveQuiz();if(id){makeupSourceLaunchId='';const m=$('makeupSourceMsg');if(m){m.textContent='';m.classList.add('hidden');}if($('launchDeliveryType').value==='makeup')selectDelivery('live');showSetupStep('assign');}};
-
-  window.filterQuizList=function(){
-    applyQuizFilters();
-  };
-
-  // --- Hook existing functions so the flow moves to the right step ---
-  const wrap=(name,after)=>{const orig=window[name];if(typeof orig!=='function')return;window[name]=function(){const r=orig.apply(this,arguments);try{after.apply(this,[r].concat([].slice.call(arguments)));}catch(e){console.warn(e);}return r;};};
-  wrap('loadQuizEditor',()=>{const sel=$('editorSkillType');if(sel&&!sel.value){sel.value='mixed';editorSkillChanged();}showSetupStep('edit');});
-  wrap('addSelectedCandidates',()=>{if(editorQuestions.length)showSetupStep('edit');});
-  wrap('renderQuizList',()=>{filterQuizList();updateCurrentQuizBar();if(!Object.keys(quizzes).length)$('quizList').innerHTML='<div class="empty">No saved quizzes yet. Use one of the options above to make your first quiz.</div>';});
-  wrap('renderEditorRows',()=>{updateCurrentQuizBar();if(!editorQuestions.length)$('editorRows').innerHTML='<div class="empty" style="margin-top:12px">No questions yet. Click <b>+ Add question</b>, paste from a spreadsheet, or generate from source text.</div>';});
-  wrap('deleteCurrentQuiz',r=>{if(r&&r.then)r.then(()=>{if(!currentQuizId)showSetupStep('library');});});
-  wrap('openMakeupFromResults',()=>{showSetupStep('assign');});
-  wrap('showTab',(r,name)=>{if(name==='setup')showSetupStep(setupStep);});
-  const t=$('editorTitle');if(t)t.addEventListener('input',updateCurrentQuizBar);
-
-  // --- "More" menus close after a choice or a click elsewhere ---
-  document.addEventListener('click',e=>{
-    document.querySelectorAll('details.menu[open]').forEach(d=>{
-      if(!d.contains(e.target)||e.target.closest('.menu-list button'))d.removeAttribute('open');
-    });
-  });
-
-
-  showSetupStep('library');
-  try{renderQuizList();renderEditorRows();}catch(e){}
-})();
-</script>
+<script src="quiz-draft.js?v=20261128-types"></script>
+<script src="teacher-builder.js?v=20261128-types"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
 <script src="nigri-sync.js"></script>
-<script src="teacher-simple.js?v=20261008-1"></script>
+<script src="teacher-simple.js?v=20261128-home"></script>
 </body>
 </html>
 

@@ -61,8 +61,9 @@ function arr(v){if(!v)return [];if(Array.isArray(v))return v;return Object.keys(
     drawPageHeader();
     (questions || []).forEach((q, i) => {
       const resp = studentResponses[i] || studentResponses[String(i)] || null;
-      const chosenText = resp ? choiceLabel(arr(q.choices), Number(resp.choiceIndex)) : '— no answer —';
-      const correctText = choiceLabel(arr(q.choices), Number(q.correctIndex));
+      const T = window.WQTypes, special = !!(T && T.typeOf(q) !== 'mc'), view = special ? T.publicQuestion(q, { reveal: true, seed: meta && meta.launchId || '' }) : null;
+      const chosenText = resp ? (special ? (T.answerText(view, T.answerOf(resp)) || '— no answer —') : choiceLabel(arr(q.choices), Number(resp.choiceIndex))) : '— no answer —';
+      const correctText = special ? T.keyText(view) : choiceLabel(arr(q.choices), Number(q.correctIndex));
       const isCorrect = !!(resp && resp.correct);
       doc.setFontSize(9);
       const qLines = doc.splitTextToSize(String(q.q || ''), colQ - 4).length;

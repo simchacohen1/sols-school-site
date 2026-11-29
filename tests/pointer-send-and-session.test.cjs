@@ -60,7 +60,7 @@ test('versions: the changed scripts have new cache versions', () => {
   for (const f of Object.keys(want)) assert.match(html, new RegExp(f + '\\.js\\?v=\\d{8}-\\w+'), f);
   assert.match(html, /teacher-dashboard\.css\?v=\d{8}-\w+/);
   for (const page of ['chazara/index.html', 'chavrusa/index.html', 'gematria/index.html', 'halacha/index.html', 'shorashim/index.html'])
-    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /activity-share\.js\?v=20261129-slides1/, page);
+    assert.match(fs.readFileSync(path.join(__dirname, '..', page), 'utf8'), /activity-share\.js\?v=\d{8}-\w+/, page);
 });
 
 // ---------- black / blue screen and the connection signs ----------

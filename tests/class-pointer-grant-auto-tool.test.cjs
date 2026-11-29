@@ -3,7 +3,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prot
 
 test('raising a student to Highlight or Pen switches their lesson tool to it', () => {
   const js = read('activity-share.js');
-  assert.match(js, /const raised=message\.level!==lessonLevel&&\(message\.level==='highlight'\|\|message\.level==='pen'\);lessonLevel=message\.level;if\(raised\)lessonTool=message\.level;/);
+  assert.match(js, /const level=message\.level==='select'\?'pen':message\.level,raised=level!==lessonLevel&&\(level==='highlight'\|\|level==='pen'\);lessonLevel=level;if\(raised\)lessonTool=level;/);
 });
 
 test('the screen-share toolbar also picks the granted tool', () => {

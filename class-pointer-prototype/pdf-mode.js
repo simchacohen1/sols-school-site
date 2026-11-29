@@ -938,7 +938,7 @@
     if(!selecting()||notReady())return false;
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
     if(picked&&at){
-      if(picked.tool==='text'){if(isTeacher&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
+      if(picked.tool==='text'){if((isTeacher||zoneSelectable(picked))&&textHandles(blockFrame(textBlock(picked))).some(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12))return true}
       else if(G?.handleAt(picked,at.px,at.py,at.w,at.h,12))return true;
     }
     const point=normalized(event);
@@ -962,14 +962,14 @@
   // Starts picking, dragging or resizing. False when nothing was under the pointer (then the click is the mouse's).
   function startSelect(event,p){
     const G=geometry(),picked=selectedStroke(),at=clampedPoint(event);
-    if(picked?.tool==='text'&&at&&isTeacher){
+    if(picked?.tool==='text'&&at&&(isTeacher||zoneSelectable(picked))){
       const group=textBlock(picked),frame=blockFrame(group),grip=textHandles(frame).find(item=>Math.hypot(item.x*at.w-at.px,item.y*at.h-at.py)<=12);
       if(grip){edit={kind:'text',handle:grip.id,stroke:picked,group,frame,preview:new Map(),swap:null,start:at,moved:false,pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     }
-    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text')?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
+    const handle=G&&picked&&at&&(isTeacher||picked.tool!=='text'||zoneSelectable(picked))?G.handleAt(picked,at.px,at.py,at.w,at.h,12):null;
     if(handle){edit={kind:'resize',handle:handle.id,stroke:picked,group:[picked],preview:new Map(),start:at,moved:false,zone:studentZoneOf(picked),pid:event.pointerId};content.setPointerCapture(edit.pid);return true}
     // A student with a box of their own can pick anything inside it (the teacher's words and pictures too); every other mark stays locked.
-    const zoneHit=!isTeacher&&Z&&Z.studentActive(myZones)?teacherMarkAt(event,p,true,true):null;
+    const zoneHit=piecesOpen()?teacherMarkAt(event,p,true,true):null;
     const hit=isTeacher?teacherMarkAt(event,p,true,true):zoneHit&&zoneSelectable(zoneHit)?zoneHit:[...strokes].reverse().find(mark=>mark.owner===B.owner()&&C.isHighlightShape(mark.tool)&&zoneAllowsStudent(mark)&&markHits(mark,p,true));
     // Words that were already picked: a click that does not drag opens them for typing (see endSelect).
     const again=!!hit&&hit.tool==='text'&&!!picked&&textBlock(picked).some(item=>item.id===hit.id);
@@ -2321,7 +2321,13 @@
   }
   const zoneAllowsStudent=stroke=>isTeacher||!Z||Z.studentAllows(myZones,stroke);
   // Student: may this mark (anyone's) be picked, moved and resized? Only while zones are on and unlocked, and only wholly inside their own box.
-  function zoneSelectable(stroke){return !isTeacher&&!!Z&&Z.studentActive(myZones)&&!myZones.locked&&Z.studentAllows(myZones,stroke)}
+  function zoneSelectable(stroke){
+    if(isTeacher)return false;
+    // Zones on: only wholly inside a box of their own, and not while the zones are locked. No zones: the Select permission covers every piece the teacher made.
+    if(Z&&Z.studentActive(myZones))return !myZones.locked&&Z.studentAllows(myZones,stroke);
+    return !!B.selectsPieces?.()&&(stroke.owner==='teacher'||stroke.owner==='saved');
+  }
+  const piecesOpen=()=>!isTeacher&&((!!Z&&Z.studentActive(myZones))||!!B.selectsPieces?.());
   // The student's own box that holds this mark (or null: no zones, or the teacher).
   const studentZoneOf=mark=>isTeacher||!Z||!Z.studentActive(myZones)?null:Z.studentZoneAt(myZones,mark.points[0]);
 

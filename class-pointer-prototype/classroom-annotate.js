@@ -42,7 +42,7 @@
   const allowed=value=>{if(toolSel.disabled)return false;const o=Array.from(toolSel.options).find(o=>o.value===value);return !!o&&!o.disabled};
   const kinds=list=>list.filter(kind=>allowed(valueOf(kind))).map(kind=>kind.slice(0,3));
   // Students can select their own highlight shapes on the whiteboard and PDF.
-  const canSelect=()=>allowed('select')&&(teacher?['whiteboard','pdf','webpage'].includes(B.lessonKind?.()):highlightShapes().length>0);
+  const canSelect=()=>allowed('select')&&(teacher?['whiteboard','pdf','webpage'].includes(B.lessonKind?.()):highlightShapes().length>0||!!B.selectsPieces?.());
   // The arrow: where Select works it is also the mouse (scroll, drag the page, click a link), so there is one
   // button for both. A shared screen keeps the plain Mouse.
   const arrow=tool=>tool==='pointer'||tool==='hand'||tool==='select';
@@ -76,7 +76,7 @@
   const expanded=()=>stage.classList.contains('lesson-fullscreen')||document.fullscreenElement===stage;
   // The lesson is in front (not the Student screens or Student whiteboards gallery, not the student's own whiteboard).
   const inFront=()=>!hasClass('cp-student-workspace')&&!(!teacher&&hasClass('boards-on'));
-  const studentMay=()=>!!(B.allowed?.()||B.writingAllowed?.('highlight')||B.writingAllowed?.('pen'));
+  const studentMay=()=>!!(B.allowed?.()||B.writingAllowed?.('highlight')||B.writingAllowed?.('pen')||B.writingAllowed?.('select'));
   const lessonOn=()=>teacher?!!B.lessonKind?.():studentMay();
   const lesson={id:'classroom',
     get defaultTool(){return teacher&&B.lessonKind?.()==='whiteboard'?(canSelect()?'select':'pen'):'pointer'},

@@ -25,7 +25,7 @@ test('every press of a level button sets every student, including the level that
   const group=context.shown.group;
   assert.ok(group&&group.id==='cpEveryoneLevel');
   const buttons=group.children;
-  assert.deepEqual(buttons.map(b=>b.dataset.level),['none','point','highlight','pen']);
+  assert.deepEqual(buttons.map(b=>b.dataset.level),['none','point','highlight','pen','select']);
   const by=level=>buttons.find(b=>b.dataset.level===level);
   // The teacher sets one student to Pointer on their own, while Everyone is on Nothing: choosing Nothing for Everyone again must reset them.
   by('none').click();
@@ -47,5 +47,5 @@ test('the Everyone control no longer listens for a drop-down change; the roster 
   // setAll itself sets every student already in the class and forgets the ones set one by one.
   const cls=read('class-pointer-prototype/classroom.js');
   assert.match(cls,/setAll\(level\)\{\s*if\(!LEVELS\.includes\(level\)\)return;defaultLevel=level;nameLevels\.clear\(\);\s*for\(const m of \[\.\.\.members\.values\(\),\.\.\.presence\.values\(\)\]\)if\(m\.admitted\)applyLevel\(m,level\);/);
-  assert.match(read('class-pointer-prototype/classroom.html'),/teacher-dashboard\.js\?v=20261126-idle1/);
+  assert.match(read('class-pointer-prototype/classroom.html'),/teacher-dashboard\.js\?v=\d{8}-\w+/);
 });

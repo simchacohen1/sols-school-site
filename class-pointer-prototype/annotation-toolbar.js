@@ -221,7 +221,7 @@
   let role=null;                 // null | 'student' | 'teacher'
   let studentLevel='none';       // what the teacher allows this student off their own whiteboard: none | point | highlight | pen
   // The tools of each level on a student's own shared screen (a pen level also writes and erases).
-  const LEVEL_TOOLS={none:[],point:['pointer'],highlight:['pointer','highlight'],pen:['select','pointer','highlight','text','shape','eraser','pen']};
+  const LEVEL_TOOLS={none:[],point:['pointer'],highlight:['pointer','highlight'],pen:['select','pointer','highlight','text','shape','eraser','pen'],select:['select','pointer','highlight','text','shape','eraser','pen']};
   const reasons=new Set();       // 'sharing', 'whiteboard', ...
   const stack=[];                // surfaces pushed by other scripts (top = last)
   let mode='hidden';             // hidden | mini | open

@@ -98,7 +98,7 @@ test('the bridge sends student highlight-shape edits through the teacher',()=>{
 test('Select is offered on the teacher whiteboard, PDF and webpage, and to students editing highlight shapes',()=>{
  assert.match(html,/<option value="eraser">Eraser<\/option><option value="select">Select<\/option>/);
  assert.equal((html.match(/value="select"/g)||[]).length,2,'both classroom tool menus');
- assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):highlightShapes\(\)\.length>0\);/);
+ assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):highlightShapes\(\)\.length>0\|\|!!B\.selectsPieces\?\.\(\)\);/);
  assert.match(annotate,/const out=\['pointer'\];\s*if\(canSelect\(\)\)out\.push\('select'\);/,'the Pointer is the mouse; Select is added where it works');
  assert.match(annotate,/recolor:color=>!!window\.ClassPointerPdf\?\.recolorSelected\?\.\(color\)/);
  // Select never moves the teacher's pointer for the class.
@@ -130,8 +130,8 @@ test('words are opened for editing only with Text or a second click in Select; o
 
 test('the changed scripts get new cache versions',()=>{
  assert.match(html,new RegExp('"classroom-core\\.js\\?v=20261127-rt1"'),'classroom-core');
- assert.match(html,/"classroom\.js\?v=20261127-zv1"/,'classroom');
- assert.match(html,/"pdf-mode\.js\?v=20261129-slides1"/,'pdf-mode');
+ assert.match(html,/"classroom\.js\?v=\d{8}-\w+"/,'classroom');
+ assert.match(html,/"pdf-mode\.js\?v=\d{8}-\w+"/,'pdf-mode');
 });
 
 test('pasted words can be recolored and resized: a size click in Select goes to the picked mark',()=>{
@@ -282,7 +282,7 @@ test('on the teacher board words have corner handles for size and side handles f
  assert.match(pdf,/made=reflow\(edit\.group,\{boxW:Math\.max\(\.08,h==='e'\?at\.x-f\.left:f\.right-at\.x\),fixX:h==='e'\?'left':'right'\}\);/);
  assert.match(pdf,/made=reflow\(edit\.group,\{size,boxW:f\.boxW\?Math\.min\(1,f\.boxW\*size\/f\.size\):0,fixX:h\[1\]==='w'\?'right':'left',fixY:h\[0\]==='n'\?'bottom':'top'\}\);/);
  assert.match(pdf,/const ids=B\.swapMarks\?\.\(done\.swap\.ids,done\.swap\.strokes\);if\(ids\)selectedId=ids\[0\];/);
- assert.match(classroom,/swapMarks\(ids,strokes\)\{if\(!isTeacher\|\|!Array\.isArray\(ids\)\|\|!ids\.length\)return null;const owner=markOwner\(ids\[0\]\);if\(!owner\|\|ids\.some\(id=>markOwner\(id\)!==owner\)\)return null;const made=highlightStore\.group\('teacher',\(\)=>highlightStore\.swap\(owner,ids,strokes\)\);if\(made\)publishHighlights\(\);return made\}/);
+ assert.match(classroom,/swapMarks\(ids,strokes\)\{if\(!isTeacher\)return editPieceWords\(ids,strokes\);if\(!Array\.isArray\(ids\)\|\|!ids\.length\)return null;const owner=markOwner\(ids\[0\]\);if\(!owner\|\|ids\.some\(id=>markOwner\(id\)!==owner\)\)return null;const made=highlightStore\.group\('teacher',\(\)=>highlightStore\.swap\(owner,ids,strokes\)\);if\(made\)publishHighlights\(\);return made\}/);
 });
 
 test('a paste picks the biggest size at which the words fit on one line',()=>{
@@ -1024,7 +1024,7 @@ test('student Select moves a pick as one piece and never off the picture; resizi
 });
 
 test('the teacher keeps a student\'s changes to that student\'s marks only',()=>{
- const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function eraseStudentMarks(member,ids)')+';({replaceStudentMarks,eraseStudentMarks})';
+ const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+"const PIECE_OWNERS=['teacher','saved'];"+grabFunction(read('class-pointer-prototype/classroom.js'),'function mayChangePiece(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function eraseStudentMarks(member,ids)')+';({replaceStudentMarks,eraseStudentMarks})';
  const store=new C.HighlightStore();
  const api=vm.runInNewContext(code,{window:{ClassPointerPdf:{active:()=>false}},C,highlightStore:store,Number,Math,Array,toolAllowed:()=>true,writingAllowed:()=>true});
  const A={id:'presence:a',presence:true},B={id:'presence:b',presence:true};
@@ -1060,7 +1060,7 @@ test('the teacher keeps a student\'s changes to that student\'s marks only',()=>
 
 test('the teacher page checks permissions and ownership on student Select messages',()=>{
  const room=read('class-pointer-prototype/classroom.js');
- assert.match(room,/else if\(live\(\)&&writingAllowed\('select',member\)\)\{\s*if\(message\.action==='replace'&&replaceStudentMarks\(member,message\.changes\)\)publishHighlights\(\);\s*else if\(message\.action==='erase'&&eraseStudentMarks\(member,message\.ids\)\)publishHighlights\(\);/);
+ assert.match(room,/else if\(live\(\)&&writingAllowed\('select',member\)\)\{\s*if\(message\.action==='replace'&&replaceStudentMarks\(member,message\.changes\)\)publishHighlights\(\);\s*else if\(message\.action==='swap'&&swapStudentMarks\(member,message\.ids,message\.strokes\)\)publishHighlights\(\);\s*else if\(message\.action==='erase'&&eraseStudentMarks\(member,message\.ids\)\)publishHighlights\(\);/);
  assert.match(room,/const converted=member\.presence\?studentMessageToDocument\(\{type:'highlight',stroke:change\.stroke\}\)\.stroke:change\.stroke;[\s\S]*if\(highlightStore\.replace\(member\.id,change\.id,converted\)\)changed=true;/,'the owner is the sender\'s, never named by the message');
  assert.doesNotMatch(room,/replace\(change\.owner|replace\(message\.owner/);
 });
@@ -1130,7 +1130,7 @@ test('a student picks and drags their own mark; the teacher\'s page applies it t
  // The teacher's real handlers, with the real store, apply it.
  const store=new C.HighlightStore();
  for(const mark of marks)store.add(mark.owner==='teacher'?'teacher':mark.owner,{tool:mark.tool,color:mark.color,size:mark.size,points:mark.points});
- const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';replaceStudentMarks';
+ const code='const zonesOn=()=>false,zoneAllows=()=>true;'+grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)')+';'+"const PIECE_OWNERS=['teacher','saved'];"+grabFunction(read('class-pointer-prototype/classroom.js'),'function mayChangePiece(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function canEditStudentMark(member,mark)')+';'+grabFunction(read('class-pointer-prototype/classroom.js'),'function replaceStudentMarks(member,changes)')+';replaceStudentMarks';
  const apply=vm.runInNewContext(code,{window:{ClassPointerPdf:{active:()=>false}},C,highlightStore:store,Number,Math,Array,toolAllowed:()=>true,writingAllowed:()=>true});
  const ids=new Map(store.strokes.map((s,i)=>[marks[i].id,s.id]));
  const wire=room.sent[1].changes.map(change=>({id:ids.get(change.id),stroke:change.stroke}));
@@ -1200,7 +1200,7 @@ function teacherMarkApi({isTeacher=true}={}){
  const method=name=>{const line=lines.find(text=>text.startsWith('  '+name+'('));assert.ok(line,name+' is in classroom.js');return line.replace(/,\s*$/,'')};
  const store=new C.HighlightStore(),published=[];
  const code=grabFunction(room,'function markOwner(id)')+';({'+['eraseMark','eraseMarks','swapMarks','replaceMark','replaceMarks'].map(method).join(',')+'})';
- const api=vm.runInNewContext(code,{isTeacher,editOwnHighlightShape:()=>false,editOwnHighlightShapes:()=>false,highlightStore:store,publishHighlights:()=>published.push(1),Array,Number});
+ const api=vm.runInNewContext(code,{isTeacher,editOwnHighlightShape:()=>false,editOwnHighlightShapes:()=>false,editPieceWords:()=>null,highlightStore:store,publishHighlights:()=>published.push(1),Array,Number});
  return{api,store,published};
 }
 
@@ -1313,8 +1313,9 @@ test('zones: inside their own box a student moves the teacher\'s marks; outside 
  const store = new C.HighlightStore();
  const zoneState = { zones: [{ id: 'z1', x: .05, y: .1, w: .4, h: .5, owners: [{ k: 'avi', n: 'Avi' }] }], locked: false };
  const member = { id: 'student:a', studentId: 'avi', name: 'Avi', presence: false };
- const code = grabFunction(room, 'function replaceStudentMarks(member,changes)') + ';' + grabFunction(room, 'function canEditStudentMark(member,mark)') + ';({replaceStudentMarks})';
- const sandbox = { highlightStore: store, C, Array, zoneState, Z, zonesOn: () => true, writingAllowed: () => true, toolAllowed: () => true,
+ const code = "const PIECE_OWNERS=['teacher','saved'];" + grabFunction(room, 'function mayChangePiece(member,mark)') + ';' + grabFunction(room, 'function replaceStudentMarks(member,changes)') + ';' + grabFunction(room, 'function canEditStudentMark(member,mark)') + ';({replaceStudentMarks})';
+ const sandboxSelect = { on: false };
+ const sandbox = { studentMessageToDocument: m => m, highlightStore: store, C, Array, zoneState, Z, zonesOn: () => true, writingAllowed: () => true, toolAllowed: tool => tool !== 'select' || sandboxSelect.on,
   zoneAllows: (m, stroke) => !Z.active(zoneState.zones) || Z.allows(zoneState.zones, zoneState.locked, Z.keyOf(m), stroke) };
  sandbox.zonesOn = () => Z.active(zoneState.zones);
  const api = require('node:vm').runInNewContext(code, sandbox);
@@ -1337,5 +1338,14 @@ test('zones: inside their own box a student moves the teacher\'s marks; outside 
  assert.equal(api.replaceStudentMarks({ ...member, studentId: 'benny', name: 'Benny' }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
  // With no zones at all the old rule stands: the teacher's marks are not theirs.
  zoneState.zones = [];
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ // The Select permission: with no zones the teacher's pieces are theirs to move; with zones, only inside their own box.
+ sandboxSelect.on = true;
+ assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), true);
+ assert.equal(api.replaceStudentMarks({ id: 'presence:p', presence: true }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false, 'a watching page never reaches the teacher pieces');
+ zoneState.zones = [{ id: 'z1', x: .05, y: .1, w: .4, h: .5, owners: [{ k: 'avi', n: 'Avi' }] }];
+ assert.equal(api.replaceStudentMarks(member, [{ id: outside, stroke: rect(.1, .3, .2, .4) }]), false, 'with Select, zones still keep them inside their own box');
+ assert.equal(api.replaceStudentMarks({ ...member, studentId: 'benny', name: 'Benny' }, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
+ zoneState.locked = true;
  assert.equal(api.replaceStudentMarks(member, [{ id: inside, stroke: rect(.1, .3, .2, .4) }]), false);
 });

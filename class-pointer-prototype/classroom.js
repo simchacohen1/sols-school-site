@@ -22,7 +22,7 @@ function openFollowWhiteboard(){
 // is ready as well as when the authorized classroom connection opens.
 document.addEventListener('DOMContentLoaded',openFollowWhiteboard,{once:true});
 let reconnectTimer=null,reconnectAttempts=0,stopReconnecting=false,replacedHere=false;
-let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
+let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
 let closingClass=false,endPromise=Promise.resolve();
 let captureControl=null,tabScrollOn=false;
 let generation=0,colorIndex=0,pendingPoint=null,hoverTimer=null,lastHover=0;
@@ -101,7 +101,7 @@ function replaceStudentMarks(member,changes){
       // Inside a box of their own (zones on, not locked) a student may also move and resize the teacher's marks and pictures.
       // Both where the mark is and where it goes must be wholly inside one of their boxes; everything else stays locked.
       if(mark&&mark.owner!==member.id){
-        if(zonesOn()&&!zoneState.locked&&zoneAllows(member,mark)&&zoneAllows(member,converted)&&highlightStore.replace(mark.owner,change.id,converted))changed=true;
+        if(mayChangePiece(member,mark)&&(!zonesOn()||zoneAllows(member,converted))&&highlightStore.replace(mark.owner,change.id,converted))changed=true;
         continue;
       }
       if(!editable(change.id))continue;
@@ -110,6 +110,26 @@ function replaceStudentMarks(member,changes){
     }
   });
   return changed;
+}
+// The Select permission: a student may pick, move, resize and change the teacher's pieces (words, pictures, shapes, pieces that came
+// from an imported slide). With zones on, only pieces wholly inside a box of their own (and never while the zones are locked).
+const PIECE_OWNERS=['teacher','saved'];
+function mayChangePiece(member,mark){
+  if(!mark||mark.owner===member.id)return true;
+  if(member.presence)return false; // a page that only watches the lesson video cannot reach the teacher's pieces
+  if(zonesOn())return !zoneState.locked&&zoneAllows(member,mark);
+  return toolAllowed('select',member)&&PIECE_OWNERS.includes(mark.owner);
+}
+// Words that are typed in again or made bigger are laid out as new lines in place of the old ones: all of one maker, all or nothing.
+function swapStudentMarks(member,ids,strokes){
+  if(!Array.isArray(ids)||!ids.length||ids.length>60||!Array.isArray(strokes)||!strokes.length||strokes.length>60)return false;
+  const marks=ids.map(id=>highlightStore.strokes.find(mark=>mark.id===id));
+  if(marks.some(mark=>!mark||mark.tool!=='text'||mark.owner!==marks[0].owner))return false;
+  const owner=marks[0].owner;
+  if(!marks.every(mark=>mayChangePiece(member,mark)&&(owner!==member.id||canEditStudentMark(member,mark))))return false;
+  const clean=strokes.map(C.cleanStroke);
+  if(clean.some(stroke=>!stroke||stroke.tool!=='text'||!zoneAllows(member,stroke)))return false;
+  return !!highlightStore.group(member.id,()=>highlightStore.swap(owner,ids,clean));
 }
 function canEditStudentMark(member,mark){return C.isHighlightShape(mark.tool)?writingAllowed(mark.tool,member):member.presence&&toolAllowed('pen',member)}
 function eraseStudentMarks(member,ids){
@@ -149,7 +169,8 @@ function memberTools(member){return member?.tools||state.tools}
 function toolAllowed(tool,member=ownMember()){return isTeacher||selected(member)&&memberTools(member)?.[tool]===true}
 function allowed(){return toolAllowed('pointer')}
 function writingAllowed(tool,member=ownMember()){
-  if(C.isHighlightShape(tool)||tool==='select')return toolAllowed('highlight',member)||toolAllowed('pen',member);
+  if(tool==='select')return toolAllowed('highlight',member)||toolAllowed('pen',member)||toolAllowed('select',member);
+  if(C.isHighlightShape(tool))return toolAllowed('highlight',member)||toolAllowed('pen',member);
   return toolAllowed(['pen','line','pen-arrow','rectangle','ellipse','triangle','text'].includes(tool)?'pen':'highlight',member);
 }
 function pointerPermission(){
@@ -157,7 +178,7 @@ function pointerPermission(){
   if(!mayPoint)cancelHover();if(!mayWrite)highlighter?.cancel()
   if(!isTeacher){
     // The same permission decides the drawing toolbar on the student's own shared screen (none by default).
-    const own=ownMember(),level=!selected(own)?'none':memberTools(own)?.pen?'pen':memberTools(own)?.highlight?'highlight':memberTools(own)?.pointer?'point':'none';
+    const own=ownMember(),level=!selected(own)?'none':memberTools(own)?.select?'select':memberTools(own)?.pen?'pen':memberTools(own)?.highlight?'highlight':memberTools(own)?.pointer?'point':'none';
     window.FTTAnnotate?.setStudentLevel?.(level);
     const tool=$('studentTool');if(tool){for(const option of tool.options){if(C.highlightTools.includes(option.value)||option.value==='select')option.disabled=!writingAllowed(option.value);else option.disabled=!mayPoint;option.hidden=option.disabled}if(tool.selectedOptions[0]?.disabled){const first=Array.from(tool.options).find(o=>!o.disabled);if(first){tool.value=first.value;tool.dispatchEvent(new Event('change',{bubbles:true}))}}}
     $('permissionText').textContent=!admitted?'Connecting to your class.':!mayPoint?'Watch the lesson. Your teacher has not enabled your pointer.':mayWrite?'Use the tools your teacher enabled.':'Pointer only. Your teacher has not enabled writing tools.';
@@ -387,11 +408,12 @@ function receiveStudent(connection){
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}
-    if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen)){
+    if(message.type==='edit-highlights'&&member.admitted&&(!member.presence||selected(member)&&memberTools(member)?.highlight||selected(member)&&memberTools(member)?.pen||selected(member)&&memberTools(member)?.select)){
       if(['undo','clear'].includes(message.action)){if(zonesOn()&&zoneState.locked){send(member.connection,{type:'lesson-zone-denied'});return}highlightStore.edit(member.id,message.action);publishHighlights()}
       // Select edits only the sender's own marks. Highlight permission covers highlight shapes.
       else if(live()&&writingAllowed('select',member)){
         if(message.action==='replace'&&replaceStudentMarks(member,message.changes))publishHighlights();
+        else if(message.action==='swap'&&swapStudentMarks(member,message.ids,message.strokes))publishHighlights();
         else if(message.action==='erase'&&eraseStudentMarks(member,message.ids))publishHighlights();
       }
       return}
@@ -646,8 +668,8 @@ function endClass(){
   for(const entry of presence.values()){closeActivityCall(entry);send(entry.connection,{type:'ended'});try{entry.connection.close()}catch{}}
   presence.clear();
   const oldPeer=peer;peer=null;oldPeer?.destroy();
-  state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false},members:[],points:{}};
-  for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen']])$(id).checked=state.tools[tool];
+  state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}};
+  for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen'],['allowSelect','select']])$(id).checked=state.tools[tool];
   defaultLevel='none';nameLevels.clear();
   $('accessMode').value='selected';$('spotlight').checked=false;
   const button=$('startClass');
@@ -670,7 +692,7 @@ function endClass(){
 function clearStudentVideo(){const oldCall=mediaCall;mediaCall=null;oldCall?.close();$('lesson').srcObject=null;$('placeholder').hidden=false;drawPointers()}
 function leaveClass(){
   window.ClassPointerPoll?.reset();window.ClassPointerBoards?.reset();window.ClassPointerPdf?.reset();cancelHover();highlighter?.cancel();highlighter?.receive([]);clearTimeout(joinTimer);joining=false;admitted=false;clearStudentVideo();const oldConnection=teacherConnection;teacherConnection=null;oldConnection?.close();const oldPeer=peer;peer=null;oldPeer?.destroy();
-  state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
+  state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
   reconnectAttempts=0;clearError();
@@ -788,10 +810,10 @@ $('stage').addEventListener('click',event=>{
 });
 // Per-student levels for the Students table: none, point, highlight (point+highlight), pen (all three).
 // Levels are remembered by name for students who have not joined yet; "Everyone" sets the default.
-const LEVELS=['none','point','highlight','pen'];
+const LEVELS=['none','point','highlight','pen','select'];
 let defaultLevel='none';const nameLevels=new Map();
-function levelTools(level){return{pointer:level!=='none',highlight:level==='highlight'||level==='pen',pen:level==='pen'}}
-function levelOf(member){if(!member.allowed)return 'none';const t=memberTools(member)||{};return t.pen?'pen':t.highlight?'highlight':t.pointer?'point':'none'}
+function levelTools(level){return{pointer:level!=='none',highlight:level==='highlight'||level==='pen'||level==='select',pen:level==='pen'||level==='select',select:level==='select'}}
+function levelOf(member){if(!member.allowed)return 'none';const t=memberTools(member)||{};return t.select?'select':t.pen?'pen':t.highlight?'highlight':t.pointer?'point':'none'}
 function savedLevel(name){return nameLevels.get(String(name).toLocaleLowerCase())||defaultLevel}
 function applyLevel(member,level){
   member.allowed=level!=='none';member.tools=levelTools(level);
@@ -822,7 +844,7 @@ function setAllPointerAccess(enabled){
   if(!isTeacher)return;
   state.mode='selected';
   $('accessMode').value='selected';
-  defaultLevel=enabled?(state.tools.pen?'pen':state.tools.highlight?'highlight':'point'):'none';nameLevels.clear();
+  defaultLevel=enabled?(state.tools.select?'select':state.tools.pen?'pen':state.tools.highlight?'highlight':'point'):'none';nameLevels.clear();
   for(const member of [...members.values(),...presence.values()]){
     if(!member.admitted)continue;
     member.allowed=enabled;if(enabled)member.tools={...state.tools};
@@ -835,7 +857,7 @@ function setAllPointerAccess(enabled){
 }
 $('pointerSelectAll')?.addEventListener('click',()=>setAllPointerAccess(true));
 $('pointerClearAll')?.addEventListener('click',()=>setAllPointerAccess(false));
-for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen']]){$(id)?.addEventListener('change',()=>{state.tools[tool]=$(id).checked;for(const member of [...members.values(),...presence.values()])if(member.allowed)member.tools={...state.tools};if(!state.tools.pointer){for(const member of [...members.values(),...presence.values()]){clearStudentHover(member);delete state.points[member.id]}}publish()})}
+for(const [id,tool] of [['allowPointer','pointer'],['allowHighlight','highlight'],['allowPen','pen'],['allowSelect','select']]){$(id)?.addEventListener('change',()=>{state.tools[tool]=$(id).checked;for(const member of [...members.values(),...presence.values()])if(member.allowed)member.tools={...state.tools};if(!state.tools.pointer){for(const member of [...members.values(),...presence.values()]){clearStudentHover(member);delete state.points[member.id]}}publish()})}
 $('accessMode').addEventListener('change',()=>{
   state.mode=$('accessMode').value;for(const member of members.values())if(!C.canPoint(state.mode,member)){clearStudentHover(member);delete state.points[member.id];member.writeAllowed=false}publish();roster();
 });
@@ -870,6 +892,12 @@ function editOwnHighlightShape(id,stroke){
   send(teacherConnection,stroke?{type:'edit-highlights',action:'replace',changes:[{id,stroke}]}:{type:'edit-highlights',action:'erase',ids:[id]});
   return true;
 }
+// Words changed on the teacher's page: the lines to take away and the lines to put in their place. The teacher's page checks it all again.
+function editPieceWords(ids,strokes){
+  if(!Array.isArray(ids)||!Array.isArray(strokes)||!window.ClassPointerPdf?.active()||!live()||!writingAllowed('select')||!teacherConnection?.open)return null;
+  send(teacherConnection,{type:'edit-highlights',action:'swap',ids:ids.slice(0,60),strokes:strokes.slice(0,60)});
+  return [];
+}
 // Several of my own marks at once (a block of words moved together).
 function editOwnHighlightShapes(list){
   if(!Array.isArray(list)||!list.length||!window.ClassPointerPdf?.active()||!live()||!writingAllowed('select')||!teacherConnection?.open)return false;
@@ -883,7 +911,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
   sendTeacher:message=>send(teacherConnection,message),started:()=>started,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
-  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
+  callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
   navigating:()=>navigating,
   refreshActivityMarks(){for(const entry of presence.values())if(entry.admitted)send(entry.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})},
   highlights:()=>highlightStore.strokes,
@@ -893,7 +921,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // Erase several of the teacher's own marks (every line of one block of words). Sent to the class once.
   eraseMarks(ids){if(!isTeacher||!Array.isArray(ids))return false;const before=highlightStore.strokes.length;highlightStore.group('teacher',()=>{for(const id of ids)highlightStore.edit(markOwner(id),'erase',id)});if(highlightStore.strokes.length===before)return false;publishHighlights();return true},
   // Put new marks in the place of some of the teacher's own (a block of words laid out again). Returns the new ids or null.
-  swapMarks(ids,strokes){if(!isTeacher||!Array.isArray(ids)||!ids.length)return null;const owner=markOwner(ids[0]);if(!owner||ids.some(id=>markOwner(id)!==owner))return null;const made=highlightStore.group('teacher',()=>highlightStore.swap(owner,ids,strokes));if(made)publishHighlights();return made},
+  swapMarks(ids,strokes){if(!isTeacher)return editPieceWords(ids,strokes);if(!Array.isArray(ids)||!ids.length)return null;const owner=markOwner(ids[0]);if(!owner||ids.some(id=>markOwner(id)!==owner))return null;const made=highlightStore.group('teacher',()=>highlightStore.swap(owner,ids,strokes));if(made)publishHighlights();return made},
   // Teacher only: layers. Move marks (by id) to the front or back, or one step forward or backward. Sent to the class once.
   reorderMarks(ids,how){if(!isTeacher||!Array.isArray(ids)||!ids.length)return false;const changed=highlightStore.group('teacher',()=>highlightStore.reorder('teacher',ids,how));if(changed)publishHighlights();return changed},
   replaceMark(id,stroke){if(!isTeacher)return editOwnHighlightShape(id,stroke);if(!highlightStore.group('teacher',()=>highlightStore.replace(markOwner(id),id,stroke)))return false;publishHighlights();return true},

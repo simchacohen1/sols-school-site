@@ -225,7 +225,7 @@ test('moving a picture sends only its new place, and nobody can move the other s
   assert.match(boardsSource,/act\(\{type:'board-move',id:from\.id,newId:item\.id,points:item\.points,\.\.\.\(from\.by!==by\?\{any:true\}:\{\}\)\}\)/);
 });
 test('student boards offer Paste and Copy board, and keep paste inside text fields alone',()=>{
-  assert.match(boardsSource,/button\('📋 Paste'/);assert.match(boardsSource,/button\('📄 Copy board'/);
+  assert.match(boardsSource,/button\('📋 Paste'/);assert.match(boardsSource,/button\('📄 Copy board'/);assert.match(boardsSource,/if\(o\.by!=='student'\)root\.append\(button\('📄 Copy board'/);
   assert.match(boardsSource,/Clip\.pasteInto\(target\)/);assert.match(boardsSource,/Clip\.copyFrom\(target\)/);
   assert.doesNotMatch(boardsSource,/addEventListener\('paste'/); // one paste listener for the page, in board-clipboard.js
   assert.match(clipSource,/input,textarea,\[contenteditable=""\],\[contenteditable="true"\]/);

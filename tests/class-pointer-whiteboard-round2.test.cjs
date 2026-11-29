@@ -174,8 +174,7 @@ test('New Slides: a button on the teacher\'s board strip and toolbar, and on a s
   assert.match(pdf,/could not be saved to My files\. If you start new slides, what is on this board will be lost/);
   assert.match(pdf,/newSlides,\s*\n?\s*\/\/ Which whiteboard is open/);
   assert.match(annotate,/icon:'🆕',label:'New slides'/,'New slides is in the Slides panel');
-  assert.match(boards,/const newSlidesBtn=button\('🆕 New Slides'/);
-  assert.match(boards,/newSlidesBtn\.hidden=!boardsOn\|\|!!group/,'a shared group board has no New Slides');
+  assert.doesNotMatch(boards,/button\('🆕 New Slides'/,'a student no longer has a New Slides button (their top bar is the clean one)');
   assert.match(boards,/could not be saved to My files\. If you start new slides, what you drew will be lost/);
   assert.match(boards,/boardId:\(\)=>boardOpen\(\)\?'b'\+boardSerial:null/);
 });

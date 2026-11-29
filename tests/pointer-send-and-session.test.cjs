@@ -12,9 +12,9 @@ const boards = read('student-boards.js'), saved = read('saved-work.js'), dash = 
 
 test('send: each picture send has its own id, so a resend arrives and a reconnect does not save twice', () => {
   assert.match(boards, /const id=\/\^\[A-Za-z0-9_-\]\{8,48\}\$\/\.test\(String\(raw\.id\|\|''\)\)\?String\(raw\.id\):'';/);
-  assert.match(boards, /return\{kind:'image',data:raw\.data,\.\.\.\(id\?\{id\}:\{\}\)/);
-  assert.match(boards, /sendActivity\(\{kind:'image',data,id:newSendId\(\),subject:extra\.subject/);
-  assert.match(boards, /keepTeacherCopy\?\.\(\{kind:'image',data:activity\.data,id:activity\.id,/);
+  assert.match(boards, /return\{kind:'image',data:raw\.data,(\.\.\.\(box\?\{box\}:\{\}\),)?\.\.\.\(id\?\{id\}:\{\}\)/);
+  assert.match(boards, /sendActivity\(\{kind:'image',data:made\.data,box:made\.box,id:newSendId\(\),subject:extra\.subject/);
+  assert.match(boards, /keepTeacherCopy\?\.\(\{kind:'image',data:activity\.data,\.\.\.\(activity\.box\?\{box:activity\.box\}:\{\}\),id:activity\.id,/);
   assert.match(saved, /const key=\/\^\[A-Za-z0-9_-\]\{8,48\}\$\/\.test\(String\(activity\.id\|\|''\)\)\?'id:'\+activity\.id:copyKey\(activity\.data\);/);
 });
 

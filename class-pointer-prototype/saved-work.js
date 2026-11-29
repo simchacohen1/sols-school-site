@@ -756,7 +756,7 @@
       let seen=[];try{seen=JSON.parse(localStorage.getItem(memory)||'[]')}catch(_){}
       if(!Array.isArray(seen)||seen.includes(key))return false;
       const state=await store.folders().catch(()=>NO_FOLDERS);
-      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg}))};
+      const data={version:2,kind:'student-board',current:0,activity:null,pages:pages.map(p=>({strokes:[],images:[],text:null,bg:p.bg,...(p.box&&typeof p.box==='object'?{box:p.box}:{})}))};
       await store.saveBoard({name:'From your teacher '+new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(pages[0].bg),
         subject:Core.cleanName(sent.subject,Core.LIMITS.folderName),fromTeacher:true,important:sent.important===true});
       kept.add(key);seen.push(key);try{localStorage.setItem(memory,JSON.stringify(seen.slice(-30)))}catch(_){}
@@ -780,7 +780,7 @@
       let seen=[];try{seen=JSON.parse(localStorage.getItem(memory)||'[]')}catch(_){}
       if(!Array.isArray(seen)||seen.includes(key))return false;
       const state=await store.folders().catch(()=>NO_FOLDERS);
-      const data={version:1,kind:'student-board',strokes:[],images:[],text:null,activity:{kind:'image',data:activity.data}};
+      const data={version:1,kind:'student-board',strokes:[],images:[],text:null,activity:{kind:'image',data:activity.data,...(activity.box&&typeof activity.box==='object'?{box:activity.box}:{})}};
       await store.saveBoard({name:'From your teacher '+new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),folderId:state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'',data,picture:await copyPicture(activity.data),
         subject:Core.cleanName(activity.subject,Core.LIMITS.folderName),fromTeacher:true,important:activity.important===true});
       kept.add(key);seen.push(key);try{localStorage.setItem(memory,JSON.stringify(seen.slice(-30)))}catch(_){}

@@ -105,7 +105,9 @@
       // Each send has its own id: a student keeps a copy for every send, but not twice when the same send is delivered again
       // (a reconnect, or a student joining late).
       const id=/^[A-Za-z0-9_-]{8,48}$/.test(String(raw.id||''))?String(raw.id):'';
-      return{kind:'image',data:raw.data,...(id?{id}:{}),...(subject?{subject}:{}),...(raw.important===true?{important:true}:{})};
+      // Where the picture sits on the board when it is not the board's own shape (a tall worksheet): it keeps its shape and fills the board.
+      const box=cleanBox(raw.box);
+      return{kind:'image',data:raw.data,...(box?{box}:{}),...(id?{id}:{}),...(subject?{subject}:{}),...(raw.important===true?{important:true}:{})};
     }
     return null;
   }
@@ -169,7 +171,7 @@
     if(w<.05||h<.05||w>4||h>4||raw.x<-w*.9||raw.x>1-w*.1||raw.y<-h*.9||raw.y>1-h*.1)return null;
     return{x:round(raw.x),y:round(raw.y),w:round(w),h:round(h)};
   }
-  function newPage(id,bg){return{id:id||FIRST_PAGE,strokes:[],drafts:{student:null,teacher:null},text:defaultWord(),tiles:activity?.kind==='tiles'?Tiles.defaultState(activity):null,bg:bg||'',box:null}}
+  function newPage(id,bg){return{id:id||FIRST_PAGE,strokes:[],drafts:{student:null,teacher:null},text:defaultWord(),tiles:activity?.kind==='tiles'?Tiles.defaultState(activity):null,bg:bg||'',box:activity?.kind==='image'&&activity.box?{...activity.box}:null}}
   function makeSet(pages){
     const set={pages:pages&&pages.length?pages:[newPage()],viewId:'',curId:''};
     set.viewId=set.curId=set.pages[0].id;
@@ -183,7 +185,7 @@
   const clearDrafts=set=>{if(set)for(const page of set.pages)page.drafts={student:null,teacher:null}};
   function emptyBoard(){
     return makeSet(classPages?classPages.map(p=>{
-      const page=newPage(p.id,p.bg);
+      const page=newPage(p.id,p.bg);if(p.box)page.box={...p.box};
       // Pieces sent as editable items: each board gets its own copy of them, owned by the teacher.
       if(Array.isArray(p.strokes))page.strokes=p.strokes.map(s=>({...s,points:s.points.map(q=>({...q})),by:'teacher'}));
       return page;
@@ -349,7 +351,7 @@
     return{id:raw.id,name:text(raw.name)||'Group',me:raw.me,members};
   }
   function pageFromMessage(id,bg,list,rawText,rawTiles,rawBox){
-    const page=newPage(id,bg);page.box=cleanBox(rawBox);
+    const page=newPage(id,bg);page.box=cleanBox(rawBox)||page.box;
     if(activity?.kind==='word')page.text=cleanWord(rawText)||defaultWord();
     if(activity?.kind==='tiles')page.tiles=Tiles.cleanState(activity,rawTiles);
     if(Array.isArray(list))for(const raw of list.slice(0,MAX_STROKES)){const s=cleanStroke(raw);if(s&&!(s.image&&!pictureRoom(page,s.image))){s.by=raw.by==='teacher'?'teacher':'student';page.strokes.push(s)}}
@@ -701,8 +703,10 @@
     });
     pictureGroup.append(move,button('➖ Smaller','Make the picture smaller',()=>resize(.8)),button('➕ Bigger','Make the picture bigger',()=>resize(1.25)),
       button('✕ Remove picture','Take the picture off the board',()=>{const s=mine();if(s)o.act({type:'board-remove',ids:[s.id]});update()},'danger'));
-    root.append(button('📋 Paste','Put the picture or words you copied on this board. You can also press Ctrl+V.',()=>{if(Clip)void Clip.pasteInto(target)}),
-      button('📄 Copy board','Copy a picture of this board, so you can paste it somewhere else',()=>{if(Clip)void Clip.copyFrom(target)}),pictureGroup,note);
+    root.append(button('📋 Paste','Put the picture or words you copied on this board. You can also press Ctrl+V.',()=>{if(Clip)void Clip.pasteInto(target)}));
+    // A student has no Copy board button (Ctrl+C still copies the picked piece, or the whole board when nothing is picked).
+    if(o.by!=='student')root.append(button('📄 Copy board','Copy a picture of this board, so you can paste it somewhere else',()=>{if(Clip)void Clip.copyFrom(target)}));
+    root.append(pictureGroup,note);
     bar.append(root);
     function update(){pictureGroup.hidden=!mine();move.setAttribute('aria-pressed',String(o.tools.tool==='move'))}
     clipReady.then(clip=>{if(clip)clip.register(target);else root.hidden=true});
@@ -760,8 +764,6 @@
       B.status(used&&kept?.ok?'New blank slides. Your last whiteboard is saved in My files.':'New blank slides.');
       return true;
     }
-    const newSlidesBtn=button('🆕 New Slides','Start a new, blank whiteboard. The one you have now is saved in My files first.',()=>void newSlides());
-    bar.append(newSlidesBtn);
     const tools=makeTools(drawGroup,COLORS[0],st=>{drawer?.cancel();surface.classList.toggle('erasing',st.tool==='eraser');surface.classList.toggle('moving',st.tool==='move')});
     drawGroup.append(
       button('↶ Undo','Undo my last line',()=>{const mine=board.strokes.filter(s=>s.by==='student'&&ownItem(s));const last=mine[mine.length-1];if(last)act({type:'board-remove',ids:[last.id]})}),
@@ -770,6 +772,9 @@
     const pickedId=()=>{const state=window.FTTAnnotate?.state?.();return state?.surface==='board'?state.selected||null:null};
     const clip=clipboardTools(bar,{by:'student',priority:3,tools,open:()=>on&&mode==='boards'&&!blocked&&!view.hidden&&canvas.getClientRects().length>0,key:()=>'mine',board:()=>board,act:op=>act(op),point:()=>drawer?.point(),selected:pickedId});
     const editWord=wordEditor(bar,()=>board,text=>act({type:'board-text',text}),tools);
+    // Paste lives in the drawing toolbar's Insert tool (the slim top bar keeps only pages, Save, My files and Back to Activity).
+    window.FTTAnnotate?.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Paste a picture or words you copied',hidden:!(on&&mode==='boards'&&!blocked&&!!Clip),
+      items:()=>[{icon:'📋',label:'Paste',title:'Put the picture or words you copied on your whiteboard. You can also press Ctrl+V.',onClick:()=>clip.paste()}]}]);
     const full=button('⛶ Full screen','Full screen',()=>(expanded()?$('exitFullScreenLesson'):$('fullScreenLesson'))?.click());
     bar.append(el('span','boards-spacer'));
     if(!B.embedded)bar.append(full);
@@ -802,7 +807,7 @@
       // The slim top bar keeps the title, Paste, Copy board, Save, My files, Back to Activity and Full screen.
       const oneToolbar=boardsOn&&!!window.FTTAnnotate;view.classList.toggle('boards-annotated',oneToolbar);
       drawGroup.hidden=!boardsOn||oneToolbar;surface.hidden=!boardsOn;sharePanel.hidden=!screensOn;pausedPanel.hidden=!(on&&blocked);
-      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();newSlidesBtn.hidden=!boardsOn||!!group;announceBoard();
+      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();announceBoard();
       clip.root.hidden=!boardsOn||!Clip;clip.update();
       shareText.textContent=stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.';
       shareBtn.hidden=teacherPresenting;
@@ -1034,11 +1039,11 @@
         chooseActivity(on&&mode==='boards'?message.activity:null,redraw);
         group=on&&mode==='boards'&&!blocked?cleanGroup(message.group):null;
         // A picture the teacher sent to every board: keep this student's own copy in My files (saved-work.js).
-        if(activity?.kind==='image'&&on&&mode==='boards'&&!blocked)window.FTTSavedWork?.keepTeacherCopy?.({kind:'image',data:activity.data,id:activity.id,subject:activity.subject,important:activity.important});
+        if(activity?.kind==='image'&&on&&mode==='boards'&&!blocked)window.FTTSavedWork?.keepTeacherCopy?.({kind:'image',data:activity.data,...(activity.box?{box:activity.box}:{}),id:activity.id,subject:activity.subject,important:activity.important});
         board=on&&mode==='boards'&&!blocked?boardFromMessage(message.strokes,message.text,message.tiles,message):emptyBoard();
         if(message.send)boardSerial++;
         // Pictures the teacher sent as pages: keep this student's own copy in My files (saved-work.js).
-        if(on&&mode==='boards'&&!blocked&&message.send&&Pages&&Array.isArray(message.pages)&&board.pages.length&&board.pages.every(p=>p.bg))window.FTTSavedWork?.keepTeacherPages?.({id:message.send.id,subject:message.send.subject,important:message.send.important,pages:board.pages.map(p=>({bg:p.bg}))});
+        if(on&&mode==='boards'&&!blocked&&message.send&&Pages&&Array.isArray(message.pages)&&board.pages.length&&board.pages.every(p=>p.bg))window.FTTSavedWork?.keepTeacherPages?.({id:message.send.id,subject:message.send.subject,important:message.send.important,pages:board.pages.map(p=>({bg:p.bg,...(p.box?{box:p.box}:{})}))});
         // In embedded mode, screens are shared via the existing activity button;
         // never cover Shorashim with the old Pointer screen-sharing panel.
         show(on&&!(B.embedded&&mode==='screens'));
@@ -1061,7 +1066,7 @@
         images:page.strokes.filter(s=>s.image).map(s=>s.id),text:page.text?{...page.text}:null,
         // Where every Hebrew tile is (the words themselves are in `activity`).
         ...(activity?.kind==='tiles'&&page.tiles?{tiles:page.tiles.map(t=>({...t}))}:{}),
-        ...(page.bg?{bg:page.bg}:{})};
+        ...(page.bg?{bg:page.bg}:{}),...(page.bg&&page.box?{box:{...page.box}}:{})};
     }
     // A board with one page and no page background is saved exactly as it always was (version 1). More pages, or a
     // background that came as a page from the teacher, make a version 2 file that lists the pages (board-pages-core.js).
@@ -1087,7 +1092,7 @@
       // A copy of a picture the teacher sent (see keepTeacherCopy in saved-work.js): bring the picture back as the
       // locked background when the teacher has no picture of their own on this board now.
       const picture=cleanActivity(data.activity);
-      if(picture?.kind==='image'&&!activity)chooseActivity(picture,redraw);
+      if(picture?.kind==='image'&&!activity){chooseActivity(picture,redraw);if(picture.box&&!board.box)board.box={...picture.box}}
       // Hebrew tiles: put each tile back where the student left it. If the teacher is not showing tiles now, the saved
       // words and boxes come back too (on this student's board only).
       const savedTiles=Tiles&&data.activity?.kind==='tiles'?Tiles.cleanActivity(data.activity):null;
@@ -1122,7 +1127,7 @@
         restorePage({strokes:Array.isArray(raw.strokes)?raw.strokes:[],text:raw.text,tiles:raw.tiles,activity:data.activity});
         // A page picture from the teacher comes back as the background of this page, on this board only.
         const bg=cleanBg(raw.bg),page=board.pages.find(p=>p.id===ids[index]);
-        if(bg&&page&&!page.bg)page.bg=bg;
+        if(bg&&page&&!page.bg){page.bg=bg;page.box=cleanBox(raw.box)||page.box}
       });
       act({type:'board-page-at',pg:ids[Pages.currentOf(data,ids.length)]});
       redraw();
@@ -1533,13 +1538,22 @@
     if(!/^image\/(jpeg|png|webp|gif|bmp)$/.test(file.type)||file.size>8*1024*1024){B.fail('Please choose a JPG, PNG, WebP or GIF smaller than 8 MB.');return}
     sendImage.disabled=true;activityLabel.textContent='Preparing picture…';
     try{
-      const data=await pictureData(file);
-      if(!data)throw Error('Picture is too large to send to the class. Try a simpler or smaller image.');
-      sendActivity({kind:'image',data,id:newSendId(),subject:extra.subject,important:extra.important===true},{confirmed:extra.confirmed===true});
+      const made=await pictureData(file);
+      if(!made)throw Error('Picture is too large to send to the class. Try a simpler or smaller image.');
+      sendActivity({kind:'image',data:made.data,box:made.box,id:newSendId(),subject:extra.subject,important:extra.important===true},{confirmed:extra.confirmed===true});
     }catch(e){B.fail(e.message||'Could not load that picture.')}
     finally{sendImage.disabled=false;updateActivityLabel()}
   }
 
+  // Where a picture of this size sits on the 16:9 board so it fills the board and keeps its shape (centered). Null: it already
+  // has the board's shape, so it simply fills it.
+  function fitBox(width,height){
+    const shape=width/height;
+    if(!(shape>0)||Math.abs(shape/ASPECT-1)<.02)return null;
+    const w=shape<ASPECT?shape/ASPECT:1,h=shape<ASPECT?1:ASPECT/shape;
+    return cleanBox({x:(1-w)/2,y:(1-h)/2,w,h});
+  }
+  // Resolves {data, box}: the reduced picture (a JPEG) and where it sits on the board, or null when it cannot be made small enough.
   function pictureData(file,limit){
     return new Promise((resolve,reject)=>{
       const url=URL.createObjectURL(file),img=new Image();
@@ -1548,25 +1562,27 @@
         try{
           // Sending a reduced picture avoids high network usage for a class of 12.
           // All boards have the same fixed 16:9 coordinates.
-          const c=document.createElement('canvas');c.width=1200;c.height=675;
-          const ctx=c.getContext('2d');
-          function draw(){
+          // The picture keeps its own shape (a tall worksheet is not squeezed into a wide frame with empty sides): it is made
+          // as big as fits in the old 16:9 sizes, and `box` says where it sits so it fills the board.
+          const fitted=fitBox(img.width,img.height);
+          const c=document.createElement('canvas'),ctx=c.getContext('2d');
+          function draw(width,height){
+            const scale=Math.min(width/img.width,height/img.height);
+            c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
             ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
-            const scale=Math.min(c.width/img.width,c.height/img.height);
-            const w=img.width*scale,h=img.height*scale;
-            ctx.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);
+            ctx.drawImage(img,0,0,c.width,c.height);
           }
-          draw();let data=c.toDataURL('image/jpeg',0.76);
+          draw(1200,675);let data=c.toDataURL('image/jpeg',0.76);
           const most=limit||MAX_ACTIVITY_IMAGE;
           if(data.length>most){
-            c.width=900;c.height=506;draw();data=c.toDataURL('image/jpeg',0.55);
+            draw(900,506);data=c.toDataURL('image/jpeg',0.55);
           }
           // Sending several pages: keep stepping down until it fits.
           for(const [width,height,quality] of limit?[[800,450,0.5],[640,360,0.45],[640,360,0.35]]:[]){
             if(data.length<=most)break;
-            c.width=width;c.height=height;draw();data=c.toDataURL('image/jpeg',quality);
+            draw(width,height);data=c.toDataURL('image/jpeg',quality);
           }
-          resolve(data.length<=most?data:null);
+          resolve(data.length<=most?{data,box:fitted}:null);
         }catch(e){reject(e)}
       };
       img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('This image could not be opened.'))};
@@ -1866,7 +1882,8 @@
     const clean=[],seen=new Set(),given=Array.isArray(pages)?pages.slice(0,Pages.MAX_PAGES):[];
     for(const page of given){
       const bg=cleanBg(page?.bg);
-      if(bg&&Pages.validId(page.id)&&!seen.has(page.id)){seen.add(page.id);clean.push({id:page.id,bg})}
+      const box=cleanBox(page?.box);
+      if(bg&&Pages.validId(page.id)&&!seen.has(page.id)){seen.add(page.id);clean.push({id:page.id,bg,...(box?{box}:{})})}
     }
     if(!clean.length||clean.length!==given.length){B.status('Those pages could not be sent. Try again.');return false}
     if(hasStudentWork()&&info.confirmed!==true&&!confirm('This will erase the students\' current marks and pages and start the new pages. Continue?')){B.status('Nothing was sent. Students still have their marks.');return false}
@@ -1889,9 +1906,9 @@
       const budget=Math.max(60000,Math.min(PAGE_BG_MAX,Math.floor(2400000/files.length)));
       const pages=[];
       for(const file of files){
-        const bg=await pictureData(file,budget);
-        if(!bg)throw Error('A page is too detailed to send. Remove a big picture from it, or send fewer pages.');
-        pages.push({id:Pages.newId(),bg});
+        const made=await pictureData(file,budget);
+        if(!made)throw Error('A page is too detailed to send. Remove a big picture from it, or send fewer pages.');
+        pages.push({id:Pages.newId(),bg:made.data,...(made.box?{box:made.box}:{})});
       }
       return await sendPages(pages,{id:newSendId(),subject:extra.subject,important:extra.important===true,confirmed:extra.confirmed===true});
     }catch(e){B.fail(e.message||'Could not prepare the pages.');return false}

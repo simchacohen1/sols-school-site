@@ -179,20 +179,21 @@ test('New Slides on a student board: the board is blank, it is a new board, and 
     await openStudentBoard(page);
     const b = (await board(page).boundingBox())!;
     const P = (fx: number, fy: number): [number, number] => [b.x + b.width * fx, b.y + b.height * fy];
-    const button = page.getByRole('button', { name: '🆕 New Slides' });
-    await expect(button).toBeVisible();
+    // A student's top bar has no New Slides button any more; the board's own function still starts a blank board.
+    await expect(page.getByRole('button', { name: '🆕 New Slides' })).toHaveCount(0);
+    const newSlides = () => page.evaluate(() => (window as any).ClassPointerBoards.newSlides());
     await chooseTool(page, 'shape');
     await drag(page, P(.2, .2), P(.4, .4));
     const before = await page.evaluate(() => (window as any).ClassPointerBoards.boardId());
     expect(await marks(page)).toHaveLength(1);
-    await button.click();
+    void newSlides();
     // Saving to My files is not available on this synthetic page, so the student is asked before anything is lost.
     await expect.poll(() => dialogs.length).toBe(1);
     expect(dialogs[0]).toMatch(/could not be saved to My files/);
     await expect.poll(async () => (await marks(page)).length).toBe(0);
     expect(await page.evaluate(() => (window as any).ClassPointerBoards.boardId())).not.toBe(before);
     // And an empty board starts new slides without asking.
-    await button.click();
+    await newSlides();
     await page.waitForTimeout(150);
     expect(dialogs).toHaveLength(1);
   } finally { await context.close(); }

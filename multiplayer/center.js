@@ -17,7 +17,9 @@
     { key: "ludo", name: "Ludo", icon: "🎲", description: "Roll the die and race four tokens home.", url: "game.html?game=ludo", mode: "start" },
     { key: "dominoes", name: "Dominoes", icon: "🁣", description: "Match tiles and empty your hand to win.", url: "game.html?game=dominoes", mode: "start" },
     { key: "go-fish", name: "Go Fish", icon: "🐟", description: "Ask classmates for cards and collect complete sets.", url: "game.html?game=go-fish", mode: "start" },
-    { key: "uno-style", name: "Uno-style Cards", icon: "UNO", description: "Match colors and numbers with simple action cards.", url: "game.html?game=uno-style", mode: "start" }
+    { key: "uno-style", name: "Uno-style Cards", icon: "UNO", description: "Match colors and numbers with simple action cards.", url: "game.html?game=uno-style", mode: "start" },
+    { key: "tag", name: "Regular Tag", icon: "🏷️", description: "Run around the playground. Tag a classmate and they are IT!", url: "playground.html?game=tag", mode: "start" },
+    { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" }
   ];
   var sessionId = "", sessionName = "", db = null, roomsPollTimer = null, roomsCallable = null, roomsRequest = 0, scopeKey = "", classInfo = null, lockRef = null, lockListener = null;
   var statusBox = document.getElementById("accountStatus");
@@ -184,13 +186,15 @@
     { key: "torah", label: "Torah & Jewish", icon: "📖" },
     { key: "strategy", label: "Board & Strategy", icon: "♟️" },
     { key: "cards", label: "Cards & Matching", icon: "UNO" },
-    { key: "challenges", label: "Quick Challenges", icon: "⚡" }
+    { key: "challenges", label: "Quick Challenges", icon: "⚡" },
+    { key: "playground", label: "Playground Games", icon: "🏃" }
   ];
   var GAME_CATEGORIES = {
     shorashim: "torah", yiddish: "torah", gematria: "torah", "weekly-quiz": "torah", "rashi-letters": "torah",
     "connect-four": "strategy", "tic-tac-toe": "strategy", checkers: "strategy", reversi: "strategy", ludo: "strategy",
     "memory-match": "cards", set: "cards", dominoes: "cards", "go-fish": "cards", "uno-style": "cards",
-    bingo: "challenges", "math-race": "challenges"
+    bingo: "challenges", "math-race": "challenges",
+    tag: "playground", manhunt: "playground"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
   // Keep every game visible at its full app-tile size from the first render.
@@ -217,7 +221,7 @@
     return card;
   }
   function drawCategoryHome() {
-    document.getElementById("gamesHeading").textContent = "All 17 games, ready to play";
+    document.getElementById("gamesHeading").textContent = "All 19 games, ready to play";
     categoriesEl.replaceChildren();
     categoriesEl.className = "category-shelf";
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
@@ -237,7 +241,7 @@
       group.append(heading, gameGrid);
       categoriesEl.appendChild(group);
     });
-    gameResultsSummary.textContent = "All 17 games are ready to browse. Choose a game to play with your classmates.";
+    gameResultsSummary.textContent = "All 19 games are ready to browse. Choose a game to play with your classmates.";
   }
   function declinedRooms() {
     try { return new Set(JSON.parse(sessionStorage.getItem("fttMultiplayerDeclined:" + scopeKey) || "[]")); }

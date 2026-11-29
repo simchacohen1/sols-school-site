@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Playground Games | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/multiplayer/playground.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Playground Games | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script data-b3-staging-guard src="../staging/firebase-config.generated.js"></script>
+<script src="../staging/staging-config.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d9f2c4">
+<title>Playground Games | SOLS Tools</title>
+<link rel="stylesheet" href="center.css">
+<link rel="stylesheet" href="playground.css?v=playground-20261129-1">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-functions-compat.js"></script>
+<script src="../firebase-config.js"></script>
+<script src="../student-class.js"></script>
+<script src="identity.js?v=teacher-player-20261029-1"></script>
+<script defer src="playground.js?v=playground-20261129-1"></script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="multiplayer-center"></script>
+</head>
+<body class="pg-body">
+<main id="pgMain">
+  <header><strong>🎲 Fun Torah Tools</strong><a id="pgBack" href="index.html">← Back to Multiplayer Arcade</a></header>
+  <h1 id="pgTitle">🏃 Playground Games</h1>
+  <section id="pgMessage" class="notice" role="status" aria-live="polite">Checking your Fun Torah Tools sign-in…</section>
+
+  <section id="pgLobby" class="pg-panel" hidden aria-label="Choose a game">
+    <h2>1. Pick your game</h2>
+    <div class="pg-modes" role="radiogroup" aria-label="Game">
+      <button type="button" class="pg-mode" data-mode="tag" role="radio" aria-checked="true">
+        <span class="pg-mode-icon">🏷️</span><strong>Regular Tag</strong>
+        <span>One player is IT. Tag someone and they become IT. Rounds last 3 minutes — the player who was IT the least wins!</span>
+      </button>
+      <button type="button" class="pg-mode" data-mode="manhunt" role="radio" aria-checked="false">
+        <span class="pg-mode-icon">🔍</span><strong>Manhunt</strong>
+        <span>Seekers hunt, hiders hide behind the slide, trees and bushes. Every hider that gets tagged joins the seekers!</span>
+      </button>
+    </div>
+    <div class="pg-actions"><button type="button" id="pgCreate" class="btn pg-big">Start a new game</button></div>
+    <h2>2. Or join classmates</h2>
+    <p id="pgRoomsEmpty" class="muted">No open games right now. Start one and invite your classmates!</p>
+    <div id="pgRooms" class="pg-rooms"></div>
+    <h3 class="pg-sub">Classmates online</h3>
+    <div id="pgOnline" class="pg-online"></div>
+  </section>
+
+  <section id="pgRoom" class="pg-panel" hidden aria-label="Game room">
+    <h2 id="pgRoomTitle">Game room</h2>
+    <p id="pgRoomHint" class="muted"></p>
+    <div id="pgRoster" class="pg-roster" aria-label="Players in this game"></div>
+    <div id="pgInvitePanel" hidden>
+      <h3 class="pg-sub">Invite classmates</h3>
+      <p class="muted">Classmates who are online right now. They will see your game in their list.</p>
+      <div id="pgInviteList" class="pg-online"></div>
+    </div>
+    <div class="pg-actions">
+      <button type="button" id="pgStart" class="btn pg-big" hidden>Start!</button>
+      <button type="button" id="pgLeave" class="quiet">Leave game</button>
+    </div>
+  </section>
+
+  <section id="pgGame" class="pg-stage" hidden aria-label="Playground">
+    <div class="pg-hud" aria-live="polite">
+      <span id="pgHudMode" class="pg-chip"></span>
+      <span id="pgHudRole" class="pg-chip pg-role"></span>
+      <span id="pgHudTime" class="pg-chip pg-time">3:00</span>
+      <span id="pgHudInfo" class="pg-chip"></span>
+    </div>
+    <canvas id="pgCanvas" tabindex="0" aria-label="Playground. Move with the arrow keys or W A S D."></canvas>
+    <div id="pgToasts" class="pg-toasts" aria-live="polite"></div>
+    <div id="pgCountdown" class="pg-countdown" hidden></div>
+    <div id="pgBlind" class="pg-blind" hidden></div>
+    <div id="pgTouch" class="pg-touch" aria-hidden="true">
+      <button type="button" data-k="up">▲</button><button type="button" data-k="left">◀</button><button type="button" data-k="down">▼</button><button type="button" data-k="right">▶</button>
+    </div>
+    <div id="pgResult" class="pg-result" hidden></div>
+    <p class="pg-keys muted">Move with the arrow keys or W A S D.</p>
+  </section>
+
+  <section id="pgLocked" class="pg-locked" hidden>
+    <div class="pg-lock-icon">🔒</div><h2>Games are locked</h2>
+    <p>Your teacher has locked the Multiplayer Arcade. Games will be available again when your teacher unlocks them.</p>
+    <a class="btn" href="index.html">Back to the Arcade</a>
+  </section>
+</main>
+</body>
+</html>

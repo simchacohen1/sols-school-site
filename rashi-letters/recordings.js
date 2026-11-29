@@ -42,6 +42,7 @@
   const dailyFull=()=>dailyCount>=dailyLimit;
   let vayeiraCatalogPromise=null;
   let ui=null;                       // screen elements
+  const openedNotes={};              // graded readings already marked as seen on this page
   let session=null;                  // the section currently on screen
 
   async function idToken(){
@@ -188,6 +189,11 @@
     u.words.replaceChildren(...s.words.map(w=>el('span',s.id.startsWith('vayeira-')?'rr-passage':'rr-word',w)));
     u.banner.className='rr-banner '+b.cls;u.banner.textContent=b.icon+' '+b.text;
     const result=statusMap?.[s.id];
+    // Opening a graded reading counts as seeing it: clear its badge on the home page.
+    if(!cfg.isPreview()&&result&&root.B3GradeSeen&&root.B3GradeAlerts){
+      const note=root.B3GradeAlerts.rashiSeen(s.id,result,Date.now());
+      if(note&&!openedNotes[note.key+'|'+note.value.sig]){openedNotes[note.key+'|'+note.value.sig]=1;root.B3GradeSeen.markOpened(root.B3GradeSeen.studentId(),[note]);}
+    }
     if(result&&result.grade!=null&&status==='approved')u.banner.textContent+=' · Grade: '+result.grade+'/100';
     if(result?.feedback)u.banner.textContent+=' · Teacher feedback: '+result.feedback;
     const passage=s.id.startsWith('vayeira-'),block=(status==='approved'||status==='rerecord')?reviewBlock(result&&result.review,passage):null;

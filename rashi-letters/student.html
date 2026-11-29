@@ -408,6 +408,8 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../b3-race.js?v=race-sync-20261109"></script>
 <script src="rashi-letter-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="recordings.js?v=20261122-student"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js?v=20261007-tab-login"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -804,8 +806,16 @@ let teacherPreview = false;
     updateRewardHud();
     gate.style.display='none';
     showModeGate();
+    openGradeAlertFromUrl();
   }catch(e){console.error(e);sendHome('Something went wrong.');}
 })();
+// Opened from a grade alert on the home page (?gradeAlert=<section id>): show that graded reading with the teacher's marks.
+function openGradeAlertFromUrl(){
+  const id=new URLSearchParams(location.search).get('gradeAlert');
+  if(!id||!window.RashiRecordings)return;
+  const sec=allRecSections().find(s=>s.id===id)||{id,label:id.startsWith('vayeira-')?'Parshas Vayeira · '+id.slice(8).replace('-',':'):'Rashi reading',words:[]};
+  window.RashiRecordings.open(sec,null,()=>showModeGate());
+}
 
 async function loadProgress(){
   const snap = await db.ref('rashiLetters/progress/' + studentId).once('value');

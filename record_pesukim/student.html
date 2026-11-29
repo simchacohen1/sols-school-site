@@ -26,6 +26,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../game-gate.js?v=20261126-gate-streams1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
@@ -1314,6 +1316,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .combined-marks .pm-both{ background:#ffd0d0; color:#b00020; font-weight:800; box-shadow:0 3px 0 #f59e0b; }
   .combined-marks .pm-legend{ font-size:.82rem; font-weight:700; color:#5b5b5b; }
   .combined-marks .pm-legend .pm-w{ margin-left:6px; }
+  .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
@@ -7009,6 +7012,7 @@ const COMBINED_SUBMIT_COST = 5;
 let combinedBlob = null, combinedExt = 'webm', combinedMime = '', combinedDurationMs = 0;
 let combinedRecorder = null, combinedStream = null, combinedChunks = [], combinedStartedAt = 0, combinedMaxTimer = null;
 let combinedBusy = false, combinedLoadToken = 0, combinedUploaded = null, combinedLocked = false;
+let combinedMarksWanted = new URLSearchParams(location.search).get('marks') || '';
 
 function combinedEl(id){ return document.getElementById(id); }
 // A recording that is waiting to be sent: either just recorded here, or saved earlier and loaded back.
@@ -7373,11 +7377,16 @@ async function loadCombinedState(keepMessage){
   }
   if(box.className.indexOf('hidden') < 0) box.classList.remove('hidden');
   applyCombinedOpenUi(openInfo, openProblem);
+  // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
+  if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
   if(mine.length){
-    const firstMarked = mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
+    // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
+    const wantId = combinedMarksWanted;
+    const wantAt = wantId ? mine.slice(0, 10).findIndex(x => x.id === wantId) : -1;
+    const firstMarked = wantAt >= 0 && combinedMarksHtml(mine[wantAt], false) ? wantAt : mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
     hist.innerHTML = '<h4>📈 My recordings for this posuk</h4>' + mine.slice(0, 10).map((x, n) =>
-      '<div class="combined-history-row" data-path="' + combinedEscape(x.audioStoragePath) + '">' +
+      '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-sub-id="' + combinedEscape(x.id) + '" data-path="' + combinedEscape(x.audioStoragePath) + '">' +
         '<span>' + combinedEscape(combinedDate(x.submittedAt)) + (x.selectionKey !== key ? ' · ' + combinedEscape(combinedRefLabel(x)) : '') + '</span>' +
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
@@ -7386,6 +7395,11 @@ async function loadCombinedState(keepMessage){
         combinedMarksHtml(x, n === firstMarked) +
       '</div>').join('');
     hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    if(wantAt >= 0){
+      combinedMarksWanted = '';   // only the first time this posuk opens
+      const row = hist.querySelector('.from-alert');
+      if(row) setTimeout(() => row.scrollIntoView({ behavior:'smooth', block:'center' }), 150);
+    }
     hist.querySelectorAll('[data-listen]').forEach(b => b.onclick = async () => {
       const row = b.closest('.combined-history-row');
       try{

@@ -1300,7 +1300,7 @@
       tick.append(box,el('span',null,'⭐ Mark as important (every student\'s copy arrives starred)'));
       previewBody.append(tick);
       // A whiteboard goes as pieces students can select, move and resize, unless the teacher wants it static.
-      if(value.pieces){
+      if(value.pieces||value.kind==='image'){
         const lock=el('label',null),lockBox=el('input');lockBox.type='checkbox';lockBox.id='boardsLocked';
         lock.style.cssText='display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:700';
         lock.append(lockBox,el('span',null,'🔒 Send as a locked picture (students can only draw on top of it)'));
@@ -1319,6 +1319,11 @@
     const important=!!previewBody.querySelector('#boardsImportant')?.checked,locked=!!previewBody.querySelector('#boardsLocked')?.checked;
     closePreview();
     if(item.pieces&&!locked&&await sendPieces(item.pieces,{confirmed:true,subject:item.subject}))return;
+    // A picture or words pasted straight to every board arrive as separate pieces too, the same as a whole whiteboard.
+    if(!item.pieces&&!locked&&(item.kind==='image'||item.kind==='word')){
+      const made=item.kind==='image'?await pastedImagePieces(item.file):pastedWordPieces(item.text);
+      if(made&&await sendPieces(made,{confirmed:true,subject:item.subject}))return;
+    }
     // The preview already told the teacher that students' marks are replaced, and the green button was the yes: no second question.
     if(item.kind==='image')await sendImageFile(item.file,{subject:item.subject,important,confirmed:true});
     else if(item.kind==='pages')await sendPagesFiles(item.files,{subject:item.subject,important,confirmed:true});
@@ -1934,6 +1939,21 @@
     if(tool!=='pen'&&tool!=='highlight')points=[points[0],points[points.length-1]];
     const size=nearestOf(tool==='pen'?SIZE_VALUES:ITEM_SIZES,Number(raw.size)||.006);
     return cleanStroke({id,tool:tool==='pen'?null:tool,color,size,points,...(raw.fill===true?{fill:true}:{})});
+  }
+  // One picture (centered, as large as fits) as a one-page set of pieces, so students can select, move and resize it.
+  async function pastedImagePieces(file){
+    try{
+      const picture=await Clip.encodeImage(file,{maxChars:MAX_IMAGE});
+      if(!picture?.data)return null;
+      const points=Clip.placeImage(picture.width,picture.height,{aspect:ASPECT,max:.9,boardWidth:picture.width});
+      return[{strokes:[{tool:'picture',color:COLORS[0],size:.006,points,image:picture.data}],hasBackground:false}];
+    }catch(_){return null}
+  }
+  // Pasted words as one text box in the middle-left of the board, the way a teacher's text box is sent.
+  function pastedWordPieces(text){
+    const value=String(text||'').trim();
+    if(!value)return null;
+    return[{strokes:[{tool:'text',color:COLORS[0],size:.05,text:value,points:[{x:.1,y:.4},{x:.9,y:.4}]}],hasBackground:false}];
   }
   async function sendPieces(pieces,info={}){
     if(!Pages||!on||mode!=='boards'||!Array.isArray(pieces)||!pieces.length)return false;

@@ -109,6 +109,9 @@
     // Pointed spellings of unpointed Hebrew words, for read-aloud only (students still see the teacher's own text).
     var sp = arr(q.speech).slice(0, 300).map(function (x) { return { o: str(x && x.o), p: str(x && x.p) }; }).filter(function (x) { return x.o && x.p; });
     if (sp.length) v.speech = sp;
+    // A hint is for students to open before answering; the explanation only comes with the answer.
+    if (q.hint) v.hint = str(q.hint);
+    if (reveal && q.explanation) v.explanation = str(q.explanation);
     if (t === 'mc' || t === 'truefalse') {
       v.choices = t === 'truefalse' ? ['True', 'False'] : arr(q.choices).map(str);
       if (reveal) v.correctIndex = Number(q.correctIndex);
@@ -296,6 +299,7 @@
       type: type || 'mc', q: '', skillType: skillType || 'general',
       choices: type === 'checkbox' ? ['', '', '', ''] : ['', '', ''], correctIndex: 0, correctIndexes: [],
       text: '', correctWords: [], markup: '', gapMode: 'typed', options: ['', ''],
+      hint: '', explanation: '', points: '',
       categories: ['', ''], items: type === 'categorizer' ? [{ t: '', c: 0 }, { t: '', c: 0 }, { t: '', c: 1 }, { t: '', c: 1 }] : ['', '', '']
     };
   }
@@ -303,6 +307,7 @@
   function toEditor(q, defaultSkill) {
     var t = typeOf(q), row = blankRow(t, str(q && q.skillType) || defaultSkill);
     row.q = str(q && q.q);
+    row.hint = str(q && q.hint); row.explanation = str(q && q.explanation); row.points = q && q.points != null ? str(q.points) : '';
     if (t === 'mc') { row.choices = arr(q.choices).map(str); row.correctIndex = Number(q.correctIndex) || 0; }
     else if (t === 'truefalse') row.correctIndex = Number(q.correctIndex) === 1 ? 1 : 0;
     else if (t === 'checkbox') { row.choices = arr(q.choices).map(str); row.correctIndexes = arr(q.correctIndexes).map(Number); }
@@ -396,6 +401,14 @@
       need(cats.every(function (_, k) { return used[k]; }), 'Every group needs at least one item.');
       q.categories = cats.slice(0, LIMITS.categoriesMax); q.items = items.slice(0, LIMITS.categorizerItemsMax);
     }
+    // Optional extras for every type: a hint students can open, an explanation shown after the answer, and a points value.
+    var hintText = str(row.hint).trim(), explainText = str(row.explanation).trim(), pointsText = str(row.points).trim();
+    if (hintText) q.hint = hintText.slice(0, 300);
+    if (explainText) q.explanation = explainText.slice(0, 600);
+    if (pointsText) {
+      var pts = Number(pointsText);
+      if (isFinite(pts) && pts > 0 && pts <= 100) q.points = Math.round(pts * 100) / 100; else problems.push('Points must be a number above 0 (or leave it empty).');
+    }
     return problems.length ? { problems: problems, question: null } : { problems: [], question: q };
   }
   function clean(rows, skillType) {
@@ -448,7 +461,9 @@
     ['type', /^(type|questiontype|kind|format)$/], ['question', /^(question|questions|prompt|q|questiontext|instruction|instructions|statement)$/],
     ['correct', /^(correct|correctanswer|correctanswers|answer|answers|key|rightanswer)$/],
     ['text', /^(text|passage|pasuk|posuk|sentence|source|gaptext|sourcetext)$/],
-    ['extra', /^(extra|categories|groups|notes|options|wordbank|distractors|wronganswers|extras)$/]
+    ['extra', /^(extra|categories|groups|options|wordbank|distractors|wronganswers|extras)$/],
+    ['hint', /^(hint|hints|clue)$/], ['explanation', /^(explanation|explain|why|feedback|rationale|notes)$/],
+    ['points', /^(points|point|score|marks|weight|value)$/]
   ];
   function headerKind(h) {
     var k = str(h).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -478,7 +493,7 @@
   function importRows(rows, opts) {
     opts = opts || {};
     rows = arr(rows).map(function (r) { return arr(r).map(str); }).filter(function (r) { return r.some(function (c) { return c.trim(); }); });
-    var skill = opts.skillType || 'general', questions = [], problems = [];
+    var skill = opts.skillType || 'general', questions = [], problems = [], warnings = [];
     if (!rows.length) return { questions: questions, problems: problems, hasHeader: false };
     var cols = {}, hasHeader = false, first = rows[0];
     var mapped = first.map(headerKind);
@@ -508,6 +523,7 @@
       var choices = choiceCells.filter(Boolean);
       var typeWord = cell('type'), type = typeFromWord(typeWord);
       var question = cell('question'), correct = cell('correct'), text = cell('text'), extra = cell('extra');
+      var hintCell = cell('hint'), explainCell = cell('explanation'), pointsCell = cell('points');
       if (type === null) { problems.push({ row: rowNo, message: 'Unknown question type "' + typeWord + '".' }); return; }
       if (!type) {
         if (/\[\[[^\]]+\]\]/.test(question + text) || /_{3,}/.test(question + text)) type = 'gap';
@@ -570,26 +586,68 @@
         });
         if (row.items.some(function (it) { return it.c < 0; })) { problems.push({ row: rowNo, message: 'Each item needs a group in the Correct column (1, 2, … or the group name).' }); return; }
       }
+      row.hint = hintCell; row.explanation = explainCell; row.points = pointsCell;
       var res = cleanQuestion(row, skill);
+      if (!res.question && pointsCell && res.problems.length === 1 && /^Points must/.test(res.problems[0])) {
+        // a bad Points value never costs the teacher the question: import it and say so
+        warnings.push({ row: rowNo, message: 'Points "' + pointsCell + '" is not a number above 0, so it was left out.' });
+        row.points = ''; res = cleanQuestion(row, skill);
+      }
       if (!res.question) { problems.push({ row: rowNo, message: res.problems[0] }); return; }
       res.question.skillType = skill;
       questions.push({ question: res.question, row: rowNo });
     });
-    return { questions: questions, problems: problems, hasHeader: hasHeader };
+    return { questions: questions, problems: problems, warnings: warnings, hasHeader: hasHeader };
   }
 
+  var SAMPLE_PASUK = 'וַיֵּרָא אֵלָיו ה\' בְּאֵלֹנֵי מַמְרֵא וְהוּא יֹשֵׁב פֶּתַח הָאֹהֶל.';
+  // Columns: Type, Question, Choice A–F, Correct answer, Text, Extra, Hint, Explanation, Points (the last three are optional).
   var SAMPLE_ROWS = [
-    ['Type', 'Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Choice E', 'Choice F', 'Correct answer', 'Text', 'Extra'],
-    ['Multiple choice', 'Where was Avraham sitting?', 'At the opening of the tent', 'Under a palm tree', 'On a camel', '', '', '', 'A', '', ''],
-    ['Checkboxes', 'Which of these did Avraham give the guests? (pick all that apply)', 'Water', 'Bread', 'Gold', 'Calf', '', '', 'A; B; D', '', ''],
-    ['True/False', 'Avraham ran to greet the three men.', '', '', '', '', '', '', 'True', '', ''],
-    ['Highlight', 'Tap the word that means "tent".', '', '', '', '', '', '', 'האהל', 'ויהוה אל אברהם באלני ממרא והוא ישב פתח האהל', ''],
-    ['Fill in the gap', 'Fill in the missing word.', '', '', '', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', ''],
-    ['Fill in the gap', 'Choose the missing word.', 'tent', 'house', 'cave', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', ''],
-    ['Sorter', 'Put these in the order they happened.', 'Avraham saw three men', 'He ran to greet them', 'He brought them water', 'They ate under the tree', '', '', '', '', ''],
-    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals']
+    ['Type', 'Question', 'Choice A', 'Choice B', 'Choice C', 'Choice D', 'Choice E', 'Choice F', 'Correct answer', 'Text', 'Extra', 'Hint', 'Explanation', 'Points'],
+    ['Multiple choice', 'Where was Avraham sitting?', 'At the opening of the tent', 'Under a palm tree', 'On a camel', '', '', '', 'A', '', '', 'Think about the heat of the day.', 'The posuk says he sat at the opening of the tent (Bereishis 18:1).', '1'],
+    ['Checkboxes', 'Which of these did Avraham give the guests? (pick all that apply)', 'Water', 'Bread', 'Gold', 'Calf', '', '', 'A; B; D', '', '', 'There are three right answers.', 'He gave them water, bread and a calf.', '2'],
+    ['True/False', 'Avraham ran to greet the three men.', '', '', '', '', '', '', 'True', '', '', '', 'The posuk says he ran to meet them.', ''],
+    ['Highlight', 'Tap the word that means "the tent".', '', '', '', '', '', '', 'הָאֹהֶל', SAMPLE_PASUK, '', 'It is the last word.', '', ''],
+    ['Fill in the gap', 'Type the missing word.', '', '', '', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', '', '', '', ''],
+    ['Fill in the gap', 'Choose the missing word.', 'tent', 'house', 'cave', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', '', '', '', ''],
+    ['Fill in the gap', 'Fill in both gaps.', '', '', '', '', '', '', 'tent; heat', 'Avraham sat at the opening of the ___ in the ___ of the day.', '', 'Two words, one for each gap.', '', '2'],
+    ['Sorter', 'Put these in the order they happened.', 'Avraham saw three men', 'He ran to greet them', 'He brought them water', 'They ate under the tree', '', '', '', '', '', 'List them in the CORRECT order; students see them mixed up.', '', ''],
+    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals', '', '', '']
   ];
+  function sampleRows() { return SAMPLE_ROWS.map(function (r) { return r.slice(); }); }
   function sampleCSV() { return toCSV(SAMPLE_ROWS); }
+  // The second sheet of the Excel sample, and the text of the help panel.
+  var TYPE_HELP = [
+    ['Multiple choice', 'Fill Choice A–D, then write the letter of the right one in Correct answer (A, B, C or D).'],
+    ['Checkboxes', 'Fill Choice A–F, then put every right letter in Correct answer, separated by ";" — for example A; C; D.'],
+    ['True/False', 'Write the statement in Question, and True or False in Correct answer.'],
+    ['Highlight', 'Put the pasuk in Text, and the word(s) students must tap in Correct answer (separate several with ";").'],
+    ['Fill in the gap', 'Put the sentence in Text with ___ for each gap, and the answers in Correct answer separated by ";" (one per gap; use "|" for another accepted answer). Fill Choice A–F too and students pick from a drop-down.'],
+    ['Sorter', 'List the items in Choice A–F in the CORRECT order. Students see them mixed up and drag them into order.'],
+    ['Categorizer', 'Put the group names in Extra separated by ";". List the items in Choice A–F. In Correct answer give each item’s group number, in the same order — for example 1; 1; 2; 2.']
+  ];
+  var COLUMN_HELP = [
+    ['Type', 'The kind of question (see the list below). If you leave it empty, a question with choices is multiple choice.'],
+    ['Question', 'The question or instruction students read. For True/False it is the statement.'],
+    ['Choice A – Choice F', 'Answer choices, or the items for Sorter and Categorizer. Leave unused ones empty.'],
+    ['Correct answer', 'What is right — see each type below.'],
+    ['Text', 'The pasuk (Highlight) or the sentence with gaps (Fill in the gap).'],
+    ['Extra', 'The group names for Categorizer, separated by ";".'],
+    ['Hint (optional)', 'A short hint students can open before they answer.'],
+    ['Explanation (optional)', 'Shown to students after the answer is revealed, and in their review.'],
+    ['Points (optional)', 'How much the question is worth. It is saved with the question for your reference; for now every question still counts equally in the score.']
+  ];
+  function helpRows() {
+    var rows = [['How to fill this in', ''], ['', ''], ['Columns', ''], ['Column', 'What to write']];
+    COLUMN_HELP.forEach(function (r) { rows.push(r.slice()); });
+    rows.push(['', ''], ['Question types', ''], ['Type', 'What to fill in']);
+    TYPE_HELP.forEach(function (r) { rows.push(r.slice()); });
+    rows.push(['', ''], ['Tips', '']);
+    rows.push(['', 'Keep the first row (the headings). Delete the example rows and type your own.']);
+    rows.push(['', 'You can also copy rows from Google Sheets and paste them into the Import box.']);
+    rows.push(['', 'Hebrew without nekudos is fine; the audio is prepared for you when the quiz is saved.']);
+    return rows;
+  }
 
   return {
     TYPE_IDS: TYPE_IDS, LABELS: LABELS, HINTS: HINTS, ICONS: ICONS, PARTIAL: PARTIAL, LIMITS: LIMITS,
@@ -599,6 +657,6 @@
     keyText: keyText, answerText: answerText, questionLine: questionLine,
     parseGapMarkup: parseGapMarkup, gapMarkup: gapMarkup, blankRow: blankRow, toEditor: toEditor,
     cleanQuestion: cleanQuestion, clean: clean, label: describeBlank,
-    parseCSV: parseCSV, toCSV: toCSV, importRows: importRows, sampleCSV: sampleCSV, typeFromWord: typeFromWord
+    parseCSV: parseCSV, toCSV: toCSV, importRows: importRows, sampleCSV: sampleCSV, sampleRows: sampleRows, helpRows: helpRows, TYPE_HELP: TYPE_HELP, COLUMN_HELP: COLUMN_HELP, typeFromWord: typeFromWord
   };
 });

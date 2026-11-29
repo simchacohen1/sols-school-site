@@ -31,6 +31,11 @@
     '.wq-choice:disabled{opacity:1;cursor:default}',
     '.wq-audio{min-width:58px;padding:0 12px;background:var(--sun,#fff3b8);color:#5b4a00;border:1.5px solid var(--sun-line,#ecd270);border-radius:16px;font-size:22px;cursor:pointer}',
     '.wq-audio:hover{background:#ffec8f}',
+    '.wq-hintwrap{text-align:center;margin:0 0 12px}',
+    '.wq-hintbtn{background:#fff8e1;color:#7a5200;border:1.5px solid #ecd270;border-radius:999px;padding:7px 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}',
+    '.wq-hintbtn:hover{background:#ffefb0}',
+    '.wq-hintbox,.wq-explain{margin-top:10px;padding:10px 14px;border-radius:12px;background:#fff8e1;border:1px solid #ecd270;color:#5b4a00;font-size:17px;text-align:left}',
+    '.wq-explain{background:#eef6ff;border-color:#b5d3f0;color:#1d4f86;margin-top:14px}',
     '.wq-audio.mini{min-width:40px;height:40px;padding:0 8px;font-size:18px;border-radius:12px;flex:none;align-self:center}',
     '.wq-hintrow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}',
     '.wq-audiorow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px}',
@@ -336,6 +341,23 @@
       else if (t === 'sorter') drawSorter();
       else if (t === 'categorizer') drawCategorizer();
       if (t === 'checkbox' || t === 'highlight') keyBox();
+      extras();
+    }
+    // The teacher's optional hint (open it before answering) and explanation (with the answer).
+    function extras() {
+      if (view.hint && !locked && !reveal) {
+        var wrap = el('div', 'wq-hintwrap'), btn = el('button', 'wq-hintbtn', '💡 Show hint'), box = el('div', 'wq-hintbox');
+        btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); box.style.display = 'none'; box.dir = 'auto';
+        var tx = el('span'); text(tx, view.hint, 'Hint: '); box.appendChild(tx);
+        if (opts.speak) { box.appendChild(root.document.createTextNode(' ')); box.appendChild(audio(view.hint, tx, 'Hear the hint', true)); }
+        btn.onclick = function () { var open = box.style.display === 'none'; box.style.display = open ? '' : 'none'; btn.textContent = open ? '💡 Hide hint' : '💡 Show hint'; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+        wrap.appendChild(btn); wrap.appendChild(box); rootEl.insertBefore(wrap, rootEl.firstChild);
+      }
+      if (view.explanation && (reveal || locked)) {
+        var eb = el('div', 'wq-explain'), et = el('span'); et.dir = 'auto'; text(et, view.explanation, 'Explanation: '); eb.appendChild(et);
+        if (opts.speak) { eb.appendChild(root.document.createTextNode(' ')); eb.appendChild(audio(view.explanation, et, 'Hear the explanation', true)); }
+        rootEl.appendChild(eb);
+      }
     }
     // What "Read question aloud" says after the question: the choices / items, in order.
     function getReadList() {

@@ -81,7 +81,30 @@ test('CSV import: the sample file gives one question of every type',()=>{
   const types=new Set(r.questions.map(x=>WQT.typeOf(x.question)));
   assert.deepEqual([...types].sort(),[...WQT.TYPE_IDS].sort());
   const gaps=r.questions.filter(x=>x.question.type==='gap').map(x=>x.question.gapMode).sort();
-  assert.deepEqual(gaps,['dropdown','typed']);
+  assert.deepEqual(gaps,['dropdown','typed','typed']);
+  assert.ok(r.questions.some(x=>x.question.type==='gap'&&WQT.gapCount(x.question.text)===2),'a two-gap example');
+  const hl=r.questions.find(x=>x.question.type==='highlight').question;
+  assert.equal(hl.text,"וַיֵּרָא אֵלָיו ה' בְּאֵלֹנֵי מַמְרֵא וְהוּא יֹשֵׁב פֶּתַח הָאֹהֶל.");
+});
+
+test('Hint, Explanation and Points columns import; the explanation only reaches students with the answer',()=>{
+  const r=WQT.importRows(WQT.parseCSV(WQT.sampleCSV()),{skillType:'general'});
+  const mc=r.questions[0].question;
+  assert.equal(mc.hint,'Think about the heat of the day.');
+  assert.match(mc.explanation,/opening of the tent/);
+  assert.equal(mc.points,1);
+  assert.equal(WQT.publicQuestion(mc,{}).hint,mc.hint);
+  assert.equal(WQT.publicQuestion(mc,{}).explanation,undefined);
+  assert.equal(WQT.publicQuestion(mc,{reveal:true}).explanation,mc.explanation);
+  const bad=WQT.importRows(WQT.parseCSV('Type,Question,Choice A,Choice B,Correct answer,Points\nMultiple choice,Q?,a,b,A,lots'),{});
+  assert.equal(bad.questions.length,1);assert.equal(bad.questions[0].question.points,undefined);assert.equal(bad.warnings.length,1);
+  // editor round trip keeps the extras
+  const row=WQT.toEditor(mc,'general');assert.equal(row.hint,mc.hint);
+  assert.deepEqual(WQT.cleanQuestion(row,'general').question.points,1);
+  // the sample sheets
+  assert.ok(WQT.helpRows().some(x=>/Sorter/.test(x[0])&&/CORRECT order/.test(x[1])));
+  assert.ok(WQT.helpRows().some(x=>/Categorizer/.test(x[0])&&/Extra/.test(x[1])&&/group number/.test(x[1])));
+  assert.ok(WQT.helpRows().some(x=>/Checkboxes/.test(x[0])&&/;/.test(x[1])));
 });
 
 test('CSV import: old no-header format, pasted tabs, and malformed rows',()=>{

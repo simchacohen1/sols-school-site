@@ -150,6 +150,11 @@ function editorRowEl(r, i, quizSkill) {
   const body = h('div', { class: 'ed-body' });
   ({ mc: editMc, checkbox: editCheckbox, truefalse: editTf, highlight: editHighlight, gap: editGap, sorter: editSorter, categorizer: editCategorizer })[t](r, body, i);
   row.appendChild(body);
+  row.appendChild(h('details', { class: 'ed-more', open: !!(r.hint || r.explanation || r.points) },
+    h('summary', { text: 'Hint, explanation & points (optional)' }),
+    h('div', { class: 'ed-field' }, fieldLabel('Hint', '(students can open it before answering)'), textInput(r.hint, 'A short clue', v => { r.hint = v; })),
+    h('div', { class: 'ed-field' }, fieldLabel('Explanation', '(shown with the answer, and in the student’s review)'), textInput(r.explanation, 'Why this is the answer', v => { r.explanation = v; })),
+    h('div', { class: 'ed-field ed-points' }, fieldLabel('Points', '(saved for reference; every question still counts equally for now)'), textInput(r.points, '1', v => { r.points = v; }, { inputmode: 'decimal' }))));
   if (r._problems && r._problems.length) row.appendChild(h('div', { class: 'ed-problems' }, r._problems.map(p => h('div', { text: '⚠ ' + p }))));
   return row;
 }
@@ -346,7 +351,26 @@ function downloadSampleCSV() {
   const blob = new Blob(['﻿' + WQT.sampleCSV()], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'weekly-quiz-sample.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+// The Excel sample has a second sheet, "How to fill this in" (built in the browser, no library needed).
+function downloadSampleXLSX() {
+  try {
+    const help = WQT.helpRows(), titles = help.map((r, i) => (r[0] && !r[1] ? i : -1)).filter(i => i >= 0);
+    const bytes = WQXlsx.build([
+      { name: 'Questions', rows: WQT.sampleRows(), header: true, widths: [16, 44, 22, 22, 22, 22, 14, 14, 18, 46, 24, 34, 44, 8] },
+      { name: 'How to fill this in', rows: help, widths: [26, 110], wrap: [1], titles }
+    ]);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'weekly-quiz-sample.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { console.error(e); alert('Could not make the Excel sample. Use the CSV sample instead.'); }
+}
 function buildImportHelp() {
+  const panel = byId('importHelpPanel');
+  if (panel && !panel.dataset.built) {
+    panel.dataset.built = '1';
+    panel.innerHTML = '<h4>How to fill in the file — one line per question type</h4><ul>'
+      + WQT.TYPE_HELP.map(r => '<li><b>' + esc(r[0]) + ':</b> ' + esc(r[1]) + '</li>').join('')
+      + '</ul><div class="small" style="margin-top:8px">Optional columns: <b>Hint</b> (students can open it), <b>Explanation</b> (shown with the answer) and <b>Points</b>. The Excel sample has a second sheet that explains every column.</div>';
+  }
   const el = byId('importHelp'); if (!el || el.dataset.built) return; el.dataset.built = '1';
   el.innerHTML = '<table class="import-help-table"><thead><tr><th>Type</th><th>Fill in</th></tr></thead><tbody>'
     + '<tr><td>Multiple choice</td><td><b>Question</b>, <b>Choice A–D</b>, <b>Correct answer</b> = A, B, C or D.</td></tr>'
@@ -404,6 +428,14 @@ function importRowSummary(q) {
   const v = WQT.publicQuestion(q, { reveal: true, seed: 'import' });
   return { question: WQT.questionLine(v), answer: WQT.keyText(v) };
 }
+// Small notes under a previewed question: its hint, explanation and points.
+function importExtras(q) {
+  const bits = [];
+  if (q.hint) bits.push('💡 Hint: ' + esc(q.hint));
+  if (q.explanation) bits.push('ℹ Explanation: ' + esc(q.explanation));
+  if (q.points) bits.push(esc(q.points) + ' point' + (Number(q.points) === 1 ? '' : 's'));
+  return bits.length ? '<div class="small" style="margin-top:3px">' + bits.join(' · ') + '</div>' : '';
+}
 function runImport(rows, label) {
   const skill = byId('editorSkillType').value;
   const res = WQT.importRows(rows, { skillType: skill === 'mixed' ? 'comprehension' : skill });
@@ -414,7 +446,10 @@ function runImport(rows, label) {
   pb.innerHTML = bad ? '<b>These rows were skipped — fix them in your file and choose it again:</b><ul>' + res.problems.map(p => '<li>Row ' + p.row + ': ' + esc(p.message) + '</li>').join('') + '</ul>' : '';
   const table = byId('importTable');
   table.innerHTML = '<thead><tr><th>#</th><th>Type</th><th style="text-align:left">Question</th><th style="text-align:left">Correct answer</th></tr></thead><tbody>'
-    + res.questions.map((x, i) => { const s = importRowSummary(x.question); return '<tr><td>' + (i + 1) + '</td><td><span class="chip blue">' + esc(typeLabel(WQT.typeOf(x.question))) + '</span></td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.question) + '</td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.answer) + '</td></tr>'; }).join('') + '</tbody>';
+    + res.questions.map((x, i) => { const s = importRowSummary(x.question); return '<tr><td>' + (i + 1) + '</td><td><span class="chip blue">' + esc(typeLabel(WQT.typeOf(x.question))) + '</span></td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.question) + importExtras(x.question) + '</td><td style="text-align:left;white-space:normal" dir="auto">' + esc(s.answer) + '</td></tr>'; }).join('') + '</tbody>';
+  { let w = byId('importWarnings'); if (!w) { w = document.createElement('div'); w.id = 'importWarnings'; w.className = 'import-warnings'; byId('importProblems').insertAdjacentElement('afterend', w); }
+    const warns = res.warnings || []; w.classList.toggle('hidden', !warns.length);
+    w.innerHTML = warns.length ? '<b>Heads up:</b><ul style="margin:4px 0 0;padding-left:18px">' + warns.map(p => '<li>Row ' + p.row + ': ' + esc(p.message) + '</li>').join('') + '</ul>' : ''; }
   byId('importSaveBtn').disabled = !n; byId('importMsg').textContent = n ? '' : 'No usable questions were found. Check the sample file for the layout.';
   byId('importSkillType').value = skill;
 }

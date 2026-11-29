@@ -36,7 +36,7 @@
   }
   // The strings of a question that students hear.
   function spokenStrings(q) {
-    var t = (q && q.type) || 'mc', out = [q && q.q];
+    var out = [q && q.q, q && q.hint, q && q.explanation];
     arr(q && q.choices).forEach(function (c) { out.push(c); });
     if (q && q.text) out.push(q.text);
     arr(q && q.items).forEach(function (it) { out.push(it && typeof it === 'object' ? it.t : it); });

@@ -386,6 +386,7 @@
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-assignments.js?v=20261026-376"></script>
 <script src="question-types.js?v=20261128-types"></script>
+<script src="xlsx-writer.js?v=20261129-xlsx"></script>
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
 <script src="hebrew-speech.js?v=20261129-heb2"></script>
 <script src="hebrew-pointer.js?v=20261129-point1"></script>
@@ -653,11 +654,10 @@
           <div class="import-step">
             <div class="step-title"><span class="step-number">1</span> Start from the sample</div>
             <p class="small">Open it in Excel or Google Sheets, replace the example rows with your own, and keep the first row (the headings). The <b>Type</b> column says what kind of question each row is.</p>
-            <div class="controls"><button type="button" class="secondary" onclick="downloadSampleCSV()">⬇ Download sample file (.csv)</button></div>
-            <details class="paste-panel" style="margin-top:12px">
-              <summary>How each column works</summary>
-              <div class="paste-body"><div class="paste-help" id="importHelp"></div></div>
-            </details>
+            <div class="sample-buttons">
+              <button type="button" class="primary" onclick="downloadSampleXLSX()">⬇ Sample for Excel (with instructions sheet)</button>
+              <button type="button" class="secondary" onclick="downloadSampleCSV()">⬇ Sample CSV</button>
+            </div>
           </div>
           <div class="import-step">
             <div class="step-title"><span class="step-number">2</span> Add your questions</div>
@@ -667,6 +667,7 @@
             <div id="importFileName" class="small" style="margin-top:6px"></div>
           </div>
         </div>
+        <div class="import-help-panel" id="importHelpPanel" aria-label="How to fill in the file"></div>
         <div id="importPreview" class="import-preview hidden">
           <div class="step-title" style="margin-top:20px"><span class="step-number">3</span> Preview</div>
           <div id="importSummary" class="import-summary"></div>

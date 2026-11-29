@@ -367,7 +367,21 @@
 // The owner syncs with the service's own account. A teacher whose school syncs to Nigri can open it too, for his own
 // Student Rewards classes (Daily Points, name matching); his Nigri sync uses his own connected Nigri login.
 let attendanceOwner = false, attendanceAllowed = false;
-if (window.B3NigriGate) window.B3NigriGate.ready.then(function (r) {
+// The Nigri check can first answer "signed-out" while the saved Google sign-in is still being restored, and only then
+// give the real answer. Use the real one, so Attendance does not stay locked for a signed-in owner or teacher.
+async function gateResult() {
+  const G = window.B3NigriGate;
+  if (!G) return null;
+  let r = await G.ready;
+  for (let i = 0; i < 60 && !(r && r.allowed); i++) {
+    const live = G.result;
+    if (live && live.allowed) return live;
+    if (live && live.reason !== 'signed-out') return live;
+    await new Promise(res => setTimeout(res, 250));
+  }
+  return (G.result && G.result.allowed) ? G.result : r;
+}
+if (window.B3NigriGate) gateResult().then(function (r) {
   attendanceOwner = !!(r && r.allowed && r.reason === 'owner');
   attendanceAllowed = !!(r && r.allowed);
   const choice = document.getElementById("attendanceChoice");
@@ -851,7 +865,7 @@ async function dpLoad(keepMessage) {
   drawRows();
   if (!keepMessage) { dpStatus.className = ""; dpStatus.textContent = ""; }
   try {
-    const g = await (window.B3NigriGate ? window.B3NigriGate.ready : Promise.resolve(null));
+    const g = await gateResult();
     if (!(g && g.allowed)) throw new Error("Daily Points are not available for this account.");
     const section = classSelect.value, date = dateInput.value;
     const world = await dpWorld(date);
@@ -1027,7 +1041,7 @@ dpBtn.addEventListener("click", async () => {
 
 updateButtons();
 // Once the sign-in is known: the owner starts on B3 ET / B3 WT; a teacher on his own Student Rewards classes.
-if (window.B3NigriGate) window.B3NigriGate.ready.then(async r => {
+if (window.B3NigriGate) gateResult().then(async r => {
   if (!(r && r.allowed)) return;
   try {
     if (dpTeacherMode()) await initTeacher(); else init();

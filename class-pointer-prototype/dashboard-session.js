@@ -147,7 +147,7 @@
   function bannerNode(){
     if(banner||typeof document==='undefined'||!document.body)return banner;
     banner=document.createElement('div');banner.id='cpTeacherSignInBanner';banner.setAttribute('role','alert');banner.hidden=true;
-    banner.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483000;max-width:min(680px,calc(100% - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#fff7e6;color:#5c3a00;border:2px solid #f5b800;box-shadow:0 12px 36px #0004;font:600 15px system-ui';
+    banner.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;max-width:min(680px,calc(100% - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#fff7e6;color:#5c3a00;border:2px solid #f5b800;box-shadow:0 12px 36px #0004;font:600 15px system-ui';
     const text=document.createElement('span');text.className='cp-signin-text';text.style.cssText='flex:1 1 300px';
     const again=document.createElement('button');again.type='button';again.textContent='Sign in again as teacher';
     again.style.cssText='min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font:800 15px system-ui;cursor:pointer';

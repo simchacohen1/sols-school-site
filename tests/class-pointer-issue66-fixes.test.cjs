@@ -26,7 +26,7 @@ test('one Stop button while live, in every view (issue 66, bug 2)',()=>{
   assert.match(dash,/stopBtn\.id='cpStopBtn'/);
   assert.match(css,/#pdfNav \.pdf-close\{display:none!important\}/);
   // Full screen hides that row, so the drawing toolbar shows a red Stop there (and only there) that clicks the same button.
-  assert.match(annotate,/\{id:'stop',icon:'⏹',label:'Stop',danger:true,hidden:!\(expanded\(\)&&live\(\)\),title:stopLabel\(\),onClick:\(\)=>click\('cpStopBtn'\)\}/);
+  assert.match(annotate,/\{icon:'⏹',label:stopLabel\(\),danger:true,onClick:\(\)=>click\('cpStopBtn'\)\}/);
 });
 
 test('reminder appears for an unused whiteboard and never closes it by itself',()=>{

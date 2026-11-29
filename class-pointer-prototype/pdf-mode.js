@@ -21,7 +21,7 @@
   // lesson area is told how much room the bar needs.
   function syncFit(){
     stage.classList.toggle('board-whole',fitWhole);
-    stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden?nav.offsetHeight+8:0)+'px');
+    stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
   }
   // The shape (height / width) a new whiteboard should have to fill the lesson area: the room that is left in the
@@ -31,7 +31,9 @@
     // The lesson starts where the message line is now (the line moves up into the tabs row once a lesson is open).
     const top=line&&line.parentNode===stage.parentNode&&line.getBoundingClientRect().height?line.getBoundingClientRect().top:row?row.getBoundingClientRect().bottom+4:area.top;
     const full=stage.classList.contains('lesson-fullscreen')||document.fullscreenElement===stage;
-    const height=(full?window.innerHeight:window.innerHeight-top-14)-46,width=area.width-6;
+    // With the classroom's bottom bar the board is exactly as tall as its area, so it fills it edge to edge.
+    const fills=!full&&document.body.classList.contains('cp-actions-row')&&area.height>200;
+    const bottomBar=window.FTTAnnotate?.actionsRect?.()?.height,height=fills?area.height-8:(full?window.innerHeight:window.innerHeight-top-14)-(bottomBar?bottomBar+26:46),width=area.width-6;
     return width>200&&height>120?Math.max(.36,Math.min(.75,height/width)):9/16;
   }
   function navWord(){return webMode?(docLabel==='whiteboard'?'Whiteboard':'Webpage'):'PDF'}
@@ -654,6 +656,24 @@
     const toggle=button('▾ Hide','Hide these buttons (for example while sharing this tab on Zoom)',()=>{const min=nav.classList.toggle('min');toggle.textContent=min?'▴ '+navWord()+' controls':'▾ Hide'},'pdf-btn pdf-toggle');
     ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','wheel'].forEach(type=>nav.addEventListener(type,event=>event.stopPropagation()));
     stage.appendChild(nav);
+    // The text controls (size, bold, font, color) and the layer buttons show only while words or a picture are picked,
+    // and sit right above them.
+    const selectionRect=()=>{
+      const typing=document.getElementById('pdfTextEditInput');
+      if(typing&&typing.isConnected&&typing.getBoundingClientRect().width)return typing.getBoundingClientRect();
+      const frame=ink.querySelector('[data-selection] rect');
+      return frame?frame.getBoundingClientRect():null;
+    };
+    const placeNav=()=>{
+      const wanted=(textSizeBox&&!textSizeBox.hidden)||(arrangeBox&&!arrangeBox.hidden),rect=wanted?selectionRect():null;
+      nav.classList.toggle('near-selection',!!rect);
+      if(!rect)return;
+      const area=stage.getBoundingClientRect(),w=nav.offsetWidth||360,h=nav.offsetHeight||48;
+      let top=rect.top-area.top-h-10;if(top<4)top=rect.bottom-area.top+10;
+      const left=Math.max(4,Math.min(rect.left-area.left+rect.width/2-w/2,area.width-w-4));
+      nav.style.left=Math.round(left)+'px';nav.style.top=Math.round(top)+'px';nav.style.bottom='auto';nav.style.transform='none';
+    };
+    setInterval(placeNav,120);
     // Ctrl + mouse wheel (or trackpad pinch) zooms the PDF instead of the whole page.
     scroller.addEventListener('wheel',event=>{
       if(!doc)return;
@@ -2451,6 +2471,11 @@
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,
     zones:zoneApi,setStudentZones,
+    // The bottom bar of the classroom page: one place for the pages of a whiteboard or a PDF.
+    pageNav:()=>{const board=pagesInfo();if(board)return{kind:'board',count:board.count,current:board.current,max:Pages?Pages.MAX_PAGES:board.count};return lay&&!webMode&&!scroller.hidden?{kind:'pdf',count:lay.count,current:currentPage(),max:lay.count}:null},
+    deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),
+    togglePagesPanel:()=>{if(!pagesInfo())return false;pagesPanelOpen=!pagesPanelOpen;renderPages(true);return pagesPanelOpen},
+    pagesPanelOpen:()=>!!pagesPanelOpen,
     presentationStream:()=>boardPresentation
   };
 })();

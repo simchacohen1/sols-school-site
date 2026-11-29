@@ -398,9 +398,9 @@ test('teacher can cycle My screen, Student screens and Student whiteboards repea
     (window as any).ClassPointerDashboard.requestStudentDestination=async(mode:string)=>(window as any).__destinationCalls.push(mode);
   });
   await page.addScriptTag({path:'class-pointer-prototype/workspace-layout.js'});
-  const screens=page.getByRole('button',{name:'Student screens',exact:true});
-  const boards=page.getByRole('button',{name:'Student whiteboards',exact:true});
-  const teach=page.getByRole('button',{name:'My screen',exact:true});
+  const screens=page.getByRole('button',{name:'Student Screens',exact:true});
+  const boards=page.getByRole('button',{name:'Student Whiteboards',exact:true});
+  const teach=page.getByRole('button',{name:'My Whiteboard',exact:true});
   await screens.click();
   await expect(page.locator('#boardsView')).toBeVisible();
   await expect(page.locator('.board-tile')).toHaveCount(1);

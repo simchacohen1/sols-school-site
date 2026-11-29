@@ -1715,7 +1715,7 @@
       const disabled=excluded(m,mode),paused=isBlocked(m)||disabled,screens=mode==='screens',tile=tiles.get(id),live=screens?streamOf(m):null;
       if(tile&&!grid.hidden){
         tile.node.classList.toggle('blocked',paused);tile.node.classList.toggle('screen',screens);
-        tile.block.textContent=paused?'✅':'🚫';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
+        tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
         tile.note.textContent=disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
         tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;
         setVideo(tile.video,screens&&!paused?live:null);
@@ -1741,7 +1741,7 @@
     const tile={node,canvas:c,video:v,note,block:null,label,unit};
     node.tabIndex=0;node.setAttribute('role','button');node.title='Open '+unit.name+'’s tile large';
     v.muted=true;v.autoplay=true;v.playsInline=true;v.hidden=true;
-    const block=button('🚫','Pause '+unit.name,event=>{event.stopPropagation();toggleBlock(tile.unit.rep)},'board-block');
+    const block=button('🚫 Pause','Pause '+unit.name,event=>{event.stopPropagation();toggleBlock(tile.unit.rep)},'board-block');
     tile.block=block;
     node.append(c,v,note,label,block);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
@@ -2094,7 +2094,7 @@
   const FA=window.FTTAnnotate;
   const boardOpen=()=>{const m=focusMember();return on&&!suspended&&!view.hidden&&mode==='boards'&&!focus.hidden&&!!m&&!isBlocked(m)};
   const boardInk=FA&&{id:'student-board',idPrefix:'t',autoOpen:true,defaultTool:'select',renders:true,arrange:true,pasteFromClipboard:()=>focusClip.paste(),maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
-    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,
+    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,
     toolLabels:{select:['🖱️','Select','Click any mark on this board, the student’s or yours, to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them.',-1]},
     keys:{h:{tool:'highlight'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
     historyKey:()=>'board:'+(focusMember()?.studentId||focusId||''),

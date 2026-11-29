@@ -155,7 +155,7 @@ test('5. Upload: jpg, png, gif, webp and PDF; a PDF is one page per slide; pictu
   assert.match(pdf,/if\(!await addPage\(false\)\)break/);
   assert.match(pdf,/Pages\.MAX_PAGES-wbPages\.length/,'never more slides than a whiteboard may have');
   assert.match(pdf,/UPLOAD_PDF_BYTES=25\*1024\*1024/);
-  assert.match(annotate,/id:'quick-upload',icon:'⬆️',label:'Upload'/,'a button on the whiteboard toolbar');
+  assert.match(annotate,/id:'insert',icon:'🖼️',label:'Insert'/,'Insert is a tool in the left panel');
   assert.match(pdf,/button\('⬆ Upload'/);
   assert.match(pdf,/B\.fail\('This page already has '\+C\.PICTURES_MAX\+' pictures/);
 });

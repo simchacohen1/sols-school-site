@@ -10,9 +10,9 @@
     tabs.className='cp-workspace-tabs';
     tabs.setAttribute('aria-label','Classroom sections');
     const items=[
-      ['teach','✏️','My screen','Teach from your screen, a PDF, a webpage or a whiteboard. Students see it.'],
-      ['screens','🖥️','Student screens','Asks every student to share their screen with you. Click My screen to bring them back.'],
-      ['whiteboards','🎨','Student whiteboards','Opens a private whiteboard on every student’s computer. Click My screen to bring them back.']
+      ['teach','✏️','My Whiteboard','Teach from your whiteboard, a PDF, a webpage or your screen. Students see it.'],
+      ['whiteboards','🎨','Student Whiteboards','Opens a private whiteboard on every student’s computer. Click My Whiteboard to bring them back.'],
+      ['screens','🖥️','Student Screens','Asks every student to share their screen with you. Click My Whiteboard to bring them back.']
     ];
     const buttons=new Map();
     for(const [id,icon,name,help] of items){

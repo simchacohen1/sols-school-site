@@ -98,27 +98,27 @@ function delegateSurface(extra={}){
     delegate:{apply:state=>calls.push(state),undo:()=>calls.push('undo'),clear:()=>calls.push('clear')},...extra}};
 }
 
-test('a tool can have kinds: clicking the chosen tool again opens them, and the choice reaches the lesson',()=>{
+test('a tool can have kinds: choosing it shows them in a labeled panel next to it, and the choice reaches the lesson',()=>{
   const t=withToolbar();
   const {calls,surface}=delegateSurface({variants:{pointer:[['target','◎','Target'],['star','★','Star']],highlight:[['highlight','🖍','Highlighter'],['box','▧','Highlight box']]}});
   t.FA.setRole('teacher');t.FA.push(surface);t.FA.open();
   t.tool('pen').click();
+  assert.equal(t.fly.hidden,true,'a tool without kinds has no panel');
   t.tool('pointer').click();
-  assert.equal(t.fly.hidden,true,'first click only chooses the tool');
-  assert.ok(t.tool('pointer').classList.contains('fa-more'),'tools with kinds are marked');
-  assert.ok(!t.tool('pen').classList.contains('fa-more'));
+  assert.equal(t.fly.hidden,false,'one click chooses the tool and shows its kinds');
+  assert.ok(t.fly.classList.contains('fa-tiles'),'big labeled tiles');
+  assert.deepEqual(t.flyRows().map(b=>b.textContent),['◎Target','★Star'],'every tile has an icon and a label');
+  t.tool('pointer').click();assert.equal(t.fly.hidden,true,'clicking the tool again closes the panel');
   t.tool('pointer').click();
-  assert.deepEqual(t.flyRows().map(b=>b.title),['Target','Star']);
   t.flyRow('Star').click();
   assert.equal(t.fly.hidden,true);
   assert.equal(calls.at(-1).tool,'pointer');assert.equal(calls.at(-1).variant,'star');
   assert.equal(t.tool('pointer').querySelector('.fa-ico').textContent,'★','the button shows the chosen kind');
-  // Shapes keep opening on the first click, as before.
   t.tool('shape').click();
   assert.deepEqual(t.flyRows().map(b=>b.title),['Rectangle','Filled rectangle','Circle','Filled circle','Triangle','Filled triangle','Line','Arrow']);
 });
 
-test('Clear clears right away, or opens a menu of choices when the lesson offers one',()=>{
+test('Clear clears right away, or opens a panel of choices when the lesson offers one',()=>{
   const t=withToolbar(),plain=delegateSurface();
   t.FA.setRole('teacher');t.FA.push(plain.surface);t.FA.open();
   t.byTitle('Erase all my marks here').click();
@@ -131,7 +131,7 @@ test('Clear clears right away, or opens a menu of choices when the lesson offers
   const clear=t.byTitle('Erase all my marks here');
   assert.equal(clear.disabled,false);
   clear.click();
-  assert.ok(t.fly.classList.contains('fa-list'));
+  assert.ok(t.fly.classList.contains('fa-tiles'));
   assert.deepEqual(t.flyRows().map(b=>b.textContent),['My drawings','All pointers']);
   assert.ok(t.flyRow('All pointers').classList.contains('fa-danger'));
   t.flyRow('All pointers').click();
@@ -237,7 +237,7 @@ test('teacher: every old dock tool is on the one toolbar and drives the lesson�
   assert.deepEqual({...c.FA.state(),reasons:undefined},{role:'teacher',mode:'open',tool:'pointer',reasons:undefined,surface:'classroom'},'opens by itself for a PDF');
   // Pointer shapes.
   c.tool('pointer').click();
-  assert.deepEqual(c.flyRows().map(b=>b.title),['Target','Arrow','Star','Heart','Paw print','Sparkle']);
+  assert.deepEqual(c.flyRows().map(b=>b.title),['Target','Arrow','Star','Heart','Paw print','Sparkle','Dim the lesson around your pointer'],'Spotlight is in the Pointer panel');
   c.flyRow('Heart').click();assert.equal(c.toolSel.value,'heart');
   // Highlight box.
   c.tool('highlight').click();assert.equal(c.toolSel.value,'highlight');
@@ -261,72 +261,68 @@ test('teacher: every old dock tool is on the one toolbar and drives the lesson�
   c.tool('pointer').click();assert.equal(c.state.nav,true);
 });
 
-test('teacher: Clear offers the four choices of the old Clear menu',()=>{
+test('teacher: Clear is a button of the bottom bar, with four labeled choices',()=>{
   const c=classroom();
-  for(const [label,id] of [['My drawings','clearTeacherHighlights'],['My pointer','clearTeacher'],['Everyone’s drawings','clearAllHighlights'],['All pointers','clearAll']]){
-    c.byTitle('Erase all my marks here').click();
-    assert.equal(c.flyRows().length,4);
+  assert.equal(c.byTitle('Erase all my marks here').hidden,true,'no Clear button in the left panel');
+  for(const [label,id] of [['Clear my drawings','clearTeacherHighlights'],['Clear my pointer','clearTeacher'],['Clear students’ drawings','clearAllHighlights'],['Clear all pointers','clearAll']]){
+    c.action('quick-clear').click();
+    assert.equal(c.flyRows().length,4);assert.ok(c.fly.classList.contains('fa-tiles'));
     c.flyRow(label).click();assert.equal(c.clicks.at(-1),id);
   }
 });
 
-test('teacher: Students, Stop, Switch presentation and More carry the lesson-level actions',()=>{
+test('teacher: the bottom bar has Pages and Share; the class buttons come along in full screen; More is a small panel of tiles',()=>{
   const c=classroom();
-  // Students: same yellow button as the top bar, opens the same panel.
-  const students=c.action('students');
-  assert.ok(students.classList.contains('fa-primary'));
-  students.click();assert.equal(c.state.panelOpen,true);
-  c.tick();assert.equal(c.action('students').attrs['aria-pressed'],'true');
-  // Stop is on the toolbar only in full screen (outside it the red Stop is right above the lesson).
-  assert.equal(c.action('stop'),null);
+  assert.equal(c.action('students'),null,'outside full screen the class buttons are on the top bar');
+  assert.equal(c.action('lesson'),null);assert.equal(c.action('stop'),null);
+  // In full screen the top bar is hidden, so the class buttons are on the bottom bar.
   c.stage.classList.add('lesson-fullscreen');c.tick();
-  assert.ok(c.action('stop').classList.contains('fa-danger'));
-  assert.equal(c.action('stop').title,'Stop PDF');
-  c.action('stop').click();assert.equal(c.clicks.at(-1),'cpStopBtn');
-  // One presentation menu retains the native PDF upload and the library.
-  assert.match(c.action('lesson').textContent,/Switch presentation/);
-  c.action('lesson').click();
-  assert.deepEqual(c.flyRows().map(b=>b.textContent),['🖥Share my screen','📷Share a still picture instead','📝Whiteboard','📄PDF','🌐Webpage','⏹Stop PDF']);
+  assert.ok(c.action('students').classList.contains('fa-primary'));
+  c.action('students').click();assert.equal(c.state.panelOpen,true);
+  assert.match(c.action('students').textContent,/Let students draw/);
+  c.action('slides').click();
+  const rows=c.flyRows().map(b=>b.textContent);
+  for(const wanted of ['Share my screen','Share a still picture instead','Whiteboard','PDF','Webpage','Stop PDF'])
+    assert.ok(rows.some(text=>text.includes(wanted)),'Slides has '+wanted+': '+rows.join(' | '));
   c.flyRow('Whiteboard').click();assert.equal(c.clicks.at(-1),'openWhiteboard');
+  c.action('slides').click();c.flyRow('Stop PDF').click();assert.equal(c.clicks.at(-1),'cpStopBtn');
   // The PDF library and the share-view buttons appear once those scripts have added their buttons.
   c.add('button','pointerPdfLibrary').addEventListener('click',()=>c.clicks.push('library'));
   for(const id of ['viewChooseArea','viewShareFull','viewZoomIn','viewZoomOut','viewMove'])c.add('button',id).addEventListener('click',()=>c.clicks.push(id));
-  c.action('lesson').click();
-  c.flyRow('My library').click();assert.equal(c.clicks.at(-1),'library');
-  c.action('lesson').click();
-  c.flyRow('Zoom in').click();assert.equal(c.clicks.at(-1),'viewZoomIn');
-  assert.equal(c.fly.hidden,false,'zooming keeps the menu open');
+  c.tick();
+  c.action('slides').click();c.flyRow('My library').click();assert.equal(c.clicks.at(-1),'library');
+  c.action('slides').click();c.flyRow('Zoom in').click();assert.equal(c.clicks.at(-1),'viewZoomIn');
+  assert.equal(c.fly.hidden,false,'zooming keeps the panel open');
   c.flyRow('Choose the part to share').click();assert.equal(c.clicks.at(-1),'viewChooseArea');
-  c.action('lesson').click();
-  c.flyRow('PDF').click();assert.equal(c.clicks.at(-1),'openPdf');
-  // More: leave full screen, spotlight.
-  c.action('more').click();
-  assert.deepEqual(c.flyRows().map(b=>b.textContent),['⤢Exit full screen','🔦Spotlight']);
-  c.flyRow('Spotlight').click();assert.equal(c.clicks.at(-1),'spotlight:true');
-  c.action('more').click();
+  c.action('slides').click();c.flyRow('PDF').click();assert.equal(c.clicks.at(-1),'openPdf');
+  // No More button: Full screen is a labeled button of the top bar (and of the bottom bar in full screen); Spotlight is in the Pointer panel.
+  assert.equal(c.action('more'),null);
+  c.action('fullscreen').click();assert.equal(c.clicks.at(-1),'exitFullScreenLesson');
+  assert.match(c.action('fullscreen').textContent,/Exit full screen/);
+  c.tool('pointer').click();c.flyRow('Spotlight').click();assert.equal(c.clicks.at(-1),'spotlight:true');
+  c.tool('pointer').click();
   assert.equal(c.flyRow('Spotlight: on').attrs['aria-pressed'],'true');
-  c.flyRow('Exit full screen').click();assert.equal(c.clicks.at(-1),'exitFullScreenLesson');
   c.stage.classList.remove('lesson-fullscreen');c.tick();
-  c.action('more').click();
-  c.flyRow('Full screen').click();assert.equal(c.clicks.at(-1),'fullScreenLesson');
+  assert.equal(c.action('students'),null);assert.equal(c.action('fullscreen'),null,'outside full screen it is on the top bar');
 });
 
-test('teacher: saved work stays on the toolbar, Send chooses whiteboard or library PDF, More has no duplicates',()=>{
+test('teacher: Templates is in Pages; Save, My files, Send to students and Clear are in Share',()=>{
   const c=classroom(),calls=[];
   assert.equal(c.action('quick-save'),null);
-  c.win.FTTSavedWork={saveCurrent:()=>calls.push('save'),open:()=>calls.push('open'),sendCurrent:()=>calls.push('whiteboard')};
+  c.win.FTTSavedWork={saveCurrent:()=>calls.push('save'),open:o=>calls.push(o&&o.templates?'templates':'open'),sendCurrent:()=>calls.push('whiteboard')};
   c.win.PointerPdfLibrary={openForSend:()=>calls.push('pdf')};
   c.tick();
+  c.action('quick-templates').click();
   c.action('quick-save').click();
   c.action('quick-files').click();
+  assert.match(c.action('quick-send').textContent,/Send to students/);
   c.action('quick-send').click();
   assert.deepEqual(c.flyRows().map(b=>b.textContent),['📝This whiteboard','📄A PDF from my library']);
-  assert.deepEqual(calls,['save','open'],'opening Send does not send anything');
+  assert.deepEqual(calls,['templates','save','open'],'opening Send does not send anything');
   c.flyRow('This whiteboard').click();
   c.action('quick-send').click();c.flyRow('A PDF from my library').click();
-  assert.deepEqual(calls,['save','open','whiteboard','pdf']);
-  c.action('more').click();
-  assert.deepEqual(c.flyRows().map(b=>b.textContent),['⛶Full screen','🔦Spotlight']);
+  assert.deepEqual(calls,['templates','save','open','whiteboard','pdf']);
+  assert.equal(c.action('quick-export'),null,'Export PDF only shows with a whiteboard open');
 });
 
 test('teacher: the toolbar has its own strip, so the lesson is never covered; it shrinks to the pencil when the lesson ends',()=>{
@@ -345,7 +341,7 @@ test('teacher: the toolbar has its own strip, so the lesson is never covered; it
   assert.equal(c.FA.state().tool,'pen','a whiteboard starts with the pen');
   c.stage.classList.add('lesson-fullscreen');c.tick();c.state.kind=null;c.tick();
   assert.equal(c.FA.state().mode,'open');
-  assert.ok(c.action('more'),'More (Exit full screen) is still there');
+  assert.ok(c.action('fullscreen'),'Exit full screen is still there');
   const css=read('class-pointer-prototype/teacher-dashboard.css');
   assert.match(css,/body\.teacher-view\.cp-tool-gutter main\{padding-left:var\(--cp-tool-gutter\)!important\}/);
   assert.match(css,/body\.teacher-view\.cp-tool-gutter\.lesson-expanded #stage\.lesson-fullscreen\{left:var\(--cp-tool-gutter\)!important/);
@@ -392,7 +388,7 @@ test('the old dock is gone from the page; only hidden source controls stay',()=>
 
 test('Students button: big, yellow, says what it is for, with a pulse and a one-time tip while live',()=>{
   const dash=read('class-pointer-prototype/teacher-dashboard.js'),css=read('class-pointer-prototype/teacher-dashboard.css');
-  assert.match(dash,/el\('strong',null,'Students'\),el\('small',null,'who can point & draw'\)/);
+  assert.match(dash,/el\('strong',null,'Let students draw'\)/);
   assert.match(dash,/'Let students point or draw: click here'/);
   assert.match(dash,/const HINT_KEY='classPointerStudentsHintSeen'/);
   assert.match(dash,/function dismissHint\(\)\{studentsHint\.hidden=true;if\(hintSeen\)return;hintSeen=true;try\{localStorage\.setItem\(HINT_KEY,'1'\)\}catch\{\}\}/);
@@ -425,4 +421,115 @@ test('the whiteboard and PDF offer both highlight shapes, starting yellow and sh
     assert.equal(c.toolSel.value,'highlight-ellipse');
     assert.equal(c.colorSel.value,'#1f2937');
   }
+});
+
+test('layout: the left panel is Draw with a big Undo; the class buttons are their own bar along the bottom, in labeled groups',()=>{
+  const t=withToolbar();
+  t.FA.setRole('teacher');t.FA.open();
+  t.FA.setActions(()=>[{group:'Pages',id:'page-1',label:'1',onClick(){}},{group:'Share',id:'quick-save',icon:'💾',label:'Save',onClick(){}},{group:'Share',id:'poll',icon:'📊',label:'Poll',onClick(){}}],{anchor:()=>({left:200,width:900})});
+  const row=t.root.querySelector('.fa-actions');
+  assert.equal(row.parentNode,t.root,'the row is not inside the tool column');
+  assert.equal(t.bar.querySelector('[data-action="quick-save"]'),null,'no class buttons in the left panel');
+  assert.equal(row.hidden,false);
+  assert.equal(row.style.left,'200px');assert.equal(row.style.bottom,'8px');assert.equal(row.style.width,'900px');
+  assert.deepEqual(row.querySelectorAll('.fa-group-title').map(n=>n.textContent),['Pages','Share'],'two labeled groups');
+  assert.ok(t.FA.actionsRect()!==null);
+  const names=t.bar.children.map(c=>c.className.split(' ')[0]);
+  assert.equal(names[0],'fa-grip');assert.equal(t.bar.children[0].textContent,'Draw');
+  const undoAt=t.bar.children.findIndex(c=>c.classList.contains('fa-undo')),toolsAt=names.indexOf('fa-tools'),colorsAt=names.indexOf('fa-colors');
+  assert.ok(toolsAt===1&&colorsAt>toolsAt&&undoAt>colorsAt,'tools first, then colors, then the big Undo at the bottom');
+  // A bottom-bar menu is a panel of labeled tiles right above its button.
+  t.FA.setActions(()=>[{id:'more',icon:'⋯',label:'More',items:()=>[{icon:'⛶',label:'Full screen',onClick(){}}]}],{anchor:()=>({left:200,width:900})});
+  t.action('more').click();
+  assert.equal(t.fly.hidden,false);assert.ok(t.fly.classList.contains('fa-tiles'));
+  assert.deepEqual(t.flyRows().map(b=>b.textContent),['⛶Full screen']);
+});
+
+test('layout: a page can open a panel next to any of its own buttons',()=>{
+  const t=withToolbar();
+  t.FA.setRole('teacher');t.FA.open();t.FA.minimize();
+  const top=t.add('button','topButton'),done=[];
+  t.FA.openPanel('top:poll',top,()=>[{icon:'📊',label:'New poll',onClick:()=>done.push('poll')}]);
+  assert.equal(t.fly.hidden,false,'works even while the tools are shrunk');
+  assert.ok(t.fly.classList.contains('fa-tiles'));
+  t.flyRow('New poll').click();assert.deepEqual(done,['poll']);assert.equal(t.fly.hidden,true);
+});
+
+test('layout: a lesson can leave out Clear, Hide and the floating pencil, and add Insert to the tools',()=>{
+  const t=withToolbar();
+  const {surface}=delegateSurface({noClear:true,noHide:true,noPencil:true,alwaysLabels:true,toolOrder:{pen:1,highlight:2,shape:3,text:4,select:5},toolNames:{highlight:'Highlighter'}});
+  t.FA.setRole('teacher');t.FA.push(surface);t.FA.open();
+  t.FA.setToolActions(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,onClick(){}}]);
+  assert.equal(t.byTitle('Erase all my marks here').hidden,true);
+  assert.equal(t.root.querySelector('.fa-min').hidden,true);
+  assert.equal(t.tool('highlight').querySelector('.fa-name').textContent,'Highlighter');
+  assert.equal(t.tool('pen').style.order,'1');
+  assert.equal(t.action('insert').style.order,'8');
+  t.FA.minimize();
+  assert.equal(t.root.querySelector('.fa-pencil').hidden,true,'no floating pencil');
+});
+
+test('layout: no floating pencil, one class picker, a one-line top bar with labeled buttons, and a board that fills the room above the bottom bar',()=>{
+  const t=withToolbar();
+  t.FA.setRole('teacher');t.FA.open();t.FA.minimize();
+  assert.equal(t.root.querySelector('.fa-pencil').hidden,false,'the pencil is the default when shrunk');
+  t.FA.setHidePencil(true);
+  assert.equal(t.root.querySelector('.fa-pencil').hidden,true,'a page can turn the floating pencil off for good');
+  assert.match(adapterSrc,/FA\.setHidePencil\?\.\(true\)/);
+  assert.match(adapterSrc,/--cp-stage-fill/);
+  assert.match(adapterSrc,/FA\.setActions\?\.\(actions,\{anchor:/);
+  assert.match(adapterSrc,/FA\.setToolActions\?\.\(/);
+  for(const label of ['Let students draw','Share screen','Poll','Groups','Zones','Slides'])assert.ok(adapterSrc.includes(label)||read('class-pointer-prototype/teacher-dashboard.js').includes(label),label);
+  const css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(css,/#fttTeacherQuickBar,body\.teacher-view \.cp-topbar #fttTeacherClassBtn,\.cp-students-hint\{display:none!important\}/,'one class picker, no icon-only quick buttons, no floating tip');
+  assert.match(css,/body\.teacher-view \.cp-topbar\{flex-wrap:nowrap/);
+  assert.match(css,/#stage:not\(\.lesson-fullscreen\)\{flex:0 0 auto!important;height:var\(--cp-stage-fill,70dvh\)!important/);
+  assert.match(css,/#pdfNav:not\(\.near-selection\)\{display:none!important\}/,'the text controls only show near a selection');
+  const dash=read('class-pointer-prototype/teacher-dashboard.js');
+  for(const id of ['cpShareScreenBtn','cpTopMenuBtn'])assert.ok(dash.includes(id),id);
+  for(const text of ['SOLS Tools','Help','Settings','Exit'])assert.ok(dash.includes(text),text);
+});
+
+test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotlight), Text (Edit latest text), Share (Copy board), Zoom, Lock, Groups, Full screen',()=>{
+  const c=classroom({kind:'whiteboard'});
+  c.win.ClassPointerPdf={openUpload:()=>c.clicks.push('upload'),isOpen:()=>true,pagesInfo:()=>({count:1,current:0}),pageNav:()=>({kind:'board',count:1,current:0,max:20}),getLayout:()=>({spread:false})};
+  const nav=c.add('div','pdfNav');
+  const navButton=(text,title)=>{const b=c.add('button','nav-'+title.slice(0,6),nav);b.textContent=text;b.title=title;b.addEventListener('click',()=>c.clicks.push(title));return b};
+  navButton('－','Zoom out');navButton('＋','Zoom in');navButton('↔ Fit width','Fit the page to the width of the lesson.');
+  navButton('📋 Paste','Put the picture or words you copied on the whiteboard.');
+  navButton('✏ Edit latest text','Change the words you added last (all of their lines).');
+  navButton('📄 Copy board','Copy a picture of the whole whiteboard, so you can paste it somewhere else');
+  c.tick();
+  // Insert is a tool with a panel: picture or PDF, and Paste.
+  c.action('insert').click();
+  assert.ok(c.fly.classList.contains('fa-tiles'));
+  assert.deepEqual(c.flyRows().map(b=>b.textContent),['🖼️Picture or PDF','📋Paste']);
+  c.flyRow('Paste').click();assert.match(c.clicks.at(-1),/Put the picture or words/);
+  // Text: its panel has Edit latest text.
+  c.tool('text').click();
+  assert.deepEqual(c.flyRows().map(b=>b.textContent),['✏️Edit latest text']);
+  c.flyRow('Edit latest text').click();assert.match(c.clicks.at(-1),/Change the words you added last/);
+  // Copy board is in the Share group; Zoom is a labeled group at the right end.
+  c.action('quick-copy').click();assert.match(c.clicks.at(-1),/Copy a picture of the whole whiteboard/);
+  const titles=c.root.querySelectorAll('.fa-group-title').map(n=>n.textContent);
+  assert.deepEqual(titles,['Pages','Share','Zoom']);
+  assert.deepEqual(c.root.querySelectorAll('.fa-group-row')[2].children.map(b=>b.textContent),['－Zoom out','＋Zoom in','↔Fit width']);
+  assert.equal(c.action('more'),null,'no More button');
+  // Shapes always shows a real shape drawing; Pointer is the first tool, the Undo is last.
+  assert.match(c.tool('shape').querySelector('.fa-ico').innerHTML||c.tool('shape').querySelector('.fa-ico').textContent,/svg|<rect|▭|◻/i);
+  assert.match(adapterSrc,/fixedIcons:teacher\?\{shape:'<svg/);
+  assert.match(adapterSrc,/toolOrder:teacher\?\{pointer:1,pen:2,highlight:3,shape:4,text:5,select:6,eraser:7\}/);
+  assert.match(adapterSrc,/id:'lock',icon:'🔒',label:'Lock'/);
+  assert.match(adapterSrc,/id:'groups'[^\n]*label:'Groups'/);
+  assert.match(adapterSrc,/id:'fullscreen'[^\n]*last:true/);
+});
+
+test('layout: the visible board is the drawable board at every zoom, and the Draw panel fits a short window with two columns, not a scroll bar',()=>{
+  const css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(css,/#stage\.board-whole #pdfView\{background:#e3e8f0;display:flex;flex-direction:column\}/,'a plain surround, never white like the board');
+  assert.match(css,/#stage\.board-whole #pdfContent\{margin:auto;flex:none\}/,'the page is centered, so zooming out leaves equal margins');
+  assert.doesNotMatch(css,/#stage\.board-whole #pdfView\{background:#fff\}/);
+  assert.match(toolbarSrc,/fa-labeled \.fa-bar\{top:98px;transform:none;max-height:calc\(100vh - 110px\)\}/);
+  assert.match(toolbarSrc,/fa-two \.fa-tools\{display:grid;grid-template-columns:repeat\(2,56px\)/);
+  assert.match(toolbarSrc,/if\(open&&s\.alwaysLabels&&bar\.scrollHeight>bar\.clientHeight\+1\)root\.classList\.add\('fa-two'\)/);
 });

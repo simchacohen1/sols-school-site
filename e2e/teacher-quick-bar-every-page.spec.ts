@@ -182,6 +182,8 @@ const MUST_SHOW = (process.env.QUICKBAR_MUST_SHOW || 'teacher-home.html,all-page
 // Class Gallery is a 3D page: without its 3D library (blocked here, like all outside scripts)
 // it shows its own full-screen "could not load" message, so there is nothing to click.
 const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
+// The Class Pointer classroom has its own labeled top bar (Lock opens Class Access); the site-wide icon-only quick bar is hidden there.
+const OWN_BUTTONS = new Set(['class-pointer-prototype/classroom.html']);
 const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
 
 test.describe('teacher: Class Access, Follow and Class Pointer buttons work on every page that shows them', () => {
@@ -190,6 +192,7 @@ test.describe('teacher: Class Access, Follow and Class Pointer buttons work on e
     test(rel, async ({ context }) => {
       test.setTimeout(60_000);
       test.skip(NOT_TESTABLE_HERE.has(rel) && !BASELINE, 'Needs the outside 3D library');
+      test.skip(OWN_BUTTONS.has(rel) && !BASELINE, 'The classroom has its own labeled Lock button instead of the quick bar');
       await wire(context, 'teacher');
       const page = await context.newPage();
       if (process.env.QUICKBAR_DEBUG) { page.on('console', m => console.log('[console]', m.text().slice(0, 300))); page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300))); }

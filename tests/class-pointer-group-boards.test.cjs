@@ -378,11 +378,12 @@ test('no rules, storage or function files are touched by group work',()=>{
 test('the gallery\'s own top bar is hidden on the teacher page, so the drawing toolbar has the Groups button',()=>{
   assert.match(read('class-pointer-prototype/teacher-dashboard.css'),/body\.teacher-view\.cp-simple \.boards-view > \.boards-bar:first-child\{display:none!important\}/);
   const bar=read('class-pointer-prototype/classroom-annotate.js');
-  assert.match(bar,/\{id:'groups',icon:'[^']+',label:'Groups'/);
-  assert.match(bar,/hidden:!window\.ClassPointerBoards\?\.groups\?\.available\?\.\(\)/,'only while the student whiteboards are on screen');
+  assert.match(bar,/function groupItems\(\)/,'the Groups choices are in the More menu');
+  assert.match(bar,/id:'groups'[^\n]*items:groupItems/);
+  assert.match(bar,/data-workspace=whiteboards/,'from another tab, Groups first goes to the student whiteboards');
   assert.match(bar,/label:active\?'Change groups':'Make groups'/);
   assert.match(bar,/label:'Save group boards'/);
-  assert.match(read('class-pointer-prototype/classroom.html'),/classroom-annotate\.js\?v=20261126-zn1/);
+  assert.match(read('class-pointer-prototype/classroom.html'),/classroom-annotate\.js\?v=\d{8}-\w+/);
 });
 
 test('the toolbar\'s Groups button works from the real boards: available with whiteboards, active with groups, opens the window, saves',async()=>{

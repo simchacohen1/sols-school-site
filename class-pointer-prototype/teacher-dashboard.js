@@ -23,7 +23,11 @@ const P={
  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
  close:'<path d="M6 6l12 12M18 6L6 18"/>',
- stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>'
+ stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>',
+ exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ back:'<path d="M15 6l-6 6 6 6"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -44,10 +48,14 @@ function init(){
  /* ---------- Top bar: title, class, joined count, invite, students, back ---------- */
  const header=document.querySelector('.app-header');
  const topbar=el('div','cp-topbar');
+ /* Buttons that now live in the ... menu stay in the page (hidden), because the menu and other scripts click them. */
+ const holder=el('div','cp-topbar-holder');holder.hidden=true;
  const title=el('div','cp-topbar-title');
  const logo=el('span','cp-topbar-logo');logo.append(icon('pointer',28,'#F5B800'));
  const h1=header?.querySelector('h1')||el('h1',null,'Class Pointer');
- title.append(logo,h1);
+ const brand=el('a','cp-topbar-brand');brand.href='../index.html';brand.title='Back to SOLS Tools';
+ brand.append(logo,el('span','cp-topbar-brandname','SOLS Tools'));
+ title.append(brand,h1);
  topbar.append(title);
  const picker=controls.querySelector('.pointer-class-picker');if(picker)topbar.append(picker);
  topbar.append(el('span','cp-topbar-spacer'));
@@ -68,20 +76,20 @@ function init(){
   shareState.setAttribute("aria-pressed",String(on));
  }
  shareState.addEventListener("click",()=>{const real=$("cpShareEnabled");if(real&&!real.disabled)real.click();setTimeout(syncShareState,0)});
- topbar.append(shareState);
+ holder.append(shareState);
  {const real=$("cpShareEnabled");if(real)new MutationObserver(syncShareState).observe(real,{attributes:true,attributeFilter:["aria-pressed","disabled","class"]});}
  document.addEventListener("classpointer:sharing-state",syncShareState);
  syncShareState();
  const invite=iconButton('cp-topbar-btn','link','Invite students');invite.id='cpInviteBtn';
  invite.title='Copy the student join link';
  const inviteText=invite.querySelector('span');
- topbar.append(invite);
+ holder.append(invite);
  /* Students: the one place to choose who can point, highlight or draw. Big and yellow so it cannot be missed. */
  const studentsBtn=el('button','cp-topbar-btn cp-students-toggle');studentsBtn.type='button';studentsBtn.id='cpStudentsToggle';
  const studentsText=el('span','cp-students-text');
- studentsText.append(el('strong',null,'Students'),el('small',null,'who can point & draw'));
+ studentsText.append(el('strong',null,'Let students draw'));
  studentsBtn.append(icon('users',26),studentsText);
- studentsBtn.setAttribute('aria-label','Students: choose who can point and draw');
+ studentsBtn.setAttribute('aria-label','Let students draw: choose who can point and draw');
  studentsBtn.title='Choose which students can point, highlight or draw on your lesson';
  studentsBtn.setAttribute('aria-controls','cpStudentsDrawer');
  /* A small tip points at the button the first time a lesson is live. It goes away for good on first use. */
@@ -90,7 +98,14 @@ function init(){
  const hintClose=el('button','cp-students-hint-x','✕');hintClose.type='button';hintClose.setAttribute('aria-label','Close this tip');
  studentsHint.append(el('span',null,'Let students point or draw: click here'),hintClose);
  studentsWrap.append(studentsBtn,studentsHint);
- topbar.append(studentsWrap);
+ /* Share Screen: starts sharing from the hidden Share my screen control. */
+ const shareScreenBtn=el('button','cp-topbar-btn cp-sharescreen-btn');shareScreenBtn.type='button';shareScreenBtn.id='cpShareScreenBtn';
+ shareScreenBtn.append(icon('screen',22),el('span',null,'Share screen'));
+ shareScreenBtn.title='Share your screen with the class';
+ shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
+ function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
+ setInterval(syncShareScreen,600);syncShareScreen();
+ topbar.append(shareScreenBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
  function dismissHint(){studentsHint.hidden=true;if(hintSeen)return;hintSeen=true;try{localStorage.setItem(HINT_KEY,'1')}catch{}}
@@ -99,7 +114,7 @@ function init(){
  /* First-time guide: five short steps. Opens by itself the first time a teacher uses Class Pointer. */
  const guideBtn=el('button','cp-topbar-btn cp-guide-btn','❓ Help');guideBtn.type='button';guideBtn.id='cpGuideBtn';
  guideBtn.title='How Class Pointer works: a short guide';
- topbar.append(guideBtn);
+ holder.append(guideBtn);
  const guide=el('dialog','cp-guide');guide.id='cpGuide';guide.setAttribute('aria-labelledby','cpGuideTitle');
  const guideHead=el('div','cp-guide-head');
  const guideTitle=el('h2',null,'How Class Pointer works');guideTitle.id='cpGuideTitle';
@@ -129,7 +144,38 @@ function init(){
  // Automated browser tests (navigator.webdriver) open it themselves, so it does not cover the page they test.
  if(!seenGuide&&!navigator.webdriver)setTimeout(openGuide,400);
  const back=header?.querySelector('a[href]');
- if(back){back.classList.add('cp-topbar-back');topbar.append(back)}
+ if(back){back.classList.add('cp-topbar-back');holder.append(back)}
+ /* The ... menu: settings, Help and Exit. */
+ const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';
+ menuBtn.replaceChildren(el('span','cp-menu-dots','⋯'),el('span',null,'Menu'));
+ menuBtn.setAttribute('aria-haspopup','true');menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-label','Settings, Help and Exit');menuBtn.title='Settings, Help and Exit';
+ const topMenu=el('div','cp-topmenu');topMenu.id='cpTopMenu';topMenu.hidden=true;topMenu.setAttribute('role','menu');
+ function closeTopMenu(){topMenu.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
+  let menuView='main';
+ function menuItem(label,iconName,onClick,keepOpen){
+  const b=el('button','cp-topmenu-item');b.type='button';b.setAttribute('role','menuitem');
+  b.append(icon(iconName,28),el('span',null,label));
+  b.addEventListener('click',()=>{if(!keepOpen)closeTopMenu();onClick()});return b;
+ }
+ function buildTopMenu(){
+  if(menuView==='settings'){
+   const real=$('cpShareEnabled'),on=real?.getAttribute('aria-pressed')==='true';
+   topMenu.replaceChildren(el('strong','cp-topmenu-head','Settings'),
+    menuItem(real?.disabled?'Student screen sharing: waiting for class':on?'Student screen sharing: ON (turn off)':'Student screen sharing: off (turn on)','screen',()=>{shareState.click();setTimeout(buildTopMenu,50)},true),
+    menuItem('Copy student join link','link',()=>invite.click()),
+    menuItem('Back','back',()=>{menuView='main';buildTopMenu()},true));
+   return;
+  }
+  topMenu.replaceChildren(
+   menuItem('Help','help',()=>guideBtn.click()),
+   menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
+   menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));
+ }
+ menuBtn.addEventListener('click',event=>{event.stopPropagation();if(topMenu.hidden){menuView='main';buildTopMenu();topMenu.hidden=false;menuBtn.setAttribute('aria-expanded','true')}else closeTopMenu()});
+ document.addEventListener('click',event=>{if(!topMenu.hidden&&!topMenu.contains(event.target)&&event.target!==menuBtn)closeTopMenu()});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!topMenu.hidden){closeTopMenu();menuBtn.focus?.()}});
+ const menuWrap=el('span','cp-topmenu-wrap');menuWrap.append(menuBtn,topMenu);
+ topbar.append(menuWrap,holder);
  if(header){header.replaceChildren(topbar);header.classList.add('cp-header')}
 
  /* ---------- Students drawer (beside the lesson) ---------- */

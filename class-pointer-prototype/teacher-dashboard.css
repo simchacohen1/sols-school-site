@@ -311,3 +311,85 @@ body.teacher-view.cp-is-live .cp-topbar-back{display:none}
 .board-page-tool{flex:1;min-height:34px;border:0;border-radius:8px;background:#2a3a5c;color:#fff;font:700 15px system-ui;cursor:pointer}
 .board-page-tool:disabled,.board-pages-bar button:disabled{opacity:.4;cursor:default}
 .board-page-tool:hover:not(:disabled){background:#3b5185}
+
+/* ---- Classroom layout: top bar "Class", tabs, left panel "Draw", ONE bottom bar (annotation-toolbar.js) ---- */
+.cp-topbar-holder{display:none!important}
+/* The site-wide quick bar (icon-only Class Access / Follow / Pointer buttons) and the first-use tip are not part of this page's top bar. */
+body.teacher-view .cp-topbar #fttTeacherQuickBar,body.teacher-view .cp-topbar #fttTeacherClassBtn,.cp-students-hint{display:none!important}
+.cp-topbar-brand{display:inline-flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:800;font-size:20px;white-space:nowrap}
+.cp-topbar-brand:hover{color:#ffe08a}
+.cp-topbar-title h1{padding:6px 14px;border-radius:10px;background:#2563eb;font-size:17px;font-weight:700;white-space:nowrap}
+/* Every top-bar button: an icon and a plain label. */
+.cp-topbar-btn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.cp-topbar-btn[hidden]{display:none}
+.cp-top-class .cp-ico{font-size:18px;line-height:1}
+.cp-top-class[aria-pressed="true"]{background:#2563eb;border-color:#93c5fd}
+.cp-sharescreen-btn{border-radius:10px;border:1px solid #3b4d74;font-weight:600}
+.cp-topmenu-wrap{position:relative;display:inline-flex}
+.cp-topmenu-btn{border-radius:10px}
+.cp-menu-dots{font-size:22px;line-height:1}
+.cp-topmenu{position:absolute;z-index:2147483647;right:0;top:calc(100% + 8px);display:grid;grid-template-columns:repeat(3,112px);gap:8px;padding:10px;border-radius:14px;background:#fff;color:#172033;box-shadow:0 12px 36px #0f172a40,0 0 0 1px #0f172a1f}
+.cp-topmenu[hidden]{display:none}
+.cp-topmenu-head{grid-column:1/-1;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#64748b}
+.cp-topmenu-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:112px;height:84px;padding:6px;border:0!important;border-radius:12px;background:#f1f5f9!important;color:#172033!important;font:700 13px system-ui,sans-serif;line-height:1.15;text-align:center;cursor:pointer;box-shadow:none!important}
+.cp-topmenu-item:hover{background:#e0e7ff!important}
+/* The top bar stays on one line; as the window narrows the labels get smaller, never dropped. */
+body.teacher-view .cp-topbar{flex-wrap:nowrap;gap:8px;min-width:0}
+body.teacher-view .cp-topbar>*{flex:none}
+body.teacher-view .cp-topbar .pointer-class-picker{flex:0 1 auto;min-width:0}
+body.teacher-view .cp-topbar .pointer-class-picker select{min-width:0;max-width:170px}
+body.teacher-view .cp-topbar .cp-topbar-spacer{flex:1 1 0;min-width:0}
+body.teacher-view .cp-topbar .cp-joined{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1500px){
+ body.teacher-view .cp-topbar{gap:5px;padding:7px 10px}
+ .cp-topbar-btn{min-height:38px;padding:0 7px;font-size:13px;gap:5px}
+ .cp-top-class .cp-ico{font-size:15px}
+ .cp-topbar-btn svg{width:18px;height:18px}
+ .cp-students-toggle{min-height:38px;padding:3px 9px;border-width:2px;gap:6px}
+ .cp-students-toggle svg{width:20px;height:20px}
+ .cp-students-text strong{font-size:13px}
+ .cp-topbar-brand{font-size:15px}
+ .cp-topbar-logo{display:none}
+ .cp-topbar-title h1{font-size:13px;padding:4px 9px}
+ .cp-topbar-title{gap:6px}
+ body.teacher-view .cp-topbar .pointer-class-picker select{min-width:112px;max-width:150px;padding:4px 6px;min-height:32px;font-size:13px}
+ body.teacher-view .cp-topbar .cp-joined{min-width:78px;font-size:12px}
+ .cp-menu-dots{font-size:18px}
+}
+@media (max-width:1280px){
+ body.teacher-view .cp-topbar{gap:4px;padding:6px 8px}
+ .cp-topbar-btn{padding:0 5px;font-size:12px;gap:4px}
+ .cp-top-class .cp-ico{font-size:13px}
+ .cp-topbar-btn svg{width:15px;height:15px}
+ .cp-students-toggle svg{width:16px;height:16px}
+ .cp-students-text strong{font-size:12px}
+ .cp-topbar-brand{font-size:13px}
+ .cp-topbar-title h1{font-size:12px;padding:3px 7px}
+ body.teacher-view .cp-topbar .pointer-class-picker select{min-width:92px;max-width:120px;font-size:12px}
+ body.teacher-view .cp-topbar .cp-joined{min-width:56px;font-size:11px}
+}
+@media (max-width:1100px){
+ .cp-topbar-btn{padding:0 4px;font-size:11px}
+ .cp-students-text strong{font-size:11px}
+ .cp-topbar-brand{font-size:12px}
+ body.teacher-view .cp-topbar .pointer-class-picker select{min-width:80px;max-width:100px}
+}
+/* Tabs: My Whiteboard, Student Whiteboards, Student Screens. */
+body.teacher-view .cp-workspace-tabs{grid-template-columns:repeat(3,auto);width:max-content;max-width:100%}
+.cp-live-chip,.cp-live-wrap #fullScreenLesson{display:none!important}
+/* Stop shows only while something is live (the red button, as before): ending a share must always be one click away. */
+/* The old button row under the lesson is gone. Its text controls (size, bold, font, color, layers) show only while words or a picture are picked, right above them. */
+body.teacher-view #pdfNav>:not(.pdf-textsize):not(.pdf-arrange){display:none!important}
+body.teacher-view #pdfNav:not(.near-selection){display:none!important}
+body.teacher-view #pdfNav{z-index:30}
+/* The whiteboard's own page strip is replaced by the bottom bar; only the pictures-of-every-page panel stays, near the bar (All pages). */
+body.teacher-view .board-pages-row{display:none!important}
+body.teacher-view .board-pages-bar{top:auto;bottom:10px;right:auto;left:10px;align-items:flex-start}
+/* The board fills the area between the tabs and the bottom bar (classroom-annotate.js works out the height). */
+body.teacher-view.cp-actions-row #stage:not(.lesson-fullscreen){flex:0 0 auto!important;height:var(--cp-stage-fill,70dvh)!important;max-height:none!important;min-height:0!important;aspect-ratio:auto!important;margin-bottom:0}
+body.teacher-view.cp-actions-row main{overflow-x:hidden}
+/* The board you see is the board you can draw on: the page sits in the middle of a plain surround, its edges visible, at every zoom level and window size. Nothing that looks like board is outside the page. */
+body.teacher-view #stage.board-whole #pdfView{background:#e3e8f0;display:flex;flex-direction:column}
+body.teacher-view #stage.board-whole #pdfContent{margin:auto;flex:none}
+/* One Groups button: the one on the top bar. The gallery's own copy of it is hidden on the teacher page. */
+body.teacher-view .boards-bar button[title^="Put the students in small groups"]{display:none}

@@ -509,9 +509,9 @@
     ];
   }
 
-  async function open(){
+  async function open(opts){
     const ui=openDialog('My files'),list=h('div');
-    let onlyTemplates=false;
+    let onlyTemplates=!!(teacherPage&&opts&&opts.templates===true);
     // Student pop-up: it follows what the teacher sends while it is open (see watch above).
     let seenIds=null,popSig=null;const sheetBox=h('div');
     const showFiles=async(quiet)=>{
@@ -549,7 +549,7 @@
     }
     const folders=h('div');folders.hidden=true;
     const studentsPanel=h('div');studentsPanel.hidden=true;
-    const only=h('input');only.type='checkbox';only.id='fttSavedOnlyTemplates';
+    const only=h('input');only.type='checkbox';only.id='fttSavedOnlyTemplates';only.checked=onlyTemplates;
     const filter=h('label');filter.append(only,' Show templates only');
     only.addEventListener('change',()=>{onlyTemplates=only.checked;showFiles()});
     const tabs=h('div','ftt-saved-tabs');tabs.setAttribute('role','tablist');

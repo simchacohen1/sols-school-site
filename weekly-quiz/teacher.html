@@ -1042,6 +1042,7 @@ document.getElementById('mainContent').prepend(paidSignInButton);
 // ---------- Shared data listeners ----------
 // Reuse the verified owner account for the original shared B3 quiz.
 // Other teachers still use their assigned class and its existing grant checks.
+let wqTeacherPicking = false;
 if (!CLASS_SPACE) {
   const lockErrorB3 = document.getElementById('lockError');
   lockErrorB3.textContent = 'Checking your sign-in…';
@@ -1049,11 +1050,31 @@ if (!CLASS_SPACE) {
     .catch(err => { lockErrorB3.textContent = (err && err.message) || 'Google sign-in did not complete.'; });
   window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => {
     window.wqAccess = access || null;
-    const owner = !!(user && authorized && access && access.role === 'admin'
-      && !window.B3SiteSettings.getActingStudent());
+    const acting = !!window.B3SiteSettings.getActingStudent();
+    const owner = !!(user && authorized && access && access.role === 'admin' && !acting);
+    // Any other verified teacher never uses the shared original quiz: with no (or a shared
+    // ET/WT) ?class= in the link they get the class chosen in the top class bar, their only
+    // class, or a pick-one screen, and the page reopens on that class.
+    const teacher = !!(user && authorized && access && access.role !== 'admin' && !acting);
     if (!owner) {
-      lockErrorB3.textContent = !user ? 'Sign in with your teacher Google account.'
-        : 'The original B3 Weekly Quiz is for the owner account. Open Weekly Quiz from your Teacher Home so it opens your own class.';
+      lockErrorB3.textContent = !user || acting ? 'Sign in with your teacher Google account.'
+        : !authorized ? 'This Google account is not a Fun Torah Tools teacher.' : 'Choose your class…';
+    }
+    if (teacher) {
+      if (wqTeacherPicking) return;
+      wqTeacherPicking = true;
+      const get = path => db.ref(path).once('value').then(x => x.val());
+      const base = 'b3Games/workspaces/b3-2026/classes/';
+      const ids = (access.classIds || []).filter(id => /^[A-Za-z0-9_-]{1,100}$/.test(id) && !['*', 'et', 'wt'].includes(id));
+      if (!ids.length) { lockErrorB3.textContent = 'No class is assigned to your teacher account. Ask the admin.'; return; }
+      Promise.all(ids.map(id => get(base + id + '/name').catch(() => null))).then(list => {
+        const names = {}; ids.forEach((id, i) => { names[id] = list[i] || id; });
+        return window.B3ClassGate.choose({ ids, names, requested: WQ_CLASS && ids.includes(WQ_CLASS) ? WQ_CLASS : '-', reload: true });
+      }).then(id => {
+        // Only reached when the link already names this teacher's class (the class page handles it).
+        if (id !== WQ_CLASS) location.replace(location.pathname + '?class=' + encodeURIComponent(id));
+      }).catch(err => { wqTeacherPicking = false; lockErrorB3.textContent = (err && err.message) || 'Could not load classes.'; });
+      return;
     }
     if (owner && !WQ_CLASS) {
       // Never start on ET quietly: ask which class, then reopen with it.

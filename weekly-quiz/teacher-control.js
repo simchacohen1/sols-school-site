@@ -161,7 +161,9 @@ function responseFor(studentId, i, responses = liveResponses) { const r = respon
 function rosterRowsForLaunch(launch = liveLaunch) {
   if (!launch) return [];
   const targets = launch.targetStudents && Object.keys(launch.targetStudents).filter(k => launch.targetStudents[k]);
-  const allowed = targets && targets.length ? targets : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
+  // Quizzes ended from now on remember who the class was (expectedStudents); older ones use the class list as it is today.
+  const expected = !(targets && targets.length) && launch.expectedStudents && Object.keys(launch.expectedStudents).filter(k => launch.expectedStudents[k]);
+  const allowed = targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
   return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id)).sort((a, b) => a.name.localeCompare(b.name));
 }
 function questionOptions(n, selected) { let s = ''; for (let i = 0; i < n; i++) s += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>Question ' + (i + 1) + '</option>'; return s; }
@@ -213,11 +215,34 @@ async function moveStudentTo(studentId, q) {
 }
 async function moveOneStudent() { await moveStudentTo(byId('moveOneStudent').value, Number(byId('moveOneSelect').value) || 0); }
 async function toggleScoreRelease() { if (activeLaunchId && liveLaunch) await launchRef().child('showScore').set(!(liveLaunch.showScore === true)); }
+// Written when a whole-class quiz is ended, so "who never took it" stays right if the class list changes later. Never touches older quizzes.
+function expectedStudentsUpdate(launch) {
+  if (!launch || (launch.targetStudents && Object.keys(launch.targetStudents).length) || launch.expectedStudents) return null;
+  const rows = rosterRowsForLaunch(launch); return rows.length ? Object.fromEntries(rows.map(x => [x.id, true])) : null;
+}
+// Has a quiz been closed? (Quizzes still open are not "missed" yet.)
+function launchIsEnded(l) { return !!(l && (l.endedAt || l.started === false)); }
+// Did this boy take the quiz (on the quiz itself, a retake of it, or a make-up of it)?
+// state: 'taken' | 'makeup' (a make-up is given but not done) | 'not-taken'. Read-only: nothing is stored.
+function studentTakeStatus(launchId, studentId) {
+  const has = id => { const comp = (completions[id] || {})[studentId], r = (responsesByLaunch(id) || {})[studentId]; return !!comp || !!(r && Object.keys(r).length); };
+  if (has(launchId)) return { state: 'taken' };
+  const chain = typeof studentAttemptChain === 'function' ? studentAttemptChain(launchId, studentId) : [];
+  if (chain.some(a => has(a.id))) return { state: 'taken' };
+  const mk = Object.keys(allLaunches).filter(id => { const l = allLaunches[id] || {}; return l.makeupOf === launchId && l.targetStudents && l.targetStudents[studentId] && !WeeklyQuizAssignments.isRevoked(l, studentId); });
+  if (mk.some(has)) return { state: 'taken' };
+  return mk.length ? { state: 'makeup', launchId: mk[mk.length - 1] } : { state: 'not-taken' };
+}
+function notTakenStudents(launchId) {
+  const l = allLaunches[launchId]; if (!launchIsEnded(l)) return [];
+  return rosterRowsForLaunch(l).filter(st => studentTakeStatus(launchId, st.id).state === 'not-taken');
+}
 async function stopLaunch() {
   if (!activeLaunchId || !liveLaunch) return;
   const targets = liveLaunch.targetStudents ? Object.keys(liveLaunch.targetStudents).filter(k => liveLaunch.targetStudents[k]) : [];
   if (!confirm('End “' + ((liveLaunch.quizSnapshot && liveLaunch.quizSnapshot.title) || 'this quiz') + '” for ' + launchWho(liveLaunch) + '? Students can no longer answer. All answers stay saved.')) return;
   const id = activeLaunchId, ended = { started: false, endedAt: TS(), showScore: true };
+  const expected = expectedStudentsUpdate(liveLaunch); if (expected) ended.expectedStudents = expected;
   if (targets.length) await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT, id, targets, {}));
   await db.ref(QROOT + '/launches/' + id).update(ended);
   if (targets.length) { for (const sid of targets) { const s = await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).once('value'); if (s.val() === id) await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).remove(); } }
@@ -257,13 +282,13 @@ function renderLiveGrid() {
 
 /* =====================  MAKE-UP  ===================== */
 let makeupSource = '', makeupLastLink = '';
-function openMakeupDialog(sourceId) {
+function openMakeupDialog(sourceId, onlyIds) {
   const id = sourceId || activeLaunchId, l = allLaunches[id] || (id === activeLaunchId ? liveLaunch : null);
   if (!l) { alert('Choose a quiz first.'); return; }
   makeupSource = id; makeupLastLink = '';
   const rows = rosterRowsForLaunch(l), qs = asArray(l.quizSnapshot && l.quizSnapshot.questions), resp = allResponses[id] || (id === activeLaunchId ? liveResponses : {}), comp = completions[id] || {};
   byId('makeupInfo').textContent = '“' + ((l.quizSnapshot && l.quizSnapshot.title) || 'Untitled') + '” — the same questions again, only for the students you tick. Students who did not finish are ticked.';
-  byId('makeupStudents').innerHTML = rows.map(x => { const answered = Object.keys(resp[x.id] || {}).length, unfinished = !comp[x.id] && answered < qs.length; return '<label><input type="checkbox" value="' + esc(x.id) + '"' + (unfinished ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') || '<div class="small">No students.</div>';
+  byId('makeupStudents').innerHTML = rows.map(x => { const answered = Object.keys(resp[x.id] || {}).length, unfinished = onlyIds ? onlyIds.includes(x.id) : (!comp[x.id] && answered < qs.length); return '<label><input type="checkbox" value="' + esc(x.id) + '"' + (unfinished ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') || '<div class="small">No students.</div>';
   byId('makeupResult').classList.add('hidden'); byId('makeupGiveBtn').disabled = false; byId('makeupModal').classList.remove('hidden');
 }
 function closeMakeupDialog() { byId('makeupModal').classList.add('hidden'); }

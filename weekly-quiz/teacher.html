@@ -251,6 +251,11 @@
   details.paste-panel .paste-body{padding:0 14px 14px}
   details.paste-panel .paste-help{background:#fff}
   #setupMsg{font-weight:600;color:var(--good)}
+  .not-taken-banner{background:#fff6e0;border:1px solid #f0d58a;color:#6b4b00;border-radius:10px;padding:10px 12px;margin:0 0 10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .not-taken-banner.hidden{display:none}
+  .not-taken-tag{display:inline-block;background:#fff6e0;color:#7a5200;border:1px solid #f0d58a;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+  td.cell.not-taken{background:#fff9ea;color:#7a5200;font-size:12px;font-weight:700}
+  .not-taken-btn{padding:3px 9px;font-size:11px;border-radius:7px;margin-top:3px}
 
   /* ---------- Give to students ---------- */
   .launch-card h2{font-size:20px;margin:0 0 4px}
@@ -903,6 +908,7 @@
               </details>
             </div>
           </div>
+          <div id="notTakenBanner" class="not-taken-banner hidden" role="status"></div>
           <div class="grid-wrap"><table id="resultsTable"></table></div>
           <div class="small" style="margin-top:10px">Click a ✓ or × to review or adjust that answer. Parents only see the final adjusted result; the change history stays teacher-only.</div>
         </div>
@@ -1674,6 +1680,7 @@ function renderAllStudentsTable(){
       if(!q)return '<td class="cell" title="Not given to him" style="color:var(--muted);cursor:default">·</td>';
       if(q.counted)return '<td class="cell '+(q.pct>=70?'correct':'incorrect')+'"'+open+' title="'+esc(q.correct+' of '+q.total+' correct')+'">'+q.pct+'%<div class="small">'+q.correct+'/'+q.total+'</div></td>';
       if(q.partial)return '<td class="cell blank"'+open+' title="Started, not finished">'+q.partial.answered+'/'+q.partial.total+'<div class="small">not finished</div></td>';
+      if(q.closed)return '<td class="cell not-taken"'+open+' title="The quiz ended and he never took it">Not taken<div><button class="secondary not-taken-btn" onclick="event.stopPropagation();openMakeupDialog(\''+esc(latest)+'\',[\''+esc(st.id)+'\'])">Make-up</button></div></td>';
       return '<td class="cell blank"'+open+' title="Not started">—</td>';
     }).join('')+'</tr>';
   });
@@ -1715,13 +1722,15 @@ function renderStudentResults(studentId){
     if(pending.length)notes.push('<div class="small" style="color:var(--gold);font-weight:700">'+esc(pending[pending.length-1].kind)+' assigned — not yet completed</div>');
     else if(q.counted&&displayId!==q.attempts[0].launchId&&q.counted.kind.startsWith('Retake'))notes.push('<div class="small" style="color:var(--good);font-weight:700">'+esc(q.counted.kind)+' score</div>');
     const quizCell='<a href="#" style="font-weight:700" title="Open this quiz for the whole class" onclick="event.preventDefault();openResultsLaunch(\''+esc(displayId)+'\')">'+esc(q.title)+'</a><div class="small">'+esc(classLabel(first.classId))+' • '+esc(fmtDate(q.attempts[0].date))+'</div>'+notes.join('');
-    html+='<tr data-quiz="'+esc(q.key)+'"><td>'+quizCell+'</td><td><b>'+score.correct+'/'+score.total+'</b></td><td>'+score.pct+'%</td><td>'+esc(comp?fmtDate(comp.completedAt):'—')+'</td>'+cells+'</tr>';
+    if(!q.counted&&!q.partial&&q.closed){
+      html+='<tr data-quiz="'+esc(q.key)+'"><td>'+quizCell+'</td><td colspan="2" class="cell not-taken">Not taken<div><button class="secondary not-taken-btn" onclick="event.stopPropagation();openMakeupDialog(\''+esc(displayId)+'\',[\''+esc(studentId)+'\'])">Make-up</button></div></td><td>—</td>'+cells+'</tr>';
+    }else html+='<tr data-quiz="'+esc(q.key)+'"><td>'+quizCell+'</td><td><b>'+score.correct+'/'+score.total+'</b></td><td>'+score.pct+'%</td><td>'+esc(comp?fmtDate(comp.completedAt):'—')+'</td>'+cells+'</tr>';
   });
   if(all.length>quizzes.length)html+='<tr><td colspan="'+(4+maxQ)+'"><button class="secondary" onclick="resultsStudentShowAll=true;renderResults()">Show all '+all.length+' quizzes</button></td></tr>';
   table.innerHTML=html+'</tbody>';
 }
 function renderResults(){
-  populateResultsStudents();const studentId=document.getElementById('resultsStudentFilter')?.value||'';
+  populateResultsStudents();const studentId=document.getElementById('resultsStudentFilter')?.value||'';document.getElementById('notTakenBanner')?.classList.add('hidden');
   if(studentId===ALL_STUDENTS_TABLE){renderAllStudentsTable();return;}
   document.getElementById('allTableTools')?.classList.add('hidden');document.getElementById('resultsTable')?.classList.remove('all-students');toggleTableFullscreen(false);
   if(studentId){renderStudentResults(studentId);return;}
@@ -1732,9 +1741,12 @@ function renderResults(){
   const resultsScoreBtn=document.getElementById('resultsScoreBtn');
   if(resultsScoreBtn)resultsScoreBtn.textContent=l.showScore===true?'Score & review shown':'Score & review hidden';
   const endBtn=document.getElementById('endSelectedBtn');endBtn.classList.toggle('hidden',!l.started);
+  const missed=notTakenStudents(resultsLaunchId),banner=document.getElementById('notTakenBanner');
+  if(banner){banner.classList.toggle('hidden',!missed.length);banner.innerHTML=missed.length?'<span><b>Not taken ('+missed.length+'):</b> '+missed.map(s=>esc(s.name)).join(', ')+'</span><button class="primary" onclick="openMakeupDialog(\''+esc(resultsLaunchId)+'\',['+missed.map(s=>"\'"+esc(s.id)+"\'").join(',')+'])">Make-up for these boys</button>':'';}
   if(!qs.length){table.innerHTML='<tr><td>No questions.</td></tr>';return;}
   let html='<thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Completed</th>'+qs.map((_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'<th>Retake</th></tr></thead><tbody>';
   students.forEach(st=>{
+    const tk=launchIsEnded(l)?studentTakeStatus(resultsLaunchId,st.id):{state:'taken'};
     const display=studentDisplayAttempt(resultsLaunchId,st.id),showingOther=display.id!==resultsLaunchId,dqs=showingOther?launchQuestions(allLaunches[display.id]):qs,dr=allResponses[display.id]||{},dsr=dr[st.id]||{},score=launchScore(display.id,st.id),comp=completions[display.id]&&completions[display.id][st.id];
     const cells=dqs.map((q,i)=>{const r=dsr[i]||dsr[String(i)];if(!r)return'<td class="cell blank" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">—</td>';const cls=cellClass(r)+(r.adjusted?' adjusted':'');return'<td class="cell '+cls+'" onclick="event.stopPropagation();openAnswerModal(\''+esc(st.id)+'\','+i+',\'results\',\''+esc(display.id)+'\')">'+cellMark(r)+(r.adjusted?'*':'')+'</td>';}).join('');
     const nameCell=esc(st.name)+(showingOther?'<div class="small" style="color:var(--blue);cursor:pointer" onclick="event.stopPropagation();resultsLaunchId=\''+esc(display.id)+'\';renderLaunchHistory();renderResults();" title="This score is from a later retake — click to open it directly">showing Retake '+display.attempt+'</div>':'');
@@ -1747,7 +1759,11 @@ function renderResults(){
     }else{
       retakeCell='<button class="secondary" onclick="event.stopPropagation();launchRetake(\''+esc(st.id)+'\')">Retake</button>';
     }
-    html+='<tr><td>'+nameCell+'</td><td><b>'+score.correct+'/'+score.total+'</b></td><td>'+score.pct+'%</td><td>'+esc(comp?fmtDate(comp.completedAt):'—')+'</td>'+cells+'<td>'+retakeCell+'</td></tr>';
+    if(tk.state==='not-taken'){
+      html+='<tr><td>'+nameCell+'</td><td colspan="2" class="cell not-taken">Not taken</td><td>—</td>'+cells+'<td><button class="primary" onclick="event.stopPropagation();openMakeupDialog(\''+esc(resultsLaunchId)+'\',[\''+esc(st.id)+'\'])">Make-up</button></td></tr>';
+    }else if(tk.state==='makeup'){
+      html+='<tr><td>'+nameCell+'</td><td colspan="2" class="cell not-taken">Not taken</td><td>—</td>'+cells+'<td><div class="small" style="color:var(--gold);font-weight:700;margin-bottom:4px">Make-up assigned — not yet completed</div><button class="secondary" onclick="event.stopPropagation();copyLaunchLink(\''+esc(tk.launchId)+'\')">Copy make-up link</button></td></tr>';
+    }else html+='<tr><td>'+nameCell+'</td><td><b>'+score.correct+'/'+score.total+'</b></td><td>'+score.pct+'%</td><td>'+esc(comp?fmtDate(comp.completedAt):'—')+'</td>'+cells+'<td>'+retakeCell+'</td></tr>';
   });
   table.innerHTML=html+'</tbody>';
 }
@@ -1756,7 +1772,7 @@ async function toggleResultsScoreRelease(){
   if(!l)return;
   await db.ref(QROOT+'/launches/'+resultsLaunchId+'/showScore').set(!(l.showScore===true));
 }
-async function endSelectedLaunch(){const l=allLaunches[resultsLaunchId];if(!l)return;if(!confirm('End this launch? Data will remain saved.'))return;await db.ref(QROOT+'/launches/'+resultsLaunchId).update({started:false,endedAt:firebase.database.ServerValue.TIMESTAMP,showScore:true});if(l.targetStudents){await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT,resultsLaunchId,WeeklyQuizAssignments.targetsOf(l),{}));for(const sid of Object.keys(l.targetStudents)){const snap=await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).once('value');if(snap.val()===resultsLaunchId)await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).remove();}}else if(activeLaunchByClass[l.classId]===resultsLaunchId)await db.ref(QROOT+'/settings/activeLaunchByClass/'+l.classId).remove();}
+async function endSelectedLaunch(){const l=allLaunches[resultsLaunchId];if(!l)return;if(!confirm('End this launch? Data will remain saved.'))return;const endFields={started:false,endedAt:firebase.database.ServerValue.TIMESTAMP,showScore:true},exp=expectedStudentsUpdate(l);if(exp)endFields.expectedStudents=exp;await db.ref(QROOT+'/launches/'+resultsLaunchId).update(endFields);if(l.targetStudents){await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT,resultsLaunchId,WeeklyQuizAssignments.targetsOf(l),{}));for(const sid of Object.keys(l.targetStudents)){const snap=await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).once('value');if(snap.val()===resultsLaunchId)await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).remove();}}else if(activeLaunchByClass[l.classId]===resultsLaunchId)await db.ref(QROOT+'/settings/activeLaunchByClass/'+l.classId).remove();}
 async function launchRetake(studentId){
   const base=allLaunches[resultsLaunchId];if(!base)return;const snap=base.quizSnapshot||{},qs=launchQuestions(base),group=base.attemptGroupId||resultsLaunchId;let maxAttempt=1;Object.values(allLaunches).forEach(l=>{if((l.attemptGroupId||'')===group&&l.targetStudents&&l.targetStudents[studentId])maxAttempt=Math.max(maxAttempt,Number(l.attemptNumber)||1);});const attempt=maxAttempt+1,id=Date.now()+'_retake_'+studentId+'_'+slugTitle(snap.title||'quiz');
   const launch={quizId:base.quizId||'',quizSnapshot:snap,classId:base.classId,targetStudents:{[studentId]:true},createdAt:firebase.database.ServerValue.TIMESTAMP,started:true,startedAt:firebase.database.ServerValue.TIMESTAMP,mode:'test',deliveryType:'anytime',showScore:base.showScore===true,activeQuestion:0,questionStates:makeQuestionStates(qs,'test'),attemptGroupId:group,attemptNumber:attempt,retakeOf:resultsLaunchId,note:'Student retake'};
@@ -1884,7 +1900,7 @@ populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="teacher-builder.js?v=20261129-drafts"></script>
-<script src="teacher-control.js?v=20261129-give"></script>
+<script src="teacher-control.js?v=20261129-nottaken"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
 <script src="nigri-sync.js"></script>

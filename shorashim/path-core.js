@@ -2,12 +2,14 @@
 
    The path walks a student through his words in study order, one BATCH at a time (about 5 words):
      1. learn every word of the batch,
-     2. practise them easy -> hard: Matching, Multiple Choice, Tracing, Find the Shoresh, Spot the Words,
-        until each word is mastered (the four mastery stages) and, where a word has a shoresh in the
-        word bank, Find the Shoresh and Spot the Words are done too,
-     3. only then unlock the next batch.
-   A word the student gets wrong is "weak": it comes back in every next session until he gets it right
-   twice, and earlier (already mastered) words are mixed in for review.
+     2. practise them in Matching, Multiple Choice and Tracing (plus Find the Shoresh and Spot the Words
+        where the teacher turned them on and the word has a shoresh). There are no easy-to-hard levels:
+        a word is MASTERED once it has been gotten right in every one of those activities. Tracing counts
+        once the word has been traced, and a word is traced only once, ever,
+     3. only then unlock the next batch: every word of the batch must be mastered.
+   An activity is only credited for a right answer (first try), so a missed word is not credited and comes
+   back in the same batch until he gets it right. Earlier words are mixed in for review (never for Tracing).
+   Progress already earned is never taken away.
 
    Saved on the student record as  rec.path = { batch, doneBatches, keys:[wordId], weak:{wordId:n}, sessions, summary }.
    A "word" here is { id, keys:[itemKey...], rootable } - the same word in two lists is one word (id = keys[0]). */
@@ -18,7 +20,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
-  // Easy -> hard.
+  // The activities of the path (all of them are needed; the order is only the order they are offered in).
   const STEPS = [
     { id: 'match', label: 'Matching' },
     { id: 'mc', label: 'Multiple Choice' },
@@ -54,12 +56,12 @@
   /* Where one word stands. opts.modes = { findShoresh, spotWords } (a step is only part of the path when the teacher turned it on for the class). */
   function wordStatus(rec, word, opts) {
     const countFor = opts.countFor, modes = opts.modes || {}, p = (rec.path && rec.path.weak) || {};
-    const required = STEP_IDS.filter(st => st === 'shoresh' ? (word.rootable && modes.findShoresh === true) : st === 'spot' ? (word.rootable && modes.spotWords === true) : true);
+    const required = STEP_IDS.filter(st => st === 'shoresh' ? (word.rootable && modes.findShoresh === true) : st === 'spot' ? (word.rootable && modes.spotWords === true) : st === 'trace' ? word.traceable !== false : true);
     const learned = isLearned(rec, word);
     const has = {}; STEP_IDS.forEach(st => { has[st] = countOf(rec, word, st, countFor) > 0; });
     const need = required.filter(st => !has[st]);
     const weak = Number(p[word.id]) > 0;
-    return { learned, has, required, need, weak, complete: learned && need.length === 0 && !weak,
+    return { learned, has, required, need, weak, complete: learned && need.length === 0,
       steps: 1 + required.length, stepsDone: (learned ? 1 : 0) + required.length - need.length };
   }
 
@@ -83,7 +85,7 @@
   /* Numbers for the "which batch / how close to mastered" display, from an already chosen batch. */
   function progressOf(rec, b) {
     const p = rec.path, total = b.words.length, done = b.status.filter(s => s.complete).length;
-    const steps = b.status.reduce((t, s) => t + s.steps, 0), stepsDone = b.status.reduce((t, s) => t + Math.max(0, s.stepsDone - (s.weak ? 1 : 0)), 0);
+    const steps = b.status.reduce((t, s) => t + s.steps, 0), stepsDone = b.status.reduce((t, s) => t + s.stepsDone, 0);
     const stages = STEPS.filter(st => b.status.some(s => s.required.includes(st.id))).map(st => ({ id: st.id, label: st.label, done: b.status.every(s => !s.required.includes(st.id) || s.has[st.id]) }));
     return { batch: p.batch, doneBatches: p.doneBatches, total, wordsDone: done, learned: b.status.filter(s => s.learned).length, percent: steps ? Math.round(stepsDone / steps * 100) : 0, stages, empty: b.empty };
   }
@@ -96,14 +98,16 @@
     if (firstNew) return { type: 'learn', word: firstNew, key: firstNew.keys[0], learnedCount, total: b.words.length, batch: p.batch, justFinished: b.justFinished, progress, ...b };
     let stage = STEP_IDS.find(st => b.status.some(s => s.need.includes(st)));
     const weakInBatch = b.words.filter((w, i) => b.status[i].weak);
-    if (!stage) stage = 'mc'; // everything done once, but some missed words need two right answers
-    const focus = b.words.filter((w, i) => b.status[i].need.includes(stage) || b.status[i].weak).slice(0, MAX_FOCUS);
+    if (!stage) stage = 'mc'; // cannot happen while the batch is open; kept so the path never crashes
+    // Only words that still need this activity. Missed words are not credited, so they are still here next time.
+    const focus = b.words.filter((w, i) => b.status[i].need.includes(stage)).slice(0, MAX_FOCUS);
     // Earlier words, mixed in: missed ones first, then the ones practised longest ago.
     const inBatch = new Set(b.words.map(w => w.id)), weakOld = [];
     const olds = words.filter(w => !inBatch.has(w.id) && isLearned(rec, w))
       .map(w => ({ w, weak: Number(p.weak[w.id]) > 0 ? 1 : 0, last: lastTouched(rec, w) }))
       .sort((a, c) => c.weak - a.weak || a.last - c.last);
-    const review = olds.slice(0, MAX_REVIEW).map(o => o.w); void weakOld;
+    // Tracing is once per word, ever: never mix earlier words into it.
+    const review = stage === 'trace' ? [] : olds.slice(0, MAX_REVIEW).map(o => o.w); void weakOld;
     const n = focus.length;
     const count = stage === 'shoresh' ? Math.max(4, Math.min(10, n * 2 + review.length)) : stage === 'spot' ? Math.max(2, Math.min(5, n)) : undefined;
     return { type: 'practice', stage, focus, review, count, batch: p.batch, justFinished: b.justFinished, weakInBatch: weakInBatch.length, progress, ...b };

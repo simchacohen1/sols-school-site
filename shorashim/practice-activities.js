@@ -9,7 +9,9 @@
   'use strict';
   const M = window.ShorashimMastery;
   const $ = id => document.getElementById(id);
-  const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
+  // A plain, even-weight block Hebrew font: the stroke arrows (trace-strokes.js) describe block letters, so they would
+  // be wrong on a slanted handwriting font.
+  const TRACE_FONT = '"Varela Round","Rubik","Heebo","Arial Hebrew",Arial,sans-serif';
   const NIKUD = /[֑-ׇ]/g;
   let run = null; // the running activity, so a new one cleanly replaces it
   // Every answer is announced so the guided path (and anything else) can learn which words were missed.
@@ -67,7 +69,8 @@
           if (st.locked) return;
           if (c.correct) {
             st.locked = true; box.classList.add('correct');
-            recordPractice(w.key, 'mc'); emit(w.key, st.firstTry, 'mc');
+            if (st.firstTry) recordPractice(w.key, 'mc'); // only a first-try answer counts as gotten right
+            emit(w.key, st.firstTry, 'mc');
             if (st.firstTry) st.right++;
             $('paMsg').textContent = 'Correct!'; $('paMsg').className = 'game-message correct';
             setTimeout(() => { st.i++; renderQ(); }, 900);
@@ -109,7 +112,8 @@
     const pick = (side, key) => {
       if (!st.sel || st.sel.side === side) { st.sel = { side, key }; draw(); return; }
       if (st.sel.key === key) {
-        st.done.add(key); st.sel = null; recordPractice(key, 'match'); emit(key, !st.missed || !st.missed.has(key), 'match'); draw();
+        const clean = !st.missed || !st.missed.has(key);
+        st.done.add(key); st.sel = null; if (clean) recordPractice(key, 'match'); emit(key, clean, 'match'); draw();
         const m = $('paMsg'); if (m) { m.textContent = 'Match!'; m.className = 'game-message correct'; }
       } else {
         st.mistakes++; (st.missed = st.missed || new Set()).add(st.sel.key); emit(st.sel.key, false, 'match');
@@ -138,10 +142,10 @@
     const showWord = async () => {
       if (opts && idx >= deck.length) { if (opts.onDone) opts.onDone({ right: deck.length - skipped, total: deck.length }); return; }
       const w = deck[idx % deck.length], letters = traceLetters(w.front);
-      open(`<div class="game-head"><div><h3>✍️ Tracing</h3><span class="muted">Trace every letter with your finger or the mouse.</span></div><div class="game-scorebox"><span>Word ${idx + 1}</span><button id="trClear" class="ghost" type="button">Clear</button><button id="trSkip" class="ghost" type="button">Skip →</button></div></div>
+      open(`<div class="game-head"><div><h3>✍️ Tracing</h3><span class="muted">Trace every letter with your finger or the mouse. Follow the orange arrows (and numbers).</span></div><div class="game-scorebox"><span>Word ${idx + 1}</span><button id="trClear" class="ghost" type="button">Clear</button><button id="trSkip" class="ghost" type="button">Skip →</button></div></div>
         <div class="pa-trace-label" dir="rtl" lang="he">${escapeHTML(w.front)}</div>
         <div class="pa-trace-wrap" id="trWrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>
-        <div id="trMsg" class="game-message">Start on the first letter (right side) and trace over the outline.</div>
+        <div id="trMsg" class="game-message">Start on the first letter (right side) and follow the arrows.</div>
         <div class="pa-trace-foot"><span class="muted">${escapeHTML(w.english)}</span> ${speakBtn(w.english)}<button id="trNext" class="primary hidden" type="button">Next word →</button></div>`);
       $('trSkip').onclick = () => { skipped++; emit(w.key, false, 'trace'); idx++; showWord(); };
       try { await Promise.race([document.fonts.load(`200px ${TRACE_FONT}`, letters.join('')), new Promise(r => setTimeout(r, 1800))]); } catch (e) { /* fall back to whatever font is available */ }
@@ -153,15 +157,24 @@
 
   function setupTrace(w, letters, onNext) {
     const base = $('trBase'), ink = $('trInk'), bctx = base.getContext('2d'), ictx = ink.getContext('2d');
-    // Fit the word to the canvas.
-    let size = 300; bctx.font = `${size}px ${TRACE_FONT}`;
-    const measure = () => letters.map(l => bctx.measureText(l).width);
-    let widths = measure(), total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * size * 0.04;
-    if (total > W - 60) { size = Math.floor(size * (W - 60) / total); bctx.font = `${size}px ${TRACE_FONT}`; widths = measure(); total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * size * 0.04; }
-    const gap = size * 0.04, baseline = Math.round(H * 0.74);
+    // Size and place the word from its real measured height, so tall letters (lamed) and low ones (final kaf, nun,
+    // pe, tsadi) fit fully with room above and below.
+    const REF = 300, GAP = 0.04, TS = window.ShorashimTraceStrokes;
+    bctx.font = `${REF}px ${TRACE_FONT}`; bctx.textBaseline = 'alphabetic'; bctx.direction = 'ltr';
+    const inkOf = l => { const m = bctx.measureText(l); return { w: m.width, asc: m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : REF * 0.85, desc: m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : REF * 0.25 }; };
+    const refInk = letters.map(inkOf);
+    const refWord = { width: refInk.reduce((a, m) => a + m.w, 0) + (letters.length - 1) * REF * GAP, ascent: Math.max(...refInk.map(m => m.asc)), descent: Math.max(0, ...refInk.map(m => m.desc)) };
+    const fit = TS.fitWord(refWord, REF, W, H, 40, 56), size = fit.size, baseline = fit.baseline;
+    bctx.font = `${size}px ${TRACE_FONT}`;
+    const widths = letters.map(l => bctx.measureText(l).width), gap = size * GAP, total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
     // Hebrew reads right to left: the first letter sits at the right.
     let x = (W + total) / 2;
-    const pos = letters.map((l, i) => { x -= widths[i]; const p = { l, x, w: widths[i] }; x -= gap; return p; });
+    const pos = letters.map((l, i) => {
+      x -= widths[i]; const m = bctx.measureText(l);
+      const p = { l, x, w: widths[i], box: { left: x - (m.actualBoundingBoxLeft || 0), right: x + (m.actualBoundingBoxRight != null ? m.actualBoundingBoxRight : widths[i]), top: baseline - (m.actualBoundingBoxAscent != null ? m.actualBoundingBoxAscent : size * 0.85), bottom: baseline + (m.actualBoundingBoxDescent != null ? m.actualBoundingBoxDescent : size * 0.25) } };
+      x -= gap; return p;
+    });
+    const arrows = pos.map(p => TS.arrowsFor(p.l, p.box, 44));
 
     const smallW = Math.round(W * SCALE), smallH = Math.round(H * SCALE);
     const sm = document.createElement('canvas'); sm.width = smallW; sm.height = smallH;
@@ -184,6 +197,23 @@
         bctx.lineWidth = 3; bctx.strokeStyle = done[i] ? '#16a34a' : '#64748b'; bctx.setLineDash(done[i] ? [] : [9, 7]); bctx.strokeText(p.l, p.x, baseline);
       });
       bctx.setLineDash([]);
+      pos.forEach((p, i) => { if (!done[i]) drawArrows(arrows[i]); });
+    };
+    // Short orange arrows: where each stroke starts and which way it goes; numbered when a letter has several strokes.
+    const drawArrows = list => {
+      list.forEach(a => {
+        const dx = a.to.x - a.from.x, dy = a.to.y - a.from.y, len = Math.hypot(dx, dy); if (!len) return;
+        const ux = dx / len, uy = dy / len;
+        bctx.save(); bctx.strokeStyle = '#ea580c'; bctx.fillStyle = '#ea580c'; bctx.lineWidth = 5; bctx.lineCap = 'round'; bctx.setLineDash([]);
+        bctx.beginPath(); bctx.arc(a.from.x, a.from.y, 5, 0, Math.PI * 2); bctx.fill();
+        bctx.beginPath(); bctx.moveTo(a.from.x, a.from.y); bctx.lineTo(a.to.x, a.to.y); bctx.stroke();
+        bctx.beginPath(); bctx.moveTo(a.to.x + ux * 10, a.to.y + uy * 10); bctx.lineTo(a.to.x - uy * 8, a.to.y + ux * 8); bctx.lineTo(a.to.x + uy * 8, a.to.y - ux * 8); bctx.closePath(); bctx.fill();
+        if (a.numbered) {
+          bctx.beginPath(); bctx.arc(a.badge.x, a.badge.y, 13, 0, Math.PI * 2); bctx.fillStyle = '#fff'; bctx.fill(); bctx.lineWidth = 3; bctx.stroke();
+          bctx.fillStyle = '#c2410c'; bctx.font = 'bold 18px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(a.n), a.badge.x, a.badge.y + 1);
+        }
+        bctx.restore();
+      });
     };
     paintBase();
 
@@ -210,9 +240,9 @@
     ink.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p; });
     const end = e => { if (!drawing) return; drawing = false; evaluate(); };
     ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', end);
-    $('trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); paintBase(); msg('Start on the first letter (right side) and trace over the outline.'); } };
+    $('trClear').onclick = () => { ictx.clearRect(0, 0, W, H); if (!finished) { done = pos.map(() => false); paintBase(); msg('Start on the first letter (right side) and follow the arrows.'); } };
     // Test hook: where the letters are, in canvas pixels.
-    window.__shorashimTrace = { width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };
+    window.__shorashimTrace = { size, baseline, boxes: pos.map(p => p.box), arrows, width: W, height: H, scale: SCALE, smallW, letterMasks, letters: pos.map(p => p.l), isDone: () => done.slice(), finished: () => finished };
   }
 
   /* ================= menu ================= */

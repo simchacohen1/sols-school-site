@@ -26,7 +26,7 @@ test('a new student is first taken to learn the next word of a batch of 5', () =
   assert.equal(C.nextStep(rec, ws, opts()).key, 'shorashim:w1');
 });
 
-test('once the whole batch is learned the path practises easy to hard', () => {
+test('once the whole batch is learned the path practises every activity once per word', () => {
   const rec = {}, ws = words(20);
   C.nextStep(rec, ws, opts()); ws.slice(0, 5).forEach(w => learn(rec, w));
   let s = C.nextStep(rec, ws, opts());
@@ -67,20 +67,56 @@ test('one unmastered word keeps the batch open', () => {
   assert.deepEqual(s.focus.map(w => w.id), ['shorashim:w3']);
 });
 
-test('missed words come back: weak for 2 right answers, then clear', () => {
-  const rec = {}, ws = words(20);
-  C.nextStep(rec, ws, opts());
-  C.applyAnswer(rec, ws[1], false);
-  assert.equal(C.weightOf(rec, ws[1]), 3);
-  C.applyAnswer(rec, ws[1], true); assert.equal(rec.path.weak[ws[1].id], 1);
-  C.applyAnswer(rec, ws[1], true); assert.equal(rec.path.weak[ws[1].id], undefined);
-  assert.equal(C.weightOf(rec, ws[1]), 1);
-  // a weak word keeps its batch open even when every step was done once
-  ws.slice(0, 5).forEach(w => { learn(rec, w); did(rec, w, 'match', 'mc', 'trace', 'shoresh', 'spot'); });
+test('a missed word is not credited, so it comes back in the same batch until he gets it right', () => {
+  const rec = {}, ws = words(20), o = opts({ modes: {} });
+  C.nextStep(rec, ws, o); ws.slice(0, 5).forEach(w => learn(rec, w));
+  // Matching: four right first time, word 2 missed (the page records nothing for it)
+  ws.slice(0, 5).forEach((w, i) => { if (i !== 2) did(rec, w, 'match'); });
   C.applyAnswer(rec, ws[2], false);
-  const s = C.nextStep(rec, ws, opts());
-  assert.equal(s.type, 'practice'); assert.equal(s.batch, 1);
-  assert.ok(s.focus.some(w => w.id === ws[2].id));
+  let s = C.nextStep(rec, ws, o);
+  assert.deepEqual([s.stage, s.focus.map(w => w.id)], ['match', [ws[2].id]]);
+  did(rec, ws[2], 'match'); C.applyAnswer(rec, ws[2], true);
+  ws.slice(0, 5).forEach(w => did(rec, w, 'mc'));
+  assert.equal(C.nextStep(rec, ws, o).stage, 'trace');
+  assert.equal(C.weightOf(rec, ws[2]), 2); // still asked a bit more often, one right answer to go
+});
+
+test('3 of 5 traced does NOT master the batch: the two untraced words keep it open', () => {
+  const rec = {}, ws = words(20), o = opts({ modes: {} });
+  C.nextStep(rec, ws, o); ws.slice(0, 5).forEach(w => { learn(rec, w); did(rec, w, 'match', 'mc'); });
+  ws.slice(0, 3).forEach(w => did(rec, w, 'trace'));
+  const s = C.nextStep(rec, ws, o);
+  assert.equal(s.type, 'practice'); assert.equal(s.stage, 'trace'); assert.equal(s.batch, 1);
+  assert.deepEqual(s.focus.map(w => w.id), [ws[3].id, ws[4].id]);
+  assert.equal(s.justFinished, false);
+  assert.equal(C.progress(rec, ws, o).wordsDone, 3);
+});
+
+test('a word is traced only once, ever: never asked again and never mixed in as review', () => {
+  const rec = {}, ws = words(30), o = opts({ modes: {} });
+  C.nextStep(rec, ws, o);
+  ws.slice(0, 5).forEach(w => { learn(rec, w); did(rec, w, 'match', 'mc', 'trace'); });
+  C.nextStep(rec, ws, o); // batch 2
+  ws.slice(5, 10).forEach(w => { learn(rec, w); did(rec, w, 'match', 'mc'); });
+  C.applyAnswer(rec, ws[1], false); // an earlier, already traced word was missed elsewhere
+  const s = C.nextStep(rec, ws, o);
+  assert.equal(s.stage, 'trace');
+  assert.equal(s.review.length, 0);
+  assert.ok(s.focus.every(w => C.wordStatus(rec, w, o).need.includes('trace')));
+  assert.ok(s.focus.every(w => !['shorashim:w0', 'shorashim:w1'].includes(w.id)));
+});
+
+test('a word with no letters to trace does not hold the batch open', () => {
+  const rec = {}, ws = words(8).map((w, i) => i === 1 ? { ...w, traceable: false } : w), o = opts({ modes: {} });
+  C.nextStep(rec, ws, o); ws.slice(0, 5).forEach((w, i) => { learn(rec, w); did(rec, w, 'match', 'mc'); if (i !== 1) did(rec, w, 'trace'); });
+  assert.equal(C.nextStep(rec, ws, o).batch, 2);
+});
+
+test('existing progress is never lowered: words that already have every stage stay mastered', () => {
+  const rec = {}, ws = words(10), o = opts({ modes: {} });
+  ws.slice(0, 5).forEach(w => { learn(rec, w); did(rec, w, 'match', 'mc', 'trace'); C.applyAnswer(rec, w, false); });
+  assert.equal(C.nextStep(rec, ws, o).words[0].id, 'shorashim:w5'); // weak flags do not un-master a word
+  ws.slice(0, 5).forEach(w => assert.ok(C.isMastered(rec, w, M.countFor)));
 });
 
 test('earlier words are mixed in for review, missed ones first', () => {

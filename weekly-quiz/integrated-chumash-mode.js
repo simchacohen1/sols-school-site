@@ -20,6 +20,10 @@
   const INTEGRATED_URL =
     "https://us-central1-b3-games.cloudfunctions.net/generateIntegratedChumashQuiz";
 
+  // OFF: generateIntegratedChumashQuiz is not deployed anywhere (no source in this repo),
+  // so the option and its Generate button stay hidden. Set true only once it is deployed.
+  const ENABLED = false;
+
   const MODE_VALUE = "integrated";
   const MODE_LABEL = "Chumash Understanding & Skills";
 
@@ -195,6 +199,7 @@
   }
 
   function install() {
+    if (!ENABLED) return;
     addIntegratedOption();
     ensureHelpBox();
 

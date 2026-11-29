@@ -52,8 +52,10 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   preview channel on `fun-torah-tools-staging`, named after its branch (for
   example `firebase hosting:channel:deploy <branch-name> --project fun-torah-tools-staging`,
   with the branch name lowercased and `/` replaced by `-`). Never deploy to the main
-  staging address (the live channel of `fun-torah-tools-staging`), so sessions never
-  overwrite each other.
+  staging address (the live channel of `fun-torah-tools-staging`) on your own, so
+  sessions never overwrite each other. Exception: when the owner asks for it,
+  deploying current `origin/main` to the live staging channel is allowed. Build it
+  from `origin/main` itself, then confirm the staging address serves the new build.
 - Build the preview from the branch after bringing it up to date with current
   `origin/main`, then give the owner the preview link once it is deployed.
 - When the branch is merged or closed, delete its channel

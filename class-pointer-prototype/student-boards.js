@@ -48,6 +48,7 @@
   const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
   // Lines from the shared drawing toolbar (annotation-toolbar.js) may also be a highlight, a shape or a text box.
   const ITEM_TOOLS=['highlight','rect','ellipse','triangle','line','arrow','text'],ITEM_SIZES=SIZE_VALUES.concat([0.02,0.045]);
+  const TEXT_FONT_KEYS=['sans','david','frank','miriam','serif','mono','comic'];
   function cleanStroke(s){
     if(!s||typeof s.id!=='string'||!/^[a-z0-9-]{2,40}$/i.test(s.id)||!COLORS.includes(s.color)||!Array.isArray(s.points)||!s.points.length||s.points.length>MAX_POINTS||!s.points.every(validPoint))return null;
     const tool=s.tool==null||s.tool==='pen'?null:s.tool;
@@ -60,7 +61,10 @@
     if(tool){
       if(tool==='text'){if(typeof s.text!=='string'||!s.text.trim()||s.text.length>200||out.points.length!==1)return null;out.text=s.text;
         // Left is the usual and stored as nothing; the lines of the words may also be centered or right.
-        if(s.align==='center'||s.align==='right')out.align=s.align}
+        if(s.align==='center'||s.align==='right')out.align=s.align;
+        // Bold and a font are the student's own choice on the text strip; the usual look is stored as nothing.
+        if(s.bold===true)out.bold=true;
+        if(typeof s.font==='string'&&s.font!=='sans'&&TEXT_FONT_KEYS.includes(s.font))out.font=s.font}
       else if(tool!=='highlight'&&out.points.length!==2)return null;
       out.tool=tool;
       // A closed shape may be filled with its own color (a picture, which is also a rectangle, never is).
@@ -427,7 +431,7 @@
   // Text boxes. Hebrew lines run right to left and line up on the right edge of the box.
   function textOn(ctx,s,w,h){
     const size=Math.max(4,s.size*w),lines=s.text.split('\n').slice(0,8),rtl=RTL.test(s.text);
-    ctx.save();ctx.fillStyle=s.color;ctx.font='600 '+size+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';
+    ctx.save();ctx.fillStyle=s.color;ctx.font=window.FTTAnnotate?.textFontCss?window.FTTAnnotate.textFontCss(s,size):'600 '+size+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';
     ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';
     const x=s.points[0].x*w+(rtl?Math.max(8,...lines.map(line=>ctx.measureText(line).width)):0);
     lines.forEach((line,i)=>ctx.fillText(line,x,s.points[0].y*h+i*size*1.25));
@@ -849,6 +853,8 @@
     // `arrange`: the right-click menu, layers (Bring forward / Send back) and text alignment of the shared toolbar.
     const boardSurface={id:'board',idPrefix:'s',defaultTool:'select',renders:true,arrange:true,maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
       pasteFromClipboard:()=>clip.paste(),
+      // The text strip (size, bold, font, color, left / center / right) while words are typed or picked.
+      textFormat:true,textSizeRange:[.01,.08],
       label:'Drawing on your whiteboard. Your teacher sees it.',
       rect:()=>{if(!boardOpen()||view.hidden||surface.hidden)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
       getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher')),pic=sentPicture();return pic?[pic,...own]:own},
@@ -1933,7 +1939,7 @@
       const w=wordsLayout(raw);
       if(!w.lines.length||w.lines.length>8)return null;
       const text=w.lines.join('\n');
-      return cleanStroke({id,tool:'text',color,size:w.size,points:[{x:w.x,y:w.y}],text,...(w.align!=='left'?{align:w.align}:{})});
+      return cleanStroke({id,tool:'text',color,size:w.size,points:[{x:w.x,y:w.y}],text,...(w.align!=='left'?{align:w.align}:{}),...(raw.bold===true?{bold:true}:{}),...(typeof raw.font==='string'?{font:raw.font}:{})});
     }
     if(raw.tool==='picture'){
       if(typeof raw.image!=='string'||raw.points.length!==2||!raw.points.every(validPoint))return null;
@@ -2150,7 +2156,7 @@
   const FA=window.FTTAnnotate;
   const boardOpen=()=>{const m=focusMember();return on&&!suspended&&!view.hidden&&mode==='boards'&&!focus.hidden&&!!m&&!isBlocked(m)};
   const boardInk=FA&&{id:'student-board',idPrefix:'t',autoOpen:true,defaultTool:'select',renders:true,arrange:true,pasteFromClipboard:()=>focusClip.paste(),maxItems:MAX_STROKES,maxPoints:MAX_POINTS,
-    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,
+    tools:['select','highlight','text','shape','eraser','pen'],hideUnused:true,noPencil:true,noHide:true,textFormat:true,textSizeRange:[.01,.08],
     toolLabels:{select:['🖱️','Select','Click any mark on this board, the student’s or yours, to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them.',-1]},
     keys:{h:{tool:'highlight'},d:{tool:'pen'},e:{tool:'eraser'},u:'undo'},
     historyKey:()=>'board:'+(focusMember()?.studentId||focusId||''),

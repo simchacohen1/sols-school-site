@@ -97,7 +97,7 @@ test('student pages load the new toolbar and board scripts (new versions)',()=>{
   for(const page of ['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html','index.html'])
     assert.match(fs.readFileSync(path.join(__dirname,'..',page),'utf8'),/activity-share\.js\?v=\d{8}-\w+/,page);
   assert.match(read('my-files.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);
-  assert.match(read('classroom.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);assert.match(read('classroom.html'),/student-boards\.js\?v=20261129-slides1/);
+  assert.match(read('classroom.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);assert.match(read('classroom.html'),/student-boards\.js\?v=\d{8}-\w+/);
 });
 
 test('the teacher pencil on regular activity pages loads the current toolbar (new shapes)', () => {

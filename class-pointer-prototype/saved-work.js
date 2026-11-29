@@ -492,8 +492,18 @@
     try{
       const picture=await store.picture(file);
       if(!picture)throw Core.plain('This saved whiteboard has no picture to send. Open it first, then use More, then Send whiteboard to students.');
+      // The words, pictures, shapes and lines also go along as separate pieces (like Paste to All Boards and Send whiteboard),
+      // read from the saved file, so the whiteboard on the screen is not touched.
+      let pieces=null;
+      try{
+        const pdf=window.ClassPointerPdf;
+        if(typeof pdf?.piecesFromSaved==='function'&&typeof boards.sendPieces==='function'){
+          const list=await pdf.piecesFromSaved(await store.readBoard(file,'lesson-whiteboard'),0);
+          if(list&&list.length&&list.some(piece=>piece.strokes.length))pieces=list;
+        }
+      }catch(_){pieces=null}
       ui.dialog.close();
-      await boards.sendPictureToAll(picture,'Saved whiteboard: '+file.name+'. Every student gets their own copy to draw on. What they draw stays on their own board.',{subject:file.subject||''});
+      await boards.sendPictureToAll(picture,'Saved whiteboard: '+file.name+'. Every student gets their own copy: the words, pictures and shapes can be selected, moved and resized. What they do stays on their own board.',{subject:file.subject||'',pieces});
     }catch(error){ui.fail(error)}
   }
 

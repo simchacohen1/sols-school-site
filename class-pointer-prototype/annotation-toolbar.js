@@ -86,6 +86,17 @@
     }
     return out;
   }
+  // Words: the font choices (the same as on the teacher's whiteboard) and the CSS font of one text mark.
+  const TEXT_FONTS={
+    sans:['Standard','Arial, "Segoe UI", sans-serif'],
+    david:['David (Hebrew)','"David", "David CLM", "Times New Roman", serif'],
+    frank:['Frank Ruehl (Hebrew)','"FrankRuehl", "Frank Ruehl CLM", "David", "Times New Roman", serif'],
+    miriam:['Miriam (Hebrew)','"Miriam", "Miriam Libre", "Arial Hebrew", Arial, sans-serif'],
+    serif:['Times','"Times New Roman", Times, serif'],
+    mono:['Typewriter','"Courier New", "Miriam Fixed", monospace'],
+    comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
+  };
+  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
   // at(p) turns a 0..1 point into canvas pixels; w is the surface width in pixels.
   function drawItem(ctx,s,at,w){
     const tool=s.tool||'pen',pts=s.points;if(!pts||!pts.length)return;
@@ -95,7 +106,7 @@
     if(tool==='highlight')ctx.globalAlpha=.38;
     if(tool==='text'){
       const [x,y]=at(pts[0]),fs=Math.max(9,s.size*w);
-      ctx.font='600 '+fs+'px Arial, "Segoe UI", sans-serif';ctx.textBaseline='top';ctx.textAlign='left';
+      ctx.font=textFontCss(s,fs);ctx.textBaseline='top';ctx.textAlign='left';
       const lines=String(s.text||'').split('\n').slice(0,8),share=s.align==='center'?.5:s.align==='right'?1:0;
       // The box is as wide as its longest line; the other lines sit left, centered or right inside it.
       const widest=share?Math.max(...lines.map(line=>ctx.measureText(line).width)):0;
@@ -132,7 +143,7 @@
     const pts=s.points.map(p=>[p.x*w,p.y*h]);
     if(s.tool==='text'){
       const fs=Math.max(9,s.size*w),lines=String(s.text||'').split('\n').slice(0,8);
-      measurer.font='600 '+fs+'px Arial, "Segoe UI", sans-serif';
+      measurer.font=textFontCss(s,fs);
       const width=Math.max(8,...lines.map(l=>measurer.measureText(l).width));
       return{x1:pts[0][0],y1:pts[0][1],x2:pts[0][0]+width,y2:pts[0][1]+lines.length*fs*1.25};
     }
@@ -233,6 +244,7 @@
   const history=new Map();       // surface id -> [items snapshots]
   const seen=new WeakSet();     // surfaces that have been in use since they were pushed
   let selected=null,drag=null,draft=null,laser=null,editor=null,frame=0,lastSurface=null,lastRectKey='';
+  const textFmt={size:0,bold:false,font:'sans'};    // what the next words typed look like (after the last change on the text strip)
 
   // The whole-window surface: marks stay on this page only.
   const viewport={id:'viewport',idPrefix:'a',items:[],
@@ -373,6 +385,17 @@
 #fttAnnotate .fa-fly.fa-list .fa-ai{width:22px;text-align:center;flex:none}
 #fttAnnotate .fa-fly.fa-list .fa-danger{color:#b91c1c}
 #fttAnnotate .fa-fly small{padding:7px 10px 2px;color:#64748b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+#fttAnnotate .fa-textbar{position:fixed;pointer-events:auto;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:min(780px,calc(100vw - 16px));padding:6px 8px;border-radius:12px;background:#101827f2;color:#fff;font:700 13px system-ui,"Segoe UI",sans-serif;box-shadow:0 8px 28px #0006}
+#fttAnnotate .fa-tb-label{color:#cbd5e1;font-size:12px}
+#fttAnnotate .fa-tb-size{min-width:30px;text-align:center;font-size:14px}
+#fttAnnotate .fa-tb{min-width:36px;min-height:34px;padding:0 9px;border:1px solid #475569;border-radius:8px;background:#1f2a44;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer}
+#fttAnnotate .fa-tb:hover{background:#2c3a5c}
+#fttAnnotate .fa-tb[aria-pressed="true"]{background:#fff;color:#1d4ed8;border-color:#fff}
+#fttAnnotate .fa-tb-bold{font-family:Georgia,serif;font-weight:900}
+#fttAnnotate .fa-tb-font{min-height:34px;max-width:132px;padding:0 6px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#172033;font:600 13px system-ui,sans-serif}
+#fttAnnotate .fa-tb-colors{display:inline-flex;flex-wrap:wrap;gap:3px;max-width:200px}
+#fttAnnotate .fa-tb-swatch{width:20px;height:20px;padding:0;border-radius:50%;border:2px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #0006}
+#fttAnnotate .fa-tb-swatch[aria-pressed="true"]{outline:3px solid #60a5fa;outline-offset:1px}
 #fttAnnotate .fa-tip{position:fixed;pointer-events:none;max-width:260px;padding:6px 10px;border-radius:10px;background:#0f172a;color:#fff;font-size:12px;box-shadow:0 4px 14px #0004}
 #fttAnnotate .fa-pencil{position:fixed;left:12px;top:calc(50% - 26px);pointer-events:auto;width:52px;height:52px;border-radius:50%;border:3px solid #fff;background:#2563eb;color:#fff;font-size:24px;line-height:1;cursor:grab;box-shadow:0 6px 22px #0f172a55;display:grid;place-items:center;touch-action:none;user-select:none}
 #fttAnnotate .fa-pencil:hover{background:#1d4ed8}
@@ -713,7 +736,7 @@
     if(open&&!s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-compact');
     // A panel that always keeps its labels fits a short window by putting the tools in two columns, never by scrolling.
     if(open&&s.alwaysLabels&&bar.scrollHeight>bar.clientHeight+1)root.classList.add('fa-two');
-    renderFly();layoutCapture();scheduleRender();
+    renderFly();layoutCapture();scheduleRender();placeTextbar();
   }
   // The row of class buttons sits along the top of the board (or the top of the screen when the page gives no place).
   function layoutActions(){
@@ -1054,37 +1077,131 @@
   function startEditor(s,item,p){
     finishEditor(true);
     const r=s.rect();if(!r)return;
-    const size=item?item.size:currentSize(s),color=item?item.color:st.color,at=item?item.points[0]:{x:p.x,y:p.y};
+    const format=!!s.textFormat,size=item?item.size:(format&&textFmt.size)||currentSize(s),color=item?item.color:st.color,at=item?item.points[0]:{x:p.x,y:p.y};
+    const bold=format&&(item?item.bold===true:textFmt.bold),font=format?(item?(TEXT_FONTS[item.font]?item.font:'sans'):textFmt.font):'sans';
     const ta=document.createElement('textarea');ta.className='fa-editor';ta.maxLength=MAX_TEXT;ta.rows=1;ta.dir='auto';
     ta.setAttribute('aria-label','Type your text. Press Enter to finish, Shift+Enter for a new line.');
     const fs=Math.max(9,size*r.width);
-    Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px'});
+    Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px',fontWeight:bold?'700':'600',fontFamily:(TEXT_FONTS[font]||TEXT_FONTS.sans)[1]});
     ta.value=item?item.text:'';
     const align=s.arrange?(item?item.align||'left':textAlign):'left';ta.style.textAlign=align;
     const grow=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';ta.style.width='auto';ta.style.width=Math.max(120,Math.min(ta.scrollWidth+8,r.width))+'px'};
-    ta.addEventListener('input',grow);
+    ta.addEventListener('input',()=>{grow();placeTextbar()});
     ta.addEventListener('keydown',e=>{
       e.stopPropagation();
       if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finishEditor(true)}
       else if(e.key==='Escape'){e.preventDefault();finishEditor(false)}
     });
-    ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta)finishEditor(true)},0));
+    // Leaving for the text strip (a size, font or color choice) does not finish the words.
+    ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta&&!textbar.contains(document.activeElement))finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
-    editor={ta,s,item,at,size,color,align};root.append(ta);grow();
+    editor={ta,s,item,at,size,color,align,bold,font};root.append(ta);grow();
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
+    sync();
   }
   function finishEditor(save){
-    if(!editor)return;const {ta,s,item,at,size,color,align}=editor;editor=null;
+    if(!editor)return;const {ta,s,item,at,size,color,align,bold,font}=editor;editor=null;
     const text=ta.value.replace(/\r/g,'').split('\n').slice(0,8).join('\n').slice(0,MAX_TEXT);ta.remove();
-    if(!save)return scheduleRender();
+    if(!save){scheduleRender();sync();return}
     const items=itemsOf(s);
-    if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));return}
-    if(item&&item.text===text&&(item.align||'left')===align)return scheduleRender();
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{})};
+    if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));sync();return}
+    const same=item&&item.text===text&&(item.align||'left')===align&&item.color===color&&item.size===size&&(item.bold===true)===!!bold&&(item.font||'sans')===font;
+    if(same){sync();return scheduleRender()}
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
+    sync();
   }
+
+  // ---------- The text strip: size, bold, font, color and left / center / right, right above the words ----------
+  // It shows while words are being typed or picked (Select) on a surface that says `textFormat`, and changes the whole box.
+  const textbar=document.createElement('div');textbar.className='fa-textbar';textbar.hidden=true;textbar.setAttribute('role','toolbar');textbar.setAttribute('aria-label','Text formatting');
+  const SIZE_STEPS=[10,12,14,16,18,20,24,28,32,40,48,60,80];
+  const tb={};
+  (function buildTextbar(){
+    const button=(text,title,on,cls)=>{const b=document.createElement('button');b.type='button';b.className='fa-tb'+(cls?' '+cls:'');b.textContent=text;b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',on);return b};
+    const label=document.createElement('span');label.className='fa-tb-label';label.textContent='Text size';
+    tb.smaller=button('A\u2212','Smaller letters',()=>stepText(-1));tb.size=document.createElement('span');tb.size.className='fa-tb-size';tb.bigger=button('A+','Bigger letters',()=>stepText(1));
+    tb.bold=button('B','Bold',()=>formatText({bold:!(textTarget()||{}).bold}),'fa-tb-bold');tb.bold.setAttribute('aria-pressed','false');
+    tb.font=document.createElement('select');tb.font.className='fa-tb-font';tb.font.setAttribute('aria-label','Font');tb.font.title='Font for the words';
+    for(const key of Object.keys(TEXT_FONTS)){const o=document.createElement('option');o.value=key;o.textContent=TEXT_FONTS[key][0];tb.font.append(o)}
+    tb.font.addEventListener('change',()=>{formatText({font:tb.font.value});if(editor)try{editor.ta.focus({preventScroll:true})}catch{}});
+    tb.colors=document.createElement('span');tb.colors.className='fa-tb-colors';tb.colors.setAttribute('role','group');tb.colors.setAttribute('aria-label','Word color');
+    tb.aligns=ALIGNS.map(a=>button(a[0].toUpperCase()+a.slice(1),'Line the words up on the '+a,()=>formatText({align:a}),'fa-tb-align'));
+    textbar.append(label,tb.smaller,tb.size,tb.bigger,tb.bold,tb.font,tb.colors,...tb.aligns);
+    // Pressing the strip must not take the typing cursor out of the words.
+    for(const type of ['pointerdown','mousedown'])textbar.addEventListener(type,e=>{if(!e.target.closest('select'))e.preventDefault();e.stopPropagation()});
+    for(const type of ['pointermove','pointerup','click','dblclick','wheel','contextmenu','keydown'])textbar.addEventListener(type,e=>e.stopPropagation());
+  })();
+  // The words the strip is about: the box being typed, otherwise the picked words.
+  function textTarget(){
+    const s=surface();if(!s.textFormat||isDelegate(s))return null;
+    if(editor&&editor.s===s)return{kind:'typing',size:editor.size,bold:!!editor.bold,font:editor.font||'sans',color:editor.color,align:editor.align||'left'};
+    const item=st.tool==='select'&&selected?itemsOf(s).find(i=>i.id===selected&&i.tool==='text'):null;
+    return item?{kind:'picked',item,size:item.size,bold:item.bold===true,font:TEXT_FONTS[item.font]?item.font:'sans',color:item.color,align:item.align||'left'}:null;
+  }
+  function formatText(patch){
+    const s=surface(),now=textTarget();if(!now)return;
+    const [minSize,maxSize]=s.textSizeRange||[.01,.08];
+    if('size' in patch)patch.size=Math.min(maxSize,Math.max(minSize,Math.round(patch.size*1e4)/1e4));
+    if(now.kind==='typing'){
+      Object.assign(editor,patch);const ta=editor.ta,r=s.rect?.();
+      if('size' in patch&&r)ta.style.fontSize=Math.max(9,patch.size*r.width)+'px';
+      if('bold' in patch)ta.style.fontWeight=patch.bold?'700':'600';
+      if('font' in patch)ta.style.fontFamily=(TEXT_FONTS[patch.font]||TEXT_FONTS.sans)[1];
+      if('color' in patch)ta.style.color=patch.color;
+      if('align' in patch)ta.style.textAlign=patch.align;
+      ta.dispatchEvent(new Event('input'));try{ta.focus({preventScroll:true})}catch{}
+    }else{
+      // Picked words: a changed copy takes their place. The usual look (left, not bold, standard font) is stored as nothing.
+      const {align:_a,bold:_b,font:_f,...rest}=now.item,align='align' in patch?patch.align:now.item.align||'left',bold='bold' in patch?patch.bold:now.item.bold===true,font='font' in patch?patch.font:now.item.font||'sans';
+      const made={...rest,...('size' in patch?{size:patch.size}:{}),...('color' in patch?{color:patch.color}:{}),
+        ...(align!=='left'?{align}:{}),...(bold?{bold:true}:{}),...(font!=='sans'?{font}:{}),id:newId(s.idPrefix)};
+      commit(s,itemsOf(s).map(i=>i.id===now.item.id?made:i));selected=made.id;scheduleRender();
+    }
+    // What was chosen is what the next words look like.
+    if('size' in patch)textFmt.size=patch.size;
+    if('bold' in patch)textFmt.bold=!!patch.bold;
+    if('font' in patch)textFmt.font=patch.font;
+    if('color' in patch)st.color=patch.color;
+    if('align' in patch)textAlign=patch.align;
+    sync();
+  }
+  function stepText(direction){
+    const now=textTarget();if(!now)return;
+    const px=Math.round(now.size*1000),next=direction>0?SIZE_STEPS.find(v=>v>px):[...SIZE_STEPS].reverse().find(v=>v<px);
+    if(next)formatText({size:next/1000});
+  }
+  // Shown only while words are typed or picked; sits right above them (under them when there is no room above).
+  function placeTextbar(){
+    const s=surface(),now=mode==='open'&&!root.hidden?textTarget():null;
+    if(!now){textbar.hidden=true;return}
+    let box=null;
+    if(now.kind==='typing')box=editor.ta.getBoundingClientRect();
+    else{const r=s.rect?.();if(r){const b=boxOf(now.item,r.width,r.height);box={left:r.left+b.x1,top:r.top+b.y1,right:r.left+b.x2,bottom:r.top+b.y2}}}
+    if(!box){textbar.hidden=true;return}
+    // Colors of this surface; the chosen one is marked.
+    const colors=colorsOf(s),key=colors.map(c=>c[0]).join();
+    if(tb.colors.dataset.key!==key){
+      tb.colors.dataset.key=key;
+      tb.colors.replaceChildren(...colors.filter(c=>c[0]).map(([c,name])=>{const b=document.createElement('button');b.type='button';b.className='fa-tb-swatch';b.style.background=c;b.dataset.color=c;b.title=name;b.setAttribute('aria-label',name+' words');b.addEventListener('click',()=>formatText({color:c}));return b}));
+    }
+    for(const b of tb.colors.children)b.setAttribute('aria-pressed',String(b.dataset.color===now.color));
+    tb.size.textContent=String(Math.round(now.size*1000));
+    tb.bold.setAttribute('aria-pressed',String(now.bold));tb.font.value=now.font;
+    tb.aligns.forEach((b,i)=>b.setAttribute('aria-pressed',String(ALIGNS[i]===now.align)));
+    textbar.hidden=false;
+    const w=textbar.offsetWidth||420,h=textbar.offsetHeight||44;
+    let top=box.top-h-8;if(top<4)top=box.bottom+8;
+    // Never over the Draw panel on the left.
+    const barBox=!bar.hidden?bar.getBoundingClientRect():null,minLeft=barBox&&barBox.width?barBox.right+8:4;
+    const left=Math.max(minLeft,Math.min(box.left+(box.right-box.left)/2-w/2,window.innerWidth-w-4));
+    textbar.style.left=Math.round(left)+'px';textbar.style.top=Math.round(Math.max(4,Math.min(top,window.innerHeight-h-4)))+'px';
+  }
+  // A click anywhere else (not on the strip, not in the words) finishes the words.
+  document.addEventListener('pointerdown',e=>{if(editor&&!textbar.contains(e.target)&&e.target!==editor.ta)finishEditor(true)},true);
+  root.append(textbar);
 
   // Pointer tool: a dot follows the mouse, without catching any clicks.
   document.addEventListener('pointermove',e=>{
@@ -1195,6 +1312,7 @@
   function scheduleRender(){if(!frame)frame=requestAnimationFrame(render)}
   function render(){
     frame=0;if(root.hidden)return;
+    placeTextbar();   // the text strip follows what is typed or picked
     const w=window.innerWidth,h=window.innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
     if(ink.width!==Math.round(w*dpr)||ink.height!==Math.round(h*dpr)){ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr)}
     const ctx=ink.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -1312,6 +1430,8 @@
     state:()=>({role,mode,tool:st.tool,reasons:[...reasons],surface:surface().id}),
     // Move / resize helpers for marks, shared with the teacher's lesson (pdf-mode.js).
     geometry,
+    // The CSS font of one text mark (bold and font included), for pages that draw the words themselves.
+    textFontCss,
     // True for the toolbar, the pencil and the drawing layer (pages with an activity lock let these through).
     owns(node){return !root.hidden&&!!node&&root.contains(node)}
   };

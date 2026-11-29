@@ -143,7 +143,7 @@ test('the teacher\'s send: "Mark as important" on boards and worksheets, subject
   assert.match(boards,/raw\.important===true\?\{important:true\}/);
   assert.match(boards,/keepTeacherCopy\?\.\(\{kind:'image',data:activity\.data,id:activity\.id,subject:activity\.subject,important:activity\.important\}\)/);
   assert.match(lib,/Mark as important/);assert.match(lib,/function askSend\(title\)/);
-  assert.match(saved,/\{subject:file\.subject\|\|''\}/,'a board sent from a subject folder carries the subject');
+  assert.match(saved,/\{subject:file\.subject\|\|''(,pieces)?\}/,'a board sent from a subject folder carries the subject');
   assert.match(saved,/subject:Core\.cleanName\(activity\.subject,Core\.LIMITS\.folderName\),fromTeacher:true,important:activity\.important===true/);
   assert.match(saved,/worksheetCall\(\{action:'send',pdfId,name,subject:options\.subject\|\|'',important:options\.important===true\}\)/);
 });

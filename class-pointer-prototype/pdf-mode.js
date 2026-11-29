@@ -2364,6 +2364,38 @@
     for(const p of list||[]){const data=savedPicture(p.image);if(data)out.push({data,x:p.x,y:p.y,w:p.w,h:p.h})}
     return out;
   }
+  // A saved whiteboard (a file from My files) as pieces for the students' boards, the same pieces a whiteboard on the
+  // screen gives (exportPieces) but read from the saved data, so sending a file never touches the board on the screen.
+  // only: one page (1 is the first); nothing or 0 = every page. Pictures saved before pictures became marks come as picture marks.
+  async function piecesFromSaved(saved,only){
+    const data=isTeacher?window.ClassPointerClipboard?.cleanLessonBoard?.(saved,C.cleanStroke):null;
+    if(!data)return null;
+    const size=saved&&saved.size&&saved.size.w>0&&saved.size.h>0?{w:saved.size.w,h:saved.size.h}:boardSize||{w:1600,h:900};
+    const out=[];
+    for(const [n,page] of data.pages.entries()){
+      if(only&&only-1!==n)continue;
+      const legacy=[];
+      for(const [i,p] of page.pictures.entries()){
+        let image=null;try{image=await loadPicture(p.data)}catch{}
+        const picture=image&&imageToData(image,C.PICTURE_MAX_CHARS-2000);
+        if(picture){const k=Math.min(1,1/p.w,1/p.h),w=p.w*k,h=p.h*k,x=P.clamp(p.x,0,1-w),y=P.clamp(p.y,0,1-h);legacy.push({owner:'teacher',tool:'picture',ref:'saved-'+n+'-'+i,color:'#1f2937',size:.016,points:[{x,y},{x:x+w,y:y+h}],image:picture})}
+      }
+      const marks=[...legacy,...page.strokes];
+      await whenPictures(marks);
+      out.push({strokes:marks,hasBackground:false,
+        async render(left,maxChars){
+          await whenPictures(left);
+          for(const width of [Math.min(size.w,1000),720,520])for(const quality of [.85,.7,.55]){
+            const c=document.createElement('canvas');c.width=width;c.height=Math.max(1,Math.round(width*size.h/size.w));
+            paintPage(c,[],left||[]);
+            const url=c.toDataURL('image/jpeg',quality);c.width=0;
+            if(url.length<=maxChars)return url;
+          }
+          return '';
+        }});
+    }
+    return out;
+  }
   async function exportWhiteboard(){
     if(!isBoardOpen())return null;
     const size={w:boardSize.w,h:boardSize.h};
@@ -2500,7 +2532,7 @@
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
     close:closePdf,openSnapshot,reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
-    pagesInfo,exportPagePngs,exportPieces,showPage,addPage,newSlides,
+    pagesInfo,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,

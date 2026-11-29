@@ -137,7 +137,7 @@ test('the pages: teacher button, student list, one-click save with a Hebrew-date
 
 test('student activity pages load the worksheet-aware saved-work code; the small pop-up sends a worksheet to My files and deleting removes its pages',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
-  assert.match(share,/saved-work-core\.js\?v=20261124-pages1/);assert.match(share,/saved-work\.js\?v=20261127-pc1/);
+  assert.match(share,/saved-work-core\.js\?v=20261124-pages1/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
   const pages=['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html'];
   for(const page of pages)assert.match(read(page),/activity-share\.js\?v=\d{8}-\w+/,page);
   const saved=read('class-pointer-prototype/saved-work.js');

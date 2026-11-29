@@ -2,7 +2,8 @@
  "maseches": "kesubos",
  "english": "Kesubos",
  "source": {
-  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)"
+  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)",
+  "englishKulp": "Dr. Joshua Kulp, \"Mishnah Yomit\" (Sefaria, CC-BY)"
  },
  "perakim": [
   {
@@ -284,12 +285,13 @@
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "The daughter of a convert who converted together with her mother and then committed an act of fornication is subject to the penalty of strangulation. She is not [stoned] at the door of her father’s house nor [does her husband pay the] hundred sela’. If she was conceived in unholiness but her birth was in holiness she is subject to the penalty of stoning. She is not [stoned] at the door of her father’s house nor [does her husband pay the] hundred sela’. If she was both conceived and born in holiness she is regarded as a daughter of Israel in all respects. A girl who has a father but no door of her father’s house; or a door of her father’s house but no father, is subject to the penalty of stoning [the verse did not state] “the opening of her father’s house” (Deut. 22:21) except as a precept.",
      "withBartenura": "",
      "sections": [
       "הַגִּיּוֹרֶת שֶׁנִּתְגַּיְּרָה בִתָּהּ עִמָּהּ, וְזִנְּתָה, הֲרֵי זוֹ בְּחֶנֶק. אֵין לָהּ לֹא פֶתַח בֵּית הָאָב, וְלֹא מֵאָה סָלַע. הָיְתָה הוֹרָתָהּ שֶׁלֹּא בִקְדֻשָּׁה וְלֵדָתָהּ בִּקְדֻשָּׁה, הֲרֵי זוֹ בִסְקִילָה. אֵין לָהּ לֹא פֶתַח בֵּית הָאָב וְלֹא מֵאָה סָלַע.",
       "הָיְתָה הוֹרָתָהּ וְלֵדָתָהּ בִּקְדֻשָּׁה, הֲרֵי הִיא כְבַת יִשְׂרָאֵל לְכָל דָּבָר. יֶשׁ לָהּ אָב וְאֵין לָהּ פֶּתַח בֵּית הָאָב, יֶשׁ לָהּ פֶּתַח בֵּית הָאָב וְאֵין לָהּ אָב, הֲרֵי זוֹ בִסְקִילָה. לֹא נֶאֱמַר פֶּתַח בֵּית אָבִיהָ, אֶלָּא לְמִצְוָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
@@ -349,11 +351,12 @@
     },
     {
      "mishnah": 11,
-     "translation": "",
+     "translation": "If he did not write for her, “the female children that I will have from you will dwell in my house and be maintained out of my estate until they are taken in marriage”, he is nevertheless liable, because [this clause] is a condition laid down by the court.",
      "withBartenura": "",
      "sections": [
       "בְּנָן נֻקְבִין דְּיֶהֶוְיָן לִיכִי מִנַּאי, יֶהֶוְיָן יָתְבָן בְּבֵיתִי וּמִתְּזָנָן מִנִּכְסַי עַד דְּתִנַּסְּבָן לְגֻבְרִין, חַיָּב, שֶׁהוּא תְנַאי בֵּית דִּין:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 12,

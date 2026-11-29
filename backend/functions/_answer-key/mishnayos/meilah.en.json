@@ -2,7 +2,8 @@
  "maseches": "meilah",
  "english": "Meilah",
  "source": {
-  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)"
+  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)",
+  "englishKulp": "Dr. Joshua Kulp, \"Mishnah Yomit\" (Sefaria, CC-BY)"
  },
  "perakim": [
   {
@@ -10,40 +11,44 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "Most holy sacrifices which were slaughtered on the south side [of the altar], the law of sacrilege [still] applies to them. If they were slaughtered on the south side and their blood received on the north or [slaughtered] on the north side and their blood received on the south, or if they were slaughtered by day and [their blood] sprinkled during the night or [slaughtered] during the night and [their blood] sprinkled by day, or if they were slaughtered [with the intention of eating the flesh] beyond its proper time or outside its proper place, the law of sacrilege still applies to them. Rabbi Joshua stated a general rule: whatever has at some time been permitted to the priests is not subject to the law of sacrilege, and whatever has at no time been permitted to the priests is subject to the law of sacrilege. Which is that which has at some time been permitted to the priests? [Sacrifices] which remained overnight or became defiled or were taken out [of the Temple Court]. Which is that which has at no time been permitted to the priests? [Sacrifices] that were slaughtered [with the intention of eating its flesh] beyond its proper time or outside its proper place, or [the blood of which] was received by the unfit and they sprinkled it.",
      "withBartenura": "",
      "sections": [
       "קָדְשֵׁי קָדָשִׁים שֶׁשְּׁחָטָן בַּדָּרוֹם, מוֹעֲלִים בָּהֶן. שְׁחָטָן בַּדָּרוֹם וְקִבֵּל דָּמָן בַּצָּפוֹן, בַּצָּפוֹן וְקִבֵּל דָּמָן בַּדָּרוֹם, שְׁחָטָן בַּיּוֹם וְזָרַק בַּלַּיְלָה, בַּלַּיְלָה וְזָרַק בַּיּוֹם, אוֹ שֶׁשְּׁחָטָן חוּץ לִזְמַנָּן וְחוּץ לִמְקוֹמָן, מוֹעֲלִין בָּהֶן.",
       "כְּלָל אָמַר רַבִּי יְהוֹשֻׁעַ, כֹּל שֶׁהָיָה לָהּ שְׁעַת הֶתֵּר לַכֹּהֲנִים, אֵין מוֹעֲלִין בָּהּ. וְשֶׁלֹּא הָיָה לָהּ שְׁעַת הֶתֵּר לַכֹּהֲנִים, מוֹעֲלִין בָּהּ. אֵיזוֹ הִיא שֶׁהָיָה לָהּ שְׁעַת הֶתֵּר לַכֹּהֲנִים. שֶׁלָּנָה, וְשֶׁנִּטְמְאָה, וְשֶׁיָּצְאָה.",
       "אֵיזוֹ הִיא שֶׁלֹּא הָיָה לָהּ שְׁעַת הֶתֵּר לַכֹּהֲנִים. שֶׁנִּשְׁחֲטָה חוּץ לִזְמַנָּהּ, חוּץ לִמְקוֹמָהּ, וְשֶׁקִּבְּלוּ פְסוּלִין וְזָרְקוּ אֶת דָּמָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "If the flesh of most holy sacrifices was taken out [of the Temple court] before the blood was sprinkled: Rabbi Eliezer says: it is still subject to the laws of sacrilege and one does not become guilty of [transgressing with it the laws of] notar, piggul and defilement. Rabbi Akiba says: it is not subject to the laws of sacrilege and one can become guilty of [transgressing with it the laws of] notar, piggul and defilement. Rabbi Akiba said: if one set aside his hatat and it was lost and he set aside another in its place and afterwards the first was found, and both of them are in front of us, [do you not agree] that just as [the sprinkling of] the blood [of the one] exempts its own flesh [from the laws of sacrilege] so it exempts the flesh of the other one? Now, if the sprinkling of its blood can exempt the flesh of the other from the laws of sacrilege, how much more must it exempt its own flesh.",
      "withBartenura": "",
      "sections": [
       "בְּשַׂר קָדְשֵׁי קָדָשִׁים שֶׁיָּצָא לִפְנֵי זְרִיקַת דָּמִים, רַבִּי אֱלִיעֶזֶר אוֹמֵר, מוֹעֲלִין בּוֹ, וְאֵין חַיָּבִין עָלָיו מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. רַבִּי עֲקִיבָא אוֹמֵר, אֵין מוֹעֲלִין בּוֹ, אֲבָל חַיָּבִין עָלָיו מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא.",
       "אָמַר רַבִּי עֲקִיבָא, וַהֲרֵי הַמַּפְרִישׁ חַטָּאת וְאָבְדָה, וְהִפְרִישׁ אַחֶרֶת תַּחְתֶּיהָ, וְאַחַר כָּךְ נִמְצֵאת הָרִאשׁוֹנָה וַהֲרֵי שְׁתֵּיהֶן עוֹמְדוֹת, לֹא כְשֵׁם שֶׁדָּמָהּ פּוֹטֵר אֶת בְּשָׂרָהּ, כָּךְ הוּא פוֹטֵר אֶת בְּשַׂר חֲבֶרְתָּהּ. וְאִם פָּטַר דָּמָהּ אֶת בְּשַׂר חֲבֶרְתָּהּ מִן הַמְּעִילָה, דִּין הוּא שֶׁיִּפְטֹר אֶת בְּשָׂרָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "If the innards of sacrifices of that have a lower degree of holiness were taken out [of the Temple court] before the blood was sprinkled:Rabbi Eliezer says: they are not subject to the laws of sacrilege and one cannot become guilty of [transgressing with them the laws of] notar, piggul and defilement. Rabbi Akiva says: they are subject to the laws of sacrilege and one can become guilty of [transgressing with them the laws of] notar, piggul and defilement.",
      "withBartenura": "",
      "sections": [
       "אֵמוּרֵי קָדָשִׁים קַלִּים שֶׁיָּצְאוּ לִפְנֵי זְרִיקַת דָּמִים, רַבִּי אֱלִיעֶזֶר אוֹמֵר, אֵין מוֹעֲלִין בָּהֶן, וְאֵין חַיָּבִין עֲלֵיהֶן מִשּׁוּם פִּגּוּל נוֹתָר וְטָמֵא. רַבִּי עֲקִיבָא אוֹמֵר, מוֹעֲלִין בָּהֶן, וְחַיָּבִין עֲלֵיהֶן מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "The act of [sprinkling the] blood of most holy sacrifices may have either a lenient or a stringent effect, but with sacrifices of a lesser degree of holiness it has only a stringent effect. How so? With most holy sacrifices, before the sprinkling, the law of sacrilege applies both to the innards and to the flesh; after the sprinkling it applies to the innards but not to the flesh; In respect of both one is guilty of [transgressing the laws of] notar, iggul and defilement. It is thus found that with most holy sacrifices the act of sprinkling has a lenient as well as a stringent effect. With sacrifices of a lesser degree of holiness it has only a stringent effect. How so? With sacrifices of a lesser degree of holiness, before the sprinkling the law of sacrilege does not apply to the innards or to the flesh; after the sprinkling it applies to the innards but not to the flesh; In respect of both one is guilty of transgressing the laws of notar, piggul and defilement. It is thus found that with sacrifices of a lesser degree of holiness it has only a stringent effect.",
      "withBartenura": "",
      "sections": [
       "מַעֲשֵׂה דָמִים בְּקָדְשֵׁי קָדָשִׁים, לְהָקֵל וּלְהַחֲמִיר. וּבְקָדָשִׁים קַלִּים, כֻּלָּן לְהַחֲמִיר. כֵּיצַד. קָדְשֵׁי קָדָשִׁים לִפְנֵי זְרִיקַת דָּמִים, מוֹעֲלִין בָּאֵמוּרִין וּבַבָּשָׂר. לְאַחַר זְרִיקַת דָּמִים, מוֹעֲלִים בָּאֵמוּרִים וְאֵין מוֹעֲלִין בַּבָּשָׂר. עַל זֶה וְעַל זֶה, חַיָּבִין מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא.",
       "וּבְקָדָשִׁים קַלִּים כֻּלָּן לְהַחֲמִיר. כֵּיצַד. קָדָשִׁים קַלִּים לִפְנֵי זְרִיקַת דָּמִים, אֵין מוֹעֲלִין לֹא בָאֵמוּרִין וְלֹא בַבָּשָׂר. לְאַחַר זְרִיקַת דָּמִים, מוֹעֲלִין בָּאֵמוּרִין וְאֵין מוֹעֲלִין בַּבָּשָׂר. עַל זֶה וְעַל זֶה, חַיָּבִין מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא.",
       "נִמְצָא מַעֲשֵׂה דָמִים בְּקָדְשֵׁי קָדָשִׁים, לְהָקֵל וּלְהַחֲמִיר. וּבְקָדָשִׁים קַלִּים, כֻּלּוֹ לְהַחֲמִיר:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -52,76 +57,85 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the hatat of a bird from the moment of its dedication. With the pinching of its neck it becomes susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once its blood has been sprinkled it is subject to [the laws of] piggul, notar and defilement, but the law of sacrilege no longer applies to it.",
      "withBartenura": "",
      "sections": [
       "חַטַּאת הָעוֹף, מוֹעֲלִין בָּהּ מִשֶּׁהֻקְדְּשָׁה. נִמְלְקָה, הֻכְשְׁרָה לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. הֻזָּה דָמָהּ, חַיָּבִין עָלֶיהָ מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא, וְאֵין בָּהּ מְעִילָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the olah of a bird from the moment of its dedication. With the pinching of its neck it becomes susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once its blood has been squeezed out [onto the walls of the altar] it is subject to [the laws of] piggul, notar and defilement; And the law of sacrilege applies to it until [the ashes have been] removed [from the altar] to the place of the ashes.",
      "withBartenura": "",
      "sections": [
       "עוֹלַת הָעוֹף, מוֹעֲלִין בָּהּ מִשֶּׁהֻקְדְּשָׁה. נִמְלְקָה, הֻכְשְׁרָה לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. מִצָּה דָמָהּ, חַיָּבִין עָלֶיהָ מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. וּמוֹעֲלִין בָּהּ עַד שֶׁתֵּצֵא לְבֵית הַדָּשֶׁן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the bullocks which are to be burned and the goats which are to be burned from the moment of their dedication. Once slaughtered they become susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once their blood has been sprinkled they are subject to [the laws of] piggul, notar and defilement. And the law of sacrilege applies to them even while they are at the place of the ashes so long as the flesh has not been charred.",
      "withBartenura": "",
      "sections": [
       "פָּרִים הַנִּשְׂרָפִין וּשְׂעִירִים הַנִּשְׂרָפִין, מוֹעֲלִין בָּהֶן מִשֶּׁהֻקְדְּשׁוּ. נִשְׁחֲטוּ, הֻכְשְׁרוּ לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. הֻזָּה דָמָן, חַיָּבִין עֲלֵיהֶן מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. וּמוֹעֲלִין בָּהֶן בְּבֵית הַדֶּשֶׁן עַד שֶׁיֻּתַּךְ הַבָּשָׂר:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "The law of sacrilege applies to an olah from the moment of its dedication. When it is slaughtered it becomes susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once its blood has been sprinkled it is subject to [the laws of] piggul, notar and defilement; And the law of sacrilege does not apply to its hide, but it does apply to it flesh until [the ashes have been] removed [from the altar] to the place of the ashes.",
      "withBartenura": "",
      "sections": [
       "הָעוֹלָה, מוֹעֲלִין בָּהּ מִשֶּׁהֻקְדְּשָׁה. נִשְׁחֲטָה, הֻכְשְׁרָה לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. נִזְרַק דָּמָהּ, חַיָּבִין עָלֶיהָ מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. וְאֵין מוֹעֲלִין בְּעוֹרָהּ, אֲבָל מוֹעֲלִין בַּבָּשָׂר עַד שֶׁיֵּצֵא לְבֵית הַדָּשֶׁן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the hatat, and asham and to shelamim sacrifices of the congregation from the moment of their dedication. Once slaughtered they become susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once their blood has been sprinkled they are subject to [the laws of] piggul, notar and defilement. The law of sacrilege then no longer applies to the flesh, but applies to the innards until the ashes are removed to the place of the ashes.",
      "withBartenura": "",
      "sections": [
       "חַטָּאת וְאָשָׁם וְזִבְחֵי שַׁלְמֵי צִבּוּר, מוֹעֲלִין בָּהֶן מִשֶּׁהֻקְדְּשׁוּ. נִשְׁחֲטוּ, הֻכְשְׁרוּ לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. נִזְרַק דָּמָן, חַיָּבִין עֲלֵיהֶם מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. אֵין מוֹעֲלִין בַּבָּשָׂר, אֲבָל מוֹעֲלִין בָּאֵמוּרִים עַד שֶׁיֵּצְאוּ לְבֵית הַדָּשֶׁן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the two loaves of bread from the moment of their dedication. Once they have formed a crust in the oven they become susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, and the [festival] offerings can then be slaughtered. Once the blood of the lambs has been sprinkled they [the loaves] are subject to [the laws of] piggul, notar and defilement, and the law of sacrilege no longer applies to them.",
      "withBartenura": "",
      "sections": [
       "שְׁתֵּי הַלֶּחֶם, מוֹעֲלִין בָּהֶן מִשֶּׁהֻקְדְּשׁוּ. קָרְמוּ בַתַּנּוּר, הֻכְשְׁרוּ לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וְלִשְׁחֹט עֲלֵיהֶם אֶת הַזָּבַח. נִזְרַק דָּמָן שֶׁל כְּבָשִׂים, חַיָּבִין עֲלֵיהֶן מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא, וְאֵין בָּהֶן מְעִילָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the showbread from the moment of its dedication. Once it has formed a crust in the oven it becomes susceptible to be disqualified through contact with a tevul yom or one who still requires atonement, and it may be arranged upon the table [of the Sanctuary]. Once the dishes of incense have been offered it is subject to [the laws of] piggul, notar and defilement, and the law of sacrilege no longer applies to it.",
      "withBartenura": "",
      "sections": [
       "לֶחֶם הַפָּנִים, מוֹעֲלִין בּוֹ מִשֶּׁהֻקְדַּשׁ. קָרַם בַּתַּנּוּר, הֻכְשַׁר לְהִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים, וּלְהִסָּדֵר עַל גַּבֵּי הַשֻּׁלְחָן. קָרְבוּ הַבְּזִיכִין, חַיָּבִין עָלָיו מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא, וְאֵין בָּהֶן מְעִילָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "Our mishnah discusses how the law of sacrilege relates to menahot.The law of sacrilege applies to menahot (grain offerings) from the moment of their dedication. Once they have become sacred by being put in the vessel [of service] they become susceptible for unfitness through contact with a tevul yom or one who still requires atonement, or by remaining overnight. Once the handful has been offered they are subject to [the law of] piggul, notar and defilement, and the law of sacrilege no longer applies to the remnants, but it applies to the handful until its ashes have been removed to the place of the ashes.",
      "withBartenura": "",
      "sections": [
       "הַמְּנָחוֹת, מוֹעֲלִין בָּהֶן מִשֶּׁהֻקְדְּשׁוּ. קָדְשׁוּ בַכְּלִי, הֻכְשְׁרוּ לִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה. קָרַב הַקֹּמֶץ, חַיָּבִין עָלָיו מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. וְאֵין מוֹעֲלִין בַּשְּׁיָרִים, אֲבָל מוֹעֲלִים בַּקֹּמֶץ עַד שֶׁיֵּצֵא לְבֵית הַדָּשֶׁן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 9,
-     "translation": "",
+     "translation": "The law of sacrilege applies to the handful [of a minhah], the frankincense, the incense, the minhah of a priest, the minhah of the anointed high priest and the minhah that is accompanied by a libation, from the moment of their dedication. Once they have become sacred by being put in the vessel, they become susceptible for unfitness through contact with a tevul yom or one who still requires atonement, or by remaining overnight, and they are subject to [the laws of] notar and defilement, but [the law of] piggul does not apply to them. This is the general rule: whatever has something else which renders it permissible [for the altar or for the use of the priests] is not subject to [the laws of] piggul, nothar and defilement until that act has been performed. And whatever does not have something else which renders it permissible becomes subject [to the laws of] notar and defilement as soon as it has become sacred by being put in the vessel, but piggul does not apply to it.",
      "withBartenura": "",
      "sections": [
       "הַקֹּמֶץ, וְהַלְּבוֹנָה, וְהַקְּטֹרֶת, וּמְנָחוֹת כֹּהֲנִים, וּמִנְחַת כֹּהֵן מָשִׁיחַ, וּמִנְחַת נְסָכִין, מוֹעֲלִין בָּהֶן מִשֶּׁהֻקְדְּשׁוּ. קָדְשׁוּ בַכְּלִי, הֻכְשְׁרוּ לִפָּסֵל בִּטְבוּל יוֹם וּבִמְחֻסַּר כִּפּוּרִים וּבְלִינָה, וְחַיָּבִין עֲלֵיהֶן מִשּׁוּם נוֹתָר וּמִשּׁוּם טָמֵא, וּפִגּוּל אֵין בָּהֶן.",
       "זֶה הַכְּלָל, כֹּל שֶׁיֶּשׁ לוֹ מַתִּירִין, אֵין חַיָּבִין עָלָיו מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא, עַד שֶׁיִּקְרְבוּ מַתִּירָיו. וְכֹל שֶׁאֵין לוֹ מַתִּירִין, כֵּיוָן שֶׁקָּדַשׁ בַּכְּלִי, חַיָּבִין עָלָיו מִשּׁוּם נוֹתָר וּמִשּׁוּם טָמֵא, וּפִגּוּל אֵין בּוֹ:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -130,72 +144,80 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "The offspring of a hatat, the substitute of a hatat, and a hatat whose owner has died, are left to die. A hatat whose year has passed or which was lost and found blemished: If the owners obtained atonement [afterwards, through another animal], is left to die, and it does not make a substitute; it is forbidden to derive benefit from it, but the law of sacrilege does not apply. If the owners have not yet obtained atonement, it must go to pasture until it becomes unfit for sacrifice. It is then sold and another is bought with the money. It makes a substitute, and the law of sacrilege does apply.",
      "withBartenura": "",
      "sections": [
       "וְלַד חַטָּאת וּתְמוּרַת חַטָּאת וְחַטָּאת שֶׁמֵּתוּ בְעָלֶיהָ, יָמוּתוּ. שֶׁעָבְרָה שְׁנָתָהּ, וְשֶׁאָבְדָה וְשֶׁנִּמְצֵאת בַּעֲלַת מוּם, אִם מִשֶּׁכִּפְּרוּ הַבְּעָלִים, תָּמוּת, וְאֵינָהּ עוֹשָׂה תְמוּרָה, וְלֹא נֶהֱנִים, וְלֹא מוֹעֲלִין. וְאִם עַד שֶׁלֹּא כִפְּרוּ הַבְּעָלִים, תִּרְעֶה עַד שֶׁתִּסְתָּאֵב, וְתִמָּכֵר, וְיָבִיא בְדָמֶיהָ אַחֶרֶת, וְעוֹשָׂה תְמוּרָה, וּמוֹעֲלִים בָּהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "If one has set aside money for his nazirite offerings, it may not be used, but the law of sacrilege does not apply to it, as it may all be used for the shelamim. If he died and left money [for his nazirite offerings] If unspecified it shall go to the fund for voluntary offerings; If specified: The money designated for the hatats shall be taken to the Dead Sea; it may not be used, though the law of sacrilege does not apply to it. With the money designated for an olah they shall bring a olah; the law of sacrilege applies to it. With the money designated for the shelamim they shall bring a shelamim, and it has to be consumed within a day, but requires no bread offering.",
      "withBartenura": "",
      "sections": [
       "הַמַּפְרִישׁ מָעוֹת לִנְזִירוּתוֹ, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין, מִפְּנֵי שֶׁהֵן רְאוּיִין לָבֹא כֻלָּן שְׁלָמִים. מֵת, הָיוּ סְתוּמִים, יִפְּלוּ לִנְדָבָה. הָיוּ מְפֹרָשִׁים, דְּמֵי חַטָּאת יֵלְכוּ לְיָם הַמֶּלַח, לֹא נֶהֱנִים וְלֹא מוֹעֲלִין בָּהֶן.",
       "דְּמֵי עוֹלָה, יָבִיאוּ עוֹלָה וּמוֹעֲלִין בָּהֶן. וּדְמֵי שְׁלָמִים, יָבִיאוּ שְׁלָמִים, וְנֶאֱכָלִים לְיוֹם אֶחָד, וְאֵינָן טְעוּנִין לָחֶם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "Rabbi Ishmael says: [the law relating to] blood is lenient at the beginning [before it is offered] and stringent at the end; [the law relating to] libations is stringent at the beginning and lenient at the end. Blood at the beginning is not subject to the law of sacrilege, but is subject to it after it has flowed away to the Wadi Kidron. Libations at the beginning are subject to the law of sacrilege, but are exempted from it after they flowed down into the shitin.",
      "withBartenura": "",
      "sections": [
       "רַבִּי יִשְׁמָעֵאל אוֹמֵר, הַדָּם, קַל בִּתְחִלָּתוֹ וְחָמוּר בְּסוֹפוֹ, וְהַנְּסָכִים, חֹמֶר בִּתְחִלָּתָן וְקַל בְּסוֹפָן. הַדָּם, בַּתְּחִלָּה אֵין מוֹעֲלִים בּוֹ. יָצָא לְנַחַל קִדְרוֹן, מוֹעֲלִים בּוֹ. הַנְּסָכִים, בַּתְּחִלָּה מוֹעֲלִים בָּהֶן. יָצְאוּ לַשִּׁיתִין, אֵין מוֹעֲלִים בָּהֶם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "The ashes of the inner altar and [of the wicks of] the menorah may not be used but they are not subject to the law of sacrilege. If one dedicates ashes they are subject to the law of sacrilege. Turtle-doves which have not reached the right age and pigeons which have exceeded the right age may not be used but they are not subject to the law of sacrilege. Rabbi Shimon said: turtle-doves which have not yet reached the right age are subject to the law of sacrilege, while pigeons which have exceeded the right age are not allowed for use, but are exempt from the law of sacrilege.",
      "withBartenura": "",
      "sections": [
       "דִּשּׁוּן מִזְבֵּחַ הַפְּנִימִי וְהַמְּנוֹרָה, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. הַמַּקְדִּישׁ דִּשּׁוּן בַּתְּחִלָּה, מוֹעֲלִים בּוֹ. תּוֹרִים שֶׁלֹּא הִגִּיעַ זְמַנָּן, וּבְנֵי יוֹנָה שֶׁעָבַר זְמַנָּן, לֹא נֶהֱנִים וְלֹא מוֹעֲלִים. רַבִּי שִׁמְעוֹן אוֹמֵר, תּוֹרִין שֶׁלֹּא הִגִּיעַ זְמַנָּן, מוֹעֲלִין בָּהֶן. וּבְנֵי יוֹנָה שֶׁעָבַר זְמַנָּן, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "The milk of consecrated animals and the eggs of [consecrated] turtle-doves may not be used, but are not subject to the law of sacrilege. When is this so? For things dedicated for the altar, but as for things dedicated for Temple upkeep, if one consecrated a chicken both it and its eggs are subject to the law of sacrilege, or [if one dedicated] a she-donkey, both it and its milk are subject to the law of sacrilege.",
      "withBartenura": "",
      "sections": [
       "חֲלֵב הַמֻּקְדָּשִׁין וּבֵיצֵי תוֹרִין, לֹא נֶהֱנִין וְלֹא מוֹעֲלִים. בַּמֶּה דְבָרִים אֲמוּרִים, בְּקָדְשֵׁי מִזְבֵּחַ. אֲבָל בְּקָדְשֵׁי בֶדֶק הַבַּיִת, הִקְדִּישׁ תַּרְנְגֹלֶת, מוֹעֲלִין בָּהּ וּבְבֵיצָתָהּ. חֲמוֹר, מוֹעֲלִין בָּהּ וּבַחֲלָבָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "Whatever is fit for the altar and not for Temple repair, for Temple repair and not for the altar, neither for the altar nor for Temple repair is subject to the law of sacrilege. How so? If one consecrated a cistern full of water, a dump full of manure, a dove-cote full of pigeons, a tree laden with fruit, a field covered with herbs, the law of sacrilege applies to them and to their contents. But if one consecrated a cistern and it was later filled with water, a dump and it was later filled with manure, a dove-cote and it was later filled with pigeons, a tree and it afterwards bore fruit or a field and it afterwards produced herbs, the law of sacrilege applies to the consecrated objects themselves but not to their contents, the words of Rabbi Judah. Rabbi Shimon says: if one consecrated a field or a tree, the law of sacrilege applies to it and to its produce for it is the growth of consecrated property. The young of [cattle set aside as] tithe may not nurse from cattle set aside for tithe, but others consecrate for such use. The young of consecrated cattle may not nurse from consecrated cattle, but others consecrate for such use. Workers may not eat dry figs dedicated to the Temple, nor may a cow eat of the vetch belonging to the Temple.",
      "withBartenura": "",
      "sections": [
       "כָּל הָרָאוּי לַמִּזְבֵּחַ וְלֹא לְבֶדֶק הַבַּיִת, לְבֶדֶק הַבַּיִת וְלֹא לַמִּזְבֵּחַ, לֹא לַמִּזְבֵּחַ וְלֹא לְבֶדֶק הַבַּיִת, מוֹעֲלִין בּוֹ. כֵּיצַד, הִקְדִּישׁ בּוֹר מָלֵא מַיִם, אַשְׁפָּה מְלֵאָה זֶבֶל, שׁוֹבָךְ מָלֵא יוֹנִים, אִילָן מָלֵא פֵרוֹת, שָׂדֶה מְלֵאָה עֲשָׂבִים, מוֹעֲלִין בָּהֶם וּבְמַה שֶּׁבְּתוֹכָן.",
       "אֲבָל אִם הִקְדִּישׁ בּוֹר וְאַחַר כָּךְ נִתְמַלֵּא מַיִם, אַשְׁפָּה וְאַחַר כָּךְ נִתְמַלְאָה זֶבֶל, שׁוֹבָךְ וְאַחַר כָּךְ נִתְמַלֵּא יוֹנִים, אִילָן וְאַחַר כָּךְ נִתְמַלֵּא פֵרוֹת, שָׂדֶה וְאַחַר כָּךְ נִתְמַלְאָה עֲשָׂבִים, מוֹעֲלִין בָּהֶן, וְאֵין מוֹעֲלִין בְּמַה שֶּׁבְּתוֹכָן, דִּבְרֵי רַבִּי יְהוּדָה.",
       "וְרַבִּי שִׁמְעוֹן אוֹמֵר, הַמַּקְדִּישׁ שָׂדֶה וְאִילָן, מוֹעֲלִין בָּהֶם וּבְגִדּוּלֵיהֶם, מִפְּנֵי שֶׁהֵן גִּדּוּלֵי הֶקְדֵּשׁ. וְלַד מְעֻשֶּׂרֶת לֹא יִינַק מִן הַמְעֻשֶּׂרֶת. וַאֲחֵרִים מִתְנַדְּבִים כֵּן. וְלַד מֻקְדָּשִׁין לֹא יִינַק מִן הַמֻּקְדָּשִׁין. וַאֲחֵרִים מִתְנַדְּבִים כֵּן.",
       "הַפּוֹעֲלִים לֹא יֹאכְלוּ מִגְּרוֹגָרוֹת שֶׁל הֶקְדֵּשׁ. וְכֵן פָּרָה לֹא תֹאכַל מִכַּרְשִׁינֵי הֶקְדֵּשׁ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "If the roots of a privately owned tree spread onto dedicated ground, or those of a tree in dedicated ground spread onto private ground, they may not be used, but the law of sacrilege does not apply to them. The water of a spring which comes out of a dedicated field may not be used, but the law of sacrilege does not apply to it When it has left the field it may be used. The water in the golden jar may not be used, but the law of sacrilege does not apply to it. When it has been poured into the flask, it is subject to the law of sacrilege. The willow branch may not be used, but is not subject to the law of sacrilege. Rabbi Elazar son of Rabbi Zadok says: the elders used to put it with their palm tree branches.",
      "withBartenura": "",
      "sections": [
       "שָׁרְשֵׁי אִילָן שֶׁל הֶדְיוֹט בָּאִין בְּשֶׁל הֶקְדֵּשׁ וְשֶׁל הֶקְדֵּשׁ בָּאִין בְּשֶׁל הֶדְיוֹט, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. הַמַּעְיָן שֶׁהוּא יוֹצֵא מִתּוֹךְ שְׂדֵה הֶקְדֵּשׁ, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. יָצָא חוּץ לַשָּׂדֶה, נֶהֱנִין מִמֶּנּוּ.",
       "הַמַּיִם שֶׁבְּכַד שֶׁל זָהָב, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. נִתְּנוּ בִצְלוֹחִית, מוֹעֲלִין בָּהֶם. עֲרָבָה, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. רַבִּי אֶלְעָזָר בְּרַבִּי צָדוֹק אוֹמֵר, נוֹתְנִין הָיוּ מִמֶּנָּה זְקֵנִים בְּלוּלְבֵיהֶם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "A nest which is built on the top of a dedicated tree, one may not derive benefit from it, but the law of sacrilege does not apply to it. That which is on the top of an asherah, one flicks [it] off with a reed. If one dedicated a forest to the temple, the law of sacrilege applies to the whole of it. If the treasurers [of the Temple] bought trees, the lumber is subject to the law of sacrilege but not the chips and not the fallen leaves.",
      "withBartenura": "",
      "sections": [
       "קֵן שֶׁבְּרֹאשׁ הָאִילָן שֶׁל הֶקְדֵּשׁ, לֹא נֶהֱנִין וְלֹא מוֹעֲלִין. שֶׁבַּאֲשֵׁרָה, יַתִּיז בְּקָנֶה. הַמַּקְדִּישׁ אֶת הַחֹרֶשׁ, מוֹעֲלִין בְּכֻלּוֹ. הַגִּזְבָּרִים שֶׁלָּקְחוּ אֶת הָעֵצִים, מוֹעֲלִין בָּעֵצִים, וְאֵין מוֹעֲלִין לֹא בַשִּׁפּוּי וְלֹא בַנְּוִיָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -204,52 +226,58 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "Things dedicated for the altar combine with one another with regard to the law of sacrilege, and to render one liable over them [for the laws of] piggul, notar and defilement. Things dedicated for Temple repair combine with one another. Things dedicated for the altar combine with things dedicated for Temple repair with regard to the law of sacrilege.",
      "withBartenura": "",
      "sections": [
       "קָדְשֵׁי הַמִּזְבֵּחַ מִצְטָרְפִין זֶה עִם זֶה לִמְעִילָה, וּלְחַיֵּב עֲלֵיהֶן מִשּׁוּם פִּגּוּל, נוֹתָר וְטָמֵא. קָדְשֵׁי בֶדֶק הַבַּיִת מִצְטָרְפִין זֶה עִם זֶה. קָדְשֵׁי הַמִּזְבֵּחַ וְקָדְשֵׁי בֶדֶק הַבַּיִת מִצְטָרְפִין זֶה עִם זֶה לִמְעִילָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "Five things in an olah combine with one another: the flesh, the fat, the fine flour, the wine and the oil. And six in a todah: the flesh, the fat, the fine flour, the wine, the oil and the bread. Terumah, terumah of the tithe, terumah of the tithe separated from demai, hallah and first-fruits combine with one another to make up the size required to render other things forbidden and to be liable for the payment of a fifth.",
      "withBartenura": "",
      "sections": [
       "חֲמִשָּׁה דְבָרִים בָּעוֹלָה מִצְטָרְפִין זֶה עִם זֶה. הַבָּשָׂר, וְהַחֵלֶב, וְהַסֹּלֶת, וְהַיַּיִן, וְהַשָּׁמֶן. וְשִׁשָּׁה בַּתּוֹדָה. הַבָּשָׂר, וְהַחֵלֶב, וְהַסֹּלֶת, וְהַיַּיִן, וְהַשֶּׁמֶן, וְהַלָּחֶם. הַתְּרוּמָה, וּתְרוּמַת מַעֲשֵׂר, וּתְרוּמַת מַעֲשֵׂר שֶׁל דְּמַאי, הַחַלָּה, וְהַבִּכּוּרִים, מִצְטָרְפִין זֶה עִם זֶה לֶאֱסֹר וּלְחַיֵּב עֲלֵיהֶן אֶת הַחֹמֶשׁ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "All kinds of piggul can combine with one another and all kinds of notar can combine with one another. All kinds of carrion can combine with one another. All kinds of sheratzim can combine with one another. The blood of a sheretz and its flesh can combine with one another. A general rule was stated by Rabbi Joshua: all things that are alike both in respect of [duration of] uncleanness and in respect of their minimum measure can combine with one another. Things that are alike in respect [of duration] of uncleanness but not in respect of minimum measure, in respect of minimum measure but not in respect [of duration] of uncleanness, or [if they are alike] neither in respect [of duration] of uncleanness nor in respect of measure, cannot combine with one another.",
      "withBartenura": "",
      "sections": [
       "כָּל הַפִּגּוּלִין מִצְטָרְפִין זֶה עִם זֶה. כָּל הַנּוֹתָרִין מִצְטָרְפִין זֶה עִם זֶה. כָּל הַנְּבֵלוֹת מִצְטָרְפוֹת זוֹ עִם זוֹ. כָּל הַשְּׁרָצִים מִצְטָרְפִין זֶה עִם זֶה. דַּם הַשֶּׁרֶץ וּבְשָׂרוֹ מִצְטָרְפִין. כְּלָל אָמַר רַבִּי יְהוֹשֻׁעַ, כֹּל שֶׁטֻּמְאָתוֹ וְשִׁעוּרוֹ שָׁוִין, מִצְטָרְפִין זֶה עִם זֶה.",
       "טֻמְאָתוֹ וְלֹא שִׁעוּרוֹ, שִׁעוּרוֹ וְלֹא טֻמְאָתוֹ, לֹא טֻמְאָתוֹ וְלֹא שִׁעוּרוֹ, אֵין מִצְטָרְפִין זֶה עִם זֶה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "Piggul and remnant do not combine with one another because they are of two different names. Sheretz and carrion, as well as carrion and the flesh of a corpse do not combine with one another to effect impurity, not even in respect of the more lenient of the two [grades] of defilement. Food contaminated through contact with a primary defilement can combine with that contaminated by a secondary defilement to affect uncleanness according to the lower degree of defilement of the two.",
      "withBartenura": "",
      "sections": [
       "הַפִּגּוּל וְהַנּוֹתָר אֵין מִצְטָרְפִין זֶה עִם זֶה, מִפְּנֵי שֶׁהֵם שְׁנֵי שֵׁמוֹת. הַשֶּׁרֶץ וְהַנְּבֵלָה, וְכֵן הַנְּבֵלָה וּבְשַׂר הַמֵּת, אֵין מִצְטָרְפִין זֶה עִם זֶה לְטַמֵּא אֲפִלּוּ כַקַּל שֶׁבִּשְׁנֵיהֶם. הָאֹכֶל שֶׁנִּטְמָא בְאַב הַטֻּמְאָה וְשֶׁנִּטְמָא בִוְלַד הַטֻּמְאָה, מִצְטָרְפִין זֶה עִם זֶה לְטַמֵּא כַקַּל שֶׁבִּשְׁנֵיהֶם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "All kinds of food can combine with one another:To make up the quantity of half a peras in order to render the body unfit [To make up the food] for two meals to form an eruv; To make up the volume of an egg to contaminate food; To make up the volume of a dry fig with regard to carrying on Shabbat; And the volume of a date with regard to Yom Kippur. All kinds of drinks can combine with one another: To make up a quarter [of a log] in order to render the body unfit; To make up a mouthful with regard to Yom Kippur.",
      "withBartenura": "",
      "sections": [
       "כָּל הָאֳכָלִין מִצְטָרְפִין, לִפְסוֹל אֶת הַגְּוִיָּה בְכַחֲצִי פְרָס, בִּמְזוֹן שְׁתֵּי סְעֻדּוֹת לָעֵרוּב, בְּכַבֵּיצָה לְטַמֵּא טֻמְאַת אֳכָלִין, בְּכַגְּרוֹגֶרֶת לְהוֹצָאַת שַׁבָּת, בְּכַכּוֹתֶבֶת בְּיוֹם הַכִּפּוּרִים. כָּל הַמַּשְׁקִין מִצְטָרְפִין, לִפְסוֹל אֶת הַגְּוִיָּה בִרְבִיעִית, וּבִמְלֹא לֻגְמָיו בְּיוֹם הַכִּפּוּרִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "Orlah and kilayim of the vineyard can combine with one another. Rabbi Shimon says: they do not combine. Cloth, sack-cloth, sack-cloth and leather, leather and matting combine with one another. Rabbi Shimon: What is the reason? Because these are all susceptible to the uncleanness caused by sitting.",
      "withBartenura": "",
      "sections": [
       "הָעָרְלָה וְכִלְאֵי הַכֶּרֶם מִצְטָרְפִין זֶה עִם זֶה. רַבִּי שִׁמְעוֹן אוֹמֵר, אֵינָן מִצְטָרְפִין. הַבֶּגֶד וְהַשַּׂק, הַשַּׂק וְהָעוֹר, הָעוֹר וְהַמַּפָּץ, מִצְטָרְפִין זֶה עִם זֶה. רַבִּי שִׁמְעוֹן אוֹמֵר, מִפְּנֵי שֶׁהֵן רְאוּיִין לִטַּמֵּא מוֹשָׁב:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -258,46 +286,51 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "If one derived a perutah's worth of benefit from a sacred thing, he is guilty of sacrilege even though he did not lessen its value, the words of Rabbi Akiva. But the sages say: Anything that can deteriorate [through use], the law of sacrilege applies to it only after it has suffered deterioration. And anything that does not deteriorate [through use], the law of sacrilege applies to it as soon as he made use of it. How is this so? If [a woman] puts a necklace round her neck or a ring on her finger, or if she drank from a golden cup, she is liable to the law of sacrilege as soon as she made use of it [to the value of a perutah]. But if one puts on a shirt or covers oneself with a cloak, or if one chopped [wood] with an axe, he is subject to the law of sacrilege only if [those objects] have suffered deterioration. If one sheared a hatat while it was alive, he is not liable for sacrilege unless he has diminished its value. If when dead, he is liable as soon as he made use of it.",
      "withBartenura": "",
      "sections": [
       "הַנֶּהֱנֶה שָׁוֶה פְרוּטָה מִן הַהֶקְדֵּשׁ, אַף עַל פִּי שֶׁלֹּא פָגַם, מָעַל, דִּבְרֵי רַבִּי עֲקִיבָא. וַחֲכָמִים אוֹמְרִים, כָּל דָּבָר שֶׁיֶשׁ בּוֹ פְגָם, לֹא מָעַל עַד שֶׁיִּפְגֹּם. וְכָל דָּבָר שֶׁאֵין בּוֹ פְגָם, כֵּיוָן שֶׁנֶּהֱנָה, מָעַל.",
       "כֵּיצַד. נָתְנָה קַטְלָא בְצַוָּארָהּ, טַבַּעַת בְּיָדָהּ, שָׁתְתָה בְכוֹס שֶׁל זָהָב, כֵּיוָן שֶׁנֶּהֱנֵית, מָעֲלָה. לָבַשׁ בְּחָלוּק, כִּסָּה בְטַלִּית, בִּקַּע בְּקֻרְדֹּם, לֹא מָעַל עַד שֶׁיִּפְגֹּם. תָּלַשׁ מִן הַחַטָּאת כְּשֶׁהִיא חַיָּה, לֹא מָעַל עַד שֶׁיִּפְגֹּם. כְּשֶׁהִיא מֵתָה, כֵּיוָן שֶׁנֶּהֱנָה, מָעָל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "If one derived half a perutah's worth of benefit and impaired [the value of the used article] by another half a perutah, or if one derived a perutah's worth of benefit from one thing and diminished another thing by the value of a perutah, he had not committed sacrilege, until he benefits a perutah's worth and diminishes the value of a perutah of the same thing.",
      "withBartenura": "",
      "sections": [
       "נֶהֱנָה בְכַחֲצִי פְרוּטָה וּפָגַם בְּכַחֲצִי פְרוּטָה, אוֹ שֶׁנֶּהֱנָה בְשָׁוֶה פְרוּטָה בְּדָבָר אֶחָד וּפָגַם בְּשָׁוֶה פְרוּטָה בְּדָבָר אַחֵר, הֲרֵי זֶה לֹא מָעַל, עַד שֶׁנֶּהֱנֶה בְשָׁוֶה פְרוּטָה וְיִפְגֹּם בְּשָׁוֶה פְרוּטָה בְּדָבָר אֶחָד:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "One does not commit sacrilege after sacrilege has already been committed by another person, except with domesticated animals and vessels of ministry. How so? If one rode on a beast and then another came and rode on it and yet another came and rode on it; Or if one drank from a golden cup, then another came and drank and yet another came and drank; Or if one plucked [of the wool] of a hatat, then another came and plucked and yet another came and plucked, all of them are guilty of sacrilege. Rabbi said: anything that cannot be redeemed is subject to the law of sacrilege even after sacrilege has been already committed with it.",
      "withBartenura": "",
      "sections": [
       "אֵין מוֹעֵל אַחַר מוֹעֵל בַּמֻּקְדָּשִׁין, אֶלָּא בְהֵמָה וּכְלֵי שָׁרֵת. כֵּיצַד. רָכַב עַל גַּבֵּי בְהֵמָה וּבָא חֲבֵרוֹ וְרָכַב וּבָא חֲבֵרוֹ וְרָכַב, שָׁתָה בְכוֹס שֶׁל זָהָב וּבָא חֲבֵרוֹ וְשָׁתָה וּבָא חֲבֵרוֹ וְשָׁתָה, תָּלַשׁ מִן הַחַטָּאת וּבָא חֲבֵרוֹ וְתָלַשׁ וּבָא חֲבֵרוֹ וְתָלַשׁ, כֻּלָּן מָעֲלוּ.",
       "רַבִּי אוֹמֵר, כֹּל שֶׁאֵין לוֹ פִדְיוֹן, יֶשׁ בּוֹ מוֹעֵל אַחַר מוֹעֵל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "If he removed a stone or a beam belonging to Temple property, he is not guilty of sacrilege. But if he gave it to his friend he is guilty of sacrilege, but his fellow is not guilty. If he built it into his house he is not guilty of sacrilege until he lives beneath it and benefits the equivalent of a perutah. If he took a perutah from Temple property he is not guilty of sacrilege. But if he gave it to his friend he is guilty of sacrilege, but his fellow is not guilty. If he gave it to the bathhouse keeper, he is guilty of sacrilege even though he has not bathed, for he can say to him, “Behold the bath is ready for you, go in and bathe.”",
      "withBartenura": "",
      "sections": [
       "נָטַל אֶבֶן אוֹ קוֹרָה שֶׁל הֶקְדֵּשׁ, הֲרֵי זֶה לֹא מָעַל. נְתָנָהּ לַחֲבֵרוֹ, הוּא מָעַל וַחֲבֵרוֹ לֹא מָעַל. בְּנָאָהּ בְּתוֹךְ בֵּיתוֹ, הֲרֵי זֶה לֹא מָעַל, עַד שֶׁיָּדוּר תַּחְתֶּיהָ בְּשָׁוֶה פְרוּטָה. נָטַל פְּרוּטָה שֶׁל הֶקְדֵּשׁ, הֲרֵי זֶה לֹא מָעַל.",
       "נְתָנָהּ לַחֲבֵרוֹ, הוּא מָעַל וַחֲבֵרוֹ לֹא מָעַל. נְתָנָהּ לַבַּלָּן, אַף עַל פִּי שֶׁלֹּא רָחַץ, מָעַל, שֶׁהוּא אוֹמֵר לוֹ, הֲרֵי מֶרְחָץ פְּתוּחָה, הִכָּנֵס וּרְחֹץ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "The portion which a person has eaten himself and that which he has given his friend to eat, or the portion which he has made use of himself and that which he has given to his friend to make use of, or the portion which he has eaten himself and that which he has given his friend to make use of, or the portion which he has made use of himself and that which he has given his friend to eat can combine with one another even after the lapse of a lot of time.",
      "withBartenura": "",
      "sections": [
       "אֲכִילָתוֹ וַאֲכִילַת חֲבֵרוֹ, הֲנָיָתוֹ וַהֲנָיַת חֲבֵרוֹ, אֲכִילָתוֹ וַהֲנָיַת חֲבֵרוֹ, הֲנָיָתוֹ וַאֲכִילַת חֲבֵרוֹ, מִצְטָרְפִין זֶה עִם זֶה, וַאֲפִלּוּ לִזְמָן מְרֻבֶּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -306,58 +339,64 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "If an agent has fulfilled his agency, the sender is guilty of sacrilege, but if he has not carried out his agency, he himself is guilty of sacrilege. How so? If he [the employer] said to him: “Give meat to the guests” and he offered them liver, “[Give] liver” and he offered them meat, he himself is guilty of sacrilege. If the employer said to him: “Give them one piece each,” and he said to them: “Take two pieces each,” and the guests took three pieces each, all of them are guilty of sacrilege. If he [the employer] said to him, “Bring me [something] from the window or from the chest,” and he brought it to him [from one of these places] even though the employer says, “I meant only from that place” and he brought it from the other place, the employer is guilty of sacrilege. But if he said to him, “Bring it to me from the window,” and he brought it from the chest, or “from the chest” and he brought it to him from the window, the agent is guilty of sacrilege.",
      "withBartenura": "",
      "sections": [
       "הַשָּׁלִיחַ שֶׁעָשָׂה שְׁלִיחוּתוֹ, בַּעַל הַבַּיִת מָעַל. לֹא עָשָׂה שְׁלִיחוּתוֹ, הַשָּׁלִיחַ מָעַל. כֵּיצַד. אָמַר לוֹ, תֵּן בָּשָׂר לָאוֹרְחִים וְנָתַן לָהֶם כָּבֵד, כָּבֵד וְנָתַן לָהֶם בָּשָׂר, הַשָּׁלִיחַ מָעַל. אָמַר לוֹ, תֵּן לָהֶם חֲתִיכָה חֲתִיכָה, וְהוּא אָמַר טֹלוּ שְׁתַּיִם שְׁתַּיִם,",
       "וְהֵם נָטְלוּ שָׁלשׁ שָׁלשׁ, כֻּלָּן מָעֲלוּ. אָמַר לוֹ, הָבֵא לִי מִן הַחַלּוֹן אוֹ מִגְּלֻסְקְמָא, וְהֵבִיא לוֹ, אַף עַל פִּי שֶׁאָמַר בַּעַל הַבַּיִת לֹא הָיָה בְלִבִּי אֶלָּא מִזֶּה וְהֵבִיא מִזֶּה, בַּעַל הַבַּיִת מָעַל.",
       "אֲבָל אִם אָמַר לוֹ, הָבֵא לִי מִן הַחַלּוֹן וְהֵבִיא לוֹ מִגְּלֻסְקְמָא, אוֹ מִן גְּלֻסְקְמָא וְהֵבִיא לוֹ מִן הַחַלּוֹן, הַשָּׁלִיחַ מָעָל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "One who has sent a deaf-mute, an imbecile or a minor: If they carried out their agency the employer is guilty, If they did not carry out their appointed errand, the shopkeeper is guilty. If one sent one of sound senses and remembers [that the money belongs to Temple property] before it has come into the possession of the shopkeeper, the shopkeeper will be guilty when he spends it. What should he do? He should take a perutah or a vessel and say “The perutah that is Temple property, wherever it may be, is redeemed with this;” for consecrated things can be redeemed both with money and with money's worth.",
      "withBartenura": "",
      "sections": [
       "שָׁלַח בְּיַד חֵרֵשׁ, שׁוֹטֶה, וְקָטָן, אִם עָשׂוּ שְׁלִיחוּתוֹ, בַּעַל הַבַּיִת מָעַל. לֹא עָשׂוּ שְׁלִיחוּתוֹ, הַחֶנְוָנִי מָעַל. שָׁלַח בְּיַד פִּקֵּחַ, וְנִזְכַּר עַד שֶׁלֹּא הִגִּיעַ אֵצֶל הַחֶנְוָנִי, הַחֶנְוָנִי מָעַל כְּשֶׁיּוֹצִיא. כֵּיצַד יַעֲשֶׂה.",
       "נוֹטֵל פְּרוּטָה אוֹ כְלִי וְיֹאמַר, פְּרוּטָה שֶׁל הֶקְדֵּשׁ בְּכָל מָקוֹם שֶׁהִיא, מְחֻלֶּלֶת עַל זֶה, שֶׁהַהֶקְדֵּשׁ נִפְדֶּה בְכֶסֶף וּבְשָׁוֶה כָסֶף:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "If he gave him a perutah and said to him: “Bring me for half a perutah lamps and for the other half wicks,” and he went and brought for the whole perutah wicks or for the whole perutah lamps; Or if he said to him, “Bring me for the whole lamps or for the whole wicks,” and he went and brought for half [a perutah] lamps and for the other half wicks, neither is guilty of sacrilege. But if he said to him, “Bring for half a perutah lamps from one place and for half a perutah wicks from another,” and he went and brought the lamps from the place where the wicks [were to be bought] and the wicks from the place where the lamps [were to be bought], the agent is guilty of sacrilege.",
      "withBartenura": "",
      "sections": [
       "נָתַן לוֹ פְרוּטָה, אָמַר לוֹ, הָבֵא לִי בְחֶצְיָהּ נֵרוֹת וּבְחֶצְיָהּ פְּתִילוֹת, הָלַךְ וְהֵבִיא לוֹ בְכֻלָּהּ נֵרוֹת אוֹ בְכֻלָּהּ פְּתִילוֹת, אוֹ שֶׁאָמַר לוֹ, הָבֵא לִי בְכֻלָּהּ נֵרוֹת אוֹ בְכֻלָּהּ פְּתִילוֹת, הָלַךְ וְהֵבִיא לוֹ בְחֶצְיָהּ נֵרוֹת וּבְחֶצְיָהּ פְּתִילוֹת, שְׁנֵיהֶם לֹא מָעֲלוּ.",
       "אֲבָל אִם אָמַר לוֹ, הָבֵא לִי בְחֶצְיָהּ נֵרוֹת מִמָּקוֹם פְּלוֹנִי וּבְחֶצְיָהּ פְּתִילוֹת מִמָּקוֹם פְּלוֹנִי, וְהָלַךְ וְהֵבִיא לוֹ נֵרוֹת מִבֵּית פְּתִילוֹת וּפְתִילוֹת מִבֵּית נֵרוֹת, הַשָּׁלִיחַ מָעָל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "If he gave him two perutahs and said, “Bring me for them an etrog,” and he brought for one perutah an etrog and for the other a pomegranate, both are guilty of sacrilege. Rabbi Judah says: the employer is not guilty of sacrilege for he could say, “I wanted a large etrog and you brought me a small and bad one.” If he gave him a golden denar and said to him, “Bring me a shirt,” and he brought him for three [silver selas] a shirt and for the other three a cloak, both are guilty of sacrilege. Rabbi Judah says: the employer is not guilty of sacrilege, for he can argue, “I wanted a large shirt and you brought me a small and bad one.”",
      "withBartenura": "",
      "sections": [
       "נָתַן לוֹ שְׁתֵּי פְרוּטוֹת, אָמַר לוֹ, הָבֵא לִי אֶתְרוֹג, וְהָלַךְ וְהֵבִיא לוֹ בִפְרוּטָה אֶתְרוֹג וּבִפְרוּטָה רִמּוֹן, שְׁנֵיהֶם מָעֲלוּ. רַבִּי יְהוּדָה אוֹמֵר, בַּעַל הַבַּיִת לֹא מָעַל, שֶׁהוּא אוֹמֵר לוֹ, אֶתְרוֹג גָּדוֹל הָיִיתִי מְבַקֵּשׁ וְהֵבֵאתָ לִי קָטָן וָרָע.",
       "נָתַן לוֹ דִינַר זָהָב, אָמַר לוֹ הָבֵא לִי חָלוּק, וְהָלַךְ וְהֵבִיא לוֹ בִשְׁלשָׁה חָלוּק וּבִשְׁלשָׁה טַלִּית, שְׁנֵיהֶם מָעֲלוּ. רַבִּי יְהוּדָה אוֹמֵר, בַּעַל הַבַּיִת לֹא מָעַל, שֶׁהוּא אוֹמֵר לוֹ, חָלוּק גָּדוֹל הָיִיתִי מְבַקֵּשׁ וְהֵבֵאתָ לִי קָטָן וָרָע:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "One who deposited money with a moneychanger: if it was tied up, he may not use it; and therefore if he did spend it he is guilty of sacrilege. If it was loose he may use it and therefore if he spent it he is not guilty of sacrilege. If [the money was deposited] with a private person, he may not use it in neither case, and therefore if he did spent it he is guilty of sacrilege. A shopkeeper has the status of a private person, the words of Rabbi Meir. Rabbi Judah says: he is like a money-changer.",
      "withBartenura": "",
      "sections": [
       "הַמַּפְקִיד מָעוֹת אֵצֶל הַשֻּׁלְחָנִי, אִם צְרוּרִין, לֹא יִשְׁתַּמֵּשׁ בָּהֶם. לְפִיכָךְ, אִם הוֹצִיא, מָעַל. אִם מֻתָּרִים, יִשְׁתַּמֵּשׁ בָּהֶן. לְפִיכָךְ, אִם הוֹצִיא, לֹא מָעַל. אֵצֶל בַּעַל הַבַּיִת, בֵּין כָּךְ וּבֵין כָּךְ, לֹא יִשְׁתַּמֵּשׁ בָּהֶם.",
       "לְפִיכָךְ, אִם הוֹצִיא, מָעַל. הַחֶנְוָנִי כְּבַעַל הַבַּיִת, דִּבְרֵי רַבִּי מֵאִיר. רַבִּי יְהוּדָה אוֹמֵר, כְּשֻׁלְחָנִי:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "If a perutah belonging to the Temple fell into his bag or if he said, “One perutah in this bag shall be dedicated,” as soon as he spends the first perutah he is guilty of sacrilege, the words of Rabbi Akiva. But the sages say: not until he has spent all the money that was in the bag. Rabbi Akiva agrees if he says, “A perutah out of this bag shall be dedicated,” he is permitted to keep on spending [and is liable only] when he has spent all that was in the bag.",
      "withBartenura": "",
      "sections": [
       "פְּרוּטָה שֶׁל הֶקְדֵּשׁ שֶׁנָּפְלָה לְתוֹךְ הַכִּיס, אוֹ שֶׁאָמַר, פְּרוּטָה בְכִיס זֶה הֶקְדֵּשׁ, כֵּיוָן שֶׁהוֹצִיא אֶת הָרִאשׁוֹנָה, מָעַל, דִּבְרֵי רַבִּי עֲקִיבָא. וַחֲכָמִים אוֹמְרִים, עַד שֶׁיּוֹצִיא אֶת כָּל הַכִּיס. מוֹדֶה רַבִּי עֲקִיבָא בְּאוֹמֵר פְּרוּטָה מִן הַכִּיס זֶה הֶקְדֵּשׁ,",
       "שֶׁהוּא מוֹצִיא וְהוֹלֵךְ עַד שֶׁיּוֹצִיא אֶת כָּל הַכִּיס:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   }

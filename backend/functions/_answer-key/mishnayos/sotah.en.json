@@ -2,7 +2,8 @@
  "maseches": "sotah",
  "english": "Sotah",
  "source": {
-  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)"
+  "english": "Rabbi Shraga Silverstein, \"The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein\" (Sefaria, CC-BY)",
+  "englishKulp": "Dr. Joshua Kulp, \"Mishnah Yomit\" (Sefaria, CC-BY)"
  },
  "perakim": [
   {
@@ -10,83 +11,92 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "One who warns his wife [not to associate with a certain man]: Rabbi Eliezer says: he warns her on the testimony of two witnesses, and makes her drink [the bitter waters] on the testimony of one witness or on his own testimony. Rabbi Joshua says: he warns her on the testimony of two and makes her drink on the testimony of two.",
      "withBartenura": "",
      "sections": [
       "הַמְקַנֵּא לְאִשְׁתּוֹ, רַבִּי אֱלִיעֶזֶר אוֹמֵר, מְקַנֵּא לָהּ עַל פִּי שְׁנַיִם, וּמַשְׁקָהּ עַל פִּי עֵד אֶחָד אוֹ עַל פִּי עַצְמוֹ. רַבִּי יְהוֹשֻׁעַ אוֹמֵר, מְקַנֵּא לָהּ עַל פִּי שְׁנַיִם וּמַשְׁקָהּ עַל פִּי שְׁנָיִם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "How does he warn her? If he says to her in front of two [witnesses], “Do not speak with that man”, and she spoke with him, she is still permitted to her husband and permitted to eat terumah. If she entered a private place with him and stayed with him a time sufficient for her to be defiled [by having sexual intercourse with him], she is forbidden to her husband and forbidden to eat terumah. If [her husband] died, she performs halitzah but cannot contract yibbum.",
      "withBartenura": "",
      "sections": [
       "כֵּיצַד מְקַנֵּא לָהּ. אָמַר לָהּ בִּפְנֵי שְׁנַיִם, אַל תְּדַבְּרִי עִם אִישׁ פְּלוֹנִי, וְדִבְּרָה עִמּוֹ, עֲדַיִן הִיא מֻתֶּרֶת לְבֵיתָהּ וּמֻתֶּרֶת לֶאֱכֹל בַּתְּרוּמָה. נִכְנְסָה עִמּוֹ לְבֵית הַסֵּתֶר וְשָׁהֲתָה עִמּוֹ כְדֵי טֻמְאָה, אֲסוּרָה לְבֵיתָהּ וַאֲסוּרָה לֶאֱכֹל בַּתְּרוּמָה. וְאִם מֵת, חוֹלֶצֶת וְלֹא מִתְיַבָּמֶת:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "The following are prohibited to eat terumah:She who says [to her husband], “I am unclean to you”, and witnesses came [and testified] that she was unclean; She who says, “I refuse to drink [the water]”. She whose husband does not want to make her drink [the water]: And she whose husband had intercourse with her on the journey. How does [the husband] deal with her? He brings her to the court in the place where he resides, and they assign to him two disciples of the sages lest he have intercourse with her on the journey. Rabbi Judah says, her husband is trusted with her.",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ אֲסוּרוֹת מִלֶּאֱכֹל בַּתְּרוּמָה, הָאוֹמֶרֶת טְמֵאָה אֲנִי לְךָ, וְשֶׁבָּאוּ עֵדִים שֶׁהִיא טְמֵאָה, וְהָאוֹמֶרֶת אֵינִי שׁוֹתָה, וְשֶׁבַּעְלָהּ אֵינוֹ רוֹצֶה לְהַשְׁקוֹתָהּ, וְשֶׁבַּעְלָהּ בָּא עָלֶיהָ בַדֶּרֶךְ. כֵּיצַד עוֹשֶׂה לָהּ, מוֹלִיכָהּ לְבֵית דִּין שֶׁבְּאוֹתוֹ מָקוֹם, וּמוֹסְרִין לוֹ שְׁנֵי תַלְמִידֵי חֲכָמִים, שֶׁמָּא יָבֹא עָלֶיהָ בַּדֶּרֶךְ. רַבִּי יְהוּדָה אוֹמֵר, בַּעְלָהּ נֶאֱמָן עָלֶיהָ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "They bring her up to the great court which is in Jerusalem, and [the judges] solemnly admonish her in the same way that they admonish witnesses in capital cases. And they say to her, “My daughter, much is done by wine does much, much is done by frivolity, much is done by youth, much is done by bad neighbors. For the sake of His great name which is written in holiness do it so that it may not be rubbed out on the water.” And they say to her matters which neither she nor all the family of her father's house is worthy to hear.",
      "withBartenura": "",
      "sections": [
       "הָיוּ מַעֲלִין אוֹתָהּ לְבֵית דִּין הַגָּדוֹל שֶׁבִּירוּשָׁלַיִם, וּמְאַיְּמִין עָלֶיהָ כְדֶרֶךְ שֶׁמְּאַיְּמִין עַל עֵדֵי נְפָשׁוֹת. וְאוֹמְרִים לָהּ, בִּתִּי, הַרְבֵּה יַיִן עוֹשֶׂה, הַרְבֵּה שְׂחוֹק עוֹשֶׂה, הַרְבֵּה יַלְדוּת עוֹשָׂה, הַרְבֵּה שְׁכֵנִים הָרָעִים עוֹשִׂים.",
       "עֲשִׂי לִשְׁמוֹ הַגָּדוֹל שֶׁנִּכְתַּב בִּקְדֻשָּׁה, שֶׁלֹּא יִמָּחֶה עַל הַמָּיִם. וְאוֹמְרִים לְפָנֶיהָ דְּבָרִים שֶׁאֵינָהּ כְּדַאי לְשׁוֹמְעָן, הִיא וְכָל מִשְׁפַּחַת בֵּית אָבִיהָ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "If she said, “I am defiled to you”, she gives him a receipt for her ketubah and goes out [with a get]. But if she says, “I am pure”, they bring her up to the east gate, Nicanor’s gate, where they give women suspected of adultery the water to drink, purify women after childbirth and purify lepers. A priest seizes her clothing if they are torn, then they are torn, and if they become unstitched, then they are unstitched, until he uncovers her bosom, and he undoes [the braids of] her hair. Rabbi Judah says: if her bosom was beautiful he does not uncover it, and if her hair was beautiful he does not undo it.",
      "withBartenura": "",
      "sections": [
       "אִם אָמְרָה טְמֵאָה אָנִי, שׁוֹבֶרֶת כְּתֻבָּתָהּ וְיוֹצֵאת. וְאִם אָמְרָה טְהוֹרָה אָנִי, מַעֲלִין אוֹתָהּ לְשַׁעַר הַמִּזְרָח שֶׁעַל פֶּתַח שַׁעַר נִקָּנוֹר, שֶׁשָּׁם מַשְׁקִין אֶת הַסּוֹטוֹת, וּמְטַהֲרִין אֶת הַיּוֹלְדוֹת, וּמְטַהֲרִין אֶת הַמְּצֹרָעִים. וְכֹהֵן אוֹחֵז בִּבְגָדֶיהָ, אִם נִקְרְעוּ נִקְרָעוּ, אִם נִפְרְמוּ נִפְרָמוּ,",
       "עַד שֶׁהוּא מְגַלֶּה אֶת לִבָּהּ, וְסוֹתֵר אֶת שְׂעָרָהּ. רַבִּי יְהוּדָה אוֹמֵר, אִם הָיָה לִבָּהּ נָאֶה, לֹא הָיָה מְגַלֵּהוּ. וְאִם הָיָה שְׂעָרָהּ נָאֶה, לֹא הָיָה סוֹתְרוֹ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "If she was clothed in white, he clothes her in black. If she wore gold jewelry or necklaces, ear-rings and finger-rings, they remove them from her in order to make her repulsive. After that [the priest] takes a rope made of twigs and binds it over her breasts. Whoever wishes to look upon her comes to look with the exception of her male and female slaves, since she has no shame in front of them. All of the women are permitted to look upon her, as it is said, “That all women may be taught not to do after your lewdness” (Ezekiel 23:48).",
      "withBartenura": "",
      "sections": [
       "הָיְתָה מִתְכַּסָּה בִלְבָנִים, מְכַסָּהּ בִּשְׁחוֹרִים. הָיוּ עָלֶיהָ כְלֵי זָהָב וְקַטְלָיאוֹת, נְזָמִים וְטַבָּעוֹת, מַעֲבִירִים מִמֶּנָּה כְּדֵי לְנַוְּלָהּ. וְאַחַר כָּךְ מֵבִיא חֶבֶל מִצְרִי וְקוֹשְׁרוֹ לְמַעְלָה מִדַּדֶּיהָ. וְכָל הָרוֹצֶה לִרְאוֹת בָּא לִרְאוֹת, חוּץ מֵעֲבָדֶיהָ וְשִׁפְחוֹתֶיהָ, מִפְּנֵי שֶׁלִּבָּהּ גַּס בָּהֶן.",
       "וְכָל הַנָּשִׁים מֻתָּרוֹת לִרְאוֹתָהּ, שֶׁנֶּאֱמַר (יחזקאל כג) וְנִוַּסְּרוּ כָּל הַנָּשִׁים וְלֹא תַעֲשֶׂינָה כְּזִמַּתְכֶנָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "In the measure with which a person metes out to others, they mete out to him. She adorned herself for a sin; the Omnipresent made her repulsive. She exposed herself for a sin; the Omnipresent exposed her. She began the transgression with the thigh and afterwards with the womb; therefore she is punished first in the thigh and afterwards in the womb, nor does all the body escape.",
      "withBartenura": "",
      "sections": [
       "בַּמִדָּה שֶׁאָדָם מוֹדֵד, בָּהּ מוֹדְדִין לוֹ. הִיא קִשְּׁטָה אֶת עַצְמָהּ לַעֲבֵרָה, הַמָּקוֹם נִוְּלָהּ. הִיא גִלְּתָה אֶת עַצְמָהּ לַעֲבֵרָה, הַמָּקוֹם גִּלָּה עָלֶיהָ. בַּיָּרֵךְ הִתְחִילָה בָעֲבֵרָה תְחִלָּה וְאַחַר כָּךְ הַבֶּטֶן, לְפִיכָךְ תִּלְקֶה הַיָּרֵךְ תְּחִלָּה וְאַחַר כָּךְ הַבֶּטֶן. וּשְׁאָר כָּל הַגּוּף לֹא פָלֵט:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "Samson went after [the desire of] his eyes; therefore the Philistines put out his eyes, as it is said, “And the Philistines laid hold of him, and put out his eyes” (Judges 16:2. Absalom was proud of his hair, therefore he was hanged by his hair. And because he had relations with the ten of his father’s concubines, therefore [they thrust] ten spears in him, as it is said, “And ten of Joab’s young arms-bearers closed in [and struck Absalom until he died]” (II Samuel 18:15). And because he stole three hearts, the heart of his father, the heart of the court, and the heart of Israel, as it is said, “So Absalom stole the hearts of the people of Israel” (II Samuel 15:6), therefore three darts were driven into him, as it is said, “And he took three darts in his hand, and drove them through the heart of Absalom” (II Samuel 18:1.",
      "withBartenura": "",
      "sections": [
       "שִׁמְשׁוֹן הָלַךְ אַחַר עֵינָיו, לְפִיכָךְ נִקְּרוּ פְלִשְׁתִּים אֶת עֵינָיו, שֶׁנֶּאֱמַר (שופטים טז) וַיֹּאחֲזוּהוּ פְלִשְׁתִּים וַיְנַקְּרוּ אֶת עֵינָיו. אַבְשָׁלוֹם נִתְגָּאָה בִשְׂעָרוֹ, לְפִיכָךְ נִתְלָה בִשְׂעָרוֹ. וּלְפִי שֶׁבָּא עַל עֶשֶׂר פִּילַגְשֵׁי אָבִיו, לְפִיכָךְ נִתְּנוּ בוֹ עֶשֶׂר לוֹנְבִיּוֹת,",
       "שֶׁנֶּאֱמַר (שמואל ב יח) וַיָּסֹבּוּ עֲשָׂרָה אֲנָשִׁים נֹשְׂאֵי כְּלֵי יוֹאָב. וּלְפִי שֶׁגָּנַב שְׁלשָׁה לְבָבוֹת, לֵב אָבִיו, וְלֵב בֵּית דִּין, וְלֵב יִשְׂרָאֵל, שֶׁנֶּאֱמַר (שם טו) וַיְגַנֵּב אַבְשָׁלוֹם אֶת לֵב אַנְשֵׁי יִשְׂרָאֵל,",
       "לְפִיכָךְ נִתְקְעוּ בוֹ שְׁלשָׁה שְׁבָטִים, שֶׁנֶּאֱמַר (שם יח) וַיִּקַּח שְׁלשָׁה שְׁבָטִים בְּכַפּוֹ וַיִּתְקָעֵם בְּלֵב אַבְשָׁלוֹם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 9,
-     "translation": "",
+     "translation": "The same is true for good.Miriam waited one hour for Moses, as it is said, “And his sister stood afar off”, (Exodus 2:4), therefore Israel was delayed for her seven days in the wilderness, as it is said, “And the people did not journey until Miriam was brought in again” (Numbers 12:15). Joseph had the merit of burying his father and there was none among his brothers greater than he, as it is said, “And Joseph went up to bury his father…and there both chariots and horsemen went up with him” (Exodus 50:7,9). Whom do we have who is greater than Joseph since none other than Moses occupied himself [with his burial]? Moses had the merit [to bury] the bones of Joseph and there was none in Israel greater than he, as it is said, “And Moses took the bones of Joseph with him” (Exodus 13:19). Whom do have greater than Moses since none other than the Omnipresent was occupied [with his burial], as it is said, “And He buried him in the valley” (Deuteronomy 34:6)? Not only concerning Moses did they say this, but concerning all the righteous, as it is said, “And your righteousness shall go before your, the presence of God shall gather you [in death]” (Isaiah 58:8).",
      "withBartenura": "",
      "sections": [
       "וְכֵן לְעִנְיַן הַטּוֹבָה. מִרְיָם הִמְתִּינָה לְמשֶׁה שָׁעָה אַחַת, שֶׁנֶּאֱמַר (שמות ב) וַתֵּתַצַּב אֲחֹתוֹ מֵרָחֹק, לְפִיכָךְ נִתְעַכְּבוּ לָהּ יִשְׂרָאֵל שִׁבְעָה יָמִים בַּמִּדְבָּר, שֶׁנֶּאֱמַר (במדבר יב) וְהָעָם לֹא נָסַע עַד הֵאָסֵף מִרְיָם.",
       "יוֹסֵף זָכָה לִקְבֹּר אֶת אָבִיו, וְאֵין בְּאֶחָיו גָּדוֹל מִמֶּנּוּ, שֶׁנֶּאֱמַר (בראשית נ) וַיַּעַל יוֹסֵף לִקְבֹּר אֶת אָבִיו, וַיַּעַל עִמּוֹ גַּם רֶכֶב גַּם פָּרָשִׁים. מִי לָנוּ גָדוֹל מִיּוֹסֵף, שֶׁלֹּא נִתְעַסֵּק בּוֹ אֶלָּא משֶׁה.",
       "משֶׁה זָכָה בְעַצְמוֹת יוֹסֵף, וְאֵין בְּיִשְׂרָאֵל גָּדוֹל מִמֶּנּוּ, שֶׁנֶּאֱמַר (שמות יג) וַיִּקַּח משֶׁה אֶת עַצְמוֹת יוֹסֵף עִמּוֹ. מִי גָדוֹל מִמּשֶׁה, שֶׁלֹּא נִתְעַסֵּק בּוֹ אֶלָּא הַמָּקוֹם, שֶׁנֶּאֱמַר (דברים לד) וַיִּקְבֹּר אֹתוֹ בַגַּיְא.",
       "לֹא עַל משֶׁה בִלְבַד אָמְרוּ, אֶלָּא עַל כָּל הַצַּדִּיקִים, שֶׁנֶּאֱמַר (ישעיה נח) וְהָלַךְ לְפָנֶיךָ צִדְקֶךָ כְּבוֹד ה' יַאַסְפֶךָ:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -95,54 +105,60 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "[The husband] brings her meal-offering in a basket of palm-twigs and places it upon her hands in order to weary her. With all other meal-offerings, their beginning and their end are in ministering vessels; but with this, its beginning is in a basket of palm-twigs and its end in a ministering vessel. All other meal-offerings require oil and frankincense, but this requires neither oil nor frankincense. All other meal-offerings come from wheat, but this comes from barley. The meal-offering of the Omer, although it comes from barley, was in the form of sifted flour; but this comes from unsifted flour. Rabban Gamaliel says: just as her actions were the actions of an animal, so her offering [consisted of] animal's fodder.",
      "withBartenura": "",
      "sections": [
       "הָיָה מֵבִיא אֶת מִנְחָתָהּ בְּתוֹךְ כְּפִיפָה מִצְרִית וְנוֹתְנָהּ עַל יָדֶיהָ כְּדֵי לְיַגְּעָהּ. כָּל הַמְּנָחוֹת תְּחִלָּתָן וְסוֹפָן בִּכְלִי שָׁרֵת, וְזוֹ תְּחִלָּתָהּ בִּכְפִיפָה מִצְרִית וְסוֹפָהּ בִּכְלִי שָׁרֵת. כָּל הַמְּנָחוֹת טְעוּנוֹת שֶׁמֶן וּלְבֹנָה, וְזוֹ אֵינָהּ טְעוּנָה לֹא שֶׁמֶן וְלֹא לְבֹנָה.",
       "כָּל הַמְּנָחוֹת בָּאוֹת מִן הַחִטִּין, וְזוֹ בָאָה מִן הַשְּׂעוֹרִין. מִנְחַת הָעֹמֶר אַף עַל פִּי שֶׁבָּאָה מִן הַשְּׂעוֹרִין הִיא הָיְתָה בָאָה גֶרֶשׂ, וְזוֹ בָאָה קֶמַח. רַבָּן גַּמְלִיאֵל אוֹמֵר, כְּשֵׁם שֶׁמַּעֲשֶׂיהָ מַעֲשֵׂה בְהֵמָה, כָּךְ קָרְבָּנָהּ מַאֲכַל בְּהֵמָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "[The priest] takes an earthenware bowl and pours half a log of water into it from the laver. Rabbi Judah says: a quarter [of a log]. Just as [Rabbi Judah] reduces the amount of writing, so he reduces the quantity of water. [Then the priest] enters the temple and turns to his right and there was a place there [on the floor] that was a cubit by a cubit, and a marble tablet, to which a ring was attached. When he would lift this up, he would take some dust from beneath it which he puts [into the bowl] so that it would be seen on top of the water; as it is said, “And of the dust that is on the floor of the Tabernacle the priest shall take, and put it into the water” (Numbers 5:17).",
      "withBartenura": "",
      "sections": [
       "הָיָה מֵבִיא פְיָלִי שֶׁל חֶרֶס חֲדָשָׁה, וְנוֹתֵן לְתוֹכָהּ חֲצִי לֹג מַיִם מִן הַכִּיּוֹר. רַבִּי יְהוּדָה אוֹמֵר, רְבִיעִית. כְּשֵׁם שֶׁמְּמַעֵט בַּכְּתָב, כָּךְ מְמַעֵט בַּמָּיִם. נִכְנַס לַהֵיכָל וּפָנָה לִימִינוֹ, וּמָקוֹם הָיָה שָׁם אַמָּה עַל אַמָּה, וְטַבְלָא שֶׁל שַׁיִשׁ, וְטַבַּעַת הָיְתָה קְבוּעָה בָהּ.",
       "וּכְשֶׁהוּא מַגְבִּיהָהּ, נוֹטֵל עָפָר מִתַּחְתֶּיהָ וְנוֹתֵן כְּדֵי שֶׁיֵּרָאֶה עַל הַמַּיִם, שֶׁנֶּאֱמַר (במדבר ה) וּמִן הֶעָפָר אֲשֶׁר יִהְיֶה בְּקַרְקַע הַמִּשְׁכָּן יִקַּח הַכֹּהֵן וְנָתַן אֶל הַמָּיִם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "He now comes to write the scroll.From what place [in Scripture] does he write? From “If no man has lain with you … but if you have gone astray while married to your husband” (Numbers 5:19-20). He does not write, “Then the priest shall cause the woman to swear” (v., but continues, “May the Lord make you a curse and an imprecation … And may this water that induces the spell enter your body make your belly swell, and your thigh to sag.” (vs. 21-22) He does not write “And the woman shall say, ‘amen, amen’” (vs.. Rabbi Yose says: he makes no omissions. Rabbi Judah says: he writes nothing except, ““May the Lord make you a curse and an imprecation … And may this water that induces the spell enter your body make your belly swell, and your thigh to sag.” (vs. 21-2 He does not write “And the woman shall say, ‘amen, amen’” (vs..",
      "withBartenura": "",
      "sections": [
       "בָּא לוֹ לִכְתֹּב אֶת הַמְּגִלָּה, מֵאֵיזֶה מָקוֹם הוּא כוֹתֵב, (במדבר ה) מֵאִם לֹא שָׁכַב אִישׁ וְגוֹ', וְאַתְּ כִּי שָׂטִית תַּחַת אִישֵׁךְ וְגוֹ'. וְאֵינוֹ כוֹתֵב וְהִשְׁבִּיעַ הַכֹּהֵן אֶת הָאִשָּׁה וְגוֹ'. וְכוֹתֵב יִתֵּן ה' אוֹתָךְ לְאָלָה וְלִשְׁבֻעָה וְגוֹ',",
       "וּבָאוּ הַמַּיִם הַמְאָרְרִים הָאֵלֶּה בְּמֵעַיִךְ לַצְבּוֹת בֶּטֶן וְלַנְפִּל יָרֵךְ. וְאֵינוֹ כוֹתֵב וְאָמְרָה הָאִשָּׁה אָמֵן אָמֵן. רַבִּי יוֹסֵי אוֹמֵר, לֹא הָיָה מַפְסִיק. רַבִּי יְהוּדָה אוֹמֵר, כָּל עַצְמוֹ אֵינוֹ כוֹתֵב, אֶלָּא יִתֵּן ה' אוֹתָךְ לְאָלָה וְלִשְׁבֻעָה וְגוֹ' וּבָאוּ הַמַּיִם הַמְאָרְרִים הָאֵלֶּה בְּמֵעַיִךְ וְגוֹ'. וְאֵינוֹ כוֹתֵב וְאָמְרָה הָאִשָּׁה אָמֵן אָמֵן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "He writes neither on a [wooden] tablet nor on papyrus nor on rough parchment but on a [parchment] scroll, as it is said, “In a scroll” (Numbers 5:23). Nor does he write with a [preparation of] gum or sulphate of copper or with anything which makes an impression [on the parchment] but with ink, as it is said, “And he will blot it out” (ibid.) writing which is capable of being blotted out.",
      "withBartenura": "",
      "sections": [
       "אֵינוֹ כוֹתֵב לֹא עַל הַלּוּחַ וְלֹא עַל הַנְּיָר וְלֹא עַל הַדִּפְתְּרָא, אֶלָּא עַל הַמְּגִלָּה, שֶׁנֶּאֱמַר (שם) בַּסֵּפֶר. וְאֵינוֹ כוֹתֵב לֹא בְקוֹמוֹס וְלֹא בְקַנְקַנְתּוֹם וְלֹא בְכָל דָּבָר שֶׁרוֹשֵׁם, אֶלָּא בִדְיוֹ, שֶׁנֶּאֱמַר (שם) וּמָחָה, כְּתָב שֶׁיָּכוֹל לְהִמָּחֵק:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "To what does she respond “Amen, amen”?“Amen” over the curse and “amen” over the oath; “Amen” with respect to this man and “amen” with respect to any other man. “Amen” that I did not go astray as a betrothed girl or married woman or a shomeret yavam or a woman taken into [her yavam’s] house. “Amen” that I have not been defiled and if I have, may [these curses] come upon me. Rabbi Meir says: “Amen” that I have not been defiled and the “amen” that I will not become defiled in the future.",
      "withBartenura": "",
      "sections": [
       "עַל מַה הִיא אוֹמֶרֶת אָמֵן אָמֵן. אָמֵן עַל הָאָלָה, אָמֵן עַל הַשְּׁבוּעָה. אָמֵן מֵאִישׁ זֶה, אָמֵן מֵאִישׁ אַחֵר. אָמֵן שֶׁלֹּא שָׂטִיתִי אֲרוּסָה וּנְשׂוּאָה וְשׁוֹמֶרֶת יָבָם וּכְנוּסָה, אָמֵן שֶׁלֹּא נִטְמֵאתִי. וְאִם נִטְמֵאתִי, יָבֹאוּ בִי. רַבִּי מֵאִיר אוֹמֵר, אָמֵן שֶׁלֹּא נִטְמֵאתִי, אָמֵן שֶׁלֹּא אֶטָּמֵא:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "All agree that he cannot make a stipulation with her with regard to the time before she was betrothed or after she is divorced. If she secludes herself [with the man about whom she was warned, but after being divorced] and was defiled and subsequently [her husband] took her back, he cannot make a stipulation with her [in regard to this]. This is the general rule: any with whom she has intercourse and was not prohibited to him [at that time] the husband cannot make a stipulation on this.",
      "withBartenura": "",
      "sections": [
       "הַכֹּל שָׁוִין שֶׁאֵינוֹ מַתְנֶה עִמָּהּ לֹא עַל קֹדֶם שֶׁתִּתְאָרֵס וְלֹא עַל מֵאַחַר שֶׁתִּתְגָּרֵשׁ. נִסְתְּרָה לְאַחֵר וְנִטְמֵאת וְאַחַר כָּךְ הֶחֱזִירָהּ, לֹא הָיָה מַתְנֶה עִמָּהּ. זֶה הַכְּלָל, כֹּל שֶׁתִּבָּעֵל וְלֹא הָיְתָה אֲסוּרָה לוֹ, לֹא הָיָה מַתְנֶה עִמָּהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -151,72 +167,80 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "He takes her meal-offering out of the basket of palm-twigs and places it in a ministering vessel and sets it upon her hand. And the priest places his hand under hers and waves it.",
      "withBartenura": "",
      "sections": [
       "הָיָה נוֹטֵל אֶת מִנְחָתָהּ מִתּוֹךְ כְּפִיפָה מִצְרִית וְנוֹתְנָהּ לְתוֹךְ כְּלִי שָׁרֵת, וְנוֹתְנָהּ עַל יָדָהּ. וְכֹהֵן מֵנִיחַ יָדוֹ מִתַּחְתֶּיהָ וּמְנִיפָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "He waves it, he brings it near [the altar], he takes a handful and he turns it into smoke, and then the remainder is eaten by the priests. He [first] gives [her the water] to drink, and then sacrifices her meal-offering. Rabbi Shimon says: he sacrifices her meal-offering and then gives her to drink, as it is said, “And afterward he shall make the woman drink the water” (Numbers 5:26), but if he gave her to drink and then sacrificed her meal-offering it is valid.",
      "withBartenura": "",
      "sections": [
       "הֵנִיף וְהִגִּישׁ, קָמַץ וְהִקְטִיר, וְהַשְּׁאָר נֶאֱכָל לַכֹּהֲנִים. הָיָה מַשְׁקָהּ וְאַחַר כָּךְ מַקְרִיב אֶת מִנְחָתָהּ. רַבִּי שִׁמְעוֹן אוֹמֵר, מַקְרִיב אֶת מִנְחָתָהּ וְאַחַר כָּךְ הָיָה מַשְׁקָהּ, שֶׁנֶּאֱמַר (במדבר ה) וְאַחַר יַשְׁקֶה אֶת הָאִשָּׁה אֶת הַמָּיִם. אִם הִשְׁקָהּ וְאַחַר כָּךְ הִקְרִיב אֶת מִנְחָתָהּ, כְּשֵׁרָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "If before [the writing on] the scroll had been rubbed out, she said “I refuse to drink”, her scroll is stored away and her meal-offering is scattered over the ashes. And her scroll is not valid to be used in giving another sotah to drink. If [the writing on] the scroll has been rubbed out and she said “I am defiled”, the water is poured out and her meal-offering is scattered over the ashes. If [the writing on] the scroll had been rubbed out and she said “I refuse to drink”, they open her throat and make her drink by force.",
      "withBartenura": "",
      "sections": [
       "עַד שֶׁלֹּא נִמְחֲקָה הַמְּגִלָּה אָמְרָה אֵינִי שׁוֹתָה, מְגִלָּתָהּ נִגְנֶזֶת, וּמִנְחָתָהּ מִתְפַּזֶּרֶת עַל הַדָּשֶׁן. וְאֵין מְגִלָּתָהּ כְּשֵׁרָה לְהַשְׁקוֹת בָּהּ סוֹטָה אַחֶרֶת. נִמְחֲקָה הַמְּגִלָּה וְאָמְרָה טְמֵאָה אָנִי, הַמַּיִם נִשְׁפָּכִין וּמִנְחָתָהּ מִתְפַּזֶּרֶת עַל הַדָּשֶׁן. נִמְחֲקָה הַמְּגִלָּה וְאָמְרָה אֵינִי שׁוֹתָה, מְעַרְעֲרִים אוֹתָהּ וּמַשְׁקִין אוֹתָהּ בְּעַל כָּרְחָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "She had barely finished drinking when her face turns yellow, her eyes protrude and her veins swell. And [those who see her] exclaim, “Remove her! Remove her, so that the temple-court should not be defiled”. If she had merit, it [causes the water] to suspend its effect upon her. Some merit suspends the effect for one year, some merit suspends the effects for two years, and some merit suspends the effect for three years. Hence Ben Azzai said: a person must teach his daughter Torah, so that if she has to drink [the water of bitterness], she should know that the merit suspends its effect. Rabbi Eliezer says: whoever teaches his daughter Torah teaches her lasciviousness. Rabbi Joshua says: a woman prefers one kav (of food) and sexual indulgence to nine kav and sexual separation. He used to say, a foolish pietist, a cunning wicked person, a female separatist, and the blows of separatists bring destruction upon the world.",
      "withBartenura": "",
      "sections": [
       "אֵינָהּ מַסְפֶּקֶת לִשְׁתּוֹת עַד שֶׁפָּנֶיהָ מוֹרִיקוֹת וְעֵינֶיהָ בּוֹלְטוֹת וְהִיא מִתְמַלֵּאת גִּידִין, וְהֵם אוֹמְרִים הוֹצִיאוּהָ הוֹצִיאוּהָ, שֶׁלֹּא תְטַמֵּא הָעֲזָרָה. אִם יֶשׁ לָהּ זְכוּת, הָיְתָה תוֹלָה לָהּ. יֵשׁ זְכוּת תּוֹלָה שָׁנָה אַחַת, יֵשׁ זְכוּת תּוֹלָה שְׁתֵּי שָׁנִים, יֵשׁ זְכוּת תּוֹלָה שָׁלשׁ שָׁנִים.",
       "מִכָּאן אוֹמֵר בֶּן עַזַּאי, חַיָּב אָדָם לְלַמֵּד אֶת בִּתּוֹ תוֹרָה, שֶׁאִם תִּשְׁתֶּה, תֵּדַע שֶׁהַזְּכוּת תּוֹלָה לָהּ. רַבִּי אֱלִיעֶזֶר אוֹמֵר, כָּל הַמְלַמֵּד אֶת בִּתּוֹ תוֹרָה, כְּאִלּוּ מְלַמְּדָהּ תִּפְלוּת. רַבִּי יְהוֹשֻׁעַ אוֹמֵר, רוֹצָה אִשָּׁה בְקַב וְתִפְלוּת מִתִּשְׁעָה קַבִּין וּפְרִישׁוּת.",
       "הוּא הָיָה אוֹמֵר, חָסִיד שׁוֹטֶה, וְרָשָׁע עָרוּם, וְאִשָּׁה פְרוּשָׁה, וּמַכּוֹת פְּרוּשִׁין, הֲרֵי אֵלּוּ מְכַלֵּי עוֹלָם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "Rabbi Shimon says: merit does not suspend the effect of the bitter waters, and if you say that merit does suspend the effect of the bitter waters, you discredit the water in the case of all the women who drink it and defame the pure woman who drank it, since people will say, “They were defiled”, but their merit caused suspended the effect. Rabbi says: merit suspends the effect of the bitter waters, but she never bears a child or thrives, rather she gradually becomes disfigured and finally dies through that death.",
      "withBartenura": "",
      "sections": [
       "רַבִּי שִׁמְעוֹן אוֹמֵר, אֵין זְכוּת תּוֹלָה בַמַּיִם הַמָּרִים. וְאִם אַתָּה אוֹמֵר, הַזְּכוּת תּוֹלָה בַמַּיִם הַמְאָרְרִים, מַדְהֶה אַתָּה אֶת הַמַּיִם בִּפְנֵי כָל הַנָּשִׁים הַשּׁוֹתוֹת, וּמוֹצִיא אַתָּה שֵׁם רַע עַל הַטְּהוֹרוֹת שֶׁשָּׁתוּ, שֶׁאוֹמְרִים טְמֵאוֹת הֵן אֶלָּא שֶׁתָּלְתָה לָהֶן זְכוּת.",
       "רַבִּי אוֹמֵר, הַזְּכוּת תּוֹלָה בַמַּיִם הַמְאָרְרִים, וְאֵינָהּ יוֹלֶדֶת וְאֵינָהּ מַשְׁבַּחַת, אֶלָּא מִתְנַוְּנָה וְהוֹלֶכֶת, לְסוֹף הִיא מֵתָה בְּאוֹתָהּ מִיתָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "If her meal-offering became defiled before it was sanctified in the ministering vessel, behold it is like all meal-offerings [similarly defiled] and can be redeemed. But if [it became defiled] after it had been sanctified in the ministering vessel, behold it is like all meal-offerings [similarly defiled] and it is burned. These are the ones whose meal-offerings are burned: She who says, “I am defiled to you”; And when witnesses came [and testified] that she had been defiled; She who says “I refuse to drink”, She whose husband refuses to let her drink; And she whose husband had relations with her on the journey [to Jerusalem]. And the meal-offerings of all women married to priests are burned.",
      "withBartenura": "",
      "sections": [
       "נִטְמֵאת מִנְחָתָהּ עַד שֶׁלֹּא קָדְשָׁה בַכְּלִי, הֲרֵי הִיא כְּכָל הַמְּנָחוֹת וְתִפָּדֶה, וְאִם מִשֶּׁקָּדְשָׁה בַכְּלִי, הֲרֵי הִיא כְּכָל הַמְּנָחוֹת וְתִשָּׂרֵף. וְאֵלּוּ שֶׁמִּנְחוֹתֵיהֶן נִשְׂרָפוֹת, הָאוֹמֶרֶת טְמֵאָה אֲנִי לְךָ, וְשֶׁבָּאוּ לָהּ עֵדִים שֶׁהִיא טְמֵאָה, וְהָאוֹמֶרֶת אֵינִי שׁוֹתָה, וְשֶׁבַּעְלָהּ אֵינוֹ רוֹצֶה לְהַשְׁקוֹתָהּ, וְשֶׁבַּעְלָהּ בָּא עָלֶיהָ בַדֶּרֶךְ. וְכָל הַנְּשׂוּאוֹת לְכֹהֲנִים, מִנְחוֹתֵיהֶן נִשְׂרָפוֹת:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "The meal-offering of the daughter of an Israelite who is married to a priest is burned. But the meal-offering of the daughter of a priest who is married to an Israelite is eaten. What [differences are there in law] between a priest and a priest's daughter? The meal-offering of a priest’s daughter is eaten but the meal-offering of a priest is not eaten. A priest’s daughter may become deconsecrated, but a priest does not become deconsecrated. A priest’s daughter may defile herself by contact with the dead, but a priest may not defile himself by contact with the dead. A priest eats of the most holy things, but a priest’s daughter may not eat of the most holy things.",
      "withBartenura": "",
      "sections": [
       "בַּת יִשְׂרָאֵל שֶׁנִּשֵּׂאת לְכֹהֵן, מִנְחָתָהּ נִשְׂרֶפֶת. וְכֹהֶנֶת שֶׁנִּשֵּׂאת לְיִשְׂרָאֵל, מִנְחָתָהּ נֶאֱכֶלֶת. מַה בֵּין כֹּהֵן לְכֹהֶנֶת, מִנְחַת כֹּהֶנֶת נֶאֱכֶלֶת, מִנְחַת כֹּהֵן אֵינָהּ נֶאֱכֶלֶת. כֹּהֶנֶת מִתְחַלֶּלֶת, וְכֹהֵן אֵין מִתְחַלֵּל. כֹּהֶנֶת מִטַּמְּאָה לְמֵתִים, וְאֵין כֹּהֵן מִטַּמֵּא לְמֵתִים.",
       "כֹּהֵן אוֹכֵל בְּקָדְשֵׁי קָדָשִׁים, וְאֵין כֹּהֶנֶת אוֹכֶלֶת בְּקָדְשֵׁי קָדָשִׁים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "What [differences are there in law] between a man and a woman?A man [who has leprosy] rends his clothes and loosens his hair, but a woman does not rend her clothes and loosen her hair. A man may vow that his son will become a nazirite, but a woman may not vow that her son will become a nazirite. A man can shave [with offerings set aside for] his father’s naziriteship but a woman cannot shave [with offerings set aside for] her father’s naziriteship. A man may sell his daughter, but a woman may not sell her daughter. A man may give his daughter in betrothal, but a woman may not give her daughter in betrothal. A man is stoned naked, but a woman is not stoned naked. A man is hanged [after being put to death], but a woman is not hanged. A man is sold for [to make restitution for] his theft, but a woman is not sold [to make restitution] for her theft.",
      "withBartenura": "",
      "sections": [
       "מַה בֵּין אִישׁ לְאִשָּׁה. הָאִישׁ פּוֹרֵעַ וּפוֹרֵם, וְאֵין הָאִשָּׁה פוֹרַעַת וּפוֹרֶמֶת. הָאִישׁ מַדִּיר אֶת בְּנוֹ בְּנָזִיר, וְאֵין הָאִשָּׁה מַדֶּרֶת אֶת בְּנָהּ בְּנָזִיר. הָאִישׁ מְגַלֵּחַ עַל נְזִירוּת אָבִיו, וְאֵין הָאִשָּׁה מְגַלַּחַת עַל נְזִירוּת אָבִיהָ.",
       "הָאִישׁ מוֹכֵר אֶת בִּתּוֹ, וְאֵין הָאִשָּׁה מוֹכֶרֶת אֶת בִּתָּהּ. הָאִישׁ מְקַדֵּשׁ אֶת בִּתּוֹ, וְאֵין הָאִשָּׁה מְקַדֶּשֶׁת אֶת בִּתָּהּ. הָאִישׁ נִסְקָל עָרֹם, וְאֵין הָאִשָּׁה נִסְקֶלֶת עֲרֻמָּה. הָאִישׁ נִתְלֶה, וְאֵין הָאִשָּׁה נִתְלֵית. הָאִישׁ נִמְכָּר בִּגְנֵבָתוֹ, וְאֵין הָאִשָּׁה נִמְכֶּרֶת בִּגְנֵבָתָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -225,45 +249,50 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "A betrothed woman and a shomeret yavam do not drink [the bitter waters] and do not receive their ketubah, as it is said, “When a wife, being under her husband, goes astray” (Numbers 5:29), this excludes a betrothed woman and a shomeret yavam. A widow who had married a high priest, a divorced woman or a halutzah who had married an ordinary priest, a mamzeret or a netinah who had married an Israelite, and the daughter of an Israelite who had married a mamzer or a natin do not drink [the bitter waters] and do not receive their ketubah.",
      "withBartenura": "",
      "sections": [
       "אֲרוּסָה וְשׁוֹמֶרֶת יָבָם, לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה, שֶׁנֶּאֱמַר (במדבר ה), אֲשֶׁר תִּשְׂטֶה אִשָּׁה תַּחַת אִישָׁהּ, פְּרָט לַאֲרוּסָה וְשׁוֹמֶרֶת יָבָם. אַלְמָנָה לְכֹהֵן גָּדוֹל, גְּרוּשָׁה וַחֲלוּצָה לְכֹהֵן הֶדְיוֹט, מַמְזֶרֶת וּנְתִינָה לְיִשְׂרָאֵל, וּבַת יִשְׂרָאֵל לְמַמְזֵר וּלְנָתִין, לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "And these are the [women] who do not drink and do not receive their ketubah: She who says “I am defiled”; When witnesses came [and testified] that she was defiled; And she who says “I refuse to drink.” When her husband says “I am not letting her drink”, And when her husband has sexual relations with her on the journey [to Jerusalem] she receives her ketubah but does not drink. If the husbands died before [the women] drank: Beth Shammai says: they receive their ketubah but do not drink, And Beth Hillel says: they do not drink and they do not receive their ketubah.",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה. הָאוֹמֶרֶת טְמֵאָה אָנִי, וְשֶׁבָּאוּ לָהּ עֵדִים שֶׁהִיא טְמֵאָה, וְהָאוֹמֶרֶת אֵינִי שׁוֹתָה. אָמַר בַּעְלָהּ אֵינִי מַשְׁקָהּ, וְשֶׁבַּעְלָהּ בָּא עָלֶיהָ בַדֶּרֶךְ, נוֹטֶלֶת כְּתֻבָּתָהּ וְלֹא שׁוֹתָה. מֵתוּ בַעֲלֵיהֶן עַד שֶׁלֹּא שָׁתוּ, בֵּית שַׁמַּאי אוֹמְרִים, נוֹטְלוֹת כְּתֻבָּה וְלֹא שׁוֹתוֹת.",
       "וּבֵית הִלֵּל אוֹמְרִים, לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "[A wife] who was pregnant by a former husband or was nursing a child by a former husband does not drink and does not receive the ketubah, the words of Rabbi Meir. But the sages says: he may separate her [from himself] and take her back after the period [of two years]. An aylonit [who is incapable of giving birth], an old woman, and one who is unfit to bear children do not drink and do not receive the ketubah. Rabbi Eliezer says: he may marry another wife and be fruitful and multiply with her. All other women either drink or do not receive the ketubah.",
      "withBartenura": "",
      "sections": [
       "מְעֻבֶּרֶת חֲבֵרוֹ וּמֵינֶקֶת חֲבֵרוֹ, לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה, דִּבְרֵי רַבִּי מֵאִיר. וַחֲכָמִים אוֹמְרִים, יָכוֹל הוּא לְהַפְרִישָׁהּ וּלְהַחֲזִירָהּ לְאַחַר זְמַן. אַיְלוֹנִית וּזְקֵנָה וְשֶׁאֵינָהּ רְאוּיָה לֵילֵד, לֹא שׁוֹתוֹת וְלֹא נוֹטְלוֹת כְּתֻבָּה.",
       "רַבִּי אֱלִיעֶזֶר אוֹמֵר, יָכוֹל הוּא לִשָּׂא אִשָּׁה אַחֶרֶת וְלִפְרוֹת וְלִרְבּוֹת הֵימֶנָּה. וּשְׁאָר כָּל הַנָּשִׁים, אוֹ שׁוֹתוֹת אוֹ לֹא נוֹטְלוֹת כְּתֻבָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "The wife of a priest drinks and [if she is found to be innocent] is permitted to her husband. The wife of a eunuch drinks. Through [seclusion with] all persons forbidden to her in marriage wives are subjected to warning with the exception of a minor and one not a human.",
      "withBartenura": "",
      "sections": [
       "אֵשֶׁת כֹּהֵן שׁוֹתָה וּמֻתֶּרֶת לְבַעְלָהּ. אֵשֶׁת סָרִיס שׁוֹתָה. עַל יְדֵי כָל עֲרָיוֹת מְקַנִּין, חוּץ מִן הַקָּטָן, וּמִמִּי שֶׁאֵינוֹ אִישׁ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "In the following cases a court can give the warning [on behalf of the husband]: When the husband became a deaf-mute or an idiot, or was imprisoned. Not in order to make her drink did they say this, but to disqualify her from receiving her ketubah. Rabbi Yose says: also to make her drink; when her husband is released from prison he makes her drink.",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ שֶׁבֵּית דִּין מְקַנִּין לָהֶן, מִי שֶׁנִּתְחָרֵשׁ בַּעְלָהּ אוֹ נִשְׁתַּטָּה, אוֹ שֶׁהָיָה חָבוּשׁ בְּבֵית הָאֲסוּרִין. לֹא לְהַשְׁקוֹתָהּ אָמְרוּ, אֶלָּא לְפָסְלָהּ מִכְּתֻבָּתָהּ. רַבִּי יוֹסֵי אוֹמֵר, אַף לְהַשְׁקוֹתָהּ, לִכְשֶׁיֵּצֵא בַעְלָהּ מִבֵּית הָאֲסוּרִין יַשְׁקֶנָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -272,48 +301,53 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "Just as the water checks her so the water checks him, as it is said, “And shall enter”, “And shall enter” (Numbers 5:22,. Just as she is prohibited to the husband so is she prohibited to the lover, as it is said, “defiled … and is defiled” (Numbers 5:27,, the words of Rabbi Akiba. Rabbi Joshua said: thus Zechariah ben Hakatzav used to expound. Rabbi says: twice in the portion, “If she is defiled…defiled”--one referring [to her being prohibited] to the husband and the other to the paramour.",
      "withBartenura": "",
      "sections": [
       "כְּשֵׁם שֶׁהַמַּיִם בּוֹדְקִין אוֹתָהּ, כָּךְ הַמַּיִם בּוֹדְקִין אוֹתוֹ, שֶׁנֶּאֱמַר (במדבר ה) וּבָאוּ, וּבָאוּ. כְּשֵׁם שֶׁאֲסוּרָה לַבַּעַל, כָּךְ אֲסוּרָה לַבּוֹעֵל, שֶׁנֶּאֱמַר (שם) נִטְמְאָה, וְנִטְמָאָה, דִּבְרֵי רַבִּי עֲקִיבָא. אָמַר רַבִּי יְהוֹשֻׁעַ, כָּךְ הָיָה דוֹרֵשׁ זְכַרְיָה בֶן הַקַּצָּב.",
       "רַבִּי אוֹמֵר, שְׁנֵי פְעָמִים הָאֲמוּרִים בַּפָּרָשָׁה אִם נִטְמְאָה נִטְמָאָה, אֶחָד לַבַּעַל וְאֶחָד לַבּוֹעֵל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "On that day, Rabbi Akiva expounded, “And every earthen vessel, into which any of them falls, everything in it shall be unclean” (Leviticus 11:33), it does not state tame (is unclean) but yitma’, (shall make unclean). This teaches that a loaf which is unclean in the second degree, makes unclean [food and liquids which come into contact with it] in the third degree. Rabbi Joshua said: who will remove the dust from your eyes, Rabban Yohanan ben Zakkai, since you used to say that in the future another generation will pronounce clean a loaf which is unclean in the third degree on the grounds that there is no text in the Torah according to which it is unclean! Has not Rabbi Akiva your student brought a text from the Torah according to which it is unclean, as it is said “everything in it shall be unclean.”",
      "withBartenura": "",
      "sections": [
       "בּוֹ בַּיּוֹם דָּרַשׁ רַבִּי עֲקִיבָא, (ויקרא יא) וְכָל כְּלִי חֶרֶשׂ אֲשֶׁר יִפֹּל מֵהֶם אֶל תּוֹכוֹ כֹּל אֲשֶׁר בְּתוֹכוֹ יִטְמָא, אֵינוֹ אוֹמֵר טָמֵא אֶלָּא יִטְמָא, לְטַמֵּא אֲחֵרִים, לִמֵּד עַל כִּכָּר שֵׁנִי שֶׁמְּטַמֵּא אֶת הַשְּׁלִישִׁי.",
       "אָמַר רַבִּי יְהוֹשֻׁעַ, מִי יְגַלֶּה עָפָר מֵעֵינֶיךָ, רַבָּן יוֹחָנָן בֶּן זַכַּאי, שֶׁהָיִיתָ אוֹמֵר, עָתִיד דּוֹר אַחֵר לְטַהֵר כִּכָּר שְׁלִישִׁי, שֶׁאֵין לוֹ מִקְרָא מִן הַתּוֹרָה שֶׁהוּא טָמֵא. וַהֲלֹא עֲקִיבָא תַּלְמִידְךָ מֵבִיא לוֹ מִקְרָא מִן הַתּוֹרָה שֶׁהוּא טָמֵא, שֶׁנֶּאֱמַר, כֹּל אֲשֶׁר בְּתוֹכוֹ יִטְמָא:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "On that day Rabbi Akiva expounded, “You shall measure off two thousand cubits outside the town on the east side” (Numbers 35:5). But another verse states, “from the wall of the city outward a thousand cubits around” (vs. It is impossible to say that it was a thousand cubits since it has been already stated two thousand cubits; and it is impossible to say that it was two thousand cubits since it has been already stated a thousand cubits! How then is this so? A thousand cubits for the field [surrounding the city] and two thousand cubits for the Sabbath-limits. Rabbi Eliezer the son of Rabbi Yose the Galilean says: a thousand cubits for the field [surrounding the city] and two thousand cubits for fields and vineyards.",
      "withBartenura": "",
      "sections": [
       "בּוֹ בַיּוֹם דָּרַשׁ רַבִּי עֲקִיבָא (במדבר לה) וּמַדֹּתֶם מִחוּץ לָעִיר אֶת פְּאַת קֵדְמָה אַלְפַּיִם בָּאַמָּה וְגוֹ', וּמִקְרָא אַחֵר אוֹמֵר (שם) מִקִּיר הָעִיר וָחוּצָה אֶלֶף אַמָּה סָבִיב. אִי אֶפְשָׁר לוֹמַר אֶלֶף אַמָּה, שֶׁכְּבָר נֶאֱמַר אַלְפַּיִם אַמָּה,",
       "וְאִי אֶפְשָׁר לוֹמַר אַלְפַּיִם אַמָּה, שֶׁכְּבָר נֶאֱמַר אֶלֶף אַמָּה. הָא כֵיצַד, אֶלֶף אַמָּה מִגְרָשׁ, וְאַלְפַּיִם אַמָּה תְּחוּם שַׁבָּת. רַבִּי אֱלִיעֶזֶר בְּנוֹ שֶׁל רַבִּי יוֹסֵי הַגְּלִילִי אוֹמֵר, אֶלֶף אַמָּה מִגְרָשׁ, וְאַלְפַּיִם אַמָּה שָׂדוֹת וּכְרָמִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "On that day Rabbi Akiva expounded, “Then Moses and the children of Israel sang this song unto the Lord and said saying” (Exodus 15:. For the Torah did not need to say “saying”, so why did the Torah say “saying”? It teaches that the Israelites responded to every sentence after Moses, in the manner of reading Hallel; that is why it says “saying”. Rabbi Nehemiah says: as is the reading the Shema and not Hallel.",
      "withBartenura": "",
      "sections": [
       "בּוֹ בַיּוֹם דָּרַשׁ רַבִּי עֲקִיבָא (שמות טו), אָז יָשִׁיר משֶׁה וּבְנֵי יִשְׂרָאֵל אֶת הַשִּׁירָה הַזֹּאת לַה' וַיֹּאמְרוּ לֵאמֹר, שֶׁאֵין תַּלְמוּד לוֹמַר לֵאמֹר, וּמַה תַּלְמוּד לוֹמַר לֵאמֹר, מְלַמֵּד שֶׁהָיוּ יִשְׂרָאֵל עוֹנִין אַחֲרָיו שֶׁל משֶׁה עַל כָּל דָּבָר וְדָבָר,",
       "כְּקוֹרִין אֶת הַהַלֵּל, לְכָךְ נֶאֱמַר לֵאמֹר. רַבִּי נְחֶמְיָה אוֹמֵר, כְּקוֹרִין אֶת שְׁמַע וְלֹא כְקוֹרִין אֶת הַהַלֵּל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "On that day Rabbi Joshua ben Hyrcanus expounded: Job only served the Holy One, blessed be He, from love: as it is said, “Though he slay me, yet I will wait for him” (Job 13:15). And it is still evenly balanced whether to read “I will wait for him” or “I will not wait for him”? Scripture states, “Until I die I will maintain my integrity” (Job 27:5), this teaches that what he did was from love. Rabbi Joshua [ben Hananiah] said: who will remove the dust from your eyes, Rabban Yohanan ben Zakkai, since you had expounded all your life that Job only served the Omnipresent from fear, as it is said, “A blameless and upright man that fears God and shuns evil” (Job 1:8) did not Joshua, the student of your student, teach that what he did was from love?",
      "withBartenura": "",
      "sections": [
       "בּוֹ בַיּוֹם דָּרַשׁ רַבִּי יְהוֹשֻׁעַ בֶּן הוּרְקְנוֹס, לֹא עָבַד אִיּוֹב אֶת הַקָּדוֹשׁ בָּרוּךְ הוּא אֶלָּא מֵאַהֲבָה, שֶׁנֶּאֱמַר (איוב יג) הֵן יִקְטְלֵנִי לוֹ אֲיַחֵל. וַעֲדַיִן הַדָּבָר שָׁקוּל, לוֹ אֲנִי מְצַפֶּה אוֹ אֵינִי מְצַפֶּה, תַּלְמוּד לוֹמַר (שם כז) עַד אֶגְוָע לֹא אָסִיר תֻּמָּתִי מִמֶּנִּי,",
       "מְלַמֵּד שֶׁמֵּאַהֲבָה עָשָׂה. אָמַר רַבִּי יְהוֹשֻׁעַ, מִי יְגַלֶּה עָפָר מֵעֵינֶיךָ, רַבָּן יוֹחָנָן בֶּן זַכַּאי, שֶׁהָיִיתָ דוֹרֵשׁ כָּל יָמֶיךָ שֶׁלֹּא עָבַד אִיּוֹב אֶת הַמָּקוֹם אֶלָּא מִיִּרְאָה, שֶׁנֶּאֱמַר (שם א) אִישׁ תָּם וְיָשָׁר יְרֵא אֱלֹהִים וְסָר מֵרָע, וַהֲלֹא יְהוֹשֻׁעַ תַּלְמִיד תַּלְמִידְךָ לִמֵּד שֶׁמֵּאַהֲבָה עָשָׂה:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -322,37 +356,41 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "If a man warned his wife and she secluded herself [with another man], even if he heard [that she had done so] from a flying bird, he must divorce her and give her the ketubah, the words of Rabbi Eliezer. Rabbi Joshua says: until women who spin by moonlight discuss her.",
      "withBartenura": "",
      "sections": [
       "מִי שֶׁקִּנֵּא לְאִשְׁתּוֹ וְנִסְתְּרָה, אֲפִלּוּ שָׁמַע מֵעוֹף הַפּוֹרֵחַ, יוֹצִיא וְיִתֵּן כְּתֻבָּה, דִּבְרֵי רַבִּי אֱלִיעֶזֶר. רַבִּי יְהוֹשֻׁעַ אוֹמֵר, עַד שֶׁיִּשְׂאוּ וְיִתְּנוּ בָהּ מוֹזְרוֹת בַּלְּבָנָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "If one witness said, “I saw that she was defiled”, she does not drink the water. Not only that, but even a slave, male or female, is believed even to disqualify her from receiving her ketubah. Her mother-in-law, her mother-in-law’s daughter, her rival wife, her sister-in-law, and the daughter of her husband are believed, not to disqualify her from receiving her ketubah, but that she should not drink.",
      "withBartenura": "",
      "sections": [
       "אָמַר עֵד אֶחָד, אֲנִי רְאִיתִיהָ שֶׁנִּטְמֵאת, לֹא הָיְתָה שׁוֹתָה. וְלֹא עוֹד אֶלָּא אֲפִלּוּ עֶבֶד, אֲפִלּוּ שִׁפְחָה, הֲרֵי אֵלּוּ נֶאֱמָנִין אַף לְפָסְלָהּ מִכְּתֻבָּתָהּ. חֲמוֹתָהּ וּבַת חֲמוֹתָהּ וְצָרָתָהּ וִיבִמְתָּהּ וּבַת בַּעְלָהּ, הֲרֵי אֵלּוּ נֶאֱמָנוֹת, וְלֹא לְפָסְלָהּ מִכְּתֻבָּתָהּ, אֶלָּא שֶׁלֹּא תִשְׁתֶּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "For it would have been logical: Now if the first evidence [that the woman had secluded herself with the man], which does not prohibit her [to her husband] for all time, is not established by fewer than two witnesses, is it not logical that the final evidence [that she had been defiled] which does prohibit her to him for all time, should not be established by fewer than two witnesses! Scripture states, “And there is no witness against her” (Numbers 5:13) whatever testimony there may be against her [is believed]. And now with respect to the first evidence [about her seclusion with the man] there is an a fortiori (kal vehomer) argument: Now if the final evidence [regarding her being defiled], which prohibits her to her husband for all time, is established by one witness, is it not logical that the first evidence, which does not prohibit her to him for all time, should be established by one witness! Scripture states, “Because he has found some unseemly matter in her” (Deuteronomy 24:1), and elsewhere [Scripture] states, “By the mouth of two witnesses ... shall the matter be established” (Deuteronomy 19:15); just as the “matter” mentioned in this latter case must be based on the testimony of two witnesses, so also here [in the case of the suspected woman] the “matter” must be based on the testimony of two witnesses.",
      "withBartenura": "",
      "sections": [
       "שֶׁהָיָה בְדִין, וּמָה אִם עֵדוּת רִאשׁוֹנָה שֶׁאֵין אוֹסַרְתָּהּ אִסּוּר עוֹלָם, אֵינָהּ מִתְקַיֶּמֶת בְּפָחוֹת מִשְּׁנַיִם, עֵדוּת אַחֲרוֹנָה שֶׁאוֹסַרְתָּהּ אִסּוּר עוֹלָם, אֵינוֹ דִין שֶׁלֹּא תִתְקַיֵּם בְּפָחוֹת מִשְּׁנָיִם, תַּלְמוּד לוֹמַר וְעֵד אֵין בָּהּ, כָּל עֵדוּת שֶׁיֵּשׁ בָּהּ.",
       "קַל וָחֹמֶר לָעֵדוּת הָרִאשׁוֹנָה מֵעַתָּה, וּמָה אִם עֵדוּת אַחֲרוֹנָה שֶׁאוֹסַרְתָּהּ אִסּוּר עוֹלָם, הֲרֵי הִיא מִתְקַיֶּמֶת בְּעֵד אֶחָד, עֵדוּת הָרִאשׁוֹנָה שֶׁאֵין אוֹסַרְתָּהּ אִסּוּר עוֹלָם, אֵינוֹ דִין שֶׁתִּתְקַיֵּם בְּעֵד אֶחָד, תַּלְמוּד לוֹמַר (דברים כד) כִּי מָצָא בָהּ עֶרְוַת דָּבָר,",
       "וּלְהַלָּן הוּא אוֹמֵר (שם יט), עַל פִּי שְׁנֵי עֵדִים יָקוּם דָּבָר, מַה לְּהַלָּן עַל פִּי שְׁנַיִם עֵדִים, אַף כָּאן עַל פִּי שְׁנַיִם עֵדִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "If one witness says that she was defiled and another witness says that she was not defiled; Or if a woman says [of her] that she was defiled and another woman says that she was not defiled, she drinks. If one witness says that she was defiled and two say that she was not defiled, she drinks. If two say that she was defiled and one says that she did not, she does not drink.",
      "withBartenura": "",
      "sections": [
       "עֵד אוֹמֵר נִטְמֵאת וְעֵד אוֹמֵר לֹא נִטְמֵאת, אִשָּׁה אוֹמֶרֶת נִטְמֵאת וְאִשָּׁה אוֹמֶרֶת לֹא נִטְמֵאת, הָיְתָה שׁוֹתָה. אֶחָד אוֹמֵר נִטְמֵאת וּשְׁנַיִם אוֹמְרִים לֹא נִטְמֵאת, הָיְתָה שׁוֹתָה. שְׁנַיִם אוֹמְרִים נִטְמֵאת וְאֶחָד אוֹמֵר לֹא נִטְמֵאת, לֹא הָיְתָה שׁוֹתָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -361,39 +399,43 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "The following may be recited in any language:the section concerning the sotah, the confession made at the presentation of tithes, the shema, the prayer (the amidah), the grace after meals, the oath concerning testimony, the oath concerning a deposit.",
      "withBartenura": "",
      "sections": [
       "אֵלּוּ נֶאֱמָרִין בְּכָל לָשׁוֹן, פָּרָשַׁת סוֹטָה, וּוִדּוּי מַעֲשֵׂר, קְרִיאַת שְׁמַע, וּתְפִלָּה, וּבִרְכַּת הַמָּזוֹן, וּשְׁבוּעַת הָעֵדוּת, וּשְׁבוּעַת הַפִּקָּדוֹן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "The following are recited in the holy tongue (Hebrew):The reading made at the offering of the firstfruits, The recitation at halitzah, The blessings and curses, The priestly blessing, The blessing of the high priest, The section of the king, The section of the calf whose neck is broken, And the priest anointed [to accompany the army] in battle when he speaks to the people.",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ נֶאֱמָרִין בִּלְשׁוֹן הַקֹּדֶשׁ. מִקְרָא בִכּוּרִים, וַחֲלִיצָה, בְּרָכוֹת וּקְלָלוֹת, בִּרְכַּת כֹּהֲנִים, וּבִרְכַּת כֹּהֵן גָּדוֹל, וּפָרָשַׁת הַמֶּלֶךְ, וּפָרָשַׁת עֶגְלָה עֲרוּפָה, וּמְשׁוּחַ מִלְחָמָה בְּשָׁעָה שֶׁמְּדַבֵּר אֶל הָעָם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "How is it that the declaration made [at the bringing] of the first-fruits [must be in Hebrew]? [It is said], “And you shall answer and say before the Lord your God” (Deuteronomy 26:5), and elsewhere it is said, “And the Levites shall answer and say” (Deuteronomy 27:14); just as the “answer” made elsewhere must be in the holy tongue, so must the [declaration discussed here] be in the holy tongue.",
      "withBartenura": "",
      "sections": [
       "מִקְרָא בִכּוּרִים כֵּיצַד, (דברים כו) וְעָנִיתָ וְאָמַרְתָּ לִפְנֵי ה' אֱלֹהֶיךָ, וּלְהַלָּן הוּא אוֹמֵר (שם כז) וְעָנוּ הַלְוִיִּם וְאָמְרוּ, מָה עֲנִיָּה הָאֲמוּרָה לְהַלָּן בִּלְשׁוֹן הַקֹּדֶשׁ, אַף כָּאן בִּלְשׁוֹן הַקֹּדֶשׁ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "How is it that the formula of halitzah [must be recited in Hebrew]? [It is said] “And she shall answer and say” (Deuteronomy 25:9), and elsewhere it says, “And the Levites shall answer and say” (Deuteronomy 27:14); just as the “answer” made elsewhere must be in the holy tongue, so must the [declaration discussed here] be in the holy tongue. Rabbi Judah says: “And she shall answer and say thus”, she must say it in this language.",
      "withBartenura": "",
      "sections": [
       "חֲלִיצָה כֵּיצַד, (שם כה) וְעָנְתָה וְאָמְרָה, וּלְהַלָּן הוּא אוֹמֵר וְעָנוּ הַלְוִיִּם וְאָמְרוּ, מָה עֲנִיָּה הָאֲמוּרָה לְהַלָּן בִּלְשׁוֹן הַקֹּדֶשׁ, אַף כָּאן בִּלְשׁוֹן הַקֹּדֶשׁ. רַבִּי יְהוּדָה אוֹמֵר, וְעָנְתָה וְאָמְרָה כָּכָה, עַד שֶׁתֹּאמַר בַּלָּשׁוֹן הַזֶּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "How were the blessings and curses [pronounced]?When Israel crossed the Jordan and came to Mt. Gerizim and Mt. Ebal which are by Samaria, in the vicinity of Shechem which is near the terebinths of Moreh, as it is said, “Are they not the other side of the Jordan, [beyond the west road that is in the land of the Canaanites who dwell in the Arabah near Gilgal, by the terebinths of Moreh] (Deut. 11:30), and elsewhere it says, “And Abram passed through the land unto the place of Shechem unto the terebinth of Moreh” (Genesis 12:6) just as the terebinth of Moreh mentioned in this latter verse is Shechem, so the terebinth of Moreh mentioned in the former verse is Shechem. Six tribes went up Mt. Gerizim and six tribes went up Mt. Ebal, and the priests and Levites with the ark stood below in the middle, the priests surrounding the ark, the Levites [surrounding] the priests, and all Israel on this side and that side, as it is said, “And all Israel, with their elders, officials, and judges stood on both sides of the ark, facing the levitical priests” (Joshua 8:33). They turned their faces towards Mt. Gerizim and opened with the blessing: Blessed be anyone who does not make a graven or molten image”. And these and these respond amen. They then turned their faces towards Mt. Ebal and opened with the curse: “Cursed be anyone who makes a graven or molten image” (Deut. 27:15). And these and these respond amen. [So they continue] until they complete the blessings and curses. After that they brought the stones, built the altar and plastered it with plaster, and inscribed upon it all the words of the Torah in seventy languages, as it is said, “most distinctly (be’er hetev). Then they took the stones and went and spent the night in their place.",
      "withBartenura": "",
      "sections": [
       "בְּרָכוֹת וּקְלָלוֹת כֵּיצַד. כֵּיוָן שֶׁעָבְרוּ יִשְׂרָאֵל אֶת הַיַּרְדֵּן וּבָאוּ אֶל הַר גְּרִזִּים וְאֶל הַר עֵיבָל שֶׁבְּשׁוֹמְרוֹן שֶׁבְּצַד שְׁכֶם שֶׁבְּאֵצֶל אֵלוֹנֵי מֹרֶה, שֶׁנֶּאֱמַר (שם יא) הֲלֹא הֵמָּה בְּעֵבֶר הַיַּרְדֵּן וְגוֹ',",
@@ -401,36 +443,40 @@
       "וְהַכֹּהֲנִים וְהַלְוִיִּם וְהָאָרוֹן עוֹמְדִים לְמַטָּה בָאֶמְצַע, הַכֹּהֲנִים מַקִּיפִין אֶת הָאָרוֹן, וְהַלְוִיִּם אֶת הַכֹּהֲנִים, וְכָל יִשְׂרָאֵל מִכָּאן וּמִכָּאן, שֶׁנֶּאֱמַר (יהושע ח) וְכָל יִשְׂרָאֵל וּזְקֵנָיו וְשֹׁטְרָיו וְשֹׁפְטָיו עֹמְדִים מִזֶּה וּמִזֶּה לָאָרוֹן וְגוֹ'.",
       "הָפְכוּ פְנֵיהֶם כְּלַפֵּי הַר גְּרִזִּים וּפָתְחוּ בַבְּרָכָה, בָּרוּךְ הָאִישׁ אֲשֶׁר לֹא יַעֲשֶׂה פֶסֶל וּמַסֵּכָה, וְאֵלּוּ וָאֵלּוּ עוֹנִין אָמֵן. הָפְכוּ פְנֵיהֶם כְּלַפֵּי הַר עֵיבָל וּפָתְחוּ בַקְּלָלָה, (דברים כז) אָרוּר הָאִישׁ אֲשֶׁר יַעֲשֶׂה פֶסֶל וּמַסֵּכָה, וְאֵלּוּ וָאֵלּוּ עוֹנִין אָמֵן, עַד שֶׁגּוֹמְרִין בְּרָכוֹת וּקְלָלוֹת.",
       "וְאַחַר כָּךְ הֵבִיאוּ אֶת הָאֲבָנִים וּבָנוּ אֶת הַמִּזְבֵּחַ וְסָדוּהוּ בְסִיד, וְכָתְבוּ עָלָיו אֶת כָּל דִּבְרֵי הַתּוֹרָה בְּשִׁבְעִים לָשׁוֹן, שֶׁנֶּאֱמַר (שם) בַּאֵר הֵיטֵב, וְנָטְלוּ אֶת הָאֲבָנִים וּבָאוּ וְלָנוּ בִמְקוֹמָן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "How was the priestly blessing [pronounced]?In the province (outside of the Temple) it was said as three blessings, but in the Temple as one blessing. In the Temple the name was uttered as it is written, but in the province in its substituted name. In the province the priests raise their hands at the height of their shoulders, but in the Temple above their heads, except the high priest who does not raise his hands higher than the frontlet (on his forehead). Rabbi Judah says: even the high priest raises his hands higher than the frontlet, as it says, “And Aaron lifted up his hands toward the people and blessed them” (Leviticus 9:22).",
      "withBartenura": "",
      "sections": [
       "בִּרְכַּת כֹּהֲנִים כֵּיצַד, בַּמְּדִינָה אוֹמְרִים אוֹתָהּ שָׁלשׁ בְּרָכוֹת, וּבַמִּקְדָּשׁ בְּרָכָה אֶחָת. בַּמִּקְדָּשׁ אוֹמֵר אֶת הַשֵּׁם כִּכְתָבוֹ, וּבַמְּדִינָה בְכִנּוּיוֹ. בַּמְּדִינָה כֹּהֲנִים נוֹשְׂאִים אֶת יְדֵיהֶן כְּנֶגֶד כִּתְפֵיהֶן, וּבַמִּקְדָּשׁ עַל גַּבֵּי רָאשֵׁיהֶן, חוּץ מִכֹּהֵן גָּדוֹל שֶׁאֵינוֹ מַגְבִּיהַּ אֶת יָדָיו לְמַעְלָה מִן הַצִּיץ.",
       "רַבִּי יְהוּדָה אוֹמֵר, אַף כֹּהֵן גָּדוֹל מַגְבִּיהַּ יָדָיו לְמַעְלָה מִן הַצִּיץ, שֶׁנֶּאֱמַר (ויקרא ט) וַיִּשָּׂא אַהֲרֹן אֶת יָדָיו אֶל הָעָם וַיְבָרְכֵם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "How were the benedictions of the high priest [performed]?The hazzan of the synagogue takes the Torah scroll and gives it to the president of the synagogue; and the president of the synagogue gives it to the vice-president of the synagogue; and the vice-president of the synagogue gives it to the high priest, and the high priest stands, receives [the scroll] and reads [the following portions]: “After the death” (Leviticus 16:1-34), and “But on the tenth day” (Leviticus 23:26-32). Then he rolls the Torah (scroll), places it in his bosom and exclaims, “More than I have read before you is written here!” [The portion], “On the tenth day” (Numbers 29:7-11), which is in the book of Numbers, he reads by heart. And he blesses upon it eight benedictions: “For the Torah”, “For the Temple service”, “For thanksgiving”, “For the pardon of sin”, “For the Temple”, “For Israel”, “For the priests”, viii) and the rest of the prayer.",
      "withBartenura": "",
      "sections": [
       "בִּרְכוֹת כֹּהֵן גָּדוֹל כֵּיצַד. חַזַּן הַכְּנֶסֶת נוֹטֵל סֵפֶר תּוֹרָה וְנוֹתְנָהּ לְרֹאשׁ הַכְּנֶסֶת, וְרֹאשׁ הַכְּנֶסֶת נוֹתְנָהּ לַסְּגָן, וְהַסְּגָן נוֹתְנָהּ לְכֹהֵן גָּדוֹל, וְכֹהֵן גָּדוֹל עוֹמֵד וּמְקַבֵּל וְקוֹרֵא עוֹמֵד, וְקוֹרֵא אַחֲרֵי מוֹת (שם טז), וְאַךְ בֶּעָשׂוֹר (שם כג).",
       "וְגוֹלֵל אֶת הַתּוֹרָה וּמַנִּיחָהּ בְּחֵיקוֹ וְאוֹמֵר, יוֹתֵר מִמַּה שֶּׁקָּרִיתִי לִפְנֵיכֶם כָּתוּב כָּאן. וּבֶעָשׂוֹר שֶׁבְּחֻמַּשׁ הַפִּקּוּדִים (במדבר כט) קוֹרֵא עַל פֶּה, וּמְבָרֵךְ עָלֶיהָ שְׁמֹנֶה בְרָכוֹת, עַל הַתּוֹרָה, וְעַל הָעֲבוֹדָה, וְעַל הַהוֹדָיָה, וְעַל מְחִילַת הֶעָוֹן, וְעַל הַמִּקְדָּשׁ, וְעַל יִשְׂרָאֵל, וְעַל הַכֹּהֲנִים, וְעַל שְׁאָר הַתְּפִלָּה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "How was the procedure in connection with the portion read by the king?At the conclusion of the first day of the festival (Sukkot) in the eighth [year], at the end of the seventh year, they erect a wooden platform in the Temple court, and he sits upon it, as it is said, “At the end of seven years, in the set time” etc (Deuteronomy 31:10). The synagogue attendant takes a Torah scroll and hands it to the head of the synagogue, the head of the synagogue hands it to the deputy and he hands it to the high priest, and the high priest hands it to the king and the king stands and receives it, but reads it while sitting. King Agrippa stood and received it and read standing, and the sages praised him. When he reached, “You shall not place a foreigner over you” (ibid 17:15) his eyes ran with tears. They said to him, “Fear not, Agrippas, you are our brother, you are our brother!” [The king] reads from the beginning of “These are the words” (ibid 1:1) until the Shema ((ibid 6:4-9), and the Shema, and “It will come to pass if you hear” (ibid 11:13-21 the second part of the Shema), and “You shall surely tithe” (ibid 14:22-29), and “When you have finished tithing” (ibid 26:12-15) and the portion of the king (ibid 17:14-20) and the blessings and curses (ibid, until he finishes all the section. The blessings that the high priest recites, the king recites, except that he substitutes one for the festivals instead of one for the pardon of sin.",
      "withBartenura": "",
      "sections": [
       "פָּרָשַׁת הַמֶּלֶךְ כֵּיצַד. מוֹצָאֵי יוֹם טוֹב הָרִאשׁוֹן שֶׁל חָג, בַּשְּׁמִינִי בְּמוֹצָאֵי שְׁבִיעִית, עוֹשִׂין לוֹ בִימָה שֶׁל עֵץ בָּעֲזָרָה, וְהוּא יוֹשֵׁב עָלֶיהָ, שֶׁנֶּאֱמַר (דברים לא) מִקֵּץ שֶׁבַע שָׁנִים בְּמֹעֵד וְגוֹ'. חַזַּן הַכְּנֶסֶת נוֹטֵל סֵפֶר תּוֹרָה וְנוֹתְנָהּ לְרֹאשׁ הַכְּנֶסֶת,",
       "וְרֹאשׁ הַכְּנֶסֶת נוֹתְנָהּ לַסְּגָן, וְהַסְּגָן נוֹתְנָהּ לְכֹהֵן גָּדוֹל, וְכֹהֵן גָּדוֹל נוֹתְנָהּ לַמֶּלֶךְ, וְהַמֶּלֶךְ עוֹמֵד וּמְקַבֵּל וְקוֹרֵא יוֹשֵׁב. אַגְרִיפָּס הַמֶּלֶךְ עָמַד וְקִבֵּל וְקָרָא עוֹמֵד, וְשִׁבְּחוּהוּ חֲכָמִים. וּכְשֶׁהִגִּיעַ (שם יז) לְלֹא תוּכַל לָתֵת עָלֶיךָ אִישׁ נָכְרִי, זָלְגוּ עֵינָיו דְּמָעוֹת.",
       "אָמְרוּ לוֹ, אַל תִּתְיָרֵא אַגְרִיפָּס, אָחִינוּ אָתָּה, אָחִינוּ אָתָּה, אָחִינוּ אָתָּה. וְקוֹרֵא מִתְּחִלַּת אֵלֶּה הַדְּבָרִים (דברים א׳:א׳) עַד שְׁמַע, וּשְׁמַע (שם ו), וְהָיָה אִם שָׁמֹעַ (שם יא), עַשֵּׂר תְּעַשֵּׂר (שם יד), כִּי תְכַלֶּה לַעְשֵׂר (שם כו),",
       "וּפָרָשַׁת הַמֶּלֶךְ (שם יז), וּבְרָכוֹת וּקְלָלוֹת (שם כח), עַד שֶׁגּוֹמֵר כָּל הַפָּרָשָׁה. בְּרָכוֹת שֶׁכֹּהֵן גָּדוֹל מְבָרֵךְ אוֹתָן, הַמֶּלֶךְ מְבָרֵךְ אוֹתָן, אֶלָּא שֶׁנּוֹתֵן שֶׁל רְגָלִים תַּחַת מְחִילַת הֶעָוֹן:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -439,7 +485,7 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "When the anointed for battle addresses the people he speaks in the holy tongue, as it is said, “And it shall be, when you draw near the battle, that the priest shall approach” (Deuteronomy 20:2) this refers to the anointed for battle. “And speak to the people” (ibid) – in the holy tongue. “He shall say to them, “Hear, O Israel, you are about to join battle with your enemy” (vs. “with your enemy” but not against your brother, not Judah against Shimon nor Shimon against Benjamin, that if you fall into their hand they shall have mercy on you, as it is said, “Then the men named above proceeded to take the captives in hand, and with booty they clothed all the naked among them they clothed them and shod them and gave them to eat and drink and anointed them and provide donkeys for all who were failing and brought them to Jericho, the city of palms, back to their kinsmen. Then they returned to Samaria” (II Chronicles 28:15). Rather against your enemies do you march, so that if you fall into their hand they will have no mercy on you. “Let not your courage falter, fear not, and do not tremble or be in dread of them” (Deuteronomy 20: “Let not your courage falter”-- at the neighing of the horses and the brandishing of swords; “Fear not” --at the crash of shields and the tramp of the soldiers shoes; “Do not tremble” -- at the sound of trumpets; “Or be in dread of them” -- at the sound of battle cries. “For it is the Lord your God that goes with you”--they come [relying] upon the might of flesh and blood, but you come [relying] upon the might of the Omnipresent. The Philistines came [relying] upon the power of Goliath (I Samuel 17:4 ff.), but what happened to him in the end? In the end he fell by the sword and they fell with him. The Ammonites came [relying] upon the power of Shobach (II Samuel 10:16-18), but what happened to him in the end? In the end he fell by the sword and they fell with him. But with you it is otherwise, “For it is the Lord your God is that goes with you” this refers to the camp of the ark.",
      "withBartenura": "",
      "sections": [
       "מְשׁוּחַ מִלְחָמָה, בְּשָׁעָה שֶׁמְּדַבֵּר אֶל הָעָם, בִּלְשׁוֹן הַקֹּדֶשׁ הָיָה מְדַבֵּר, שֶׁנֶּאֱמַר (דברים כ) וְהָיָה כְּקָרָבְכֶם אֶל הַמִּלְחָמָה וְנִגַּשׁ הַכֹּהֵן, זֶה כֹּהֵן מְשׁוּחַ מִלְחָמָה, וְדִבֶּר אֶל הָעָם, בִּלְשׁוֹן הַקֹּדֶשׁ. וְאָמַר אֲלֵיהֶם (שם) שְׁמַע יִשְׂרָאֵל אַתֶּם קְרֵבִים הַיּוֹם לַמִּלְחָמָה עַל אֹיְבֵיכֶם,",
@@ -448,61 +494,68 @@
       "אַל יֵרַךְ לְבַבְכֶם, מִפְּנֵי צָהֳלַת סוּסִים וְצִחְצוּחַ חֲרָבוֹת. אַל תִּירְאוּ, מִפְּנֵי הֲגָפַת תְּרִיסִין וְשִׁפְעַת הַקַּלְגַּסִּין. אַל תַּחְפְּזוּ, מִקּוֹל קְרָנוֹת. אַל תַּעַרְצוּ, מִפְּנֵי קוֹל צְוָחוֹת. כִּי ה' אֱלֹהֵיכֶם הַהֹלֵךְ עִמָּכֶם, הֵן בָּאִין בְּנִצְחוֹנוֹ שֶׁל בָּשָׂר וָדָם, וְאַתֶּם בָּאִים בְּנִצְחוֹנוֹ שֶׁל מָקוֹם.",
       "פְּלִשְׁתִּים בָּאוּ בְנִצְחוֹנוֹ שֶׁל גָּלְיָת, מֶה הָיָה סוֹפוֹ, לְסוֹף נָפַל בַּחֶרֶב וְנָפְלוּ עִמּוֹ. בְּנֵי עַמּוֹן בָּאוּ בְנִצְחוֹנוֹ שֶׁל שׁוֹבַךְ, מֶה הָיָה סוֹפוֹ, לְסוֹף נָפַל בַּחֶרֶב וְנָפְלוּ עִמּוֹ. וְאַתֶּם אִי אַתֶּם כֵּן.",
       "כִּי ה' אֱלֹהֵיכֶם הַהֹלֵךְ עִמָּכֶם לְהִלָּחֵם לָכֶם וְגוֹ', זֶה מַחֲנֵה הָאָרוֹן:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "“Then the officers shall address the people saying: ‘Is there anyone who has built a new house but has not dedicated it? Let him go back to his home’” (Deuteronomy 20:5). It is the same whether he built a house for straw, a house for cattle, a house for wood, or a storehouse; It is the same whether he built, purchased, inherited or somebody gave it to him as a present. “‘Is there anyone who has planted a vineyard but has never harvested it?’” (vs.. It is the same whether he planted a vineyard or planted five fruit-trees and even of five different species; It is the same whether he planted, bent or grafted it, or whether he purchased, inherited or somebody gave it to him as a present. “‘Is there anyone who has betrothed a woman [but who has not yet married her]?’” (vs. It is the same whether he had betrothed a virgin or a widow, or even a shomeret yavam, or even if a man heard that his brother had died in battle, he returns home. All these hear the priest’s words concerning the battles of war and return home, and they supply water and food and repair the roads.",
      "withBartenura": "",
      "sections": [
       "וְדִבְּרוּ הַשֹּׁטְרִים אֶל הָעָם לֵאמֹר מִי הָאִישׁ אֲשֶׁר בָּנָה בַיִת חָדָשׁ וְלֹא חֲנָכוֹ יֵלֵךְ וְיָשֹׁב לְבֵיתוֹ וְגוֹ' (שם). אֶחָד הַבּוֹנֶה בֵית הַתֶּבֶן, בֵּית הַבָּקָר, בֵּית הָעֵצִים, בֵּית הָאוֹצָרוֹת. אֶחָד הַבּוֹנֶה, וְאֶחָד הַלּוֹקֵחַ, וְאֶחָד הַיּוֹרֵשׁ, וְאֶחָד שֶׁנִּתַּן לוֹ מַתָּנָה.",
       "וּמִי הָאִישׁ אֲשֶׁר נָטַע כֶּרֶם וְלֹא חִלְּלוֹ וְגוֹ' (שם). אֶחָד הַנּוֹטֵעַ הַכֶּרֶם וְאֶחָד הַנּוֹטֵעַ חֲמִשָּׁה אִילָנֵי מַאֲכָל, וַאֲפִלּוּ מֵחֲמֵשֶׁת מִינִין. אֶחָד הַנּוֹטֵעַ, וְאֶחָד הַמַּבְרִיךְ, וְאֶחָד הַמַּרְכִּיב, וְאֶחָד הַלּוֹקֵחַ, וְאֶחָד הַיּוֹרֵשׁ, וְאֶחָד שֶׁנִּתַּן לוֹ מַתָּנָה.",
       "וּמִי הָאִישׁ אֲשֶׁר אֵרַשׂ אִשָּׁה וְגוֹ' (שם). אֶחָד הַמְאָרֵס אֶת הַבְּתוּלָה, וְאֶחָד הַמְאָרֵס אֶת הָאַלְמָנָה, אֲפִלּוּ שׁוֹמֶרֶת יָבָם, וַאֲפִלּוּ שָׁמַע שֶׁמֵּת אָחִיו בַּמִּלְחָמָה, חוֹזֵר וּבָא לוֹ. כֹּל אֵלּוּ שׁוֹמְעִין דִּבְרֵי כֹהֵן מֵעֶרְכֵי מִלְחָמָה וְחוֹזְרִין, וּמְסַפְּקִין מַיִם וּמָזוֹן וּמְתַקְּנִין אֶת הַדְּרָכִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "The following do not return home:He who built a gatehouse, a portico or a porch; He who planted four fruit trees or five trees which are not fruit-bearing; He who took back his divorced wife. If a high priest married a widow, or an ordinary priest married a divorcee or a halutzah, or an Israelite married a mamzereth or a netinah, or the daughter of an Israelite married a mamzer or a natin, he does not return home. Rabbi Judah says: even he who builds a house upon its [original] foundations does not return home. Rabbi Eliezer says: even he who builds a brick-house in the Sharon does not return home.",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ שֶׁאֵינָן חוֹזְרִין. הַבּוֹנֶה בֵית שַׁעַר, אַכְסַדְרָה, מִרְפֶּסֶת. הַנּוֹטֵעַ אַרְבָּעָה אִילָנֵי מַאֲכָל, וַחֲמִשָּׁה אִילָנֵי סְרָק. הַמַּחֲזִיר אֶת גְּרוּשָׁתוֹ. אַלְמָנָה לְכֹהֵן גָּדוֹל, גְּרוּשָׁה וַחֲלוּצָה לְכֹהֵן הֶדְיוֹט, מַמְזֶרֶת וּנְתִינָה לְיִשְׂרָאֵל, בַּת יִשְׂרָאֵל לְמַמְזֵר וּלְנָתִין, לֹא הָיָה חוֹזֵר.",
       "רַבִּי יְהוּדָה אוֹמֵר, אַף הַבּוֹנֶה בַיִת עַל מְכוֹנוֹ, לֹא הָיָה חוֹזֵר. רַבִּי אֱלִיעֶזֶר אוֹמֵר, אַף הַבּוֹנֶה בֵית לְבֵנִים בַּשָּׁרוֹן, לֹא הָיָה חוֹזֵר:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "The following do not move from their place: He who built a new house and dedicated it, He who planted a vineyard and used its fruit, He who married his betrothed, Or brought in his yevamah; As it is said, “He shall be exempt one year for the sake of his household [to give happiness to the woman he married]” (Deuteronomy 24:5) “His household,” this refers to his house; “Shall be” refers to his vineyard; “To give happiness to the wife” refers to his wife; “He married” to include his yevamah’s widow. These do not supply water and food and repair the roads [for the army].",
      "withBartenura": "",
      "sections": [
       "וְאֵלּוּ שֶׁאֵין זָזִין מִמְּקוֹמָן. בָּנָה בַיִת וַחֲנָכוֹ, נָטַע כֶּרֶם וְחִלְּלוֹ, הַנּוֹשֵׂא אֶת אֲרוּסָתוֹ, הַכּוֹנֵס אֶת יְבִמְתּוֹ, שֶׁנֶּאֱמַר (דברים כד), נָקִי יִהְיֶה לְבֵיתוֹ שָׁנָה אֶחָת. לְבֵיתוֹ, זֶה בֵּיתוֹ. יִהְיֶה, זֶה כַּרְמוֹ.",
       "וְשִׂמַּח אֶת אִשְׁתּוֹ, זוֹ אִשְׁתּוֹ. אֲשֶׁר לָקָח, לְהָבִיא אֶת יְבִמְתּוֹ. אֵינָן מַסְפִּיקִין מַיִם וּמָזוֹן וְאֵינָן מְתַקְּנִין אֶת הַדְּרָכִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "“Then the officers shall go on addressing the troops and say, ‘Is there anyone afraid and disheartened’” (Deuteronomy 20:8).Rabbi Akiva says: “afraid and disheartened” is to be understood literally, that he cannot stand in the battle lines and see a drawn sword. Rabbi Yose the Galilean says: “afraid and disheartened” this is the one who is afraid because of the transgressions he has committed; therefore the Torah connected all these [other categories of those who return home] with him that he may return home on their account. Rabbi Yose says: a high priest who married a widow, an ordinary priest who married a divorcee or halutzah, an Israelite who married a mamzeret or netinah, and the daughter of an Israelite who married a mamzer or a natin behold this one is “afraid and disheartened.”",
      "withBartenura": "",
      "sections": [
       "(שם כ) וְיָסְפוּ הַשֹּׁטְרִים לְדַבֵּר אֶל הָעָם וְאָמְרוּ מִי הָאִישׁ הַיָּרֵא וְרַךְ הַלֵּבָב יֵלֵךְ וְיָשֹׁב לְבֵיתוֹ. רַבִּי עֲקִיבָא אוֹמֵר, הַיָּרֵא וְרַךְ הַלֵּבָב, כְּמַשְׁמָעוֹ, שֶׁאֵינוֹ יָכוֹל לַעֲמֹד בְּקִשְׁרֵי הַמִּלְחָמָה וְלִרְאוֹת חֶרֶב שְׁלוּפָה.",
       "רַבִּי יוֹסֵי הַגְּלִילִי אוֹמֵר, הַיָּרֵא וְרַךְ הַלֵּבָב זֶהוּ הַמִּתְיָרֵא מִן הָעֲבֵרוֹת שֶׁבְּיָדוֹ, לְפִיכָךְ תָּלְתָה לוֹ הַתּוֹרָה אֶת כָּל אֵלּוּ, שֶׁיַּחֲזֹר בִּגְלָלָן. רַבִּי יוֹסֵי אוֹמֵר, אַלְמָנָה לְכֹהֵן גָּדוֹל, גְּרוּשָׁה וַחֲלוּצָה לְכֹהֵן הֶדְיוֹט, מַמְזֶרֶת וּנְתִינָה לְיִשְׂרָאֵל, בַּת יִשְׂרָאֵל לְמַמְזֵר וּלְנָתִין, הֲרֵי הוּא הַיָּרֵא וְרַךְ הַלֵּבָב:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "“And it shall be, when the officers have finished speaking to the people, they shall appoint captains of hosts at the head of the people” (Deuteronomy 20:9). And at the rear of the people they station guards in front of them and others behind them, with iron axes in their hands, and should anyone wish to flee, they have permission to strike his thighs, because the beginning of falling [in battle] is fleeing, as it is said, “Israel fled before the Philistines, and the people also suffered a great slaughter” (I Samuel 4:17) and elsewhere it states, “And the men of Israel fled before the Philistines and fell down slain” (ibid 31:1).",
      "withBartenura": "",
      "sections": [
       "(שם) וְהָיָה כְּכַלֹּת הַשֹּׁטְרִים לְדַבֵּר אֶל הָעָם וּפָקְדוּ שָׂרֵי צְבָאוֹת בְּרֹאשׁ הָעָם, וּבַעֲקֵבוֹ שֶׁל עָם. מַעֲמִידִין זְקִיפִין לִפְנֵיהֶם, וַאֲחֵרִים מֵאֲחוֹרֵיהֶם, וְכַשִּׁילִין שֶׁל בַּרְזֶל בִּידֵיהֶן, וְכָל הַמְבַקֵּשׁ לַחֲזֹר, הָרְשׁוּת בְּיָדוֹ לְקַפֵּחַ אֶת שׁוֹקָיו,",
       "שֶׁתְּחִלַּת נִיסָה נְפִילָה, שֶׁנֶּאֱמַר (שמואל א ד) נָס יִשְׂרָאֵל לִפְנֵי פְלִשְׁתִּים וְגַם מַגֵּפָה גְדוֹלָה הָיְתָה בָעָם, וּלְהַלָּן הוּא אוֹמֵר (שם לא) וַיָּנֻסוּ אַנְשֵׁי יִשְׂרָאֵל מִפְּנֵי פְלִשְׁתִּים וַיִּפְּלוּ חֲלָלִים וְגוֹ':"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "To what this apply? To a voluntary war, but in a war commanded [by the Torah] all go out, even a bridegroom from his chamber and a bride from her canopy. Rabbi Judah says: to what does this apply? To a war commanded [commanded by the Torah], but in an obligatory war all go out, even a bridegroom from his chamber and a bride from her canopy.",
      "withBartenura": "",
      "sections": [
       "בַּמֶּה דְבָרִים אֲמוּרִים, בְּמִלְחֶמֶת הָרְשׁוּת. אֲבָל בְּמִלְחֶמֶת מִצְוָה, הַכֹּל יוֹצְאִין, אֲפִלּוּ חָתָן מֵחֶדְרוֹ וְכַלָּה מֵחֻפָּתָהּ. אָמַר רַבִּי יְהוּדָה, בַּמֶּה דְבָרִים אֲמוּרִים, בְּמִלְחֶמֶת מִצְוָה. אֲבָל בְּמִלְחֶמֶת חוֹבָה, הַכֹּל יוֹצְאִין, אֲפִלּוּ חָתָן מֵחֶדְרוֹ וְכַלָּה מֵחֻפָּתָהּ:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   },
@@ -511,124 +564,138 @@
    "mishnayos": [
     {
      "mishnah": 1,
-     "translation": "",
+     "translation": "[The declaration over] the heifer whose neck is to be broken must be in the holy tongue; as it is said, “If a corpse is found slain on the land … then your elders and judges shall go out” (Deuteronomy 21:1-2)--three used to go out from the high court in Jerusalem. Rabbi Judah says: five, as it is said, “Your elders” two, “and your judges” two, and there cannot be a court of an even number, they add one more.",
      "withBartenura": "",
      "sections": [
       "עֶגְלָה עֲרוּפָה, בִּלְשׁוֹן הַקֹּדֶשׁ, שֶׁנֶּאֱמַר (דברים כא) כִּי יִמָּצֵא חָלָל בָּאֲדָמָה וְגוֹ' וְיָצְאוּ זְקֵנֶיךָ וְשֹׁפְטֶיךָ, שְׁלשָׁה מִבֵּית דִּין הַגָּדוֹל שֶׁבִּירוּשָׁלַיִם הָיוּ יוֹצְאִין. רַבִּי יְהוּדָה אוֹמֵר חֲמִשָּׁה, שֶׁנֶּאֱמַר זְקֵנֶיךָ, שְׁנַיִם, וְשֹׁפְטֶיךָ, שְׁנַיִם, וְאֵין בֵּית דִּין שָׁקוּל, מוֹסִיפִין עֲלֵיהֶן עוֹד אֶחָד:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 2,
-     "translation": "",
+     "translation": "If [the corpse] was found buried underneath a heap of stones, or hanging on a tree, or floating on the surface of the water, they would not break [the heifer’s neck], as it says: “In the earth” and not buried underneath a heap of stones, nor hanging on a tree; “In a field” and not floating on the surface of the water. If it was found near the border, or a city whose majority of inhabitants were Gentiles, or a city in which there is no court, they would not break [the heifer's neck]. They only measure the distance from a city in which there is a court. If [the corpse] was found exactly between two cities, both of them bring two heifers [between them], the words of Rabbi Eliezer; Jerusalem does not bring a heifer whose neck is to be broken.",
      "withBartenura": "",
      "sections": [
       "נִמְצָא טָמוּן בְּגַל, אוֹ תָלוּי בְּאִילָן, אוֹ צָף עַל פְּנֵי הַמַּיִם, לֹא הָיוּ עוֹרְפִין, שֶׁנֶּאֱמַר (שם) בָּאֲדָמָה, וְלֹא טָמוּן בְּגַל. נֹפֵל, וְלֹא תָלוּי בְּאִילָן. בַּשָּׂדֶה, וְלֹא צָף עַל פְּנֵי הַמָּיִם.",
       "נִמְצָא סָמוּךְ לַסְּפָר, אוֹ לְעִיר שֶׁרֻבָּהּ נָכְרִים, אוֹ לְעִיר שֶׁאֵין בָּהּ בֵּית דִּין, לֹא הָיוּ עוֹרְפִין. אֵין מוֹדְדִין אֶלָּא מֵעִיר שֶׁיֵּשׁ בָּהּ בֵּית דִּין. נִמְצָא מְכֻוָּן בֵּין שְׁתֵּי עֲיָרוֹת, שְׁתֵּיהֶן מְבִיאוֹת שְׁתֵּי עֲגָלוֹת, דִּבְרֵי רַבִּי אֱלִיעֶזֶר. וְאֵין יְרוּשָׁלַיִם מְבִיאָה עֶגְלָה עֲרוּפָה:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 3,
-     "translation": "",
+     "translation": "If the head was found in one place and the body in another place, they bring the head to the body, the words of Rabbi Eliezer. Rabbi Akiva says: [they bring] the body to the head.",
      "withBartenura": "",
      "sections": [
       "נִמְצָא רֹאשׁוֹ בְּמָקוֹם אֶחָד וְגוּפוֹ בְּמָקוֹם אַחֵר, מוֹלִיכִין הָרֹאשׁ אֵצֶל הַגּוּף, דִּבְרֵי רַבִּי אֱלִיעֶזֶר. רַבִּי עֲקִיבָא אוֹמֵר, הַגּוּף אֵצֶל הָרֹאשׁ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 4,
-     "translation": "",
+     "translation": "From what part [of the body] do they measure? Rabbi Eliezer says: from the navel. Rabbi Akiva says: from the nose. Rabbi Eliezer ben Jacob says: from the place where he was made a slain person, from the neck.",
      "withBartenura": "",
      "sections": [
       "מֵאַיִן הָיוּ מוֹדְדִין. רַבִּי אֱלִיעֶזֶר אוֹמֵר, מִטִּבּוּרוֹ. רַבִּי עֲקִיבָא אוֹמֵר, מֵחָטְמוֹ. רַבִּי אֱלִיעֶזֶר בֶּן יַעֲקֹב אוֹמֵר, מִמְּקוֹם שֶׁנַּעֲשֶׂה חָלָל, מִצַּוָּארוֹ:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 5,
-     "translation": "",
+     "translation": "The elders of Jerusalem departed and went away. The elders of that city bring “a heifer which has never been worked” (Deuteronomy 21:3). And a blemish does not disqualify it. They bring it down to a hard (etan) wadi “etan” is understood in its literal sense of “hard”. Even if it is not “hard”, it is valid [for the ceremony]. They break its neck with a hatchet from behind. The site may never be sown or tilled, but it is permitted to comb flax and chisel rocks.",
      "withBartenura": "",
      "sections": [
       "נִפְטְרוּ זִקְנֵי יְרוּשָׁלַיִם וְהָלְכוּ לָהֶן. זִקְנֵי אוֹתָהּ הָעִיר מְבִיאִין עֶגְלַת בָּקָר אֲשֶׁר לֹא עֻבַּד בָּהּ אֲשֶׁר לֹא מָשְׁכָה בְּעֹל (שם), וְאֵין הַמּוּם פּוֹסֵל בָּהּ, וּמוֹרִידִין אוֹתָהּ לְנַחַל אֵיתָן. וְאֵיתָן כְּמַשְׁמָעוֹ, קָשֶׁה.",
       "אַף עַל פִּי שֶׁאֵינוֹ אֵיתָן, כָּשֵׁר. וְעוֹרְפִין אוֹתָהּ בְּקוֹפִיץ מֵאֲחוֹרֶיהָ. וּמְקוֹמָהּ אָסוּר מִלִּזְרֹעַ וּמִלַּעֲבֹד, וּמֻתָּר לִסְרֹק שָׁם פִּשְׁתָּן וּלְנַקֵּר שָׁם אֲבָנִים:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 6,
-     "translation": "",
+     "translation": "The elders of that city then wash their hands with water in the place where the heifer's neck was broken and they say, “Our hands have not shed this blood, neither have our eyes seen it” (Deuteronomy 21:7). But did we really think that the elders of a court of justice are shedders of blood! Rather, [the intention of their statement is that the man found dead] did not come to us [for help] and we dismissed him without supplying him with food and we did not see him and let him go without escort. Then the priests exclaim, “Absolve, O Lord, Your people Israel, whom You redeemed, and do not let guilt for the blood of the innocent remain among your people Israel” (vs.. They did not need to say, “And they will be absolved of bloodguilt” (ibid), rather the Holy Spirit announces to them, “When you act in this way, the blood is forgiven you.”",
      "withBartenura": "",
      "sections": [
       "זִקְנֵי אוֹתָהּ הָעִיר רוֹחֲצִין אֶת יְדֵיהֶן בַּמַּיִם בִּמְקוֹם עֲרִיפָה שֶׁל עֶגְלָה, וְאוֹמְרִים, (שם) יָדֵינוּ לֹא שָׁפְכֻה אֶת הַדָּם הַזֶּה וְעֵינֵינוּ לֹא רָאוּ. וְכִי עַל דַּעְתֵּנוּ עָלְתָה, שֶׁזִּקְנֵי בֵית דִּין שׁוֹפְכֵי דָמִים הֵן, אֶלָּא שֶׁלֹּא בָא לְיָדֵינוּ וּפְטַרְנוּהוּ בְלֹא מָזוֹן,",
       "וְלֹא רְאִינוּהוּ וְהִנַּחְנוּהוּ בְלֹא לְוָיָה. וְהַכֹּהֲנִים אוֹמְרִים, (שם) כַּפֵּר לְעַמְּךָ יִשְׂרָאֵל אֲשֶׁר פָּדִיתָ ה' וְאַל תִּתֵּן דָּם נָקִי בְּקֶרֶב עַמְּךָ יִשְׂרָאֵל. לֹא הָיוּ צְרִיכִים לוֹמַר (שם) וְנִכַּפֵּר לָהֶם הַדָּם, אֶלָּא רוּחַ הַקֹּדֶשׁ מְבַשַּׂרְתָּן, אֵימָתַי שֶׁתַּעֲשׂוּ כָּכָה, הַדָּם מִתְכַּפֵּר לָהֶם:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 7,
-     "translation": "",
+     "translation": "If the murderer was discovered before the heifer’s neck was broken, it goes free and grazes with the herd; But if after the heifer’s neck was broken, it is buried in that place because it came there from the outset in connection with a matter of doubt, and atoned for the doubt which is now gone. If the heifer’s neck was broken and afterwards the murderer is discovered, behold he is executed.",
      "withBartenura": "",
      "sections": [
       "נִמְצָא הַהוֹרֵג עַד שֶׁלֹּא נֶעֶרְפָה הָעֶגְלָה, תֵּצֵא וְתִרְעֶה בָעֵדֶר. מִשֶּׁנֶּעֶרְפָה הָעֶגְלָה, תִּקָּבֵר בִּמְקוֹמָהּ, שֶׁעַל סָפֵק בָּאתָה מִתְּחִלָּתָהּ, כִּפְּרָה סְפֵקָהּ וְהָלְכָה לָהּ. נֶעֶרְפָה הָעֶגְלָה וְאַחַר כָּךְ נִמְצָא הַהוֹרֵג, הֲרֵי זֶה יֵהָרֵג:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 8,
-     "translation": "",
+     "translation": "If one witness says “I saw the murderer” and one witness says “You did not see him”; or if a woman says “I saw him” and another woman says “You did not see him”, they break its neck. If one witness says “I saw him” and two say “You did not see him”, they break its neck. If two say “We saw him” and one says to them “You did not see him”, they do not break its neck.",
      "withBartenura": "",
      "sections": [
       "עֵד אֶחָד אוֹמֵר רָאִיתִי אֶת הַהוֹרֵג, וְעֵד אֶחָד אוֹמֵר לֹא רָאִיתָ, אִשָּׁה אוֹמֶרֶת רָאִיתִי וְאִשָּׁה אוֹמֶרֶת לֹא רָאִית, הָיוּ עוֹרְפִין. עֵד אֶחָד אוֹמֵר רָאִיתִי, וּשְׁנַיִם אוֹמְרִים לֹא רָאִיתָ, הָיוּ עוֹרְפִין. שְׁנַיִם אוֹמְרִים רָאִינוּ וְאֶחָד אוֹמֵר לָהֶן לֹא רְאִיתֶם, לֹא הָיוּ עוֹרְפִין:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 9,
-     "translation": "",
+     "translation": "When murderers multiplied, the [ceremony of] breaking a heifer’s neck ceased. That was from the time of Eliezer ben Dinai, and he was also called Tehinah ben Perisha and he was afterwards renamed “son of the murderer”. When adulterers multiplied, the ceremony of the bitter waters ceased and it was Rabban Yohanan ben Zakkai who discontinued it, as it is said, “I will not punish their daughters for fornicating, nor their daughters-in-law for committing adultery, for they themselves [turn aside with whores and sacrifice with prostitutes]” (Hosea 4:14). When Yose ben Yoezer of Zeredah and Yose ben Yohanan of Jerusalem died, the grape-clusters ceased, as it is said, “There is not a cluster [of grapes] to eat; not a ripe fig I could desire [The pious are vanished from the land, none upright are left among men” (Micah 7:1-2).",
      "withBartenura": "",
      "sections": [
       "מִשֶּׁרַבּוּ הָרַצְחָנִים, בָּטְלָה עֶגְלָה עֲרוּפָה, מִשֶּׁבָּא אֶלִיעֶזֶר בֶּן דִּינַאי, וּתְחִינָה בֶּן פְּרִישָׁה הָיָה נִקְרָא, חָזְרוּ לִקְרוֹתוֹ בֶּן הָרַצְחָן. מִשֶּׁרַבּוּ הַמְנָאֲפִים, פָּסְקוּ הַמַּיִם הַמָּרִים, וְרַבָּן יוֹחָנָן בֶּן זַכַּאי הִפְסִיקָן,",
       "שֶׁנֶּאֱמַר (הושע ד) לֹא אֶפְקוֹד עַל בְּנוֹתֵיכֶם כִּי תִזְנֶינָה וְעַל כַּלּוֹתֵיכֶם כִּי תְנָאַפְנָה כִּי הֵם וְגוֹ'. מִשֶּׁמֵּת יוֹסֵי בֶן יוֹעֶזֶר אִישׁ צְרֵדָה וְיוֹסֵי בֶן יוֹחָנָן אִישׁ יְרוּשָׁלַיִם, בָּטְלוּ הָאֶשְׁכּוֹלוֹת, שֶׁנֶּאֱמַר (מיכה ז) אֵין אֶשְׁכּוֹל לֶאֱכֹל בִּכּוּרָה אִוְּתָה נַפְשִׁי:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 10,
-     "translation": "",
+     "translation": "Yohanan the high priest brought to an end the confession made at the presentation of the tithe. He also discontinued the wakers and the knockers Up to his days the hammer used to strike in Jerusalem, And in his days there was no need to inquire about doubtfully tithed produce.",
      "withBartenura": "",
      "sections": [
       "יוֹחָנָן כֹּהֵן גָּדוֹל הֶעֱבִיר הוֹדָיַת הַמַּעֲשֵׂר. אַף הוּא בִטֵּל אֶת הַמְעוֹרְרִין וְאֶת הַנּוֹקְפִין. עַד יָמָיו הָיָה פַטִּישׁ מַכֶּה בִירוּשָׁלַיִם. וּבְיָמָיו אֵין אָדָם צָרִיךְ לִשְׁאֹל עַל הַדְּמָאי:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 11,
-     "translation": "",
+     "translation": "When the Sanhedrin ceased [to function], song ceased from the places of feasting, as it is said, “They drink their wine without song” (Isaiah 24:9).",
      "withBartenura": "",
      "sections": [
       "מִשֶּׁבָּטְלָה סַנְהֶדְרִין, בָּטְלָה הַשִּׁיר מִבֵּית הַמִּשְׁתָּאוֹת, שֶׁנֶּאֱמַר (ישעיה כד) בַּשִּׁיר לֹא יִשְׁתּוּ יָיִן וְגוֹ':"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 12,
-     "translation": "",
+     "translation": "When the former prophets died, the Urim and Thummim ceased. When Temple was destroyed, the shamir and nopheth zufim ceased. And people of faith ceased, as it says, “Help, O Lord, for the faithful are no more” (Psalms 12:2). Rabban Shimon ben Gamaliel in the name of Rabbi Joshua: from the day the Temple was destroyed, there is no day without a curse, the dew has not descended for a blessing, and the flavor has departed from produce. Rabbi Yose says: the fatness was also removed from produce.",
      "withBartenura": "",
      "sections": [
       "מִשֶּׁמֵּתוּ נְבִיאִים הָרִאשׁוֹנִים, בָּטְלוּ אוּרִים וְתֻמִּים. מִשֶּׁחָרַב בֵּית הַמִּקְדָּשׁ, בָּטַל הַשָּׁמִיר וְנֹפֶת צוּפִים, וּפָסְקוּ אַנְשֵׁי אֲמָנָה, שֶׁנֶּאֱמַר (תהלים יב) הוֹשִׁיעָה ה' כִּי גָמַר חָסִיד וְגוֹ'. רַבָּן שִׁמְעוֹן בֶּן גַּמְלִיאֵל אוֹמֵר מִשּׁוּם רַבִּי יְהוֹשֻׁעַ, מִיּוֹם שֶׁחָרַב בֵּית הַמִּקְדָּשׁ, אֵין יוֹם שֶׁאֵין בּוֹ קְלָלָה,",
       "וְלֹא יָרַד הַטַּל לִבְרָכָה, וְנִטַּל טַעַם הַפֵּרוֹת. רַבִּי יוֹסֵי אוֹמֵר, אַף נִטַּל שֹׁמֶן הַפֵּרוֹת:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 13,
-     "translation": "",
+     "translation": "Rabbi Shimon ben Elazar says: [the cessation of observation of the] purity laws has removed taste and fragrance, [the cessation of observation of] the tithes has removed the fatness of grain. But the Sages say: licentiousness and sorcery destroyed everything.",
      "withBartenura": "",
      "sections": [
       "רַבִּי שִׁמְעוֹן בֶּן אֶלְעָזָר אוֹמֵר, הַטָּהֳרָה נָטְלָה אֶת הַטַּעַם וְאֶת הָרֵיחַ. הַמַּעַשְׂרוֹת נָטְלוּ אֶת שֹׁמֶן הַדָּגָן. וַחֲכָמִים אוֹמְרִים, הַזְּנוּת וְהַכְּשָׁפִים כִּלּוּ אֶת הַכֹּל:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 14,
-     "translation": "",
+     "translation": "During the war with Vespasian they [the rabbis] decreed against [the use of] crowns worn by bridegrooms and against [the use of] the bell. During the war with Quietus they decreed against [the use of] crowns worn by brides and that nobody should teach their child Greek. During the final war they decreed that a bride should not go out in a palanquin inside the city, but our rabbis decreed that a bride may go out in a palanquin inside the city.",
      "withBartenura": "",
      "sections": [
       "בַּפֻּלְמוֹס שֶׁל אַסְפַּסְיָנוּס גָּזְרוּ עַל עַטְרוֹת חֲתָנִים, וְעַל הָאֵרוּס. בַּפֻּלְמוֹס שֶׁל טִיטוּס גָּזְרוּ עַל עַטְרוֹת כַּלּוֹת, וְשֶׁלֹא יְלַמֵּד אָדָם אֶת בְּנוֹ יְוָנִית. בַּפֻּלְמוֹס הָאַחֲרוֹן גָּזְרוּ שֶׁלֹּא תֵצֵא הַכַּלָּה בָּאַפִּרְיוֹן בְּתוֹךְ הָעִיר, וְרַבּוֹתֵינוּ הִתִּירוּ שֶׁתֵּצֵא הַכַּלָּה בָּאַפִּרְיוֹן בְּתוֹךְ הָעִיר:"
-     ]
+     ],
+     "translationSource": "kulp"
     },
     {
      "mishnah": 15,
-     "translation": "",
+     "translation": "When Rabbi Meir died, the composers of fables ceased. When Ben Azzai died, the diligent students [of Torah] ceased. When Ben Zoma died, the expounders ceased. When Rabbi Joshua died, goodness ceased from the world. When Rabban Shimon ben Gamaliel died, locusts come and troubles multiplied. When Rabbi Elazar ben Azaryah died, the sages ceased to be wealthy. When Rabbi Akiba died, the glory of the Torah ceased. When Rabbi Hanina ben Dosa died, men of wondrous deeds ceased. When Rabbi Yose Katnuta died, the pious men (hasidim) ceased and why was his name called Katnuta? Because he was the youngest of the pious men. When Rabban Yohanan ben Zakkai died, the splendor of wisdom ceased. When Rabban Gamaliel the elder died, the glory of the torah ceased, and purity and separateness perished. When Rabbi Ishmael ben Fabi died, the splendor of the priesthood ceased. When Rabbi died, humility and fear of sin ceased. Rabbi Phineas ben Yair says: when Temple was destroyed, scholars and freemen were ashamed and covered their head, men of wondrous deeds were disregarded, and violent men and big talkers grew powerful. And nobody expounds, nobody seeks, and nobody asks. Upon whom shall we depend? Upon our father who is in heaven. Rabbi Eliezer the Great says: from the day the Temple was destroyed, the sages began to be like scribes, scribes like synagogue-attendants, synagogue-attendants like common people, and the common people became more and more debased. And nobody seeks. Upon whom shall we depend? Upon our father who is in heaven. In the footsteps of the messiah insolence (hutzpah) will increase and the cost of living will go up greatly; the vine will yield its fruit, but wine will be expensive; the government will turn to heresy, and there will be no one to rebuke; the meeting-place [of scholars] will be used for licentiousness; the Galilee will be destroyed, the Gablan will be desolated, and the dwellers on the frontier will go about [begging] from place to place without anyone to take pity on them; the wisdom of the learned will rot, fearers of sin will be despised, and the truth will be lacking; youths will put old men to shame, the old will stand up in the presence of the young, “For son spurns father, daughter rises up against mother, daughter-in-law against mother-in-law a man’s own household are his enemies” (Micah 7:6). The face of the generation will be like the face of a dog, a son will not feel ashamed before his father. Upon whom shall we depend? Upon our father who is in heaven. Rabbi Pinchas ben Yair says, “Heedfulness leads to cleanliness, cleanliness leads to purity, purity leads to separation, separation leads to holiness, holiness leads to modesty, modesty leads to fear of sin, fear of sin leads to piety, piety leads to the Holy Spirit, The Holy Spirit leads to the resurrection of the dead, and the resurrection of the dead comes from Elijah, blessed be his memory, Amen.”",
      "withBartenura": "",
      "sections": [
       "מִשֶּׁמֵּת רַבִּי מֵאִיר, בָּטְלוּ מוֹשְׁלֵי מְשָׁלִים. מִשֶּׁמֵּת בֶּן עַזַּאי, בָּטְלוּ הַשַּׁקְדָּנִים. מִשֶּׁמֵּת בֶּן זוֹמָא, בָּטְלוּ הַדַּרְשָׁנִים. מִשֶּׁמֵּת רַבִּי יְהוֹשֻׁעַ, פָּסְקָה טוֹבָה מִן הָעוֹלָם. מִשֶּׁמֵּת רַבָּן שִׁמְעוֹן בֶּן גַּמְלִיאֵל, בָּא גוֹבַי וְרַבּוּ צָרוֹת.",
@@ -640,7 +707,8 @@
       "נְעָרִים פְּנֵי זְקֵנִים יַלְבִּינוּ, זְקֵנִים יַעַמְדוּ מִפְּנֵי קְטַנִּים. (מיכה ז) בֵּן מְנַבֵּל אָב, בַּת קָמָה בְאִמָּהּ, כַּלָּה בַּחֲמֹתָהּ, אֹיְבֵי אִישׁ אַנְשֵׁי בֵיתוֹ. פְּנֵי הַדּוֹר כִּפְנֵי הַכֶּלֶב, הַבֵּן אֵינוֹ מִתְבַּיֵּשׁ מֵאָבִיו.",
       "וְעַל מִי יֵשׁ לָנוּ לְהִשָּׁעֵן, עַל אָבִינוּ שֶׁבַּשָּׁמָיִם. רַבִּי פִנְחָס בֶּן יָאִיר אוֹמֵר, זְרִיזוּת מְבִיאָה לִידֵי נְקִיּוּת, וּנְקִיּוּת מְבִיאָה לִידֵי טָהֳרָה, וְטָהֳרָה מְבִיאָה לִידֵי פְרִישׁוּת, וּפְרִישׁוּת מְבִיאָה לִידֵי קְדֻשָּׁה, וּקְדֻשָּׁה מְבִיאָה לִידֵי עֲנָוָה,",
       "וַעֲנָוָה מְבִיאָה לִידֵי יִרְאַת חֵטְא, וְיִרְאַת חֵטְא מְבִיאָה לִידֵי חֲסִידוּת, וַחֲסִידוּת מְבִיאָה לִידֵי רוּחַ הַקֹּדֶשׁ, וְרוּחַ הַקֹּדֶשׁ מְבִיאָה לִידֵי תְחִיַּת הַמֵּתִים, וּתְחִיַּת הַמֵּתִים בָּא עַל יְדֵי אֵלִיָּהוּ זָכוּר לַטּוֹב, אָמֵן:"
-     ]
+     ],
+     "translationSource": "kulp"
     }
    ]
   }

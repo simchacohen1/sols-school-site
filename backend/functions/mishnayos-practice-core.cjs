@@ -73,6 +73,10 @@ function resolveSection(maseches, perek, section) {
     hebrew: s.hebrew,
     mishnahHebrew: (mishnah.sections || []).join(' '),
     translation: mishnah.translation || '',
+    // Rabbi Shraga Silverstein where Sefaria has him; otherwise Dr. Joshua Kulp (Mishnah Yomit).
+    translationSource: mishnah.translationSource === 'kulp' ? 'kulp' : 'silverstein',
+    translator: mishnah.translationSource === 'kulp' ? 'Dr. Joshua Kulp' : 'Rabbi Shraga Silverstein',
+    translatorNote: mishnah.translationSource === 'kulp' ? "(Square brackets in this translation are the translator's own clarifications and are part of the translation.)" : '',
     withBartenura: mishnah.withBartenura || '',
     key: m.meta.label + '_' + perekNum + '_' + sectionNum
   };
@@ -163,7 +167,21 @@ function safeKey(text) {
   return String(text || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120);
 }
 
+/* One line crediting the English used for a perek (Silverstein where he exists, Kulp where he does not). */
+function creditOfPerek(maseches, perek) {
+  const m = loadMaseches(maseches);
+  const p = m && m.data.perakim[Number(perek) - 1];
+  if (!p) return '';
+  const kulp = p.mishnayos.some(x => x.translationSource === 'kulp');
+  const sil = p.mishnayos.some(x => x.translationSource !== 'kulp' && x.translation);
+  const parts = [];
+  if (sil) parts.push('Rabbi Shraga Silverstein, "The Mishna with Obadiah Bartenura" (Sefaria, CC-BY)');
+  if (kulp) parts.push('Dr. Joshua Kulp, "Mishnah Yomit" (Sefaria, CC-BY)');
+  return parts.join('; ');
+}
+
 module.exports = {
+  creditOfPerek,
   MASECHTOS,
   loadMaseches,
   sectionsOfPerek,

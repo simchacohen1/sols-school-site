@@ -330,3 +330,29 @@ test('a masechta other than Berachos generates and saves under its own key', asy
   assert.equal(res.statusCode, 200);
   assert.ok(dbData.posukPractice.mishnayos.generatedQuestions.BavaKamma_1_1_q_v1);
 });
+
+// All 63 masechtos have an English answer key: Silverstein where Sefaria has him, Dr. Kulp's Mishnah Yomit where it does not.
+test('every mishnah of all 63 masechtos has an English answer key, labelled Silverstein or Kulp', () => {
+  assert.equal(CATALOG.length, 63);
+  let kulp = 0;
+  CATALOG.forEach(m => {
+    const en = require(path.join(ROOT, 'backend/functions/_answer-key/mishnayos', m.key + '.en.json'));
+    en.perakim.forEach(p => p.mishnayos.forEach(x => {
+      assert.ok(x.translation && x.translation.trim(), m.key + ' ' + p.perek + ':' + x.mishnah + ' has no English');
+      assert.ok(!/<[a-z]/i.test(x.translation), 'no HTML left in ' + m.key);
+      if (x.translationSource === 'kulp') kulp++;
+    }));
+  });
+  assert.ok(kulp > 1000, 'Kulp fills the masechtos Silverstein does not cover');
+  const s = core.resolveSection('peah', 1, 1);
+  assert.equal(s.translator, 'Dr. Joshua Kulp');
+  assert.equal(core.resolveSection('berachos', 1, 1).translator, 'Rabbi Shraga Silverstein');
+  assert.match(core.creditOfPerek('peah', 1), /Kulp/);
+});
+
+test('the quiz page lists every masechta (no hasEnglish filter) and the credit line moved to About', () => {
+  assert.ok(!/hasEnglish\)return false/.test(studentHtml), 'the quiz no longer hides masechtos without English');
+  assert.ok(!/Text: Sefaria \(Torat Emet\)/.test(studentHtml), 'credit line removed from the footer');
+  assert.match(studentHtml, /id="aboutLink"/);
+  assert.match(studentHtml, /id="pkInline"/);
+});

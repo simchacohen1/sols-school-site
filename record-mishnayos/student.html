@@ -1318,6 +1318,9 @@
   .pk-sefer{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}
   .pk-seder{grid-column:1 / -1;direction:ltr;text-align:left;font-weight:800;color:var(--ink-soft);font-size:.85rem;margin-top:6px;border-bottom:2px solid rgba(36,52,74,.15);}
   .pk-num{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));}
+  /* The perek and Mishnah choices open right under the tapped masechta's row (moved into pkSefer by the picker script). */
+  .pk-inline{grid-column:1 / -1;direction:ltr;display:grid;gap:12px;padding:12px;border-radius:14px;background:rgba(36,52,74,.06);border:2px solid rgba(36,52,74,.18);}
+  .pk-inline.hidden{display:none !important;}
   .pk-btn{appearance:none;-webkit-appearance:none;font-family:'Quicksand',sans-serif;cursor:pointer;touch-action:manipulation;
     min-height:48px;padding:6px 4px;border-radius:12px;border:2px solid rgba(36,52,74,.28);background:#fff;color:var(--tent-navy);
     font-weight:800;font-size:1.15rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
@@ -1328,6 +1331,8 @@
   .pk-btn.active{background:var(--tent-navy);border-color:var(--tent-navy);color:#fff;box-shadow:0 2px 6px rgba(31,46,61,.3);}
   .pk-btn.active small{color:rgba(255,255,255,.8);}
   @media (max-width:620px){ .pk-sefer{grid-template-columns:repeat(2,1fr);} .pk-num{grid-template-columns:repeat(5,1fr);gap:6px;} .pk-btn{font-size:1.05rem;min-height:46px;} }
+  .about-link{ color:inherit; opacity:.7; font-size:.85em; text-decoration:underline; }
+  .about-box{ max-width:520px; margin:8px auto 0; font-size:.78rem; line-height:1.45; opacity:.8; text-align:center; }
   .line-help{ margin:6px 0 12px; font-weight:700; color:var(--ink-soft); line-height:1.45; }
   .line-count{ margin:8px 0 6px; font-weight:800; }
   .line-row{ display:grid; grid-template-columns:34px 1fr; gap:6px 12px; align-items:start; padding:12px; margin:0 0 10px; border-radius:14px; background:#fffaf0; border:2px solid #eadfc2; }
@@ -1384,8 +1389,10 @@
         <div class="content-picker-title" id="contentPickerTitle">Choose what to practice</div>
         <div class="pk" id="pk">
           <div class="pk-step"><div class="pk-label">Choose a מסכת</div><div class="pk-grid pk-sefer" id="pkSefer" role="group" aria-label="Choose a maseches"></div></div>
+          <div class="pk-inline hidden" id="pkInline">
           <div class="pk-step hidden" id="pkPerekStep"><div class="pk-label">Choose a פרק</div><div class="pk-grid pk-num" id="pkPerek" role="group" aria-label="Choose a perek"></div></div>
           <div class="pk-step hidden" id="pkPosukStep"><div class="pk-label">Choose a משנה</div><div class="pk-grid pk-num" id="pkPosuk" role="group" aria-label="Choose a Mishnah"></div></div>
+          </div>
         </div>
         <div class="selectors" id="selectorsRow" aria-hidden="true">
           <select id="endPosukSelect" class="hidden" disabled><option value="">עד פסוק</option></select>
@@ -1594,7 +1601,10 @@
     </div>
   </div>
 
-  <footer class="who">Nigri Shluchim Online School · Mishnayos · Text: Sefaria (Torat Emet)</footer>
+  <footer class="who">Nigri Shluchim Online School · Mishnayos · <a href="#" id="aboutLink" class="about-link" aria-expanded="false" aria-controls="aboutBox">About</a>
+    <div id="aboutBox" class="about-box hidden">Hebrew text: Torat Emet 357, via Sefaria (public domain). English answer key: Rabbi Shraga Silverstein (CC-BY), and Dr. Joshua Kulp's "Mishnah Yomit" (CC-BY) for the masechtos Silverstein does not cover, both via Sefaria.</div>
+  </footer>
+  <script>(function(){var a=document.getElementById('aboutLink'),b=document.getElementById('aboutBox');if(!a||!b)return;a.addEventListener('click',function(e){e.preventDefault();var h=b.classList.toggle('hidden');a.setAttribute('aria-expanded',h?'false':'true');});})();</script>
 </div>
 
 <!-- Firebase SDKs -->
@@ -2034,7 +2044,7 @@ async function getAiQuestionsForPart(part){
    into "משנה ב" / "משנה ב · חלק א" for everything the student sees. */
 /* All 63 masechtos, in seder order, grouped by seder in the dropdown. Generated from data/masechtos.json by
    scripts/embed-mishnayos-catalog.cjs (do not edit by hand): [file key, label used in keys, Sefaria title, Hebrew name, seder, perakim]. */
-const MASECHTOS_CATALOG = /*CATALOG*/[["berachos","Berachos","Mishnah Berakhot","ברכות","Zeraim",9,1],["peah","Peah","Mishnah Peah","פאה","Zeraim",8,0],["demai","Demai","Mishnah Demai","דמאי","Zeraim",7,0],["kilayim","Kilayim","Mishnah Kilayim","כלאים","Zeraim",9,0],["sheviis","Sheviis","Mishnah Sheviit","שביעית","Zeraim",10,0],["terumos","Terumos","Mishnah Terumot","תרומות","Zeraim",11,0],["maasros","Maasros","Mishnah Maasrot","מעשרות","Zeraim",5,0],["maasersheni","MaaserSheni","Mishnah Maaser Sheni","מעשר שני","Zeraim",5,0],["challah","Challah","Mishnah Challah","חלה","Zeraim",4,0],["orlah","Orlah","Mishnah Orlah","ערלה","Zeraim",3,0],["bikkurim","Bikkurim","Mishnah Bikkurim","ביכורים","Zeraim",4,0],["shabbos","Shabbos","Mishnah Shabbat","שבת","Moed",24,1],["eruvin","Eruvin","Mishnah Eruvin","עירובין","Moed",10,1],["pesachim","Pesachim","Mishnah Pesachim","פסחים","Moed",10,1],["shekalim","Shekalim","Mishnah Shekalim","שקלים","Moed",8,1],["yoma","Yoma","Mishnah Yoma","יומא","Moed",8,1],["sukkah","Sukkah","Mishnah Sukkah","סוכה","Moed",5,1],["beitzah","Beitzah","Mishnah Beitzah","ביצה","Moed",5,1],["roshhashanah","RoshHashanah","Mishnah Rosh Hashanah","ראש השנה","Moed",4,1],["taanis","Taanis","Mishnah Ta'anit","תענית","Moed",4,1],["megillah","Megillah","Mishnah Megillah","מגילה","Moed",4,1],["moedkatan","MoedKatan","Mishnah Moed Katan","מועד קטן","Moed",3,1],["chagigah","Chagigah","Mishnah Chagigah","חגיגה","Moed",3,1],["yevamos","Yevamos","Mishnah Yevamot","יבמות","Nashim",16,1],["kesubos","Kesubos","Mishnah Ketubot","כתובות","Nashim",13,1],["nedarim","Nedarim","Mishnah Nedarim","נדרים","Nashim",11,1],["nazir","Nazir","Mishnah Nazir","נזיר","Nashim",9,1],["sotah","Sotah","Mishnah Sotah","סוטה","Nashim",9,0],["gittin","Gittin","Mishnah Gittin","גיטין","Nashim",9,1],["kiddushin","Kiddushin","Mishnah Kiddushin","קידושין","Nashim",4,1],["bavakamma","BavaKamma","Mishnah Bava Kamma","בבא קמא","Nezikin",10,1],["bavametzia","BavaMetzia","Mishnah Bava Metzia","בבא מציעא","Nezikin",10,1],["bavabasra","BavaBasra","Mishnah Bava Batra","בבא בתרא","Nezikin",10,1],["sanhedrin","Sanhedrin","Mishnah Sanhedrin","סנהדרין","Nezikin",11,1],["makkos","Makkos","Mishnah Makkot","מכות","Nezikin",3,1],["shevuos","Shevuos","Mishnah Shevuot","שבועות","Nezikin",8,1],["eduyos","Eduyos","Mishnah Eduyot","עדיות","Nezikin",8,1],["avodahzarah","AvodahZarah","Mishnah Avodah Zarah","עבודה זרה","Nezikin",5,1],["avos","Avos","Pirkei Avot","אבות","Nezikin",6,1],["horayos","Horayos","Mishnah Horayot","הוריות","Nezikin",3,1],["zevachim","Zevachim","Mishnah Zevachim","זבחים","Kodashim",14,0],["menachos","Menachos","Mishnah Menachot","מנחות","Kodashim",13,0],["chullin","Chullin","Mishnah Chullin","חולין","Kodashim",12,0],["bechoros","Bechoros","Mishnah Bekhorot","בכורות","Kodashim",9,0],["arachin","Arachin","Mishnah Arakhin","ערכין","Kodashim",9,0],["temurah","Temurah","Mishnah Temurah","תמורה","Kodashim",7,0],["kerisos","Kerisos","Mishnah Keritot","כריתות","Kodashim",6,0],["meilah","Meilah","Mishnah Meilah","מעילה","Kodashim",6,0],["tamid","Tamid","Mishnah Tamid","תמיד","Kodashim",7,0],["middos","Middos","Mishnah Middot","מדות","Kodashim",5,0],["kinnim","Kinnim","Mishnah Kinnim","קינים","Kodashim",3,0],["kelim","Kelim","Mishnah Kelim","כלים","Tahorot",30,0],["ohalos","Ohalos","Mishnah Oholot","אהלות","Tahorot",18,0],["negaim","Negaim","Mishnah Negaim","נגעים","Tahorot",14,0],["parah","Parah","Mishnah Parah","פרה","Tahorot",12,0],["taharos","Taharos","Mishnah Tahorot","טהרות","Tahorot",10,0],["mikvaos","Mikvaos","Mishnah Mikvaot","מקואות","Tahorot",10,0],["niddah","Niddah","Mishnah Niddah","נדה","Tahorot",10,0],["machshirin","Machshirin","Mishnah Makhshirin","מכשירין","Tahorot",6,0],["zavim","Zavim","Mishnah Zavim","זבים","Tahorot",5,0],["tevulyom","TevulYom","Mishnah Tevul Yom","טבול יום","Tahorot",4,0],["yadayim","Yadayim","Mishnah Yadayim","ידים","Tahorot",4,0],["uktzin","Uktzin","Mishnah Oktzin","עוקצים","Tahorot",3,0]]/*END*/;
+const MASECHTOS_CATALOG = /*CATALOG*/[["berachos","Berachos","Mishnah Berakhot","ברכות","Zeraim",9,1],["peah","Peah","Mishnah Peah","פאה","Zeraim",8,1],["demai","Demai","Mishnah Demai","דמאי","Zeraim",7,1],["kilayim","Kilayim","Mishnah Kilayim","כלאים","Zeraim",9,1],["sheviis","Sheviis","Mishnah Sheviit","שביעית","Zeraim",10,1],["terumos","Terumos","Mishnah Terumot","תרומות","Zeraim",11,1],["maasros","Maasros","Mishnah Maasrot","מעשרות","Zeraim",5,1],["maasersheni","MaaserSheni","Mishnah Maaser Sheni","מעשר שני","Zeraim",5,1],["challah","Challah","Mishnah Challah","חלה","Zeraim",4,1],["orlah","Orlah","Mishnah Orlah","ערלה","Zeraim",3,1],["bikkurim","Bikkurim","Mishnah Bikkurim","ביכורים","Zeraim",4,1],["shabbos","Shabbos","Mishnah Shabbat","שבת","Moed",24,1],["eruvin","Eruvin","Mishnah Eruvin","עירובין","Moed",10,1],["pesachim","Pesachim","Mishnah Pesachim","פסחים","Moed",10,1],["shekalim","Shekalim","Mishnah Shekalim","שקלים","Moed",8,1],["yoma","Yoma","Mishnah Yoma","יומא","Moed",8,1],["sukkah","Sukkah","Mishnah Sukkah","סוכה","Moed",5,1],["beitzah","Beitzah","Mishnah Beitzah","ביצה","Moed",5,1],["roshhashanah","RoshHashanah","Mishnah Rosh Hashanah","ראש השנה","Moed",4,1],["taanis","Taanis","Mishnah Ta'anit","תענית","Moed",4,1],["megillah","Megillah","Mishnah Megillah","מגילה","Moed",4,1],["moedkatan","MoedKatan","Mishnah Moed Katan","מועד קטן","Moed",3,1],["chagigah","Chagigah","Mishnah Chagigah","חגיגה","Moed",3,1],["yevamos","Yevamos","Mishnah Yevamot","יבמות","Nashim",16,1],["kesubos","Kesubos","Mishnah Ketubot","כתובות","Nashim",13,1],["nedarim","Nedarim","Mishnah Nedarim","נדרים","Nashim",11,1],["nazir","Nazir","Mishnah Nazir","נזיר","Nashim",9,1],["sotah","Sotah","Mishnah Sotah","סוטה","Nashim",9,1],["gittin","Gittin","Mishnah Gittin","גיטין","Nashim",9,1],["kiddushin","Kiddushin","Mishnah Kiddushin","קידושין","Nashim",4,1],["bavakamma","BavaKamma","Mishnah Bava Kamma","בבא קמא","Nezikin",10,1],["bavametzia","BavaMetzia","Mishnah Bava Metzia","בבא מציעא","Nezikin",10,1],["bavabasra","BavaBasra","Mishnah Bava Batra","בבא בתרא","Nezikin",10,1],["sanhedrin","Sanhedrin","Mishnah Sanhedrin","סנהדרין","Nezikin",11,1],["makkos","Makkos","Mishnah Makkot","מכות","Nezikin",3,1],["shevuos","Shevuos","Mishnah Shevuot","שבועות","Nezikin",8,1],["eduyos","Eduyos","Mishnah Eduyot","עדיות","Nezikin",8,1],["avodahzarah","AvodahZarah","Mishnah Avodah Zarah","עבודה זרה","Nezikin",5,1],["avos","Avos","Pirkei Avot","אבות","Nezikin",6,1],["horayos","Horayos","Mishnah Horayot","הוריות","Nezikin",3,1],["zevachim","Zevachim","Mishnah Zevachim","זבחים","Kodashim",14,1],["menachos","Menachos","Mishnah Menachot","מנחות","Kodashim",13,1],["chullin","Chullin","Mishnah Chullin","חולין","Kodashim",12,1],["bechoros","Bechoros","Mishnah Bekhorot","בכורות","Kodashim",9,1],["arachin","Arachin","Mishnah Arakhin","ערכין","Kodashim",9,1],["temurah","Temurah","Mishnah Temurah","תמורה","Kodashim",7,1],["kerisos","Kerisos","Mishnah Keritot","כריתות","Kodashim",6,1],["meilah","Meilah","Mishnah Meilah","מעילה","Kodashim",6,1],["tamid","Tamid","Mishnah Tamid","תמיד","Kodashim",7,1],["middos","Middos","Mishnah Middot","מדות","Kodashim",5,1],["kinnim","Kinnim","Mishnah Kinnim","קינים","Kodashim",3,1],["kelim","Kelim","Mishnah Kelim","כלים","Tahorot",30,1],["ohalos","Ohalos","Mishnah Oholot","אהלות","Tahorot",18,1],["negaim","Negaim","Mishnah Negaim","נגעים","Tahorot",14,1],["parah","Parah","Mishnah Parah","פרה","Tahorot",12,1],["taharos","Taharos","Mishnah Tahorot","טהרות","Tahorot",10,1],["mikvaos","Mikvaos","Mishnah Mikvaot","מקואות","Tahorot",10,1],["niddah","Niddah","Mishnah Niddah","נדה","Tahorot",10,1],["machshirin","Machshirin","Mishnah Makhshirin","מכשירין","Tahorot",6,1],["zavim","Zavim","Mishnah Zavim","זבים","Tahorot",5,1],["tevulyom","TevulYom","Mishnah Tevul Yom","טבול יום","Tahorot",4,1],["yadayim","Yadayim","Mishnah Yadayim","ידים","Tahorot",4,1],["uktzin","Uktzin","Mishnah Oktzin","עוקצים","Tahorot",3,1]]/*END*/;
 const SEDER_HEBREW = {Zeraim:'זרעים',Moed:'מועד',Nashim:'נשים',Nezikin:'נזיקין',Kodashim:'קדשים',Tahorot:'טהרות'};
 const SEFORIM = {};
 MASECHTOS_CATALOG.forEach(([key,label,sefaria,hebrew,seder,perakim,hasEnglish]) => {
@@ -2850,7 +2860,6 @@ function normalizedPracticeWindow(l){
 }
 function perekAllowedByClassLimit(p,s=selectedSefer){
   if(!practiceScopeReady)return false;
-  if(window.B3_QUIZ_MODE&&!SEFORIM[s].hasEnglish)return false;   // חידון needs the English answer key, which not every masechta has
   if(lockedForMe(s,p))return false;
   if(!classPracticeLimit)return !ownClassSpace;
   if(classPracticeLimit.closed)return false;
@@ -6708,12 +6717,13 @@ async function deleteAttempt(attempt, btnEl){
    drive them). These big buttons read from and write to them. Masechtos are grouped by seder. */
 (function(){
   const pkSefer = document.getElementById('pkSefer'), pkPerek = document.getElementById('pkPerek'), pkPosuk = document.getElementById('pkPosuk');
-  const pkPerekStep = document.getElementById('pkPerekStep'), pkPosukStep = document.getElementById('pkPosukStep');
+  const pkPerekStep = document.getElementById('pkPerekStep'), pkPosukStep = document.getElementById('pkPosukStep'), pkInline = document.getElementById('pkInline');
   let seferTapped = false;
   const vals = sel => Array.from(sel.options).filter(o => o.value !== '').map(o => o.value);
   function fill(box, items, makeBtn){
     const sig = items.map(i => i.key).join('|');
     if(box._sig !== sig){
+      if(pkInline && pkInline.parentNode === box) document.getElementById('pk').appendChild(pkInline); // keep the open choices through a rebuild
       box._sig = sig; box.innerHTML = '';
       items.forEach(i => {
         if(i.heading){ const h = document.createElement('div'); h.className = 'pk-seder'; h.textContent = i.heading; box.appendChild(h); return; }
@@ -6747,6 +6757,7 @@ async function deleteAttempt(attempt, btnEl){
     fill(pkSefer, seferItems, i => btn(i.label, i.sub, () => onSefer(i.v)));
     mark(pkSefer, v => seferChosen && v === seferSelect.value);
     pkPerekStep.classList.toggle('hidden', !seferChosen);
+    pkInline.classList.toggle('hidden', !seferChosen);
     fill(pkPerek, vals(perekSelect).map(v => ({ key:selectedSefer + ':' + v, v, label:hebrewNumeral(parseInt(v)) })), i => btn(i.label, '', () => onPerek(i.v)));
     mark(pkPerek, v => v === perekSelect.value);
     const showPosuk = seferChosen && !!perekSelect.value && !posukSelect.disabled;
@@ -6759,12 +6770,25 @@ async function deleteAttempt(attempt, btnEl){
     });
     fill(pkPosuk, posukItems, i => btn(i.label, i.sub, () => onPosuk(i.v)));
     mark(pkPosuk, v => v === posukSelect.value);
+    placeInline(seferChosen);
   }
+  /* Put the perek / Mishnah choices directly under the row that holds the chosen masechta. */
+  function placeInline(open){
+    if(!open){ if(pkInline.parentNode === pkSefer) document.getElementById('pk').appendChild(pkInline); return; }
+    const active = Array.from(pkSefer.children).find(b => b._v !== undefined && b.classList.contains('active'));
+    if(!active) return;
+    if(pkInline.parentNode === pkSefer) pkSefer.removeChild(pkInline); // measure rows without it
+    const top = active.offsetTop;
+    let last = active;
+    for(let n = active.nextElementSibling; n && n._v !== undefined && n.offsetTop === top; n = n.nextElementSibling) last = n;
+    last.after(pkInline);
+  }
+  window.addEventListener('resize', () => { if(!pkInline.classList.contains('hidden')) placeInline(true); });
   window.renderPickerButtons = render;
   function reveal(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
   function onSefer(v){
     if(seferTapped && v === seferSelect.value){ render(); return; }
-    seferTapped = true; seferSelect.value = v; seferSelect.onchange(); render(); reveal(pkPerekStep);
+    seferTapped = true; seferSelect.value = v; seferSelect.onchange(); render(); reveal(pkInline);
   }
   async function onPerek(v){
     perekSelect.value = v; const p = perekSelect.onchange(); render(); await p; render(); reveal(pkPosukStep);

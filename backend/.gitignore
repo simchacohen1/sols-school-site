@@ -3,3 +3,6 @@ firebase-debug*.log
 functions/*.local
 .env*
 *service-account*.json
+
+# Staging functions: this one file holds a flag (no secrets) that every staging deploy must keep.
+!functions-staging/.env.fun-torah-tools-staging

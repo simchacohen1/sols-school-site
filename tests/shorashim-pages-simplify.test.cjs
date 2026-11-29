@@ -15,7 +15,7 @@ test('home has only New Shorashim and Review, no controller icon on Review', () 
 test('tracker shows Learned and Mastered, no x / y or percent bar', () => {
   assert.match(skin, /LEARNED/); assert.match(skin, /MASTERED/);
   assert.ok(!skin.includes('sk-bar') && !skin.includes('sk-pct'));
-  assert.match(skin, /summarizeStudent/);
+  assert.match(skin, /B3Words\.counts/); // the same word counts as Review cycles, My Words and the path
 });
 test('Learn New Words goes straight to the last list, with a Switch list button', () => {
   assert.match(app, /function openLearnDirect/);

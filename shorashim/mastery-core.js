@@ -15,6 +15,8 @@
     { id: 'trace', label: 'Tracing', short: 'Tracing' },
     { id: 'mc', label: 'Multiple choice', short: 'Mult. choice' },
     { id: 'match', label: 'Matching', short: 'Matching' },
+    { id: 'shoresh', label: 'Find the Shoresh', short: 'Find Shoresh' },
+    { id: 'spot', label: 'Spot the Words', short: 'Spot Words' },
     { id: 'g_match', label: 'Game: Match', short: 'Match game' },
     { id: 'g_shoot', label: 'Game: Target Shoot', short: 'Target Shoot' },
     { id: 'g_whack', label: 'Game: Whack-a-Word', short: 'Whack' },
@@ -134,6 +136,38 @@
     return out;
   }
 
+  /* ---------- learned words, one row per word ---------- */
+  // resolveItem(key) -> { front, english } or null (null = hidden / no longer in the lists).
+  // Same word learned twice (same Hebrew and meaning in two lists) is ONE word here, so the
+  // Learned badge, Review cycles, My Words and the guided path all count the same words.
+  function learnedGroups(rec, resolveItem, track) {
+    const items = [];
+    Object.keys((rec && rec.cards) || {}).forEach(key => {
+      const c = rec.cards[key];
+      if (!c || !c.learnedAt) return;
+      const t = c.itemType || String(key).split(':')[0] || 'shorashim';
+      if (track && t !== track) return;
+      const it = resolveItem(key);
+      if (it) items.push({ key, track: t, front: it.front, english: it.english });
+    });
+    return groupWords(items);
+  }
+  function isMasteredGroup(rec, group) { return MASTERY_STAGES.every(id => group.keys.some(k => countFor(rec, k, id) > 0)); }
+  // Progress through the four mastery stages (learned, tracing, multiple choice, matching).
+  function groupProgress(rec, group) {
+    const done = MASTERY_STAGES.filter(id => group.keys.some(k => countFor(rec, k, id) > 0));
+    let last = 0, reviewed = 0, reviewCount = 0, learnedAt = 0;
+    group.keys.forEach(k => {
+      const p = (rec.practice && rec.practice[k]) || {}, c = (rec.cards && rec.cards[k]) || {};
+      last = Math.max(last, Number(p.last) || 0, Number(c.lastReviewedAt) || 0);
+      reviewed = Math.max(reviewed, Number(c.lastReviewedAt) || 0);
+      reviewCount += Number(c.reviewCount) || 0;
+      learnedAt = Math.max(learnedAt, Number(c.learnedAt) || 0);
+    });
+    const extra = STAGE_IDS.filter(id => id !== 'learned' && !MASTERY_STAGES.includes(id)).some(id => group.keys.some(k => countFor(rec, k, id) > 0));
+    return { done: done.length, total: MASTERY_STAGES.length, doneIds: done, mastered: done.length === MASTERY_STAGES.length, started: done.length > 1 || extra || reviewCount > 0, last, reviewed, reviewCount, learnedAt };
+  }
+
   function wordCounts(rec, group, stageId) { return group.keys.reduce((t, k) => t + countFor(rec, k, stageId), 0); }
 
   // mode: any | done (all in-scope boys did it) | notdone (someone hasn't) | none (nobody did)
@@ -185,5 +219,5 @@
     return a;
   }
 
-  return { STAGES, STAGE_IDS, MASTERY_STAGES, recordPractice, countFor, exactKey, consonantKey, meaningsOf, sameMeaning, groupWords, summarizeStudent, wordCounts, stagePasses, traceProgress, buildChoices, shuffleIn };
+  return { STAGES, STAGE_IDS, MASTERY_STAGES, learnedGroups, isMasteredGroup, groupProgress, recordPractice, countFor, exactKey, consonantKey, meaningsOf, sameMeaning, groupWords, summarizeStudent, wordCounts, stagePasses, traceProgress, buildChoices, shuffleIn };
 });

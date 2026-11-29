@@ -12,6 +12,9 @@
   const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
   const NIKUD = /[֑-ׇ]/g;
   let run = null; // the running activity, so a new one cleanly replaces it
+  // Every answer is announced so the guided path (and anything else) can learn which words were missed.
+  const emit = (key, ok, stage) => { try { window.dispatchEvent(new CustomEvent('shorashim-answer', { detail: { key, ok: !!ok, stage } })); } catch (e) { /* old browser */ } };
+  const asOpts = o => (o && Array.isArray(o.words) ? o : null); // a click event is not options
 
   function words() {
     return eligibleLearnedCards().map(c => { const it = getItem(c.itemKey); return it ? { key: c.itemKey, front: it.front, english: it.english } : null; }).filter(Boolean);
@@ -37,18 +40,20 @@
   }
 
   /* ================= Multiple choice ================= */
-  function startMultipleChoice() {
-    stop();
+  function startMultipleChoice(o) {
+    stop(); const opts = asOpts(o);
     const learned = needWords(1, 'Multiple Choice'); if (!learned) return;
     const pool = learned.concat(catalogWords());
-    const rounds = M.shuffleIn(learned, Math.random).slice(0, 10);
+    const rounds = opts ? opts.words.slice() : M.shuffleIn(learned, Math.random).slice(0, 10);
+    if (!rounds.length) return;
     if (M.buildChoices(rounds[0], pool, 4, Math.random).length < 2) { alert('This class needs more words in its list before Multiple Choice can start.'); return; }
     const st = { i: 0, right: 0, firstTry: true, locked: false };
     run = { cleanup() {} };
     const renderQ = () => {
       if (st.i >= rounds.length) {
+        if (opts && opts.onDone) { opts.onDone({ right: st.right, total: rounds.length }); return; }
         open(`<div class="game-finish"><div class="finish-icon">🅰️</div><h3>Round complete!</h3><p><b>${st.right} of ${rounds.length}</b> right on the first try.</p><button id="paAgain" class="primary">Play again</button></div>`);
-        $('paAgain').onclick = startMultipleChoice; return;
+        $('paAgain').onclick = () => startMultipleChoice(); return;
       }
       const w = rounds[st.i], choices = M.buildChoices(w, pool, 4, Math.random, picture);
       st.firstTry = true; st.locked = false;
@@ -62,11 +67,12 @@
           if (st.locked) return;
           if (c.correct) {
             st.locked = true; box.classList.add('correct');
-            recordPractice(w.key, 'mc');
+            recordPractice(w.key, 'mc'); emit(w.key, st.firstTry, 'mc');
             if (st.firstTry) st.right++;
             $('paMsg').textContent = 'Correct!'; $('paMsg').className = 'game-message correct';
             setTimeout(() => { st.i++; renderQ(); }, 900);
           } else {
+            if (st.firstTry) emit(w.key, false, 'mc');
             st.firstTry = false; box.classList.add('wrong'); btn.disabled = true;
             $('paMsg').textContent = 'Not that one — try again.'; $('paMsg').className = 'game-message wrong';
           }
@@ -78,11 +84,13 @@
 
   /* ================= Matching ================= */
   const MATCH_PAIRS = 5;
-  function startMatching() {
-    stop();
+  function startMatching(o) {
+    stop(); const opts = asOpts(o);
     const learned = needWords(3, 'Matching'); if (!learned) return;
     const seen = new Set(), picks = [];
-    M.shuffleIn(learned, Math.random).forEach(w => { const n = String(w.english).toLowerCase(); if (picks.length < MATCH_PAIRS && !seen.has(n)) { seen.add(n); picks.push(w); } });
+    // A guided session picks its own words first and tops up from the learned words.
+    const order = opts ? opts.words.concat(M.shuffleIn(learned, Math.random)) : M.shuffleIn(learned, Math.random);
+    order.forEach(w => { const n = String(w.english).toLowerCase(); if (picks.length < MATCH_PAIRS && !seen.has(n)) { seen.add(n); picks.push(w); } });
     if (picks.length < 3) { alert('Learn a few more different words before Matching.'); return; }
     const st = { sel: null, done: new Set(), mistakes: 0, left: M.shuffleIn(picks, Math.random), right: M.shuffleIn(picks, Math.random) };
     run = { cleanup() {} };
@@ -93,18 +101,18 @@
           <div class="pa-col" id="paLeft">${st.left.map(w => `<button type="button" class="pa-tile he${st.done.has(w.key) ? ' matched' : ''}${st.sel && st.sel.side === 'L' && st.sel.key === w.key ? ' selected' : ''}" data-key="${escapeHTML(w.key)}" dir="rtl" lang="he" ${st.done.has(w.key) ? 'disabled' : ''}>${escapeHTML(w.front)}</button>`).join('')}</div>
           <div class="pa-col" id="paRight">${st.right.map(w => { const c = { picture: picture(w) }; return `<div class="pa-tile-row"><button type="button" class="pa-tile en${st.done.has(w.key) ? ' matched' : ''}${st.sel && st.sel.side === 'R' && st.sel.key === w.key ? ' selected' : ''}" data-key="${escapeHTML(w.key)}" ${st.done.has(w.key) ? 'disabled' : ''}>${picHTML(c)}<span>${escapeHTML(w.english)}</span></button>${speakBtn(w.english)}</div>`; }).join('')}</div>
         </div>
-        ${finished ? `<div class="game-result-banner"><h3>🎉 All matched!</h3><p>${st.mistakes} mistake${st.mistakes === 1 ? '' : 's'}.</p><button id="paAgain" class="primary">Another round</button></div>` : '<div id="paMsg" class="game-message">Pick a word on the left.</div>'}`);
-      if (finished) { $('paAgain').onclick = startMatching; return; }
+        ${finished ? `<div class="game-result-banner"><h3>🎉 All matched!</h3><p>${st.mistakes} mistake${st.mistakes === 1 ? '' : 's'}.</p>${opts && opts.onDone ? '' : '<button id="paAgain" class="primary">Another round</button>'}</div>` : '<div id="paMsg" class="game-message">Pick a word on the left.</div>'}`);
+      if (finished) { if (opts && opts.onDone) { if (!st.reported) { st.reported = true; setTimeout(() => opts.onDone({ right: picks.length - (st.missed ? st.missed.size : 0), total: picks.length }), 900); } return; } $('paAgain').onclick = () => startMatching(); return; }
       document.querySelectorAll('#paLeft .pa-tile').forEach(b => b.onclick = () => pick('L', b.dataset.key));
       document.querySelectorAll('#paRight .pa-tile').forEach(b => b.onclick = () => pick('R', b.dataset.key));
     };
     const pick = (side, key) => {
       if (!st.sel || st.sel.side === side) { st.sel = { side, key }; draw(); return; }
       if (st.sel.key === key) {
-        st.done.add(key); st.sel = null; recordPractice(key, 'match'); draw();
+        st.done.add(key); st.sel = null; recordPractice(key, 'match'); emit(key, !st.missed || !st.missed.has(key), 'match'); draw();
         const m = $('paMsg'); if (m) { m.textContent = 'Match!'; m.className = 'game-message correct'; }
       } else {
-        st.mistakes++;
+        st.mistakes++; (st.missed = st.missed || new Set()).add(st.sel.key); emit(st.sel.key, false, 'match');
         const wrong = [...document.querySelectorAll('.pa-tile')].filter(b => b.dataset.key === key || b.dataset.key === st.sel.key);
         wrong.forEach(b => b.classList.add('wrong'));
         st.sel = null;
@@ -120,21 +128,22 @@
     const first = String(front || '').split('/')[0];
     return Array.from(first.normalize('NFC').replace(NIKUD, '')).filter(ch => /[א-ת]/.test(ch));
   }
-  function startTracing() {
-    stop();
+  function startTracing(o) {
+    stop(); const opts = asOpts(o);
     const learned = needWords(1, 'Tracing'); if (!learned) return;
-    const deck = M.shuffleIn(learned.filter(w => traceLetters(w.front).length), Math.random);
-    if (!deck.length) { alert('No words can be traced yet.'); return; }
-    let idx = 0;
+    const deck = opts ? opts.words.filter(w => traceLetters(w.front).length) : M.shuffleIn(learned.filter(w => traceLetters(w.front).length), Math.random);
+    if (!deck.length) { if (opts && opts.onDone) { opts.onDone({ right: 0, total: 0, none: true }); return; } alert('No words can be traced yet.'); return; }
+    let idx = 0, skipped = 0;
     run = { cleanup() { window.__shorashimTrace = null; } };
     const showWord = async () => {
+      if (opts && idx >= deck.length) { if (opts.onDone) opts.onDone({ right: deck.length - skipped, total: deck.length }); return; }
       const w = deck[idx % deck.length], letters = traceLetters(w.front);
       open(`<div class="game-head"><div><h3>✍️ Tracing</h3><span class="muted">Trace every letter with your finger or the mouse.</span></div><div class="game-scorebox"><span>Word ${idx + 1}</span><button id="trClear" class="ghost" type="button">Clear</button><button id="trSkip" class="ghost" type="button">Skip →</button></div></div>
         <div class="pa-trace-label" dir="rtl" lang="he">${escapeHTML(w.front)}</div>
         <div class="pa-trace-wrap" id="trWrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>
         <div id="trMsg" class="game-message">Start on the first letter (right side) and trace over the outline.</div>
         <div class="pa-trace-foot"><span class="muted">${escapeHTML(w.english)}</span> ${speakBtn(w.english)}<button id="trNext" class="primary hidden" type="button">Next word →</button></div>`);
-      $('trSkip').onclick = () => { idx++; showWord(); };
+      $('trSkip').onclick = () => { skipped++; emit(w.key, false, 'trace'); idx++; showWord(); };
       try { await Promise.race([document.fonts.load(`200px ${TRACE_FONT}`, letters.join('')), new Promise(r => setTimeout(r, 1800))]); } catch (e) { /* fall back to whatever font is available */ }
       if (!$('trBase')) return; // the student left meanwhile
       setupTrace(w, letters, () => { idx++; showWord(); });
@@ -188,7 +197,7 @@
       const n = done.filter(Boolean).length;
       if (tp.scribbled && n < done.length) { msg('Stay on the letters — tap Clear and trace slowly.', 'wrong'); return; }
       if (done.every(Boolean) && !finished) {
-        finished = true; recordPractice(w.key, 'trace');
+        finished = true; recordPractice(w.key, 'trace'); emit(w.key, true, 'trace');
         msg('✓ Traced every letter!', 'correct');
         const nb = $('trNext'); nb.classList.remove('hidden'); nb.onclick = onNext;
       } else if (!finished) msg(`${n} of ${done.length} letters traced.`, '');
@@ -211,6 +220,8 @@
     const tiles = { mc: startMultipleChoice, match: startMatching, trace: startTracing };
     document.querySelectorAll('[data-practice]').forEach(b => b.addEventListener('click', () => { const f = tiles[b.dataset.practice]; if (f) f(); }));
   }
-  window.ShorashimPractice = { startMultipleChoice, startMatching, startTracing, traceLetters };
+  // Other activity files (Find the Shoresh, Spot the Words) share the stage and the replace-the-running-one rule.
+  const claim = cleanup => { stop(); run = { cleanup: cleanup || (() => {}) }; };
+  window.ShorashimPractice = { startMultipleChoice, startMatching, startTracing, traceLetters, open, claim, stop, speakBtn, emit, needWords, words };
   bind();
 })();

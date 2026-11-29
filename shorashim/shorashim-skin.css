@@ -74,7 +74,7 @@ body .card-panel{
   padding:5px 12px 5px 8px;box-shadow:0 4px 0 #d3daf3;
 }
 .sk-progress .sk-trophy{font-size:1.7rem;line-height:1}
-.sk-progress .sk-count{display:flex;flex-direction:column;align-items:center;min-width:64px;
+.sk-progress .sk-count{cursor:pointer;display:flex;flex-direction:column;align-items:center;min-width:64px;
   background:#eef1fb;border-radius:10px;padding:3px 8px}
 .sk-progress .sk-count b{font-size:1.02rem;line-height:1.05;color:var(--sk-ink)}
 .sk-progress .sk-count small{font-size:.6rem;font-weight:900;letter-spacing:.08em;color:#6b78a6}
@@ -334,7 +334,7 @@ body.sk-has-reset #learnWorkspace #resetCardBtn{display:none !important}
 
 /* ---------- Small screens: keep the header simple ---------- */
 @media (max-width:650px){
-  .sk-progress{gap:6px;padding:4px 8px}.sk-progress .sk-trophy{display:none}.sk-progress .sk-count{min-width:54px}
+  .sk-progress{gap:6px;padding:4px 8px}.sk-progress .sk-trophy{display:none}.sk-progress .sk-count{cursor:pointer;min-width:54px}
   .topbar h1 .sk-words span{font-size:.7em}
   #learnWorkspace .toolbox[data-ux-tool="pictures"].ux-tool-active{
     grid-template-columns:minmax(0,1fr) !important;

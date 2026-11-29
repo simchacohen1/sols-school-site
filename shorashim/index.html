@@ -1496,6 +1496,8 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
               <button type="button" class="ghost" data-more-practice="trace">✍️ Tracing</button>
               <button type="button" class="ghost" data-more-practice="mc">🅰️ Multiple Choice</button>
               <button type="button" class="ghost" data-more-practice="match">🔗 Matching</button>
+              <button type="button" class="ghost" data-more-practice="shoresh">🔍 Find the Shoresh</button>
+              <button type="button" class="ghost" data-more-practice="spot">🔎 Spot the Words</button>
             </div>
             <div class="rmw-label">Games</div>
             <div class="rmw-group">
@@ -1603,6 +1605,8 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
             <button class="feature-card" data-practice="trace"><span class="feature-icon">✍️</span><strong>Tracing</strong><span>Trace the word</span></button>
             <button class="feature-card" data-practice="mc"><span class="feature-icon">🅰️</span><strong>Multiple Choice</strong><span>Pick the meaning</span></button>
             <button class="feature-card" data-practice="match"><span class="feature-icon">🔗</span><strong>Matching</strong><span>Match Hebrew to English</span></button>
+            <button class="feature-card" data-practice="shoresh"><span class="feature-icon">🔍</span><strong>Find the Shoresh</strong><span>Pick the shoresh inside a real word</span></button>
+            <button class="feature-card" data-practice="spot"><span class="feature-icon">🔎</span><strong>Spot the Words</strong><span>Tap every word that has the shoresh</span></button>
           </div>
           <div id="practiceStage" class="card-panel game-stage hidden"></div>
         </section>
@@ -1699,11 +1703,17 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
   <script src="units.js?v=20261108-units-2"></script>
   <script src="review-cycle-core.js?v=20261127-cycles2"></script>
   <script src="builtin-pictures.js?v=20261127-builtin1"></script>
-  <script src="mastery-core.js?v=20261127-mastery1"></script>
+  <script src="mastery-core.js?v=20261128-path1"></script>
   <script src="app.js?v=20261127-builtin1-simplify4"></script>
-  <script src="practice-activities.js?v=20261127-mastery2"></script>
+  <script src="practice-activities.js?v=20261128-path1"></script>
+  <script src="shoresh-bank.js?v=20261128-path2"></script>
+  <script src="shorashim-words.js?v=20261128-path1"></script>
+  <script src="shoresh-activities.js?v=20261128-path3"></script>
+  <script src="path-core.js?v=20261128-path3"></script>
+  <script src="guided-path.js?v=20261128-path3"></script>
+  <script src="my-words.js?v=20261128-path1"></script>
   <script src="review-categories.js?v=20261128-rules1"></script>
-  <script src="review-cycles.js?v=20261127-cycles3"></script>
+  <script src="review-cycles.js?v=20261128-path1"></script>
   <script src="review-points.js?v=20261127-points1"></script>
   <script src="../student-class.js?v=20261007-shared-account-v2"></script>
   <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
@@ -1919,7 +1929,7 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
 })();
 </script>
 
-<script src="shorashim-skin.js?v=20261127-tracker2"></script>
+<script src="shorashim-skin.js?v=20261128-path1"></script>
 <style id="shorashim-single-card-v1">
   /* One big centered card. The front is decorated; the back only shows the meaning when the card turns. */
   #learnWorkspace .flip-stage{

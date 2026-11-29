@@ -18,7 +18,20 @@
 
   const $ = id => document.getElementById(id);
   const track = () => (typeof window.B3ReviewTrack === 'function' ? window.B3ReviewTrack() : 'shorashim');
-  const cardsOf = (t, s = student()) => learnedCards(s, t, false).filter(c => !!getItem(c.itemKey));
+  // One entry per learned WORD (the same word learned in two lists is one word), so the cycle count
+  // matches the Learned badge. The key kept for a word is the one already reviewed this cycle, if any.
+  const repOf = new Map();
+  function cardsOf(t, s = student()) {
+    const groups = window.B3Words ? window.B3Words.groups(t, s) : null;
+    if (!groups) return learnedCards(s, t, false).filter(c => !!getItem(c.itemKey));
+    const done = (s.reviewCycles && s.reviewCycles[t] && s.reviewCycles[t].done) || {}, out = [];
+    groups.forEach(g => {
+      const rep = g.keys.find(k => done[k]) || g.keys.slice().sort((a, b) => (s.cards[a].learnedAt || 0) - (s.cards[b].learnedAt || 0))[0];
+      g.keys.forEach(k => repOf.set(k, rep));
+      if (s.cards[rep]) out.push(s.cards[rep]);
+    });
+    return out.sort((a, b) => a.learnedAt - b.learnedAt);
+  }
   const keysOf = (t, s = student()) => cardsOf(t, s).map(c => c.itemKey);
 
   function orderedCards(t) {
@@ -80,7 +93,8 @@
   function recordReviewed(key) {
     const [t] = splitKey(key);
     if (!C.TRACKS.includes(t)) return;
-    const r = C.markReviewed(student(), t, key, keysOf(t), Date.now());
+    const keys = keysOf(t), rep = repOf.get(key) || key;
+    const r = C.markReviewed(student(), t, rep, keys, Date.now());
     if (r.completed) { cycleJustCompleted = true; toast('🎉 Cycle complete!'); }
     saveDB();
     renderCycleStatus();

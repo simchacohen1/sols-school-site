@@ -39,28 +39,14 @@
   }
 
   /* Top tracker: two numbers for the signed-in student.
-     Learned  = words where a picture was drawn or saved (the card has been learned).
+     Learned  = words the student has learned (same count as Review cycles, My Words and the path).
      Mastered = words with Learned + Tracing + Multiple choice + Matching done (mastery tracking).
      Read-only: nothing here writes progress. */
   var trk = { at: 0, timer: 0, learned: -1, mastered: -1 };
   function trackerCounts() {
-    var M = window.ShorashimMastery;
-    if (!M || typeof student !== "function" || typeof visibleCatalog !== "function") return null;
-    var s = student();
-    if (!s) return null;
-    var seen = {}, items = [];
-    function add(key, it) {
-      if (!it || seen[key]) return;
-      seen[key] = 1;
-      items.push({ key: key, track: "shorashim", front: it.front || "", english: it.english || "" });
-    }
-    visibleCatalog("shorashim").forEach(function (it) { add("shorashim:" + it.id, it); });
-    if (typeof chumashExtra === "function") chumashExtra().forEach(function (it) { add("shorashim:" + it.id, it); });
-    Object.keys(s.cards || {}).concat(Object.keys(s.practice || {})).forEach(function (k) {
-      if (k.indexOf("shorashim:") === 0 && !seen[k] && typeof getItem === "function") add(k, getItem(k));
-    });
-    var sum = M.summarizeStudent(s, M.groupWords(items));
-    return { learned: sum.stages.learned, mastered: sum.mastered };
+    if (!window.B3Words || typeof student !== "function" || !student()) return null;
+    var c = window.B3Words.counts("shorashim");
+    return { learned: c.learned, mastered: c.mastered };
   }
 
   function progressPill() {
@@ -73,8 +59,10 @@
       pill.hidden = true;
       pill.innerHTML =
         '<span class="sk-trophy" aria-hidden="true">🏆</span>' +
-        '<div class="sk-count" data-kind="learned"><b>0</b><small>LEARNED</small></div>' +
-        '<div class="sk-count" data-kind="mastered"><b>0</b><small>MASTERED</small></div>';
+        '<div class="sk-count" data-kind="learned" role="button" tabindex="0" title="See my learned words"><b>0</b><small>LEARNED</small></div>' +
+        '<div class="sk-count" data-kind="mastered" role="button" tabindex="0" title="See my mastered words"><b>0</b><small>MASTERED</small></div>';
+      var openWords = function (e) { var c = e.target.closest && e.target.closest('.sk-count'); if (!c) return; if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (window.B3MyWords) window.B3MyWords.open(c.dataset.kind); };
+      pill.addEventListener('click', openWords); pill.addEventListener('keydown', openWords);
       actions.insertBefore(pill, actions.firstChild);
     }
     // Working this out is a bit heavy, so do it at most twice a second.

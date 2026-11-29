@@ -386,7 +386,10 @@
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-assignments.js?v=20261026-376"></script>
 <script src="question-types.js?v=20261128-types"></script>
-<script src="question-ui.js?v=20261129-inline"></script>
+<script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
+<script src="hebrew-speech.js?v=20261129-heb2"></script>
+<script src="hebrew-pointer.js?v=20261129-point1"></script>
+<script src="question-ui.js?v=20261129-audio2"></script>
 <script src="../student-report/quiz-history.js?v=20261027-376"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
@@ -1492,14 +1495,13 @@ async function playPreviewChunk(text){
 }
 async function playPreviewAudio(text,btn,rootEl){
   text=String(text||'').trim();if(!text)return;const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳';}
+  const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];
   try{
     if(previewAudio){try{previewAudio.pause();}catch(e){}}
-    const hebrewEls=rootEl?Array.from(rootEl.querySelectorAll('.tts-hebrew')):[];let hi=0;
-    for(const seg of previewSplitAudioSegments(text)){
-      if(seg.kind==='hebrew'){const el=hebrewEls[hi++];if(el)el.classList.add('tts-highlight');await previewWait(Math.max(650,Math.min(1400,seg.text.trim().length*110)));if(el)el.classList.remove('tts-highlight');}
-      else if(/[A-Za-z0-9]/.test(seg.text))await playPreviewChunk(seg.text);
-    }
-  }catch(e){console.error(e);alert('Audio could not play.');}finally{if(btn){btn.disabled=false;btn.textContent=old;}}
+    // Hebrew words are spelled out in English (hebrew-speech.js) so the one English voice reads everything, in order.
+    hebrewEls.forEach(el=>el.classList.add('tts-highlight'));
+    await playPreviewChunk(window.WQHeb?WQHeb.speakable(text):text);
+  }catch(e){console.error(e);alert('Audio could not play.');}finally{hebrewEls.forEach(el=>el.classList.remove('tts-highlight'));if(btn){btn.disabled=false;btn.textContent=old;}}
 }
 function makePreviewAudioButton(text,label,rootEl){
   const b=document.createElement('button');b.type='button';b.className='secondary';b.style.margin='6px 0';b.style.padding='7px 11px';b.textContent='🔊 '+label;b.onclick=(e)=>{e.stopPropagation();playPreviewAudio(text,b,rootEl);};return b;

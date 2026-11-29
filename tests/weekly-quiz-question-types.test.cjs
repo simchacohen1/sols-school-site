@@ -176,3 +176,19 @@ test('partial credit for highlight, gap, sorter and categorizer',()=>{
   const wrong=cv.solution.slice();wrong[0]=1-wrong[0];
   assert.equal(W.grade(ca,{assign:wrong},{seed:'S'}).points,0.75);
 });
+
+test('Hebrew read-aloud: pointed words become Ashkenazi English spellings, in order, nothing skipped',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  globalThis.window=globalThis;
+  vm.runInThisContext(fs.readFileSync(require('node:path').join(__dirname,'..','weekly-quiz','hebrew-speech-fixes.js'),'utf8'));
+  const H=require('../weekly-quiz/hebrew-speech.js');
+  const expect={'בְּרֵאשִׁית':'berayshis','וַיַּרְא':'vayar','תּוֹרָה':'toyroh','שָׁלוֹם':'sholoym','מִצְוֹת':'mitzvoys','צֶדֶק':'tzedek','חַיִּים':'khayim','יְהֹוָה':'Hashem'};
+  for(const [w,t] of Object.entries(expect))assert.equal(H.transliterate(w),t,w);
+  assert.equal(H.speakable('Where was אברהם sitting? ויאמר אל לוט'),'Where was Avrohom sitting? vayoymer el Lot');
+  assert.equal(H.speakable('Pick פֶּתַח־הָאֹהֶל now'),'Pick pesakh ho-oyhel now');
+  assert.ok(!/[֐-׿]/.test(H.speakable('וַיֵּרָא אֵלָיו בְּאֵלֹנֵי מַמְרֵא')),'no Hebrew left');
+  // the fix list wins, with or without nekudos
+  globalThis.WQ_HEBREW_FIXES['תֹּהוּ']='toyhoo';
+  assert.equal(H.transliterate('תֹּהוּ'),'toyhoo');
+  delete globalThis.WQ_HEBREW_FIXES['תֹּהוּ'];
+});

@@ -297,18 +297,42 @@ function reportEditorProblems(bad) {
   const msg = 'Fix these before saving: ' + bad.slice(0, 3).map(b => 'Question ' + b.n + ' — ' + b.problems[0]).join(' · ') + (bad.length > 3 ? ' (and ' + (bad.length - 3) + ' more)' : '');
   setupMsg(msg); const el = byId('setupMsg'); if (el) { el.style.color = 'var(--bad)'; setTimeout(() => { el.style.color = ''; }, 6000); }
 }
+// Pronunciation for Hebrew typed without nekudos: stored on each question as `speech` (read-aloud only).
+const nekudosCache = {};
+async function askNekudos(texts) {
+  const resp = await B3PaidApi.fetch(GENERATE_WEEKLY_QUIZ_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'nekudos', texts }) });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || 'pronunciation helper error');
+  return Array.isArray(data.items) ? data.items : [];
+}
+// Never blocks or fails a save: after 25 seconds, or on any problem, the quiz just saves without the extra pronunciation.
+async function addPronunciation(questions) {
+  if (!window.WQPointer || !questions.some(q => WQPointer.neededRuns(q).length)) return null;
+  setupMsg('Saving… adding pronunciation for Hebrew');
+  try {
+    const rep = await Promise.race([
+      WQPointer.addSpeech(questions, { ask: askNekudos, cache: nekudosCache, onStatus: setupMsg, torahUrl: 'torah-pointed.json?v=1' }),
+      new Promise(r => setTimeout(() => r(null), 25000))
+    ]);
+    if (rep && window.WQHeb) WQHeb.addPairs(rep.pairs);
+    return rep;
+  } catch (e) { console.warn('Pronunciation helper skipped:', e); return null; }
+}
 async function saveQuiz() {
   const title = byId('editorTitle').value.trim(), skillType = byId('editorSkillType').value, sourceLabel = byId('editorSourceLabel').value.trim();
   const { questions, problems } = collectEditorQuestions();
   if (!title) { alert('Give the quiz a title.'); byId('editorTitle').focus(); return null; }
   if (problems.length) { reportEditorProblems(problems); return null; }
   if (!questions.length) { alert('Add at least one complete question.'); return null; }
+  const pronunciation = await addPronunciation(questions);
   let id = currentQuizId; if (!id) id = Date.now() + '_' + slugTitle(title);
   const existing = quizzes[id] || {};
   try {
     await db.ref(QROOT + '/quizzes/' + id).set({ title, skillType, sourceLabel, questions, archived: existing.archived === true, createdAt: existing.createdAt || firebase.database.ServerValue.TIMESTAMP, updatedAt: firebase.database.ServerValue.TIMESTAMP });
   } catch (e) { console.error(e); alert('Could not save the quiz. Check your connection and try again.'); return null; }
-  currentQuizId = id; setupMsg('Saved ✓'); byId('deleteQuizBtn').disabled = false; renderQuizList(); return id;
+  currentQuizId = id; byId('deleteQuizBtn').disabled = false; renderQuizList();
+  setupMsg('Saved ✓' + (pronunciation && pronunciation.pairs.length ? ' · pronunciation added for ' + pronunciation.pairs.length + ' Hebrew word' + (pronunciation.pairs.length === 1 ? '' : 's') : '') + (pronunciation && pronunciation.unresolved ? ' · ' + pronunciation.unresolved + ' Hebrew word' + (pronunciation.unresolved === 1 ? '' : 's') + ' will be read from their letters' : ''));
+  return id;
 }
 async function deleteCurrentQuiz() {
   if (!currentQuizId) return; const title = (quizzes[currentQuizId] && quizzes[currentQuizId].title) || 'this quiz';

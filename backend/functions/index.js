@@ -2435,6 +2435,54 @@ exports.generateWeeklyQuiz = onRequest(
 
     try {
       const body = req.body || {};
+
+      // Pronunciation helper: add nekudos to Hebrew that a teacher typed without them. The pointed text is used
+      // only so the quiz can be read aloud; students still see exactly what the teacher wrote.
+      // NOTE: production-function code. Needs the owner's explicit approval before it is deployed.
+      if (String(body.task || "") === "nekudos") {
+        const stripPoints = (v) => String(v).normalize("NFD").replace(/[֑-ׇ]/g, "").normalize("NFC");
+        const texts = (Array.isArray(body.texts) ? body.texts : [])
+          .slice(0, 40).map((t) => String(t || "").trim().slice(0, 400)).filter((t) => /[א-ת]/.test(t));
+        if (!texts.length) {
+          res.status(400).json({ error: "Send the Hebrew text to point." });
+          return;
+        }
+        const pointPrompt = "Add nekudos (vowel points, dagesh, and shin/sin dots) to each Hebrew text below, the way it is read in Chumash and Tanach (or standard Ashkenazi reading if it is not a pasuk). " +
+          "Do NOT change, add, remove or reorder any letter, space or punctuation mark; only add points. Do not add cantillation marks. " +
+          "Return ONLY JSON: {\"items\":[{\"i\":0,\"pointed\":\"...\"}]} with one item per input, same numbering.\n\n" +
+          texts.map((t, i) => i + ": " + t).join("\n");
+        const pr = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-api-key": ANTHROPIC_API_KEY.value(), "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({
+            model: process.env.WEEKLY_QUIZ_MODEL || "claude-sonnet-4-6",
+            max_tokens: 4000,
+            temperature: 0,
+            system: "You add Hebrew nekudos with perfect accuracy and never alter the underlying letters.",
+            messages: [{ role: "user", content: pointPrompt }],
+          }),
+        });
+        if (!pr.ok) {
+          console.error("addNekudos Anthropic error:", pr.status, await pr.text());
+          res.status(502).json({ error: "The pronunciation helper returned an error." });
+          return;
+        }
+        const pd = await pr.json();
+        const raw = String(((pd.content || []).find((b) => b.type === "text") || {}).text || "").replace(/```(?:json)?/gi, "");
+        let parsedPoints = {};
+        try { parsedPoints = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch (e) { parsedPoints = {}; }
+        const itemsOut = [];
+        (Array.isArray(parsedPoints.items) ? parsedPoints.items : []).forEach((it) => {
+          const idx = Number(it && it.i), pointed = String((it && it.pointed) || "").trim();
+          // Keep an answer only if the letters are exactly the teacher's, so nothing is ever altered.
+          if (Number.isInteger(idx) && texts[idx] && pointed && stripPoints(pointed) === stripPoints(texts[idx]) && !/[֑-֯]/.test(pointed)) {
+            itemsOut.push({ input: texts[idx], pointed });
+          }
+        });
+        res.status(200).json({ items: itemsOut });
+        return;
+      }
+
       const sourceText = String(body.sourceText || "").trim();
       const references = Array.isArray(body.references) ? body.references.slice(0, 80) : [];
       const quizType = String(body.quizType || "shorashim").toLowerCase();

@@ -31,6 +31,11 @@
     '.wq-choice:disabled{opacity:1;cursor:default}',
     '.wq-audio{min-width:58px;padding:0 12px;background:var(--sun,#fff3b8);color:#5b4a00;border:1.5px solid var(--sun-line,#ecd270);border-radius:16px;font-size:22px;cursor:pointer}',
     '.wq-audio:hover{background:#ffec8f}',
+    '.wq-audio.mini{min-width:40px;height:40px;padding:0 8px;font-size:18px;border-radius:12px;flex:none;align-self:center}',
+    '.wq-hintrow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}',
+    '.wq-audiorow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px}',
+    '.wq-chipwrap{display:inline-flex;align-items:center;gap:4px}',
+    '.wq-zone h4{display:flex;align-items:center;gap:8px}',
     '.wq-box{display:inline-block;width:26px;height:26px;border:2px solid var(--line2,#c6d4e2);border-radius:8px;margin-right:12px;vertical-align:-6px;text-align:center;line-height:22px;font-size:18px;background:#fff;color:#fff}',
     '.wq-choice.selected .wq-box{background:var(--blue,#2563a8);border-color:var(--blue,#2563a8)}',
     '.wq-hl{direction:rtl;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;font-family:"SBL Hebrew","Ezra SIL","Frank Ruehl CLM","Times New Roman",serif;font-size:36px;line-height:1.9;padding:14px;border:2px solid var(--line,#dbe4ee);border-radius:16px;background:#fffdf5}',
@@ -107,8 +112,8 @@
     function text(node, s, prefix) {
       if (opts.renderText) opts.renderText(node, s, prefix || ''); else node.textContent = (prefix || '') + s;
     }
-    function audio(s, target, label) {
-      var b = el('button', 'wq-audio', '🔊'); b.type = 'button'; b.title = 'Hear this'; b.setAttribute('aria-label', label || 'Hear this');
+    function audio(s, target, label, mini) {
+      var b = el('button', 'wq-audio' + (mini ? ' mini' : ''), '🔊'); b.type = 'button'; b.title = 'Hear this'; b.setAttribute('aria-label', label || 'Hear this');
       b.onclick = function () { opts.speak(s, target); }; return b;
     }
     function isComplete() {
@@ -133,9 +138,16 @@
     function keyBox() {
       if (!reveal || t === 'mc' || t === 'truefalse') return;
       var k = W.keyText(view); if (!k) return;
-      rootEl.appendChild(el('div', 'wq-key', 'Correct answer: ' + k));
+      var kb = el('div', 'wq-key'); kb.appendChild(el('span', null, 'Correct answer: ' + k));
+      if (opts.speak) { kb.appendChild(root.document.createTextNode(' ')); kb.appendChild(audio('Correct answer: ' + k, kb, 'Hear the correct answer', true)); }
+      rootEl.appendChild(kb);
     }
-    function hint() { var h = HINT[t]; if (h && !locked) rootEl.appendChild(el('div', 'wq-hint', h)); }
+    function hint() {
+      var h = HINT[t]; if (!h || locked) return;
+      var d = el('div', 'wq-hint' + (opts.speak ? ' wq-hintrow' : '')); d.appendChild(el('span', null, h));
+      if (opts.speak) d.appendChild(audio(h, d, 'Hear the instructions', true));
+      rootEl.appendChild(d);
+    }
     function redraw() { rootEl.innerHTML = ''; draw(); }
 
     /* ----- multiple choice / true-false / checkboxes ----- */
@@ -159,7 +171,7 @@
           emit();
         };
         buttons.push(b); row.appendChild(b);
-        if (opts.speak && !tf) row.appendChild(audio(c, b, 'Hear answer ' + String.fromCharCode(65 + i)));
+        if (opts.speak) row.appendChild(audio(c, b, tf ? 'Hear ' + c : 'Hear answer ' + String.fromCharCode(65 + i), tf));
         box.appendChild(row);
       });
       rootEl.appendChild(box);
@@ -186,6 +198,7 @@
       if (opts.speak) { var wrap = el('div'); wrap.style.cssText = 'text-align:center;margin-top:10px'; var sp = audio(view.text, hl, 'Hear the pasuk'); wrap.appendChild(sp); rootEl.appendChild(wrap); }
     }
 
+    function gapReadText() { return W.gapParts(view.text).join(' blank ').replace(/s+/g, ' ').trim(); }
     /* ----- fill in the gap ----- */
     function drawGap() {
       hint();
@@ -214,7 +227,14 @@
         field.addEventListener('keydown', function (e) { if (e.key === 'Enter' && isComplete() && opts.onSubmit) { e.preventDefault(); opts.onSubmit(); } });
         sent.appendChild(field);
       });
-      rootEl.appendChild(sent); keyBox();
+      rootEl.appendChild(sent);
+      if (opts.speak) {
+        var ar = el('div', 'wq-audiorow');
+        ar.appendChild(audio(gapReadText(), sent, 'Hear the sentence', true));
+        if (drop && arr(view.options).length) { var hb = audio('Choices: ' + arr(view.options).join(', '), null, 'Hear the choices', true); hb.appendChild(root.document.createTextNode(' choices')); hb.style.fontSize = '15px'; ar.appendChild(hb); }
+        rootEl.appendChild(ar);
+      }
+      keyBox();
     }
 
     /* ----- sorter ----- */
@@ -228,6 +248,7 @@
         var li = el('li', 'wq-row'); li.dataset.idx = idx;
         li.appendChild(el('span', 'wq-pos', String(pos + 1)));
         var tx = el('span', 'wq-txt'); tx.dir = 'auto'; text(tx, view.items[idx], ''); li.appendChild(tx);
+        if (opts.speak) li.appendChild(audio(view.items[idx], tx, 'Hear item', true));
         if (reveal && view.solution) li.classList.add(Number(view.solution[pos]) === idx ? 'ok' : 'no');
         if (!locked) {
           var grip = el('button', 'wq-grip', '⠿'); grip.type = 'button'; grip.setAttribute('aria-label', 'Drag to reorder'); li.insertBefore(grip, tx);
@@ -270,7 +291,9 @@
         var b = el('button', 'wq-chip'); b.type = 'button'; b.dir = 'auto'; text(b, items[k].t, '');
         if (sol) b.classList.add(assign[k] === sol[k] ? 'ok' : 'no');
         if (!locked && draft.selected === k) b.classList.add('sel');
-        if (locked) { b.disabled = true; return b; }
+        var wrapC = el('span', 'wq-chipwrap'); wrapC.appendChild(b);
+        if (opts.speak) wrapC.appendChild(audio(items[k].t, b, 'Hear item', true));
+        if (locked) { b.disabled = true; return wrapC; }
         var dragged = false;
         b.addEventListener('pointerdown', function (e) {
           if (e.button > 0) return; var sx = e.clientX, sy = e.clientY, ghost = null; dragged = false;
@@ -288,14 +311,14 @@
           cleanups.push(function () { off(); if (ghost) ghost.remove(); });
         });
         b.addEventListener('click', function (e) { if (e.detail === 0) tap(k); });
-        return b;
+        return wrapC;
       }
       items.forEach(function (_, k) { if (assign[k] < 0) tray.appendChild(chip(k)); });
       if (!tray.children.length) tray.appendChild(el('span', 'wq-hint', locked ? 'No items left here.' : 'All items placed — check your groups.'));
       cats.forEach(function (name, ci) {
         var z = el('div', 'wq-zone'); z.dataset.zone = ci; if (!locked) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.setAttribute('aria-label', 'Put the selected item in ' + name); }
         if (!locked && draft.selected >= 0) z.classList.add('armed');
-        var h = el('h4'); h.dir = 'auto'; text(h, name, ''); z.appendChild(h);
+        var h = el('h4'); h.dir = 'auto'; var hn = el('span'); text(hn, name, ''); h.appendChild(hn); if (opts.speak) h.appendChild(audio(name, hn, 'Hear group name', true)); z.appendChild(h);
         var its = el('div', 'wq-items'); items.forEach(function (_, k) { if (assign[k] === ci) its.appendChild(chip(k)); }); z.appendChild(its);
         if (!locked) {
           var go = function (e) { if (e.target.closest && e.target.closest('.wq-chip')) return; if (draft.selected >= 0) setAssign(draft.selected, ci); };
@@ -314,8 +337,20 @@
       else if (t === 'categorizer') drawCategorizer();
       if (t === 'checkbox' || t === 'highlight') keyBox();
     }
+    // What "Read question aloud" says after the question: the choices / items, in order.
+    function getReadList() {
+      var items = arr(view.items), L = String.fromCharCode;
+      if (t === 'mc') return arr(view.choices).map(function (c, i) { return L(65 + i) + '. ' + c; });
+      if (t === 'truefalse' || t === 'checkbox') return arr(view.choices).slice();
+      if (t === 'highlight') return [view.text];
+      if (t === 'gap') { var out = [gapReadText()]; if (view.gapMode === 'dropdown' && arr(view.options).length) out.push('Choices: ' + arr(view.options).join(', ')); return out; }
+      if (t === 'sorter') return items.map(function (x, i) { return (i + 1) + '. ' + x; });
+      if (t === 'categorizer') return ['Groups: ' + arr(view.categories).join(', ')].concat(items.map(function (x) { return x.t; }));
+      return [];
+    }
     draw(); emit();
     return {
+      getReadList: getReadList,
       getAnswer: getAnswer,
       getDraft: function () { return draft; },
       destroy: function () { destroyed = true; cleanups.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } }); cleanups = []; }

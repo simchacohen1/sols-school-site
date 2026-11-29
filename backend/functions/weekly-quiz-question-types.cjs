@@ -106,6 +106,9 @@
     q = q || {};
     var t = typeOf(q), reveal = !!opts.reveal, seed = seedFor(q, opts), i;
     var v = { pub: true, type: t, q: str(q.q), skillType: str(q.skillType) };
+    // Pointed spellings of unpointed Hebrew words, for read-aloud only (students still see the teacher's own text).
+    var sp = arr(q.speech).slice(0, 300).map(function (x) { return { o: str(x && x.o), p: str(x && x.p) }; }).filter(function (x) { return x.o && x.p; });
+    if (sp.length) v.speech = sp;
     if (t === 'mc' || t === 'truefalse') {
       v.choices = t === 'truefalse' ? ['True', 'False'] : arr(q.choices).map(str);
       if (reveal) v.correctIndex = Number(q.correctIndex);

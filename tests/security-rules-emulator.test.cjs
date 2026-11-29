@@ -19,9 +19,9 @@ test.before(async()=>{
   await env.withSecurityRulesDisabled(async context=>{
     const db=context.database();
     const fixtures={
-      'b3Games/students/synthetic_one/profile':{name:'Synthetic One',active:true,classId:'alpha'},
+      'b3Games/students/synthetic_one/profile':{name:'Synthetic One',active:true},
       'b3Games/students/synthetic_one/memberships/b3-2026_alpha':{workspaceId:'b3-2026',classId:'alpha',active:true},
-      'b3Games/students/synthetic_two/profile':{name:'Synthetic Two',active:true,classId:'beta'},
+      'b3Games/students/synthetic_two/profile':{name:'Synthetic Two',active:true},
       'b3Games/students/synthetic_two/memberships/b3-2026_beta':{workspaceId:'b3-2026',classId:'beta',active:true},
       'b3Games/workspaces/b3-2026/classes/alpha':{name:'Synthetic Alpha',active:true,members:{synthetic_one:{active:true,toolAccess:{'multiplayer-center':true}},synthetic_friend:{active:true,toolAccess:{'multiplayer-center':true}}},toolGrants:{chazara:true,'class-pointer':true,'multiplayer-center':true},classPointerSessions:{'class-pointer-alpha':{roomId:'class-pointer-alpha',teacherUid:'teacher_alpha',createdAt:1700000000000,studentScreenSharing:true}}},
       'b3Games/workspaces/b3-2026/classes/beta':{name:'Synthetic Beta',active:true,members:{synthetic_two:{active:true}},toolGrants:{chazara:true,'class-pointer':true},classPointerSessions:{'class-pointer-beta':{roomId:'class-pointer-beta',teacherUid:'teacher_beta',createdAt:1700000000000,studentScreenSharing:true}}},
@@ -29,13 +29,23 @@ test.before(async()=>{
       'b3Games/workspaces/b3-2026/teachers/teacher_beta':{active:true,classIds:{beta:true}},
       'b3Games/workspaces/b3-2026/classes/et':{active:true,members:{synthetic_et:{active:true}},toolGrants:{chazara:true},classPointerSessions:{'class-pointer-et':{roomId:'class-pointer-et',teacherUid:'teacher_et',createdAt:1700000000000,studentScreenSharing:true}}},
       'b3Games/workspaces/b3-2026/classes/wt':{active:true,members:{synthetic_wt:{active:true}},toolGrants:{chazara:true},classPointerSessions:{'class-pointer-wt':{roomId:'class-pointer-wt',teacherUid:'teacher_wt',createdAt:1700000000000,studentScreenSharing:true}}},
-      'b3Games/students/synthetic_et/profile':{name:'Synthetic East',active:true,classId:'et'},
-      'b3Games/students/synthetic_wt/profile':{name:'Synthetic West',active:true,classId:'wt'},
+      'b3Games/students/synthetic_et/profile':{name:'Synthetic East',active:true},
+      'b3Games/students/synthetic_wt/profile':{name:'Synthetic West',active:true},
       'b3Games/workspaces/b3-2026/teachers/teacher_et':{active:true,classIds:{et:true}},
       'b3Games/workspaces/b3-2026/teachers/teacher_wt':{active:true,classIds:{wt:true}},
       'b3Games/workspaces/b3-2026/teachers/teacher_inactive':{active:false,classIds:{et:true,alpha:true,wt:true}},
       'b3Games/workspaces/b3-2026/teachers/teacher_multi':{active:true,classIds:{alpha:true}},
       'b3Games/workspaces/b3-2026/teachers/teacher_unassigned':{active:true,classIds:{beta:true}},
+      // production-shaped: profiles carry no classId; the backend-kept index links teachers to students
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_alpha/synthetic_one':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_beta/synthetic_two':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_multi/synthetic_one':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_unassigned/synthetic_two':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_et/synthetic_et':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_wt/synthetic_wt':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_inactive/synthetic_et':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_inactive/synthetic_one':true,
+      'b3Games/workspaces/b3-2026/teacherStudentIndex/teacher_inactive/synthetic_wt':true,
       'b3Games/workspaces/b3-2026/teacherInvites':{
         alpha_example_test:{email:'alpha@example.test',active:true,classIds:{alpha:true}},
         beta_example_test:{email:'beta@example.test',active:true,classIds:{beta:true}},

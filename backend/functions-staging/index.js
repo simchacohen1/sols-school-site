@@ -17,3 +17,5 @@ exports.studentRewardsCancel = require('./student-rewards-functions').studentRew
 exports.classGalleryRead = require('./class-gallery-read').classGalleryRead;
 exports.stagingOwnerSignIn = require('./staging-owner-signin').stagingOwnerSignIn;
 exports.funTorahClassAccess = require('./class-access').funTorahClassAccess;
+exports.teacherStudentIndexOnTeacher = require('./teacher-student-index').teacherStudentIndexOnTeacher;
+exports.teacherStudentIndexOnMember = require('./teacher-student-index').teacherStudentIndexOnMember;

@@ -854,17 +854,22 @@ const HALACHA_ACCESS_ORDER=["א","ב","ג","ד","ו"];
 async function renderHalachaTeacherAccess(access){
  const host=document.getElementById("halachaAccessRowsMain");if(!host)return;
  try{
+  // These are teacher controls, so they use the teacher's own sign-in. halachaDb is the separate student sign-in used for the pupil's own book.
+  const teacherDb=firebase.database();
   const ws=(window.B3SiteSettings&&B3SiteSettings.workspaceId)||"b3-2026";
-  const classesSnap=await halachaDb.ref("b3Games/workspaces/"+ws+"/classes").once("value");
-  const classes=classesSnap.val()||{},owner=access&&access.role==="admin";
+  const owner=access&&access.role==="admin";
+  // The owner reads the whole list. A teacher may only read the classes assigned to them (the database rules allow each class on its own, not the list).
+  const classes={};
+  if(owner)Object.assign(classes,(await teacherDb.ref("b3Games/workspaces/"+ws+"/classes").once("value")).val()||{});
+  else await Promise.all([...new Set((access&&access.classIds||[]).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)))].map(async id=>{try{const row=(await teacherDb.ref("b3Games/workspaces/"+ws+"/classes/"+id).once("value")).val();if(row)classes[id]=row}catch(e){console.warn("Class not readable",id,e)}}));
   const assigned=new Set((access&&access.classIds||[]).filter(Boolean));
   const classIds=Object.entries(classes).filter(([id,row])=>
     row&&row.active!==false&&(owner||(assigned.has(id)&&row.toolGrants?.halacha===true))
   ).map(([id])=>id);
   if(!classIds.length){host.textContent="No classes have Halacha enabled for this teacher.";return}
   const rows=await Promise.all(classIds.map(async id=>{
-    const cs=await halachaDb.ref("b3Games/workspaces/"+ws+"/classes/"+id).once("value");
-    const as=await halachaDb.ref("b3Games/workspaces/"+ws+"/classes/"+id+"/halachaAccess/maxSiman").once("value");
+    const cs=await teacherDb.ref("b3Games/workspaces/"+ws+"/classes/"+id).once("value");
+    const as=await teacherDb.ref("b3Games/workspaces/"+ws+"/classes/"+id+"/halachaAccess/maxSiman").once("value");
     const row=cs.val()||{},raw=String(as.val()||"א");
     return {id,name:String(row.name||id.toUpperCase()),max:HALACHA_ACCESS_ORDER.includes(raw)?raw:"א"};
   }));
@@ -880,7 +885,7 @@ async function renderHalachaTeacherAccess(access){
   host.querySelectorAll("[data-halacha-class][data-halacha-siman]").forEach(btn=>btn.onclick=async()=>{
     btn.disabled=true;
     try{
-      await halachaDb.ref("b3Games/workspaces/"+ws+"/classes/"+btn.dataset.halachaClass+"/halachaAccess/maxSiman").set(btn.dataset.halachaSiman);
+      await teacherDb.ref("b3Games/workspaces/"+ws+"/classes/"+btn.dataset.halachaClass+"/halachaAccess/maxSiman").set(btn.dataset.halachaSiman);
       await renderHalachaTeacherAccess(access);
     }catch(e){console.warn("Could not update Halacha Siman access",e);alert("Could not change Siman access.");btn.disabled=false}
   });

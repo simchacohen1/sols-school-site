@@ -49,13 +49,13 @@ test('class access requires a matching class token or assigned teacher record',(
   assert.match(expression,/teachers\/' \+ auth\.uid/);
   assert.match(expression,/classIds\/' \+ \$classId/);
 });
-test('Shorashim legacy teacher reads follow the student profile class and active assignment',()=>{
+test('Shorashim legacy teacher reads follow the backend-kept teacher-to-student index and active assignment',()=>{
   const shorashim=rules.posukPractice.shorashimLearning;
   for(const path of ['students','recordingEvents','recordings']){
     const expression=shorashim[path].$studentId['.read'];
     assert.ok(expression.includes("teachers/' + auth.uid + '/active"));
-    assert.ok(expression.includes("students/' + $studentId + '/profile/classId"));
-    assert.ok(expression.includes("classIds/' + root.child('b3Games/students/' + $studentId"));
+    assert.ok(expression.includes("teacherStudentIndex/' + auth.uid + '/' + $studentId"));
+    assert.ok(!expression.includes('profile/classId'));
     assert.doesNotMatch(expression,/auth\.token\.b3ClassId/);
   }
   assert.ok(shorashim.leaderboards.match.$pairCount.$studentId['.read']);

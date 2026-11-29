@@ -34,8 +34,10 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&l
 const HALACHA_SECTION_IDS=["a","b","c","d","e","f","s2a","s2b","s2c","s2d","s3a","s3b","s3c","s3d","s3e","s4a","s4b","s4c","s4d","s4e","s4f","s6a","s6b","s6c","s6d","s6e","s6f","s6g","s6h","s6i","s6j","s6k"];const SIMAN_ORDER=["א","ב","ג","ד","ו"];
 function doneCount(st){return HALACHA_SECTION_IDS.filter(x=>st&&st[x+"_done"]).length}
 async function editableClassIds(access){
- const snap=await db.ref("b3Games/workspaces/"+workspaceId+"/classes").once("value");
- const classes=snap.val()||{};
+ // The owner reads the whole list. A teacher may only read the classes assigned to them (the database rules allow each class on its own, not the list).
+ let classes={};
+ if(access?.role==="admin")classes=(await db.ref("b3Games/workspaces/"+workspaceId+"/classes").once("value")).val()||{};
+ else await Promise.all([...new Set((access?.classIds||[]).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)))].map(async id=>{try{const row=(await db.ref("b3Games/workspaces/"+workspaceId+"/classes/"+id).once("value")).val();if(row)classes[id]=row}catch(e){console.warn("Class not readable",id,e)}}));
  if(access?.role==="admin")return Object.entries(classes).filter(([,row])=>row?.active!==false).map(([id])=>id);
  const assigned=new Set((access?.classIds||[]).filter(Boolean));
  return Object.entries(classes).filter(([id,row])=>assigned.has(id)&&row?.active!==false&&row?.toolGrants?.halacha===true).map(([id])=>id);

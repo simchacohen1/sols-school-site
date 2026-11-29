@@ -78,7 +78,10 @@ function pctCell(o){const p=pct(o);if(p===null)return '<span class="pct n">—</
 function tricky(m){return Object.entries(m||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([h])=>h).join(" ")}
 function ago(t){if(!t)return"";const d=(Date.now()-t)/1000;if(d<90)return"just now";if(d<3600)return Math.round(d/60)+" min ago";if(d<86400)return Math.round(d/3600)+" hr ago";return new Date(t).toLocaleDateString()}
 async function classList(access){
- const snap=await db.ref("b3Games/workspaces/"+ws+"/classes").once("value");const all=snap.val()||{};
+ // The owner reads the whole list. A teacher may only read the classes assigned to them (the database rules allow each class on its own, not the list).
+ let all={};
+ if(access?.role==="admin"){all=(await db.ref("b3Games/workspaces/"+ws+"/classes").once("value")).val()||{}}
+ else await Promise.all([...new Set((access?.classIds||[]).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)))].map(async id=>{try{const row=(await db.ref("b3Games/workspaces/"+ws+"/classes/"+id).once("value")).val();if(row)all[id]=row}catch(e){console.warn("Class not readable",id,e)}}));
  const allowed=access?.role==="admin"?null:new Set(access?.classIds||[]);
  return Object.entries(all).filter(([id,r])=>r&&r.active!==false&&(!allowed||allowed.has(id))).map(([id,r])=>({id,name:String(r.name||id.toUpperCase()),members:r.members||{}}));
 }

@@ -87,7 +87,7 @@ test('picture data must be a small base64 image data: URL',()=>{
   assert.equal(Clip.cleanImageData(PNG),PNG);
   for(const bad of [null,5,'','javascript:alert(1)','data:text/html;base64,AAAA','data:image/svg+xml;base64,AAAA','data:image/png;base64,AA"><script>','data:image/png;base64,'+'A'.repeat(Clip.LIMITS.imageChars)])
     assert.equal(Clip.cleanImageData(bad),null);
-  assert.equal(Clip.LIMITS.imagesPerBoard,6);assert.ok(Clip.LIMITS.imageChars<=420000);
+  assert.equal(Clip.LIMITS.imagesPerBoard,40);assert.ok(Clip.LIMITS.imageChars<=420000);
 });
 
 // ---------- The paste dispatcher (browser part, run with a tiny fake page) ----------
@@ -186,11 +186,11 @@ test('a picture mark must carry a small, real picture, and words must fit one te
     picture('s9-big','data:image/png;base64,'+'A'.repeat(150000)),words('s9-t','x'.repeat(201)),{...line('s9-c'),color:'red'},null,'junk',{...line('s9-d'),points:[{x:2,y:0}]}]});
   assert.deepEqual(await seen(),{pictures:[[.1,.1,.5,.6]],words:[],lines:0});
 });
-test('at most 6 pictures per board, each small, and only as a rectangle with real corners',async()=>{
+test('up to 40 small pictures per board, each small, and only as a rectangle with real corners',async()=>{
   const {api,seen}=studentBoard();
   api.fromTeacher({type:'board-mode',on:true,mode:'boards'});
-  for(let i=0;i<8;i++)api.fromTeacher({type:'board-add',stroke:picture('t-pic'+i)});
-  assert.equal((await seen()).pictures.length,6);
+  for(let i=0;i<45;i++)api.fromTeacher({type:'board-add',stroke:picture('t-pic'+i)});
+  assert.equal((await seen()).pictures.length,40);
   api.fromTeacher({type:'board-clear'});
   api.fromTeacher({type:'board-add',stroke:{...picture('t-flat'),points:[{x:.5,y:.5},{x:.1,y:.1}]}});      // corners the wrong way round
   api.fromTeacher({type:'board-add',stroke:{...picture('t-line'),tool:'line'}});                              // not a rectangle
@@ -198,8 +198,18 @@ test('at most 6 pictures per board, each small, and only as a rectangle with rea
   api.fromTeacher({type:'board-add',stroke:picture('s-forged')});                                             // the teacher cannot add as the student
   assert.deepEqual(await seen(),{pictures:[],words:[],lines:0});
   // A whole board sent at once (a student rejoining) is held to the same limit.
-  api.fromTeacher({type:'board-mode',on:true,mode:'boards',strokes:Array.from({length:9},(_,i)=>picture('s-p'+i))});
-  assert.equal((await seen()).pictures.length,6);
+  api.fromTeacher({type:'board-mode',on:true,mode:'boards',strokes:Array.from({length:45},(_,i)=>picture('s-p'+i))});
+  assert.equal((await seen()).pictures.length,40);
+});
+test('pictures on a board may not add up to more than 900000 characters, however many there are',async()=>{
+  const {api,seen}=studentBoard();
+  api.fromTeacher({type:'board-mode',on:true,mode:'boards'});
+  const big='data:image/png;base64,'+'A'.repeat(100000);
+  for(let i=0;i<12;i++)api.fromTeacher({type:'board-add',stroke:picture('t-big'+i,big)});
+  assert.equal((await seen()).pictures.length,8,'8 x 100000 fits, the ninth does not');
+  // Small ones still fit beside them, up to the same total.
+  api.fromTeacher({type:'board-add',stroke:picture('t-small')});
+  assert.equal((await seen()).pictures.length,9);
 });
 test('moving a picture sends only its new place, and nobody can move the other side\'s marks',async()=>{
   const {api,seen}=studentBoard();

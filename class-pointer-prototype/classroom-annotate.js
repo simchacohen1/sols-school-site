@@ -268,10 +268,11 @@
   // Items that moved out of the old More menu, each to where it belongs.
   const navBtn=prefix=>navButtons().find(b=>(b.title||'').startsWith(prefix));
   const tile=(b,extra)=>b&&!b.hidden&&!b.disabled?{...iconAndLabel(b),title:b.title,onClick:()=>b.click(),...extra}:null;
-  // Insert: a picture or PDF, Paste, and (when there are pictures) Move pictures.
+  // Insert: a picture or PDF, Import slides, Paste, and (when there are pictures) Move pictures.
   function insertItems(){
     return [
       {icon:'🖼️',label:'Picture or PDF',title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!pdfApi()?.openUpload,onClick:()=>pdfApi()?.openUpload?.()},
+      {icon:'🎞️',label:'Import slides',title:'Bring in a PowerPoint or Google Slides deck: each slide becomes a page, and every text box, picture and shape can be moved',hidden:!window.ClassPointerSlideImport||!pdfApi()?.importInfo,onClick:()=>window.ClassPointerSlideImport?.open()},
       tile(navBtn('Put the picture or words'),{icon:'📋',label:'Paste'}),
       tile(navBtn('Move, resize or remove pictures'),{icon:'🖼️',label:'Move pictures'})
     ].filter(Boolean);

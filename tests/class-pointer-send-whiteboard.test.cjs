@@ -99,7 +99,7 @@ test('student-boards sends only after the teacher confirms, through the existing
 
 test('the toolbar Send menu offers This whiteboard (and a PDF); More no longer carries Send; the classroom loads the new scripts',()=>{
   assert.match(annotate,/\{icon:'📝',label:'This whiteboard',hidden:!window\.FTTSavedWork\?\.sendCurrent,onClick:\(\)=>window\.FTTSavedWork\?\.sendCurrent\?\.\(\)\}/);
-  assert.match(html,/student-boards[.]js[?]v=20261127-pc1/);
+  assert.match(html,/student-boards[.]js[?]v=20261129-slides1/);
   assert.match(html,/classroom-annotate[.]js[?]v=\d{8}-\w+/);
   assert.match(html,/saved-work[.]js[?]v=20261127-pc1/);
 });

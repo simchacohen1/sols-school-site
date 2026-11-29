@@ -2400,6 +2400,34 @@
     updateControls();
     return true;
   }
+  // ---------- Import slides (a PowerPoint or Google Slides deck, see slide-import.js) ----------
+  // Each slide arrives as a list of marks (words, pictures, shapes), so every piece can be picked, moved, resized and edited like
+  // anything else on the board. The first slide goes on the page that is open when that page is empty; every other slide gets a new page.
+  const importInfo=()=>{
+    if(!isBoardOpen()||!Pages||!wbPages)return null;
+    const empty=(B.highlights?.()||[]).length===0&&boardPictures.length===0&&pictureEdits.length===0;
+    return{ratio:boardSize.w/boardSize.h,room:Pages.MAX_PAGES-wbPages.length+(empty?1:0),maxMarks:399,aspect:W/Math.max(1,H),textScale:TEXT_SCALE};
+  };
+  async function addImportedPages(list){
+    const info=importInfo();
+    if(!info||!Array.isArray(list)||!list.length||info.room<1)return{added:0};
+    const pages=list.slice(0,info.room).map(item=>(item&&item.strokes||[]).map(value=>C.cleanStroke(value)).filter(Boolean).slice(0,info.maxMarks).map(mark=>({...mark,owner:'teacher'})));
+    let added=0;
+    await guardedPageChange(async()=>{
+      // guardedPageChange has just copied the screen into wbPages[wbAt], so this says whether the open page is empty.
+      const open=wbPages[wbAt],reuse=!open.strokes.length&&!(open.pictures||[]).length;
+      let at=wbAt,first=wbAt;
+      pages.forEach((strokes,i)=>{
+        if(i===0&&reuse){open.strokes=strokes;first=wbAt;return}
+        const page=newWbPage();page.strokes=strokes;
+        wbPages=Pages.insert(wbPages,at+1,page);at=wbPages.indexOf(page);if(i===0)first=at;
+      });
+      added=pages.length;wbAt=first;
+      await loadPage(wbAt);
+      B.status(added+' slide'+(added===1?'':'s')+' added. Every word, picture and shape can be moved and changed.');
+    });
+    return{added};
+  }
   if(isTeacher){
     const hookClipboard=()=>{window.ClassPointerClipboard?.register(clipTarget);updateControls()};
     if(window.ClassPointerClipboard)hookClipboard();else document.addEventListener('class-pointer-clipboard-ready',hookClipboard,{once:true});
@@ -2471,6 +2499,8 @@
     boardId:()=>isBoardOpen()?boardUid:null,
     exportWhiteboard,importWhiteboard,exportPng,boardRatio,
     zones:zoneApi,setStudentZones,
+    // Import slides (slide-import.js): where a slide's pieces may go, the words laid out the way the board lays them out, and the pages added.
+    importInfo,addImportedPages,flowText:(text,opts)=>flow(text,opts),
     // The bottom bar of the classroom page: one place for the pages of a whiteboard or a PDF.
     pageNav:()=>{const board=pagesInfo();if(board)return{kind:'board',count:board.count,current:board.current,max:Pages?Pages.MAX_PAGES:board.count};return lay&&!webMode&&!scroller.hidden?{kind:'pdf',count:lay.count,current:currentPage(),max:lay.count}:null},
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),

@@ -9,7 +9,7 @@
   const IMAGE_TYPE=/^image\/(png|jpeg|webp|gif|bmp)$/;
   const DATA_IMAGE=/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+=*$/i;
   // imageChars: the longest picture (as a data: URL) one board message may carry. Up to imagesPerBoard per board.
-  const LIMITS={imageChars:150000,imageSide:900,imagesPerBoard:6,sourceBytes:15*1024*1024,textChars:2000,itemChars:200,itemLines:8};
+  const LIMITS={imageChars:150000,imageSide:900,imagesPerBoard:40,sourceBytes:15*1024*1024,textChars:2000,itemChars:200,itemLines:8};
   // A saved teacher whiteboard (exportWhiteboard / importWhiteboard in pdf-mode.js).
   const LESSON={pictures:12,pictureChars:700000,strokes:400,pages:20};
   const round=value=>Math.round(value*1e4)/1e4;

@@ -17,6 +17,7 @@ const key=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(s);
 const sha=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase()||'?';
 const categoryKey=n=>String(n||'category').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'category';
+const matchKey=k=>typeof k==="string"&&/^[\p{L}\p{N}_-]{1,160}$/u.test(k);
 const pick=(obj,ids)=>Object.fromEntries(ids.filter(id=>obj&&obj[id]!==undefined).map(id=>[id,obj[id]]));
 
 async function teacherAccess(store,identity){
@@ -370,6 +371,30 @@ async function rewardsTeacher(store,identity,body,nowMs=Date.now()){
  if(action==='pending')return {ok:true,...await notify.pendingFor(store,{visible:r=>mine(scope,email,r),inScope:sid=>scope.studentIds.includes(sid)})};
  if(action==='getPrefs')return {ok:true,...await notify.getPrefs(store,email)};
  if(action==='setPrefs')return {ok:true,...await notify.setPrefs(store,email,{emailOnPurchase:body.emailOnPurchase!==false})};
+ // Nigri names: which Student Rewards student a name spelled differently in Nigri belongs to. Saved once per class, so every
+ // teacher of that class sees the same answers. Only this class's own students can be chosen.
+ if(action==='getNigriMatches'){
+  const classId=String(body.classId||'');requireClass(scope,classId);
+  return {ok:true,matches:await store.get(SR+'/nigriNameMatches/'+classId)||{}};
+ }
+ if(action==='saveNigriMatch'){
+  const classId=String(body.classId||''),nameKey=String(body.key||''),sid=String(body.studentId||'');
+  if(!matchKey(nameKey))fail(400,'Invalid name.');requireStudent(scope,classId,sid);
+  await store.update({[SR+'/nigriNameMatches/'+classId+'/'+nameKey]:{studentId:sid,nigriName:String(body.nigriName||'').slice(0,120),savedBy:email,savedAt:now}});
+  return {ok:true};
+ }
+ if(action==='removeNigriMatch'){
+  const classId=String(body.classId||''),nameKey=String(body.key||'');requireClass(scope,classId);if(!matchKey(nameKey))fail(400,'Invalid name.');
+  await store.update({[SR+'/nigriNameMatches/'+classId+'/'+nameKey]:null});return {ok:true};
+ }
+ // "Add as a new student" in the Match names box: a Student Rewards student in this class (same record the owner's Settings page makes).
+ if(action==='addNigriStudent'){
+  const classId=String(body.classId||''),name=String(body.name||'').trim().replace(/\s+/g,' ');requireClass(scope,classId);
+  if(!name||name.length>80)fail(400,'Enter the student name.');
+  const id='student-'+sha(classId+name+nowMs+Math.random()).slice(0,24),colors=['#7c3aed','#2563eb','#0891b2','#059669','#d97706','#dc2626','#9333ea','#4f46e5'];
+  await store.update({[SR+'/students/'+id]:{id,classId,name,initials:initials(name),color:colors[parseInt(id.slice(8,10),16)%colors.length],rewardBalance:0,active:true},[SR+'/enrollments/'+classId+'/'+id]:true});
+  return {ok:true,studentId:id,name};
+ }
  if(action==='saveDaily'){
   const classId=String(body.classId||''),date=String(body.date||'');requireClass(scope,classId);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))fail(400,'Choose a valid date.');

@@ -78,3 +78,19 @@ test('a teacher approves and declines purchases from their own store, refunding 
  assert.equal((await call(d,T,{action:'review',studentId:a,key:'k1',decision:'collect'})).status,'collected');
  await call(d,T,{action:'review',studentId:a,key:'k2',decision:'decline'});assert.equal(d.tree.studentRewards.students[a].rewardBalance,30);
  await assert.rejects(call(d,T,{action:'review',studentId:a,key:'k2',decision:'decline'}),{code:409})});
+
+test('Nigri name matches are saved per class, by student id, and only for the teacher’s own class and students',async()=>{const d=seed();const {root}=await call(d,T,{action:'load'});const [a,b]=Object.keys(root.students);
+ await call(d,T,{action:'saveNigriMatch',classId:'b3_sc',key:'arye_leib_wolf_yisroel',studentId:a,nigriName:'Wolf Yisroel Arye Leib'});
+ assert.equal((await call(d,T,{action:'getNigriMatches',classId:'b3_sc'})).matches.arye_leib_wolf_yisroel.studentId,a);
+ await assert.rejects(call(d,T,{action:'saveNigriMatch',classId:'b3_sc',key:'x',studentId:'old_levi'}),{code:403});
+ await assert.rejects(call(d,T,{action:'saveNigriMatch',classId:'b3_wt',key:'x',studentId:a}),{code:403});
+ await assert.rejects(call(d,T,{action:'saveNigriMatch',classId:'b3_sc',key:'../bad',studentId:a}),{code:400});
+ await assert.rejects(call(d,OTHER,{action:'getNigriMatches',classId:'b3_sc'}),{code:403});
+ await call(d,T,{action:'removeNigriMatch',classId:'b3_sc',key:'arye_leib_wolf_yisroel'});
+ assert.deepEqual((await call(d,T,{action:'getNigriMatches',classId:'b3_sc'})).matches,{})});
+test('a teacher can add a new student to their own class from the Match names box',async()=>{const d=seed();
+ const r=await call(d,T,{action:'addNigriStudent',classId:'b3_sc',name:'  Wolf   Leib '});
+ assert.equal(d.tree.studentRewards.students[r.studentId].name,'Wolf Leib');assert.equal(d.tree.studentRewards.enrollments.b3_sc[r.studentId],true);
+ const {root}=await call(d,T,{action:'load'});assert.ok(root.students[r.studentId]);
+ await assert.rejects(call(d,T,{action:'addNigriStudent',classId:'b3_wt',name:'X'}),{code:403});
+ await assert.rejects(call(d,T,{action:'addNigriStudent',classId:'b3_sc',name:' '}),{code:400})});

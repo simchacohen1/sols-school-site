@@ -94,6 +94,7 @@
     background: #fff;
     color: var(--ink);
   }
+  .wrap.wide { max-width: 1320px; }
   .row-header {
     display: flex;
     justify-content: space-between;
@@ -113,32 +114,11 @@
     font-weight: 600;
     padding: 4px 6px;
   }
-  .period-labels {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 0 8px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 4px;
-  }
-  .period-labels .student-name-spacer { flex: 1; }
-  .period-labels .period-label {
-    width: 62px;
-    text-align: center;
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-  }
-  .period-labels .points-spacer { width: 56px; }
-
   .sync-hint {
     font-size: 12px;
     color: var(--muted);
     margin: -2px 0 10px;
   }
-
   .sync-col-label {
     width: 100%;
     margin: 0;
@@ -153,7 +133,6 @@
     letter-spacing: 0.02em;
     cursor: pointer;
   }
-
   .sync-col-label input {
     width: 17px;
     height: 17px;
@@ -161,13 +140,13 @@
     cursor: pointer;
     accent-color: var(--accent);
   }
-
   .sync-actions {
     display: flex;
-    gap: 10px;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
     margin-bottom: 8px;
   }
-
   .sync-actions button {
     font-size: 12px;
     color: var(--accent);
@@ -177,30 +156,45 @@
     font-weight: 600;
     padding: 0;
   }
-  .student-row {
-    display: flex;
+  .sync-actions label.pts-check {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0;
+    font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); cursor: pointer;
+  }
+  .sync-actions label.pts-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+  /* One row per boy: name | 4 attendance periods | Daily Points categories | day's total. */
+  .att-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .att-grid, .student-row {
+    display: grid;
+    grid-template-columns: var(--cols, minmax(160px,1.4fr) repeat(4, 92px) 190px 74px);
+    gap: 8px;
     align-items: center;
-    gap: 6px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
+    min-width: max-content;
   }
+  .att-grid { padding: 0 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .att-grid .col-label {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .att-grid .col-label.dp-h { border-left: 2px solid var(--border); padding-left: 6px; }
+  .student-row { padding: 9px 0; border-bottom: 1px solid var(--border); }
   .student-row:last-child { border-bottom: none; }
-  .student-name {
-    flex: 1;
-    font-size: 14px;
-    padding-right: 4px;
-  }
-  .period-select-wrap {
-    width: 62px;
-  }
+  .student-name { font-size: 14px; padding-right: 4px; min-width: 0; }
+  .student-name small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .student-name small.warn { color: var(--exc); font-weight: 600; }
+  .period-select-wrap { width: 92px; }
   .period-select {
     width: 100%;
-    padding: 5px 2px;
+    padding: 6px 4px;
     text-align: center;
     text-align-last: center;
     border-radius: 8px;
     border: 1px solid var(--border);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -208,18 +202,6 @@
   .period-select.a { background: var(--bad-bg); color: var(--bad); }
   .period-select.e { background: var(--exc-bg); color: var(--exc); }
   .period-select.l { background: var(--late-bg); color: var(--late); }
-  .points-input {
-    width: 56px;
-    padding: 8px 6px;
-    text-align: center;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    font-size: 15px;
-  }
-  .points-input:disabled {
-    background: #f0f0f0;
-    color: #aaa;
-  }
   .late-minutes-input {
     width: 100%;
     margin-top: 4px;
@@ -229,6 +211,28 @@
     border: 1px solid var(--border);
     font-size: 11px;
   }
+  .dp-cell { border-left: 2px solid transparent; padding-left: 6px; min-width: 0; }
+  .dp-cell.first { border-left-color: var(--border); }
+  .dp-cell select.rating {
+    width: 100%;
+    padding: 6px 4px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .dp-cell select.rating.excellent { background: #e6f6ec; color: #15803d; }
+  .dp-cell select.rating.good { background: #e8f0ff; color: #2c4fc7; }
+  .dp-cell select.rating.fair { background: #fff4e0; color: #b8720a; }
+  .dp-cell select.rating.needs-improvement { background: #fdeaea; color: #c0392b; }
+  .dp-cell.msg { font-size: 12px; color: var(--muted); }
+  .dp-total { text-align: right; font-weight: 800; font-size: 14px; }
+  .dp-total small { display: block; font-weight: 500; font-size: 10px; color: var(--muted); }
+  /* Absent / Excused for all 4 periods: no ratings, 0 points, greyed out. */
+  .student-row.all-absent .student-name, .student-row.all-absent .dp-cell, .student-row.all-absent .dp-total { opacity: .45; }
+  .student-row.all-absent .dp-cell select.rating { background: #eee; color: #888; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn-row .sync-btn { flex: 1 1 260px; width: auto; }
   .sync-btn {
     width: 100%;
     padding: 14px;
@@ -240,38 +244,36 @@
     font-weight: 700;
     cursor: pointer;
   }
+  .sync-btn.award { background: var(--good); }
   .sync-btn:disabled {
-    background: #9aa5f5;
+    opacity: .5;
     cursor: default;
   }
-  .sync-btn:active:not(:disabled) { background: var(--accent-dark); }
-  #status {
+  .sync-btn:active:not(:disabled) { filter: brightness(.9); }
+  #status, #dpStatus {
     margin-top: 14px;
     font-size: 14px;
     white-space: pre-wrap;
     line-height: 1.5;
   }
-  #status.success { color: var(--good); }
-  #status.error { color: var(--bad); }
-  #status.pending { color: var(--muted); }
+  #status.success, #dpStatus.success { color: var(--good); }
+  #status.error, #dpStatus.error { color: var(--bad); }
+  #status.pending, #dpStatus.pending { color: var(--muted); }
+  .dp-note { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
 
-  /* Daily Points (Student Rewards) section of the attendance screen */
-  .dp-note { font-size: 12px; color: var(--muted); margin: -2px 0 10px; line-height: 1.45; }
-  .dp-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-  .dp-row:last-child { border-bottom: 0; }
-  .dp-name { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; }
-  .dp-name small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
-  .dp-row select { width: 150px; margin: 0; }
-  .dp-row select.dp-att { width: 96px; }
-  .dp-pts { width: 62px; text-align: right; font-weight: 700; font-size: 13px; }
-  .dp-row.dp-absent .dp-pts { color: var(--muted); }
-  .dp-row.dp-unmatched { opacity: .55; }
-  .dp-btn { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 10px; background: var(--good); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
-  .dp-btn:disabled { opacity: .5; cursor: default; }
-  .dp-status { margin-top: 10px; font-size: 14px; white-space: pre-wrap; line-height: 1.5; }
-  .dp-status.success { color: var(--good); }
-  .dp-status.error { color: var(--bad); }
-  .dp-status.pending { color: var(--muted); }
+  /* Match names box */
+  .match-card { border-color: #f0c36b; background: #fffaf0; }
+  .match-card h2 { font-size: 15px; margin: 0 0 4px; }
+  .match-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #f3e3bf; flex-wrap: wrap; }
+  .match-row .nigri { flex: 1 1 220px; font-weight: 700; font-size: 14px; }
+  .match-row .nigri small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .match-row select { flex: 1 1 260px; width: auto; font-size: 14px; padding: 8px 10px; }
+  .match-actions { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .match-actions button { padding: 10px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .match-actions button:disabled { opacity: .5; cursor: default; }
+  #matchStatus { font-size: 13px; }
+  #matchStatus.error { color: var(--bad); }
+  #matchStatus.success { color: var(--good); }
 </style>
 <script src="../class-confirm-gate.js?v=20261126-site-class"></script>
 <script defer src="../teacher-global-bootstrap.js?v=20261020"></script>
@@ -305,7 +307,8 @@
   <div id="attendanceApp" class="hidden">
   <button class="back-btn" type="button" onclick="backToChoices()">← Back to Sync choices</button>
   <h1>Attendance → Nigri</h1>
-  <div class="sub">Everyone starts Present for all 4 periods, with 5 points. Change any period to Absent, Excused, or Late as needed, then sync.</div>
+  <div data-nigri-connect hidden></div>
+  <div class="sub">Everyone starts Present for all 4 periods with a Good rating. Change any period or rating as needed. Then sync the attendance to Nigri and award the Student Rewards daily points; both are saved from this one screen.</div>
 
   <div class="card">
     <label for="classSelect">Class</label>
@@ -315,61 +318,75 @@
     <input type="date" id="dateInput">
   </div>
 
+  <div class="card match-card hidden" id="matchCard">
+    <h2>Match names</h2>
+    <div class="dp-note" style="margin:0 0 6px">These names from Nigri are not in Student Rewards under the same name. The best guess is already chosen. Confirm it, pick someone else, or add a new student. You are only asked once; fix any match later in Student Rewards → Settings → Nigri names.</div>
+    <div id="matchList"></div>
+    <div class="match-actions"><button type="button" id="matchSaveBtn">Save matches</button><span id="matchStatus"></span></div>
+  </div>
+
   <div class="card">
     <div class="row-header">
       <h2>Students</h2>
-      <button class="bulk-btn" id="resetBtn" type="button">Reset all to Present / 5</button>
+      <button class="bulk-btn" id="resetBtn" type="button">Reset all to Present / Good</button>
     </div>
-    <div class="sync-hint">Check only the columns you want to send to Nigri.</div>
+    <div class="sync-hint">Tick only the attendance columns you want to send to Nigri.</div>
     <div class="sync-actions">
       <button id="selectAllSyncBtn" type="button">Select all</button>
       <button id="clearAllSyncBtn" type="button">Clear all</button>
+      <label class="pts-check"><input type="checkbox" class="sync-field" data-sync-key="points" checked> Also send Nigri's points (5 per boy who attended, 0 if absent all day)</label>
     </div>
-    <div class="period-labels">
-      <div class="student-name-spacer"></div>
-      <div class="period-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="davening" checked><span>Dav</span></label></div>
-      <div class="period-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class1" checked><span>Cl 1</span></label></div>
-      <div class="period-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class2" checked><span>Cl 2</span></label></div>
-      <div class="period-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class3" checked><span>Cl 3</span></label></div>
-      <div class="points-spacer"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="points" checked><span>Pts</span></label></div>
+    <div class="att-scroll" id="attBox">
+      <div class="att-grid" id="attHead">
+        <div></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="davening" checked><span>Dav</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class1" checked><span>Cl 1</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class2" checked><span>Cl 2</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class3" checked><span>Cl 3</span></label></div>
+        <div id="catHead" style="display:contents"></div>
+        <div class="col-label">Day total</div>
+      </div>
+      <div id="studentList"></div>
     </div>
-    <div id="studentList"></div>
+    <div class="dp-note" id="dpNote"></div>
   </div>
 
-  <button class="sync-btn" id="syncBtn" type="button">Sync Selected to Nigri</button>
+  <div class="btn-row">
+    <button class="sync-btn" id="syncBtn" type="button">Sync attendance to Nigri</button>
+    <button class="sync-btn award" id="dpBtn" type="button" disabled>Award daily points</button>
+  </div>
   <div id="status"></div>
-
-  <div class="card" id="dpCard" style="margin-top:18px">
-    <div class="row-header"><h2>Daily Points</h2></div>
-    <div class="dp-note">Award this date's Student Rewards Daily Points from the attendance above. Each student gets the chosen rating in every category. A student who is Absent/Excused for all 4 periods is saved as Absent (0 points). This is separate from the Nigri sync.</div>
-    <div id="dpList"><div class="dp-note">Loading Student Rewards…</div></div>
-    <button id="dpBtn" class="dp-btn" type="button" disabled>Award Daily Points</button>
-    <div id="dpStatus" class="dp-status"></div>
+  <div id="dpStatus"></div>
   </div>
-  </div>  </div>
 </div>
 
+<script src="nigri-name-match.js?v=20261129-match"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
-let attendanceOwner = false;
+// The owner syncs with the service's own account. A teacher whose school syncs to Nigri can open it too, for his own
+// Student Rewards classes (Daily Points, name matching); his Nigri sync uses his own connected Nigri login.
+let attendanceOwner = false, attendanceAllowed = false;
 if (window.B3NigriGate) window.B3NigriGate.ready.then(function (r) {
   attendanceOwner = !!(r && r.allowed && r.reason === 'owner');
+  attendanceAllowed = !!(r && r.allowed);
   const choice = document.getElementById("attendanceChoice");
-  if (choice) choice.hidden = !attendanceOwner;
+  if (choice) choice.hidden = !attendanceAllowed;
 });
 function openAttendance(){
-  if (!attendanceOwner) return;
+  if (!attendanceAllowed) return;
   document.getElementById("modeChooser").classList.add("hidden");
   document.getElementById("attendanceApp").classList.remove("hidden");
+  document.querySelector(".wrap").classList.add("wide");
 }
 function backToChoices(){
   document.getElementById("attendanceApp").classList.add("hidden");
   document.getElementById("modeChooser").classList.remove("hidden");
+  document.querySelector(".wrap").classList.remove("wide");
 }
 const API_URL = "https://nigrisync.onrender.com/sync-points";
 const API_KEY = "1qaz2wsx";
-const DEFAULT_POINTS = 5;
+const NIGRI_POINTS = 5;          // what Nigri has always received per boy who attended (0 when absent all day)
 const PERIOD_KEYS = ["davening", "class1", "class2", "class3"];
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", cls: "p" },
@@ -379,7 +396,7 @@ const STATUS_OPTIONS = [
 ];
 
 // Statuses that do NOT count as the student having attended a period.
-// If every period lands in this set, no points are earned that day.
+// If every period lands in this set, he earns no Daily Points that day.
 const NON_ATTENDING_STATUSES = ["absent", "excused"];
 
 const ROSTERS = {
@@ -410,17 +427,23 @@ const classSelect = document.getElementById("classSelect");
 const dateInput = document.getElementById("dateInput");
 const studentList = document.getElementById("studentList");
 const syncBtn = document.getElementById("syncBtn");
+const dpBtn = document.getElementById("dpBtn");
 const statusEl = document.getElementById("status");
+const dpStatus = document.getElementById("dpStatus");
 const resetBtn = document.getElementById("resetBtn");
 const selectAllSyncBtn = document.getElementById("selectAllSyncBtn");
 const clearAllSyncBtn = document.getElementById("clearAllSyncBtn");
 
+// One entry per Nigri name on the roster: his 4 periods, late minutes, and (once Student Rewards loads) his
+// Student Rewards student and a rating for every Daily Points category. The screen is drawn from this.
+let rows = [];
+// Student Rewards side for the class + date on screen.
+const dp = { teacherClasses: [], token: 0, ready: false, loading: false, error: "", saving: false, classId: "", cats: [], students: [], matchRows: [], store: null, world: null };
+
 // --- Draft autosave -------------------------------------------------
-// Every attendance/points change is saved to localStorage as you go, keyed
-// by class + date, so an accidental refresh (or closed tab) doesn't lose
-// whatever you'd already entered. Nothing here talks to Nigri — this is
-// purely a local, per-browser scratchpad; the actual submission still only
-// happens when "Sync to Nigri" is clicked.
+// Every attendance change is saved to localStorage as you go, keyed by class + date, so an accidental refresh
+// (or closed tab) doesn't lose what you'd entered. Nothing here talks to Nigri or Student Rewards; it is purely a
+// local, per-browser scratchpad. Ratings are not drafted: they always show what Student Rewards has saved.
 const DRAFTS_KEY = "syncToNigriDrafts";
 const LAST_CLASS_KEY = "syncToNigriLastClass";
 
@@ -432,7 +455,6 @@ function loadAllDrafts() {
     return {};
   }
 }
-
 function saveAllDrafts(drafts) {
   try {
     localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
@@ -440,47 +462,24 @@ function saveAllDrafts(drafts) {
     // Storage unavailable/full — fail silently, nothing else to do here.
   }
 }
-
-function draftKey(section, date) {
-  return `${section}__${date}`;
-}
-
+function draftKey(section, date) { return `${section}__${date}`; }
 function getCurrentDraft() {
   const drafts = loadAllDrafts();
   return drafts[draftKey(classSelect.value, dateInput.value)] || null;
 }
-
 function saveCurrentDraft() {
   const section = classSelect.value;
-  const names = ROSTERS[section];
-  if (!names) return;
-  const date = dateInput.value;
+  if (!section) return;
   const students = {};
-
-  names.forEach((name, i) => {
-    const pointsInput = studentList.querySelector(`.points-input[data-idx="${i}"]`);
-    const attendance = {};
+  rows.forEach(r => {
     const lateMinutes = {};
-    PERIOD_KEYS.forEach(key => {
-      const sel = studentList.querySelector(`.period-select[data-idx="${i}"][data-period="${key}"]`);
-      attendance[key] = sel ? sel.value : "present";
-      const minutesInput = studentList.querySelector(`.late-minutes-input[data-idx="${i}"][data-period="${key}"]`);
-      if (minutesInput && minutesInput.value.trim() !== "") {
-        lateMinutes[key] = minutesInput.value.trim();
-      }
-    });
-    students[name] = {
-      attendance,
-      lateMinutes,
-      points: pointsInput ? pointsInput.value : String(DEFAULT_POINTS)
-    };
+    PERIOD_KEYS.forEach(key => { if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") lateMinutes[key] = String(r.late[key]).trim(); });
+    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes };
   });
-
   const drafts = loadAllDrafts();
-  drafts[draftKey(section, date)] = { savedAt: Date.now(), students };
+  drafts[draftKey(section, dateInput.value)] = { savedAt: Date.now(), students };
   saveAllDrafts(drafts);
 }
-
 function clearCurrentDraft() {
   const drafts = loadAllDrafts();
   delete drafts[draftKey(classSelect.value, dateInput.value)];
@@ -489,10 +488,43 @@ function clearCurrentDraft() {
 
 function todayStr() {
   const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// Which names Nigri uses for the class on screen: the fixed B3 ET / B3 WT lists, or (a teacher's class linked to
+// ET / WT) the same list. Any other class has no Nigri list here, so its rows are its Student Rewards students.
+function nigriRoster() {
+  const v = classSelect.value;
+  if (ROSTERS[v]) return ROSTERS[v];
+  const c = dp.teacherClasses.find(x => x.id === v);
+  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
+  return ROSTERS[section] || null;
+}
+function sectionLabel() {
+  const v = classSelect.value;
+  if (ROSTERS[v]) return v;
+  const c = dp.teacherClasses.find(x => x.id === v);
+  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
+  return ROSTERS[section] ? section : ((c && c.name) || v);
+}
+
+// A teacher's own Student Rewards classes (from the studentRewardsTeacher function) instead of the fixed list.
+async function initTeacher() {
+  const world = await dpWorld(todayStr());
+  dp.teacherClasses = world.classes;
+  world.classes.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.id; opt.textContent = c.name;
+    classSelect.appendChild(opt);
+  });
+  const G = window.B3ClassGate;
+  const linked = (new URLSearchParams(location.search).get("class") || "").trim().toLowerCase();
+  const site = linked || (G ? (G.getSite() === "all" ? G.getLast() : G.getSite()) : "");
+  const wanted = [ "b3_" + site, localStorage.getItem(LAST_CLASS_KEY) ].find(id => id && world.classes.some(c => c.id === id));
+  if (wanted) classSelect.value = wanted;
+  dateInput.value = todayStr();
+  renderStudents();
 }
 
 function init() {
@@ -509,179 +541,158 @@ function init() {
   const linked = (new URLSearchParams(location.search).get("class") || "").trim().toLowerCase();
   const siteSection = sectionOf(linked) || (G ? sectionOf(G.getSite() === "all" ? G.getLast() : G.getSite()) : "");
   const lastClass = siteSection || localStorage.getItem(LAST_CLASS_KEY);
-  if (lastClass && ROSTERS[lastClass]) {
-    classSelect.value = lastClass;
-  }
+  if (lastClass && ROSTERS[lastClass]) classSelect.value = lastClass;
 
   dateInput.value = todayStr();
   renderStudents();
 }
 
-function periodSelectHtml(idx, key) {
-  const opts = STATUS_OPTIONS.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
-  return `
-    <div class="period-select-wrap">
-      <select class="period-select p" data-idx="${idx}" data-period="${key}">
-        ${opts}
-      </select>
-      <input type="number" class="late-minutes-input" data-idx="${idx}" data-period="${key}" placeholder="min" min="0" max="120" style="display:none;">
-    </div>
-  `;
+// --- Rows ------------------------------------------------------------------
+const RATINGS = ["Excellent", "Good", "Fair", "Needs Improvement"];
+function ratingClass(v) { return String(v).toLowerCase().replace(/\s+/g, "-"); }
+function pointsOf(rating) {
+  const C = window.StudentRewardsCommon;
+  return (C && C.ratingPoints[rating] != null) ? C.ratingPoints[rating] : 3;
+}
+function isAllAbsent(r) { return PERIOD_KEYS.every(key => NON_ATTENDING_STATUSES.includes(r.att[key])); }
+function dayTotal(r) {
+  if (isAllAbsent(r) || !r.sid) return 0;
+  return dp.cats.reduce((sum, cat) => sum + pointsOf(r.rating[cat.name] || "Good"), 0);
 }
 
-// Look at a student's 4 period statuses and decide their points:
-//   - every period Absent/Excused  -> 0 points (nothing was attended)
-//   - at least one Present/Late    -> keep the (default or manually set)
-//     points value; it doesn't matter if the LAST period specifically is
-//     Absent/Excused, since the points reflect the period(s) they were
-//     actually present for, not just the final one.
-function computeAutoPoints(idx, currentValue) {
-  const statuses = PERIOD_KEYS.map(key => {
-    const sel = studentList.querySelector(`.period-select[data-idx="${idx}"][data-period="${key}"]`);
-    return sel ? sel.value : "present";
-  });
-  const allNonAttending = statuses.every(s => NON_ATTENDING_STATUSES.includes(s));
-
-  if (allNonAttending) {
-    return { points: 0, locked: true };
-  }
-
-  // Coming back from an all-absent/excused state (locked at 0) into a
-  // present period should restore the default rather than staying at 0.
-  const restored = currentValue > 0 ? currentValue : DEFAULT_POINTS;
-  return { points: restored, locked: false };
+function periodSelectHtml(idx, key, r) {
+  const opts = STATUS_OPTIONS.map(o => `<option value="${o.value}"${r.att[key] === o.value ? " selected" : ""}>${o.label}</option>`).join("");
+  const cls = (STATUS_OPTIONS.find(o => o.value === r.att[key]) || STATUS_OPTIONS[0]).cls;
+  const late = r.att[key] === "late";
+  return `<div class="period-select-wrap">
+      <select class="period-select ${cls}" data-idx="${idx}" data-period="${key}">${opts}</select>
+      <input type="number" class="late-minutes-input" data-idx="${idx}" data-period="${key}" placeholder="min" min="0" max="120" value="${late ? esc(r.late[key] || "") : ""}" style="display:${late ? "block" : "none"};">
+    </div>`;
 }
 
-function updatePointsForStudent(idx) {
-  const pointsInput = studentList.querySelector(`.points-input[data-idx="${idx}"]`);
-  if (!pointsInput) return;
+function catCellsHtml(idx, r, absent) {
+  if (dp.loading && !dp.ready) return `<div class="dp-cell msg first" style="grid-column: span ${Math.max(1, dp.cats.length)}">Loading Student Rewards…</div>`;
+  if (dp.error || !dp.ready) return `<div class="dp-cell msg first" style="grid-column: span ${Math.max(1, dp.cats.length)}">${dp.error ? "Student Rewards is not available" : ""}</div>`;
+  if (!dp.cats.length) return `<div class="dp-cell msg first">No categories set up</div>`;
+  if (!r.sid) return `<div class="dp-cell msg first" style="grid-column: span ${dp.cats.length}">Match this name first</div>`;
+  return dp.cats.map((cat, c) => {
+    const val = r.rating[cat.name] || "Good";
+    const opts = RATINGS.map(x => `<option value="${x}"${x === val ? " selected" : ""}>${x}</option>`).join("");
+    return `<div class="dp-cell${c === 0 ? " first" : ""}"><select class="rating ${ratingClass(val)}" data-idx="${idx}" data-cat="${esc(cat.name)}" ${absent ? "disabled" : ""}>${opts}</select></div>`;
+  }).join("");
+}
 
-  const currentValue = parseInt(pointsInput.value, 10) || 0;
-  const { points, locked } = computeAutoPoints(idx, currentValue);
+function rowHtml(idx) {
+  const r = rows[idx];
+  const absent = isAllAbsent(r);
+  const total = dayTotal(r);
+  let note = "";
+  if (dp.ready && !r.sid) note = `<small class="warn">Not matched to a Student Rewards student</small>`;
+  else if (dp.ready && r.saved) note = `<small>Saved: ${r.saved.points} pts${r.saved.absent ? " (absent)" : ""}</small>`;
+  const totalHtml = !dp.ready || !r.sid ? "—" : `${total}<small>${absent ? "absent" : "points"}</small>`;
+  return `<div class="student-row${absent ? " all-absent" : ""}" data-row="${idx}">
+      <div class="student-name">${esc(r.name)}${note}</div>
+      ${PERIOD_KEYS.map(key => periodSelectHtml(idx, key, r)).join("")}
+      ${catCellsHtml(idx, r, absent)}
+      <div class="dp-total">${totalHtml}</div>
+    </div>`;
+}
 
-  pointsInput.value = points;
-  pointsInput.disabled = locked;
+// Column layout depends on how many categories the teacher has set up.
+function applyColumns() {
+  const n = dp.ready && dp.cats.length ? dp.cats.length : 1;
+  const cats = `repeat(${n}, ${dp.ready && dp.cats.length ? "minmax(150px, 170px)" : "190px"})`;
+  const cols = `minmax(170px, 1.4fr) repeat(4, 92px) ${cats} 74px`;
+  document.getElementById("attBox").style.setProperty("--cols", cols);
+  const head = document.getElementById("catHead");
+  head.innerHTML = dp.ready && dp.cats.length
+    ? dp.cats.map((c, i) => `<div class="col-label${i === 0 ? " dp-h" : ""}">${esc(c.name)}</div>`).join("")
+    : `<div class="col-label dp-h">Daily points</div>`;
+}
+
+function drawRows() {
+  applyColumns();
+  studentList.innerHTML = rows.map((r, i) => rowHtml(i)).join("");
+  updateButtons();
+}
+function drawRow(idx) {
+  const el = studentList.querySelector(`.student-row[data-row="${idx}"]`);
+  if (!el) return drawRows();
+  const tmp = document.createElement("div");
+  tmp.innerHTML = rowHtml(idx);
+  el.replaceWith(tmp.firstElementChild);
+  updateButtons();
 }
 
 function renderStudents(options) {
   const opts = options || {};
-  const section = classSelect.value;
-  const names = ROSTERS[section];
+  const names = nigriRoster() || [];
   const draft = opts.skipDraft ? null : getCurrentDraft();
+  dp.fromRewards = !nigriRoster();
 
   statusEl.className = "";
   statusEl.textContent = "";
 
-  studentList.innerHTML = "";
-  names.forEach((name, i) => {
-    const row = document.createElement("div");
-    row.className = "student-row";
-    const selects = PERIOD_KEYS.map(key => periodSelectHtml(i, key)).join("");
-    row.innerHTML = `
-      <div class="student-name">${name}</div>
-      ${selects}
-      <input type="number" class="points-input" min="0" max="30" value="${DEFAULT_POINTS}" data-idx="${i}">
-    `;
-    studentList.appendChild(row);
-  });
-
-  // Restore any saved-but-not-yet-synced attendance for this class + date.
+  rows = makeRows(names, draft);
   if (draft && draft.students) {
-    names.forEach((name, i) => {
-      const saved = draft.students[name];
-      if (!saved) return;
-
-      PERIOD_KEYS.forEach(key => {
-        const sel = studentList.querySelector(`.period-select[data-idx="${i}"][data-period="${key}"]`);
-        const value = saved.attendance && saved.attendance[key];
-        if (!sel || !value) return;
-
-        sel.value = value;
-        const opt = STATUS_OPTIONS.find(o => o.value === value);
-        if (opt) {
-          sel.classList.remove("p", "a", "e", "l");
-          sel.classList.add(opt.cls);
-        }
-
-        const wrap = sel.closest(".period-select-wrap");
-        const minutesInput = wrap.querySelector(".late-minutes-input");
-        if (value === "late") {
-          minutesInput.style.display = "block";
-          const savedMinutes = saved.lateMinutes && saved.lateMinutes[key];
-          if (savedMinutes) minutesInput.value = savedMinutes;
-        }
-      });
-
-      const pointsInput = studentList.querySelector(`.points-input[data-idx="${i}"]`);
-      if (pointsInput && saved.points !== undefined && saved.points !== null && saved.points !== "") {
-        pointsInput.value = saved.points;
-      }
-
-      // Re-derive the lock state from the restored attendance rather than
-      // trusting the saved points blindly.
-      updatePointsForStudent(i);
-    });
-
     statusEl.className = "pending";
     statusEl.textContent = "Restored your unsaved attendance for this class and date.";
   }
-
-  studentList.querySelectorAll(".period-select").forEach(sel => {
-    sel.addEventListener("change", () => {
-      const opt = STATUS_OPTIONS.find(o => o.value === sel.value);
-      sel.classList.remove("p", "a", "e", "l");
-      sel.classList.add(opt.cls);
-
-      const wrap = sel.closest(".period-select-wrap");
-      const minutesInput = wrap.querySelector(".late-minutes-input");
-      if (sel.value === "late") {
-        minutesInput.style.display = "block";
-      } else {
-        minutesInput.style.display = "none";
-        minutesInput.value = "";
-      }
-
-      updatePointsForStudent(sel.dataset.idx);
-      saveCurrentDraft();
+  dp.draft = draft;
+  // A new class or date starts a fresh Daily Points load (the first one is started once sign-in is known).
+  dp.token++; dp.ready = false; dp.error = ""; dp.matchRows = []; dp.students = []; dp.cats = [];
+  document.getElementById("matchCard").classList.add("hidden");
+  dpStatus.className = ""; dpStatus.textContent = "";
+  document.getElementById("dpNote").textContent = "";
+  drawRows();
+  if (dp.started) dpLoad();
+}
+function makeRows(names, draft) {
+  return names.map(name => {
+    const saved = draft && draft.students && draft.students[name];
+    const att = {}, late = {};
+    PERIOD_KEYS.forEach(key => {
+      const v = saved && saved.attendance && saved.attendance[key];
+      att[key] = STATUS_OPTIONS.some(o => o.value === v) ? v : "present";
+      if (att[key] === "late" && saved.lateMinutes && saved.lateMinutes[key]) late[key] = saved.lateMinutes[key];
     });
+    return { name, att, late, sid: "", rating: {}, saved: null };
   });
-
-  studentList.querySelectorAll(".late-minutes-input").forEach(inp => {
-    inp.addEventListener("input", saveCurrentDraft);
-  });
-
-  studentList.querySelectorAll(".points-input").forEach(inp => {
-    inp.addEventListener("input", saveCurrentDraft);
-  });
-
-  // A different class or date means a different Daily Points day to load (not on the very first render, init() handles that).
-  if (typeof dpAttendance !== "undefined" && dpAttendance.token > 0) dpAttendance.load();
 }
 
 function getSelectedSyncFields() {
-  return Array.from(document.querySelectorAll(".sync-field:checked"))
-    .map(cb => cb.dataset.syncKey);
+  return Array.from(document.querySelectorAll(".sync-field:checked")).map(cb => cb.dataset.syncKey);
 }
-
-function updateSyncButtonState() {
+function updateButtons() {
   const selected = getSelectedSyncFields();
   syncBtn.disabled = selected.length === 0;
-  syncBtn.textContent = selected.length === 0 ? "Select something to sync" : "Sync Selected to Nigri";
+  syncBtn.textContent = selected.length === 0 ? "Select something to sync" : "Sync attendance to Nigri";
+  dpBtn.disabled = dp.saving || !dp.ready || !dp.cats.length || !rows.some(r => r.sid);
 }
 
-document.querySelectorAll(".sync-field").forEach(cb => {
-  cb.addEventListener("change", updateSyncButtonState);
+studentList.addEventListener("change", e => {
+  const t = e.target, idx = Number(t.dataset.idx);
+  if (!(idx >= 0) || !rows[idx]) return;
+  if (t.classList.contains("period-select")) {
+    rows[idx].att[t.dataset.period] = t.value;
+    if (t.value !== "late") delete rows[idx].late[t.dataset.period];
+    saveCurrentDraft();
+    drawRow(idx);
+  } else if (t.classList.contains("rating")) {
+    rows[idx].rating[t.dataset.cat] = t.value;
+    drawRow(idx);
+  }
+});
+studentList.addEventListener("input", e => {
+  const t = e.target;
+  if (!t.classList.contains("late-minutes-input")) return;
+  const idx = Number(t.dataset.idx);
+  if (rows[idx]) { rows[idx].late[t.dataset.period] = t.value; saveCurrentDraft(); }
 });
 
-selectAllSyncBtn.addEventListener("click", () => {
-  document.querySelectorAll(".sync-field").forEach(cb => cb.checked = true);
-  updateSyncButtonState();
-});
-
-clearAllSyncBtn.addEventListener("click", () => {
-  document.querySelectorAll(".sync-field").forEach(cb => cb.checked = false);
-  updateSyncButtonState();
-});
+document.querySelectorAll(".sync-field").forEach(cb => cb.addEventListener("change", updateButtons));
+selectAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = true); updateButtons(); });
+clearAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = false); updateButtons(); });
 
 classSelect.addEventListener("change", () => {
   localStorage.setItem(LAST_CLASS_KEY, classSelect.value);
@@ -689,17 +700,12 @@ classSelect.addEventListener("change", () => {
   if (window.B3ClassGate && (picked === "et" || picked === "wt")) window.B3ClassGate.setSite(picked);
   renderStudents();
 });
-
 dateInput.addEventListener("change", () => renderStudents());
+resetBtn.addEventListener("click", () => { clearCurrentDraft(); renderStudents({ skipDraft: true }); });
 
-resetBtn.addEventListener("click", () => {
-  clearCurrentDraft();
-  renderStudents({ skipDraft: true });
-});
-
+// --- Sync attendance to Nigri ------------------------------------------------
 syncBtn.addEventListener("click", async () => {
-  const section = classSelect.value;
-  const names = ROSTERS[section];
+  const section = sectionLabel();
   const date = dateInput.value;
 
   const selectedFields = getSelectedSyncFields();
@@ -708,31 +714,17 @@ syncBtn.addEventListener("click", async () => {
     statusEl.textContent = "Choose at least one period or Points to sync.";
     return;
   }
-
   const selectedPeriods = new Set(selectedFields.filter(key => PERIOD_KEYS.includes(key)));
   const syncPoints = selectedFields.includes("points");
 
-  const students = names.map((name, i) => {
-    const student = { name, attendance: {}, lateMinutes: {} };
-
+  const students = rows.map(r => {
+    const student = { name: r.name, attendance: {}, lateMinutes: {} };
     PERIOD_KEYS.forEach(key => {
       if (!selectedPeriods.has(key)) return;
-
-      const sel = studentList.querySelector(`.period-select[data-idx="${i}"][data-period="${key}"]`);
-      student.attendance[key] = sel.value; // "present" | "absent" | "excused" | "late"
-      if (sel.value === "late") {
-        const minutesInput = studentList.querySelector(`.late-minutes-input[data-idx="${i}"][data-period="${key}"]`);
-        if (minutesInput && minutesInput.value.trim() !== "") {
-          student.lateMinutes[key] = minutesInput.value.trim();
-        }
-      }
+      student.attendance[key] = r.att[key]; // "present" | "absent" | "excused" | "late"
+      if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") student.lateMinutes[key] = String(r.late[key]).trim();
     });
-
-    if (syncPoints) {
-      const pointsInput = studentList.querySelector(`.points-input[data-idx="${i}"]`);
-      student.points = parseInt(pointsInput.value, 10) || 0;
-    }
-
+    if (syncPoints) student.points = isAllAbsent(r) ? 0 : NIGRI_POINTS;
     return student;
   });
 
@@ -745,27 +737,25 @@ syncBtn.addEventListener("click", async () => {
   statusEl.textContent = `Connecting to Nigri. Syncing only: ${selectedLabel}`;
 
   try {
-    if (!attendanceOwner) throw new Error("Attendance is for the owner. Use School Marks to sync your own marks.");
-    // The owner's Google sign-in first; the old key only if the service refuses the sign-in (401).
+    if (!attendanceAllowed) throw new Error("Nigri sync is not turned on for your school.");
+    if (!attendanceOwner) {
+      // A teacher syncs with his own connected Nigri login, never the owner's account or the shared key.
+      const blocked = await (window.NigriConnect ? window.NigriConnect.cannotSync() : "The Nigri sync helper did not load. Refresh the page.");
+      if (blocked) throw new Error(blocked);
+    }
+    // The Google sign-in first; the old key (owner only) only if the service refuses the sign-in (401).
     const sent = await window.NigriAuth.request("/sync-points", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        class_section: section,
-        date: date,
-        students: students
-      })
-    }, API_KEY);
+      body: JSON.stringify({ class_section: section, date: date, students: students })
+    }, attendanceOwner ? API_KEY : null);
     const res = sent.response;
     if (!res) throw new Error("Please sign in with your owner Google account first.");
-
     const data = await res.json();
-
     if (res.ok && data.status === "success") {
       statusEl.className = "success";
       statusEl.textContent = `✓ Synced successfully: ${selectedLabel}\n\n` + (data.detail || []).join("\n");
-      // Submitted — clear the local draft so reopening this class/date
-      // later starts fresh instead of replaying already-synced values.
+      // Submitted — clear the local draft so reopening this class/date later starts fresh.
       clearCurrentDraft();
     } else {
       statusEl.className = "error";
@@ -775,19 +765,17 @@ syncBtn.addEventListener("click", async () => {
     statusEl.className = "error";
     statusEl.textContent = "Network error: " + err.message;
   } finally {
-    updateSyncButtonState();
+    updateButtons();
   }
 });
 
 // --- Daily Points (Student Rewards) ---------------------------------------
-// Awards the same Daily Points as the Student Rewards "Daily Points" page, and saves exactly the way that page's
-// "Save whole class" does (student-rewards/teacher.js): the owner account saves straight to the studentRewards
-// records, and every other account goes through the studentRewardsTeacher function (load + saveDaily).
-// It lives on the owner's Attendance screen: the day's attendance above picks who is absent.
+// Saves exactly the way the Student Rewards "Daily Points" page's "Save whole class" does (student-rewards/teacher.js):
+// the owner account saves straight to the studentRewards records, and every other account goes through the
+// studentRewardsTeacher function (load + saveDaily). The same ratings, so the two pages always match.
 const DP_ROOT = "studentRewards";
 const DP_TEACHER_API = "https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher";
-const DP_RATINGS = ["Excellent", "Good", "Fair", "Needs Improvement"];
-const DP_KEEP = "__keep__";
+const NEW_STUDENT = "__new__";
 
 function dpC() {
   const C = window.StudentRewardsCommon;
@@ -811,12 +799,9 @@ async function dpApi(action, extra) {
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
   return data;
 }
-function dpNameKey(s) {
-  return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).sort().join(" ");
-}
-function dpEsc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function dpNameKey(s) { return window.NigriNameMatch.nameKey(s); }
 
-// Everything the screens need for one date: the active classes, the categories, and each class's students with
+// Everything the screen needs for one date: the active classes, the categories, and each class's students with
 // their saved day. Teacher accounts read it through the function; the owner reads the records directly.
 async function dpWorld(date) {
   const C = dpC();
@@ -841,196 +826,218 @@ async function dpWorld(date) {
     details: async cid => {
       const enrolled = (await get(`enrollments/${cid}`)) || {};
       const sids = Object.keys(enrolled).filter(id => enrolled[id] === true);
-      const rows = await Promise.all(sids.map(async sid => {
+      const out = await Promise.all(sids.map(async sid => {
         const [stu, award, att] = await Promise.all([get(`students/${sid}`), get(`dailyAwards/${sid}/${cid}/${date}`), get(`dailyAttendance/${sid}/${cid}/${date}`)]);
         return { sid, stu, award, att };
       }));
-      return rows.filter(d => d.stu && d.stu.active).sort((a, b) => a.stu.name.localeCompare(b.stu.name));
+      return out.filter(d => d.stu && d.stu.active).sort((a, b) => a.stu.name.localeCompare(b.stu.name));
     }
   };
 }
 
-function dpRow(d, name, catCount) {
-  const row = { name: name || (d && d.stu && d.stu.name) || "", student: d ? d.stu : null, sid: d ? d.sid : "", rating: "Good", mixed: false, hasSaved: false, savedAbsent: false, savedPoints: 0, absent: false };
-  if (d && d.award) {
-    row.hasSaved = true;
-    row.savedPoints = Number(d.award.points || 0);
-    row.savedAbsent = !!(d.att && d.att.status === "absent");
-    row.absent = row.savedAbsent;
-    // Show the saved rating when every category has the same one; otherwise offer "keep saved".
-    const by = Object.values(d.award.byCategory || {});
-    const ratings = DP_RATINGS.filter(r => by.some(x => x && x.rating === r));
-    if (ratings.length === 1 && by.length === catCount) row.rating = ratings[0];
-    else if (by.length) { row.mixed = true; row.rating = DP_KEEP; }
-  }
-  return row;
+// Where the answers to "Match names" are kept: shared records for the owner, this browser for anyone else.
+function matchStore() {
+  const NM = window.NigriNameMatch;
+  if (!dpTeacherMode()) return NM.dbStore(window.firebase.database(), DP_ROOT);
+  // A teacher's answers are saved centrally (for his class), through the studentRewardsTeacher function.
+  return NM.apiStore(dpApi);
 }
 
-// cfg: list/btn/status elements, getDate(), canUse() -> bool, absentFromPage(idx) or null (then the row has its own
-// Present/Absent select), buildRows(world) -> { classId, rows } | { message }, label() -> text for the confirm box.
-function dpInstance(cfg) {
-  const inst = { token: 0, classId: "", cats: [], rows: [], ready: false, saving: false };
-  const say = (kind, text) => { cfg.status.className = "dp-status " + kind; cfg.status.textContent = text; };
-  const isAbsent = idx => cfg.absentFromPage ? cfg.absentFromPage(idx) : inst.rows[idx].absent;
-  const points = (row, idx) => {
-    if (isAbsent(idx)) return 0;
-    if (row.rating === DP_KEEP) return row.savedPoints;
-    const C = dpC();
-    return inst.cats.length * (C.ratingPoints[row.rating] ?? C.ratingPoints.Good);
-  };
-
-  inst.render = function () {
-    if (!inst.ready) return;
-    cfg.list.innerHTML = inst.rows.map((row, idx) => {
-      const absent = isAbsent(idx);
-      const opts = (row.mixed ? [`<option value="${DP_KEEP}">Keep saved (mixed)</option>`] : [])
-        .concat(DP_RATINGS.map(r => `<option value="${r}">${r}</option>`)).join("");
-      const note = !row.student ? "Not found in Student Rewards — skipped"
-        : row.hasSaved ? `Already saved: ${row.savedPoints} pts${row.savedAbsent ? " (absent)" : ""} — awarding replaces it` : "";
-      const absentSel = cfg.absentFromPage ? "" : `<select class="dp-att" data-dp-abs="${idx}" ${row.student ? "" : "disabled"}><option value="present">Present</option><option value="absent">Absent</option></select>`;
-      return `<div class="dp-row${absent ? " dp-absent" : ""}${row.student ? "" : " dp-unmatched"}">
-        <div class="dp-name">${dpEsc(row.name)}${note ? `<small>${dpEsc(note)}</small>` : ""}</div>
-        ${absentSel}
-        <select data-dp-idx="${idx}" ${row.student && !absent ? "" : "disabled"}>${opts}</select>
-        <div class="dp-pts">${!row.student ? "—" : absent ? "Absent" : points(row, idx) + " pts"}</div>
-      </div>`;
-    }).join("");
-    cfg.list.querySelectorAll("select[data-dp-idx]").forEach(sel => {
-      sel.value = inst.rows[sel.dataset.dpIdx].rating;
-      sel.addEventListener("change", () => { inst.rows[sel.dataset.dpIdx].rating = sel.value; inst.render(); });
-    });
-    cfg.list.querySelectorAll("select[data-dp-abs]").forEach(sel => {
-      sel.value = inst.rows[sel.dataset.dpAbs].absent ? "absent" : "present";
-      sel.addEventListener("change", () => { inst.rows[sel.dataset.dpAbs].absent = sel.value === "absent"; inst.render(); });
-    });
-    cfg.btn.disabled = inst.saving || !inst.rows.some(r => r.student) || !inst.cats.length;
-  };
-
-  inst.load = async function (keepMessage) {
-    const token = ++inst.token;
-    inst.ready = false;
-    cfg.btn.disabled = true;
-    cfg.list.innerHTML = '<div class="dp-note">Loading Student Rewards…</div>';
-    if (!keepMessage) say("", "");
-    try {
-      if (!(await cfg.canUse())) { cfg.list.innerHTML = '<div class="dp-note">Daily Points are not available for this account.</div>'; return; }
-      const world = await dpWorld(cfg.getDate());
-      if (token !== inst.token) return;
-      inst.cats = world.cats;
-      const built = await cfg.buildRows(world, token);
-      if (token !== inst.token) return;
-      if (built.message) { inst.rows = []; inst.ready = false; cfg.list.innerHTML = `<div class="dp-note">${dpEsc(built.message)}</div>`; return; }
-      inst.classId = built.classId;
-      inst.rows = built.rows;
-      inst.ready = true;
-      inst.render();
-    } catch (err) {
-      if (token !== inst.token) return;
-      cfg.list.innerHTML = "";
-      say("error", "Could not load Student Rewards: " + err.message);
-    }
-  };
-
-  inst.save = async function () {
-    if (!inst.ready || inst.saving || !(await cfg.canUse())) return;
-    const C = dpC(), date = cfg.getDate();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { say("error", "Choose a valid date."); return; }
-    if (!inst.cats.length) { say("error", "No Daily Points categories are set up in Student Rewards."); return; }
-    // "Keep saved" rows that are present are left exactly as they are.
-    const targets = inst.rows.map((row, idx) => ({ row, absent: isAbsent(idx) }))
-      .filter(t => t.row.student && !(t.row.rating === DP_KEEP && !t.absent));
-    if (!targets.length) { say("error", "Nothing to save."); return; }
-    const replacing = targets.filter(t => t.row.hasSaved).length;
-    const msg = `Award Daily Points for ${cfg.label()} on ${C.formatDate(date)}?\n\n${targets.length} student(s) will be saved.`
-      + (replacing ? `\n${replacing} already have Daily Points saved for this date; their day will be replaced (balance adjusted by the difference).` : "");
-    if (!confirm(msg)) return;
-    inst.saving = true; cfg.btn.disabled = true;
-    say("pending", "Saving Daily Points…");
-    try {
-      if (dpTeacherMode()) {
-        // Same call the Daily Points page makes for a non-owner account.
-        await dpApi("saveDaily", {
-          classId: inst.classId, date,
-          rows: targets.map(t => ({
-            studentId: t.row.sid, absent: t.absent,
-            ratings: t.absent ? {} : Object.fromEntries(inst.cats.map(cat => [cat.name, t.row.rating]))
-          }))
-        });
-      } else {
-        // Same writes the Daily Points page makes for the owner account.
-        const db = window.firebase.database();
-        const email = dpUser().email, stamp = new Date().toISOString(), updates = {}, deltas = [];
-        for (const { row, absent } of targets) {
-          const ratings = {}, byCategory = {};
-          let award = 0;
-          if (!absent) {
-            for (const cat of inst.cats) {
-              const key = C.categoryKey(cat.name), pts = C.ratingPoints[row.rating] ?? C.ratingPoints.Good;
-              ratings[key] = { category: cat.name, rating: row.rating, points: C.progressValue[row.rating] ?? 100, teacherEmail: email, savedAt: stamp };
-              byCategory[key] = { category: cat.name, rating: row.rating, points: pts };
-              award += pts;
-            }
-          }
-          const day = `${row.sid}/${inst.classId}/${date}`;
-          updates[`${DP_ROOT}/dailyRatings/${day}`] = absent ? null : ratings;
-          updates[`${DP_ROOT}/dailyAwards/${day}`] = Object.assign({ points: award }, absent ? {} : { byCategory }, { teacherEmail: email, savedAt: stamp });
-          updates[`${DP_ROOT}/dailyAttendance/${day}`] = { status: absent ? "absent" : "present", teacherEmail: email, savedAt: stamp };
-          deltas.push({ sid: row.sid, delta: award - row.savedPoints });
-        }
-        await db.ref().update(updates);
-        // Balance by transaction so points earned elsewhere at the same moment are never overwritten.
-        await Promise.all(deltas.filter(x => x.delta !== 0).map(x =>
-          db.ref(`${DP_ROOT}/students/${x.sid}/rewardBalance`).transaction(cur => Math.max(0, Number(cur || 0) + x.delta))));
-      }
-      inst.saving = false;
-      await inst.load(true);
-      say("success", `✓ Daily Points saved for ${targets.length} student(s) on ${C.formatDate(date)}.`);
-    } catch (err) {
-      inst.saving = false;
-      say("error", "Daily Points were not saved: " + err.message);
-      inst.render();
-    }
-  };
-
-  cfg.btn.addEventListener("click", () => inst.save());
-  return inst;
-}
-
-const gateResult = () => (window.B3NigriGate ? window.B3NigriGate.ready : Promise.resolve(null));
-
-// 1) Owner's Attendance screen: students come from the roster above, absent comes from the 4 periods.
-function dpPeriodsAbsent(idx) {
-  return PERIOD_KEYS.every(key => {
-    const sel = studentList.querySelector(`.period-select[data-idx="${idx}"][data-period="${key}"]`);
-    return NON_ATTENDING_STATUSES.includes(sel ? sel.value : "present");
-  });
-}
-const dpAttendance = dpInstance({
-  list: document.getElementById("dpList"), btn: document.getElementById("dpBtn"), status: document.getElementById("dpStatus"),
-  getDate: () => dateInput.value,
-  canUse: async () => { const g = await gateResult(); return !!(g && g.allowed && g.reason === "owner"); },
-  absentFromPage: dpPeriodsAbsent,
-  label: () => classSelect.value,
-  buildRows: async world => {
-    const section = classSelect.value, names = ROSTERS[section];
+dp.started = false;
+async function dpLoad(keepMessage) {
+  const token = ++dp.token;
+  dp.ready = false; dp.loading = true; dp.error = "";
+  updateButtons();
+  drawRows();
+  if (!keepMessage) { dpStatus.className = ""; dpStatus.textContent = ""; }
+  try {
+    const g = await (window.B3NigriGate ? window.B3NigriGate.ready : Promise.resolve(null));
+    if (!(g && g.allowed)) throw new Error("Daily Points are not available for this account.");
+    const section = classSelect.value, date = dateInput.value;
+    const world = await dpWorld(date);
+    if (token !== dp.token) return;
     // B3 ET / B3 WT are the legacy "et" / "wt" Student Rewards classes.
     const short = section.replace(/^B3\s+/i, "").toLowerCase();
-    const cls = world.classes.find(c => String(c.b3ClassId || "").toLowerCase() === short)
+    const cls = dpTeacherMode() ? world.classes.find(c => c.id === section) : (world.classes.find(c => String(c.b3ClassId || "").toLowerCase() === short)
       || world.classes.find(c => String(c.id || "").toLowerCase() === short)
-      || world.classes.find(c => dpNameKey(c.name) === dpNameKey(section));
-    if (!cls) return { message: `No Student Rewards class found for ${section}.` };
-    const byKey = {};
-    (await world.details(cls.id)).forEach(d => { byKey[dpNameKey(d.stu.name)] = d; });
-    return { classId: cls.id, rows: names.map(name => dpRow(byKey[dpNameKey(name)] || null, name, world.cats.length)) };
+      || world.classes.find(c => dpNameKey(c.name) === dpNameKey(section)));
+    if (!cls) throw new Error(`No Student Rewards class found for ${section}.`);
+    const details = await world.details(cls.id);
+    const store = matchStore();
+    const saved = await store.load(cls.id).catch(() => ({}));
+    if (token !== dp.token) return;
+    dp.classId = cls.id; dp.cats = world.cats; dp.store = store;
+    // A class with no Nigri list here: the rows are simply its Student Rewards students.
+    if (dp.fromRewards && !rows.length) rows = makeRows(details.map(d => d.stu.name), dp.draft);
+    dp.students = details.map(d => ({ id: d.sid, name: d.stu.name, detail: d }));
+    dp.matchRows = window.NigriNameMatch.resolve(rows.map(r => r.name), dp.students, saved);
+    const byId = new Map(details.map(d => [d.sid, d]));
+    rows.forEach((r, i) => {
+      const m = dp.matchRows[i];
+      r.sid = m.studentId; r.rating = {}; r.saved = null;
+      const d = m.studentId && byId.get(m.studentId);
+      if (!d) return;
+      if (d.award) {
+        r.saved = { points: Number(d.award.points || 0), absent: !!(d.att && d.att.status === "absent") };
+        const by = Object.values(d.award.byCategory || {});
+        dp.cats.forEach(cat => { const found = by.find(x => x && x.category === cat.name); if (found && found.rating) r.rating[cat.name] = found.rating; });
+      }
+    });
+    dp.ready = true; dp.loading = false;
+    drawRows();
+    renderMatchBox();
+    const saved2 = rows.filter(r => r.saved).length;
+    document.getElementById("dpNote").textContent = dp.cats.length
+      ? `Daily points use the same ratings as Student Rewards → Daily Points (${dp.cats.map(c => c.name).join(", ")}). A boy who is Absent or Excused for all 4 periods gets no ratings (0 points).` + (saved2 ? ` ${saved2} boy(s) already have points saved for this date; awarding replaces them.` : "")
+      : "No Daily Points categories are set up in Student Rewards.";
+  } catch (err) {
+    if (token !== dp.token) return;
+    dp.loading = false; dp.ready = false; dp.error = err.message;
+    drawRows();
+    dpStatus.className = "error";
+    dpStatus.textContent = "Could not load Student Rewards: " + err.message;
+  }
+}
+
+// --- Match names ---------------------------------------------------------------
+function renderMatchBox() {
+  const card = document.getElementById("matchCard"), list = document.getElementById("matchList");
+  const todo = dp.matchRows.map((m, i) => ({ m, i })).filter(x => !x.m.studentId);
+  document.getElementById("matchStatus").textContent = "";
+  document.getElementById("matchStatus").className = "";
+  if (!todo.length) { card.classList.add("hidden"); list.innerHTML = ""; return; }
+  const takenBy = new Map(dp.matchRows.filter(m => m.studentId).map(m => [m.studentId, m.name]));
+  list.innerHTML = todo.map(({ m, i }) => {
+    const opts = [`<option value="">— Choose a student —</option>`]
+      .concat(dp.students.map(s => `<option value="${esc(s.id)}"${m.guess && m.guess.id === s.id ? " selected" : ""}>${esc(s.name)}${takenBy.has(s.id) ? " (already matched)" : ""}</option>`))
+      .concat([`<option value="${NEW_STUDENT}">＋ Add "${esc(m.name)}" as a new student</option>`]).join("");
+    return `<div class="match-row"><div class="nigri">${esc(m.name)}<small>${m.guess ? "Best guess chosen" : "No close match found"}</small></div><select data-match="${i}">${opts}</select></div>`;
+  }).join("");
+  card.classList.remove("hidden");
+}
+
+function newStudentRecord(name, classId) {
+  const colors = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc2626", "#9333ea", "#4f46e5"];
+  const initials = String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+  const id = `student-${window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
+  return { id, classId, name: String(name).trim(), initials, color: colors[Math.floor(Math.random() * colors.length)], rewardBalance: 0, active: true };
+}
+
+document.getElementById("matchSaveBtn").addEventListener("click", async () => {
+  const msg = document.getElementById("matchStatus"), btn = document.getElementById("matchSaveBtn");
+  const say = (kind, text) => { msg.className = kind; msg.textContent = text; };
+  const choices = Array.from(document.querySelectorAll("#matchList select[data-match]")).map(sel => ({ m: dp.matchRows[Number(sel.dataset.match)], value: sel.value })).filter(x => x.value);
+  if (!choices.length) { say("error", "Choose a student for at least one name first."); return; }
+  const existing = choices.filter(c => c.value !== NEW_STUDENT).map(c => c.value);
+  const already = new Set(dp.matchRows.filter(m => m.studentId).map(m => m.studentId));
+  if (new Set(existing).size !== existing.length || existing.some(id => already.has(id))) { say("error", "Each Student Rewards student can match only one Nigri name. Change the duplicate and try again."); return; }
+  const adding = choices.filter(c => c.value === NEW_STUDENT);
+  btn.disabled = true; say("", "Saving…");
+  try {
+    const store = matchStore();
+    for (const c of choices) {
+      let sid = c.value;
+      if (sid === NEW_STUDENT) {
+        if (store.kind === "db") {
+          const stu = newStudentRecord(c.m.name, dp.classId);
+          await window.firebase.database().ref().update({ [`${DP_ROOT}/students/${stu.id}`]: stu, [`${DP_ROOT}/enrollments/${dp.classId}/${stu.id}`]: true });
+          sid = stu.id;
+        } else {
+          sid = (await dpApi("addNigriStudent", { classId: dp.classId, name: c.m.name })).studentId;
+        }
+      }
+      await store.save(dp.classId, c.m.key, sid, c.m.name);
+    }
+    say("success", "Saved.");
+    await dpLoad(true);
+  } catch (err) {
+    say("error", "Could not save: " + err.message);
+  } finally {
+    btn.disabled = false;
   }
 });
 
-// Keep the Daily Points section in step with the attendance above.
-studentList.addEventListener("change", () => dpAttendance.render());
+// --- Award daily points --------------------------------------------------------
+dpBtn.addEventListener("click", async () => {
+  const say = (kind, text) => { dpStatus.className = kind; dpStatus.textContent = text; };
+  if (!dp.ready || dp.saving) return;
+  const C = dpC(), date = dateInput.value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { say("error", "Choose a valid date."); return; }
+  if (!dp.cats.length) { say("error", "No Daily Points categories are set up in Student Rewards."); return; }
+  const targets = rows.filter(r => r.sid).map(r => ({ row: r, absent: isAllAbsent(r) }));
+  if (!targets.length) { say("error", "Nothing to save. Match the names first."); return; }
+  const skipped = rows.length - targets.length;
+  const replacing = targets.filter(t => t.row.saved).length;
+  const msg = `Award Daily Points for ${sectionLabel()} on ${C.formatDate(date)}?\n\n${targets.length} student(s) will be saved.`
+    + (skipped ? `\n${skipped} name(s) are not matched yet and will be left out.` : "")
+    + (replacing ? `\n${replacing} already have Daily Points saved for this date; their day will be replaced (balance adjusted by the difference).` : "");
+  if (!confirm(msg)) return;
+  dp.saving = true; updateButtons();
+  say("pending", "Saving Daily Points…");
+  const ratingOf = (r, cat) => r.rating[cat.name] || "Good";
+  try {
+    if (dpTeacherMode()) {
+      // Same call the Daily Points page makes for a non-owner account.
+      await dpApi("saveDaily", {
+        classId: dp.classId, date,
+        rows: targets.map(t => ({
+          studentId: t.row.sid, absent: t.absent,
+          ratings: t.absent ? {} : Object.fromEntries(dp.cats.map(cat => [cat.name, ratingOf(t.row, cat)]))
+        }))
+      });
+    } else {
+      // Same writes the Daily Points page makes for the owner account.
+      const db = window.firebase.database();
+      const email = dpUser().email, stamp = new Date().toISOString(), updates = {}, deltas = [];
+      for (const { row, absent } of targets) {
+        const ratings = {}, byCategory = {};
+        let award = 0;
+        if (!absent) {
+          for (const cat of dp.cats) {
+            const rating = ratingOf(row, cat), key = C.categoryKey(cat.name), pts = C.ratingPoints[rating] ?? C.ratingPoints.Good;
+            ratings[key] = { category: cat.name, rating, points: C.progressValue[rating] ?? 100, teacherEmail: email, savedAt: stamp };
+            byCategory[key] = { category: cat.name, rating, points: pts };
+            award += pts;
+          }
+        }
+        const day = `${row.sid}/${dp.classId}/${date}`;
+        updates[`${DP_ROOT}/dailyRatings/${day}`] = absent ? null : ratings;
+        updates[`${DP_ROOT}/dailyAwards/${day}`] = Object.assign({ points: award }, absent ? {} : { byCategory }, { teacherEmail: email, savedAt: stamp });
+        updates[`${DP_ROOT}/dailyAttendance/${day}`] = { status: absent ? "absent" : "present", teacherEmail: email, savedAt: stamp };
+        deltas.push({ sid: row.sid, delta: award - (row.saved ? row.saved.points : 0) });
+      }
+      await db.ref().update(updates);
+      // Balance by transaction so points earned elsewhere at the same moment are never overwritten.
+      await Promise.all(deltas.filter(x => x.delta !== 0).map(x =>
+        db.ref(`${DP_ROOT}/students/${x.sid}/rewardBalance`).transaction(cur => Math.max(0, Number(cur || 0) + x.delta))));
+    }
+    dp.saving = false;
+    // Show exactly what Student Rewards now holds (the ratings stay as they were chosen).
+    const keep = rows.map(r => Object.assign({}, r.rating));
+    await dpLoad(true);
+    rows.forEach((r, i) => { if (r.sid) r.rating = Object.assign(r.rating, keep[i]); });
+    drawRows();
+    say("success", `✓ Daily Points saved for ${targets.length} student(s) on ${C.formatDate(date)}.` + (skipped ? `\n${skipped} name(s) were not matched and were left out.` : ""));
+  } catch (err) {
+    dp.saving = false;
+    say("error", "Daily Points were not saved: " + err.message);
+    updateButtons();
+  }
+});
 
-init();
-updateSyncButtonState();
-if (window.B3NigriGate) window.B3NigriGate.ready.then(() => dpAttendance.load());
+updateButtons();
+// Once the sign-in is known: the owner starts on B3 ET / B3 WT; a teacher on his own Student Rewards classes.
+if (window.B3NigriGate) window.B3NigriGate.ready.then(async r => {
+  if (!(r && r.allowed)) return;
+  try {
+    if (dpTeacherMode()) await initTeacher(); else init();
+  } catch (err) {
+    dp.error = err.message;
+    dpStatus.className = "error"; dpStatus.textContent = "Could not load Student Rewards: " + err.message;
+    return;
+  }
+  dp.started = true; dpLoad();
+});
 </script>
 </body>
 </html>

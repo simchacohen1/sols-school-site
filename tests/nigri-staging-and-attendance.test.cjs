@@ -18,12 +18,12 @@ test('staging package blanks the API_KEY too, swaps the Attendance roster, and a
   assert.match(src, /relative === 'guest-mode\.js'/);
 });
 
-test('Attendance opens only for the owner and signs in with Google before the old key', () => {
+test('Attendance opens for the owner and for teachers the Nigri school check allows; the shared key stays owner-only', () => {
   const html = read('sync-to-nigri/index.html');
   assert.match(html, /id="attendanceChoice" hidden/);
   assert.match(html, /r\.reason === 'owner'/);
-  assert.match(html, /if \(!attendanceOwner\) return;/);
-  assert.match(html, /NigriAuth\.request\("\/sync-points"[\s\S]*?API_KEY\)/);
+  assert.match(html, /if \(!attendanceAllowed\) return;/);
+  assert.match(html, /NigriAuth\.request\("\/sync-points"[\s\S]*?attendanceOwner \? API_KEY : null\)/);
   assert.doesNotMatch(html, /"X-Sync-Key"\s*:/);
   assert.match(html, /href="school-marks\.html"/);   // teachers still reach School Marks
 });

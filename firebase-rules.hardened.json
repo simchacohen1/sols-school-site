@@ -399,6 +399,10 @@
               }
             }
           }
+        },
+        "adminBlockedArt": {
+          ".read": "auth != null",
+          ".write": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
         }
       },
       "chazara": {

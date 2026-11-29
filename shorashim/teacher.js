@@ -115,6 +115,11 @@ teacherArtStyle.textContent=`
 .picture-cell{gap:3px;padding:4px 6px}
 .picture-count{font-size:1.1rem;font-weight:800;margin:4px 0}
 .picture-group{margin:12px 0 2px}
+.picture-move-label{font-size:10px;color:#556;display:flex;flex-direction:column;align-items:center;gap:1px}
+.picture-move{max-width:92px;font-size:10px;padding:1px 2px}
+.own-pic-grid{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+.own-pic-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #d7dbea;background:#fff;border-radius:10px;padding:8px;width:170px;text-align:center}
+.own-pic-img{width:150px;height:110px;object-fit:contain;background:#f6f7ff;border-radius:8px}
 `;
 document.head.appendChild(teacherArtStyle);
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -136,7 +141,12 @@ const UNSUITABLE_ART_CHOICES=new Set([
 ]);
 
 // Pictures the teacher blocked (settings.blockedArt). A blocked picture is never offered again.
-function blockedArtList(){const b=(typeof state!=='undefined'&&state&&state.settings&&state.settings.blockedArt);return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+function artValuesOf(b){return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+// Teacher's own extras for this class (settings.blockedArt) and the owner/admin's site-wide list (adminBlockedArt, outside every class).
+function classBlockedList(){return artValuesOf(typeof state!=='undefined'&&state&&state.settings&&state.settings.blockedArt);}
+function adminBlockedList(){return artValuesOf(typeof state!=='undefined'&&state&&state.adminBlocked);}
+// Everything hidden from students of this class: the admin's site-wide blocks plus the teacher's own.
+function blockedArtList(){return [...new Set([...classBlockedList(),...adminBlockedList()])];}
 function isClassSafeArtChoice(value){
   const v=String(value||'').trim();
   if(!v) return false;
@@ -537,17 +547,17 @@ function usedPictureList(){
   const bi=window.FTT_BUILTIN_PICTURES;if(bi)addRaw(bi.allBuiltIn().map(p=>p.key).filter(k=>/^builtin:file:/.test(k)));
   return out;
 }
-const PICTURE_GROUPS=['Animals','People','Food','Nature','Objects','Places','Symbols','Uploaded / Drawn / AI pictures'];
-function pictureGroupOf(v){
-  if(/^(data:|https?:|builtin:)/.test(v))return PICTURE_GROUPS[7];
-  const has=re=>re.test(v);
-  if(has(/[\u{1F600}-\u{1F644}\u{1F466}-\u{1F487}\u{1F440}-\u{1F465}\u{1F645}-\u{1F64F}\u{1F90C}-\u{1F93E}\u{1F9B0}-\u{1F9B3}\u{1F9D0}-\u{1F9DF}\u{1F4AA}\u{1F5E3}\u261D\u270A-\u270D\u{1FAC0}-\u{1FAE8}]/u))return 'People';
-  if(has(/[\u{1F400}-\u{1F43F}\u{1F980}-\u{1F9A2}\u{1F577}\u{1F578}\u{1F54A}\u{1F9A3}-\u{1F9AF}\u{1FAB0}-\u{1FABF}]/u))return 'Animals';
-  if(has(/[\u{1F345}-\u{1F37F}\u{1F32D}-\u{1F32F}\u{1F950}-\u{1F96F}\u{1F9C0}-\u{1F9CB}\u{1FAD0}-\u{1FADF}\u2615]/u))return 'Food';
-  if(has(/[\u{1F3D4}-\u{1F3F0}\u{1F5FA}-\u{1F5FF}\u{1F680}-\u{1F6C5}\u{1F306}-\u{1F30B}\u26EA\u26F2\u26FA\u{1F3A0}-\u{1F3A2}]/u))return 'Places';
-  if(has(/[\u{1F300}-\u{1F344}\u{1F490}\u2600-\u2604\u2614\u2618\u2744\u26A1\u26C4\u26C5\u{1F33A}-\u{1F33F}\u{1F319}-\u{1F31F}]/u))return 'Nature';
-  if(has(/[\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF\u2600-\u26FF\u2700-\u27BF\u2900-\u2BFF\u{1F500}-\u{1F53D}\u{1F7E0}-\u{1F7EB}\u{1F170}-\u{1F251}\u20E3\u{1F4A0}-\u{1F4AF}\u{1F493}-\u{1F49F}\u203C\u00A9\u00AE]/u))return 'Symbols';
-  return 'Objects';
+// Categories live in picture-categories.js (shared with the tests). The teacher can move a picture
+// to another group: settings.pictureGroups is a list of {v,g}; a move beats the automatic group.
+function pictureGroupOf(v){return window.FTT_PICTURE_GROUPS.groupOf(v,state.settings&&state.settings.pictureGroups);}
+async function movePictureToGroup(v,g){
+  const PG=window.FTT_PICTURE_GROUPS;if(!PG.GROUPS.includes(g))return;
+  const keep=[...PG.overrideMap(state.settings.pictureGroups)].filter(([k])=>k!==v).map(([k,grp])=>({v:k,g:grp}));
+  if(PG.autoGroup(v)!==g)keep.push({v,g});
+  state.settings.pictureGroups=keep;
+  status('☁️ Saving…','syncing');
+  await db.ref(`${teacherSettingsPath()}/pictureGroups`).set(keep.length?keep:null);
+  status('☁️ Saved');renderPictureBlockPanel();
 }
 function pictureCellHtml(v,btn){
   const bi=window.FTT_BUILTIN_PICTURES,p=/^builtin:/.test(v)&&bi?bi.allBuiltIn().find(x=>x.key===v):null;
@@ -570,10 +580,10 @@ async function setBlockedPictures(list){
 }
 function allCatalogItems(){return Object.keys(state.catalog||{}).flatMap(t=>Array.isArray(state.catalog[t])?state.catalog[t]:[]);}
 async function blockPicture(v){
-  v=String(v||'').trim();if(!v||blockedArtList().includes(v))return;
+  v=String(v||'').trim();if(!v||blockedArtList().includes(v))return; // already blocked (an admin block cannot be doubled up)
   const had=new Map();
   for(const i of allCatalogItems())if(i&&Array.isArray(i.art))had.set(i,i.art.filter(x=>String(x).trim()).length);
-  state.settings.blockedArt=[...blockedArtList(),v]; // from here every picture filter drops it
+  state.settings.blockedArt=[...classBlockedList(),v]; // from here every picture filter drops it
   for(const i of allCatalogItems()){
     if(!i)continue;
     const touched=[i.art,i.artPool,i.pendingArt].some(a=>Array.isArray(a)&&a.includes(v));
@@ -585,24 +595,80 @@ async function blockPicture(v){
   renderCatalog();
 }
 async function unblockPicture(v){
-  await setBlockedPictures(blockedArtList().filter(x=>x!==v));
+  if(adminBlockedList().includes(v))return; // only the owner/admin can lift a site-wide block
+  await setBlockedPictures(classBlockedList().filter(x=>x!==v));
   status('☁️ Saved');
   renderCatalog();
 }
+// Owner/admin block: hidden for every class and every student on the whole site. No teacher can lift it.
+async function adminBlockPicture(v){
+  v=String(v||'').trim();if(!v||!isSiteAdmin||adminBlockedList().includes(v))return;
+  const list=[...adminBlockedList(),v];
+  state.adminBlocked=list;
+  status('☁️ Saving…','syncing');
+  await db.ref(adminBlockedPath()).set(list);
+  status('☁️ Saved');renderCatalog();
+}
+async function adminUnblockPicture(v){
+  if(!isSiteAdmin)return;
+  const list=adminBlockedList().filter(x=>x!==v);
+  state.adminBlocked=list;
+  status('☁️ Saving…','syncing');
+  await db.ref(adminBlockedPath()).set(list.length?list:null);
+  status('☁️ Saved');renderCatalog();
+}
+const isFilePicture=v=>/^(data:|https?:|builtin:)/.test(v);
 function renderPictureBlockPanel(){
   const box=$('teacherPictureBlockPanel');if(!box)return;
-  const used=usedPictureList(),blocked=blockedArtList();
-  const groups=new Map(PICTURE_GROUPS.map(g=>[g,[]]));
-  for(const v of used)groups.get(pictureGroupOf(v)).push(v);
-  const blockBtn=v=>`<button type="button" class="danger picture-btn" data-block-art="${esc(v)}">Block</button>`;
-  const shown=PICTURE_GROUPS.filter(g=>groups.get(g).length);
-  const sections=shown.map(g=>`<h4 class="picture-group">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(v=>pictureCellHtml(v,blockBtn(v))).join('')}</div>`).join('');
+  const used=usedPictureList(),mine=classBlockedList().filter(v=>!adminBlockedList().includes(v)),adminList=adminBlockedList();
+  const PG=window.FTT_PICTURE_GROUPS,groups=PG.groupAll(used,state.settings&&state.settings.pictureGroups);
+  const blockBtn=v=>`<button type="button" class="danger picture-btn" data-block-art="${esc(v)}">${isSiteAdmin?'Block for whole site':'Block'}</button>`;
+  const moveOpts=v=>PG.GROUPS.filter(g=>g!==pictureGroupOf(v)&&(g!=='Uploaded or drawn'||isFilePicture(v))).map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  const cell=v=>pictureCellHtml(v,blockBtn(v)+`<label class="picture-move-label">Move to <select class="picture-move" data-move-art="${esc(v)}" aria-label="Move this picture to another group"><option value="">…</option>${moveOpts(v)}</select></label>`);
+  const shown=PG.GROUPS.filter(g=>groups.get(g).length);
+  const sections=shown.map(g=>`<h4 class="picture-group" data-group="${esc(g)}">${esc(g)} <span class="mini-note">(${groups.get(g).length})</span></h4><div class="picture-grid">${groups.get(g).map(cell).join('')}</div>`).join('');
   const breakdown=shown.map(g=>`${esc(g)} ${groups.get(g).length}`).join(' + ');
-  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${blocked.length?` · ${blocked.length} blocked`:''}</p><p id="pictureBreakdown" class="mini-note">${breakdown?`${breakdown} = ${used.length}`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, including suggested pictures. <b>Block</b> removes it from every word and it is never used again, including new automatic pictures. Students' progress, points and recordings are not changed.</p>
+  const adminCells=adminList.map(v=>pictureCellHtml(v,isSiteAdmin?`<button type="button" class="ghost picture-btn" data-admin-unblock-art="${esc(v)}">Unblock</button>`:'<span class="mini-note">Admin only</span>')).join('')||'<span class="mini-note">Nothing blocked by the admin.</span>';
+  const note=isSiteAdmin?'<b>Block for whole site</b> hides a picture for every class and student on the site, and no teacher can lift it.':'<b>Block</b> hides a picture from every word in this class. Pictures the admin blocked are hidden for everyone; only the admin can unblock them.';
+  box.innerHTML=`<h3>🖼️ Pictures used for words</h3><p id="pictureCount" class="picture-count">${used.length} picture${used.length===1?'':'s'}${mine.length||adminList.length?` · ${mine.length+adminList.length} blocked`:''}</p><p id="pictureBreakdown" class="mini-note">${breakdown?`${breakdown} = ${used.length}`:''}</p><p class="mini-note">Every picture a student can see on any word, once each, in one group. Use <b>Move to</b> if one is in the wrong group. ${note}</p>
   <div id="pictureGrid">${sections||'<span class="mini-note">No pictures yet.</span>'}</div>
-  <h4 class="picture-group" id="blockedHeading">🚫 Blocked <span class="mini-note">(${blocked.length})</span></h4><div id="blockedGrid" class="picture-grid">${blocked.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>`;
-  box.querySelectorAll('[data-block-art]').forEach(b=>b.onclick=()=>blockPicture(b.dataset.blockArt));
+  <h4 class="picture-group" id="adminBlockedHeading">🛑 Blocked by admin <span class="mini-note">(${adminList.length})</span></h4><div id="adminBlockedGrid" class="picture-grid">${adminCells}</div>
+  <h4 class="picture-group" id="blockedHeading">🚫 Blocked by you for this class <span class="mini-note">(${mine.length})</span></h4><div id="blockedGrid" class="picture-grid">${mine.map(v=>pictureCellHtml(v,`<button type="button" class="ghost picture-btn" data-unblock-art="${esc(v)}">Unblock</button>`)).join('')||'<span class="mini-note">Nothing blocked.</span>'}</div>
+  <div id="ownPicturesPanel"></div>`;
+  box.querySelectorAll('[data-block-art]').forEach(b=>b.onclick=()=>isSiteAdmin?adminBlockPicture(b.dataset.blockArt):blockPicture(b.dataset.blockArt));
   box.querySelectorAll('[data-unblock-art]').forEach(b=>b.onclick=()=>unblockPicture(b.dataset.unblockArt));
+  box.querySelectorAll('[data-admin-unblock-art]').forEach(b=>b.onclick=()=>adminUnblockPicture(b.dataset.adminUnblockArt));
+  box.querySelectorAll('[data-move-art]').forEach(sel=>sel.onchange=()=>{if(sel.value)movePictureToGroup(sel.dataset.moveArt,sel.value);});
+  renderOwnPicturesPanel();
+}
+// Students' own pictures ("My own picture"): the teacher sees every one and can remove any.
+const removedOwnKey=k=>String(k).replace(/[.#$\/\[\]]/g,'_');
+function studentOwnPictures(){
+  const out=[],removed=(state.settings&&state.settings.removedStudentPictures)||{};
+  for(const [id,s] of Object.entries(state.students||{})){
+    const mp=s&&s.myPictures;if(!mp||typeof mp!=='object')continue;
+    for(const [key,p] of Object.entries(mp)){
+      if(!p||!p.src)continue;
+      const at=removed[id]&&removed[id][removedOwnKey(key)];if(at&&Number(at)>=Number(p.at||0))continue;
+      const it=itemFor(key);
+      out.push({id,name:s.name||id,key,src:p.src,at:p.at||0,word:it?`${it.front} — ${it.english}`:key});
+    }
+  }
+  return out.sort((x,y)=>String(x.name).localeCompare(String(y.name))||y.at-x.at);
+}
+async function removeStudentOwnPicture(id,key){
+  const stamp=Date.now(),k=removedOwnKey(key),cur=state.settings.removedStudentPictures||{};
+  state.settings.removedStudentPictures={...cur,[id]:{...(cur[id]||{}),[k]:stamp}};
+  status('☁️ Saving…','syncing');
+  await db.ref(`${teacherSettingsPath()}/removedStudentPictures/${id}/${k}`).set(stamp);
+  status('☁️ Saved');renderOwnPicturesPanel();
+}
+function renderOwnPicturesPanel(){
+  const box=$('ownPicturesPanel');if(!box)return;
+  const list=studentOwnPictures();
+  const cards=list.map((p,i)=>`<div class="own-pic-card"><img class="own-pic-img" src="${esc(p.src)}" alt="Picture by ${esc(p.name)}"><div><b>${esc(p.name)}</b><div class="mini-note">${esc(p.word)}</div></div><button type="button" class="danger picture-btn" data-remove-own="${i}">Remove</button></div>`).join('')||'<span class="mini-note">No student has added their own picture yet.</span>';
+  box.innerHTML=`<h4 class="picture-group" id="ownPicturesHeading">📷 Students' own pictures <span class="mini-note">(${list.length})</span></h4><p class="mini-note">Added by students with My own picture. Each is shown only to that student, in place of the regular picture.</p><div id="ownPicturesGrid" class="own-pic-grid">${cards}</div>`;
+  box.querySelectorAll('[data-remove-own]').forEach(b=>b.onclick=()=>{const p=list[Number(b.dataset.removeOwn)];if(p&&confirm(`Remove ${p.name}'s picture for "${p.word}"?`))removeStudentOwnPicture(p.id,p.key);});
 }
 function splitKey(k){const i=k.indexOf(':');return[k.slice(0,i),k.slice(i+1)]}function itemFor(key){const[t,id]=splitKey(key);return(state.catalog[t]||[]).find(x=>x.id===id)||(t==='shorashim'&&Array.isArray(window.FTT_BOOKLET_SHORASHIM)?window.FTT_BOOKLET_SHORASHIM.find(x=>x.id===id):null)||(t==='shorashim'&&Array.isArray(window.FTT_CHUMASH_VOCAB)?window.FTT_CHUMASH_VOCAB.find(x=>x.id===id):null)||null}function fmtSec(sec){sec=Math.round(sec||0);const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);return h?`${h}h ${m}m`:m?`${m}m`:`${sec}s`}function dateLabel(ts){if(!ts)return'Never';return new Date(ts).toLocaleString()}function today(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 // A learned word counts only while it is a real, visible, teacher-approved word: the same rule the student page uses (class-metrics-core.js).
@@ -622,8 +688,17 @@ function holdPaths(paths){
   return()=>refs.forEach(ref=>ref.off('value',noSync));
 }
 let releaseStartupHold=noSync;
+const adminBlockedPath=()=>`${ROOT}/adminBlockedArt`;
+let adminBlockedBound=false;
+async function loadAdminBlocked(){
+  if(adminBlockedBound)return;adminBlockedBound=true;
+  const apply=snap=>{state.adminBlocked=artValuesOf(snap.val());if(!$('teacherApp').classList.contains('hidden'))renderPictureBlockPanel();};
+  try{apply(await db.ref(adminBlockedPath()).once('value'));}catch(err){console.warn('Could not read the site picture block list',err);}
+  db.ref(adminBlockedPath()).on('value',apply,()=>{});
+}
 async function loadAll(){
   status('☁️ Loading…','syncing');
+  await loadAdminBlocked();
   if(legacyScoped()){
     const roster=await window.B3TeacherClassRosters.load();
     const selected=roster.classes.find(row=>row.id===activeLegacyClassScope);

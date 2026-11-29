@@ -175,7 +175,7 @@ let gameTimer = null, gameAnimationFrame = null, raceQuestionTimer = null;
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function blankStudent(){return {cards:{},sessions:[],activeSession:null,totalActiveSeconds:0,lastActive:null,dailyReview:{date:'',seen:{},completedAt:null},gamesPlayed:0,gameBests:{match:{}},practice:{}};}
 function normalizeStudent(s){
-  s.cards=s.cards||{};s.sessions=s.sessions||[];s.activeSession=s.activeSession||null;s.totalActiveSeconds=s.totalActiveSeconds||0;s.lastActive=s.lastActive||null;s.dailyReview=s.dailyReview||{date:'',seen:{},completedAt:null};s.gamesPlayed=s.gamesPlayed||0;s.gameBests=s.gameBests||{match:{}};s.gameBests.match=s.gameBests.match||{};s.practice=s.practice&&typeof s.practice==='object'?s.practice:{};
+  s.cards=s.cards||{};s.sessions=s.sessions||[];s.activeSession=s.activeSession||null;s.totalActiveSeconds=s.totalActiveSeconds||0;s.lastActive=s.lastActive||null;s.dailyReview=s.dailyReview||{date:'',seen:{},completedAt:null};s.gamesPlayed=s.gamesPlayed||0;s.gameBests=s.gameBests||{match:{}};s.gameBests.match=s.gameBests.match||{};s.practice=s.practice&&typeof s.practice==='object'?s.practice:{};s.myPictures=s.myPictures&&typeof s.myPictures==='object'?s.myPictures:{};
   if(s.activeSession){s.activeSession.track=s.activeSession.track||'shorashim';s.activeSession.newCardIds=(s.activeSession.newCardIds||[]).map(x=>x.includes(':')?x:`shorashim:${x}`);s.activeSession.activeSeconds=s.activeSession.activeSeconds||0;}
   const migrated={};
   Object.entries(s.cards).forEach(([k,c])=>{
@@ -246,7 +246,7 @@ const COLOR_SWATCHES=['#1f2937','#ef4444','#f97316','#eab308','#22c55e','#14b8a6
 const BACKGROUND_SWATCHES=['#fff9e8','#ffffff','#fef3c7','#dcfce7','#dbeafe','#e0e7ff','#f3e8ff','#fce7f3','#ffedd5','#e2e8f0'];
 function defaultDesign(){return {hebrewSize:58,hebrewFont:"David, 'Times New Roman', serif",hebrewColor:'#1f2937',englishSize:46,englishFont:'Arial, sans-serif',englishColor:'#1f2937',backgroundColor:'#fff9e8',hebrewPos:{left:50,top:28},englishPos:{left:50,top:42},arts:[],drawing:''};}
 function normalizeHebrewFont(v){if(!v||v.includes('Times New Roman'))return "David, 'Times New Roman', serif";if(v==='Arial, sans-serif')return 'Gisha, Arial, sans-serif';if(v==='Georgia, serif')return "FrankRuehl, 'Frank Ruehl', 'Times New Roman', serif";if(v.includes('Trebuchet'))return "Aharoni, 'Arial Rounded MT Bold', Arial, sans-serif";return v;}
-function normalizeDesign(d){const b=defaultDesign(),n={...b,...(d||{})};n.hebrewFont=normalizeHebrewFont(n.hebrewFont);n.hebrewPos=n.hebrewPos||b.hebrewPos;n.englishPos=n.englishPos||b.englishPos;n.arts=Array.isArray(n.arts)?n.arts.map(x=>({...x})):[];if(!n.arts.length&&d?.art)n.arts=[{kind:'emoji',value:d.art,label:d.art,left:d.artPos?.left??50,top:d.artPos?.top??66,size:88}];return n;}
+function normalizeDesign(d){const b=defaultDesign(),n={...b,...(d||{})};n.hebrewFont=normalizeHebrewFont(n.hebrewFont);n.hebrewPos=n.hebrewPos||b.hebrewPos;n.englishPos=n.englishPos||b.englishPos;n.arts=Array.isArray(n.arts)?n.arts.map(x=>({...x})).filter(x=>!adminBlockedList().includes(x.value)):[];if(!n.arts.length&&d?.art)n.arts=[{kind:'emoji',value:d.art,label:d.art,left:d.artPos?.left??50,top:d.artPos?.top??66,size:88}];return n;}
 
 function slugifyStudent(name){return name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
 function setLoginMsg(text){const el=document.getElementById('loginMsg');if(el)el.textContent=text||'';}
@@ -301,7 +301,8 @@ function holdCloudPaths(paths){
 function startCloudListeners(){
   if(cloudListenersStarted)return;cloudListenersStarted=true;
   cloudDb.ref(`${CLOUD_ROOT}/catalog`).on('value',snap=>{const v=snap.val();if(!v)return;db.catalog=normalizeCatalogUnits(v);saveRaw(db);if(appStarted)renderAll();});
-  cloudDb.ref(`${CLOUD_ROOT}/settings`).on('value',snap=>{const v=snap.val();if(!v)return;db.settings={minReviewMs:500,studentSiteOpen:true,...v};saveRaw(db);const sel=document.getElementById('minReviewTime');if(sel)sel.value=String(db.settings.minReviewMs||500);if(appStarted)renderAll();});
+  cloudDb.ref(`${CLOUD_ROOT}/settings`).on('value',snap=>{const v=snap.val();if(!v)return;db.settings={minReviewMs:500,studentSiteOpen:true,...v};saveRaw(db);const sel=document.getElementById('minReviewTime');if(sel)sel.value=String(db.settings.minReviewMs||500);applyRemovedOwnPictures();if(appStarted)renderAll();});
+  cloudDb.ref(`${SHORASHIM_BASE_ROOT}/adminBlockedArt`).on('value',snap=>{siteBlockedArt=artListOf(snap.val());if(appStarted)renderAll();},()=>{});
 }
 async function enterCloudStudent(name,studentId){
   setLoginMsg('Opening your cards…');setCloudStatus('☁️ Connecting…','syncing');
@@ -315,13 +316,14 @@ async function enterCloudStudent(name,studentId){
     cloudDb.ref(`${CLOUD_ROOT}/settings`).once('value'),
     cloudDb.ref(`${CLOUD_ROOT}/students/${studentId}`).once('value')
   ]).catch(err=>{releaseCloudHold();throw err;});
+  await loadSiteBlockedArt();
   const catalog=normalizeCatalogUnits(catalogSnap.val()||cachedCatalog);const settings={minReviewMs:500,studentSiteOpen:true,...(settingsSnap.val()||cachedSettings)};if(settings.studentSiteOpen===false){releaseCloudHold();applyStudentSiteOpen(false);throw new Error('STUDENT_SITE_CLOSED');}const s=studentSnap.val()||cachedStudent||blankStudent();normalizeStudent(s);s.name=name;s.lastActive=Date.now();
   db={students:{[name]:s},currentStudent:name,catalog,settings};currentStudent=name;cloudStudentId=studentId;cloudStudentName=name;cloudEnabled=true;saveRaw(db);
   if(!catalogSnap.exists()&&!classSpaceId)cloudDb.ref(`${CLOUD_ROOT}/catalog`).set(catalog).catch(console.warn);
   if(!settingsSnap.exists())cloudDb.ref(`${CLOUD_ROOT}/settings`).set(settings).catch(console.warn);
   document.getElementById('loginGate').classList.add('hidden');document.getElementById('appShell').classList.remove('hidden');document.getElementById('signedInStudentName').textContent=name;
   if(!appStarted){init();appStarted=true;}else{populateStudents();renderAll();goScreen('studentHome');}
-  showMode('student');startCloudListeners();releaseCloudHold();renderGamesLock();
+  showMode('student');startCloudListeners();releaseCloudHold();renderGamesLock();applyRemovedOwnPictures();
   // Do not rewrite a student's entire cards/history just to mark a sign-in.
   try{
     const studentRef=cloudDb.ref(`${CLOUD_ROOT}/students/${studentId}`);
@@ -581,7 +583,25 @@ function highlightExample(x){let h=escapeHTML(x.hebrew);if(!x.highlight)return h
 function pictureSvg(kind,label){return window.FTT_BUILTIN_PICTURES.pictureSvg(kind,label);}
 function semanticIllustrations(item){return window.FTT_BUILTIN_PICTURES.semanticIllustrations(item);}
 function isTeacherScreenshotArt(value){try{const url=new URL(String(value||''));return url.protocol==='https:'&&url.hostname==='firebasestorage.googleapis.com'&&url.pathname.startsWith('/v0/b/b3-games.firebasestorage.app/o/shorashim-teacher-pictures%2F');}catch(_){return false;}}
-function blockedArtList(){const b=db.settings&&db.settings.blockedArt;return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+function artListOf(b){return Array.isArray(b)?b:b&&typeof b==='object'?Object.values(b):[];}
+/* Pictures the owner/admin blocked for the whole site (adminBlockedArt, outside every class) plus the teacher's own extras. */
+let siteBlockedArt=[];
+function adminBlockedList(){return artListOf(siteBlockedArt);}
+function blockedArtList(){return [...new Set([...artListOf(db.settings&&db.settings.blockedArt),...adminBlockedList()])];}
+function loadSiteBlockedArt(){return cloudDb.ref(`${SHORASHIM_BASE_ROOT}/adminBlockedArt`).once('value').then(snap=>{siteBlockedArt=artListOf(snap.val());}).catch(err=>{console.warn('Could not read the site picture block list',err);});}
+/* A teacher can remove a student's own picture: the removal is a note in class settings (students cannot be written by teachers). */
+function safeOwnKey(k){return String(k).replace(/[.#$/[]]/g,'_');}
+function applyRemovedOwnPictures(){
+  const s=cloudStudentId&&db.students&&db.students[currentStudent];if(!s||!s.myPictures)return;
+  const removed=artListOfObj(db.settings&&db.settings.removedStudentPictures&&db.settings.removedStudentPictures[cloudStudentId]);let changed=false;
+  for(const [key,mine] of Object.entries(s.myPictures)){
+    const at=removed[safeOwnKey(key)];if(!at||!mine||Number(at)<Number(mine.at||0))continue;
+    delete s.myPictures[key];changed=true;
+    const c=s.cards&&s.cards[key];if(c&&c.design&&Array.isArray(c.design.arts))c.design.arts=c.design.arts.filter(a=>a.value!==mine.src);
+  }
+  if(changed){saveDB();if(appStarted)renderAll();}
+}
+function artListOfObj(o){return o&&typeof o==='object'?o:{};}
 /* Chumash Vocab words have no art of their own: suggest emojis from the meaning (the Block list still filters them). */
 function chumashEmojiArt(item){const own=item&&item.art;if(own&&own.length)return own;if(item&&String(item.id||'').startsWith('chumash-vocab-')&&window.FTT_CHUMASH_EMOJI)return window.FTT_CHUMASH_EMOJI.suggest(item);return own||[];}
 function unblockedArt(list){const b=blockedArtList();return (list||[]).filter(v=>!b.includes(v));}

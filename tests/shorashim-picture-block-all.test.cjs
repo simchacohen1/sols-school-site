@@ -21,7 +21,7 @@ test('student app hides blocked built-in drawings',()=>{
 test('teacher grid lists every kind of picture, grouped with counts',()=>{
   assert.ok(!js.includes("!/^(data:|https?:)/.test(x)"));
   assert.match(js,/addRaw\(pictureValues\(i\.artPool\)/);assert.match(js,/studentVisiblePictures/);assert.match(js,/id=\"pictureBreakdown\"/);
-  for(const g of ['Animals','People','Food','Nature','Objects','Places','Symbols','Uploaded / Drawn / AI pictures'])assert.ok(js.includes(`'${g}'`));
+  const PG=require('../shorashim/picture-categories.js');for(const g of ['Animals','People','Food','Nature','Body','Home and objects','Actions','Places','Time','Feelings','Holy things'])assert.ok(PG.GROUPS.includes(g));assert.match(js,/FTT_PICTURE_GROUPS/);
   assert.match(js,/id="pictureCount"/);
   assert.match(js,/allCatalogItems\(\)/);
 });

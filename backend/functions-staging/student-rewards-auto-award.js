@@ -17,6 +17,7 @@ const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
 const rashiCore=require('./rashi-recording-core.cjs');
 const chazaraCap=require('./chazara-cap-core.cjs');
+const stagingCors=require('./staging-cors.cjs');
 const SR_ROOT = "studentRewards";
 const ADMIN_EMAIL = typeof process !== "undefined" && process.env.B3_STAGING_DEPLOYMENT === "true"
   ? "owner@funtorahtools-staging.test"
@@ -34,12 +35,10 @@ const POINTS = Object.freeze({
 
 function cors(req, res) {
   const origin = String(req.headers.origin || "");
-  const allowedOrigin = typeof process !== "undefined" && process.env.B3_STAGING_DEPLOYMENT === "true"
-    ? "https://fun-torah-tools-staging.web.app"
-    : "*";
-  if (allowedOrigin === "*" || origin === allowedOrigin) {
-    res.set("Access-Control-Allow-Origin", allowedOrigin);
-  }
+  // Staging: the main staging address or any staging preview channel. Anywhere else: open, as before.
+  const staging = stagingCors.isStagingDeployment();
+  if (!staging) res.set("Access-Control-Allow-Origin", "*");
+  else if (stagingCors.isStagingOrigin(origin)) { res.set("Access-Control-Allow-Origin", origin); res.set("Vary", "Origin"); }
   res.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
   if (req.method === "OPTIONS") { res.status(204).send(""); return true; }

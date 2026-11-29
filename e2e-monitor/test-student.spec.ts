@@ -3,7 +3,8 @@ import { test, expect } from './fixtures';
 import { openHomeSignedOut, watchForProblems } from './helpers';
 
 // Signs in as a FICTIONAL TEST STUDENT in the separate "Testing" class
-// (never a real boy) and opens tools from the map without answering anything.
+// (never a real boy) and opens any tools the teacher has left open for that class,
+// without answering anything.
 //
 // OFF until the owner adds two GitHub secrets for that test-only account:
 //   FTT_TEST_STUDENT_NAME, FTT_TEST_STUDENT_PASSCODE
@@ -87,7 +88,12 @@ test.describe('Test student account', () => {
         await expect(games).toBeVisible({ timeout: 60_000 });
       });
     }
-    expect(opened.length, 'at least one tool should be open for the test class').toBeGreaterThan(0);
+    // Whether any tool is open for the Testing class is a teacher setting, not a site fault, and this monitor holds
+    // no teacher access (and must never write to live data). With no tool open, the sign-in, tool map and switch-student
+    // checks still run; a tool that IS open must still load without sending the student back to sign in (above).
+    if (opened.length === 0) {
+      test.info().annotations.push({ type: 'note', description: 'No tool was open for the Testing class, so no tool page was checked this run.' });
+    }
 
     await page.getByRole('button', { name: 'Switch student' }).click();
     await expect(page.locator('#studentNameInput')).toBeVisible({ timeout: 30_000 });

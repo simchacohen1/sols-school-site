@@ -319,6 +319,7 @@ let launchData=null;
 let myResponses={};
 let selectedChoice=null;
 let displayedQuestion=0;
+const moveTargets={}; // question the teacher last moved this student to, per quiz (survives re-selecting the quiz)
 let classLaunchRef=null, personalLaunchRef=null, assignmentQueueRef=null, launchPollTimer=null, refreshActiveLaunch=null;
 let assignmentQueueIds=[];
 let allLaunches={}, allCompletions={};
@@ -810,7 +811,7 @@ function chooseActiveLaunch(id){
   id=id||'';
   if(id===activeLaunchId&&(launchData||launchPollTimer))return;
   if(launchPollTimer)clearTimeout(launchPollTimer);launchPollTimer=null;refreshActiveLaunch=null;
-  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=0;quizLoadError='';
+  activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=moveTargets[id]||0;quizLoadError='';
   if(!id){render();return;}
   const cached=assignedInfo[id];
   if(cached&&cached.error&&!cached.launch){quizLoadError=cached.error;render();}
@@ -820,7 +821,7 @@ function chooseActiveLaunch(id){
   const refresh=async()=>{
     try{
       const result=await callStudentQuiz('launch',{launchId:id});if(activeLaunchId!==id)return;
-      failures=0;quizLoadError='';launchData=result.launch||null;
+      failures=0;quizLoadError='';launchData=result.launch||null;applyTeacherMoves(id);
       if(!teacherPreview)myResponses=result.responses||{};
       assignedInfo[id]={launch:launchData,error:'',answered:Object.keys(myResponses||{}).length};
       if(result.completion)allCompletions[id]={[myStudentId]:result.completion};
@@ -863,6 +864,21 @@ function publicView(q,i,launch,reveal){
   if(q&&q.pub===true)return q;
   return WQTypes.publicQuestion(q||{},{reveal:!!reveal,seed:launch&&launch.id||''});
 }
+// The teacher can move everyone (moveTo) or just this student (myMove) to a question. Each move carries a counter; a
+// move this browser has not seen yet takes him to that question once, and he can still move around freely afterwards.
+function applyTeacherMoves(id){
+  try{
+    const l=launchData;if(!l||teacherPreview)return;
+    const key='wqMovesSeen_'+id,seen=JSON.parse(localStorage.getItem(key)||'{}');let changed=false;
+    [['all',l.moveTo],['me',l.myMove]].forEach(([who,m])=>{
+      if(!m||!(m.n>(seen[who]||0)))return;
+      seen[who]=m.n;changed=true;
+      const total=asArray(l.quizSnapshot&&l.quizSnapshot.questions).length;
+      if(Number.isInteger(m.q)&&m.q>=0&&m.q<total){displayedQuestion=m.q;moveTargets[id]=m.q;}
+    });
+    if(changed)localStorage.setItem(key,JSON.stringify(seen));
+  }catch(e){}
+}
 function getQuestions(){
   return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
 }
@@ -872,7 +888,7 @@ function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
   if(mode==='test')return {...st,open:true};
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
-  if(i<active&&!responseFor(i)){
+  if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
     // Do not reveal the answer first, even if the class has moved on.
     return {...st,open:true,reveal:false};

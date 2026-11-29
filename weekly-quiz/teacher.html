@@ -538,56 +538,79 @@
 
   <!-- ================= LIVE CLASS ================= -->
   <section id="panelLive" class="panel active">
-    <div class="card">
+    <div class="card control-card">
       <div class="live-head">
         <div>
-          <div class="small">Now running</div>
-          <div class="quiz-name" id="liveQuizTitle">No active launch</div>
+          <label class="field run-pick" id="runPickWrap">Quiz that is out
+            <select id="runSelect" onchange="selectRunning(this.value)" aria-label="Quiz that is out"></select>
+          </label>
+          <div class="quiz-name" id="liveQuizTitle">No quiz is out</div>
           <div class="small" id="liveLaunchMeta"></div>
-          <span id="liveStatus" class="status-pill">Not started</span>
+          <span id="liveStatus" class="status-pill">Not out</span>
         </div>
         <div class="live-settings">
-          <label class="field">Class
-            <select id="liveClassSelect" onchange="changeLiveClass()">
-              <option value="et">East Track</option>
-              <option value="wt">West Track</option>
-            </select>
-          </label>
-          <label class="field">Question style
-            <select id="modeSelect" onchange="changeMode()">
-              <option value="paced">One question at a time</option>
-              <option value="test">Open test / student navigation</option>
-            </select>
+          <label class="field" id="liveClassWrap">Class
+            <select id="liveClassSelect" onchange="changeLiveClass()"></select>
           </label>
         </div>
       </div>
+      <div class="link-row" id="liveLinkRow">
+        <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
+        <button type="button" class="primary" onclick="copyStudentLink()">Copy link</button>
+      </div>
+
+      <div class="control-groups">
+        <div class="control-group">
+          <div class="cg-title">All questions</div>
+          <div class="controls">
+            <button class="good" onclick="setAllOpen(true)">Open all questions</button>
+            <button class="danger" onclick="setAllOpen(false)">Lock all questions</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="cg-title">Move everyone</div>
+          <div class="controls">
+            <select id="moveAllSelect" aria-label="Question to move everyone to"></select>
+            <button class="primary" onclick="moveEveryone()">Move everyone there</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="cg-title">One student</div>
+          <div class="controls">
+            <select id="moveOneStudent" aria-label="Student"></select>
+            <select id="moveOneSelect" aria-label="Question to move him to"></select>
+            <button class="primary" onclick="moveOneStudent()">Move him</button>
+          </div>
+        </div>
+      </div>
+
       <div class="live-actions">
-        <button class="good btn-lg" onclick="startLaunch()">▶ Start test</button>
         <button id="scoreReleaseBtn" class="secondary" onclick="toggleScoreRelease()">Score & review hidden</button>
+        <button class="secondary" onclick="openMakeupDialog()">Make-up…</button>
         <span class="spacer"></span>
-        <button class="secondary" onclick="copyStudentLink()">Copy student link</button>
-        <button class="danger" onclick="stopLaunch()">End test</button>
+        <button class="danger" onclick="stopLaunch()">End quiz</button>
       </div>
     </div>
 
     <div class="card question-card">
       <div class="qnum" id="liveQnum">Question —</div>
-      <div class="qtext" id="liveQtext" dir="auto">No test is running. Go to Quizzes → Give to students to set one up.</div>
+      <div class="qtext" id="liveQtext" dir="auto">No quiz is out. Go to Home, pick a quiz and use “Give to class”.</div>
       <div class="qdetail" id="liveQDetail"></div>
       <div class="answer-line" id="liveAnswer"></div>
       <div class="controls q-controls">
         <button class="secondary" onclick="prevQuestion()">← Previous</button>
-        <button class="good" id="openBtn" onclick="setCurrentOpen(true)">Open question</button>
-        <button class="danger" id="lockBtn" onclick="setCurrentOpen(false)">Lock question</button>
+        <button class="good" id="openBtn" onclick="setCurrentOpen(true)">Open this question</button>
+        <button class="danger" id="lockBtn" onclick="setCurrentOpen(false)">Lock this question</button>
         <button class="gold" id="revealBtn" onclick="toggleReveal()">Reveal answer</button>
         <button class="primary" onclick="nextQuestion()">Next →</button>
       </div>
       <div class="qstrip" id="questionStrip"></div>
+      <div class="small" style="margin-top:6px">Green = open to students · grey = locked. Click a number to look at that question.</div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <div><h2>Live answers</h2><div class="small">Click any box to review or adjust a student's answer.</div></div>
+        <div><h2>Live answers</h2><div class="small">Click any box to review or adjust a student's answer. Use the last column to move one student or give him a retake.</div></div>
       </div>
       <div class="legend">
         <span><span class="sw" style="background:#fff;border-color:#c9d6e3"></span>No answer</span>
@@ -600,6 +623,23 @@
       <div class="summary-row" id="liveSummary"></div>
     </div>
   </section>
+
+  <!-- make-up dialog -->
+  <div id="makeupModal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h2>Give a make-up</h2>
+      <div class="small" id="makeupInfo"></div>
+      <div class="step-title" style="margin-top:12px">Who gets it?</div>
+      <div id="makeupStudents" class="student-checklist"></div>
+      <div id="makeupResult" class="give-result hidden" style="margin-top:12px">
+        <div class="link-row"><input type="text" id="makeupLinkBox" readonly aria-label="Make-up link"><button type="button" class="primary" onclick="copyMakeupLink()">Copy link</button></div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary" onclick="closeMakeupDialog()">Close</button>
+        <button class="primary" id="makeupGiveBtn" onclick="giveMakeup()">Give make-up</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= QUIZZES (setup) ================= -->
   <section id="panelSetup" class="panel">
@@ -793,90 +833,26 @@
     <div class="setup-step hidden" id="stepAssign">
       <div class="card launch-card">
         <h2>Give this quiz to students</h2>
-        <div class="launch-intro">Pick how students take it and who gets it. Only the choices that matter are shown.</div>
+        <div class="launch-intro">Pick the class and give the quiz. You get one link; students open it already signed in, so their answers go to the right student. The quiz also shows in their My Quizzes list.</div>
 
         <div class="launch-step">
-          <div class="step-title"><span class="step-number">1</span> How will they take it?</div>
-          <select id="launchDeliveryType" class="hidden" onchange="updateLaunchTargetUI()">
-            <option value="live">Live Class Test</option>
-            <option value="anytime">Take Anytime</option>
-            <option value="makeup">Make-Up Test</option>
-          </select>
-          <div class="launch-mode-picker">
-            <button type="button" class="launch-mode-card" id="deliveryCardLive" onclick="selectDelivery('live')">
-              <div class="launch-mode-icon">▶</div>
-              <div class="launch-mode-title">Live in class</div>
-              <div class="launch-mode-desc">You run it from the Live Class tab: open, lock and reveal questions as you go.</div>
-            </button>
-            <button type="button" class="launch-mode-card" id="deliveryCardAnytime" onclick="selectDelivery('anytime')">
-              <div class="launch-mode-icon">⏱</div>
-              <div class="launch-mode-title">Take anytime</div>
-              <div class="launch-mode-desc">Students take it on their own. Once finished, it stays finished unless you give a retake.</div>
-            </button>
-            <button type="button" class="launch-mode-card" id="deliveryCardMakeup" onclick="selectDelivery('makeup')">
-              <div class="launch-mode-icon">↻</div>
-              <div class="launch-mode-title">Make-up</div>
-              <div class="launch-mode-desc">Give the original test only to boys who were absent or didn't finish.</div>
-            </button>
-          </div>
+          <div class="step-title"><span class="step-number">1</span> Which class?</div>
+          <div id="giveClassPicker" class="class-picker" role="group" aria-label="Class"></div>
+          <details class="some-students" id="giveSomeWrap">
+            <summary>Only some students</summary>
+            <div class="small" style="margin:8px 0">Tick the students who should get it. If you tick nobody, the whole class gets it.</div>
+            <div class="controls" style="margin-bottom:6px"><button type="button" class="link-btn" onclick="giveTickAll(true)">Tick all</button><span class="muted">·</span><button type="button" class="link-btn" onclick="giveTickAll(false)">Clear</button></div>
+            <div id="giveStudents" class="student-checklist"></div>
+          </details>
         </div>
 
-        <div class="launch-step">
-          <div class="step-title"><span class="step-number">2</span> Who gets it?</div>
-          <select id="launchTargetType" class="hidden" onchange="updateLaunchTargetUI()">
-            <option value="class">Whole class</option>
-            <option value="student">Individual student</option>
-            <option value="multiple">Several students</option>
-          </select>
-          <div id="launchTargetPills" class="choice-pills">
-            <button type="button" id="targetClassBtn" class="choice-pill" onclick="selectLaunchTarget('class')">Whole class</button>
-            <button type="button" id="targetStudentBtn" class="choice-pill" onclick="selectLaunchTarget('student')">One student</button>
-            <button type="button" id="targetMultipleBtn" class="choice-pill" onclick="selectLaunchTarget('multiple')">Several students</button>
-          </div>
-          <div id="launchClassWrap" style="margin-top:12px">
-            <select id="launchClass" class="hidden" onchange="populateLaunchStudents()">
-              <option value="et">East Track</option>
-              <option value="wt">West Track</option>
-            </select>
-            <div class="class-picker">
-              <button type="button" id="classEtBtn" class="class-choice" onclick="selectLaunchClass('et')">East Track</button>
-              <button type="button" id="classWtBtn" class="class-choice" onclick="selectLaunchClass('wt')">West Track</button>
-            </div>
-          </div>
-          <div id="launchStudentWrap" class="hidden" style="margin-top:12px">
-            <label class="launch-field">Student
-              <select id="launchStudent" class="launch-student-select"></select>
-            </label>
-          </div>
-          <div id="launchMultiWrap" class="hidden" style="margin-top:12px">
-            <div style="font-weight:600;font-size:13px;margin-bottom:7px;color:#3d4f62">Check the students who should get it</div>
-            <div id="launchStudentChecklist" class="student-checklist"></div>
-          </div>
+        <button id="giveBtn" class="primary launch-main-button" onclick="giveQuiz()">Give quiz</button>
+        <div id="giveMsg" class="launch-success"></div>
+        <div id="giveResult" class="give-result hidden">
+          <div class="give-result-title">✅ The quiz is out. Send students this link:</div>
+          <div class="link-row"><input type="text" id="giveLinkBox" readonly aria-label="Student link"><button type="button" class="primary" id="giveCopyBtn" onclick="copyGiveLink()">Copy link</button></div>
+          <div class="controls" style="margin-top:10px"><button type="button" class="secondary" id="giveOpenPanelBtn" onclick="openControlPanel()">Open the control panel →</button></div>
         </div>
-
-        <div class="launch-step">
-          <div class="step-title"><span class="step-number">3</span> Options</div>
-          <div class="launch-options-grid">
-            <label id="launchModeWrap" class="launch-field">Question style
-              <select id="launchMode">
-                <option value="paced">One question at a time</option>
-                <option value="test">Open test — students may navigate</option>
-              </select>
-            </label>
-            <label class="launch-field">Note (optional)
-              <input type="text" id="launchNote" placeholder="e.g. Monday make-up">
-            </label>
-          </div>
-          <label class="score-toggle" style="margin-top:12px">
-            <input type="checkbox" id="launchShowScore" checked>
-            <span>Show students their score and right/wrong review when they finish</span>
-          </label>
-          <div id="launchTypeHelp" class="launch-help">Live Class Test: you start it and control opening, locking, and revealing questions during class.</div>
-          <div id="makeupSourceMsg" class="launch-source-msg hidden"></div>
-        </div>
-
-        <button id="friendlyLaunchBtn" class="primary launch-main-button" onclick="launchSelectedQuiz()">Set Up Live Class Test</button>
-        <div id="launchMsg" class="launch-success"></div>
       </div>
     </div>
   </section>
@@ -1003,6 +979,8 @@ let modalContext=null;
 let makeupSourceLaunchId='';
 let makeupPreselected=new Set();
 
+// The owner's own test student is never listed or given quizzes.
+function isHiddenStudent(id){return id==='simcha_cohen';}
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function slugTitle(s){return String(s||'quiz').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,35)||'quiz';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1070,6 +1048,7 @@ if (!CLASS_SPACE) {
   document.getElementById('lockGoogle').onclick = () => window.B3SiteSettings.signInWithGoogle()
     .catch(err => { lockErrorB3.textContent = (err && err.message) || 'Google sign-in did not complete.'; });
   window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => {
+    window.wqAccess = access || null;
     const owner = !!(user && authorized && access && access.role === 'admin'
       && !window.B3SiteSettings.getActingStudent());
     if (!owner) {
@@ -1116,12 +1095,13 @@ if(CLASS_SPACE){
     CLASS_ROSTERS[WQ_CLASS]={label:cls.name||WQ_CLASS,students:ids};
     roster={};ids.forEach(id=>{roster[id]={name:members[id].name||id};});
     applyClassLabel(cls.name||WQ_CLASS);
-    renderLiveGrid();renderResults();populateProgressStudents();populateLaunchStudents();
+    renderLiveGrid();renderResults();populateProgressStudents();
   });
   const lockError=document.getElementById('lockError');
   lockError.textContent='Checking your teacher account…';
   document.getElementById('lockGoogle').onclick=()=>window.B3SiteSettings.signInWithGoogle().catch(err=>{lockError.textContent=(err&&err.message)||'Google sign-in did not complete.';});
   window.B3SiteSettings.onAuthStateChanged(async(user,authorized,access)=>{
+    window.wqAccess=access||null;
     if(!user||!authorized){document.getElementById('lockGoogle').style.display='';lockError.textContent=user?'This Google account is not a Fun Torah Tools teacher.':'Sign in with your teacher Google account.';return;}
     const admin=access&&access.role==='admin';
     if(!admin&&!((access&&access.classIds)||[]).includes(WQ_CLASS)){lockError.textContent='This class is not assigned to your teacher account.';return;}
@@ -1133,7 +1113,7 @@ if(CLASS_SPACE){
     if(typeof attachQuizListeners==='function')attachQuizListeners();
   });
 }else{
-  db.ref('posukPractice/allowedStudents').on('value',snap=>{roster=snap.val()||{};renderLiveGrid();renderResults();populateProgressStudents();populateLaunchStudents();});
+  db.ref('posukPractice/allowedStudents').on('value',snap=>{roster=snap.val()||{};renderLiveGrid();renderResults();populateProgressStudents();});
 }
 // The shared quiz data is private to signed-in teachers, so these listeners start only after the
 // teacher is verified (starting them earlier would be refused and never retried).
@@ -1147,7 +1127,7 @@ function attachQuizListeners(){
   if(quizListenersAttached)return;quizListenersAttached=true;
   db.ref(QROOT+'/quizzes').on('value',snap=>{quizzes=snap.val()||{};renderQuizList();});
   db.ref(QROOT+'/launches').on('value',snap=>{
-    allLaunches=snap.val()||{};
+    allLaunches=snap.val()||{};if(typeof syncLive==='function')syncLive();
     // A new launch changes which history attempts belong together. Refresh the
     // on-demand response/completion snapshot when a history view is open so a
     // just-finished attempt cannot be hidden by the 60-second session cache.
@@ -1160,7 +1140,7 @@ function attachQuizListeners(){
     }).catch(error=>console.warn('Could not refresh quiz history after launch change:',error));
     renderLaunchHistory();renderResults();renderStudentProgress();
   });
-  db.ref(QROOT+'/settings/activeLaunchByClass').on('value',snap=>{activeLaunchByClass=snap.val()||{};attachLiveLaunch(activeLaunchByClass[liveClassId]||'');renderLaunchHistory();});
+  db.ref(QROOT+'/settings/activeLaunchByClass').on('value',snap=>{activeLaunchByClass=snap.val()||{};if(typeof syncLive==='function')syncLive();renderLaunchHistory();});
   db.ref(QROOT+'/settings/studentAssignments').on('value',snap=>{studentAssignmentQueue=snap.val()||{};renderPendingAssignments();renderResults();});
   db.ref(QROOT+'/settings/studentActiveLaunch').on('value',snap=>{legacyStudentPointers=snap.val()||{};renderPendingAssignments();});
 }
@@ -1515,258 +1495,6 @@ function classForStudent(studentId){
   return Object.keys(CLASS_ROSTERS).find(id=>(CLASS_ROSTERS[id].students||[]).includes(studentId))||'';
 }
 
-function selectDelivery(type){
-  document.getElementById('launchDeliveryType').value=type;
-  updateLaunchTargetUI();
-}
-function selectLaunchTarget(type){
-  const delivery=document.getElementById('launchDeliveryType').value;
-  if(delivery==='live')type='class';
-  if(delivery==='makeup'&&type==='class')type='multiple';
-  document.getElementById('launchTargetType').value=type;
-  updateLaunchTargetUI();
-}
-function selectLaunchClass(classId){
-  document.getElementById('launchClass').value=classId;
-  populateLaunchStudents();
-  syncFriendlyLaunchUI();
-}
-function syncFriendlyLaunchUI(){
-  const delivery=document.getElementById('launchDeliveryType').value;
-  const target=document.getElementById('launchTargetType').value;
-  const classId=document.getElementById('launchClass').value;
-
-  [['live','deliveryCardLive'],['anytime','deliveryCardAnytime'],['makeup','deliveryCardMakeup']].forEach(([v,id])=>{
-    const el=document.getElementById(id); if(el)el.classList.toggle('active',delivery===v);
-  });
-
-  const targetPills=document.getElementById('launchTargetPills');
-  const classBtn=document.getElementById('targetClassBtn');
-  const oneBtn=document.getElementById('targetStudentBtn');
-  const multiBtn=document.getElementById('targetMultipleBtn');
-
-  if(delivery==='live'){
-    if(targetPills)targetPills.classList.add('hidden');
-  }else{
-    if(targetPills)targetPills.classList.remove('hidden');
-    if(classBtn)classBtn.classList.toggle('hidden',delivery==='makeup');
-  }
-
-  if(classBtn)classBtn.classList.toggle('active',target==='class');
-  if(oneBtn)oneBtn.classList.toggle('active',target==='student');
-  if(multiBtn)multiBtn.classList.toggle('active',target==='multiple');
-
-  const et=document.getElementById('classEtBtn'),wt=document.getElementById('classWtBtn');
-  if(et)et.classList.toggle('active',classId===(CLASS_SPACE?WQ_CLASS:'et'));
-  if(wt)wt.classList.toggle('active',classId==='wt');
-
-  const btn=document.getElementById('friendlyLaunchBtn');
-  if(btn){
-    btn.textContent=delivery==='live'?'Set Up Live Class Test':
-      delivery==='anytime'?'Assign Take Anytime Test':'Assign Make-Up Test';
-    btn.className='primary launch-main-button';
-    if(delivery==='makeup')btn.className='purple launch-main-button';
-    if(delivery==='anytime')btn.className='good launch-main-button';
-  }
-
-  const source=document.getElementById('makeupSourceMsg');
-  if(source)source.classList.toggle('hidden',!source.textContent.trim());
-}
-
-function populateLaunchStudents(){
-  const sel=document.getElementById('launchStudent');if(!sel)return;
-  const old=sel.value;
-  const allIds=[...new Set(Object.values(CLASS_ROSTERS).flatMap(c=>c.students||[]))].filter(id=>id!=='simcha_cohen');
-  const rows=allIds.map(id=>({id,name:(roster[id]&&roster[id].name)||id,classId:classForStudent(id)})).sort((a,b)=>a.name.localeCompare(b.name));
-  sel.innerHTML='';
-  rows.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name+' — '+classLabel(x.classId);sel.appendChild(o);});
-  if(rows.some(x=>x.id===old))sel.value=old;
-
-  const checklist=document.getElementById('launchStudentChecklist');
-  if(checklist){
-    const cls=document.getElementById('launchClass').value;
-    const classRows=rows.filter(x=>x.classId===cls);
-    checklist.innerHTML=classRows.map(x=>'<label><input type="checkbox" value="'+esc(x.id)+'" '+(makeupPreselected.has(x.id)?'checked':'')+'> '+esc(x.name)+'</label>').join('');
-  }
-}
-function selectedLaunchStudents(){
-  return [...document.querySelectorAll('#launchStudentChecklist input[type="checkbox"]:checked')].map(x=>x.value);
-}
-function updateLaunchTargetUI(){
-  const delivery=document.getElementById('launchDeliveryType').value;
-  const target=document.getElementById('launchTargetType');
-  const classOpt=target.querySelector('option[value="class"]');
-
-  if(delivery==='live'){
-    target.value='class';
-    target.disabled=true;
-    classOpt.disabled=false;
-  }else{
-    target.disabled=false;
-    classOpt.disabled=delivery==='makeup';
-    if(delivery==='makeup'&&target.value==='class')target.value='multiple';
-  }
-
-  const t=target.value;
-  document.getElementById('launchClassWrap').classList.toggle('hidden',t==='student');
-  document.getElementById('launchStudentWrap').classList.toggle('hidden',t!=='student');
-  document.getElementById('launchMultiWrap').classList.toggle('hidden',t!=='multiple');
-  document.getElementById('launchModeWrap').classList.toggle('hidden',delivery!=='live');
-
-  const help=document.getElementById('launchTypeHelp');
-  if(delivery==='live')help.textContent='Live Class Test: you start it and control opening, locking, and revealing questions during class.';
-  else if(delivery==='anytime')help.textContent='Take Anytime: the test is available immediately. Each assigned student may complete it later. After submitting all questions, that attempt is finished unless you assign a retake.';
-  else help.textContent='Make-Up Test: assign the test only to the selected student(s). It does not reopen the test for the rest of the class.';
-
-  populateLaunchStudents();
-  syncFriendlyLaunchUI();
-}
-async function launchSelectedQuiz(){
-  const delivery=document.getElementById('launchDeliveryType').value;
-  const targetType=document.getElementById('launchTargetType').value;
-  const note=document.getElementById('launchNote').value.trim();
-  const showScore=document.getElementById('launchShowScore').checked===true;
-
-  let quiz=null,questions=[],quizId=currentQuizId,snapshot=null;
-  if(delivery==='makeup'&&makeupSourceLaunchId&&allLaunches[makeupSourceLaunchId]){
-    const base=allLaunches[makeupSourceLaunchId];
-    snapshot=JSON.parse(JSON.stringify(base.quizSnapshot||{}));
-    quizId=base.quizId||'';
-    questions=asArray(snapshot.questions);
-  }else{
-    if(!currentQuizId||!quizzes[currentQuizId]){alert('Choose and save a quiz first.');return;}
-    quiz=quizzes[currentQuizId];
-    questions=asArray(quiz.questions);
-    snapshot={title:quiz.title||'Untitled',skillType:quiz.skillType||'comprehension',sourceLabel:quiz.sourceLabel||'',questions};
-  }
-  if(!questions.length){alert('This quiz has no questions.');return;}
-
-  let classId='',studentIds=[],targetStudents=null,targetLabel='';
-  if(delivery==='live'){
-    classId=document.getElementById('launchClass').value;
-    targetLabel=classLabel(classId);
-    const old=activeLaunchByClass[classId]||'';
-    if(old&&!confirm(classLabel(classId)+' already has an active class launch. Replace it? The old results will remain saved.'))return;
-  }else if(targetType==='student'){
-    const studentId=document.getElementById('launchStudent').value;
-    if(!studentId){alert('Choose a student.');return;}
-    classId=classForStudent(studentId);
-    if(!classId){alert('That student is not assigned to East Track or West Track yet.');return;}
-    studentIds=[studentId];
-    targetStudents={[studentId]:true};
-    targetLabel=(roster[studentId]&&roster[studentId].name)||studentId;
-  }else if(targetType==='multiple'){
-    classId=document.getElementById('launchClass').value;
-    studentIds=selectedLaunchStudents();
-    if(!studentIds.length){alert('Choose at least one student.');return;}
-    targetStudents=Object.fromEntries(studentIds.map(id=>[id,true]));
-    targetLabel=studentIds.length+' selected student'+(studentIds.length===1?'':'s');
-  }else{
-    classId=document.getElementById('launchClass').value;
-    studentIds=((CLASS_ROSTERS[classId]||{}).students||[]).filter(id=>id!=='simcha_cohen');
-    if(!studentIds.length){alert('No students are assigned to this class.');return;}
-    targetStudents=Object.fromEntries(studentIds.map(id=>[id,true]));
-    targetLabel=classLabel(classId);
-  }
-
-  // Individual assignments are added to each student's list; earlier ones stay open.
-  const mode=delivery==='live'?document.getElementById('launchMode').value:'test';
-  const autoStart=delivery!=='live';
-  const id=Date.now()+'_'+(delivery==='live'?classId:'assigned')+'_'+slugTitle(snapshot.title||'quiz');
-  const launch={
-    quizId,
-    quizSnapshot:snapshot,
-    classId,
-    targetStudents:delivery==='live'?null:targetStudents,
-    note,
-    deliveryType:delivery,
-    showScore,
-    createdAt:firebase.database.ServerValue.TIMESTAMP,
-    started:autoStart,
-    mode,
-    activeQuestion:0,
-    questionStates:makeQuestionStates(questions,mode),
-    attemptGroupId:id,
-    attemptNumber:1,
-    retakeOf:''
-  };
-  if(autoStart)launch.startedAt=firebase.database.ServerValue.TIMESTAMP;
-  if(makeupSourceLaunchId)launch.makeupOf=makeupSourceLaunchId;
-
-  await db.ref(QROOT+'/launches/'+id).set(launch);
-
-  if(delivery==='live'){
-    await db.ref(QROOT+'/settings/activeLaunchByClass/'+classId).set(id);
-    launchMsg('Live Class Test staged for '+targetLabel+'. Click Start test when the class is ready.');
-    liveClassId=classId;
-    document.getElementById('liveClassSelect').value=classId;
-    showTab('live');
-    attachLiveLaunch(id);
-  }else{
-    await db.ref().update(WeeklyQuizAssignments.assignUpdates(QROOT,studentIds,id,{kind:delivery,classId,assignedAt:firebase.database.ServerValue.TIMESTAMP}));
-    launchMsg((delivery==='makeup'?'Make-Up Test':'Take Anytime')+' is now available to '+targetLabel+'. Any other quizzes already assigned stay open too.');
-    if(delivery==='makeup')makeupSourceLaunchId='';
-    makeupPreselected.clear();
-    document.getElementById('makeupSourceMsg').textContent='';document.getElementById('makeupSourceMsg').classList.add('hidden');
-  }
-}
-// ---------- Live view ----------
-function changeLiveClass(){liveClassId=document.getElementById('liveClassSelect').value;attachLiveLaunch(activeLaunchByClass[liveClassId]||'');}
-function detachLive(){if(liveLaunchRef)liveLaunchRef.off();if(liveResponseRef)liveResponseRef.off();if(liveCompletionRef)liveCompletionRef.off();liveLaunchRef=liveResponseRef=liveCompletionRef=null;}
-function attachLiveLaunch(id){
-  if(id===activeLaunchId&&liveLaunchRef)return;detachLive();activeLaunchId=id;liveLaunch=null;liveResponses={};currentQ=0;
-  if(!id){renderLive();renderLiveGrid();return;}
-  liveLaunchRef=db.ref(QROOT+'/launches/'+id);liveResponseRef=db.ref(QROOT+'/responses/'+id);liveCompletionRef=db.ref(QROOT+'/completions/'+id);
-  liveLaunchRef.on('value',s=>{liveLaunch=s.val();if(liveLaunch&&liveLaunch.activeQuestion!==undefined)currentQ=Number(liveLaunch.activeQuestion)||0;renderLive();renderLiveGrid();});
-  liveResponseRef.on('value',s=>{liveResponses=s.val()||{};allResponses[id]=liveResponses;renderLiveGrid();if(document.getElementById('panelResults').classList.contains('active'))renderResults();if(document.getElementById('panelProgress').classList.contains('active'))renderStudentProgress();if(document.getElementById('panelSetup').classList.contains('active'))renderPendingAssignments();});
-  liveCompletionRef.on('value',s=>{completions[id]=s.val()||{};if(document.getElementById('panelResults').classList.contains('active'))renderResults();if(document.getElementById('panelProgress').classList.contains('active'))renderStudentProgress();if(document.getElementById('panelSetup').classList.contains('active'))renderPendingAssignments();});
-}
-function liveQuestions(){return liveLaunch&&liveLaunch.quizSnapshot?asArray(liveLaunch.quizSnapshot.questions):[];}
-function qState(i,launch=liveLaunch){const qs=(launch&&launch.questionStates)||{};return qs[i]||qs[String(i)]||{open:false,reveal:false};}
-function responseFor(studentId,i,responses=liveResponses){const r=responses[studentId]||{};return r[i]||r[String(i)]||null;}
-function renderLive(){
-  const qs=liveQuestions(),snap=liveLaunch&&liveLaunch.quizSnapshot||{};
-  document.getElementById('liveQuizTitle').textContent=liveLaunch?(snap.title||'Untitled'):'No active launch for '+classLabel(liveClassId);
-  const targetIds=liveLaunch&&liveLaunch.targetStudents?Object.keys(liveLaunch.targetStudents).filter(k=>liveLaunch.targetStudents[k]):[];const targetText=targetIds.length?((roster[targetIds[0]]&&roster[targetIds[0]].name)||targetIds[0]):classLabel(liveLaunch&&liveLaunch.classId);document.getElementById('liveLaunchMeta').textContent=liveLaunch?(targetText+' • '+skillLabel(snap.skillType)+' • created '+fmtDate(liveLaunch.createdAt)+(liveLaunch.note?' • '+liveLaunch.note:'')):'';
-  document.getElementById('liveStatus').textContent=liveLaunch&&liveLaunch.started?'Live':'Not started';document.getElementById('liveStatus').classList.toggle('live',!!(liveLaunch&&liveLaunch.started));
-  document.getElementById('modeSelect').value=liveLaunch&&liveLaunch.mode||'paced';
-  const scoreBtn=document.getElementById('scoreReleaseBtn');
-  if(scoreBtn){scoreBtn.disabled=!liveLaunch;scoreBtn.textContent=liveLaunch&&liveLaunch.showScore===true?'Score & review shown':'Score & review hidden';}
-  if(!qs.length){document.getElementById('liveQnum').textContent='Question —';document.getElementById('liveQtext').textContent='No test is running. Go to Quizzes → Give to students to set one up.';{const d=document.getElementById('liveQDetail');if(d)d.innerHTML='';}document.getElementById('liveAnswer').textContent='';document.getElementById('questionStrip').innerHTML='';return;}
-  currentQ=Math.max(0,Math.min(qs.length-1,currentQ));const q=qs[currentQ],st=qState(currentQ),choices=asArray(q.choices);
-  document.getElementById('liveQnum').textContent='Question '+(currentQ+1)+' of '+qs.length+' • '+WQTypes.label(WQTypes.typeOf(q))+(st.open?' • OPEN':' • LOCKED');document.getElementById('liveQtext').textContent=WQTypes.typeOf(q)==='mc'||WQTypes.typeOf(q)==='truefalse'||WQTypes.typeOf(q)==='checkbox'?(q.q||''):WQTypes.questionLine(WQTypes.publicQuestion(q,{reveal:true,seed:activeLaunchId}));{const d=document.getElementById('liveQDetail');if(d)d.innerHTML=questionDetailHtml(q,activeLaunchId);}document.getElementById('liveAnswer').textContent='Correct answer: '+questionKeyText(q,activeLaunchId);document.getElementById('revealBtn').textContent=st.reveal?'Hide answer from students':'Reveal answer to students';
-  const strip=document.getElementById('questionStrip');strip.innerHTML='';qs.forEach((_,i)=>{const s=qState(i),b=document.createElement('button');b.textContent=i+1;if(i===currentQ)b.classList.add('active');if(s.open)b.classList.add('open');if(s.reveal)b.classList.add('reveal');b.onclick=()=>goQuestion(i);strip.appendChild(b);});
-}
-function goQuestion(i){currentQ=i;if(activeLaunchId)db.ref(QROOT+'/launches/'+activeLaunchId+'/activeQuestion').set(i);else renderLive();}
-function prevQuestion(){const qs=liveQuestions();if(qs.length)goQuestion(Math.max(0,currentQ-1));}
-async function nextQuestion(){const qs=liveQuestions();if(!qs.length||!activeLaunchId)return;const next=Math.min(qs.length-1,currentQ+1);if((liveLaunch.mode||'paced')==='paced'){const updates={};/* Opening the next question must never push a student off an unfinished earlier question. Leave previously reached questions available; the student chooses when to move. */updates['activeQuestion']=next;updates['questionStates/'+next+'/open']=true;updates['questionStates/'+next+'/reveal']=false;await db.ref(QROOT+'/launches/'+activeLaunchId).update(updates);}else goQuestion(next);}
-async function setCurrentOpen(open){if(activeLaunchId)await db.ref(QROOT+'/launches/'+activeLaunchId+'/questionStates/'+currentQ+'/open').set(!!open);}
-async function toggleReveal(){if(!activeLaunchId)return;await db.ref(QROOT+'/launches/'+activeLaunchId+'/questionStates/'+currentQ+'/reveal').set(!qState(currentQ).reveal);}
-async function changeMode(){if(!activeLaunchId)return;const mode=document.getElementById('modeSelect').value,qs=liveQuestions(),updates={mode};qs.forEach((_,i)=>{updates['questionStates/'+i+'/open']=mode==='test'||i<=currentQ;updates['questionStates/'+i+'/reveal']=false;});await db.ref(QROOT+'/launches/'+activeLaunchId).update(updates);}
-async function startLaunch(){if(!activeLaunchId||!liveQuestions().length){alert('Launch a quiz first.');return;}const updates={started:true,startedAt:liveLaunch.startedAt||firebase.database.ServerValue.TIMESTAMP};await db.ref(QROOT+'/launches/'+activeLaunchId).update(updates);}
-async function toggleScoreRelease(){
-  if(!activeLaunchId||!liveLaunch)return;
-  await db.ref(QROOT+'/launches/'+activeLaunchId+'/showScore').set(!(liveLaunch.showScore===true));
-}
-async function stopLaunch(){
-  if(!activeLaunchId||!liveLaunch)return;const targets=liveLaunch.targetStudents?Object.keys(liveLaunch.targetStudents).filter(k=>liveLaunch.targetStudents[k]):[];const who=targets.length?((roster[targets[0]]&&roster[targets[0]].name)||targets[0]):classLabel(liveLaunch.classId);if(!confirm('End this '+who+' launch? All data stays saved.'))return;
-  if(targets.length)await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT,activeLaunchId,targets,{}));
-  await db.ref(QROOT+'/launches/'+activeLaunchId).update({started:false,endedAt:firebase.database.ServerValue.TIMESTAMP,showScore:true});
-  if(targets.length){for(const sid of targets){const snap=await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).once('value');if(snap.val()===activeLaunchId)await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).remove();}}
-  else if(activeLaunchByClass[liveLaunch.classId]===activeLaunchId)await db.ref(QROOT+'/settings/activeLaunchByClass/'+liveLaunch.classId).remove();
-}
-function rosterRowsForLaunch(launch=liveLaunch){
-  if(!launch)return[];const targets=launch.targetStudents&&Object.keys(launch.targetStudents).filter(k=>launch.targetStudents[k]);const allowed=targets&&targets.length?targets:(CLASS_ROSTERS[launch.classId]||{}).students||[];
-  return allowed.map(id=>({id,name:(roster[id]&&roster[id].name)||id})).filter(x=>x.id!=='simcha_cohen').sort((a,b)=>a.name.localeCompare(b.name));
-}
-function renderLiveGrid(){
-  const table=document.getElementById('liveGrid');if(!table)return;const qs=liveQuestions(),students=rosterRowsForLaunch();
-  if(!qs.length){table.innerHTML='<tr><td>No active launch.</td></tr>';document.getElementById('liveSummary').innerHTML='';return;}
-  let html='<thead><tr><th>Student</th>'+qs.map((_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'<th>Score</th></tr></thead><tbody>';
-  students.forEach(st=>{let correct=0,answered=0;html+='<tr><td>'+esc(st.name)+'</td>';qs.forEach((q,i)=>{const r=responseFor(st.id,i),locked=!qState(i).open;let cls='blank',txt='—';if(r){answered++;const pt=WQTypes.pointsOf(r);correct+=pt;if(pt>=1){cls='correct';txt='✓';}else if(pt>0){cls='partial';txt='◐';}else{cls='incorrect';txt='×';}if(r.adjusted)cls+=' adjusted';}if(locked)cls+=' locked';html+='<td class="cell '+cls+'" onclick="openAnswerModal(\''+esc(st.id)+'\','+i+',\'live\')">'+txt+'</td>';});html+='<td><b>'+WQTypes.fmtPoints(correct)+'/'+qs.length+'</b> ('+Math.round(correct/qs.length*100)+'%)</td></tr>';});table.innerHTML=html+'</tbody>';
-  let totalAnswered=0,totalCorrect=0;Object.values(liveResponses).forEach(sr=>Object.values(sr||{}).forEach(r=>{if(r){totalAnswered++;totalCorrect+=WQTypes.pointsOf(r);}}));document.getElementById('liveSummary').innerHTML='<div class="summary"><div>Students</div><b>'+students.length+'</b></div><div class="summary"><div>Answers submitted</div><b>'+totalAnswered+'</b></div><div class="summary"><div>Final correct</div><b>'+WQTypes.fmtPoints(totalCorrect)+'</b></div>';
-}
-
 // ---------- Answer review / adjustment audit ----------
 function launchById(id){return allLaunches[id]||(id===activeLaunchId?liveLaunch:null);}
 function responsesByLaunch(id){return allResponses[id]||(id===activeLaunchId?liveResponses:{});}
@@ -2005,28 +1733,6 @@ async function toggleResultsScoreRelease(){
   if(!l)return;
   await db.ref(QROOT+'/launches/'+resultsLaunchId+'/showScore').set(!(l.showScore===true));
 }
-function openMakeupFromResults(){
-  const base=allLaunches[resultsLaunchId];
-  if(!base){alert('Choose a test from Quiz History first.');return;}
-  makeupSourceLaunchId=resultsLaunchId;
-  makeupPreselected=new Set();
-
-  const qs=launchQuestions(base);
-  launchStudentRows(base).forEach(st=>{
-    const score=launchScore(resultsLaunchId,st.id);
-    if(score.answered<qs.length)makeupPreselected.add(st.id);
-  });
-
-  document.getElementById('launchDeliveryType').value='makeup';
-  document.getElementById('launchTargetType').value='multiple';
-  document.getElementById('launchClass').value=base.classId||(CLASS_SPACE||['et','wt'].includes(WQ_CLASS)?WQ_CLASS:'et');
-  document.getElementById('launchShowScore').checked=base.showScore===true;
-  document.getElementById('launchNote').value='Make-up from '+((base.quizSnapshot&&base.quizSnapshot.title)||'original test');
-  updateLaunchTargetUI();
-  document.getElementById('makeupSourceMsg').textContent='Using the exact original test from Results: '+((base.quizSnapshot&&base.quizSnapshot.title)||'Untitled')+'. Students who did not finish are preselected.'; document.getElementById('makeupSourceMsg').classList.remove('hidden');
-  showTab('setup');
-  document.getElementById('launchTypeHelp').scrollIntoView({behavior:'smooth',block:'center'});
-}
 async function endSelectedLaunch(){const l=allLaunches[resultsLaunchId];if(!l)return;if(!confirm('End this launch? Data will remain saved.'))return;await db.ref(QROOT+'/launches/'+resultsLaunchId).update({started:false,endedAt:firebase.database.ServerValue.TIMESTAMP,showScore:true});if(l.targetStudents){await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT,resultsLaunchId,WeeklyQuizAssignments.targetsOf(l),{}));for(const sid of Object.keys(l.targetStudents)){const snap=await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).once('value');if(snap.val()===resultsLaunchId)await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).remove();}}else if(activeLaunchByClass[l.classId]===resultsLaunchId)await db.ref(QROOT+'/settings/activeLaunchByClass/'+l.classId).remove();}
 async function launchRetake(studentId){
   const base=allLaunches[resultsLaunchId];if(!base)return;const snap=base.quizSnapshot||{},qs=launchQuestions(base),group=base.attemptGroupId||resultsLaunchId;let maxAttempt=1;Object.values(allLaunches).forEach(l=>{if((l.attemptGroupId||'')===group&&l.targetStudents&&l.targetStudents[studentId])maxAttempt=Math.max(maxAttempt,Number(l.attemptNumber)||1);});const attempt=maxAttempt+1,id=Date.now()+'_retake_'+studentId+'_'+slugTitle(snap.title||'quiz');
@@ -2151,10 +1857,11 @@ async function copyLaunchLink(id){
   catch(e){prompt('Copy this direct link:',link);}
 }
 
-populateProgressStudents();updateLaunchTargetUI();
+populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261128-types"></script>
+<script src="teacher-builder.js?v=20261129-give"></script>
+<script src="teacher-control.js?v=20261129-give"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
 <script src="nigri-sync.js"></script>

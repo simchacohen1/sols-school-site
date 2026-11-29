@@ -140,3 +140,21 @@ ol.qd-list li::before{content:counter(qd) ". ";font-weight:700;color:var(--muted
 .import-help-panel b{color:var(--ink)}
 .import-warnings{background:var(--gold-bg);border:1px solid #f0d491;color:#7a5200;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13.5px}
 .sample-buttons{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- Give the quiz / control panel ---------- */
+.link-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.link-row input{flex:1 1 260px;min-width:0;font-size:14px;background:#f7f9fc}
+.give-result{margin-top:16px;padding:14px 16px;border:1.5px solid #8fd0ac;background:var(--good-bg);border-radius:12px}
+.give-result-title{font-weight:700;color:#17683d}
+.some-students{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--soft)}
+.some-students>summary{cursor:pointer;font-weight:700;color:#3d4f62}
+.control-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:16px}
+.control-group{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fbfcfe}
+.cg-title{font-size:12.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#55687b;margin-bottom:8px}
+.control-group .controls select{min-width:130px}
+.run-pick{margin-bottom:8px;max-width:520px}
+.move-cell{white-space:nowrap}
+.move-cell select{min-height:30px;padding:2px 6px;font-size:13px}
+.qstrip button.open{border-color:#8fd0ac;background:var(--good-bg)}
+.qstrip button:not(.open){background:#eef2f6;color:#8896a6}
+.qstrip button.active{background:var(--blue);border-color:var(--blue);color:#fff}

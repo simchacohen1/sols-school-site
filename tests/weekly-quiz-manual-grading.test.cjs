@@ -105,6 +105,6 @@ test('ET/WT and class spaces stay separate (writes only under the page root)',as
 });
 test('page wiring: blank cells clickable in live grid and results; clear button hidden for blanks',()=>{
   assert.match(html,/class="cell blank" onclick="event\.stopPropagation\(\);openAnswerModal/);
-  assert.match(html,/class="cell '\+cls\+'" onclick="openAnswerModal\(/);
+  assert.match(fs.readFileSync(path.join(__dirname,'..','weekly-quiz','teacher-control.js'),'utf8'),/class="cell ' \+ cls \+ '" onclick="openAnswerModal\(/,'live grid (control panel) cells open the review window');
   assert.match(html,/id="modalClearBtn"/);
 });

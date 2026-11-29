@@ -72,9 +72,7 @@ function applyQuizFilters() { renderQuizList(); }
 function filterQuizList() { renderQuizList(); }
 function giveQuizToClass(id) {
   loadQuizEditor(id, true);
-  makeupSourceLaunchId = '';
-  const m = byId('makeupSourceMsg'); if (m) { m.textContent = ''; m.classList.add('hidden'); }
-  selectDelivery('live'); showSetupStep('assign');
+  showSetupStep('assign');
 }
 async function setQuizArchived(id, archived) {
   if (!quizzes[id] || (quizzes[id].archived === true) === archived) return;
@@ -708,7 +706,8 @@ function responseText(q, r, launchId) {
       b.classList.toggle('done', i < cur);
     });
     const stepper = byId('setupStepper'); if (stepper) stepper.hidden = step === 'library';
-    updateCurrentQuizBar(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    updateCurrentQuizBar(); if (step === 'assign' && typeof renderGiveStep === 'function') renderGiveStep();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   window.currentSetupStep = () => setupStep;
   window.updateCurrentQuizBar = function () {
@@ -729,7 +728,7 @@ function responseText(q, r, launchId) {
   window.uiNewQuiz = function () { newQuizDraft(); showSetupStep('edit'); addEditorRow('mc'); setTimeout(() => { const t = byId('editorTitle'); if (t) t.focus(); }, 300); };
   window.uiSaveAndAssign = async function () {
     const id = await saveQuiz();
-    if (id) { makeupSourceLaunchId = ''; const m = byId('makeupSourceMsg'); if (m) { m.textContent = ''; m.classList.add('hidden'); } if (byId('launchDeliveryType').value === 'makeup') selectDelivery('live'); showSetupStep('assign'); }
+    if (id) showSetupStep('assign');
   };
   const orig = window.openMakeupFromResults; if (typeof orig === 'function') window.openMakeupFromResults = function () { const r = orig.apply(this, arguments); showSetupStep('assign'); return r; };
   const origTab = window.showTab; window.showTab = function (name) { const r = origTab.apply(this, arguments); if (name === 'setup') showSetupStep(setupStep); return r; };
@@ -741,7 +740,7 @@ function responseText(q, r, launchId) {
 // First paint.
 (function () {
   const sel = byId('newQuestionType'); if (sel) sel.innerHTML = typeOptionsHtml('mc');
-  buildGeneratorTypePicker(); generatorTypeChanged(); newQuizDraft(); populateProgressStudents(); updateLaunchTargetUI(); showSetupStep('library');
+  buildGeneratorTypePicker(); generatorTypeChanged(); newQuizDraft(); populateProgressStudents(); if (typeof initGiveStep === 'function') initGiveStep(); showSetupStep('library');
 })();
 
 // Result cells: ✓ correct, ◐ partial credit, × incorrect.

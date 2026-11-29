@@ -24,30 +24,6 @@
   var invitations = document.getElementById("invitations");
   var invitationSection = document.getElementById("invitationSection");
   var invitationSummary = document.getElementById("invitationSummary");
-  var leaderboardSection = document.getElementById("classLeaderboard");
-  function renderLeaderboard(rows, balance, rewardsConfigured) {
-    var list = document.getElementById("leaderboardRows"), status = document.getElementById("leaderboardStatus");
-    var balanceBox = document.getElementById("gameCoinBalance");
-    list.replaceChildren();
-    (rows || []).slice(0, 10).forEach(function (entry) {
-      var item = make("li", "leaderboard-row");
-      item.append(make("span", "leaderboard-name", entry.name || "Student"), make("span", "leaderboard-coins", String(Math.max(0, Number(entry.coins) || 0)) + " coins"));
-      list.appendChild(item);
-    });
-    status.textContent = rows && rows.length ? "Top players in " + classInfo.className + "." : "No game coin scores yet. Play a class game to get started!";
-    if (rewardsConfigured === false) {
-      status.textContent += classInfo.role === "teacher"
-        ? " Students do not earn coins until you set the class rewards below."
-        : " Game coins are not turned on for your class yet. Ask your teacher.";
-    }
-    if (classInfo.role === "teacher") return;
-    var peerCoins = Math.max(0, Number(balance && balance.peerCoins) || 0);
-    var computerCoins = Math.max(0, Number(balance && balance.computerCoins) || 0);
-    document.getElementById("gameCoinTotal").textContent = String(Math.max(0, Number(balance && balance.totalCoins) || peerCoins + computerCoins));
-    document.getElementById("gameCoinBreakdown").textContent = "Peer games " + peerCoins + " · Computer games " + computerCoins;
-    balanceBox.hidden = false;
-  }
-
   // ── Game lock ──────────────────────────────────────────────────────────────
   function setupGameLock() {
     var wid = classInfo.workspaceId, cid = classInfo.classId;
@@ -119,33 +95,73 @@
   }
   // ──────────────────────────────────────────────────────────────────────────
 
-  function setupCoinPolicyEditor() {
-    var section = document.getElementById("gameCoinSettings"), form = document.getElementById("gameCoinPolicyForm");
-    var status = document.getElementById("gameCoinPolicyStatus"), fields = ["win", "finish", "sportsmanship", "computerMultiplier"];
+  function arcadeCall(data) {
+    return firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction")(Object.assign({ workspaceId: classInfo.workspaceId, classId: classInfo.classId }, data))
+      .then(function (result) { return result.data || {}; });
+  }
+
+  // ── Teacher: game points (Student Rewards) ─────────────────────────────────
+  function setupPointsEditor() {
+    var section = document.getElementById("gamePointsSettings"), form = document.getElementById("gamePointsForm");
+    var status = document.getElementById("gamePointsStatus"), fields = ["win", "finish", "sportsmanship", "computerMultiplier", "dailyCap"];
     section.hidden = false;
-    firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction")({ action: "get-coin-policy", workspaceId: classInfo.workspaceId, classId: classInfo.classId })
-      .then(function (result) {
-        var policy = result.data && result.data.policy;
-        if (policy) fields.forEach(function (key) { form.elements.namedItem(key).value = String(policy[key]); });
-        status.textContent = policy ? "Current class rewards loaded. You can change them at any time." : "Set rewards for this class. No reward amounts are preset.";
+    arcadeCall({ action: "get-points-policy" })
+      .then(function (data) {
+        if (data.policy) fields.forEach(function (key) { form.elements.namedItem(key).value = String(data.policy[key]); });
+        status.textContent = data.isDefault ? "These are the standard amounts. Change them and save to set your own." : "Current game points loaded. You can change them at any time.";
       })
-      .catch(function () { status.textContent = "Could not load reward settings. Check your teacher access and try again."; });
+      .catch(function () { status.textContent = "Could not load game point settings. Check your teacher access and try again."; });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var policy = {};
       fields.forEach(function (key) { policy[key] = form.elements.namedItem(key).valueAsNumber; });
-      if (![policy.win, policy.finish, policy.sportsmanship].every(Number.isSafeInteger) ||
-          !Number.isFinite(policy.computerMultiplier) || policy.computerMultiplier < 0 || policy.computerMultiplier >= 1) {
-        status.textContent = "Use whole non-negative coin amounts and a computer multiplier less than 1."; return;
-      }
       var submit = form.querySelector("button[type=submit]");
-      submit.disabled = true; status.textContent = "Saving class rewards…";
-      firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction")({
-        action: "set-coin-policy", workspaceId: classInfo.workspaceId, classId: classInfo.classId, policy: policy
-      }).then(function () { status.textContent = "Class game coin rewards saved."; })
-        .catch(function () { status.textContent = "Could not save rewards. Please check the values and try again."; })
+      submit.disabled = true; status.textContent = "Saving game points…";
+      arcadeCall({ action: "set-points-policy", policy: policy })
+        .then(function () { status.textContent = "Game points saved. A daily cap of 0 means games pay nothing."; })
+        .catch(function () { status.textContent = "Could not save. Use whole numbers from 0 to 1000 and a computer multiplier below 1."; })
         .finally(function () { submit.disabled = false; });
     });
+  }
+
+  // ── Student: who is online, and invite a classmate to a game ──────────────
+  var onlineTimer = null;
+  function setupOnline() {
+    var section = document.getElementById("onlineSection"), list = document.getElementById("onlineRows");
+    var status = document.getElementById("onlineStatus"), select = document.getElementById("onlineGame");
+    var inviteGames = GAMES.filter(function (game) { return game.url.indexOf("game.html") === 0; });
+    section.hidden = false;
+    inviteGames.forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; select.appendChild(option); });
+    function draw(online) {
+      list.replaceChildren();
+      status.textContent = online.length ? online.length + (online.length === 1 ? " classmate is" : " classmates are") + " online. Pick a game and invite one."
+        : "No classmates are online right now. They show up here when they open the site.";
+      online.forEach(function (person) {
+        var row = make("li", "online-row"), button = make("button", "btn", "Invite");
+        button.type = "button";
+        row.append(make("span", "online-dot"), make("span", "online-name", person.name), button);
+        button.addEventListener("click", function () {
+          var game = gameFor(select.value);
+          button.disabled = true; status.textContent = "Inviting " + person.name + "…";
+          arcadeCall({ action: "send-invite", toStudentId: person.studentId, gameKey: game.key })
+            .then(function (result) { route(game, "join", result.roomCode); })
+            .catch(function (error) {
+              button.disabled = false;
+              status.textContent = /not online/i.test(error && error.message) ? person.name + " just went offline." :
+                /few seconds/i.test(error && error.message) ? "Wait a few seconds before inviting again." :
+                /locked/i.test(error && error.message) ? "Games are locked right now." : "Could not send the invitation. Try again.";
+            });
+        });
+        list.appendChild(row);
+      });
+    }
+    function refresh() {
+      if (document.visibilityState === "hidden") return;
+      arcadeCall({ action: "online-list" }).then(function (data) { draw(data.online || []); })
+        .catch(function () { status.textContent = "The online list is unavailable right now."; });
+    }
+    refresh();
+    onlineTimer = setInterval(refresh, 15000);
   }
 
   function make(tag, className, text) {
@@ -369,14 +385,18 @@
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
-        if (typeof firebase.functions === "function") {
-          // Students see their balance and the class board; teachers see the class board too.
-          leaderboardSection.hidden = false;
-          firebase.app().functions("us-central1").httpsCallable("multiplayerGameAction")({ action: "leaderboard", workspaceId: classInfo.workspaceId, classId: classInfo.classId })
-            .then(function (result) { var data = result.data || {}; renderLeaderboard(data.leaderboard || [], data.balance || {}, data.rewardsConfigured); })
-            .catch(function () { document.getElementById("leaderboardStatus").textContent = "Class leaderboard is unavailable right now."; });
+        // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
+        if (window.B3StudentLock && classInfo.role !== "teacher") {
+          var applyPanelLock = function () {
+            var panelLocked = window.B3StudentLock.isLocked("multiplayer-center");
+            document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = panelLocked || !readyToPlay; });
+            var online = document.getElementById("onlineSection"); if (online && onlineTimer) online.hidden = panelLocked;
+          };
+          window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
-        if (classInfo.role === "teacher" && typeof firebase.functions === "function") setupCoinPolicyEditor();
+        if (typeof firebase.functions === "function") {
+          if (classInfo.role === "teacher") setupPointsEditor(); else setupOnline();
+        }
         loadRooms();
         clearInterval(roomsPollTimer);
         roomsPollTimer = setInterval(loadRooms, 5000);
@@ -388,7 +408,7 @@
     });
   }
   window.addEventListener("pagehide", function () {
-    clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1;
+    clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1; clearInterval(onlineTimer);
     if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
   });
   start();

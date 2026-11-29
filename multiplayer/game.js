@@ -227,34 +227,33 @@
     };
     tick(); countdownTimer = setInterval(tick, 100);
   }
-  function showCoinResult(coins) {
+  function showPointsResult(points) {
     const box = el('coinResult');
-    if (!box || !coins) return;
+    if (!box || !points) return;
     box.hidden = false;
-    if (!coins.configured) { box.textContent = '🪙 Game coins are not turned on for your class yet. Ask your teacher to set them up.'; return; }
-    const earned = Math.max(0, Number(coins.earned) || 0), total = Math.max(0, Number(coins.totalCoins) || 0);
+    const earned = Math.max(0, Number(points.earned) || 0);
     box.textContent = earned
-      ? `🪙 +${earned} game coin${earned === 1 ? '' : 's'}${coins.computerGame ? ' (computer game)' : ''}! You now have ${total}.`
-      : `🪙 No coins this round. You have ${total} game coin${total === 1 ? '' : 's'}.`;
+      ? `⭐ +${earned} Student Rewards point${earned === 1 ? '' : 's'}${points.computerGame ? ' (computer game)' : ''}!`
+      : (points.cap > 0 ? '⭐ No points this time — you have reached today’s game points limit.' : '⭐ No Student Rewards points this round.');
   }
   function isActiveStudentPlayer() {
     return classInfo?.role !== 'teacher' && (room?.players || []).some(player => player.studentId === studentId && player.role === 'student');
   }
   function settleFinishedRoom() {
     if (!room || room.state !== 'finished' || settledRoomCode === roomCode + ':' + (room.round || 1) || settlementInFlight === roomCode) return;
-    // Only students who played can collect coins; teachers and spectators would just get an error.
+    // Only students who played can collect points; teachers and spectators would just get an error.
     if (!isActiveStudentPlayer()) return;
     settlementInFlight = roomCode;
     call('settle').then(result => {
       settledRoomCode = roomCode + ':' + (room?.round || 1); settlementInFlight = ''; settlementRetries = 0;
       clearTimeout(settlementRetryTimer); settlementRetryTimer = null;
-      showCoinResult(result.coins);
+      showPointsResult(result.points);
     }).catch(() => {
       settlementInFlight = '';
       settlementRetries += 1;
       if (settlementRetries <= 5 && room?.state === 'finished') {
         settlementRetryTimer = setTimeout(() => { settlementRetryTimer = null; settleFinishedRoom(); }, 1500);
-      } else notice('Your game is finished, but the coin score is still saving. Refresh this game to try again.', true);
+      } else notice('Your game is finished, but your points are still saving. Refresh this game to try again.', true);
     });
   }
   const COMPUTER_WAIT_MS = 30000;

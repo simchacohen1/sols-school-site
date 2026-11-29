@@ -91,6 +91,12 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
       const response=await route.fetch({url:url.href});
       return route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':origin()}});
     }
+    // The Arcade "I'm online" ping goes to the page's own Firebase project, which is a demo project in these tests.
+    if(/^us-central1-[a-z0-9-]+\.cloudfunctions\.net$/.test(url.hostname)&&url.pathname.endsWith('/multiplayerGameAction')){
+      const cors={'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST, OPTIONS'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({result:{ok:true}})});
+    }
     if(url.hostname==='us-central1-b3-games.cloudfunctions.net'){
       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':origin(),'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization,content-type'}});
       const syntheticFunctions:Record<string,unknown>={

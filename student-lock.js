@@ -188,6 +188,17 @@
       setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
       await follow();
     } catch (error) { console.warn('Student lock check unavailable; the page stays open.', error); }
+    startArcadeInvites();
+  }
+
+  // Game invitations and "who is online" for the Arcade: a pop-up on any student page (multiplayer/invites.js).
+  // It stays quiet while the Arcade is locked for this student.
+  async function startArcadeInvites() {
+    try {
+      if (window.top !== window) return;
+      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261129-invites1', base).href);
+      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
+    } catch (e) { /* invitations are optional */ }
   }
 
   // The sharing code tells us which class's lesson the student is following; his locks then come from that class.

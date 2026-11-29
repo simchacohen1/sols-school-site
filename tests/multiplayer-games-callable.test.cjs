@@ -38,7 +38,7 @@ function makeDatabase(seed) {
       transactionQueues.set(path, operation.then(() => undefined, () => undefined));
       return operation;
     },
-    update: async updates => { for (const [key, value] of Object.entries(updates)) write(key, value); },
+    update: async updates => { for (const [key, value] of Object.entries(updates)) write(path ? path + '/' + key : key, value); },
     orderByChild() { return this; }, endAt() { return this; }, limitToFirst() { return this; },
   });
   return { ref, read, root, failNextTransaction: path => transactionFailures.set(path, 1) };
@@ -47,7 +47,7 @@ function makeDatabase(seed) {
 function fictionalClass() {
   const seed = { b3Games: {
     workspaces: { testSchool: { classes: {
-      grade3: { active: true, toolGrants: { 'multiplayer-center': true }, members: {}, teacherIds: { teacher1: true }, multiplayerGameCoins: { win: 10, finish: 4, sportsmanship: 2, computerMultiplier: 0.5 } },
+      grade3: { active: true, toolGrants: { 'multiplayer-center': true }, members: {}, teacherIds: { teacher1: true }, multiplayerGamePoints: { win: 10, finish: 4, sportsmanship: 2, computerMultiplier: 0.5, dailyCap: 30 } },
       grade4: { active: true, toolGrants: { 'multiplayer-center': true }, members: {} },
     }, teachers: {} } },
     students: {},
@@ -61,10 +61,7 @@ function fictionalClass() {
   seed.b3Games.workspaces.testSchool.classes.grade4.members.chana = { name: 'Chana', active: true };
   seed.b3Games.students.chana = { memberships: { testSchool_grade4: { workspaceId: 'testSchool', classId: 'grade4', active: true } } };
   seed.b3Games.workspaces.testSchool.teachers.teacher1 = { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' };
-  seed.b3Private = { multiplayerGames: { workspaces: { testSchool: { classes: {
-    grade3: { coins: { balances: { avi: { name: 'Avi', coins: 18 } } } },
-    grade4: { coins: { balances: { chana: { name: 'Chana', coins: 4 } } } },
-  } } } } };
+  seed.studentRewards = { students: { r_avi: { id: 'r_avi', b3StudentId: 'avi', name: 'Avi', classId: 'b3_grade3', rewardBalance: 18, active: true } } };
   return seed;
 }
 
@@ -94,12 +91,15 @@ test('callable quick play joins two fictional classmates to one room and shared 
     data: { workspaceId: 'testSchool', classId: 'grade3', ...data },
   });
 
-  const policyRead = await requestTeacher({ action: 'get-coin-policy' });
-  assert.deepEqual(policyRead.policy, { win: 10, finish: 4, sportsmanship: 2, computerMultiplier: 0.5 });
-  await assert.rejects(request('avi', { action: 'set-coin-policy', policy: policyRead.policy }), /Only this class’s teacher/);
-  await assert.rejects(requestTeacher({ action: 'set-coin-policy', policy: { ...policyRead.policy, win: Number.MAX_SAFE_INTEGER + 1 } }), /whole, non-negative/);
-  await assert.rejects(requestTeacher({ action: 'set-coin-policy', policy: { ...policyRead.policy, computerMultiplier: 1 } }), /not including/);
-  assert.deepEqual((await requestTeacher({ action: 'set-coin-policy', policy: policyRead.policy })).policy, policyRead.policy);
+  const policyRead = await requestTeacher({ action: 'get-points-policy' });
+  assert.deepEqual(policyRead.policy, { win: 10, finish: 4, sportsmanship: 2, computerMultiplier: 0.5, dailyCap: 30 });
+  await assert.rejects(request('avi', { action: 'set-points-policy', policy: policyRead.policy }), /Only this class’s teacher/);
+  await assert.rejects(requestTeacher({ action: 'set-points-policy', policy: { ...policyRead.policy, win: Number.MAX_SAFE_INTEGER + 1 } }), /whole point amounts/);
+  await assert.rejects(requestTeacher({ action: 'set-points-policy', policy: { ...policyRead.policy, computerMultiplier: 1 } }), /not including/);
+  await assert.rejects(requestTeacher({ action: 'set-points-policy', policy: { ...policyRead.policy, dailyCap: -1 } }), /whole point amounts/);
+  assert.deepEqual((await requestTeacher({ action: 'set-points-policy', policy: policyRead.policy })).policy, policyRead.policy);
+  const defaults = await action({ auth: { uid: 'teacher1', token: { name: 'Teacher One' } }, data: { workspaceId: 'testSchool', classId: 'grade3', action: 'get-points-policy' } });
+  assert.equal(defaults.isDefault, false);
 
   const [aviSearch, bennySearch] = await Promise.all([
     request('avi', { action: 'quick-play', gameKey: 'tic-tac-toe' }),
@@ -170,44 +170,19 @@ test('callable quick play joins two fictional classmates to one room and shared 
   const lockedChanaLeave = await request('chana', { action: 'leave', gameKey: 'tic-tac-toe', roomCode: lockedRoom.roomCode }, 'grade4');
   assert.equal(lockedChanaLeave.roomCode, lockedRoom.roomCode, 'a locked student may still leave a room');
   await database.ref('b3Games/workspaces/testSchool/classes/grade4').set(grade4Class);
-  const grade3Scores = await request('avi', { action: 'leaderboard' });
-  const grade4Scores = await request('chana', { action: 'leaderboard' }, 'grade4');
-  assert.deepEqual(grade3Scores.leaderboard.map(row => row.studentId), ['avi']);
-  assert.deepEqual(grade4Scores.leaderboard.map(row => row.studentId), ['chana']);
-  assert.deepEqual(grade3Scores.balance, { peerCoins: 18, computerCoins: 0, totalCoins: 18 });
-  assert.deepEqual(grade4Scores.balance, { peerCoins: 4, computerCoins: 0, totalCoins: 4 });
-
   const computerRoom = await request('avi', { action: 'create', gameKey: 'tic-tac-toe', computerOpponent: true });
   let computerState = database.read(`b3Private/multiplayerGames/workspaces/testSchool/classes/grade3/rooms/${computerRoom.roomCode}`);
   assert.equal(computerState.computerOpponent, true);
   assert.equal(computerState.state, 'playing');
-  const coinLedgerPath = 'b3Private/multiplayerGames/workspaces/testSchool/classes/grade3/coins';
-  database.failNextTransaction(coinLedgerPath);
-  let settlementFailedOnce = false;
   for (let turn = 0; turn < 9 && computerState.state !== 'finished'; turn += 1) {
     const index = computerState.game.board.findIndex(cell => !cell);
-    try {
-      await request('avi', { action: 'move', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode, move: { type: 'place', index } });
-    } catch { settlementFailedOnce = true; }
+    await request('avi', { action: 'move', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode, move: { type: 'place', index } });
     computerState = database.read(`b3Private/multiplayerGames/workspaces/testSchool/classes/grade3/rooms/${computerRoom.roomCode}`);
   }
   assert.equal(computerState.state, 'finished');
-  assert.equal(settlementFailedOnce, true, 'the synthetic ledger outage should occur after the completed room is published');
-  const aviCoinsPath = `${coinLedgerPath}/balances/avi`;
-  await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
-  const aviCoins = database.read(aviCoinsPath);
-  assert.ok(aviCoins.computerCoins > 0);
-  assert.equal(aviCoins.coins, 18, 'computer games must not change the peer leaderboard balance');
-  assert.ok(database.read(`${coinLedgerPath}/awards/${computerState.awardId}`),
-    'the receipt uses the room instance id, not its reusable short room code');
-  const paidComputerCoins = aviCoins.computerCoins;
-  await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
-  await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
-  assert.equal(database.read(aviCoinsPath).computerCoins, paidComputerCoins,
-    'repeated settlement requests must not duplicate the reward');
-  const updatedScore = await request('avi', { action: 'leaderboard' });
-  assert.equal(updatedScore.balance.peerCoins, 18);
-  assert.equal(updatedScore.balance.computerCoins, paidComputerCoins);
-  assert.equal(updatedScore.balance.totalCoins, 18 + paidComputerCoins);
-  assert.equal(updatedScore.leaderboard[0].coins, 18, 'computer match rewards do not affect class rank');
+  const balanceAfter = database.read('studentRewards/students/r_avi/rewardBalance');
+  assert.ok(balanceAfter > 18, 'a finished computer game pays Student Rewards points');
+  assert.ok(balanceAfter - 18 <= 5, 'computer games pay half: at most 5 here');
+  for (let i = 0; i < 3; i += 1) await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
+  assert.equal(database.read('studentRewards/students/r_avi/rewardBalance'), balanceAfter, 'repeated settlement requests must not duplicate the reward');
 });

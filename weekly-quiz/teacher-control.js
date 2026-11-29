@@ -10,19 +10,35 @@ function nameOf(id) { return (roster[id] && roster[id].name) || id; }
 /* =====================  GIVE THE QUIZ  ===================== */
 let giveClasses = [], giveClassId = '', giveRosterCache = {}, lastGive = null;
 
-// The classes this teacher can give a quiz to: the page's own class first, then any others they are assigned to.
+// The classes this teacher can give a quiz to: only real classes, with their real names.
+// The "*" wildcard is an access marker, never a class. The owner's pickers list B3 ET and B3 WT
+// (any other class opens through its own ?class= link); a teacher sees the classes assigned to them.
+// The current page class is always included and preselected.
 async function loadGiveClasses() {
-  const ids = [pageClassId()], acc = window.wqAccess || {};
-  (acc.classIds || []).forEach(id => { if (id && !ids.includes(id)) ids.push(id); });
+  const acc = window.wqAccess || {}, SAFE = /^[A-Za-z0-9_-]{1,100}$/, page = pageClassId();
+  const real = id => id && id !== '*' && id !== 'all' && SAFE.test(id);
+  const ids = [];
+  const add = id => { if (real(id) && !ids.includes(id)) ids.push(id); };
+  add(page);
+  if (acc.role === 'admin') { add('et'); add('wt'); }
+  (acc.classIds || []).forEach(add);
   const out = [];
   for (const id of ids) {
-    let label = (CLASS_ROSTERS[id] && CLASS_ROSTERS[id].label) || '';
-    if (!label || label === id) {
-      try { label = (await db.ref('b3Games/workspaces/b3-2026/classes/' + id + '/name').once('value')).val() || id; } catch (e) { label = id; }
+    let label = window.B3ClassGate && (id === 'et' || id === 'wt') ? B3ClassGate.label(id) : '';
+    if (!label) {
+      try { label = (await db.ref('b3Games/workspaces/b3-2026/classes/' + id + '/name').once('value')).val() || ''; } catch (e) { label = ''; }
     }
+    if (!label) label = (CLASS_ROSTERS[id] && CLASS_ROSTERS[id].label) || id;
     out.push({ id, label });
   }
   return out;
+}
+// Why the quiz cannot be given yet ('' when it can).
+function giveBlocker() {
+  const quiz = currentQuizId && quizzes[currentQuizId];
+  if (!quiz) return 'Add questions first';
+  if (!asArray(quiz.questions).length) return 'Add questions first';
+  return '';
 }
 async function rosterForClass(classId) {
   if (giveRosterCache[classId] && classId !== pageClassId()) return giveRosterCache[classId];
@@ -49,7 +65,8 @@ async function renderGiveStep() {
   box.innerHTML = '';
   rows.forEach(x => box.appendChild(h('label', null, h('input', { type: 'checkbox', value: x.id, checked: keep.has(x.id) }), ' ' + x.name)));
   if (!rows.length) box.appendChild(h('div', { class: 'small', text: 'No students are in this class yet.' }));
-  byId('giveResult').classList.add('hidden'); byId('giveMsg').textContent = '';
+  byId('giveResult').classList.add('hidden');
+  const block = giveBlocker(); byId('giveMsg').textContent = block; byId('giveBtn').disabled = !!block;
 }
 function giveTickAll(on) { document.querySelectorAll('#giveStudents input').forEach(x => { x.checked = !!on; }); }
 function newLaunchBase(snapshot, classId, quizId, extra) {
@@ -61,9 +78,8 @@ function newLaunchBase(snapshot, classId, quizId, extra) {
   }, extra.fields || {});
 }
 async function giveQuiz() {
-  const quiz = quizzes[currentQuizId];
-  if (!currentQuizId || !quiz) { alert('Choose and save a quiz first.'); return; }
-  const questions = asArray(quiz.questions); if (!questions.length) { alert('This quiz has no questions.'); return; }
+  const block = giveBlocker(); if (block) { byId('giveMsg').textContent = block; byId('giveBtn').disabled = true; return; }
+  const quiz = quizzes[currentQuizId], questions = asArray(quiz.questions);
   const classId = giveClassId; if (!classId) { alert('Pick a class.'); return; }
   const all = await rosterForClass(classId), ticked = [...document.querySelectorAll('#giveStudents input:checked')].map(x => x.value);
   const subset = ticked.length > 0 && ticked.length < all.length, studentIds = subset ? ticked : all.map(x => x.id);

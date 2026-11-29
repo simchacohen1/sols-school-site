@@ -679,7 +679,9 @@
           <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
             <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')">Current <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
             <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')">Past <span class="quiz-tab-count" id="quizCountPast">0</span></button>
+            <button type="button" role="tab" id="quizTabDrafts" class="quiz-tab" aria-selected="false" onclick="setQuizTab('drafts')">Drafts <span class="quiz-tab-count" id="quizCountDrafts">0</span></button>
           </div>
+          <div id="libraryMsg" class="small" role="status" style="font-weight:600;color:var(--good);margin:6px 0"></div>
           <div id="quizList" class="quiz-list" role="tabpanel"></div>
         </section>
       </div>
@@ -1025,7 +1027,7 @@ async function refreshQuizLaunch(lid){
   allResponses[lid]=responsesSnap.val()||{};completions[lid]=completionsSnap.val()||{};
   renderLaunchHistory();renderResults();renderStudentProgress();
 }
-function setupMsg(t){document.getElementById('setupMsg').textContent=t||'';}
+function setupMsg(t){const el=document.getElementById('setupMsg');el.textContent=t||'';el.style.color='';}
 function launchMsg(t){document.getElementById('launchMsg').textContent=t||'';}
 
 // Paid services always use a verified teacher Google account, including ET/WT.
@@ -1881,7 +1883,7 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261129-give"></script>
+<script src="teacher-builder.js?v=20261129-drafts"></script>
 <script src="teacher-control.js?v=20261129-give"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>

@@ -24,9 +24,18 @@ const TYPE_ORDER = WQT.TYPE_IDS;
 function typeLabel(t) { return WQT.LABELS[t] || WQT.LABELS.mc; }
 function typeOptionsHtml(selected) { return TYPE_ORDER.map(t => '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>').join(''); }
 
+/* A small message on the page (used instead of browser pop-up alerts). Shown on whichever step is open. */
+function pageNote(text, kind) {
+  const step = typeof currentSetupStep === 'function' ? currentSetupStep() : 'library';
+  const el = byId({ import: 'importMsg', generate: 'generatorStatus', edit: 'setupMsg' }[step] || 'libraryMsg'); if (!el) return;
+  el.textContent = text || ''; el.setAttribute('role', 'status');
+  el.style.color = kind === 'error' ? 'var(--bad)' : '';
+  if (text && kind === 'error') { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+}
+
 /* =====================  HOME: my quizzes  ===================== */
 let quizTab = 'current';
-function setQuizTab(tab) { quizTab = tab === 'past' ? 'past' : 'current'; renderQuizList(); }
+function setQuizTab(tab) { quizTab = tab === 'past' || tab === 'drafts' ? tab : 'current'; renderQuizList(); }
 function quizTypeSummary(q) {
   const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
   return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
@@ -34,14 +43,16 @@ function quizTypeSummary(q) {
 function renderQuizList() {
   const box = byId('quizList'); if (!box) return;
   const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase();
-  const all = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
+  const everything = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
+  const all = everything.filter(x => x.q.draft !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
-  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length };
-  ['current', 'past'].forEach(k => {
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length };
+  ['current', 'past', 'drafts'].forEach(k => {
     const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
     if (n) n.textContent = counts[k];
     if (tab) { tab.classList.toggle('active', quizTab === k); tab.setAttribute('aria-selected', quizTab === k ? 'true' : 'false'); }
   });
+  if (quizTab === 'drafts') { box.innerHTML = ''; renderDraftList(box, drafts, search); return; }
   const rows = all.filter(x => isPast(x) === (quizTab === 'past'))
     .filter(x => !search || (String(x.q.title || '') + ' ' + skillLabel(x.q.skillType || 'comprehension')).toLowerCase().includes(search))
     .sort((a, b) => Number(b.q.updatedAt || b.q.createdAt || 0) - Number(a.q.updatedAt || a.q.createdAt || 0));
@@ -78,17 +89,133 @@ async function setQuizArchived(id, archived) {
   if (!quizzes[id] || (quizzes[id].archived === true) === archived) return;
   quizzes[id].archived = archived; quizTab = archived ? 'current' : 'past'; renderQuizList();
   try { await db.ref(QROOT + '/quizzes/' + id + '/archived').set(archived); }
-  catch (e) { console.warn(e); quizzes[id].archived = !archived; renderQuizList(); alert('Could not move the quiz. Please try again.'); }
+  catch (e) { console.warn(e); quizzes[id].archived = !archived; renderQuizList(); pageNote('Could not move the quiz. Please try again.', 'error'); }
 }
+
+/* =====================  DRAFTS (saved automatically)  =====================
+ * A draft is a record in the quizzes list with draft:true, kept for the teacher who made it.
+ * stage 'pick' = computer-made questions still being chosen (draftCandidates);
+ * stage 'edit' = a quiz being written or edited, not yet saved (draftRows).
+ * Saving it as a quiz writes a normal quiz and deletes the draft. */
+let currentDraftId = '', currentDraftOrigin = 'hand', draftTimer = null;
+function teacherUid() { try { return (firebase.auth().currentUser || {}).uid || ''; } catch (e) { return ''; } }
+function myDraft(q) { return q && q.draft === true && (!q.ownerUid || q.ownerUid === teacherUid()); }
+function resetDraftState() { currentDraftId = ''; currentDraftOrigin = 'hand'; clearTimeout(draftTimer); draftTimer = null; }
+function scheduleDraftSave() { if (currentQuizId) return; clearTimeout(draftTimer); draftTimer = setTimeout(saveDraftNow, 700); }
+function plainCopy(v) { return JSON.parse(JSON.stringify(v)); }
+function editorHasContent() { return !!byId('editorTitle').value.trim() || editorQuestions.some(r => !rowIsBlank(r)); }
+async function saveDraftNow() {
+  clearTimeout(draftTimer); draftTimer = null;
+  if (currentQuizId) return;
+  const step = typeof currentSetupStep === 'function' ? currentSetupStep() : '';
+  let fields;
+  const reviewOpen = byId('generatorReview') && !byId('generatorReview').classList.contains('hidden');
+  const label = byId('generatorSourceLabel').value.trim();
+  if (step === 'generate' && reviewOpen && generatorCandidates.length) {
+    fields = { stage: 'pick', title: label ? label + ' (computer draft)' : 'Computer draft', skillType: byId('generatorType').value, sourceLabel: label,
+      draftCandidates: generatorCandidates.map(c => ({ selected: c.selected !== false, question: c.question, focus: c.focus || '', whySelected: c.whySelected || '', tooLong: !!c.tooLong })), draftRows: null };
+  } else if (step === 'edit' && editorHasContent()) {
+    fields = { stage: 'edit', title: byId('editorTitle').value.trim(), skillType: byId('editorSkillType').value, sourceLabel: byId('editorSourceLabel').value.trim(),
+      draftRows: editorQuestions.map(r => { const c = Object.assign({}, r); delete c._problems; return c; }), draftCandidates: null };
+  } else return;
+  const first = !currentDraftId; if (first) currentDraftId = Date.now() + '_draft';
+  const id = currentDraftId, ref = db.ref(QROOT + '/quizzes/' + id);
+  const rec = Object.assign({ draft: true, ownerUid: teacherUid(), origin: currentDraftOrigin, updatedAt: firebase.database.ServerValue.TIMESTAMP }, plainCopy(fields));
+  if (first) rec.createdAt = firebase.database.ServerValue.TIMESTAMP;
+  try { await ref.update(rec); } catch (e) { console.warn('Draft not saved', e); if (first && currentDraftId === id) currentDraftId = ''; }
+}
+window.addEventListener('pagehide', () => { if (draftTimer) saveDraftNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && draftTimer) saveDraftNow(); });
+async function finishDraftAfterSave() {
+  clearTimeout(draftTimer); draftTimer = null;
+  const id = currentDraftId; currentDraftId = ''; currentDraftOrigin = 'hand';
+  if (id) { try { await db.ref(QROOT + '/quizzes/' + id).remove(); } catch (e) { console.warn(e); } }
+}
+function draftCount(q) {
+  if (q.stage === 'pick') return asArray(q.draftCandidates).length;
+  return asArray(q.draftRows).filter(r => !rowIsBlank(r)).length;
+}
+function draftSource(q) {
+  const base = q.origin === 'computer' ? 'Made by the computer' : q.origin === 'import' ? 'From a file' : 'Written by hand';
+  return base + (q.sourceLabel ? ' · ' + q.sourceLabel : '');
+}
+function renderDraftList(box, drafts, search) {
+  const rows = drafts.filter(x => !search || (String(x.q.title || '') + ' ' + String(x.q.sourceLabel || '')).toLowerCase().includes(search))
+    .sort((a, b) => Number(b.q.updatedAt || b.q.createdAt || 0) - Number(a.q.updatedAt || a.q.createdAt || 0));
+  if (!rows.length) { box.appendChild(h('div', { class: 'empty', text: drafts.length ? 'No drafts match “' + search + '”.' : 'No drafts. Drafts are saved here automatically while you write a quiz or let the computer make one.' })); return; }
+  rows.forEach(({ id, q }) => {
+    const n = draftCount(q), name = q.title || 'Untitled draft', pick = q.stage === 'pick';
+    box.appendChild(h('div', { class: 'quiz-item', 'data-draft-id': id },
+      h('div', { class: 'quiz-item-title', text: name }),
+      h('div', { class: 'quiz-item-meta' },
+        h('span', { class: 'chip', text: 'Draft' }),
+        h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
+        h('span', { class: 'quiz-item-types', text: draftSource(q) + ' · ' + fmtDate(q.updatedAt || q.createdAt) })),
+      h('div', { class: 'quiz-item-actions' },
+        h('button', { type: 'button', class: 'primary', text: pick ? 'Keep picking' : 'Keep editing', 'aria-label': (pick ? 'Keep picking: ' : 'Keep editing: ') + name, onclick: () => openDraft(id) }),
+        h('button', { type: 'button', class: 'secondary', text: pick ? 'Turn into quiz' : 'Save as quiz', 'aria-label': 'Turn into a quiz: ' + name, onclick: () => draftToQuiz(id) }),
+        h('button', { type: 'button', class: 'link-btn quiz-archive', text: 'Delete', 'aria-label': 'Delete draft: ' + name, onclick: () => deleteDraft(id) }))));
+  });
+}
+function candidatesFromDraft(q) {
+  return asArray(q.draftCandidates).map(c => { const question = c.question; return { selected: c.selected !== false, row: WQT.toEditor(question, question.skillType), question, focus: c.focus || '', whySelected: c.whySelected || '', tooLong: !!c.tooLong }; });
+}
+function rowsFromDraft(q) {
+  return asArray(q.draftRows).map(r => {
+    const row = WQT.blankRow(r.type, r.skillType || 'general');
+    Object.keys(r).forEach(k => { row[k] = Array.isArray(row[k]) ? asArray(r[k]) : r[k]; });
+    return row;
+  });
+}
+function openDraft(id, thenUse) {
+  const q = quizzes[id]; if (!q) return;
+  newQuizDraft(); currentDraftId = id; currentDraftOrigin = q.origin || 'hand';
+  byId('editorSkillType').value = q.skillType || 'general'; byId('editorSourceLabel').value = q.sourceLabel || '';
+  if (q.stage === 'pick') {
+    generatorCandidates = candidatesFromDraft(q);
+    byId('generatorSourceLabel').value = q.sourceLabel || ''; byId('generatorType').value = q.skillType || 'general'; generatorTypeChanged();
+    byId('generatorReview').classList.remove('hidden'); renderCandidates();
+    byId('generatorStatus').style.color = ''; byId('generatorStatus').textContent = 'Reopened your draft with ' + generatorCandidates.length + ' question' + (generatorCandidates.length === 1 ? '' : 's') + '. Keep ticking the ones you want.';
+    showSetupStep('generate');
+    if (thenUse) addSelectedCandidates(true);
+    return;
+  }
+  byId('editorTitle').value = q.title || ''; editorQuestions = rowsFromDraft(q); renderEditorRows(); showSetupStep('edit');
+  setupMsg('Reopened your draft. It saves itself as you work.');
+}
+async function draftToQuiz(id) {
+  const q = quizzes[id]; if (!q) return;
+  if (q.stage === 'pick') { openDraft(id, true); return; }
+  openDraft(id);
+  const saved = await saveQuiz();
+  if (saved) { showSetupStep('library'); setQuizTab('current'); pageNote('Saved as a quiz ✓'); }
+}
+async function deleteDraft(id) {
+  const q = quizzes[id] || {};
+  if (!confirm('Delete the draft “' + (q.title || 'Untitled draft') + '”? This cannot be undone.')) return;
+  if (currentDraftId === id) resetDraftState();
+  try { await db.ref(QROOT + '/quizzes/' + id).remove(); } catch (e) { console.warn(e); pageNote('Could not delete the draft. Please try again.', 'error'); }
+}
+// A name for a quiz saved without one: the source if there is one, otherwise the topic and today's date.
+function suggestQuizTitle(sourceLabel, skillType) {
+  if (sourceLabel) return sourceLabel + ' quiz';
+  const d = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return skillLabel(skillType || 'general') + ' – ' + d;
+}
+// Typing anywhere in the editor saves the draft.
+(function () {
+  const step = byId('stepEdit'); if (!step) return;
+  ['input', 'change'].forEach(ev => step.addEventListener(ev, scheduleDraftSave));
+})();
 
 /* =====================  EDITOR  ===================== */
 let lastNewType = 'mc';
 function newQuizDraft() {
-  currentQuizId = ''; byId('editorTitle').value = ''; byId('editorSkillType').value = 'general'; byId('editorSourceLabel').value = '';
+  currentQuizId = ''; resetDraftState(); byId('editorTitle').value = ''; byId('editorSkillType').value = 'general'; byId('editorSourceLabel').value = '';
   editorQuestions = []; renderEditorRows(); byId('deleteQuizBtn').disabled = true; setupMsg(''); renderQuizList();
 }
 function loadQuizEditor(id, stay) {
-  currentQuizId = id; const q = quizzes[id] || {};
+  currentQuizId = id; resetDraftState(); const q = quizzes[id] || {};
   byId('editorTitle').value = q.title || ''; byId('editorSkillType').value = q.skillType || 'comprehension'; byId('editorSourceLabel').value = q.sourceLabel || '';
   editorQuestions = asArray(q.questions).map(x => WQT.toEditor(x, q.skillType || 'comprehension'));
   renderEditorRows(); byId('deleteQuizBtn').disabled = false; setupMsg('');
@@ -162,6 +289,7 @@ function renderEditorRows() {
   editorQuestions.forEach((r, i) => box.appendChild(editorRowEl(r, i, quizSkill)));
   if (!editorQuestions.length) box.appendChild(h('div', { class: 'empty', style: 'margin-top:12px', html: 'No questions yet. Choose a question type above and click <b>+ Add question</b>, or import a file.' }));
   updateEditorCount(); if (typeof updateCurrentQuizBar === 'function') updateCurrentQuizBar();
+  scheduleDraftSave();
 }
 function questionField(r, placeholder, label) {
   return h('div', { class: 'ed-field' }, fieldLabel(label || 'Question'), textInput(r.q, placeholder, v => { r.q = v; }));
@@ -227,7 +355,7 @@ function editGap(r, body) {
   body.appendChild(questionField(r, 'Instruction (optional) — for example “Fill in the missing word.”', 'Instruction'));
   const ta = h('textarea', { dir: 'auto', rows: 2, placeholder: 'Avraham sat at the [[tent]] opening', value: r.markup || '', oninput: e => { r.markup = e.target.value; drawPreview(); } });
   const makeGap = smallBtn('[[ ]] Make the selected word a gap', () => {
-    const s = ta.selectionStart, e = ta.selectionEnd; if (s === e) { alert('Select a word in the sentence first, then click this.'); return; }
+    const s = ta.selectionStart, e = ta.selectionEnd; if (s === e) { pageNote('Select a word in the sentence first, then click this.', 'error'); return; }
     ta.value = ta.value.slice(0, s) + '[[' + ta.value.slice(s, e) + ']]' + ta.value.slice(e); r.markup = ta.value; drawPreview();
   });
   const preview = h('div', { class: 'gap-preview' });
@@ -322,19 +450,21 @@ async function addPronunciation(questions) {
   } catch (e) { console.warn('Pronunciation helper skipped:', e); return null; }
 }
 async function saveQuiz() {
-  const title = byId('editorTitle').value.trim(), skillType = byId('editorSkillType').value, sourceLabel = byId('editorSourceLabel').value.trim();
+  const typedTitle = byId('editorTitle').value.trim(), skillType = byId('editorSkillType').value, sourceLabel = byId('editorSourceLabel').value.trim();
   const { questions, problems } = collectEditorQuestions();
-  if (!title) { alert('Give the quiz a title.'); byId('editorTitle').focus(); return null; }
   if (problems.length) { reportEditorProblems(problems); return null; }
-  if (!questions.length) { alert('Add at least one complete question.'); return null; }
+  if (!questions.length) { pageNote('Add at least one complete question.', 'error'); return null; }
+  let title = typedTitle, autoTitled = false;
+  if (!title) { title = suggestQuizTitle(sourceLabel, skillType); byId('editorTitle').value = title; autoTitled = true; if (typeof updateCurrentQuizBar === 'function') updateCurrentQuizBar(); }
   const pronunciation = await addPronunciation(questions);
   let id = currentQuizId; if (!id) id = Date.now() + '_' + slugTitle(title);
   const existing = quizzes[id] || {};
   try {
     await db.ref(QROOT + '/quizzes/' + id).set({ title, skillType, sourceLabel, questions, archived: existing.archived === true, createdAt: existing.createdAt || firebase.database.ServerValue.TIMESTAMP, updatedAt: firebase.database.ServerValue.TIMESTAMP });
-  } catch (e) { console.error(e); alert('Could not save the quiz. Check your connection and try again.'); return null; }
-  currentQuizId = id; byId('deleteQuizBtn').disabled = false; renderQuizList();
-  setupMsg('Saved ✓' + (pronunciation && pronunciation.pairs.length ? ' · pronunciation added for ' + pronunciation.pairs.length + ' Hebrew word' + (pronunciation.pairs.length === 1 ? '' : 's') : '') + (pronunciation && pronunciation.unresolved ? ' · ' + pronunciation.unresolved + ' Hebrew word' + (pronunciation.unresolved === 1 ? '' : 's') + ' will be read from their letters' : ''));
+  } catch (e) { console.error(e); pageNote('Could not save the quiz. Check your connection and try again.', 'error'); return null; }
+  currentQuizId = id; byId('deleteQuizBtn').disabled = false; await finishDraftAfterSave();
+  renderQuizList();
+  setupMsg((autoTitled ? 'Saved ✓ — we named it “' + title + '”. You can change the title any time.' : 'Saved ✓') + (pronunciation && pronunciation.pairs.length ? ' · pronunciation added for ' + pronunciation.pairs.length + ' Hebrew word' + (pronunciation.pairs.length === 1 ? '' : 's') : '') + (pronunciation && pronunciation.unresolved ? ' · ' + pronunciation.unresolved + ' Hebrew word' + (pronunciation.unresolved === 1 ? '' : 's') + ' will be read from their letters' : ''));
   return id;
 }
 async function deleteCurrentQuiz() {
@@ -359,7 +489,7 @@ function downloadSampleXLSX() {
     ]);
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'weekly-quiz-sample.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  } catch (e) { console.error(e); alert('Could not make the Excel sample. Use the CSV sample instead.'); }
+  } catch (e) { console.error(e); pageNote('Could not make the Excel sample. Use the CSV sample instead.', 'error'); }
 }
 function buildImportHelp() {
   const panel = byId('importHelpPanel');
@@ -420,7 +550,7 @@ async function importFileChosen(input) {
     byId('importFileName').textContent = file.name;
     if (!byId('importTitle').value) byId('importTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
     runImport(rows, file.name);
-  } catch (e) { console.error(e); byId('importFileName').textContent = ''; alert(e.message || 'Could not read that file.'); }
+  } catch (e) { console.error(e); byId('importFileName').textContent = ''; pageNote(e.message || 'Could not read that file.', 'error'); }
 }
 function importRowSummary(q) {
   const v = WQT.publicQuestion(q, { reveal: true, seed: 'import' });
@@ -452,10 +582,10 @@ function runImport(rows, label) {
   byId('importSkillType').value = skill;
 }
 async function applyImport(saveNow) {
-  if (!importPending || !importPending.questions.length) { alert('Nothing to import yet.'); return; }
+  if (!importPending || !importPending.questions.length) { pageNote('Nothing to import yet.', 'error'); return; }
   const title = byId('importTitle').value.trim(), skill = byId('importSkillType').value;
-  if (saveNow && !title) { alert('Give the quiz a name first.'); byId('importTitle').focus(); return; }
   const rows = importPending.questions.map(x => WQT.toEditor(x.question, skill));
+  if (!importAddToCurrent) currentDraftOrigin = 'import';
   if (!importAddToCurrent) { byId('editorTitle').value = title; byId('editorSkillType').value = skill; editorQuestions = rows; }
   else { editorQuestions.push(...rows); if (!byId('editorTitle').value.trim() && title) byId('editorTitle').value = title; }
   renderEditorRows();
@@ -519,15 +649,15 @@ async function generateQuizDraft() {
   let rawSource = byId('generatorSource').value.trim();
   const sourceLabel = byId('generatorSourceLabel').value.trim(), quizType = byId('generatorType').value;
   const types = selectedGeneratorTypes();
-  if (!types.length) { alert('Pick at least one question type.'); return; }
+  if (!types.length) { pageNote('Pick at least one question type.', 'error'); return; }
   const choiceCount = Number(byId('generatorChoices').value) || 3;
   const mixedCounts = { shorashim: Number(byId('mixedShoreshim').value) || 0, translation: Number(byId('mixedTranslation').value) || 0, comprehension: Number(byId('mixedComprehension').value) || 0 };
   const count = quizType === 'mixed' ? (mixedCounts.shorashim + mixedCounts.translation + mixedCounts.comprehension) : Math.max(1, Math.min(40, Number(byId('generatorCount').value) || 10));
   btn.disabled = true; byId('generatorReview').classList.add('hidden');
-  const notes = [];
+  const notes = []; byId('generatorStatus').style.color = '';
   try {
     if (!rawSource) {
-      if (!sourceLabel) { alert('Paste some text, or type a source like “Vayeira 18:1-5”.'); return; }
+      if (!sourceLabel) { pageNote('Paste some text, or type a source like “Vayeira 18:1-5”.', 'error'); return; }
       status.textContent = 'Fetching ' + sourceLabel + ' from Sefaria…';
       rawSource = await fetchSefariaText(sourceLabel);
       byId('generatorSource').value = rawSource; notes.push('Fetched the pesukim from Sefaria (shown above).');
@@ -538,12 +668,13 @@ async function generateQuizDraft() {
     const items = await requestDraftFromServer({ rawSource, quizType, types, alloc, count, choiceCount, mixedCounts, references }).catch(err => { notes.push('The question writer could not be reached (' + err.message + '), so these were built from your text.'); return []; });
     const result = assembleCandidates(items, types, alloc, rawSource, quizType, notes);
     if (!result.length) throw new Error('No usable questions came back. Try different question types or more text.');
-    generatorCandidates = result;
+    generatorCandidates = result; resetDraftState(); currentDraftOrigin = 'computer';
     byId('generatorReview').classList.remove('hidden'); renderCandidates();
     if (sourceLabel) byId('editorSourceLabel').value = sourceLabel;
     byId('editorSkillType').value = quizType === 'mixed' ? 'mixed' : quizType;
     status.textContent = 'Made ' + result.length + ' draft question' + (result.length === 1 ? '' : 's') + '. ' + notes.join(' ');
     byId('generatorReview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    saveDraftNow(); // every generated draft is kept in Drafts right away
   } catch (e) {
     console.error(e); status.textContent = e.message || 'Something went wrong. Please try again.';
   } finally { btn.disabled = false; }
@@ -596,7 +727,7 @@ function renderCandidates() {
   generatorCandidates.forEach((c, i) => {
     const t = WQT.typeOf(c.question), v = WQT.publicQuestion(c.question, { reveal: true, seed: 'draft' });
     box.appendChild(h('div', { class: 'candidate' },
-      h('input', { type: 'checkbox', checked: c.selected, 'aria-label': 'Include question ' + (i + 1), onchange: e => { c.selected = e.target.checked; } }),
+      h('input', { type: 'checkbox', checked: c.selected, 'aria-label': 'Include question ' + (i + 1), onchange: e => { c.selected = e.target.checked; scheduleDraftSave(); } }),
       h('div', null,
         h('div', { class: 'focus' }, c.focus || '', h('span', { class: 'skill-tag', text: typeLabel(t) }), h('span', { class: 'skill-tag', style: 'background:var(--gray);color:#4b5d70', text: skillLabel(c.question.skillType) }), c.tooLong ? h('span', { class: 'skill-tag', style: 'background:#fff6e0;color:#7a5200', text: 'Too long' }) : null),
         h('div', { dir: 'auto', text: WQT.questionLine(v) }),
@@ -606,10 +737,10 @@ function renderCandidates() {
         c.whySelected ? h('div', { class: 'reason', text: c.whySelected }) : null)));
   });
 }
-function setAllCandidates(v) { generatorCandidates.forEach(x => x.selected = !!v); renderCandidates(); }
+function setAllCandidates(v) { generatorCandidates.forEach(x => x.selected = !!v); renderCandidates(); scheduleDraftSave(); }
 function addSelectedCandidates(replace) {
   const chosen = generatorCandidates.filter(x => x.selected).map(x => WQT.toEditor(x.question, x.question.skillType));
-  if (!chosen.length) { alert('Nothing is selected.'); return; }
+  if (!chosen.length) { pageNote('Nothing is selected. Tick at least one question.', 'error'); return; }
   if (replace) editorQuestions = [];
   editorQuestions.push(...chosen); renderEditorRows();
   showSetupStep('edit'); setupMsg((replace ? 'Started the quiz with ' : 'Added ') + chosen.length + ' draft question' + (chosen.length === 1 ? '' : 's') + '. Review them, give the quiz a title, then save.');
@@ -621,7 +752,7 @@ let previewAnswer = null, previewMount = null;
 function openQuizPreview() {
   const { questions, problems } = collectEditorQuestions();
   if (problems.length) { reportEditorProblems(problems); return; }
-  if (!questions.length) { alert('Add at least one complete question before previewing.'); return; }
+  if (!questions.length) { pageNote('Add at least one complete question before previewing.', 'error'); return; }
   previewQuestions = questions; previewIndex = 0; previewAnswer = null; previewChecked = false;
   byId('previewTitle').textContent = byId('editorTitle').value.trim() || 'Quiz Preview';
   byId('previewMeta').textContent = skillLabel(byId('editorSkillType').value) + ' • ' + questions.length + ' question' + (questions.length === 1 ? '' : 's');

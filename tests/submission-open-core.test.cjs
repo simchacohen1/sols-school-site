@@ -55,6 +55,8 @@ test('rules are validated and given readable names', () => {
   for (const ok of ['p:Vayeira', 'p:Vayeira_18', 'p:Vayeira_18_1-5', 'r:zayin', 'r:vayeira-18-1']) assert.equal(core.validRule(ok), true, ok);
   for (const bad of ['', 'p:', 'p:V', 'p:Vayeira_x', 'p:Vayeira_18_5', 'x:zayin', 'p:Vayeira/18', 'r:a b', null, 5]) assert.equal(core.validRule(bad), false, String(bad));
   assert.equal(core.ruleLabel('p:KiSeitzei_21_10-12'), 'Ki Seitzei · Perek 21 · Posuk 10–12');
+  assert.equal(core.ruleLabel('p:Berachos_1_1-2'), 'Berachos · Perek 1 · Mishnah 1–2');
+  assert.equal(core.ruleLabel('p:BavaKamma_3_4-4'), 'Bava Kamma · Perek 3 · Mishnah 4');
   assert.equal(core.ruleLabel('p:Vayeira_18'), 'Vayeira · Perek 18');
   assert.equal(core.ruleLabel('r:zayin', rashi.sectionLabel), 'Rashi · ' + rashi.SECTIONS.zayin);
   assert.match(core.checkRule('p:Vayeira_18_9-3'), /range/);

@@ -93,7 +93,9 @@
 
 const { resolveAnswerWordSets } = require("./question-answer-spans.cjs");
 const { onRequest } = require("firebase-functions/v2/https");
-const { paidHandler, ALLOWED_ORIGINS: PAID_ORIGINS } = require("./paid-api");
+const { paidHandler, ALLOWED_ORIGINS: PAID_ORIGINS, paidCacheKey, validQuestionMirrorKey } = require("./paid-api");
+const admin = require("firebase-admin");
+const { authenticate: authenticatePaidApi } = require("./paid-api-core.cjs");
 const { defineSecret } = require("firebase-functions/params");
 const textToSpeech = require("@google-cloud/text-to-speech");
 const speech = require("@google-cloud/speech");
@@ -1842,18 +1844,27 @@ exports.generateComprehensionQuestions = onRequest(
       return;
     }
 
-    const { posukText, posukTranslation, perekNum, posukNum } = req.body || {};
-    const questionLimit = Math.max(1, Math.min(20, Number((req.body || {}).questionLimit) || 5));
-    let classroomReferenceTranslation = (req.body || {}).classroomReferenceTranslation || '';
-    if (!String(classroomReferenceTranslation).trim() && perekNum && posukNum) {
-      classroomReferenceTranslation = fetchPosukPracticeTorahUmesorahReference(perekNum, posukNum, posukNum, (req.body || {}).sefer);
-    }
-    if (!posukTranslation || !String(posukTranslation).trim()) {
-      res.status(400).json({ error: "posukTranslation is required" });
-      return;
-    }
+    const result = await generateComprehensionItems(req.body || {});
+    res.status(result.status).json(result.body);
+  })
+);
 
-    const systemPrompt = `You create oral comprehension questions for a 3rd-grade Chumash student.
+/* Generates (and independently reviews) one posuk's comprehension questions.
+   Returns { status, body } instead of writing to res so both the student-facing
+   generateComprehensionQuestions and the teacher-only
+   regenerateComprehensionQuestions can use it. */
+async function generateComprehensionItems(body) {
+  const { posukText, posukTranslation, perekNum, posukNum } = body || {};
+  const questionLimit = Math.max(1, Math.min(20, Number((body || {}).questionLimit) || 5));
+  let classroomReferenceTranslation = (body || {}).classroomReferenceTranslation || '';
+  if (!String(classroomReferenceTranslation).trim() && perekNum && posukNum) {
+    classroomReferenceTranslation = fetchPosukPracticeTorahUmesorahReference(perekNum, posukNum, posukNum, (body || {}).sefer);
+  }
+  if (!posukTranslation || !String(posukTranslation).trim()) {
+    return { status: 400, body: { error: "posukTranslation is required" } };
+  }
+
+  const systemPrompt = `You create oral comprehension questions for a 3rd-grade Chumash student.
 
 SOURCE RULE: The accepted English translation is the main meaning anchor. A Torah Umesorah classroom-reference translation may also be supplied as a second child-friendly reference. Use both when present. Do not require exact wording from either source, and do not treat one published phrasing as the only possible correct English. Every generated fact must be supported by the supplied references and must not conflict with them. Do not add Midrash, outside background, motives, identities, reasons, or explanations that are not stated in the supplied references. The Hebrew may be shown only as reference; never use it to introduce an interpretation absent from the supplied English references.
 
@@ -1883,179 +1894,224 @@ OUTPUT: Return ONLY JSON, no markdown or commentary:
 
 QUALITY CHECK BEFORE RETURNING: For every item, inspect the exact Hebrew phrases in answerHebrewPhrases first. Confirm they form a contiguous phrase, confirm expectedAnswer translates that phrase, and confirm the question is plainly answered by that phrase. If any link in this chain is uncertain, omit the item. Remove duplicates; never invent a reason or identity.`;
 
-    const userPrompt = `Perek: ${perekNum || ""}, Posuk: ${posukNum || ""}\nAccepted English translation: "${String(posukTranslation).trim()}"${classroomReferenceTranslation && String(classroomReferenceTranslation).trim() ? `\nTorah Umesorah classroom-reference translation: "${classroomReferenceTranslation.trim()}"` : ""}${posukText ? `\nHebrew for reference only: ${String(posukText).trim()}` : ""}\nGenerate up to ${questionLimit} clear question-and-answer pairs.`;
+  const userPrompt = `Perek: ${perekNum || ""}, Posuk: ${posukNum || ""}\nAccepted English translation: "${String(posukTranslation).trim()}"${classroomReferenceTranslation && String(classroomReferenceTranslation).trim() ? `\nTorah Umesorah classroom-reference translation: "${classroomReferenceTranslation.trim()}"` : ""}${posukText ? `\nHebrew for reference only: ${String(posukText).trim()}` : ""}\nGenerate up to ${questionLimit} clear question-and-answer pairs.`;
 
-    try {
-      let response = null;
-      let lastApiError = "";
-      for (let apiAttempt = 0; apiAttempt < 2; apiAttempt++) {
-        response = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": ANTHROPIC_API_KEY.value(),
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model: "claude-sonnet-4-6",
-            max_tokens: 3500,
-            system: systemPrompt,
-            messages: [{ role: "user", content: userPrompt }],
-            output_config: {
-              format: {
-                type: "json_schema",
-                schema: {
-                  type: "object",
-                  properties: {
+  try {
+    let response = null;
+    let lastApiError = "";
+    for (let apiAttempt = 0; apiAttempt < 2; apiAttempt++) {
+      response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": ANTHROPIC_API_KEY.value(),
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-6",
+          max_tokens: 3500,
+          system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }],
+          output_config: {
+            format: {
+              type: "json_schema",
+              schema: {
+                type: "object",
+                properties: {
+                  items: {
+                    type: "array",
+                    minItems: 0,
                     items: {
-                      type: "array",
-                      minItems: 0,
-                      items: {
-                        type: "object",
-                        properties: {
-                          sourceFact: { type: "string" },
-                          question: { type: "string" },
-                          expectedAnswer: { type: "string" },
-                          answerHebrewPhrases: {
-                            type: "array", minItems: 1,
-                            items: { type: "string" }
-                          }
-                        },
-                        required: ["sourceFact", "question", "expectedAnswer", "answerHebrewPhrases"],
-                        additionalProperties: false
-                      }
+                      type: "object",
+                      properties: {
+                        sourceFact: { type: "string" },
+                        question: { type: "string" },
+                        expectedAnswer: { type: "string" },
+                        answerHebrewPhrases: {
+                          type: "array", minItems: 1,
+                          items: { type: "string" }
+                        }
+                      },
+                      required: ["sourceFact", "question", "expectedAnswer", "answerHebrewPhrases"],
+                      additionalProperties: false
                     }
-                  },
-                  required: ["items"],
-                  additionalProperties: false
-                }
+                  }
+                },
+                required: ["items"],
+                additionalProperties: false
               }
             }
-          }),
-        });
-        if (response.ok) break;
-        lastApiError = await response.text();
-        if (![429, 500, 502, 503, 529].includes(response.status) || apiAttempt === 1) break;
-        await new Promise((resolve) => setTimeout(resolve, 750 * (apiAttempt + 1)));
-      }
-      if (!response.ok) {
-        const errText = lastApiError || await response.text();
-        console.error("Anthropic question-generation error:", response.status, errText);
-        res.status(502).json({ error: "Question generation service error" });
-        return;
-      }
+          }
+        }),
+      });
+      if (response.ok) break;
+      lastApiError = await response.text();
+      if (![429, 500, 502, 503, 529].includes(response.status) || apiAttempt === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 750 * (apiAttempt + 1)));
+    }
+    if (!response.ok) {
+      const errText = lastApiError || await response.text();
+      console.error("Anthropic question-generation error:", response.status, errText);
+      return { status: 502, body: { error: "Question generation service error" } };
+    }
 
-      const data = await response.json();
-      const textBlock = (data.content || []).find((b) => b.type === "text");
-      let parsed;
-      try {
-        let cleaned = (textBlock?.text || "").replace(/```json|```/g, "").trim();
-        const match = cleaned.match(/\{[\s\S]*\}/);
-        if (match) cleaned = match[0];
-        parsed = JSON.parse(cleaned);
-      } catch (err) {
-        console.error("Could not parse generated questions:", textBlock?.text);
-        res.status(502).json({ error: "Could not parse generated questions" });
-        return;
-      }
+    const data = await response.json();
+    const textBlock = (data.content || []).find((b) => b.type === "text");
+    let parsed;
+    try {
+      let cleaned = (textBlock?.text || "").replace(/```json|```/g, "").trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      if (match) cleaned = match[0];
+      parsed = JSON.parse(cleaned);
+    } catch (err) {
+      console.error("Could not parse generated questions:", textBlock?.text);
+      return { status: 502, body: { error: "Could not parse generated questions" } };
+    }
 
-      // Independently audit the question/evidence/key chain. The generator's
-      // own confidence is not evidence that its selected Hebrew words answer
-      // its question. A separate model pass must approve each exact span.
-      const candidates = (Array.isArray(parsed.items) ? parsed.items : [])
-        .map(item => ({ ...item, answerWordSets: resolveAnswerWordSets(posukText, item?.answerHebrewPhrases) }))
-        .filter(item => item.answerWordSets.length);
-      let approvedIndices = [];
-      if (candidates.length) {
-        const reviewResponse = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": ANTHROPIC_API_KEY.value(),
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model: "claude-sonnet-4-6",
-            max_tokens: 1200,
-            system: `You are an independent reviewer for a Hebrew verse comprehension activity. Review every candidate skeptically. Approve a candidate only if (1) its exact listed Hebrew tokens form a contiguous span in the supplied verse, (2) the span's meaning is directly supported by the accepted English translation, and (3) a reasonable independent reader would agree that those exact words clearly answer the question. Reject ambiguous, misleading, overbroad, under-specified, wrong-number, wrong-speaker, or merely topical matches. Do not repair candidates. Return only the zero-based candidate indexes that pass all three checks; an empty list is valid.`,
-            messages: [{ role: "user", content: JSON.stringify({
-              posukText: String(posukText || "").trim(),
-              acceptedTranslation: String(posukTranslation).trim(),
-              classroomReferenceTranslation: String(classroomReferenceTranslation || "").trim(),
-              candidates: candidates.map((item, index) => ({
-                index,
-                question: String(item?.question || ""),
-                expectedAnswer: String(item?.expectedAnswer || ""),
-                sourceFact: String(item?.sourceFact || ""),
-                answerHebrewPhrases: item?.answerHebrewPhrases,
-                resolvedHebrewAnswers: item.answerWordSets.map(set => set.map(i => String(posukText).trim().split(/\s+/)[i]).join(' ')),
-                answerWordSets: item?.answerWordSets,
-              })),
-            }) }],
-            output_config: {
-              format: {
-                type: "json_schema",
-                schema: {
-                  type: "object",
-                  properties: { approvedIndices: { type: "array", items: { type: "integer" } } },
-                  required: ["approvedIndices"],
-                  additionalProperties: false,
-                },
+    // Independently audit the question/evidence/key chain. The generator's
+    // own confidence is not evidence that its selected Hebrew words answer
+    // its question. A separate model pass must approve each exact span.
+    const candidates = (Array.isArray(parsed.items) ? parsed.items : [])
+      .map(item => ({ ...item, answerWordSets: resolveAnswerWordSets(posukText, item?.answerHebrewPhrases) }))
+      .filter(item => item.answerWordSets.length);
+    let approvedIndices = [];
+    if (candidates.length) {
+      const reviewResponse = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": ANTHROPIC_API_KEY.value(),
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-6",
+          max_tokens: 1200,
+          system: `You are an independent reviewer for a Hebrew verse comprehension activity. Review every candidate skeptically. Approve a candidate only if (1) its exact listed Hebrew tokens form a contiguous span in the supplied verse, (2) the span's meaning is directly supported by the accepted English translation, and (3) a reasonable independent reader would agree that those exact words clearly answer the question. Reject ambiguous, misleading, overbroad, under-specified, wrong-number, wrong-speaker, or merely topical matches. Do not repair candidates. Return only the zero-based candidate indexes that pass all three checks; an empty list is valid.`,
+          messages: [{ role: "user", content: JSON.stringify({
+            posukText: String(posukText || "").trim(),
+            acceptedTranslation: String(posukTranslation).trim(),
+            classroomReferenceTranslation: String(classroomReferenceTranslation || "").trim(),
+            candidates: candidates.map((item, index) => ({
+              index,
+              question: String(item?.question || ""),
+              expectedAnswer: String(item?.expectedAnswer || ""),
+              sourceFact: String(item?.sourceFact || ""),
+              answerHebrewPhrases: item?.answerHebrewPhrases,
+              resolvedHebrewAnswers: item.answerWordSets.map(set => set.map(i => String(posukText).trim().split(/\s+/)[i]).join(' ')),
+              answerWordSets: item?.answerWordSets,
+            })),
+          }) }],
+          output_config: {
+            format: {
+              type: "json_schema",
+              schema: {
+                type: "object",
+                properties: { approvedIndices: { type: "array", items: { type: "integer" } } },
+                required: ["approvedIndices"],
+                additionalProperties: false,
               },
             },
-          }),
-        });
-        if (!reviewResponse.ok) {
-          console.error("Independent question review failed:", reviewResponse.status, await reviewResponse.text());
-          res.status(502).json({ error: "Could not verify generated questions" });
-          return;
-        }
-        const reviewData = await reviewResponse.json();
-        const reviewText = (reviewData.content || []).find((block) => block.type === "text")?.text || "";
-        try {
-          approvedIndices = JSON.parse(reviewText.replace(/```json|```/g, "").trim()).approvedIndices || [];
-        } catch (err) {
-          console.error("Could not parse independent question review:", reviewText);
-          res.status(502).json({ error: "Could not verify generated questions" });
-          return;
-        }
+          },
+        }),
+      });
+      if (!reviewResponse.ok) {
+        console.error("Independent question review failed:", reviewResponse.status, await reviewResponse.text());
+        return { status: 502, body: { error: "Could not verify generated questions" } };
       }
-
-      const seen = new Set();
-      const approved = new Set(approvedIndices.map(Number).filter((index) => Number.isInteger(index) && index >= 0 && index < candidates.length));
-      const items = candidates
-        .filter((_, index) => approved.has(index))
-        .map((item) => ({
-          sourceFact: String(item?.sourceFact || "").trim(),
-          question: applyFrumBiblicalNames(String(item?.question || "").trim()),
-          expectedAnswer: applyFrumBiblicalNames(String(item?.expectedAnswer || "").trim()),
-          answerHebrewPhrases: item.answerHebrewPhrases,
-          answerWordSets: Array.isArray(item?.answerWordSets)
-            ? item.answerWordSets.map((set) => Array.isArray(set) ? [...new Set(set.map(Number).filter(Number.isInteger))].sort((a, b) => a - b) : []).filter((set) => set.length).slice(0, 3)
-            : [],
-        }))
-        .filter((item) => item.question && item.expectedAnswer && item.sourceFact && item.answerWordSets.length &&
-          item.answerWordSets.every((set) =>
-            set.every((index, position) => index >= 0 && index < String(posukText || '').trim().split(/\s+/).filter(Boolean).length &&
-              (position === 0 || index === set[position - 1] + 1))))
-        .filter((item) => {
-          const key = item.question.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-          if (!key || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })
-        .slice(0, questionLimit);
-
-      if(!items.length){
-        res.status(422).json({ error: "No verified questions were produced. Please retry." });
-        return;
+      const reviewData = await reviewResponse.json();
+      const reviewText = (reviewData.content || []).find((block) => block.type === "text")?.text || "";
+      try {
+        approvedIndices = JSON.parse(reviewText.replace(/```json|```/g, "").trim()).approvedIndices || [];
+      } catch (err) {
+        console.error("Could not parse independent question review:", reviewText);
+        return { status: 502, body: { error: "Could not verify generated questions" } };
       }
-      res.status(200).json({ items });
-    } catch (err) {
-      console.error("generateComprehensionQuestions error:", err);
-      res.status(500).json({ error: "Something went wrong generating questions." });
     }
-  })
+
+    const seen = new Set();
+    const approved = new Set(approvedIndices.map(Number).filter((index) => Number.isInteger(index) && index >= 0 && index < candidates.length));
+    const items = candidates
+      .filter((_, index) => approved.has(index))
+      .map((item) => ({
+        sourceFact: String(item?.sourceFact || "").trim(),
+        question: applyFrumBiblicalNames(String(item?.question || "").trim()),
+        expectedAnswer: applyFrumBiblicalNames(String(item?.expectedAnswer || "").trim()),
+        answerHebrewPhrases: item.answerHebrewPhrases,
+        answerWordSets: Array.isArray(item?.answerWordSets)
+          ? item.answerWordSets.map((set) => Array.isArray(set) ? [...new Set(set.map(Number).filter(Number.isInteger))].sort((a, b) => a - b) : []).filter((set) => set.length).slice(0, 3)
+          : [],
+      }))
+      .filter((item) => item.question && item.expectedAnswer && item.sourceFact && item.answerWordSets.length &&
+        item.answerWordSets.every((set) =>
+          set.every((index, position) => index >= 0 && index < String(posukText || '').trim().split(/\s+/).filter(Boolean).length &&
+            (position === 0 || index === set[position - 1] + 1))))
+      .filter((item) => {
+        const key = item.question.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, questionLimit);
+
+    if(!items.length){
+      return { status: 422, body: { error: "No verified questions were produced. Please retry." } };
+    }
+    return { status: 200, body: { items } };
+  } catch (err) {
+    console.error("generateComprehensionQuestions error:", err);
+    return { status: 500, body: { error: "Something went wrong generating questions." } };
+  }
+}
+
+/**
+ * regenerateComprehensionQuestions — TEACHER ONLY (Firebase Cloud Function)
+ *
+ * Throws away the saved question set for ONE posuk and saves a freshly
+ * generated one, so every student gets the new set from then on. Students
+ * and student passcodes are refused (403); sign in with the teacher Google
+ * account and send the Firebase ID token as "Authorization: Bearer <token>".
+ *
+ * REQUEST JSON: the same fields the student page sends to
+ *   generateComprehensionQuestions { posukText, posukTranslation,
+ *   classroomReferenceTranslation?, sefer, perekNum, posukNum, questionLimit? }
+ *   plus REQUIRED questionCacheKey: the page's cache key for that posuk
+ *   (e.g. "Vayeira_18_2_phrases_v7").
+ * RESPONSE 200: { items:[{sourceFact,question,expectedAnswer,answerHebrewPhrases,answerWordSets}],
+ *   generatedAt, regenerated:true }
+ * Errors: 400 bad/missing key or translation, 401/403 not a teacher,
+ *   422 no verified questions (old set is kept), 502 AI error (old set is kept).
+ * Writes: posukPractice/generatedQuestions/<questionCacheKey> (students read)
+ *   and b3Private/paidApiCache/generateComprehensionQuestions/<hash> so a
+ *   student request with the same body also gets the new set.
+ */
+exports.regenerateComprehensionQuestions = onRequest(
+  { secrets: [ANTHROPIC_API_KEY], cors: PAID_ORIGINS, maxInstances: 2, minInstances: 0, region: "us-central1", memory: "512MiB" },
+  async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    setCors(req, res);
+    if (req.method === "OPTIONS") { res.status(204).send(""); return; }
+    if (req.method !== "POST") { res.status(405).json({ error: "Use POST" }); return; }
+    try {
+      const db = admin.database();
+      const store = { get: async p => (await db.ref(p).get()).val() };
+      const identity = await authenticatePaidApi(store, token => admin.auth().verifyIdToken(token, true), req.headers || {});
+      if (!String(identity.id).startsWith("teacher:")) { res.status(403).json({ error: "Regenerating questions is for teachers only." }); return; }
+      const body = req.body || {};
+      if (!validQuestionMirrorKey(body.questionCacheKey)) { res.status(400).json({ error: "questionCacheKey is required" }); return; }
+      const result = await generateComprehensionItems(body);
+      if (result.status !== 200) { res.status(result.status).json(result.body); return; }
+      const generatedAt = Date.now();
+      await db.ref("posukPractice/generatedQuestions/" + body.questionCacheKey)
+        .set({ items: result.body.items, generatedAt, regeneratedBy: identity.id });
+      await db.ref("b3Private/paidApiCache/generateComprehensionQuestions/" + paidCacheKey("generateComprehensionQuestions", body))
+        .set({ value: { items: result.body.items }, generatedAt });
+      res.status(200).json({ items: result.body.items, generatedAt, regenerated: true });
+    } catch (err) {
+      const code = Number.isInteger(err.code) ? err.code : 500;
+      if (code === 500) console.error("regenerateComprehensionQuestions error:", err);
+      res.status(code).json({ error: code === 500 ? "Could not regenerate the questions." : err.message });
+    }
+  }
 );
 
 /**
@@ -2916,3 +2972,4 @@ exports.generateMishnahQuestions = mishnayosPractice.generateMishnahQuestions;
 exports.gradeMishnahQuestionAnswer = mishnayosPractice.gradeMishnahQuestionAnswer;
 exports.gradeMishnahExplanation = mishnayosPractice.gradeMishnahExplanation;
 exports.mishnayosAnswerKey = mishnayosPractice.mishnayosAnswerKey;
+exports.regenerateMishnahQuestions = mishnayosPractice.regenerateMishnahQuestions;

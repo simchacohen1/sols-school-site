@@ -4,7 +4,7 @@
  * pop-up the next time he is on the site: the grade, the points, and the words marked wrong. Tapping a graded piece opens it
  * with the marks highlighted.
  *
- * Read-only on grades: Posuk grades come from posukPractice/submissions/<id> (the student can already read these) and Rashi
+ * Read-only on grades: Posuk and Mishnayos grades come from posukPractice/submissions/<id> (the student can already read these) and Rashi
  * grades from the existing rashi-student-status call. The only thing written is which alerts this student has seen, under
  * posukPractice/students/<id>/gradeAlerts (a place the student already writes), with this device as a fallback.
  * Logic that decides what is new lives in shared/grade-alerts-core.js (tested).
@@ -17,8 +17,8 @@
   if (!Core) return;
   var API = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
   var ROOT = new URL('./', (document.currentScript && document.currentScript.src) || location.href).href;
-  var TILES = { posuk: 'a.game-card[data-game-id="posuk-practice-scroll"]:not([data-tile-key])', rashi: 'a.game-card[data-game-id="rashi-letters"]' };
-  var NAMES = { posuk: 'Posuk Practice', rashi: 'Rashi Letters' };
+  var TILES = { posuk: 'a.game-card[data-game-id="posuk-practice-scroll"]:not([data-tile-key])', mishnayos: 'a.game-card[data-tile-key="record-mishnayos"]', rashi: 'a.game-card[data-game-id="rashi-letters"]' };
+  var NAMES = { posuk: 'Posuk Practice', mishnayos: 'Mishnayos Practice', rashi: 'Rashi Letters' };
   var MIN_GAP_MS = 20000;
   var state = { studentId: '', items: [], store: {}, since: 0, popupItems: [], busy: false, lastRun: 0 };
 
@@ -163,14 +163,14 @@
     // More than a few new grades: one short summary with a compact list instead of a card for each.
     var summary = items.length > Core.SUMMARY_OVER;
     var head = el('header'), h = el('h2', null, summary ? '📬 You got ' + items.length + ' grades' + (items.every(function (i) { return Date.now() - i.at < 7 * Core.DAY; }) ? ' this week' : '') + '!' : '📬 Your teacher graded your work!'); h.id = 'b3GradeTitle';
-    var posukN = Core.countFor(items, 'posuk'), rashiN = Core.countFor(items, 'rashi');
-    head.append(h, el('p', null, summary ? [posukN ? posukN + ' Posuk Practice' : '', rashiN ? rashiN + ' Rashi Letters' : ''].filter(Boolean).join(' · ') + '. Tap one to see your marks.' : items.length === 1 ? 'Tap the button to see your marks.' : items.length + ' recordings were graded. Tap one to see your marks.'));
+    var posukN = Core.countFor(items, 'posuk'), mishnayosN = Core.countFor(items, 'mishnayos'), rashiN = Core.countFor(items, 'rashi');
+    head.append(h, el('p', null, summary ? [posukN ? posukN + ' Posuk Practice' : '', mishnayosN ? mishnayosN + ' Mishnayos Practice' : '', rashiN ? rashiN + ' Rashi Letters' : ''].filter(Boolean).join(' · ') + '. Tap one to see your marks.' : items.length === 1 ? 'Tap the button to see your marks.' : items.length + ' recordings were graded. Tap one to see your marks.'));
     var list = el('div', 'gl');
     if (summary) {
       list.className = 'gl gs';
       items.slice(0, 40).forEach(function (it) {
         var row = el('a', 'gr'); row.href = ROOT + it.href; row.setAttribute('data-grade-key', it.key);
-        row.append(el('span', 'gt2', it.tool === 'Rashi Letters' ? 'Rashi' : 'Posuk'), el('span', 'gn2', it.title), el('b', null, it.gradeText));
+        row.append(el('span', 'gt2', it.tool === 'Rashi Letters' ? 'Rashi' : it.tool === 'Mishnayos Practice' ? 'Mishnah' : 'Posuk'), el('span', 'gn2', it.title), el('b', null, it.gradeText));
         row.addEventListener('click', function () { mark(it, { shown: true, viewed: true }); });
         list.appendChild(row);
       });

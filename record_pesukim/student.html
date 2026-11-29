@@ -1363,6 +1363,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
       </div>
       <div class="content-picker">
         <div class="content-picker-title" id="contentPickerTitle" dir="ltr">Choose what to practice</div>
+        <div id="ofsPanelHost"></div>
         <div class="pk" id="pk">
           <div class="pk-step"><div class="pk-label">Choose a <bdi dir="rtl" lang="he">ספר</bdi></div><div class="pk-grid pk-sefer" id="pkSefer" role="group" aria-label="Choose a sefer"></div></div>
           <div class="pk-step hidden" id="pkPerekStep"><div class="pk-label">Choose a <bdi dir="rtl" lang="he">פרק</bdi></div><div class="pk-grid pk-num" id="pkPerek" role="group" aria-label="Choose a perek"></div></div>
@@ -1509,6 +1510,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <h3>🧠 Show You Understand</h3>
           <span class="step-chip">STEP 3</span>
         </div>
+        <div style="text-align:center;margin:6px 0;"><button class="btn small hidden" id="teacherRegenBtn" type="button" title="Teachers only: throw away the saved questions for this posuk and make a new set for every boy">🔄 Make new questions (teacher)</button></div>
 
         <!-- Question-by-question mode (primary way comprehension is graded
              when this posuk/range has a question set authored for it — see
@@ -1604,6 +1606,8 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
 
 <script>
 /* =========================================================
@@ -1866,9 +1870,9 @@ function readLocalGeneratedQuestions(cacheKey, posukNum){
     return null;
   }
 }
-function saveLocalGeneratedQuestions(cacheKey, items){
+function saveLocalGeneratedQuestions(cacheKey, items, generatedAt){
   try{
-    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items }));
+    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items, generatedAt: generatedAt || null }));
   }catch(err){
     // localStorage can be unavailable/full; Firebase still remains the source of truth.
   }
@@ -1886,6 +1890,14 @@ function normalizeDivineNames(text){
     .replace(/\bGod\b/gi, 'Hashem');
 }
 
+// The saved set is shared by every boy. When a teacher makes a new one, the old copy a browser kept is dropped (used next time).
+async function dropStaleLocalQuestions(cacheKey){
+  try{
+    const at = (await db.ref('posukPractice/generatedQuestions/' + cacheKey + '/generatedAt').once('value')).val();
+    const raw = JSON.parse(localStorage.getItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey) || 'null');
+    if(at && raw && raw.generatedAt !== at) localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey);
+  }catch(_e){}
+}
 async function getGeneratedQuestionsForPart(part){
   if(!part || !part.translation || !part.translation.trim()) return [];
   const cacheKey = generatedQuestionCacheKey(part);
@@ -1899,6 +1911,7 @@ async function getGeneratedQuestionsForPart(part){
   const localItems = readLocalGeneratedQuestions(cacheKey, part.posukNum);
   if(localItems){
     generatedQuestionMemoryCache.set(cacheKey, localItems);
+    dropStaleLocalQuestions(cacheKey);
     return localItems;
   }
 
@@ -1918,7 +1931,7 @@ async function getGeneratedQuestionsForPart(part){
         const items = normalizeGeneratedItems(cached.items, part.posukNum);
         if(items.length){
           generatedQuestionMemoryCache.set(cacheKey, items);
-          saveLocalGeneratedQuestions(cacheKey, cached.items);
+          saveLocalGeneratedQuestions(cacheKey, cached.items, cached.generatedAt);
           return items;
         }
       }
@@ -1938,7 +1951,8 @@ async function getGeneratedQuestionsForPart(part){
         sefer: currentSefer,
         perekNum: currentPerekNum,
         posukNum: part.posukNum,
-        questionLimit: 5
+        questionLimit: 5,
+        questionCacheKey: cacheKey   // lets the server save the set once for every boy (posukPractice/generatedQuestions)
       })
     });
     if(!res.ok) throw new Error('Question generation request failed');
@@ -2611,13 +2625,14 @@ function enterApp(){
   if(teacherPreview){
     document.getElementById('studentNameLabel').textContent=(window.B3Guest&&B3Guest.isGuest())?'Guest preview — try 3 pesukim, nothing is saved':'Teacher Preview — no student work or points saved';
     practiceScopeReady=true;ownClassSpace=false;classPracticeLimit=null;
-    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();return;
+    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();if(typeof initOpenForSending==='function')initOpenForSending();return;
   }
   // update(), not set(): keeps seenBonus (bonus-point notices already shown).
   db.ref('posukPractice/students/' + studentId).update({
     name: studentName,
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
+  if(typeof initOpenForSending==='function')initOpenForSending();
   if(window.POSUK_TOOL_MODE === 'practice') loadBonusNotices();
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
@@ -7072,7 +7087,50 @@ async function fetchCombinedOpen(key){
   if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
   return data;
 }
+/* Green / grey-with-a-lock colours on the posuk grid, and the teacher's "Choose what's open" mode (shared/open-for-sending-ui.js).
+   Boys: one status call when the page opens, then it is refreshed when they come back to the page and whenever a posuk is checked. */
+let ofs = null, ofsStatusAt = 0;
+function ofsPosukItems(){
+  const perek = parseInt(perekSelect.value), box = document.getElementById('pkPosuk');
+  if(!perek || !box) return [];
+  return Array.from(box.children).map(b => {
+    const n = parseInt(b._v), parsha = n ? resolveParsha(perek, n) : null;
+    return parsha ? { el:b, rule:'p:' + parsha.replace(/\s+/g,'') + '_' + perek + '_' + n + '-' + n } : null;
+  }).filter(Boolean);
+}
+async function refreshOpenForSending(force, tries){
+  if(!ofs || teacherPreview) return;
+  if(!force && Date.now() - ofsStatusAt < 30000) return;
+  try{
+    const info = await fetchCombinedOpen(null);
+    if(info){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
+    else if((tries || 0) < 4) setTimeout(() => refreshOpenForSending(true, (tries || 0) + 1), 2000);
+  }catch(err){ console.warn('Could not check what is open for sending', err); }
+}
+function initOpenForSending(){
+  if(ofs || !window.B3OpenForSending || !document.getElementById('ofsPanelHost')) return;
+  const common = { getItems: ofsPosukItems, observe: [document.getElementById('pkPosuk')], scopeLabel: () => 'this perek', panelHost: document.getElementById('ofsPanelHost') };
+  const classId = (new URLSearchParams(location.search).get('class') || '');
+  if(!teacherPreview){
+    ofs = B3OpenForSending.create(Object.assign({ mode:'student' }, common));
+    refreshOpenForSending(true);
+    const again = () => { if(!document.hidden) refreshOpenForSending(false); };
+    window.addEventListener('focus', again); document.addEventListener('visibilitychange', again);
+    return;
+  }
+  // A signed-in teacher looking at the page with a class chosen: Student view with "Choose what's open".
+  if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId) || !window.B3SiteSettings || (window.B3Guest && B3Guest.isGuest())) return;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-family:inherit;font-weight:800';
+  bar.innerHTML = '<span>View:</span><span style="padding:8px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span>'
+    + '<a href="teacher.html?class=' + encodeURIComponent(classId) + '" style="padding:8px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none">Teacher view</a>'
+    + '<small style="font-weight:700;color:#64748b">Class ' + classId.toUpperCase() + ' · nothing you do here is saved as student work</small>';
+  document.getElementById('app').prepend(bar);
+  ofs = B3OpenForSending.create(Object.assign({ mode:'teacher', classId, className: classId.toUpperCase(),
+    call: B3OpenForSending.teacherCall(classId), students: () => B3OpenForSending.loadRoster(classId) }, common));
+}
 function applyCombinedOpenUi(info, problem){
+  if(ofs && info && !teacherPreview){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
   const box = combinedEl('combinedOpenBox'), sendBtn = combinedEl('combinedSubmitBtn'), tag = combinedEl('combinedPracticeOnlyTag');
   combinedSendOpen = !!(info && info.selectionOpen === true);
   const names = (info && Array.isArray(info.rules) ? info.rules : []).filter(r => r && r.rule && r.rule.charAt(0) === 'p').map(r => combinedEscape(r.label));
@@ -7522,6 +7580,41 @@ combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
     const msg=document.getElementById('fetchMsg');
     if(msg&&/not opened/.test(msg.textContent))HM.setStatus('Your teacher has not opened these pesukim in Posuk Practice yet. Ask your teacher.');
   },500);
+})();
+</script>
+<script>
+/* Teachers only (the page in Teacher Preview, Chidun mode): throw away the saved question set for the part on screen and make a new one.
+   The new set is saved once and every boy gets it. The server refuses anyone who is not a signed-in teacher. */
+async function teacherRegenerateQuestions(btn){
+  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+  if(!user){ alert('Sign in as a teacher first.'); return; }
+  if(!currentSelectionParts || !currentSelectionParts.length){ alert('Choose what to practice first.'); return; }
+  if(!confirm('Make a brand new set of questions for this part? Every boy will get the new set. This uses AI (a few cents).')) return;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making new questions…';
+  try{
+    const token = await user.getIdToken();
+    const url = GENERATE_COMPREHENSION_QUESTIONS_URL.replace('generateComprehensionQuestions', 'regenerateComprehensionQuestions');
+    for(const part of currentSelectionParts){
+      const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token },
+        body: JSON.stringify({ posukText: part.text || '', posukTranslation: part.translation || '', classroomReferenceTranslation: await getClassroomReferenceForPart(part), sefer: currentSefer, perekNum: currentPerekNum, posukNum: part.posukNum, questionLimit: 5, questionCacheKey: generatedQuestionCacheKey(part) }) });
+      const data = await response.json().catch(() => ({}));
+      if(!response.ok) throw new Error(data.error || ('The service returned ' + response.status));
+      try{ localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + generatedQuestionCacheKey(part)); }catch(_e){}
+    }
+    location.reload();
+  }catch(err){
+    console.error(err); alert('Could not make new questions: ' + (err.message || err));
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+(function(){
+  const btn = document.getElementById('teacherRegenBtn');
+  if(btn) btn.onclick = () => teacherRegenerateQuestions(btn);
+  // Show it only to a signed-in teacher looking at the quiz (not to boys, not to guests).
+  const t = setInterval(() => {
+    if(typeof teacherPreview !== 'undefined' && teacherPreview && window.B3_QUIZ_MODE && !(window.B3Guest && B3Guest.isGuest()) && btn){ btn.classList.remove('hidden'); clearInterval(t); }
+  }, 800);
+  setTimeout(() => clearInterval(t), 60000);
 })();
 </script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261127-rt1"></script>

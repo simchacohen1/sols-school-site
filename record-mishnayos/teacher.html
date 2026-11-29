@@ -570,6 +570,11 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
       </label>
     </header>
 
+    <div id="viewSwitch" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-weight:800;font-family:'Quicksand',sans-serif">
+      <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
+      <a id="studentViewLink" href="student.html" title="See the grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+      <a href="../record_pesukim/teacher.html?view=marking" title="Listen to the recordings your boys sent and grade them 0 to 10" style="padding:6px 14px;border-radius:12px;border:2px solid #8C2F39;color:#8C2F39;text-decoration:none;background:#fff">🎙️ Marking (Posuk &amp; Mishnayos recordings)</a>
+    </div>
     <div class="layout">
       <div class="students-panel">
         <div class="students-panel-head">
@@ -626,6 +631,7 @@ const db = firebase.database();
 let teacherAccess={authorized:false,role:'',classIds:[]};
 const teacherWorkspace=window.B3SiteSettings.workspaceId;
 const requestedTeacherClass=new URLSearchParams(location.search).get('class')||'';
+if(requestedTeacherClass){const l=document.getElementById('studentViewLink');if(l)l.href='student.html?class='+encodeURIComponent(requestedTeacherClass);}
 async function scopedRosterSnapshot(){
   if(!teacherAccess.authorized)throw new Error('Teacher sign-in required.');
   const owner=teacherAccess.role==='admin';
@@ -865,13 +871,27 @@ const PARSHA_ORDER = {};
 /* Mishnayos: "sefer" = maseches, "parsha" = maseches, "posuk" = a section
    number counted straight through the perek (a long Mishnah is split into
    parts). Same structure as student.html; see sectionLabel() below. */
-const MASECHES_KEY = 'berachos';
-const MISHNAYOS_DATA_URL = 'data/berachos.he.json?v=20261108';
-const SEFORIM = {
-  "Berachos": { sefaria:"Mishnah Berakhot", hebrew:"ברכות", parshiyos:{
-    "Berachos": [ {num:1}, {num:2}, {num:3}, {num:4}, {num:5}, {num:6}, {num:7}, {num:8}, {num:9} ]
-  }}
-};
+/* All 63 masechtos, in seder order. Generated from data/masechtos.json by scripts/embed-mishnayos-catalog.cjs
+   (do not edit by hand): [file key, label used in keys, Sefaria title, Hebrew name, seder, perakim]. */
+const MASECHTOS_CATALOG = /*CATALOG*/[["berachos","Berachos","Mishnah Berakhot","ברכות","Zeraim",9,1],["peah","Peah","Mishnah Peah","פאה","Zeraim",8,0],["demai","Demai","Mishnah Demai","דמאי","Zeraim",7,0],["kilayim","Kilayim","Mishnah Kilayim","כלאים","Zeraim",9,0],["sheviis","Sheviis","Mishnah Sheviit","שביעית","Zeraim",10,0],["terumos","Terumos","Mishnah Terumot","תרומות","Zeraim",11,0],["maasros","Maasros","Mishnah Maasrot","מעשרות","Zeraim",5,0],["maasersheni","MaaserSheni","Mishnah Maaser Sheni","מעשר שני","Zeraim",5,0],["challah","Challah","Mishnah Challah","חלה","Zeraim",4,0],["orlah","Orlah","Mishnah Orlah","ערלה","Zeraim",3,0],["bikkurim","Bikkurim","Mishnah Bikkurim","ביכורים","Zeraim",4,0],["shabbos","Shabbos","Mishnah Shabbat","שבת","Moed",24,1],["eruvin","Eruvin","Mishnah Eruvin","עירובין","Moed",10,1],["pesachim","Pesachim","Mishnah Pesachim","פסחים","Moed",10,1],["shekalim","Shekalim","Mishnah Shekalim","שקלים","Moed",8,1],["yoma","Yoma","Mishnah Yoma","יומא","Moed",8,1],["sukkah","Sukkah","Mishnah Sukkah","סוכה","Moed",5,1],["beitzah","Beitzah","Mishnah Beitzah","ביצה","Moed",5,1],["roshhashanah","RoshHashanah","Mishnah Rosh Hashanah","ראש השנה","Moed",4,1],["taanis","Taanis","Mishnah Ta'anit","תענית","Moed",4,1],["megillah","Megillah","Mishnah Megillah","מגילה","Moed",4,1],["moedkatan","MoedKatan","Mishnah Moed Katan","מועד קטן","Moed",3,1],["chagigah","Chagigah","Mishnah Chagigah","חגיגה","Moed",3,1],["yevamos","Yevamos","Mishnah Yevamot","יבמות","Nashim",16,1],["kesubos","Kesubos","Mishnah Ketubot","כתובות","Nashim",13,1],["nedarim","Nedarim","Mishnah Nedarim","נדרים","Nashim",11,1],["nazir","Nazir","Mishnah Nazir","נזיר","Nashim",9,1],["sotah","Sotah","Mishnah Sotah","סוטה","Nashim",9,0],["gittin","Gittin","Mishnah Gittin","גיטין","Nashim",9,1],["kiddushin","Kiddushin","Mishnah Kiddushin","קידושין","Nashim",4,1],["bavakamma","BavaKamma","Mishnah Bava Kamma","בבא קמא","Nezikin",10,1],["bavametzia","BavaMetzia","Mishnah Bava Metzia","בבא מציעא","Nezikin",10,1],["bavabasra","BavaBasra","Mishnah Bava Batra","בבא בתרא","Nezikin",10,1],["sanhedrin","Sanhedrin","Mishnah Sanhedrin","סנהדרין","Nezikin",11,1],["makkos","Makkos","Mishnah Makkot","מכות","Nezikin",3,1],["shevuos","Shevuos","Mishnah Shevuot","שבועות","Nezikin",8,1],["eduyos","Eduyos","Mishnah Eduyot","עדיות","Nezikin",8,1],["avodahzarah","AvodahZarah","Mishnah Avodah Zarah","עבודה זרה","Nezikin",5,1],["avos","Avos","Pirkei Avot","אבות","Nezikin",6,1],["horayos","Horayos","Mishnah Horayot","הוריות","Nezikin",3,1],["zevachim","Zevachim","Mishnah Zevachim","זבחים","Kodashim",14,0],["menachos","Menachos","Mishnah Menachot","מנחות","Kodashim",13,0],["chullin","Chullin","Mishnah Chullin","חולין","Kodashim",12,0],["bechoros","Bechoros","Mishnah Bekhorot","בכורות","Kodashim",9,0],["arachin","Arachin","Mishnah Arakhin","ערכין","Kodashim",9,0],["temurah","Temurah","Mishnah Temurah","תמורה","Kodashim",7,0],["kerisos","Kerisos","Mishnah Keritot","כריתות","Kodashim",6,0],["meilah","Meilah","Mishnah Meilah","מעילה","Kodashim",6,0],["tamid","Tamid","Mishnah Tamid","תמיד","Kodashim",7,0],["middos","Middos","Mishnah Middot","מדות","Kodashim",5,0],["kinnim","Kinnim","Mishnah Kinnim","קינים","Kodashim",3,0],["kelim","Kelim","Mishnah Kelim","כלים","Tahorot",30,0],["ohalos","Ohalos","Mishnah Oholot","אהלות","Tahorot",18,0],["negaim","Negaim","Mishnah Negaim","נגעים","Tahorot",14,0],["parah","Parah","Mishnah Parah","פרה","Tahorot",12,0],["taharos","Taharos","Mishnah Tahorot","טהרות","Tahorot",10,0],["mikvaos","Mikvaos","Mishnah Mikvaot","מקואות","Tahorot",10,0],["niddah","Niddah","Mishnah Niddah","נדה","Tahorot",10,0],["machshirin","Machshirin","Mishnah Makhshirin","מכשירין","Tahorot",6,0],["zavim","Zavim","Mishnah Zavim","זבים","Tahorot",5,0],["tevulyom","TevulYom","Mishnah Tevul Yom","טבול יום","Tahorot",4,0],["yadayim","Yadayim","Mishnah Yadayim","ידים","Tahorot",4,0],["uktzin","Uktzin","Mishnah Oktzin","עוקצים","Tahorot",3,0]]/*END*/;
+const SEDER_HEBREW = {Zeraim:'זרעים',Moed:'מועד',Nashim:'נשים',Nezikin:'נזיקין',Kodashim:'קדשים',Tahorot:'טהרות'};
+const MISHNAYOS_DATA_VERSION = '20261129';
+const SEFORIM = {};
+MASECHTOS_CATALOG.forEach(([key,label,sefaria,hebrew,seder,perakim,hasEnglish]) => {
+  SEFORIM[label] = { key, sefaria, hebrew, seder, hasEnglish:!!hasEnglish, parshiyos:{ [label]: Array.from({length:perakim},(_,i)=>({num:i+1})) } };
+});
+// The file key the server uses for a masechta (it looks up the Hebrew and the answer key itself).
+function masechesKeyOf(sefer){ return SEFORIM[SEFORIM[sefer] ? sefer : 'Berachos'].key; }
+// <optgroup>s by seder, for any <select> that lists masechtos.
+function appendSederGroups(sel, makeText){
+  [...new Set(Object.values(SEFORIM).map(s => s.seder))].forEach(seder => {
+    const g = document.createElement('optgroup'); g.label = 'Seder ' + seder + ' · סדר ' + (SEDER_HEBREW[seder] || '');
+    Object.keys(SEFORIM).filter(s => SEFORIM[s].seder === seder).forEach(sefer => {
+      const o = document.createElement('option'); o.value = sefer; o.textContent = makeText(sefer); g.appendChild(o);
+    });
+    sel.appendChild(g);
+  });
+}
 const SEFER_ORDER = Object.keys(SEFORIM);
 const DEFAULT_SEFER = 'Berachos';
 const PARSHA_TO_SEFER = {};
@@ -964,29 +984,29 @@ function pctTier(score){
 
 /* Section counts and labels come from the cached Hebrew file on this site
    (never from Sefaria live). */
-let mishnayosDataPromise = null, MISHNAYOS_DATA = null;
-const sectionInfoCache = {};
-function loadMishnayosData(){
-  if(!mishnayosDataPromise){
-    mishnayosDataPromise = fetch(MISHNAYOS_DATA_URL, { cache:'force-cache' })
+const mishnayosDataPromises = {};   // masechta label -> promise of its data file
+const sectionInfoCache = {};        // 'Label|perek' -> sections
+function loadMishnayosData(sefer){
+  const label = validSefer(sefer || teacherSefer);
+  if(!mishnayosDataPromises[label]){
+    mishnayosDataPromises[label] = fetch('data/' + SEFORIM[label].key + '.he.json?v=' + MISHNAYOS_DATA_VERSION, { cache:'force-cache' })
       .then(r => { if(!r.ok) throw new Error('Mishnah text HTTP ' + r.status); return r.json(); })
       .then(d => {
-        MISHNAYOS_DATA = d;
         d.perakim.forEach((perek, pi) => {
           const out = [];
           perek.mishnayos.forEach(m => (m.sections || [[0, m.lines.length]]).forEach(([a, b], i, all) =>
             out.push({ mishnah: m.mishnah, part: i + 1, partsCount: all.length, text: m.lines.slice(a, b).join(' ') })));
-          sectionInfoCache[pi + 1] = out;
+          sectionInfoCache[label + '|' + (pi + 1)] = out;
         });
         return d;
       })
-      .catch(err => { mishnayosDataPromise = null; throw err; });
+      .catch(err => { delete mishnayosDataPromises[label]; throw err; });
   }
-  return mishnayosDataPromise;
+  return mishnayosDataPromises[label];
 }
-loadMishnayosData().catch(err => console.error('Could not load Mishnah text', err));
-function sectionInfo(perekNum, sectionNum){
-  const list = sectionInfoCache[perekNum];
+loadMishnayosData(teacherSefer).catch(err => console.error('Could not load Mishnah text', err));
+function sectionInfo(perekNum, sectionNum, sefer){
+  const list = sectionInfoCache[validSefer(sefer || teacherSefer) + '|' + perekNum];
   return list ? list[sectionNum - 1] || null : null;
 }
 /* Short tile label: Mishnah letter, plus the part number when split ("ב·2"). */
@@ -996,8 +1016,8 @@ function sectionTileLabel(perekNum, sectionNum){
   return hebrewLetters(info.mishnah) + (info.partsCount > 1 ? '·' + info.part : '');
 }
 /* "משנה ב" or "משנה ב · חלק א" for section n of a perek. */
-function sectionLabel(perekNum, sectionNum){
-  const info = sectionInfo(Number(perekNum), Number(sectionNum));
+function sectionLabel(perekNum, sectionNum, sefer){
+  const info = sectionInfo(Number(perekNum), Number(sectionNum), sefer);
   if(!info) return 'משנה ' + hebrewNumeral(sectionNum);
   return 'משנה ' + hebrewNumeral(info.mishnah) + (info.partsCount > 1 ? ' · חלק ' + hebrewNumeral(info.part) : '');
 }
@@ -1007,8 +1027,8 @@ async function fetchChapterLength(perekNum, sefer = teacherSefer){
   const cid = chapterId(sefer, perekNum);
   if(chapterCache[cid]) return chapterCache[cid];
   try{
-    await loadMishnayosData();
-    const len = (sectionInfoCache[perekNum] || []).length;
+    await loadMishnayosData(sefer);
+    const len = (sectionInfoCache[validSefer(sefer) + '|' + perekNum] || []).length;
     chapterCache[cid] = len;
     return len;
   }catch(err){
@@ -1111,14 +1131,11 @@ function markTab(tab){
 
 (function setupTeacherSeferSelect(){
   const sel = document.getElementById('teacherSeferSelect');
-  SEFER_ORDER.forEach(sefer => {
-    const o = document.createElement('option');
-    o.value = sefer; o.textContent = sefer + ' · ' + SEFORIM[sefer].hebrew;
-    sel.appendChild(o);
-  });
+  appendSederGroups(sel, sefer => SEFORIM[sefer].sefaria + ' · ' + SEFORIM[sefer].hebrew);
   sel.value = teacherSefer;
   sel.onchange = () => {
     teacherSefer = validSefer(sel.value);
+    loadMishnayosData(teacherSefer).catch(err => console.error('Could not load Mishnah text', err));
     PARSHA_CONFIG = SEFORIM[teacherSefer].parshiyos;
     try{ localStorage.setItem('mishnayosPractice_teacherSefer', teacherSefer); }catch(_e){}
     expandedPerekNum = undefined;
@@ -1615,7 +1632,7 @@ async function loadAnswerKeyTab(){
         method:'POST',
         signal: controller.signal,
         headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + await user.getIdToken() },
-        body: JSON.stringify({ maseches: MASECHES_KEY, perek: answerKeyPerek })
+        body: JSON.stringify({ maseches: masechesKeyOf(teacherSefer), perek: answerKeyPerek })
       });
     }catch(netErr){
       throw Object.assign(new Error(netErr && netErr.name === 'AbortError'
@@ -2851,6 +2868,91 @@ function ownSpaceClassId(){
 }
 if(ownSpaceClassId())document.getElementById('accessTabBtn').textContent='📖 Mishnayos & Students';
 
+
+/* ---------- Locks: lock or unlock single masechtos and perakim for one boy ----------
+   Saved inside the class's practice-window record: <window path>/studentLocks/<studentId>/<Label> (a whole masechta) or
+   <Label>_<perek> (one perek) = true. The boy's page reads it with the window, so no database rule changes. Unlock = remove. */
+function limitHasWindow(v){ return !!(v && (v.allowAll || v.closed || v.endPerek || v.perek)); }
+// Writes a practice window (or removes it) without losing the boys' locks that live in the same record.
+async function setLimitKeepLocks(path, next){
+  const locks = (await db.ref(path + '/studentLocks').once('value')).val();
+  const out = next ? Object.assign({}, next) : {};
+  if(locks) out.studentLocks = locks;
+  await db.ref(path).set(Object.keys(out).length ? out : null);
+}
+async function lockRoster(classId){
+  const ws = teacherWorkspace;
+  const members = (await db.ref('b3Games/workspaces/' + ws + '/classes/' + classId + '/members').once('value')).val() || {};
+  const ids = Object.keys(members).filter(id => members[id] && members[id].active !== false && /^[A-Za-z0-9_-]{1,100}$/.test(id));
+  const rows = await Promise.all(ids.map(async id => {
+    let name = String(members[id].name || '');
+    try{ name = String((await db.ref('b3Games/students/' + id + '/profile/name').once('value')).val() || '') || name; }catch(_e){}
+    return { id, name: name || id };
+  }));
+  return rows.sort((a, b) => a.name.localeCompare(b.name));
+}
+// options: [{ id, name, base }] - base is the practice-window path whose studentLocks child holds the locks for that class.
+function mountMishnayosLocks(host, options){
+  const esc = escapeHtml;
+  host.innerHTML = '<div style="margin:0 0 26px;padding:16px;border-radius:12px;background:#fff;border:2px solid #c0392b;">' +
+    '<div style="font-weight:700;margin-bottom:4px;">🔒 Lock or unlock Mishnayos for one boy</div>' +
+    '<div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">A locked masechta or perek is hidden from that boy (on top of the practice window above). Tap a masechta to lock or unlock all of it; open “perakim” to lock single perakim.</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">' +
+      (options.length > 1 ? '<select id="lkClass" style="padding:8px 10px;border-radius:8px;border:2px solid var(--ink-soft);">' + options.map(o => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('') + '</select>' : '') +
+      '<select id="lkBoy" style="padding:8px 10px;border-radius:8px;border:2px solid var(--ink-soft);min-width:200px;"><option value="">Choose a boy…</option></select>' +
+      '<span id="lkMsg" style="font-size:0.85rem;"></span></div>' +
+    '<div id="lkTree"></div></div>';
+  const classSel = host.querySelector('#lkClass'), boySel = host.querySelector('#lkBoy'), tree = host.querySelector('#lkTree'), msg = host.querySelector('#lkMsg');
+  let locks = {}, base = '', boy = '', ref = null;
+  const say = (t, ok) => { msg.style.color = ok ? '#397839' : '#8a3a3a'; msg.textContent = t; };
+  const cur = () => options.find(o => o.id === (classSel ? classSel.value : options[0].id)) || options[0];
+  const btnCss = 'font-family:inherit;font-weight:800;border-radius:10px;padding:6px 10px;cursor:pointer;margin:2px;border:2px solid ';
+  function draw(){
+    if(!boy){ tree.innerHTML = '<div class="empty-msg">Choose a boy to see his locks.</div>'; return; }
+    const open = new Set(Array.from(tree.querySelectorAll('details[data-mas][open]')).map(d => d.dataset.mas));
+    const sederOpen = new Set(Array.from(tree.querySelectorAll('details[data-seder][open]')).map(d => d.dataset.seder));
+    const count = Object.keys(locks).filter(k => locks[k] === true).length;
+    tree.innerHTML = '<div style="font-weight:700;margin-bottom:6px;">' + (count ? count + ' lock' + (count === 1 ? '' : 's') + ' on for this boy.' : 'Nothing is locked for this boy.') + '</div>' +
+      [...new Set(Object.values(SEFORIM).map(s => s.seder))].map(seder =>
+        '<details data-seder="' + seder + '"' + (sederOpen.has(seder) ? ' open' : '') + ' style="margin:6px 0;"><summary style="font-weight:800;cursor:pointer;">Seder ' + seder + ' · סדר ' + (SEDER_HEBREW[seder] || '') + '</summary>' +
+        Object.keys(SEFORIM).filter(s => SEFORIM[s].seder === seder).map(label => {
+          const m = SEFORIM[label], whole = locks[label] === true;
+          const perakim = Array.from({ length: m.parshiyos[label].length }, (_v, i) => i + 1);
+          const some = perakim.filter(p => locks[label + '_' + p] === true).length;
+          return '<div style="margin:4px 0 4px 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;">' +
+            '<button type="button" data-lock="' + label + '" style="' + btnCss + (whole ? '#c0392b;background:#fdecea;color:#7a1f14' : '#9ca3af;background:#fff;color:#1f2937') + '">' + (whole ? '🔒 ' : '🔓 ') + esc(m.sefaria.replace(/^Mishnah /, '')) + ' · ' + esc(m.hebrew) + (some && !whole ? ' (' + some + ' perek' + (some === 1 ? '' : 'im') + ' locked)' : '') + '</button>' +
+            '<details data-mas="' + label + '"' + (open.has(label) ? ' open' : '') + '><summary style="cursor:pointer;font-size:.85rem;padding:8px 0;">perakim</summary>' +
+            perakim.map(p => { const on = whole || locks[label + '_' + p] === true; return '<button type="button" data-lock="' + label + '_' + p + '"' + (whole ? ' disabled' : '') + ' style="' + btnCss + (on ? '#c0392b;background:#fdecea;color:#7a1f14' : '#9ca3af;background:#fff;color:#1f2937') + '">' + (on ? '🔒' : '🔓') + ' ' + p + '</button>'; }).join('') +
+            '</details></div>';
+        }).join('') + '</details>').join('');
+    tree.querySelectorAll('[data-lock]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.lock, on = locks[k] !== true;
+      b.disabled = true;
+      try{ await ref.child(k).set(on ? true : null); say((on ? 'Locked ' : 'Unlocked ') + (k.replace('_', ' perek ')), true); }
+      catch(err){ console.error(err); say('Could not save. Please try again.'); }
+      b.disabled = false;
+    });
+  }
+  function watch(){
+    if(ref) ref.off('value');
+    locks = {}; ref = null; boy = boySel.value; msg.textContent = '';
+    if(!boy){ draw(); return; }
+    base = cur().base; ref = db.ref(base + '/studentLocks/' + boy);
+    ref.on('value', snap => { locks = snap.val() || {}; draw(); }, err => { console.error(err); say('Could not load this boy’s locks.'); });
+  }
+  async function loadBoys(){
+    boySel.innerHTML = '<option value="">Loading…</option>';
+    try{
+      const rows = await lockRoster(cur().id);
+      boySel.innerHTML = '<option value="">Choose a boy…</option>' + rows.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('');
+    }catch(err){ console.error(err); boySel.innerHTML = '<option value="">Could not load the class</option>'; }
+    watch();
+  }
+  if(classSel) classSel.onchange = loadBoys;
+  boySel.onchange = watch;
+  loadBoys();
+}
+
 async function loadClassPesukimTab(classId){
   const mainEl=document.getElementById('mainContent');
   const owner=teacherAccess.role==='admin';
@@ -2862,7 +2964,7 @@ async function loadClassPesukimTab(classId){
     const [nameSnap,limitSnap]=await Promise.all([db.ref(classPath+'/name').once('value'),db.ref(classPath+'/mishnayosPracticeLimit').once('value')]);
     const className=nameSnap.val()||classId;
     const limit=limitSnap.val();
-    const describe=l=>l?formatPracticeWindow(l):'No Mishnayos open yet — students see nothing to practice.';
+    const describe=l=>limitHasWindow(l)?formatPracticeWindow(l):'No Mishnayos open yet — students see nothing to practice.';
     mainEl.innerHTML=`<h2>📖 Mishnayos for ${escapeHtml(className)}</h2>
       <div style="margin-bottom:26px;padding:16px;border-radius:12px;background:#fff;border:2px solid var(--gold);">
         <div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">Choose the Mishnayos (from Maseches Berachos) your students may practice. Only this class is affected.</div>
@@ -2879,6 +2981,7 @@ async function loadClassPesukimTab(classId){
         <div id="classLimitMsg" style="font-size:0.85rem;margin-top:8px;"></div>
         <div style="font-size:0.8rem;color:var(--ink-soft);margin-top:6px;">Current: <strong id="classLimitCurrent">${escapeHtml(describe(limit))}</strong></div>
       </div>
+      <div id="mishnayosLocksHost"></div>
       <div style="padding:16px;border-radius:12px;background:#fff;border:2px solid var(--ink-soft);">
         <div style="font-weight:700;margin-bottom:6px;">👥 Students &amp; passcodes</div>
         <div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">Names, individual passcodes, and memberships are managed centrally in Teacher Center.</div>
@@ -2888,18 +2991,19 @@ async function loadClassPesukimTab(classId){
     const endPerek=document.getElementById('classEndPerek'),endPosuk=document.getElementById('classEndPosuk');
     const msg=document.getElementById('classLimitMsg');
     const say=(text,ok)=>{msg.style.color=ok?'#397839':'#8a3a3a';msg.textContent=text;};
+    mountMishnayosLocks(document.getElementById('mishnayosLocksHost'),[{id:classId,name:className,base:classPath+'/mishnayosPracticeLimit'}]);
     [startPerek,endPerek].forEach(fillChumashPerekOptions);
     async function fillPosuk(perekValue,sel,selected){
       sel.innerHTML='<option value="">Choose Mishnah</option>';sel.disabled=true;
       const pk=parseChumashPerek(perekValue);
       if(!pk)return;
       const range=await getPerekRange(pk.perek,pk.sefer);
-      for(let p=range.min;p<=range.max;p++){const o=document.createElement('option');o.value=p;o.textContent=sectionLabel(pk.perek,p);sel.appendChild(o);}
+      for(let p=range.min;p<=range.max;p++){const o=document.createElement('option');o.value=p;o.textContent=sectionLabel(pk.perek,p,pk.sefer);sel.appendChild(o);}
       sel.disabled=false;if(selected)sel.value=String(selected);
     }
     startPerek.onchange=()=>fillPosuk(startPerek.value,startPosuk,null);
     endPerek.onchange=()=>fillPosuk(endPerek.value,endPosuk,null);
-    if(limit&&limit.endPerek&&limit.endPosuk){
+    if(limitHasWindow(limit)&&limit.endPerek&&limit.endPosuk){
       setChumashPerek(startPerek,limit.startSefer,limit.startPerek||1);setChumashPerek(endPerek,limit.endSefer,limit.endPerek);
       await fillPosuk(startPerek.value,startPosuk,limit.startPosuk||1);
       await fillPosuk(endPerek.value,endPosuk,limit.endPosuk);
@@ -2910,12 +3014,12 @@ async function loadClassPesukimTab(classId){
       if(!s0||!sv||!e0||!ev)return say('Choose both the starting and ending Mishnah.');
       if(chumashPosition(e0.sefer,e0.perek,ev)<chumashPosition(s0.sefer,s0.perek,sv))return say('The ending Mishnah must come after the starting one.');
       const next={startSefer:s0.sefer,startPerek:s0.perek,startPosuk:sv,endSefer:e0.sefer,endPerek:e0.perek,endPosuk:ev,updatedAt:firebase.database.ServerValue.TIMESTAMP};
-      try{await db.ref(classPath+'/mishnayosPracticeLimit').set(next);}catch(err){console.error(err);return say('Could not save. Please try again.');}
+      try{await setLimitKeepLocks(classPath+'/mishnayosPracticeLimit',next);}catch(err){console.error(err);return say('Could not save. Please try again.');}
       say('Saved — your students’ menus update automatically.',true);
       document.getElementById('classLimitCurrent').textContent=describe(next);
     };
     document.getElementById('closeClassLimitBtn').onclick=async()=>{
-      try{await db.ref(classPath+'/mishnayosPracticeLimit').remove();}catch(err){console.error(err);return say('Could not save. Please try again.');}
+      try{await setLimitKeepLocks(classPath+'/mishnayosPracticeLimit',null);}catch(err){console.error(err);return say('Could not save. Please try again.');}
       [startPerek,endPerek].forEach(s=>s.value='');
       [startPosuk,endPosuk].forEach(s=>{s.innerHTML='<option value="">Choose Mishnah</option>';s.disabled=true;});
       say('All Mishnayos are closed for this class.',true);
@@ -2944,14 +3048,14 @@ const CLASS_LIMITS_PATH='posukPractice/mishnayos/settings/classPracticeLimits';
 async function effectiveLegacyPracticeLimit(classId){
   if(classId&&!LEGACY_CLASS_IDS.includes(classId)){
     const v=(await db.ref('b3Games/workspaces/'+teacherWorkspace+'/classes/'+classId+'/mishnayosPracticeLimit').once('value')).val();
-    return v||{closed:true};
+    return limitHasWindow(v)?v:{closed:true};
   }
   const [defSnap,ovSnap]=await Promise.all([
     db.ref('posukPractice/mishnayos/settings/practiceLimit').once('value'),
     classId?db.ref(CLASS_LIMITS_PATH+'/'+classId).once('value'):Promise.resolve(null)
   ]);
   const ov=ovSnap?ovSnap.val():null;
-  if(ov)return ov.allowAll?null:ov;
+  if(limitHasWindow(ov))return ov.allowAll?null:ov;
   return defSnap.val()||null;
 }
 
@@ -2977,7 +3081,8 @@ async function loadLegacyAccessTab(){
     LEGACY_CLASS_IDS.forEach(id=>{classNames[id]=classes[id]?.name||LEGACY_CLASS_LABELS[id]||id;});
     extraClassIds.forEach(id=>{classNames[id]=classes[id]?.name||id;});
     // New classes have independent windows, not the B3 ET/WT default.
-    const classLimits = Object.fromEntries(extraClassIds.map(id=>[id,classes[id]?.mishnayosPracticeLimit||null]));
+    const classLimits = Object.fromEntries(extraClassIds.map(id=>[id,limitHasWindow(classes[id]?.mishnayosPracticeLimit)?classes[id].mishnayosPracticeLimit:null]));
+    Object.keys(overrides).forEach(id=>{ if(!limitHasWindow(overrides[id])) delete overrides[id]; });
     const isOwnSpace=id=>!!id&&!LEGACY_CLASS_IDS.includes(id)&&extraClassIds.includes(id);
     const ownLimitPath=id=>'b3Games/workspaces/'+teacherWorkspace+'/classes/'+id+'/mishnayosPracticeLimit';
 
@@ -3017,6 +3122,7 @@ async function loadLegacyAccessTab(){
         <div id="practiceLimitCurrent" style="font-size:0.8rem;color:var(--ink-soft);margin-top:6px;line-height:1.6;"></div>
       </div>
 
+      <div id="mishnayosLocksHost"></div>
       <div style="padding:16px;border-radius:12px;background:#fff;border:2px solid var(--ink-soft);">
         <div style="font-weight:700;margin-bottom:6px;">👥 Students, passcodes &amp; classes</div>
         <div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">Add students, change passcodes, and assign classes in Teacher Center.</div>
@@ -3034,6 +3140,7 @@ async function loadLegacyAccessTab(){
     const clearBtn = document.getElementById('clearPracticeLimitBtn');
     const say=(text,ok)=>{practiceLimitMsg.style.color=ok?'#397839':'#8a3a3a';practiceLimitMsg.textContent=text;};
 
+    mountMishnayosLocks(document.getElementById('mishnayosLocksHost'),allClassIds.map(id=>({id,name:classNames[id],base:isOwnSpace(id)?ownLimitPath(id):CLASS_LIMITS_PATH+'/'+id})));
     [practiceStartPerek, practiceEndPerek].forEach(fillChumashPerekOptions);
 
     async function fillPracticePosuk(perekValue, selectEl, selected){
@@ -3044,7 +3151,7 @@ async function loadLegacyAccessTab(){
       const range=await getPerekRange(pk.perek, pk.sefer);
       for(let p=range.min;p<=range.max;p++){
         const opt=document.createElement('option');
-        opt.value=p; opt.textContent=sectionLabel(pk.perek,p); selectEl.appendChild(opt);
+        opt.value=p; opt.textContent=sectionLabel(pk.perek,p,pk.sefer); selectEl.appendChild(opt);
       }
       selectEl.disabled=false;
       if(selected) selectEl.value=String(selected);
@@ -3106,8 +3213,8 @@ async function loadLegacyAccessTab(){
       if(chumashPosition(e0.sefer,e0.perek,endPosuk)<chumashPosition(s0.sefer,s0.perek,startPosuk)) return say('The ending Mishnah must come after the starting one.');
       const next={startSefer:s0.sefer,startPerek:s0.perek,startPosuk,endSefer:e0.sefer,endPerek:e0.perek,endPosuk,updatedAt:firebase.database.ServerValue.TIMESTAMP};
       try{
-        if(isOwnSpace(id)){await db.ref(ownLimitPath(id)).set(next);classLimits[id]=next;}
-        else if(id){ await db.ref(CLASS_LIMITS_PATH+'/'+id).set(next); overrides[id]=next; }
+        if(isOwnSpace(id)){await setLimitKeepLocks(ownLimitPath(id),next);classLimits[id]=next;}
+        else if(id){ await setLimitKeepLocks(CLASS_LIMITS_PATH+'/'+id,next); overrides[id]=next; }
         else { await db.ref('posukPractice/mishnayos/settings/practiceLimit').set(next); defaultLimit=next; }
       }catch(err){ console.error(err); return say('Could not save. Please try again.'); }
       await onTargetChange();
@@ -3118,8 +3225,8 @@ async function loadLegacyAccessTab(){
     document.getElementById('clearPracticeLimitBtn').onclick=async()=>{
       const id=targetSel.value;
       try{
-        if(isOwnSpace(id)){await db.ref(ownLimitPath(id)).remove();classLimits[id]=null;}
-        else if(id){ const v={allowAll:true,updatedAt:firebase.database.ServerValue.TIMESTAMP}; await db.ref(CLASS_LIMITS_PATH+'/'+id).set(v); overrides[id]=v; }
+        if(isOwnSpace(id)){await setLimitKeepLocks(ownLimitPath(id),null);classLimits[id]=null;}
+        else if(id){ const v={allowAll:true,updatedAt:firebase.database.ServerValue.TIMESTAMP}; await setLimitKeepLocks(CLASS_LIMITS_PATH+'/'+id,v); overrides[id]=v; }
         else { await db.ref('posukPractice/mishnayos/settings/practiceLimit').remove(); defaultLimit=null; }
       }catch(err){ console.error(err); return say('Could not save. Please try again.'); }
       await onTargetChange();
@@ -3130,7 +3237,7 @@ async function loadLegacyAccessTab(){
     useDefaultBtn.onclick=async()=>{
       const id=targetSel.value;
       if(!id||isOwnSpace(id)) return;
-      try{ await db.ref(CLASS_LIMITS_PATH+'/'+id).remove(); delete overrides[id]; }
+      try{ await setLimitKeepLocks(CLASS_LIMITS_PATH+'/'+id,null); delete overrides[id]; }
       catch(err){ console.error(err); return say('Could not save. Please try again.'); }
       await onTargetChange();
       say(`${classNames[id]} now follows the default.`,true);
@@ -3170,11 +3277,7 @@ function fillChumashPerekOptions(perekSel){
   const seferSel = document.createElement('select');
   seferSel.style.cssText = perekSel.style.cssText;
   seferSel.setAttribute('aria-label', 'Sefer');
-  SEFER_ORDER.forEach(sefer => {
-    const o = document.createElement('option');
-    o.value = sefer; o.textContent = sefer + ' · ' + SEFORIM[sefer].hebrew;
-    seferSel.appendChild(o);
-  });
+  appendSederGroups(seferSel, sefer => SEFORIM[sefer].sefaria + ' · ' + SEFORIM[sefer].hebrew);
   perekSel.parentNode.insertBefore(seferSel, perekSel);
   perekSel._seferSel = seferSel;
   const fill = () => {

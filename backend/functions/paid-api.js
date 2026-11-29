@@ -27,6 +27,28 @@ function stable(value) {
   return value;
 }
 
+// The comprehension generator's system prompt defines how questions and Hebrew
+// answer spans are produced. Bump its cache namespace whenever that contract
+// changes. Keep QUESTION_MIRROR_VERSION equal to the suffix the Chumash student
+// page puts on its questionCacheKey (record_pesukim/student.html: '_phrases_v7').
+const QUESTION_MIRROR_VERSION = 'phrases_v7';
+const cacheVersionFor = name => name === 'generateComprehensionQuestions' ? QUESTION_MIRROR_VERSION : 'v1';
+// questionCacheKey / translationCacheKey locate the student-readable mirror;
+// they are metadata and must not change the private cache key.
+function cacheBodyFor(name, body) {
+  const out = { ...(body || {}) };
+  if (name === 'generateTranslationChunks') delete out.translationCacheKey;
+  if (name === 'generateComprehensionQuestions') delete out.questionCacheKey;
+  return out;
+}
+// Hash that locates the private paid-API cache entry for one request body
+// (b3Private/paidApiCache/<name>/<paidCacheKey(name, body)>).
+function paidCacheKey(name, body) {
+  return hash(name + ':' + cacheVersionFor(name) + ':' + JSON.stringify(stable(cacheBodyFor(name, body))));
+}
+const validQuestionMirrorKey = key => typeof key === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(key) &&
+  key.endsWith('_' + QUESTION_MIRROR_VERSION);
+
 // Automatic AI grading of SPOKEN answers (Google Speech-to-Text, then Claude).
 // Switched OFF unless the owner sets this Realtime Database value to true:
 //   b3Private/settings/spokenAiGrading   (true = on; missing or anything else = off)
@@ -99,11 +121,19 @@ function paidHandler(name, category, handler) {
       // Hebrew answer spans are produced. Bump its cache namespace whenever
       // that contract changes, so identical requests cannot keep returning a
       // stale set generated under the previous prompt.
-      const cacheVersion = name === 'generateComprehensionQuestions' ? 'phrases_v7' : 'v1';
+      const cacheVersion = cacheVersionFor(name);
       // The verse key locates the student-readable mirror; it is metadata,
       // so adding it must not invalidate previously generated private results.
-      const cacheBody = { ...(req.body || {}) };
-      if (name === 'generateTranslationChunks') delete cacheBody.translationCacheKey;
+      const cacheBody = cacheBodyFor(name, req.body);
+      const mirrorQuestions = async value => {
+        const key = req.body?.questionCacheKey;
+        if (name !== 'generateComprehensionQuestions' || !validQuestionMirrorKey(key) ||
+            !Array.isArray(value?.items) || !value.items.length) return;
+        await db.ref('posukPractice/generatedQuestions/' + key)
+          .transaction(existing => existing?.items?.length ? undefined : {
+            items: value.items, generatedAt: Date.now()
+          });
+      };
       const mirrorTranslation = async value => {
         const key = req.body?.translationCacheKey;
         if (name !== 'generateTranslationChunks' || typeof key !== 'string' ||
@@ -115,7 +145,7 @@ function paidHandler(name, category, handler) {
       };
       const reusableResult = value => !!value &&
         (name !== 'generateComprehensionQuestions' || (Array.isArray(value.items) && value.items.length > 0));
-      const cacheKey = hash(name + ':' + cacheVersion + ':' + JSON.stringify(stable(cacheBody)));
+      const cacheKey = paidCacheKey(name, req.body);
       if (category === 'speech' && speechCache.has(cacheKey))
         return res.status(200).json(speechCache.get(cacheKey).value);
       if (category === 'generation') {
@@ -123,6 +153,7 @@ function paidHandler(name, category, handler) {
         const cached = (await cacheRef.get()).val();
         if (reusableResult(cached?.value)) {
           await mirrorTranslation(cached.value);
+          await mirrorQuestions(cached.value);
           return res.status(200).json(cached.value);
         }
         lease = crypto.randomUUID();
@@ -148,6 +179,7 @@ function paidHandler(name, category, handler) {
       if (res.statusCode === 200 && captured) {
         if (cacheRef && reusableResult(captured)) await cacheRef.set({ value: captured, generatedAt: Date.now() });
         await mirrorTranslation(captured);
+        await mirrorQuestions(captured);
         if (category === 'speech') cacheSpeech(cacheKey, captured);
       }
       if (captured !== undefined) return res.json(captured);
@@ -167,4 +199,4 @@ function paidHandler(name, category, handler) {
   };
 }
 
-module.exports = { paidHandler, ALLOWED_ORIGINS, SPOKEN_AI_GRADING, spokenAiGradingOn };
+module.exports = { paidHandler, ALLOWED_ORIGINS, SPOKEN_AI_GRADING, spokenAiGradingOn, paidCacheKey, validQuestionMirrorKey, QUESTION_MIRROR_VERSION };

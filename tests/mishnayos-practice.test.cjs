@@ -69,7 +69,7 @@ test('sections are numbered straight through a perek', () => {
   assert.equal(s.mishnah, 2);
   assert.equal(s.part, 1);
   assert.equal(core.resolveSection('berachos', 1, 999), null);
-  assert.equal(core.resolveSection('shabbos', 1, 1), null);
+  assert.equal(core.resolveSection('notamasechta', 1, 1), null);
 });
 
 test('public views strip the hidden English', () => {
@@ -104,18 +104,22 @@ test('the student page never fetches Sefaria or sends a translation', () => {
   assert.ok(!/posukTranslation:\s*\(part/.test(studentHtml));
   assert.ok(/generateMishnahTranslationChunks/.test(studentHtml));
   assert.ok(/'posukPractice\/mishnayos\/attempts\/'/.test(studentHtml));
-  assert.ok(!/'posukPractice\/attempts\//.test(studentHtml), 'Mishnayos never writes Posuk attempts');
+  // Since the Posuk-style recording (one clip per line, one send) the draft lines live where the shared send function reads them.
+  const sharedAttempts = studentHtml.match(/'posukPractice\/attempts\//g) || [];
+  assert.ok(sharedAttempts.length >= 1 && sharedAttempts.length <= 4, 'only the line-recording code uses the shared attempts path');
 });
 
 /* ---------- Cloud Function handlers, with Firebase + AI mocked ---------- */
-function loadHandlers({ aiReplies, dbInit = {} }) {
+function loadHandlers({ aiReplies, dbInit = {}, tokens = {} }) {
   const dbData = JSON.parse(JSON.stringify(dbInit));
   const get = p => p.split('/').reduce((o, k) => (o == null ? undefined : o[k]), dbData);
   const set = (p, v) => {
     const keys = p.split('/'); const last = keys.pop(); let o = dbData;
     keys.forEach(k => { o = o[k] ??= {}; }); o[last] = JSON.parse(JSON.stringify(v));
   };
-  const fakeAdmin = { apps: [1], initializeApp() {}, database: () => ({ ref: p => ({ get: async () => ({ val: () => get(p) ?? null }), set: async v => set(p, v) }) }) };
+  const fakeAdmin = { apps: [1], initializeApp() {}, database: () => ({ ref: p => ({ get: async () => ({ val: () => get(p) ?? null }), set: async v => set(p, v),
+    remove: async () => { const keys = p.split('/'); const last = keys.pop(); const o = keys.reduce((a, k) => (a == null ? undefined : a[k]), dbData); if (o) delete o[last]; } }) }),
+    auth: () => ({ verifyIdToken: async t => { if (!tokens[t]) throw new Error('bad token'); return tokens[t]; } }) };
   const replies = [...aiReplies];
   const prompts = [];
   global.fetch = async (url, opts) => {
@@ -127,7 +131,7 @@ function loadHandlers({ aiReplies, dbInit = {} }) {
   Module._load = function (request, parent, isMain) {
     if (request === 'firebase-admin') return fakeAdmin;
     if (request === 'firebase-functions/v2/https') return { onRequest: (_, h) => h };
-    if (request === './paid-api') return { paidHandler: (_, __, h) => h, ALLOWED_ORIGINS: [] };
+    if (request === './paid-api') return { paidHandler: (_, __, h) => h, ALLOWED_ORIGINS: [], paidCacheKey: (n, b) => n + ':' + JSON.stringify(b) };
     return origLoad.apply(this, arguments);
   };
   const modPath = path.join(ROOT, 'backend/functions/mishnayos-practice.js');
@@ -210,4 +214,119 @@ test('a translation piece is graded against the server answer key, not the reque
   assert.equal(res.value.verdict, 'correct');
   assert.ok(prompts[0].messages[0].content.includes('KEYED ANSWER'));
   assert.ok(!prompts[0].messages[0].content.includes('FAKE'), 'browser-sent answers are ignored');
+});
+
+/* ---------- all 63 masechtos ---------- */
+const CATALOG = require(path.join(ROOT, 'record-mishnayos/data/masechtos.json'));
+
+test('the catalog lists 63 masechtos in seder order, with an identical copy for the Cloud Functions', () => {
+  assert.equal(CATALOG.length, 63);
+  assert.deepEqual(CATALOG, require(path.join(ROOT, 'backend/functions/_answer-key/mishnayos/masechtos.json')));
+  assert.deepEqual([...new Set(CATALOG.map(m => m.seder))], ['Zeraim', 'Moed', 'Nashim', 'Nezikin', 'Kodashim', 'Tahorot']);
+  assert.equal(new Set(CATALOG.map(m => m.key)).size, 63, 'keys are unique');
+  assert.equal(new Set(CATALOG.map(m => m.english.replace(/[^A-Za-z0-9]/g, ''))).size, 63, 'section-key labels are unique');
+  CATALOG.forEach(m => {
+    assert.match(m.key, /^[a-z]+$/);
+    assert.ok(m.hebrew && m.sederHebrew && m.sefariaTitle && m.perakim > 0, m.key);
+    assert.equal(m.file, m.key + '.he.json');
+  });
+  assert.ok(CATALOG.some(m => m.sefariaTitle === 'Pirkei Avot'));
+});
+
+test('every masechta resolves a section with a safe key and matching public/server data', () => {
+  CATALOG.forEach(m => {
+    const he = require(path.join(ROOT, 'record-mishnayos/data', m.file));
+    assert.equal(he.perakim.length, m.perakim, m.key);
+    const s = core.resolveSection(m.key, 1, 1);
+    assert.ok(s, m.key + ' section 1:1');
+    assert.match(s.key, /^[A-Za-z0-9]+_1_1$/, m.key);
+    assert.equal(s.maseches, m.key);
+    assert.ok(s.hebrew.length > 2, m.key);
+    // The student's Hebrew and the server's Hebrew are the same words.
+    const m1 = he.perakim[0].mishnayos[0];
+    const [a, b] = m1.sections[0];
+    assert.equal(s.hebrew, m1.lines.slice(a, b).join(' '), m.key);
+    // Last perek, last section resolves too.
+    const last = core.sectionsOfPerek(m.key, m.perakim);
+    assert.ok(last.length, m.key + ' last perek');
+    assert.ok(core.resolveSection(m.key, m.perakim, last.length), m.key + ' last section');
+  });
+});
+
+test('section keys stay letters-only and Berachos keeps its original keys', () => {
+  assert.equal(core.resolveSection('berachos', 1, 4).key, 'Berachos_1_4');
+  assert.equal(core.resolveSection('bavakamma', 1, 1).key, 'BavaKamma_1_1');
+  assert.equal(core.resolveSection('taanis', 1, 1).key, 'Taanis_1_1');
+});
+
+/* ---------- teacher-only regenerate ---------- */
+const TEACHER = { uid: 't1', email: 'simcha5770@gmail.com', email_verified: true, firebase: { sign_in_provider: 'google.com' } };
+function regenSetup() {
+  const s = core.resolveSection('berachos', 1, 1);
+  const phrase = s.hebrew.split(' ').slice(0, 1).join(' ');
+  const reply = { items: [{ question: 'NEW question?', expectedAnswer: 'SECRET NEW', sourceFact: 'f', answerHebrewPhrases: [phrase] }] };
+  const oldPaidKey = 'generateMishnahQuestions:' + JSON.stringify({ maseches: 'berachos', perek: 1, section: 1, questionLimit: 5 });
+  return loadHandlers({
+    aiReplies: [reply],
+    tokens: { teacher: TEACHER, student: { b3StudentId: 's1' } },
+    dbInit: {
+      b3Games: { students: { s1: { profile: { active: true } } } },
+      posukPractice: { mishnayos: {
+        answerKey: { generatedQuestions: { Berachos_1_1_q_v1: { items: [{ question: 'OLD?', expectedAnswer: 'old', answerHebrewPhrases: ['x'], answerWordSets: [[0]] }], generatedAt: 1 } } },
+        generatedQuestions: { Berachos_1_1_q_v1: { items: [{ question: 'OLD?', answerHebrewPhrases: ['x'], answerWordSets: [[0]] }], generatedAt: 1 } } } },
+      b3Private: { paidApiCache: { generateMishnahQuestions: { [oldPaidKey]: { value: { items: [{ question: 'OLD?' }] } } } } }
+    }
+  });
+}
+
+test('regenerateMishnahQuestions refuses students and anonymous callers and keeps the saved set', async () => {
+  const { handlers, dbData, prompts } = regenSetup();
+  for (const headers of [{}, { authorization: 'Bearer student' }, { authorization: 'Bearer nobody' }]) {
+    const res = await call(handlers.regenerateMishnahQuestions, { headers, body: { maseches: 'berachos', perek: 1, section: 1 } });
+    assert.ok([401, 403].includes(res.statusCode), JSON.stringify(headers) + ' -> ' + res.statusCode);
+  }
+  assert.equal(prompts.length, 0, 'no AI call was made');
+  assert.equal(dbData.posukPractice.mishnayos.generatedQuestions.Berachos_1_1_q_v1.items[0].question, 'OLD?');
+});
+
+test('regenerateMishnahQuestions replaces the saved set for a teacher without leaking the answers', async () => {
+  const { handlers, dbData, prompts } = regenSetup();
+  const res = await call(handlers.regenerateMishnahQuestions, { headers: { authorization: 'Bearer teacher' }, body: { maseches: 'berachos', perek: 1, section: 1 } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.value.regenerated, true);
+  assert.equal(res.value.key, 'Berachos_1_1_q_v1');
+  assert.equal(res.value.items[0].question, 'NEW question?');
+  assert.ok(!JSON.stringify(res.value).includes('SECRET'));
+  assert.equal(prompts.length, 1);
+  const pub = dbData.posukPractice.mishnayos.generatedQuestions.Berachos_1_1_q_v1;
+  assert.equal(pub.items[0].question, 'NEW question?');
+  assert.ok(!JSON.stringify(pub).includes('SECRET'));
+  assert.ok(pub.generatedAt > 1, 'students can tell the set changed');
+  const key = dbData.posukPractice.mishnayos.answerKey.generatedQuestions.Berachos_1_1_q_v1;
+  assert.equal(key.items[0].expectedAnswer, 'SECRET NEW');
+  assert.equal(Object.keys(dbData.b3Private.paidApiCache.generateMishnahQuestions).length, 0, 'generic paid cache entry dropped');
+});
+
+test('regenerateMishnahQuestions keeps the old set when generation produces nothing', async () => {
+  const { dbData } = regenSetup();
+  const loaded = loadHandlers({ aiReplies: [{ items: [] }], tokens: { teacher: TEACHER }, dbInit: JSON.parse(JSON.stringify(dbData)) });
+  const res = await call(loaded.handlers.regenerateMishnahQuestions, { headers: { authorization: 'Bearer teacher' }, body: { maseches: 'berachos', perek: 1, section: 1 } });
+  assert.equal(res.statusCode, 422);
+  assert.equal(loaded.dbData.posukPractice.mishnayos.generatedQuestions.Berachos_1_1_q_v1.items[0].question, 'OLD?');
+});
+
+test('a student opening an already saved Mishnah set costs no AI call', async () => {
+  const { handlers, prompts } = regenSetup();
+  const res = await call(handlers.generateMishnahQuestions, { body: { maseches: 'berachos', perek: 1, section: 1 } });
+  assert.equal(res.value.items[0].question, 'OLD?');
+  assert.equal(prompts.length, 0);
+});
+
+test('a masechta other than Berachos generates and saves under its own key', async () => {
+  const s = core.resolveSection('bavakamma', 1, 1);
+  const phrase = s.hebrew.split(' ').slice(0, 1).join(' ');
+  const { handlers, dbData } = loadHandlers({ aiReplies: [{ items: [{ question: 'Q?', expectedAnswer: 'a', sourceFact: 'f', answerHebrewPhrases: [phrase] }] }] });
+  const res = await call(handlers.generateMishnahQuestions, { body: { maseches: 'bavakamma', perek: 1, section: 1 } });
+  assert.equal(res.statusCode, 200);
+  assert.ok(dbData.posukPractice.mishnayos.generatedQuestions.BavaKamma_1_1_q_v1);
 });

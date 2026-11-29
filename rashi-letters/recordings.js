@@ -309,6 +309,20 @@
     return open(section,onDone);
   }
   // "Reading with Mic" page: every section is a choice, each with its status.
+  // Green / grey-with-a-lock colours on the section rows, and the teacher's "Choose what's open" mode (shared/open-for-sending-ui.js).
+  let ofs=null,ofsItems=[],ofsUni=[],ofsScope='what is shown';
+  function ofsMount(parent,before,items,uni,scope){
+    const B=root.B3OpenForSending;if(!B||!parent)return;
+    const classId=cfg.teacherClassId?cfg.teacherClassId():'',teacher=!!(cfg.isPreview()&&classId);
+    if(cfg.isPreview()&&!teacher)return;
+    ofsItems=items;ofsUni=uni;ofsScope=scope;
+    if(!ofs){
+      const base={getItems:()=>ofsItems,universe:()=>ofsUni,scopeLabel:()=>ofsScope};
+      ofs=B.create(teacher?Object.assign(base,{mode:'teacher',classId,className:classId.toUpperCase(),call:B.teacherCall(classId),students:()=>B.loadRoster(classId)}):Object.assign(base,{mode:'student'}));
+    }
+    parent.insertBefore(ofs.el,before&&before.parentNode===parent?before:null);
+    if(teacher)ofs.paint();else ofs.setStatus({all:false,rules:Object.keys(openMap).filter(id=>openMap[id]===true).map(id=>'r:'+id)});
+  }
   let hub=null;
   async function openHub(sections){
     if(root.B3Guest&&root.B3Guest.isGuest&&root.B3Guest.isGuest()){if(root.B3Guest.unlock)root.B3Guest.unlock('Sign in to unlock','Sign in to record your reading and earn points.');return;}
@@ -320,9 +334,10 @@
     hub.replaceChildren(el('h2',null,'🎤 Reading with Mic'),el('p','rr-sub','Pick a set of Rashi words, read them out loud, and send it to your teacher. Sending a reading costs '+POINTS+' points, and you earn up to 5 back (1 for each fifth read perfectly).'));
     const list=el('div'),rows=sections.map(sec=>{
       const row=el('div','rr-menu-row'),name=el('strong',null,sec.label),chip=el('span','rr-chip','…'),openChip=el('span','rr-chip',''),go=button('🎤 Record','',()=>open(sec,()=>openHub(sections),()=>openHub(sections)));
-      row.append(name,openChip,chip,go);list.append(row);return {sec,chip,openChip,go};});
+      row.append(name,openChip,chip,go);list.append(row);return {sec,chip,openChip,go,row};});
     hub.append(list,el('p','rr-note','Readings today: '+dailyCount+' / '+dailyLimit),button('⬅ Menu','gold',()=>{hub.style.display='none';cfg.onBack();}));
     const map=cfg.isPreview()?{}:await loadStatus(false);
+    ofsMount(hub,list,rows.map(r=>({el:r.row,rule:'r:'+r.sec.id})),rows.map(r=>'r:'+r.sec.id),'these sections');
     rows.forEach(r=>{const isOpen=sendOpen(r.sec.id);if(!cfg.isPreview()){r.openChip.textContent=isOpen?'✅ Open for sending':'🎧 Practice only';r.openChip.className='rr-chip '+(isOpen?'rr-open-yes':'rr-open-no');}
       if(dailyFull()&&isOpen)r.go.disabled=true;const e=map[r.sec.id],st=e&&e.canRerecord&&e.status==='approved'?'rerecord':(e&&e.status)||'none',b=bannerFor(st,e);
       r.chip.textContent=st==='none'?'Not recorded yet':b.icon+' '+b.text;r.chip.className='rr-chip '+b.cls;
@@ -359,6 +374,7 @@
       const list=el('div');
       function show(){
         list.replaceChildren();
+        const shown=[];
         sections.filter(p=>String(p.perek)===select.value).forEach(p=>{
           const status=map[p.id]?.status||'none',row=el('div','rr-menu-row');
           const details=el('div'),name=el('strong',null,'Perek '+p.perek+', Pasuk '+p.pasuk),preview=el('div','rr-note',p.text.slice(0,110)+(p.text.length>110?'…':''));
@@ -366,8 +382,9 @@
           if(!cfg.isPreview()){const isOpen=sendOpen(p.id);details.append(el('span','rr-chip '+(isOpen?'rr-open-yes':'rr-open-no'),isOpen?'✅ Open for sending':'🎧 Practice only'));}
           const go=button(status==='pending'?'⏳ Waiting':status==='approved'?'✅ View':'🎤 Record Reading','',()=>open({id:p.id,label:'Parshas Vayeira · '+p.perek+':'+p.pasuk,words:[p.text]},()=>openVayeiraHub(),()=>openVayeiraHub()));
           if(dailyFull()&&sendOpen(p.id)&&status!=='pending'&&status!=='approved')go.disabled=true;
-          row.append(details,go);list.append(row);
+          row.append(details,go);list.append(row);shown.push({el:row,rule:'r:'+p.id});
         });
+        ofsMount(hub,quota,shown,sections.map(p=>'r:'+p.id),'Perek '+select.value);
       }
       select.onchange=show;
       hub.append(quota,select,list,button('⬅ Menu','gold',()=>{hub.style.display='none';cfg.onBack();}));

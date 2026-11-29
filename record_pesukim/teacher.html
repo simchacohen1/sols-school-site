@@ -595,6 +595,10 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
   <div id="dashboard" style="display:none;">
     <header>
       <h1>📖 Posuk Practice — Teacher</h1>
+      <div id="viewSwitch" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;font-weight:800;font-family:'Quicksand',sans-serif">
+        <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
+        <a id="studentViewLink" href="student.html" title="See the grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+      </div>
       <label style="display:inline-flex;gap:8px;align-items:center;margin-top:2px;font-weight:700;">Sefer:
         <select id="teacherSeferSelect" style="padding:6px 10px;border-radius:8px;border:2px solid var(--ink-soft);font-family:'Quicksand',sans-serif;"></select>
       </label>
@@ -916,6 +920,7 @@ async function handleTeacherAuth(user,authorized,access){
   document.getElementById('dashboard').style.display=allowed?'block':'none';
   if(allowed){
     allAttemptsCache=null;allReviewsCache=null;
+    if(requestedTeacherClass){document.getElementById('studentViewLink').href='student.html?class='+encodeURIComponent(requestedTeacherClass);document.getElementById('viewSwitch').style.display='flex';}
     await loadStudents();
     if(new URLSearchParams(location.search).get('review')!=='disputes') setTab('grade');
   }
@@ -4872,7 +4877,7 @@ const POSUK_GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 const gradeSavers = new Set();   // one entry per card with a tap that is not saved yet
 function gradeRefLabel(s){
   const perek = Number(s.perek), a = Number(s.startPosuk), b = Number(s.endPosuk || a);
-  return (s.sefer ? s.sefer + ' · ' : '') + 'Perek ' + perek + ' · Posuk ' + a + (b > a ? '–' + b : '');
+  return (s.sefer ? s.sefer + ' · ' : '') + 'Perek ' + perek + (s.unit === 'mishnah' ? ' · Mishnah part ' : ' · Posuk ') + a + (b > a ? '–' + b : '');
 }
 function gradeOutcomeText(score){
   return score === POSUK_GOLD_POINTS ? '🏅 Gold standard — the posuk is locked for a month'
@@ -5296,6 +5301,11 @@ async function openRecordingFromProgress(sid, posukKey){
    a plain <audio> element, so the "one recording at a time" rule (shared/one-audio-at-a-time.js) keeps working. */
 let gradeSpeed = 1;
 function gradePlayerHtml(s){
+  // Mishnayos Practice: one recording per line, all sent together. Each line gets its own player.
+  if(s.unit === 'mishnah' && Array.isArray(s.lineAudio) && s.lineAudio.length){
+    return '<div class="gm-lines"><div class="grade-hint">' + s.lineAudio.length + ' line recording' + (s.lineAudio.length === 1 ? '' : 's') + ' (each line: read, then translated)</div>' +
+      s.lineAudio.map(l => '<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>Line ' + escapeHtml(l.line) + '</b>' + B3PrivateMedia.audioMarkup(l.path, '') + '</div>').join('') + '</div>';
+  }
   const audio = B3PrivateMedia.audioMarkup(s.audioStoragePath, '').replace(' controls', '');
   if(!audio) return '<div class="grade-hint">No recording was saved for this one.</div>';
   return `<div class="gm-player" data-player="1">${audio}

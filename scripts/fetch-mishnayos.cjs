@@ -2,7 +2,10 @@
 /*
  * One-time download of a Maseches from Sefaria for Mishnayos Practice.
  *
- *   node scripts/fetch-mishnayos.cjs berachos
+ *   node scripts/fetch-mishnayos.cjs berachos      one maseches (key from scripts/mishnayos-catalog.cjs)
+ *   node scripts/fetch-mishnayos.cjs all           all 63; skips ones already written
+ *   node scripts/fetch-mishnayos.cjs all --force   all 63, re-download everything
+ *   node scripts/fetch-mishnayos.cjs catalog       only rebuild masechtos.json from the existing files
  *
  * Writes two files:
  *   record-mishnayos/data/<key>.he.json
@@ -14,14 +17,14 @@
  *       (GitHub Pages skips folders starting with _), so students cannot
  *       download it.
  *
- * Re-run only when the text needs refreshing. Students never call Sefaria.
+ * It also writes record-mishnayos/data/masechtos.json, the catalog the pages
+ * use to build the maseches dropdown (grouped by seder) without loading every
+ * data file. Re-run only when the text needs refreshing. Students never call Sefaria.
  */
 const fs = require('fs');
 const path = require('path');
 
-const MASECHTOS = {
-  berachos: { sefaria: 'Mishnah Berakhot', hebrew: 'ברכות', english: 'Berachos', seder: 'זרעים' }
-};
+const { MASECHTOS, LIST } = require('./mishnayos-catalog.cjs');
 const HE_VERSION = 'Torat Emet 357';
 const EN_VERSION = 'The Mishna with Obadiah Bartenura by Rabbi Shraga Silverstein';
 const ROOT = path.resolve(__dirname, '..');
@@ -123,22 +126,24 @@ const PEREK_NAMES = {
 };
 
 async function getJson(url) {
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 8; attempt++) {
     try {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
       return await res.json();
     } catch (err) {
-      if (attempt === 3) throw err;
-      await new Promise(r => setTimeout(r, 1000 * attempt));
+      if (attempt === 8) throw err;
+      await new Promise(r => setTimeout(r, 4000 * attempt));
     }
   }
 }
 
-async function main() {
-  const key = (process.argv[2] || 'berachos').toLowerCase();
+async function fetchMaseches(key, force) {
   const m = MASECHTOS[key];
-  if (!m) throw new Error('Unknown maseches: ' + key + '. Known: ' + Object.keys(MASECHTOS).join(', '));
+  const heOut = path.join(ROOT, 'record-mishnayos', 'data', key + '.he.json');
+  const enOut = path.join(ROOT, 'backend', 'functions', '_answer-key', 'mishnayos', key + '.en.json');
+  if (!force && fs.existsSync(heOut) && fs.existsSync(enOut)) { console.log('Skip ' + key + ' (exists)'); return { key, skipped: true }; }
+  const missingEnglish = [];
 
   const index = await getJson('https://www.sefaria.org/api/v2/index/' + encodeURIComponent(m.sefaria));
   const perakimCount = (index.schema && index.schema.lengths && index.schema.lengths[0]) || 0;
@@ -155,11 +160,19 @@ async function main() {
       '?version=' + encodeURIComponent('hebrew|' + HE_VERSION) +
       '&version=' + encodeURIComponent('english|' + EN_VERSION);
     const data = await getJson(url);
-    const heV = (data.versions || []).find(v => v.language === 'he' || v.versionTitle === HE_VERSION);
+    let heV = (data.versions || []).find(v => v.versionTitle === HE_VERSION) ||
+      (data.versions || []).find(v => v.language === 'he');
+    if (!heV || !Array.isArray(heV.text) || !heV.text.length) {
+      // Torat Emet has no text for a few perakim; use Sefaria's primary Hebrew.
+      const alt = await getJson('https://www.sefaria.org/api/v3/texts/' + encodeURIComponent(ref) + '?version=hebrew');
+      heV = (alt.versions || []).find(v => v.language === 'he');
+    }
     const enV = (data.versions || []).find(v => v.versionTitle === EN_VERSION);
-    if (!heV || !enV) throw new Error('Missing a version for ' + ref);
-    const heArr = heV.text || [];
-    const enArr = enV.text || [];
+    if (!heV || !Array.isArray(heV.text)) throw new Error('Missing the Hebrew text for ' + ref);
+    if (heV.versionTitle !== HE_VERSION) console.warn('Warning: ' + ref + ' Hebrew is from ' + heV.versionTitle);
+    const heArr = heV.text;
+    let enArr = enV && Array.isArray(enV.text) ? enV.text : null;
+    if (!enArr) { missingEnglish.push(p); enArr = heArr.map(() => ''); }
     if (heArr.length !== enArr.length) {
       console.warn('Warning: ' + ref + ' has ' + heArr.length + ' Hebrew and ' + enArr.length + ' English mishnayos');
     }
@@ -182,17 +195,53 @@ async function main() {
       };
     }) });
     console.log(ref + ': ' + heArr.length + ' mishnayos');
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise(r => setTimeout(r, 400));
   }
 
-  const heOut = path.join(ROOT, 'record-mishnayos', 'data', key + '.he.json');
-  const enOut = path.join(ROOT, 'backend', 'functions', '_answer-key', 'mishnayos', key + '.en.json');
   fs.mkdirSync(path.dirname(heOut), { recursive: true });
   fs.mkdirSync(path.dirname(enOut), { recursive: true });
   fs.writeFileSync(heOut, JSON.stringify(he, null, 1) + '\n');
   fs.writeFileSync(enOut, JSON.stringify(en, null, 1) + '\n');
   console.log('Wrote ' + path.relative(ROOT, heOut));
   console.log('Wrote ' + path.relative(ROOT, enOut));
+  if (missingEnglish.length) console.warn('NO ENGLISH for ' + key + ' perakim: ' + missingEnglish.join(','));
+  return { key, missingEnglish };
+}
+
+// Catalog the pages use to build the dropdown, built from the written files.
+function writeCatalog() {
+  const out = LIST.map(([key]) => {
+    const m = MASECHTOS[key];
+    const heFile = path.join(ROOT, 'record-mishnayos', 'data', key + '.he.json');
+    if (!fs.existsSync(heFile)) throw new Error('Missing ' + heFile + ' - run "all" first');
+    const he = JSON.parse(fs.readFileSync(heFile, 'utf8'));
+    return { key, sefariaTitle: m.sefaria, english: m.english, hebrew: m.hebrew,
+      seder: m.sederEnglish, sederHebrew: m.seder, sederKey: m.sederKey,
+      perakim: he.perakim.length, file: key + '.he.json' };
+  });
+  const file = path.join(ROOT, 'record-mishnayos', 'data', 'masechtos.json');
+  fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
+  console.log('Wrote ' + path.relative(ROOT, file) + ' (' + out.length + ' masechtos)');
+  // The Cloud Functions package cannot reach the website folder, so it gets an identical copy.
+  const fnCopy = path.join(ROOT, 'backend', 'functions', '_answer-key', 'mishnayos', 'masechtos.json');
+  fs.mkdirSync(path.dirname(fnCopy), { recursive: true });
+  fs.writeFileSync(fnCopy, JSON.stringify(out, null, 1) + '\n');
+  console.log('Wrote ' + path.relative(ROOT, fnCopy));
+}
+
+async function main() {
+  const arg = (process.argv[2] || 'berachos').toLowerCase();
+  const force = process.argv.includes('--force');
+  if (arg === 'catalog') return writeCatalog();
+  const keys = arg === 'all' ? LIST.map(r => r[0]) : [arg];
+  keys.forEach(k => { if (!MASECHTOS[k]) throw new Error('Unknown maseches: ' + k + '. Known: ' + LIST.map(r => r[0]).join(', ')); });
+  const gaps = [];
+  for (const key of keys) {
+    const r = await fetchMaseches(key, force || arg !== 'all');
+    if (r.missingEnglish && r.missingEnglish.length) gaps.push(r);
+  }
+  if (arg === 'all') writeCatalog();
+  if (gaps.length) console.warn('MISSING ENGLISH: ' + JSON.stringify(gaps));
 }
 
 main().catch(err => { console.error(err); process.exit(1); });

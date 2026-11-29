@@ -5,9 +5,9 @@
    When a teacher grades a Posuk Practice recording or a Rashi reading, the student gets a red badge on that tool's tile and a
    pop-up the next time he is on the site. These helpers turn the stored grades into "alert items" and decide which are new.
 
-   An item is: { key, kind: 'posuk'|'rashi', tool, at, sig, title, gradeText, pointsText, note, hasMarks, readWrong[],
+   An item is: { key, kind: 'posuk'|'mishnayos'|'rashi', tool, at, sig, title, gradeText, pointsText, note, hasMarks, readWrong[],
                  translationWrong[], missedWords[], href }
-   - key  identifies the graded piece (posuk_<submissionId> or rashi_<sectionId>)
+   - key  identifies the graded piece (posuk_<submissionId>, mishnayos_<submissionId> or rashi_<sectionId>)
    - sig  changes when the teacher grades or marks it again, so a regrade alerts again
    - href is relative to the site root (the page that shows the marks) */
 (function (root, factory) {
@@ -30,9 +30,11 @@
     return 0;
   }
 
+  // Mishnayos Practice sends are saved in the same place as Posuk Practice, marked unit: 'mishnah'.
+  const isMishnah = sub => !!sub && sub.unit === 'mishnah';
   function refLabel(sub) {
     const a = Number(sub.startPosuk), b = Number(sub.endPosuk || a);
-    return 'Perek ' + Number(sub.perek) + ' · Posuk ' + a + (b > a ? '–' + b : '');
+    return (isMishnah(sub) && sub.sefer ? sub.sefer + ' · ' : '') + 'Perek ' + Number(sub.perek) + (isMishnah(sub) ? ' · Mishnah part ' : ' · Posuk ') + a + (b > a ? '–' + b : '');
   }
 
   // WM: B3PosukWordMarks. The words the teacher marked, only when the saved marks still match the posuk text.
@@ -54,7 +56,7 @@
     p.set('posuk', String(Number(sub.startPosuk)));
     if (Number(sub.endPosuk) > Number(sub.startPosuk)) p.set('endPosuk', String(Number(sub.endPosuk)));
     p.set('marks', id);
-    return 'record_pesukim/student.html?' + p.toString();
+    return (isMishnah(sub) ? 'record-mishnayos' : 'record_pesukim') + '/student.html?' + p.toString();
   }
 
   // submissions: posukPractice/submissions/<studentId>. WM: B3PosukWordMarks.
@@ -70,7 +72,7 @@
       const markedAt = num(sub.wordReview && sub.wordReview.markedAt) || 0;
       const points = num(sub.pointsAwarded) || 0;
       items.push({
-        key: 'posuk_' + id, kind: 'posuk', tool: 'Posuk Practice', at: Math.max(gradedAt, markedAt),
+        key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt),
         sig: gradedAt + '|' + markedAt, title: refLabel(sub),
         gradeText: score + '/10' + (sub.status === 'gold' ? ' · Gold standard' : ''),
         pointsText: '+' + points + ' point' + (points === 1 ? '' : 's') + (num(sub.bonus) ? ' (includes ' + num(sub.bonus) + ' bonus)' : ''),
@@ -158,7 +160,7 @@
     if (posukScore(sub) === null || gradedAt === null) return null;
     const id = String(sub.id || '');
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
-    return { key: 'posuk_' + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0), now) };
+    return { key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0), now) };
   }
   function rashiSeen(id, e, now) {
     if (!e || (e.status !== 'approved' && e.status !== 'rejected') || !/^[A-Za-z0-9_-]{1,100}$/.test(String(id))) return null;

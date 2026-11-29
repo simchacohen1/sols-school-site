@@ -223,3 +223,22 @@ test('student pages show a teacher-will-mark message instead of a score when AI 
       assert.ok(html.includes(text), page + ' is missing: ' + text);
   }
 });
+
+test('comprehension questions are mirrored once to the student-readable path and reused by the next student', async () => {
+  const s = student(); let calls = 0;
+  const key = 'Vayeira_18_2_phrases_v7';
+  const body = { posukText: 't', posukTranslation: 'x', questionCacheKey: key };
+  const mod = runtime(s);
+  const handler = mod.paidHandler('generateComprehensionQuestions', 'generation', async (req, res) => { calls++; res.status(200).json({ items: [{ question: 'Who?' }] }); });
+  await handler({ method: 'POST', ip: 'a', headers, body }, response());
+  assert.equal(s.values.get('posukPractice/generatedQuestions/' + key).items[0].question, 'Who?');
+  await handler({ method: 'POST', ip: 'b', headers, body }, response());
+  assert.equal(calls, 1, 'second student reuses the saved set');
+  // the mirror key is metadata, it does not change the private cache key
+  assert.equal(mod.paidCacheKey('generateComprehensionQuestions', body), mod.paidCacheKey('generateComprehensionQuestions', { posukText: 't', posukTranslation: 'x' }));
+  // a bad key never writes a student-readable path
+  const s2 = student();
+  await runtime(s2).paidHandler('generateComprehensionQuestions', 'generation', async (req, res) => { res.status(200).json({ items: [{ question: 'Q?' }] }); })
+    ({ method: 'POST', ip: 'c', headers, body: { ...body, questionCacheKey: '../x_phrases_v7' } }, response());
+  assert.equal([...s2.values.keys()].some(k => k.startsWith('posukPractice/')), false);
+});

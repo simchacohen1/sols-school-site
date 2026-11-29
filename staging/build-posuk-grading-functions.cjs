@@ -27,7 +27,7 @@ const KEEP = [
   'gradeQuestionAnswer'
 ];
 // Production functions defined in the kept part of index.js but not needed here.
-const DROP = ['searchSefariaQuestions', 'synthesizeSpeech'];
+const DROP = ['searchSefariaQuestions', 'synthesizeSpeech', 'regenerateComprehensionQuestions'];
 // The grading functions are all defined above this line; everything after it
 // is unrelated production code (weekly quiz, rewards, gallery, homework...).
 const CUT_MARKER = 'exports.generateWeeklyQuiz = onRequest(';

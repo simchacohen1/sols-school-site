@@ -8,9 +8,17 @@
  */
 const path = require('path');
 
-const MASECHTOS = {
-  berachos: { file: 'berachos.en.json', label: 'Berachos', hebrew: 'ברכות' }
-};
+/* All 63 masechtos come from the shared catalog written by
+   scripts/fetch-mishnayos.cjs (an identical copy is in record-mishnayos/data/
+   for the pages). Each maseches's data file is only loaded when first used.
+   label = the english name with letters only, used in section keys
+   (e.g. "Bava Kamma" -> BavaKamma_1_2); never spaces or apostrophes. */
+const CATALOG = require('./_answer-key/mishnayos/masechtos.json');
+const MASECHTOS = {};
+CATALOG.forEach(m => {
+  MASECHTOS[m.key] = { file: m.key + '.en.json', label: String(m.english).replace(/[^A-Za-z0-9]/g, ''),
+    hebrew: m.hebrew, english: m.english, seder: m.seder, sederHebrew: m.sederHebrew };
+});
 const dataCache = new Map();
 
 function loadMaseches(maseches) {

@@ -20,7 +20,7 @@
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
 <link rel="image_src" href="https://sols.tools/sols-share-image.png">
-<script src="shared/chumash-parshiyos.js?v=20261124"></script><script src="submission-open-panel.js?v=20261124"></script>
+<script src="shared/chumash-parshiyos.js?v=20261124"></script>
 <script src="/domain-redirect.js"></script><script src="guest-mode.js?v=20261011-guest" data-guest="block"></script>
 
 <meta charset="utf-8">
@@ -323,43 +323,7 @@ function startOwnerControl(){
   if(!cpTimer)cpTimer=setInterval(()=>{if(currentTab==="access"&&isOwnerNow())renderOwnerControl()},30000);
   renderOwnerControl();
 }
-// ---- Open for sending (submission-open-panel.js) ----
-// Boys can always record and practice; they can only send what the teacher opens here, for the class or one boy.
-const cpNames={};
-function cpStudentList(classId){
-  return Object.entries(cpRecords[classId]?.members||{}).filter(([id,m])=>m&&m.active!==false)
-    .map(([id,m])=>({id,name:cpNames[id]||String(m.name||id)})).sort((a,b)=>a.name.localeCompare(b.name));
-}
-async function cpLoadNames(classId){
-  const db=frame.contentWindow?.firebase?.database?.();if(!db)return;
-  const ids=Object.keys(cpRecords[classId]?.members||{}).filter(id=>!(id in cpNames)&&/^[A-Za-z0-9_-]{1,100}$/.test(id));
-  if(!ids.length)return;
-  await Promise.all(ids.map(async id=>{try{cpNames[id]=String((await db.ref("b3Games/students/"+id+"/profile/name").once("value")).val()||"")||id}catch(e){cpNames[id]=id}}));
-  if(window.B3SubmissionOpenPanel)B3SubmissionOpenPanel.redraw();
-}
-function cpMountSubmissionOpen(panel,classId,className){
-  const api=cpApi(),host=panel.querySelector(".cp-wrap");
-  if(!api||!host||!window.B3SubmissionOpenPanel)return;
-  const teacherMode=api.getCurrentAccess?.().role==="teacher";
-  B3SubmissionOpenPanel.mount(host,{classId,className,before:host.querySelector(".cp-games"),
-    call:(action,fields)=>api.manageClassAccessAction(classId,action,teacherMode?fields:Object.assign({actorMode:"admin"},fields)),
-    students:()=>cpStudentList(classId)});
-  cpLoadNames(classId);
-}
-// The class panel is rebuilt on every class or settings change and every 30 seconds. That moves the "Open for sending" box
-// and closes any dropdown the teacher has open in it, so while the teacher is working inside that box the rebuild waits.
-let cpRenderPending=false;
-function cpUserIsEditingOpenForSending(){
-  const card=document.getElementById("submissionOpenCard");
-  return Boolean(card&&card.contains(document.activeElement));
-}
-document.addEventListener("focusout",()=>{
-  if(!cpRenderPending)return;
-  setTimeout(()=>{if(!cpRenderPending||cpUserIsEditingOpenForSending())return;cpRenderPending=false;if(currentTab==="access")renderOwnerControl();},0);
-});
 function renderOwnerControl(){
-  if(cpUserIsEditingOpenForSending()){cpRenderPending=true;return}
-  cpRenderPending=false;
   if(cpClass!==cpHostedClass){cpHostedClass=cpClass;cpTellHost();}
   const panel=document.getElementById("ownerControlPanel"),api=cpApi();
   if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">Loading your classes…</div></div>';return}
@@ -391,8 +355,9 @@ function renderOwnerControl(){
     +'<div class="cp-modes">'+modes+'</div>'
     +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock '+CL+' for</span>'+[15,30,45].map(m=>'<button type="button" data-cp-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(info.openUntil?'<button type="button" data-cp-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
     +'<div class="cp-games"><div class="cp-games-head">Games for '+cls.toUpperCase()+'<span>Tap to open/close · ⭐ = stays open during lock (turns itself off when the lock ends)</span></div>'+(games.length?'<div class="cp-bulk"><button type="button" class="all-open" data-cp-all="open"'+(cpBusy?" disabled":"")+'>✅ Open ALL</button><button type="button" class="all-closed" data-cp-all="closed"'+(cpBusy?" disabled":"")+'>⛔ Close ALL</button></div>':"")+(rows||'<div class="cp-row"><div></div><div class="cp-name">No games yet.</div><div></div></div>')+'</div>'
+    +'<div class="cp-msg" style="font-weight:700;font-size:13px;color:#64748b">Open for sending now lives inside each tool (Posuk Practice, Rashi, Mishnayos): open the tool and switch to Student view.</div>'
     +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
-  cpBindClassTabs(panel);if(typeof cpMountSubmissionOpen==="function")cpMountSubmissionOpen(panel,cls,cls.toUpperCase());
+  cpBindClassTabs(panel);
   panel.querySelectorAll("[data-cp-mode]").forEach(b=>b.onclick=()=>cpSave(()=>api.updateClassMode(cls,b.dataset.cpMode),{auto:"Back on the recess schedule ✓",open:cls.toUpperCase()+" opened ✓",locked:cls.toUpperCase()+" locked ✓"}[b.dataset.cpMode]));
   panel.querySelectorAll("[data-cp-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpTimed);cpSave(()=>api.updateClassTimedOpen(cls,m),m?CL+" unlocked for "+m+" minutes ✓":"Timed unlock ended ✓")});
   panel.querySelectorAll("[data-cp-game]").forEach(b=>b.onclick=()=>{const id=b.dataset.cpGame,open=s.classGames?.[cls]?.[id]!==false,name=games.find(g=>g.id===id)?.name||id;
@@ -445,8 +410,9 @@ function renderOwnerPlatformClass(panel){
   +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock this class for'+(openUntil>Date.now()?' · open until '+new Date(openUntil).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}):'')+'</span>'+[15,30,45].map(m=>'<button type="button" data-cp-new-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(openUntil>Date.now()?'<button type="button" data-cp-new-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
   +'<div class="cp-games"><div class="cp-games-head">Tools for '+cpEsc(name)+'<span>Each tool is enabled or disabled for this class independently. Only enabled tools are available to students and teachers.</span></div>'
   +(rows||'<div class="cp-row">No class activities found.</div>')+'</div>'
+  +'<div class="cp-msg" style="font-weight:700;font-size:13px;color:#64748b">Open for sending now lives inside each tool (Posuk Practice, Rashi, Mishnayos): open the tool and switch to Student view.</div>'
   +'<div class="cp-msg">'+cpEsc(cpMsg)+'</div></div>';
- cpBindClassTabs(panel);if(typeof cpMountSubmissionOpen==="function")cpMountSubmissionOpen(panel,id,name);
+ cpBindClassTabs(panel);
  const db=w?.firebase?.database?.(),ws=w?.B3SiteSettings?.workspaceId||"b3-2026",base="b3Games/workspaces/"+ws+"/classes/"+id;
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
  // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.

@@ -210,6 +210,10 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   <header class="top">
     <h1>אותיות רש"י</h1>
     <p>Rashi Quest • Teacher dashboard</p>
+    <div id="viewSwitch" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-weight:800">
+      <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
+      <a id="studentViewLink" href="student.html" title="See the Rashi grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+    </div>
   </header>
 
   <div class="toolbar">
@@ -664,6 +668,7 @@ async function loadTeacher(user, access){
     teacherScope = await window.FunTorahTeacherScope.roster(async p => (await db.ref(p).once('value')).val(), access, chosenClass, 'rashi-letters');
     document.getElementById('scopeLabel').textContent = Object.values(teacherScope.classes).map(c => c.name).join(' + ');
     document.getElementById('lockLabel').style.display = isOwner ? '' : 'none';
+    { const one = String(teacherScope.selected || ''); if(/^[A-Za-z0-9_-]{1,100}$/.test(one)){ document.getElementById('studentViewLink').href = 'student.html?class=' + encodeURIComponent(one); document.getElementById('viewSwitch').style.display = 'flex'; } }
     gate.style.display = 'none'; app.style.display = '';
     if(isOwner) loadLockState();
     loadDashboard();

@@ -150,3 +150,23 @@ test('more than 5 new grades are summarised; the tool pages mark pieces as opene
   assert.match(fs.readFileSync('record_pesukim/student.html', 'utf8'), /B3GradeSeen\.markOpened/);
   assert.match(fs.readFileSync('rashi-letters/recordings.js', 'utf8'), /markOpened/);
 });
+
+test('mishnayos: a graded Mishnah part alerts under Mishnayos Practice and opens the Mishnayos page', () => {
+  const sub = posukSub({ id: 'm1', unit: 'mishnah', sefer: 'Berachos', perek: 2, startPosuk: 3, endPosuk: 3 });
+  const [it] = G.fromPosuk({ a: sub, b: posukSub({ id: 'p1' }) }, WM).filter(i => i.kind === 'mishnayos');
+  assert.equal(it.key, 'mishnayos_m1');
+  assert.equal(it.tool, 'Mishnayos Practice');
+  assert.equal(it.title, 'Berachos · Perek 2 · Mishnah part 3');
+  assert.equal(it.href, 'record-mishnayos/student.html?sefer=Berachos&perek=2&posuk=3&marks=m1');
+  const items = G.fromPosuk({ a: sub, b: posukSub({ id: 'p1' }) }, WM);
+  assert.equal(G.countFor(items, 'mishnayos'), 1);
+  assert.equal(G.countFor(items, 'posuk'), 1);
+  // the note saved when the boy opens it uses the same key and signature as the alert
+  assert.equal(G.posukSeen(sub, 5).key, it.key);
+  assert.equal(G.posukSeen(sub, 5).value.sig, it.sig);
+  const home = fs.readFileSync('grade-alerts.js', 'utf8');
+  assert.match(home, /data-tile-key="record-mishnayos"/);
+  const page = fs.readFileSync('record-mishnayos/student.html', 'utf8');
+  assert.match(page, /get\('marks'\)/);
+  assert.match(page, /grade-alerts-seen\.js/);
+});

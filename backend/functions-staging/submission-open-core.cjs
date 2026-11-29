@@ -71,6 +71,9 @@ function isRashiOpen(config, studentId, sectionId){
   return all || rules.some(rule => ruleCoversRashi(rule, sectionId));
 }
 
+// The 63 masechtos of Mishnayos Practice (the name used in their keys). A rule on one of these reads "Mishnah", not "Posuk".
+const MISHNAYOS_NAMES = new Set(["Berachos","Peah","Demai","Kilayim","Sheviis","Terumos","Maasros","MaaserSheni","Challah","Orlah","Bikkurim","Shabbos","Eruvin","Pesachim","Shekalim","Yoma","Sukkah","Beitzah","RoshHashanah","Taanis","Megillah","MoedKatan","Chagigah","Yevamos","Kesubos","Nedarim","Nazir","Sotah","Gittin","Kiddushin","BavaKamma","BavaMetzia","BavaBasra","Sanhedrin","Makkos","Shevuos","Eduyos","AvodahZarah","Avos","Horayos","Zevachim","Menachos","Chullin","Bechoros","Arachin","Temurah","Kerisos","Meilah","Tamid","Middos","Kinnim","Kelim","Ohalos","Negaim","Parah","Taharos","Mikvaos","Niddah","Machshirin","Zavim","TevulYom","Yadayim","Uktzin"]);
+
 // A readable name for a rule, for the teacher's list and the boys' "open now" list.
 function ruleLabel(rule, rashiLabel){
   if(rule.startsWith('r:')){
@@ -85,7 +88,7 @@ function ruleLabel(rule, rashiLabel){
   if(parts.length === 1) return name;
   if(parts.length === 2) return `${name} · Perek ${parts[1]}`;
   const [a, b] = parts[2].split('-');
-  return `${name} · Perek ${parts[1]} · Posuk ${a === b ? a : a + '–' + b}`;
+  return `${name} · Perek ${parts[1]} · ${MISHNAYOS_NAMES.has(parts[0]) ? 'Mishnah' : 'Posuk'} ${a === b ? a : a + '–' + b}`;
 }
 
 // What a boy's page needs: is "all" on, which items are open for him, with names.

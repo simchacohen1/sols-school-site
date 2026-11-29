@@ -1269,6 +1269,77 @@
 <script src="../paid-api.js?v=20261108-mishnayos"></script>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="record-mishnayos" data-feature-quiz="record-mishnayos-quiz"></script>
+<script src="../record_pesukim/posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
+<style>
+  /* Mishnayos Practice works like Posuk Practice: each line has one record button (read + translate together),
+     one Send puts every recorded line in front of the teacher, who grades it 0-10. Quiz mode keeps the Understand step. */
+  html:not(.quiz-mode) .task-tabs, html:not(.quiz-mode) #readingPanel, html:not(.quiz-mode) #translationPanel,
+  html:not(.quiz-mode) #comprehensionPanel, html:not(.quiz-mode) #rangeDisputeNote, html:not(.quiz-mode) .history{ display:none !important; }
+  html.quiz-mode #combinedPanel, html.quiz-mode #bonusNotices{ display:none !important; }
+  .combined-state{ margin:10px 0; padding:12px 14px; border-radius:14px; font-weight:700; line-height:1.4; }
+  .combined-unsent{ margin:10px 0; padding:14px 16px; border-radius:14px; background:#fff1e0; border:3px solid #e8590c; color:#7a2e00; font-weight:800; font-size:1.05rem; line-height:1.45; }
+  .combined-unsent small{ display:block; font-weight:600; font-size:.88rem; margin-top:4px; }
+  .combined-unsent.cannot-send{ background:#f1f3f5; border-color:#868e96; color:#343a40; }
+  #combinedSubmitBtn.needs-send{ animation:combinedNudge 1.4s ease-in-out infinite; box-shadow:0 0 0 3px #e8590c; }
+  @keyframes combinedNudge{ 0%,100%{ box-shadow:0 0 0 3px #e8590c; } 50%{ box-shadow:0 0 0 8px rgba(232,89,12,.35); } }
+  .combined-state.pending{ background:#eef4ff; border:2px solid #9db8e8; color:#1f3d73; }
+  .combined-state.gold{ background:#fff7dc; border:2px solid var(--gold); color:#6b4a00; }
+  .combined-state.retry{ background:#fff0ec; border:2px solid #e8a797; color:#7a2a17; }
+  .combined-open{ margin:10px 0; padding:10px 14px; border-radius:14px; font-weight:800; line-height:1.4; }
+  .combined-open.is-open{ background:#e3f6e8; border:2px solid #7cc38f; color:#14532d; }
+  .combined-open.is-practice{ background:#f1f1f6; border:2px solid #c7c7d6; color:#40405a; }
+  .combined-open small{ display:block; font-weight:600; margin-top:4px; }
+  .combined-history{ margin-top:14px; }
+  .combined-history h4{ margin:0 0 6px; font-size:.95rem; }
+  .combined-history-row{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:8px 10px; border-radius:10px; background:#faf6ec; margin-bottom:6px; font-size:.86rem; }
+  .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
+  .combined-history-row audio{ height:32px; max-width:100%; }
+  .combined-lines-audio{ flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px 10px; }
+  .combined-marks{ flex:1 1 100%; background:#fff; border:2px solid #eadfc2; border-radius:10px; padding:6px 10px; }
+  .combined-marks summary{ cursor:pointer; font-weight:800; }
+  .combined-marks .pm-text{ direction:rtl; font-size:1.5rem; line-height:2.1; margin:6px 0; }
+  .combined-marks .pm-w{ padding:1px 5px; border-radius:7px; margin:0 1px; }
+  .combined-marks .pm-read{ background:#ffd0d0; color:#b00020; font-weight:800; }
+  .combined-marks .pm-tr{ background:#ffe2b8; color:#8a4b00; font-weight:800; }
+  .combined-marks .pm-both{ background:#ffd0d0; color:#b00020; font-weight:800; box-shadow:0 3px 0 #f59e0b; }
+  .combined-marks .pm-legend{ font-size:.82rem; font-weight:700; color:#5b5b5b; }
+  .combined-marks .pm-legend .pm-w{ margin-left:6px; }
+  .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
+  /* Button picker (maseches / perek / Mishnah). The dropdowns stay in the page, hidden, as the state layer. */
+  .content-picker .selectors{position:absolute !important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0;padding:0;border:0;opacity:0;pointer-events:none;}
+  .pk{display:grid;gap:14px;direction:ltr;}
+  .pk-step.hidden{display:none !important;}
+  .pk-label{font-size:.9rem;font-weight:800;color:var(--ink-soft);margin:0 0 8px;text-align:center;}
+  .pk-grid{display:grid;gap:8px;direction:rtl;}
+  .pk-sefer{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}
+  .pk-seder{grid-column:1 / -1;direction:ltr;text-align:left;font-weight:800;color:var(--ink-soft);font-size:.85rem;margin-top:6px;border-bottom:2px solid rgba(36,52,74,.15);}
+  .pk-num{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));}
+  .pk-btn{appearance:none;-webkit-appearance:none;font-family:'Quicksand',sans-serif;cursor:pointer;touch-action:manipulation;
+    min-height:48px;padding:6px 4px;border-radius:12px;border:2px solid rgba(36,52,74,.28);background:#fff;color:var(--tent-navy);
+    font-weight:800;font-size:1.15rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    box-shadow:0 2px 0 rgba(36,52,74,.15);transition:transform .08s,background .12s;-webkit-tap-highlight-color:transparent;}
+  .pk-btn:active{transform:translateY(1px);}
+  .pk-btn small{font-size:.68rem;font-weight:700;color:var(--ink-soft);direction:ltr;}
+  .pk-sefer .pk-btn{min-height:60px;font-size:1.2rem;}
+  .pk-btn.active{background:var(--tent-navy);border-color:var(--tent-navy);color:#fff;box-shadow:0 2px 6px rgba(31,46,61,.3);}
+  .pk-btn.active small{color:rgba(255,255,255,.8);}
+  @media (max-width:620px){ .pk-sefer{grid-template-columns:repeat(2,1fr);} .pk-num{grid-template-columns:repeat(5,1fr);gap:6px;} .pk-btn{font-size:1.05rem;min-height:46px;} }
+  .line-help{ margin:6px 0 12px; font-weight:700; color:var(--ink-soft); line-height:1.45; }
+  .line-count{ margin:8px 0 6px; font-weight:800; }
+  .line-row{ display:grid; grid-template-columns:34px 1fr; gap:6px 12px; align-items:start; padding:12px; margin:0 0 10px; border-radius:14px; background:#fffaf0; border:2px solid #eadfc2; }
+  .line-row.recorded{ border-color:#7cc38f; background:#f3fbf5; }
+  .line-row.is-recording{ border-color:#c0392b; background:#fff3f1; }
+  .line-num{ grid-row:1 / span 2; width:30px; height:30px; border-radius:50%; background:var(--tent-navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .line-he{ direction:rtl; text-align:right; font-family:'Noto Serif Hebrew','Frank Ruhl Libre',serif; font-size:clamp(1.3rem,3.4vw,1.8rem); line-height:1.7; }
+  .line-ctl{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .line-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
+  .line-ctl audio{ height:34px; max-width:100%; }
+  .line-ctl .status-tag{ flex:1 1 100%; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -1294,6 +1365,9 @@
       </div>
     </div>
 
+    <div id="bonusNotices"></div>
+    <div id="ofsPanelHost"></div>
+
     <div class="selection-shell" id="selectionShell">
       <div class="mode-card hidden" aria-hidden="true">
         <div class="mode-label">How much do you want to practice?</div>
@@ -1308,7 +1382,12 @@
       </div>
       <div class="content-picker">
         <div class="content-picker-title" id="contentPickerTitle">Choose what to practice</div>
-        <div class="selectors" id="selectorsRow">
+        <div class="pk" id="pk">
+          <div class="pk-step"><div class="pk-label">Choose a מסכת</div><div class="pk-grid pk-sefer" id="pkSefer" role="group" aria-label="Choose a maseches"></div></div>
+          <div class="pk-step hidden" id="pkPerekStep"><div class="pk-label">Choose a פרק</div><div class="pk-grid pk-num" id="pkPerek" role="group" aria-label="Choose a perek"></div></div>
+          <div class="pk-step hidden" id="pkPosukStep"><div class="pk-label">Choose a משנה</div><div class="pk-grid pk-num" id="pkPosuk" role="group" aria-label="Choose a Mishnah"></div></div>
+        </div>
+        <div class="selectors" id="selectorsRow" aria-hidden="true">
           <select id="endPosukSelect" class="hidden" disabled><option value="">עד פסוק</option></select>
           <select id="posukSelect" disabled aria-label="Choose Mishnah"><option value="">משנה</option></select>
           <select id="perekSelect"><option value="">פרק</option></select>
@@ -1342,6 +1421,28 @@
         <button class="tab-btn active" id="tabReadingBtn">📖 Read Hebrew <span class="tab-check hidden" id="readingCheck">✅</span></button>
         <button class="tab-btn" id="tabTranslateBtn">🔤 Translate <span class="tab-check hidden" id="translateCheck">✅</span></button>
         <button class="tab-btn" id="tabComprehensionBtn">🧠 Understand <span class="tab-check hidden" id="comprehensionCheck">✅</span></button>
+      </div>
+
+      <!-- Mishnayos Practice (same as Posuk Practice): ONE recording per line covering reading and
+           translation. No computer grading - the teacher grades it. -->
+      <div class="task-card" id="combinedPanel">
+        <div class="task-title-row">
+          <h3>🎙️ Read &amp; Translate</h3>
+        </div>
+        <div class="line-help">For each line: tap 🎙️, read the Hebrew, then say what it means in English. Tap ⏹️ at the end. Record as many lines as you like, then send them all to your teacher.</div>
+        <div id="combinedStateBox" class="combined-state hidden"></div>
+        <div id="combinedUnsentBox" class="combined-unsent hidden" role="status"></div>
+        <div id="combinedOpenBox" class="combined-open is-practice hidden" role="status"></div>
+        <div id="combinedRecordStage">
+          <div class="line-count" id="lineCount"></div>
+          <div id="lineList"></div>
+        </div>
+        <div style="text-align:center;margin-top:10px;">
+          <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (costs 5 points)</button>
+          <span class="status-tag hidden" id="combinedPracticeOnlyTag">🎧 Practice only</span>
+        </div>
+        <div class="comp-status" id="combinedMsg"></div>
+        <div class="combined-history" id="combinedHistory"></div>
       </div>
 
       <!-- Hebrew reading task (computer-graded, same scorer as Kol Emes) -->
@@ -1408,6 +1509,7 @@
           <h3>🧠 Show You Understand</h3>
           <span class="step-chip">STEP 3</span>
         </div>
+        <div style="text-align:center;margin:6px 0;"><button class="btn small hidden" id="teacherRegenBtn" type="button" title="Teachers only: throw away the saved questions for this Mishnah and make a new set for every boy">🔄 Make new questions (teacher)</button></div>
 
         <!-- Question-by-question mode (primary way comprehension is graded
              when this posuk/range has a question set authored for it — see
@@ -1770,9 +1872,9 @@ function readLocalGeneratedQuestions(cacheKey, posukNum){
     return null;
   }
 }
-function saveLocalGeneratedQuestions(cacheKey, items){
+function saveLocalGeneratedQuestions(cacheKey, items, generatedAt){
   try{
-    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items }));
+    localStorage.setItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey, JSON.stringify({ items, generatedAt: generatedAt || null }));
   }catch(err){
     // localStorage can be unavailable/full; Firebase still remains the source of truth.
   }
@@ -1825,6 +1927,14 @@ function fallbackQuestionsForPart(part){
   }];
 }
 
+// The saved set is shared by every boy. When a teacher makes a new one, the old copy a browser kept is dropped (used next time).
+async function dropStaleLocalQuestions(cacheKey){
+  try{
+    const at = (await db.ref('posukPractice/mishnayos/generatedQuestions/' + cacheKey + '/generatedAt').once('value')).val();
+    const raw = JSON.parse(localStorage.getItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey) || 'null');
+    if(at && raw && raw.generatedAt !== at) localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + cacheKey);
+  }catch(_e){}
+}
 async function getGeneratedQuestionsForPart(part){
   try{
     const items = await getAiQuestionsForPart(part);
@@ -1848,6 +1958,7 @@ async function getAiQuestionsForPart(part){
   const localItems = readLocalGeneratedQuestions(cacheKey, part.posukNum);
   if(localItems){
     generatedQuestionMemoryCache.set(cacheKey, localItems);
+    dropStaleLocalQuestions(cacheKey);
     return localItems;
   }
 
@@ -1867,7 +1978,7 @@ async function getAiQuestionsForPart(part){
         const items = normalizeGeneratedItems(cached.items, part.posukNum);
         if(items.length){
           generatedQuestionMemoryCache.set(cacheKey, items);
-          saveLocalGeneratedQuestions(cacheKey, cached.items);
+          saveLocalGeneratedQuestions(cacheKey, cached.items, cached.generatedAt);
           return items;
         }
       }
@@ -1883,7 +1994,7 @@ async function getAiQuestionsForPart(part){
       // Only the location goes to the server; it looks up the Hebrew and
       // the hidden Silverstein answer key itself.
       body:JSON.stringify({
-        maseches: MASECHES_KEY,
+        maseches: masechesKey(),
         perek: currentPerekNum,
         section: part.posukNum,
         questionLimit: 5
@@ -1921,14 +2032,18 @@ async function getAiQuestionsForPart(part){
    split at the end of a statement into a few sections (see
    scripts/fetch-mishnayos.cjs). sectionLabel() turns a section number back
    into "משנה ב" / "משנה ב · חלק א" for everything the student sees. */
-const MASECHES_KEY = 'berachos';
-const MISHNAYOS_DATA_URL = 'data/berachos.he.json?v=20261108';
-const SEFORIM = {
-  "Berachos": { sefaria:"Mishnah Berakhot", hebrew:"ברכות", seder:"זרעים", parshiyos:{
-    "Berachos": [ {num:1}, {num:2}, {num:3}, {num:4}, {num:5}, {num:6}, {num:7}, {num:8}, {num:9} ]
-  }}
-};
+/* All 63 masechtos, in seder order, grouped by seder in the dropdown. Generated from data/masechtos.json by
+   scripts/embed-mishnayos-catalog.cjs (do not edit by hand): [file key, label used in keys, Sefaria title, Hebrew name, seder, perakim]. */
+const MASECHTOS_CATALOG = /*CATALOG*/[["berachos","Berachos","Mishnah Berakhot","ברכות","Zeraim",9,1],["peah","Peah","Mishnah Peah","פאה","Zeraim",8,0],["demai","Demai","Mishnah Demai","דמאי","Zeraim",7,0],["kilayim","Kilayim","Mishnah Kilayim","כלאים","Zeraim",9,0],["sheviis","Sheviis","Mishnah Sheviit","שביעית","Zeraim",10,0],["terumos","Terumos","Mishnah Terumot","תרומות","Zeraim",11,0],["maasros","Maasros","Mishnah Maasrot","מעשרות","Zeraim",5,0],["maasersheni","MaaserSheni","Mishnah Maaser Sheni","מעשר שני","Zeraim",5,0],["challah","Challah","Mishnah Challah","חלה","Zeraim",4,0],["orlah","Orlah","Mishnah Orlah","ערלה","Zeraim",3,0],["bikkurim","Bikkurim","Mishnah Bikkurim","ביכורים","Zeraim",4,0],["shabbos","Shabbos","Mishnah Shabbat","שבת","Moed",24,1],["eruvin","Eruvin","Mishnah Eruvin","עירובין","Moed",10,1],["pesachim","Pesachim","Mishnah Pesachim","פסחים","Moed",10,1],["shekalim","Shekalim","Mishnah Shekalim","שקלים","Moed",8,1],["yoma","Yoma","Mishnah Yoma","יומא","Moed",8,1],["sukkah","Sukkah","Mishnah Sukkah","סוכה","Moed",5,1],["beitzah","Beitzah","Mishnah Beitzah","ביצה","Moed",5,1],["roshhashanah","RoshHashanah","Mishnah Rosh Hashanah","ראש השנה","Moed",4,1],["taanis","Taanis","Mishnah Ta'anit","תענית","Moed",4,1],["megillah","Megillah","Mishnah Megillah","מגילה","Moed",4,1],["moedkatan","MoedKatan","Mishnah Moed Katan","מועד קטן","Moed",3,1],["chagigah","Chagigah","Mishnah Chagigah","חגיגה","Moed",3,1],["yevamos","Yevamos","Mishnah Yevamot","יבמות","Nashim",16,1],["kesubos","Kesubos","Mishnah Ketubot","כתובות","Nashim",13,1],["nedarim","Nedarim","Mishnah Nedarim","נדרים","Nashim",11,1],["nazir","Nazir","Mishnah Nazir","נזיר","Nashim",9,1],["sotah","Sotah","Mishnah Sotah","סוטה","Nashim",9,0],["gittin","Gittin","Mishnah Gittin","גיטין","Nashim",9,1],["kiddushin","Kiddushin","Mishnah Kiddushin","קידושין","Nashim",4,1],["bavakamma","BavaKamma","Mishnah Bava Kamma","בבא קמא","Nezikin",10,1],["bavametzia","BavaMetzia","Mishnah Bava Metzia","בבא מציעא","Nezikin",10,1],["bavabasra","BavaBasra","Mishnah Bava Batra","בבא בתרא","Nezikin",10,1],["sanhedrin","Sanhedrin","Mishnah Sanhedrin","סנהדרין","Nezikin",11,1],["makkos","Makkos","Mishnah Makkot","מכות","Nezikin",3,1],["shevuos","Shevuos","Mishnah Shevuot","שבועות","Nezikin",8,1],["eduyos","Eduyos","Mishnah Eduyot","עדיות","Nezikin",8,1],["avodahzarah","AvodahZarah","Mishnah Avodah Zarah","עבודה זרה","Nezikin",5,1],["avos","Avos","Pirkei Avot","אבות","Nezikin",6,1],["horayos","Horayos","Mishnah Horayot","הוריות","Nezikin",3,1],["zevachim","Zevachim","Mishnah Zevachim","זבחים","Kodashim",14,0],["menachos","Menachos","Mishnah Menachot","מנחות","Kodashim",13,0],["chullin","Chullin","Mishnah Chullin","חולין","Kodashim",12,0],["bechoros","Bechoros","Mishnah Bekhorot","בכורות","Kodashim",9,0],["arachin","Arachin","Mishnah Arakhin","ערכין","Kodashim",9,0],["temurah","Temurah","Mishnah Temurah","תמורה","Kodashim",7,0],["kerisos","Kerisos","Mishnah Keritot","כריתות","Kodashim",6,0],["meilah","Meilah","Mishnah Meilah","מעילה","Kodashim",6,0],["tamid","Tamid","Mishnah Tamid","תמיד","Kodashim",7,0],["middos","Middos","Mishnah Middot","מדות","Kodashim",5,0],["kinnim","Kinnim","Mishnah Kinnim","קינים","Kodashim",3,0],["kelim","Kelim","Mishnah Kelim","כלים","Tahorot",30,0],["ohalos","Ohalos","Mishnah Oholot","אהלות","Tahorot",18,0],["negaim","Negaim","Mishnah Negaim","נגעים","Tahorot",14,0],["parah","Parah","Mishnah Parah","פרה","Tahorot",12,0],["taharos","Taharos","Mishnah Tahorot","טהרות","Tahorot",10,0],["mikvaos","Mikvaos","Mishnah Mikvaot","מקואות","Tahorot",10,0],["niddah","Niddah","Mishnah Niddah","נדה","Tahorot",10,0],["machshirin","Machshirin","Mishnah Makhshirin","מכשירין","Tahorot",6,0],["zavim","Zavim","Mishnah Zavim","זבים","Tahorot",5,0],["tevulyom","TevulYom","Mishnah Tevul Yom","טבול יום","Tahorot",4,0],["yadayim","Yadayim","Mishnah Yadayim","ידים","Tahorot",4,0],["uktzin","Uktzin","Mishnah Oktzin","עוקצים","Tahorot",3,0]]/*END*/;
+const SEDER_HEBREW = {Zeraim:'זרעים',Moed:'מועד',Nashim:'נשים',Nezikin:'נזיקין',Kodashim:'קדשים',Tahorot:'טהרות'};
+const SEFORIM = {};
+MASECHTOS_CATALOG.forEach(([key,label,sefaria,hebrew,seder,perakim,hasEnglish]) => {
+  SEFORIM[label] = { key, sefaria, hebrew, seder, hasEnglish:!!hasEnglish, parshiyos:{ [label]: Array.from({length:perakim},(_,i)=>({num:i+1})) } };
+});
 const SEFER_ORDER=Object.keys(SEFORIM),DEFAULT_SEFER='Berachos';
+// The file key the server uses for the masechta being practiced (it looks up the Hebrew and the answer key itself).
+function masechesKey(){ return SEFORIM[validSefer(currentSefer||selectedSefer)].key; }
+const MISHNAYOS_DATA_VERSION = '20261129';
 function validSefer(s){return SEFORIM[s]?s:DEFAULT_SEFER;}
 function sefariaBook(s){return SEFORIM[validSefer(s)].sefaria;}
 function chapterId(s,p){return s===DEFAULT_SEFER?String(p):s+'_'+p;}
@@ -2502,12 +2617,13 @@ function enterApp(){
   if(teacherPreview){
     document.getElementById('studentNameLabel').textContent=(window.B3Guest&&B3Guest.isGuest())?'Guest preview — try 3 parts, nothing is saved':'Teacher Preview — no student work or points saved';
     practiceScopeReady=true;ownClassSpace=false;classPracticeLimit=null;
-    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();return;
+    rebuildPerekOptionsForClassLimit();applyDeepLinkFromURL();if(typeof initOpenForSending==='function')initOpenForSending();return;
   }
   db.ref('posukPractice/mishnayos/students/' + studentId).set({
     name: studentName,
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
+  if(!window.B3_QUIZ_MODE){ loadBonusNotices(); if(typeof initOpenForSending==='function') initOpenForSending(); }
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
   rebuildPerekOptionsForClassLimit();
@@ -2694,9 +2810,23 @@ let practiceScopeReady = true;
 let classOverridePath = null;
 let defaultLimitVal = null;
 let overrideLimitVal = null;
+/* The teacher can lock single masechtos or perakim for one boy: studentLocks/<studentId>/<Label> (a whole masechta) or
+   <Label>_<perek> (one perek) sits inside the class's practice-window record, so it needs no new database rule. */
+let myLocks = {};
+function computeMyLocks(){
+  const out = {};
+  [defaultLimitVal, overrideLimitVal].forEach(v => {
+    const mine = v && v.studentLocks && studentId ? v.studentLocks[studentId] : null;
+    if(mine) Object.keys(mine).forEach(k => { if(mine[k] === true) out[k] = true; else delete out[k]; });
+  });
+  return out;
+}
+function lockedForMe(s, p){ return !!(myLocks[s] || (p && myLocks[s + '_' + p])); }
 function effectiveRawLimit(){
-  if(overrideLimitVal) return overrideLimitVal.allowAll ? null : overrideLimitVal;
-  return defaultLimitVal;
+  myLocks = computeMyLocks();
+  const hasWindow = v => !!(v && (v.allowAll || v.closed || v.endPerek || v.perek));   // a record with only locks in it is not a window
+  if(hasWindow(overrideLimitVal)) return overrideLimitVal.allowAll ? null : overrideLimitVal;
+  return hasWindow(defaultLimitVal) ? defaultLimitVal : null;
 }
 async function resolveLegacyClassId(cls){
   const legacy = ['et','wt'];
@@ -2720,6 +2850,8 @@ function normalizedPracticeWindow(l){
 }
 function perekAllowedByClassLimit(p,s=selectedSefer){
   if(!practiceScopeReady)return false;
+  if(window.B3_QUIZ_MODE&&!SEFORIM[s].hasEnglish)return false;   // חידון needs the English answer key, which not every masechta has
+  if(lockedForMe(s,p))return false;
   if(!classPracticeLimit)return !ownClassSpace;
   if(classPracticeLimit.closed)return false;
   const l=classPracticeLimit;
@@ -2728,6 +2860,7 @@ function perekAllowedByClassLimit(p,s=selectedSefer){
 }
 function isWithinClassPracticeLimit(p,v,s=selectedSefer){
   if(!practiceScopeReady)return false;
+  if(lockedForMe(s,p))return false;
   if(!classPracticeLimit)return !ownClassSpace;
   if(classPracticeLimit.closed)return false;
   const l=classPracticeLimit,k=chumashPosition(s,p,v);
@@ -2739,7 +2872,13 @@ function rebuildPerekOptionsForClassLimit(){
   const old=selectedSefer,current=parseInt(perekSelect.value);
   const books=SEFER_ORDER.filter(s=>perakimOfSefer(s).some(p=>perekAllowedByClassLimit(p,s)));
   seferSelect.innerHTML='';
-  books.forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s+' · '+SEFORIM[s].hebrew;seferSelect.appendChild(o);});
+  // All 63 masechtos, grouped by seder (only the ones the teacher has opened for this boy).
+  const sedarim=[...new Set(books.map(s=>SEFORIM[s].seder))];
+  sedarim.forEach(seder=>{
+    const g=document.createElement('optgroup');g.label='Seder '+seder+' · סדר '+(SEDER_HEBREW[seder]||'');
+    books.filter(s=>SEFORIM[s].seder===seder).forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=SEFORIM[s].sefaria+' · מסכת '+SEFORIM[s].hebrew;g.appendChild(o);});
+    seferSelect.appendChild(g);
+  });
   if(!books.includes(selectedSefer))selectedSefer=books[0]||DEFAULT_SEFER;
   seferSelect.value=books.includes(selectedSefer)?selectedSefer:'';
   seferSelect.disabled=!books.length;
@@ -2761,6 +2900,7 @@ seferSelect.onchange=()=>{
   endPosukSelect.innerHTML='<option value="">עד פסוק</option>';endPosukSelect.disabled=true;
   resetScroll();document.getElementById('fetchMsg').textContent='';
   rebuildPerekOptionsForClassLimit();
+  loadMishnayosData(selectedSefer).catch(()=>{});
 };
 
 function startPracticeLimitListener(){
@@ -2774,10 +2914,11 @@ function startPracticeLimitListener(){
 }
 async function applyPracticeLimitChange(){
   {
+    const prevLocks = JSON.stringify(myLocks);
     const nextLimit = normalizedPracticeWindow(effectiveRawLimit());
     // Firebase may repeat a value on reconnect, or update the shared default
     // while this class uses an override. Neither should erase a recording.
-    if(practiceScopeReady && JSON.stringify(nextLimit) === JSON.stringify(classPracticeLimit)) return;
+    if(practiceScopeReady && JSON.stringify(nextLimit) === JSON.stringify(classPracticeLimit) && prevLocks === JSON.stringify(myLocks)) return;
     classPracticeLimit = nextLimit;
     practiceScopeReady = true;
     const fetchMsgEl = document.getElementById('fetchMsg');
@@ -3126,15 +3267,16 @@ function updateNavArrows(){
    site. Students' browsers never call Sefaria. The English translation is
    NOT in that file and is never loaded here: it is the teacher's answer key
    and stays with the Cloud Functions. */
-let mishnayosDataPromise = null;
-const sectionInfoCache = {}; // perek -> [{mishnah, part, partsCount, lines, mishnahLines, startLine, endLine}]
-let MISHNAYOS_DATA = null;
+const mishnayosDataPromises = {};   // masechta label -> promise of its data file
+const mishnayosDataBy = {};         // masechta label -> loaded data
+const sectionInfoCache = {}; // 'Label|perek' -> [{mishnah, part, partsCount, lines, mishnahLines, startLine, endLine}]
+function mishnayosDataUrl(sefer){ return 'data/' + SEFORIM[validSefer(sefer)].key + '.he.json?v=' + MISHNAYOS_DATA_VERSION; }
 /* One try of the Hebrew file, given up after 15 seconds so a stalled
    connection cannot leave "Loading the Mishnayos…" on screen forever. */
-function fetchMishnayosDataOnce(cacheMode){
+function fetchMishnayosDataOnce(cacheMode, sefer){
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = setTimeout(() => { if(controller) controller.abort(); }, 15000);
-  return fetch(MISHNAYOS_DATA_URL, { cache:cacheMode, signal: controller ? controller.signal : undefined })
+  return fetch(mishnayosDataUrl(sefer), { cache:cacheMode, signal: controller ? controller.signal : undefined })
     .then(res => { if(!res.ok) throw new Error('Mishnah text HTTP ' + res.status); return res.json(); })
     .then(data => {
       if(!data || !Array.isArray(data.perakim) || !data.perakim.length) throw new Error('Mishnah text file is empty');
@@ -3142,20 +3284,22 @@ function fetchMishnayosDataOnce(cacheMode){
     })
     .finally(() => clearTimeout(timer));
 }
-function loadMishnayosData(){
-  if(!mishnayosDataPromise){
+function loadMishnayosData(sefer){
+  const label = validSefer(sefer || selectedSefer);
+  if(!mishnayosDataPromises[label]){
     // Second try skips the browser cache in case a bad copy was stored.
-    mishnayosDataPromise = fetchMishnayosDataOnce('force-cache')
-      .catch(err => { console.warn('Mishnah text: first try failed, retrying', err); return fetchMishnayosDataOnce('reload'); })
-      .then(data => { MISHNAYOS_DATA = data; return data; })
-      .catch(err => { mishnayosDataPromise = null; throw err; });
+    mishnayosDataPromises[label] = fetchMishnayosDataOnce('force-cache', label)
+      .catch(err => { console.warn('Mishnah text: first try failed, retrying', err); return fetchMishnayosDataOnce('reload', label); })
+      .then(data => { mishnayosDataBy[label] = data; return data; })
+      .catch(err => { delete mishnayosDataPromises[label]; throw err; });
   }
-  return mishnayosDataPromise;
+  return mishnayosDataPromises[label];
 }
-// Start downloading the Hebrew right away, before a perek is chosen.
-loadMishnayosData().catch(() => {});
-function sectionsForPerek(data, perekNum){
-  if(sectionInfoCache[perekNum]) return sectionInfoCache[perekNum];
+// Start downloading the chosen masechta's Hebrew as soon as it is picked, before a perek is chosen.
+loadMishnayosData(DEFAULT_SEFER).catch(() => {});
+function sectionsForPerek(data, perekNum, sefer){
+  const ckey = validSefer(sefer || selectedSefer) + '|' + perekNum;
+  if(sectionInfoCache[ckey]) return sectionInfoCache[ckey];
   const perek = data.perakim[perekNum - 1];
   const out = [];
   (perek ? perek.mishnayos : []).forEach(m => {
@@ -3164,15 +3308,16 @@ function sectionsForPerek(data, perekNum){
         lines: m.lines.slice(start, end), mishnahLines: m.lines, startLine: start, endLine: end });
     });
   });
-  sectionInfoCache[perekNum] = out;
+  sectionInfoCache[ckey] = out;
   return out;
 }
 function sectionInfo(perekNum, sectionNum){
-  const list = sectionInfoCache[perekNum];
+  const list = sectionInfoCache[validSefer(selectedSefer) + '|' + perekNum];
   return list ? list[sectionNum - 1] || null : null;
 }
 function perekName(perekNum){
-  const p = MISHNAYOS_DATA && MISHNAYOS_DATA.perakim[perekNum - 1];
+  const data = mishnayosDataBy[validSefer(selectedSefer)];
+  const p = data && data.perakim[perekNum - 1];
   return p && p.name ? p.name : '';
 }
 /* "משנה ב" for a one-section Mishnah, "משנה ב · חלק א" when it has parts. */
@@ -3185,8 +3330,8 @@ function sectionLabel(perekNum, sectionNum){
 async function fetchChapter(perekNum){
   const cid=chapterId(selectedSefer,perekNum);
   if(chapterCache[cid]) return chapterCache[cid];
-  const data = await loadMishnayosData();
-  const texts = sectionsForPerek(data, perekNum).map(sec => sec.lines.join(' '));
+  const data = await loadMishnayosData(selectedSefer);
+  const texts = sectionsForPerek(data, perekNum, selectedSefer).map(sec => sec.lines.join(' '));
   chapterCache[cid] = texts;
   return texts;
 }
@@ -3235,6 +3380,7 @@ function resetScroll(){
   currentSelectionParts = [];
   currentIsRange = false;
   currentPosukEndNum = null;
+  if(typeof resetLineRecorders === 'function' && !window.B3_QUIZ_MODE) resetLineRecorders();
 }
 
 function safeHebrewHtml(text){
@@ -3322,7 +3468,8 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   collapseSelectionPicker();
   updateNavArrows();
   resetRecordingUI();
-  loadHistory();
+  if(!window.B3_QUIZ_MODE) startLineRecording();
+  else loadHistory();
 }
 
 /* ---------- Tab switching ----------
@@ -4462,7 +4609,7 @@ async function gradeComprehensionAttempt(){
   try{
     const formData = new FormData();
     formData.append('audio', currentAudio.comprehension, 'recording.' + currentAudioExt.comprehension);
-    formData.append('maseches', MASECHES_KEY);
+    formData.append('maseches', masechesKey());
     formData.append('perek', String(currentPerekNum || ''));
     formData.append('section', String(currentPosukNum || ''));
 
@@ -4548,7 +4695,7 @@ async function gradeCurrentQuestionAnswer(){
   try{
     const response=await B3PaidApi.fetch(GRADE_QUESTION_ANSWER_URL,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({maseches:MASECHES_KEY,perek:currentPerekNum,section:current.posukNum||currentPosukNum,
+      body:JSON.stringify({maseches:masechesKey(),perek:currentPerekNum,section:current.posukNum||currentPosukNum,
         question:current.question,questionIndex:idx,selectionIndices:selected})
     });
     if(!response.ok)throw new Error('Grading unavailable');
@@ -4949,7 +5096,7 @@ async function fetchTranslationLevelsForPart(part, cacheKey){
         // Location only: the server looks up the Hebrew and the hidden
         // Silverstein answer key, and sends back Hebrew pieces only.
         body: JSON.stringify({
-          maseches: MASECHES_KEY,
+          maseches: masechesKey(),
           perek: currentPerekNum,
           section: part.posukNum
         })
@@ -5496,7 +5643,7 @@ function gradeSingleTranslationSegment(idx, level){
       const formData = new FormData();
       formData.append('audio', seg.blob, 'recording.' + seg.ext);
       formData.append('chunkHebrew', chunk.hebrew);
-      formData.append('maseches', MASECHES_KEY);
+      formData.append('maseches', masechesKey());
       formData.append('perek', String(currentPerekNum || ''));
       formData.append('section', String(chunk.posukNum || currentPosukNum || ''));
       formData.append('levelIndex', String(translationLevels ? translationLevels.indexOf(level) : ''));
@@ -5819,7 +5966,7 @@ async function recordChunkFix(index, btnEl){
         const formData = new FormData();
         formData.append('audio', blob, 'recording.' + ext);
         formData.append('chunkHebrew', chunk.hebrew);
-        formData.append('maseches', MASECHES_KEY);
+        formData.append('maseches', masechesKey());
         formData.append('perek', String(currentPerekNum || ''));
         formData.append('section', String(chunk.posukNum || currentPosukNum || ''));
         formData.append('levelIndex', String(translationLevelIndex));
@@ -6554,6 +6701,699 @@ async function deleteAttempt(attempt, btnEl){
     console.error(err);
   }
 }
+</script>
+<script>
+/* ---------- Button picker (maseches -> perek -> Mishnah), the same as Posuk Practice ----------
+   The <select>s stay in the page, hidden, as the state layer (class limits, locks, deep links, prev/next arrows all
+   drive them). These big buttons read from and write to them. Masechtos are grouped by seder. */
+(function(){
+  const pkSefer = document.getElementById('pkSefer'), pkPerek = document.getElementById('pkPerek'), pkPosuk = document.getElementById('pkPosuk');
+  const pkPerekStep = document.getElementById('pkPerekStep'), pkPosukStep = document.getElementById('pkPosukStep');
+  let seferTapped = false;
+  const vals = sel => Array.from(sel.options).filter(o => o.value !== '').map(o => o.value);
+  function fill(box, items, makeBtn){
+    const sig = items.map(i => i.key).join('|');
+    if(box._sig !== sig){
+      box._sig = sig; box.innerHTML = '';
+      items.forEach(i => {
+        if(i.heading){ const h = document.createElement('div'); h.className = 'pk-seder'; h.textContent = i.heading; box.appendChild(h); return; }
+        const b = makeBtn(i); b._v = i.v; box.appendChild(b);
+      });
+    }
+  }
+  function btn(label, sub, onTap){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pk-btn';
+    const span = document.createElement('span'); span.textContent = label; span.setAttribute('lang','he'); b.appendChild(span);
+    if(sub){ const sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm); }
+    b.onclick = onTap;
+    return b;
+  }
+  function mark(box, isActive){
+    Array.from(box.children).forEach(b => {
+      if(b._v === undefined) return;
+      const a = isActive(b._v);
+      b.classList.toggle('active', a); b.setAttribute('aria-pressed', a ? 'true' : 'false');
+    });
+  }
+  function render(){
+    const seferChosen = seferTapped || !!perekSelect.value;
+    const books = vals(seferSelect);
+    const seferItems = [];
+    [...new Set(books.map(s => SEFORIM[s].seder))].forEach(seder => {
+      seferItems.push({ key:'h:' + seder, heading:'Seder ' + seder + ' · סדר ' + (SEDER_HEBREW[seder] || '') });
+      books.filter(s => SEFORIM[s].seder === seder).forEach(v => seferItems.push({ key:v, v, label:SEFORIM[v].hebrew, sub:SEFORIM[v].sefaria.replace(/^Mishnah /, '') }));
+    });
+    fill(pkSefer, seferItems, i => btn(i.label, i.sub, () => onSefer(i.v)));
+    mark(pkSefer, v => seferChosen && v === seferSelect.value);
+    pkPerekStep.classList.toggle('hidden', !seferChosen);
+    fill(pkPerek, vals(perekSelect).map(v => ({ key:selectedSefer + ':' + v, v, label:hebrewNumeral(parseInt(v)) })), i => btn(i.label, '', () => onPerek(i.v)));
+    mark(pkPerek, v => v === perekSelect.value);
+    const showPosuk = seferChosen && !!perekSelect.value && !posukSelect.disabled;
+    pkPosukStep.classList.toggle('hidden', !showPosuk);
+    const perek = parseInt(perekSelect.value);
+    const posukItems = vals(posukSelect).map(v => {
+      const info = typeof sectionInfo === 'function' ? sectionInfo(perek, parseInt(v)) : null;
+      return { key:selectedSefer + ':' + perekSelect.value + ':' + v, v, label:info ? hebrewNumeral(info.mishnah) : hebrewNumeral(parseInt(v)),
+        sub: info && info.partsCount > 1 ? 'חלק ' + hebrewNumeral(info.part) : '' };
+    });
+    fill(pkPosuk, posukItems, i => btn(i.label, i.sub, () => onPosuk(i.v)));
+    mark(pkPosuk, v => v === posukSelect.value);
+  }
+  window.renderPickerButtons = render;
+  function reveal(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
+  function onSefer(v){
+    if(seferTapped && v === seferSelect.value){ render(); return; }
+    seferTapped = true; seferSelect.value = v; seferSelect.onchange(); render(); reveal(pkPerekStep);
+  }
+  async function onPerek(v){
+    perekSelect.value = v; const p = perekSelect.onchange(); render(); await p; render(); reveal(pkPosukStep);
+  }
+  async function onPosuk(v){ posukSelect.value = v; await posukSelect.onchange(); render(); }
+  [seferSelect, perekSelect, posukSelect, endPosukSelect, selectionModeSelect].forEach(sel => {
+    const orig = sel.onchange;
+    if(typeof orig !== 'function') return;
+    sel.onchange = async function(...a){ try{ return await orig.apply(this, a); } finally { render(); } };
+  });
+  let queued = false;
+  const queue = () => { if(queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(); }); };
+  const mo = new MutationObserver(queue);
+  [seferSelect, perekSelect, posukSelect, endPosukSelect].forEach(sel => mo.observe(sel, {childList:true, attributes:true, attributeFilter:['disabled']}));
+  render();
+})();
+</script>
+<script>
+/* Green / grey-with-a-lock colours on the Mishnah grid, and the teacher's "Choose what's open" mode (shared/open-for-sending-ui.js).
+   Boys: one status call when the page opens, then it is refreshed when they come back to the page and whenever a Mishnah is checked. */
+let ofs = null, ofsStatusAt = 0;
+function ofsPosukItems(){
+  const perek = parseInt(perekSelect.value), box = document.getElementById('pkPosuk');
+  if(!perek || !box) return [];
+  const label = selectedSefer.replace(/[^A-Za-z0-9]/g, '');
+  return Array.from(box.children).filter(b => b._v !== undefined).map(b => {
+    const n = parseInt(b._v);
+    return n ? { el:b, rule:'p:' + label + '_' + perek + '_' + n + '-' + n } : null;
+  }).filter(Boolean);
+}
+async function refreshOpenForSending(force, tries){
+  if(!ofs || teacherPreview) return;
+  if(!force && Date.now() - ofsStatusAt < 30000) return;
+  try{
+    const info = await fetchCombinedOpen(null);
+    if(info){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
+    else if((tries || 0) < 4) setTimeout(() => refreshOpenForSending(true, (tries || 0) + 1), 2000);
+  }catch(err){ console.warn('Could not check what is open for sending', err); }
+}
+function initOpenForSending(){
+  if(ofs || !window.B3OpenForSending || !document.getElementById('ofsPanelHost') || window.B3_QUIZ_MODE) return;
+  const common = { getItems: ofsPosukItems, observe: [document.getElementById('pkPosuk')], scopeLabel: () => 'this perek', panelHost: document.getElementById('ofsPanelHost') };
+  const classId = (new URLSearchParams(location.search).get('class') || '');
+  if(!teacherPreview){
+    ofs = B3OpenForSending.create(Object.assign({ mode:'student' }, common));
+    refreshOpenForSending(true);
+    const again = () => { if(!document.hidden) refreshOpenForSending(false); };
+    window.addEventListener('focus', again); document.addEventListener('visibilitychange', again);
+    return;
+  }
+  // A signed-in teacher looking at the page with a class chosen: Student view with "Choose what's open".
+  if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId) || !window.B3SiteSettings || (window.B3Guest && B3Guest.isGuest())) return;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-family:inherit;font-weight:800';
+  bar.innerHTML = '<span>View:</span><span style="padding:8px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span>'
+    + '<a href="teacher.html?class=' + encodeURIComponent(classId) + '" style="padding:8px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none">Teacher view</a>'
+    + '<small style="font-weight:700;color:#64748b">Class ' + classId.toUpperCase() + ' · nothing you do here is saved as student work</small>';
+  document.getElementById('app').prepend(bar);
+  ofs = B3OpenForSending.create(Object.assign({ mode:'teacher', classId, className: classId.toUpperCase(),
+    call: B3OpenForSending.teacherCall(classId), students: () => B3OpenForSending.loadRoster(classId) }, common));
+}
+</script>
+<script>
+/* ---------- Mishnayos Practice: one recording per line, graded by the teacher ----------
+   Same rules as Posuk Practice (Issue #694). Each Hebrew line of the chosen part of the Mishnah has ONE record
+   button: the boy reads the line and says what it means in a single recording. He can record again before he
+   sends. Every finished line is saved to his account right away (a draft, NOT sent), so nothing is lost if he
+   leaves. One Send puts every recorded line in front of the teacher, who grades it 0 to 10.
+   Sending costs 5 points. Until the teacher grades it the part cannot be sent again. Gold standard (10/10):
+   +10 points and the part is locked for a month; 1-9 earn that many points and he may try again.
+   The server (studentRewardsAutoAward, the same 'posuk-submit' action as Posuk Practice) enforces all of this;
+   the page only shows it. */
+const LINE_MAX_MS = 3 * 60 * 1000;
+const COMBINED_SUBMIT_COST = 5;
+// The staging build rewrites this host to the staging Functions host, so a staging test really sends (to staging only).
+const MISHNAYOS_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
+const SUBMISSION_OPEN_STATUS_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
+let lineRecs = [];            // one slot per line of the chosen part: null or { blob, mime, ext, durationMs, url, path, saved }
+let lineKey = null;           // the selection the slots belong to
+let lineDraft = null;         // { key, id, ref } - the saved (unsent) draft record
+let lineRecorder = null, lineRecIdx = -1, lineStream = null, lineChunks = [], lineStartedAt = 0, lineMaxTimer = null;
+let combinedBusy = false, combinedLoadToken = 0, combinedLocked = false, combinedSendOpen = false;
+let combinedMarksWanted = new URLSearchParams(location.search).get('marks') || '';   // from a grade alert on the home page
+
+function combinedEl(id){ return document.getElementById(id); }
+function combinedEscape(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function combinedDate(t){ return t ? new Date(Number(t)).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : ''; }
+// Same expansion as backend/functions/posuk-review-core.cjs.
+function combinedKeysFor(selectionKey){
+  const parts = String(selectionKey || '').split('_');
+  if(parts.length < 3) return [];
+  const last = parts.pop(), perek = parts.pop(), prefix = parts.join('_');
+  const m = /^(\d+)(?:-(\d+))?$/.exec(last);
+  if(!m) return [];
+  const out = [];
+  for(let n = Number(m[1]); n <= Number(m[2] || m[1]); n++) out.push(prefix + '_' + perek + '_' + n);
+  return out;
+}
+function combinedRefLabel(s){
+  if(!s) return '';
+  const perek = Number(s.perek), a = Number(s.startPosuk);
+  return 'Perek ' + hebrewNumeral(perek) + ' · ' + sectionLabel(perek, a);
+}
+function currentLinesList(){
+  const info = currentPerekNum && currentPosukNum ? sectionInfo(currentPerekNum, currentPosukNum) : null;
+  return info ? info.lines.map(l => stripMeteg(l)) : [];
+}
+function recordedLineCount(){ return lineRecs.filter(Boolean).length; }
+function hasCombinedRecording(){ return recordedLineCount() > 0; }
+function allLinesSaved(){ return lineRecs.every(r => !r || r.saved); }
+
+// Makes it very clear that saved recordings still have to be sent to the teacher.
+function updateCombinedUnsent(){
+  const box = combinedEl('combinedUnsentBox'), btn = combinedEl('combinedSubmitBtn');
+  if(!box) return;
+  const show = hasCombinedRecording() && !combinedLocked && !teacherPreview;
+  const n = recordedLineCount(), total = lineRecs.length;
+  btn.classList.toggle('needs-send', show && combinedSendOpen && !btn.classList.contains('hidden'));
+  btn.textContent = '📤 Send ' + n + (total > 1 ? ' of ' + total : '') + ' line' + (n === 1 ? '' : 's') + ' to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)';
+  if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  if(combinedSendOpen){
+    box.className = 'combined-unsent';
+    box.innerHTML = '⚠️ NOT SENT YET! Your teacher does NOT have ' + (n === 1 ? 'this recording' : 'these recordings') + '.' +
+      '<small>' + (allLinesSaved() ? 'They are saved, so you can come back to them later. ' : 'Some are not saved yet. Wait a moment, then ') + 'Tap “📤 Send to my teacher” below to submit ' + (n === 1 ? 'it' : 'them') + '.</small>';
+  }else{
+    box.className = 'combined-unsent cannot-send';
+    box.innerHTML = '🎧 Saved, but not sent. Your teacher has not opened this Mishnah for sending yet.' +
+      '<small>You can listen and practice. It cannot be sent until your teacher opens it.</small>';
+  }
+}
+function refreshSendButton(){
+  const btn = combinedEl('combinedSubmitBtn');
+  btn.classList.toggle('hidden', !(combinedSendOpen && hasCombinedRecording() && !combinedLocked));
+  updateCombinedUnsent();
+}
+
+/* Open for sending. A boy can always record, listen and practice. He can only SEND to the teacher when the teacher has
+   opened that Mishnah for him or his class. The server enforces this; this only shows it clearly. */
+async function fetchCombinedOpen(key){
+  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+  if(!user) return null;
+  const idToken = await user.getIdToken();
+  const response = await fetch(SUBMISSION_OPEN_STATUS_URL, {
+    method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+    body: JSON.stringify({ action:'submission-open-status', kind:'posuk', selectionKey:key })
+  });
+  const data = await response.json().catch(() => ({}));
+  if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+  return data;
+}
+function applyCombinedOpenUi(info, problem){
+  const box = combinedEl('combinedOpenBox'), tag = combinedEl('combinedPracticeOnlyTag');
+  combinedSendOpen = !!(info && info.selectionOpen === true);
+  const names = (info && Array.isArray(info.rules) ? info.rules : []).filter(r => r && r.rule && r.rule.charAt(0) === 'p').map(r => combinedEscape(r.label));
+  const openList = info && info.all ? 'Everything is open for sending right now.'
+    : names.length ? 'Open for sending now: ' + names.slice(0, 8).join(' · ') + (names.length > 8 ? ' · +' + (names.length - 8) + ' more' : '') : 'Nothing is open for sending right now.';
+  box.classList.remove('hidden');
+  if(problem){
+    box.className = 'combined-open is-practice';
+    box.innerHTML = '🎧 Practice only<small>Could not check whether your teacher opened this Mishnah. You can still record and practice. Reload to try again.</small>';
+  }else if(combinedSendOpen){
+    box.className = 'combined-open is-open';
+    box.innerHTML = '✅ Open for sending — you can send this one to your teacher<small>' + openList + '</small>';
+  }else{
+    box.className = 'combined-open is-practice';
+    box.innerHTML = '🎧 Practice only — your teacher has not opened this Mishnah for sending yet<small>You can record, listen and practice as much as you like. ' + openList + '</small>';
+  }
+  tag.classList.toggle('hidden', combinedSendOpen || combinedLocked);
+  if(typeof ofs !== 'undefined' && ofs && info && !teacherPreview){ ofsStatusAt = Date.now(); ofs.setStatus(info); }
+  refreshSendButton();
+}
+
+/* ----- the line rows ----- */
+function lineRowEl(i){ return document.querySelector('#lineList .line-row[data-line="' + i + '"]'); }
+function drawLineRow(i){
+  const row = lineRowEl(i); if(!row) return;
+  const r = lineRecs[i], recording = lineRecIdx === i && lineRecorder && lineRecorder.state === 'recording';
+  row.classList.toggle('recorded', !!r && !recording);
+  row.classList.toggle('is-recording', !!recording);
+  const btn = row.querySelector('.seal-btn');
+  btn.textContent = recording ? '⏹️' : '🎙️'; btn.classList.toggle('recording', !!recording);
+  btn.disabled = combinedLocked || combinedBusy || (lineRecIdx >= 0 && lineRecIdx !== i);
+  btn.title = recording ? 'Stop recording this line' : (r ? 'Record this line again' : 'Record this line');
+  const audio = row.querySelector('audio'), del = row.querySelector('.ghost-delete'), st = row.querySelector('.status-tag');
+  if(r && r.url){ if(audio.getAttribute('src') !== r.url) audio.src = r.url; audio.classList.remove('hidden'); }
+  else{ audio.pause(); audio.removeAttribute('src'); audio.classList.add('hidden'); }
+  del.classList.toggle('hidden', !r || !!recording);
+  if(recording) st.textContent = '🎙️ Recording… read the line, then say what it means in English. Tap ⏹️ at the end.';
+  else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
+  else st.textContent = 'Not recorded yet';
+}
+function drawAllLineRows(){ lineRecs.forEach((_r, n) => drawLineRow(n)); }
+function renderLineRecorders(){
+  const lines = currentLinesList(), list = combinedEl('lineList');
+  list.innerHTML = lines.map((text, i) =>
+    '<div class="line-row" data-line="' + i + '">' +
+      '<div class="line-num">' + (i + 1) + '</div>' +
+      '<div class="line-he" lang="he">' + combinedEscape(text) + '</div>' +
+      '<div class="line-ctl">' +
+        '<button class="seal-btn" type="button" aria-label="Record line ' + (i + 1) + '">🎙️</button>' +
+        '<div class="mic-meter hidden" id="line' + i + 'MicMeter"><div class="mic-meter-bar" id="line' + i + 'MicMeterBar"></div></div>' +
+        '<audio controls class="hidden"></audio>' +
+        '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record the line again">🗑️ Record again</button>' +
+        '<span class="status-tag">Not recorded yet</span>' +
+      '</div></div>').join('');
+  combinedEl('lineCount').textContent = lines.length > 1 ? lines.length + ' lines in this part' : '1 line in this part';
+  list.querySelectorAll('.line-row').forEach(row => {
+    const i = Number(row.dataset.line);
+    row.querySelector('.seal-btn').onclick = () => toggleLineRecording(i);
+    row.querySelector('.ghost-delete').onclick = () => deleteLine(i);
+    drawLineRow(i);
+  });
+}
+function lineStreamStop(){
+  if(lineMaxTimer){ clearTimeout(lineMaxTimer); lineMaxTimer = null; }
+  if(lineStream){ lineStream.getTracks().forEach(t => t.stop()); lineStream = null; }
+  if(lineRecIdx >= 0) stopMicMeter('line' + lineRecIdx);
+}
+// Forget everything on screen for the old selection (recordings stay saved as an unsent draft).
+function resetLineRecorders(){
+  if(lineRecorder && lineRecorder.state === 'recording'){ lineRecorder.onstop = null; try{ lineRecorder.stop(); }catch(_e){} }
+  lineStreamStop(); lineRecorder = null; lineRecIdx = -1;
+  lineRecs.forEach(r => { if(r && r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} } });
+  lineRecs = []; lineDraft = null; lineKey = null;
+  combinedEl('lineList').innerHTML = ''; combinedEl('combinedMsg').textContent = '';
+  updateCombinedUnsent();
+}
+
+// The draft record: one attempt per selection that holds the saved line recordings until they are sent.
+async function ensureLineDraft(key){
+  if(lineDraft && lineDraft.key === key) return lineDraft;
+  const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
+  await ref.set({
+    timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null, unit: 'mishnah',
+    perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukNum, isRange: false,
+    posukText: currentPosukText, lineCount: lineRecs.length, combinedSubmitted: false
+  });
+  lineDraft = { key, id: ref.key, ref };
+  return lineDraft;
+}
+function firstSavedPath(){ const r = lineRecs.find(x => x && x.saved && x.path); return r ? r.path : ''; }
+async function saveLine(i, key){
+  const r = lineRecs[i];
+  if(teacherPreview || !studentId || !key || !r) return;
+  try{
+    const draft = await ensureLineDraft(key);
+    const path = 'posukPractice/' + studentId + '/' + key + '_line' + (i + 1) + '_' + draft.id + '_' + Date.now() + '.' + r.ext;
+    await storage.ref(path).put(r.blob, { contentType: (r.mime || 'audio/webm').split(';')[0] });
+    if(lineRecs[i] !== r || key !== lineKey){ storage.ref(path).delete().catch(() => {}); return; }   // thrown away or moved on meanwhile
+    const old = r.path;
+    await draft.ref.child('lineAudio/' + (i + 1)).set({ path, mime: r.mime || null, durationMs: r.durationMs || null, at: Date.now() });
+    r.path = path; r.saved = true; r.saveFailed = false;
+    await draft.ref.update({ combinedAudioStoragePath: firstSavedPath() || path });
+    if(old) storage.ref(old).delete().catch(() => {});
+  }catch(err){
+    console.warn('Could not save the line recording', err);
+    if(lineRecs[i] === r){ r.saveFailed = true; r.saved = false; }
+  }
+  drawLineRow(i); updateCombinedUnsent();
+}
+
+async function toggleLineRecording(i){
+  if(combinedLocked || combinedBusy) return;
+  if(lineRecorder && lineRecorder.state === 'recording'){ if(lineRecIdx === i){ try{ lineRecorder.stop(); }catch(_e){} } return; }
+  if(lineRecIdx >= 0) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
+    alert("This browser can't record audio. Please try a newer version of Chrome or Safari."); return;
+  }
+  const key = currentPosukKey;
+  lineRecIdx = i; drawAllLineRows();
+  lineRowEl(i).querySelector('.status-tag').textContent = 'Get ready…';
+  try{
+    lineStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    const opts = { audioBitsPerSecond:32000 };
+    const supported = ['audio/webm;codecs=opus','audio/mp4','audio/aac','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+    if(supported) opts.mimeType = supported;
+    const rec = new MediaRecorder(lineStream, opts);
+    lineRecorder = rec; lineChunks = [];
+    rec.ondataavailable = e => { if(e.data && e.data.size) lineChunks.push(e.data); };
+    rec.onstart = () => {
+      lineStartedAt = Date.now();
+      startMicMeter(lineStream, 'line' + i);
+      lineMaxTimer = setTimeout(() => { if(rec.state === 'recording'){ try{ rec.stop(); }catch(_e){} } }, LINE_MAX_MS);
+      drawLineRow(i);
+    };
+    rec.onstop = () => {
+      const mime = rec.mimeType || 'audio/webm';
+      const blob = new Blob(lineChunks, { type: mime });
+      const elapsed = Date.now() - lineStartedAt;
+      lineStreamStop(); lineRecorder = null; lineRecIdx = -1;
+      if(key !== lineKey) return;
+      if(elapsed < 1500 || blob.size < RECORDING_MIN_BLOB_BYTES){
+        drawAllLineRows();
+        lineRowEl(i).querySelector('.status-tag').textContent = 'That recording was too short — please try again.';
+        return;
+      }
+      const prev = lineRecs[i];
+      if(prev && prev.blobUrl){ try{ URL.revokeObjectURL(prev.blobUrl); }catch(_e){} }
+      const blobUrl = URL.createObjectURL(blob);
+      lineRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: elapsed, url: blobUrl, blobUrl, path: prev ? prev.path : '', saved: false };
+      drawAllLineRows();
+      refreshSendButton();
+      saveLine(i, key);
+    };
+    rec.start();
+  }catch(err){
+    console.error(err);
+    lineStreamStop(); lineRecorder = null; lineRecIdx = -1;
+    drawAllLineRows();
+    alert('Could not access the microphone. Please allow microphone permission.');
+  }
+}
+
+// Throws away one line's recording (it was never sent) so the boy can record it again.
+async function deleteLine(i){
+  const r = lineRecs[i];
+  if(!r || combinedLocked || combinedBusy) return;
+  if(r.saved && !confirm('Throw away this saved recording and record the line again? It has NOT been sent to your teacher.')) return;
+  lineRecs[i] = null;
+  if(r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} }
+  if(lineDraft && lineDraft.key === lineKey){
+    lineDraft.ref.child('lineAudio/' + (i + 1)).remove().catch(() => {});
+    if(r.path) storage.ref(r.path).delete().catch(() => {});
+    if(!hasCombinedRecording()){
+      lineDraft.ref.update({ combinedDiscarded: true, combinedDiscardedAt: Date.now() }).catch(() => {});
+      lineDraft = null;
+    }else lineDraft.ref.update({ combinedAudioStoragePath: firstSavedPath() }).catch(() => {});
+  }
+  drawLineRow(i); refreshSendButton(); combinedEl('combinedMsg').textContent = '';
+}
+
+// Brings back line recordings that were saved earlier but never sent.
+async function restoreLineDraft(key, subs, token){
+  if(teacherPreview || !studentId || hasCombinedRecording() || lineRecorder) return;
+  let tries;
+  try{ tries = (await db.ref('posukPractice/attempts/' + studentId + '/' + key).once('value')).val() || {}; }
+  catch(err){ console.warn('Could not look for saved recordings', err); return; }
+  const drafts = Object.entries(tries).filter(([id, a]) => a && a.lineAudio && a.combinedSubmitted !== true && !a.combinedDiscarded && !(subs && subs[id]))
+    .sort((x, y) => (Number(y[1].timestamp) || 0) - (Number(x[1].timestamp) || 0));
+  if(!drafts.length) return;
+  const [id, a] = drafts[0];
+  const slots = lineRecs.length, restored = [];
+  for(const [n, v] of Object.entries(a.lineAudio || {})){
+    const idx = Number(n) - 1;
+    if(!v || !v.path || !(idx >= 0 && idx < slots)) continue;
+    try{ restored.push([idx, v, await storage.ref(v.path).getDownloadURL()]); }
+    catch(err){ console.warn('Saved line recording not available', err); }
+  }
+  if(token !== combinedLoadToken || key !== currentPosukKey || key !== lineKey || hasCombinedRecording() || lineRecorder || combinedLocked) return;
+  if(!restored.length) return;
+  lineDraft = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
+  restored.forEach(([idx, v, url]) => { lineRecs[idx] = { blob: null, mime: v.mime || '', ext: mimeTypeToExtension(v.mime || 'audio/webm'), durationMs: Number(v.durationMs) || 0, url, path: v.path, saved: true }; });
+  drawAllLineRows();
+  combinedEl('combinedMsg').textContent = '✓ Your saved recordings from ' + combinedDate(a.timestamp) + ' are back. They are NOT SENT to your teacher yet.';
+  refreshSendButton();
+}
+
+async function submitCombinedRecording(){
+  if(!hasCombinedRecording() || combinedBusy || combinedLocked || !currentPosukKey || !combinedSendOpen) return;
+  const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
+  if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
+  if(!MISHNAYOS_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
+  const n = recordedLineCount(), total = lineRecs.length;
+  if(!confirm('Send ' + n + (total > 1 ? ' of the ' + total : '') + ' recorded line' + (n === 1 ? '' : 's') + ' to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points. You cannot record this Mishnah again until your teacher grades it.')) return;
+  combinedBusy = true; btn.disabled = true; drawAllLineRows();
+  const key = currentPosukKey;
+  msg.textContent = '📤 Sending…';
+  try{
+    // Any line that is not saved yet is saved now, so the teacher gets every recorded line.
+    for(let i = 0; i < lineRecs.length; i++){ if(lineRecs[i] && !lineRecs[i].saved && lineRecs[i].blob) await saveLine(i, key); }
+    if(!allLinesSaved() || !lineDraft || lineDraft.key !== key) throw new Error('Some recordings could not be saved. Check your internet, then tap Send again.');
+    const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if(!user) throw new Error('Please sign in again.');
+    const idToken = await user.getIdToken();
+    const response = await fetch(MISHNAYOS_SEND_URL, {
+      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+      body: JSON.stringify({ action:'posuk-submit', selectionKey:key, attemptId:lineDraft.id, hebrewText:currentPosukText, sefer:currentSefer, unit:'mishnah' })
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+    await lineDraft.ref.update({ combinedSubmitted:true, submittedAt:Date.now() }).catch(() => {});
+    lineRecs.forEach(r => { if(r && r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} } });
+    lineRecs = currentLinesList().map(() => null); lineDraft = null;
+    renderLineRecorders();
+    msg.textContent = '📤 Sent to your teacher!' + (data.pointsCharged ? ' ' + data.pointsCharged + ' points were taken.' : '');
+    if(key === currentPosukKey) await loadCombinedState(true);
+  }catch(err){
+    console.error('Mishnayos Practice submit failed', err);
+    msg.textContent = '⚠️ ' + (err.message || 'Could not send. Please try again.');
+    if(/waiting for your teacher|gold standard|not opened this for sending/i.test(err.message || '')) await loadCombinedState(true);
+  }finally{
+    combinedBusy = false; btn.disabled = false; drawAllLineRows();
+  }
+}
+
+function setCombinedLocked(locked){
+  combinedLocked = !!locked;
+  combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked);
+  if(combinedLocked){ combinedEl('combinedSubmitBtn').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden'); }
+  updateCombinedUnsent();
+  drawAllLineRows();
+}
+
+// Decides what the student may do on the current selection.
+function combinedSelectionState(reviews, keys, now){
+  const rows = keys.map(k => ({ key:k, row:reviews[k] || null }));
+  const pending = rows.find(r => r.row && r.row.status === 'pending');
+  if(pending) return { kind:'pending', row:pending.row };
+  const locked = rows.find(r => r.row && r.row.status === 'gold' && Number(r.row.lockedUntil) > now);
+  if(locked) return { kind:'gold', row:locked.row, key:locked.key, partial: keys.length > 1 };
+  return { kind:'open' };
+}
+function combinedScoreOf(s){
+  if(Number.isFinite(Number(s.score)) && s.score != null) return Number(s.score);
+  return s.status === 'gold' ? Math.max(0, 10 - (Number(s.mistakes) || 0)) : 0;
+}
+// The teacher's word marks: words read wrong in red, words translated wrong in orange. Always the current marks.
+function combinedMarksHtml(x, open){
+  const WM = window.B3PosukWordMarks, rev = x && x.wordReview;
+  if(!WM || !rev || x.status === 'pending' || !x.hebrewText) return '';
+  const words = WM.splitWords(x.hebrewText);
+  if(!words.length || rev.total !== words.length || !(rev.words || []).every((w, n) => w && w.w === words[n])) return '';
+  const wrong = WM.wrongSets(rev);
+  const html = words.map((w, i) => {
+    const r = wrong.read.has(i), t = wrong.translation.has(i);
+    return '<span class="pm-w' + (r && t ? ' pm-both' : r ? ' pm-read' : t ? ' pm-tr' : '') + '"' +
+      (r || t ? ' title="' + (r ? 'Read wrong' : '') + (r && t ? ' + ' : '') + (t ? 'Translated wrong' : '') + '"' : '') + '>' + combinedEscape(w) + '</span>';
+  }).join(' ');
+  const none = !wrong.read.size && !wrong.translation.size;
+  return '<details class="combined-marks"' + (open ? ' open' : '') + '><summary>🔍 See my marks · Grade ' + combinedScoreOf(x) + '/10</summary>' +
+    '<div class="pm-text" lang="he">' + html + '</div>' +
+    '<div class="pm-legend">' + (none ? 'Every word was right. Great job!' :
+      '<span class="pm-w pm-read">Read wrong</span><span class="pm-w pm-tr">Translated wrong</span><span class="pm-w pm-both">Both</span>') + '</div></details>';
+}
+function combinedStatusLabel(s){
+  if(s.status === 'pending') return '⏳ Waiting for your teacher';
+  const pts = Number(s.pointsAwarded) || 0;
+  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pts + ' points' + (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
+  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
+  if(s.status === 'retry') return '🔁 0/10 — try again';
+  return '';
+}
+
+async function loadCombinedState(keepMessage){
+  const token = ++combinedLoadToken, key = currentPosukKey;
+  const box = combinedEl('combinedStateBox'), hist = combinedEl('combinedHistory');
+  if(!keepMessage) combinedEl('combinedMsg').textContent = '';
+  box.classList.add('hidden'); hist.innerHTML = '';
+  combinedSendOpen = false; combinedEl('combinedOpenBox').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden');
+  setCombinedLocked(false);
+  if(!key || teacherPreview) return;
+  let reviews = {}, subs = {}, openInfo = null, openProblem = false;
+  try{
+    const [r, s, o] = await Promise.all([
+      db.ref('posukPractice/reviews/' + studentId).once('value'),
+      db.ref('posukPractice/submissions/' + studentId).once('value'),
+      fetchCombinedOpen(key).catch(err => { console.warn('Could not check what is open for sending', err); openProblem = true; return null; })
+    ]);
+    reviews = r.val() || {}; subs = s.val() || {}; openInfo = o;
+  }catch(err){
+    console.warn('Could not load Mishnayos Practice review status', err);
+    if(token === combinedLoadToken) combinedEl('combinedMsg').textContent = '⚠️ Could not check this Mishnah’s status. Check your internet and reload.';
+    return;
+  }
+  if(token !== combinedLoadToken || key !== currentPosukKey) return;
+  const keys = combinedKeysFor(key), now = Date.now();
+  const state = combinedSelectionState(reviews, keys, now);
+  const mine = Object.values(subs).filter(x => x && x.status !== 'deleted' && Array.isArray(x.posukKeys) && x.posukKeys.some(k => keys.includes(k)))
+    .sort((a, b) => (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0));
+  if(state.kind === 'pending'){
+    box.className = 'combined-state pending';
+    box.textContent = '⏳ You sent this to your teacher on ' + combinedDate(state.row.submittedAt) + '. You can record it again after your teacher grades it.';
+    setCombinedLocked(true);
+  }else if(state.kind === 'gold'){
+    box.className = 'combined-state gold';
+    box.textContent = '🏅 Gold standard! It is locked until ' + combinedDate(state.row.lockedUntil) + '. Pick a different Mishnah to practice.';
+    setCombinedLocked(true);
+  }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
+    box.className = 'combined-state retry';
+    box.textContent = '🔁 Your teacher gave your last try 0/10' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
+  }else if(mine[0] && mine[0].status === 'scored' && mine[0].selectionKey === key){
+    box.className = 'combined-state retry';
+    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + (Number(mine[0].pointsAwarded) || 0) +
+      ' points)' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
+  }else if(mine[0] && mine[0].status === 'gold'){
+    box.className = 'combined-state gold';
+    box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';
+  }else{
+    box.className = 'combined-state hidden';
+  }
+  if(box.className.indexOf('hidden') < 0) box.classList.remove('hidden');
+  applyCombinedOpenUi(openInfo, openProblem);
+  // Opening a graded Mishnah counts as seeing its grades: clear their badge on the home page.
+  if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
+  if(state.kind === 'open') await restoreLineDraft(key, subs, token);
+  if(mine.length){
+    const wantId = combinedMarksWanted;
+    const wantAt = wantId ? mine.slice(0, 10).findIndex(x => x.id === wantId) : -1;
+    const firstMarked = wantAt >= 0 && combinedMarksHtml(mine[wantAt], false) ? wantAt : mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
+    hist.innerHTML = '<h4>📈 My recordings for this Mishnah</h4>' + mine.slice(0, 10).map((x, n) => {
+      const paths = Array.isArray(x.lineAudio) && x.lineAudio.length ? x.lineAudio : [{ line: 1, path: x.audioStoragePath }];
+      return '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-paths="' + combinedEscape(JSON.stringify(paths.map(p => [p.line, p.path]))) + '">' +
+        '<span>' + combinedEscape(combinedDate(x.submittedAt)) + (x.selectionKey !== key ? ' · ' + combinedEscape(combinedRefLabel(x)) : '') + '</span>' +
+        '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
+        (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
+        '<button class="btn small" type="button" data-listen="1">▶️ Listen' + (paths.length > 1 ? ' (' + paths.length + ' lines)' : '') + '</button>' +
+        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '">🗑️ Delete</button>' : '') +
+        combinedMarksHtml(x, n === firstMarked) +
+      '</div>';
+    }).join('');
+    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    if(wantAt >= 0){
+      combinedMarksWanted = '';   // only the first time this Mishnah opens
+      const row = hist.querySelector('.from-alert');
+      if(row) setTimeout(() => row.scrollIntoView({ behavior:'smooth', block:'center' }), 150);
+    }
+    hist.querySelectorAll('[data-listen]').forEach(b => b.onclick = async () => {
+      const row = b.closest('.combined-history-row');
+      try{
+        const items = JSON.parse(row.dataset.paths);
+        const wrap = document.createElement('div'); wrap.className = 'combined-lines-audio';
+        for(const [line, path] of items){
+          const url = await storage.ref(path).getDownloadURL();
+          const a = document.createElement('audio'); a.controls = true; a.src = url; a.title = 'Line ' + line;
+          if(items.length > 1){ const lab = document.createElement('span'); lab.textContent = 'Line ' + line; wrap.append(lab); }
+          wrap.append(a);
+        }
+        b.replaceWith(wrap);
+        const first = wrap.querySelector('audio'); if(first) first.play().catch(() => {});
+      }catch(err){ console.warn(err); b.textContent = 'Recording not available'; b.disabled = true; }
+    });
+  }
+}
+
+// The student deletes a recording the teacher has not graded yet. The server decides: it refuses once graded.
+async function deleteSubmittedRecording(submissionId, btn){
+  const msg = combinedEl('combinedMsg');
+  if(teacherPreview || !submissionId || combinedBusy) return;
+  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, your ' + COMBINED_SUBMIT_COST + ' points will be given back, and you can record this Mishnah again.')) return;
+  combinedBusy = true; if(btn) btn.disabled = true;
+  const key = currentPosukKey;
+  msg.textContent = 'Deleting…';
+  try{
+    const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if(!user) throw new Error('Please sign in again.');
+    const idToken = await user.getIdToken();
+    const response = await fetch(MISHNAYOS_SEND_URL, {
+      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+      body: JSON.stringify({ action:'posuk-student-delete', submissionId })
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+    msg.textContent = '🗑️ Recording deleted.' + (data.refunded ? ' ' + data.refunded + ' points were given back.' : '') + ' You can record this Mishnah again.';
+  }catch(err){
+    console.error('Mishnayos Practice delete failed', err);
+    msg.textContent = '⚠️ ' + (err.message || 'Could not delete. Please try again.');
+  }finally{
+    combinedBusy = false; if(btn) btn.disabled = false;
+    if(key === currentPosukKey) await loadCombinedState(true);
+  }
+}
+
+async function loadBonusNotices(){
+  if(teacherPreview || !studentId) return;
+  try{
+    const [s, seen] = await Promise.all([
+      db.ref('posukPractice/submissions/' + studentId).once('value'),
+      db.ref('posukPractice/students/' + studentId + '/seenBonus').once('value')
+    ]);
+    const seenIds = seen.val() || {};
+    const list = Object.values(s.val() || {}).filter(x => x && x.status === 'gold' && Number(x.bonus) > 0 && x.id && !seenIds[x.id] && x.unit === 'mishnah')
+      .sort((a, b) => (Number(a.gradedAt) || 0) - (Number(b.gradedAt) || 0));
+    const wrap = combinedEl('bonusNotices');
+    wrap.innerHTML = list.map(x => '<div class="bonus-notice" data-id="' + combinedEscape(x.id) + '"><span>🎉 Your teacher gave you <b>' +
+      combinedEscape(x.bonus) + ' bonus points</b> for ' + combinedEscape(combinedRefLabel(x)) + '!</span><button class="btn small gold" type="button">OK</button></div>').join('');
+    wrap.querySelectorAll('.bonus-notice button').forEach(b => b.onclick = () => {
+      const row = b.closest('.bonus-notice');
+      db.ref('posukPractice/students/' + studentId + '/seenBonus/' + row.dataset.id).set(true).catch(err => console.warn(err));
+      row.remove();
+    });
+  }catch(err){ console.warn('Could not load bonus notices', err); }
+}
+
+// Called by showPosuk when a part of the Mishnah is chosen.
+function startLineRecording(){
+  resetLineRecorders();
+  lineKey = currentPosukKey;
+  lineRecs = currentLinesList().map(() => null);
+  renderLineRecorders();
+  loadCombinedState();
+}
+combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
+window.addEventListener('beforeunload', e => { if(lineRecorder && lineRecorder.state === 'recording'){ e.preventDefault(); e.returnValue = ''; } });
+</script>
+<script>
+/* Teachers only (the page in Teacher Preview, Chidun mode): throw away the saved question set for the part on screen and make a new one.
+   The new set is saved once and every boy gets it. The server refuses anyone who is not a signed-in teacher. */
+async function teacherRegenerateQuestions(btn){
+  const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+  if(!user){ alert('Sign in as a teacher first.'); return; }
+  if(!currentSelectionParts || !currentSelectionParts.length){ alert('Choose what to practice first.'); return; }
+  if(!confirm('Make a brand new set of questions for this part? Every boy will get the new set. This uses AI (a few cents).')) return;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making new questions…';
+  try{
+    const token = await user.getIdToken();
+    const url = GENERATE_COMPREHENSION_QUESTIONS_URL.replace('generateMishnahQuestions', 'regenerateMishnahQuestions');
+    for(const part of currentSelectionParts){
+      const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token },
+        body: JSON.stringify({ maseches: masechesKey(), perek: currentPerekNum, section: part.posukNum, questionLimit: 5 }) });
+      const data = await response.json().catch(() => ({}));
+      if(!response.ok) throw new Error(data.error || ('The service returned ' + response.status));
+      try{ localStorage.removeItem(GENERATED_QUESTION_LOCAL_PREFIX + generatedQuestionCacheKey(part)); }catch(_e){}
+    }
+    location.reload();
+  }catch(err){
+    console.error(err); alert('Could not make new questions: ' + (err.message || err));
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+(function(){
+  const btn = document.getElementById('teacherRegenBtn');
+  if(btn) btn.onclick = () => teacherRegenerateQuestions(btn);
+  // Show it only to a signed-in teacher looking at the quiz (not to boys, not to guests).
+  const t = setInterval(() => {
+    if(typeof teacherPreview !== 'undefined' && teacherPreview && window.B3_QUIZ_MODE && !(window.B3Guest && B3Guest.isGuest()) && btn){ btn.classList.remove('hidden'); clearInterval(t); }
+  }, 800);
+  setTimeout(() => clearInterval(t), 60000);
+})();
 </script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261127-rt1"></script>
 </body>

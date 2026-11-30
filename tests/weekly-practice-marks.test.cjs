@@ -97,3 +97,56 @@ test('owner send: sign-in first, old key only as the 401 fallback, same key as t
   const R = global.window.WEEKLY_NIGRI_ROSTER; delete global.window;
   assert.equal(R.syncKey, quizKey);
 });
+
+// ---- send outcome: a week locks only when every boy saved ----
+const names = ['Greenberg Ari', 'Rosenfeld Zev', 'Vogel Leibel'];
+test('every row filled: complete, week finished', () => {
+  const o = C.parseSendOutcome(true, { status: 'success', test_id: '77', results: ['Mark created (testID=77)', 'Greenberg Ari: filled (attendance=present)', 'Rosenfeld Zev: filled (attendance=present)', 'Vogel Leibel: filled (attendance=present)', 'Final Save! submitted'] }, names);
+  assert.equal(o.complete, true); assert.equal(o.testId, '77'); assert.deepEqual(o.failed, []);
+});
+test('success with one FAILED row: mark exists, not complete, that boy is listed', () => {
+  const o = C.parseSendOutcome(true, { status: 'success', test_id: '78', results: ['Mark created (testID=78)', 'Greenberg Ari: filled (attendance=present)', 'Rosenfeld Zev: FAILED - field not found', 'Vogel Leibel: filled (attendance=present)', "Could not set 'Marking done': x"] }, names);
+  assert.equal(o.complete, false); assert.equal(o.created, true);
+  assert.deepEqual(o.failed, ['Rosenfeld Zev']); assert.match(o.reasons['Rosenfeld Zev'], /field not found/); assert.equal(o.warnings.length, 1);
+});
+test('a 500 AFTER the mark was created keeps the week locked (the old empty-mark bug): everyone is failed when the final Save failed', () => {
+  const o = C.parseSendOutcome(false, { status: 'error', detail: 'Mark 79 was created and student rows were filled, but the final Save! failed: timeout', completed_before_failure: ['Mark created (testID=79)', 'Greenberg Ari: filled (attendance=present)'] }, names);
+  assert.equal(o.created, true); assert.equal(o.testId, '79'); assert.equal(o.complete, false); assert.deepEqual(o.failed, names);
+});
+test('a 500 BEFORE any mark was created leaves nothing half-saved (safe to try again)', () => {
+  const o = C.parseSendOutcome(false, { status: 'error', detail: "Could not select topic 'Chumash'", completed_before_failure: [] }, names);
+  assert.equal(o.created, false); assert.equal(o.complete, false); assert.deepEqual(o.failed, []);
+});
+test('a server error page with no JSON is treated as not created', () => {
+  assert.equal(C.parseSendOutcome(false, null, names).created, false);
+});
+test('retry body: only the failed boys, same mark details, " (retry)" in the name', () => {
+  const body = { class_section: 'B3 ET', topic: 'Chumash', test_name: 'X - week of 2026-11-15', type: 'homework', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
+  const r = C.retryBody(body, ['Vogel Leibel']);
+  assert.equal(r.test_name, 'X - week of 2026-11-15 (retry)'); assert.deepEqual(r.students.map(s => s.name), ['Vogel Leibel']); assert.equal(r.date, '2026-11-20');
+  assert.equal(body.students.length, 3);
+});
+test('rules: any teacher can start a send, but only the owner can unlock a locked week', () => {
+  for (const f of ['firebase-rules.json', 'firebase-rules.hardened.json', 'staging/database.rules.json']) {
+    const r = JSON.parse(fs.readFileSync(__dirname + '/../' + f, 'utf8')).rules.b3Quiz.weeklyPracticeNigri.$classId.$week.$kind;
+    assert.doesNotMatch(r['.write'], /!newData\.exists\(\)/, f + ': a teacher must not be able to delete a locked week');
+    assert.match(r['.write'], /== 'sending'/); assert.match(r['.write'], /'partial' && newData\.child\('state'\)\.val\(\) == 'retrying'/);
+    assert.match(r['.write'], /email_verified == true\)$/, f + ': owner clause');
+    for (const st of ['sent', 'partial', 'retrying', 'unconfirmed']) assert.ok(r['.validate'].includes("'" + st + "'"), st);
+  }
+});
+test('wiring: wake before claiming, retry, owner-only unlock, name matching, reminder until sent', () => {
+  const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
+  assert.ok(ui.indexOf('await wakeNigri(status)') < ui.indexOf('ref.transaction'), 'wake comes before the week is claimed');
+  assert.ok(ui.indexOf("ref.on('value', warm)") > 0 && ui.indexOf("ref.on('value', warm)") < ui.indexOf("cur.state === 'partial'"), 'warm the local copy before the retry transaction');
+  assert.match(ui, /data-retry/); assert.match(ui, /Retry failed/);
+  assert.match(ui, /async function unlock[\s\S]*?!isOwnerNow\(\)\) return/);
+  assert.match(ui, /data-unlock[\s\S]*?\bowner\b/); assert.match(ui, /if \(rec && owner\)/);
+  assert.match(ui, /NigriNameMatch/); assert.match(ui, /weeklyMarks'\) === 'last'/);
+  const page = fs.readFileSync(__dirname + '/../record_pesukim/teacher.html', 'utf8');
+  assert.match(page, /nigri-name-match\.js\?v=/);
+  const home = fs.readFileSync(__dirname + '/../teacher-home.html', 'utf8');
+  assert.match(home, /Weekly marks ready to send/); assert.match(home, /Done for this week/); assert.match(home, /sent>=3/); assert.ok(!/day!=='Sun'/.test(home), 'stays until sent, not only on Sunday');
+  assert.match(home, /record_pesukim\/teacher\.html\?class='\+encodeURIComponent\(chosen\)\+'&weeklyMarks=last/);
+  assert.ok(!/\.send|sync-marks|fetch\(/.test(home.slice(home.indexOf('function weeklyMarksReminder'), home.indexOf('async function render'))), 'the reminder never sends anything');
+});

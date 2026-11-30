@@ -72,8 +72,12 @@
 .island-place[data-game-group]{grid-column:auto!important}
 .teacher-tools-container{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .teacher-tools-section{max-width:1130px}
+.weekly-note{max-width:760px;margin:0 auto 12px;padding:12px 16px;border-radius:18px;background:#fff7e0;border:2px solid #f59e0b;box-shadow:0 4px 12px rgba(0,0,0,.08);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center;color:#78350f}
+.weekly-note.hidden{display:none}.weekly-note b{font-family:'Fredoka',sans-serif;font-size:18px}
+.weekly-note button{border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;background:#1f2937;color:#fff}.weekly-note button.quiet{background:transparent;color:#78350f;text-decoration:underline;padding:10px 8px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261020-demo-student"></script>
+<script src="school-scope.js?v=20261107"></script>
 <script src="shared/home-tool-registry.js?v=20261120-shared-tiles"></script>
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
@@ -85,6 +89,7 @@
 <div id="homeSubtitle" class="subtitle">Learning games and practice tools</div>
 <div id="homeTopBar" class="home-topbar hidden"><label for="homeClassPick">Class <select id="homeClassPick" aria-label="Choose class"></select></label><button type="button" id="homeApprovalsBtn" data-prize-badge-host>🔔 Approvals</button><button type="button" id="homeTeacherToolsBtn">👨‍🏫 Teacher Tools</button></div>
 <div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
+<div id="weeklyMarksNote" class="weekly-note hidden" role="status"></div>
 <div id="gate" class="gate">Checking your teacher account…</div>
 <div id="app" class="hidden"><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
 <script>
@@ -143,6 +148,34 @@ function setupTopBar(ids,snaps,access){
  q('approvalsClose').onclick=()=>q('approvalsModal').classList.add('hidden');
  q('approvalsModal').onclick=e=>{if(e.target===q('approvalsModal'))q('approvalsModal').classList.add('hidden');};
 }
+// Weekly marks reminder (New York time): from Sunday, last week's marks are ready to send, and the reminder stays until all three
+// (Posuk Practice, Chidon, Rashi) are sent. "Not now" hides it for today; "Done for this week" hides it for that week (for a week
+// where some mark had nothing to send). It is only a reminder: one button opens the send dialog on Posuk Practice for last week,
+// and nothing is sent until a teacher presses Send there.
+function nyToday(){const d=new Date();return{day:new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(d),date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d)};}
+function lastWeekStart(iso){const p=iso.split('-').map(Number),t=new Date(Date.UTC(p[0],p[1]-1,p[2]));t.setUTCDate(t.getUTCDate()-t.getUTCDay()-7);return t.toISOString().slice(0,10);}
+async function weeklyMarksReminder(user,ids,snaps){
+ const box=q('weeklyMarksNote');box.classList.add('hidden');box.textContent='';
+ if(previewActive)return;
+ const today=nyToday(),week=lastWeekStart(today.date);
+ const stagingOff=!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
+ // The real rosters cover B3 ET and B3 WT only. On staging (Nigri sending is off) any class may try the dialog.
+ const cls=ids.filter((id,i)=>(stagingOff||id==='et'||id==='wt')&&snaps[i]&&snaps[i].exists()&&(snaps[i].val()||{}).active!==false);
+ if(!cls.length)return;
+ const laterKey='b3-weekly-marks-later-'+today.date,doneKey='b3-weekly-marks-done-'+week;
+ try{if(localStorage.getItem(laterKey)==='1'||localStorage.getItem(doneKey)==='1')return;}catch(e){}
+ if(!stagingOff){try{const r=await window.B3SchoolScope.checkNigri({db,user,workspaceId:WS});if(!(r&&r.allowed))return;}catch(e){return;}}
+ const pick=q('homeClassPick'),chosen=cls.includes(pick.value)?pick.value:cls[0];
+ if(!window.__b3WeeklyPickWatch){window.__b3WeeklyPickWatch=true;pick.addEventListener('change',()=>weeklyMarksReminder(user,ids,snaps).catch(()=>{}));}
+ let sent=0;
+ try{const v=(await db.ref('b3Quiz/weeklyPracticeNigri/'+chosen+'/'+week).once('value')).val()||{};sent=Object.values(v).filter(r=>r&&r.state==='sent').length;}catch(e){}
+ if(sent>=3)return;
+ box.innerHTML='<b>📤 Weekly marks ready to send</b><span>'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent. The rest are ready to review.':'Last week&#39;s Posuk Practice, Chidon and Rashi marks are ready to review.')+'</span><button type="button" id="weeklyMarksOpen">Open weekly marks</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
+ box.classList.remove('hidden');
+ q('weeklyMarksOpen').onclick=()=>{location.href='record_pesukim/teacher.html?class='+encodeURIComponent(chosen)+'&weeklyMarks=last';};
+ const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');};
+ q('weeklyMarksLater').onclick=()=>hide(laterKey);q('weeklyMarksDone').onclick=()=>hide(doneKey);
+}
 async function render(user,access){
  const generation=++renderGeneration;
  if(previewTeacherId){
@@ -187,6 +220,7 @@ async function render(user,access){
  }).join("")||'<div class="gate">No classes are assigned to this teacher yet.</div>';
  if(!previewActive&&window.B3StudentToolControls)window.B3StudentToolControls.bind(q("classes"));
  setupTopBar(ids,snaps,access);
+ weeklyMarksReminder(user,ids,snaps).catch(()=>{});
  if(previewActive){
    q('signOut').classList.add('hidden');
    q('who').textContent='Viewing as '+user.email;

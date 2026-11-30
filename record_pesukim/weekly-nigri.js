@@ -4,7 +4,8 @@
      - Chumash chidon average                                      -> Nigri topic Chumash Comprehension
      - Rashi reading average                                       -> Nigri topic Chumash-Rashi
    then sends each mark with the same NigriConnect path the Weekly Quiz uses (each teacher's own Nigri login).
-   A week that was already sent for a class cannot be sent again ("already sent").
+   A week is locked only when every boy saved. If some boys failed, the week shows who and offers "Retry failed".
+   Only the owner can unlock a week (to send it again).
    Calculations live in ../shared/weekly-practice-marks-core.js. Loaded by teacher.html after its own script. */
 (function () {
   'use strict';
@@ -56,7 +57,7 @@
       (STAGING_OFF ? '<div class="wpn-warn">Staging: Nigri sending is switched off. You can preview and test the numbers only.</div>' : '') +
       '<div id="wpnOut" aria-live="polite"></div>';
     $('wpnClose').onclick = () => $('wpnModal').classList.add('hidden');
-    $('wpnPreview').onclick = preview;
+    $('wpnPreview').onclick = () => preview();
   }
 
   async function rashiForWeek(ids, range, cls) {
@@ -72,21 +73,109 @@
     } catch (e) { return { byStudent: {}, error: e.message || String(e) }; }
   }
 
-  async function preview() {
+  // ---------- matching practice students to Nigri names ----------
+  // Same boy under a different spelling ("Wolf Leib" / "Wolf Yisroel Arye Leib"). The answers are the SAME ones the Attendance
+  // page keeps for the class: studentRewards/nigriNameMatches/<Student Rewards class>/<Nigri name> = a Student Rewards student.
+  // Posuk Practice students and Student Rewards students are different records, so a Student Rewards student is linked to a
+  // Posuk Practice student by the same id, or else by the same name (words in any order). A guess is shown to the teacher; his
+  // "Yes" is saved centrally, so every teacher of the class sees it and Attendance uses it too.
+  const REWARDS_TEACHER_API = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher';
+  const declined = new Set();       // "class|nigriSlug|studentId" guesses the teacher said no to (this visit only)
+  const sessionSaved = {};          // answers given this visit, in case the central save is not possible
+  const central = {};               // class -> { classId, store, students, matches } or null (loaded once per visit)
+  async function rewardsCall(action, extra) {
+    const token = await firebase.auth().currentUser.getIdToken();
+    const res = await fetch(REWARDS_TEACHER_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(Object.assign({ action }, extra)) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+  // The Student Rewards class that is B3 ET / B3 WT, its students, and the saved matches. null when none can be read.
+  async function loadCentral(cls) {
+    if (central[cls] !== undefined) return central[cls];
+    central[cls] = null;
+    const NM = window.NigriNameMatch; if (!NM || !ROSTER) return null;
+    try {
+      const section = ROSTER.classSections[cls];
+      const find = classes => Object.entries(classes || {}).map(([id, c]) => Object.assign({}, c, { id })).find(c =>
+        String(c.b3ClassId || '').toLowerCase() === cls || String(c.id).toLowerCase() === cls || NM.nameKey(c.name) === NM.nameKey(section));
+      const students = {}; let classId, store;
+      if (isOwnerNow()) {
+        const c = find((await db.ref('studentRewards/classes').once('value')).val()); if (!c) return null;
+        classId = c.id;
+        const enrolled = (await db.ref('studentRewards/enrollments/' + classId).once('value')).val() || {};
+        await Promise.all(Object.keys(enrolled).filter(i => enrolled[i] === true).map(async sid => {
+          const v = (await db.ref('studentRewards/students/' + sid).once('value')).val();
+          if (v && v.active !== false) students[sid] = { id: sid, name: v.name };
+        }));
+        store = NM.dbStore(db, 'studentRewards');
+      } else {
+        const root = (await rewardsCall('load')).root || {};
+        const c = find(root.classes); if (!c) return null;
+        classId = c.id;
+        const enrolled = (root.enrollments || {})[classId] || {};
+        Object.keys(enrolled).filter(i => enrolled[i] === true).forEach(sid => {
+          const v = (root.students || {})[sid]; if (v && v.active !== false) students[sid] = { id: sid, name: v.name };
+        });
+        store = NM.apiStore(rewardsCall);
+      }
+      central[cls] = { classId, store, students, matches: await store.load(classId) };
+    } catch (e) { central[cls] = null; }
+    return central[cls];
+  }
+  // Student Rewards student -> Posuk Practice student (same id, else same name), and back.
+  function practiceFor(rs, list) { const NM = window.NigriNameMatch; return list.find(p => p.id === rs.id) || list.find(p => NM.nameKey(p.name) === NM.nameKey(rs.name)) || null; }
+  function rewardsFor(p, students) { const NM = window.NigriNameMatch; return students[p.id] || Object.values(students).find(r => NM.nameKey(r.name) === NM.nameKey(p.name)) || null; }
+
+  // leftover = practice students (not in either roster by id or by name words). Adds the sure ones to `people`; returns the
+  // guesses to confirm (pending) and the names that fit nobody (unmatched).
+  async function matchNames(cls, people, leftover) {
+    const NM = window.NigriNameMatch, pending = [];
+    if (!ROSTER || !NM || !leftover.length) return { pending, unmatched: leftover.map(l => l.name) };
+    const taken = new Set(people.map(p => p.sid));
+    const free = ROSTER.rosters[cls].filter(sid => !taken.has(sid));
+    const sidOf = {}; free.forEach(sid => { sidOf[ROSTER.names[sid]] = sid; });
+    const c = await loadCentral(cls), saved = {};
+    if (c) Object.entries(c.matches || {}).forEach(([key, rec]) => {
+      const rs = c.students[rec && rec.studentId], p = rs && practiceFor(rs, leftover);
+      if (p) saved[key] = { studentId: p.id };
+    });
+    Object.assign(saved, sessionSaved[cls] || {});
+    const used = new Set();
+    NM.resolve(free.map(sid => ROSTER.names[sid]), leftover, saved).forEach(row => {
+      const sid = sidOf[row.name];
+      if (row.studentId) { people.push({ id: row.studentId, sid }); used.add(row.studentId); }
+      else if (row.guess && !declined.has(cls + '|' + sid + '|' + row.guess.id)) { pending.push({ sid, nigriName: row.name, id: row.guess.id, name: row.guess.name }); used.add(row.guess.id); }
+    });
+    return { pending, unmatched: leftover.filter(l => !used.has(l.id)).map(l => l.name) };
+  }
+  async function answerMatch(i, yes) {
+    const s = state, p = s && s.pending[i]; if (!p) return;
+    if (yes) {
+      const key = window.NigriNameMatch.storeKey(p.nigriName), c = central[s.cls];
+      (sessionSaved[s.cls] = sessionSaved[s.cls] || {})[key] = { studentId: p.id };
+      const rs = c && rewardsFor({ id: p.id, name: p.name }, c.students);
+      if (rs) { try { await c.store.save(c.classId, key, rs.id, p.nigriName); c.matches[key] = { studentId: rs.id }; } catch (e) { /* kept for this visit only */ } }
+    } else declined.add(s.cls + '|' + p.sid + '|' + p.id);
+    preview(true);
+  }
+
+  async function preview(again) {
     const out = $('wpnOut'), cls = $('wpnClass').value, dateVal = $('wpnDate').value, range = C.weekRange(dateVal);
     if (!range) { out.innerHTML = '<p class="wpn-err">Choose a date.</p>'; return; }
-    if (range.to > Date.now() + 1000 && C.nyDateIso(Date.now()) <= range.end && !confirm('This week is not over yet. Preview it anyway?')) { out.textContent = ''; state = null; return; }
+    if (again !== true && range.to > Date.now() + 1000 && C.nyDateIso(Date.now()) <= range.end && !confirm('This week is not over yet. Preview it anyway?')) { out.textContent = ''; state = null; return; }
     out.textContent = 'Loading…';
     try {
       if (!Object.keys(studentsMap || {}).length && typeof loadStudents === 'function') await loadStudents();
       // Which practice students belong to the chosen class, and their Nigri names.
       const nigriNames = ROSTER ? ROSTER.names : Object.assign({}, studentsMap);
-      const people = []; const unmatched = [];
+      const people = []; const leftover = [];
       Object.entries(studentsMap || {}).forEach(([id, name]) => {
         if (!ROSTER) { people.push({ id, sid: id }); return; }
         const sid = C.matchRosterId(id, name, ROSTER.rosters[cls], ROSTER.names);
-        if (sid) people.push({ id, sid }); else if (!Object.values(ROSTER.rosters).some(r => r.includes(id))) unmatched.push(name || id);
+        if (sid) people.push({ id, sid }); else if (!Object.values(ROSTER.rosters).some(r => r.includes(id))) leftover.push({ id, name: name || id });
       });
+      const { pending, unmatched } = await matchNames(cls, people, leftover);
       const ids = people.map(p => p.id);
       const [subs, atts, rashi, sent] = await Promise.all([
         scopedStudentData('posukPractice/submissions', ids), scopedStudentData('posukPractice/attempts', ids),
@@ -96,33 +185,66 @@
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
           rashiPending: (rashi.byStudent[p.id] || {}).pending }, range,
           typeof effComprehensionScore === 'function' ? { chidonScore: effComprehensionScore } : {}) }));
-      state = { cls, range, rows, nigriNames, sent: (sent && sent.val()) || {}, rashiError: rashi.error };
-      render(unmatched);
+      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error };
+      render();
     } catch (e) { out.innerHTML = '<p class="wpn-err">Could not build the preview: ' + esc(e.message || e) + '</p>'; }
   }
 
   function cell(r) { return r.mark === null ? '<span class="wpn-none">–</span>' : r.mark + '% <span class="wpn-none">(' + r.n + ')</span>'; }
+  const dateOf = rec => (rec && rec.at ? new Date(Number(rec.at)).toLocaleDateString() : '');
 
-  function render(unmatched) {
-    const out = $('wpnOut'), s = state, ungraded = s.rows.reduce((n, r) => n + r.result.ungraded, 0);
+  // What the week's record for one kind says, and which buttons go with it.
+  // States: (none) -> sending -> sent | partial | unconfirmed.  partial -> retrying -> sent | partial.
+  function kindHtml(k, count) {
+    const s = state, rec = s.sent[k], st = rec && rec.state, label = C.KINDS[k].label, owner = isOwnerNow();
+    const mark = rec && rec.testId ? ' (mark #' + esc(rec.testId) + ')' : '';
+    let html = '<div class="wpn-kind" data-state="' + esc(st || 'none') + '">';
+    if (!rec) {
+      const disabled = STAGING_OFF || !count || (k === 'rashi' && s.rashiError);
+      html += '<button type="button" data-kind="' + k + '" ' + (disabled ? 'disabled' : '') + '>Send ' + esc(label) + ' (' + count + ' boy' + (count === 1 ? '' : 's') + ')</button>' +
+        '<span id="wpnS_' + k + '" class="small">' + (!count ? 'Nothing to send this week.' : '') + '</span>';
+    } else if (st === 'partial') {
+      const failed = rec.failed || [];
+      html += '<div class="wpn-warn"><b>' + esc(label) + ': saved partly' + mark + '.</b> These boys did NOT save: ' + esc(failed.join(', ') || 'unknown') + '.' +
+        (rec.failedWhy && rec.failedWhy.length ? '<div class="small">' + esc(rec.failedWhy.join(' · ')) + '</div>' : '') + '</div>' +
+        '<button type="button" data-retry="' + k + '" ' + (STAGING_OFF || !failed.length ? 'disabled' : '') + '>Retry failed (' + failed.length + ')</button>' +
+        '<span id="wpnS_' + k + '" class="small"></span>';
+    } else {
+      const msg = st === 'sent' ? 'Already sent ' + dateOf(rec) + mark + (rec.retryTestId ? ' · missing boys saved in mark #' + esc(rec.retryTestId) : '')
+        : st === 'unconfirmed' ? 'Could not confirm this save. Check Nigri for "' + esc(rec.name || '') + '" before anyone unlocks the week.'
+        : st === 'retrying' ? 'A retry is running (or stopped before it finished).'
+        : 'Being sent right now, or a send stopped before it finished.';
+      html += '<button type="button" disabled>' + (st === 'sent' ? 'Already sent: ' : 'Locked: ') + esc(label) + '</button>' +
+        '<span id="wpnS_' + k + '" class="' + (st === 'sent' ? 'wpn-sent' : 'small') + '">' + msg + '</span>';
+    }
+    if (rec && owner) html += ' <button type="button" class="wpn-x" data-unlock="' + k + '" title="Owner only">🔓 Unlock week</button>';
+    return html + '</div>';
+  }
+
+  function pendingHtml() {
+    const s = state; if (!s.pending || !s.pending.length) return '';
+    return '<div class="wpn-warn"><b>Is this the same boy?</b> These names are spelled differently from Nigri\'s. Confirm once and it is remembered for the whole class (it is the same match the Attendance page uses).' +
+      '<table><tbody>' + s.pending.map((p, i) => '<tr><td>' + esc(p.name) + '</td><td>→ Nigri: <b>' + esc(p.nigriName) + '</b></td><td>' +
+        '<button type="button" data-match="' + i + '" data-yes="1">Yes, same boy</button><button type="button" class="wpn-x" data-match="' + i + '" data-yes="0">No</button></td></tr>').join('') + '</tbody></table></div>';
+  }
+
+  function render() {
+    const out = $('wpnOut'), s = state, unmatched = s.unmatched, ungraded = s.rows.reduce((n, r) => n + r.result.ungraded, 0);
     let html = '<h3>' + esc(classLabel(s.cls)) + ' · week ' + esc(C.weekLabel(s.range)) + ' · dated ' + esc(s.range.friday) + '</h3>';
     if (ungraded) html += '<div class="wpn-warn">⚠️ ' + ungraded + ' recording' + (ungraded === 1 ? ' is' : 's are') + ' still waiting to be graded this week. Ungraded work is left out of the averages. Grade it first if you want it counted.</div>';
     if (s.rashiError) html += '<div class="wpn-warn">⚠️ Rashi grades could not be loaded (' + esc(s.rashiError) + '). Rashi marks cannot be sent until this works.</div>';
+    html += pendingHtml();
     if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classLabel(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +
       (s.rows.length ? s.rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + cell(r.result.posuk) + '</td><td>' + cell(r.result.chidon) + '</td><td>' + cell(r.result.rashi) + '</td></tr>').join('') : '<tr><td colspan="4">No students found for this class on this page.</td></tr>') +
       '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets.</p><div id="wpnSend">';
-    C.KIND_ORDER.forEach(k => {
-      const count = s.rows.filter(r => r.result[k].mark !== null).length, done = s.sent[k];
-      const disabled = STAGING_OFF || !count || !!done || (k === 'rashi' && s.rashiError);
-      html += '<div><button type="button" data-kind="' + k + '" ' + (disabled ? 'disabled' : '') + '>' +
-        (done ? 'Already sent: ' : 'Send ') + esc(C.KINDS[k].label) + ' (' + count + ' boy' + (count === 1 ? '' : 's') + ')</button>' +
-        '<span id="wpnS_' + k + '" class="' + (done ? 'wpn-sent' : 'small') + '">' +
-        (done ? 'Already sent ' + (done.at ? new Date(Number(done.at)).toLocaleDateString() : '') + (done.testId ? ' (mark #' + esc(done.testId) + ')' : '') : (!count ? 'Nothing to send this week.' : '')) + '</span></div>';
-    });
+    C.KIND_ORDER.forEach(k => { html += kindHtml(k, s.rows.filter(r => r.result[k].mark !== null).length); });
     html += '</div>';
     out.innerHTML = html;
     out.querySelectorAll('button[data-kind]').forEach(b => { b.onclick = () => send(b.dataset.kind); });
+    out.querySelectorAll('button[data-retry]').forEach(b => { b.onclick = () => retry(b.dataset.retry); });
+    out.querySelectorAll('button[data-unlock]').forEach(b => { b.onclick = () => unlock(b.dataset.unlock); });
+    out.querySelectorAll('button[data-match]').forEach(b => { b.onclick = () => answerMatch(Number(b.dataset.match), b.dataset.yes === '1'); });
   }
 
 
@@ -151,6 +273,29 @@
     throw Object.assign(new Error('The Nigri sync helper did not load. Refresh the page.'), { preSend: true });
   }
 
+  // The sync service sleeps when idle. Wake it BEFORE the week is claimed, for the owner route and the teacher route alike,
+  // so a slow start can never leave a half-saved mark behind a locked week. Returns false if it would not wake.
+  async function wakeNigri(status) {
+    if (!(window.NigriAuth && window.NigriAuth.wake)) return true;
+    status.className = 'small'; status.textContent = 'Waking the Nigri service… this can take up to a minute the first time.';
+    const ok = await window.NigriAuth.wake(() => { status.textContent = 'Connecting to Nigri… please wait.'; });
+    return ok !== false;
+  }
+  const weekRef = (s, kind) => db.ref(MARKS_ROOT + '/' + s.cls + '/' + s.range.start + '/' + kind);
+  const TS = () => firebase.database.ServerValue.TIMESTAMP;
+  const preSend = msg => Object.assign(new Error(msg), { preSend: true });
+  const clip = (arr, n) => arr.map(x => String(x).slice(0, 160)).slice(0, n);
+
+  // Sends one body and reads the server's answer: { out, via, route }. Throws when the answer never arrived.
+  async function deliver(b, status) {
+    const sent = await sendToNigri(b);
+    if (!sent || !sent.response) throw preSend('Please sign in with your Google account first.');
+    const res = sent.response, data = await res.json().catch(() => ({}));
+    const out = C.parseSendOutcome(res.ok, data, b.students.map(x => x.name));
+    if (!res.ok && !out.detail) out.detail = 'Unknown error (' + res.status + ').';
+    return { out, via: ' · sent via: ' + (VIA[sent.via] || sent.via), route: sent.via };
+  }
+
   async function send(kind) {
     const s = state, status = $('wpnS_' + kind), btn = document.querySelector('button[data-kind="' + kind + '"]');
     if (STAGING_OFF) { status.textContent = 'Nigri sending is off on staging.'; return; }
@@ -159,42 +304,120 @@
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
     if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
     const b = item.body;
-    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\nIt cannot be sent again for this week.')) return;
-    btn.disabled = true; status.className = 'small'; status.textContent = 'Checking this week was not already sent…';
-    const ref = db.ref(MARKS_ROOT + '/' + s.cls + '/' + s.range.start + '/' + kind);
+    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\nThe week stays locked once it is saved. If some boys fail to save you can retry just those.')) return;
+    btn.disabled = true;
+    if (!(await wakeNigri(status))) { status.className = 'wpn-err'; status.textContent = 'The Nigri service did not wake up. Nothing was sent. Try again in a minute.'; btn.disabled = false; return; }
+    status.className = 'small'; status.textContent = 'Checking this week was not already sent…';
+    const ref = weekRef(s, kind);
     // Claim the week first (only one tab / teacher can), so a double click or two teachers cannot send twice.
     let claim;
-    try { claim = await ref.transaction(cur => (cur === null ? { state: 'sending', at: firebase.database.ServerValue.TIMESTAMP } : undefined)); }
+    try { claim = await ref.transaction(cur => (cur === null ? { state: 'sending', at: TS() } : undefined)); }
     catch (e) { status.className = 'wpn-err'; status.textContent = 'Could not check or reserve this week: ' + e.message; btn.disabled = false; return; }
-    if (!claim.committed) {
-      const cur = claim.snapshot.val() || {};
-      status.className = 'wpn-sent'; status.textContent = cur.state === 'sending' ? 'Already being sent right now.' : 'Already sent.'; btn.textContent = 'Already sent: ' + C.KINDS[kind].label; return;
-    }
+    if (!claim.committed) { status.className = 'wpn-sent'; status.textContent = 'This week was just sent or is being sent by someone else.'; preview(true); return; }
     status.textContent = 'Saving to Nigri… this can take under a minute, please wait.';
     let via = '';
     try {
-      const sent = await sendToNigri(b);
-      if (!sent || !sent.response) throw Object.assign(new Error('Please sign in with your Google account first.'), { preSend: true });
-      const res = sent.response; via = ' · sent via: ' + (VIA[sent.via] || sent.via);
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.status === 'success') {
-        const failed = (data.results || []).filter(r => String(r).includes('FAILED'));
-        await ref.set({ state: 'sent', at: firebase.database.ServerValue.TIMESTAMP, testId: String(data.test_id || ''), name: b.test_name, boys: b.students.length, via: sent.via });
-        s.sent[kind] = { at: Date.now(), testId: data.test_id };
-        status.className = 'wpn-sent'; status.textContent = 'Saved to Nigri! (mark #' + data.test_id + ')' + via + (failed.length ? ' — but check these: ' + failed.join('; ') : '');
-        btn.textContent = 'Already sent: ' + C.KINDS[kind].label;
+      const r = await deliver(b, status); via = r.via; const out = r.out;
+      const base = { at: TS(), testId: out.testId, name: b.test_name, boys: b.students.length, via: r.route };
+      if (out.complete) {
+        await ref.set(Object.assign(base, { state: 'sent' }, out.warnings.length ? { warnings: clip(out.warnings, 5) } : {}));
+        s.sent[kind] = { state: 'sent', at: Date.now(), testId: out.testId, name: b.test_name };
+        render();
+        const w = $('wpnS_' + kind); if (w) w.textContent += via + (out.warnings.length ? ' — but check: ' + out.warnings.join('; ') : '');
+      } else if (out.created) {
+        // The mark exists in Nigri but not every boy saved. Keep the week locked and remember who is missing.
+        const failedWhy = clip(out.failed.map(n => n + ': ' + out.reasons[n]), 20);
+        await ref.set(Object.assign(base, { state: 'partial', failed: out.failed, failedWhy }));
+        s.sent[kind] = { state: 'partial', at: Date.now(), testId: out.testId, name: b.test_name, failed: out.failed, failedWhy };
+        render();
+        const w = $('wpnS_' + kind); if (w) { w.className = 'wpn-err'; w.textContent = 'Saved partly' + via; }
       } else {
+        // Nothing was created in Nigri, so nothing is half-saved: free the week for another try.
         await ref.remove().catch(() => {});
-        status.className = 'wpn-err'; status.textContent = 'Nigri did not save this: ' + (data.detail || data.error || 'Unknown error (' + res.status + ').') + via;
-        btn.disabled = false;
+        status.className = 'wpn-err'; status.textContent = 'Nigri did not save this (no mark was created): ' + out.detail + via; btn.disabled = false;
       }
     } catch (e) {
       if (e.preSend) { await ref.remove().catch(() => {}); status.className = 'wpn-err'; status.textContent = e.message; btn.disabled = false; return; }
       // The request may or may not have reached Nigri: keep the week locked and tell the teacher to check Nigri.
-      status.className = 'wpn-err'; status.textContent = 'Could not confirm the save (' + e.message + ').' + via + ' The week stays locked. Check Nigri before asking the owner to unlock it.';
+      await ref.set({ state: 'unconfirmed', at: TS(), name: b.test_name, boys: b.students.length }).catch(() => {});
+      s.sent[kind] = { state: 'unconfirmed', at: Date.now(), name: b.test_name };
+      render();
+      const w = $('wpnS_' + kind); if (w) { w.className = 'wpn-err'; w.textContent = 'Could not confirm the save (' + (e.message || e) + ').' + via + ' The week stays locked. Check Nigri for "' + b.test_name + '" before the owner unlocks it.'; }
     }
   }
 
-  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow }; // lets tests check which route a send takes
+  // Retry only the boys that did not save. Nigri's sync cannot add rows to a mark that already exists, so this saves a small
+  // extra mark (name + " (retry)") for them.
+  async function retry(kind) {
+    const s = state, prior = s.sent[kind], status = $('wpnS_' + kind);
+    if (STAGING_OFF) { status.textContent = 'Nigri sending is off on staging.'; return; }
+    if (!prior || prior.state !== 'partial' || !(prior.failed || []).length) return;
+    const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames).find(x => x.kind === kind);
+    const b = item && C.retryBody(item.body, prior.failed);
+    if (!b || !b.students.length) { status.className = 'wpn-err'; status.textContent = 'Those boys have no ' + C.KINDS[kind].label + ' mark in this preview any more.'; return; }
+    const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
+    if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
+    if (!confirm('Retry ' + b.students.length + ' boy' + (b.students.length === 1 ? '' : 's') + ': ' + prior.failed.join(', ') + '?\n\nNigri cannot add rows to mark #' + (prior.testId || '?') + ', so this saves one small extra mark named "' + b.test_name + '".')) return;
+    const btn = document.querySelector('button[data-retry="' + kind + '"]'); btn.disabled = true;
+    if (!(await wakeNigri(status))) { status.className = 'wpn-err'; status.textContent = 'The Nigri service did not wake up. Nothing was sent. Try again in a minute.'; btn.disabled = false; return; }
+    const ref = weekRef(s, kind);
+    let claim;
+    // A transaction first runs on this browser's own copy of the record (empty if never listened to) and a callback that
+    // answers "no change" to that empty guess ends it before the server is asked. Listen first so the copy is the real record.
+    const warm = () => {};
+    try {
+      ref.on('value', warm); await ref.once('value');
+      claim = await ref.transaction(cur => (cur && cur.state === 'partial' ? Object.assign({}, cur, { state: 'retrying' }) : undefined));
+    }
+    catch (e) { status.className = 'wpn-err'; status.textContent = 'Could not reserve the retry: ' + e.message; btn.disabled = false; return; }
+    finally { ref.off('value', warm); }
+    if (!claim.committed) { status.className = 'wpn-sent'; status.textContent = 'Someone else already changed this week.'; preview(true); return; }
+    const keep = Object.assign({}, claim.snapshot.val(), { state: 'partial' }); // the record to put back if nothing was created
+    status.className = 'small'; status.textContent = 'Saving ' + b.students.length + ' boy(s) to Nigri…';
+    let via = '';
+    try {
+      const r = await deliver(b, status); via = r.via; const out = r.out;
+      if (out.complete) {
+        await ref.set(Object.assign({}, keep, { state: 'sent', at: TS(), failed: [], failedWhy: [], retryTestId: out.testId, retryName: b.test_name }));
+      } else if (out.created) {
+        await ref.set(Object.assign({}, keep, { at: TS(), failed: out.failed, failedWhy: clip(out.failed.map(n => n + ': ' + out.reasons[n]), 20), retryTestId: out.testId }));
+      } else {
+        await ref.set(Object.assign({}, keep, { at: TS() }));
+        status.className = 'wpn-err'; status.textContent = 'Nigri did not save the retry (no mark was created): ' + out.detail + via; btn.disabled = false; return;
+      }
+    } catch (e) {
+      const msg = e.preSend ? e.message : 'Could not confirm the retry (' + (e.message || e) + '). Check Nigri for "' + b.test_name + '" before retrying again.';
+      await ref.set(Object.assign({}, keep, { at: TS(), state: e.preSend ? 'partial' : 'unconfirmed' })).catch(() => {});
+      status.className = 'wpn-err'; status.textContent = msg; btn.disabled = !!e.preSend ? false : true; return;
+    }
+    await preview(true);
+    const w = $('wpnS_' + kind); if (w) w.textContent += via;
+  }
+
+  // Owner only: free a week so it can be sent again (for example one that stopped halfway). Does not touch Nigri.
+  async function unlock(kind) {
+    const s = state, rec = s.sent[kind], status = $('wpnS_' + kind);
+    if (!rec || !isOwnerNow()) return;
+    if (!confirm('Unlock ' + C.KINDS[kind].label + ' for ' + classLabel(s.cls) + ', week ' + C.weekLabel(s.range) + '?\n\n' +
+      (rec.testId ? 'Nigri mark #' + rec.testId + ' ("' + (rec.name || '') + '") is NOT deleted by this. Delete or fix it in Nigri first, otherwise sending again makes a second mark.'
+        : 'A mark may already exist in Nigri. Check first, otherwise sending again makes a second mark.') + '\n\nThis only lets the week be sent again.')) return;
+    try { await weekRef(s, kind).remove(); delete s.sent[kind]; render(); }
+    catch (e) { status.className = 'wpn-err'; status.textContent = 'Could not unlock: ' + (e.message || e); }
+  }
+
+  // Teacher Home's Sunday reminder opens this page with ?weeklyMarks=last: open the dialog on last week and preview it.
+  async function autoOpen() {
+    let want = false; try { want = new URLSearchParams(location.search).get('weeklyMarks') === 'last'; } catch (e) { return; }
+    if (!want) return;
+    if (!STAGING_OFF && window.B3NigriGate) { const r = await window.B3NigriGate.ready; if (!(r && r.allowed)) return; }
+    for (let i = 0; i < 150 && !(firebase.auth().currentUser); i++) await new Promise(r => setTimeout(r, 100)); // wait for the teacher sign-in
+    await openModal();
+    const wanted = new URLSearchParams(location.search).get('class'), sel = $('wpnClass');
+    if (wanted && sel && [...sel.options].some(o => o.value === wanted)) sel.value = wanted;
+    preview(true);
+  }
+
+  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes
   injectUi();
+  autoOpen();
 })();

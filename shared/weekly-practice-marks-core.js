@@ -156,6 +156,51 @@
     return bodies;
   }
 
+  // ---------- reading what the sync server said ----------
+  // The server (NigriSync /sync-marks) creates the mark first, then fills one row per boy ("<name>: filled ..." or
+  // "<name>: FAILED - why"), then clicks the final Save. On success it answers { status:'success', test_id, results:[...] };
+  // when it stops it answers a 500 { status:'error', detail, completed_before_failure:[...] }, and the mark may already exist.
+  // `names` = the boys' names as they were sent. Returns:
+  //   created  - a real Nigri mark exists (so the week must stay locked, even if the save failed)
+  //   testId   - its number
+  //   failed   - names of boys whose row did NOT save (retry these)
+  //   reasons  - { name: why }
+  //   warnings - other lines worth showing (e.g. "Marking done" not set)
+  //   complete - every boy saved: only then is the week finished
+  function parseSendOutcome(httpOk, data, names) {
+    const d = data && typeof data === 'object' ? data : {};
+    const ok = !!httpOk && d.status === 'success';
+    const lines = (ok ? d.results : d.completed_before_failure);
+    const list = Array.isArray(lines) ? lines.map(String) : [];
+    let testId = ok && d.test_id ? String(d.test_id) : '';
+    const filled = new Set(), failedBy = {}, warnings = [];
+    list.forEach(line => {
+      let m = /testID=(\d+)/.exec(line); if (m && !testId) testId = m[1];
+      m = /^(.*?): filled\b/.exec(line); if (m) { filled.add(m[1]); return; }
+      m = /^(.*?): FAILED\b\s*-?\s*(.*)$/.exec(line); if (m) { failedBy[m[1]] = m[2] || 'failed'; return; }
+      if (/^Could not|FAILED/i.test(line)) warnings.push(line);
+    });
+    const detail = String(d.detail || d.error || '');
+    const finalSaveFailed = !ok && /final Save/i.test(detail);
+    const created = ok || !!testId;
+    const all = Array.isArray(names) ? names : [];
+    let failed = [];
+    if (created) {
+      // A boy is saved only if his row was filled, it did not fail, and the final Save went through.
+      failed = all.filter(n => finalSaveFailed || failedBy[n] !== undefined || !filled.has(n));
+    }
+    const reasons = {};
+    failed.forEach(n => { reasons[n] = failedBy[n] || (finalSaveFailed ? 'the final Save failed' : 'row was not filled'); });
+    return { ok, created, testId, failed, reasons, warnings, detail, complete: ok && failed.length === 0 };
+  }
+
+  // The retry body: the same mark, only the boys that did not save. Nigri's sync cannot add rows to an existing mark,
+  // so the retry is a small extra mark with " (retry)" in its name.
+  function retryBody(body, failedNames) {
+    const want = new Set(failedNames || []);
+    return Object.assign({}, body, { test_name: body.test_name + ' (retry)', students: body.students.filter(s => want.has(s.name)) });
+  }
+
   return { TZ, KINDS, KIND_ORDER, TYPE, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
-    posukGrade10, posukPercent, avg, collectStudent, matchRosterId, markName, nigriBodies };
+    posukGrade10, posukPercent, avg, collectStudent, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

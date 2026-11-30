@@ -18,3 +18,13 @@ Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every cod
 - Never run `npm install` or `npm ci` in a worktree that does not need it (for example when only editing HTML, docs or notes).
 - Never delete a worktree you did not create, and never delete one with uncommitted work, without asking him first.
 - Worktrees he still needs (never remove): multiplayer-center, ftt-staging-site-368, firebase-cost-audit.
+
+## Test it yourself in real browsers before saying it is ready
+He often cannot test, so "ready" means you already tested it. For every fix or feature:
+- Test it yourself in real browsers (Playwright) on a staging preview of your branch (see AGENTS.md for the preview channel), using only the fictional staging accounts. Never real students, never live.
+- Cover both sides: student browsers and a teacher browser, as the feature needs (for example two students plus a teacher for anything multiplayer or lock related).
+- Send him screenshots of the key steps (use `SendUserFile`), named so each shows what step it proves.
+- If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
+- Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
+- Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
+- The PR description lists what the browser tests covered and what is left for his judgment.

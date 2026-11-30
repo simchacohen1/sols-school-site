@@ -62,6 +62,16 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   (`firebase hosting:channel:delete <channel> --project fun-torah-tools-staging`).
   Delete only your own session's channel, never another session's or the live one.
 
+## Test it yourself before saying it is ready
+
+- For every fix or feature, test it yourself in real browsers (Playwright) on a staging
+  preview of your branch, using only the fictional staging accounts (never real students,
+  never live), before telling me it is ready.
+- Cover the student and teacher sides as the feature needs, and send me screenshots of the key steps.
+- If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
+- Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
+- Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
+
 ## Workspace and disk space
 
 - Do not reuse a shared checkout for edits; avoid unnecessary dependency installs.

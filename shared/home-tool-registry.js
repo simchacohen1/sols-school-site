@@ -26,7 +26,7 @@
     {id:"more-learning",icon:"🕍",title:"Learning Beis Midrash",subtitle:"Halacha and Sefer HaMitzvos",teacherSubtitle:"Halacha, Sefer HaMitzvos, and Mishnayos",extra:"",tiles:[
       {id:"halacha",title:"Halacha",icon:"📔",href:"halacha/index.html?v=20261007-teacher-sync",teacherHref:"halacha/teacher.html"},
       {id:"sefer-hamitzvos",title:"Sefer HaMitzvos",icon:"📖",href:"sefer-hamitzvos/index.html"},
-      {id:"chayus-meter",title:"Chayus Meter",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html"},
+      {id:"chayus-meter",title:"Chayus Meter",studentTitle:"Davening",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"}},
       {id:"mishnayos-practice",title:"Mishnayos Practice (classic)",icon:"🕍",href:"mishnayos/student.html",teacherHref:"mishnayos/teacher.html",studentHome:false}]},
     {id:"class",icon:"🏡",title:"Class Village",subtitle:"Your gallery and rewards",extra:"",tiles:[
       {id:"class-gallery",title:"Class Gallery",icon:"🖼️",href:"class-gallery/index.html"},
@@ -93,7 +93,7 @@
       if(!tiles.length)return;
       var cards=tiles.map(function(t){
         var href=opts.hrefFor?opts.hrefFor(t):t.href;
-        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc(t.title)+'</span></a>';
+        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(!teacher&&t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc((!teacher&&t.studentTitle)||t.title)+'</span></a>';
       }).join("\n");
       html+='<section class="game-group island-place'+g.extra+'" data-game-group="'+g.id+'"><div class="game-group-head"><span class="game-group-icon" aria-hidden="true">'+g.icon+'</span><div><div class="game-group-title">'+esc(g.title)+'</div><div class="game-group-subtitle">'+esc((teacher&&g.teacherSubtitle)||g.subtitle)+'</div></div></div><div class="game-group-grid">'+cards+'</div></section>';
     });

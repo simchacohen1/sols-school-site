@@ -453,7 +453,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261120-shared-tiles"></script>
+<script src="shared/home-tool-registry.js?v=20261129-davening-tile"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -1677,6 +1677,9 @@ document.addEventListener("DOMContentLoaded",function(){
     el("studentBar").classList.remove("hidden");
     el("switchStudentBtn").classList.remove("hidden");
     el("studentNameLabel").textContent=myStudentName||"Student";
+    // The Davening tile (the Chayus Meter tile id) opens the ET or WT combined page: teacher-led player plus the meter.
+    {const kind=myClassId==="wt"||(myClassId!=="et"&&/WT/i.test(String(myClassRecord?.name||"")))?"wt":"et";
+      document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
     const legacyB3Class=["et","wt"].includes(myClassId);
     if(!legacyB3Class){

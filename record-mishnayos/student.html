@@ -3754,7 +3754,8 @@ function renderQuestionFinalScore(){
   const total=comprehensionQuestions.length, answered=Object.keys(comprehensionQResults).length;
   if(!total||answered<total){ el.classList.add('hidden'); el.innerHTML=''; return; }
   const correct=comprehensionQuestions.filter((_,i)=>comprehensionQResults[i]&&comprehensionQResults[i].verdict==='correct').length;
-  const pct=Math.round(correct/total*100);
+  const earned=comprehensionQuestions.reduce((sum,_,i)=>{const r=comprehensionQResults[i];return sum+(r&&r.verdict==='correct'?(typeof r.credit==='number'?r.credit:1):0);},0);
+  const pct=Math.round(earned/total*100);
   el.innerHTML=`🎉 You finished! <span style="font-size:1.35rem;">${pct}%</span><br><span style="font-size:.86rem;font-weight:700;color:var(--ink-soft);">${correct} out of ${total} correct</span>`;
   el.classList.remove('hidden');
 }
@@ -3781,6 +3782,7 @@ async function restoreSavedQuestionResults(){
           feedback:r.feedback||'',
           transcript:r.transcript||'',
           selectionIndices:Array.isArray(r.selectionIndices)?r.selectionIndices:[],
+          credit:typeof r.credit==='number'?r.credit:1,
           blob:null,
           ext:'webm',
           audioURL:r.audioURL||null,
@@ -4728,7 +4730,7 @@ async function gradeCurrentQuestionAnswer(){
     renderQuestionWordChoices(current,null);
     return;
   }
-  comprehensionQResults[idx]={tries:questionTryCounts[idx],verdict:'correct',feedback:grade.feedback||'You found the right words!',transcript:picked,selectionIndices:selected,answerWordSets:grade.answerWordSets,gradingVersion:grade.gradingVersion,saving:true};
+  comprehensionQResults[idx]={tries:questionTryCounts[idx],verdict:'correct',credit:typeof grade.credit==='number'?grade.credit:1,feedback:grade.feedback||'You found the right words!',transcript:picked,selectionIndices:selected,answerWordSets:grade.answerWordSets,gradingVersion:grade.gradingVersion,saving:true};
   renderQuestionResult(idx,'correct',comprehensionQResults[idx].feedback,picked);
   document.getElementById('comprehensionStatus').textContent='Correct!';
   const allAnswered=comprehensionQuestions.every((_,i)=>comprehensionQResults[i]&&comprehensionQResults[i].verdict==='correct');
@@ -4884,6 +4886,7 @@ async function autosaveComprehensionQuestions(){
         question: comprehensionQuestions[i].question,
         selectionIndices: Array.isArray(r.selectionIndices) ? r.selectionIndices : [],
         gradingVersion: r.gradingVersion || null,
+        credit: typeof r.credit === 'number' ? r.credit : 1,
         answerWordSets: r.answerWordSets || [],
         questionIndex: i,
         posukNum: comprehensionQuestions[i].posukNum,

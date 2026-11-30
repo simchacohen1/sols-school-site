@@ -356,3 +356,41 @@ test('the quiz page lists every masechta (no hasEnglish filter) and the credit l
   assert.match(studentHtml, /id="aboutLink"/);
   assert.match(studentHtml, /id="pkInline"/);
 });
+
+/* ---------- Answer-word grading: no AI call when the question has stored answer words ---------- */
+function keyedDb(answerWordSets) {
+  return { posukPractice: { mishnayos: { answerKey: { generatedQuestions: { Berachos_1_1_q_v1: { items: [{ question: 'Who?', expectedAnswer: 'SECRET', sourceFact: 'f', answerHebrewPhrases: ['x'], answerWordSets }] } } } } } };
+}
+const gradeBody = sel => ({ body: { maseches: 'berachos', perek: 1, section: 1, question: 'Who?', questionIndex: 0, selectionIndices: sel } });
+
+test('answer words: exact match is correct with full credit and makes no AI call', async () => {
+  const { handlers, prompts } = loadHandlers({ aiReplies: [], dbInit: keyedDb([[0, 1]]) });
+  const res = await call(handlers.gradeMishnahQuestionAnswer, gradeBody([1, 0]));
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.value.verdict, 'correct');
+  assert.equal(res.value.credit, 1);
+  assert.equal(res.value.gradedBy, 'answer-words');
+  assert.deepEqual(res.value.answerWordSets, [[0, 1]]);
+  assert.equal(prompts.length, 0, 'no AI call');
+  assert.ok(!JSON.stringify(res.value).includes('SECRET'));
+});
+
+test('answer words: overlap is partial credit, little or no overlap is incorrect, still no AI call', async () => {
+  const { handlers, prompts } = loadHandlers({ aiReplies: [], dbInit: keyedDb([[0, 1]]) });
+  const partial = await call(handlers.gradeMishnahQuestionAnswer, gradeBody([0, 1, 2]));
+  assert.equal(partial.value.verdict, 'correct');
+  assert.equal(partial.value.partial, true);
+  assert.ok(partial.value.credit > 0 && partial.value.credit < 1);
+  const wrong = await call(handlers.gradeMishnahQuestionAnswer, gradeBody([3]));
+  assert.equal(wrong.value.verdict, 'incorrect');
+  assert.deepEqual(wrong.value.answerWordSets, []);
+  assert.equal(prompts.length, 0);
+});
+
+test('answer words: a question with no stored answer words falls back to the AI', async () => {
+  const { handlers, prompts } = loadHandlers({ aiReplies: [{ verdict: 'correct', feedback: 'Nice!', answerHebrewPhrases: [] }], dbInit: keyedDb([]) });
+  const res = await call(handlers.gradeMishnahQuestionAnswer, gradeBody([0]));
+  assert.equal(res.value.verdict, 'correct');
+  assert.equal(prompts.length, 1, 'AI used only as the fallback');
+  assert.equal(res.value.gradedBy, undefined);
+});

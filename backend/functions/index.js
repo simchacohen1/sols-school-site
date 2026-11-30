@@ -2157,6 +2157,16 @@ exports.gradeQuestionAnswer = onRequest(
     if (req.is('application/json')) {
       try {
         const { gradePosukAnswer } = require('./posuk-answer-grading.cjs');
+        const { findKeyedQuestion } = require('./answer-word-grading.cjs');
+        // Look up the stored answer words server-side so grading needs no AI call.
+        let keyItem = null;
+        const keyId = (req.body || {}).questionCacheKey;
+        if (validQuestionMirrorKey(keyId)) {
+          try {
+            const stored = (await admin.database().ref('posukPractice/generatedQuestions/' + keyId + '/items').get()).val();
+            keyItem = findKeyedQuestion(stored, (req.body || {}).question, (req.body || {}).questionIndex);
+          } catch (keyErr) { console.warn('Could not read question key; falling back to AI grading', keyErr); }
+        }
         const result = await gradePosukAnswer(req.body || {}, async body => {
           const response = await fetch('https://api.anthropic.com/v1/messages', {
             method: 'POST',
@@ -2173,7 +2183,7 @@ exports.gradeQuestionAnswer = onRequest(
           const data = await response.json();
           const text = (data.content || []).find(b => b.type === 'text')?.text || '';
           return JSON.parse(text.replace(/```json|```/g, '').trim());
-        });
+        }, keyItem);
         return res.status(200).json(result);
       } catch (err) {
         console.error('Semantic Posuk grading failed', err);

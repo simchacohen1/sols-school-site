@@ -23,7 +23,7 @@ const newContext=(overrides={})=>{
     window:globals.window,
     currentTrack:'shorashim',
     learningPerek:'booklet',
-    bookletWeek:1,
+    bookletWeek:'all',
     student:()=>s,
     db:{catalog:{shorashim:[{id:'p18',perek:18,front:'Other',english:'other'},{id:'p19',perek:19,front:'Second',english:'second'}]}},
     isStudentAvailable:item=>!!item&&!item.hidden,
@@ -55,15 +55,13 @@ test('booklet exactly matches 30 weeks of six separately identified cards',()=>{
 
 test('booklet words never mingle with Perek 18 and Perek 19 lists',()=>{
   const {ctx}=newContext();
-  assert.equal(ctx.learningCatalog().length,6);
-  assert.ok(ctx.learningCatalog().every(x=>x.bookletWeek===1));
+  assert.equal(ctx.learningCatalog().length,180,'booklet is one long list of all 30 weeks');
+  assert.equal(ctx.bookletWeek,'all');
   assert.equal(ctx.learningCatalog()[0].id,'booklet-3rd-w01-1');
   assert.equal(ctx.getItem('shorashim:booklet-3rd-w30-6').english,'law, lesson');
   ctx.bookletWeek=30;
   assert.equal(ctx.learningCatalog().length,6);
   assert.equal(ctx.nextLearningUncreated().id,'booklet-3rd-w30-1');
-  ctx.bookletWeek='all';
-  assert.equal(ctx.learningCatalog().length,180);
   ctx.learningPerek='perek:18';
   assert.deepEqual(Array.from(ctx.learningCatalog().map(x=>x.id)),['p18']);
   ctx.learningPerek='perek:19';
@@ -89,8 +87,8 @@ test('unit choices are generated, booklet tile, week dropdown, source load order
   assert.match(html,/id="perekUnitChoices"/);
   assert.doesNotMatch(html,/data-learning-perek="1[89]"|data-review-perek="1[89]"/,'no hardcoded perakim in the student page');
   assert.ok(html.indexOf('units.js?v=')>0&&html.indexOf('units.js?v=')<html.indexOf('app.js?v='));
-  assert.match(html,/id="bookletWeekSelect"/);
-  for(let n=1;n<=30;n++)assert.match(html,new RegExp('<option value="'+n+'">Week '+n+'</option>'));
+  assert.doesNotMatch(html,/bookletWeekSelect/,'week dropdown replaced by one long list');
+  assert.match(fs.readFileSync(require('path').join(__dirname,'..','shorashim','app.js'),'utf8'),/booklet-week-divider/);
   assert.match(html,/data-review-perek="booklet"/);
   assert.match(html,/Switch list/);
   assert.ok(html.indexOf('app.js?v=')>0&&html.indexOf('booklet-3rd-grade.js?v=')<html.indexOf('app.js?v='));

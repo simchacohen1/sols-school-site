@@ -127,6 +127,7 @@ body.shorashim-review-active .review-more-ways{display:none}
 html body #learnWorkspace .word-row{padding:8px 12px 10px!important}
 html body #learnWorkspace .word-row .meta{display:flex!important;flex-direction:column;align-items:center;gap:5px}
 html body #learnWorkspace .word-row .meta .perek-badge{display:none}
+html body #learnWorkspace .word-row .meta .perek-badge.week-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:11px;font-style:normal;font-weight:800;vertical-align:middle}
 html body #learnWorkspace .word-row .meta>span:last-child,
 html body #learnWorkspace .word-row.current .meta>span:last-child,
 html body #learnWorkspace .word-row.active .meta>span:last-child,

@@ -1188,7 +1188,7 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shorashim-skin.css?v=20261013-skin">
 <link rel="stylesheet" href="compact-67.css?v=20261014-67-1">
-<link rel="stylesheet" href="shorashim-hubs.css?v=20261127-simplify4">
+<link rel="stylesheet" href="shorashim-hubs.css?v=20261130-weektag1">
 <link rel="stylesheet" href="practice.css?v=20261127-mastery2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap">
 <style id="shorashim-perek-menu-styles">
@@ -1202,7 +1202,8 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
   .hero-grid.two.perek-choice-grid{max-width:1150px;grid-template-columns:repeat(3,minmax(0,1fr))}
   .perek-choice .perek-number{flex:0 0 auto}
   .booklet-week-wrap{display:flex;flex-direction:column;gap:7px;font-weight:800;margin:14px 0;color:#172033}
-  .booklet-week-wrap select{font-size:17px;font-weight:700;width:100%;border:2px solid #c7d2fe}
+  .booklet-week-divider{position:sticky;top:0;z-index:1;background:#e0e7ff;color:#3730a3;font-weight:900;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-radius:10px}
+  #learnWorkspace .word-list{position:relative}
   @media(max-width:900px){.hero-grid.two.perek-choice-grid{grid-template-columns:1fr}}
 </style>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="shorashim"></script>
@@ -1349,41 +1350,7 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
                 </div>
                 <p class="mini-note">Choose any word in any order. All available words are open; select a learned card any time to edit it.</p>
                 
-                <label id="bookletWeekWrap" class="booklet-week-wrap hidden" for="bookletWeekSelect">Booklet week
-                  <select id="bookletWeekSelect" aria-label="Choose booklet week">
-                    <option value="all">All 30 Weeks</option>
-                    <option value="1">Week 1</option>
-                    <option value="2">Week 2</option>
-                    <option value="3">Week 3</option>
-                    <option value="4">Week 4</option>
-                    <option value="5">Week 5</option>
-                    <option value="6">Week 6</option>
-                    <option value="7">Week 7</option>
-                    <option value="8">Week 8</option>
-                    <option value="9">Week 9</option>
-                    <option value="10">Week 10</option>
-                    <option value="11">Week 11</option>
-                    <option value="12">Week 12</option>
-                    <option value="13">Week 13</option>
-                    <option value="14">Week 14</option>
-                    <option value="15">Week 15</option>
-                    <option value="16">Week 16</option>
-                    <option value="17">Week 17</option>
-                    <option value="18">Week 18</option>
-                    <option value="19">Week 19</option>
-                    <option value="20">Week 20</option>
-                    <option value="21">Week 21</option>
-                    <option value="22">Week 22</option>
-                    <option value="23">Week 23</option>
-                    <option value="24">Week 24</option>
-                    <option value="25">Week 25</option>
-                    <option value="26">Week 26</option>
-                    <option value="27">Week 27</option>
-                    <option value="28">Week 28</option>
-                    <option value="29">Week 29</option>
-                    <option value="30">Week 30</option>
-                  </select>
-                </label>
+                
                 <div id="wordList" class="word-list"></div>
               </aside>
 
@@ -1705,7 +1672,7 @@ body.shorashim-review-active .review-nav{flex:0 0 auto!important;margin-top:14px
   <script src="review-cycle-core.js?v=20261127-cycles2"></script>
   <script src="builtin-pictures.js?v=20261127-builtin1"></script>
   <script src="mastery-core.js?v=20261128-path1"></script>
-  <script src="app.js?v=20261130-hw-auto1"></script>
+  <script src="app.js?v=20261130-booklet-list2"></script>
   <script src="trace-strokes.js?v=20261129-trace1"></script>
   <script src="practice-activities.js?v=20261129-trace1"></script>
   <script src="shoresh-bank.js?v=20261128-path2"></script>

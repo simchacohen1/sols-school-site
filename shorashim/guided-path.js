@@ -90,7 +90,7 @@
     const it = getItem(step.key); if (!it) return;
     currentTrack = 'shorashim';
     learningPerek = it.bookletWeek ? 'booklet' : unitKeyOf(it);
-    if (it.bookletWeek) bookletWeek = it.bookletWeek;
+    bookletWeek = 'all';
     try { localStorage.setItem(lastListKey(), learningPerek); } catch (e) { /* private mode */ }
     selectedItemKey = null; pathRun = false;
     goScreen('learnScreen'); loadEditorItem(step.key);

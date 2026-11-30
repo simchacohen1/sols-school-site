@@ -673,7 +673,8 @@
       const left=Math.max(4,Math.min(rect.left-area.left+rect.width/2-w/2,area.width-w-4));
       nav.style.left=Math.round(left)+'px';nav.style.top=Math.round(top)+'px';nav.style.bottom='auto';nav.style.transform='none';
     };
-    setInterval(placeNav,120);
+    // Only worth checking while the tab is showing (a hidden tab has nothing to place); it re-places the moment the tab returns.
+    setInterval(()=>{if(!document.hidden)placeNav()},120);
     // Ctrl + mouse wheel (or trackpad pinch) zooms the PDF instead of the whole page.
     scroller.addEventListener('wheel',event=>{
       if(!doc)return;

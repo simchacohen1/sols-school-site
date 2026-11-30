@@ -205,5 +205,5 @@
     open:openPanel,draw:startDrawing
   };
   // Leaving the whiteboard (or closing it) ends drawing and closes the window.
-  setInterval(()=>{if(!available()){if(drawLayer)stopDrawing();if(dialog)closePanel()}},800);
+  setInterval(()=>{if(document.hidden)return;if(!available()){if(drawLayer)stopDrawing();if(dialog)closePanel()}},800);
 })();

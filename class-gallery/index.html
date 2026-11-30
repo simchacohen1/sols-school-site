@@ -322,7 +322,7 @@ function refreshGalleryIdentity(){
   if(!window.firebase || !window.FunTorahStudentClass)return;
   const id=String(sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId')||'');
   if(id!==galleryIdentity){galleryIdentity=id;galleryVerifiedClass='';galleryIdentityCheckAt=0;}
-  if(!id || galleryIdentityPending || Date.now()-galleryIdentityCheckAt<15000)return;
+  if(!id || galleryIdentityPending || Date.now()-galleryIdentityCheckAt<60000)return;
   galleryIdentityPending=true;galleryIdentityCheckAt=Date.now();
   FunTorahStudentClass.resolve(firebase.database(),id).then(info=>{
     if(id===galleryIdentity)galleryVerifiedClass=info.classId;
@@ -349,7 +349,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   firebase.database().ref('b3Games/siteSettings').on('value',snap=>{
     galleryAccessSettings=snap.val()||{};refreshGalleryAccess();
   },err=>console.warn('Could not read master site settings',err));
-  setInterval(refreshGalleryAccess,1000);
+  // The settings listener above pushes changes at once; this only catches a scheduled open/close time, so every 5 s is plenty,
+  // and nothing needs checking while the tab is hidden (it re-checks the moment the tab is shown again).
+  setInterval(()=>{if(!document.hidden)refreshGalleryAccess()},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshGalleryAccess()});
   ['click','pointerdown','keydown','submit'].forEach(type=>document.addEventListener(type,event=>{
     if(!galleryAccessBlocked||event.target.closest?.('#b3-gate-overlay'))return;event.preventDefault();event.stopImmediatePropagation();
   },true));
@@ -639,7 +642,7 @@ if(dbRef){
     window.__loadGalleryPosts=loadScopedPosts;
     B3SiteSettings.onAuthStateChanged(()=>loadScopedPosts());
     // Skip hidden tabs, and immediately catch up when a student comes back.
-    setInterval(()=>{if(!document.hidden)loadScopedPosts()},20000);
+    setInterval(()=>{if(!document.hidden)loadScopedPosts()},45000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadScopedPosts()});
   }
   // Renew short-lived private audio/video links.

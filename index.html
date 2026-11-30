@@ -132,7 +132,7 @@
     border:2px solid #93c5fd;border-radius:14px;
     background:#fff;color:#1e3a8a;font-size:13px;font-weight:800;line-height:1.25;
     text-align:left;box-shadow:0 8px 20px rgba(15,23,42,.16);
-    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both,nudgeFloat 2.8s ease-in-out .55s infinite;
+    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both,nudgeFloat .8s ease-in-out .55s 3;
   }
   .student-nudge::after{
     content:"";position:absolute;right:26px;bottom:-8px;width:14px;height:14px;
@@ -460,7 +460,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="record_pesukim/posuk-word-marks-core.js?v=20261122-student" defer></script>
 <script src="rashi-letters/rashi-letter-marks-core.js" defer></script>
 <script src="shared/grade-alerts-core.js?v=20261129-grade-alerts" defer></script>
-<script src="grade-alerts.js?v=20261129-grade-alerts" defer></script>
+<script src="grade-alerts.js?v=20261130-perf1" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="student-lock.js?v=20261125-ctx1" data-feature="home"></script>
 </head>
@@ -1441,6 +1441,13 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
   let studentNudgeRotationTimer=null;
+  // A hidden tab shows no bubble and runs no timer; the bubbles come back when the tab is shown again.
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      if(studentNudgeRotationTimer){clearTimeout(studentNudgeRotationTimer);studentNudgeRotationTimer=null}
+      document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    }else renderStudentNudges();
+  });
   function renderStudentNudges(){
     if(studentNudgeRotationTimer){
       clearTimeout(studentNudgeRotationTimer);
@@ -1459,6 +1466,7 @@ document.addEventListener("DOMContentLoaded",function(){
     let index=0;
     const showNext=()=>{
       document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+      if(document.hidden)return;
       if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
 
       const stillEligible=eligibleGames.filter(game=>

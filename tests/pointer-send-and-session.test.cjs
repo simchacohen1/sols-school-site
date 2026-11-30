@@ -108,7 +108,7 @@ test('connection: the teacher answers the ping and the roster carries it to the 
 });
 
 test('connection: the dot is orange for a weak link, red for no signal, and absent for pages that send no heartbeat', () => {
-  const src = dash.slice(dash.indexOf('function linkState(m){'), dash.indexOf('setInterval(()=>{if((R()'));
+  const src = dash.slice(dash.indexOf('function linkState(m){'), dash.indexOf('setInterval(()=>{if(!document.hidden&&(R()'));
   const linkState = new Function(src + '\nreturn linkState;')();
   const now = Date.now();
   assert.equal(linkState({}), '', 'an older student page sends no heartbeat: no dot');

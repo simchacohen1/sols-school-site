@@ -1348,7 +1348,7 @@
   window.addEventListener('resize',()=>sync());
   // Pushed surfaces (a board or a video) can move or resize without telling us.
   setInterval(()=>{
-    if(root.hidden)return;const s=surface();
+    if(root.hidden||document.hidden)return;const s=surface();
     if(s!==lastSurface){sync();return}
     if(s!==viewport){const r=s.rect?.();const key=r?[r.left,r.top,r.width,r.height].map(Math.round).join():'';if(key!==(render.key||'')){render.key=key;layoutCapture();scheduleRender()}}
   },250);

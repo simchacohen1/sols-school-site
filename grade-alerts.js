@@ -133,8 +133,11 @@
           b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') open(e); });
           card.appendChild(b);
         }
-        b.textContent = count > 99 ? '99+' : String(count);
-        b.setAttribute('aria-label', count + ' graded ' + NAMES[kind] + (count === 1 ? ' recording' : ' recordings') + ' from your teacher. Tap to see.');
+        // Write only when a value really changed: each write wakes the observer below, which used to repaint forever.
+        var text = count > 99 ? '99+' : String(count);
+        var label = count + ' graded ' + NAMES[kind] + (count === 1 ? ' recording' : ' recordings') + ' from your teacher. Tap to see.';
+        if (b.textContent !== text) b.textContent = text;
+        if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
       });
     });
   }

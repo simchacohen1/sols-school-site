@@ -307,7 +307,7 @@ test('page sends the version, resets it per signed-in user, and refreshes fully 
   assert.match(page,/const sendVersion=!!galleryVersion&&Date\.now\(\)-galleryFullAt<GALLERY_FULL_REFRESH_MS/);
 });
 test('page keeps skipping hidden tabs and catches up when a tab returns',()=>{
-  assert.match(page,/setInterval\(\(\)=>\{if\(!document\.hidden\)loadScopedPosts\(\)\},20000\)/);
+  assert.match(page,/setInterval\(\(\)=>\{if\(!document\.hidden\)loadScopedPosts\(\)\},45000\)/);
   assert.match(page,/visibilitychange',\(\)=>\{if\(!document\.hidden\)loadScopedPosts\(\)\}/);
 });
 test('the other-class waiting count reuses its last answer only when the server says unchanged',()=>{

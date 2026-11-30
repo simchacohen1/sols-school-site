@@ -39,8 +39,13 @@
       if (a.closest('#b3PrizePop') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
       var b = a.querySelector(':scope > .b3-prize-badge');
       if (!b) { b = document.createElement('span'); b.className = 'b3-prize-badge'; b.setAttribute('role', 'status'); a.appendChild(b); }
-      b.hidden = !count; b.textContent = count > 99 ? '99+' : String(count);
-      b.setAttribute('aria-label', count + ' prize' + (count === 1 ? '' : 's') + ' waiting for you');
+      // Write only when a value really changed: every write is a page change that wakes the observer below,
+      // so rewriting the same text made this badge repaint itself over and over (about 30 times a second).
+      var text = count > 99 ? '99+' : String(count), label = count + ' prize' + (count === 1 ? '' : 's') + ' waiting for you';
+      var hide = !count;
+      if (b.hidden !== hide) b.hidden = hide;
+      if (b.textContent !== text) b.textContent = text;
+      if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
     });
   }
 

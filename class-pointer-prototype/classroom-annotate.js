@@ -156,7 +156,7 @@
       const s=FA.state();
       if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');
     };
-    setInterval(check,400);check();
+    setInterval(()=>{if(!document.hidden)check()},400);check();
     return;
   }
 
@@ -453,5 +453,5 @@
     const s=FA.state();
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');
   }
-  setInterval(check,400);check();
+  setInterval(()=>{if(!document.hidden)check()},400);check();
 })();

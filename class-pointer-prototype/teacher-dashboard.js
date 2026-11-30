@@ -104,7 +104,7 @@ function init(){
  shareScreenBtn.title='Share your screen with the class';
  shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
  function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
- setInterval(syncShareScreen,600);syncShareScreen();
+ setInterval(()=>{if(!document.hidden)syncShareScreen()},600);syncShareScreen();
  topbar.append(shareScreenBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
@@ -302,7 +302,7 @@ function init(){
   if(Date.now()-m.lastPing>20000)return 'lost';
   return m.weak||m.rtt>1500?'weak':'';
  }
- setInterval(()=>{if((R()?.list()||[]).some(m=>m.lastPing))queueRender()},6000);
+ setInterval(()=>{if(!document.hidden&&(R()?.list()||[]).some(m=>m.lastPing))queueRender()},6000);
  function queueRender(){if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;renderTable()})}
  function renderTable(){
   const list=rows();

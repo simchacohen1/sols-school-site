@@ -27,16 +27,40 @@ test('a tall letter fits fully with room above and below, however tall it is', (
   });
 });
 
-test('arrows: short, start at the stroke start, numbered only for letters with several strokes', () => {
+test('arrows: short, start at the stroke start, follow the curve, numbered only for letters with several strokes', () => {
   const box = { left: 100, top: 60, right: 300, bottom: 300 };
-  const one = T.arrowsFor('ו', box, 44), three = T.arrowsFor('ה', box, 44);
+  const one = T.arrowsFor('ו', box, 44), three = T.arrowsFor('ש', box, 44), two = T.arrowsFor('ה', box, 44);
   assert.equal(one.length, 1); assert.equal(one[0].numbered, false);
   assert.equal(three.length, 3); assert.deepEqual(three.map(a => a.n), [1, 2, 3]); assert.ok(three.every(a => a.numbered));
-  [...one, ...three].forEach(a => assert.ok(Math.hypot(a.to.x - a.from.x, a.to.y - a.from.y) <= 44 + 0.001));
-  // first stroke of ה starts at the top right and heads left; vav heads down
-  assert.ok(three[0].to.x < three[0].from.x && three[0].from.x > 250);
+  assert.equal(two.length, 2);
+  [...one, ...two, ...three].forEach(a => {
+    assert.ok(a.path.length >= 2);
+    assert.deepEqual(a.from, a.path[0]); assert.deepEqual(a.to, a.path[a.path.length - 1]);
+    // never longer than the cap along the curve
+    const len = a.path.reduce((t, q, i) => i ? t + Math.hypot(q.x - a.path[i - 1].x, q.y - a.path[i - 1].y) : 0, 0);
+    assert.ok(len <= 44 + 3, 'arrow length ' + len);
+  });
+  // script vav is a single downward stroke; the first stroke of script he sweeps rightward along the top
   assert.ok(one[0].to.y > one[0].from.y);
+  assert.ok(two[0].to.x > two[0].from.x);
   assert.deepEqual(T.arrowsFor('x', box), []);
+});
+
+test('every letter has numbered arrows that start inside the letter box, with badges that do not pile up', () => {
+  const box = { left: 100, top: 60, right: 300, bottom: 300 };
+  Array.from(LETTERS).forEach(l => {
+    const ar = T.arrowsFor(l, box, 44);
+    assert.equal(ar.length, T.STROKES[l].length, l);
+    ar.forEach(a => { assert.ok(a.from.x >= box.left && a.from.x <= box.right && a.from.y >= box.top && a.from.y <= box.bottom, l); });
+    ar.forEach((a, i) => ar.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.badge.x - b.badge.x, a.badge.y - b.badge.y) >= 20, l + ' badges ' + a.n + '/' + b.n)));
+    assert.ok(T.strokePath(l, box).every(p => p.length >= 2), l);
+  });
+});
+
+test('tracing uses the Gveret Levin script font, and the page loads it', () => {
+  assert.match(pa, /const TRACE_FONT = '"Gveret Levin"/);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'shorashim', 'index.html'), 'utf8');
+  assert.match(html, /family=Gveret\+Levin/);
 });
 
 test('the tracing activity uses the fit and arrows, and credits only right answers', () => {

@@ -9,9 +9,9 @@
   'use strict';
   const M = window.ShorashimMastery;
   const $ = id => document.getElementById(id);
-  // A plain, even-weight block Hebrew font: the stroke arrows (trace-strokes.js) describe block letters, so they would
-  // be wrong on a slanted handwriting font.
-  const TRACE_FONT = '"Varela Round","Rubik","Heebo","Arial Hebrew",Arial,sans-serif';
+  // The Ktav Yad handwriting font: children learn to write script, so they trace script. The stroke arrows
+  // (trace-strokes.js) are drawn to follow this font's letter shapes; if the font is swapped, redo the arrows.
+  const TRACE_FONT = '"Gveret Levin","Playpen Sans Hebrew","Ktav Yad CLM","Segoe Script","Comic Sans MS",cursive';
   const NIKUD = /[֑-ׇ]/g;
   let run = null; // the running activity, so a new one cleanly replaces it
   // Every answer is announced so the guided path (and anything else) can learn which words were missed.
@@ -199,15 +199,17 @@
       bctx.setLineDash([]);
       pos.forEach((p, i) => { if (!done[i]) drawArrows(arrows[i]); });
     };
-    // Short orange arrows: where each stroke starts and which way it goes; numbered when a letter has several strokes.
+    // Short orange arrows that follow the start of each stroke: where it starts and which way it goes; numbered when a
+    // letter has several strokes.
     const drawArrows = list => {
       list.forEach(a => {
-        const dx = a.to.x - a.from.x, dy = a.to.y - a.from.y, len = Math.hypot(dx, dy); if (!len) return;
-        const ux = dx / len, uy = dy / len;
-        bctx.save(); bctx.strokeStyle = '#ea580c'; bctx.fillStyle = '#ea580c'; bctx.lineWidth = 5; bctx.lineCap = 'round'; bctx.setLineDash([]);
+        const pth = a.path; if (!pth || pth.length < 2) return;
+        const tip = pth[pth.length - 1], back = pth[Math.max(0, pth.length - 7)];
+        const dx = tip.x - back.x, dy = tip.y - back.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        bctx.save(); bctx.strokeStyle = '#ea580c'; bctx.fillStyle = '#ea580c'; bctx.lineWidth = 5; bctx.lineCap = 'round'; bctx.lineJoin = 'round'; bctx.setLineDash([]);
         bctx.beginPath(); bctx.arc(a.from.x, a.from.y, 5, 0, Math.PI * 2); bctx.fill();
-        bctx.beginPath(); bctx.moveTo(a.from.x, a.from.y); bctx.lineTo(a.to.x, a.to.y); bctx.stroke();
-        bctx.beginPath(); bctx.moveTo(a.to.x + ux * 10, a.to.y + uy * 10); bctx.lineTo(a.to.x - uy * 8, a.to.y + ux * 8); bctx.lineTo(a.to.x + uy * 8, a.to.y - ux * 8); bctx.closePath(); bctx.fill();
+        bctx.beginPath(); bctx.moveTo(pth[0].x, pth[0].y); pth.forEach(q => bctx.lineTo(q.x, q.y)); bctx.stroke();
+        bctx.beginPath(); bctx.moveTo(tip.x + ux * 10, tip.y + uy * 10); bctx.lineTo(tip.x - uy * 8, tip.y + ux * 8); bctx.lineTo(tip.x + uy * 8, tip.y - ux * 8); bctx.closePath(); bctx.fill();
         if (a.numbered) {
           bctx.beginPath(); bctx.arc(a.badge.x, a.badge.y, 13, 0, Math.PI * 2); bctx.fillStyle = '#fff'; bctx.fill(); bctx.lineWidth = 3; bctx.stroke();
           bctx.fillStyle = '#c2410c'; bctx.font = 'bold 18px sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.fillText(String(a.n), a.badge.x, a.badge.y + 1);

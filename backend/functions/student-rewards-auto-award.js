@@ -704,7 +704,8 @@ function classRewardGoalFromRoot(root,studentId,classId,rewardId){
   const goalPoints=Math.max(1,Number(live.goalPoints)||perStudentCost*count);
   const studentCap=NO_STUDENT_CAP; // no per-student limit: a student may give as many of his own points as he has
   const settingsAvailable=root?.settings?.classRewardAvailability?.[rewardId];
-  const available=item.available!==false && settingsAvailable!==false;
+  // The prize's own Available flag is what the teacher sets; the older settings flag only counts for prizes that have none.
+  const available=typeof item.available==='boolean'?item.available:settingsAvailable!==false;
   const modeVoting=isGimkitReward(item,rewardId);
 
   if(modeVoting){

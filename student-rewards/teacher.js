@@ -24,7 +24,7 @@ async function teacherApi(action,extra={}){
 function isTeacherStore(classId){const c=state.root?.classes?.[classId];return Boolean(c&&c.b3ClassId&&!["et","wt"].includes(String(c.b3ClassId)))}
 // A prize can be opened to several of one teacher's classes (ownerClassIds). Older prizes only have ownerClassId.
 function rewardClassIds(item){const s=new Set();if(item?.ownerClassId)s.add(String(item.ownerClassId));for(const [k,v] of Object.entries(item?.ownerClassIds||{}))if(v===true)s.add(k);return [...s]}
-function itemInStore(item,classId=state.classId){return item&&(isTeacherStore(classId)?rewardClassIds(item).includes(classId):!item.ownerClassId)}
+function itemInStore(item,classId=state.classId){return item&&(isTeacherStore(classId)?rewardClassIds(item).includes(classId):(!item.ownerClassId||rewardClassIds(item).includes(classId)))}
 function myPrizeClassIds(){return activeClasses().filter(c=>isTeacherStore(c.id)).map(c=>c.id)}
 // One prize list per teacher: every prize that belongs to any of his classes.
 function inMyPrizeList(item){if(!isTeacherStore(state.classId))return itemInStore(item);const mine=myPrizeClassIds();return Boolean(item)&&rewardClassIds(item).some(id=>mine.includes(id))}
@@ -1067,7 +1067,7 @@ function editClassReward(id=""){
       const record={...(isTeacherStore(state.classId)?{ownerClassId:old?.ownerClassId||state.classId}:{}),id:rid,name,costPerStudent:Math.round(cost),icon,active:true,available,cooldownDays};
       if(savingGimkit){record.modeVotingEnabled=true;record.modes=Object.fromEntries(cleanedModes.map(m=>[m.id,m]))}
       const updates={[`${ROOT}/classRewardCatalog/${rid}`]:record};
-      if(!id)updates[`${ROOT}/settings/classRewardAvailability/${rid}`]=available;
+      updates[`${ROOT}/settings/classRewardAvailability/${rid}`]=available;
       await sdb().ref().update(updates);closeRewardEditor();toast(id?"Class reward updated":"Class reward added");
     }catch(err){console.error(err);save.disabled=false;error.textContent="Could not save this reward. Please try again."}
   };

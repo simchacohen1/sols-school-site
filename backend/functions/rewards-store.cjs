@@ -24,7 +24,8 @@ function itemClassIds(item){
 }
 function itemInStore(root,classId,item){
  if(!item)return false;
- return isTeacherStore(root,classId)?itemClassIds(item).includes(classId):!item.ownerClassId;
+ // A shared store (ET/WT/older classes) shows unowned prizes and any prize opened to this class.
+ return isTeacherStore(root,classId)?itemClassIds(item).includes(classId):(!item.ownerClassId||itemClassIds(item).includes(classId));
 }
 function studentClassIds(root,studentId){
  const out=[];

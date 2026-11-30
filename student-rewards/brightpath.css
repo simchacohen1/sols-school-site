@@ -217,8 +217,8 @@ span.today-chip{cursor:default}.today-chip b{color:#4931b6;font-size:15px}
 .spend-table{width:100%;border-collapse:collapse;font-size:14px}.spend-table th,.spend-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}.spend-table tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}.spend-click{cursor:pointer}.spend-click:hover{background:#f4f1ff}
 @media(max-width:680px){.spend-tiles{grid-template-columns:repeat(2,1fr)}.spend-bar-row{grid-template-columns:1fr 90px}.spend-bar-track{grid-column:1/-1;order:3}}
 
-/* The floating teacher buttons start in the bottom-right corner here so they never cover the date bar (they can still be dragged). */
-#fttTeacherQuickBar:not(.docked){top:auto;bottom:16px;left:auto;right:16px;transform:none}
+/* The floating class bar stays at the top center like on every other page; the page starts below it so the date bar never sits under it. */
+.content{padding-top:64px}.content>header{top:64px}
 #nav button mark{background:#dc2626;color:#fff}
 .request .deny.small{border:1px solid #fecaca;background:#fff;color:#b42318;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:700}
 .waiting-store .approvals-inline{grid-template-columns:1fr}.waiting-row{flex-wrap:wrap}.waiting-row>span{flex:1 1 220px;min-width:0}.waiting-row button{white-space:nowrap;flex:none}

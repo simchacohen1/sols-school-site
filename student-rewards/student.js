@@ -378,7 +378,7 @@ function progressHTML(){
 function rewardsHTML(){
   const balance=state.serverRewardBalance!==null?Number(state.serverRewardBalance):(Number(state.student.rewardBalance)||0),
         storeOpen=isStoreOpen(),
-        personalRewards=Object.values(state.root.rewards||{}).filter(r=>(state.teacherStore?(r.ownerClassId===state.storeClassId||r.ownerClassIds?.[state.storeClassId]===true):!r.ownerClassId)&&r.active!==false&&String(r.rewardType||'personal')!=='class'&&String(r.rewardType||'personal')!=='class-migrated').sort((a,b)=>(a.cost||0)-(b.cost||0)),
+        personalRewards=Object.values(state.root.rewards||{}).filter(r=>(state.teacherStore?(r.ownerClassId===state.storeClassId||r.ownerClassIds?.[state.storeClassId]===true):(!r.ownerClassId||r.ownerClassId===state.storeClassId||r.ownerClassIds?.[state.storeClassId]===true))&&r.active!==false&&String(r.rewardType||'personal')!=='class'&&String(r.rewardType||'personal')!=='class-migrated').sort((a,b)=>(a.cost||0)-(b.cost||0)),
         goals=(state.classGoals||[]).filter(g=>g.active!==false).sort((a,b)=>(a.perStudentCost||0)-(b.perStudentCost||0)||(a.name||'').localeCompare(b.name||'')),
         byCost={};
   personalRewards.forEach(r=>(byCost[r.cost]??=[]).push(r));

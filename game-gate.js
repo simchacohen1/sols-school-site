@@ -196,13 +196,25 @@
     }
   }
 
+  // Pages that are live rooms (the Multiplayer Arcade) need to know the moment a lock starts so they can take the student
+  // out of the room, not only cover the screen. Only a real lock counts here: not "Still checking access" or a sign-in problem.
+  var gateLocked = false;
+  function setGateLocked(value) {
+    value = !!value;
+    if (gateLocked === value) return;
+    gateLocked = value;
+    try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
+  }
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; } };
+
   function showOpen() {
+    setGateLocked(false);
     markFirstDecision();
     reveal();
     removeOverlay();
   }
 
-  function showClosed(title, message) {
+  function showClosed(title, message, isLock) {
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
     document.querySelectorAll("audio,video").forEach(function(media){
@@ -210,6 +222,7 @@
       try{media.pause();}catch(error){}
     });
     markFirstDecision();
+    setGateLocked(isLock === true);
     reveal();
     if (!overlay) {
       overlay = document.createElement("div");
@@ -229,6 +242,8 @@
     }
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
+    // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
+    if (isLock === true && gameId === "multiplayer-center") title = "Games are locked right now";
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
   }
@@ -644,7 +659,7 @@
     }
     if(studentClassId!=="et"&&studentClassId!=="wt"){
       if(lastSettings.siteEnabled===false){
-        showClosed("Fun Torah Tools is closed", "The administrator has activated the emergency lock.");return;
+        showClosed("Fun Torah Tools is closed", "The administrator has activated the emergency lock.", true);return;
       }
       var grantId=gameId==="class-gallery"?"gallery":gameId;
       if(!assignedClass||!window.B3StudentTools.granted(assignedClass,grantId)){showClosed("This activity is turned off", "Your teacher has not enabled this tool for your class.");return;}
@@ -657,7 +672,7 @@
         starKey=mishTile?(quizTile?"record-mishnayos-quiz":"record-mishnayos"):(quizTile?"chumash-quiz":"posuk-practice-scroll");
       }
       var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>Date.now();
-      if(!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.");return;}
+      if(!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
       showOpen();return;
     }
 
@@ -667,7 +682,8 @@
     if (studentClassId && !gameIsEnabledForClass(lastSettings, studentClassId)) {
       showClosed(
         "This activity is turned off",
-        "This activity is disabled for your class in Teacher Tools. Your teacher can turn it back on from Fun Torah Tools."
+        "This activity is disabled for your class in Teacher Tools. Your teacher can turn it back on from Fun Torah Tools.",
+        true
       );
       return;
     }
@@ -677,7 +693,8 @@
     if (!studentClassId && lastSettings.games && lastSettings.games[gameId] === false) {
       showClosed(
         "This activity is turned off",
-        "This individual activity is disabled in Teacher Tools."
+        "This individual activity is disabled in Teacher Tools.",
+        true
       );
       return;
     }
@@ -703,7 +720,7 @@
     }
 
     if (lastSettings.siteEnabled === false && (studentClassId === "et" || studentClassId === "wt")) {
-      showClosed("Fun Torah Tools is closed", "Fun Torah Tools is locked right now. Your teacher can give you access to a specific activity.");
+      showClosed("Fun Torah Tools is closed", "Fun Torah Tools is locked right now. Your teacher can give you access to a specific activity.", true);
       return;
     }
 
@@ -723,7 +740,7 @@
     if (info.open) {
       showOpen();
     } else {
-      showClosed((studentClassId === "et" ? "ET" : "WT") + " is locked right now", "Your teacher can press Unlock Now for your class. This page checks again every few seconds.");
+      showClosed((studentClassId === "et" ? "ET" : "WT") + " is locked right now", "Your teacher can press Unlock Now for your class. This page checks again every few seconds.", true);
     }
   }
 

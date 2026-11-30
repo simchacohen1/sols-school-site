@@ -838,5 +838,22 @@
     } catch (error) { showError(error); showBrowse(); }
   }
   window.addEventListener('pagehide', unlisten);
+  // A site lock, a class lock or the Arcade switched off (game-gate.js covers the screen with the "locked" message):
+  // also take this student out of the room, so the other players are not left waiting for someone who can no longer play.
+  // "leave" is the one action the server still accepts while locked. Offline or refused, he still stops here.
+  let lockLeaveStarted = false;
+  async function leaveBecauseLocked() {
+    if (lockLeaveStarted) return;
+    lockLeaveStarted = true;
+    const code = roomCode;
+    try { if (callable && code && classInfo) await callable({ action: 'leave', gameKey, workspaceId: classInfo.workspaceId, classId: classInfo.classId, roomCode: code }); }
+    catch (error) { console.warn('Arcade: could not leave the room while locked', error); }
+    unlisten();
+    roomCode = '';
+    // The Arcade page behind this one shows the same "locked" message and the way back, and opens by itself when the lock ends.
+    backToCenter();
+  }
+  function lockWatch() { if (window.B3GameGate && window.B3GameGate.isLocked() && roomCode) leaveBecauseLocked(); }
+  window.addEventListener('b3gate:state', lockWatch);
   launch();
 })();

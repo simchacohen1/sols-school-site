@@ -37,10 +37,11 @@
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-functions-compat.js"></script>
 <script src="../firebase-config.js"></script>
+<script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="identity.js?v=teacher-player-20261029-1"></script>
 <script defer src="playground.js?v=playground-20261129-1"></script>
-<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="multiplayer-center"></script>
+<script defer src="../student-lock.js?v=20261130-mp-lock1" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
 <main id="pgMain">
@@ -102,8 +103,8 @@
   </section>
 
   <section id="pgLocked" class="pg-locked" hidden>
-    <div class="pg-lock-icon">🔒</div><h2>Games are locked</h2>
-    <p>Your teacher has locked the Multiplayer Arcade. Games will be available again when your teacher unlocks them.</p>
+    <div class="pg-lock-icon">🔒</div><h2>Games are locked right now</h2>
+    <p>The Multiplayer Arcade is locked (by your teacher, your class schedule or the site lock). You have left your game. Games will be available again when it is unlocked.</p>
     <a class="btn" href="index.html">Back to the Arcade</a>
   </section>
 </main>

@@ -62,7 +62,7 @@
   var params = new URLSearchParams(location.search);
   var pickedMode = params.get('game') === 'manhunt' ? 'manhunt' : 'tag';
   var $ = function (id) { return document.getElementById(id); };
-  var db = null, classInfo = null, base = '', offset = 0, locked = false, hubRef = null, myHub = null, hubTimer = null;
+  var db = null, classInfo = null, base = '', offset = 0, locked = false, teacherLocked = false, gateLocked = false, hubRef = null, myHub = null, hubTimer = null;
   var hostId = '', roomTimer = null, lastHud = 0;
   var hubPlayers = {}, me = { id: '', name: 'Student', av: 'sprout', teacher: false };
   var roomRef = null, ownRef = null, roomCode = '', roomMode = '', S = '', M = {}, listeners = [], P = new Map(), invited = {};
@@ -110,15 +110,25 @@
     });
   }
 
-  // ---------- teacher site lock ("games locked") ----------
+  // ---------- locks: the teacher's "games locked" switch AND the site / class lock (game-gate.js) ----------
+  // Tag and Manhunt run in the browsers with no server in between, so nothing else would ever stop them: when either lock
+  // is on, the student is taken out of his room and off the online list, and the page shows the "locked" message.
+  function applyLock() {
+    var was = locked;
+    locked = (teacherLocked || gateLocked) && !me.teacher;
+    show('pgLocked', locked);
+    if (locked) {
+      leaveRoom(true);
+      if (myHub) myHub.remove().catch(function () {});
+      show('pgLobby', false); show('pgRoom', false); show('pgGame', false);
+    } else if (was && hubRef) { publishHub(); if (!roomRef) show('pgLobby', true); }
+  }
   function watchLock() {
     var ref = db.ref('multiplayerCenter/workspaces/' + classInfo.workspaceId + '/classes/' + classInfo.classId + '/gamesLocked');
-    ref.on('value', function (s) {
-      locked = !!s.val() && !me.teacher;
-      show('pgLocked', locked);
-      if (locked) { leaveRoom(true); show('pgLobby', false); show('pgRoom', false); show('pgGame', false); }
-      else if (hubRef && !roomRef) show('pgLobby', true);
-    });
+    ref.on('value', function (s) { teacherLocked = !!s.val(); applyLock(); });
+    gateLocked = !!(window.B3GameGate && window.B3GameGate.isLocked());
+    window.addEventListener('b3gate:state', function (e) { gateLocked = !!(e && e.detail && e.detail.locked); applyLock(); });
+    if (gateLocked) applyLock();
   }
 
   // ---------- lobby (hub) ----------

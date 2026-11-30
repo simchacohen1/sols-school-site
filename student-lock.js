@@ -36,11 +36,12 @@
   function showCover() {
     if (!cover) {
       cover = document.createElement('div'); cover.id = 'b3StudentLockCover';
-      cover.setAttribute('role', 'alertdialog'); cover.setAttribute('aria-live', 'assertive'); cover.setAttribute('aria-label', 'Locked by your teacher');
+      cover.setAttribute('role', 'alertdialog'); cover.setAttribute('aria-live', 'assertive'); var lockedText = feature === 'multiplayer-center' ? 'Games are locked right now' : 'Locked by your teacher';
+      cover.setAttribute('aria-label', lockedText);
       cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;' +
         'background:linear-gradient(160deg,#1e3a8a,#0f172a);color:#fff;text-align:center;font-family:system-ui,Segoe UI,Arial,sans-serif;padding:24px';
       var lock = document.createElement('div'); lock.textContent = '🔒'; lock.style.cssText = 'font-size:96px;line-height:1';
-      var title = document.createElement('div'); title.textContent = 'Locked by your teacher'; title.style.cssText = 'font-size:clamp(28px,6vw,52px);font-weight:800';
+      var title = document.createElement('div'); title.textContent = lockedText; title.style.cssText = 'font-size:clamp(28px,6vw,52px);font-weight:800';
       cover.append(lock, title);
       if (feature !== 'home') {
         var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = 'Back to home';

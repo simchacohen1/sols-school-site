@@ -4,7 +4,7 @@ const page=fs.readFileSync(__dirname+'/../weekly-quiz/teacher.html','utf8');
 
 test('the script is valid JavaScript',()=>{ new vm.Script(src); });
 test('teacher page loads the sign-in helper before nigri-sync.js',()=>{
-  const a=page.indexOf('../sync-to-nigri/nigri-auth.js'),b=page.indexOf('<script src="nigri-sync.js">');
+  const a=page.indexOf('../sync-to-nigri/nigri-auth.js'),b=page.indexOf('<script src="nigri-sync.js');
   assert.ok(a>0&&b>a);
 });
 test('the old key is still the fallback and the write goes only to /sync-marks',()=>{

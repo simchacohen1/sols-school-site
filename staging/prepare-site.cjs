@@ -30,8 +30,7 @@ const PRODUCTION_ROSTER_MARKERS = [
 ];
 // Pages that sync real students to Nigri with the shared key: never packaged for staging.
 const NIGRI_PAGES_DISABLED_IN_STAGING = new Set([
-  'sync-to-nigri/school-marks.html', 'weekly-quiz/b3schoolmarksbridge.html',
-  'sync-to-nigri/chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html'
+  'weekly-quiz/b3schoolmarksbridge.html', 'weekly-quiz/chossid-lamdan.html'
 ]);
 const PRODUCTION_STUDENT_NAMES = [
   'Mayer Chaim Chaikin', 'Chaim Chaikin', 'Yossi Gourarie', 'Sholom DovBer Huebner',

@@ -97,6 +97,7 @@ const PAGES = {
   'sync-to-nigri/index.html': ['Nigri Sync', 'nigri'],
   'sync-to-nigri/my-login.html': ['Nigri Login', 'nigri'],
   'sync-to-nigri/school-marks.html': ['School Marks', 'nigri'],
+  'sync-to-nigri/weekly-marks.html': ['Weekly Marks', 'nigri'],
   'weekly-quiz/B3SchoolMarksBridge.html': ['School Marks', 'quiz' + T],
   'weekly-quiz/chossid-lamdan.html': ['Weekly Marks', 'quiz' + T],
   'weekly-quiz/index.html': ['Weekly Quiz', 'quiz'],

@@ -902,7 +902,6 @@
                   <hr>
                   <button onclick="downloadCSV()">Download CSV</button>
                   <button onclick="copyResultsTSV()">Copy for Google Sheets</button>
-                  <button onclick="openSyncToNigri(resultsLaunchId)">Sync to Nigri</button>
                   <hr>
                   <button id="endSelectedBtn" class="danger hidden" onclick="endSelectedLaunch()">End this launch</button>
                 </div>
@@ -1786,7 +1785,7 @@ async function launchRetake(studentId){
 async function deleteLaunch(id){
   const l=allLaunches[id];if(!l){alert('That launch no longer exists.');return;}
   const snap=l.quizSnapshot||{},retakeLabel=l.retakeOf?(' (Retake '+(l.attemptNumber||2)+')'):'',target=l.targetStudents?Object.keys(l.targetStudents).filter(k=>l.targetStudents[k]):[],who=target.length?' for '+((roster[target[0]]&&roster[target[0]].name)||target[0]):'';
-  if(!confirm('Delete "'+(snap.title||'Untitled')+retakeLabel+'"'+who+'? This permanently removes its results, responses, and audit trail. This cannot be undone.'))return;
+  if(!confirm('Delete "'+(snap.title||'Untitled')+retakeLabel+'"'+who+'? This permanently removes its results, responses, and audit trail. This cannot be undone. Marks already sent to Nigri are not touched.'))return;
   await db.ref(QROOT+'/launches/'+id).remove();
   await db.ref(QROOT+'/responses/'+id).remove();
   await db.ref(QROOT+'/completions/'+id).remove();
@@ -1852,8 +1851,6 @@ function resultsMatrix(){
 }
 function csvEscape(v){const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function downloadCSV(){const rows=resultsMatrix(),l=allLaunches[resultsLaunchId];if(!rows.length||!l)return;const csv=rows.map(r=>r.map(csvEscape).join(',')).join('\r\n'),blob=new Blob(["\uFEFF"+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=((l.quizSnapshot&&l.quizSnapshot.title)||'B3_Quiz').replace(/[^a-z0-9]+/gi,'_')+'_'+l.classId+'_'+resultsLaunchId.slice(0,13)+'.csv';a.click();URL.revokeObjectURL(a.href);}
-// Opens School Marks with this quiz already chosen. Nothing is sent to Nigri from here.
-function openSyncToNigri(launchId){let id=launchId;if(!id)return;for(let i=0;i<10;i++){const l=(allLaunches||{})[id]||{},p=l.retakeOf||l.makeupOf;if(!p)break;id=p}window.open('../sync-to-nigri/school-marks.html?launch='+encodeURIComponent(id),'_blank')}
 async function copyResultsTSV(){const rows=resultsMatrix();if(!rows.length)return;const tsv=rows.map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(tsv);alert('Copied. Paste directly into Google Sheets.');}catch(e){prompt('Copy this and paste into Google Sheets:',tsv);}}
 
 // ---------- Long-term student progress ----------
@@ -1900,11 +1897,11 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261129-given"></script>
+<script src="teacher-builder.js?v=20261130-nigri-given"></script>
 <script src="teacher-control.js?v=20261129-nottaken"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
-<script src="nigri-sync.js"></script>
+<script src="nigri-sync.js?v=20261130-nigri-given"></script>
 <script src="teacher-simple.js?v=20261128-home"></script>
 </body>
 </html>

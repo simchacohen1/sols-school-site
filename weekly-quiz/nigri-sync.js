@@ -377,6 +377,12 @@
   // Show "Already sent to Nigri" on the button when this test was synced before.
   function refreshNigriButton() {
     const btn = $('nigriOpenBtn'); if (!btn) return;
+    let tag = $('nigriSentTag');
+    if (!tag) { tag = document.createElement('span'); tag.id = 'nigriSentTag'; tag.className = 'small'; tag.style.cssText = 'font-weight:700;align-self:center;margin-right:6px'; btn.insertAdjacentElement('afterend', tag); }
+    const sent = resultsLaunchId ? ((allLaunches[rootLaunchId(resultsLaunchId)] || {}).nigriSync) : null;
+    tag.hidden = btn.hidden || !resultsLaunchId;
+    tag.textContent = sent ? '✓ Sent to Nigri ' + new Date(Number(sent.at)).toLocaleDateString() + (sent.testId ? ' (mark #' + sent.testId + ')' : '') : 'Not sent to Nigri';
+    tag.style.color = sent ? '#1d6b2f' : '#a1303c';
     const base = resultsLaunchId ? allLaunches[rootLaunchId(resultsLaunchId)] : null, s = base && base.nigriSync;
     btn.textContent = s ? 'Send to Nigri again' : 'Send to Nigri';
     btn.title = s ? 'Already saved to Nigri on ' + new Date(Number(s.at)).toLocaleDateString() + ' as ' + (s.topic || '') + '. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.';
@@ -386,4 +392,9 @@
     renderResults = function () { const r = original.apply(this, arguments); try { refreshNigriButton(); } catch (e) {} return r; };
   }
   refreshNigriButton();
+  // The Given list (teacher-builder.js) sends and shows sent / not sent through this.
+  window.B3QuizNigri = {
+    open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },
+    sentInfo(launchId) { const b = allLaunches[rootLaunchId(launchId)]; return (b && b.nigriSync) || null; }
+  };
 })();

@@ -30,7 +30,7 @@ test('owner-only Teacher Tools never reach a teacher; grants still gate shared o
  assert.ok(R.renderTeacherTools({audience:'admin'}).includes('sync-to-nigri'));
 });
 test('owner-only items are not on the teacher home',()=>{
- assert.ok(!/sync-to-nigri|owner-admin\.html|comment-log|class-dashboard/.test(html.replace(/location\.replace\("index\.html"\)/,'')));
+ assert.ok(!/sync-to-nigri|owner-admin\.html|comment-log|class-dashboard/.test(html.replace(/location\.replace\("index\.html"\)/,'').replace(/sync-to-nigri\/weekly-marks\.html/,'')));  // the weekly-marks reminder link is the one allowed Nigri link
  assert.ok(!/sync-to-nigri|comment-log/.test(R.renderTeacherTools({audience:'teacher',classId:'x',isOn:()=>true})));
 });
 test('a new class record has no tool grants',()=>{

@@ -66,6 +66,7 @@
 | `sync-to-nigri/index.html` | Nigri Sync · SOLS | `nigri.svg` |
 | `sync-to-nigri/my-login.html` | Nigri Login · SOLS | `nigri.svg` |
 | `sync-to-nigri/school-marks.html` | School Marks · SOLS | `nigri.svg` |
+| `sync-to-nigri/weekly-marks.html` | Weekly Marks · SOLS | `nigri.svg` |
 | `weekly-quiz/B3SchoolMarksBridge.html` | School Marks · SOLS | `quiz-teacher.svg` |
 | `weekly-quiz/chossid-lamdan.html` | Weekly Marks · SOLS | `quiz-teacher.svg` |
 | `weekly-quiz/index.html` | Weekly Quiz · SOLS | `quiz.svg` |

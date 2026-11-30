@@ -63,7 +63,7 @@ test('a teacher uses only his own Nigri login, never the key', async () => {
   assert.equal(calls.connect.length, 1); assert.equal(calls.auth.length, 0); assert.equal(calls.fetch.length, 0); assert.equal(r.via, 'teacher');
 });
 test('page pins script versions so stale cached copies cannot run', () => {
-  const page = read('record_pesukim/teacher.html');
+  const page = read('sync-to-nigri/weekly-marks.html');
   for (const f of ['weekly-practice-marks-core.js', 'weekly-nigri-roster.js', 'weekly-nigri.js']) assert.match(page, new RegExp(f.replace('.', '[.]') + '[?]v=[0-9]'));
 });
 

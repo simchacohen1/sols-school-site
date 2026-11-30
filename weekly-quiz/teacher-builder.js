@@ -47,7 +47,7 @@ function renderQuizList() {
   const all = everything.filter(x => x.q.draft !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
   const given = givenLaunchRows();
-  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.length };
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.filter(x => x.l.hiddenFromList !== true).length };
   ['current', 'given', 'past', 'drafts'].forEach(k => {
     const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
     if (n) n.textContent = counts[k];
@@ -96,7 +96,7 @@ async function setQuizArchived(id, archived) {
 
 /* =====================  GIVEN (quizzes already given to students)  =====================
  * Read-only: built from the launch records that already exist. Nothing here changes past data. */
-let givenShowAll = false, givenDataRequest = null;
+let givenShowAll = false, givenShowHidden = false, givenDataRequest = null;
 function givenLaunchRows() {
   return Object.keys(allLaunches || {}).map(id => ({ id, l: allLaunches[id] || {} })).filter(x => x.l.quizSnapshot)
     .sort((a, b) => Number(b.l.createdAt || 0) - Number(a.l.createdAt || 0));
@@ -114,24 +114,43 @@ function ensureGivenData() {
   ]).then(() => { if (quizTab === 'given') renderQuizList(); }).finally(() => { givenDataRequest = null; });
   return givenDataRequest;
 }
+// Nigri: only East / West Track have a Nigri roster (staging shows the buttons too, switched off). A sent mark is recorded on the original launch.
+function givenNigriApplies(l) { return l.classId === 'et' || l.classId === 'wt' || !!(window.B3_STAGING_FEATURES && window.B3_STAGING_FEATURES.nigriSync === false); }
+function givenNigriInfo(id) {
+  let cur = id;
+  for (let i = 0; i < 10; i++) { const l = (allLaunches || {})[cur] || {}, p = l.retakeOf || l.makeupOf; if (!p || !(allLaunches || {})[p]) break; cur = p; }
+  return ((allLaunches || {})[cur] || {}).nigriSync || null;
+}
+async function hideGivenQuiz(id, hidden) {
+  try { await db.ref(QROOT + '/launches/' + id + '/hiddenFromList').set(hidden ? true : null); } catch (e) { alert('Could not ' + (hidden ? 'hide' : 'show') + ' this quiz: ' + (e.message || e)); }
+  renderQuizList();
+}
+async function deleteGivenQuiz(id) { await deleteLaunch(id); renderQuizList(); }
 function renderGivenList(box, rows, search) {
-  const shown = rows.filter(x => !search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search));
-  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: rows.length ? 'No given quizzes match “' + search + '”.' : 'No quizzes have been given yet. Open a quiz in Current and use “Give to class”.' })); return; }
+  const matches = x => !search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search);
+  const hiddenRows = rows.filter(x => x.l.hiddenFromList === true && matches(x));
+  const shown = rows.filter(x => matches(x) && (givenShowHidden ? x.l.hiddenFromList === true : x.l.hiddenFromList !== true));
+  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: givenShowHidden ? 'No hidden quizzes.' : (rows.length ? (search ? 'No given quizzes match “' + search + '”.' : 'All given quizzes are hidden.') : 'No quizzes have been given yet. Open a quiz in Current and use “Give to class”.') })); }
   const list = givenShowAll ? shown : shown.slice(0, 30);
   list.forEach(({ id, l }) => {
     const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l);
-    const expected = rosterRowsForLaunch(l).length, done = Object.keys((completions || {})[id] || {}).filter(s => !isHiddenStudent(s)).length;
+    const info = givenNigriApplies(l) ? givenNigriInfo(id) : null, expected = rosterRowsForLaunch(l).length, done = Object.keys((completions || {})[id] || {}).filter(s => !isHiddenStudent(s)).length;
     box.appendChild(h('div', { class: 'quiz-item', 'data-launch-id': id },
       h('div', { class: 'quiz-item-title', text: snap.title || 'Untitled' }),
       h('div', { class: 'quiz-item-meta' },
         h('span', { class: 'chip blue', text: givenClassName(l.classId) }),
         h('span', { class: 'chip', text: ended ? 'Ended' : 'Open' }),
         kind ? h('span', { class: 'chip', text: kind }) : null,
+        givenNigriApplies(l) ? (info ? h('span', { class: 'chip', style: 'background:#e1f5e8;color:#1d6b2f', title: 'Saved to Nigri on ' + new Date(Number(info.at)).toLocaleDateString(), text: 'Sent to Nigri ✓' }) : h('span', { class: 'chip', style: 'background:#fdeaea;color:#a1303c', text: 'Not sent to Nigri' })) : null,
         h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
         h('span', { class: 'quiz-item-types', text: 'Given ' + fmtDate(l.createdAt) + ' · ' + (expected ? done + ' of ' + expected + ' finished' : done + ' finished') })),
       h('div', { class: 'quiz-item-actions' },
-        h('button', { type: 'button', class: 'primary', text: 'View results', 'aria-label': 'View results: ' + (snap.title || 'Untitled'), onclick: () => { showTab('results'); openResultsLaunch(id); } }))));
+        h('button', { type: 'button', class: 'primary', text: 'View results', 'aria-label': 'View results: ' + (snap.title || 'Untitled'), onclick: () => { showTab('results'); openResultsLaunch(id); } }),
+        givenNigriApplies(l) ? h('button', { type: 'button', class: 'good', text: info ? 'Send to Nigri again' : 'Send to Nigri', disabled: !window.B3QuizNigri, title: window.B3QuizNigri ? (info ? 'Already saved to Nigri. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: () => window.B3QuizNigri && window.B3QuizNigri.open(id) }) : null,
+        h('button', { type: 'button', class: 'secondary', text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Given list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
+        h('button', { type: 'button', class: 'danger', text: 'Delete', title: 'Delete this quiz and its results. Nigri is not touched.', onclick: () => deleteGivenQuiz(id) }))));
   });
+  if (givenShowHidden || hiddenRows.length) box.appendChild(h('button', { type: 'button', class: 'secondary', text: givenShowHidden ? '← Back to the Given list' : 'Show hidden quizzes (' + hiddenRows.length + ')', onclick: () => { givenShowHidden = !givenShowHidden; givenShowAll = false; renderQuizList(); } }));
   if (!givenShowAll && shown.length > list.length) box.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Show all ' + shown.length, onclick: () => { givenShowAll = true; renderQuizList(); } }));
 }
 

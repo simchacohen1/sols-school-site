@@ -150,7 +150,7 @@ function setupTopBar(ids,snaps,access){
 }
 // Weekly marks reminder (New York time): from Sunday, last week's marks are ready to send, and the reminder stays until all three
 // (Posuk Practice, Chidon, Rashi) are sent. "Not now" hides it for today; "Done for this week" hides it for that week (for a week
-// where some mark had nothing to send). It is only a reminder: one button opens the send dialog on Posuk Practice for last week,
+// where some mark had nothing to send). It is only a reminder: one button opens Sync to Nigri → Weekly marks on last week,
 // and nothing is sent until a teacher presses Send there.
 function nyToday(){const d=new Date();return{day:new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(d),date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d)};}
 function lastWeekStart(iso){const p=iso.split('-').map(Number),t=new Date(Date.UTC(p[0],p[1]-1,p[2]));t.setUTCDate(t.getUTCDate()-t.getUTCDay()-7);return t.toISOString().slice(0,10);}
@@ -172,7 +172,7 @@ async function weeklyMarksReminder(user,ids,snaps){
  if(sent>=3)return;
  box.innerHTML='<b>📤 Weekly marks ready to send</b><span>'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent. The rest are ready to review.':'Last week&#39;s Posuk Practice, Chidon and Rashi marks are ready to review.')+'</span><button type="button" id="weeklyMarksOpen">Open weekly marks</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
  box.classList.remove('hidden');
- q('weeklyMarksOpen').onclick=()=>{location.href='record_pesukim/teacher.html?class='+encodeURIComponent(chosen)+'&weeklyMarks=last';};
+ q('weeklyMarksOpen').onclick=()=>{location.href='sync-to-nigri/weekly-marks.html?class='+encodeURIComponent(chosen)+'&weeklyMarks=last';};
  const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');};
  q('weeklyMarksLater').onclick=()=>hide(laterKey);q('weeklyMarksDone').onclick=()=>hide(doneKey);
 }

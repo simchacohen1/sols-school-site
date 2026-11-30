@@ -65,7 +65,7 @@ test('matching practice students to the roster by id or by name words', () => {
   assert.equal(C.matchRosterId('abc124', 'Somebody Else', roster, names), null);
 });
 test('wiring: page loads the helpers; staging gets no real roster; rules block a second send', () => {
-  const page = fs.readFileSync(__dirname + '/../record_pesukim/teacher.html', 'utf8');
+  const page = fs.readFileSync(__dirname + '/../sync-to-nigri/weekly-marks.html', 'utf8');
   ['nigri-connect.js', 'weekly-practice-marks-core.js', 'weekly-nigri-roster.js', 'weekly-nigri.js'].forEach(f => assert.ok(page.includes(f), f));
   assert.ok(fs.readFileSync(__dirname + '/../staging/prepare-site.cjs', 'utf8').includes("record_pesukim/weekly-nigri-roster.js"));
   const ui = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
@@ -143,10 +143,10 @@ test('wiring: wake before claiming, retry, owner-only unlock, name matching, rem
   assert.match(ui, /async function unlock[\s\S]*?!isOwnerNow\(\)\) return/);
   assert.match(ui, /data-unlock[\s\S]*?\bowner\b/); assert.match(ui, /if \(rec && owner\)/);
   assert.match(ui, /NigriNameMatch/); assert.match(ui, /weeklyMarks'\) === 'last'/);
-  const page = fs.readFileSync(__dirname + '/../record_pesukim/teacher.html', 'utf8');
+  const page = fs.readFileSync(__dirname + '/../sync-to-nigri/weekly-marks.html', 'utf8');
   assert.match(page, /nigri-name-match\.js\?v=/);
   const home = fs.readFileSync(__dirname + '/../teacher-home.html', 'utf8');
   assert.match(home, /Weekly marks ready to send/); assert.match(home, /Done for this week/); assert.match(home, /sent>=3/); assert.ok(!/day!=='Sun'/.test(home), 'stays until sent, not only on Sunday');
-  assert.match(home, /record_pesukim\/teacher\.html\?class='\+encodeURIComponent\(chosen\)\+'&weeklyMarks=last/);
+  assert.match(home, /sync-to-nigri\/weekly-marks\.html\?class='\+encodeURIComponent\(chosen\)\+'&weeklyMarks=last/);
   assert.ok(!/\.send|sync-marks|fetch\(/.test(home.slice(home.indexOf('function weeklyMarksReminder'), home.indexOf('async function render'))), 'the reminder never sends anything');
 });

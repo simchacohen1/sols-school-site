@@ -1,4 +1,4 @@
-/* Posuk Practice teacher page: "Weekly marks to Nigri".
+/* Sync to Nigri → Weekly marks (sync-to-nigri/weekly-marks.html; it used to be a button on the Posuk Practice teacher page).
    For one class (East or West Track) and one week the teacher previews, per boy:
      - Posuk Practice Scroll average   (teacher grades, x10 = %)   -> Nigri topic Chumash
      - Chumash chidon average                                      -> Nigri topic Chumash Comprehension
@@ -6,13 +6,15 @@
    then sends each mark with the same NigriConnect path the Weekly Quiz uses (each teacher's own Nigri login).
    A week is locked only when every boy saved. If some boys failed, the week shows who and offers "Retry failed".
    Only the owner can unlock a week (to send it again).
-   Calculations live in ../shared/weekly-practice-marks-core.js. Loaded by teacher.html after its own script. */
+   Calculations live in ../shared/weekly-practice-marks-core.js. The page that loads this file provides db, studentsMap, loadStudents,
+   scopedStudentData and effComprehensionScore as top-level names, and sets window.WEEKLY_NIGRI_INLINE = true so the card shows on the page itself. */
 (function () {
   'use strict';
   const C = window.WeeklyPracticeMarks;
   if (!C || typeof db === 'undefined') return;
   const ROSTER = window.WEEKLY_NIGRI_ROSTER || null;             // null on staging: fictional class, sending off
   const STAGING_OFF = !ROSTER || !!(window.B3_STAGING_FEATURES && window.B3_STAGING_FEATURES.nigriSync === false);
+  const INLINE = !!window.WEEKLY_NIGRI_INLINE;                   // true: the card fills the page (Sync to Nigri) instead of a popup
   const MARKS_ROOT = 'b3Quiz/weeklyPracticeNigri';
   const REWARDS_API = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
   const $ = id => document.getElementById(id);
@@ -37,8 +39,13 @@
     modal.innerHTML = '<div id="wpnBox" role="dialog" aria-label="Weekly marks to Nigri"></div>';
     document.body.appendChild(modal);
     btn.addEventListener('click', openModal);
+    if (INLINE) {
+      style.textContent += '#wpnModal{position:static;background:none;padding:0;display:block}#wpnModal.hidden{display:block!important}#wpnBox{max-width:none;border:1px solid #c9dfef;box-shadow:0 5px 18px rgba(30,70,100,.06)}#wpnClose{display:none}';
+      const host = $('weeklyMarksHost') || document.body; host.appendChild(modal); btn.remove();
+    }
     // Only the owner and teachers whose school syncs to Nigri see the button (staging: shown, sending is off).
-    if (STAGING_OFF) btn.hidden = false;
+    if (INLINE) { /* no button on the page */ }
+    else if (STAGING_OFF) btn.hidden = false;
     else if (window.B3NigriGate) window.B3NigriGate.ready.then(r => { btn.hidden = !(r && r.allowed); });
   }
 
@@ -408,13 +415,13 @@
   // Teacher Home's Sunday reminder opens this page with ?weeklyMarks=last: open the dialog on last week and preview it.
   async function autoOpen() {
     let want = false; try { want = new URLSearchParams(location.search).get('weeklyMarks') === 'last'; } catch (e) { return; }
-    if (!want) return;
+    if (!want && !INLINE) return;
     if (!STAGING_OFF && window.B3NigriGate) { const r = await window.B3NigriGate.ready; if (!(r && r.allowed)) return; }
     for (let i = 0; i < 150 && !(firebase.auth().currentUser); i++) await new Promise(r => setTimeout(r, 100)); // wait for the teacher sign-in
     await openModal();
     const wanted = new URLSearchParams(location.search).get('class'), sel = $('wpnClass');
     if (wanted && sel && [...sel.options].some(o => o.value === wanted)) sel.value = wanted;
-    preview(true);
+    if (want) preview(true);
   }
 
   if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes

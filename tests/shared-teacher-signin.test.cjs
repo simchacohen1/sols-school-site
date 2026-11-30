@@ -7,7 +7,7 @@ const PAGES = [
   'owner-admin.html', 'assignment-center/teacher.html', 'class-dashboard/index.html',
   'student-rewards/teacher.js', 'chazara/teacher.html', 'shorashim/teacher.js',
   'sync-to-nigri/classtime-review.js', 'sync-to-nigri/my-login.js',
-  'sync-to-nigri/nigri-school-gate.js', 'sync-to-nigri/school-marks.html'
+  'sync-to-nigri/nigri-school-gate.js', 'sync-to-nigri/weekly-marks.html'
 ];
 test('no teacher page opens its own Google popup', () => {
   for (const f of PAGES) assert.doesNotMatch(read(f), /signInWithPopup|signInWithRedirect/, f + ' still has its own Google popup');
@@ -17,7 +17,7 @@ test('pages reach the shared sign-in', () => {
 });
 test('pages that use the loader include it', () => {
   for (const f of ['owner-admin.html', 'assignment-center/teacher.html', 'class-dashboard/index.html', 'student-rewards/teacher.html',
-    'sync-to-nigri/index.html', 'sync-to-nigri/chossid-lamdan.html', 'sync-to-nigri/classtime.html', 'sync-to-nigri/school-marks.html', 'sync-to-nigri/my-login.html'])
+    'sync-to-nigri/index.html', 'sync-to-nigri/chossid-lamdan.html', 'sync-to-nigri/classtime.html', 'sync-to-nigri/weekly-marks.html', 'sync-to-nigri/my-login.html'])
     assert.match(read(f), /teacher-signin\.js/, f);
 });
 

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/nigri.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Weekly Marks | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/sync-to-nigri/weekly-marks.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weekly Marks | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly Marks | SOLS Tools</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="./nigri-auth.js"></script><script src="./nigri-connect.js?v=20261127"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f8fb;color:#18324a;margin:0;padding:22px}.wrap{max-width:940px;margin:auto}.back{color:#2d6ea3;text-decoration:none;font-weight:700}h1{color:#245d91;margin:10px 0 4px}.small{font-size:13px;color:#667b8c}
+</style></head><body><div class="wrap">
+<a class="back" href="./index.html">← Back to Sync choices</a>
+<h1>Weekly marks → Nigri</h1><div data-nigri-connect hidden></div>
+<div id="gateNote" class="small" role="status">Signing you in…</div>
+<div id="weeklyMarksHost"></div>
+</div>
+<script>
+const config={apiKey:"AIzaSyDaheO5K2qL8qe3rHIZY4nTd0wuEUG_DEs",authDomain:"auth.sols.tools",databaseURL:"https://b3-games-default-rtdb.firebaseio.com",projectId:"b3-games",storageBucket:"b3-games.firebasestorage.app",messagingSenderId:"568530046190",appId:"1:568530046190:web:fd765fdd27e55a3c73f7ff"};
+if(!firebase.apps.length)firebase.initializeApp(config);
+window.WEEKLY_NIGRI_INLINE=true;
+</script>
+<script src="weekly-marks-shims.js?v=20261130-weekly"></script>
+<script src="../shared/weekly-practice-marks-core.js?v=20261129b"></script><script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261129b"></script><script src="../record_pesukim/weekly-nigri.js?v=20261130-weekly"></script>
+<script>
+firebase.auth().onAuthStateChanged(function(user){
+  var note=document.getElementById('gateNote');
+  if(user){note.textContent='';return}
+  B3TeacherSignIn().catch(function(e){note.textContent='Sign-in failed: '+e.message+'. Allow pop-ups for this site and refresh.'});
+});
+</script>
+</body></html>

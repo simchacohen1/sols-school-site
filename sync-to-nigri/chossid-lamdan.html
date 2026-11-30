@@ -20,92 +20,262 @@
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
 <link rel="image_src" href="https://sols.tools/sols-share-image.png">
-<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
+<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Weekly Marks | SOLS Tools</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="./nigri-auth.js"></script><script src="./nigri-connect.js?v=20261127"></script>
+<script src="../student-rewards/common.js"></script><script src="nigri-name-match.js?v=20261129-match"></script>
+<script src="../shared/chossid-lamdan-marks.js?v=20261130-lamdan"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261129b"></script>
 <style>
-:root{--ink:#18324a;--blue:#245d91;--line:#c9dfef;--good:#2e8b57;--muted:#667b8c}
+:root{--ink:#18324a;--blue:#245d91;--line:#c9dfef;--good:#2e8b57;--muted:#667b8c;--bad:#a1303c}
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f8fb;color:var(--ink)}
 .wrap{max-width:1100px;margin:20px auto;padding:0 14px 40px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 5px 18px rgba(30,70,100,.06)}
-h1{color:var(--blue);margin-bottom:4px}.small{font-size:13px;color:var(--muted)}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #dce7ef;text-align:left;vertical-align:top}th{background:#edf5fa}
-input,textarea,button{font:inherit}input,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}input[type=number]{width:85px}
-button{border:0;border-radius:9px;padding:11px 16px;font-weight:800;cursor:pointer}.good{background:var(--good);color:#fff}.secondary{background:#e8f1f7;color:var(--ink)}
-.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}.status{font-weight:700}.back{color:var(--blue);text-decoration:none;font-weight:700}
-.banner{background:#eef7fd;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-@media(max-width:700px){th:nth-child(3),td:nth-child(3){min-width:260px}}
+h1{color:var(--blue);margin-bottom:4px}h2{margin:0 0 8px}.small{font-size:13px;color:var(--muted)}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{padding:8px;border-bottom:1px solid #dce7ef;text-align:left;vertical-align:top}th{background:#edf5fa}
+input,textarea,select,button{font:inherit}input,textarea,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}input[type=number]{width:85px}
+button{border:0;border-radius:9px;padding:11px 16px;font-weight:800;cursor:pointer}.good{background:var(--good);color:#fff}.secondary{background:#e8f1f7;color:var(--ink)}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}.status{font-weight:700}.status.err{color:var(--bad)}.status.ok{color:var(--good)}.back{color:var(--blue);text-decoration:none;font-weight:700}
+.banner{background:#eef7fd;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.warn{background:#fff4cf;border:1px solid #d9b94a;border-radius:8px;padding:8px 10px;margin:8px 0}
+.fields{display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px}.fields label{font-weight:700;font-size:13px}.fields.two{grid-template-columns:1fr 3fr}
+.weeks{display:flex;flex-direction:column;gap:6px}.week{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;text-align:left;font-weight:600;color:var(--ink)}
+.week.on{border:2px solid var(--blue);background:#eef7fd}.tag{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}.tag.sent{background:#e1f5e8;color:#1d6b2f}.tag.not{background:#fdeaea;color:var(--bad)}
+.ratings{white-space:nowrap;font-size:13px;color:var(--muted)}
+@media(max-width:700px){.fields{grid-template-columns:1fr}th:nth-child(5),td:nth-child(5){min-width:240px}}
 </style></head>
 <body><div class="wrap">
-<a class="back" href="./school-marks.html">← Back to School Marks</a>
+<a class="back" href="./index.html">← Back to Sync choices</a>
 <h1>A Chossid is a Lamdan — Weekly Marks</h1>
 <div data-nigri-connect hidden></div>
-<div class="banner">These are reviewable drafts. Edit any score or comment before syncing. Nothing is saved to Nigri until you press the green button.</div>
+<div class="banner">A new draft starts every week, pre-filled from that week's Student Rewards <b>Learning</b> and <b>Participation</b> ratings on the principal's scale. Edit any mark or comment; your changes save as you type. Nothing goes to Nigri until you press the green button.</div>
 <div class="card">
-<label><b>Week ending</b><input id="date" type="date" style="max-width:190px;margin-left:8px"></label>
+  <div class="fields">
+    <label>Class<select id="classSel"></select></label>
+    <label>Date of mark (Friday)<input id="date" type="date"></label>
+    <label>Name (this week's parsha)<input id="name" type="text" placeholder="Parshas …"></label>
+  </div>
+  <div class="fields two" style="margin-top:10px"><label>Topic<input id="topic" type="text" value="A Chossid is a Lamdan" readonly></label><label>Description<input id="desc" type="text"></label></div>
+  <div id="saveState" class="small" style="margin-top:8px" role="status"></div>
 </div>
-<div id="classes"></div>
+<div id="notes"></div>
+<div class="card" id="draftCard">
+  <h2 id="draftTitle">This week</h2>
+  <div class="small" id="draftSub"></div>
+  <div style="overflow:auto"><table><thead><tr><th>Student</th><th>Learning</th><th>Participation</th><th>Mark</th><th>Comment</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="actions"><button class="good" id="sendBtn" type="button">Sync to Nigri</button><button class="secondary" id="resuggestBtn" type="button">Re-fill from Student Rewards</button><button class="secondary hidden" id="unlockBtn" type="button" hidden>🔓 Allow sending again (owner)</button><span class="status" id="sendStatus"></span></div>
+</div>
+<div class="card"><h2>Past weeks</h2><div class="small" style="margin-bottom:8px">This class's drafts, newest first. Click one to open it.</div><div class="weeks" id="weeks"></div></div>
 </div>
 <script>
-const SYNC_URL='https://nigrisync.onrender.com/sync-marks',SYNC_KEY='1qaz2wsx';
-const DEFAULT_DATA={
- date:'2026-10-15',
- classes:[
-  {id:'et',label:'B3 ET',students:[
-   ['Chaikin Mayer Chaim',100,'Outstanding week — excellent participation, effort, and responsibility!'],
-   ['Gourarie Yossi',98,'Excellent participation and effort this week!'],
-   ['Huebner Sholom DovBer',95,'Very nice participation and effort this week!'],
-   ['Lapine Moshe',94,'Very good effort and participation this week!'],
-   ['Notik Kehos',99,'Excellent class involvement and effort this week!'],
-   ['Oirechman Yisroel',99,'Excellent participation and effort this week!'],
-   ['Raichman Moshe Tuvia',96,'Great class involvement and effort this week!'],
-   ['Rosenfeld Avrohom',98,'Excellent participation and effort this week!'],
-   ['Rozmarin Levi',97,'Great effort and participation this week!'],
-   ['Traxler Arik',95,'Very nice participation and effort this week!']
-  ]},
-  {id:'wt',label:'B3 WT',students:[
-   ['Greenberg Ari',100,'Outstanding week — excellent participation, effort, and responsibility!'],
-   ['Rosenfeld Zev',94,'Very good class involvement and effort this week!'],
-   ['Schtroks Levi',98,'Excellent participation and effort this week!'],
-   ['Simmonds Yisroel Aryeh',99,'Excellent effort and class involvement this week!'],
-   ['Vogel Leibel',96,'Great participation and effort this week!'],
-   ['Wolf Yisroel Arye Leib',100,'Outstanding week — excellent effort and responsibility!']
-  ]}
- ]
+const config={apiKey:"AIzaSyDaheO5K2qL8qe3rHIZY4nTd0wuEUG_DEs",authDomain:"auth.sols.tools",databaseURL:"https://b3-games-default-rtdb.firebaseio.com",projectId:"b3-games",storageBucket:"b3-games.firebasestorage.app",messagingSenderId:"568530046190",appId:"1:568530046190:web:fd765fdd27e55a3c73f7ff"};
+if(!firebase.apps.length)firebase.initializeApp(config);
+const db=firebase.database();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=window.ChossidLamdanMarks, SRC=window.StudentRewardsCommon, NM=window.NigriNameMatch;
+const ROSTER=window.WEEKLY_NIGRI_ROSTER||null;            // null on staging: fictional classes, sending off
+const STAGING_OFF=!ROSTER||!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
+const SYNC_URL='https://nigrisync.onrender.com/sync-marks';
+const REWARDS_API='https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher';
+const DRAFT_ROOT='b3Quiz/chossidLamdan', LOCAL_KEY='chossidLamdanDrafts-v2', LAST_KEY='chossidLamdanLastClass';
+const TOPIC='A Chossid is a Lamdan';
+
+let teacherMode=true, world=null, cls=null, draft=null, timer=null, openWeek='', seq=0;
+function isOwner(){try{const u=firebase.auth().currentUser;if(window.NigriConnect&&window.NigriConnect.state&&window.NigriConnect.state.role==='owner')return true;if(window.B3NigriGate&&window.B3NigriGate.result&&window.B3NigriGate.result.reason==='owner')return true;return !!(u&&u.emailVerified===true&&u.email&&u.email.toLowerCase()===SRC.ADMIN_EMAIL.toLowerCase())}catch(e){return false}}
+
+// ---------- Student Rewards (same sources Attendance uses) ----------
+async function api(action,extra){
+  const token=await firebase.auth().currentUser.getIdToken();
+  const res=await fetch(REWARDS_API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(Object.assign({action},extra))});
+  const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
+}
+async function loadWorld(){
+  const u=firebase.auth().currentUser;
+  teacherMode=!(u.email&&u.email.toLowerCase()===SRC.ADMIN_EMAIL.toLowerCase());
+  if(teacherMode){
+    const root=(await api('load')).root||{};
+    return {classes:SRC.activeClasses(root),students:async cid=>SRC.classRoster(root,cid).map(s=>({id:s.id,name:s.name})),
+      days:async(sid,cid)=>({ratings:((root.dailyRatings||{})[sid]||{})[cid]||{},att:((root.dailyAttendance||{})[sid]||{})[cid]||{}}),store:NM.apiStore(api)};
+  }
+  const get=p=>db.ref('studentRewards/'+p).once('value').then(s=>s.val());
+  const classes=SRC.activeClasses({classes:(await get('classes'))||{}});
+  return {classes,students:async cid=>{
+      const enrolled=(await get('enrollments/'+cid))||{};
+      const list=await Promise.all(Object.keys(enrolled).filter(i=>enrolled[i]===true).map(async sid=>{const v=await get('students/'+sid);return v&&v.active?{id:sid,name:v.name}:null}));
+      return list.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));},
+    days:async(sid,cid)=>({ratings:(await get('dailyRatings/'+sid+'/'+cid))||{},att:(await get('dailyAttendance/'+sid+'/'+cid))||{}}),store:NM.dbStore(db,'studentRewards')};
+}
+const sectionOf=c=>{const b=String(c.b3ClassId||'').toLowerCase();return b==='et'||b==='wt'?b:''};
+const wsClassOf=c=>sectionOf(c)||'';                          // the workspace class id used for the shared draft record ('' = this browser only)
+function nigriNames(c){const s=sectionOf(c);return ROSTER&&s&&ROSTER.rosters[s]?ROSTER.rosters[s].map(id=>ROSTER.names[id]):null}
+const classSection=c=>{const s=sectionOf(c);return ROSTER&&s?ROSTER.classSections[s]:c.name};
+
+// ---------- drafts: this browser always, the shared record when the class has one ----------
+const readLocal=()=>{try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||'{}')||{}}catch(e){return{}}};
+const lkey=(c,week)=>c.id+'|'+week;
+function writeLocal(c,d){try{const all=readLocal();all[lkey(c,d.week)]=d;localStorage.setItem(LOCAL_KEY,JSON.stringify(all))}catch(e){}}
+const cloudRef=(c,week)=>db.ref(DRAFT_ROOT+'/'+wsClassOf(c)+'/'+week);
+async function readDraft(c,week){
+  let cloud=null,local=readLocal()[lkey(c,week)]||null;
+  if(wsClassOf(c)){try{cloud=(await cloudRef(c,week).once('value')).val()}catch(e){}}
+  const best=cloud&&(!local||(cloud.updatedAt||0)>=(local.updatedAt||0))?cloud:local;
+  return best&&best.students?best:null;
+}
+let lastSaveOk=true;
+async function saveDraft(){
+  if(!draft||!cls)return;
+  draft.updatedAt=Date.now();writeLocal(cls,draft);
+  if(!wsClassOf(cls)){setState('Saved in this browser only (this class has no shared draft record).');return}
+  try{await cloudRef(cls,draft.week).set(Object.assign({},draft,{updatedAt:firebase.database.ServerValue.TIMESTAMP}));lastSaveOk=true;setState('✓ Draft saved'+' '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}
+  catch(e){lastSaveOk=false;setState('Saved in this browser only — the shared save did not go through ('+(e.message||e)+').','err')}
+}
+function queueSave(){clearTimeout(timer);setState('Saving…');timer=setTimeout(saveDraft,700)}
+function setState(t,k){const el=$('saveState');el.textContent=t;el.style.color=k==='err'?'var(--bad)':''}
+async function listWeeks(c){
+  const out={};
+  Object.entries(readLocal()).forEach(([k,d])=>{if(k.startsWith(c.id+'|')&&d&&d.week)out[d.week]=d});
+  if(wsClassOf(c)){try{const v=(await db.ref(DRAFT_ROOT+'/'+wsClassOf(c)).once('value')).val()||{};Object.entries(v).forEach(([w,d])=>{if(d&&d.students)out[w]=d})}catch(e){}}
+  return Object.values(out).sort((a,b)=>String(b.week).localeCompare(String(a.week)));
+}
+
+// ---------- the parsha of the Shabbos after that Friday ----------
+const parshaCache={};
+async function parshaFor(friday){
+  if(parshaCache[friday]!==undefined)return parshaCache[friday];
+  const sat=L.addDays(friday,1);let name='';
+  try{
+    const res=await fetch('https://www.hebcal.com/hebcal?v=1&cfg=json&s=on&i=off&lg=a&start='+sat+'&end='+sat);
+    const j=await res.json();const it=(j.items||[]).find(x=>x.category==='parashat');name=it?L.parshaName(it.title):'';
+  }catch(e){name=''}
+  return (parshaCache[friday]=name);
+}
+
+// ---------- build this week's draft from Student Rewards ----------
+async function buildDraft(c,friday){
+  const dates=L.weekDates(friday),students=await world.students(c.id);
+  const names=nigriNames(c),rowNames=names||students.map(s=>s.name);
+  let matchRows=null;
+  if(names){const saved=await world.store.load(c.id).catch(()=>({}));matchRows=NM.resolve(names,students.map(s=>({id:s.id,name:s.name})),saved)}
+  const out={},unmatched=[];
+  for(let i=0;i<rowNames.length;i++){
+    const name=rowNames[i],m=matchRows&&matchRows[i],sid=names?(m&&(m.studentId||(m.guess&&m.guess.id))):students[i].id;
+    let s={points:null,learning:null,participation:null,mark:null};
+    if(sid){try{const d=await world.days(sid,c.id);const absent={};Object.keys(d.att||{}).forEach(k=>{if(d.att[k]&&d.att[k].status==='absent')absent[k]=true});s=L.summarize(d.ratings,dates,absent)}catch(e){}}
+    else unmatched.push(name);
+    const mark=s.mark==null?L.DEFAULT_MARK:s.mark;
+    out[L.keyOfName(name)]={name,mark,comment:L.commentFor(s.points,s.learning,s.participation,name+friday),learning:s.learning,participation:s.participation,noRatings:s.mark==null,edited:false};
+  }
+  return {draft:{week:friday,classId:c.id,classLabel:classSection(c),name:await parshaFor(friday),date:friday,description:'',students:out,sent:null,updatedAt:Date.now()},unmatched};
+}
+
+// ---------- screen ----------
+const fmtAvg=v=>v==null?'–':(Math.round(v*10)/10).toFixed(1)+' / 4';
+function renderDraft(extra){
+  const d=draft;if(!d)return;
+  $('date').value=d.date||d.week;$('name').value=d.name||'';$('desc').value=d.description||'';
+  $('draftTitle').textContent=d.classLabel+' · week ending '+d.week+(d.name?' · '+d.name:'');
+  $('draftSub').textContent=d.sent?'Sent to Nigri on '+new Date(Number(d.sent.at)).toLocaleDateString()+(d.sent.testId?' (mark #'+d.sent.testId+')':'')+'.':'Not sent yet.';
+  const keys=Object.keys(d.students);
+  $('rows').innerHTML=keys.map(k=>{const s=d.students[k];return '<tr data-key="'+esc(k)+'"><td><b>'+esc(s.name)+'</b>'+(s.noRatings?'<div class="small">No Learning / Participation ratings saved this week: starts at Good.</div>':'')+'</td><td class="ratings">'+fmtAvg(s.learning)+'</td><td class="ratings">'+fmtAvg(s.participation)+'</td><td><input type="number" min="0" max="100" step="1" data-f="mark" value="'+esc(s.mark)+'" aria-label="Mark for '+esc(s.name)+'"></td><td><textarea rows="2" data-f="comment" aria-label="Comment for '+esc(s.name)+'">'+esc(s.comment)+'</textarea></td></tr>'}).join('');
+  const notes=[];
+  if(extra&&extra.unmatched&&extra.unmatched.length)notes.push('<div class="warn">These names are not matched to a Student Rewards student yet, so they start at Good: '+esc(extra.unmatched.join(', '))+'. Match them once in Sync to Nigri → Attendance → Match names.</div>');
+  if(!d.name)notes.push('<div class="warn">Could not look up this week\'s parsha. Type the name above.</div>');
+  if(STAGING_OFF)notes.push('<div class="warn">Staging: Nigri sending is switched off. You can build and edit drafts only.</div>');
+  $('notes').innerHTML=notes.join('');
+  const sent=!!d.sent;
+  $('sendBtn').disabled=STAGING_OFF||sent;$('sendBtn').textContent=sent?'Sent ✓':'Sync to Nigri';
+  $('resuggestBtn').disabled=sent;$('unlockBtn').hidden=!(sent&&isOwner());$('unlockBtn').classList.toggle('hidden',!(sent&&isOwner()));
+  $('sendStatus').textContent='';$('sendStatus').className='status';
+  renderWeeks();
+}
+async function renderWeeks(){
+  const mine=++seq,list=await listWeeks(cls);if(mine!==seq&&false)return;
+  $('weeks').innerHTML=list.length?list.map(d=>'<button type="button" class="week'+(d.week===(draft&&draft.week)?' on':'')+'" data-week="'+esc(d.week)+'"><span>'+esc(d.week)+(d.name?' · '+esc(d.name):'')+'</span><span class="tag '+(d.sent?'sent':'not')+'">'+(d.sent?'Sent ✓ '+new Date(Number(d.sent.at)).toLocaleDateString():'Not sent')+'</span></button>').join(''):'<div class="small">No drafts yet.</div>';
+}
+async function openDraft(week){
+  $('rows').innerHTML='<tr><td colspan="5">Loading from Student Rewards…</td></tr>';$('notes').innerHTML='';
+  openWeek=week;let extra=null;
+  try{
+    draft=await readDraft(cls,week);
+    if(!draft){const b=await buildDraft(cls,week);draft=b.draft;extra=b;await saveDraft()}
+    else if(!draft.name){const p=await parshaFor(week);if(p){draft.name=p;queueSave()}}
+  }catch(e){$('rows').innerHTML='<tr><td colspan="5" style="color:var(--bad)">Could not build the draft: '+esc(e.message||e)+'</td></tr>';return}
+  renderDraft(extra);
+}
+$('weeks').addEventListener('click',e=>{const b=e.target.closest('[data-week]');if(b)openDraft(b.dataset.week)});
+$('classSel').addEventListener('change',()=>{cls=world.classes.find(c=>c.id===$('classSel').value);try{localStorage.setItem(LAST_KEY,cls.id)}catch(e){}openDraft(L.fridayOf(L.nyToday()))});
+$('rows').addEventListener('input',e=>{
+  const f=e.target.getAttribute('data-f'),tr=e.target.closest('tr');if(!f||!tr||!draft||draft.sent)return;
+  const s=draft.students[tr.dataset.key];if(!s)return;s[f]=f==='mark'?e.target.value:e.target.value;s.edited=true;queueSave();
+});
+$('name').addEventListener('input',()=>{if(!draft)return;draft.name=$('name').value;queueSave()});
+$('date').addEventListener('input',()=>{if(!draft)return;draft.date=$('date').value;queueSave()});
+$('desc').addEventListener('input',()=>{if(!draft)return;draft.description=$('desc').value;queueSave()});
+$('resuggestBtn').onclick=async()=>{
+  if(!draft||draft.sent)return;if(!confirm('Replace every mark and comment in this draft with fresh suggestions from Student Rewards?'))return;
+  const keep={name:draft.name,date:draft.date,description:draft.description};
+  const b=await buildDraft(cls,draft.week);draft=Object.assign(b.draft,keep);await saveDraft();renderDraft(b);
 };
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function decodePayload(){
- const p=new URLSearchParams(location.search).get('p'); if(!p)return DEFAULT_DATA;
- try{const b=p.replace(/-/g,'+').replace(/_/g,'/');const txt=decodeURIComponent(escape(atob(b)));const j=JSON.parse(txt);return j&&j.classes?j:DEFAULT_DATA}catch(e){console.warn('Bad prefill payload',e);return DEFAULT_DATA}
+$('unlockBtn').onclick=async()=>{
+  if(!draft||!draft.sent||!isOwner())return;
+  if(!confirm('Allow this week to be sent again?\n\nNigri mark '+(draft.sent.testId?'#'+draft.sent.testId+' ':'')+'is NOT deleted by this. Fix it in Nigri first, otherwise sending again makes a second mark.'))return;
+  draft.sent=null;await saveDraft();renderDraft();
+};
+
+// ---------- send ----------
+async function sendToNigri(body){
+  const init={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  if(isOwner()){
+    if(window.NigriAuth)return window.NigriAuth.request('/sync-marks',init,ROSTER&&ROSTER.syncKey);
+    throw new Error('The Nigri sync helper did not load. Refresh the page.');
+  }
+  if(window.NigriConnect)return window.NigriConnect.sendMarks(body);
+  throw new Error('The Nigri sync helper did not load. Refresh the page.');
 }
-const data=decodePayload(); document.getElementById('date').value=data.date||'2026-10-15';
-function render(){
- const host=document.getElementById('classes');host.innerHTML='';
- data.classes.forEach(cls=>{
-  const card=document.createElement('div');card.className='card';card.dataset.classId=cls.id;
-  card.innerHTML='<h2>'+esc(cls.label)+'</h2><table><thead><tr><th>Student</th><th>Mark</th><th>Comment</th></tr></thead><tbody>'+
-  cls.students.map((s,i)=>'<tr><td><b>'+esc(s[0])+'</b></td><td><input type="number" min="0" max="100" value="'+(s[1]??'')+'" data-mark="'+i+'"></td><td><textarea rows="2" data-comment="'+i+'">'+esc(s[2])+'</textarea></td></tr>').join('')+
-  '</tbody></table><div class="actions"><button class="good" onclick="syncClass(\''+cls.id+'\',this)">Sync '+esc(cls.label)+' to Nigri</button><span class="status" id="status-'+cls.id+'"></span></div>';
-  host.appendChild(card);
- });
+$('sendBtn').onclick=async()=>{
+  const status=$('sendStatus'),say=(t,k)=>{status.textContent=t;status.className='status '+(k||'')};
+  if(!draft||draft.sent||STAGING_OFF)return;
+  const date=$('date').value,name=$('name').value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){say('Choose a valid date.','err');return}
+  if(!name){say('Enter the name (the parsha) first.','err');return}
+  const students=[];
+  for(const k of Object.keys(draft.students)){
+    const s=draft.students[k],v=String(s.mark==null?'':s.mark).trim();
+    if(!/^\d{1,3}$/.test(v)||Number(v)>100){say('Enter a whole-number mark from 0 to 100 for '+s.name+'.','err');return}
+    students.push({name:s.name,mark:Number(v),attendance:'present',comment:String(s.comment||'').trim()||undefined});
+  }
+  const blocked=isOwner()?null:await (window.NigriConnect?window.NigriConnect.cannotSync():'The Nigri sync helper did not load. Refresh the page.');
+  if(blocked){say(blocked,'err');return}
+  const body={class_section:draft.classLabel,topic:TOPIC,test_name:name,type:'test',date,description:($('desc').value.trim()||'Weekly '+TOPIC+' mark for '+name+'.'),students};
+  if(!confirm('Save '+draft.classLabel+' '+TOPIC+' marks ("'+name+'", '+date+') to Nigri for '+students.length+' students?'))return;
+  $('sendBtn').disabled=true;say('Syncing… this can take under a minute.');
+  try{
+    const sent=await sendToNigri(body);if(!sent||!sent.response)throw new Error('Please sign in with your Google account first.');
+    const res=sent.response,out=await res.json().catch(()=>({}));
+    if(res.ok&&out.status==='success'){
+      const fails=(out.results||[]).filter(x=>/FAILED|Could not/i.test(String(x)));
+      draft.sent={at:Date.now(),testId:out.test_id||'',name,date};await saveDraft();renderDraft();
+      say('Saved to Nigri'+(out.test_id?' (mark #'+out.test_id+')':'')+(fails.length?' — but check: '+fails.join('; '):''),fails.length?'err':'ok');
+    }else{say('Not saved: '+(out.detail||out.error||res.status),'err');$('sendBtn').disabled=false}
+  }catch(e){say('Could not confirm the save ('+(e.message||e)+'). Check Nigri before sending again.','err');$('sendBtn').disabled=false}
+};
+
+// ---------- start ----------
+async function start(){
+  try{
+    const g=window.B3NigriGate&&await window.B3NigriGate.ready;if(g&&!g.allowed)return;
+    world=await loadWorld();
+    let list=world.classes.filter(c=>teacherMode||!ROSTER||sectionOf(c));
+    if(!list.length){$('rows').innerHTML='<tr><td colspan="5">No classes found in Student Rewards for this account.</td></tr>';return}
+    $('classSel').innerHTML=list.map(c=>'<option value="'+esc(c.id)+'">'+esc(classSection(c))+'</option>').join('');
+    const want=(new URLSearchParams(location.search).get('class')||'').toLowerCase();let saved='';try{saved=localStorage.getItem(LAST_KEY)||''}catch(e){}
+    const pickId=(list.find(c=>sectionOf(c)===want)||list.find(c=>c.id===saved)||list[0]).id;
+    $('classSel').value=pickId;cls=list.find(c=>c.id===pickId);world.classes=list;
+    await openDraft(L.fridayOf(L.nyToday()));
+  }catch(e){$('rows').innerHTML='<tr><td colspan="5" style="color:var(--bad)">Could not load Student Rewards: '+esc(e.message||e)+'</td></tr>'}
 }
-async function syncClass(id,btn){
- const cls=data.classes.find(c=>c.id===id),card=document.querySelector('[data-class-id="'+id+'"]'),status=document.getElementById('status-'+id);
- const rows=[...card.querySelectorAll('tbody tr')];
- const students=rows.map((r,i)=>{const raw=r.querySelector('[data-mark]').value.trim();return{name:cls.students[i][0],mark:raw===''?null:Number(raw),attendance:'present',comment:r.querySelector('[data-comment]').value.trim()||undefined}});
- const missing=students.filter(s=>s.mark===null||!Number.isFinite(s.mark));
- if(missing.length){status.textContent='Enter a mark for every student before syncing.';return;}
- const blocked=await (window.NigriConnect?window.NigriConnect.cannotSync():(window.B3NigriGate&&(window.B3NigriGate.result||{}).reason!=='owner'?'The Nigri sync helper did not load. Refresh the page.':null));
- if(blocked){status.textContent=blocked;return;}
- const date=document.getElementById('date').value;
- const body={class_section:cls.label,topic:'A Chossid is a Lamdan',test_name:'Parshas Noach',type:'test',date,description:'Weekly A Chossid is a Lamdan mark for Parshas Noach.',students};
- if(!confirm('Save '+cls.label+' A Chossid is a Lamdan marks to Nigri?'))return;
- btn.disabled=true;status.textContent='Syncing…';
- try{
-  const res=(window.NigriConnect?(await window.NigriConnect.sendMarks(body,()=>fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)}))).response:await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)}));
-  const out=await res.json().catch(()=>({}));
-  status.textContent=res.ok&&out.status==='success'?'Saved to Nigri'+(out.test_id?' (mark #'+out.test_id+')':''):'Not saved: '+(out.detail||out.error||res.status);
- }catch(e){status.textContent='Could not reach Nigri sync: '+e.message}finally{btn.disabled=false}
-}
-render();
+firebase.auth().onAuthStateChanged(u=>{if(u){if(!start.ran){start.ran=true;start()}}else B3TeacherSignIn().catch(e=>{$('saveState').textContent='Sign-in failed: '+e.message})});
 </script><script async src="../teacher-global-bootstrap.js?v=20261020"></script>
 </body></html>

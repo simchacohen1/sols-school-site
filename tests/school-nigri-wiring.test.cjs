@@ -7,7 +7,7 @@ const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 const GATED_PAGES = [
-  'sync-to-nigri/index.html', 'sync-to-nigri/school-marks.html', 'sync-to-nigri/chossid-lamdan.html',
+  'sync-to-nigri/index.html', 'sync-to-nigri/weekly-marks.html', 'sync-to-nigri/chossid-lamdan.html',
   'sync-to-nigri/classtime.html', 'chossid-lamdan.html', 'weekly-quiz/chossid-lamdan.html',
   'weekly-quiz/B3SchoolMarksBridge.html'
 ];
@@ -63,7 +63,7 @@ test('old password-locked pages that sync with the service account are owner-onl
   assert.match(read('sync-to-nigri/nigri-school-gate.js'), /if \(ownerOnly && result\.allowed && result\.reason !== 'owner'\)/);
 });
 
-const MARKS_PAGES = ['sync-to-nigri/school-marks.html', 'chossid-lamdan.html', 'sync-to-nigri/chossid-lamdan.html'];
+const MARKS_PAGES = ['chossid-lamdan.html'];
 
 test('School Marks pages show the Connect box and send through NigriConnect (owner path is the old fetch)', () => {
   for (const page of MARKS_PAGES) {

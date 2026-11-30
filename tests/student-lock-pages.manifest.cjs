@@ -50,6 +50,7 @@ const EXEMPT_PAGES = {
   "404.html": "error page",
   "admin.html": "teacher/admin",
   "all-pages.html": "index of every page (links only)",
+  "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",
   "assignment-center/teacher.html": "teacher",
   "chayus-meter/teacher.html": "teacher",

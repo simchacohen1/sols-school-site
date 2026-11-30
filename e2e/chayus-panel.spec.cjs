@@ -146,7 +146,7 @@ for (const cls of ['et', 'wt']) {
       await page.getByRole('button', { name: 'Turn microphone off' }).click();
       await expect(page.locator('#chayusStatus')).toContainText('no audio was saved or sent');
       await expect(page.getByRole('button', { name: /Turn on My Chayus Meter/ })).toBeVisible();
-      expect(await page.evaluate(() => window.__netCalls.filter(u => /chayus|davening|cloudfunctions|firebase/i.test(u)))).toEqual([]);
+      expect(await page.evaluate(() => window.__netCalls.filter(u => /chayus|davening|cloudfunctions|firebase/i.test(u) && !/[?&]fresh=/.test(u)) /* the page's own uncached update check (fresh-page.js) is not student data */)).toEqual([]);
     });
 
     for (const mode of ['denied', 'none']) {
@@ -191,6 +191,6 @@ test.describe('Student Chayus page (opened from Learning Island)', () => {
     await expect(page.locator('#chayusStatus')).toContainText('Paused');
     await page.getByRole('button', { name: 'Turn microphone off' }).click();
     await expect(page.locator('#chayusStatus')).toContainText('no audio was saved or sent');
-    expect(await page.evaluate(() => window.__netCalls.filter(u => /chayus|davening|cloudfunctions/i.test(u)))).toEqual([]);
+    expect(await page.evaluate(() => window.__netCalls.filter(u => /chayus|davening|cloudfunctions/i.test(u) && !/[?&]fresh=/.test(u)))).toEqual([]);
   });
 });

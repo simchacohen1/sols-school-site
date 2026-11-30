@@ -476,3 +476,15 @@ test('a bad or missing sign-in tells the boy to sign in again, with a button', (
   assert.match(points, /needsSignIn: response\.status === 401/);
   assert.match(points, /signInAgain/);
 });
+
+test('Davening and Chayus pages refresh themselves when a new version is published; the old player address moves on', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.join(__dirname, '..');
+  for (const page of ['davening_student_app_et', 'davening_student_app_wt', 'chayus-meter'])
+    assert.match(fs.readFileSync(path.join(root, page, 'index.html'), 'utf8'), /fresh-page\.js\?v=/);
+  const fresh = fs.readFileSync(path.join(root, 'fresh-page.js'), 'utf8');
+  assert.match(fresh, /cache: 'no-store'/);
+  assert.match(fresh, /__chayusMicOn/);
+  assert.match(fs.readFileSync(path.join(root, 'davening_student_app', 'index.html'), 'utf8'), /location\.replace\('\.\.\/index\.html'\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'davening_student_app_et', 'index.html'), 'utf8'), /B3 ET Davening Player/);
+});

@@ -175,6 +175,7 @@
   // Hands today's running total to the server (one number). Safe to call often: it skips when nothing changed.
   // A save that the server did not accept must never be silent: the meter still moves on this screen, so
   // without a warning a boy would believe his teacher can see his davening when nothing was stored.
+  window.__chayusMicOn = () => Boolean(stream); // lets the page updater wait while a microphone is on
   const saveWarn = $('chayusSaveWarn');
   function showSaveProblem(result) {
     const why = result && result.error ? String(result.error) : 'The server did not answer.';

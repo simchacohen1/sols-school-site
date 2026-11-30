@@ -1,0 +1,52 @@
+/* Keeps an open page from running an old copy of itself.
+   Browsers and school networks may keep a page's HTML for several minutes (and a tab can stay open all day), so a
+   student could keep seeing the previous version after a new one is published. When the page loads, when the tab comes
+   back into view, and every few minutes, this asks the server for the page's current HTML (never from cache) and
+   compares the versioned script and style addresses (the "?v=" parts) with the ones this page is running.
+   If they differ it reloads. It never reloads while a microphone is on (the Chayus Meter): it shows a button instead.
+   It sends nothing about the student: one plain request for the same page address. */
+(function () {
+  'use strict';
+  if (window.__freshPageStarted) return;
+  window.__freshPageStarted = true;
+  const EVERY_MS = 5 * 60 * 1000;
+  const KEY = 'freshPageReloadedFor';
+  const signatureOf = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]'))
+    .map(el => el.getAttribute('src') || el.getAttribute('href'))
+    .filter(url => /[?&]v=/.test(url) && !/^https?:/i.test(url))
+    .sort().join('\n');
+  const mine = signatureOf(document);
+  let checking = false;
+
+  function busy() { try { return typeof window.__chayusMicOn === 'function' && window.__chayusMicOn(); } catch (_) { return false; } }
+  function banner() {
+    if (document.getElementById('freshPageBanner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'freshPageBanner'; bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px;background:#0b5cad;color:#fff;font:700 15px Arial,sans-serif';
+    const text = document.createElement('span'); text.textContent = 'A new version of this page is ready.';
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Update now';
+    button.style.cssText = 'padding:8px 14px;border:0;border-radius:9px;background:#fff;color:#0b5cad;font-weight:900;cursor:pointer';
+    button.onclick = () => location.reload();
+    bar.append(text, button); document.body.append(bar);
+  }
+  async function check() {
+    if (checking || document.hidden || !navigator.onLine) return;
+    checking = true;
+    try {
+      const response = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) return;
+      const fresh = signatureOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      if (!fresh || fresh === mine) return;
+      if (busy()) { banner(); return; }
+      let already = null;
+      try { already = sessionStorage.getItem(KEY); } catch (_) { /* optional */ }
+      if (already === fresh) { banner(); return; } // reloaded once and still different: do not loop
+      try { sessionStorage.setItem(KEY, fresh); } catch (_) { /* optional */ }
+      location.reload();
+    } catch (_) { /* offline or blocked: try again later */ } finally { checking = false; }
+  }
+  setTimeout(check, 1500);
+  setInterval(check, EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();

@@ -9,14 +9,16 @@
   var MAX_ITEMS = 12;
   var TYPES = {
     posuk: { name: 'Posuk Practice', icon: '📖', url: '../record_pesukim/student.html' },
+    mishnayos: { name: 'Mishnayos', icon: '📚', url: '../record-mishnayos/student.html' },
     rashiLetters: { name: 'Rashi Letters', icon: '🔤', url: '../rashi-letters/student.html' },
     chazara: { name: 'Chazara', icon: '🔁', url: '../chazara/index.html' },
-    shorashim: { name: 'Shorashim practice', icon: '🌱', url: '../shorashim/index.html' },
+    shorashim: { name: 'Shorashim', icon: '🌱', url: '../shorashim/index.html' },
     weeklyQuiz: { name: 'Weekly Quiz', icon: '❓', url: '../weekly-quiz/index.html' },
     workbook: { name: 'Workbook page', icon: '📒', url: '' },
     other: { name: 'Other', icon: '⭐', url: '' }
   };
-  var ORDER = ['posuk', 'rashiLetters', 'chazara', 'shorashim', 'weeklyQuiz', 'workbook', 'other'];
+  // The order teachers see on Create Assignment. "Workbook page" is retired from the picker (old assignments still show it).
+  var ORDER = ['posuk', 'mishnayos', 'rashiLetters', 'shorashim', 'weeklyQuiz', 'chazara', 'other'];
   var SEFORIM = [['Bereishis', 'בראשית'], ['Shemos', 'שמות'], ['Vayikra', 'ויקרא'], ['Bamidbar', 'במדבר'], ['Devarim', 'דברים']];
   var SKILLS = [['reading', 'Reading'], ['translate', 'Translate'], ['understand', 'Understand']];
   var RASHI = [['zayin', 'ז'], ['bet', 'בּ / ב'], ['tsadi', 'צ'], ['alef', 'א'], ['tsadisofit', 'ץ'], ['memsofit', 'ם'],
@@ -50,8 +52,39 @@
       return (d.sefer || 'Bereishis') + ' · ' + rangeText(d) + ' · ' + (d.skills || ['reading']).map(function (s) { return lookup(SKILLS, s); }).join(', ');
     }
     if (item.type === 'chazara' && d.perek) return rangeText(d) + ' · ' + (d.times > 1 ? d.times + ' times each' : 'once each');
+    if (item.type === 'mishnayos' && d.perek) return d.masechta + ' · perek ' + d.perek + ' · ' + (d.to && d.to !== d.from ? 'mishnayos ' + d.from + '–' + d.to : 'mishna ' + d.from);
+    if (item.type === 'weeklyQuiz' && d.quizTitle) return d.quizTitle;
     if (item.type === 'rashiLetters' && d.letters && d.letters.length) return 'Letters: ' + d.letters.map(function (l) { return iso(lookup(RASHI, l)); }).join('  ');
     return '';
+  }
+  // Name of the parsha a perek belongs to when it is only in one parsha (Bereishis 18 is Vayeira); otherwise the sefer.
+  function parshaFor(sefer, perek) {
+    var books = root.B3ChumashParshiyos || [], found = [];
+    books.forEach(function (b) { if (b.name !== sefer) return; b.parshiyos.forEach(function (p) { if (p.perakim.indexOf(Number(perek)) !== -1) found.push(p.name); }); });
+    return found.length === 1 ? found[0] : sefer;
+  }
+  function span(d) { return d.perek + ':' + d.from + (d.to && d.to !== d.from ? '\u2013' + d.to : ''); }
+  // Short plain line for one item, e.g. "Posuk Practice: Vayeira 18:1\u20135".
+  function shortLine(item) {
+    var d = item.details || {}, t = title(item);
+    if (item.type === 'posuk' && d.perek) return t + ': ' + parshaFor(d.sefer || 'Bereishis', d.perek) + ' ' + span(d);
+    if (item.type === 'chazara' && d.perek) return t + ': ' + span(d);
+    if (item.type === 'mishnayos' && d.perek) return t + ': ' + d.masechta + ' ' + span(d);
+    if (item.type === 'rashiLetters' && d.letters && d.letters.length) return t + ': ' + d.letters.map(function (l) { return lookup(RASHI, l); }).join(', ');
+    if (item.type === 'weeklyQuiz' && d.quizTitle) return t + ': ' + d.quizTitle;
+    if (item.type === 'other' && item.note) return t + ': ' + item.note;
+    return t;
+  }
+  var SUBJECTS = { posuk: 'Chumash', chazara: 'Chumash', rashiLetters: 'Chumash', mishnayos: 'Mishnayos', shorashim: 'Shorashim', weeklyQuiz: 'Weekly Quiz' };
+  // Name, subject and instructions filled in from the chosen activities and parts. The teacher's note is added to the instructions.
+  function autoText(list, note) {
+    list = list || [];
+    var lines = list.map(shortLine), name = lines.length > 2 ? lines.slice(0, 2).join(' + ') + ' + ' + (lines.length - 2) + ' more' : lines.join(' + ');
+    if (name.length > 120) name = name.slice(0, 117) + '\u2026';
+    var subjects = []; list.forEach(function (i) { var s = SUBJECTS[i.type] || ''; if (subjects.indexOf(s) === -1) subjects.push(s); });
+    var details = lines.map(function (l) { return '\u2022 ' + l; }).join('\n');
+    if (note && note.trim()) details += (details ? '\n\n' : '') + note.trim();
+    return { title: name, subject: subjects.length === 1 ? subjects[0] : '', details: details.slice(0, 1200) };
   }
   function title(item) { var t = TYPES[item.type]; return t ? t.name : 'Activity'; }
 
@@ -71,6 +104,10 @@
       p.set('tab', skills[0] === 'understand' ? 'comprehension' : skills[0]);
     } else if (item.type === 'chazara') {
       p.set('hwPerek', d.perek); p.set('hwFrom', d.from); p.set('hwTo', d.to || d.from); p.set('hwTimes', d.times || 1);
+    } else if (item.type === 'mishnayos') {
+      p.set('hwMasechta', d.masechtaKey || d.masechta); p.set('hwPerek', d.perek); p.set('hwFrom', d.from); p.set('hwTo', d.to || d.from);
+    } else if (item.type === 'weeklyQuiz') {
+      if (d.quizId) p.set('hwQuiz', d.quizId);
     } else if (item.type === 'rashiLetters') {
       p.set('hwLetters', (d.letters || []).join(','));
     }
@@ -81,6 +118,11 @@
     if (document.getElementById('homework-items-styles')) return;
     var s = document.createElement('style'); s.id = 'homework-items-styles';
     s.textContent = [
+      '.hwi-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}',
+      '.hwi-chip{margin:0!important;min-height:46px;padding:10px 16px!important;border-radius:999px!important;font-size:16px!important;background:#fff!important;color:#1a2744!important;border:2px solid #b8d8f7!important}',
+      '.hwi-chip:hover{background:#e8f3fd!important;border-color:#4a9eed!important}',
+      '.hwi-chip[hidden]{display:none}',
+      '.hwi-wait{color:#7b5700;font-size:14px;font-weight:700}',
       '.hwi-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}',
       '.hwi-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px solid #d6e4f5;border-radius:12px;padding:10px 12px;background:#fff}',
       '.hwi-row.done{background:#f0fbf4;border-color:#8fd8ac}',
@@ -110,18 +152,35 @@
   }
 
   // ---------- Teacher: build, edit, reorder and remove items ----------
+  // options.chips: show one tap-to-add button per activity (the simple Create Assignment screen).
+  // options.loaders: { mishnayos(): Promise<[{key, english, hebrew}]>, mishnayosCounts(key): Promise<[mishnayos per perek]>,
+  //                    weeklyQuiz(): Promise<[{id, title}]> }  (all optional)
   function builder(container, options) {
     addStyles();
     options = options || {};
-    var items = [], editing = -1;
-    var list = el('ol', null, 'hwi-list'), editorBox = el('div'), msg = el('p', null, 'hwi-msg');
+    var items = [], editing = -1, loaders = options.loaders || {}, chipMode = !!options.chips;
+    var chipRow = el('div', null, 'hwi-chips'), list = el('ol', null, 'hwi-list'), editorBox = el('div'), msg = el('p', null, 'hwi-msg');
     var add = el('button', '＋ Add an item', 'sec'); add.type = 'button';
     msg.setAttribute('aria-live', 'polite');
-    container.replaceChildren(list, editorBox, add, msg);
+    chipRow.setAttribute('role', 'group'); chipRow.setAttribute('aria-label', 'Choose an activity');
+    container.replaceChildren(chipRow, list, editorBox, add, msg);
+    chipRow.hidden = !chipMode; add.hidden = chipMode;
     function changed() { render(); if (options.onChange) options.onChange(items.slice()); }
+    function quickAdd(type) {
+      if (editing !== -1) { msg.textContent = 'Finish the part you are adding first, or press Cancel.'; return; }
+      if (items.length >= MAX_ITEMS) { msg.textContent = 'You can add up to ' + MAX_ITEMS + ' parts.'; return; }
+      msg.textContent = '';
+      if (type === 'shorashim') { items.push({ type: 'shorashim', details: {} }); changed(); return; }
+      openEditor(-1, type);
+    }
+    ORDER.forEach(function (k) {
+      var b = el('button', TYPES[k].icon + ' ' + TYPES[k].name, 'hwi-chip'); b.type = 'button'; b.dataset.activity = k;
+      b.onclick = function () { quickAdd(k); };
+      chipRow.append(b);
+    });
     function render() {
       list.replaceChildren();
-      if (!items.length) list.append(el('li', 'No items yet. Add the first thing students should do.', 'hwi-empty'));
+      if (!items.length) list.append(el('li', chipMode ? 'Tap an activity above to add it.' : 'No items yet. Add the first thing students should do.', 'hwi-empty'));
       items.forEach(function (item, i) {
         var row = el('li', null, 'hwi-row'), main = el('div', null, 'hwi-main'), tools = el('div', null, 'hwi-tools');
         row.append(el('span', String(i + 1), 'hwi-num'));
@@ -131,28 +190,37 @@
         function tool(text, label, fn, disabled) { var b = el('button', text, 'sec'); b.type = 'button'; b.setAttribute('aria-label', label); b.disabled = !!disabled; b.onclick = fn; tools.append(b); }
         tool('↑', 'Move item ' + (i + 1) + ' up', function () { var x = items[i]; items[i] = items[i - 1]; items[i - 1] = x; changed(); }, i === 0);
         tool('↓', 'Move item ' + (i + 1) + ' down', function () { var x = items[i]; items[i] = items[i + 1]; items[i + 1] = x; changed(); }, i === items.length - 1);
-        tool('Edit', 'Edit item ' + (i + 1), function () { openEditor(i); });
+        if (item.type !== 'shorashim') tool('Edit', 'Edit item ' + (i + 1), function () { openEditor(i); });
         tool('Remove', 'Remove item ' + (i + 1), function () { items.splice(i, 1); if (editing === i) closeEditor(); changed(); });
         row.append(main, tools); list.append(row);
       });
-      add.hidden = editing !== -1 || items.length >= MAX_ITEMS;
+      add.hidden = chipMode || editing !== -1 || items.length >= MAX_ITEMS;
     }
     function closeEditor() { editing = -1; editorBox.replaceChildren(); msg.textContent = ''; render(); }
     function field(labelText, input) { var w = el('div'), l = el('label', labelText); var id = 'hwi-' + Math.random().toString(36).slice(2); input.id = id; l.htmlFor = id; w.append(l, input); return w; }
     function number(value, min, max) { var i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.inputMode = 'numeric'; if (value != null) i.value = value; return i; }
-    function openEditor(index) {
+    function openEditor(index, forcedType) {
       editing = index;
-      var start = index >= 0 ? items[index] : { type: 'posuk', details: {} };
+      var start = index >= 0 ? items[index] : { type: forcedType || 'posuk', details: {} };
       var box = el('div', null, 'hwi-editor'), detailBox = el('div');
-      box.append(el('strong', index >= 0 ? 'Change item ' + (index + 1) : 'New item'));
       var type = el('select');
       ORDER.forEach(function (k) { var o = el('option', TYPES[k].icon + ' ' + TYPES[k].name); o.value = k; type.append(o); });
-      ['Audio recording', 'Video'].forEach(function (n) { var o = el('option', n + ' — not available yet'); o.disabled = true; type.append(o); });
+      if (ORDER.indexOf(start.type) === -1) { var legacy = el('option', TYPES[start.type] ? TYPES[start.type].name : start.type); legacy.value = start.type; type.append(legacy); }
       type.value = start.type;
-      box.append(field('Activity', type), detailBox);
-      var note = el('input'); note.maxLength = 200; note.placeholder = 'Optional: a short instruction for this item'; note.value = start.note || '';
-      box.append(field('Note for students (optional)', note));
+      if (chipMode) box.append(el('strong', (TYPES[start.type] ? TYPES[start.type].icon + ' ' : '') + title(start) + (index >= 0 ? ' — change' : '')), detailBox);
+      else { box.append(el('strong', index >= 0 ? 'Change item ' + (index + 1) : 'New item'), field('Activity', type), detailBox); }
+      var note = el('input'); note.maxLength = 200; note.value = start.note || '';
+      var noteWrap = null;
       var read = function () { return {}; };
+      function showNote() {
+        if (noteWrap) noteWrap.remove();
+        noteWrap = null;
+        if (chipMode && type.value !== 'other') return;
+        var required = type.value === 'other';
+        note.placeholder = required ? 'For example: Finish page 12 in the workbook' : 'Optional: a short instruction for this item';
+        noteWrap = field(required ? 'What should he do?' : 'Note for students (optional)', note);
+        detailBox.after(noteWrap);
+      }
       function drawDetails() {
         detailBox.replaceChildren();
         var d = type.value === start.type ? (start.details || {}) : {};
@@ -195,6 +263,61 @@
             } else out.times = Math.max(1, Math.min(5, Number(extra.value) || 1));
             return out;
           };
+        } else if (type.value === 'mishnayos') {
+          var mas = el('select'), mperek = number(d.perek, 1, 60), mfrom = number(d.from, 1, 60), mto = number(d.to, 1, 60), mText = el('input');
+          var mgrid = el('div', null, 'hwi-grid'), mhint = el('small', '', 'muted'), catalog = null, counts = null;
+          mText.maxLength = 40; mText.placeholder = 'e.g. Berachos'; mText.value = d.masechta || '';
+          mperek.placeholder = 'e.g. 2'; mfrom.placeholder = 'e.g. 1'; mto.placeholder = 'same';
+          var masBox = el('div'); masBox.append(field('Masechta', mText));
+          mgrid.append(field('Perek', mperek), field('From mishna', mfrom), field('To mishna', mto));
+          detailBox.append(masBox, mgrid, mhint);
+          var mHint = function () {
+            var n = counts && counts[(+mperek.value || 0) - 1];
+            mhint.textContent = n ? 'This perek has ' + n + ' mishnayos.' : '';
+          };
+          var loadCounts = function () {
+            counts = null; mHint();
+            var entry = catalog && catalog.find(function (c) { return c.english === mas.value; });
+            if (entry && loaders.mishnayosCounts) loaders.mishnayosCounts(entry.key).then(function (c) { counts = c; mHint(); }).catch(function () {});
+          };
+          if (loaders.mishnayos) loaders.mishnayos().then(function (all) {
+            if (!all || !all.length || !masBox.isConnected) return;
+            catalog = all; mas.replaceChildren();
+            all.forEach(function (c) { var o = el('option', c.english + (c.hebrew ? ' · ' + c.hebrew : '')); o.value = c.english; mas.append(o); });
+            mas.value = all.some(function (c) { return c.english === d.masechta; }) ? d.masechta : all[0].english;
+            masBox.replaceChildren(field('Masechta', mas));
+            mas.addEventListener('change', loadCounts); loadCounts();
+          }).catch(function () { /* the typed field stays */ });
+          mperek.addEventListener('input', mHint);
+          read = function () {
+            var out = { masechta: (catalog ? mas.value : mText.value).trim(), perek: Number(mperek.value), from: Number(mfrom.value), to: Number(mto.value || mfrom.value) };
+            if (!out.masechta) throw new Error('Choose a masechta.');
+            if (!out.perek) throw new Error('Choose a perek.');
+            if (!out.from) throw new Error('Choose the first mishna.');
+            if (out.to < out.from) throw new Error('The last mishna must come after the first.');
+            if (out.to - out.from > 39) throw new Error('Choose 40 mishnayos or fewer in one item.');
+            var n = counts && counts[out.perek - 1];
+            if (counts && !n) throw new Error('That masechta has no perek ' + out.perek + '.');
+            if (n && out.to > n) throw new Error('That perek only has ' + n + ' mishnayos.');
+            return out;
+          };
+        } else if (type.value === 'weeklyQuiz') {
+          var quizSel = el('select'), quizBox = el('div'), quizzes = null;
+          quizBox.append(el('small', 'Loading quizzes…', 'muted')); detailBox.append(quizBox);
+          if (loaders.weeklyQuiz) loaders.weeklyQuiz().then(function (all) {
+            if (!quizBox.isConnected) return;
+            quizzes = all || [];
+            if (!quizzes.length) { quizBox.replaceChildren(el('small', 'No quizzes were found. Boys will open the Weekly Quiz and do the current one.', 'muted')); return; }
+            quizSel.replaceChildren(); quizzes.forEach(function (q) { var o = el('option', q.title || q.id); o.value = q.id; quizSel.append(o); });
+            if (d.quizId && quizzes.some(function (q) { return q.id === d.quizId; })) quizSel.value = d.quizId;
+            quizBox.replaceChildren(field('Which quiz', quizSel));
+          }).catch(function () { quizBox.replaceChildren(el('small', 'Quizzes could not load. Boys will open the Weekly Quiz and do the current one.', 'muted')); });
+          else quizBox.replaceChildren(el('small', 'Boys will open the Weekly Quiz and do the current one.', 'muted'));
+          read = function () {
+            if (!quizzes || !quizzes.length || !quizSel.value) return {};
+            var q = quizzes.find(function (x) { return x.id === quizSel.value; });
+            return { quizId: quizSel.value, quizTitle: (q && q.title) || '' };
+          };
         } else if (type.value === 'rashiLetters') {
           var checks = el('div', null, 'hwi-checks'), have = d.letters || [];
           checks.setAttribute('role', 'group'); checks.setAttribute('aria-label', 'Which letters');
@@ -206,19 +329,21 @@
             return { letters: letters };
           };
         } else {
-          detailBox.append(el('small', type.value === 'workbook' || type.value === 'other'
-            ? 'Students tick this item themselves when they finish. Use the note to say exactly what to do.'
-            : 'Opens ' + TYPES[type.value].name + ' in homework mode. Students tap “I finished this” when they are done.', 'muted'));
+          if (!chipMode) detailBox.append(el('small', type.value === 'workbook' || type.value === 'other'
+            ? 'You mark this one done yourself when a boy finishes it.'
+            : 'Opens ' + TYPES[type.value].name + ' in homework mode and is marked done automatically.', 'muted'));
           read = function () { return {}; };
         }
+        showNote();
       }
       type.onchange = drawDetails; drawDetails();
-      var actions = el('div', null, 'hwi-tools'), save = el('button', index >= 0 ? 'Save item' : 'Add to homework'), cancel = el('button', 'Cancel', 'sec');
+      var actions = el('div', null, 'hwi-tools'), save = el('button', index >= 0 ? 'Save' : chipMode ? 'Add' : 'Add to homework'), cancel = el('button', 'Cancel', 'sec');
       save.type = cancel.type = 'button';
       save.onclick = function () {
         try {
           var item = { id: index >= 0 ? items[index].id : '', type: type.value, details: read() };
-          if (note.value.trim()) item.note = note.value.trim();
+          if (type.value === 'other' && !note.value.trim()) throw new Error('Say what he should do.');
+          if (noteWrap && note.value.trim()) item.note = note.value.trim();
           if (!item.id) delete item.id;
           if (index >= 0) items[index] = item; else items.push(item);
           closeEditor(); changed();
@@ -227,7 +352,7 @@
       cancel.onclick = closeEditor;
       actions.append(save, cancel); box.append(actions);
       editorBox.replaceChildren(box); msg.textContent = ''; render();
-      type.focus();
+      if (!chipMode) type.focus();
     }
     add.onclick = function () { openEditor(-1); };
     render();
@@ -263,6 +388,8 @@
           a.setAttribute('data-homework-item', item.id);
           a.setAttribute('aria-label', (isDone ? 'Practice again: ' : 'Open: ') + title(item) + (line ? ', ' + line : ''));
           row.append(a);
+        } else if (!isDone && options.teacherMarks && (item.type === 'other' || item.type === 'workbook')) {
+          row.append(el('span', 'Your teacher marks this one done', 'hwi-wait'));
         } else if (!isDone && options.markDone) {
           var b = el('button', 'I finished this', 'sec'); b.type = 'button';
           b.onclick = async function () { b.disabled = true; try { await options.markDone(item); } catch (e) { b.disabled = false; alert(e.message); } };
@@ -282,6 +409,6 @@
     return tag;
   }
 
-  root.HomeworkItems = { MAX_ITEMS: MAX_ITEMS, TYPES: TYPES, describe: describe, title: title, itemUrl: itemUrl, hebNum: hebNum,
+  root.HomeworkItems = { MAX_ITEMS: MAX_ITEMS, TYPES: TYPES, describe: describe, title: title, shortLine: shortLine, autoText: autoText, itemUrl: itemUrl, hebNum: hebNum,
     builder: builder, checklist: checklist, progressTag: progressTag, doneCount: doneCount, addStyles: addStyles };
 })(typeof window !== 'undefined' ? window : globalThis);

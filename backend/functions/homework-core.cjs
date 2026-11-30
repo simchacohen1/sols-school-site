@@ -13,6 +13,7 @@ const DM = require('./homework-messages.cjs');
 const hwItems = require('./homework-items-core.cjs');
 
 const WS = 'b3-2026';
+const NOTE_VOICE_BYTES = 3 * 1000 * 1000; // a recorded note on an assignment: up to 5 minutes, same as Messages voice notes
 const OWNER_EMAIL = 'simcha5770@gmail.com';
 const key = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
@@ -92,6 +93,21 @@ const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['sub
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
+// Simple assignments (def.autoDone) finish by themselves: once every part is done the boy is Done, with no hand-in
+// and no check. Older assignments only move to "in progress" here and still use hand-in and teacher approval.
+function finishIfComplete(def, rec, now) {
+  const next = { ...rec };
+  if (def.autoDone === true) {
+    if (hwItems.allDone(def, next)) {
+      if (next.status !== 'approved') { next.status = 'approved'; next.completedAt = now; next.autoCompleted = true; }
+    } else if (next.autoCompleted === true && next.status === 'approved') {
+      // A part was un-ticked by the teacher: he is back to Started (or Not started).
+      next.status = Object.keys(hwItems.doneMap(def, next)).length ? 'in_progress' : 'assigned';
+      delete next.completedAt; delete next.autoCompleted;
+    } else if (next.status === 'assigned' && Object.keys(hwItems.doneMap(def, next)).length) next.status = 'in_progress';
+  } else if (next.status === 'assigned') next.status = 'in_progress';
+  return next;
+}
 
 // Messages as one side sees them. "unread" = sent by the other side after this side last read the thread.
 function publicMessages(rec, viewer) {
@@ -110,6 +126,7 @@ function present(def, rec, now) {
     submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
     updatedAt: rec.updatedAt || null, teacherId: def.createdBy || null,
     items: hwItems.itemsOf(def), itemsDone: hwItems.doneMap(def, rec),
+    autoDone: def.autoDone === true, completedAt: rec.completedAt || null,
     instructionVoice: !!def.instructionVoice,
     messages: publicMessages(rec, 'student')
   };
@@ -120,7 +137,7 @@ function present(def, rec, now) {
 const instructionVoicePath = (classId, aid) => base(classId) + '/instructionVoice/' + aid;
 const ownsAssignment = (def, actorId) => !!def.createdBy && def.createdBy === actorId;
 function instructionVoiceChange(body) {
-  if (body.voiceDataURL != null) return { set: cleanVoiceData(body.voiceDataURL) };
+  if (body.voiceDataURL != null) return { set: cleanVoiceData(body.voiceDataURL, NOTE_VOICE_BYTES) };
   if (body.removeVoice === true) return { remove: true };
   return null;
 }
@@ -131,13 +148,13 @@ async function readInstructionVoice(store, classId, def) {
   return { ok: true, voiceDataURL };
 }
 
-function cleanVoiceData(value) {
+function cleanVoiceData(value, maxBytes = 100000) {
   if (typeof value !== 'string') fail(400, 'Record a short voice note first.');
   const match = value.match(/^data:(audio\/(?:webm|ogg|mp4|mpeg));base64,([A-Za-z0-9+/]+={0,2})$/i);
   if (!match) fail(400, 'Use a supported audio recording.');
   const audio = Buffer.from(match[2], 'base64');
-  if (!audio.length || audio.length > 100000 || audio.toString('base64') !== match[2])
-    fail(413, 'Voice notes must be shorter than 15 seconds. Please record a shorter note.');
+  if (!audio.length || audio.length > maxBytes || audio.toString('base64') !== match[2])
+    fail(413, maxBytes > 100000 ? 'That recording is too long. Please record a shorter note (up to 5 minutes).' : 'Voice notes must be shorter than 15 seconds. Please record a shorter note.');
   const mime = match[1].toLowerCase();
   const validAudio = mime === 'audio/webm' ? audio.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex'))
     : mime === 'audio/ogg' ? audio.subarray(0, 4).toString('ascii') === 'OggS'
@@ -251,21 +268,22 @@ async function teacherDo(store, identity, body, now, newId) {
         if (late) counts.missing++;
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
-          itemsDone: hwItems.doneMap(def, rec), messages: publicMessages(rec, 'teacher') };
+          itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
+          messages: publicMessages(rec, 'teacher') };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
         assignedAt: def.assignedAt ?? def.createdAt, dueAt: def.dueAt ?? null,
         targetAmount: def.targetAmount ?? def.targetMinutes ?? null,
         targetUnit: def.targetUnit || (def.targetMinutes ? 'minutes' : ''),
         publicationState: publicationState(def), createdAt: def.createdAt, publishedAt: def.publishedAt ?? null,
-        items: hwItems.itemsOf(def), instructionVoice: !!def.instructionVoice, ownedByMe: ownsAssignment(def, actorId), counts, students });
+        items: hwItems.itemsOf(def), autoDone: def.autoDone === true, instructionVoice: !!def.instructionVoice, ownedByMe: ownsAssignment(def, actorId), counts, students });
     }
     const sids = Object.keys(members);
     const threads = await Promise.all(sids.map(sid => generalThread(store, generalPath(classId, sid), 'teacher')));
     const messages = {};
     sids.forEach((sid, i) => { messages[sid] = threads[i]; });
     // features tells the page this server supports recorded instructions (older servers leave it out).
-    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true } };
+    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true } };
   }
 
   if (body.action === 'create') {
@@ -289,18 +307,24 @@ async function teacherDo(store, identity, body, now, newId) {
       audience = [...new Set(body.studentIds)].filter(s => key(s) && has(members, s));
       if (!audience.length) fail(400, 'Choose students who are in this class.');
     }
-    const voice = body.voiceDataURL == null ? null : cleanVoiceData(body.voiceDataURL);
+    const voice = body.voiceDataURL == null ? null : cleanVoiceData(body.voiceDataURL, NOTE_VOICE_BYTES);
     const id = newId();
     if (!key(id)) fail(500, 'Could not create the assignment.');
+    // autoDone: the site marks each boy done by itself (see itemDone / markDone). Older assignments keep hand-in and check.
+    // publishNow: one-step "Send" from the simple Create Assignment screen.
+    const publishNow = body.publishNow === true;
     const full = { id, ...def, ...(items ? { items } : {}), label, subject, assignedAt, targetAmount, targetUnit,
       targetMinutes: targetUnit === 'minutes' ? targetAmount : null,
-      audience, publicationState: 'draft', createdAt: now, createdBy: actorId };
+      ...(body.autoDone === true && items ? { autoDone: true } : {}),
+      audience, publicationState: publishNow ? 'published' : 'draft', ...(publishNow ? { publishedAt: now, publishedBy: actorId } : {}),
+      createdAt: now, createdBy: actorId };
     if (voice) {
       // Audio first, so the definition never points at a recording that is not there.
       await store.set(instructionVoicePath(classId, id), voice);
       full.instructionVoice = { at: now, by: actorId };
     }
     await store.set(base(classId) + '/definitions/' + id, full);
+    if (publishNow) for (const sid of targets(full, members)) await store.set(recordPath(classId, sid, id), newRecord(full, now));
     return { ok: true, id };
   }
 
@@ -437,6 +461,24 @@ async function teacherDo(store, identity, body, now, newId) {
     if (error || !tx || tx.committed === false) fail(409, 'That work is not waiting for review.');
     return { ok: true };
   }
+  if (body.action === 'markDone') {
+    // The teacher ticks (or un-ticks) one part for one boy, e.g. an "Other" item the site cannot see being finished.
+    const sid = body.studentId;
+    if (!key(sid) || !has(members, sid) || !targets(def, members).includes(sid)) fail(404, 'That student is not assigned this assignment.');
+    const item = hwItems.itemsOf(def).find(x => x.id === body.itemId);
+    if (!item) fail(404, 'That part of the assignment was not found.');
+    const done = body.done !== false;
+    let result = null;
+    const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
+      const rec = cur || newRecord(def, now);
+      const itemsDone = { ...(rec.itemsDone || {}) };
+      if (done) { if (!itemsDone[item.id]) itemsDone[item.id] = now; } else delete itemsDone[item.id];
+      result = finishIfComplete(def, { ...rec, itemsDone, updatedAt: now }, now);
+      return result;
+    });
+    if (!tx || tx.committed === false || !result) fail(409, 'Could not save. Please try again.');
+    return { ok: true, status: result.status, itemsDone: hwItems.doneMap(def, result) };
+  }
   fail(400, 'Unknown action.');
 }
 
@@ -526,13 +568,14 @@ async function studentDo(store, body, now, ip, newId) {
     // Sent by the activity page (homework mode) when the student finishes one checklist item.
     const item = hwItems.itemsOf(def).find(x => x.id === body.itemId);
     if (!item) fail(404, 'That homework item was not found.');
+    // On a simple assignment, parts the site cannot watch (Other, workbook) are marked done by the teacher only.
+    if (def.autoDone === true && hwItems.teacherMarked(item)) fail(403, 'Your teacher will mark this one done.');
     let result = null;
     const tx = await store.tx(path, cur => {
       const rec = cur || newRecord(def, now);
       const itemsDone = { ...(rec.itemsDone || {}) };
       if (!itemsDone[item.id]) itemsDone[item.id] = now;
-      const next = { ...rec, itemsDone, updatedAt: now };
-      if (rec.status === 'assigned') next.status = 'in_progress';
+      const next = finishIfComplete(def, { ...rec, itemsDone, updatedAt: now }, now);
       result = next;
       return next;
     });
@@ -594,7 +637,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return authorizedClasses(store, auth.identity);
   }
-  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return'].includes(a)) {
+  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone'].includes(a)) {
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return teacherDo(store, auth.identity, body, now, newId);
   }

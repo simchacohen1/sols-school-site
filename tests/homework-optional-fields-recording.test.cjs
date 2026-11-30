@@ -20,7 +20,7 @@ test('a blank assignment name becomes the type plus the Hebrew date, worked out 
 
 test('Create Assignment: nothing is required and Next never blocks', () => {
   const page = read('teacher.html');
-  assert.ok(page.includes("function continueToStudents(){say($('formMsg'),'');goCreateStep(2)}"));
+  assert.ok(!page.includes('goCreateStep') && page.includes('Tap an activity to choose what to do.'));
   assert.ok(!/Add a short name|Please add a short assignment name|Add at least one item|Choose a start date/.test(page));
   assert.ok(!/<input[^>]*\srequired/.test(page));
   assert.ok(page.includes('title:titleValue()'));

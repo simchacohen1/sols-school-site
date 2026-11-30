@@ -1084,3 +1084,49 @@ bindCloudLogin();
     document.getElementById('reviewHelpAudioBtn')?.addEventListener('click',speakReviewHelp);
   });
 })();
+
+/* Homework mode (?hw=...&hwItem=...): the site ticks the homework item by itself.
+   Nothing here runs outside homework mode (HomeworkMode.active is false). Counting starts when the student
+   opens the page from the homework (so it is always "since" the homework was given) and survives a reload.
+   - ?hwMinutes=N (optional): done after N minutes of real study (the same active-time the app already tracks).
+   - otherwise: done after one practice round = 10 recorded practice answers (any activity), or 5 active minutes. */
+(function(){
+  const ROUND_ANSWERS=10, DEFAULT_SECONDS=300;
+  let HM=null,counts=null,key='',lastActive=null,finished=false,timer=null;
+  function load(){try{return JSON.parse(sessionStorage.getItem(key)||'null');}catch(e){return null;}}
+  function save(){try{sessionStorage.setItem(key,JSON.stringify(counts));}catch(e){}}
+  function wantSeconds(){const m=Number(HM.params.get('hwMinutes'));return m>0?Math.min(m,180)*60:0;}
+  function check(){
+    if(finished)return;
+    const need=wantSeconds();
+    const ok=need?counts.seconds>=need:(counts.answers>=ROUND_ANSWERS||counts.seconds>=DEFAULT_SECONDS);
+    if(!ok)return;
+    finished=true;clearInterval(timer);
+    try{HM.complete();}catch(e){console.warn(e);}
+  }
+  function start(){
+    HM=window.HomeworkMode;
+    if(!HM||!HM.active||typeof teacherPreview!=='undefined'&&teacherPreview)return;
+    key='shorashimHw_'+HM.assignmentId+'_'+HM.itemId;
+    if(HM.isDone())return;
+    counts=load()||{answers:0,seconds:0};
+    const M=window.ShorashimMastery;
+    if(M&&typeof M.recordPractice==='function'&&!M.__hwWrapped){
+      const orig=M.recordPractice;
+      M.recordPractice=function(){const n=orig.apply(this,arguments);if(n&&!finished){counts.answers++;save();check();}return n;};
+      M.__hwWrapped=true;
+    }
+    const need=wantSeconds();
+    HM.setStatus(need?'Study Shorashim for '+Math.round(need/60)+' minutes. It is ticked on your homework by itself.':'Practice Shorashim: finish a round of practice (about 10 answers) or study for 5 minutes. It is ticked by itself.');
+    timer=setInterval(()=>{
+      try{
+        const s=typeof student==='function'?student():null;if(!s)return;
+        const t=Number(s.totalActiveSeconds)||0;
+        // Count only small steps: the app's own active-time ticker. A big jump is progress loading from the cloud.
+        if(lastActive!==null&&t>lastActive&&t-lastActive<=5){counts.seconds+=t-lastActive;if(counts.seconds%5===0)save();}
+        lastActive=t;check();
+      }catch(e){}
+    },1000);
+  }
+  if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
+})();

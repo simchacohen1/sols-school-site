@@ -7384,6 +7384,81 @@ function startLineRecording(){
 combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
 window.addEventListener('beforeunload', e => { if(lineRecorder && lineRecorder.state === 'recording'){ e.preventDefault(); e.returnValue = ''; } });
 </script>
+<script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
+<script>
+/* Homework mode (#649). ?hw=…&hwMasechta=Berachos&hwPerek=1&hwFrom=1&hwTo=3 limits the page to those Mishnayos of one perek.
+   The student records each Mishnah and sends it to the teacher exactly as in normal practice (same attempts, points, review).
+   The item ticks itself once every part of every assigned Mishnah has been SENT since the homework was given. */
+(function(){
+  const HM=window.HomeworkMode;if(!HM||!HM.active||window.B3_QUIZ_MODE)return;
+  const p=HM.params,raw=(p.get('hwMasechta')||'').trim(),label=SEFER_ORDER.find(l=>l===raw||l===raw.replace(/\s+/g,'')||SEFORIM[l].key===raw.toLowerCase().replace(/\s+/g,''))||'',perek=Number(p.get('hwPerek')),from=Number(p.get('hwFrom')),to=Number(p.get('hwTo')||from);
+  if(!SEFORIM[label]||!perek||!from||to<from||!perakimOfSefer(label).includes(perek))return;
+  const lock=document.createElement('style');
+  lock.textContent='html.b3-homework-mode #selectionShell,html.b3-homework-mode #selectionSummary,html.b3-homework-mode #prevPosukBtn,html.b3-homework-mode #nextPosukBtn{display:none!important}'+
+    '#hwMishPanel{margin:0 0 14px}#hwMishPanel h3{margin:0 0 8px}#hwMishPanel .hw-parts{display:flex;flex-wrap:wrap;gap:10px}'+
+    '#hwMishPanel button{font:inherit;padding:10px 14px;border-radius:12px;border:2px solid #c7d2e8;background:#fff;cursor:pointer}'+
+    '#hwMishPanel button.hw-done{border-color:#249665;background:#d9f9e8}#hwMishPanel button.hw-cur{outline:3px solid #6d8fe8}';
+  document.head.append(lock);
+  let sections=[];     // [{n: section number counted through the perek, mishnah, part, partsCount}]
+  let sent=new Set();  // section numbers sent since HM.since
+  let current=0,panel=null;
+  const secLabel=s=>'משנה '+hebrewNumeral(s.mishnah)+(s.partsCount>1?' · חלק '+hebrewNumeral(s.part):'');
+  function draw(){
+    if(!sections.length)return;
+    if(!panel){
+      panel=document.createElement('div');panel.id='hwMishPanel';
+      const shell=document.getElementById('selectionShell');shell.parentNode.insertBefore(panel,shell);
+    }
+    panel.replaceChildren();
+    const h=document.createElement('h3');h.textContent=label+' · פרק '+hebrewNumeral(perek)+' · Record and send each Mishnah to your teacher';panel.append(h);
+    const row=document.createElement('div');row.className='hw-parts';
+    sections.forEach(s=>{
+      const b=document.createElement('button');b.type='button';
+      b.className=(sent.has(s.n)?'hw-done ':'')+(s.n===current?'hw-cur':'');
+      b.textContent=(sent.has(s.n)?'✓ ':'')+secLabel(s);
+      b.onclick=()=>openSection(s.n);row.append(b);
+    });
+    panel.append(row);
+  }
+  async function openSection(n){
+    try{
+      if(seferSelect.value!==label){seferSelect.value=label;if(seferSelect.value!==label)throw 0;seferSelect.onchange()}
+      if(perekSelect.value!==String(perek)){perekSelect.value=String(perek);if(perekSelect.value!==String(perek))throw 0;await perekSelect.onchange()}
+      posukSelect.value=String(n);if(posukSelect.value!==String(n))throw 0;
+      current=n;await posukSelect.onchange();draw();
+    }catch(e){HM.setStatus('Your teacher has not opened this Mishnah in Mishnayos Practice yet. Ask your teacher.')}
+  }
+  function check(all){
+    sent=new Set();
+    Object.values(all||{}).forEach(tries=>Object.values(tries||{}).forEach(a=>{
+      if(!a||typeof a!=='object'||a.combinedSubmitted!==true||a.sefer!==label||Number(a.perek)!==perek)return;
+      if((Number(a.submittedAt)||Number(a.timestamp)||0)<HM.since)return;
+      sent.add(Number(a.posukStart));
+    }));
+    const left=sections.filter(s=>!sent.has(s.n));
+    draw();
+    if(!left.length){HM.complete();return}
+    const mishnayos=new Set(sections.map(s=>s.mishnah)),doneM=[...mishnayos].filter(m=>sections.every(s=>s.mishnah!==m||sent.has(s.n)));
+    HM.setStatus('Sent to your teacher: '+doneM.length+' of '+mishnayos.size+' Mishnayos');
+  }
+  const started=Date.now();let watching=false;
+  const wait=setInterval(()=>{
+    if(!watching&&studentId&&studentId!=='teacher_preview'&&studentId!=='guest_preview'&&practiceScopeReady){
+      watching=true;
+      loadMishnayosData(label).then(data=>{
+        sections=sectionsForPerek(data,perek,label).map((s,i)=>({n:i+1,mishnah:s.mishnah,part:s.part,partsCount:s.partsCount})).filter(s=>s.mishnah>=from&&s.mishnah<=to);
+        if(!sections.length)return;
+        draw();
+        db.ref('posukPractice/attempts/'+studentId).on('value',s=>{
+          check(s.val());
+          if(!current){const first=sections.find(x=>!sent.has(x.n))||sections[0];openSection(first.n)}
+        },err=>console.warn('Homework progress check failed',err));
+      }).catch(e=>{watching=false;console.warn('Homework: could not load the Mishnayos',e)});
+    }
+    if(Date.now()-started>120000)clearInterval(wait);
+  },500);
+})();
+</script>
 <script>
 /* Teachers only (the page in Teacher Preview, Chidun mode): throw away the saved question set for the part on screen and make a new one.
    The new set is saved once and every boy gets it. The server refuses anyone who is not a signed-in teacher. */

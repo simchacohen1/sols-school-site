@@ -78,6 +78,10 @@
       '.dm-feedback{min-height:18px;margin:4px 6px 0;font-size:13px;color:#5b7290}',
       '.dm-feedback.err{color:#b42318}',
       '.dm-earlier{margin-top:14px}',
+      '.dm-topbar{display:flex;justify-content:flex-end;padding:10px 12px 0}',
+      '.dm-newbtn{margin:0}',
+      '.dm-classtag{font-size:12px;font-weight:700;color:#5b7290;background:#eef3fb;border-radius:999px;padding:1px 8px}',
+      '.dm-newdiv{align-self:center;margin:6px 0;padding:3px 12px;border-radius:999px;background:#fff3c4;color:#5c3b00;font-size:12px;font-weight:800}',
       '.dm-earlier>summary{cursor:pointer;font-weight:800;color:#5b7290;padding:8px 2px}',
       '.hw-flash{animation:hwFlash 2s ease-out}',
       '.dm-off .tab-messages,.dm-off .dm-about,.dm-off #dmBox,.dm-off .dm-hint{display:none!important}',
@@ -152,6 +156,7 @@
       var mid = el('span', null, 'dm-mid'), name = el('span', null, 'dm-name');
       name.append(el('span', c.name));
       if (role === 'student' && c.kind === 'principal' && c.lastAt) name.append(el('span', 'Principal', 'dm-role'));
+      if (opts.flat && role === 'teacher') name.append(el('span', groupName(c), 'dm-classtag'));
       mid.append(name, el('span', lastLine(c), 'dm-last'));
       var side = el('span', null, 'dm-side');
       side.append(el('span', shortTime(c.lastAt)));
@@ -173,6 +178,11 @@
       if (!state.groups) { box.append(el('div', state.loading ? 'Loading your messages…' : 'Messages could not load.', 'dm-empty')); return; }
       var count = allContacts().length;
       if (!count) { box.append(el('div', role === 'student' ? 'No teachers are set up for your class yet.' : 'No students are in your classes yet.', 'dm-empty')); return; }
+      if (opts.flat && role === 'teacher') {
+        var newBtn = el('button', '＋ New message', 'sec dm-newbtn'); newBtn.type = 'button';
+        newBtn.onclick = function () { box.replaceChildren(); var back = el('button', '← Chats', 'sec'); back.type = 'button'; back.onclick = function () { renderList(); }; box.append(back, newMessagePicker()); };
+        var bar = el('div', null, 'dm-topbar'); bar.append(newBtn); box.append(bar);
+      }
       if (role === 'teacher' && count > 12) {
         var search = el('input', null, 'dm-search'); search.type = 'search'; search.placeholder = 'Find a student'; search.value = state.filter;
         search.setAttribute('aria-label', 'Find a student');
@@ -180,7 +190,27 @@
         box.append(search);
       }
       var groupsBox = el('div'); box.append(groupsBox);
+      function drawFlat() {
+        groupsBox.replaceChildren();
+        var q = state.filter.trim().toLowerCase();
+        var withChat = allContacts().filter(function (c) { return c.lastAt && (!q || c.name.toLowerCase().indexOf(q) !== -1); })
+          .sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+        if (!withChat.length) groupsBox.append(el('div', q ? 'No chat matches that name.' : 'No messages yet. Tap “New message” to write to a boy.', 'dm-empty'));
+        withChat.forEach(function (c) { groupsBox.append(contactRow(c)); });
+      }
+      function newMessagePicker() {
+        var wrap = el('div', null, 'dm-new');
+        var pick = el('input', null, 'dm-search'); pick.type = 'search'; pick.placeholder = 'Find a boy to message'; pick.setAttribute('aria-label', 'Find a boy to message');
+        var results = el('div');
+        function draw() {
+          results.replaceChildren();
+          var q = pick.value.trim().toLowerCase();
+          allContacts().filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 40).forEach(function (c) { results.append(contactRow(c)); });
+        }
+        pick.oninput = draw; draw(); wrap.append(pick, results); return wrap;
+      }
       function drawGroups() {
+        if (opts.flat && role === 'teacher') { drawFlat(); return; }
         groupsBox.replaceChildren();
         var q = state.filter.trim().toLowerCase();
         state.groups.forEach(function (g) {
@@ -290,8 +320,14 @@
         t.append(el('div', role === 'student' ? 'Say hello! Tap 🎤 to record a voice message, or type below.' : 'No messages yet. Tap 🎤 to record a voice message, or type below.', 'dm-empty'));
         return;
       }
-      state.messages.forEach(function (m) { t.append(bubble(m)); });
-      t.scrollTop = t.scrollHeight;
+      var firstNew = null;
+      state.messages.forEach(function (m) {
+        if (m.unread && !firstNew) { var div = el('div', 'New messages', 'dm-newdiv'); t.append(div); firstNew = div; }
+        t.append(bubble(m));
+      });
+      if (firstNew && !t.dataset.opened) { t.scrollTop = Math.max(0, firstNew.offsetTop - 40); }
+      else if (!t.dataset.opened || !firstNew) t.scrollTop = t.scrollHeight;
+      t.dataset.opened = '1';
     }
     function bubble(m) {
       var mine = m.role === role, b = el('div', null, 'dm-msg' + (mine ? ' mine' : '') + (m.unread ? ' new' : ''));

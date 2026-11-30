@@ -250,6 +250,33 @@ main .screen[hidden],.wizard-step[hidden]{display:none!important}
 .badge.label-classwork{background:#f1ebff;color:#5b3aa6}
 .badge.state{background:#eef1f5;color:#4d5b6b}
 
+.create-title{margin:0 0 6px;font-size:24px;font-weight:900}
+.auto-name{margin:6px 0 10px;font-size:17px;font-weight:800;color:#1a2744}
+.create-preview .optional-settings{background:#fff}
+.track-counts{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}
+.track-count{margin:0;min-width:120px;padding:10px 16px;border-radius:14px;border:2px solid transparent;font-size:15px;text-align:left}
+.track-count strong{display:block;font-size:26px;line-height:1.1}
+.track-count.k-done{background:var(--green-bg);color:#15673a;border-color:#9bdcb4}
+.track-count.k-started{background:var(--yellow-bg);color:#7b5700;border-color:#f0d98a}
+.track-count.k-not{background:#eef1f5;color:#4d5b6b;border-color:#d3dae3}
+.track-count.on{box-shadow:0 0 0 3px var(--navy)}
+.track-overdue-note{color:var(--red);font-weight:800;margin:0 0 8px}
+.track-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.track-tile{margin:0;text-align:left;padding:10px 12px;border-radius:12px;border:2px solid transparent;font-weight:400;display:flex;flex-direction:column;gap:2px;min-height:64px}
+.track-tile b{font-size:15px;font-weight:800}
+.track-tile small{font-size:13px;font-weight:700}
+.track-tile.k-done{background:var(--green-bg);color:#15673a;border-color:#9bdcb4}
+.track-tile.k-started{background:var(--yellow-bg);color:#7b5700;border-color:#f0d98a}
+.track-tile.k-not{background:#eef1f5;color:#4d5b6b;border-color:#d3dae3}
+.track-tile.overdue{border-color:var(--red);background:var(--red-bg);color:#a32b2b}
+.track-tile.open{box-shadow:0 0 0 3px var(--navy)}
+.track-panel h3{margin:0 0 6px;font-size:20px}
+.track-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px solid var(--border);border-radius:12px;padding:9px 12px;margin:6px 0;background:#fff}
+.track-item.done{background:#f0fbf4;border-color:#8fd8ac}
+.track-item .ti-main{flex:1 1 200px;min-width:0}
+.track-item button{margin:0}
+.track-item .ti-main small{display:block}
+.detail-instructions{white-space:pre-wrap}
 /* Reports */
 .report-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
 .view-switch{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -310,27 +337,23 @@ button.link:hover{background:none;color:var(--navy)}
   <div class="classbar"><label for="cls">Your class</label><select id="cls" aria-label="Choose an authorized class"></select></div>
   <div id="pageNotice" class="page-notice" role="status" aria-live="polite" hidden></div>
   <section class="screen" id="screenHome" aria-labelledby="homeTitle"><h1 id="homeTitle">What would you like to do?</h1><p class="muted">Choose one task. Your class is <span id="homeClass"></span>.</p>
-    <div class="home-grid"><button class="choice create" id="openCreate"><span class="icon" aria-hidden="true">＋</span><strong>Create Assignment</strong><small>Make homework or a class assignment, step by step.</small></button>
+    <div class="home-grid"><button class="choice create" id="openCreate"><span class="icon" aria-hidden="true">＋</span><strong>Create Assignment</strong><small>Tap what to do, pick who, and send. That is all.</small></button>
     <button class="choice check" id="openCheck"><span class="icon" aria-hidden="true">✓</span><strong>Check Assignments <span class="badge wait" id="reviewCount" title="Students waiting for your check">0</span></strong><small>Student work waiting for your review. Approve it or send it back with a note.</small></button>
-    <button class="choice assign" id="openAssignments"><span class="icon" aria-hidden="true">▣</span><strong>Reports <span class="badge new-msg" id="notesCount" title="New notes from students about an assignment" hidden>0</span></strong><small>See every assignment, how many students are done, and each student's grades.</small></button>
-    <button class="choice messages" id="openMessages"><span class="icon" aria-hidden="true">💬</span><strong>Messages <span class="badge wait" id="messagesCount" title="New messages from students" hidden>0</span></strong><small>One-on-one voice and text chats with your students, grouped by class.</small></button></div>
+    <button class="choice assign" id="openAssignments"><span class="icon" aria-hidden="true">▣</span><strong>Assignments <span class="badge new-msg" id="notesCount" title="New notes from students about an assignment" hidden>0</span></strong><small>See each assignment: who is done, started or not started.</small></button>
+    <button class="choice messages" id="openMessages"><span class="icon" aria-hidden="true">💬</span><strong>Message Center <span class="badge wait" id="messagesCount" title="New messages from students" hidden>0</span></strong><small>One chat per boy, newest first. Text and voice.</small></button></div>
     <button class="sec" id="openPreview">Preview Student View <span class="muted">· read-only sample</span></button>
   </section>
   <section class="screen" id="screenCreate" hidden aria-labelledby="createHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="createHeading">Create Assignment</h1></div>
-    <div class="card create-card"><div class="create-intro"><span class="big-icon" aria-hidden="true">📝</span><div><h2 id="formTitle">Let's make an assignment!</h2><p>We'll do this together in three quick steps.</p></div></div>
-    <div class="create-progress" aria-live="polite"><div class="progress-track"><span id="progressFill"></span></div><div class="step-caption" id="stepCaption">Step 1 of 3 · Assignment</div></div>
-    <div class="create-step" id="createStep1"><div class="create-field"><span class="question-number" aria-hidden="true">1</span><div><span class="field-label" id="labelQuestion">What kind of assignment is it?</span><div class="label-choices" role="radiogroup" aria-labelledby="labelQuestion"><label class="label-choice"><input type="radio" name="label" value="homework" checked><span>Homework</span></label><label class="label-choice"><input type="radio" name="label" value="classwork"><span>Class Assignment</span></label></div></div></div>
-    <div class="create-field"><span class="question-number" aria-hidden="true">2</span><div><span class="field-label" id="itemsQuestion">What are they practicing? <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></span><p class="field-help">You can skip this. Add one or more items if you like. Each item opens the activity at exactly the right spot, for example Posuk Practice, perek 18, pesukim 12–14.</p><div id="itemsBuilder" role="group" aria-labelledby="itemsQuestion"></div><select id="type" hidden aria-hidden="true" tabindex="-1"></select></div></div>
-    <div class="create-field"><span class="question-number" aria-hidden="true">3</span><div><label for="title">Give it a short name <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><p class="field-help" id="titleHelp"></p><input id="title" maxlength="120" placeholder="For example: This week's Shorashim"></div></div>
-    <div class="create-field"><span class="question-number" aria-hidden="true">4</span><div><label for="details">What should students do? <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><textarea id="details" maxlength="1200" placeholder="Practice saying each word. Then come back here and hand it in."></textarea></div></div>
-    <div class="create-field"><span class="question-number" aria-hidden="true">5</span><div><label for="subject">Subject <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><p class="field-help">Students can filter their homework by subject, e.g. Chumash, Mishnayos.</p><input id="subject" maxlength="60" placeholder="e.g. Chumash"></div></div>
-    <div class="create-field" id="voiceField" hidden><span class="question-number" aria-hidden="true">6</span><div><span class="field-label">Record instructions (optional)</span><p class="field-help">Read the instructions aloud so students who find reading hard can press play and listen. Up to 15 seconds.</p><div id="voiceControls" class="voice-controls"></div><p id="voiceMsg" class="field-help" role="status" aria-live="polite"></p></div></div>
-    <div class="step-actions"><button class="sec backHome">Cancel</button><button id="nextAudience" class="primary-action">Next: Choose students →</button></div></div>
-    <div class="create-step" id="createStep2" hidden><div class="audience-box" id="audBox"><h3>👥 Who should get this?</h3><p>Choose students in <strong><span class="className"></span></strong>.</p><label class="audience-choice"><input type="radio" name="aud" value="all" checked><span>Everyone in my class<small>The easiest choice — send it to the whole class.</small></span></label><label class="audience-choice"><input type="radio" name="aud" value="some"><span>Choose students<small>Only the students you select will see it.</small></span></label><div class="students" id="studentPick" style="display:none"></div></div><div class="step-actions"><button class="sec" id="backToDetails">← Back</button><button id="nextReview" class="primary-action">Next: Review before sharing →</button></div></div>
-    <div class="create-step" id="createStep3" hidden><div class="step-review"><h3>✅ Check it before sharing</h3><p class="muted">You can save this as a draft or publish it now.</p></div>
-    <details class="optional-settings"><summary>Set a due date or practice goal (optional)</summary><p class="field-help">You can skip these and change them later.</p><div class="row"><div><label for="assigned">Start date</label><input id="assigned" type="date"></div><div><label for="due">Due date</label><input id="due" type="date"></div></div><div id="targetWrap"><label for="target">Practice goal (optional)</label><div class="row"><div><input id="target" type="number" min="1" max="240" placeholder="For example: 10"></div><div><label class="muted" for="targetUnit">Count in</label><select id="targetUnit" aria-label="Goal unit"><option value="minutes">Minutes</option><option value="questions">Questions</option><option value="rounds">Rounds</option><option value="items">Items</option></select></div></div></div></details>
-    <div class="create-preview" id="createPreview"><strong>👀 Students will see</strong><p id="previewTitle">Your assignment name will appear here.</p><p id="previewDetails" class="muted">Your instructions will appear here.</p><p id="previewDates" class="muted"></p><p id="previewVoice" hidden>🔊 Students can also listen to your recorded instructions.</p><p class="muted">🎤 Students can always record their voice and send it to you on this assignment.</p></div>
-    <div class="step-actions step-actions-final"><button class="sec" id="backToAudience">← Back</button><div class="create-actions"><button class="sec" id="save">Save Draft</button><button id="publishNow" class="primary-action">Publish to Students</button></div></div><p class="create-publish-help">Publishing sends this assignment to the selected students.</p><button class="sec" id="cancelEdit" style="display:none">Cancel edit</button><div id="formMsg" class="msg" role="status" aria-live="polite"></div></div></div>
+    <div class="card create-card"><h2 id="formTitle" class="create-title">New assignment</h2>
+    <div class="create-field"><span class="question-number" aria-hidden="true">1</span><div><span class="field-label" id="itemsQuestion">What to do</span><p class="field-help">Tap an activity, then pick the exact part. You can add more than one.</p><div id="itemsBuilder" role="group" aria-labelledby="itemsQuestion"></div></div></div>
+    <div class="create-field" id="audBox"><span class="question-number" aria-hidden="true">2</span><div><span class="field-label">Who</span><label class="audience-choice"><input type="radio" name="aud" value="all" checked><span>Whole class: <strong><span class="className"></span></strong></span></label><label class="audience-choice"><input type="radio" name="aud" value="some"><span>Choose boys</span></label><div class="students" id="studentPick" style="display:none"></div></div></div>
+    <div class="create-field"><span class="question-number" aria-hidden="true">3</span><div><label for="due">Due date <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><input id="due" type="date"></div></div>
+    <div class="create-field" id="noteField"><span class="question-number" aria-hidden="true">4</span><div><label for="note">A note for the boys <span class="muted" style="font-weight:400;font-size:14px">(optional)</span></label><textarea id="note" maxlength="1000" placeholder="Type a note, or record one below."></textarea>
+      <div id="voiceField" hidden><p class="field-help">Or record your note. Boys who find reading hard can press play and listen.</p><div id="voiceControls" class="voice-controls"></div><p id="voiceMsg" class="field-help" role="status" aria-live="polite"></p></div></div></div>
+    <div class="create-preview" id="createPreview"><strong>Name (filled in for you)</strong><p id="autoName" class="auto-name">Tap an activity to start.</p>
+      <details class="optional-settings"><summary>Change the name or instructions</summary><label for="title">Name</label><input id="title" maxlength="120"><label for="details">Instructions the boys see</label><textarea id="details" maxlength="1200"></textarea><label for="subject">Subject</label><input id="subject" maxlength="60" placeholder="e.g. Chumash"></details></div>
+    <div class="create-actions"><button class="sec backHome">Cancel</button><button class="sec" id="cancelEdit" style="display:none">Cancel edit</button><button id="publishNow" class="primary-action">Send</button></div>
+    <div id="formMsg" class="msg" role="status" aria-live="polite"></div></div>
   </section>
   <section class="screen" id="screenCheck" hidden aria-labelledby="checkHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="checkHeading">Check Assignments</h1></div><p id="reviewSummary" class="muted"></p><div id="reviewList"></div></section>
   <section class="screen" id="screenAssignments" hidden aria-labelledby="assignmentHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="assignmentHeading">Reports</h1></div><div id="listNotice" class="msg good" role="status" aria-live="polite"></div>
@@ -349,9 +372,10 @@ button.link:hover{background:none;color:var(--navy)}
 <script src="../firebase-config.js"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
 <script src="../class-confirm-gate.js"></script><script src="../owner-teacher-view.js?v=20261109-726"></script>
-<script src="homework-common.js?v=a0c7c0a6"></script>
-<script src="messages-ui.js?v=baee5970"></script>
-<script src="homework-items.js?v=8588ed0e"></script>
+<script src="../shared/chumash-parshiyos.js"></script>
+<script src="homework-common.js?v=df94ebca"></script>
+<script src="messages-ui.js?v=b3fdf25f"></script>
+<script src="homework-items.js?v=e2b3f692"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -373,7 +397,7 @@ function renderVoiceField(){var box=$('voiceControls');$('voiceField').hidden=!v
   else if(voice.existing&&!voice.remove)box.append(el('strong','This assignment has recorded instructions.'),H.instructionPlayer(readInstructions(voice.assignmentId),{label:'🔊 Play recorded instructions'}));
   else if(voice.existing&&voice.remove)box.append(el('strong','The recording will be removed when you save.'));
   var row=el('div',null,'voice-row');
-  voice.recorder=H.voiceRecorder({feedback:$('voiceMsg'),host:box,buttonClass:'sec voice-record',idleLabel:hasVoice()?'🎙 Record again':'🎙 Record instructions',stopLabel:'■ Stop recording',
+  voice.recorder=H.voiceRecorder({maxMs:300000,maxBytes:2900000,safeBytes:2800000,bitrate:32000,feedback:$('voiceMsg'),host:box,buttonClass:'sec voice-record',idleLabel:hasVoice()?'🎙 Record again':'🎙 Record a note',stopLabel:'■ Stop recording',
     recordingText:'Recording now. Read the instructions aloud, then press Stop recording.',busyText:'Getting the recording ready…',cancelledText:'Recording cancelled. Nothing changed.',
     unsupportedText:'Recording is not supported in this browser. Students will still see the written instructions.',failText:'Could not start recording. Students will still see the written instructions.',
     onRecorded:async function(d){voice.pending=d;voice.remove=false;setTimeout(function(){renderVoiceField();updatePreview()},0);return 'Recorded. Press Save to keep it.'}});
@@ -381,10 +405,8 @@ function renderVoiceField(){var box=$('voiceControls');$('voiceField').hidden=!v
   if(hasVoice()){var rm=el('button','Remove recording','sec voice-remove');rm.type='button';rm.onclick=function(){if(voice.pending)voice.pending=null;else voice.remove=true;$('voiceMsg').textContent=voice.existing?'The recording will be removed when you save.':'Recording removed.';renderVoiceField();updatePreview()};row.append(rm)}
   else if(voice.remove){var undo=el('button','Keep the recording','sec');undo.type='button';undo.onclick=function(){voice.remove=false;$('voiceMsg').textContent='';renderVoiceField();updatePreview()};row.append(undo)}
   box.append(row,voice.recorder.panel)}
-function setLabel(v){var r=document.querySelector('input[name=label][value='+(v==='classwork'?'classwork':'homework')+']');if(r)r.checked=true}
-function chosenLabel(){var r=document.querySelector('input[name=label]:checked');return r?r.value:'homework'}
-// Every field is optional (#755). A blank name becomes the assignment type plus today's Hebrew date, e.g. "Homework, 29 Cheshvan".
-function autoTitle(){return H.autoTitle(chosenLabel()==='classwork'?'Class Assignment':'Homework')}
+// Name, subject and instructions are filled in from the chosen activities (HomeworkItems.autoText) and stay editable.
+function autoTitle(){var t=window.HomeworkItems.autoText(itemsBox.get(),'').title;return t||H.autoTitle('Assignment')}
 function titleValue(){return $('title').value.trim()||autoTitle()}
 function say(box,m,good){box.textContent=m;box.className='msg '+(good?'good':'err')}
 // One notice under the class bar: confirmations fade out, load errors stay with a Try again button.
@@ -409,29 +431,35 @@ async function dmApi(body){
   var d=window.B3OwnerTeacherView.narrowInbox(await api({action:'dmInbox'}),ownClassIds);
   return body.action==='dmUnread'?{ok:true,unread:d.unread}:d;
 }
-var Msgs=window.HomeworkMessages.create({role:'teacher',call:function(body){return dmApi(body)},
+var Msgs=window.HomeworkMessages.create({role:'teacher',flat:true,call:function(body){return dmApi(body)},
   who:function(c){return {classId:c.classId,studentId:c.id}},
   onUnread:function(n){dmUnread=n;drawMessagesCount()},
   onJump:async function(id,c){
     if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();await load()}
     openAssignment(id)}});
 $('dmBox').append(Msgs.root);
-['title','details','assigned','due'].forEach(function(id){$(id).addEventListener('input',updatePreview)});
-document.querySelectorAll('input[name=label]').forEach(function(r){r.addEventListener('change',updatePreview)});
-function updatePreview(){if(!$('previewTitle'))return;$('titleHelp').textContent='Leave it blank and it will be called “'+autoTitle()+'”.';$('previewTitle').textContent=titleValue();$('previewDetails').textContent=$('details').value;$('previewVoice').hidden=!hasVoice();var pi=$('previewItems');if(!pi){pi=el('ol',null,'hwi-list');pi.id='previewItems';$('previewDetails').after(pi)}pi.replaceChildren();if(typeof itemsBox!=='undefined')itemsBox.get().forEach(function(item){var d=HI.describe(item);pi.append(el('li',HI.title(item)+(d?' — '+d:'')+(item.note?' — '+item.note:'')))});$('previewDates').textContent=($('assigned').value?'Starts '+H.when(H.assignedFromInput($('assigned').value)):'Starts today')+($('due').value?' · Due '+H.when(H.dueFromInput($('due').value)):'')}
-function goCreateStep(step){state.createStep=Math.max(1,Math.min(3,step));[1,2,3].forEach(function(n){$('createStep'+n).hidden=n!==state.createStep});$('stepCaption').textContent='Step '+state.createStep+' of 3 · '+['','Assignment','Students','Review & share'][state.createStep];$('progressFill').style.width=(state.createStep*100/3)+'%';if(state.createStep===3)updatePreview();window.scrollTo({top:0,behavior:'smooth'})}
-function continueToStudents(){say($('formMsg'),'');goCreateStep(2)}
-function continueToReview(){if(document.querySelector('input[name=aud]:checked').value==='some'&&!$('studentPick').querySelector('input:checked')){say($('formMsg'),'Pick at least one student, or choose everyone in your class.');$('studentPick').scrollIntoView({block:'center'});return}say($('formMsg'),'');goCreateStep(3)}
-$('nextAudience').onclick=continueToStudents;$('backToDetails').onclick=function(){goCreateStep(1)};$('nextReview').onclick=continueToReview;$('backToAudience').onclick=function(){goCreateStep(2)};
+var dirty={title:false,details:false,subject:false};
+['title','details','subject'].forEach(function(id){$(id).addEventListener('input',function(){dirty[id]=true;updatePreview()})});
+$('note').addEventListener('input',function(){updatePreview()});
+function updatePreview(){if(!$('autoName'))return;var t=HI.autoText(itemsBox.get(),$('note').value);
+  if(state.editing){$('autoName').textContent=$('title').value||t.title;return}
+  $('autoName').textContent=t.title||'Tap an activity to start.';
+  if(!dirty.title)$('title').value=t.title;if(!dirty.details)$('details').value=t.details;if(!dirty.subject)$('subject').value=t.subject}
 function renderFictionalPreview(){var root=$('fakeStudent');root.replaceChildren();root.append(el('h2','Hi, Maya! Ready for homework?'));var tabs=el('div');['To Do','Handed In','Finished','Messages'].forEach(function(t){tabs.append(el('span',t,'badge'))});root.append(tabs);var c=el('div',null,'card');c.append(el('span','To Do','badge wait'),el('h3','Practice 5 minutes of Shorashim'),el('p','Read the words and practice saying each one. You still need to press Hand In when you finish.'));var b=el('button','Start Activity');b.disabled=true;b.setAttribute('aria-label','Sample only: Start Activity is disabled');c.append(b,el('button','Hand In','sec'));c.querySelectorAll('button').forEach(function(x){x.disabled=true});root.append(c,el('p','This example is only a picture of the student page. No real student information or homework is loaded.','muted'))}
 renderFictionalPreview();
-Object.keys(H.TYPES).forEach(function(k){var label=H.TYPES[k];if(k==='audio'||k==='video')label+=' — not available yet';var o=el('option',label);o.value=k;if(k==='audio'||k==='video')o.disabled=true;$('type').append(o)});
-function syncType(){var t=$('type').value;$('targetWrap').style.display='';$('targetUnit').value=t==='shorashim'?'minutes':t==='weeklyQuiz'?'questions':$('targetUnit').value;var aud=document.getElementById('audBox');if(aud)aud.style.display=state.editing?'none':''}
-$('type').onchange=syncType;syncType();
-// Checklist items: one homework can hold several specific items (see homework-items.js).
-var HI=window.HomeworkItems,itemsBox=HI.builder($('itemsBuilder'),{onChange:function(items){if(items.length)$('type').value=items[0].type;syncType();updatePreview()}});
+function syncEdit(){var e=!!state.editing;$('audBox').style.display=e?'none':'';$('noteField').style.display=e?'none':''}
+// Checklist items: one assignment can hold several specific parts (see homework-items.js).
+var HI=window.HomeworkItems;
+function fetchJson(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('load');return r.json()})}
+var loaders={
+  mishnayos:function(){return fetchJson('../record-mishnayos/data/masechtos.json').then(function(a){return a.map(function(m){return {key:m.key,english:m.english,hebrew:m.hebrew}})})},
+  mishnayosCounts:function(key){return fetchJson('../record-mishnayos/data/'+key+'.he.json').then(function(d){return d.perakim.map(function(p){return (p.mishnayos||[]).length})})},
+  weeklyQuiz:function(){var cid=state.classId,root=(cid==='et'||cid==='wt')?'b3Quiz':'b3Quiz/classes/'+cid;
+    return firebase.database().ref(root+'/quizzes').once('value').then(function(s){var v=s.val()||{};return Object.keys(v).filter(function(k){return v[k]&&v[k].draft!==true&&v[k].archived!==true}).map(function(k){return {id:k,title:v[k].title||k,at:v[k].updatedAt||v[k].createdAt||0}}).sort(function(a,b){return b.at-a.at})})}
+};
+var itemsBox=HI.builder($('itemsBuilder'),{chips:true,loaders:loaders,onChange:function(){updatePreview()}});
 // Items are optional. The only check left is at Save: an item that is half filled in is never dropped silently.
-function itemsProblem(){return itemsBox.isEditing()?'Finish the item you are adding first: press Add to homework, or Cancel.':''}
+function itemsProblem(){return itemsBox.isEditing()?'Finish the part you are adding first: press Add, or Cancel.':''}
 
 $('go').onclick=function(){B3TeacherSignIn().catch(function(e){say($('signinMsg'),e.message)})};
 $('signout').onclick=function(){auth.signOut()};
@@ -470,42 +498,38 @@ function buildPick(){
     var l=el('label');var c=el('input');c.type='checkbox';c.value=id;c.style.width='auto';l.append(c,document.createTextNode(' '+state.data.students[id].name));$('studentPick').append(l)});
 }
 function today(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
-function resetForm(){state.editing=null;state.editingPublication=null;$('formTitle').textContent='Let’s make an assignment!';setLabel('homework');$('save').textContent='Save Draft';$('publishNow').textContent='Publish to Students';$('publishNow').hidden=false;$('cancelEdit').style.display='none';
-  ['title','details','subject','due','target'].forEach(function(i){$(i).value=''});$('assigned').value=today();$('type').disabled=false;document.querySelector('input[name=aud][value=all]').checked=true;$('studentPick').style.display='none';$('studentPick').querySelectorAll('input').forEach(function(c){c.checked=false});document.querySelector('.optional-settings').open=false;itemsBox.set([]);resetVoice(null);syncType();updatePreview();goCreateStep(1)}
+function resetForm(){state.editing=null;state.editingPublication=null;$('formTitle').textContent='New assignment';$('publishNow').textContent='Send';$('cancelEdit').style.display='none';
+  ['title','details','subject','due','note'].forEach(function(i){$(i).value=''});dirty={title:false,details:false,subject:false};document.querySelector('input[name=aud][value=all]').checked=true;$('studentPick').style.display='none';$('studentPick').querySelectorAll('input').forEach(function(c){c.checked=false});document.querySelector('.optional-settings').open=false;itemsBox.set([]);resetVoice(null);syncEdit();updatePreview()}
 $('cancelEdit').onclick=resetForm;
-async function submitForm(publishRequested){
-  var ip=itemsProblem();if(ip){say($('formMsg'),ip);goCreateStep(1);return}
-  var startDay=$('assigned').value||today(); // a cleared start date means today
-  if($('due').value&&$('due').value<startDay){say($('formMsg'),'The due date needs to be the same as or later than the start date.');document.querySelector('.optional-settings').open=true;$('due').focus();return}
-  if(!state.editing&&document.querySelector('input[name=aud]:checked').value==='some'&&!$('studentPick').querySelector('input:checked')){say($('formMsg'),'Pick at least one student, or choose everyone in the class.');$('studentPick').scrollIntoView({block:'center'});return}
-  var button=publishRequested?$('publishNow'):$('save'),wasEditing=!!state.editing,createdNow=false;button.disabled=true;$('save').disabled=true;$('publishNow').disabled=true;
+async function submitForm(){
+  var ip=itemsProblem();if(ip){say($('formMsg'),ip);return}
+  var wasEditing=!!state.editing,items=itemsBox.get(),note=$('note').value.trim();
+  if(!wasEditing&&!items.length){if(note)items=[{type:'other',details:{},note:note.slice(0,200)}];else{say($('formMsg'),'Tap an activity to choose what to do.');return}}
+  if(!wasEditing&&document.querySelector('input[name=aud]:checked').value==='some'&&!$('studentPick').querySelector('input:checked')){say($('formMsg'),'Pick at least one boy, or choose the whole class.');$('studentPick').scrollIntoView({block:'center'});return}
+  if($('due').value&&$('due').value<today()){say($('formMsg'),'The due date can’t be in the past.');$('due').focus();return}
+  var button=$('publishNow');button.disabled=true;
   try{
-    var id=state.editing;
     if(wasEditing){
-      await api({action:'edit',assignmentId:id,label:chosenLabel(),title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),items:itemsBox.get(),
-        assignedAt:H.assignedFromInput(startDay),dueAt:H.dueFromInput($('due').value),
-        targetAmount:$('target').value,targetUnit:$('targetUnit').value,
+      await api({action:'edit',assignmentId:state.editing,title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),items:items,dueAt:H.dueFromInput($('due').value),
         voiceDataURL:voice.owned&&voice.pending?voice.pending:undefined,removeVoice:voice.owned&&!voice.pending&&voice.remove?true:undefined});
     }else{
-      var newItems=itemsBox.get();
-      var body={action:'create',type:newItems.length?newItems[0].type:'other',items:newItems,label:chosenLabel(),title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),
-        assignedAt:H.assignedFromInput(startDay),dueAt:H.dueFromInput($('due').value),
-        targetAmount:$('target').value,targetUnit:$('targetUnit').value};
+      var body={action:'create',type:items[0].type,items:items,autoDone:true,publishNow:true,title:titleValue(),details:$('details').value,subject:$('subject').value.trim(),
+        assignedAt:H.assignedFromInput(today()),dueAt:H.dueFromInput($('due').value)};
       if(voice.pending)body.voiceDataURL=voice.pending;
       if(document.querySelector('input[name=aud]:checked').value==='some')body.studentIds=Array.prototype.map.call($('studentPick').querySelectorAll('input:checked'),function(c){return c.value});
-      var created=await api(body);id=created.id;state.editing=id;state.editingPublication='draft';createdNow=true;
+      var created=await api(body);state.openAssignmentId=created.id;
     }
-    if(publishRequested&&state.editingPublication!=='published'){
-      await api({action:'publish',assignmentId:id});state.editingPublication='published';
-    }
-    resetForm();await load();say($('listNotice'),publishRequested?'Published. Students can see this assignment now.':wasEditing?'Changes saved.':'Draft saved. It is not visible to students yet.',true);state.openAssignmentId=null;renderReports();showScreen('screenAssignments');
-  }catch(e){say($('formMsg'),createdNow&&publishRequested?'Your draft is saved, but it was not shared yet. Press Publish to Students to try again.':(e.message||'Could not save. Please try again.'))}finally{$('save').disabled=false;$('publishNow').disabled=false}
+    resetForm();await load();
+    if(!wasEditing)state.openAssignmentId=state.openAssignmentId;
+    notice(wasEditing?'Changes saved.':'Sent. The boys can see it now.',true);
+    if(state.openAssignmentId&&!wasEditing){state.openBoy=null;renderAssignmentDetail();showScreen('screenAssignment')}else{renderReports();showScreen('screenAssignments')}
+  }catch(e){say($('formMsg'),e.message||'Could not save. Please try again.')}finally{button.disabled=false}
 }
-$('save').onclick=function(){submitForm(false)};$('publishNow').onclick=function(){submitForm(true)};
+$('publishNow').onclick=function(){submitForm()};
 // ---------- Reports ----------
 var LABELS={homework:'Homework',classwork:'Class Assignment'};
 function labelOf(a){return a&&a.label==='classwork'?'classwork':'homework'}
-function labelBadge(a){var k=labelOf(a);return el('span',LABELS[k],'badge label-'+k)}
+function labelBadge(a){return document.createTextNode('')}
 function pubOf(a){return a.publicationState||'published'}
 function givenAt(a){return a.assignedAt!=null?a.assignedAt:a.createdAt}
 function plural(n,one,many){return n+' '+(n===1?one:(many||one+'s'))}
@@ -518,7 +542,7 @@ function gradeCell(s){if(s.stars==null||s.stars==='')return el('span','—','mut
 function commentCell(s){return s.feedback?el('span',s.feedback):el('span','—','muted')}
 // Counts are always "students" for one assignment.
 function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(s.status==='submitted'){c.waiting++;c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(s.status==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
-function countLine(c){var w=el('div',null,'count-line');w.append(el('strong',c.handedIn+' of '+plural(c.total,'student')+' handed in'));var bar=el('div',null,'count-bar'),fill=el('span');fill.style.width=(c.total?Math.round(c.handedIn*100/c.total):0)+'%';bar.append(fill);bar.setAttribute('aria-hidden','true');w.append(bar);return w}
+function countLine(c){var w=el('div',null,'count-line');w.append(el('strong',c.approved+' of '+plural(c.total,'boy','boys')+' done'));var bar=el('div',null,'count-bar'),fill=el('span');fill.style.width=(c.total?Math.round(c.approved*100/c.total):0)+'%';bar.append(fill);bar.setAttribute('aria-hidden','true');w.append(bar);return w}
 function countDetail(c){var parts=[c.approved+' approved',c.waiting+' waiting for your check'];if(c.returned)parts.push(c.returned+' sent back to fix');if(c.pastDue)parts.push(plural(c.pastDue,'student')+' not done and past the due date');return el('p',parts.join(' · '),'count-detail')}
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 function sortedAssignments(){var list=state.data.assignments.slice(),k=state.reportSort;
@@ -550,37 +574,62 @@ function renderStudentList(box){var rows=studentSummaries();$('reportSummary').t
   rows.forEach(function(m){var tr=el('tr'),td=el('td'),b=el('button',m.name,'link');b.onclick=function(){openStudent(m.id)};td.append(b);tr.append(td,el('td',m.done+' of '+plural(m.given,'assignment')),el('td',m.handedIn+' of '+plural(m.given,'assignment')),el('td',m.pastDue?plural(m.pastDue,'assignment'):'—'));tb.append(tr)});
   t.append(tb);wrap.append(t);box.append(wrap)}
 function findAssignment(id){return (state.data&&state.data.assignments||[]).find(function(a){return a.id===id})}
-function openAssignment(id){state.openAssignmentId=id;state.openNotes=null;renderAssignmentDetail();showScreen('screenAssignment')}
+function openAssignment(id){state.openAssignmentId=id;state.openNotes=null;state.openBoy=null;state.trackFilter=null;renderAssignmentDetail();showScreen('screenAssignment')}
 function openStudent(id){state.openStudentId=id;renderStudentDetail();showScreen('screenStudent')}
 document.querySelectorAll('.backReports').forEach(function(b){b.onclick=function(){renderReports();showScreen('screenAssignments')}});
 $('viewAssignments').onclick=function(){state.reportView='assignments';renderReports()};
 $('viewStudents').onclick=function(){state.reportView='students';renderReports()};
 $('reportSort').onchange=function(){state.reportSort=$('reportSort').value;renderReports()};
-function startEdit(a){var p=pubOf(a);state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('save').textContent='Save changes';$('publishNow').hidden=p==='published';$('publishNow').textContent='Publish to Students';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('assigned').value=H.inputFromDue(a.assignedAt);$('due').value=H.inputFromDue(a.dueAt);$('target').value=a.targetAmount||'';$('targetUnit').value=a.targetUnit||'minutes';$('type').value=a.type;$('type').disabled=true;itemsBox.set(a.items||[]);setLabel(labelOf(a));document.querySelector('.optional-settings').open=true;resetVoice(a);syncType();updatePreview();goCreateStep(1);showScreen('screenCreate')}
+function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);dirty={title:true,details:true,subject:true};itemsBox.set(a.items||[]);resetVoice(a);syncEdit();updatePreview();showScreen('screenCreate')}
+// Tracking: each boy is Done, Started or Not started. Done is automatic (the site sees the work); "Other" parts are ticked by the teacher.
+var TRACK_TEXT={done:'Done ✓',started:'Started',not:'Not started'};
+function trackOf(a,s){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0;if(s.status==='approved')return 'done';if(s.status!=='assigned'||n>0)return 'started';return 'not'}
+function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&trackOf(a,s)!=='done'}
+function trackSub(a,s,k){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0,t=a.items&&a.items.length?a.items.length:0;
+  if(s.status==='submitted')return 'Handed in · waiting for you';if(k==='done')return s.completedAt?'Finished '+H.when(s.completedAt):'Finished';if(t&&k==='started')return n+' of '+t+' parts';return k==='not'?'—':'Working on it'}
 function renderAssignmentDetail(){var root=$('oneAssignment'),a=findAssignment(state.openAssignmentId);root.replaceChildren();if(!a){$('oneAssignmentHeading').textContent='Assignment';root.append(el('div','This assignment is no longer available.','card muted'));return}
-  var p=pubOf(a),c=assignmentCounts(a);$('oneAssignmentHeading').textContent=a.title;
-  var card=el('div',null,'card'),badges=el('div');badges.append(labelBadge(a),el('span',H.TYPES[a.type]||a.type,'badge'));if(a.subject)badges.append(el('span',a.subject,'badge'));badges.append(el('span',p==='published'?'Published':p==='archived'?'Archived':'Draft · students can’t see it','badge '+(p==='published'?'ok':'state')));card.append(badges);
-  var meta=el('div',null,'detail-meta');meta.append(el('span',p==='draft'?'Created '+H.when(a.createdAt):'Given '+H.when(givenAt(a))),el('span',a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date'),el('span',c.total+' '+(c.total===1?'student':'students')+' assigned'));if(a.targetAmount)meta.append(el('span','Goal: '+a.targetAmount+' '+(a.targetUnit||'')));card.append(meta);
+  var p=pubOf(a);$('oneAssignmentHeading').textContent=a.title;
+  var card=el('div',null,'card'),badges=el('div');if(a.subject)badges.append(el('span',a.subject,'badge'));badges.append(el('span',p==='published'?'Sent':p==='archived'?'Archived':'Draft · students can’t see it','badge '+(p==='published'?'ok':'state')));card.append(badges);
+  var ids=Object.keys(a.students||{});
+  var meta=el('div',null,'detail-meta');meta.append(el('span',p==='draft'?'Created '+H.when(a.createdAt):'Given '+H.when(givenAt(a))),el('span',a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date'),el('span',plural(ids.length,'boy')+' assigned'));if(a.targetAmount)meta.append(el('span','Goal: '+a.targetAmount+' '+(a.targetUnit||'')));card.append(meta);
   if(a.details)card.append(el('p',a.details,'detail-instructions'));
   if(a.instructionVoice)card.append(H.instructionPlayer(readInstructions(a.id),{label:'🔊 Play recorded instructions'}));
-  if(a.items&&a.items.length){var il=el('ol',null,'hwi-list');a.items.forEach(function(item){var d=HI.describe(item);il.append(el('li',HI.title(item)+(d?' — '+d:'')+(item.note?' — '+item.note:'')))});card.append(el('strong','Checklist ('+a.items.length+' items)'),il)}
-  if(p!=='draft'){card.append(countLine(c),countDetail(c))}else card.append(el('p','Students can’t see this yet. Publish it to send it to them.','count-detail'));
   var ed=el('button','Edit','sec');ed.disabled=p==='archived';ed.onclick=function(){startEdit(a)};
-  var pub=el('button',p==='published'?'Unpublish':'Publish to Students',p==='published'?'sec':'');pub.disabled=p==='archived';var actMsg=el('div',null,'msg');actMsg.setAttribute('role','status');pub.onclick=async function(){pub.disabled=true;try{await api({action:p==='published'?'unpublish':'publish',assignmentId:a.id});await load();notice(p==='published'?'Unpublished. Students can no longer see “'+a.title+'”.':'Published. Students can see “'+a.title+'” now.',true)}catch(e){say(actMsg,e.message);pub.disabled=false}};
+  var pub=el('button',p==='published'?'Unpublish':'Send to boys',p==='published'?'sec':'');pub.disabled=p==='archived';var actMsg=el('div',null,'msg');actMsg.setAttribute('role','status');pub.onclick=async function(){pub.disabled=true;try{await api({action:p==='published'?'unpublish':'publish',assignmentId:a.id});await load();notice(p==='published'?'Unpublished. Students can no longer see “'+a.title+'”.':'Sent. Students can see “'+a.title+'” now.',true)}catch(e){say(actMsg,e.message);pub.disabled=false}};
   var arc=el('button',p==='archived'?'Archived':'Archive','sec');arc.disabled=p==='archived';arc.onclick=async function(){if(!confirm('Archive "'+a.title+'"? Student work will be kept.'))return;arc.disabled=true;try{await api({action:'archive',assignmentId:a.id});await load();notice('Archived “'+a.title+'”. Student work is kept.',true)}catch(e){say(actMsg,e.message);arc.disabled=false}};
-  var del=el('button','Delete','sec danger');del.onclick=async function(){if(!confirm('Delete this homework? This also removes all the boys’ work and messages for it, and can’t be undone.'))return;del.disabled=true;try{await api({action:'deletePermanently',assignmentId:a.id,confirm:true});state.openAssignmentId=null;await load();renderReports();showScreen('screenAssignments');notice('Deleted “'+a.title+'” and all student work for it.',true)}catch(e){say(actMsg,e.message);del.disabled=false}};
+  var del=el('button','Delete','sec danger');del.onclick=async function(){if(!confirm('Delete this assignment? This also removes all the boys’ work and messages for it, and can’t be undone.'))return;del.disabled=true;try{await api({action:'deletePermanently',assignmentId:a.id,confirm:true});state.openAssignmentId=null;await load();renderReports();showScreen('screenAssignments');notice('Deleted “'+a.title+'” and all student work for it.',true)}catch(e){say(actMsg,e.message);del.disabled=false}};
   var actions=el('div',null,'detail-actions');actions.append(ed,pub,arc,del,actMsg);card.append(actions);root.append(card);
-  var ids=Object.keys(a.students||{}),tableCard=el('div',null,'card'),tools=el('div',null,'table-tools');tools.append(el('h2','Students'));
-  var sortLabel=el('label',null,'sort-box');sortLabel.append(document.createTextNode('Sort: '));var sortSel=el('select');[['name','Student name (A–Z)'],['status','Status']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];sortSel.append(op)});sortSel.value=state.detailSort;sortSel.setAttribute('aria-label','Sort students');sortSel.onchange=function(){state.detailSort=sortSel.value;renderAssignmentDetail()};sortLabel.append(sortSel);tools.append(sortLabel);tableCard.append(tools);
-  if(!ids.length){tableCard.append(el('p','No students are assigned yet.','muted'));root.append(tableCard);return}
-  ids.sort(function(x,y){var sx=a.students[x],sy=a.students[y],byName=String(sx.name).localeCompare(String(sy.name));if(state.detailSort==='status'){var ox=STATUS_ORDER[sx.status]??9,oy=STATUS_ORDER[sy.status]??9;return ox-oy||(isPastDue(sy)?1:0)-(isPastDue(sx)?1:0)||byName}return byName});
-  var wrap=el('div',null,'tablewrap'),t=el('table',null,'report-table'),hr=el('tr');['Student','Status','Handed in','Grade','Your comment','Notes'].forEach(function(x){hr.append(el('th',x))});var thead=el('thead');thead.append(hr);t.append(thead);var tb=el('tbody');
-  ids.forEach(function(id){var s=a.students[id],tr=el('tr'),nameTd=el('td'),nb=el('button',s.name,'link');nb.onclick=function(){openStudent(id)};nameTd.append(nb);var st=el('td');st.append(statusCell(s));if(a.items&&a.items.length)st.append(HI.progressTag(a,s));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));
-    var n=(s.messages||[]).length,newNotes=H.unreadCount(s.messages,'teacher'),notesTd=el('td'),open=state.openNotes===id,nbtn=el('button',open?'Hide notes':'💬 Notes'+(n?' · '+n:''),'sec');if(newNotes&&!open)nbtn.append(el('span',newNotes+' new','conversation-unread'));nbtn.setAttribute('aria-expanded',String(open));nbtn.setAttribute('aria-label',(open?'Hide':'Open')+' notes with '+s.name);nbtn.onclick=function(){state.openNotes=open?null:id;renderAssignmentDetail()};notesTd.append(nbtn);
-    var dmb=el('button','🎤 Message','sec');dmb.setAttribute('aria-label','Message '+s.name+' about this assignment');dmb.onclick=function(){showScreen('screenMessages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:id,classId:state.classId})};notesTd.append(document.createTextNode(' '),dmb);
-    tr.append(nameTd,st,el('td',s.submittedAt?H.when(s.submittedAt):'—'),g,cm,notesTd);tb.append(tr);
-    if(open){var nr=el('tr',null,'notes-row'),cell=el('td');cell.colSpan=6;if(s.answer)cell.append(el('strong','What '+s.name+' handed in'),el('div',s.answer,'review-work'));var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)cell.append(clips);cell.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+id,title:'Notes with '+s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))},onSent:load,onRead:function(){markSeen(s)}}));nr.append(cell);tb.append(nr)}});
-  t.append(tb);wrap.append(t);tableCard.append(wrap);root.append(tableCard)}
+  var gridCard=el('div',null,'card');
+  if(p==='draft'){gridCard.append(el('p','Boys can’t see this yet. Send it to start tracking.','count-detail'));root.append(gridCard);return}
+  if(!ids.length){gridCard.append(el('p','No boys are assigned yet.','muted'));root.append(gridCard);return}
+  var kinds={done:[],started:[],not:[]},late=0;ids.forEach(function(id){var s=a.students[id],k=trackOf(a,s);kinds[k].push(id);if(isOverdue(a,s))late++});
+  var counts=el('div',null,'track-counts');
+  [['done','Done'],['started','Started'],['not','Not started']].forEach(function(x){var b=el('button',null,'track-count k-'+x[0]+(state.trackFilter===x[0]?' on':''));b.type='button';b.append(el('strong',String(kinds[x[0]].length)),document.createTextNode(x[1]));b.setAttribute('aria-pressed',String(state.trackFilter===x[0]));b.onclick=function(){state.trackFilter=state.trackFilter===x[0]?null:x[0];renderAssignmentDetail()};counts.append(b)});
+  gridCard.append(counts);
+  if(late)gridCard.append(el('p','⚠ '+plural(late,'boy')+' overdue (highlighted in red)','track-overdue-note'));
+  var grid=el('div',null,'track-grid'),order={started:0,not:1,done:2};
+  ids.filter(function(id){return !state.trackFilter||trackOf(a,a.students[id])===state.trackFilter}).sort(function(x,y){var sx=a.students[x],sy=a.students[y];return (isOverdue(a,sy)?1:0)-(isOverdue(a,sx)?1:0)||order[trackOf(a,sx)]-order[trackOf(a,sy)]||String(sx.name).localeCompare(String(sy.name))}).forEach(function(id){
+    var s=a.students[id],k=trackOf(a,s),late=isOverdue(a,s),t=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(state.openBoy===id?' open':''));t.type='button';t.dataset.boy=id;
+    t.append(el('b',s.name),el('small',(late?'Overdue · ':'')+TRACK_TEXT[k]),el('small',trackSub(a,s,k)));
+    t.setAttribute('aria-label',s.name+': '+TRACK_TEXT[k]+(late?', overdue':''));t.onclick=function(){state.openBoy=state.openBoy===id?null:id;renderAssignmentDetail();var pn=document.getElementById('boyPanel');if(pn)pn.scrollIntoView({behavior:'smooth',block:'nearest'})};grid.append(t)});
+  gridCard.append(grid);root.append(gridCard);
+  if(state.openBoy&&a.students[state.openBoy])root.append(boyPanel(a,state.openBoy))}
+// What one boy did on this assignment.
+function boyPanel(a,id){var s=a.students[id],k=trackOf(a,s),box=el('div',null,'card track-panel');box.id='boyPanel';
+  box.append(el('h3',s.name+' · '+TRACK_TEXT[k]));
+  if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
+  var msg=el('div',null,'msg');msg.setAttribute('role','status');
+  (a.items||[]).forEach(function(item,i){var at=s.itemsDone&&s.itemsDone[item.id],done=!!at,row=el('div',null,'track-item'+(done?' done':'')),main=el('div',null,'ti-main'),d=HI.describe(item);
+    main.append(el('strong',(done?'✓ ':'○ ')+(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)));if(d)main.append(el('small',d,'muted'));if(item.note)main.append(el('small',item.note,'muted'));
+    main.append(el('small',done?'Done'+(typeof at==='number'?' · '+H.when(at):''):'Not done yet','muted'));row.append(main);
+    var b=el('button',done?'Undo':'Mark done','sec');b.type='button';b.onclick=async function(){b.disabled=true;try{await api({action:'markDone',assignmentId:a.id,studentId:id,itemId:item.id,done:!done});await load()}catch(e){say(msg,e.message);b.disabled=false}};row.append(b);box.append(row)});
+  box.append(msg);
+  if(s.answer)box.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
+  var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)box.append(clips);
+  if(s.stars!=null||s.feedback){var gl=el('p',null,'count-detail');gl.append(document.createTextNode('Your check: '),gradeCell(s),document.createTextNode(s.feedback?' · '+s.feedback:''));box.append(gl)}
+  if((s.messages||[]).length)box.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+id,title:'Earlier notes on this assignment',messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))},onSent:load,onRead:function(){markSeen(s)}}));
+  var dm=el('button','💬 Message '+s.name,'sec');dm.type='button';dm.onclick=function(){showScreen('screenMessages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:id,classId:state.classId})};box.append(dm);
+  return box}
 function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;root.replaceChildren();if(!d)return;
   var rows=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
   var name=(d.students&&d.students[id]&&d.students[id].name)||(rows[0]&&rows[0].students[id].name)||'Student';$('oneStudentHeading').textContent=name;

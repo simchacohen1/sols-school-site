@@ -73,6 +73,6 @@ test('browser has no database rule for the homework tree (server only)', () => {
 
 test('teacher page asks the exact warning before deleting', () => {
   const html = fs.readFileSync(__dirname + '/../assignment-center/teacher.html', 'utf8');
-  assert.ok(html.includes('Delete this homework? This also removes all the boys’ work and messages for it, and can’t be undone.'));
+  assert.ok(html.includes('Delete this assignment? This also removes all the boys’ work and messages for it, and can’t be undone.'));
   assert.ok(html.includes("action:'deletePermanently'"));
 });

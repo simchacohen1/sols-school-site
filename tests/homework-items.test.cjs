@@ -198,17 +198,18 @@ test('student checklist links keep the sign-in (opener) and never hand in by ope
   assert.match(student, /HI\.checklist\(a,/);
   const teacher = fs.readFileSync(path.join(__dirname, '../assignment-center/teacher.html'), 'utf8');
   assert.match(teacher, /HI\.builder\(\$\('itemsBuilder'\)/);
-  assert.match(teacher, /action:'edit',[^\n]*items:itemsBox\.get\(\)/);
+  assert.match(teacher, /action:'edit',[^\n]*items:items/);
 });
 
 test('every activity page loads homework mode; the lock only switches on with ?hw=', () => {
   const page = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   for (const [file, marker] of [['record_pesukim/student.html', "hwSkills"], ['rashi-letters/student.html', "hwLetters"], ['chazara/index.html', "hwPerek"],
-    ['shorashim/index.html', 'data-manual-done'], ['weekly-quiz/index.html', 'data-manual-done']]) {
+    ['shorashim/index.html', 'homework-mode.js'], ['weekly-quiz/index.html', 'hwQuiz']]) {
     const html = page(file);
     assert.match(html, /<script src="\.\.\/assignment-center\/homework-mode\.js\?v=[^"]+"/, file);
     assert.ok(html.includes(marker), file + ' has its homework adapter');
   }
+  assert.ok(page('shorashim/app.js').includes('hwMinutes'), 'shorashim completes homework by itself');
   const mode = page('assignment-center/homework-mode.js');
   assert.match(mode, /var active = KEY\.test\(assignmentId\) && KEY\.test\(itemId\);/);
   assert.match(mode, /if \(!active\) return;/);

@@ -92,7 +92,7 @@
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return two(Math.floor(s / 60)) + ':' + two(s % 60); }
   // "00:04 · 00:11 left": elapsed time, then what is left of the 15 second limit.
-  function recClock(elapsed) { return clock(Math.floor(Math.min(elapsed, VOICE_MAX_MS) / 1000) * 1000) + ' · ' + clock(VOICE_MAX_MS - elapsed) + ' left'; }
+  function recClock(elapsed, max) { max = max || VOICE_MAX_MS; return clock(Math.floor(Math.min(elapsed, max) / 1000) * 1000) + ' · ' + clock(max - elapsed) + ' left'; }
   function sentAt(ts) {
     if (!ts) return '';
     try { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
@@ -219,11 +219,13 @@
   function voiceRecorder(options) {
     addConversationStyles();
     var feedback = options.feedback;
+    // Notes to boys on a new assignment are not limited to 15 seconds: they follow the Messages limit (5 minutes).
+    var maxMs = options.maxMs || VOICE_MAX_MS, maxBytes = options.maxBytes || VOICE_MAX_BYTES, safeBytes = options.safeBytes || VOICE_SAFE_BYTES, bitrate = options.bitrate || 24000;
     function say(text, tone) { if (options.tell) options.tell(text, tone); else feedback.textContent = text || ''; }
     var idleLabel = options.idleLabel || '🎙 Record voice note', stopLabel = options.stopLabel || '■ Stop & send';
     var record = el('button', idleLabel, options.buttonClass || 'conversation-record sec'); record.type = 'button';
     var panel = el('div', null, 'conversation-recording'); panel.hidden = true;
-    var recLabel = el('span', 'Recording', 'rec-label'), recTime = el('span', recClock(0), 'rec-time');
+    var recLabel = el('span', 'Recording', 'rec-label'), recTime = el('span', recClock(0, maxMs), 'rec-time');
     recTime.setAttribute('role', 'timer');
     var meter = el('span', null, 'rec-meter'), meterBar = el('span');
     meter.append(meterBar); meter.setAttribute('aria-hidden', 'true');
@@ -253,13 +255,13 @@
         var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(function (type) {
           return !root.MediaRecorder.isTypeSupported || root.MediaRecorder.isTypeSupported(type);
         });
-        var recorder = new root.MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+        var recorder = new root.MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: bitrate } : { audioBitsPerSecond: bitrate });
         var r = rec = { recorder: recorder, stream: stream, chunks: [], bytes: 0, started: 0, peak: 0, cancelled: false, full: false };
         recorder.ondataavailable = function (event) {
           if (!event.data || !event.data.size) return;
           r.chunks.push(event.data); r.bytes += event.data.size;
           // Some browsers ignore the bitrate; stop before the note gets bigger than the server allows.
-          if (r.bytes > VOICE_SAFE_BYTES && recorder.state === 'recording') { r.full = true; recorder.stop(); }
+          if (r.bytes > safeBytes && recorder.state === 'recording') { r.full = true; recorder.stop(); }
         };
         recorder.onstop = async function () {
           clearInterval(r.tick); if (r.stopMeter) r.stopMeter();
@@ -273,7 +275,7 @@
             var type = audioType(recorder.mimeType || (r.chunks[0] && r.chunks[0].type) || mime || 'audio/webm');
             var blob = new Blob(r.chunks, { type: type });
             if (!blob.size) throw new Error('Nothing was recorded. Check your microphone and try again.');
-            if (blob.size > VOICE_MAX_BYTES) throw new Error('That recording was too large. Please try a shorter note.');
+            if (blob.size > maxBytes) throw new Error('That recording was too large. Please try a shorter note.');
             say(options.busyText || 'Sending voice note…');
             var voiceDataURL = await new Promise(function (resolve, reject) {
               var reader = new FileReader(); reader.onload = function () { resolve(reader.result); }; reader.onerror = reject; reader.readAsDataURL(blob);
@@ -286,7 +288,7 @@
         r.started = Date.now();
         record.dataset.recording = 'true'; record.disabled = false; record.textContent = stopLabel;
         if (options.onStart) options.onStart();
-        panel.hidden = false; recTime.textContent = recClock(0);
+        panel.hidden = false; recTime.textContent = recClock(0, maxMs);
         say(options.recordingText || 'Recording now. Speak your note, then press Stop & send.');
         r.stopMeter = startMeter(stream, function (level) {
           if (level > r.peak) r.peak = level;
@@ -296,10 +298,10 @@
         r.tick = setInterval(function () {
           if (!(options.host || panel).isConnected) { stopRecording(true); return; } // the page re-drew: never leave the mic on
           var elapsed = Date.now() - r.started;
-          recTime.textContent = recClock(elapsed);
+          recTime.textContent = recClock(elapsed, maxMs);
           if (r.stopMeter && elapsed > 3000 && r.peak < 0.03)
             say('We can’t hear anything yet. Check that your microphone is on and not muted.', 'error');
-          if (elapsed >= VOICE_MAX_MS && recorder.state === 'recording') recorder.stop();
+          if (elapsed >= maxMs && recorder.state === 'recording') recorder.stop();
         }, 250);
       } catch (error) {
         if (stream) stream.getTracks().forEach(function (track) { track.stop(); });

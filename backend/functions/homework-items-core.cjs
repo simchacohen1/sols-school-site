@@ -6,7 +6,9 @@
 // This file is copied unchanged into homework-staging/ (a test keeps them equal).
 
 const MAX_ITEMS = 12;
-const ITEM_TYPES = ['posuk', 'rashiLetters', 'chazara', 'shorashim', 'weeklyQuiz', 'workbook', 'other'];
+const ITEM_TYPES = ['posuk', 'mishnayos', 'rashiLetters', 'chazara', 'shorashim', 'weeklyQuiz', 'workbook', 'other'];
+// Parts the site cannot see being finished: the teacher marks these done.
+const TEACHER_MARKED = ['workbook', 'other'];
 const SEFORIM = ['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim'];
 const SKILLS = ['reading', 'translate', 'understand'];
 const RASHI_UNITS = ['zayin', 'bet', 'tsadi', 'alef', 'tsadisofit', 'memsofit', 'shin', 'samech', 'finalreview'];
@@ -42,6 +44,19 @@ function cleanItem(raw, index) {
     details = { sefer, ...range(d, label), skills: skills.length ? SKILLS.filter(s => skills.includes(s)) : ['reading'] };
   } else if (raw.type === 'chazara') {
     details = { ...range(d, label), times: d.times == null || d.times === '' ? 1 : int(d.times, 1, 5, label + ': times must be 1 to 5.') };
+  } else if (raw.type === 'mishnayos') {
+    const masechta = clean(d.masechta, 40);
+    if (!masechta) bad(label + ': choose a masechta.');
+    const perek = int(d.perek, 1, 60, label + ': choose a perek.');
+    const from = int(d.from, 1, 60, label + ': choose the first mishna.');
+    const to = int(d.to == null || d.to === '' ? from : d.to, 1, 60, label + ': choose the last mishna.');
+    if (to < from) bad(label + ': the last mishna must come after the first.');
+    if (to - from > 39) bad(label + ': choose 40 mishnayos or fewer in one item.');
+    details = { masechta, perek, from, to };
+  } else if (raw.type === 'weeklyQuiz') {
+    const quizId = typeof d.quizId === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(d.quizId) ? d.quizId : '';
+    const quizTitle = clean(d.quizTitle, 120);
+    details = quizId ? { quizId, quizTitle } : {};
   } else if (raw.type === 'rashiLetters') {
     const letters = Array.isArray(d.letters) ? [...new Set(d.letters)].filter(x => RASHI_UNITS.includes(x)) : [];
     if (!letters.length) bad(label + ': choose at least one Rashi letter.');
@@ -83,4 +98,6 @@ function allDone(def, rec) {
   return items.every(item => done[item.id]);
 }
 
-module.exports = { MAX_ITEMS, ITEM_TYPES, SEFORIM, SKILLS, RASHI_UNITS, cleanItem, cleanItems, itemsOf, doneMap, allDone };
+const teacherMarked = item => !!item && TEACHER_MARKED.includes(item.type);
+
+module.exports = { MAX_ITEMS, ITEM_TYPES, TEACHER_MARKED, teacherMarked, SEFORIM, SKILLS, RASHI_UNITS, cleanItem, cleanItems, itemsOf, doneMap, allDone };

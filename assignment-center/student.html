@@ -227,9 +227,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 </main>
 <script src="../firebase-config.js"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
-<script src="homework-common.js?v=a0c7c0a6"></script>
-<script src="messages-ui.js?v=baee5970"></script>
-<script src="homework-items.js?v=8588ed0e"></script>
+<script src="homework-common.js?v=df94ebca"></script>
+<script src="messages-ui.js?v=b3fdf25f"></script>
+<script src="homework-items.js?v=e2b3f692"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,HI=window.HomeworkItems,el=H.el;
@@ -360,7 +360,7 @@ function cardBody(a){
   var bucket=a.status==='approved'?'finished':a.status==='submitted'?'handed':'todo';var c=el('article',null,'card home-card '+bucket);
   c.append(el('h3',a.title));
   var meta=el('div');
-  var stateLabel=a.status==='approved'?'Finished! 🌟':a.status==='submitted'?'Handed in — teacher will check it':a.status==='returned'?'Try again — see teacher note':a.status==='in_progress'?'Started — keep going':'Ready to start';
+  var stateLabel=a.autoDone&&a.status==='in_progress'?'Started — keep going':a.status==='approved'?'Finished! 🌟':a.status==='submitted'?'Handed in — teacher will check it':a.status==='returned'?'Try again — see teacher note':a.status==='in_progress'?'Started — keep going':'Ready to start';
   var b=el('span',stateLabel,'badge'+(a.status==='approved'?' ok':a.status==='returned'?' retry':''));
   meta.append(b,el('span',H.TYPES[a.type]||a.type,'badge'));
   if(a.subject)meta.append(el('span',a.subject,'badge'));
@@ -372,7 +372,7 @@ function cardBody(a){
   if(a.targetAmount)c.append(el('p','Target: '+a.targetAmount+' '+(a.targetUnit||'items')+(a.targetUnit==='minutes'?' · done so far: '+a.progress+' minutes':''),'muted'));
   // Checklist homework (#649): each item opens the activity in homework mode and ticks itself when finished.
   var hasItems=!!(a.items&&a.items.length);
-  if(hasItems)c.append(HI.checklist(a,{canOpen:a.status!=='approved'&&a.status!=='submitted',markDone:function(item){return call({action:'itemDone',assignmentId:a.id,itemId:item.id}).then(refresh)}}));
+  if(hasItems)c.append(HI.checklist(a,{canOpen:a.status!=='approved'&&a.status!=='submitted',teacherMarks:a.autoDone===true,markDone:function(item){return call({action:'itemDone',assignmentId:a.id,itemId:item.id}).then(refresh)}}));
   var activityUrl=hasItems?'':H.activityUrl(a.type);
   if(activityUrl&&a.status!=='approved'&&a.status!=='submitted'){var launch=el('a','Start Activity','button-link');launch.href=activityUrl;launch.target='_blank';launch.rel='opener';launch.setAttribute('data-assignment-launch',a.id);c.append(launch);c.append(el('p','When you finish, come back here and press Hand In. The activity does not send your homework by itself.','muted'))}
   if(a.status==='returned'&&a.feedback)c.append(el('div','💬 Teacher’s note: '+a.feedback,'note'));
@@ -383,9 +383,11 @@ function cardBody(a){
   // Messages tab (#647): a message started here arrives tagged to this homework. It never hands anything in.
   var about=el('button','🎤 Message my teacher about this','sec dm-about');about.type='button';about.setAttribute('data-message-about',a.id);
   about.onclick=function(){tabApi.select('messages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:a.teacherId});listBox.querySelector('.home-tabs').scrollIntoView({behavior:'smooth',block:'start'})};c.append(about);
-  c.append(H.conversation({role:'student',collapsed:true,threadKey:a.id,messages:a.messages||[],send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
+  if((a.messages||[]).length)c.append(H.conversation({role:'student',collapsed:true,threadKey:a.id,title:'Earlier notes on this homework',messages:a.messages||[],send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onRead:function(){var d=c.closest('details'),pane=c.closest('[role=tabpanel]');if(d){var t=d.querySelector('.fold-sum .new-msg');if(t)t.remove()}
       if(pane&&!pane.querySelector('.new-msg')){var tab=document.getElementById(pane.getAttribute('aria-labelledby'));var n=tab&&tab.querySelector('.tab-new');if(n)n.remove()}}}));
+  // Simple assignments finish by themselves: nothing to hand in, no checking.
+  if(a.autoDone){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
   function yourAnswer(){if(!a.answer)return;var y=el('div',null,'your-answer');y.append(el('strong','What you handed in'),document.createTextNode(a.answer));c.append(y)}
   if(a.status==='approved'){
     if(a.stars){var st=el('p','★'.repeat(a.stars)+'☆'.repeat(5-a.stars),'stars');st.setAttribute('aria-label',a.stars+' out of 5 stars');c.append(st)}

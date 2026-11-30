@@ -150,7 +150,11 @@ for (const [name, api] of Object.entries(cores)) {
   test(`${name}: recorded instructions use the same size and format checks as voice notes`, async () => {
     const store = makeStore();
     const create = extra => api(store, t1, { action: 'create', classId: 'et', type: 'other', title: 'Checks', ...extra }, 1, ids);
-    await assert.rejects(create({ voiceDataURL: voice(7, 100001) }), { code: 413 });
+    await assert.rejects(create({ voiceDataURL: voice(7, 3000001) }), { code: 413 });
+    // No 15-second cap on a recorded note: a recording longer than the old limit is accepted (up to 5 minutes).
+    const long = await create({ voiceDataURL: voice(7, 200000) });
+    assert.ok(long.id);
+    store.data.assignmentCenter = undefined;
     await assert.rejects(create({ voiceDataURL: 'data:audio/webm;base64,' + Buffer.alloc(64, 7).toString('base64') }), { code: 400 });
     await assert.rejects(create({ voiceDataURL: 'data:text/html;base64,PGI+' }), { code: 400 });
     await assert.rejects(create({ voiceDataURL: 123 }), { code: 400 });

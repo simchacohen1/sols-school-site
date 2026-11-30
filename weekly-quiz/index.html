@@ -718,6 +718,38 @@ function assignedIds(){
   const listed=serverAssignmentIds||[...assignmentQueueIds,personalLaunchId,classLaunchId];
   return [...new Set([forcedLaunchId,...listed].filter(Boolean))];
 }
+// ---- Homework mode (?hw=...&hwItem=...&hwQuiz=<quizId>) ----
+// A student can only open quizzes the teacher has given him (launches). hwQuiz names the saved quiz
+// (launch.quizId); we open the newest given launch of it and tick the homework item by itself when
+// he finishes one (completion.completedAt on/after the homework's start). Outside homework mode nothing here runs.
+// homework-mode.js is loaded at the end of the page, so look it up when needed, not at startup.
+const hwQuizId=String(new URLSearchParams(location.search).get('hwQuiz')||'');
+let HW=null;
+function hwOn(){if(!HW&&window.HomeworkMode&&window.HomeworkMode.active)HW=window.HomeworkMode;return !!(HW&&hwQuizId);}
+function hwLaunchOf(id){const i=assignedInfo[id];return (i&&i.launch)||allLaunches[id]||null;}
+function hwMatches(id){const l=hwLaunchOf(id);return !!(l&&String(l.quizId||'')===hwQuizId);}
+function hwFinishedSince(){
+  const ids=new Set([...Object.keys(allCompletions),...Object.keys(allLaunches),...Object.keys(assignedInfo)]);
+  for(const id of ids){
+    const comp=allCompletions[id]&&allCompletions[id][myStudentId];
+    if(!comp||!hwMatches(id))continue;
+    // 60s of slack for clock differences between this device and the server timestamp.
+    if((Number(comp.completedAt)||0)>=(HW.since||0)-60000)return true;
+  }
+  return false;
+}
+function hwCheckDone(){
+  if(!hwOn()||teacherPreview||HW.isDone())return;
+  if(hwFinishedSince())HW.complete();
+}
+function hwStatus(){
+  if(!hwOn()||!assignmentsLoaded||HW.isDone())return;
+  const ids=assignedIds().filter(hwMatches);
+  if(!ids.length)HW.setStatus('Your teacher has not given you this quiz yet. Ask your teacher to give it to you, then come back.');
+  else if(hwFinishedSince()){/* HW.complete() is saving it */}
+  else if(ids.every(isLaunchCompleted))HW.setStatus('You finished this quiz before this homework was given. Ask your teacher for a retake.');
+  else HW.setStatus('Take this quiz. It is ticked on your homework when you finish it.');
+}
 function launchCreatedAt(id,info){return Number((info&&info.launch&&info.launch.createdAt)||String(id).split('_')[0])||0;}
 function isLaunchCompleted(id){return !!(allCompletions[id]&&allCompletions[id][myStudentId]);}
 async function loadOneAssignment(id){
@@ -752,6 +784,10 @@ function pickActiveLaunch(){
   const newest=(a,b)=>launchCreatedAt(b,assignedInfo[b])-launchCreatedAt(a,assignedInfo[a]);
   const open=usable.filter(x=>!isLaunchCompleted(x)).sort(newest);
   if(forcedLaunchId)id=forcedLaunchId;
+  else if(hwOn()&&usable.some(hwMatches)){
+    const mine=usable.filter(hwMatches),mineOpen=mine.filter(x=>!isLaunchCompleted(x)).sort(newest);
+    id=mineOpen.includes(userPickedLaunchId)?userPickedLaunchId:(mineOpen.includes(activeLaunchId)?activeLaunchId:(mineOpen[0]||(mine.includes(activeLaunchId)?activeLaunchId:mine.sort(newest)[0])));
+  }
   else if(userPickedLaunchId&&ids.includes(userPickedLaunchId))id=userPickedLaunchId;
   // Never pull a boy off a quiz he is still working on.
   else if(open.includes(activeLaunchId))id=activeLaunchId;
@@ -763,7 +799,7 @@ function pickActiveLaunch(){
     id=open[0]||(usable.includes(activeLaunchId)?activeLaunchId:'')
       ||ids.find(x=>assignedInfo[x]&&!assignedInfo[x].launch&&![400,403,404].includes(assignedInfo[x].status))||'';
   }
-  chooseActiveLaunch(id);
+  chooseActiveLaunch(id);hwStatus();
 }
 function openAssignedQuiz(id){
   userPickedLaunchId=id;chooseActiveLaunch(id);renderAssigned();
@@ -771,9 +807,10 @@ function openAssignedQuiz(id){
 }
 function retryAssignedQuiz(){quizLoadError='';assignmentsLoaded=false;render();loadAssignments();listenForHistory();}
 function renderAssigned(){
+  hwCheckDone();hwStatus();
   const card=document.getElementById('assignedCard'),list=document.getElementById('assignedList');if(!card||!list)return;
   // Unfinished quizzes first (newest first), then finished ones.
-  const rows=assignedIds().map(id=>({id,info:assignedInfo[id]})).filter(r=>r.info&&r.info.launch)
+  const rows=assignedIds().map(id=>({id,info:assignedInfo[id]})).filter(r=>r.info&&r.info.launch&&(!hwOn()||hwMatches(r.id)))
     .sort((a,b)=>(isLaunchCompleted(a.id)-isLaunchCompleted(b.id))||(launchCreatedAt(b.id,b.info)-launchCreatedAt(a.id,a.info)));
   if(!rows.length){card.classList.add('hidden');return;}
   card.classList.remove('hidden');
@@ -1131,7 +1168,7 @@ restoreLogin().catch(error=>console.warn('Could not restore quiz session:',error
 });
 </script>
 <!-- Homework mode (#649): only active when opened from a homework checklist (?hw=...). -->
-<script src="../assignment-center/homework-mode.js?v=20261108-hw649" data-manual-done></script>
+<script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261130-tb1"></script>
 </body>
 </html>

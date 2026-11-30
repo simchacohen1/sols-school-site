@@ -542,14 +542,37 @@
     }
     ctx.restore();
   }
+  // The PDF picture sent to the class only changes when the teacher scrolls or zooms, the lesson area resizes, or a page
+  // finishes (re)drawing. Describe all of that in one short text so the picture is redrawn only when the text changes.
+  // (Marks are not part of this picture: they travel separately, so drawing does not need a redraw here.)
+  const pictureIds=new WeakMap();let presentationPictureCount=0;
+  const pictureId=node=>{if(!node)return 0;let id=pictureIds.get(node);if(!id){id=++presentationPictureCount;pictureIds.set(node,id)}return id};
+  function pdfPresentationSignature(){
+    if(!lay||!W||!H)return '';
+    const vh=scroller.clientHeight,top=scroller.scrollTop,parts=[scroller.clientWidth,vh,Math.round(scroller.scrollLeft),Math.round(top),Math.round(W),Math.round(H)];
+    for(let i=0;i<pageEls.length;i++){
+      const y0=lay.tops[i]*W,y1=y0+lay.heights[i]*W;
+      if(y1<top||y0>top+vh)continue;
+      const picture=pageEls[i]?.querySelector('canvas,img');
+      parts.push(i,pictureId(picture),picture?(picture.width||picture.naturalWidth):0);
+    }
+    return parts.join(',');
+  }
+  // Redraw only when something changed, plus once a second so a student who joins later still gets a picture.
+  const PDF_PICTURE_REFRESH_MS=1000;
   function startPdfPresentation(){
     stopBoardPresentation();
     if(!isTeacher||!doc||webMode)return;
     const canvas=document.createElement('canvas');
     if(typeof canvas.captureStream!=='function')return;
+    let lastSignature=pdfPresentationSignature(),lastPaint=Date.now();
     paintPdfPresentation(canvas);
     try{boardPresentation=canvas.captureStream(8)}catch{return}
-    boardPresentationTimer=setInterval(()=>paintPdfPresentation(canvas),125);
+    boardPresentationTimer=setInterval(()=>{
+      const signature=pdfPresentationSignature(),now=Date.now();
+      if(signature===lastSignature&&now-lastPaint<PDF_PICTURE_REFRESH_MS)return;
+      lastSignature=signature;lastPaint=now;paintPdfPresentation(canvas);
+    },125);
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:boardPresentation}}));
   }
   function startBoardPresentation(dataUrl){

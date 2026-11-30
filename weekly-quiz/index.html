@@ -264,7 +264,7 @@
       <div class="progress-bar" aria-hidden="true"><span id="progressFill"></span></div>
       <div class="qmeta" id="qmeta"></div>
       <div class="question" id="questionText" dir="auto"></div>
-      <div class="question-audio"><button id="questionListenBtn" class="listen-btn" type="button">🔊 Hear the question</button> <button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()">▶ Read question aloud</button></div>
+      <div class="question-audio"><button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()" title="Hear the question and the choices" aria-label="Hear the question and the choices">🔊</button></div>
       <div class="choices" id="choices"></div>
       <div class="submit-row"><button class="primary" id="submitBtn" onclick="submitAnswer()">Submit answer</button></div>
       <div id="answerStatus" class="status hidden"></div>
@@ -522,7 +522,7 @@ async function speakStudentText(text,rootEl){
     await speakEnglishPart(window.WQHeb?WQHeb.speakable(text):text);
   }finally{hebrewEls.forEach(el=>el.classList.remove('tts-highlight'));}
 }
-function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(b)b.textContent=on?'■ Stop reading':'▶ Read question aloud';}
+function setReading(on){reading=on;const b=document.getElementById('readAllBtn');if(!b)return;b.textContent=on?'■':'🔊';b.title=on?'Stop reading':'Hear the question and the choices';b.setAttribute('aria-label',b.title);}
 async function readQuestionAloud(){
   if(reading){stopSpeaking();return;}
   const token=++readToken;setReading(true);
@@ -1002,7 +1002,6 @@ function render(){
   document.getElementById('qmeta').textContent='Question '+(displayedQuestion+1)+' of '+questions.length;
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
   questionTextEl.dataset.fullText=q.q||'';
-  document.getElementById('questionListenBtn').onclick=()=>speakStudentText(questionParts.text,questionTextEl);
 
   renderAnswer(q,resp,st);renderNav(mode,questions);
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';

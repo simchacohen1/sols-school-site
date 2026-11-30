@@ -820,7 +820,7 @@ function openQuizPreview() {
   byId('previewMeta').textContent = skillLabel(byId('editorSkillType').value) + ' • ' + questions.length + ' question' + (questions.length === 1 ? '' : 's');
   byId('quizPreviewOverlay').classList.remove('hidden'); renderQuizPreview();
 }
-function closeQuizPreview() { byId('quizPreviewOverlay').classList.add('hidden'); if (previewMount) { previewMount.destroy(); previewMount = null; } }
+function closeQuizPreview() { stopPreviewReading(); byId('quizPreviewOverlay').classList.add('hidden'); if (previewMount) { previewMount.destroy(); previewMount = null; } }
 function previewSeed(i) { return 'preview' + i; }
 function renderQuizPreview() {
   if (!previewQuestions.length) return;
@@ -828,7 +828,12 @@ function renderQuizPreview() {
   const q = previewQuestions[previewIndex], t = WQT.typeOf(q);
   byId('previewQMeta').textContent = 'Question ' + (previewIndex + 1) + ' of ' + previewQuestions.length + ' • ' + typeLabel(t) + (q.skillType ? ' • ' + skillLabel(q.skillType) : '');
   const qEl = byId('previewQuestion'); renderPreviewQuestion(qEl, q.q || '');
+  stopPreviewReading();
   const oldAudio = byId('previewQuestionAudio'); if (oldAudio) oldAudio.remove();
+  const qAudio = h('div', { id: 'previewQuestionAudio', class: 'question-audio', style: 'text-align:center;margin:-6px 0 12px' });
+  const qReadAll = h('button', { type: 'button', class: 'secondary', id: 'previewReadAllBtn', text: '🔊', title: 'Hear the question and the choices', 'aria-label': 'Hear the question and the choices', style: 'margin:4px;padding:7px 11px' });
+  qReadAll.onclick = e => { e.stopPropagation(); readPreviewQuestionAloud(q, qEl); };
+  qAudio.appendChild(qReadAll); qEl.insertAdjacentElement('afterend', qAudio);
   const box = byId('previewChoices'); box.innerHTML = '';
   if (previewMount) { previewMount.destroy(); previewMount = null; }
   const view = WQT.publicQuestion(q, { reveal: previewChecked, seed: previewSeed(previewIndex) });
@@ -840,6 +845,7 @@ function renderQuizPreview() {
       renderText: (el, text, prefix) => renderPreviewAudioAwareText(el, text, prefix)
     });
   } else box.textContent = 'Preview is not available.';
+  previewReadList = () => (previewMount && previewMount.getReadList ? previewMount.getReadList() : []);
   const status = byId('previewStatus'); status.className = 'preview-status';
   if (!previewChecked) status.textContent = 'Answer it like a student, then click Check Answer.';
   else {
@@ -852,6 +858,22 @@ function renderQuizPreview() {
   previewQuestions.forEach((_, i) => { const b = h('button', { text: i + 1, onclick: () => { previewIndex = i; previewAnswer = null; previewChecked = false; renderQuizPreview(); } }); if (i === previewIndex) b.classList.add('active'); nav.appendChild(b); });
 }
 let previewGrade = { points: 0, correct: false };
+// "Read question aloud" in the preview: the question first, then every choice / item, same as the student page.
+let previewReadList = () => [], previewReadToken = 0, previewReadingNow = false;
+function setPreviewReading(on) { previewReadingNow = on; const b = byId('previewReadAllBtn'); if (!b) return; b.textContent = on ? '■' : '🔊'; b.title = on ? 'Stop reading' : 'Hear the question and the choices'; }
+function stopPreviewReading() {
+  previewReadToken++;
+  try { if (typeof previewAudio !== 'undefined' && previewAudio) { previewAudio.pause(); if (typeof previewAudio.onended === 'function') previewAudio.onended(); } } catch (e) { /* ignore */ }
+  setPreviewReading(false);
+}
+async function readPreviewQuestionAloud(q, qEl) {
+  if (previewReadingNow) { stopPreviewReading(); return; }
+  const token = ++previewReadToken; setPreviewReading(true);
+  const qText = previewExtractQuestionType(q.q || '').text, items = [qText].concat(previewReadList());
+  try {
+    for (const it of items) { if (token !== previewReadToken) return; await playPreviewAudio(it, null, it === qText ? qEl : null); }
+  } finally { if (token === previewReadToken) setPreviewReading(false); }
+}
 function checkPreviewAnswer() {
   if (!previewAnswer) return;
   const q = previewQuestions[previewIndex], t = WQT.typeOf(q);

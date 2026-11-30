@@ -51,7 +51,8 @@ async function open(t, url, { signedIn = true, classes = ['ET1'] } = {}) {
   return { page, context };
 }
 const waitSubscribed = (page, n = 1) => page.waitForFunction(k => window.__subscribed && window.__subscribed().length >= k, n, { timeout: 5000 });
-const covered = page => page.evaluate(() => { const c = document.getElementById('b3StudentLockCover'); return !!c && !c.hidden; });
+// Really on screen: the hidden attribute alone is not enough (the cover's own display style once beat it).
+const covered = page => page.evaluate(() => { const c = document.getElementById('b3StudentLockCover'); return !!c && !c.hidden && getComputedStyle(c).display !== 'none'; });
 const NOW = () => Date.now();
 
 test('a student already inside the page is moved to "Locked by your teacher" within a second, and released again', { skip }, async t => {

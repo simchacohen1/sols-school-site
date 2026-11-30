@@ -35,11 +35,12 @@ async function teacherNames(store, uids) {
   return uids.map((uid, i) => ({ uid, name: nameOf(rows[i], { email: '' }) }));
 }
 
-function summary(locks, auth, identity, now, names) {
+function summary(locks, auth, identity, now, names, classId) {
+  locks = lockCore.withDefaults(locks, classId);
   const holder = lockCore.holderOf(locks, auth.teacherUids, now);
   return {
     ok: true, now, classId: null,
-    locks: { features: locks?.features || {}, schedules: locks?.schedules || {}, overrides: locks?.overrides || {}, opened: locks?.opened || {} },
+    locks: { features: locks?.features || {}, schedules: locks?.schedules || {}, overrides: locks?.overrides || {}, opened: locks?.opened || {}, openSchedules: locks?.openSchedules || {} },
     teachers: names, holder: holder ? { ...holder, name: names.find(n => n.uid === holder.uid)?.name || 'A teacher' } : null,
     me: { uid: identity.uid, isHolder: holder?.uid === identity.uid, isAdmin: auth.isAdmin }
   };
@@ -56,7 +57,7 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
 
   if (action === 'state') {
     const names = await teacherNames(store, auth.teacherUids);
-    return { ...summary(locks, auth, identity, now, names), classId, className: String(auth.cls.name || classId) };
+    return { ...summary(locks, auth, identity, now, names, classId), classId, className: String(auth.cls.name || classId) };
   }
 
   // Opening the class is what makes a teacher the holder when no schedule covers the moment.
@@ -67,18 +68,47 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
     return { ok: true };
   }
 
+  // A tool inside its own weekly open window stays open whatever the plain lock says. So when a teacher locks it by hand
+  // inside the window, also write a temporary "locked" override that lasts to the end of the window: it beats the window,
+  // and the tool opens by itself again at the next window. Unlocking it by hand clears that override again.
+  const withOpenWindows = lockCore.withDefaults(locks, classId);
+  const handLock = (updates, feature, locked, by) => {
+    const key = `${root}/overrides/${feature.id}`;
+    if (locked) {
+      const win = lockCore.openWindow(withOpenWindows, feature, now);
+      if (win) updates[key] = { state: 'locked', until: win.until, by: identity.uid, byName: by, label: 'until the open window ends', at: now };
+    } else if (locks.overrides?.[feature.id]?.state === 'locked') updates[key] = null;
+  };
+
   if (action === 'setFeature') {
     const feature = lockCore.FEATURES.find(f => f.id === body.featureId);
     if (!feature || typeof body.locked !== 'boolean') fail(400, 'Invalid lock setting.');
-    await store.update({ [`${root}/features/${feature.id}`]: body.locked ? { locked: true, by: identity.uid, at: now } : null });
+    const updates = { [`${root}/features/${feature.id}`]: body.locked ? { locked: true, by: identity.uid, at: now } : null };
+    handLock(updates, feature, body.locked, auth.name);
+    await store.update(updates);
     return { ok: true };
   }
   if (action === 'setAll') {
     if (typeof body.locked !== 'boolean') fail(400, 'Invalid lock setting.');
     const updates = {};
-    for (const f of lockCore.FEATURES) updates[`${root}/features/${f.id}`] = body.locked ? { locked: true, by: identity.uid, at: now } : null;
+    for (const f of lockCore.FEATURES) { updates[`${root}/features/${f.id}`] = body.locked ? { locked: true, by: identity.uid, at: now } : null; handLock(updates, f, body.locked, auth.name); }
     await store.update(updates);
     return { ok: true };
+  }
+
+  // One tool's weekly open window for this class (a teacher of the class, or the owner). rules [] turns the window off;
+  // reset:true goes back to the built-in one (if the class has one).
+  if (action === 'saveOpenSchedule') {
+    if (!auth.assigned && !auth.isAdmin) fail(403, 'Only a teacher of this class can change its open times.');
+    const feature = lockCore.FEATURES.find(f => f.id === body.featureId);
+    if (!feature) fail(400, 'Choose a tool.');
+    const path = `${root}/openSchedules/${feature.id}`;
+    if (body.reset === true) { await store.update({ [path]: null }); return { ok: true, reset: true }; }
+    let rules;
+    try { rules = lockCore.normalizeOpenRules(body.rules || []); } catch (error) { fail(400, error.message); }
+    const off = Object.keys(rules).length === 0;
+    await store.update({ [path]: off ? { off: true, updatedAt: now, by: identity.uid } : { rules, updatedAt: now, by: identity.uid } });
+    return { ok: true, rules };
   }
 
   // Each teacher keeps his own weekly schedule for the class.
@@ -131,7 +161,7 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
 // For other functions (the Arcade, Class Pointer tickets): is this feature locked for a student of this class right now?
 async function featureLockedForClass(store, classId, featureId, now = Date.now(), workspaceId = WS) {
   if (!validId(classId) || !validId(workspaceId)) return { locked: false };
-  const locks = (await store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks`)) || {};
+  const locks = lockCore.withDefaults((await store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}/locks`)) || {}, classId);
   const feature = lockCore.FEATURES.find(f => f.id === featureId);
   if (!feature) return { locked: false };
   const state = lockCore.featureState(locks, feature, now);

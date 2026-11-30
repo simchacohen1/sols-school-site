@@ -50,7 +50,7 @@
       }
       document.documentElement.appendChild(cover);
     }
-    cover.hidden = false;
+    cover.hidden = false; cover.style.display = 'flex';   // the inline display would otherwise beat the hidden attribute
     if (document.body) {
       if (!document.body.hasAttribute('data-b3-lock-inert')) { wasInert = document.body.inert === true; document.body.setAttribute('data-b3-lock-inert', '1'); }
       document.body.inert = true;
@@ -60,7 +60,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (m) { try { m.pause(); } catch (e) { /* ignore */ } });
   }
   function hideCover() {
-    if (cover) cover.hidden = true;
+    if (cover) { cover.hidden = true; cover.style.display = 'none'; }
     if (document.body && document.body.hasAttribute('data-b3-lock-inert')) { document.body.removeAttribute('data-b3-lock-inert'); document.body.inert = wasInert; }
     document.documentElement.style.overflow = '';
   }
@@ -170,7 +170,7 @@
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(function (cid) {
       db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; locksByClass[cid] = snap.val() || {}; remember(); evaluate();
+        readFailed = false; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
       }, function () { readFailed = true; /* keep the last known state */ });
     });
     evaluate();

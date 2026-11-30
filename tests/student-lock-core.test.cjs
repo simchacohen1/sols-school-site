@@ -104,3 +104,48 @@ test('every student tool the site already knows is in the lock catalog', () => {
   for (const id of policy.studentActivities) assert.ok(known.has(alias[id] || id), id + ' is missing from student-lock-core.js FEATURES');
   assert.ok(known.has('multiplayer-center'), 'the Arcade has its own switch');
 });
+
+// ---- a tool that opens by itself on a weekly window ----
+const win = (days, start, end) => ({ openSchedules: { 'chayus-meter': { rules: { r1: { days, start, end } } } } });
+const SCHOOL = ['mon', 'tue', 'wed', 'thu', 'fri'];
+
+test('an open window opens its tool even when it is locked by hand or by a schedule, and only inside the window', () => {
+  const locks = { ...win(SCHOOL, '08:45', '09:45'), features: { 'chayus-meter': { locked: true } }, schedules: { t1: sched('T', [{ days: SCHOOL, start: '00:00', end: '23:59', targets: ['*'] }]) } };
+  assert.equal(state(locks, 'chayus-meter', ny(8, 44)).locked, true, 'before the window it follows the normal lock');
+  const inside = state(locks, 'chayus-meter', ny(8, 45));
+  assert.equal(inside.locked, false); assert.equal(inside.kind, 'scheduled-open'); assert.equal(inside.until, ny(9, 45));
+  assert.equal(state(locks, 'chayus-meter', ny(9, 44)).locked, false);
+  assert.equal(state(locks, 'chayus-meter', ny(9, 45)).locked, true, 'the end is locked again');
+  assert.equal(state(locks, 'gematria', ny(9, 0)).locked, true, 'other tools are not opened by it');
+  assert.equal(state(locks, 'chayus-meter', ny(9, 0, 2)).locked, true, 'Saturday is not a school day');
+  assert.match(core.describe(inside), /Open on its schedule until 9:45/);
+});
+
+test('a teacher can still lock the tool by hand inside its window (a temporary locked override wins)', () => {
+  const locks = { ...win(SCHOOL, '08:45', '09:45'), overrides: { 'chayus-meter': { state: 'locked', until: ny(9, 45), byName: 'T' } } };
+  assert.equal(state(locks, 'chayus-meter', ny(9, 0)).locked, true);
+  assert.equal(state(locks, 'chayus-meter', ny(9, 50)).locked, false, 'outside the window with no lock it is simply open');
+  assert.equal(state(win(SCHOOL, '08:45', '09:45'), 'chayus-meter', ny(8, 50, 1)).kind, 'scheduled-open', 'next day it opens again');
+});
+
+test('built-in B3 ET / B3 WT times apply until a teacher saves their own; off and other classes are respected', () => {
+  const locked = { features: { 'chayus-meter': { locked: true } } };
+  const et = core.withDefaults(locked, 'et'), wt = core.withDefaults(locked, 'wt');
+  assert.equal(state(et, 'chayus-meter', ny(9, 0)).locked, false); assert.equal(state(et, 'chayus-meter', ny(9, 45)).locked, true); assert.equal(state(et, 'chayus-meter', ny(12, 30)).locked, true);
+  assert.equal(state(wt, 'chayus-meter', ny(12, 19)).locked, true); assert.equal(state(wt, 'chayus-meter', ny(12, 20)).locked, false);
+  assert.equal(state(wt, 'chayus-meter', ny(13, 9)).locked, false); assert.equal(state(wt, 'chayus-meter', ny(13, 10)).locked, true);
+  assert.equal(state(wt, 'chayus-meter', ny(9, 0)).locked, true, 'WT is not open at ET time');
+  assert.equal(state(wt, 'chayus-meter', ny(12, 30, 1)).locked, false, 'Friday is a school day');
+  assert.equal(state(core.withDefaults(locked, 'ZZ'), 'chayus-meter', ny(9, 0)).locked, true, 'another class has no built-in window');
+  const off = core.withDefaults({ ...locked, openSchedules: { 'chayus-meter': { off: true } } }, 'et');
+  assert.equal(state(off, 'chayus-meter', ny(9, 0)).locked, true, 'turned off');
+  const changed = core.withDefaults({ openSchedules: { 'chayus-meter': { rules: { r1: { days: ['thu'], start: '10:00', end: '10:30' } } } } }, 'et');
+  assert.equal(state(changed, 'chayus-meter', ny(9, 0)).kind, 'open'); assert.equal(state(changed, 'chayus-meter', ny(10, 10)).kind, 'scheduled-open');
+});
+
+test('open rules are checked', () => {
+  assert.throws(() => core.normalizeOpenRules([{ days: [], start: '09:00', end: '10:00' }]), /day/);
+  assert.throws(() => core.normalizeOpenRules([{ days: ['mon'], start: '9', end: '10:00' }]), /Times/);
+  assert.throws(() => core.normalizeOpenRules([{ days: ['mon'], start: '09:00', end: '09:00' }]), /differ/);
+  assert.deepEqual(core.normalizeOpenRules([{ days: ['mon', 'mon', 'x'], start: '09:00', end: '10:00' }]), { r1: { days: ['mon'], start: '09:00', end: '10:00' } });
+});

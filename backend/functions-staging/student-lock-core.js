@@ -7,13 +7,18 @@
  *   schedules/<teacherUid> {name, rules:{<id>:{days:['mon',..], start:'09:00', end:'15:00', targets:['@games']}}}
  *   overrides/<key>        {state:'open'|'locked', until, by, byName, label}  a temporary manual unlock/lock
  *   opened/<teacherUid>    ms of the last time that teacher opened the class
+ *   openSchedules/<featureId> {rules:{<id>:{days:['mon',..], start:'08:45', end:'09:45'}}} | {off:true}
+ *                          a weekly window when ONE tool opens by itself (New York time). See DEFAULT_OPEN_SCHEDULES.
  * A key (a target of a schedule rule, or an override) is a feature id, "@group" (all features of a group) or "*".
  *
  * Order, for one class and one feature:
  *   1. a temporary override that has not run out (the most specific key wins): open = unlocked, locked = locked.
- *   2. the teacher's switch (manual lock).
- *   3. a weekly schedule rule of ANY of the class's teachers that covers right now.
- *   4. otherwise open.
+ *   2. the tool's own weekly open window (openSchedules) covers right now: open.
+ *   3. the teacher's switch (manual lock).
+ *   4. a weekly schedule rule of ANY of the class's teachers that covers right now.
+ *   5. otherwise open.
+ * A teacher closing the tool by hand inside its open window is a temporary locked override up to the window's end
+ * (made by the server), so it beats the window (1) and the tool opens again by itself at the next window.
  * A student in several classes is locked if ANY of his classes locks the feature.
  */
 (function (root) {
@@ -56,6 +61,13 @@
   var BY_ID = {}; FEATURES.forEach(function (f) { BY_ID[f.id] = f; });
   var GROUP_IDS = {}; GROUPS.forEach(function (g) { GROUP_IDS[g.id] = true; });
   var MAX_RULES = 20, DEFAULT_CLASS_MINUTES = 45;
+  // Tools that open by themselves on a schedule, per class, until a teacher saves their own for that tool (or turns it off).
+  // Days are the school days both classes use (Mon-Fri); times are New York time.
+  var SCHOOL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  var DEFAULT_OPEN_SCHEDULES = Object.freeze({
+    et: Object.freeze({ 'chayus-meter': Object.freeze({ rules: Object.freeze({ r1: Object.freeze({ days: SCHOOL_DAYS, start: '08:45', end: '09:45' }) }) }) }),
+    wt: Object.freeze({ 'chayus-meter': Object.freeze({ rules: Object.freeze({ r1: Object.freeze({ days: SCHOOL_DAYS, start: '12:20', end: '13:10' }) }) }) })
+  });
 
   function isTarget(t) { return typeof t === 'string' && (t === '*' || (t.charAt(0) === '@' && GROUP_IDS[t.slice(1)] === true) || BY_ID[t] !== undefined); }
   function covers(target, feature) { return target === '*' || target === feature.id || target === '@' + feature.group; }
@@ -112,6 +124,40 @@
     return out;
   }
 
+  // The class's lock record with the built-in open schedules filled in for any tool the teachers have not set themselves.
+  function withDefaults(locks, classId) {
+    var defaults = DEFAULT_OPEN_SCHEDULES[classId];
+    if (!defaults) return locks || {};
+    var out = Object.assign({}, locks || {}), mine = Object.assign({}, out.openSchedules || {});
+    Object.keys(defaults).forEach(function (id) { if (mine[id] === undefined || mine[id] === null) mine[id] = defaults[id]; });
+    out.openSchedules = mine;
+    return out;
+  }
+  // The open window that covers `now` for this feature: {until} (ms the window ends) or null.
+  function openWindow(locks, feature, now) {
+    var sched = locks && locks.openSchedules && locks.openSchedules[feature.id];
+    if (!sched || sched.off === true) return null;
+    var parts = nyParts(now), until = null;
+    rulesOf(sched).forEach(function (r) { if (ruleCovers(r, parts)) { var e = ruleEnds(r, parts, now); if (until === null || e > until) until = e; } });
+    return until === null ? null : { until: until };
+  }
+  // Rules a teacher saves for a tool's open window (same shape as a lock rule, without targets).
+  function normalizeOpenRules(input) {
+    var list = Array.isArray(input) ? input : Object.keys(input || {}).map(function (id) { return Object.assign({ id: id }, input[id]); });
+    if (list.length > MAX_RULES) throw new Error('At most ' + MAX_RULES + ' schedule lines.');
+    var out = {};
+    list.forEach(function (r, i) {
+      if (!r || typeof r !== 'object') throw new Error('Invalid schedule line.');
+      var days = Array.isArray(r.days) ? r.days.filter(function (d, k, a) { return DAYS.indexOf(d) >= 0 && a.indexOf(d) === k; }) : [];
+      if (!days.length) throw new Error('Pick at least one day.');
+      var s = minutesOf(r.start), e = minutesOf(r.end);
+      if (s === null || e === null) throw new Error('Times must look like 09:00.');
+      if (s === e) throw new Error('Start and end must differ.');
+      out['r' + (i + 1)] = { days: days, start: r.start, end: r.end };
+    });
+    return out;
+  }
+
   // ---- what is locked ----
   function overrideFor(locks, feature, now) {
     var keys = [feature.id, '@' + feature.group, '*'];
@@ -125,6 +171,8 @@
   function featureState(locks, feature, now) {
     var ov = overrideFor(locks, feature, now);
     if (ov) return { locked: ov.state === 'locked', kind: ov.state === 'locked' ? 'override-locked' : 'override-open', until: Number(ov.until), byName: ov.byName || '', label: ov.label || '' };
+    var win = openWindow(locks, feature, now);
+    if (win) return { locked: false, kind: 'scheduled-open', until: win.until };
     if (locks && locks.features && locks.features[feature.id] && locks.features[feature.id].locked === true) return { locked: true, kind: 'manual' };
     var parts = nyParts(now), schedules = (locks && locks.schedules) || {}, hits = [];
     Object.keys(schedules).forEach(function (uid) {
@@ -189,6 +237,7 @@
     if (!state) return '';
     if (state.kind === 'override-open') return 'Unlocked by ' + (state.byName || 'your teacher') + ' until ' + clock(state.until);
     if (state.kind === 'override-locked') return 'Locked by ' + (state.byName || 'your teacher') + ' until ' + clock(state.until);
+    if (state.kind === 'scheduled-open') return 'Open on its schedule until ' + clock(state.until);
     if (state.kind === 'manual') return 'Locked by your teacher';
     if (state.kind === 'schedule') return 'Locked by ' + (state.teacherName ? state.teacherName + '\'s' : 'a') + ' schedule until ' + clock(state.until);
     return 'Open';
@@ -196,7 +245,8 @@
 
   var api = { TZ: TZ, DAYS: DAYS, GROUPS: GROUPS, FEATURES: FEATURES, MAX_RULES: MAX_RULES, DEFAULT_CLASS_MINUTES: DEFAULT_CLASS_MINUTES,
     isTarget: isTarget, specificity: specificity, nyParts: nyParts, minutesOf: minutesOf, ruleCovers: ruleCovers, rulesOf: rulesOf,
-    normalizeRules: normalizeRules, featureState: featureState, evaluate: evaluate, evaluateStudent: evaluateStudent, contextClass: contextClass,
+    normalizeRules: normalizeRules, normalizeOpenRules: normalizeOpenRules, withDefaults: withDefaults, openWindow: openWindow,
+    DEFAULT_OPEN_SCHEDULES: DEFAULT_OPEN_SCHEDULES, SCHOOL_DAYS: SCHOOL_DAYS, featureState: featureState, evaluate: evaluate, evaluateStudent: evaluateStudent, contextClass: contextClass,
     holderOf: holderOf, endOfClass: endOfClass, describe: describe, clock: clock };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.B3StudentLockCore = api;
 })(typeof window === 'object' ? window : globalThis);

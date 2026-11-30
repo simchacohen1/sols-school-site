@@ -90,6 +90,12 @@ iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
 .cp-cls.et{background:#2563eb}.cp-cls.wt{background:#9333ea}
 .cp-wrap.cls-et .cp-games{border-left:6px solid #2563eb}.cp-wrap.cls-wt .cp-games{border-left:6px solid #9333ea}
 .cp-wrap.cls-et .cp-modes button.on{background:#2563eb;border-color:#2563eb}.cp-wrap.cls-wt .cp-modes button.on{background:#9333ea;border-color:#9333ea}
+.cp-os{margin-top:12px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px}
+.cp-os h3{margin:0 0 4px;font-size:15px}.cp-os small{display:block;color:#64748b;font-weight:600;margin-bottom:6px}
+.cp-os-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #f1f5f9;font-weight:700}
+.cp-os-row .when{flex:1 1 220px}.cp-os-row button,.cp-os-edit button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer}
+.cp-os-edit{border-top:1px solid #f1f5f9;padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cp-os-edit label{font-weight:700;font-size:13px}.cp-os-edit input[type=time],.cp-os-edit select{padding:5px;border:1px solid #cbd5e1;border-radius:8px}
 .cp-msg{min-height:22px;margin-top:10px;font-weight:800;color:#475569;text-align:center}
 /* embed=1: Class Access opened from the home-page padlock, locked to one class. */
 html.embed body{grid-template-columns:1fr}
@@ -99,6 +105,7 @@ html.embed #adminFrame{position:absolute!important;width:1px!important;height:1p
 html.embed .ta-panel{padding:16px 12px}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
+<script src="student-lock-core.js?v=20261130-openwin"></script>
 </head>
 <body>
 <aside>
@@ -356,8 +363,9 @@ function renderOwnerControl(){
     +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock '+CL+' for</span>'+[15,30,45].map(m=>'<button type="button" data-cp-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(info.openUntil?'<button type="button" data-cp-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
     +'<div class="cp-games"><div class="cp-games-head">Games for '+cls.toUpperCase()+'<span>Tap to open/close · ⭐ = stays open during lock (turns itself off when the lock ends)</span></div>'+(games.length?'<div class="cp-bulk"><button type="button" class="all-open" data-cp-all="open"'+(cpBusy?" disabled":"")+'>✅ Open ALL</button><button type="button" class="all-closed" data-cp-all="closed"'+(cpBusy?" disabled":"")+'>⛔ Close ALL</button></div>':"")+(rows||'<div class="cp-row"><div></div><div class="cp-name">No games yet.</div><div></div></div>')+'</div>'
     +'<div class="cp-msg" style="font-weight:700;font-size:13px;color:#64748b">Open for sending now lives inside each tool (Posuk Practice, Rashi, Mishnayos): open the tool and switch to Student view.</div>'
+    +cpOsHtml(cls)
     +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
-  cpBindClassTabs(panel);
+  cpBindClassTabs(panel);cpOsBind(panel,cls);
   panel.querySelectorAll("[data-cp-mode]").forEach(b=>b.onclick=()=>cpSave(()=>api.updateClassMode(cls,b.dataset.cpMode),{auto:"Back on the recess schedule ✓",open:cls.toUpperCase()+" opened ✓",locked:cls.toUpperCase()+" locked ✓"}[b.dataset.cpMode]));
   panel.querySelectorAll("[data-cp-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpTimed);cpSave(()=>api.updateClassTimedOpen(cls,m),m?CL+" unlocked for "+m+" minutes ✓":"Timed unlock ended ✓")});
   panel.querySelectorAll("[data-cp-game]").forEach(b=>b.onclick=()=>{const id=b.dataset.cpGame,open=s.classGames?.[cls]?.[id]!==false,name=games.find(g=>g.id===id)?.name||id;
@@ -377,6 +385,63 @@ function cpFeatureOf(tool){return tool==="gallery"||tool==="tag"?"class-gallery"
 const CP_TILES=[{key:"posuk-practice-scroll",name:"Posuk Practice Scroll"},{key:"chumash-quiz",name:"Chumash חידון"},{key:"record-mishnayos",name:"Mishnayos Practice"},{key:"record-mishnayos-quiz",name:"Mishnayos חידון"}];
 const CP_TILE_KEYS=CP_TILES.map(t=>t.key);
 function cpGrantOf(tool){return CP_TILE_KEYS.includes(tool)?"posuk-practice-scroll":tool}
+
+// ---- Scheduled open: one tool opens by itself on a weekly window (New York time), per class. Outside the window the
+// tool follows its normal lock; a teacher can still lock or open it by hand any time (the server makes that win).
+let cpOsDraft=null;
+const CP_OS_DAYS=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sun","Sun"],["sat","Sat"]];
+function cpOsFeatures(){return (typeof B3StudentLockCore!=="undefined"&&B3StudentLockCore.FEATURES)||[]}
+function cpOsLabel(id){const f=cpOsFeatures().find(x=>x.id===id);return f?(f.icon+" "+f.label):id}
+function cpOsWhen(sched){
+  if(!sched||sched.off===true)return "Off (follows the normal lock)";
+  const rules=B3StudentLockCore.rulesOf(sched);
+  return rules.map(r=>{const days=CP_OS_DAYS.filter(d=>(r.days||[]).includes(d[0])).map(d=>d[1]);
+    const run=["mon","tue","wed","thu","fri"].every(d=>(r.days||[]).includes(d))&&(r.days||[]).length===5?"Mon–Fri":days.join(" ");
+    return run+" "+cpFmt(cpToMin(r.start))+" – "+cpFmt(cpToMin(r.end))}).join(" · ")||"Off";
+}
+function cpOsHtml(cls){
+  if(typeof B3StudentLockCore==="undefined")return "";
+  const row=cpRecords[cls],saved=(row&&row.locks&&row.locks.openSchedules)||{},sch=B3StudentLockCore.withDefaults(row&&row.locks,cls).openSchedules||{};
+  const ids=Object.keys(sch);
+  const rows=ids.map(id=>'<div class="cp-os-row" data-os-tool="'+cpEsc(id)+'"><span>'+cpEsc(cpOsLabel(id))+'</span><span class="when">'+cpEsc(cpOsWhen(sch[id]))+(saved[id]?"":" · built-in")+'</span>'
+    +'<button type="button" data-os-edit="'+cpEsc(id)+'"'+(cpBusy?" disabled":"")+'>Change</button></div>').join("");
+  let edit="";
+  if(cpOsDraft&&cpOsDraft.cls===cls){
+    const d=cpOsDraft,used=new Set(ids),builtIn=B3StudentLockCore.DEFAULT_OPEN_SCHEDULES[cls]&&B3StudentLockCore.DEFAULT_OPEN_SCHEDULES[cls][d.tool];
+    edit='<div class="cp-os-edit"><label>Tool <select data-os-field="tool"'+(d.locked?" disabled":"")+'>'+cpOsFeatures().filter(f=>f.id===d.tool||(!d.locked&&!used.has(f.id))).map(f=>'<option value="'+cpEsc(f.id)+'"'+(f.id===d.tool?" selected":"")+'>'+cpEsc(f.icon+" "+f.label)+'</option>').join("")+'</select></label>'
+      +CP_OS_DAYS.map(([k,l])=>'<label><input type="checkbox" data-os-day="'+k+'"'+(d.days.includes(k)?" checked":"")+'> '+l+'</label>').join("")
+      +'<label>Opens <input type="time" data-os-field="start" value="'+cpEsc(d.start)+'"></label><label>Closes <input type="time" data-os-field="end" value="'+cpEsc(d.end)+'"></label>'
+      +'<button type="button" data-os-save'+(cpBusy?" disabled":"")+'>Save</button><button type="button" data-os-off'+(cpBusy?" disabled":"")+'>Turn schedule off</button>'
+      +(builtIn?'<button type="button" data-os-reset'+(cpBusy?" disabled":"")+'>Back to the built-in times</button>':"")
+      +'<button type="button" data-os-cancel>Cancel</button></div>';
+  }
+  return '<div class="cp-os" id="cpOpenSchedules"><h3>🕒 Opens by itself on a schedule</h3><small>These tools open on their own at these times (New York time). Outside them the tool follows its normal lock, and you can still lock or open it by hand any time.</small>'
+    +(rows||'<div class="cp-os-row">No scheduled tools yet.</div>')+edit
+    +(cpOsDraft&&cpOsDraft.cls===cls?"":'<div class="cp-os-row"><button type="button" data-os-add'+(cpBusy?" disabled":"")+'>＋ Schedule another tool</button></div>')+'</div>';
+}
+function cpOsBind(panel,cls){
+  if(typeof B3StudentLockCore==="undefined"||typeof panel.querySelector!=="function")return;
+  const api=cpApi(),root=panel.querySelector("#cpOpenSchedules");if(!root||!api)return;
+  const row=cpRecords[cls],sch=B3StudentLockCore.withDefaults(row&&row.locks,cls).openSchedules||{};
+  const open=(tool,locked)=>{
+    const sc=sch[tool],r=sc&&sc.off!==true?B3StudentLockCore.rulesOf(sc)[0]:null;
+    cpOsDraft={cls,tool,locked,days:r?[...r.days]:["mon","tue","wed","thu","fri"],start:r?r.start:"09:00",end:r?r.end:"10:00"};renderOwnerControl();
+  };
+  root.querySelectorAll("[data-os-edit]").forEach(b=>b.onclick=()=>open(b.dataset.osEdit,true));
+  const add=root.querySelector("[data-os-add]");if(add)add.onclick=()=>{const free=cpOsFeatures().find(f=>!sch[f.id]);if(free)open(free.id,false)};
+  const d=cpOsDraft&&cpOsDraft.cls===cls?cpOsDraft:null;if(!d)return;
+  root.querySelectorAll("[data-os-day]").forEach(c=>c.onchange=()=>{d.days=[...root.querySelectorAll("[data-os-day]")].filter(x=>x.checked).map(x=>x.dataset.osDay)});
+  root.querySelectorAll("[data-os-field]").forEach(i=>i.onchange=()=>{d[i.dataset.osField]=i.value});
+  root.querySelector("[data-os-cancel]").onclick=()=>{cpOsDraft=null;renderOwnerControl()};
+  const save=(payload,msg)=>cpSave(async()=>{await api.manageStudentLocks(cls,Object.assign({action:"saveOpenSchedule",featureId:d.tool},payload));cpOsDraft=null},msg);
+  root.querySelector("[data-os-save]").onclick=()=>{
+    if(!d.days.length){cpMsg="Pick at least one day.";return renderOwnerControl()}
+    if(!d.start||!d.end||d.start===d.end){cpMsg="Choose different opening and closing times.";return renderOwnerControl()}
+    save({rules:[{days:d.days,start:d.start,end:d.end}]},cpOsLabel(d.tool)+" will open by itself at those times ✓");
+  };
+  root.querySelector("[data-os-off]").onclick=()=>save({rules:[]},cpOsLabel(d.tool)+" no longer opens by itself ✓");
+  const rs=root.querySelector("[data-os-reset]");if(rs)rs.onclick=()=>save({reset:true},cpOsLabel(d.tool)+" is back on its built-in times ✓");
+}
 function renderOwnerPlatformClass(panel){
  const id=cpClass,row=cpRecords[id],w=frame.contentWindow,teacherMode=w?.B3SiteSettings?.getCurrentAccess?.().role==="teacher";
  if(!row){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">Loading class settings…</div></div>';return}
@@ -411,8 +476,9 @@ function renderOwnerPlatformClass(panel){
   +'<div class="cp-games"><div class="cp-games-head">Tools for '+cpEsc(name)+'<span>Each tool is enabled or disabled for this class independently. Only enabled tools are available to students and teachers.</span></div>'
   +(rows||'<div class="cp-row">No class activities found.</div>')+'</div>'
   +'<div class="cp-msg" style="font-weight:700;font-size:13px;color:#64748b">Open for sending now lives inside each tool (Posuk Practice, Rashi, Mishnayos): open the tool and switch to Student view.</div>'
-  +'<div class="cp-msg">'+cpEsc(cpMsg)+'</div></div>';
- cpBindClassTabs(panel);
+  +cpOsHtml(id)
+  +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
+ cpBindClassTabs(panel);cpOsBind(panel,id);
  const db=w?.firebase?.database?.(),ws=w?.B3SiteSettings?.workspaceId||"b3-2026",base="b3Games/workspaces/"+ws+"/classes/"+id;
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
  // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.

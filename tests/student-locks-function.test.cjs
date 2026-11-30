@@ -159,3 +159,43 @@ test('rules: the locks node is readable by the class (and a student by his membe
   const live = JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8')).rules.b3Games.workspaces.$workspaceId.classes.$classId;
   assert.ok(live.locks, 'the live rules file knows the node too');
 });
+
+test('open windows: a teacher saves one, locking by hand inside it works, and the server agrees with the page', async () => {
+  const db = base();
+  await rejects(call(db, 'out', { action: 'saveOpenSchedule', featureId: 'chayus-meter', rules: [{ days: ['thu'], start: '09:00', end: '10:00' }] }), 403);
+  await rejects(call(db, 't1', { action: 'saveOpenSchedule', featureId: 'nope', rules: [] }), 400);
+  await rejects(call(db, 't1', { action: 'saveOpenSchedule', featureId: 'chayus-meter', rules: [{ days: [], start: '09:00', end: '10:00' }] }), 400, /day/);
+  await call(db, 't1', { action: 'setFeature', featureId: 'chayus-meter', locked: true });
+  assert.equal((await featureLockedForClass(db, 'ET1', 'chayus-meter', ny(9, 30))).locked, true, 'no window yet');
+  await call(db, 't1', { action: 'saveOpenSchedule', featureId: 'chayus-meter', rules: [{ days: ['thu'], start: '09:00', end: '10:00' }] });
+  assert.equal(locksOf(db).openSchedules['chayus-meter'].rules.r1.start, '09:00');
+  assert.equal((await featureLockedForClass(db, 'ET1', 'chayus-meter', ny(9, 30))).locked, false, 'open inside the window');
+  assert.equal((await featureLockedForClass(db, 'ET1', 'chayus-meter', ny(10, 30))).locked, true, 'normal lock outside it');
+  // The teacher closes it by hand inside the window: it stays closed until the window ends, then follows the normal lock.
+  await call(db, 't1', { action: 'setFeature', featureId: 'chayus-meter', locked: true }, ny(9, 30));
+  assert.equal(locksOf(db).overrides['chayus-meter'].state, 'locked'); assert.equal(locksOf(db).overrides['chayus-meter'].until, ny(10));
+  assert.equal((await featureLockedForClass(db, 'ET1', 'chayus-meter', ny(9, 40))).locked, true, 'closed by hand inside the window');
+  // Opening it by hand removes that override.
+  await call(db, 't1', { action: 'setFeature', featureId: 'chayus-meter', locked: false }, ny(9, 45));
+  assert.equal(locksOf(db).overrides, undefined);
+  assert.equal((await featureLockedForClass(db, 'ET1', 'chayus-meter', ny(9, 50))).locked, false);
+  // Lock everything inside the window: the tool gets the same closing override.
+  await call(db, 't1', { action: 'setAll', locked: true }, ny(9, 30));
+  assert.equal(locksOf(db).overrides['chayus-meter'].state, 'locked'); assert.equal(locksOf(db).overrides.gematria, undefined);
+  // The summary shows the window; an empty list turns it off; reset removes the saved one.
+  const st = await call(db, 't1', { action: 'state' });
+  assert.ok(st.locks.openSchedules['chayus-meter']);
+  await call(db, 't1', { action: 'saveOpenSchedule', featureId: 'chayus-meter', rules: [] });
+  assert.equal(locksOf(db).openSchedules['chayus-meter'].off, true);
+  await call(db, 'boss', { action: 'saveOpenSchedule', featureId: 'chayus-meter', reset: true });
+  assert.equal(locksOf(db).openSchedules, undefined);
+});
+
+test('the built-in B3 ET and B3 WT Chayus Meter windows reach the server answer', async () => {
+  const lockedMeter = { features: { 'chayus-meter': { locked: true } } };
+  const db = fakeDb({ b3Games: { workspaces: { [WS]: { classes: { et: { name: 'B3 ET', active: true, locks: lockedMeter }, wt: { name: 'B3 WT', active: true, locks: lockedMeter } } } } } });
+  assert.equal((await featureLockedForClass(db, 'et', 'chayus-meter', ny(9, 0))).locked, false);
+  assert.equal((await featureLockedForClass(db, 'et', 'chayus-meter', ny(12, 40))).locked, true);
+  assert.equal((await featureLockedForClass(db, 'wt', 'chayus-meter', ny(12, 40))).locked, false);
+  assert.equal((await featureLockedForClass(db, 'wt', 'chayus-meter', ny(13, 15))).locked, true);
+});

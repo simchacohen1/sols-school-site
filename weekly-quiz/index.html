@@ -429,8 +429,8 @@ async function directStudentQuiz(action,payload={}){
   throw quizError(400,'Unknown Weekly Quiz action.');
 }
 const CLASS_ROSTERS={
-  et:{label:'East Track',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','berel_raichik','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
-  wt:{label:'West Track',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
+  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','berel_raichik','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
+  wt:{label:'B3 WT',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
 };
 
 function slugify(name){return String(name||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
@@ -545,7 +545,7 @@ function fmtDate(ts){if(!ts)return'';try{return new Date(Number(ts)).toLocaleDat
 function setLoginMsg(t){document.getElementById('loginMsg').textContent=t||'';}
 function studentClass(id){
   // Teacher test account: Simcha Cohen is intentionally listed in both classes.
-  // Default it to East Track so the teacher can test the student experience.
+  // Default it to B3 ET so the teacher can test the student experience.
   if(id==='simcha_cohen') return 'et';
   if(CLASS_ROSTERS.et.students.includes(id) && !CLASS_ROSTERS.wt.students.includes(id)) return 'et';
   if(CLASS_ROSTERS.wt.students.includes(id) && !CLASS_ROSTERS.et.students.includes(id)) return 'wt';

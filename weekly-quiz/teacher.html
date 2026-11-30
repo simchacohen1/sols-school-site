@@ -683,6 +683,7 @@
           </div>
           <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
             <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')">Current <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
+            <button type="button" role="tab" id="quizTabGiven" class="quiz-tab" aria-selected="false" onclick="setQuizTab('given')">Given <span class="quiz-tab-count" id="quizCountGiven">0</span></button>
             <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')">Past <span class="quiz-tab-count" id="quizCountPast">0</span></button>
             <button type="button" role="tab" id="quizTabDrafts" class="quiz-tab" aria-selected="false" onclick="setQuizTab('drafts')">Drafts <span class="quiz-tab-count" id="quizCountDrafts">0</span></button>
           </div>
@@ -922,7 +923,7 @@
       <div class="card sticky-side">
         <h2 style="margin-top:0">Choose a student</h2>
         <label class="field">Class
-          <select id="progressClass" onchange="populateProgressStudents()"><option value="et">East Track</option><option value="wt">West Track</option></select>
+          <select id="progressClass" onchange="populateProgressStudents()"><option value="et">B3 ET</option><option value="wt">B3 WT</option></select>
         </label>
         <label class="field" style="margin-top:10px">Student
           <select id="progressStudent" onchange="renderStudentProgress()"></select>
@@ -967,8 +968,8 @@ const firebaseConfig={
 firebase.initializeApp(firebaseConfig);const db=firebase.database();
 
 const CLASS_ROSTERS={
-  et:{label:'East Track',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
-  wt:{label:'West Track',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
+  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
+  wt:{label:'B3 WT',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
 };
 const SKILL_LABELS={general:'Any subject',shorashim:'Shoroshim',translation:'Chumash Translation',comprehension:'Chumash Comprehension',integrated:'Chumash',mixed:'Chumash'};
 // Quiz types whose questions each keep their own skill (shorashim/translation/comprehension).
@@ -1106,7 +1107,7 @@ if (!CLASS_SPACE) {
 }
 
 if(CLASS_SPACE){
-  // This class's own students replace the B3 East/West lists everywhere on the page.
+  // This class's own students replace the B3 ET/WT lists everywhere on the page.
   delete CLASS_ROSTERS.et;delete CLASS_ROSTERS.wt;
   CLASS_ROSTERS[WQ_CLASS]={label:WQ_CLASS,students:[]};
   const one=(label)=>'<option value="'+esc(WQ_CLASS)+'">'+esc(label)+'</option>';
@@ -1899,7 +1900,7 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261129-drafts"></script>
+<script src="teacher-builder.js?v=20261129-given"></script>
 <script src="teacher-control.js?v=20261129-nottaken"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>

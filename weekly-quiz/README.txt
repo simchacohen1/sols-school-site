@@ -23,7 +23,7 @@ WHAT CHANGED
 2. ET AND WT ARE INDEPENDENT
    - A saved quiz no longer belongs to a class.
    - Save the question set once.
-   - Launch it separately to East Track or West Track.
+   - Launch it separately to B3 ET or B3 WT.
    - Each launch has its own date, answers, live session, and results.
    - Launching to one class has no effect on the other class.
 

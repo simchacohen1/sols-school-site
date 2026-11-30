@@ -35,7 +35,7 @@ function pageNote(text, kind) {
 
 /* =====================  HOME: my quizzes  ===================== */
 let quizTab = 'current';
-function setQuizTab(tab) { quizTab = tab === 'past' || tab === 'drafts' ? tab : 'current'; renderQuizList(); }
+function setQuizTab(tab) { quizTab = ['past', 'drafts', 'given'].includes(tab) ? tab : 'current'; renderQuizList(); if (quizTab === 'given') ensureGivenData(); }
 function quizTypeSummary(q) {
   const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
   return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
@@ -46,13 +46,15 @@ function renderQuizList() {
   const everything = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
   const all = everything.filter(x => x.q.draft !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
-  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length };
-  ['current', 'past', 'drafts'].forEach(k => {
+  const given = givenLaunchRows();
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.length };
+  ['current', 'given', 'past', 'drafts'].forEach(k => {
     const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
     if (n) n.textContent = counts[k];
     if (tab) { tab.classList.toggle('active', quizTab === k); tab.setAttribute('aria-selected', quizTab === k ? 'true' : 'false'); }
   });
   if (quizTab === 'drafts') { box.innerHTML = ''; renderDraftList(box, drafts, search); return; }
+  if (quizTab === 'given') { box.innerHTML = ''; renderGivenList(box, given, search); return; }
   const rows = all.filter(x => isPast(x) === (quizTab === 'past'))
     .filter(x => !search || (String(x.q.title || '') + ' ' + skillLabel(x.q.skillType || 'comprehension')).toLowerCase().includes(search))
     .sort((a, b) => Number(b.q.updatedAt || b.q.createdAt || 0) - Number(a.q.updatedAt || a.q.createdAt || 0));
@@ -90,6 +92,47 @@ async function setQuizArchived(id, archived) {
   quizzes[id].archived = archived; quizTab = archived ? 'current' : 'past'; renderQuizList();
   try { await db.ref(QROOT + '/quizzes/' + id + '/archived').set(archived); }
   catch (e) { console.warn(e); quizzes[id].archived = !archived; renderQuizList(); pageNote('Could not move the quiz. Please try again.', 'error'); }
+}
+
+/* =====================  GIVEN (quizzes already given to students)  =====================
+ * Read-only: built from the launch records that already exist. Nothing here changes past data. */
+let givenShowAll = false, givenDataRequest = null;
+function givenLaunchRows() {
+  return Object.keys(allLaunches || {}).map(id => ({ id, l: allLaunches[id] || {} })).filter(x => x.l.quizSnapshot)
+    .sort((a, b) => Number(b.l.createdAt || 0) - Number(a.l.createdAt || 0));
+}
+// Real class name: the same names the Give step uses (B3 ET / B3 WT, or the class's own name).
+function givenClassName(id) {
+  const hit = (typeof giveClasses !== 'undefined' ? giveClasses : []).find(c => c.id === id);
+  return hit ? hit.label : classLabel(id);
+}
+function ensureGivenData() {
+  if (givenDataRequest) return givenDataRequest;
+  givenDataRequest = Promise.all([
+    (typeof giveClasses !== 'undefined' && !giveClasses.length && typeof loadGiveClasses === 'function') ? loadGiveClasses().then(r => { giveClasses = r; }).catch(() => {}) : null,
+    typeof loadQuizHistoryData === 'function' ? loadQuizHistoryData().catch(() => {}) : null
+  ]).then(() => { if (quizTab === 'given') renderQuizList(); }).finally(() => { givenDataRequest = null; });
+  return givenDataRequest;
+}
+function renderGivenList(box, rows, search) {
+  const shown = rows.filter(x => !search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search));
+  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: rows.length ? 'No given quizzes match “' + search + '”.' : 'No quizzes have been given yet. Open a quiz in Current and use “Give to class”.' })); return; }
+  const list = givenShowAll ? shown : shown.slice(0, 30);
+  list.forEach(({ id, l }) => {
+    const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l);
+    const expected = rosterRowsForLaunch(l).length, done = Object.keys((completions || {})[id] || {}).filter(s => !isHiddenStudent(s)).length;
+    box.appendChild(h('div', { class: 'quiz-item', 'data-launch-id': id },
+      h('div', { class: 'quiz-item-title', text: snap.title || 'Untitled' }),
+      h('div', { class: 'quiz-item-meta' },
+        h('span', { class: 'chip blue', text: givenClassName(l.classId) }),
+        h('span', { class: 'chip', text: ended ? 'Ended' : 'Open' }),
+        kind ? h('span', { class: 'chip', text: kind }) : null,
+        h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
+        h('span', { class: 'quiz-item-types', text: 'Given ' + fmtDate(l.createdAt) + ' · ' + (expected ? done + ' of ' + expected + ' finished' : done + ' finished') })),
+      h('div', { class: 'quiz-item-actions' },
+        h('button', { type: 'button', class: 'primary', text: 'View results', 'aria-label': 'View results: ' + (snap.title || 'Untitled'), onclick: () => { showTab('results'); openResultsLaunch(id); } }))));
+  });
+  if (!givenShowAll && shown.length > list.length) box.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Show all ' + shown.length, onclick: () => { givenShowAll = true; renderQuizList(); } }));
 }
 
 /* =====================  DRAFTS (saved automatically)  =====================

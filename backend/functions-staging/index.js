@@ -15,6 +15,7 @@ exports.studentRewardsRedeem = require('./student-rewards-functions').studentRew
 exports.studentRewardsCancel = require('./student-rewards-functions').studentRewardsCancel;
 // Staging-only functions that were deployed from other branches. Kept here so a staging deploy of this codebase does not delete them.
 exports.classGalleryRead = require('./class-gallery-read').classGalleryRead;
+exports.classGalleryPowerPurchase = require('./class-gallery-powers').classGalleryPowerPurchase;
 exports.stagingOwnerSignIn = require('./staging-owner-signin').stagingOwnerSignIn;
 exports.funTorahClassAccess = require('./class-access').funTorahClassAccess;
 exports.teacherStudentIndexOnTeacher = require('./teacher-student-index').teacherStudentIndexOnTeacher;

@@ -77,7 +77,7 @@ async function repair(store,studentId,nowMs=Date.now()){
   let cleared=0,refundedTotal=0;
   for(const [purchaseId,m] of Object.entries(pending)){
     if(!key(purchaseId)||nowMs-num(m&&m.at)<STALE_MS)continue; // may still be running
-    if(m&&m.kind==='class-reward')continue; // a class-goal contribution: class-reward-charge-core.cjs repairs those
+    if(m&&m.kind)continue; // a class-goal contribution or Tag power: their own repair (class-reward-charge-core / tag-power-charge-core) handles those
     const record=await store.get(`${SR}/redemptionsByStudent/${studentId}/${purchaseId}`);
     if(record){await confirm(store,studentId,purchaseId);cleared++;continue;}
     const r=await refund(store,studentId,purchaseId);

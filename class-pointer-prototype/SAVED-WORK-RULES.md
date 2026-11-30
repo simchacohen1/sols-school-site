@@ -83,7 +83,7 @@ Notes for the reviewer:
 - Rules cannot count files. The page stops a student at 200 files and a teacher at 200 whiteboards. A student who bypassed the page could store more (worst case is bounded only by the per-file limits), so watch Storage use.
 - If the hardened Storage rules are published later, these two blocks **and** `pointerPdfLibrary` must be in that file first.
 
-## Database rule (proposal only: NOT in `firebase-rules.json`, not deployed)
+## Database rule (now in `firebase-rules.json` and the staging rules; production deploy not confirmed)
 
 Under `b3Games/workspaces/$workspaceId/classes/$classId`:
 
@@ -109,7 +109,7 @@ Under `b3Games/workspaces/$workspaceId/classes/$classId`:
 - Depth is held to two levels by the `parentId` rule. The 60-folder limit and control-character cleaning are done by the page.
 - Deleting a folder only removes folder rows. Student files are never touched; they show under "Other".
 
-**Database folders are still proposal-only.** No Realtime Database rule file has this node yet. Until it is added, an ordinary teacher who tries to make a class folder gets "Saving is not turned on yet". The owner and active admins can already write anywhere under a class on the live rules (the class-level `.write`), so they can make folders today, with no shape checks, and students will see those folder names when saving. The live `firebase-rules.json` addition must be coordinated with the active rules work on PRs #686/#628 and #738. For the hardened database rules, add the same node with the hardened `classPointerSessions` `.write`, plus a read for the class:
+**Database folders: in the rules files, deployed on staging, production not confirmed.** The `pointerFileFolders` node was added to `firebase-rules.json`, `firebase-rules.hardened.json` and `staging/database.rules.json` on 2026-11-29, and on staging an ordinary teacher makes, keeps and uses class folders (`e2e-staging/whiteboard-partly-done.spec.ts`). Whether the production database already has it was not checked; wherever it does not, an ordinary teacher who tries to make a class folder gets "Saving is not turned on yet". The owner and active admins can already write anywhere under a class on the live rules (the class-level `.write`), so they can make folders today, with no shape checks, and students will see those folder names when saving. The live `firebase-rules.json` addition must be coordinated with the active rules work on PRs #686/#628 and #738. For the hardened database rules, add the same node with the hardened `classPointerSessions` `.write`, plus a read for the class:
 
 ```json
 ".read": "<the hardened classPointerSessions .read expression: owner, admin, teacher of this class, or a signed-in student whose b3ClassId is this class>"

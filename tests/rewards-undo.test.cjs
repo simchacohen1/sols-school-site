@@ -235,7 +235,13 @@ test('page: Undo needs a confirmation, goes through the checked server action, a
 test('the staging copy of the teacher rewards function uses the same core as the live one (only the origins and the production guard differ)', () => {
   const live = fs.readFileSync(path.join(__dirname, '../backend/functions/rewards-teacher-core.cjs'));
   const staging = fs.readFileSync(path.join(__dirname, '../backend/functions-staging/rewards-teacher-core.cjs'));
-  assert.ok(live.equals(staging), 'rewards-teacher-core.cjs must be identical in both codebases');
+  // The one allowed difference: on the staging deployment only, fictional password test accounts (flagged b3StagingAccount) may act as teachers.
+  const norm = b => b.toString('utf8').split(String.fromCharCode(13)).join('');
+  const stagingGate = " const stagingPassword=process.env.B3_STAGING_DEPLOYMENT==='true'&&identity?.b3StagingAccount===true&&identity.firebase?.sign_in_provider==='password';" + String.fromCharCode(10);
+  const liveCheck = "identity.firebase?.sign_in_provider!=='google.com')fail(403", stagingCheck = "(identity.firebase?.sign_in_provider!=='google.com'&&!stagingPassword))fail(403";
+  assert.ok(norm(staging).includes(stagingGate) && norm(staging).includes(stagingCheck), 'staging core carries the staging-only test-account allowance');
+  assert.equal(norm(staging).replace(stagingGate, '').replace(stagingCheck, liveCheck), norm(live), 'rewards-teacher-core.cjs must otherwise be identical in both codebases');
+  assert.ok(!/b3StagingAccount/.test(norm(live)), 'the live core never trusts the staging flag');
   const wrapper = fs.readFileSync(path.join(__dirname, '../backend/functions-staging/rewards-teacher.js'), 'utf8');
   assert.match(wrapper, /assertNoProductionFirebaseTarget\(admin\.apps\[0\]\)/);
   assert.match(wrapper, /fun-torah-tools-staging\.web\.app/);

@@ -69,7 +69,10 @@ test('teachers can open Attendance for their own classes; matches save centrally
   assert.match(html, /addNigriStudent/);
   assert.match(html, /attendanceOwner \? API_KEY : null/);   // the shared key is for the owner only
   for (const a of ['getNigriMatches', 'saveNigriMatch', 'removeNigriMatch', 'addNigriStudent']) assert.match(read('backend/functions/rewards-teacher-core.cjs'), new RegExp(a));
-  assert.equal(read('backend/functions/rewards-teacher-core.cjs'), read('backend/functions-staging/rewards-teacher-core.cjs'));
+  // Same core, except the staging-only allowance for fictional password test teachers (see rewards-undo.test.cjs).
+  const stagingGate = " const stagingPassword=process.env.B3_STAGING_DEPLOYMENT==='true'&&identity?.b3StagingAccount===true&&identity.firebase?.sign_in_provider==='password';" + String.fromCharCode(10);
+  const liveCheck = "identity.firebase?.sign_in_provider!=='google.com')fail(403", stagingCheck = "(identity.firebase?.sign_in_provider!=='google.com'&&!stagingPassword))fail(403";
+  assert.equal(read('backend/functions-staging/rewards-teacher-core.cjs').replace(stagingGate, '').replace(stagingCheck, liveCheck), read('backend/functions/rewards-teacher-core.cjs'));
 });
 
 test('a name that only shares common words is not guessed', () => {

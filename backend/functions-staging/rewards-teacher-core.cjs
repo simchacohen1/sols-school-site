@@ -21,7 +21,8 @@ const matchKey=k=>typeof k==="string"&&/^[\p{L}\p{N}_-]{1,160}$/u.test(k);
 const pick=(obj,ids)=>Object.fromEntries(ids.filter(id=>obj&&obj[id]!==undefined).map(id=>[id,obj[id]]));
 
 async function teacherAccess(store,identity){
- if(!identity?.uid||identity.email_verified!==true||identity.firebase?.sign_in_provider!=='google.com')fail(403,'Verified Google teacher sign-in required.');
+ const stagingPassword=process.env.B3_STAGING_DEPLOYMENT==='true'&&identity?.b3StagingAccount===true&&identity.firebase?.sign_in_provider==='password';
+ if(!identity?.uid||identity.email_verified!==true||(identity.firebase?.sign_in_provider!=='google.com'&&!stagingPassword))fail(403,'Verified Google teacher sign-in required.');
  const email=String(identity.email||'').toLowerCase();
  const admin=await store.get('b3Games/admins/'+identity.uid);
  const owner=email===ADMIN_EMAIL||Boolean(admin&&admin.active!==false);

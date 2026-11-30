@@ -15,6 +15,7 @@ const submissionOpenCore=require('./submission-open-core.cjs');
 const letterMarks=require('./rashi-letter-marks-core.cjs');
 const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
+const classRewardCharge=require('./class-reward-charge-core.cjs');
 const rashiCore=require('./rashi-recording-core.cjs');
 const chazaraCap=require('./chazara-cap-core.cjs');
 const stagingCors=require('./staging-cors.cjs');
@@ -820,6 +821,16 @@ async function classRewardStatusForStudent(studentId,preferredClassId=''){
   };
 }
 
+const classRewardStore={
+  get:async path=>(await rtdb.ref(path).get()).val(),
+  tx:(path,fn)=>rtdb.ref(path).transaction(fn),
+  set:(path,value)=>rtdb.ref(path).set(value)
+};
+// Best effort: put back or finish any class contribution an earlier crash left half-done for this student.
+async function repairClassRewardCharges(studentId){
+  try{const r=await classRewardCharge.repair(classRewardStore,studentId);if(r.refunded||r.rebuilt)console.warn('CLASS_REWARD_REPAIR',studentId,JSON.stringify(r))}
+  catch(err){console.warn('class reward repair',err)}
+}
 async function contributeToClassReward(studentId,rewardId,amount,preferredClassId='',requestedModeIds=[]){
   amount=Math.floor(Number(amount||0));
   if(!Number.isFinite(amount)||amount<1) return {ok:false,error:'Enter how many points you want to contribute.'};
@@ -845,23 +856,19 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
   const allowed=Math.max(0,Math.min(balance,goal.remainingStudentCap,goal.modeVoting?Number.MAX_SAFE_INTEGER:goal.remainingGoal));
   if(amount>allowed) return {ok:false,error:`You can contribute up to ${allowed} points to this goal right now.`};
 
-  const balRef=rtdb.ref(`${SR_ROOT}/students/${studentId}/rewardBalance`);
-  let balanceAfter=null;
-  const balTx=await balRef.transaction(cur=>{
-    // A cold transaction may start with null before the server value arrives.
-    // Preserve null so Firebase retries against the actual balance.
-    if(cur===null)return null;
-    const current=Math.max(0,Number(cur)||0);
-    if(current<amount) return;
-    return current-amount;
-  });
-  if(!balTx.committed||balTx.snapshot.val()===null) return {ok:false,error:'You do not have enough points for that contribution.'};
-  balanceAfter=Math.max(0,Number(balTx.snapshot.val())||0);
+  // Take the points and write a durable marker in ONE atomic step (class-reward-charge-core.cjs). From here on the
+  // points are either recorded in the class round, or refunded, or (if this process dies) refunded/rebuilt by repair().
+  const chargeId=`classreward_${studentId}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`.slice(0,120);
+  const charged=await classRewardCharge.charge(classRewardStore,studentId,chargeId,{classId,rewardId,amount,modeIds:goal.modeVoting?selectedModes:null});
+  if(!charged.ok) return {ok:false,error:'You do not have enough points for that contribution.'};
+  const balanceAfter=charged.balance;
 
   const item=root?.classRewardCatalog?.[rewardId]||{};
   const roundRef=rtdb.ref(`${SR_ROOT}/classRewardRounds/${classId}/${rewardId}`);
   let roundError='', winner=null, allocations={};
-  const roundTx=await roundRef.transaction(cur=>{
+  let roundTx=null;
+  try{
+  roundTx=await roundRef.transaction(cur=>{
     let live=cur&&typeof cur==='object'?{...cur}:{};
     const perStudentCost=Math.max(1,Number(live.perStudentCost)||goal.perStudentCost);
     const goalPoints=Math.max(1,Number(live.goalPoints)||goal.goalPoints);
@@ -933,6 +940,7 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
         completedAt,
         cooldownUntil,
         lastWinner:winner||live.lastWinner||null,
+        applied:classRewardCharge.rememberApplied(live,chargeId,now),
       };
     }
 
@@ -969,18 +977,24 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
       updatedAt:now,
       completedAt:completeTime,
       cooldownUntil:justCompleted&&cooldownDays>0?now+cooldownDays*DAY_MS:null,
+      applied:classRewardCharge.rememberApplied(live,chargeId,now),
     };
   });
 
-  if(!roundTx.committed){
-    await balRef.transaction(cur=>Math.max(0,Number(cur)||0)+amount).catch(()=>{});
-    return {ok:false,error:roundError||'Could not add those points to the class goal. Please try again.'};
+  }catch(err){
+    // The round update threw (for example "maxretry"). The points were already taken, so give them back.
+    console.error('Class reward round update failed; refunding the contribution',chargeId,err);
+    roundTx=null;
+  }
+  if(!roundTx||!roundTx.committed){
+    const back=await classRewardCharge.refund(classRewardStore,studentId,chargeId).catch(err=>{console.error('Class reward refund failed; repair() will retry',chargeId,err);return null});
+    return {ok:false,error:(roundTx?roundError:'')||(back&&back.removed?'Could not add those points to the class goal. Your points were returned. Please try again.':'Could not add those points to the class goal. Please try again; if your points look wrong they will be put back automatically.')};
   }
 
   const modeNames=goal.modeVoting?selectedModes.map(id=>goal.modes.find(m=>m.id===id)?.name||id):[];
-  const contributionRef=rtdb.ref(`${SR_ROOT}/classRewardContributionsByStudent/${studentId}`).push();
+  const contributionRef=rtdb.ref(`${SR_ROOT}/classRewardContributionsByStudent/${studentId}/${chargeId}`);
   const contribution={
-    id:contributionRef.key,
+    id:chargeId,
     studentId,
     classId,
     className:goal.className,
@@ -996,7 +1010,10 @@ async function contributeToClassReward(studentId,rewardId,amount,preferredClassI
     createdAt:Date.now(),
     balanceAfter,
   };
-  for(let attempt=0;attempt<4;attempt++){try{await contributionRef.set(contribution);break}catch(err){console.error('Could not save class reward contribution history (attempt '+(attempt+1)+')',err,JSON.stringify(contribution));if(attempt<3)await new Promise(r=>setTimeout(r,300*(attempt+1)))}}
+  let historySaved=false;
+  for(let attempt=0;attempt<4&&!historySaved;attempt++){try{await contributionRef.set(contribution);historySaved=true}catch(err){console.error('Could not save class reward contribution history (attempt '+(attempt+1)+')',err,JSON.stringify(contribution));if(attempt<3)await new Promise(r=>setTimeout(r,300*(attempt+1)))}}
+  // History saved: the charge is final. If it could not be saved the marker stays and repair() rebuilds the entry.
+  if(historySaved)await classRewardCharge.confirm(classRewardStore,studentId,chargeId).catch(err=>console.error('Could not clear class reward charge marker',chargeId,err));
 
   const latestRoot=(await rtdb.ref(SR_ROOT).get()).val()||{};
   const latestGoal=classRewardGoalFromRoot(latestRoot,studentId,classId,rewardId);
@@ -1849,9 +1866,11 @@ exports.studentRewardsAutoAward = onRequest(
             return res.status(200).json({ok:true,history});
           }
           if(action==="class-reward-status"){
+            await repairClassRewardCharges(student.studentId);
             const status=await classRewardStatusForStudent(student.studentId,preferredClassId);
             return res.status(200).json({ok:true,...status});
           }
+          await repairClassRewardCharges(student.studentId);
           const result=await contributeToClassReward(student.studentId,String(body.classRewardId||""),body.amount,preferredClassId,body.modeIds);
           if(!result.ok) return res.status(409).json({error:result.error});
           return res.status(200).json(result);

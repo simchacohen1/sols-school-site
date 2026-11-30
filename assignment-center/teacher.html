@@ -336,7 +336,7 @@ button.link:hover{background:none;color:var(--navy)}
 <div id="app" style="display:none">
   <div class="classbar"><label for="cls">Your class</label><select id="cls" aria-label="Choose an authorized class"></select></div>
   <div id="pageNotice" class="page-notice" role="status" aria-live="polite" hidden></div>
-  <section class="screen" id="screenHome" aria-labelledby="homeTitle"><h1 id="homeTitle">What would you like to do?</h1><p class="muted">Choose one task. Your class is <span id="homeClass"></span>.</p>
+  <section class="screen" id="screenHome" aria-labelledby="homeTitle"><h1 id="homeTitle">What would you like to do?</h1><p class="muted">Choose one task.<span id="homeClassLine" hidden> Your class is <span id="homeClass"></span>.</span></p>
     <div class="home-grid"><button class="choice create" id="openCreate"><span class="icon" aria-hidden="true">＋</span><strong>Create Assignment</strong><small>Tap what to do, pick who, and send. That is all.</small></button>
     <button class="choice check" id="openCheck"><span class="icon" aria-hidden="true">✓</span><strong>Check Assignments <span class="badge wait" id="reviewCount" title="Students waiting for your check">0</span></strong><small>Student work waiting for your review. Approve it or send it back with a note.</small></button>
     <button class="choice assign" id="openAssignments"><span class="icon" aria-hidden="true">▣</span><strong>Assignments <span class="badge new-msg" id="notesCount" title="New notes from students about an assignment" hidden>0</span></strong><small>See each assignment: who is done, started or not started.</small></button>
@@ -408,6 +408,8 @@ function renderVoiceField(){var box=$('voiceControls');$('voiceField').hidden=!v
 // Name, subject and instructions are filled in from the chosen activities (HomeworkItems.autoText) and stay editable.
 function autoTitle(){var t=window.HomeworkItems.autoText(itemsBox.get(),'').title;return t||H.autoTitle('Assignment')}
 function titleValue(){return $('title').value.trim()||autoTitle()}
+// "Your class is X." only shows once the class name is known.
+function setHomeClass(t){$('homeClass').textContent=t||'';$('homeClassLine').hidden=!t}
 function say(box,m,good){box.textContent=m;box.className='msg '+(good?'good':'err')}
 // One notice under the class bar: confirmations fade out, load errors stay with a Try again button.
 var noticeTimer=0;function notice(m,good){var n=$('pageNotice');clearTimeout(noticeTimer);if(!m){n.hidden=true;return}n.replaceChildren(document.createTextNode(m));n.className='page-notice '+(good?'good':'err');n.hidden=false;if(!good){var retry=el('button','Try again','sec');retry.type='button';retry.onclick=function(){notice('');load()};n.append(retry)}else noticeTimer=setTimeout(function(){n.hidden=true},6000)}
@@ -483,13 +485,13 @@ auth.onAuthStateChanged(async function(u){
     state.classId=$('cls').value;$('app').style.display='';load();Msgs.refreshUnread();
   }catch(e){$('signin').style.display='';$('app').style.display='none';say($('signinMsg'),e.message)}
 });
-$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});$('homeClass').textContent=$('cls').selectedOptions[0].textContent;resetForm();load()};
+$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();load()};
 document.querySelectorAll('input[name=aud]').forEach(function(r){r.onchange=function(){$('studentPick').style.display=r.value==='some'&&r.checked?'':'none'}});
 
 // Coming back to this tab picks up new hand-ins and notes, unless the teacher is typing or making an assignment.
 document.addEventListener('visibilitychange',function(){var a=document.activeElement;if(!document.hidden&&state.classId&&state.data&&$('screenCreate').hidden&&!(a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)))load()});
 async function load(){
-  try{state.data=await api({action:'teacherList'});buildPick();document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});$('homeClass').textContent=$('cls').selectedOptions[0].textContent;renderOpenScreens();renderReview();renderMessages();renderNotesCount();if($('pageNotice').classList.contains('err'))notice('')}
+  try{state.data=await api({action:'teacherList'});buildPick();document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);renderOpenScreens();renderReview();renderMessages();renderNotesCount();if($('pageNotice').classList.contains('err'))notice('')}
   catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false)}
 }
 function buildPick(){

@@ -102,10 +102,12 @@
   <p id="chayusLevelNext" class="chayus-level-next"></p>
 </div>
 <div id="chayusControls" class="chayus-controls"></div>
-<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. Only the number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while a voice is heard: a normal voice counts fully and a stronger voice counts up to double, so shouting adds nothing more. Class audio from your speakers does not count. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
+<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while a voice is heard: a normal voice counts fully and a stronger voice counts up to double, so shouting adds nothing more. Class audio from your speakers does not count. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
   document.head.append(style);
+  // On the Davening pages the meter sits inside the player's own card (#chayusMount): one screen.
+  const mount = document.getElementById('chayusMount');
   const anchor = document.querySelector('main');
-  if (anchor) anchor.after(panel); else document.body.append(panel);
+  if (mount) mount.append(panel); else if (anchor) anchor.after(panel); else document.body.append(panel);
   const status = $('chayusStatus'), controls = $('chayusControls'), feedback = $('chayusFeedback');
   const circle = $('chayusCircle'), ring = $('chayusRing'), bars = $('chayusBars'), liveLine = $('chayusLive');
   const levelName = $('chayusLevelName'), levelPoints = $('chayusPoints'), levelFill = $('chayusLevelFill'), levelNext = $('chayusLevelNext');
@@ -239,6 +241,8 @@
     const voice = live && shown === 'on' && live.voiceHeard ? 'on' : 'off';
     circle.dataset.state = shown;
     circle.dataset.voice = voice;
+    // Only a status word, never sound: lets the Davening page show this boy's teacher whether his meter is on.
+    try { window.dispatchEvent(new CustomEvent('chayus-live', { detail: { state: shown, voice, steadiness } })); } catch (_) { /* optional */ }
     bars.dataset.voice = voice;
     ring.style.strokeDashoffset = (RING * (1 - (shown === 'calibrating' ? 1 : steadiness))).toFixed(1);
     circle.style.setProperty('--chayus-flame', (0.55 + 0.5 * steadiness).toFixed(3));

@@ -86,6 +86,30 @@
         ".read": true,
         "$workspaceId": {
           ".write": "(auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (auth != null && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)",
+          "daveningLive": {
+            "$classId": {
+              ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+              "$studentId": {
+                ".write": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId).exists() && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() != false",
+                ".validate": "newData.hasChildren(['s', 'v', 'st', 'at']) && newData.child('s').isString() && (newData.child('s').val() == 'on' || newData.child('s').val() == 'paused' || newData.child('s').val() == 'calibrating') && newData.child('v').isBoolean() && newData.child('st').isNumber() && newData.child('st').val() >= 0 && newData.child('st').val() <= 1 && newData.child('at').val() == now",
+                "s": {
+                  ".validate": "newData.isString() && (newData.val() == 'on' || newData.val() == 'paused' || newData.val() == 'calibrating')"
+                },
+                "v": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "st": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() == now"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
           "classes": {
             "$classId": {
               ".write": "(auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (auth != null && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)",

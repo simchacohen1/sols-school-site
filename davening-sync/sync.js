@@ -1,0 +1,376 @@
+/*
+ * Davening sync: one shared davening screen for the ET and WT pages.
+ *
+ *  - Teacher: the player has full controls. What it is doing (track, play/pause, position, speed) is published to the
+ *    teacher's class at  classes/<class>/access/daveningPlayer/<et|wt>  (teacher-write, class-read, as Follow the Teacher; no new rule).
+ *  - Student: the same page shows what the teacher is playing and plays it in step. The student can change only his
+ *    own volume and mute. His Chayus Meter works as before (microphone off until he turns it on).
+ *  - Live meters: while a student's meter is on, a tiny status (on / voice heard / steadiness) is written to
+ *    daveningLive/<class>/<student> so his teacher sees it live. No sound, no samples, no text. It is removed the moment
+ *    the meter goes off or the page closes. This one path has its own database rule (see firebase-rules*.json).
+ *  - Anyone else (no sign-in, a guest) keeps the old stand-alone page: full local controls, local meter.
+ */
+(function (root) {
+  'use strict';
+
+  const WS = 'b3-2026';
+  const SAFE_ID = /^[A-Za-z0-9_-]{1,100}$/;
+  const STALE_PLAYER_MS = 40 * 1000;   // the teacher republishes at least every 15 s while sharing
+  const STALE_LIVE_MS = 20 * 1000;     // a student's meter republishes at least every 8 s while on
+  const HEARTBEAT_MS = 15 * 1000;
+
+  // ---------- pure helpers (unit tested) ----------
+  function cleanKind(kind) { return String(kind || '').toLowerCase() === 'wt' ? 'wt' : 'et'; }
+
+  // Where the teacher's player state lives for one class and page.
+  function playerPath(classId, kind) { return 'b3Games/workspaces/' + WS + '/classes/' + classId + '/access/daveningPlayer/' + cleanKind(kind); }
+  function livePath(classId, studentId) { return 'b3Games/workspaces/' + WS + '/daveningLive/' + classId + (studentId ? '/' + studentId : ''); }
+
+  // What the teacher publishes. Only these fields, only these types.
+  function makePlayerState(input) {
+    const i = input || {};
+    const track = Math.max(0, Math.floor(Number(i.track) || 0));
+    const rate = Math.min(4, Math.max(0.25, Number(i.rate) || 1));
+    const pos = Math.max(0, Math.round((Number(i.pos) || 0) * 100) / 100);
+    return { track, file: String(i.file || ''), playing: Boolean(i.playing), pos, rate };
+  }
+
+  // Where the student's audio should be right now, from the teacher's state and the server clock.
+  function expectedPosition(state, serverNowMs) {
+    if (!state) return 0;
+    const base = Math.max(0, Number(state.pos) || 0);
+    if (!state.playing) return base;
+    const at = Number(state.updatedAt);
+    if (!Number.isFinite(at)) return base;
+    const elapsed = Math.max(0, (serverNowMs - at) / 1000);
+    return base + elapsed * (Number(state.rate) || 1);
+  }
+
+  function isStale(updatedAt, serverNowMs, limitMs) {
+    const at = Number(updatedAt);
+    return !Number.isFinite(at) || serverNowMs - at > limitMs;
+  }
+
+  // Which of the student's own tracks the teacher means: the file name wins, the number is the fallback.
+  function resolveTrack(state, tracks) {
+    if (!state || !Array.isArray(tracks) || !tracks.length) return -1;
+    if (state.file) {
+      const byFile = tracks.findIndex(t => t.file === state.file);
+      if (byFile >= 0) return byFile;
+    }
+    const n = Number(state.track);
+    return Number.isInteger(n) && n >= 0 && n < tracks.length ? n : -1;
+  }
+
+  // Decide what a student's page should do next. Pure: returns actions, the page performs them.
+  function planFollow(state, ctx) {
+    const c = ctx || {};
+    if (!state || isStale(state.updatedAt, c.serverNow, STALE_PLAYER_MS)) return { idle: true, pause: true, wait: true };
+    const track = resolveTrack(state, c.tracks);
+    if (track < 0) return { idle: true, pause: true, wait: true };
+    const want = expectedPosition(state, c.serverNow);
+    const duration = Number(c.duration);
+    const target = Number.isFinite(duration) && duration > 0 ? Math.min(want, Math.max(0, duration - 0.05)) : want;
+    const plan = { idle: false, track, rate: Number(state.rate) || 1, playing: Boolean(state.playing) };
+    if (c.currentTrack !== track) { plan.load = true; plan.seek = target; return plan; }
+    const drift = Math.abs((Number(c.currentTime) || 0) - target);
+    if (state.playing ? drift > 1.2 : drift > 0.4) plan.seek = target;
+    return plan;
+  }
+
+  // The status a student's meter shares, clamped. null means "remove it".
+  function makeLiveStatus(detail) {
+    const d = detail || {};
+    if (d.state !== 'on' && d.state !== 'paused' && d.state !== 'calibrating') return null;
+    const st = Math.min(1, Math.max(0, Number(d.steadiness) || 0));
+    return { s: d.state, v: d.state === 'on' && d.voice === 'on', st: Math.round(st * 20) / 20 };
+  }
+
+  // What the teacher sees for one boy.
+  function describeLive(entry, serverNowMs) {
+    if (!entry || isStale(entry.at, serverNowMs, STALE_LIVE_MS)) return { kind: 'off', label: 'Meter off' };
+    if (entry.s === 'paused') return { kind: 'paused', label: 'Paused' };
+    if (entry.s === 'calibrating') return { kind: 'calibrating', label: 'Starting up…' };
+    if (entry.v) return { kind: 'voice', label: 'Voice heard', steadiness: Number(entry.st) || 0 };
+    return { kind: 'quiet', label: 'Listening quietly', steadiness: Number(entry.st) || 0 };
+  }
+
+  const pure = { cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive,
+    STALE_PLAYER_MS, STALE_LIVE_MS, HEARTBEAT_MS };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = pure; }
+  if (typeof document === 'undefined') return;
+
+  // ---------- browser part ----------
+  if (root.DaveningSync) return;
+  const script = document.currentScript;
+  const here = script && script.src ? script.src : '';
+  const abs = p => (here ? new URL(p, here).href : p);
+  const $ = id => document.getElementById(id);
+  const V = '../vendor/firebase/12.15.0/';
+
+  function load(src, ready) {
+    if (ready && ready()) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const t = document.createElement('script');
+      t.src = src; t.onload = resolve; t.onerror = () => reject(new Error('load ' + src));
+      document.head.appendChild(t);
+    });
+  }
+  async function firebaseReady() {
+    await load(abs(V + 'firebase-app-compat.js'), () => root.firebase && root.firebase.initializeApp);
+    await load(abs(V + 'firebase-auth-compat.js'), () => root.firebase.auth);
+    await load(abs(V + 'firebase-database-compat.js'), () => root.firebase.database);
+    await load(abs('../firebase-config.js'), () => root.B3_FIREBASE_CONFIG);
+    if (!root.firebase.apps.length) root.firebase.initializeApp(root.B3_FIREBASE_CONFIG);
+    return root.firebase;
+  }
+
+  function setRole(role) {
+    const b = document.body;
+    b.classList.remove('role-pending', 'role-student', 'role-teacher', 'role-guest');
+    b.classList.add('role-' + role);
+  }
+
+  // Resolves to {role:'student', classId, studentId} | {role:'teacher', access} | {role:'guest'}.
+  async function detectRole() {
+    const fb = await firebaseReady();
+    const auth = fb.auth();
+    const user = await new Promise(resolve => {
+      if (auth.currentUser) return resolve(auth.currentUser);
+      const off = auth.onAuthStateChanged(u => { off(); resolve(u); });
+      setTimeout(() => resolve(auth.currentUser), 5000);
+    });
+    if (!user) return { role: 'guest' };
+    let claims = {};
+    try { claims = (await user.getIdTokenResult()).claims || {}; } catch (_) { /* fall through */ }
+    if (claims.b3StudentId && claims.b3ClassId && SAFE_ID.test(claims.b3StudentId) && SAFE_ID.test(claims.b3ClassId)) {
+      return { role: 'student', classId: claims.b3ClassId, studentId: claims.b3StudentId };
+    }
+    // A teacher or admin signs in with Google; the site's own settings say what the account may do.
+    try {
+      await load(abs('../site-settings.js?v=20261020-demo-student'), () => root.B3SiteSettings);
+      const result = await new Promise(resolve => {
+        let done = false;
+        const finish = v => { if (!done) { done = true; resolve(v); } };
+        root.B3SiteSettings.onAuthStateChanged((u, authorized, access) => {
+          if (u && authorized && access && (access.role === 'teacher' || access.role === 'admin')) finish({ role: 'teacher', access });
+          else finish({ role: 'guest' });
+        });
+        setTimeout(() => finish({ role: 'guest' }), 6000);
+      });
+      return result;
+    } catch (_) { return { role: 'guest' }; }
+  }
+
+  function serverClock(db) {
+    let offset = 0;
+    try { db.ref('.info/serverTimeOffset').on('value', s => { offset = Number(s.val()) || 0; }); } catch (_) { /* local clock */ }
+    return () => Date.now() + offset;
+  }
+
+  // ---------- student ----------
+  function startStudent(page, who, db) {
+    const audio = page.audio, tracks = page.tracks;
+    const now = serverClock(db);
+    const status = $('liveStatus'), tap = $('tapAudio'), mute = $('muteBtn'), speedReadout = $('speedReadout');
+    let state = null, wasMutedByUs = false;
+    page.setAutoNext(false);
+    audio.loop = false;
+
+    function say(text) { if (status) status.textContent = text; }
+    function needGesture(show) { if (tap) tap.hidden = !show; }
+
+    function follow() {
+      const t = page.getIndex();
+      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: t, currentTime: audio.currentTime, duration: audio.duration });
+      if (plan.idle) {
+        if (!audio.paused) audio.pause();
+        say(state ? 'Your teacher is not connected right now.' : 'Waiting for your teacher to start davening…');
+        needGesture(false);
+        return;
+      }
+      if (plan.load) { page.load(plan.track, false); }
+      if (speedReadout) speedReadout.textContent = plan.rate + '×';
+      page.showSpeed(plan.rate);
+      audio.playbackRate = plan.rate;
+      if (plan.seek !== undefined) { try { audio.currentTime = plan.seek; } catch (_) { /* metadata not ready; next tick retries */ } }
+      say(plan.playing ? 'Your teacher is playing ' + tracks[plan.track].name : 'Paused by your teacher · ' + tracks[plan.track].name);
+      if (plan.playing && audio.paused) {
+        audio.play().then(() => needGesture(false)).catch(() => { needGesture(true); });
+      } else if (!plan.playing && !audio.paused) {
+        audio.pause();
+      }
+    }
+
+    const ref = db.ref(playerPath(who.classId, page.kind));
+    ref.on('value', snap => { state = snap.val(); follow(); }, () => say('Cannot reach your teacher\'s player right now.'));
+    setInterval(follow, 2000);
+    audio.addEventListener('loadedmetadata', follow);
+
+    if (tap) tap.onclick = () => { needGesture(false); follow(); audio.play().catch(() => needGesture(true)); };
+    if (mute) {
+      mute.onclick = () => {
+        audio.muted = !audio.muted;
+        mute.textContent = audio.muted ? '🔇 Unmute' : '🔊 Mute';
+        mute.setAttribute('aria-pressed', String(audio.muted));
+        try { localStorage.setItem('daveningMuted_' + page.kind, audio.muted ? '1' : '0'); } catch (_) { /* optional */ }
+      };
+      try { if (localStorage.getItem('daveningMuted_' + page.kind) === '1') mute.onclick(); } catch (_) { /* optional */ }
+    }
+    // A student can never drive the player: block the keys and the position slider even if a control is revealed.
+    document.addEventListener('keydown', e => { if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); }, true);
+    const seek = $('seek'); if (seek) seek.disabled = true;
+
+    // ----- his own meter, shared live with his teacher -----
+    const liveRef = db.ref(livePath(who.classId, who.studentId));
+    let lastSent = '', lastAt = 0, sentOnce = false;
+    let lastDetail = null;
+    function publishLive(detail) {
+      lastDetail = detail;
+      const status = makeLiveStatus(detail);
+      if (!status) {
+        if (sentOnce) { liveRef.remove().catch(() => {}); sentOnce = false; lastSent = ''; }
+        return;
+      }
+      const key = JSON.stringify(status);
+      const t = Date.now();
+      if (key === lastSent && t - lastAt < 8000) return;
+      if (key !== lastSent && t - lastAt < 1500) return; // never faster than about every 1.5 s
+      lastSent = key; lastAt = t;
+      if (!sentOnce) { try { liveRef.onDisconnect().remove(); } catch (_) { /* best effort */ } sentOnce = true; }
+      liveRef.set(Object.assign({}, status, { at: root.firebase.database.ServerValue.TIMESTAMP })).catch(() => {});
+    }
+    root.addEventListener('chayus-live', e => publishLive(e.detail));
+    setInterval(() => { if (lastDetail && makeLiveStatus(lastDetail)) publishLive(lastDetail); }, 4000); // keeps a paused meter from fading
+    root.addEventListener('pagehide', () => { try { liveRef.remove(); } catch (_) { /* gone anyway via onDisconnect */ } });
+  }
+
+  // ---------- teacher ----------
+  async function startTeacher(page, who, db) {
+    const audio = page.audio, tracks = page.tracks;
+    const now = serverClock(db);
+    const panel = $('teacherPanel');
+    if (!panel) return;
+    const sel = $('syncClass'), share = $('syncShare'), note = $('syncNote'), grid = $('liveGrid'), count = $('liveCount');
+    const base = 'b3Games/workspaces/' + WS + '/classes';
+    // The classes this account may teach: an admin sees all, a teacher only the assigned ones.
+    let classes = [];
+    try {
+      if (who.access.role === 'admin') {
+        const all = (await db.ref(base).once('value')).val() || {};
+        classes = Object.keys(all).filter(id => SAFE_ID.test(id) && all[id] && all[id].active !== false).map(id => ({ id, name: String(all[id].name || id.toUpperCase()) }));
+      } else {
+        const ids = [...new Set(who.access.classIds || [])].filter(id => SAFE_ID.test(id));
+        const rows = await Promise.all(ids.map(async id => { try { return [id, (await db.ref(base + '/' + id).once('value')).val()]; } catch (_) { return [id, null]; } }));
+        classes = rows.filter(([, v]) => v && v.active !== false).map(([id, v]) => ({ id, name: String(v.name || id.toUpperCase()) }));
+      }
+    } catch (_) { /* shown below */ }
+    if (!classes.length) { note.textContent = 'No classes are assigned to this teacher, so nothing is shared.'; return; }
+    classes.sort((a, b) => a.name.localeCompare(b.name));
+    sel.replaceChildren(...classes.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; return o; }));
+    const preferred = classes.find(c => c.id === page.kind) || classes[0];
+    try { const saved = localStorage.getItem('daveningClass_' + page.kind); if (saved && classes.some(c => c.id === saved)) sel.value = saved; else sel.value = preferred.id; } catch (_) { sel.value = preferred.id; }
+
+    let pubRef = null, seq = 0, timer = null, liveOff = null, roster = {};
+
+    function snapshot() {
+      const file = (audio.getAttribute('src') || '').replace(/^.*\//, '');
+      const idx = tracks.findIndex(t => t.file.replace(/^.*\//, '') === file);
+      const t = idx >= 0 ? idx : page.getIndex();
+      return makePlayerState({ track: t, file: tracks[t] ? tracks[t].file : '', playing: !audio.paused && !audio.ended, pos: audio.currentTime, rate: audio.playbackRate });
+    }
+    function publishNow() {
+      if (!pubRef || !share.checked) return;
+      seq += 1;
+      pubRef.set(Object.assign(snapshot(), { seq, updatedAt: root.firebase.database.ServerValue.TIMESTAMP }))
+        .then(() => { note.textContent = 'Sharing with ' + classLabel() + ': students see and hear this player.'; })
+        .catch(() => { note.textContent = 'Could not share with the class right now. Check your connection.'; });
+    }
+    function schedule() { clearTimeout(timer); timer = setTimeout(publishNow, 250); }
+    function classLabel() { const c = classes.find(x => x.id === sel.value); return c ? c.name : sel.value; }
+
+    ['play', 'pause', 'seeked', 'ratechange', 'loadedmetadata', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, schedule));
+    setInterval(() => { if (share.checked && !audio.paused) publishNow(); }, HEARTBEAT_MS);
+
+    async function loadRoster(classId) {
+      roster = {};
+      try {
+        const members = (await db.ref(base + '/' + classId + '/members').once('value')).val() || {};
+        await Promise.all(Object.keys(members).filter(id => SAFE_ID.test(id) && members[id] && members[id].active !== false).map(async id => {
+          let name = String(members[id].name || '');
+          try { const p = (await db.ref('b3Games/students/' + id + '/profile').once('value')).val(); if (p && p.name) name = String(p.name); } catch (_) { /* keep member name */ }
+          roster[id] = name.trim() || id;
+        }));
+      } catch (_) { /* live list shows ids only */ }
+    }
+
+    let liveData = {};
+    function paintLive() {
+      const ids = Object.keys(roster).sort((a, b) => roster[a].localeCompare(roster[b]));
+      Object.keys(liveData).forEach(id => { if (!ids.includes(id) && SAFE_ID.test(id)) ids.push(id); });
+      let on = 0;
+      grid.replaceChildren(...ids.map(id => {
+        const d = describeLive(liveData[id], now());
+        if (d.kind === 'voice' || d.kind === 'quiet' || d.kind === 'calibrating') on += 1;
+        const row = document.createElement('div'); row.className = 'live-row live-' + d.kind; row.dataset.student = id;
+        const name = document.createElement('span'); name.className = 'live-name'; name.textContent = roster[id] || id;
+        const bar = document.createElement('span'); bar.className = 'live-bar'; const fill = document.createElement('i'); fill.style.width = Math.round((d.steadiness || 0) * 100) + '%'; bar.append(fill);
+        const label = document.createElement('span'); label.className = 'live-label'; label.textContent = (d.kind === 'voice' ? '🔥 ' : '') + d.label;
+        row.append(name, bar, label);
+        return row;
+      }));
+      count.textContent = ids.length ? on + ' of ' + ids.length + ' have their meter on and listening' : 'No students in this class yet';
+    }
+
+    async function select(classId) {
+      try { localStorage.setItem('daveningClass_' + page.kind, classId); } catch (_) { /* optional */ }
+      if (pubRef) { try { await pubRef.onDisconnect().cancel(); await pubRef.remove(); } catch (_) { /* ignore */ } }
+      if (liveOff) { liveOff(); liveOff = null; }
+      pubRef = db.ref(playerPath(classId, page.kind));
+      try { pubRef.onDisconnect().remove(); } catch (_) { /* best effort */ }
+      liveData = {}; await loadRoster(classId); paintLive();
+      const lref = db.ref(livePath(classId));
+      const cb = lref.on('value', s => { liveData = s.val() || {}; paintLive(); }, () => { count.textContent = 'Live meters are not available to this account.'; });
+      liveOff = () => lref.off('value', cb);
+      publishNow();
+    }
+    sel.onchange = () => select(sel.value);
+    share.onchange = () => {
+      if (share.checked) { publishNow(); }
+      else if (pubRef) { pubRef.remove().catch(() => {}); note.textContent = 'Not sharing: students see "waiting for your teacher".'; }
+    };
+    setInterval(paintLive, 5000); // so a meter that stopped reporting fades to "off"
+    root.addEventListener('pagehide', () => { if (pubRef) { try { pubRef.remove(); } catch (_) { /* onDisconnect covers it */ } } });
+    await select(sel.value);
+  }
+
+  // ---------- start ----------
+  let started = false, running = false, tries = 0;
+  async function init() {
+    const page = root.__daveningPage;
+    if (!page || started || running) return;
+    running = true;
+    if (!tries) setRole('pending'); // later looks do not hide a guest's controls again
+    let who;
+    try { who = await detectRole(); } catch (e) { who = { role: 'guest' }; }
+    running = false;
+    setRole(who.role);
+    if (who.role === 'guest') {
+      // A slow sign-in restore must not leave a student with the full controls: look again a couple of times,
+      // and as soon as anyone signs in.
+      tries += 1;
+      if (tries <= 3) setTimeout(init, 8000);
+      if (tries === 1) { try { root.firebase.auth().onAuthStateChanged(u => { if (u && !started) init(); }); } catch (_) { /* optional */ } }
+      return;
+    }
+    started = true;
+    const fb = root.firebase;
+    const db = fb.database();
+    try {
+      if (who.role === 'student') startStudent(page, who, db);
+      else await startTeacher(page, who, db);
+    } catch (e) { console.warn('[Davening sync]', e); }
+  }
+  root.DaveningSync = { init, detectRole };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})(typeof window === 'undefined' ? globalThis : window);

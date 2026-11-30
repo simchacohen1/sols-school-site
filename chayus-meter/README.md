@@ -22,6 +22,15 @@ Sound goes only into a local analyser. There is no recorder, no peer connection,
 
 The panel shares no state, audio or microphone with the player or with any Chazzan feature. It is added after `<main>` and does not touch the page's own scripts. Chazzan (#799) is not on main yet; when it lands, Chayus needs no change.
 
+## One screen with the player, and the live view for the teacher (`davening-sync/sync.js`)
+
+On the ET and WT Davening pages the meter now sits inside the player's card.
+
+- **Student:** sees what the teacher is playing (track, play/pause, position, speed) and hears it in step. He controls only his own volume and mute. His meter works as above (microphone off until he turns it on).
+- **Teacher:** keeps the full player. Choose a class and "Students follow my player" publishes the player's state to `classes/<class>/access/daveningPlayer/<et|wt>` (teacher write, class read; the same access Follow the Teacher uses).
+- **Live meters:** while a boy's meter is on, a status word, a yes/no "voice heard" and a steadiness rounded to 5% are written to `daveningLive/<class>/<student>` for his teacher. No sound, no samples, no text. It is removed when the meter goes off or the page closes. `panel.js` still makes no network calls: it only announces the status as a page event, and `sync.js` does the writing. **HIGH RISK:** this path needs the database rule in `firebase-rules.json` / `firebase-rules.hardened.json` (a student may write only his own entry; only the class's teachers read it). Not deployed to live.
+- A visitor who is not a signed-in student or teacher gets the old stand-alone page.
+
 ## Not built yet (second step, needs the owner's OK)
 
 **Teacher summary per boy.** Each boy's numbers stay on his own computer, so nothing reaches the teacher yet. `teacher-preview.html` shows the intended layout with fictional names only. Delivering real summaries needs a server piece (signed-in student identity, class isolation, bounded aggregate storage, retention), as in closed draft PR #800. That is high risk and is deliberately not part of this change. No points are ever automatic; the teacher decides in Student Rewards.

@@ -43,16 +43,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .list{margin:28px auto 0;max-width:850px;text-align:left;border-top:1px solid var(--line);padding-top:20px}.list-title{text-align:center;font-size:18px;font-weight:900;margin-bottom:12px}.selection-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.track-item{display:flex;align-items:center;gap:9px}.track-item input{width:20px;height:20px;flex:0 0 auto}.track-btn{flex:1;direction:rtl;border:1px solid var(--line);background:#fff;border-radius:12px;padding:13px 10px;font-size:20px;font-weight:800}.track-btn.active{background:var(--soft);border:2px solid var(--accent);color:#1e40af}.track-btn.excluded{opacity:.45}
 .status{min-height:24px;color:var(--muted);font-weight:700;margin-top:12px}.kbd{font-size:13px;color:var(--muted);margin-top:10px}.speed-flash{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.9);background:rgba(21,32,51,.94);color:#fff;border-radius:22px;padding:18px 30px;font-size:clamp(34px,7vw,72px);font-weight:900;z-index:100;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}.speed-flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 body.presentation header,.presentation .list{display:none}.presentation main{padding:10px}.presentation .card{width:100%;max-width:none;min-height:calc(100vh - 20px);box-shadow:none;display:flex;flex-direction:column;justify-content:center}
+
+body.role-pending .teacher-only{visibility:hidden}body.role-student .teacher-only,body.role-student .teacher-panel{display:none!important}.student-only,.teacher-panel{display:none}body.role-student .student-only{display:block}body.role-student .student-only.inline{display:inline-flex}body.role-teacher .teacher-panel{display:block}body.role-teacher #chayusMount{display:none}
+.student-bar{margin:6px auto 4px;max-width:800px}.live-status{font-weight:800;color:var(--muted);min-height:24px}.tap-audio{margin-top:8px;font-size:20px;padding:14px 22px}#chayusMount{margin-top:26px;text-align:left}#chayusMount .chayus-panel{width:100%;max-width:none;margin:0}
+.teacher-panel{width:min(980px,100%);margin:0 auto 24px;background:var(--card);border-radius:28px;padding:24px 32px;box-shadow:0 12px 36px rgba(20,30,60,.08)}.teacher-panel h2{margin:0 0 6px;font-size:22px}.sync-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.sync-row select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font:inherit}.sync-note{color:var(--muted);font-weight:700;margin:4px 0 14px}.live-count{font-weight:900;margin:10px 0}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.live-row{display:grid;grid-template-columns:1fr 60px;grid-template-areas:"n l" "b b";gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#f8fafc}.live-name{grid-area:n;font-weight:800}.live-label{grid-area:l;grid-column:2;font-size:12px;color:var(--muted);font-weight:800;text-align:right;white-space:nowrap;justify-self:end}.live-bar{grid-area:b;height:7px;background:#e3ecf8;border-radius:5px;overflow:hidden}.live-bar i{display:block;height:100%;background:linear-gradient(90deg,#00aa91,#ffb938);border-radius:5px;transition:width .6s}.live-off{opacity:.5}.live-voice{background:#fff8e6;border-color:#f5d78f}.live-voice .live-label{color:#8a5a00}.live-quiet .live-label{color:#2346c7}
 @media(max-width:620px){main{padding:10px}.card{padding:24px 12px;border-radius:20px}.controls .big{min-width:150px}.controls .side{min-width:105px;font-size:17px}.audio-progress{grid-template-columns:50px 1fr 50px}.grid{grid-template-columns:1fr 1fr}.track-btn{font-size:18px}}
 </style>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="davening"></script>
 </head>
-<body>
+<body class="role-pending">
 <div class="app">
 <header>
   <div class="brand">B3 ET Davening Player</div>
-  <div class="header-actions">
+  <div class="header-actions teacher-only">
     <button class="btn" id="fullscreenBtn">Student View</button>
     <button class="btn soft" id="startBtn">Start from Beginning</button>
   </div>
@@ -69,20 +74,20 @@ body.presentation header,.presentation .list{display:none}.presentation main{pad
     <div class="time" id="duration">0:00</div>
   </div>
 
-  <div class="controls">
+  <div class="controls teacher-only">
     <button class="btn side" id="prevBtn">← Previous</button>
     <button class="btn primary big" id="playBtn">▶ Play</button>
     <button class="btn side" id="nextBtn">Next →</button>
   </div>
-  <div class="controls">
+  <div class="controls teacher-only">
     <button class="btn" id="back10Btn">↶ 10 sec</button>
     <button class="btn" id="restartBtn">Restart</button>
     <button class="btn" id="forward10Btn">10 sec ↷</button>
   </div>
 
   <div class="secondary">
-    <label class="setting"><input type="checkbox" id="autoNext" checked> Continue automatically</label>
-    <label class="setting">Speed
+    <label class="setting teacher-only"><input type="checkbox" id="autoNext" checked> Continue automatically</label>
+    <label class="setting teacher-only">Speed
       <select id="speed">
         <option value="0.75">0.75×</option>
         <option value="0.9">0.9×</option>
@@ -110,11 +115,14 @@ body.presentation header,.presentation .list{display:none}.presentation main{pad
       </select>
     </label>
     <label class="setting">Volume <input type="range" id="volume" min="0" max="100" step="5" value="100" aria-label="Volume"> <span class="vol-label" id="volLabel">100%</span></label>
+    <span class="setting student-only inline">Speed <b id="speedReadout">1×</b> <small>(set by your teacher)</small></span>
+    <button class="btn student-only inline" id="muteBtn" type="button" aria-pressed="false">🔊 Mute</button>
   </div>
   <div class="status" id="status">Ready</div>
-  <div class="kbd">Space = Play/Pause &nbsp; • &nbsp; ←/→ = Previous/Next &nbsp; • &nbsp; +/− = Speed up/down &nbsp; • &nbsp; 0 = 1×</div>
+  <div class="student-bar student-only"><div class="live-status" id="liveStatus" role="status" aria-live="polite">Connecting to your teacher…</div><button class="btn primary tap-audio" id="tapAudio" type="button" hidden>🔊 Tap to hear the class audio</button></div>
+  <div class="kbd teacher-only">Space = Play/Pause &nbsp; • &nbsp; ←/→ = Previous/Next &nbsp; • &nbsp; +/− = Speed up/down &nbsp; • &nbsp; 0 = 1×</div>
 
-  <div class="list">
+  <div class="list teacher-only">
     <div class="list-title">Choose which parts to include</div>
     <div class="selection-actions">
       <button class="btn" id="selectAllBtn" type="button">Select all</button>
@@ -123,6 +131,14 @@ body.presentation header,.presentation .list{display:none}.presentation main{pad
     <div class="grid" id="grid"></div>
   </div>
   <audio id="audio" preload="metadata"></audio>
+  <div id="chayusMount"></div>
+</section>
+<section class="teacher-panel" id="teacherPanel" aria-label="Class sync and live meters">
+  <h2>Class: player sync and live Chayus meters</h2>
+  <div class="sync-row"><label class="setting">Class <select id="syncClass" aria-label="Class to share with"></select></label><label class="setting"><input type="checkbox" id="syncShare" checked> Students follow my player</label></div>
+  <div class="sync-note" id="syncNote">Connecting…</div>
+  <div class="live-count" id="liveCount"></div>
+  <div class="live-grid" id="liveGrid"></div>
 </section>
 </main>
 </div>
@@ -182,14 +198,16 @@ document.getElementById('selectAllBtn').onclick=()=>{included=tracks.map(()=>tru
 let speedFlashTimer=null;function flashSpeed(){const f=document.getElementById('speedFlash');f.textContent=Number(speed.value)+'×';f.classList.add('show');clearTimeout(speedFlashTimer);speedFlashTimer=setTimeout(()=>f.classList.remove('show'),800)}function applySpeed(showFlash=true){audio.playbackRate=Number(speed.value);saveTrackSpeed(index);if(showFlash)flashSpeed()}function changeSpeed(step){const o=[...speed.options];const c=Math.max(0,o.findIndex(x=>x.value===speed.value));const n=Math.max(0,Math.min(c+step,o.length-1));speed.value=o[n].value;applySpeed(true)}function resetSpeed(){speed.value='1';applySpeed(true)}speed.onchange=()=>applySpeed(true);
 audio.ontimeupdate=()=>{document.getElementById('currentTime').textContent=fmt(audio.currentTime);if(audio.duration)seek.value=Math.round(audio.currentTime/audio.duration*1000)};audio.onloadedmetadata=()=>{document.getElementById('duration').textContent=fmt(audio.duration);audio.playbackRate=Number(speed.value)};audio.onplay=()=>{playBtn.textContent='⏸ Pause';status.textContent='Playing'};audio.onpause=()=>{if(!audio.ended){playBtn.textContent='▶ Play';if(audio.currentTime>0)status.textContent='Paused'}};audio.onerror=()=>{status.textContent='Audio file could not be loaded'};seek.oninput=()=>{if(audio.duration)audio.currentTime=Number(seek.value)/1000*audio.duration};audio.onended=()=>{playBtn.textContent='▶ Play';if(autoNext.checked){const t=nextIncludedIndex(index,1);if(t!=null)load(t,true);else status.textContent='Finished'}else status.textContent='Finished this section'};
 document.getElementById('startBtn').onclick=()=>{if(confirm('Start from the first selected recording?')){index=firstIncludedIndex();load(index,false)}};document.getElementById('fullscreenBtn').onclick=()=>{document.body.classList.toggle('presentation');if(document.body.classList.contains('presentation'))document.documentElement.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen?.()};
-document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(document.activeElement.tagName))return;if(e.key===' '){e.preventDefault();toggle()}else if(e.key==='ArrowRight'){e.preventDefault();goIncluded(1)}else if(e.key==='ArrowLeft'){e.preventDefault();goIncluded(-1)}else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){e.preventDefault();changeSpeed(1)}else if(e.key==='-'||e.key==='_'||e.code==='NumpadSubtract'){e.preventDefault();changeSpeed(-1)}else if(e.key==='0'||e.code==='Numpad0'){e.preventDefault();resetSpeed()}});
+document.addEventListener('keydown',e=>{if(document.body.classList.contains('role-student'))return;if(['INPUT','SELECT'].includes(document.activeElement.tagName))return;if(e.key===' '){e.preventDefault();toggle()}else if(e.key==='ArrowRight'){e.preventDefault();goIncluded(1)}else if(e.key==='ArrowLeft'){e.preventDefault();goIncluded(-1)}else if(e.key==='+'||e.key==='='||e.code==='NumpadAdd'){e.preventDefault();changeSpeed(1)}else if(e.key==='-'||e.key==='_'||e.code==='NumpadSubtract'){e.preventDefault();changeSpeed(-1)}else if(e.key==='0'||e.code==='Numpad0'){e.preventDefault();resetSpeed()}});
 const volume=document.getElementById('volume'),volLabel=document.getElementById('volLabel');function applyVolume(){audio.volume=Number(volume.value)/100;volLabel.textContent=volume.value+'%';try{localStorage.setItem('daveningVolume_ET',volume.value)}catch(e){}}try{const sv=localStorage.getItem('daveningVolume_ET');if(sv!==null)volume.value=sv}catch(e){}volume.oninput=applyVolume;applyVolume();
 index=firstIncludedIndex();load(index,false);
+window.__daveningPage={kind:'et',tracks,audio,getIndex:()=>index,load,showSpeed:r=>{const v=String(Number(r));const o=[...speed.options].find(x=>x.value===v);if(o)speed.value=v},setAutoNext:v=>{autoNext.checked=v}};
 </script>
+<script defer src="../davening-sync/sync.js?v=20261129-sync1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261130-tb1"></script>
 <script defer src="../chayus-meter/core.js?v=20261125-chayus3"></script>
 <script defer src="../chayus-meter/points.js?v=20261125-chayus3"></script>
-<script defer src="../chayus-meter/panel.js?v=20261125-chayus3"></script>
+<script defer src="../chayus-meter/panel.js?v=20261129-sync1"></script>
 <script async src="../teacher-global-bootstrap.js?v=20261020"></script>
 </body>
 </html>

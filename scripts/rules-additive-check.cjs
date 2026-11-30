@@ -50,6 +50,9 @@ const ALLOWED_NEW = [
   // 2026-11-29 (owner approved): Class Gallery stars. One tiny record per classmate (classGalleryStars/<class>/<post>/<student> = true);
   // a boy writes only his own star, the class's boys and teachers read, teachers may clear a removed post's stars.
   ['classGalleryStars'],
+  // 2026-11-30 (owner approved): live Chayus Meter status for the teacher on the Davening pages. A boy writes only his own
+  // entry (s, v, st, at; validated, server time); only the class's teachers and admins read it. No sound or text.
+  ['b3Games', 'workspaces', '$workspaceId', 'daveningLive'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

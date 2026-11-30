@@ -1541,7 +1541,7 @@ async function joinRoom(code,reconnectAsHost){
   const existing=r.players&&r.players[mpPlayerId];
   if(r.state!=='lobby'&&!(r.state==='playing'&&existing)) return 'That game already started.';
   if((reconnectAsHost||existing&&r.host===mpPlayerId)&&r.host===mpPlayerId&&existing){leaveRoom();enterRoom(code,true);return null;}
-  if(activePlayers(r).length>=8 && !(r.players||{})[mpPlayerId]) return 'That game is full.';
+  if(activePlayers(r).length>=12 && !(r.players||{})[mpPlayerId]) return 'That game is full.';
   leaveRoom();   // if I was waiting in my own empty game, close it
   const me=ref.child('players/'+mpPlayerId);
   await me.set(Object.assign({},existing||{},{name:mpPlayerName,score:Number(existing&&existing.score)||0,q:Number(existing&&existing.q)||0,left:false}));

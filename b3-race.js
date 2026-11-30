@@ -19,7 +19,7 @@
  */
 (function (root) {
   "use strict";
-  var OPEN_MS = 20 * 60 * 1000, STALE_MS = 3 * 3600 * 1000, MAX_PLAYERS = 8;
+  var OPEN_MS = 20 * 60 * 1000, STALE_MS = 3 * 3600 * 1000, MAX_PLAYERS = 12;
   var CSS = ".b3r{font-family:inherit;text-align:center}" +
     ".b3r-panel{background:#f8f9ff;border:2px solid #e0e5f3;border-radius:20px;padding:18px;margin-bottom:14px}" +
     ".b3r h3{margin:0 0 8px;font-size:21px;color:#1f2d5a}.b3r p{margin:6px 0}" +

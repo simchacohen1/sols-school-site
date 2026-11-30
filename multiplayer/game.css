@@ -240,3 +240,11 @@ button.gf-p.ask{cursor:pointer;border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f
 .mathrace-mode .math-answer::placeholder{color:#ffffff80}
 .mathrace-mode .math-answer:focus{outline:none;border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f66,0 4px 0 #0003}
 .coin-result{margin:14px auto 0;max-width:540px;padding:10px 16px;border:2px solid #f1c84a;border-radius:16px;background:#fff8d6;color:#5b3f00;font-weight:900;font-size:17px;text-align:center;box-shadow:0 4px 12px #75591422}
+
+/* Play the winner: the line of watchers and win counts */
+.wl-box{flex-basis:100%;margin-top:10px;padding:10px 14px;border:2px solid #e0e5f3;border-radius:14px;background:#f8f9ff;text-align:left}
+.wl-title{font-weight:900;color:#1f2d5a;margin-bottom:4px}
+.wl-list{margin:4px 0 6px 22px;padding:0;font-weight:800;color:#1f2d5a}
+.wl-list li.me{color:#3f3099}
+.wl-empty,.wl-watch{font-weight:700;color:#536180;font-size:14px}
+.wl-panel{margin:12px 0}.wl-wins{font-weight:900;color:#1f2d5a;margin-bottom:6px}

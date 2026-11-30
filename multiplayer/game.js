@@ -105,10 +105,37 @@
   function drawPlayers() {
     const parent = el('players'); parent.replaceChildren();
     (room?.players || []).forEach(player => {
-      const chip = text('span', 'player-chip' + (player.studentId === room.turn ? ' current' : ''), player.name + (player.role === 'teacher' ? ' (teacher)' : '') + (player.studentId === studentId ? ' (you)' : ''));
+      const chip = text('span', 'player-chip' + (player.studentId === room.turn ? ' current' : ''), player.name + (player.role === 'teacher' ? ' (teacher)' : '') + (player.studentId === studentId ? ' (you)' : '') + (game?.maxPlayers === 2 ? winBadge(player.studentId) : ''));
       parent.appendChild(chip);
     });
-    (room?.spectators || []).forEach(spectator => parent.appendChild(text('span', 'player-chip', '👀 ' + spectator.name + ' (watching)')));
+  }
+  // Two-player games: who is watching, the play-the-winner line, and each boy's win count.
+  function winsOf(id) { return Number(room?.wins?.[id]) || 0; }
+  function winBadge(id) { const wins = winsOf(id); return wins ? ' 🏆' + wins : ''; }
+  function drawWaitingLine() {
+    // The player chips are hidden on most boards, so the line has its own always-visible panel above the buttons.
+    let parent = el('arcadeLine');
+    if (!parent) { parent = text('div', 'wl-panel'); parent.id = 'arcadeLine'; actions.parentNode.insertBefore(parent, actions); }
+    parent.replaceChildren();
+    const spectators = room?.spectators || [];
+    if (game?.maxPlayers !== 2 || (!spectators.length && !room?.allowSpectators) || !['playing', 'finished'].includes(room?.state)) return;
+    const box = text('div', 'wl-box'); box.id = 'waitingLine';
+    const wins = text('div', 'wl-wins', '🏆 Wins: ' + (room.players || []).map(player => player.name + (player.studentId === studentId ? ' (you)' : '') + ' ' + winsOf(player.studentId)).join(' · '));
+    box.appendChild(wins);
+    const queue = (room.winnerQueue || []).map(id => spectators.find(person => person.studentId === id)).filter(Boolean);
+    const queued = new Set(queue.map(person => person.studentId));
+    box.appendChild(text('div', 'wl-title', 'Play the winner — the line'));
+    if (queue.length) {
+      const list = document.createElement('ol'); list.className = 'wl-list';
+      queue.forEach((person, index) => {
+        const mine = person.studentId === studentId;
+        list.appendChild(text('li', mine ? 'me' : '', (index === 0 ? 'Next: ' : '') + person.name + (mine ? ' (you)' : '') + winBadge(person.studentId)));
+      });
+      box.appendChild(list);
+    } else box.appendChild(text('div', 'wl-empty', 'Nobody is in line yet. Watchers can tap “Play the winner next”.'));
+    const watching = spectators.filter(person => !queued.has(person.studentId));
+    if (watching.length) box.appendChild(text('div', 'wl-watch', '👀 Watching: ' + watching.map(person => person.name + (person.studentId === studentId ? ' (you)' : '') + winBadge(person.studentId)).join(', ')));
+    parent.appendChild(box);
   }
   function addSpectatorControls() {
     if (!room?.allowSpectators || (room.players || []).some(player => player.studentId === studentId)) return;
@@ -156,6 +183,12 @@
     if (room.finished || room.state === 'finished') {
       if (studentId === room.winner && room.winnerQueue?.length && room.allowSpectators) {
         actions.append(button('🏆 Play the next challenger', () => call('next-round').catch(showError), 'btn', pending));
+      } else if (room.winnerQueue?.[0] === studentId && room.allowSpectators && !ids.includes(studentId)) {
+        const waitMs = Number(room.finishedAt || 0) + 10000 - Date.now();
+        if (waitMs > 0) {
+          actions.append(text('div', 'player-turn', 'You are next! The winner starts the next game…'));
+          clearTimeout(awayTimer); awayTimer = setTimeout(() => { awayTimer = null; draw(); }, Math.min(waitMs + 50, 5000));
+        } else actions.append(button('▶ You are next — start the game', () => call('next-round').catch(showError), 'btn', pending));
       }
       if (room.draw && ids.includes(studentId)) actions.append(button('Rematch after the draw', () => call('rematch-draw').catch(showError), 'btn', pending));
       addSpectatorControls();
@@ -735,7 +768,7 @@
     el('room').classList.toggle('mathrace-mode', gameKey === 'math-race');
     el('room').classList.toggle('set-mode', gameKey === 'set');
     el('roomState').textContent = statusText();
-    drawPlayers(); drawBoard(); drawActions();
+    drawPlayers(); drawWaitingLine(); drawBoard(); drawActions();
   }
   function showError(error) { notice(String(error?.message || error || 'The game action could not be saved.'), true); }
   async function leaveRoom() {

@@ -20,6 +20,13 @@ const AWAY_GRACE_MS = 45_000;
 const twoPlayerGame = gameKey => core.gameConfig(gameKey)?.maxPlayers === 2;
 const activeQueue = room => (Array.isArray(room.winnerQueue) ? room.winnerQueue : []).filter(id => room.spectators?.[id]);
 const now = () => Date.now();
+// Play the winner: the winner keeps the table, so count each win in the room.
+const NEXT_CHALLENGER_DELAY_MS = 10_000;
+function recordWin(room, game) {
+  if (!game?.finished || game.draw || !game.winner || !room.players?.[game.winner]) return;
+  room.wins = room.wins && typeof room.wins === 'object' ? room.wins : {};
+  room.wins[game.winner] = (Number(room.wins[game.winner]) || 0) + 1;
+}
 const safeName = value => String(value || 'Classmate').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 32) || 'Classmate';
 const paths = (workspaceId, classId, roomCode) => ({
   privateRoom: `b3Private/multiplayerGames/workspaces/${workspaceId}/classes/${classId}/rooms/${roomCode}`,
@@ -110,9 +117,11 @@ function roomPublic(gameKey, room, state, timestamp) {
   view.allowSpectators = room.allowSpectators === true;
   view.spectators = Object.entries(room.spectators || {}).map(([studentId, spectator]) => ({ studentId, name: spectator.name }));
   view.winnerQueue = activeQueue(room);
+  view.wins = Object.fromEntries(Object.entries(room.wins || {}).map(([id, count]) => [id, Number(count) || 0]));
   view.invitedStudentId = room.invitedStudentId || null;
   view.invitedStudentName = room.invitedStudentName || null;
   view.round = room.round || 1;
+  if (room.state === 'finished' && room.finishedAt) view.finishedAt = Number(room.finishedAt);
   if (room.state === 'countdown' && Number.isFinite(Number(room.countdownAt))) view.countdownAt = Number(room.countdownAt);
   if (room.state === 'playing') {
     const away = Object.entries(room.players || {})
@@ -234,7 +243,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   if (computerOpponent) players[computerId] = { name: 'Computer', role: 'computer', active: true, joinedAt: timestamp + 1 };
   const room = {
     roomCode, gameKey, host: actor.studentId, hostName: actor.name, state: 'lobby', createdAt: timestamp,
-    updatedAt: timestamp, awardId: crypto.randomUUID(), allowSpectators: false, round: 1, players,
+    updatedAt: timestamp, awardId: crypto.randomUUID(), allowSpectators: twoPlayerGame(gameKey), round: 1, players,
     ...(computerOpponent ? { computerOpponent: true, computerId } : {}), ...(options.matchmaking === true ? { matchmaking: true } : {}),
     ...(options.autoStart === true ? { autoStart: true, invitedStudentId: options.invitedStudentId, invitedStudentName: options.invitedStudentName } : {}),
   };
@@ -527,7 +536,11 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
     } else if (action === 'next-round') {
       const queue = activeQueue(room), winnerId = String(room.game?.winner || '');
       if (!twoPlayerGame(gameKey) || !room.allowSpectators || room.state !== 'finished' || !winnerId ||
-          actor.studentId !== winnerId || !room.players?.[winnerId] || room.players[winnerId].active === false || !queue.length) {
+          !room.players?.[winnerId] || room.players[winnerId].active === false || !queue.length) {
+        operationError = 'The winner must choose to play the next waiting challenger.'; return;
+      }
+      // The winner starts the next game. If the winner does not, the first boy in line may start it after a short wait.
+      if (actor.studentId !== winnerId && !(actor.studentId === queue[0] && now() - Number(room.finishedAt || 0) >= NEXT_CHALLENGER_DELAY_MS)) {
         operationError = 'The winner must choose to play the next waiting challenger.'; return;
       }
       const challengerId = queue[0], challenger = room.spectators[challengerId], winner = room.players[winnerId];
@@ -569,7 +582,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         const botMove = core.computerMove(gameKey, game, room.computerId);
         if (botMove) core.applyMove(gameKey, game, room.computerId, botMove, room.players);
       }
-      if (game.finished) { room.state = 'finished'; room.finishedAt = now(); }
+      if (game.finished) { room.state = 'finished'; room.finishedAt = now(); recordWin(room, game); }
     } else if (action === 'settle') {
       if (!room.players?.[actor.studentId] || room.players[actor.studentId].role !== 'student') {
         operationError = 'Only a student who played this game can collect its points.'; return;
@@ -617,7 +630,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       } else if (!core.skipAbsentPlayers(gameKey, game, room.players)) {
         operationError = 'The game can continue — it is not an absent classmate’s turn.'; return;
       }
-      if (game.finished) { room.state = 'finished'; room.finishedAt = now(); }
+      if (game.finished) { room.state = 'finished'; room.finishedAt = now(); recordWin(room, game); }
     } else { operationError = 'Unknown game action.'; return; }
     room.updatedAt = now();
     return room;

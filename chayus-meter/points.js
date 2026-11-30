@@ -61,11 +61,18 @@
       signal: AbortSignal.timeout(15000)
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false, status: response.status, error: data.error || ('HTTP ' + response.status) };
+    // A 401 means the server did not accept this browser's login as a student (wrong account, or an old login).
+    if (!response.ok) return { ok: false, status: response.status, needsSignIn: response.status === 401, error: data.error || ('HTTP ' + response.status) };
     return data;
+  }
+  // Clears whatever login this browser holds and goes to the home page, where the boy signs in with his own name and code.
+  async function signInAgain() {
+    try { const auth = await getAuth(); await auth.signOut(); } catch (_) { /* go to sign-in anyway */ }
+    location.href = here ? new URL('../index.html', here).href : '../index.html';
   }
 
   window.ChayusPoints = {
+    signInAgain,
     // Today's saved counted seconds, level and points for this student.
     status: () => call({ action: 'chayus-status' }).catch(error => ({ ok: false, error: String(error && error.message || error) })),
     // Reports the day's running counted-seconds total (a single number).

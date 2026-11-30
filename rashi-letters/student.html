@@ -213,6 +213,8 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 /* Look-alike letters */
 .letter-pick-btn.mic-tile{grid-column:1/-1;background:linear-gradient(135deg,#ffe3e3,#fff1d6)!important;border:3px solid #d93b3b;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
 .letter-pick-btn.mic-tile span{font-size:40px}.letter-pick-btn.mic-tile small{font-size:17px;font-weight:800;color:#8a1f1f}
+.letter-pick-btn.vayeira-reading-tile{grid-column:1/-1;background:linear-gradient(135deg,#ede9ff,#fff1d6)!important;border:3px solid #8877e6;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
+.letter-pick-btn.vayeira-reading-tile span{font-size:40px}.letter-pick-btn.vayeira-reading-tile small{font-family:'Mekorot Rashi',serif;font-size:34px;font-weight:400;line-height:1.1;color:#342773}
 .letter-pick-btn.similar-tile{background:linear-gradient(135deg,#ede9ff,#e3f7f1)!important;border-style:dashed;border-color:#8877e6}
 .letter-pick-btn.similar-tile span{font-size:32px;letter-spacing:3px}
 #similarScreen{display:none}
@@ -870,9 +872,10 @@ function renderLetterGrid(){
     grid.appendChild(mic);
     const vayeira=document.createElement('button');
     vayeira.className='letter-pick-btn vayeira-reading-tile';
-    vayeira.textContent='📖 Parshas Vayeira — Rashi Readings';
+    vayeira.innerHTML='<span>📖</span><small dir="rtl" lang="he">רש"י פרשת וירא</small>';
+    vayeira.setAttribute('aria-label','Parshas Vayeira Rashi readings: record yourself reading a Rashi');
     vayeira.onclick=()=>window.RashiRecordings.openVayeiraHub();
-    grid.appendChild(vayeira);
+    grid.prepend(vayeira);
   }
 }
 

@@ -26,7 +26,7 @@ test('student page: presentation hides the share button, blocks opening a share,
 test('Pointer page share button follows the same rule',()=>{
   const b=read('student-boards.js');
   assert.match(b,/classpointer:teacher-presenting/);
-  assert.match(b,/shareBtn\.hidden=teacherPresenting/);
+  assert.match(b,/setHidden\(shareBtn,teacherPresenting\)/);
   assert.match(b,/function openShareWindow\(\)\{\s*if\(teacherPresenting\)return;/);
   assert.match(b,/t\.enabled=!teacherPresenting/);
 });

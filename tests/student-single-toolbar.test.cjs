@@ -3,8 +3,8 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prot
 
 test("a student's own board shows one toolbar: the old tool row hides when the drawing toolbar is there", () => {
   const js = read('student-boards.js');
-  assert.match(js, /const oneToolbar=boardsOn&&!!window\.FTTAnnotate;view\.classList\.toggle\('boards-annotated',oneToolbar\);/);
-  assert.match(js, /drawGroup\.hidden=!boardsOn\|\|oneToolbar;/);
+  assert.match(js, /const oneToolbar=boardsOn&&!!window\.FTTAnnotate;setClass\(view,'boards-annotated',oneToolbar\);/);
+  assert.match(js, /setHidden\(drawGroup,!boardsOn\|\|oneToolbar\);/);
 });
 
 test('the slim top bar keeps page arrows, Back to Activity and Full screen; Save and My files are added to it; Paste moved into Insert; no Copy board or New Slides for a student', () => {

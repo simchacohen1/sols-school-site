@@ -479,7 +479,9 @@
     const aw=r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=r.height-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
     if(aw<=0||ah<=0)return;
     let w=aw,h=w/ASPECT;if(h>ah){h=ah;w=h*ASPECT}
-    surface.style.width=Math.floor(w)+'px';surface.style.height=Math.floor(h)+'px';
+    const width=Math.floor(w)+'px',height=Math.floor(h)+'px';
+    if(surface.style.width!==width)surface.style.width=width;
+    if(surface.style.height!==height)surface.style.height=height;
   }
   function segDist(p,a,b){
     const ax=a.x,ay=a.y/ASPECT,dx=b.x-ax,dy=b.y/ASPECT-ay,px=p.x,py=p.y/ASPECT,len=dx*dx+dy*dy;
@@ -800,20 +802,26 @@
     const pausedPanel=el('div','board-panel');pausedPanel.append(el('p','board-panel-text','⏸ Your teacher paused this for you.'),el('p','board-panel-note','Please wait. Your teacher can turn it back on.'));
     surface.appendChild(canvas);focus.append(surface,sharePanel,pausedPanel);view.append(bar,studentPages.panel,focus);stage.appendChild(view);shield(view);
 
+    // ui() runs on every drawn frame. Each write below happens only when the value changed: rewriting the same text or
+    // flag on every frame while a line is being drawn kept the browser re-measuring and re-committing the whole page.
+    const setText=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+    const setHidden=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden};
+    const setClass=(node,name,flag)=>{if(node.classList.contains(name)!==flag)node.classList.toggle(name,flag)};
     function ui(){
       const boardsOn=on&&mode==='boards'&&!blocked,screensOn=on&&mode==='screens'&&!blocked;
-      title.textContent=mode==='screens'?'🖥 Share my screen':group?'\uD83D\uDC65 '+group.name:'📝 My board';title.title=group&&mode!=='screens'?'Your group: '+group.members.join(', '):'';
+      setText(title,mode==='screens'?'🖥 Share my screen':group?'\uD83D\uDC65 '+group.name:'📝 My board');
+      const titleHint=group&&mode!=='screens'?'Your group: '+group.members.join(', '):'';if(title.title!==titleHint)title.title=titleHint;
       // The left drawing toolbar carries Pen, Eraser, colors, Undo and Clear, so the old tool row is hidden (one toolbar).
       // The slim top bar keeps the title, Paste, Copy board, Save, My files, Back to Activity and Full screen.
-      const oneToolbar=boardsOn&&!!window.FTTAnnotate;view.classList.toggle('boards-annotated',oneToolbar);
-      drawGroup.hidden=!boardsOn||oneToolbar;surface.hidden=!boardsOn;sharePanel.hidden=!screensOn;pausedPanel.hidden=!(on&&blocked);
-      editWord.update();editWord.root.hidden=!boardsOn||activity?.kind!=='word';studentPages.update();announceBoard();
-      clip.root.hidden=!boardsOn||!Clip;clip.update();
-      shareText.textContent=stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.';
-      shareBtn.hidden=teacherPresenting;
-      shareBtn.textContent=stream?'⏹ Stop Sharing':(shareWindow&&!shareWindow.closed?'↗ Sharing window open':'🖥 Share My Screen');shareBtn.classList.toggle('sharing',!!stream||!!(shareWindow&&!shareWindow.closed));
-      preview.hidden=!stream;if(stream&&preview.srcObject!==stream){preview.srcObject=stream;preview.play().catch(()=>{})}if(!stream)preview.srcObject=null;
-      full.textContent=expanded()?'⤢ Exit full screen':'⛶ Full screen';
+      const oneToolbar=boardsOn&&!!window.FTTAnnotate;setClass(view,'boards-annotated',oneToolbar);
+      setHidden(drawGroup,!boardsOn||oneToolbar);setHidden(surface,!boardsOn);setHidden(sharePanel,!screensOn);setHidden(pausedPanel,!(on&&blocked));
+      editWord.update();setHidden(editWord.root,!boardsOn||activity?.kind!=='word');studentPages.update();announceBoard();
+      setHidden(clip.root,!boardsOn||!Clip);clip.update();
+      setText(shareText,stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.');
+      setHidden(shareBtn,teacherPresenting);
+      setText(shareBtn,stream?'⏹ Stop Sharing':(shareWindow&&!shareWindow.closed?'↗ Sharing window open':'🖥 Share My Screen'));setClass(shareBtn,'sharing',!!stream||!!(shareWindow&&!shareWindow.closed));
+      setHidden(preview,!stream);if(stream&&preview.srcObject!==stream){preview.srcObject=stream;preview.play().catch(()=>{})}if(!stream&&preview.srcObject)preview.srcObject=null;
+      setText(full,expanded()?'⤢ Exit full screen':'⛶ Full screen');
     }
     const redraw=scheduler(()=>{if(view.hidden)return;ui();if(!surface.hidden){fit(focus,surface);paint(canvas,board,drawer?.draft())}});
     pictureLoaded=redraw;clipReady.then(redraw);
@@ -2206,7 +2214,14 @@
   // A boy sharing from Shorashim (or another activity) connected, changed or stopped: refresh the tiles and the large viewer.
   document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}});
   toggle?.addEventListener('click',()=>setOn(!on));
-  setInterval(()=>{if(toggle)toggle.disabled=!on&&!B.started();if(on)syncTiles();syncAnnotate()},700);
+  // Housekeeping only while the tab is showing (nothing visible can change in a hidden tab), and only write when changed.
+  const housekeeping=()=>{
+    if(document.hidden)return;
+    if(toggle){const off=!on&&!B.started();if(toggle.disabled!==off)toggle.disabled=off}
+    if(on)syncTiles();syncAnnotate();
+  };
+  setInterval(housekeeping,700);
+  document.addEventListener('visibilitychange',housekeeping);
   new ResizeObserver(()=>{if(!on)return;layoutGrid();if(focusId)dirty(focusId)}).observe(stage);
   controls();renderPermissions();void loadPermissionsRoster();
 

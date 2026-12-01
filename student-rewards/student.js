@@ -398,7 +398,7 @@ function myActivityRows(){
   const rows=[];
   for(const [key,p0] of Object.entries(state.root?.redemptions||{})){
     const p=p0||{};
-    rows.push({kind:'purchase',key,cancelKey:p.id||key,name:state.root.rewards?.[p.rewardId]?.name||'Reward',type:'Personal reward',cost:Number(p.cost)||0,status:String(p.status||'pending'),reason:String(p.declineReason||''),when:historyTime(p.requestedAt)});
+    rows.push({kind:'purchase',key,cancelKey:key,name:state.root.rewards?.[p.rewardId]?.name||'Reward',type:'Personal reward',cost:Number(p.cost)||0,status:String(p.status||'pending'),reason:String(p.declineReason||''),when:historyTime(p.requestedAt)});
   }
   // The server history also lists every class contribution. If the direct read of the contribution
   // records is blocked or empty, fall back to it so a boy never sees his contributions vanish.

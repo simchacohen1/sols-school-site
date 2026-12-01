@@ -26,3 +26,36 @@ test('a student cannot cancel another student\'s request',async()=>{const d=seed
 test('unlimited rewards are not restocked',async()=>{const d=seed('pending',{quantityReserved:false});d.tree.studentRewards.rewards.r1.quantity=-1;
  await cancelRedemption(d,'s1','q1');assert.equal(d.tree.studentRewards.rewards.r1.quantity,-1)});
 test('bad request ids are refused',async()=>{await assert.rejects(cancelRedemption(seed(),'s1','../x'),{code:400})});
+
+// The real database can start a transaction from a value it has not received yet (null) and only then retry with
+// the real value. This fake behaves the same way: a transaction on a path it has not "seen" first gets null, and
+// if the function returns undefined for that null, the transaction is aborted without a retry (what happened live:
+// every Cancel answered "That request no longer exists.").
+function dbNullFirst(tree){
+ const d=db(tree);const seen=new Set();
+ d.tx=async(p,f)=>{
+  let cur=seen.has(p)?await d.get(p):null;
+  let v=f(cur);
+  if(v===undefined)return {committed:false,snapshot:{val:()=>cur}};
+  if(!seen.has(p)){ // the server sees the real value differs from the guess: retry with it
+   seen.add(p);const real=await d.get(p);
+   if(JSON.stringify(real)!==JSON.stringify(cur)){cur=real;v=f(cur);if(v===undefined)return {committed:false,snapshot:{val:()=>cur}}}
+  }
+  const parts=p.split('/').filter(Boolean),last=parts.pop();let o=d.tree;for(const x of parts)o=o[x]??=({});
+  if(v===null)delete o[last];else o[last]=structuredClone(v);
+  return {committed:true,snapshot:{val:()=>v}};
+ };
+ return d;
+}
+test('cancel works when the database first shows the request as empty (the live bug)',async()=>{
+ const d=dbNullFirst(seed().tree);
+ const r=await cancelRedemption(d,'s1','q1');
+ assert.deepEqual([r.status,r.refunded,r.balance],['canceled',25,35]);
+ assert.equal(d.tree.studentRewards.redemptionsByStudent.s1.q1.status,'canceled');
+ assert.equal(d.tree.studentRewards.students.s1.rewardBalance,35);assert.equal(d.tree.studentRewards.rewards.r1.quantity,5)});
+test('a request that really does not exist still says so (404), even when the database starts from empty',async()=>{
+ const d=dbNullFirst(seed().tree);
+ await assert.rejects(cancelRedemption(d,'s1','nope'),{code:404});assert.equal(d.tree.studentRewards.students.s1.rewardBalance,10)});
+test('a handled request still cannot be canceled when the database starts from empty',async()=>{
+ const d=dbNullFirst(seed('ready').tree);
+ await assert.rejects(cancelRedemption(d,'s1','q1'),{code:409});assert.equal(d.tree.studentRewards.students.s1.rewardBalance,10)});

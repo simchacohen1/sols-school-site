@@ -9,6 +9,13 @@ const notify=require('./rewards-notify.cjs');
 // owner-only for the studentRewards tree.
 const crypto=require('node:crypto');
 const SR='studentRewards',WS='b3-2026',ADMIN_EMAIL='simcha5770@gmail.com';
+// A database transaction can start from a value it has not received yet (shown as null). Code that answers
+// "nothing to do" for that null made good requests fail ("already handled"). So read the value first; if the
+// server has one but the transaction saw null, return null so the database retries with the real value.
+async function safeTx(store,path,fn){
+ const known=await store.get(path);
+ return store.tx(path,cur=>cur===null&&known!==null&&known!==undefined?null:fn(cur));
+}
 const PROGRESS={Excellent:110,Good:100,Fair:80,'Needs Improvement':50,Average:80,Poor:50};
 // Daily Points earned per category from its rating (matches student-rewards/common.js).
 const RATING_POINTS={Excellent:4,Good:3,Fair:2,'Needs Improvement':1,Average:2,Poor:1};
@@ -118,7 +125,7 @@ async function decideRequest(store,scope,email,requestId,approve,now){
  let result;
  if(approve){
   let locked=false;
-  await store.tx(path,cur=>{if(cur&&cur.status==='pending'){locked=true;return {...cur,status:'processing',reviewedBy:email,reviewStartedAt:now}}locked=false;return undefined});
+  await safeTx(store,path,cur=>{if(cur&&cur.status==='pending'){locked=true;return {...cur,status:'processing',reviewedBy:email,reviewStartedAt:now}}locked=false;return undefined});
   if(!locked)fail(409,'This request was already handled.');
   try{
    const {applied,balance}=await addToBalance(store,live.rewardStudentId,Number(live.amount||0));
@@ -224,14 +231,14 @@ async function reviewRedemption(store,scope,email,studentId,keyId,decision,now,r
  if(!status)fail(400,'Choose approve, given or decline.');
  const expected=decision==='collect'?'ready':'pending';
  if(String(item.status||'pending')!==expected)fail(409,item.status==='canceled'?'The student canceled this request.':'This request was already handled.');
- const claim=await store.tx(path+'/status',cur=>String(cur||'pending')===expected?status:undefined);
+ const claim=await safeTx(store,path+'/status',cur=>String(cur||'pending')===expected?status:undefined);
  if(!claim?.committed)fail(409,'This request was already handled.');
  await store.update({[path+'/reviewedBy']:email,[path+'/reviewedAt']:now,...(decision==='decline'?{[path+'/declineReason']:String(reason||'').trim().slice(0,120)||null}:{})});
  if(decision==='decline'){
   try{await addToBalance(store,studentId,Number(item.cost||0))}
   catch(error){
    // Never leave a declined request with no refund: put it back to pending so the teacher can retry.
-   await store.tx(path+'/status',cur=>cur==='declined'?'pending':undefined).catch(()=>{});
+   await safeTx(store,path+'/status',cur=>cur==='declined'?'pending':undefined).catch(()=>{});
    throw error;
   }
   const requestMs=Date.parse(item.requestedAt)||0,lastMs=Number(reward.lastRedeemedAt)||Date.parse(reward.lastRedeemedAt)||0;

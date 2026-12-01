@@ -7,13 +7,22 @@ const SR='studentRewards';
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code})};
 const key=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(s);
 
+// A database transaction can start from a value it has not received yet (shown as null). Treating that as
+// "nothing there" made every cancel fail with "That request no longer exists." even though the request was
+// there. So read the value first; if the server has one but the transaction saw null, return null so the
+// database retries with the real value instead of giving up.
+async function safeTx(store,path,fn){
+ const known=await store.get(path);
+ return store.tx(path,cur=>cur===null&&known!==null&&known!==undefined?null:fn(cur));
+}
+
 async function cancelRedemption(store,studentId,requestId,nowMs=Date.now()){
  if(!key(studentId))fail(403,'Student sign-in required.');
  if(!key(requestId))fail(400,'Choose a request to cancel.');
  const path=`${SR}/redemptionsByStudent/${studentId}/${requestId}`;
  const now=new Date(nowMs).toISOString();
  let found=false,status='';
- const claim=await store.tx(path,current=>{
+ const claim=await safeTx(store,path,current=>{
   if(!current)return;
   found=true;status=String(current.status||'pending');
   if(status!=='pending')return;
@@ -32,7 +41,7 @@ async function cancelRedemption(store,studentId,requestId,nowMs=Date.now()){
    balance=Number(r?.snapshot?.val?.()??0);
   }catch(err){
    // Never leave a canceled request with no refund: put it back to pending so it can be retried.
-   await store.tx(path,cur=>cur&&cur.status==='canceled'?{...cur,status:'pending',canceledAt:null,reviewedAt:null,reviewedBy:null}:undefined).catch(()=>{});
+   await safeTx(store,path,cur=>cur&&cur.status==='canceled'?{...cur,status:'pending',canceledAt:null,reviewedAt:null,reviewedBy:null}:undefined).catch(()=>{});
    throw err;
   }
  }

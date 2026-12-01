@@ -8,7 +8,7 @@
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel'])dialog.addEventListener(type,e=>e.stopPropagation());
   let poll=null,roster=[],lastFocus=null,authorized=true,epoch=0,dismissed=null;
   // Timers. Teacher: pollTimer ends the poll, tickTimer redraws the countdown. Student: deadline is the local close time, stuTick redraws it, expanded = answer buttons reopened, hideTimer removes the ended notice.
-  let pollTimer=null,tickTimer=null,deadline=null,stuTick=null,expanded=false,hideTimer=null;
+  let endedFor=null,endedAt=0,pollTimer=null,tickTimer=null,deadline=null,stuTick=null,expanded=false,hideTimer=null;
   // Student answer delivery: an answer counts only once the teacher's page has confirmed it (its next poll-state carries the same choice). Until then it is re-sent every 1.5 s and the student is told so.
   let pending=null,retryTimer=null,lost=null,wasFailing=false,seenOpen=null; // seenOpen: id of the poll this page showed while it was open. An ended poll this page never saw open is never shown (reconnect, page switch).
   const RETRY_MS=1500,FAIL_AFTER_MS=5000;
@@ -135,7 +135,7 @@
       const status=el('p',poll.open?(poll.choice==null?'Tap an answer.':pending?(thumbs?'You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'⏳ Sending your answer to your teacher…':(thumbs?'✅ You picked '+YESNO[poll.choice][0]+' '+YESNO[poll.choice][1]+'. ':'')+'Answer received! You can change it until the poll ends.'):'Voting is closed.'+(lost===poll.id?' Your last answer did NOT reach your teacher in time.':''));status.setAttribute('role','status');dialog.append(status);if(poll.open){const note=deliveryNote();if(note)dialog.append(note)}
     }
     if(poll.show)dialog.append(chart(poll,poll.counts));
-    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},poll.show?8000:5000)}
+    if(!poll.open){dialog.append(button('Close',close));const id=poll.id;if(endedFor!==id){endedFor=id;endedAt=Date.now()}hideTimer=setTimeout(()=>{if(poll?.id===id&&!poll.open){dismissed=id;close()}},Math.max(0,3000-(Date.now()-endedAt)))}   // 3 seconds from the FIRST time the ended card shows, however often it is redrawn
     place(mode);if(focused!=null)dialog.querySelector('[data-choice="'+focused+'"]')?.focus();
     clearInterval(stuTick);stuTick=null;
     if(poll.open&&deadline!=null)stuTick=setInterval(()=>{

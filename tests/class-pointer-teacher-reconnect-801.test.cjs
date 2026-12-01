@@ -169,7 +169,7 @@ async function studentPage({db,clock,hub,id,page='/shorashim/index.html'}){
   return{
     id,
     buttonVisible:()=>holder.style.display==='flex',
-    sharing:()=>/Stop Sharing/.test(button.textContent),
+    sharing:()=>/Sharing · Stop/.test(button.textContent),
     captureRunning:()=>tracks.some(track=>!track.stopped),
     label:()=>label.textContent,
     async share(){await button.listeners.click();await settle()},

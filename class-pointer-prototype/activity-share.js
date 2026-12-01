@@ -23,7 +23,7 @@
   });
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
-  // Good news fades after a few seconds; a problem stays on screen. Not shown in the sharing tab.
+  // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
   let linkPill=null,linkTimer=null,linkKey='';
   function classLink(kind,text){
     try{
@@ -42,7 +42,7 @@
       linkPill.textContent=text;
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
-      if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?8000:12000);
+      if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
     }catch{/* a status line must never break the page */}
   }
   // Plain-language reason for a refused request to the class server.
@@ -142,7 +142,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261201-stop1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-pill1',root).href);
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-myfiles2',root).href).catch(()=>{});
@@ -192,24 +192,29 @@
     let sessions=makeSessionsSource(startClassIds);
     const holder=document.createElement('div');
     holder.id='fttActivityScreenShare';
-    holder.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483640;display:none;align-items:center;gap:8px;padding:8px;border-radius:14px;background:#f8fbff;border:2px solid #2563eb;box-shadow:0 5px 24px #15284666;font:700 15px system-ui,sans-serif';
+    // One small pill at the bottom-right edge (a spacer below keeps page content clear of it, see fttShareRoom).
+    holder.style.cssText='position:fixed;right:8px;bottom:6px;z-index:2147483640;display:none;align-items:center;gap:6px;padding:3px;border-radius:999px;background:#f8fbff;border:1px solid #2563eb;box-shadow:0 2px 10px #15284655;font:700 13px system-ui,sans-serif';
     const btn=document.createElement('button');btn.type='button';btn.textContent='🖥 Share My Screen';
     // The sharing tab is for young students: one big button, almost no words. After the sharing tab itself is refreshed
     // the capture is gone (a browser ends it when its page reloads), so the button reads Resume sharing.
     const BTN_BASE=persistentShareWindow
       ?'background:#1d4ed8;color:#fff;border:0;border-radius:18px;padding:26px 34px;width:100%;cursor:pointer;font:800 30px system-ui,sans-serif'
-      :'background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;font:inherit';
+      :'background:#1d4ed8;color:#fff;border:0;border-radius:999px;padding:5px 12px;cursor:pointer;font:700 13px system-ui,sans-serif';
     const BTN_RESUME=BTN_BASE;
     btn.style.cssText=BTN_BASE;
     const label=document.createElement('span');label.setAttribute('role','status');label.style.cssText='font-size:12px;color:#1e3a8a;max-width:190px';
     const IDLE_TEXT=persistentShareWindow?'':'Click to show your teacher your screen. Choose Entire Screen.';label.textContent=IDLE_TEXT;
-    label.hidden=persistentShareWindow;   // the sharing tab only shows a short line when there is something to say
+    label.hidden=true;   // only real messages are shown (see syncLabel)
     // Screen-sharing errors must never send a student into the retired Pointer page.
     const fallback=document.createElement('button');fallback.type='button';
     fallback.textContent='Try again';fallback.hidden=true;
     fallback.style.cssText='border:1px solid #1d4ed8;background:white;color:#1d4ed8;border-radius:9px;padding:8px 10px;cursor:pointer;font:700 13px system-ui';
     fallback.addEventListener('click',()=>{if(persistentShareWindow)void beginShare();else openHolder()});
     holder.append(btn,label,fallback);
+    // The pill stays small: long explanations (idle hint, "you're sharing") are not shown, only real messages are.
+    const QUIET_LABELS=new Set(['',IDLE_TEXT,'✅ Your teacher can see your screen. Stay on this page: leaving it stops sharing.','📺 You’re sharing your screen. Keep working here.']);
+    const syncLabel=()=>{if(!persistentShareWindow){const quiet=QUIET_LABELS.has(label.textContent);label.hidden=quiet;if(quiet&&label.textContent)btn.title=label.textContent}};
+    if(!persistentShareWindow&&typeof MutationObserver==='function'){try{new MutationObserver(syncLabel).observe(label,{childList:true,characterData:true,subtree:true});syncLabel()}catch{}}
     const shareArea=persistentShareWindow&&typeof document.querySelector==='function'?document.querySelector('#fttShareControlArea'):null;
     if(shareArea){
       // Plain and centred: the page itself is the control. The start-up placeholder button (see student-share-window.html)
@@ -217,7 +222,15 @@
       holder.style.cssText='position:static;display:none;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;width:100%;padding:0;border:0;background:none;box-shadow:none;font:700 20px system-ui,sans-serif';
       shareArea.appendChild(holder);
     }
-    else document.body.appendChild(holder);
+    else{
+      document.body.appendChild(holder);
+      // Room for the pill: an empty strip at the end of the page, present only while the pill is on screen.
+      try{
+        const room=document.createElement('div');room.id='fttShareRoom';room.setAttribute('aria-hidden','true');room.style.cssText='height:44px;display:none;pointer-events:none';
+        document.body.appendChild(room);
+        if(typeof MutationObserver==='function'){const sync=()=>{room.style.display=holder.style.display==='none'?'none':'block'};new MutationObserver(sync).observe(holder,{attributes:true,attributeFilter:['style']})}
+      }catch{}
+    }
     let boardShown=false;   // this student's own whiteboard is on display (student-boards.js tells us)
     let lessonOnAir=false,sharePaused=false;   // teacher presenting (own tab) / told to pause by the own tab (sharing tab)
     let active=null,peer=null,call=null,stream=null,busy=false,latestSession=null,permission={},permissionKey='',permissionRequest=0,permissionReady=false;
@@ -239,7 +252,7 @@
       holder.style.flexWrap=resumeNeeded?'wrap':'nowrap';
     }
     function styleSharingButton(){
-      btn.textContent='⏹ Stop Sharing';btn.style.cssText=BTN_BASE;btn.style.background='#a91f37';holder.style.flexWrap='nowrap';
+      btn.textContent=persistentShareWindow?'⏹ Stop Sharing':'🔴 Sharing · Stop';btn.style.cssText=BTN_BASE;btn.style.background='#a91f37';holder.style.flexWrap='nowrap';
     }
     if(resumeNeeded){styleIdleButton();setHolderDisplay('flex')}   // right away, before the lesson record has loaded
     const SHARING_TEXT='';   // the sharing tab's title says it ("Sharing your screen"); no extra sentence
@@ -314,8 +327,8 @@
       const s=holderState;
       fallback.hidden=true;
       // No sharing tab could be opened, so this page is sharing by itself: keep its Stop button and its status line.
-      if(stream){btn.textContent='⏹ Stop Sharing';btn.style.background='#a91f37';holder.style.display=lessonOnAir?'none':'flex';return}
-      if(s?.sharing){btn.textContent='⏹ Stop Sharing';btn.style.background='#a91f37';label.textContent='📺 You’re sharing your screen. Keep working here.'}
+      if(stream){btn.textContent='🔴 Sharing · Stop';btn.style.background='#a91f37';holder.style.display=lessonOnAir?'none':'flex';return}
+      if(s?.sharing){btn.textContent='🔴 Sharing · Stop';btn.style.background='#a91f37';label.textContent='📺 You’re sharing your screen. Keep working here.'}
       else if(s?.open){btn.textContent='✖ Cancel';btn.style.background='#64748b';label.textContent='Choose Entire Screen in the sharing tab that opened.'}
       else{btn.textContent='🖥 Share My Screen';btn.style.background='#1d4ed8';label.textContent=IDLE_TEXT}
       // A sharing tab that is open keeps its Stop / Cancel button here whatever else happens.

@@ -221,7 +221,7 @@ test('End Class (the lesson record is removed) ends the capture in the sharing t
   const tab=await studentFixture({persistent:true,BroadcastChannel});
   await tab.emit();await tick(50);
   assert.equal(tab.peerCalls.length,1);
-  assert.equal(page.shareButton.textContent,'⏹ Stop Sharing');
+  assert.equal(page.shareButton.textContent,'🔴 Sharing · Stop');
   await tab.gone();await page.gone();await tick(50);
   assert.equal(tab.stopCount,1,'no waiting: the lesson is over');
   assert.equal(tab.headline.textContent,'','nothing but the button once the class has ended');
@@ -250,7 +250,7 @@ test('a refresh of the main site page leaves the share running in the sharing ta
   assert.equal(tab.peerCalls.length,1,'the sharing tab is sharing');
   const page=await studentFixture({BroadcastChannel});
   await page.emit();await tick(80);
-  assert.equal(page.shareButton.textContent,'⏹ Stop Sharing','his working page knows he is sharing');
+  assert.equal(page.shareButton.textContent,'🔴 Sharing · Stop','his working page knows he is sharing');
   // He refreshes the page he is working in (and again, and moves to another page).
   for(let i=0;i<3;i++){
     page.unload();
@@ -260,7 +260,7 @@ test('a refresh of the main site page leaves the share running in the sharing ta
     assert.equal(tab.peerCalls[0].closed,false,'refresh '+(i+1)+': the call to the teacher stays up');
     assert.equal(tab.closed,false,'refresh '+(i+1)+': the sharing tab stays open');
     assert.equal(tab.peerCalls.length,1,'refresh '+(i+1)+': no new call is needed');
-    assert.equal(next.shareButton.textContent,'⏹ Stop Sharing','refresh '+(i+1)+': the new page shows that he is still sharing');
+    assert.equal(next.shareButton.textContent,'🔴 Sharing · Stop','refresh '+(i+1)+': the new page shows that he is still sharing');
     next.unload();
   }
   assert.equal(tab.captureCount,1,'he never had to choose his screen again');

@@ -135,7 +135,7 @@ test('when the browser blocks the sharing tab the student shares from the page, 
   await tick();
   assert.equal(a.captureCount,1,'he is never left unable to share');
   assert.equal(a.peerCalls.length,1);
-  assert.equal(a.shareButton.textContent,'⏹ Stop Sharing');
+  assert.equal(a.shareButton.textContent,'🔴 Sharing · Stop');
   assert.match(a.label.textContent,/leaving it stops sharing/);
   a.pagehide();
   assert.equal(a.stopCount,1,'a share held by the page itself ends with the page');
@@ -182,7 +182,7 @@ test('the student keeps working in his own tab: banner follows him, Stop there c
   await tick(50);
   assert.equal(tab.peerCalls.length,1,'the sharing tab is sharing');
   assert.equal(page.captureCount,0);
-  assert.equal(page.shareButton.textContent,'⏹ Stop Sharing','the working tab shows that sharing is on');
+  assert.equal(page.shareButton.textContent,'🔴 Sharing · Stop','the working tab shows that sharing is on');
   assert.match(page.label.textContent,/sharing your screen/);
   // He moves to another page: that page unloads, the sharing tab keeps sharing.
   page.pagehide();
@@ -192,7 +192,7 @@ test('the student keeps working in his own tab: banner follows him, Stop there c
   const next=await activityFixture({BroadcastChannel,openWindow:()=>{throw Error('must not reopen')}});
   await next.emit('screens');
   await tick(50);
-  assert.equal(next.shareButton.textContent,'⏹ Stop Sharing');
+  assert.equal(next.shareButton.textContent,'🔴 Sharing · Stop');
   await next.shareButton.listeners.click();
   await tick(250);
   assert.equal(tab.stopCount,1,'Stop in the working tab ends the capture');

@@ -838,7 +838,7 @@
       setText(shareText,stream?'✅ Your screen is being shared from this Pointer page.':'Use Share My Screen to open the same blue Share / red Stop Sharing controls used in your activities. Choose Entire Screen and keep that window open.');
       setHidden(shareBtn,teacherPresenting);
       setText(shareBtn,stream?'⏹ Stop Sharing':(shareWindow&&!shareWindow.closed?'↗ Sharing window open':'🖥 Share My Screen'));setClass(shareBtn,'sharing',!!stream||!!(shareWindow&&!shareWindow.closed));
-      setHidden(preview,!stream);if(stream&&preview.srcObject!==stream){preview.srcObject=stream;preview.play().catch(()=>{})}if(!stream&&preview.srcObject)preview.srcObject=null;
+      setHidden(preview,true);if(stream&&preview.srcObject!==stream){preview.srcObject=stream;preview.play().catch(()=>{})}if(!stream&&preview.srcObject)preview.srcObject=null;
       setText(full,expanded()?'⤢ Exit full screen':'⛶ Full screen');
     }
     const redraw=scheduler(()=>{if(view.hidden)return;ui();if(!surface.hidden){fit(focus,surface);paint(canvas,board,drawer?.draft())}});

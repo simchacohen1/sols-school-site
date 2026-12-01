@@ -30,3 +30,12 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
+
+### Playwright run rules (every session, every assistant)
+- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+  8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
+- Only one Playwright run at a time across all sessions: take a lock file in
+  `D:\GitHub\_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+- Run tests with at most 2 workers (`--workers=2` or lower).
+- After every test run, make sure no `chrome-headless-shell` processes are left running
+  (check with `Get-Process chrome-headless-shell`, stop any leftovers from your run).

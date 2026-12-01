@@ -72,6 +72,15 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
+### Playwright run rules (every session, every assistant)
+- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+  8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
+- Only one Playwright run at a time across all sessions: take a lock file in
+  `D:GitHub_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+- Run tests with at most 2 workers (`--workers=2` or lower).
+- After every test run, make sure no `chrome-headless-shell` processes are left running
+  (check with `Get-Process chrome-headless-shell`, stop any leftovers from your run).
+
 ## Workspace and disk space
 
 - Do not reuse a shared checkout for edits; avoid unnecessary dependency installs.

@@ -58,11 +58,16 @@
    *   - the Multiplayer Center's "Lock Games for Students" switch for the class.
    * Teachers are never locked out. Returns { isLocked, stop }. */
   var LOCKED_TEXT = "Games are locked right now";
+  // The rooms path of a student in a shared lobby ends in lobbies/<id>/rooms; his own class (for the class lock) is kept here.
+  var centerPathClass = Object.create(null);
   function watchLocks(options) {
     options = options || {};
     var locked = false, teacherFlag = false, flagRef = null, flagCb = null, timer = null;
     if (options.role === "teacher") return { isLocked: function () { return false; }, stop: function () {} };
     var scope = String(options.centerPath || "").match(/^(.*\/classes\/[^/]+)\/rooms$/);
+    // Locks always follow the student's OWN class, even in a shared lobby.
+    var ownClass = centerPathClass[String(options.centerPath || "")];
+    if (ownClass) scope = [null, "multiplayerCenter/workspaces/" + ownClass.workspaceId + "/classes/" + ownClass.classId];
     function anyLock() {
       return !!((root.B3GameGate && root.B3GameGate.isLocked()) || (root.B3StudentLock && root.B3StudentLock.isLocked("multiplayer-center")) || teacherFlag);
     }
@@ -118,6 +123,8 @@
     function centerHref() {
       var url = new URL(opts.centerUrl || '../multiplayer/index.html', root.location.href);
       var scope = String(opts.centerPath || '').match(/multiplayerCenter\/workspaces\/([^/]+)\/classes\/([^/]+)\/rooms$/);
+      var ownClass = centerPathClass[String(opts.centerPath || '')];
+      if (ownClass) scope = [null, ownClass.workspaceId, ownClass.classId];
       if (scope) { url.searchParams.set('workspaceId', scope[1]); url.searchParams.set('classId', scope[2]); url.searchParams.set('class', scope[2]); }
       return url.href;
     }
@@ -460,7 +467,10 @@
       if (!user) return "";
       var params = new URLSearchParams(root.location.search);
       var info = await root.B3MultiplayerIdentity.resolve(db, user, params.get("classId") || params.get("class") || "", studentId || "");
-      return "multiplayerCenter/workspaces/" + info.workspaceId + "/classes/" + info.classId + "/rooms";
+      // Classes the teacher linked share one lobby (info.scopePath = lobbies/<id>); otherwise the class has its own.
+      var path = "multiplayerCenter/workspaces/" + info.workspaceId + "/" + (info.scopePath || "classes/" + info.classId) + "/rooms";
+      centerPathClass[path] = { workspaceId: info.workspaceId, classId: info.classId };
+      return path;
     }).catch(function (e) { console.warn("B3Race: could not find multiplayer class", e); return ""; });
   }
 

@@ -1418,7 +1418,8 @@ let ROOMS_PATH = '';
 let simRoom = null;                  // the game I'm in
 let mpWatch = null;                  // listener on all games while I'm in multiplayer
 let mpClass = null;                  // my class id ('' if none)
-let mpCenterPath = '';
+let mpCenterPath='';
+let mpLinked=false;                   // true when my class shares a game lobby with other classes
 let mpPlayerId = '', mpPlayerName = '', mpPlayerRole = 'student';
 let mpCenterSummarySignatures = Object.create(null);
 // A site lock, a class lock or the Arcade lock takes a boy out of his Rashi race at once (the race talks straight to the
@@ -1447,7 +1448,7 @@ function renderMatchMenu(){
 
 async function myClassId(){
   if(mpClass!==null) return mpClass;
-  try{ const actor=await B3MultiplayerIdentity.resolve(db,firebase.auth().currentUser,new URLSearchParams(location.search).get('class')||'',mpPlayerId||''); mpClass=actor.classId;mpPlayerId=actor.participantId;mpPlayerName=actor.participantName;mpPlayerRole=actor.role;mpCenterPath=await B3Race.classCenterRoomsPath(db,mpPlayerId);ROOMS_PATH=mpCenterPath.replace(/\/rooms$/,'/rashiRooms'); }
+  try{ const actor=await B3MultiplayerIdentity.resolve(db,firebase.auth().currentUser,new URLSearchParams(location.search).get('class')||'',mpPlayerId||''); mpClass=actor.classId;mpLinked=!!actor.lobbyId;mpPlayerId=actor.participantId;mpPlayerName=actor.participantName;mpPlayerRole=actor.role;mpCenterPath=await B3Race.classCenterRoomsPath(db,mpPlayerId);ROOMS_PATH=mpCenterPath.replace(/\/rooms$/,'/rashiRooms'); }
   catch(e){ mpClass=''; }
   return mpClass;
 }
@@ -1455,7 +1456,7 @@ async function myClassId(){
 function openGames(all){
   const now=Date.now();
   // A race that has started stays open: a boy who arrives late jumps in and starts from zero, until everybody has finished.
-  return Object.entries(all||{}).filter(([code,r])=>r && (r.classId||'')===mpClass &&
+  return Object.entries(all||{}).filter(([code,r])=>r && (mpLinked||(r.classId||'')===mpClass) &&
     (r.state==='lobby' ? !!(r.players && r.players[r.host] && !r.players[r.host].left) : startedOpen(r)) &&
     r.createdAt && now-r.createdAt<MP_OPEN_MS && r.players &&
     !(simRoom && simRoom.code===code) && activePlayers(r).length<8);

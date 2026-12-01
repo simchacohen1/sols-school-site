@@ -402,11 +402,6 @@ const RACE_GAME_KEYS = new Set(['shorashim', 'yiddish', 'gematria', 'weekly-quiz
 async function listPublicRooms(db, actor) {
   const path = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}/rooms`;
   const rooms = (await db.ref(path).get()).val() || {};
-  if (actor.lobbyId) {
-    // The race games still open their rooms per class: a boy in a shared lobby keeps seeing his own class's race rooms.
-    const own = (await db.ref(`multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/rooms`).get()).val() || {};
-    for (const [key, room] of Object.entries(own)) if (!key.startsWith('arcade-') && !rooms[key]) rooms[key] = room;
-  }
   const recent = Object.entries(rooms)
     .filter(([key, room]) => room && SAFE_ID.test(String(room.roomCode || '')) &&
       (key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`))

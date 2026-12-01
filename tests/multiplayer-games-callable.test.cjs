@@ -180,9 +180,11 @@ test('callable quick play joins two fictional classmates to one room and shared 
     computerState = database.read(`b3Private/multiplayerGames/workspaces/testSchool/classes/grade3/rooms/${computerRoom.roomCode}`);
   }
   assert.equal(computerState.state, 'finished');
-  const balanceAfter = database.read('studentRewards/students/r_avi/rewardBalance');
-  assert.ok(balanceAfter > 18, 'a finished computer game pays Student Rewards points');
-  assert.ok(balanceAfter - 18 <= 5, 'computer games pay half: at most 5 here');
+  const balanceAfter = database.read('b3Private/multiplayerGames/gameCenter/students/avi/balance');
+  assert.ok(balanceAfter > 0, 'a finished computer game pays Game Center points');
+  assert.equal(database.read('studentRewards/students/r_avi/rewardBalance'), 18, 'Student Rewards balance is untouched');
+  assert.equal(database.read('studentRewards/pointRequests'), null, 'no game entry in Student Rewards history');
+  assert.ok(balanceAfter <= 5, 'computer games pay half: at most 5 here');
   for (let i = 0; i < 3; i += 1) await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
-  assert.equal(database.read('studentRewards/students/r_avi/rewardBalance'), balanceAfter, 'repeated settlement requests must not duplicate the reward');
+  assert.equal(database.read('b3Private/multiplayerGames/gameCenter/students/avi/balance'), balanceAfter, 'repeated settlement requests must not duplicate the reward');
 });

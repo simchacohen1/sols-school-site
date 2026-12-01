@@ -26,7 +26,8 @@ const publicPath = `multiplayerCenter/workspaces/${workspaceId}/classes/${classI
 const policyPath = `b3Games/workspaces/${workspaceId}/classes/${classId}/multiplayerGamePoints`;
 const rewards = id => ({ studentRewards: { students: { ['r_' + id]: { id: 'r_' + id, b3StudentId: id, name: id.toUpperCase(), classId: 'b3_grade3', rewardBalance: 0, active: true } } } });
 const seedRewards = (db, ids) => ids.forEach(id => db.write('studentRewards/students/r_' + id, rewards(id).studentRewards.students['r_' + id]));
-const balance = (db, id) => db.read('studentRewards/students/r_' + id + '/rewardBalance');
+const balance = (db, id) => db.read('b3Private/multiplayerGames/gameCenter/students/' + id + '/balance') || 0;
+const rewardsBalance = (db, id) => db.read('studentRewards/students/r_' + id + '/rewardBalance');
 const today = () => require('../backend/functions/multiplayer-game-points-core.cjs').nyDay(Date.now());
 
 function memoryDb(seed) {
@@ -86,7 +87,7 @@ for (const dir of ['functions', 'functions-staging']) {
     assert.equal(db.read(roomPath).state, 'closed');
   });
 
-  test(`${dir}: the student who stays wins after the grace period and is paid Student Rewards points`, async () => {
+  test(`${dir}: the student who stays wins after the grace period and is paid Game Center points`, async () => {
     const db = memoryDb();
     seedRewards(db, ['avi', 'benny']);
     db.write(roomPath, playingRoom('tic-tac-toe', ['avi', 'benny']));
@@ -99,13 +100,14 @@ for (const dir of ['functions', 'functions-staging']) {
     assert.equal(result.public.winner, 'avi');
     assert.deepEqual(result.public.forfeitBy, ['benny']);
     // No policy saved: the defaults pay 5 for a win (no sportsmanship bonus when a player left), cap 20.
-    assert.deepEqual(result.points, { earned: 5, cap: 20, computerGame: false });
+    assert.deepEqual(result.points, { earned: 5, cap: 20, balance: 5, computerGame: false });
     assert.equal(balance(db, 'avi'), 5);
     assert.equal(balance(db, 'benny'), 0, 'the student who left earns nothing');
-    const entries = Object.values(db.read('studentRewards/pointRequests'));
+    const entries = Object.values(db.read('b3Private/multiplayerGames/gameCenter/ledger/avi'));
     assert.equal(entries.length, 1);
     assert.equal(entries[0].status, 'approved');
-    assert.equal(entries[0].rewardStudentId, 'r_avi');
+    assert.equal(rewardsBalance(db, 'avi'), 0, 'Student Rewards balance is untouched by games');
+    assert.equal(db.read('studentRewards/pointRequests'), null, 'nothing from a game appears in Student Rewards history');
 
     const settle = await mutateRoom(db, actor('avi'), 'tic-tac-toe', roomCode, 'settle');
     assert.equal(settle.points.earned, 5, 'settling again reports the same award');

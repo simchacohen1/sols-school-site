@@ -1,5 +1,5 @@
 'use strict';
-// Arcade game points: a finished game pays Student Rewards points (one points system), capped per boy per day.
+// Arcade game points: a finished game pays Game Center points (never Student Rewards), capped per boy per day.
 // Pure rules only; multiplayer-games.js does the database work.
 
 const DEFAULTS = Object.freeze({ win: 5, finish: 2, sportsmanship: 1, computerMultiplier: 0.5, dailyCap: 20 });

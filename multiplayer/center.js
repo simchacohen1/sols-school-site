@@ -102,7 +102,7 @@
       .then(function (result) { return result.data || {}; });
   }
 
-  // ── Teacher: game points (Student Rewards) ─────────────────────────────────
+  // ── Teacher: game points (Game Center) ─────────────────────────────────
   function setupPointsEditor() {
     var section = document.getElementById("gamePointsSettings"), form = document.getElementById("gamePointsForm");
     var status = document.getElementById("gamePointsStatus"), fields = ["win", "finish", "sportsmanship", "computerMultiplier", "dailyCap"];
@@ -131,6 +131,10 @@
   function setupOnline() {
     var section = document.getElementById("onlineSection"), list = document.getElementById("onlineRows");
     var status = document.getElementById("onlineStatus"), select = document.getElementById("onlineGame");
+    arcadeCall({ action: "game-center-balance" }).then(function (data) {
+      var box = document.getElementById("gameCenterBalance"), value = document.getElementById("gameCenterBalanceValue");
+      if (box && value && data && Number.isFinite(Number(data.balance))) { value.textContent = String(Number(data.balance)); box.hidden = false; }
+    }).catch(function () {});
     var inviteGames = GAMES.filter(function (game) { return game.url.indexOf("game.html") === 0; });
     section.hidden = false;
     inviteGames.forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; select.appendChild(option); });

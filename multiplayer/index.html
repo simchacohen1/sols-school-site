@@ -43,7 +43,7 @@
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../b3-race.js"></script>
 <script src="art.js?v=playground-20261129-1"></script>
-<script defer src="center.js?v=playground-20261129-1"></script>
+<script defer src="center.js?v=playground-20261201-gc"></script>
 <script defer src="../student-lock.js?v=20261130-mp-lock1" data-feature="multiplayer-center"></script>
 </head>
 <body>
@@ -57,6 +57,7 @@
     <p id="invitationSummary" class="invitation-summary" aria-live="polite"></p>
     <div id="invitations" class="invitations"></div>
   </section>
+  <section id="gameCenterBalance" class="notice" role="status" aria-live="polite" hidden>⭐ Your Game Center points: <strong id="gameCenterBalanceValue">0</strong> <small>(separate from Student Rewards)</small></section>
   <section id="onlineSection" class="class-leaderboard online-section" aria-labelledby="onlineHeading" hidden>
     <h2 id="onlineHeading">🟢 Online now</h2>
     <p id="onlineStatus" role="status" aria-live="polite">Looking for classmates…</p>
@@ -65,7 +66,7 @@
   </section>
   <section id="gamePointsSettings" class="class-leaderboard game-coin-settings" aria-labelledby="gamePointsSettingsHeading" hidden>
     <h2 id="gamePointsSettingsHeading">⚙️ Game points for this class</h2>
-    <p>Games pay Student Rewards points. Choose how many, and the most one boy can earn from games in a day (0 turns game points off). Computer games use the multiplier.</p>
+    <p>Games pay Game Center points (kept separate from Student Rewards and the Prize Store). Choose how many, and the most one boy can earn from games in a day (0 turns game points off). Computer games use the multiplier.</p>
     <form id="gamePointsForm">
       <label>Win <input name="win" type="number" min="0" max="1000" step="1" required></label>
       <label>Finish <input name="finish" type="number" min="0" max="1000" step="1" required></label>

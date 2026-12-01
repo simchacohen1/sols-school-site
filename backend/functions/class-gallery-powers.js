@@ -16,6 +16,7 @@ const SR_ROOT = 'studentRewards';
 const PRESENCE_ROOT = 'b3Games/classGalleryPresence';
 const TAG_ENABLED_PATH = 'b3Games/classGalleryPresenceSettings/tagEnabled';
 const tagCharge = require('./tag-power-charge-core.cjs');
+const gameCenter = require('./game-center-balance-core.cjs'); // Tag powers spend Game Center points only, never Student Rewards
 const SPEND_CAP = 12;
 const GLOBAL_COOLDOWN_MS = 4000;
 
@@ -34,8 +35,8 @@ const tagStore={
   tx:(path,fn)=>rtdb.ref(path).transaction(fn)
 };
 // Best effort: put back the points of any Tag power purchase an earlier crash left half-done for this student.
-async function repairTagCharges(rewardStudentId){
-  try{const r=await tagCharge.repair(tagStore,rewardStudentId);if(r.refunded)console.warn('TAG_POWER_REPAIR',rewardStudentId,JSON.stringify(r))}
+async function repairTagCharges(b3StudentId){
+  try{const r=await tagCharge.repair(tagStore,b3StudentId);if(r.refunded)console.warn('TAG_POWER_REPAIR',b3StudentId,JSON.stringify(r))}
   catch(err){console.warn('Tag power repair',err)}
 }
 
@@ -176,22 +177,15 @@ async function applyEffect({powerId,b3StudentId,targetStudentId,purchaseId,now,c
   throw new Error('Unknown power.');
 }
 
-async function writePurchaseHistory({purchaseId,powerId,power,rewardStudentId,b3StudentId,studentName,balanceAfter,spent,now,targetStudentId}){
-  const infoSnap=await rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}`).get();
-  const info=infoSnap.val()||{};
-  const requestId=safeKey(`tagpower_${b3StudentId}_${purchaseId}`);
-  const reason=`Tag Power — ${power.label}`;
+async function writePurchaseHistory({purchaseId,powerId,power,b3StudentId,studentName,balanceAfter,spent,now,targetStudentId}){
+  const entryId=tagCharge.ledgerId(purchaseId);
   const row={
-    id:requestId,status:'approved',automatic:true,approvedAutomatically:true,
-    amount:-power.cost,actualAmount:-power.cost,source:'tag-power',reason,
-    practiceStudentId:b3StudentId,rewardStudentId,studentName:info.name||info.displayName||studentName||b3StudentId,
-    classId:info.classId||null,powerId,powerLabel:power.label,cost:power.cost,targetStudentId:targetStudentId||null,
+    id:entryId,status:'approved',kind:'tag-power',amount:-power.cost,actualAmount:-power.cost,
+    reason:`Tag Power — ${power.label}`,practiceStudentId:b3StudentId,studentName:studentName||b3StudentId,
+    powerId,powerLabel:power.label,cost:power.cost,targetStudentId:targetStudentId||null,
     balanceAfter,tagGameSpendAfter:spent,createdAt:now,reviewedAt:now,reviewedBy:'Tag Power Shop'
   };
-  await Promise.all([
-    rtdb.ref(`${SR_ROOT}/pointRequests/${requestId}`).set(row),
-    rtdb.ref(`${SR_ROOT}/tagPowerPurchases/${rewardStudentId}/${purchaseId}`).set({...row,id:purchaseId,requestId})
-  ]);
+  await rtdb.ref(gameCenter.ledgerPath(b3StudentId,entryId)).set(row);
 }
 
 exports.classGalleryPowerPurchase=onRequest(
@@ -208,8 +202,7 @@ exports.classGalleryPowerPurchase=onRequest(
       const b3StudentId=String(body.b3StudentId||'').trim();
       const identity=await verifyIdentity(student.studentId,b3StudentId,student.decoded);
       if(!identity.ok) return res.status(403).json({error:identity.error});
-      const rewardStudentId=identity.rewardStudentId;
-      await repairTagCharges(rewardStudentId);
+      await repairTagCharges(b3StudentId);
       const mode=body.mode==='manhunt'?'manhunt':'regular';
       const classId=String(body.classId||student.decoded.b3ClassId||'et');
       if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId))return res.status(400).json({error:'Invalid class.'});
@@ -228,7 +221,7 @@ exports.classGalleryPowerPurchase=onRequest(
 
 
       const [balanceSnap,spendSnap]=await Promise.all([
-        rtdb.ref(`${SR_ROOT}/students/${rewardStudentId}/rewardBalance`).get(),
+        rtdb.ref(`${gameCenter.studentPath(b3StudentId)}/balance`).get(),
         rtdb.ref(`${context.tagRoot}/powerSpend/${b3StudentId}`).get()
       ]);
       const currentBalance=num(balanceSnap.val());
@@ -285,25 +278,25 @@ exports.classGalleryPowerPurchase=onRequest(
 
       // Take the points and write a durable marker in ONE atomic step (tag-power-charge-core.cjs). From here on the
       // points are either kept with a saved history entry, refunded, or (if this process is killed) refunded by repair().
-      const charged=await tagCharge.charge(tagStore,rewardStudentId,purchaseId,{cost:power.cost,powerId,b3StudentId,spendPath:spendRef.path||`${context.tagRoot}/powerSpend/${b3StudentId}`});
+      const charged=await tagCharge.charge(tagStore,b3StudentId,purchaseId,{cost:power.cost,powerId,spendPath:spendRef.path||`${context.tagRoot}/powerSpend/${b3StudentId}`});
       if(!charged.ok){
         await rollbackSpend(spendRef,purchaseId,power.cost);
-        return res.status(409).json({error:charged.insufficient?'You do not have enough points for that power.':'Could not update your point balance.'});
+        return res.status(409).json({error:charged.insufficient?'You do not have enough Game Center points for that power.':'Could not update your point balance.'});
       }
       const balanceAfter=num(charged.balance);
 
       let effectResult;
       try{
         effectResult=await applyEffect({powerId,b3StudentId,targetStudentId,purchaseId,now,context});
-        await writePurchaseHistory({purchaseId,powerId,power,rewardStudentId,b3StudentId,studentName:identity.studentName,balanceAfter,spent,now,targetStudentId:effectResult.targetStudentId||targetStudentId});
+        await writePurchaseHistory({purchaseId,powerId,power,b3StudentId,studentName:identity.studentName,balanceAfter,spent,now,targetStudentId:effectResult.targetStudentId||targetStudentId});
       }catch(err){
         console.error('Could not apply Tag power after charge',err);
-        await tagCharge.refund(tagStore,rewardStudentId,purchaseId).catch(e=>console.error('Tag power refund failed; repair() will retry',purchaseId,e));
+        await tagCharge.refund(tagStore,b3StudentId,purchaseId).catch(e=>console.error('Tag power refund failed; repair() will retry',purchaseId,e));
         await rollbackSpend(spendRef,purchaseId,power.cost);
         return res.status(409).json({error:err?.message||'Could not activate that power. Your points were returned.'});
       }
       // History saved: the charge is final.
-      await tagCharge.confirm(tagStore,rewardStudentId,purchaseId).catch(e=>console.error('Could not clear Tag power charge marker',purchaseId,e));
+      await tagCharge.confirm(tagStore,b3StudentId,purchaseId).catch(e=>console.error('Could not clear Tag power charge marker',purchaseId,e));
 
       return res.status(200).json({
         ok:true,powerId,powerLabel:power.label,cost:power.cost,

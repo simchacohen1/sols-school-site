@@ -6,7 +6,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const core = require('./multiplayer-games-core.cjs');
 const matchmaking = require('./multiplayer-matchmaking-core.cjs');
 const pointsCore = require('./multiplayer-game-points-core.cjs');
-const balanceCore = require('./rewards-balance-core.cjs');
+const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 
@@ -393,35 +393,6 @@ async function setGamePointsPolicy(db, actor, value) {
   return { policy };
 }
 
-// Student Rewards ids differ from arcade student ids; find the matching rewards account (cached for a few minutes).
-const rewardIdCache = new Map();
-async function rewardStudentIdFor(db, studentId) {
-  const hit = rewardIdCache.get(studentId);
-  if (hit && hit.until > now()) return hit.id;
-  const students = (await db.ref('studentRewards/students').get()).val() || {};
-  const links = Object.keys(students).filter(id => students[id]?.b3StudentId === studentId && students[id]?.active !== false);
-  const id = links.length === 1 ? links[0] : '';
-  if (id) rewardIdCache.set(studentId, { id, until: now() + 10 * 60 * 1000 });
-  return id;
-}
-
-// Adds game points to the Student Rewards balance and leaves a history entry teachers can see and undo.
-// The request id is fixed per student and game round, so a retry can never pay twice.
-async function addRewardPoints(db, { requestId, rewardStudentId, studentId, amount, reason, gameKey, day }) {
-  const ref = db.ref(`studentRewards/pointRequests/${requestId}`);
-  const info = (await db.ref(`studentRewards/students/${rewardStudentId}`).get()).val() || {};
-  const seed = { id: requestId, status: 'processing', automatic: true, amount, source: 'multiplayer-game', reason,
-    practiceStudentId: studentId, rewardStudentId, studentName: info.name || rewardStudentId, classId: info.classId || null,
-    createdAt: now(), gameKey, gameDay: day };
-  const created = await ref.transaction(current => (current ? undefined : seed));
-  if (!created.committed) return { ok: true, newlyAwarded: false };
-  const change = await balanceCore.change(db.ref(`studentRewards/students/${rewardStudentId}/rewardBalance`), amount, { clamp: true });
-  if (!change.committed) { await ref.update({ status: 'error', lastError: 'Balance update did not commit' }); return { ok: false }; }
-  await ref.update({ status: 'approved', actualAmount: change.applied, balanceAfter: Number(change.snapshot.val() || 0),
-    balanceBefore: change.before, approvedAutomatically: true, reviewedBy: 'Arcade game (automatic)', reviewedAt: now() });
-  return { ok: true, newlyAwarded: true };
-}
-
 async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
   if (room.state !== 'finished' || !room.game?.finished || !room.finishedAt) return null;
   const policy = pointsCore.normalizePolicy((await db.ref(POLICY_PATH(actor)).get()).val());
@@ -442,21 +413,20 @@ async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
     await db.ref(dailyPath).transaction(current => { reservation = pointsCore.reserve(current, awardId, amount, policy.dailyCap); return reservation.record; });
     earned[studentId] = reservation.grant;
     if (reservation.done || reservation.grant <= 0) continue;
-    const rewardStudentId = await rewardStudentIdFor(db, studentId);
-    if (!rewardStudentId) { console.warn('Arcade game points: no Student Rewards account for a student'); continue; }
-    const paid = await addRewardPoints(db, {
-      requestId: `mpgame_${awardId}_${studentId}`.slice(0, 120), rewardStudentId, studentId, amount: reservation.grant,
+    const paid = await gameCenter.award(db, {
+      studentId, entryId: `mpgame_${awardId}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 120), amount: reservation.grant,
       reason: `Arcade game — ${(core.gameConfig(gameKey)?.name || gameKey)} (${result.outcome === 'win' ? 'win' : result.outcome === 'draw' ? 'draw' : 'played'})`,
       gameKey, day,
     });
     if (paid.ok) await db.ref(dailyPath).transaction(current => pointsCore.markDone(current, awardId));
   }
-  return { earned, cap: policy.dailyCap, awardId };
+  const balance = SAFE_ID.test(actor.studentId || '') ? await gameCenter.getBalance(db, actor.studentId).catch(() => null) : null;
+  return { earned, cap: policy.dailyCap, awardId, balance };
 }
 
 function pointsSummary(result, room, studentId) {
   if (!result) return null;
-  return { earned: Number(result.earned?.[studentId]) || 0, cap: result.cap, computerGame: room.computerOpponent === true };
+  return { earned: Number(result.earned?.[studentId]) || 0, cap: result.cap, balance: result.balance, computerGame: room.computerOpponent === true };
 }
 
 async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedInvite = null, blockedIds = null) {
@@ -842,6 +812,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'list-rooms') return await listPublicRooms(db, actor);
     if (data.action === 'quick-play') return await quickPlay(db, actor, String(data.gameKey || ''));
     if (data.action === 'cancel-quick-play') return await cancelQuickPlay(db, actor, String(data.gameKey || ''));
+    if (data.action === 'game-center-balance') return { balance: await gameCenter.getBalance(db, actor.studentId) };
     if (data.action === 'get-points-policy') return await getGamePointsPolicy(db, actor);
     if (data.action === 'set-points-policy') return await setGamePointsPolicy(db, actor, data.policy);
     if (data.action === 'classmates') {

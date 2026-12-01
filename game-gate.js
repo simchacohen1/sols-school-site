@@ -268,9 +268,10 @@
     }
     return false;
   }
-  function showGalleryClassChoices() {
+  // A teacher who opens any tool without a class picks one of their own classes here, then continues into the tool.
+  function showTeacherClassChoices() {
     var ids=galleryAssignedIds();
-    showClosed("Choose your class",ids.length?"Select one of your assigned classes to open Class Gallery.":"No classes are assigned to this teacher.");
+    showClosed("Choose your class",ids.length?"Select one of your classes to open this tool.":"No classes are assigned to this teacher. Open this tool from your Teacher Center.");
     var panel=overlay&&overlay.querySelector("#b3GateMessage");
     if(!panel)return;
     var wrap=document.createElement("div");
@@ -638,8 +639,7 @@
     if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
       var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
       if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
-        if(gameId==="class-gallery"){showGalleryClassChoices();return;}
-        showClosed("Choose an assigned class", "Open this tool from your Teacher Center.");return;
+        showTeacherClassChoices();return;
       }
       // Tool grants are checked against the selected class, never another teacher's class.
       var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;

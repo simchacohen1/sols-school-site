@@ -86,16 +86,39 @@
     return { s: d.state, v: d.state === 'on' && d.voice === 'on', st: Math.round(st * 20) / 20 };
   }
 
+  // What the boy is told when his teacher cannot see his meter, so the teacher's panel and the boy's screen always agree:
+  // either the teacher sees him, or he is told plainly why not. Pure: returns null (all fine) or {kind, text}.
+  //   i = { role, meterOn, now, meterSince, lastOkAt, lastError ('permission' | 'other' | ''), connected }
+  const NOTICE_GRACE_MS = 12 * 1000;   // a send normally lands within a second or two
+  function shareNotice(input) {
+    const i = input || {};
+    if (!i.meterOn) return null;
+    if (i.role === 'guest') {
+      return { kind: 'signin', text: 'Your teacher cannot see your meter, because you are not signed in. Go to the home page, sign in with your name and code, then open Davening again.' };
+    }
+    if (i.role !== 'student') return null; // a teacher, or still checking who this is
+    if (i.connected === false) return { kind: 'offline', text: 'Your teacher cannot see your meter right now: no internet connection. It will reconnect by itself.' };
+    if (i.lastError === 'permission') {
+      return { kind: 'signin', text: 'Your teacher cannot see your meter: your sign-in is not working for this class. Go to the home page and sign in again with your name and code.' };
+    }
+    const now = Number(i.now) || 0;
+    const sinceOk = Number(i.lastOkAt) > 0 ? now - Number(i.lastOkAt) : now - (Number(i.meterSince) || now);
+    if (i.lastError === 'other' || sinceOk > (Number(i.lastOkAt) > 0 ? STALE_LIVE_MS : NOTICE_GRACE_MS)) {
+      return { kind: 'stuck', text: 'Your teacher cannot see your meter right now. Trying again… If this stays, check your internet or sign in again from the home page.' };
+    }
+    return null;
+  }
+
   // What the teacher sees for one boy.
   function describeLive(entry, serverNowMs) {
-    if (!entry || isStale(entry.at, serverNowMs, STALE_LIVE_MS)) return { kind: 'off', label: 'Meter off' };
+    if (!entry || isStale(entry.at, serverNowMs, STALE_LIVE_MS)) return { kind: 'off', label: 'Meter off or not reaching you' };
     if (entry.s === 'paused') return { kind: 'paused', label: 'Paused' };
     if (entry.s === 'calibrating') return { kind: 'calibrating', label: 'Starting up…' };
     if (entry.v) return { kind: 'voice', label: 'Voice heard', steadiness: Number(entry.st) || 0 };
     return { kind: 'quiet', label: 'Listening quietly', steadiness: Number(entry.st) || 0 };
   }
 
-  const pure = { cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive,
+  const pure = { cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive, shareNotice,
     STALE_PLAYER_MS, STALE_LIVE_MS, HEARTBEAT_MS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; }
   if (typeof document === 'undefined') return;
@@ -130,6 +153,35 @@
     b.classList.remove('role-pending', 'role-student', 'role-teacher', 'role-guest');
     b.classList.add('role-' + role);
   }
+
+  // ----- "can my teacher see my meter?" -----
+  // The meter itself runs on the boy's own screen whatever happens, so it can look fine while nothing reaches the teacher.
+  // This keeps a plain notice in step with what the teacher's panel can actually see.
+  const share = { role: 'pending', detail: null, meterSince: 0, lastOkAt: 0, lastError: '', connected: true };
+  let noticeEl = null;
+  const meterIsOn = d => !!(d && makeLiveStatus(d));
+  function refreshNotice() {
+    const n = shareNotice({ role: share.role, meterOn: meterIsOn(share.detail), now: Date.now(), meterSince: share.meterSince,
+      lastOkAt: share.lastOkAt, lastError: share.lastError, connected: share.connected });
+    if (!noticeEl) {
+      if (!n) return;
+      noticeEl = document.createElement('p');
+      noticeEl.id = 'liveShareNotice';
+      noticeEl.setAttribute('role', 'alert');
+      noticeEl.style.cssText = 'margin:14px 0 0;padding:12px 14px;border-radius:12px;border:2px solid #d98c00;background:#fff4d6;color:#5a3b00;font-weight:800;font-size:16px;line-height:1.4;text-align:left';
+      const mount = $('chayusMount');
+      if (mount && mount.parentNode) mount.parentNode.insertBefore(noticeEl, mount); else document.body.appendChild(noticeEl);
+    }
+    noticeEl.hidden = !n;
+    if (n) { noticeEl.textContent = '⚠️ ' + n.text; noticeEl.dataset.kind = n.kind; } else { noticeEl.textContent = ''; delete noticeEl.dataset.kind; }
+  }
+  root.addEventListener('chayus-live', e => {
+    const was = meterIsOn(share.detail);
+    share.detail = e.detail;
+    if (meterIsOn(e.detail) && !was) { share.meterSince = Date.now(); share.lastOkAt = 0; share.lastError = ''; }
+    refreshNotice();
+  });
+  setInterval(refreshNotice, 2000);
 
   // Resolves to {role:'student', classId, studentId} | {role:'teacher', access} | {role:'guest'}.
   async function detectRole() {
@@ -212,6 +264,22 @@
     const liveRef = db.ref(livePath(who.classId, who.studentId));
     let lastSent = '', lastAt = 0, sentOnce = false;
     let lastDetail = null;
+    // One send, confirmed by the server. A refused or failed send is never silent: it is remembered so the boy is told,
+    // and it is retried by the 4-second timer below. A refusal first gets one fresh sign-in token, in case it had expired.
+    function send(status, retried) {
+      const data = Object.assign({}, status, { at: root.firebase.database.ServerValue.TIMESTAMP });
+      return liveRef.set(data).then(() => {
+        share.lastOkAt = Date.now(); share.lastError = ''; refreshNotice();
+      }).catch(err => {
+        lastSent = ''; // so the next tick tries again straight away
+        const permission = /permission|PERMISSION/.test(String((err && (err.code || err.message)) || ''));
+        if (permission && !retried) {
+          const user = root.firebase.auth().currentUser;
+          if (user) return user.getIdToken(true).then(() => send(status, true), () => { share.lastError = 'permission'; refreshNotice(); });
+        }
+        share.lastError = permission ? 'permission' : 'other'; refreshNotice();
+      });
+    }
     function publishLive(detail) {
       lastDetail = detail;
       const status = makeLiveStatus(detail);
@@ -225,8 +293,10 @@
       if (key !== lastSent && t - lastAt < 1500) return; // never faster than about every 1.5 s
       lastSent = key; lastAt = t;
       if (!sentOnce) { try { liveRef.onDisconnect().remove(); } catch (_) { /* best effort */ } sentOnce = true; }
-      liveRef.set(Object.assign({}, status, { at: root.firebase.database.ServerValue.TIMESTAMP })).catch(() => {});
+      send(status, false);
     }
+    try { db.ref('.info/connected').on('value', s => { share.connected = s.val() !== false; refreshNotice(); }); } catch (_) { /* optional */ }
+    share.role = 'student'; refreshNotice();
     root.addEventListener('chayus-live', e => publishLive(e.detail));
     setInterval(() => { if (lastDetail && makeLiveStatus(lastDetail)) publishLive(lastDetail); }, 4000); // keeps a paused meter from fading
     root.addEventListener('pagehide', () => { try { liveRef.remove(); } catch (_) { /* gone anyway via onDisconnect */ } });
@@ -342,10 +412,13 @@
     try { who = await detectRole(); } catch (e) { who = { role: 'guest' }; }
     running = false;
     setRole(who.role);
+    if (who.role === 'teacher') share.role = 'teacher';
     if (who.role === 'guest') {
       // A slow sign-in restore must not leave a student with the full controls: look again a couple of times,
       // and as soon as anyone signs in.
       tries += 1;
+      // After a couple of looks he really is not signed in: his meter then works on his screen only, so say so.
+      if (tries >= 2) { share.role = 'guest'; refreshNotice(); }
       if (tries <= 3) setTimeout(init, 8000);
       if (tries === 1) { try { root.firebase.auth().onAuthStateChanged(u => { if (u && !started) init(); }); } catch (_) { /* optional */ } }
       return;

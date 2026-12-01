@@ -172,51 +172,38 @@
   function startStudent(page, who, db) {
     const audio = page.audio, tracks = page.tracks;
     const now = serverClock(db);
-    const status = $('liveStatus'), tap = $('tapAudio'), mute = $('muteBtn'), speedReadout = $('speedReadout');
-    let state = null, wasMutedByUs = false;
+    const status = $('liveStatus'), speedReadout = $('speedReadout');
+    let state = null;
     page.setAutoNext(false);
-    audio.loop = false;
+    // Boys never hear the davening audio from this page: the teacher plays it through Zoom, so playing it here
+    // too made it sound twice. The audio element is silenced and locked; the status line, meter, microphone
+    // and live sharing below keep working. (Teacher side is untouched.)
+    audio.loop = false; audio.preload = 'none'; audio.muted = true; audio.volume = 0; audio.autoplay = false;
+    audio.addEventListener('play', () => { try { audio.pause(); } catch (_) { /* already stopped */ } }, true);
+    // Also drop the sound file itself, so nothing is fetched or buffered here (the page's own start-up may have set it).
+    const silence = () => { try { if (!audio.paused) audio.pause(); audio.muted = true; audio.volume = 0; if (audio.getAttribute('src')) { audio.removeAttribute('src'); audio.load(); } } catch (_) { /* best effort */ } };
+    ['volumechange', 'playing', 'loadedmetadata', 'loadstart'].forEach(ev => audio.addEventListener(ev, silence));
+    ['volume', 'volLabel', 'muteBtn', 'tapAudio'].forEach(id => { const el = $(id); if (el) { const box = el.closest('label.setting') || el; box.hidden = true; box.style.display = 'none'; } });
 
     function say(text) { if (status) status.textContent = text; }
-    function needGesture(show) { if (tap) tap.hidden = !show; }
 
     function follow() {
+      silence();
       const t = page.getIndex();
-      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: t, currentTime: audio.currentTime, duration: audio.duration });
+      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: t, currentTime: 0, duration: 0 });
       if (plan.idle) {
-        if (!audio.paused) audio.pause();
         say(state ? 'Your teacher is not connected right now.' : 'Waiting for your teacher to start davening…');
-        needGesture(false);
         return;
       }
-      if (plan.load) { page.load(plan.track, false); }
+      if (plan.load) { page.load(plan.track, false); silence(); }
       if (speedReadout) speedReadout.textContent = plan.rate + '×';
       page.showSpeed(plan.rate);
-      audio.playbackRate = plan.rate;
-      if (plan.seek !== undefined) { try { audio.currentTime = plan.seek; } catch (_) { /* metadata not ready; next tick retries */ } }
-      say(plan.playing ? 'Your teacher is playing ' + tracks[plan.track].name : 'Paused by your teacher · ' + tracks[plan.track].name);
-      if (plan.playing && audio.paused) {
-        audio.play().then(() => needGesture(false)).catch(() => { needGesture(true); });
-      } else if (!plan.playing && !audio.paused) {
-        audio.pause();
-      }
+      say(plan.playing ? 'Your teacher is davening ' + tracks[plan.track].name + ' (listen on Zoom)' : 'Paused by your teacher · ' + tracks[plan.track].name);
     }
 
     const ref = db.ref(playerPath(who.classId, page.kind));
-    ref.on('value', snap => { state = snap.val(); follow(); }, () => say('Cannot reach your teacher\'s player right now.'));
+    ref.on('value', snap => { state = snap.val(); follow(); }, () => say('Cannot reach your teacher’s player right now.'));
     setInterval(follow, 2000);
-    audio.addEventListener('loadedmetadata', follow);
-
-    if (tap) tap.onclick = () => { needGesture(false); follow(); audio.play().catch(() => needGesture(true)); };
-    if (mute) {
-      mute.onclick = () => {
-        audio.muted = !audio.muted;
-        mute.textContent = audio.muted ? '🔇 Unmute' : '🔊 Mute';
-        mute.setAttribute('aria-pressed', String(audio.muted));
-        try { localStorage.setItem('daveningMuted_' + page.kind, audio.muted ? '1' : '0'); } catch (_) { /* optional */ }
-      };
-      try { if (localStorage.getItem('daveningMuted_' + page.kind) === '1') mute.onclick(); } catch (_) { /* optional */ }
-    }
     // A student can never drive the player: block the keys and the position slider even if a control is revealed.
     document.addEventListener('keydown', e => { if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); }, true);
     const seek = $('seek'); if (seek) seek.disabled = true;

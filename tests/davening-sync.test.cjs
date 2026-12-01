@@ -93,3 +93,15 @@ test('the sync module only reads and writes its two paths and never touches audi
   assert.equal(rules.$classId.$studentId.$other['.validate'], false);
   assert.ok(!('.read' in rules.$classId.$studentId), 'a student cannot read classmates');
 });
+
+test('the student side never plays davening audio (teacher plays it on Zoom); the teacher side is unchanged', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync', 'sync.js'), 'utf8');
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('async function startTeacher'));
+  assert.ok(student.length > 200);
+  assert.ok(!/\.play\(/.test(student), 'the student code must never call play()');
+  assert.ok(/audio\.muted = true/.test(student) && /audio\.preload = 'none'/.test(student));
+  assert.ok(/addEventListener\('play'/.test(student), 'a play event is paused straight away as a backstop');
+  assert.ok(/chayus-live/.test(student), 'the meter live sharing stays');
+  const teacher = src.slice(src.indexOf('async function startTeacher'));
+  assert.ok(/audio\.currentTime/.test(teacher) && /audio\.paused/.test(teacher));
+});

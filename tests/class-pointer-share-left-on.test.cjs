@@ -24,10 +24,10 @@ test('teacher session: the flag is written by the teacher and cleared by every n
   assert.equal((src.match(/shareMayBeLeftOn:false/g) || []).length, 2, 'share request and destination request clear it');
 });
 
-test('student page: buttons appear only with the flag; shrink/close keep him in his class; a new lesson opens again', () => {
+test('student page: Close appears only with the flag, Make it small is always there; shrink/close keep him in his class; a new lesson opens again', () => {
   const src = read(dir + 'activity-share.js');
   assert.match(src, /setShareIdleOffer\(next\?\.shareMayBeLeftOn===true\)/);
-  assert.match(src, /function syncIdleButtons\(\)\{shrinkBtn\.hidden=!idleOffer;closeShareBtn\.hidden=!idleOffer/);
+  assert.match(src, /function syncIdleButtons\(\)\{shrinkBtn\.hidden=followingPresentation\(\)&&!idleOffer;closeShareBtn\.hidden=!idleOffer/);
   // While the teacher is actively sharing the presentation lock still re-opens the picture; once dismissed under the flag it does not.
   assert.match(src, /followingPresentation\(\) && lessonActive && !\(idleOffer&&\(smallMode\|\|idleDismissed\)\)/);
   // Flag cleared (teacher kept sharing / pushed something): the picture is big and in front again.

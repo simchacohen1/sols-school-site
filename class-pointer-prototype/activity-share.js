@@ -834,7 +834,7 @@
     redrawToolbar();
     function followingPresentation(){return presentationView && !!window.FTTFollowStudent?.activityPolicy('class-pointer');}
     function refreshPresentationLock(){
-      back.hidden=followingPresentation();
+      back.hidden=followingPresentation();syncIdleButtons();
       back.textContent=presentationView?'Back to Fun Torah Tools':'Back to Activity';
       if(followingPresentation() && lessonActive && !(idleOffer&&(smallMode||idleDismissed))){lessonOverlay.style.display='flex';reopen.style.display='none'}
     }
@@ -858,7 +858,10 @@
     const shrinkBtn=document.createElement('button');shrinkBtn.type='button';shrinkBtn.id='fttShrinkTeacherShare';shrinkBtn.hidden=true;shrinkBtn.style.cssText=idleBtnCss+';background:#fef08a;color:#102748';
     const closeShareBtn=document.createElement('button');closeShareBtn.type='button';closeShareBtn.id='fttCloseTeacherShare';closeShareBtn.hidden=true;closeShareBtn.textContent='Close';closeShareBtn.style.cssText=idleBtnCss+';background:white;color:#102748';
     lessonToolbar.append(shrinkBtn,closeShareBtn);
-    function syncIdleButtons(){shrinkBtn.hidden=!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
+    // "Make it small" is always there (not only when the share may be idle), so a student can never be stuck behind the
+    // lesson picture: the small corner window leaves the whole page (Cancel, poll buttons, games) clickable. Only the
+    // teacher-led presentation view that follows the teacher stays locked. Close stays idle-only.
+    function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
     function applySmall(on){
       smallMode=on;const s=lessonOverlay.style;
       if(on){
@@ -877,7 +880,8 @@
       if(!on){idleDismissed=false;if(smallMode)applySmall(false)}
       syncIdleButtons();
     }
-    shrinkBtn.addEventListener('click',()=>{idleDismissed=true;applySmall(!smallMode)});
+    shrinkBtn.addEventListener('click',()=>{if(idleOffer)idleDismissed=true;applySmall(!smallMode)});
+    syncIdleButtons();
     closeShareBtn.addEventListener('click',()=>{
       idleDismissed=true;userClosed=true;applySmall(false);
       lessonOverlay.style.display='none';reopen.style.display=lessonActive?'block':'none';

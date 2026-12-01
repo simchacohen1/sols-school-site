@@ -26,6 +26,7 @@
 const wordMarks = require('./posuk-word-marks-core.cjs');
 
 const SUBMIT_COST = 5;
+const MAX_SPLIT_PARTS = 4;
 const GOLD_POINTS = 10;
 const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RANGE = 40;
@@ -123,10 +124,28 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       }
       lineAudio.sort((a, b) => a.line - b.line);
     }
-    const audioPath = lineAudio.length ? lineAudio[0].path : String(attempt?.combinedAudioStoragePath || '');
+    // Posuk Practice "Split into parts": one recording per section (2-4), all sent together with one 5-point fee.
+    // The attempt holds partAudio/<part number>, partsCount and partTexts. Every section must be there, in order.
+    const partAudio = [];
+    let partTexts = [];
+    if(attempt && !isMishnah && attempt.partAudio && typeof attempt.partAudio === 'object'){
+      const wanted = Number(attempt.partsCount);
+      if(!Number.isInteger(wanted) || wanted < 2 || wanted > MAX_SPLIT_PARTS) fail('The sections were not saved. Please record again.', 409);
+      for(const [n, v] of Object.entries(attempt.partAudio)){
+        const part = Number(n), p = String(v?.path || '');
+        if(!v || !Number.isInteger(part) || part < 1 || part > wanted || !p) continue;
+        if(!p.startsWith(`posukPractice/${studentId}/`) || p.includes('..')) fail('That recording does not belong to you.', 403);
+        if(fileExists && !(await fileExists(p))) fail('A section recording was not uploaded. Please record it again.', 409);
+        partAudio.push({ part, path: p, mimeType: String(v.mime || '').slice(0, 60) || null, durationMs: Number(v.durationMs) || null });
+      }
+      partAudio.sort((a, b) => a.part - b.part);
+      if(partAudio.length !== wanted) fail('Record every section before sending.', 409);
+      partTexts = Array.isArray(attempt.partTexts) ? attempt.partTexts.slice(0, wanted).map(t => String(t || '').slice(0, 1500)) : [];
+    }
+    const audioPath = lineAudio.length ? lineAudio[0].path : partAudio.length ? partAudio[0].path : String(attempt?.combinedAudioStoragePath || '');
     if(!attempt || !audioPath || (isMishnah && !lineAudio.length)) fail('The recording was not saved. Please record again.', 409);
     if(!audioPath.startsWith(`posukPractice/${studentId}/`) || audioPath.includes('..')) fail('That recording does not belong to you.', 403);
-    if(!lineAudio.length && fileExists && !(await fileExists(audioPath))) fail('The recording file was not uploaded. Please record again.', 409);
+    if(!lineAudio.length && !partAudio.length && fileExists && !(await fileExists(audioPath))) fail('The recording file was not uploaded. Please record again.', 409);
 
     const existing = (await submissionRef(studentId, attemptId).get()).val();
     if(existing) return { ok: true, alreadySubmitted: true, submission: existing };
@@ -157,8 +176,9 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       perek: sel.perek, startPosuk: sel.start, endPosuk: sel.end, posukKeys: sel.keys,
       hebrewText: String(hebrewText || '').slice(0, 4000),
       audioStoragePath: audioPath, mimeType: String(attempt.combinedAudioMimeType || '').slice(0, 60) || null,
-      durationMs: Number(attempt.combinedDurationMs) || lineAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || null,
+      durationMs: Number(attempt.combinedDurationMs) || lineAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || partAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || null,
       ...(isMishnah ? { unit: 'mishnah', lineAudio } : {}),
+      ...(partAudio.length ? { partAudio, partsCount: partAudio.length, partTexts } : {}),
       status: 'pending', submittedAt: t, submitCost: SUBMIT_COST
     };
     await submissionRef(studentId, attemptId).set(submission);

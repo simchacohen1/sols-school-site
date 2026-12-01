@@ -4773,6 +4773,8 @@ function renderClassPosukDetail(posukKey, bodyEl){
   .gw-word.bad{ background:#fde0e0; border-color:#c0392b; color:#8e1b10; text-decoration:line-through; text-decoration-thickness:2px; }
   .gw-t{ font:800 .75rem system-ui,sans-serif; min-width:26px; padding:1px 7px; border:1.5px solid #cfc3a6; border-radius:8px; background:#fff; color:#6b6254; cursor:pointer; }
   .gw-t.on{ background:#ffe2b0; border-color:#d9822b; color:#8a4b00; }
+  .gw-break{ align-self:center; font-family:system-ui,sans-serif; direction:ltr; font-size:.75rem; font-weight:800; color:#1f3d73; background:#e5edfb; border-radius:999px; padding:2px 10px; }
+  .gm-part-label{ font-weight:800; font-size:.85rem; color:#1f3d73; }
   .grade-words-help{ font-size:.8rem; color:var(--ink-soft); margin:2px 0 0; }
   .grade-suggested{ font-size:.82rem; color:var(--ink-soft); }
   .grade-suggested b{ color:#555; font-weight:700; }
@@ -4890,8 +4892,15 @@ const POSUK_MARKS_DELAY_MS = 1500;
 function gradeWordsHtml(s){
   const words = B3PosukWordMarks.splitWords(s.hebrewText);
   if(!words.length) return s.hebrewText ? '<div class="grade-hebrew">' + escapeHtml(s.hebrewText) + '</div>' : '';
+  // A recording sent in parts: show where each part starts (only when the parts add up to exactly these words).
+  const breaks = {};
+  if(Array.isArray(s.partTexts) && s.partTexts.length > 1){
+    let at = 0;
+    const lens = s.partTexts.map(t => B3PosukWordMarks.splitWords(t).length);
+    if(lens.reduce((a, b) => a + b, 0) === words.length) lens.forEach((len, k) => { breaks[at] = k + 1; at += len; });
+  }
   return '<div class="grade-words" data-words="1">' + words.map((w, n) =>
-    `<span class="gw"><button type="button" class="gw-word" data-w="${n}" aria-pressed="false" title="Tap if read wrong">${escapeHtml(w)}</button>` +
+    (breaks[n] ? `<span class="gw-break">Part ${breaks[n]}</span>` : '') + `<span class="gw"><button type="button" class="gw-word" data-w="${n}" aria-pressed="false" title="Tap if read wrong">${escapeHtml(w)}</button>` +
     `<button type="button" class="gw-t" data-t="${n}" aria-pressed="false" title="Translated wrong" aria-label="Translated wrong: ${escapeHtml(w)}">T</button></span>`).join('') +
     '</div><div class="grade-words-help" data-field="marksMsg">Tap a word if it was read wrong. Tap the small T if it was translated wrong. Tap again to undo.</div>';
 }
@@ -5306,6 +5315,15 @@ function gradePlayerHtml(s){
     return '<div class="gm-lines"><div class="grade-hint">' + s.lineAudio.length + ' line recording' + (s.lineAudio.length === 1 ? '' : 's') + ' (each line: read, then translated)</div>' +
       s.lineAudio.map(l => '<div style="display:flex;gap:10px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>Line ' + escapeHtml(l.line) + '</b>' + B3PrivateMedia.audioMarkup(l.path, '') + '</div>').join('') + '</div>';
   }
+  // Posuk Practice "Split into parts": one recording per part, all sent together. They play in order like one recording.
+  if(Array.isArray(s.partAudio) && s.partAudio.length > 1){
+    const n = s.partAudio.length;
+    return `<div class="gm-player" data-player="1" data-parts="${n}">${s.partAudio.map(p => B3PrivateMedia.audioMarkup(p.path, '').replace(' controls', '')).join('')}
+    <div class="grade-hint">Sent in ${n} parts. They play one after the other, like one recording.</div>
+    <div class="gm-player-bar"><button type="button" class="gm-play" data-play="1" aria-label="Play">▶</button><span class="gm-clock" data-clock="1">0:00 / 0:00</span><span class="gm-part-label" data-partlabel="1">Part 1 of ${n}</span>
+      <span class="gm-speed" role="group" aria-label="Speed">${[1, 1.5, 2].map(v => `<button type="button" data-speed="${v}" aria-pressed="false">${v}x</button>`).join('')}</span></div>
+    <input type="range" class="gm-scrub" data-scrub="1" min="0" max="1000" step="1" value="0" aria-label="Recording position — click anywhere to jump"></div>`;
+  }
   const audio = B3PrivateMedia.audioMarkup(s.audioStoragePath, '').replace(' controls', '');
   if(!audio) return '<div class="grade-hint">No recording was saved for this one.</div>';
   return `<div class="gm-player" data-player="1">${audio}
@@ -5313,9 +5331,68 @@ function gradePlayerHtml(s){
       <span class="gm-speed" role="group" aria-label="Speed">${[1, 1.5, 2].map(v => `<button type="button" data-speed="${v}" aria-pressed="false">${v}x</button>`).join('')}</span></div>
     <input type="range" class="gm-scrub" data-scrub="1" min="0" max="1000" step="1" value="0" aria-label="Recording position — click anywhere to jump"></div>`;
 }
+/* The player for a recording sent in parts: the same big scrubber, play/pause and speed, but over all parts in a row.
+   Each part is its own <audio> (so "one recording at a time" still works); the player moves on to the next one by itself. */
+function wireChainedPlayer(card, s, box){
+  const audios = [...box.querySelectorAll('audio')];
+  const scrub = box.querySelector('[data-scrub]'), play = box.querySelector('[data-play]'), clock = box.querySelector('[data-clock]'), label = box.querySelector('[data-partlabel]');
+  const guess = i => (Number(s.partAudio[i] && s.partAudio[i].durationMs) || 0) / 1000;
+  const dur = i => Number.isFinite(audios[i].duration) && audios[i].duration > 0 ? audios[i].duration : guess(i);
+  const offset = i => audios.slice(0, i).reduce((t, _a, j) => t + dur(j), 0);
+  const total = () => audios.reduce((t, _a, j) => t + dur(j), 0);
+  const fmt = sec => formatDuration(Math.max(0, sec || 0));
+  let cur = 0, dragging = false;
+  const now = () => offset(cur) + audios[cur].currentTime;
+  const paint = () => {
+    const t = total(), at = now();
+    if(!dragging) scrub.value = t ? String(Math.min(1000, Math.round(at / t * 1000))) : '0';
+    clock.textContent = fmt(at) + ' / ' + fmt(t);
+    const playing = !audios[cur].paused && !audios[cur].ended;
+    play.textContent = playing ? '⏸' : '▶';
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    if(label) label.textContent = 'Part ' + (cur + 1) + ' of ' + audios.length;
+  };
+  const rate = v => audios.forEach(a => { a.playbackRate = v; });
+  const setSpeed = v => {
+    gradeSpeed = v; rate(v);
+    box.querySelectorAll('[data-speed]').forEach(b => { const on = Number(b.dataset.speed) === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  };
+  const start = () => { audios[cur].playbackRate = gradeSpeed; const p = audios[cur].play(); if(p && p.catch) p.catch(() => {}); };
+  audios.forEach((a, i) => {
+    ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange'].forEach(ev => a.addEventListener(ev, paint));
+    a.addEventListener('loadedmetadata', () => { a.playbackRate = gradeSpeed; });
+    a.addEventListener('ended', () => {
+      if(i < audios.length - 1){ cur = i + 1; audios[cur].currentTime = 0; start(); }
+      else { cur = 0; audios[0].currentTime = 0; }
+      paint();
+    });
+  });
+  const seek = sec => {
+    const wasPlaying = !audios[cur].paused;
+    let i = 0;
+    while(i < audios.length - 1 && sec >= offset(i) + dur(i)) i++;
+    if(i !== cur){ audios[cur].pause(); cur = i; }
+    audios[cur].currentTime = Math.max(0, sec - offset(cur));
+    if(wasPlaying) start();
+    paint();
+  };
+  play.onclick = () => { if(audios[cur].paused) start(); else audios[cur].pause(); };
+  scrub.addEventListener('pointerdown', () => { dragging = true; });
+  scrub.addEventListener('input', () => { const t = total(); if(t) seek(Number(scrub.value) / 1000 * t); });
+  const done = () => { dragging = false; paint(); };
+  scrub.addEventListener('change', done); scrub.addEventListener('pointerup', done); scrub.addEventListener('pointercancel', done);
+  box.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => setSpeed(Number(b.dataset.speed)));
+  setSpeed(gradeSpeed);
+  paint();
+  card._player = {
+    toggle: () => play.click(),
+    autoplay: () => { if(audios[cur].readyState >= 2) start(); else audios[cur].addEventListener('canplay', start, { once:true }); }
+  };
+}
 function wirePlayer(card, s){
   const box = card.querySelector('[data-player]');
   if(!box) return;
+  if(box.dataset.parts) return wireChainedPlayer(card, s, box);
   const audio = box.querySelector('audio'), scrub = box.querySelector('[data-scrub]'), play = box.querySelector('[data-play]'), clock = box.querySelector('[data-clock]');
   const total = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(s.durationMs) || 0) / 1000;
   const fmt = sec => formatDuration(Math.max(0, sec || 0));

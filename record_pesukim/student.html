@@ -26,6 +26,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
+<script src="posuk-split-parts.js?v=20261130-split"></script>
 <script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="posuk-practice-scroll"></script>
@@ -1316,6 +1317,17 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .combined-marks .pm-both{ background:#ffd0d0; color:#b00020; font-weight:800; box-shadow:0 3px 0 #f59e0b; }
   .combined-marks .pm-legend{ font-size:.82rem; font-weight:700; color:#5b5b5b; }
   .combined-marks .pm-legend .pm-w{ margin-left:6px; }
+  .split-toggle-row{ text-align:center; margin:12px 0 4px; }
+  .split-help{ margin:6px 0 12px; font-weight:700; color:#5b5b5b; line-height:1.45; }
+  .split-row{ display:grid; grid-template-columns:34px 1fr; gap:6px 12px; align-items:start; padding:12px; margin:0 0 10px; border-radius:14px; background:#fffaf0; border:2px solid #eadfc2; }
+  .split-row.recorded{ border-color:#7cc38f; background:#f3fbf5; }
+  .split-row.is-recording{ border-color:#c0392b; background:#fff3f1; }
+  .split-num{ grid-row:1 / span 2; width:30px; height:30px; border-radius:50%; background:#1f3d73; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .split-he{ direction:rtl; text-align:right; font-family:'Noto Serif Hebrew','Frank Ruhl Libre',serif; font-size:clamp(1.3rem,3.4vw,1.8rem); line-height:1.7; }
+  .split-ctl{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .split-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
+  .split-ctl audio{ height:34px; max-width:100%; }
+  .split-ctl .status-tag{ flex:1 1 100%; }
   .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
 </style>
@@ -1422,6 +1434,14 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
             <button class="btn ghost-delete hidden" id="combinedDeleteBtn" title="Delete this recording">🗑️ Record again</button>
           </div>
           <span class="status-tag" id="combinedStatus">Not recorded yet</span>
+        </div>
+        <div class="split-toggle-row hidden" id="splitToggleRow">
+          <button class="btn" id="splitOnBtn" type="button" title="Divide a long posuk into short sections and record one at a time">✂️ Split into parts</button>
+        </div>
+        <div class="record-stage hidden" id="splitPanel">
+          <div class="split-help" id="splitHelp">Record one section at a time. You can record any section again. Your sections are saved, and you send them all together at the end.</div>
+          <div id="splitList"></div>
+          <div class="split-toggle-row"><button class="btn ghost-delete" id="splitOffBtn" type="button">↩️ Record it as one piece instead</button></div>
         </div>
         <div style="text-align:center;margin-top:10px;">
           <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (costs 5 points)</button>
@@ -7028,6 +7048,9 @@ async function deleteAttempt(attempt, btnEl){
    all of this; the page only shows it. */
 const COMBINED_MAX_MS = 5 * 60 * 1000;
 const COMBINED_SUBMIT_COST = 5;
+// Sending a recording to the teacher. Same function as STUDENT_REWARDS_AUTO_AWARD_URL on the live site; written out in full
+// (not switched off on staging) so the staging build points it at the staging Functions host and a staging test really sends.
+const POSUK_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
 let combinedBlob = null, combinedExt = 'webm', combinedMime = '', combinedDurationMs = 0;
 let combinedRecorder = null, combinedStream = null, combinedChunks = [], combinedStartedAt = 0, combinedMaxTimer = null;
 let combinedBusy = false, combinedLoadToken = 0, combinedUploaded = null, combinedLocked = false;
@@ -7035,16 +7058,31 @@ let combinedMarksWanted = new URLSearchParams(location.search).get('marks') || '
 
 function combinedEl(id){ return document.getElementById(id); }
 // A recording that is waiting to be sent: either just recorded here, or saved earlier and loaded back.
-function hasCombinedRecording(){ return !!(combinedBlob || combinedUploaded); }
+function hasCombinedRecording(){ return !!(combinedBlob || combinedUploaded) || (splitOn && splitRecordedCount() > 0); }
 // Makes it very clear that a saved recording still has to be sent to the teacher.
 function updateCombinedUnsent(){
   const box = combinedEl('combinedUnsentBox'), btn = combinedEl('combinedSubmitBtn');
   if(!box) return;
+  applySplitUi();
   const show = hasCombinedRecording() && !combinedLocked && !teacherPreview;
   btn.classList.toggle('needs-send', show && combinedSendOpen && !btn.classList.contains('hidden'));
+  btn.textContent = splitOn ? '📤 Send all ' + splitRecs.length + ' parts to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)' : '📤 Send to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)';
   if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   const saved = !!combinedUploaded;
   box.classList.remove('hidden');
+  if(splitOn){
+    const n = splitRecordedCount(), total = splitRecs.length, left = total - n;
+    if(combinedSendOpen){
+      box.className = 'combined-unsent';
+      box.innerHTML = '⚠️ NOT SENT YET! Your teacher does NOT have ' + (n === 1 ? 'this part' : 'these parts') + '.' +
+        '<small>' + (left ? 'Record ' + (left === 1 ? 'the last part' : 'the other ' + left + ' parts') + ', then tap “📤 Send” to send them all together.' : (splitAllSaved() ? 'They are saved, so you can come back later. ' : 'Some are not saved yet. Wait a moment, then ') + 'Tap “📤 Send” below to send all ' + total + ' parts together.') + '</small>';
+    }else{
+      box.className = 'combined-unsent cannot-send';
+      box.innerHTML = '🎧 Saved, but not sent. Your teacher has not opened this posuk for sending yet.' +
+        '<small>You can listen and practice. It cannot be sent until your teacher opens it.</small>';
+    }
+    return;
+  }
   if(combinedSendOpen){
     box.className = 'combined-unsent';
     box.innerHTML = '⚠️ NOT SENT YET! Your teacher does NOT have this recording.' +
@@ -7153,7 +7191,7 @@ function applyCombinedOpenUi(info, problem){
   }
   tag.classList.toggle('hidden', combinedSendOpen || combinedLocked);
   if(!combinedSendOpen) sendBtn.classList.add('hidden');
-  else if(hasCombinedRecording() && !combinedLocked) sendBtn.classList.remove('hidden');
+  else if(canSendNow() && !combinedLocked) sendBtn.classList.remove('hidden');
   updateCombinedUnsent();
 }
 
@@ -7163,6 +7201,7 @@ function stopCombinedStream(){
   stopMicMeter('combined');
 }
 function resetCombinedRecording(){
+  resetSplitParts();
   if(combinedRecorder && combinedRecorder.state === 'recording'){
     combinedRecorder.onstop = null;
     try{ combinedRecorder.stop(); }catch(_e){}
@@ -7215,7 +7254,7 @@ async function restoreCombinedDraft(key, subs, token){
   let tries;
   try{ tries = (await db.ref('posukPractice/attempts/' + studentId + '/' + key).once('value')).val() || {}; }
   catch(err){ console.warn('Could not look for a saved recording', err); return; }
-  const drafts = Object.entries(tries).filter(([id, a]) => a && a.combinedAudioStoragePath && a.combinedSubmitted !== true && !a.combinedDiscarded
+  const drafts = Object.entries(tries).filter(([id, a]) => a && a.combinedAudioStoragePath && !a.partAudio && a.combinedSubmitted !== true && !a.combinedDiscarded
       && !(subs && subs[id]))
     .sort((x, y) => (Number(y[1].timestamp) || 0) - (Number(x[1].timestamp) || 0));
   if(!drafts.length) return;
@@ -7256,6 +7295,7 @@ async function toggleCombinedRecording(){
       combinedStartedAt = Date.now();
       startMicMeter(combinedStream, 'combined');
       btn.disabled = false; btn.classList.add('recording'); btn.textContent = '⏹️';
+      applySplitUi();
       combinedEl('combinedStatus').textContent = '🎙️ Recording… a few Hebrew words, then their English. Keep going. Tap ⏹️ at the end.';
       combinedMaxTimer = setTimeout(() => { if(rec.state === 'recording'){ try{ rec.stop(); }catch(_e){} } }, COMBINED_MAX_MS);
     };
@@ -7296,7 +7336,8 @@ async function submitCombinedRecording(){
   if(!hasCombinedRecording() || combinedBusy || combinedLocked || !currentPosukKey || !combinedSendOpen) return;
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
-  if(!STUDENT_REWARDS_AUTO_AWARD_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
+  if(!POSUK_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
+  if(splitOn) return submitSplitParts();
   if(!confirm('Send this recording to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true;
   const key = currentPosukKey;
@@ -7319,7 +7360,7 @@ async function submitCombinedRecording(){
     const user = window.firebase && firebase.auth && firebase.auth().currentUser;
     if(!user) throw new Error('Please sign in again.');
     const idToken = await user.getIdToken();
-    const response = await fetch(STUDENT_REWARDS_AUTO_AWARD_URL, {
+    const response = await fetch(POSUK_SEND_URL, {
       method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
       body: JSON.stringify({ action:'posuk-submit', selectionKey:key, attemptId:combinedUploaded.id, hebrewText:currentPosukText, sefer:currentSefer })
     });
@@ -7338,12 +7379,274 @@ async function submitCombinedRecording(){
   }
 }
 
+/* ---------- Split into parts ----------
+   For a long posuk the boy can tap "Split into parts". The posuk is divided into 2-4 short sections at its natural breaks
+   (esnachta, zakef...), each with its own record button. He records one section at a time and can redo any of them. Every
+   finished section is saved to his account right away as part of ONE unsent draft, so nothing is lost if he leaves.
+   One Send puts all the sections in front of the teacher: one 5-point fee, one grade. The normal one-recording way stays
+   the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest. */
+const SPLIT_PART_MAX_MS = 3 * 60 * 1000;
+let splitOn = false, splitKey = null, splitTexts = [], splitRecs = [], splitDraft = null, splitDraftPromise = null;
+let splitRecorder = null, splitRecIdx = -1, splitStream = null, splitChunks = [], splitStartedAt = 0, splitMaxTimer = null;
+
+function splitRecordedCount(){ return splitRecs.filter(Boolean).length; }
+function splitAllRecorded(){ return splitOn && splitRecs.length >= 2 && splitRecs.every(Boolean); }
+function splitAllSaved(){ return splitRecs.every(r => r && r.saved); }
+function wholeRecordingExists(){ return !!(combinedBlob || combinedUploaded || combinedRecorder); }
+function canSendNow(){ return splitOn ? splitAllRecorded() : hasCombinedRecording(); }
+// Shows the Split button, or the sections, or the normal single recorder, whichever fits right now.
+function applySplitUi(){
+  const S = window.B3PosukSplit;
+  const canToggle = !combinedLocked && !splitOn && !!currentPosukKey && !!S && S.canSplit(currentPosukText) && !wholeRecordingExists();
+  combinedEl('splitToggleRow').classList.toggle('hidden', !canToggle);
+  combinedEl('splitPanel').classList.toggle('hidden', combinedLocked || !splitOn);
+  combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked || splitOn);
+}
+function refreshSplitSend(){
+  const btn = combinedEl('combinedSubmitBtn');
+  btn.classList.toggle('hidden', !(combinedSendOpen && canSendNow() && !combinedLocked));
+  updateCombinedUnsent();
+}
+function splitRowEl(i){ return document.querySelector('#splitList .split-row[data-part="' + i + '"]'); }
+function drawSplitRow(i){
+  const row = splitRowEl(i); if(!row) return;
+  const r = splitRecs[i], recording = splitRecIdx === i && splitRecorder && splitRecorder.state === 'recording';
+  row.classList.toggle('recorded', !!r && !recording);
+  row.classList.toggle('is-recording', !!recording);
+  const btn = row.querySelector('.seal-btn');
+  btn.textContent = recording ? '⏹️' : '🎙️'; btn.classList.toggle('recording', !!recording);
+  btn.disabled = combinedLocked || combinedBusy || (splitRecIdx >= 0 && splitRecIdx !== i);
+  btn.title = recording ? 'Stop recording this part' : (r ? 'Record this part again' : 'Record this part');
+  const audio = row.querySelector('audio'), del = row.querySelector('.ghost-delete'), st = row.querySelector('.status-tag');
+  if(r && r.url){ if(audio.getAttribute('src') !== r.url) audio.src = r.url; audio.classList.remove('hidden'); }
+  else{ audio.pause(); audio.removeAttribute('src'); audio.classList.add('hidden'); }
+  del.classList.toggle('hidden', !r || !!recording);
+  if(recording) st.textContent = '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
+  else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
+  else st.textContent = 'Not recorded yet';
+}
+function drawAllSplitRows(){ splitRecs.forEach((_r, n) => drawSplitRow(n)); }
+function renderSplitRows(){
+  const list = combinedEl('splitList');
+  list.innerHTML = splitTexts.map((text, i) =>
+    '<div class="split-row" data-part="' + i + '">' +
+      '<div class="split-num">' + (i + 1) + '</div>' +
+      '<div class="split-he" lang="he">' + safeHebrewHtml(text) + '</div>' +
+      '<div class="split-ctl">' +
+        '<button class="seal-btn" type="button" aria-label="Record part ' + (i + 1) + '">🎙️</button>' +
+        '<div class="mic-meter hidden" id="split' + i + 'MicMeter"><div class="mic-meter-bar" id="split' + i + 'MicMeterBar"></div></div>' +
+        '<audio controls class="hidden"></audio>' +
+        '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record this part again">🗑️ Record again</button>' +
+        '<span class="status-tag">Not recorded yet</span>' +
+      '</div></div>').join('');
+  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end for ONE ' + COMBINED_SUBMIT_COST + ' point fee.';
+  list.querySelectorAll('.split-row').forEach(row => {
+    const i = Number(row.dataset.part);
+    row.querySelector('.seal-btn').onclick = () => toggleSplitRecording(i);
+    row.querySelector('.ghost-delete').onclick = () => deleteSplitPart(i);
+    drawSplitRow(i);
+  });
+}
+function splitStreamStop(){
+  if(splitMaxTimer){ clearTimeout(splitMaxTimer); splitMaxTimer = null; }
+  if(splitStream){ splitStream.getTracks().forEach(t => t.stop()); splitStream = null; }
+  if(splitRecIdx >= 0) stopMicMeter('split' + splitRecIdx);
+}
+// Forget everything on screen for the old selection (recordings stay saved as an unsent draft).
+function resetSplitParts(){
+  if(splitRecorder && splitRecorder.state === 'recording'){ splitRecorder.onstop = null; try{ splitRecorder.stop(); }catch(_e){} }
+  splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
+  splitRecs.forEach(r => { if(r && r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} } });
+  splitOn = false; splitKey = null; splitTexts = []; splitRecs = []; splitDraft = null; splitDraftPromise = null;
+  const list = document.getElementById('splitList'); if(list) list.innerHTML = '';
+  if(document.getElementById('splitPanel')) applySplitUi();
+}
+function startSplit(){
+  if(combinedLocked || combinedBusy || splitOn || wholeRecordingExists() || !window.B3PosukSplit) return;
+  const parts = B3PosukSplit.splitPosuk(currentPosukText);
+  if(!parts || parts.length < 2) return;
+  splitOn = true; splitKey = currentPosukKey; splitTexts = parts; splitRecs = parts.map(() => null); splitDraft = null; splitDraftPromise = null;
+  combinedEl('combinedMsg').textContent = '';
+  renderSplitRows(); applySplitUi(); refreshSplitSend();
+}
+function stopSplit(){
+  if(!splitOn || combinedBusy || splitRecIdx >= 0) return;
+  if(splitRecordedCount() > 0 && !confirm('Go back to recording this posuk in one piece? Your recorded parts will be thrown away. They have NOT been sent to your teacher.')) return;
+  if(splitDraft) discardCombinedDraft(splitDraft);
+  resetSplitParts(); refreshSplitSend(); combinedEl('combinedMsg').textContent = '';
+}
+
+// The draft record: one attempt per selection that holds the saved sections until they are sent.
+function ensureSplitDraft(key){
+  if(splitDraft && splitDraft.key === key) return Promise.resolve(splitDraft);
+  if(splitDraftPromise && splitDraftPromise.key === key) return splitDraftPromise;
+  const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
+  const texts = splitTexts.slice();
+  const p = ref.set({
+    timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null,
+    perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukEndNum || currentPosukNum,
+    isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, combinedSubmitted: false
+  }).then(() => { splitDraft = { key, id: ref.key, ref }; return splitDraft; });
+  p.key = key; splitDraftPromise = p;
+  return p;
+}
+async function saveSplitPart(i, key){
+  const r = splitRecs[i];
+  if(teacherPreview || !studentId || !key || !r) return;
+  try{
+    const draft = await ensureSplitDraft(key);
+    const path = 'posukPractice/' + studentId + '/' + key + '_part' + (i + 1) + '_' + draft.id + '_' + Date.now() + '.' + r.ext;
+    await storage.ref(path).put(r.blob, { contentType: (r.mime || 'audio/webm').split(';')[0] });
+    if(splitRecs[i] !== r || key !== splitKey){ storage.ref(path).delete().catch(() => {}); return; }   // thrown away or moved on meanwhile
+    const old = r.path;
+    await draft.ref.child('partAudio/' + (i + 1)).set({ path, mime: r.mime || null, durationMs: r.durationMs || null, at: Date.now() });
+    r.path = path; r.saved = true; r.saveFailed = false;
+    if(old) storage.ref(old).delete().catch(() => {});
+  }catch(err){
+    console.warn('Could not save the part recording', err);
+    if(splitRecs[i] === r){ r.saveFailed = true; r.saved = false; }
+  }
+  drawSplitRow(i); updateCombinedUnsent();
+}
+
+async function toggleSplitRecording(i){
+  if(combinedLocked || combinedBusy) return;
+  if(splitRecorder && splitRecorder.state === 'recording'){ if(splitRecIdx === i){ try{ splitRecorder.stop(); }catch(_e){} } return; }
+  if(splitRecIdx >= 0) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
+    alert("This browser can't record audio. Please try a newer version of Chrome or Safari."); return;
+  }
+  const key = currentPosukKey;
+  splitRecIdx = i; drawAllSplitRows();
+  splitRowEl(i).querySelector('.status-tag').textContent = 'Get ready…';
+  try{
+    splitStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    const opts = { audioBitsPerSecond:32000 };
+    const supported = ['audio/webm;codecs=opus','audio/mp4','audio/aac','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+    if(supported) opts.mimeType = supported;
+    const rec = new MediaRecorder(splitStream, opts);
+    splitRecorder = rec; splitChunks = [];
+    rec.ondataavailable = e => { if(e.data && e.data.size) splitChunks.push(e.data); };
+    rec.onstart = () => {
+      splitStartedAt = Date.now();
+      startMicMeter(splitStream, 'split' + i);
+      splitMaxTimer = setTimeout(() => { if(rec.state === 'recording'){ try{ rec.stop(); }catch(_e){} } }, SPLIT_PART_MAX_MS);
+      drawSplitRow(i);
+    };
+    rec.onstop = () => {
+      const mime = rec.mimeType || 'audio/webm';
+      const blob = new Blob(splitChunks, { type: mime });
+      const elapsed = Date.now() - splitStartedAt;
+      splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
+      if(key !== splitKey) return;
+      if(elapsed < 1500 || blob.size < RECORDING_MIN_BLOB_BYTES){
+        drawAllSplitRows();
+        splitRowEl(i).querySelector('.status-tag').textContent = 'That recording was too short — please try again.';
+        return;
+      }
+      const prev = splitRecs[i];
+      if(prev && prev.blobUrl){ try{ URL.revokeObjectURL(prev.blobUrl); }catch(_e){} }
+      const blobUrl = URL.createObjectURL(blob);
+      splitRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: elapsed, url: blobUrl, blobUrl, path: prev ? prev.path : '', saved: false };
+      drawAllSplitRows();
+      refreshSplitSend();
+      saveSplitPart(i, key);
+    };
+    rec.start();
+  }catch(err){
+    console.error(err);
+    splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
+    drawAllSplitRows();
+    alert('Could not access the microphone. Please allow microphone permission.');
+  }
+}
+
+// Throws away one part's recording (it was never sent) so the boy can record it again.
+async function deleteSplitPart(i){
+  const r = splitRecs[i];
+  if(!r || combinedLocked || combinedBusy) return;
+  if(r.saved && !confirm('Throw away this saved recording and record this part again? It has NOT been sent to your teacher.')) return;
+  splitRecs[i] = null;
+  if(r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} }
+  if(splitDraft && splitDraft.key === splitKey){
+    splitDraft.ref.child('partAudio/' + (i + 1)).remove().catch(() => {});
+    if(r.path) storage.ref(r.path).delete().catch(() => {});
+    if(!splitRecordedCount()){ discardCombinedDraft(splitDraft); splitDraft = null; splitDraftPromise = null; }
+  }
+  drawSplitRow(i); refreshSplitSend(); combinedEl('combinedMsg').textContent = '';
+}
+
+// Brings back parts that were saved earlier but never sent (and turns the Split view back on for them).
+async function restoreSplitDraft(key, subs, token){
+  if(teacherPreview || !studentId || splitOn || wholeRecordingExists()) return;
+  let tries;
+  try{ tries = (await db.ref('posukPractice/attempts/' + studentId + '/' + key).once('value')).val() || {}; }
+  catch(err){ console.warn('Could not look for saved parts', err); return; }
+  const drafts = Object.entries(tries).filter(([id, a]) => a && a.partAudio && a.combinedSubmitted !== true && !a.combinedDiscarded && !(subs && subs[id]))
+    .sort((x, y) => (Number(y[1].timestamp) || 0) - (Number(x[1].timestamp) || 0));
+  if(!drafts.length) return;
+  const [id, a] = drafts[0];
+  const texts = Array.isArray(a.partTexts) ? a.partTexts.map(t => String(t || '')) : [];
+  const norm = t => String(t || '').trim().split(/\s+/).join(' ');
+  if(texts.length < 2 || texts.length > 4 || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
+  const restored = [];
+  for(const [n, v] of Object.entries(a.partAudio || {})){
+    const idx = Number(n) - 1;
+    if(!v || !v.path || !(idx >= 0 && idx < texts.length)) continue;
+    try{ restored.push([idx, v, await storage.ref(v.path).getDownloadURL()]); }
+    catch(err){ console.warn('Saved part recording not available', err); }
+  }
+  if(token !== combinedLoadToken || key !== currentPosukKey || splitOn || wholeRecordingExists() || combinedLocked) return;
+  if(!restored.length) return;
+  splitOn = true; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
+  splitDraft = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
+  restored.forEach(([idx, v, url]) => { splitRecs[idx] = { blob: null, mime: v.mime || '', ext: mimeTypeToExtension(v.mime || 'audio/webm'), durationMs: Number(v.durationMs) || 0, url, path: v.path, saved: true }; });
+  renderSplitRows(); applySplitUi();
+  combinedEl('combinedMsg').textContent = '✓ Your saved parts from ' + combinedDate(a.timestamp) + ' are back. They are NOT SENT to your teacher yet.';
+  refreshSplitSend();
+}
+
+async function submitSplitParts(){
+  const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
+  if(!splitAllRecorded()){ msg.textContent = 'Record every part first, then send them all together.'; return; }
+  const total = splitRecs.length, key = currentPosukKey;
+  if(!confirm('Send all ' + total + ' parts to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points in all, not per part. You cannot record this posuk again until your teacher grades it.')) return;
+  combinedBusy = true; btn.disabled = true; drawAllSplitRows();
+  msg.textContent = '📤 Sending…';
+  try{
+    // Any part that is not saved yet is saved now, so the teacher gets every part.
+    for(let i = 0; i < splitRecs.length; i++){ if(splitRecs[i] && !splitRecs[i].saved && splitRecs[i].blob) await saveSplitPart(i, key); }
+    const draft = splitDraft;
+    if(!splitAllSaved() || !draft || draft.key !== key) throw new Error('Some recordings could not be saved. Check your internet, then tap Send again.');
+    const user = window.firebase && firebase.auth && firebase.auth().currentUser;
+    if(!user) throw new Error('Please sign in again.');
+    const idToken = await user.getIdToken();
+    const response = await fetch(POSUK_SEND_URL, {
+      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + idToken },
+      body: JSON.stringify({ action:'posuk-submit', selectionKey:key, attemptId:draft.id, hebrewText:currentPosukText, sefer:currentSefer })
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
+    await draft.ref.update({ combinedSubmitted:true, submittedAt:Date.now() }).catch(() => {});
+    resetSplitParts();
+    msg.textContent = '📤 All ' + total + ' parts sent to your teacher!' + (data.pointsCharged ? ' ' + data.pointsCharged + ' points were taken.' : '');
+    if(key === currentPosukKey) await loadCombinedState(true);
+  }catch(err){
+    console.error('Posuk Practice split submit failed', err);
+    msg.textContent = '⚠️ ' + (err.message || 'Could not send. Please try again.');
+    if(/waiting for your teacher|gold standard|not opened this for sending/i.test(err.message || '')) await loadCombinedState(true);
+  }finally{
+    combinedBusy = false; btn.disabled = false; drawAllSplitRows(); refreshSplitSend();
+  }
+}
+
 function setCombinedLocked(locked){
   combinedLocked = !!locked;
   updateCombinedUnsent();
-  combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked);
   combinedEl('combinedRecordBtn').disabled = combinedLocked;
   if(combinedLocked){ combinedEl('combinedSubmitBtn').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden'); }
+  applySplitUi();
+  if(splitOn) drawAllSplitRows();
 }
 
 // Decides what the student may do on the current selection.
@@ -7442,13 +7745,14 @@ async function loadCombinedState(keepMessage){
   // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
   if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
+  if(state.kind === 'open' && !hasCombinedRecording()) await restoreSplitDraft(key, subs, token);
   if(mine.length){
     // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
     const wantId = combinedMarksWanted;
     const wantAt = wantId ? mine.slice(0, 10).findIndex(x => x.id === wantId) : -1;
     const firstMarked = wantAt >= 0 && combinedMarksHtml(mine[wantAt], false) ? wantAt : mine.slice(0, 10).findIndex(x => combinedMarksHtml(x, false));
     hist.innerHTML = '<h4>📈 My recordings for this posuk</h4>' + mine.slice(0, 10).map((x, n) =>
-      '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-sub-id="' + combinedEscape(x.id) + '" data-path="' + combinedEscape(x.audioStoragePath) + '">' +
+      '<div class="combined-history-row' + (n === wantAt ? ' from-alert' : '') + '" data-sub-id="' + combinedEscape(x.id) + '" data-path="' + combinedEscape(x.audioStoragePath) + '" data-parts="' + combinedEscape(Array.isArray(x.partAudio) ? x.partAudio.map(p => p.path).join('|') : '') + '">' +
         '<span>' + combinedEscape(combinedDate(x.submittedAt)) + (x.selectionKey !== key ? ' · ' + combinedEscape(combinedRefLabel(x)) : '') + '</span>' +
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
@@ -7465,8 +7769,12 @@ async function loadCombinedState(keepMessage){
     hist.querySelectorAll('[data-listen]').forEach(b => b.onclick = async () => {
       const row = b.closest('.combined-history-row');
       try{
-        const url = await storage.ref(row.dataset.path).getDownloadURL();
-        const a = document.createElement('audio'); a.controls = true; a.src = url;
+        const paths = row.dataset.parts ? row.dataset.parts.split('|') : [row.dataset.path];
+        const urls = await Promise.all(paths.map(pa => storage.ref(pa).getDownloadURL()));
+        const a = document.createElement('audio'); a.controls = true; a.src = urls[0];
+        let at = 0;
+        // A split recording plays its parts one after the other, in order, like one recording.
+        a.addEventListener('ended', () => { if(at < urls.length - 1){ at++; a.src = urls[at]; a.play().catch(() => {}); } else at = 0; });
         b.replaceWith(a); a.play().catch(() => {});
       }catch(err){ console.warn(err); b.textContent = 'Recording not available'; b.disabled = true; }
     });
@@ -7529,6 +7837,8 @@ combinedEl('combinedDeleteBtn').onclick = () => {
   resetCombinedRecording(); combinedEl('combinedMsg').textContent = '';
 };
 combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
+combinedEl('splitOnBtn').onclick = startSplit;
+combinedEl('splitOffBtn').onclick = stopSplit;
 </script>
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script>

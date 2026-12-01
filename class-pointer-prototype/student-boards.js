@@ -75,6 +75,8 @@
       const [a,b]=out.points;
       if(tool!=='rect'||typeof s.image!=='string'||s.image.length>MAX_IMAGE||!IMAGE_DATA.test(s.image)||b.x-a.x<.02||b.y-a.y<.02)return null;
       out.image=s.image;
+      // The teacher can lock a picture so a student cannot move or resize it (a worksheet background).
+      if(s.locked===true)out.locked=true;
     }
     return out;
   }
@@ -220,10 +222,18 @@
     // Move or resize one of my own marks without sending it again (a picture stays where it is in the pile).
     if(op.type==='board-move'){
       // A student on their own (not a group's) board may also move and resize what the teacher put there (op.any): it is their copy.
-      const old=board.strokes.find(item=>item.id===op.id&&(item.by===by||(by==='student'&&op.any===true&&item.by==='teacher')));if(!old)return false;
+      // A picture the teacher locked cannot be moved or resized by the student.
+      const old=board.strokes.find(item=>item.id===op.id&&(item.by===by||(by==='student'&&op.any===true&&item.by==='teacher'&&!item.locked)));if(!old)return false;
       const s=cleanStroke({...old,id:typeof op.newId==='string'?op.newId:old.id,points:op.points});
       if(!s||s.id[0]!==(old.by===by?by[0]:'s')||(old.by!==by&&s.id===old.id)||s.points.length!==old.points.length||(s.id!==old.id&&board.strokes.some(item=>item.id===s.id)))return false;
       s.by=by;board.strokes[board.strokes.indexOf(old)]=s;return true;
+    }
+    // Teacher only: lock or unlock one of the teacher's pictures. A locked picture cannot be moved or resized by the student.
+    if(op.type==='board-lock'){
+      if(by!=='teacher'||typeof op.id!=='string')return false;
+      const at=board.strokes.findIndex(item=>item.by==='teacher'&&item.image&&item.id===op.id);if(at<0)return false;
+      const s=cleanStroke({...board.strokes[at],locked:op.locked===true});if(!s)return false;
+      s.by='teacher';board.strokes[at]=s;return true;
     }
     if(op.type==='board-remove'){
       if(!Array.isArray(op.ids))return false;
@@ -231,7 +241,8 @@
       // The teacher may also remove a student's mark (op.any). A student may remove the teacher's marks only from their own board (a group
       // board never passes it on: groupOp keeps just the student's own lines).
       const anyOwner=op.any===true;
-      board.strokes=board.strokes.filter(s=>!((anyOwner||s.by===by)&&ids.has(s.id)));return board.strokes.length!==before;
+      // A picture the teacher locked cannot be removed by the student either.
+      board.strokes=board.strokes.filter(s=>!((anyOwner||s.by===by)&&ids.has(s.id)&&!(by==='student'&&s.by==='teacher'&&s.locked)));return board.strokes.length!==before;
     }
     // Teacher only: put a mark on the board that is owned by the student (the teacher moved, resized or recolored the
     // student's own mark, or undid that). It may take the place of the mark it replaces. The student can still change it.
@@ -306,7 +317,8 @@
   function syncBoardItems(board,by,list,act,own,anyOwner){
     // `own` (a group board): only my own lines are mine to add, remove or move; my group's other lines are left alone.
     // `anyOwner` (a student's own board): the teacher's marks are theirs to change too.
-    const isMine=item=>(item.by===by&&(!own||own(item)))||(anyOwner===true&&item.by==='teacher');
+    // A picture the teacher locked is not the student's to change, so it is never counted as removed or moved.
+    const isMine=item=>(item.by===by&&(!own||own(item)))||(anyOwner===true&&item.by==='teacher'&&!item.locked);
     const mine=board.strokes.filter(isMine),keep=new Set(list.map(item=>item.id)),had=new Set(mine.map(item=>item.id));
     const gone=mine.filter(item=>!keep.has(item.id)),moved=new Set();
     for(const item of list){
@@ -703,14 +715,20 @@
       if(o.by==='student'&&state?.mode==='open'&&state.surface==='board'){FA.select('select');say('Drag the picture to move it.');return}
       o.tools.setTool(o.tools.tool==='move'?'pen':'move');update();
     });
+    // Teacher only: lock the picture so the student cannot move or resize it (good for a worksheet background).
+    const lock=o.by==='teacher'?button('🔒 Lock','Lock this picture so the student cannot move or resize it',()=>{const s=mine();if(s)o.act({type:'board-lock',id:s.id,locked:s.locked!==true});update()}):null;
     pictureGroup.append(move,button('➖ Smaller','Make the picture smaller',()=>resize(.8)),button('➕ Bigger','Make the picture bigger',()=>resize(1.25)),
+      ...(lock?[lock]:[]),
       button('✕ Remove picture','Take the picture off the board',()=>{const s=mine();if(s)o.act({type:'board-remove',ids:[s.id]});update()},'danger'));
     root.append(button('📋 Paste','Put the picture or words you copied on this board. You can also press Ctrl+V.',()=>{if(Clip)void Clip.pasteInto(target)}));
     // A student has no Copy board button (Ctrl+C still copies the picked piece, or the whole board when nothing is picked).
     if(o.by!=='student')root.append(button('📄 Copy board','Copy a picture of this board, so you can paste it somewhere else',()=>{if(Clip)void Clip.copyFrom(target)}));
     root.append(pictureGroup,note);
     bar.append(root);
-    function update(){pictureGroup.hidden=!mine();move.setAttribute('aria-pressed',String(o.tools.tool==='move'))}
+    function update(){
+      const s=mine();pictureGroup.hidden=!s;move.setAttribute('aria-pressed',String(o.tools.tool==='move'));
+      if(lock){lock.textContent=s?.locked?'🔓 Unlock':'🔒 Lock';lock.setAttribute('aria-pressed',String(!!s?.locked))}
+    }
     clipReady.then(clip=>{if(clip)clip.register(target);else root.hidden=true});
     update();
     return{root,update,say,paste:()=>{if(Clip)void Clip.pasteInto(target)}};
@@ -870,7 +888,7 @@
       textFormat:true,textSizeRange:[.01,.08],
       label:'Drawing on your whiteboard. Your teacher sees it.',
       rect:()=>{if(!boardOpen()||view.hidden||surface.hidden)return null;const r=canvas.getBoundingClientRect();return r.width&&r.height?r:null},
-      getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher')),pic=sentPicture();return pic?[pic,...own]:own},
+      getItems:()=>{const own=board.strokes.filter(item=>(item.by==='student'&&ownItem(item))||(!group&&item.by==='teacher'&&!item.locked)),pic=sentPicture();return pic?[pic,...own]:own},
       setItems(list){
         // The toolbar gives a moved or resized item a new id, so the sent picture is found by its picture too.
         const own=sentPicture(),pic=own?list.find(item=>item.id===own.id)||list.find(item=>item.image===own.image&&!board.strokes.some(s=>s.id===item.id)):null;

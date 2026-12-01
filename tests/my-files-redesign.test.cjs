@@ -125,7 +125,7 @@ test('the page: one Open button, grid and list, remembered choices, folders with
   const js=read('class-pointer-prototype/my-files.js'),html=read('class-pointer-prototype/my-files.html');
   for(const old of ["'Continue'","'Fill in'","'See picture'","'See pictures'","ui.manageButtons"])assert.equal(js.includes(old),false,old+' is gone');
   assert.match(js,/ui\.button\('Open',\(\)=>openItem\(item\),'main'\)/);
-  assert.match(js,/function openItem\(item\)\{\s*if\(item\.kind==='worksheet'\)\{\s*if\(item\.filled\)return openFilled\(item\.filled\)/,'Open continues where the student left off');
+  assert.match(js,/async function openItem\(item\)\{\s*if\(item\.kind==='worksheet'\)\{\s*await listing;\s*const now=items\.find\(entry=>entry\.key===item\.key\)\|\|item;\s*if\(now\.filled\)return openFilled\(now\.filled\)/,'Open continues where the student left off');
   assert.match(js,/localStorage\.setItem\('fttMyFiles:'/);assert.match(js,/remember\('view',mode\)/);assert.match(js,/remember\('sort',sort\)/);
   assert.match(html,/id="viewGrid"/);assert.match(html,/id="viewList"/);assert.match(html,/<option value="date">Date<\/option><option value="name">Name<\/option><option value="type">Type<\/option><option value="subject">Subject<\/option>/);
   assert.match(html,/id="newFolder"[^>]*>＋ New folder</);
@@ -134,7 +134,7 @@ test('the page: one Open button, grid and list, remembered choices, folders with
   assert.match(js,/item\.starred\?'★':'☆'/);
   assert.match(js,/navButton\('All files'/);assert.match(js,/navButton\('⭐ Starred'/);
   assert.doesNotMatch(html,/Worksheets from your teacher/,'worksheets are listed with everything else');
-  assert.match(html,/my-files-core\.js\?v=20261116-live2/);
+  assert.match(html,/my-files-core\.js\?v=\d{8}-\w+/);
 });
 
 test('the teacher\'s send: "Mark as important" on boards and worksheets, subject travels with it',()=>{

@@ -19,7 +19,7 @@ Student work must be saved in the program (not on the computer), so it works acr
 - Group collaboration on one board.
 - Editable Hebrew text that students can drag into word boxes.
 - Teachers view each student's saved work.
-- Interactive multi-page PDF worksheets.
+- Interactive multi-page PDF worksheets. **Built** (typed Hebrew/English answer boxes, checkboxes and drawing areas; the teacher sends it, each boy's copy saves itself in My files, the teacher sees and marks it). See "Fill-in worksheets" in `class-pointer-prototype/CLASSROOM.md`.
 
 ## Round 2 feedback
 

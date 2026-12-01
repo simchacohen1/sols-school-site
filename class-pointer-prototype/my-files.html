@@ -89,6 +89,7 @@ main{max-width:1100px;margin:20px auto;padding:18px 20px;background:#fff;border-
 #viewerBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:#fff;box-shadow:0 2px 8px #1720331a}
 #viewerName{flex:1;min-width:120px;overflow-wrap:anywhere}
 #viewerPage{flex:1;overflow:auto;padding:12px;text-align:center}
+.mf-marked{background:#dcfce7;color:#14532d;border-color:#86efac}.mf-progress{padding:4px 10px;border-radius:999px;background:#e0ecff;color:#1e3a8a;font-weight:700}.mf-progress.mf-all-done{background:#dcfce7;color:#14532d}.mf-progress[hidden]{display:none}
 #viewerPage canvas{background:#fff;box-shadow:0 2px 12px #17203340}
 .ftt-sheets-title{margin:4px 0 8px;font-size:20px}#sheets{margin:0 0 18px;padding-bottom:6px;border-bottom:2px solid #e4e9f1}#sheets[hidden]{display:none}#viewerSave[hidden]{display:none}#viewerSave{background:#1d5cb2;border:1px solid #1d5cb2;color:#fff;border-radius:10px;min-height:40px;padding:6px 14px;font:700 15px system-ui,sans-serif;cursor:pointer}#viewerSave:disabled{opacity:.6}
 .ftt-picture{display:block;max-width:100%;margin:12px auto;border:1px solid #c9d4e4;border-radius:10px}
@@ -100,10 +101,12 @@ main{max-width:1100px;margin:20px auto;padding:18px 20px;background:#fff;border-
 <script defer src="../firebase-config.js"></script>
 <script defer src="vendor/pdf.min.js?v=3.11.174"></script>
 <script defer src="annotation-toolbar.js?v=20261130-perf1"></script>
-<script defer src="saved-work-core.js?v=20261124-pages1"></script>
-<script defer src="saved-work.js?v=20261129-ts1"></script>
-<script defer src="my-files-core.js?v=20261116-live2"></script>
-<script defer src="my-files.js?v=20261116-live2"></script>
+<script defer src="saved-work-core.js?v=20261201-marked1"></script>
+<script defer src="saved-work.js?v=20261201-marked1"></script>
+<script defer src="worksheet-fields-core.js?v=20261130-fill1"></script>
+<script defer src="worksheet-fill.js?v=20261130-fill1"></script>
+<script defer src="my-files-core.js?v=20261201-marked1"></script>
+<script defer src="my-files.js?v=20261201-marked1"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="class-pointer"></script>
 </head>
 <body class="ftt-saved">
@@ -130,6 +133,7 @@ main{max-width:1100px;margin:20px auto;padding:18px 20px;background:#fff;border-
 <strong id="viewerName"></strong>
 <button id="viewerPrevious" type="button">◀ Previous</button>
 <span id="viewerCount" aria-live="polite"></span>
+<span id="viewerProgress" class="mf-progress" aria-live="polite" hidden></span>
 <button id="viewerNext" type="button">Next ▶</button>
 <button id="viewerSave" type="button" class="main" hidden>💾 Save my worksheet</button>
 <button id="viewerZoomOut" type="button" aria-label="Make smaller">－</button>

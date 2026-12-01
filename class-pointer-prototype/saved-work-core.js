@@ -105,6 +105,8 @@
       ...(validId(file.sheetId)?{sheetId:file.sheetId}:{}),
       // A copy the teacher sent (a board or a worksheet), and whether the teacher marked it important (it arrives starred).
       ...(file.fromTeacher?{fromTeacher:'1'}:{}),
+      // The teacher marked this work and sent it back: a small "Marked" badge in My files.
+      ...(file.marked?{marked:'1'}:{}),
       ...(file.important?{important:'1'}:{}),
       lastPage:String(Math.max(1,Math.floor(Number(file.lastPage))||1)),
       zoom:String(cleanZoom(file.zoom)),
@@ -130,6 +132,7 @@
       sheetId:validId(custom.sheetId)?custom.sheetId:'', // set on a student's PDF copy of a class worksheet
       fromTeacher:custom.fromTeacher==='1'||/^From your teacher/.test(cleanName(custom.displayName)), // sent by the teacher
       important:custom.important==='1', // the teacher marked it important
+      marked:custom.marked==='1', // the teacher marked this work and sent it back
       lastPage:Math.max(1,Math.floor(Number(custom.lastPage))||1),
       zoom:cleanZoom(custom.zoom),
       savedAt:Math.floor(Number(custom.savedAt))||Date.parse(meta.updated||'')||0,

@@ -97,7 +97,7 @@ body.cp-simple.teacher-view .cp-tabs-row .cp-workspace-tabs{margin:0}
 /* ---------- Source picker in the empty stage ---------- */
 #stage .cp-source-picker{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;background:#fff;cursor:default;overflow:auto}
 #stage .cp-source-picker h2{margin:0;font-size:26px;color:var(--cp-navy);text-align:center}
-.cp-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;width:100%;max-width:860px}
+.cp-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;width:100%;max-width:1000px}
 .cp-source-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border-radius:14px;border:2px solid var(--cp-line);background:#f7f9fc;color:var(--cp-navy);text-align:left;margin:0}
 .cp-source-tile:hover:not(:disabled){border-color:var(--cp-blue);background:#fff}
 .cp-source-tile:focus-visible,.cp-source-link:focus-visible{outline:3px solid var(--cp-blue);outline-offset:2px}

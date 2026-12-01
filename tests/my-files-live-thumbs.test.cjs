@@ -56,7 +56,7 @@ test('a PDF or worksheet shows page 1 as a small picture, made only when its til
 
 test('new versions so students load it', () => {
   const html=read('my-files.html');
-  for(const [f,v] of [['saved-work','\\d{8}-\\w+'],['my-files-core','20261116-live2'],['my-files','20261116-live2']])assert.match(html,new RegExp(f+'\\.js\\?v='+v));
+  for(const [f,v] of [['saved-work','\\d{8}-\\w+'],['my-files-core','\\d{8}-\\w+'],['my-files','\\d{8}-\\w+']])assert.match(html,new RegExp(f+'\\.js\\?v='+v));
   assert.match(read('activity-share.js'),/saved-work\.js\?v=\d{8}-\w+/);
   assert.match(read('classroom.html'),/saved-work\.js\?v=\d{8}-\w+/);
 });

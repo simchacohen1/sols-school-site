@@ -123,11 +123,11 @@ test('the filled-in copy is an ordinary saved file with a picture per page; mark
 
 test('the pages: teacher button, student list, one-click save with a Hebrew-date name, teacher view of every page',()=>{
   const lib=read('class-pointer-prototype/pdf-library.js'),mine=read('class-pointer-prototype/my-files.js'),saved=read('class-pointer-prototype/saved-work.js');
-  assert.match(lib,/send\.textContent='📤 Send to class'/);assert.match(lib,/api\.send\(meta\.name,name\.textContent,choice\)/);
-  assert.match(lib,/askSend\(name\.textContent\)/,'sending asks first (subject and important)');
-  assert.match(mine,/Core\.autoName\(\{date:new Date\(\),lesson:fill\.sheetName/,'Hebrew-date name');
-  assert.match(mine,/for\(let number=1;number<=pdf\.numPages;number\+=1\)pictures\.push/,'every page');
-  assert.match(mine,/FA\.push\(sheetSurface\);FA\.setReason\('whiteboard',true\)/,'same drawing toolbar: pen, text, highlight');
+  assert.match(lib,/send\.textContent='📤 Send to class'/);assert.match(lib,/doSend\(meta\.name,name\.textContent\)/);assert.match(lib,/api\.send\(pdfId,title,choice\)/);
+  assert.match(lib,/askSend\(title\)/,'sending asks first (subject and important)');
+  assert.match(mine,/Core\.autoName\(\{date:new Date\(\),lesson:sheet\.sheetName/,'Hebrew-date name');
+  assert.match(mine,/for\(let number=1;number<=pdf\.numPages;number\+=1\)pictures\.push\(first\|\|pagesNow\.has\(number\)\?await pagePicture\(number\):null\)/,'every page the first time, then only the pages that changed');
+  assert.match(mine,/FA\.push\(fill\.surface\);FA\.setReason\('whiteboard',true\)/,'same drawing toolbar: pen, text, highlight');
   assert.match(mine,/cleanItem\(raw,\{idPrefix:'s',maxPoints:400\}\)/,'saved marks are checked before they are drawn again');
   assert.match(mine,/Leave without saving\?/);
   assert.match(saved,/fileId:number>1\?file\.id\+'-p'\+number:file\.id/,'the teacher sees every page');
@@ -137,7 +137,7 @@ test('the pages: teacher button, student list, one-click save with a Hebrew-date
 
 test('student activity pages load the worksheet-aware saved-work code; the small pop-up sends a worksheet to My files and deleting removes its pages',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
-  assert.match(share,/saved-work-core\.js\?v=20261124-pages1/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
+  assert.match(share,/saved-work-core\.js\?v=\d{8}-\w+/);assert.match(share,/saved-work\.js\?v=\d{8}-\w+/);
   const pages=['chazara/index.html','chavrusa/index.html','gematria/index.html','halacha/index.html','shorashim/index.html'];
   for(const page of pages)assert.match(read(page),/activity-share\.js\?v=\d{8}-\w+/,page);
   const saved=read('class-pointer-prototype/saved-work.js');

@@ -1054,8 +1054,20 @@
       scheduleInk();
     }
     function clearScreenMarks(){screenInk.strokes=[];screenInk.draft=null;screenInk.point=null;scheduleInk()}
+    // The teacher marked my work and sent it back: it is saved as a new file in My files (saved-work.js) and the teacher is told.
+    // It does not touch my board.
+    async function markedFromTeacher(message){
+      const id=String(message.id||'');
+      let result={ok:false,reason:'bad'};
+      try{
+        if(window.FTTSavedWork?.keepMarkedCopy)result=await window.FTTSavedWork.keepMarkedCopy({id,name:message.name,subject:message.subject,pages:Array.isArray(message.pages)?message.pages.slice(0,20).map(p=>({bg:p&&p.bg,...(p&&p.box?{box:cleanBox(p.box)}:{})})):[]});
+        else result={ok:false,reason:'off'};
+      }catch(_){result={ok:false,reason:'error'}}
+      try{B.sendTeacher({type:'board-marked-ack',id:id.slice(0,48),ok:!!result.ok,reason:String(result.reason||'').slice(0,12)})}catch(_){}
+    }
     function fromTeacher(message){
       if(!message||typeof message.type!=='string'||!message.type.startsWith('board-'))return false;
+      if(message.type==='board-marked'){void markedFromTeacher(message);return true}
       if(message.type==='board-screen-marks'||message.type==='board-screen-live'){screenMarksFromTeacher(message);return true}
       if(message.type==='board-mode'){
         drawer.cancel();
@@ -1903,6 +1915,30 @@
   // Pictures sent to every board as pages: pages=[{id,bg}] (bg = a small JPEG picture), info={id,subject,important}.
   // Each student gets every picture as the background of one page, with a private drawing layer on each, and keeps
   // their own copy in My files. Like any new activity it replaces what is on the boards, so the teacher is asked first.
+  // A marked worksheet page as a readable JPEG: {bg, box} no bigger than `limit` characters, or null when it cannot be made that small.
+  const markedWaits=new Map();
+  function markedPicture(file,limit){
+    return new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file),img=new Image();
+      img.onload=()=>{
+        URL.revokeObjectURL(url);
+        try{
+          const c=document.createElement('canvas'),ctx=c.getContext('2d');
+          let data='';
+          for(const [width,quality] of [[1000,.8],[900,.72],[800,.65],[700,.55],[600,.5]]){
+            const scale=Math.min(1,width/img.width,1400/img.height);
+            c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
+            ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+            data=c.toDataURL('image/jpeg',quality);
+            if(data.length<=limit)break;
+          }
+          resolve(data.length<=limit?{bg:data,...(fitBox(img.width,img.height)?{box:fitBox(img.width,img.height)}:{})}:null);
+        }catch(e){reject(e)}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);resolve(null)};
+      img.src=url;
+    });
+  }
   async function sendPages(pages,info={}){
     if(!Pages||!on||mode!=='boards')return false;
     const clean=[],seen=new Set(),given=Array.isArray(pages)?pages.slice(0,Pages.MAX_PAGES):[];
@@ -2295,6 +2331,26 @@
       return true;
     },
     sendPages,sendPieces,
+    // Teacher: send the pages of a marked worksheet (pictures, one per page) to ONE student, who keeps them as a new file in his
+    // My files. Resolves {ok} or {ok:false,reason:'absent'|'timeout'|'full'|'off'|'big'|'error'}. Nothing on his board changes.
+    async sendMarkedTo(studentId,blobs,info={}){
+      const list=Array.isArray(blobs)?blobs.slice(0,20):[];
+      if(!list.length||!list.every(blob=>blob&&/^image\/(png|jpeg|webp)$/.test(blob.type||'')))return{ok:false,reason:'error'};
+      const id=String(studentId||'');
+      const m=Array.from(B.members().values()).concat(Array.from(B.presence?.().values()||[])).find(x=>x.admitted&&x.connection?.open&&(x.studentId===id||personId(x)===id));
+      if(!m)return{ok:false,reason:'absent'};
+      // Tall worksheet pages are kept readable (about 1000 px wide); the pictures share about 2.4 MB, the size of a student file.
+      const budget=Math.max(60000,Math.min(300000,Math.floor(2400000/list.length)));
+      const pages=[];
+      for(const blob of list){const made=await markedPicture(blob,budget);if(!made)return{ok:false,reason:'big'};pages.push(made)}
+      const mid=newSendId();
+      const name=String(info.name||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+      return new Promise(resolve=>{
+        const timer=setTimeout(()=>{markedWaits.delete(mid);resolve({ok:false,reason:'timeout'})},20000);
+        markedWaits.set(mid,{id:mid,member:m,timer,resolve});
+        B.send(m.connection,{type:'board-marked',id:mid,name,pages});
+      });
+    },
     navigateWorkspace(destination){
       if(destination==='teach'){hideWorkspace();return true}
       if(destination!=='screens'&&destination!=='whiteboards')return false;
@@ -2303,6 +2359,7 @@
       return true;
     },
     fromStudent(m,message){
+      if(message.type==='board-marked-ack'){const wait=markedWaits.get(String(message.id||''));if(wait&&wait.member===m){markedWaits.delete(wait.id);clearTimeout(wait.timer);wait.resolve({ok:message.ok===true,reason:/^[a-z]{0,12}$/.test(String(message.reason||''))?String(message.reason):'error'})}return}
       // His own page reports that he stopped sharing from his sharing tab: take his screen tile away straight away.
       if(m.presence&&m.studentId&&message.type==='board-screen'&&message.sharing===false&&message.from==='share-tab'){window.ClassPointerActivityShares?.studentStopped?.(m.studentId);return}
       if(!on)return;

@@ -7,6 +7,9 @@
   const trigger=document.createElement('button');trigger.id='pointerPdfLibrary';trigger.type='button';trigger.textContent='📚 PDF Library';trigger.title='Open your private saved lesson PDFs';
   // The redesigned teacher workspace hides old .session-controls buttons. Put
   // this action in the visible teaching dock, beside Present, including fullscreen.
+  const worksheetTrigger=document.createElement('button');worksheetTrigger.id='pointerWorksheet';worksheetTrigger.type='button';worksheetTrigger.textContent='📝 Fill-in worksheet';
+  worksheetTrigger.title='Put answer boxes on a PDF (typed answer, checkbox, drawing area) and send it to the class';
+  worksheetTrigger.addEventListener('click',()=>window.PointerPdfLibrary?.openWorksheets());
   const dock=document.getElementById('teacherDock');
   const presentMenu=dock?.querySelector('#tbShareMenu');
   const presentWrap=presentMenu?.closest('.tb-menu-wrap');
@@ -21,14 +24,19 @@
     });
     const showPdf=Array.from(presentMenu.querySelectorAll('button')).find(btn=>btn.textContent?.trim()==='Show a PDF');
     if(showPdf)showPdf.after(menuItem);else presentMenu.append(menuItem);
+    // Fill-in worksheets: put answer boxes on a PDF and send it to the class (worksheet-editor.js). The picker tile, the
+    // "Teach from" menu and this button all open the same window.
+    worksheetTrigger.className='tb-btn pointer-pdf-library-trigger';
+    trigger.after(worksheetTrigger);
   }else{
     // Fallback stays visible even if the toolbar fails to initialize.
     const oldControls=panel.querySelector('.session-controls');
     if(oldControls)oldControls.after(trigger);else panel.prepend(trigger);
+    trigger.after(worksheetTrigger);
   }
   const MAX_PDF_BYTES=500*1024*1024;
   const dialog=document.createElement('dialog');dialog.id='pointerPdfLibraryDialog';dialog.className='pointer-library-dialog';
-  dialog.innerHTML='<div class="pointer-library-header"><h2>My PDF Library</h2><button type="button" id="pointerLibraryClose">✕</button></div><p>Only you can browse these saved PDFs. Students see a file only when you present it or send it as a worksheet.</p><div class="pointer-library-actions"><button id="pointerLibrarySave" type="button">⬆ Upload from computer</button><input id="pointerLibraryFile" type="file" accept="application/pdf,.pdf" hidden><span id="pointerLibraryStatus" role="status"></span></div><div class="pointer-library-upload-meter"><progress id="pointerLibraryProgress" value="0" max="100" aria-label="PDF upload progress" hidden></progress><span id="pointerLibraryProgressLabel" aria-live="polite" hidden></span></div><div id="pointerLibraryItems"></div>';
+  dialog.innerHTML='<div class="pointer-library-header"><h2>My PDF Library</h2><button type="button" id="pointerLibraryClose">✕</button></div><p class="pointer-library-intro">Only you can browse these saved PDFs. Students see a file only when you present it or send it as a worksheet.</p><div class="pointer-library-actions"><button id="pointerLibrarySave" type="button">⬆ Upload from computer</button><input id="pointerLibraryFile" type="file" accept="application/pdf,.pdf" hidden><span id="pointerLibraryStatus" role="status"></span></div><div class="pointer-library-upload-meter"><progress id="pointerLibraryProgress" value="0" max="100" aria-label="PDF upload progress" hidden></progress><span id="pointerLibraryProgressLabel" aria-live="polite" hidden></span></div><div id="pointerLibraryItems"></div>';
   document.body.append(dialog);
   const close=dialog.querySelector('#pointerLibraryClose'),save=dialog.querySelector('#pointerLibrarySave'),status=dialog.querySelector('#pointerLibraryStatus'),items=dialog.querySelector('#pointerLibraryItems');
   const progress=dialog.querySelector('#pointerLibraryProgress'),progressLabel=dialog.querySelector('#pointerLibraryProgressLabel');
@@ -118,8 +126,39 @@
     if(blob.size>MAX_PDF_BYTES)throw Error('This PDF is too large to open from the library (500 MB maximum).');
     return blob;
   }
+  // Asks the usual questions, then sends one library PDF to the class. Returns true when it was sent.
+  async function doSend(pdfId,title){
+    const api=window.FTTSavedWork?.worksheets;
+    if(!api){setStatus('Sending is not ready on this page yet. Refresh the page and try again.');return false}
+    const choice=await askSend(title);
+    if(!choice)return false;
+    setStatus('Sending…');
+    try{const sent=await api.send(pdfId,title,choice);say('Sent "'+sent.name+'" to the class.');await refreshSent();return true}
+    catch(e){setStatus(errorText(e));return false}
+  }
+  // A worksheet is a library PDF with its answer boxes inside it. Library files cannot be overwritten (the rules only allow
+  // new files and detail changes), so saving makes a new file and removes the old one.
+  async function storeWorksheet({bytes,fields,name},oldId){
+    const own=await teacherPrefix();
+    const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2))+'.pdf';
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    if(blob.size>MAX_PDF_BYTES)throw Error('This PDF is larger than the 500 MB library limit.');
+    await own.child(id).put(blob,{contentType:'application/pdf',customMetadata:{displayName:name.slice(0,100),lastPage:'1',boxes:String(fields.length)}});
+    if(oldId&&oldId!==id)await own.child(oldId).delete().catch(()=>{});
+    if(activeId===oldId)activeId=null;
+    return id;
+  }
+  // Opens the box editor on these PDF bytes. oldId = the library file this came from (it is replaced when saved).
+  async function editWorksheet(bytes,name,oldId){
+    let current=oldId||null;
+    await window.FTTWorksheetEditor.open({
+      bytes,name,
+      onSave:async result=>{const id=await storeWorksheet(result,current);current=id;return{id,name:result.name}},
+      onSend:async(saved,title)=>{await doSend(saved.id,title)}
+    });
+  }
   const errorText=e=>e?.code==='storage/unauthorized'?'Library access was denied. Please sign in as your teacher account.':(e?.message||'Library unavailable. Check Firebase Storage and its security rules.');
-  let currentFile=null,activeId=null,openedPage=1,sendOnly=false;
+  let currentFile=null,activeId=null,openedPage=1,sendOnly=false,sheetMode=false;
   const setStatus=s=>{status.textContent=s};
   async function refresh(successMessage=''){
     items.replaceChildren();setStatus('Loading…');
@@ -156,27 +195,38 @@
         const remove=document.createElement('button');remove.textContent='Delete';remove.type='button';
         remove.onclick=async()=>{if(!confirm('Delete "'+name.textContent+'" from your private library?'))return;try{await ref.delete();if(activeId===meta.name)activeId=null;if(pendingSave?.id===meta.name){clearTimeout(pageTimer);pendingSave=null}await refresh()}catch(e){setStatus(errorText(e))}};
         const send=document.createElement('button');send.textContent='📤 Send to class';send.type='button';send.title='Every student in this class gets their own copy to fill in';
-        send.onclick=async()=>{
-          const api=window.FTTSavedWork?.worksheets;
-          if(!api){setStatus('Sending is not ready on this page yet. Refresh the page and try again.');return}
-          const choice=await askSend(name.textContent);
-          if(!choice)return;
-          send.disabled=true;setStatus('Sending…');
-          try{const sent=await api.send(meta.name,name.textContent,choice);setStatus('Sent "'+sent.name+'" to the class.');await refreshSent()}catch(e){setStatus(errorText(e))}finally{send.disabled=false}
+        send.onclick=async()=>{send.disabled=true;try{await doSend(meta.name,name.textContent)}finally{send.disabled=false}};
+        const boxes=Number.parseInt(meta.customMetadata?.boxes||'0',10)||0;
+        const edit=document.createElement('button');edit.type='button';edit.textContent=boxes?'📝 Edit boxes':'📝 Add answer boxes';
+        edit.title='Put typed-answer boxes, checkboxes and drawing areas on this PDF for the students to fill in';
+        edit.onclick=async()=>{
+          if(!window.FTTWorksheetEditor){setStatus('The worksheet editor is not ready yet. Refresh the page and try again.');return}
+          edit.disabled=true;setStatus('Opening '+name.textContent+'…');
+          try{
+            const blob=await privateDownload(ref);
+            const bytes=new Uint8Array(await blob.arrayBuffer());
+            dialog.close();
+            await editWorksheet(bytes,name.textContent,meta.name);
+          }catch(e){setStatus(errorText(e))}finally{edit.disabled=false}
         };
-        if(sendOnly)row.append(name,send);else row.append(name,open,send,rename,remove);
+        if(boxes){const tag=document.createElement('small');tag.textContent=' · '+boxes+' answer box'+(boxes===1?'':'es');name.append(tag)}
+        if(sheetMode)row.append(name,edit,send,remove);
+        else if(sendOnly)row.append(name,send);else row.append(name,open,edit,send,rename,remove);
         items.append(row);
       }
       setStatus(successMessage);
     }catch(e){setStatus(errorText(e))}
   }
-  function openLibrary(forSend=false){
-    sendOnly=forSend;
-    dialog.querySelector('h2').textContent=forSend?'Send a PDF from my library':'My PDF Library';
+  function openLibrary(forSend=false,sheets=false){
+    sendOnly=forSend;sheetMode=sheets;
+    dialog.querySelector('h2').textContent=sheets?'Fill-in worksheets':forSend?'Send a PDF from my library':'My PDF Library';
+    dialog.querySelector('.pointer-library-intro').textContent=sheets?'Choose a PDF, put answer boxes on it (a typed answer, a checkbox or a drawing area) and send it to your class. Each student gets their own copy, fills it in and it saves in their My files. Worksheets you save stay here to use again.':'Only you can browse these saved PDFs. Students see a file only when you present it or send it as a worksheet.';
+    save.textContent=sheets?'⬆ New worksheet from a PDF on my computer':'⬆ Upload from computer';
     save.hidden=forSend;progress.hidden=true;progressLabel.hidden=true;
     dialog.showModal();refresh();refreshSent();
   }
   trigger.onclick=()=>openLibrary();
+  dialog.addEventListener('close',()=>{sheetMode=false});
   close.onclick=()=>dialog.close();
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
   // ---- Save the open PDF into the library: one click from the PDF view, nothing to type ----
@@ -228,6 +278,14 @@
     const file=fileInput.files[0];fileInput.value='';
     if(!file)return;
     if(!window.ClassPointerPdf?.openFile){setStatus('The PDF viewer is not ready yet. Try again in a moment.');return}
+    if(sheetMode){
+      if(!window.FTTWorksheetEditor){setStatus('The worksheet editor is not ready yet. Refresh the page and try again.');return}
+      if(file.size>25*1024*1024){setStatus('A worksheet can be up to 25 MB so that every student can open it. This PDF is bigger.');return}
+      let bytes;try{bytes=new Uint8Array(await file.arrayBuffer())}catch(_){setStatus('That file could not be read.');return}
+      dialog.close();
+      await editWorksheet(bytes,(file.name.replace(/\.pdf$/i,'').trim()||'Worksheet').slice(0,100),null);
+      return;
+    }
     dialog.close();
     if(await window.ClassPointerPdf.openFile(file))await saveCurrentPdf();
   };
@@ -253,6 +311,7 @@
   }
   window.PointerPdfLibrary={
     openForSend:()=>openLibrary(true),
+    openWorksheets:()=>openLibrary(false,true),
     onOpened(file){flushSave();currentFile=file;activeId=null;notify()},
     onClosed(){flushSave();currentFile=null;activeId=null;notify()},
     saveCurrent:saveCurrentPdf,

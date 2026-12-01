@@ -27,7 +27,8 @@ const P={
  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>',
  exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
- back:'<path d="M15 6l-6 6 6 6"/>'
+ back:'<path d="M15 6l-6 6 6 6"/>',
+ worksheet:'<path d="M5 4h14v16H5z"/><path d="M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h3M14 15h3"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -418,7 +419,8 @@ function init(){
   ['shareScreen','screen','#2563EB','Share my screen','A tab, window or full screen'],
   ['openWhiteboard','board','#C2410C','Whiteboard','A blank page to write on'],
   ['openPdf','pdf','#15803D','PDF','Your library, or upload from your computer'],
-  ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file']
+  ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file'],
+  ['pointerWorksheet','worksheet','#B45309','Fill-in worksheet','Answer boxes on a PDF, sent to every boy']
  ];
  const tileButtons=[];
  for(const [id,ic,color,name,desc] of tiles){

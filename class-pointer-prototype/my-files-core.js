@@ -114,7 +114,7 @@
       if(used.has(file))continue;
       items.push({
         key:file.id,kind:file.worksheet?'worksheet':file.kind==='pdf'?'pdf':'whiteboard',name:file.name,time:file.savedAt||0,
-        subject:file.subject||'',fromTeacher:!!file.fromTeacher,important:!!file.important,
+        subject:file.subject||'',fromTeacher:!!file.fromTeacher,important:!!file.important,marked:!!file.marked,
         sheet:null,copy:null,filled:file.worksheet?file:null,files:[file],picture:file.kind==='pdf'?null:file,status:'',
         classFolderId:file.folderId||null
       });

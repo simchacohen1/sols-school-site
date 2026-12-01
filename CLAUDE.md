@@ -37,5 +37,9 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - Only one Playwright run at a time across all sessions: take a lock file in
   `D:\GitHub\_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
 - Run tests with at most 2 workers (`--workers=2` or lower).
-- After every test run, make sure no `chrome-headless-shell` processes are left running
-  (check with `Get-Process chrome-headless-shell`, stop any leftovers from your run).
+- After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
+  Record the process IDs (PIDs) of the browsers/processes your run launches and stop only
+  those PIDs (`Stop-Process -Id <pid>`). Other sessions run Playwright on this machine at the
+  same time: never stop, kill or sweep their browsers, and never use `Stop-Process`, `taskkill`
+  or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
+  `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.

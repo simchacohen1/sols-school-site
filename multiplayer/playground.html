@@ -28,7 +28,7 @@
 <meta name="theme-color" content="#d9f2c4">
 <title>Playground Games | SOLS Tools</title>
 <link rel="stylesheet" href="center.css">
-<link rel="stylesheet" href="playground.css?v=playground-20261129-1">
+<link rel="stylesheet" href="playground.css?v=playground-20261201-tag3d">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -40,7 +40,7 @@
 <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="identity.js?v=teacher-player-20261029-1"></script>
-<script defer src="playground.js?v=playground-20261129-1"></script>
+<script defer src="playground.js?v=playground-20261201-tag3d"></script>
 <script defer src="../student-lock.js?v=20261130-mp-lock1" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
@@ -54,7 +54,11 @@
     <div class="pg-modes" role="radiogroup" aria-label="Game">
       <button type="button" class="pg-mode" data-mode="tag" role="radio" aria-checked="true">
         <span class="pg-mode-icon">🏷️</span><strong>Regular Tag</strong>
-        <span>One player is IT. Tag someone and they become IT. Rounds last 3 minutes — the player who was IT for the smallest share of their own playing time wins!</span>
+        <span>Exactly one player starts as IT. Tag someone and they become IT. Rounds last 3 minutes — the player who was IT for the smallest share of their own playing time wins!</span>
+      </button>
+      <button type="button" class="pg-mode" data-mode="reverse" role="radio" aria-checked="false">
+        <span class="pg-mode-icon">👑</span><strong>Reverse Tag</strong>
+        <span>One player is IT and wants to KEEP it — everyone else chases him! Bump into IT and you become IT. Every second you hold it is a point; the most points wins.</span>
       </button>
       <button type="button" class="pg-mode" data-mode="manhunt" role="radio" aria-checked="false">
         <span class="pg-mode-icon">🔍</span><strong>Manhunt</strong>
@@ -92,6 +96,11 @@
       <span id="pgHudInfo" class="pg-chip"></span>
     </div>
     <canvas id="pgCanvas" tabindex="0" aria-label="Playground. Move with the arrow keys or W A S D."></canvas>
+    <div class="pg-viewbar">
+      <button type="button" id="pgView" class="pg-viewbtn" aria-label="Switch between the 2D and the 3D view">View: 2D</button>
+      <button type="button" id="pgRotL" class="pg-viewbtn pg-rot" aria-label="Turn the camera left" title="Turn the camera left (Q)" hidden>⟲</button>
+      <button type="button" id="pgRotR" class="pg-viewbtn pg-rot" aria-label="Turn the camera right" title="Turn the camera right (E)" hidden>⟳</button>
+    </div>
     <div id="pgToasts" class="pg-toasts" aria-live="polite"></div>
     <div id="pgCountdown" class="pg-countdown" hidden></div>
     <div id="pgBlind" class="pg-blind" hidden></div>
@@ -99,7 +108,7 @@
       <button type="button" data-k="up">▲</button><button type="button" data-k="left">◀</button><button type="button" data-k="down">▼</button><button type="button" data-k="right">▶</button>
     </div>
     <div id="pgResult" class="pg-result" hidden></div>
-    <p class="pg-keys muted">Move with the arrow keys or W A S D.</p>
+    <p class="pg-keys muted">Move with the arrow keys or W A S D. In 3D, Q and E turn the camera.</p>
   </section>
 
   <section id="pgLocked" class="pg-locked" hidden>

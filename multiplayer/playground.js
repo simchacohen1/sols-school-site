@@ -1,7 +1,7 @@
-/* Playground Games: Regular Tag and Manhunt for the Multiplayer Arcade.
+/* Playground Games: Regular Tag, Reverse Tag and Manhunt for the Multiplayer Arcade.
  *
  * No server is involved in play. Each player runs their own avatar and writes only their own small node under
- * multiplayerCenter/.../games/{tag|manhunt}/rooms/{code}/players/{id}; the host writes the room itself (start, roles).
+ * multiplayerCenter/.../games/{tag|reverse|manhunt}/rooms/{code}/players/{id}; the host writes the room itself (start, roles).
  * Tags are decided by the player who gets tagged (their screen sees IT touch them), so nobody ever writes another
  * player's data. The lobby/online list lives in games/playground/rooms/hub/players/{id}.
  */
@@ -11,10 +11,17 @@
   var ROUND_MS = 180000, COUNTDOWN_MS = 3500, MAX_PLAYERS = 12, MIN_PLAYERS = 2;
   var MODES = {
     tag: { name: 'Regular Tag', icon: '🏷️', hideMs: 3000 },
+    reverse: { name: 'Reverse Tag', icon: '👑', hideMs: 3000 },
     manhunt: { name: 'Manhunt', icon: '🔍', hideMs: 15000 }
   };
-  var W = 54, H = 36, PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, SIGHT = 8, CLOSE_SIGHT = 1.9;
-  var AV_KEY = 'classGalleryExplorerAvatarV1';
+  // Regular Tag and Reverse Tag share one "who is IT" engine; only the goal differs.
+  var IT_MODES = { tag: true, reverse: true };
+  // After somebody becomes IT: how long he cannot be bumped again (safeMs), and how long the boy who just lost it cannot take it straight back (backMs).
+  var HANDOFF = { tag: { safeMs: 2000, backMs: 1200 }, reverse: { safeMs: 3000, backMs: 3000 } };
+  var BASE_W = 54, BASE_H = 36;
+  var W = BASE_W, H = BASE_H, SC = 1;   // the real size of the map for this round (see buildWorld)
+  var PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, SIGHT = 8, CLOSE_SIGHT = 1.9;
+  var AV_KEY = 'classGalleryExplorerAvatarV1', VIEW_KEY = 'pgViewPrefV1';
   var AVATARS = {
     sprout: { body: 0x58b7a1, accent: 0x2f6d61, feature: 'antennae', eyes: 2, shape: 'round' },
     pebble: { body: 0x6296d2, accent: 0x294d76, feature: 'ears', eyes: 2, shape: 'squat' },
@@ -29,7 +36,9 @@
 
   // ---------- the playground ----------
   // kind: tree, bush, slide, swing, frame, house, sand, seesaw, rock, fence. solid = [circle|rect]; los = blocks sight.
-  var OBJECTS = [
+  // The map grows with the number of players: every round the host picks a scale (m/map) and every screen builds the same
+  // world from it (the original playground spread out, plus extra equipment and trees placed with a fixed random seed).
+  var BASE_OBJECTS = [
     { k: 'slide', x: 12, y: 9, w: 4.4, d: 2.4, solid: 'rect', los: true },
     { k: 'slide', x: 42, y: 27, w: 4.4, d: 2.4, solid: 'rect', los: true },
     { k: 'swing', x: 27, y: 7.5, w: 5.2, d: 0.7, solid: 'posts' },
@@ -42,32 +51,64 @@
     { k: 'fence', x: 7, y: 21.5, w: 6, d: 0.4, solid: 'rect', los: true },
     { k: 'fence', x: 19, y: 33, w: 6, d: 0.4, solid: 'rect', los: true }
   ];
-  [[5, 6], [6, 18], [5, 31], [20, 20], [34, 17], [50, 5], [51, 20], [48, 32], [17, 31], [35, 5], [15, 15], [32, 13], [22, 5], [44, 18.5]]
-    .forEach(function (p) { OBJECTS.push({ k: 'tree', x: p[0], y: p[1], r: 0.75, solid: 'circle', los: true }); });
-  [[9, 15], [19, 25], [23, 33], [33, 25], [47, 16], [16, 4], [40, 5], [22, 12], [31, 12], [52, 28], [3, 25], [38, 31], [12, 20], [28, 14], [47, 24]]
-    .forEach(function (p) { OBJECTS.push({ k: 'bush', x: p[0], y: p[1], r: 1.35 }); });
-  [[6, 12], [44, 22], [24, 26]].forEach(function (p) { OBJECTS.push({ k: 'rock', x: p[0], y: p[1], r: 0.55, solid: 'circle' }); });
-  var SOLIDS = [], BUSHES = [], SAND = null;
-  OBJECTS.forEach(function (o) {
-    if (o.k === 'bush') BUSHES.push(o);
-    if (o.k === 'sand') SAND = o;
-    if (o.solid === 'circle') SOLIDS.push({ c: true, x: o.x, y: o.y, r: o.r, los: !!o.los });
-    else if (o.solid === 'rect') SOLIDS.push({ c: false, x: o.x, y: o.y, w: o.w, d: o.d, los: !!o.los });
-    else if (o.solid === 'posts') {
-      SOLIDS.push({ c: true, x: o.x - o.w / 2, y: o.y, r: 0.4, los: false }, { c: true, x: o.x + o.w / 2, y: o.y, r: 0.4, los: false });
+  var BASE_TREES = [[5, 6], [6, 18], [5, 31], [20, 20], [34, 17], [50, 5], [51, 20], [48, 32], [17, 31], [35, 5], [15, 15], [32, 13], [22, 5], [44, 18.5]];
+  var BASE_BUSHES = [[9, 15], [19, 25], [23, 33], [33, 25], [47, 16], [16, 4], [40, 5], [22, 12], [31, 12], [52, 28], [3, 25], [38, 31], [12, 20], [28, 14], [47, 24]];
+  var BASE_ROCKS = [[6, 12], [44, 22], [24, 26]];
+  var OBJECTS = [], SOLIDS = [], BUSHES = [], SAND = null;
+  // Map scale for a round with n players: 1.5x (86 x 54) for two boys, +0.1 for each extra boy, at most 2.5x (135 x 90).
+  function mapScaleFor(n) { return Math.min(2.5, Math.round((1.5 + 0.1 * Math.max(0, n - 2)) * 20) / 20); }
+  function buildWorld(scale) {
+    SC = Math.max(1, Math.min(2.5, Number(scale) || 1));
+    W = Math.round(BASE_W * SC); H = Math.round(BASE_H * SC);
+    OBJECTS = []; SOLIDS = []; BUSHES = []; SAND = null;
+    BASE_OBJECTS.forEach(function (o) { var c = {}; for (var k in o) c[k] = o[k]; c.x = o.x * SC; c.y = o.y * SC; OBJECTS.push(c); });
+    BASE_TREES.forEach(function (p) { OBJECTS.push({ k: 'tree', x: p[0] * SC, y: p[1] * SC, r: 0.75, solid: 'circle', los: true }); });
+    BASE_BUSHES.forEach(function (p) { OBJECTS.push({ k: 'bush', x: p[0] * SC, y: p[1] * SC, r: 1.35 }); });
+    BASE_ROCKS.forEach(function (p) { OBJECTS.push({ k: 'rock', x: p[0] * SC, y: p[1] * SC, r: 0.55, solid: 'circle' }); });
+    // Extra equipment and plants for the bigger map, placed with a fixed seed so every boy gets the identical map.
+    var extra = SC * SC - 1, seed = Math.round(SC * 100) * 7 + 13;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var farFrom = function (x, y, gap) { for (var i = 0; i < OBJECTS.length; i++) { var o = OBJECTS[i]; if (Math.hypot(o.x - x, o.y - y) < gap + (o.w ? o.w / 2 : o.r || 0)) return false; } return true; };
+    var place = function (proto, n, gap) {
+      for (var made = 0, tries = 0; made < n && tries < 400; tries++) {
+        var x = 4 + rnd() * (W - 8), y = 5 + rnd() * (H - 9);
+        if (!farFrom(x, y, gap)) continue;
+        var o = {}; for (var k in proto) o[k] = proto[k]; o.x = Math.round(x * 10) / 10; o.y = Math.round(y * 10) / 10; OBJECTS.push(o); made++;
+      }
+    };
+    if (extra > 0) {
+      place({ k: 'slide', w: 4.4, d: 2.4, solid: 'rect', los: true }, Math.round(extra * 1.3), 6);
+      place({ k: 'frame', w: 5, d: 4, solid: 'rect', los: true }, Math.round(extra * 1.1), 6);
+      place({ k: 'house', w: 5.2, d: 3.4, solid: 'rect', los: true }, Math.round(extra * 0.9), 7);
+      place({ k: 'swing', w: 5.2, d: 0.7, solid: 'posts' }, Math.round(extra * 0.9), 5);
+      place({ k: 'seesaw', w: 5, d: 0.9, solid: 'rect' }, Math.round(extra * 0.9), 5);
+      place({ k: 'tree', r: 0.75, solid: 'circle', los: true }, Math.round(14 * extra), 2.6);
+      place({ k: 'bush', r: 1.35 }, Math.round(15 * extra), 2.6);
+      place({ k: 'rock', r: 0.55, solid: 'circle' }, Math.round(4 * extra), 2.2);
     }
-  });
+    OBJECTS.forEach(function (o) {
+      if (o.k === 'bush') BUSHES.push(o);
+      if (o.k === 'sand') SAND = o;
+      if (o.solid === 'circle') SOLIDS.push({ c: true, x: o.x, y: o.y, r: o.r, los: !!o.los });
+      else if (o.solid === 'rect') SOLIDS.push({ c: false, x: o.x, y: o.y, w: o.w, d: o.d, los: !!o.los });
+      else if (o.solid === 'posts') {
+        SOLIDS.push({ c: true, x: o.x - o.w / 2, y: o.y, r: 0.4, los: false }, { c: true, x: o.x + o.w / 2, y: o.y, r: 0.4, los: false });
+      }
+    });
+  }
+  buildWorld(1);
 
   // ---------- state ----------
   var params = new URLSearchParams(location.search);
-  var pickedMode = params.get('game') === 'manhunt' ? 'manhunt' : 'tag';
+  var pickedMode = MODES[params.get('game')] ? params.get('game') : 'tag';
   var $ = function (id) { return document.getElementById(id); };
   var db = null, classInfo = null, base = '', offset = 0, locked = false, teacherLocked = false, gateLocked = false, hubRef = null, myHub = null, hubTimer = null;
   var hostId = '', roomTimer = null, lastHud = 0;
   var hubPlayers = {}, me = { id: '', name: 'Student', av: 'sprout', teacher: false };
   var roomRef = null, ownRef = null, roomCode = '', roomMode = '', S = '', M = {}, listeners = [], P = new Map(), invited = {};
   var L = null;           // the local view of the current round
-  var keys = { up: 0, down: 0, left: 0, right: 0 };
+  var keys = { up: 0, down: 0, left: 0, right: 0, rotl: 0, rotr: 0 };
+  var view = '2d', viewPref = '', camYaw = 0, fpsAcc = 0, fpsN = 0, slowRuns = 0, noItSince = 0;
   var raf = 0, lastT = 0, canvas = null, ctx = null, ground = null, camX = 0, camY = 0, scale = 30, dpr = 1, cw = 0, ch = 0;
   var lastWrite = 0, lastHeartbeat = 0, lastFix = 0, lastResultDraw = 0, resultKey = '';
 
@@ -255,9 +296,9 @@
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
     p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
     if (L && p.r === L.round && L.round) {
-      if (roomMode === 'tag' && p.it && !wasIt && p.from && !L.over) {
-        var from = P.get(p.from);
-        toast((from && from.n || 'Someone') + ' tagged ' + p.n + '!');
+      if (IT_MODES[roomMode] && p.it && !wasIt && p.from && !L.over) {
+        var from = p.from && P.get(p.from);
+        toast(roomMode === 'reverse' ? p.n + ' grabbed IT!' : (from && from.n || 'Someone') + ' tagged ' + p.n + '!');
       }
       if (L.over) drawResult();
     }
@@ -340,12 +381,12 @@
     var mode = roomMode, round = (M.round || 0) + 1, roster = {}, it = null, seekers = null;
     ids.forEach(function (id) { roster[id] = true; });
     var shuffled = ids.slice().sort(function () { return Math.random() - 0.5; });
-    if (mode === 'tag') it = shuffled[0];
+    if (IT_MODES[mode]) it = shuffled[0];   // exactly ONE catcher, chosen here by the host and nowhere else
     else { seekers = {}; shuffled.slice(0, Math.max(1, Math.round(ids.length / 4))).forEach(function (id) { seekers[id] = true; }); }
     $('pgStart').disabled = true;
     roomRef.update({
       state: 'playing', 'm/mode': mode, 'm/round': round, 'm/startedAt': now() + COUNTDOWN_MS, 'm/roundMs': ROUND_MS, 'm/hideMs': MODES[mode].hideMs,
-      'm/roster': roster, 'm/it': it, 'm/itSeq': round * 100, 'm/seekers': seekers
+      'm/roster': roster, 'm/it': it, 'm/itSeq': round * 100, 'm/seekers': seekers, 'm/map': mapScaleFor(ids.length)
     }).then(function () { invited = {}; publishHub(); }).catch(function () { notice('Could not start the game.', true); $('pgStart').disabled = false; });
   }
   function hostAgain() {
@@ -357,20 +398,21 @@
   // ---------- a round on this screen ----------
   function spawnPoint(index, total) {
     var a = (index / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
-    return { x: 27 + Math.cos(a) * 4.2, y: 13.5 + Math.sin(a) * 3.2 };
+    return resolve(W / 2 + Math.cos(a) * 4.2 * SC, H * 0.375 + Math.sin(a) * 3.2 * SC);
   }
   function beginRound(late) {
+    buildWorld(M.map || 1); ground = null; camYaw = 0; noItSince = 0;   // every screen builds the same map for this round
     var ids = Object.keys(M.roster || {}).sort(), idx = Math.max(0, ids.indexOf(me.id)), sp = spawnPoint(idx, ids.length);
     if (late) sp = spawnPoint(Math.floor(Math.random() * 12), 12);
     var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';   // a boy who joins late hides
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
-      it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
+      it: !!IT_MODES[roomMode] && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });
     ownRef.update({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() });
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
     $('pgResult').replaceChildren(); resultKey = '';
     $('pgHudMode').textContent = MODES[roomMode].icon + ' ' + MODES[roomMode].name;
-    setupCanvas(); startLoop();
+    view = pickView(); setupCanvas(); startLoop(); applyViewButtons();
     try { canvas.focus(); $('pgGame').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
   }
   function r2(n) { return Math.round(n * 100) / 100; }
@@ -384,9 +426,11 @@
   function frozenNow(t) {
     if (L.phase === 'count' || L.over) return true;
     if (t < L.stun) return true;
-    if (L.phase === 'hide') return L.mode === 'tag' ? L.it : L.tm === 's';
+    if (L.phase === 'hide') return frozenInHide();
     return false;
   }
+  // The first seconds of a round: Regular Tag freezes IT (he counts), Manhunt freezes the seekers, Reverse Tag gives IT a head start (the chasers wait).
+  function frozenInHide() { return L.mode === 'tag' ? L.it : L.mode === 'reverse' ? !L.it : L.tm === 's'; }
   function inRound(p) { return p.id !== me.id && p.r === L.round && active(p); }
 
   // ---------- movement and collisions ----------
@@ -449,21 +493,24 @@
     if (phase === 'over' && !L.over) finishRound(t);
     if (!L.over && L.mode === 'manhunt' && phase === 'play' && hidersLeft() === 0) finishRound(t);
     if (L.over) { L.v = 0; return; }
-    // host housekeeping: make sure exactly someone is IT
-    if (L.mode === 'tag' && isHost() && phase !== 'count' && t - lastFix > 1000) { lastFix = t; ensureIt(); }
-    if (L.mode === 'tag' && M.itSeq > L.seq) { L.seq = M.itSeq; var wasIt = L.it; L.it = M.it === me.id; if (L.it && !wasIt) { L.ia = t; toast('You are IT!'); ownRef.update({ it: 1, ia: t, from: null }); } }
-    // movement
+    // host housekeeping: make sure somebody is IT (only when nobody has been IT for a while), never a second one
+    if (IT_MODES[L.mode] && isHost() && phase === 'play' && t - lastFix > 1000) { lastFix = t; ensureIt(t); }
+    // The host named a replacement catcher: only that boy picks the role up. Nobody is ever stripped of it from here (the yield rule in tagRules keeps it to one).
+    if (IT_MODES[L.mode] && M.itSeq > L.seq) { L.seq = M.itSeq; if (M.it === me.id && !L.it) becomeIt(t, ''); }
+    // movement (in 3D the arrow keys are relative to the camera: up = away from the camera)
     var dx = keys.right - keys.left, dy = keys.down - keys.up, moving = false;
+    if (view === '3d') camYaw += (keys.rotr - keys.rotl) * 1.9 * dt;
     if (!frozenNow(t) && (dx || dy)) {
       var len = Math.hypot(dx, dy); dx /= len; dy /= len;
-      var sp = SPEED * ((L.it || L.tm === 's') ? 1.04 : 1) * (inSand(L.x, L.y) ? 0.62 : 1);
+      if (view === '3d') { var cy3 = Math.cos(camYaw), sy3 = Math.sin(camYaw), wx = dx * cy3 - dy * sy3, wy = dx * sy3 + dy * cy3; dx = wx; dy = wy; }
+      var sp = SPEED * (L.mode === 'reverse' ? (L.it ? 0.97 : 1) : (L.it || L.tm === 's') ? 1.04 : 1) * (inSand(L.x, L.y) ? 0.62 : 1);
       var r = resolve(L.x + dx * sp * dt, L.y + dy * sp * dt);
       moving = Math.abs(r.x - L.x) + Math.abs(r.y - L.y) > 0.001; L.x = r.x; L.y = r.y; L.d = Math.atan2(dy, dx);
     }
     L.v = moving ? 1 : 0;
     // game rules
     if (phase === 'play') {
-      if (L.mode === 'tag') tagRules(t, dt); else manhuntRules(t);
+      if (IT_MODES[L.mode]) tagRules(t, dt); else manhuntRules(t);
     }
     // network
     var changed = moving || L.v !== L.wv;
@@ -475,34 +522,45 @@
   }
   function isHost() { return !!roomRef && hostId === me.id; }
 
+  // Regular Tag and Reverse Tag. Whoever touches IT (or IT touches) becomes the new IT on his OWN screen; nobody writes another boy's data.
+  // There is only ever ONE IT: if two boys end up IT at the same moment (two bumps at once, a slow screen), the one who became IT last
+  // keeps it and the other gives it up the instant he sees that, so it always settles back to a single IT within a fraction of a second.
+  function becomeIt(t, fromId) {
+    L.it = true; L.ia = t;
+    var from = fromId && P.get(fromId);
+    toast(fromId ? (L.mode === 'reverse' ? 'You grabbed IT from ' + (from ? from.n : 'IT') + '! You are safe for a moment.' : 'You were tagged by ' + (from ? from.n : 'IT') + ' — you are IT!') : 'You are IT!');
+    ownRef.update({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) });
+  }
   function tagRules(t, dt) {
+    var h = HANDOFF[L.mode];
     if (L.it) {
       L.ms += dt * 1000;
       P.forEach(function (p) {
-        if (p.id === me.id || p.r !== L.round) return;
-        if (p.it && p.from === me.id && p.ia > L.ia) {
+        if (!inRound(p) || !p.it) return;
+        if (p.ia > L.ia || (p.ia === L.ia && p.id < me.id)) {
           L.it = false; L.lastRelease = t; ownRef.update({ it: 0, ms: Math.round(L.ms), from: null });
+          if (L.mode === 'reverse') toast(p.n + ' took IT from you!');
         }
       });
-    } else if (t - L.lastRelease > 1200) {
+    } else if (t - L.lastRelease > h.backMs) {
       P.forEach(function (p) {
-        if (L.it || !inRound(p) || !p.it || t - p.ia < 2000) return;
-        if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) {
-          L.it = true; L.ia = t; toast('You were tagged by ' + p.n + ' — you are IT!');
-          ownRef.update({ it: 1, ia: t, from: p.id, ms: Math.round(L.ms) });
-        }
+        if (L.it || !inRound(p) || !p.it || t - p.ia < h.safeMs) return;
+        if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) becomeIt(t, p.id);
       });
     }
   }
-  function ensureIt() {
-    var anyIt = false;
-    if (L.it) anyIt = true;
+  // Host only. If nobody has been IT for a while (the IT boy left or his screen froze), pick one new IT. Waiting a few seconds first
+  // means a slow screen that has not reported yet can never cause a second IT.
+  function ensureIt(t) {
+    var anyIt = !!L.it;
     P.forEach(function (p) { if (p.id !== me.id && p.r === L.round && active(p) && p.it) anyIt = true; });
-    if (anyIt) return;
-    var ids = []; P.forEach(function (p) { if (active(p) || p.id === me.id) ids.push(p.id); });
+    if (anyIt) { noItSince = 0; return; }
+    if (!noItSince) noItSince = t;
+    if (t - noItSince < 4000 || t < L.startedAt + (L.hideMs || 0) + 3000) return;
+    var ids = []; P.forEach(function (p) { if (p.id !== me.id && p.r === L.round && active(p)) ids.push(p.id); }); ids.push(me.id);
     if (ids.length < 2) return;
-    var pick = ids[Math.floor(Math.random() * ids.length)];
-    roomRef.update({ 'm/it': pick, 'm/itSeq': (M.itSeq || 0) + 1 });
+    noItSince = 0;
+    roomRef.update({ 'm/it': ids[Math.floor(Math.random() * ids.length)], 'm/itSeq': (M.itSeq || 0) + 1 });
   }
   function manhuntRules(t) {
     if (L.tm !== 'h' || t < L.stun) return;
@@ -538,7 +596,22 @@
   function drawResult() {
     if (!L || !L.over) return;
     var list = members(), box = $('pgResult'), card = text('div', 'pg-result-card'), key;
-    if (L.mode === 'tag') {
+    if (L.mode === 'reverse') {
+      // Reverse Tag: one point for every second a boy held IT; the most points wins.
+      list.forEach(function (m) { m.pts = Math.floor(m.ms / 1000); });
+      list.sort(function (a, b) { return b.ms - a.ms; });
+      var topPts = list[0] ? list[0].pts : 0, champs = list.filter(function (m) { return m.pts === topPts; });
+      key = list.map(function (m) { return m.id + ':' + m.pts; }).join('|');
+      card.appendChild(text('h2', '', '👑 Time’s up!'));
+      card.appendChild(text('p', '', topPts <= 0 ? 'Nobody held IT for a full second.'
+        : champs.map(function (m) { return m.n; }).join(' & ') + (champs.length > 1 ? ' tied with ' : ' held IT the longest: ') + topPts + ' point' + (topPts === 1 ? '' : 's') + '. 🏆'));
+      var olr = text('ol');
+      list.forEach(function (m) {
+        var li = text('li', topPts > 0 && champs.indexOf(m) >= 0 ? 'win' : ''); li.append(faceEl(m.a), text('span', '', (m.self ? 'You' : m.n) + (m.it ? ' (IT now)' : '')), text('span', 'v', m.pts + ' point' + (m.pts === 1 ? '' : 's') + ' (held ' + fmt(m.ms) + ')'));
+        olr.appendChild(li);
+      });
+      card.appendChild(olr);
+    } else if (L.mode === 'tag') {
       // Fair for late joiners: each boy is ranked by the share of HIS OWN playing time that he spent as IT.
       list.forEach(function (m) { m.share = Math.min(1, m.ms / Math.max(1000, m.pt)); });
       list.sort(function (a, b) { return a.share - b.share; });
@@ -591,7 +664,13 @@
     var left = L.over ? 0 : L.startedAt + L.roundMs - t;
     $('pgHudTime').textContent = fmt(left);
     var role = $('pgHudRole'), info = $('pgHudInfo'), cd = $('pgCountdown'), blind = $('pgBlind');
-    if (L.mode === 'tag') {
+    if (L.mode === 'reverse') {
+      var holder = null; P.forEach(function (p) { if (p.r === L.round && p.it && active(p)) holder = p; });
+      var mine = Math.floor(L.ms / 1000), safeLeft = L.it ? L.ia + HANDOFF.reverse.safeMs - t : 0;
+      role.className = 'pg-chip pg-role ' + (L.it ? 'it' : 'free');
+      role.textContent = L.it ? (safeLeft > 0 ? 'You are IT — safe for a moment' : 'You are IT — keep it!') : (L.phase === 'hide' ? 'Wait… IT runs first' : 'Catch IT!');
+      info.textContent = 'Your points: ' + mine + (L.it ? '' : ' · IT: ' + (holder ? holder.n : '…'));
+    } else if (L.mode === 'tag') {
       role.className = 'pg-chip pg-role ' + (L.it ? 'it' : 'free'); role.textContent = L.it ? 'You are IT!' : 'Run!';
       var it = null; P.forEach(function (p) { if (p.r === L.round && p.it) it = p; });
       info.textContent = L.it ? 'Your IT time ' + fmt(L.ms) : 'IT: ' + (it ? it.n : '…');
@@ -601,14 +680,14 @@
     }
     if (L.phase === 'count') { cd.hidden = false; cd.textContent = Math.max(1, Math.ceil((L.startedAt - t) / 1000)); }
     else cd.hidden = true;
-    var blinded = !L.over && L.phase === 'hide' && (L.mode === 'tag' ? L.it : L.tm === 's');
+    var blinded = !L.over && L.phase === 'hide' && L.mode !== 'reverse' && (L.mode === 'tag' ? L.it : L.tm === 's');
     blind.hidden = !blinded;
     if (blinded) { blind.replaceChildren(text('div', '', L.mode === 'tag' ? 'You are IT — count to ' + Math.ceil((L.startedAt + L.hideMs - t) / 1000) : 'Eyes closed! Counting… ' + Math.ceil((L.startedAt + L.hideMs - t) / 1000)), text('small', '', L.mode === 'tag' ? 'Everyone else is running away.' : 'Hiders are finding a hiding spot.')); }
   }
 
   // ---------- input ----------
   function bindInput() {
-    var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+    var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right', q: 'rotl', Q: 'rotl', e: 'rotr', E: 'rotr' };
     window.addEventListener('keydown', function (e) {
       if (!L || e.ctrlKey || e.metaKey || e.altKey) return;
       var k = map[e.key]; if (!k) return;
@@ -616,13 +695,48 @@
       keys[k] = 1; e.preventDefault();
     });
     window.addEventListener('keyup', function (e) { var k = map[e.key]; if (k) keys[k] = 0; });
-    window.addEventListener('blur', function () { keys.up = keys.down = keys.left = keys.right = 0; });
+    window.addEventListener('blur', function () { keys.up = keys.down = keys.left = keys.right = keys.rotl = keys.rotr = 0; });
+    var vb = $('pgView');
+    if (vb) vb.addEventListener('click', function () { setView(view === '3d' ? '2d' : '3d', true); try { canvas.focus(); } catch (e) {} });
+    [['pgRotL', 'rotl'], ['pgRotR', 'rotr']].forEach(function (pair) {
+      var b = $(pair[0]); if (!b) return;
+      var on = function (e) { keys[pair[1]] = 1; e.preventDefault(); }, off = function () { keys[pair[1]] = 0; };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+    });
     document.querySelectorAll('#pgTouch button').forEach(function (b) {
       var k = b.getAttribute('data-k');
       var on = function (e) { keys[k] = 1; e.preventDefault(); }, off = function () { keys[k] = 0; };
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
     });
     window.addEventListener('resize', function () { if (canvas && L) sizeCanvas(); });
+    try { viewPref = localStorage.getItem(VIEW_KEY) || ''; } catch (e) { viewPref = ''; }
+  }
+
+  // ---------- 2D or 3D ----------
+  // Each boy chooses for himself (the button in the game); until he does, the page picks by how strong his computer looks:
+  // a Chromebook or any machine with few cores / little memory starts in 2D, and a 3D view that runs too slowly drops back to 2D by itself.
+  function weakComputer() {
+    var cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory || 4, cros = /CrOS/.test(navigator.userAgent || '');
+    return cros ? !(cores >= 6 && mem >= 8) : (cores < 4 || mem < 4);
+  }
+  var autoDown = false;
+  function pickView() { return viewPref === '2d' || viewPref === '3d' ? viewPref : (autoDown || weakComputer() ? '2d' : '3d'); }
+  function setView(v, byBoy) {
+    view = v; fpsAcc = 0; fpsN = 0; slowRuns = 0;
+    if (byBoy) { viewPref = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) {} }
+    applyViewButtons(); if (canvas) sizeCanvas();
+  }
+  function applyViewButtons() {
+    var vb = $('pgView'); if (vb) { vb.textContent = view === '3d' ? 'View: 3D · switch to 2D' : 'View: 2D · switch to 3D'; vb.setAttribute('data-view', view); }
+    show('pgRotL', view === '3d'); show('pgRotR', view === '3d');
+  }
+  // If the 3D view cannot keep up (about 20 frames a second or less for a few seconds), go back to 2D unless the boy picked 3D himself.
+  function watchSpeed(rawDt) {
+    if (view !== '3d' || viewPref === '3d' || rawDt <= 0) return;
+    fpsAcc += rawDt; fpsN++;
+    if (fpsN < 90) return;
+    slowRuns = fpsAcc / fpsN > 0.05 ? slowRuns + 1 : 0; fpsAcc = 0; fpsN = 0;
+    if (slowRuns >= 2) { autoDown = true; setView('2d', false); toast('Switched to 2D to keep the game smooth. You can switch back with the 2D / 3D button.'); }
   }
 
   // ---------- rendering ----------
@@ -632,7 +746,7 @@
     if (!ground) ground = buildGround();
   }
   function sizeCanvas() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, view === '3d' ? 1.25 : 1.5);
     var rect = canvas.getBoundingClientRect(); cw = Math.max(320, rect.width); ch = Math.max(240, rect.height);
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     scale = Math.max(22, Math.min(46, cw / 24));
@@ -642,7 +756,8 @@
   function frame(tms) {
     raf = requestAnimationFrame(frame);
     if (!L || !canvas) return;
-    var dt = Math.min(0.05, (tms - lastT) / 1000); lastT = tms;
+    var raw = (tms - lastT) / 1000, dt = Math.min(0.05, raw); lastT = tms;
+    watchSpeed(raw);
     step(dt);
     render(tms / 1000);
     hud(now());
@@ -650,6 +765,7 @@
 
   var U = 32; // pixels per world unit in the pre-drawn ground layer
   function buildGround() {
+    U = Math.max(14, Math.min(32, Math.floor(2200 / W)));   // a big map uses a smaller picture so a Chromebook never holds a huge canvas
     var g = document.createElement('canvas'); g.width = Math.round(W * U); g.height = Math.round(H * U * YS);
     var c = g.getContext('2d'), vy = U * YS;
     var grad = c.createLinearGradient(0, 0, 0, g.height); grad.addColorStop(0, '#8fd36a'); grad.addColorStop(1, '#79c455');
@@ -658,17 +774,17 @@
     for (var i = 0; i < W; i += 4) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(i * U, 0, 2 * U, g.height); }
     // deterministic flowers and tufts
     var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    for (var n = 0; n < 260; n++) {
+    for (var n = 0, flowers = Math.round(260 * SC * SC); n < flowers; n++) {
       var x = rnd() * W * U, y = rnd() * g.height, kind = rnd();
       if (kind < .6) { c.strokeStyle = 'rgba(40,110,40,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - 7); c.moveTo(x, y); c.lineTo(x + 3, y - 7); c.stroke(); }
       else { c.fillStyle = ['#fff', '#ffd84a', '#ff9fc2', '#c9b3ff'][Math.floor(rnd() * 4)]; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); c.fillStyle = '#f59e0b'; c.beginPath(); c.arc(x, y, 1.2, 0, 7); c.fill(); }
     }
     // dirt paths: a ring around the middle and a cross
     c.strokeStyle = '#e9d3a1'; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 2.4 * U;
-    c.beginPath(); c.moveTo(6 * U, 4 * vy); c.lineTo(48 * U, 4 * vy); c.moveTo(6 * U, 32 * vy); c.lineTo(48 * U, 32 * vy);
-    c.moveTo(27 * U, 4 * vy); c.lineTo(27 * U, 17 * vy); c.stroke();
+    var pathLines = function () { c.beginPath(); c.moveTo(6 * SC * U, 4 * SC * vy); c.lineTo(48 * SC * U, 4 * SC * vy); c.moveTo(6 * SC * U, 32 * SC * vy); c.lineTo(48 * SC * U, 32 * SC * vy); c.moveTo(27 * SC * U, 4 * SC * vy); c.lineTo(27 * SC * U, 17 * SC * vy); c.stroke(); };
+    pathLines();
     c.strokeStyle = '#f1e0b8'; c.lineWidth = 1.4 * U;
-    c.beginPath(); c.moveTo(6 * U, 4 * vy); c.lineTo(48 * U, 4 * vy); c.moveTo(6 * U, 32 * vy); c.lineTo(48 * U, 32 * vy); c.moveTo(27 * U, 4 * vy); c.lineTo(27 * U, 17 * vy); c.stroke();
+    pathLines();
     // sandbox
     var sb = SAND; c.fillStyle = '#c98a4b'; rr(c, (sb.x - sb.w / 2 - .35) * U, (sb.y - sb.d / 2 - .35) * vy, (sb.w + .7) * U, (sb.d + .7) * vy, 14); c.fill();
     c.fillStyle = '#f6dc9a'; rr(c, (sb.x - sb.w / 2) * U, (sb.y - sb.d / 2) * vy, sb.w * U, sb.d * vy, 10); c.fill();
@@ -688,6 +804,11 @@
 
   function colorOf(av) { return AVATARS[av] || AVATARS.sprout; }
   function render(time) {
+    if (view === '3d') render3d(time); else render2d(time);
+    drawMinimap();
+  }
+  function safeNow(isIt, ia) { return L.mode === 'reverse' && isIt && now() - ia < HANDOFF.reverse.safeMs; }
+  function render2d(time) {
     var t = now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var viewW = cw / scale, viewH = ch / (scale * YS);
@@ -697,12 +818,12 @@
     ctx.drawImage(ground, 0, 0, ground.width, ground.height, cw / 2 - camX * scale, ch / 2 - camY * scale * YS, W * scale, H * scale * YS);
     var items = [];
     OBJECTS.forEach(function (o) { if (o.k !== 'sand') items.push({ y: o.y + (o.d ? o.d / 2 : o.k === 'bush' ? 0.35 : 0), o: o }); });
-    var self = { id: me.id, x: L.x, y: L.y, d: L.d, v: L.v, a: me.av, n: me.name, it: L.it, tm: L.tm, self: true };
+    var self = { id: me.id, x: L.x, y: L.y, d: L.d, v: L.v, a: me.av, n: me.name, it: L.it, tm: L.tm, self: true, safe: safeNow(L.it, L.ia) };
     items.push({ y: L.y, p: self });
     P.forEach(function (p) {
       if (p.id === me.id || p.r !== L.round || !active(p)) return;
       if (!canSee(p)) return;
-      items.push({ y: p.ry, p: { id: p.id, x: p.rx, y: p.ry, d: p.d, v: p.v, a: p.a, n: p.n, it: p.it, tm: p.tm } });
+      items.push({ y: p.ry, p: { id: p.id, x: p.rx, y: p.ry, d: p.d, v: p.v, a: p.a, n: p.n, it: p.it, tm: p.tm, safe: safeNow(p.it, p.ia) } });
     });
     items.sort(function (a, b) { return a.y - b.y; });
     var sx = function (x) { return cw / 2 + (x - camX) * scale; }, sy = function (y) { return ch / 2 + (y - camY) * scale * YS; };
@@ -719,17 +840,124 @@
       var g = ctx.createRadialGradient(cw / 2, ch / 2, scale * SIGHT * .55, cw / 2, ch / 2, scale * SIGHT * 1.25);
       g.addColorStop(0, 'rgba(20,10,50,0)'); g.addColorStop(1, 'rgba(20,10,50,.34)'); ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
     }
-    drawArrowToIt(sx, sy);
+    drawArrowToIt(function (wx, wy) { return [sx(wx), sy(wy)]; });
   }
-  function drawArrowToIt(sx, sy) {
-    if (L.mode !== 'tag' || L.it || L.phase === 'count') return;
+  function drawArrowToIt(pt) {
+    if (!IT_MODES[L.mode] || L.it || L.phase === 'count') return;
     var it = null; P.forEach(function (p) { if (p.r === L.round && p.it && active(p)) it = p; });
     if (!it) return;
-    var x = sx(it.rx), y = sy(it.ry);
+    var xy = pt(it.rx, it.ry), x = xy[0], y = xy[1];
     if (x > 20 && x < cw - 20 && y > 50 && y < ch - 20) return;
     var cx = Math.max(24, Math.min(cw - 24, x)), cy = Math.max(60, Math.min(ch - 24, y));
     ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(cx, cy, 14, 0, 7); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = '900 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('IT', cx, cy + 4);
+  }
+
+  // ---------- 3D view (third person) ----------
+  // A light canvas projection, no 3D library: the ground, paths and fences are real perspective shapes and the equipment, trees and
+  // boys are drawn upright and scaled by distance. The camera follows from behind and above; Q / E (or the round buttons) turn it.
+  var CAM = { dist: 8, h: 5.5, pitch: 0.5, near: 0.6 };
+  function render3d(time) {
+    var c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var fl = ch * 0.72, cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+    var fwx = Math.sin(camYaw), fwy = -Math.cos(camYaw), rgx = Math.cos(camYaw), rgy = Math.sin(camYaw);
+    var ox = L.x - fwx * CAM.dist, oy = L.y - fwy * CAM.dist, hx = cw / 2, hy = ch / 2;
+    // world point -> {a: distance ahead, b: sideways, depth, up}
+    var cam = function (x, y, h) { var dx = x - ox, dy = y - oy, z = (h || 0) - CAM.h, a = dx * fwx + dy * fwy; return { b: dx * rgx + dy * rgy, depth: a * cp - z * sp, up: a * sp + z * cp }; };
+    var scr = function (q) { return [hx + q.b * fl / q.depth, hy - q.up * fl / q.depth]; };
+    // a flat or upright polygon of world points [x, y, height], cut at the camera so nothing behind it is drawn
+    var poly = function (pts, fill, line) {
+      var q = [], i, a, b, out = [];
+      for (i = 0; i < pts.length; i++) q.push(cam(pts[i][0], pts[i][1], pts[i][2]));
+      for (i = 0; i < q.length; i++) {
+        a = q[i]; b = q[(i + 1) % q.length];
+        var ain = a.depth >= CAM.near, bin = b.depth >= CAM.near;
+        if (ain) out.push(a);
+        if (ain !== bin) { var t = (CAM.near - a.depth) / (b.depth - a.depth); out.push({ b: a.b + (b.b - a.b) * t, up: a.up + (b.up - a.up) * t, depth: CAM.near }); }
+      }
+      if (out.length < 3) return;
+      c.beginPath();
+      for (i = 0; i < out.length; i++) { var p = scr(out[i]); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }
+      c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } if (line) { c.strokeStyle = line; c.lineWidth = 1; c.stroke(); }
+    };
+    var rect = function (x0, y0, x1, y1, fill) { poly([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], fill); };
+    var band = function (x0, y0, x1, y1, hw, fill) { if (x0 === x1) rect(x0 - hw, y0, x0 + hw, y1, fill); else rect(x0, y0 - hw, x1, y0 + hw, fill); };
+    // sky, the grass outside the fence, then the playground itself
+    var horizon = hy - fl * Math.tan(CAM.pitch);
+    var sky = c.createLinearGradient(0, 0, 0, Math.max(1, horizon)); sky.addColorStop(0, '#7cc4f4'); sky.addColorStop(1, '#e3f4ff');
+    c.fillStyle = sky; c.fillRect(0, 0, cw, ch);
+    c.fillStyle = '#6aae49'; c.fillRect(0, Math.max(0, horizon), cw, ch);
+    rect(0, 0, W, H, '#8fd36a');
+    for (var i = 0; i < W; i += 4) rect(i, 0, i + 2, H, 'rgba(255,255,255,.07)');
+    band(6 * SC, 4 * SC, 48 * SC, 4 * SC, 1.4, '#e9d3a1'); band(6 * SC, 32 * SC, 48 * SC, 32 * SC, 1.4, '#e9d3a1'); band(27 * SC, 4 * SC, 27 * SC, 17 * SC, 1.4, '#e9d3a1');
+    band(6 * SC, 4 * SC, 48 * SC, 4 * SC, 0.8, '#f1e0b8'); band(6 * SC, 32 * SC, 48 * SC, 32 * SC, 0.8, '#f1e0b8'); band(27 * SC, 4 * SC, 27 * SC, 17 * SC, 0.8, '#f1e0b8');
+    if (SAND) { rect(SAND.x - SAND.w / 2 - 0.35, SAND.y - SAND.d / 2 - 0.35, SAND.x + SAND.w / 2 + 0.35, SAND.y + SAND.d / 2 + 0.35, '#c98a4b'); rect(SAND.x - SAND.w / 2, SAND.y - SAND.d / 2, SAND.x + SAND.w / 2, SAND.y + SAND.d / 2, '#f6dc9a'); }
+    // everything that stands up, drawn far to near
+    var items = [], wall = function (x0, y0, x1, y1, hgt) {
+      var m = cam((x0 + x1) / 2, (y0 + y1) / 2, 0); if (m.depth < 0.1 || m.depth > 90) return;
+      items.push({ depth: m.depth, wall: [x0, y0, x1, y1, hgt] });
+    };
+    var seg = 7, k;
+    for (k = 0; k < W; k += seg) { wall(k, 0.4, Math.min(W, k + seg), 0.4, 1.3); wall(k, H - 0.3, Math.min(W, k + seg), H - 0.3, 1.3); }
+    for (k = 0; k < H; k += seg) { wall(0.4, k, 0.4, Math.min(H, k + seg), 1.3); wall(W - 0.4, k, W - 0.4, Math.min(H, k + seg), 1.3); }
+    OBJECTS.forEach(function (o) {
+      if (o.k === 'sand') return;
+      if (o.k === 'fence') { if (o.w > o.d) wall(o.x - o.w / 2, o.y, o.x + o.w / 2, o.y, 1.15); else wall(o.x, o.y - o.d / 2, o.x, o.y + o.d / 2, 1.15); return; }
+      var q = cam(o.x, o.y, 0); if (q.depth < 0.8 || q.depth > 75) return;
+      var sx = hx + q.b * fl / q.depth; if (sx < -fl * 0.9 / q.depth * 6 - 60 || sx > cw + fl * 0.9 / q.depth * 6 + 60) return;
+      items.push({ depth: q.depth, o: o, q: q });
+    });
+    var relDir = function (d) { var dx = Math.cos(d), dy = Math.sin(d); return Math.atan2(-(dx * fwx + dy * fwy), dx * rgx + dy * rgy); };
+    var addBoy = function (p) {
+      var q = cam(p.x, p.y, 0); if (q.depth < 0.8) return;
+      items.push({ depth: q.depth, p: p, q: q });
+    };
+    addBoy({ id: me.id, x: L.x, y: L.y, d: L.d, v: L.v, a: me.av, n: me.name, it: L.it, tm: L.tm, self: true, safe: safeNow(L.it, L.ia) });
+    P.forEach(function (p) {
+      if (p.id === me.id || p.r !== L.round || !active(p)) return;
+      if (!canSee(p)) return;
+      addBoy({ id: p.id, x: p.rx, y: p.ry, d: p.d, v: p.v, a: p.a, n: p.n, it: p.it, tm: p.tm, safe: safeNow(p.it, p.ia) });
+    });
+    items.sort(function (a, b) { return b.depth - a.depth; });
+    var saved = scale;
+    for (var n = 0; n < items.length; n++) {
+      var it = items[n];
+      if (it.wall) {
+        var w = it.wall, hg = w[4];
+        poly([[w[0], w[1], 0], [w[2], w[3], 0], [w[2], w[3], hg], [w[0], w[1], hg]], '#d99b5b', '#a8683a');
+        poly([[w[0], w[1], hg * 0.3], [w[2], w[3], hg * 0.3], [w[2], w[3], hg * 0.45], [w[0], w[1], hg * 0.45]], '#b97a43');
+        poly([[w[0], w[1], hg * 0.72], [w[2], w[3], hg * 0.72], [w[2], w[3], hg * 0.87], [w[0], w[1], hg * 0.87]], '#b97a43');
+        continue;
+      }
+      var xy = scr(it.q); scale = Math.max(4, fl / it.q.depth);
+      if (it.o) drawObject(it.o, xy[0], xy[1], time);
+      else { var bp = it.p; bp.d = relDir(bp.d); drawAvatar(bp, xy[0], xy[1], time); }
+    }
+    scale = saved;
+    drawArrowToIt(function (wx, wy) {
+      var q = cam(wx, wy, 0);
+      if (q.depth < CAM.near) return [hx + (q.b >= 0 ? 1 : -1) * cw, ch + 120];
+      var p = scr(q); return [p[0], p[1]];
+    });
+    // seekers: the same soft vignette as in 2D
+    if (L.mode === 'manhunt' && L.tm === 's' && !L.over) {
+      var g = c.createRadialGradient(hx, hy, ch * 0.28, hx, hy, ch * 0.75); g.addColorStop(0, 'rgba(20,10,50,0)'); g.addColorStop(1, 'rgba(20,10,50,.34)'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+    }
+  }
+  // A small map in the corner: where you are, where IT is, and the equipment. Needed now that the playground is bigger.
+  function drawMinimap() {
+    var mw = Math.max(90, Math.min(150, cw * 0.2)), mh = mw * H / W, x0 = 8, y0 = ch - mh - 26, k = mw / W, c = ctx;
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = 0.9; c.fillStyle = 'rgba(30,70,20,.55)'; c.fillRect(x0, y0, mw, mh); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.strokeRect(x0, y0, mw, mh);
+    c.fillStyle = 'rgba(255,255,255,.35)';
+    SOLIDS.forEach(function (sd) { if (!sd.c) c.fillRect(x0 + (sd.x - sd.w / 2) * k, y0 + (sd.y - sd.d / 2) * k, Math.max(1.5, sd.w * k), Math.max(1.5, sd.d * k)); });
+    var dot = function (x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x0 + x * k, y0 + y * k, r, 0, 7); c.fill(); };
+    P.forEach(function (p) {
+      if (p.id === me.id || p.r !== L.round || !active(p) || !canSee(p)) return;
+      dot(p.rx, p.ry, p.it ? 4.2 : 2.6, p.it ? '#ef4444' : p.tm === 's' ? '#8b5cf6' : '#fde68a');
+    });
+    dot(L.x, L.y, 3.6, L.it ? '#ef4444' : '#ffffff'); c.strokeStyle = '#1e293b'; c.lineWidth = 1; c.beginPath(); c.arc(x0 + L.x * k, y0 + L.y * k, 3.6, 0, 7); c.stroke();
+    c.restore();
   }
 
   function drawObject(o, x, y, time) {
@@ -798,7 +1026,7 @@
     var body = hex(cfg.body), acc = hex(cfg.accent), hidden = p.self && L.tm === 'h' && inBush(p.x, p.y, 0), alpha = hidden ? .5 : 1;
     c.globalAlpha = alpha;
     // ring: IT is red, seekers purple, you get a white ring
-    var ring = p.it ? '#ef4444' : p.tm === 's' ? '#8b5cf6' : (p.self ? '#ffffff' : null);
+    var ring = p.it ? (p.safe ? '#fbbf24' : '#ef4444') : p.tm === 's' ? '#8b5cf6' : (p.self ? '#ffffff' : null);
     c.fillStyle = 'rgba(30,60,20,.28)'; c.beginPath(); c.ellipse(x, y, u * .55, u * .55 * YS, 0, 0, 7); c.fill();
     if (ring) { c.strokeStyle = ring; c.lineWidth = p.it ? 4 : 3; c.globalAlpha = (p.it ? .65 + .35 * Math.sin(time * 6) : .7) * alpha; c.beginPath(); c.ellipse(x, y, u * .72, u * .72 * YS, 0, 0, 7); c.stroke(); c.globalAlpha = alpha; }
     var top = y - u * (.3 + bh) - bob;
@@ -833,7 +1061,7 @@
     c.font = '800 ' + Math.round(Math.max(11, u * .4)) + 'px system-ui,sans-serif'; c.textAlign = 'center';
     var label = p.n.length > 12 ? p.n.slice(0, 11) + '…' : p.n, ty = top - u * (cfg.feature === 'antennae' ? .55 : .35);
     c.lineWidth = 4; c.strokeStyle = 'rgba(20,40,10,.7)'; c.strokeText(label, x, ty); c.fillStyle = p.self ? '#fde68a' : '#fff'; c.fillText(label, x, ty);
-    if (p.it) { c.fillStyle = '#dc2626'; rr(c, x - u * .4, ty - u * .95, u * .8, u * .42, 8); c.fill(); c.fillStyle = '#fff'; c.font = '900 ' + Math.round(u * .32) + 'px system-ui,sans-serif'; c.fillText('IT', x, ty - u * .62); }
+    if (p.it) { var itw = p.safe ? 1.5 : .8; c.fillStyle = p.safe ? '#d97706' : '#dc2626'; rr(c, x - u * itw / 2, ty - u * .95, u * itw, u * .42, 8); c.fill(); c.fillStyle = '#fff'; c.font = '900 ' + Math.round(u * (p.safe ? .26 : .32)) + 'px system-ui,sans-serif'; c.fillText(p.safe ? 'IT · SAFE' : 'IT', x, ty - u * .62); }
     else if (p.tm === 's') { c.fillStyle = '#7c3aed'; rr(c, x - u * .62, ty - u * .95, u * 1.24, u * .42, 8); c.fill(); c.fillStyle = '#fff'; c.font = '900 ' + Math.round(u * .26) + 'px system-ui,sans-serif'; c.fillText('SEEKER', x, ty - u * .65); }
   }
   function tri(c, x, y, w, h) { c.beginPath(); c.moveTo(x - w, y); c.lineTo(x, y - h); c.lineTo(x + w, y); c.closePath(); c.fill(); }

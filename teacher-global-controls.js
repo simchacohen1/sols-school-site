@@ -504,21 +504,9 @@
     }
     syncPointerButtons();
   }
-  // Shared drawing toolbar: a teacher always has the pencil button (class-pointer-prototype/annotation-toolbar.js).
-  var annotateLoading = null;
-  function teacherAnnotate(on) {
-    if (!on) { if (window.FTTAnnotate) window.FTTAnnotate.setRole(null); return; }
-    if (window.FTTAnnotate) { window.FTTAnnotate.setRole('teacher'); return; }
-    if (annotateLoading) return;
-    annotateLoading = document.createElement('script');
-    annotateLoading.src = new URL('class-pointer-prototype/annotation-toolbar.js?v=20261130-perf1', base).href;
-    annotateLoading.async = true;
-    annotateLoading.onload = function() { if (authorized && window.FTTAnnotate) window.FTTAnnotate.setRole('teacher'); };
-    annotateLoading.onerror = function() { annotateLoading = null; };
-    document.head.appendChild(annotateLoading);
-  }
+  // No floating drawing (pencil) button on ordinary pages. Drawing lives inside Class Pointer and the whiteboard,
+  // which load their own drawing toolbar.
   function reset() {
-    teacherAnnotate(false);
     authorized = false; identity++; classes = []; selected = '';
     if (bar) bar.hidden = true;
     closeClassMenu();
@@ -564,7 +552,6 @@
       var ids=rows.map(function(row){return row.id;});
       // The panels act on the class in the link, else the teacher's site-wide class.
       authorized=true;
-      teacherAnnotate(true);
       selected = ids.includes(requested) ? requested : siteClass();
       adoptLinkClass();
       setupUi();

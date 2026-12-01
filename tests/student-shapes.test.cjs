@@ -100,8 +100,7 @@ test('student pages load the new toolbar and board scripts (new versions)',()=>{
   assert.match(read('classroom.html'),/annotation-toolbar\.js\?v=\d{8}-\w+/);assert.match(read('classroom.html'),/student-boards\.js\?v=\d{8}-\w+/);
 });
 
-test('the teacher pencil on regular activity pages loads the current toolbar (new shapes)', () => {
+test('regular activity pages no longer load the drawing toolbar or show a floating pencil', () => {
   const g = fs.readFileSync(path.join(__dirname,'../teacher-global-controls.js'),'utf8');
-  assert.match(g, /annotation-toolbar\.js\?v=\d{8}-\w+/);
-  assert.doesNotMatch(g, /annotate1/);
+  assert.doesNotMatch(g, /annotation-toolbar\.js/);
 });

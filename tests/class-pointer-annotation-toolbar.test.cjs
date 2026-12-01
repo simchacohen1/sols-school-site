@@ -69,10 +69,9 @@ test('screen sharing turns the student toolbar on and off',()=>{
   assert.match(boards,/window\.FTTAnnotate\?\.setReason\('sharing',false\)/);
 });
 
-test('teacher pages: pencil for signed-in teachers, classroom toolbar drives the lesson tools',()=>{
+test('teacher pages: no floating pencil on ordinary pages, classroom toolbar drives the lesson tools',()=>{
   const g=read('teacher-global-controls.js');
-  assert.match(g,/authorized=true;\s*teacherAnnotate\(true\);/);
-  assert.match(g,/function reset\(\) \{\s*teacherAnnotate\(false\);/);
+  assert.doesNotMatch(g,/teacherAnnotate|annotation-toolbar\.js\?|setRole\(/,'the quick bar must not load the drawing toolbar');
   const c=read('class-pointer-prototype/classroom-annotate.js');
   assert.match(c,/FA\.setReason\('sharing',kind==='screen'\)/);
   assert.match(c,/FA\.setReason\('whiteboard',kind==='whiteboard'\)/);

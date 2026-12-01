@@ -977,6 +977,25 @@
       }catch(error){shareNote.textContent=error?.name==='NotAllowedError'?'Sharing was canceled. Click the button to try again.':'Could not share your screen. Try again.'}
       finally{shareBtn.disabled=false;redraw()}
     }
+    // light: about 480p and 3 pictures a second; full: the sharp picture; paused: nothing is sent. Applied to what this
+    // computer sends, so the teacher's computer has less to decode.
+    function applyShareQuality(level){
+      if(!['light','full','paused'].includes(level)||!call)return;
+      try{
+        const sender=call.peerConnection?.getSenders?.().find(item=>item.track?.kind==='video');
+        if(!sender?.getParameters||!sender?.setParameters)return;
+        const parameters=sender.getParameters();
+        if(!parameters.encodings||!parameters.encodings.length)parameters.encodings=[{}];
+        const encoding=parameters.encodings[0],height=Number(sender.track?.getSettings?.().height)||900;
+        if(level==='paused')encoding.active=false;
+        else{
+          encoding.active=true;
+          if(level==='light'){encoding.maxFramerate=3;encoding.maxBitrate=300000;encoding.scaleResolutionDownBy=Math.max(1,height/480)}
+          else{encoding.maxFramerate=8;encoding.maxBitrate=2500000;encoding.scaleResolutionDownBy=1}
+        }
+        sender.setParameters(parameters).catch(()=>{});
+      }catch(_){}
+    }
     function stopShare(tell){
       const s=stream,c=call;stream=null;call=null;
       c?.close();s?.getTracks().forEach(t=>t.stop());
@@ -1068,6 +1087,8 @@
     function fromTeacher(message){
       if(!message||typeof message.type!=='string'||!message.type.startsWith('board-'))return false;
       if(message.type==='board-share-stop'){stopShare(false);redraw?.();return true}
+      // The teacher's Student Screens grid asks for a light, full or paused picture from this screen.
+      if(message.type==='board-share-quality'){applyShareQuality(message.level);return true}
       if(message.type==='board-marked'){void markedFromTeacher(message);return true}
       if(message.type==='board-screen-marks'||message.type==='board-screen-live'){screenMarksFromTeacher(message);return true}
       if(message.type==='board-mode'){
@@ -2144,7 +2165,7 @@
     if(!m)setVideo(screenVideo,null);
     screenInk?.refresh();
     controls();gridSize='';syncTiles();if(m)dirty(focusId);else dirtyAll();
-    focusPages.update();syncAnnotate();
+    focusPages.update();syncAnnotate();syncQuality();
   }
   function setOn(next){
     if(next&&!B.started())return;
@@ -2155,7 +2176,7 @@
     if(toggle){toggle.setAttribute('aria-pressed',String(on));toggle.textContent=on?'✕ Close student screens':'🖥 Student Screens'}
     // Only an explicit close disables capture; selecting Whiteboards must not.
     if(!on||mode==='screens')window.ClassPointerDashboard?.setStudentScreenSharing(screenPermissionEnabled).catch(error=>B.status('Could not update screen sharing permission: '+error.message));
-    document.dispatchEvent(new Event('classpointer:sharing-state'));
+    document.dispatchEvent(new Event('classpointer:sharing-state'));syncQuality();
     if(on){stage.dispatchEvent(new PointerEvent('pointerleave'));setFocus(null);B.status(mode==='screens'?'Students were asked to share their screens. Their screens appear in the tiles.':'Student whiteboards are open. Click a board to see it large and write on it. Use 🖥 Screens to see students’ screens instead.')}
     else B.status('Student boards closed. Everyone is back to the lesson. Whiteboards are kept until the class ends.');
   }
@@ -2287,10 +2308,34 @@
   document.addEventListener('classpointer:send-to-whiteboards',()=>void sendEveryone('boards'));
   document.addEventListener('classpointer:send-to-screens',()=>void sendEveryone('screens'));
   // A boy sharing from Shorashim (or another activity) connected, changed or stopped: refresh the tiles and the large viewer.
-  document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}});
+  document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}syncQuality()});
   toggle?.addEventListener('click',()=>setOn(!on));
+  // ---------- Light grid: ask each student's computer to send less ----------
+  // Student Screens grid: every screen light (about 480p, 3 pictures a second). The screen open large: full quality.
+  // Student Screens not on show, or the browser tab hidden: nothing is sent at all. The request goes to the student's
+  // own computer, so the teacher's computer decodes less (shrinking the picture here would not save any of that).
+  const qualitySent=new WeakMap();   // stream -> the level its student was last asked for
+  function wantedQuality(m){
+    if(document.hidden||isBlocked(m)||excluded(m,'screens'))return 'paused';
+    if(on&&!suspended&&!view.hidden&&mode==='screens')return focusId&&(focusId===m.id||focusId===unitIdOf(m))?'full':'light';
+    // Student Screens is closed, but the floating screens are showing (activity-screen-teacher.js): light, or full if enlarged.
+    const shares=window.ClassPointerActivityShares,id=personId(m)||m.studentId;
+    if(shares?.floating?.())return shares.focusedStudent?.()===id?'full':'light';
+    return 'paused';
+  }
+  function syncQuality(){
+    for(const m of admitted()){
+      const stream=streamOf(m);if(!stream)continue;
+      const level=wantedQuality(m);
+      if(qualitySent.get(stream)===level)continue;
+      qualitySent.set(stream,level);
+      try{if(m.connection?.open)B.send(m.connection,{type:m.screenStream?'board-share-quality':'share-quality',level})}catch(_){}
+    }
+  }
+  window.ClassPointerScreenQuality={sync:syncQuality,wanted:wantedQuality};
   // Housekeeping only while the tab is showing (nothing visible can change in a hidden tab), and only write when changed.
   const housekeeping=()=>{
+    syncQuality();
     if(document.hidden)return;
     if(toggle){const off=!on&&!B.started();if(toggle.disabled!==off)toggle.disabled=off}
     if(on)syncTiles();syncAnnotate();

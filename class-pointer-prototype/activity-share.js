@@ -142,7 +142,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-pill1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-myfiles2',root).href).catch(()=>{});
@@ -365,6 +365,7 @@
         if(persistentShareWindow){
           if(m.type==='ping')report();
           else if(m.type==='stop')studentStop();
+          else if(m.type==='quality')applyQuality(m.level);
           else if(m.type==='presenting'&&typeof m.on==='boolean'&&m.on!==sharePaused){sharePaused=m.on;applyPause();setHolderDisplay(stream||active||resumeNeeded?'flex':'none');report()}
           return;
         }
@@ -1072,6 +1073,8 @@
           if(message.type==='lesson-marks'){if(admitted&&Array.isArray(message.strokes)&&message.strokes.length<=1500){if(!selDrag)selPreview=new Map();lessonMarks={points:message.points||{},strokes:message.strokes,members:Array.isArray(message.members)?message.members:[],marksInVideo:message.marksInVideo===true,boardBox:Number.isFinite(message.boardBox?.w)&&Number.isFinite(message.boardBox?.h)?{w:message.boardBox.w,h:message.boardBox.h}:null};renderLessonMarks()}return}
           if(message.type==='lesson-presentation'){if(!persistentShareWindow)announceLesson(message);return}
           // The teacher pressed Stop viewing on this student's screen: end the share in his sharing tab.
+          // The teacher's Student Screens grid asks this student's picture to be light, full or paused.
+          if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
@@ -1203,7 +1206,7 @@
     }
     function stop(){
       cancelLater(recallTimer);recallTimer=null;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;everLinked=false;
-      const prior=stream;stream=null;try{call?.close()}catch{}call=null;
+      const prior=stream;stream=null;wantedQuality='full';try{call?.close()}catch{}call=null;
       // My screen is no longer shared: take the teacher's marks off it.
       if(prior){window.ClassPointerBoards?.clearScreenMarks?.();window.FTTAnnotate?.setReason('sharing',false)}
       try{peer?.destroy()}catch{}peer=null;
@@ -1351,6 +1354,27 @@
       }
       return ticket;
     }
+    // The teacher's Student Screens grid asks for less: 'light' (about 480p, 3 pictures a second), 'full' (the sharp
+    // picture, used when the teacher opens this screen large) or 'paused' (nobody is looking, so nothing is sent).
+    // This is applied to what this computer sends, so the teacher's computer has less to decode, not just less to draw.
+    let wantedQuality='full';
+    function applyQuality(level){
+      if(['light','full','paused'].includes(level))wantedQuality=level;
+      try{
+        const sender=call?.peerConnection?.getSenders?.().find(item=>item.track?.kind==='video');
+        if(!sender?.getParameters||!sender?.setParameters)return;
+        const parameters=sender.getParameters();
+        if(!parameters.encodings||!parameters.encodings.length)parameters.encodings=[{}];
+        const encoding=parameters.encodings[0],height=Number(sender.track?.getSettings?.().height)||1080;
+        if(wantedQuality==='paused')encoding.active=false;
+        else{
+          encoding.active=true;
+          if(wantedQuality==='light'){encoding.maxFramerate=3;encoding.maxBitrate=300000;encoding.scaleResolutionDownBy=Math.max(1,height/480)}
+          else{encoding.maxFramerate=8;encoding.maxBitrate=2500000;encoding.scaleResolutionDownBy=1}
+        }
+        sender.setParameters(parameters).catch(()=>{});
+      }catch{}
+    }
     // resume: calling again for a share that is already running (the teacher's page keeps the same tile).
     async function connectShare(lesson,captured,resume){
       const usable=()=>active?.roomId===lesson.roomId&&captured.active&&(!resume||stream===captured);
@@ -1380,6 +1404,7 @@
         if(call!==media)return;
         if(state==='connected'||state==='completed'){
           linked=true;everLinked=true;recallAttempts=0;cancelLater(watchTimer);watchTimer=null;cancelLater(dropTimer);dropTimer=null;
+          if(wantedQuality!=='full')applyQuality();
           if(stream===captured)status(sharingText());
         }else if(state==='disconnected'&&!dropTimer){
           // The browser gives up by itself only after a long while. If the picture is still cut off after a

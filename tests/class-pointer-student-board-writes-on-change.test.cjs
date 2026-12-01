@@ -21,7 +21,8 @@ test('fit() leaves the board size alone when it did not change', () => {
 });
 
 test('the 700 ms housekeeping skips hidden tabs and writes only on change', () => {
-  assert.match(src, /const housekeeping=\(\)=>\{\s*if\(document\.hidden\)return;/);
+  // syncQuality() runs first on purpose: a hidden tab must still tell the students to pause their pictures.
+  assert.match(src, /const housekeeping=\(\)=>\{\s*(?:syncQuality\(\);\s*)?if\(document\.hidden\)return;/);
   assert.match(src, /if\(toggle\.disabled!==off\)toggle\.disabled=off/);
   assert.match(src, /setInterval\(housekeeping,700\);/);
   assert.match(src, /document\.addEventListener\('visibilitychange',housekeeping\);/);

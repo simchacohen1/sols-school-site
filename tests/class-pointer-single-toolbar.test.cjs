@@ -261,12 +261,12 @@ test('teacher: every old dock tool is on the one toolbar and drives the lesson�
   c.tool('pointer').click();assert.equal(c.state.nav,true);
 });
 
-test('teacher: Clear is a button of the bottom bar, with four labeled choices',()=>{
+test('teacher: Clear is in the ⋯ menu of the bottom bar, with four labeled choices',()=>{
   const c=classroom();
   assert.equal(c.byTitle('Erase all my marks here').hidden,true,'no Clear button in the left panel');
   for(const [label,id] of [['Clear my drawings','clearTeacherHighlights'],['Clear my pointer','clearTeacher'],['Clear students’ drawings','clearAllHighlights'],['Clear all pointers','clearAll']]){
-    c.action('quick-clear').click();
-    assert.equal(c.flyRows().length,4);assert.ok(c.fly.classList.contains('fa-tiles'));
+    c.action('quick-more').click();
+    assert.ok(c.fly.classList.contains('fa-tiles'));
     c.flyRow(label).click();assert.equal(c.clicks.at(-1),id);
   }
 });
@@ -306,15 +306,15 @@ test('teacher: the bottom bar has Pages and Share; the class buttons come along 
   assert.equal(c.action('students'),null);assert.equal(c.action('fullscreen'),null,'outside full screen it is on the top bar');
 });
 
-test('teacher: Templates is in Pages; Save, My files, Send to students and Clear are in Share',()=>{
+test('teacher: Save, My files and Templates are in the ⋯ menu; Send to students stays on the bar',()=>{
   const c=classroom(),calls=[];
-  assert.equal(c.action('quick-save'),null);
+  assert.equal(c.action('quick-send'),null);
   c.win.FTTSavedWork={saveCurrent:()=>calls.push('save'),open:o=>calls.push(o&&o.templates?'templates':'open'),sendCurrent:()=>calls.push('whiteboard')};
   c.win.PointerPdfLibrary={openForSend:()=>calls.push('pdf')};
   c.tick();
-  c.action('quick-templates').click();
-  c.action('quick-save').click();
-  c.action('quick-files').click();
+  c.action('quick-more').click();c.flyRow('Templates').click();
+  c.action('quick-more').click();c.flyRow('Save').click();
+  c.action('quick-more').click();c.flyRow('My files').click();
   assert.match(c.action('quick-send').textContent,/Send to students/);
   c.action('quick-send').click();
   assert.deepEqual(c.flyRows().map(b=>b.textContent),['📝This whiteboard','📄A PDF from my library']);
@@ -322,7 +322,7 @@ test('teacher: Templates is in Pages; Save, My files, Send to students and Clear
   c.flyRow('This whiteboard').click();
   c.action('quick-send').click();c.flyRow('A PDF from my library').click();
   assert.deepEqual(calls,['templates','save','open','whiteboard','pdf']);
-  assert.equal(c.action('quick-export'),null,'Export PDF only shows with a whiteboard open');
+  assert.equal(c.action('quick-export'),null,'Export PDF is in the ⋯ menu, only with a whiteboard open');
 });
 
 test('teacher: the toolbar has its own strip, so the lesson is never covered; it shrinks to the pencil when the lesson ends',()=>{
@@ -509,11 +509,10 @@ test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotli
   c.tool('text').click();
   assert.deepEqual(c.flyRows().map(b=>b.textContent),['✏️Edit latest text']);
   c.flyRow('Edit latest text').click();assert.match(c.clicks.at(-1),/Change the words you added last/);
-  // Copy board is in the Share group; Zoom is a labeled group at the right end.
-  c.action('quick-copy').click();assert.match(c.clicks.at(-1),/Copy a picture of the whole whiteboard/);
-  const titles=c.root.querySelectorAll('.fa-group-title').map(n=>n.textContent);
-  assert.deepEqual(titles,['Pages','Share','Zoom']);
-  assert.deepEqual(c.root.querySelectorAll('.fa-group-row')[2].children.map(b=>b.textContent),['－Zoom out','＋Zoom in','↔Fit width']);
+  // Copy board is in the ⋯ menu; Zoom is − / Fit / + on the one slim bottom row (no group titles).
+  c.action('quick-more').click();c.flyRow('Copy board').click();assert.match(c.clicks.at(-1),/Copy a picture of the whole whiteboard/);
+  assert.equal(c.root.querySelectorAll('.fa-group-title').length,0,'one slim row, no group titles');
+  assert.deepEqual(['zoom-out','zoom-fit','zoom-in'].map(id=>c.action(id).textContent),['－Zoom out','↔Fit','＋Zoom in']);
   assert.equal(c.action('more'),null,'no More button');
   // Shapes always shows a real shape drawing; Pointer is the first tool, the Undo is last.
   assert.match(c.tool('shape').querySelector('.fa-ico').innerHTML||c.tool('shape').querySelector('.fa-ico').textContent,/svg|<rect|▭|◻/i);

@@ -210,7 +210,7 @@ test('pausing a group pauses all of its members, and allowing it lets them all b
   const f=await teacherFixture();
   await wait(()=>f.grid.children.length===2,'two tiles');
   const groupTile=f.grid.children.find(tile=>tile.children.some(c=>c.className==='board-name'&&/Lions/.test(c.textContent)));
-  const block=groupTile.children.find(c=>c.tag==='button');
+  const block=groupTile.children.find(c=>c.tag==='button'&&c.className==='board-block');
   f.sent.length=0;block.click();
   const paused=f.sent.filter(e=>e.message.type==='board-mode');
   assert.deepEqual(paused.map(e=>e.to).sort(),['arik','dan']);

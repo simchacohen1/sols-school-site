@@ -1067,6 +1067,7 @@
     }
     function fromTeacher(message){
       if(!message||typeof message.type!=='string'||!message.type.startsWith('board-'))return false;
+      if(message.type==='board-share-stop'){stopShare(false);redraw?.();return true}
       if(message.type==='board-marked'){void markedFromTeacher(message);return true}
       if(message.type==='board-screen-marks'||message.type==='board-screen-live'){screenMarksFromTeacher(message);return true}
       if(message.type==='board-mode'){
@@ -1737,6 +1738,22 @@
     open:()=>{const m=focusMember();return on&&!suspended&&!view.hidden&&mode==='boards'&&!!m&&!isBlocked(m)}});
   pictureLoaded=()=>dirtyAll();
   function closeScreen(m){const c=m.screenCall;m.screenCall=null;m.screenStream=null;try{c?.close()}catch(_){}if(c)window.ClassPointerScreenMarks?.clearFor(m.studentId||personId(m)||m.id)}
+  // Stop one boy's screen share: tell his page to stop, drop his call, and close any tile held for an activity share.
+  function stopMemberShare(m){
+    if(!m)return;
+    try{if(m.connection?.open)B.send(m.connection,{type:'board-share-stop'})}catch(_){}
+    closeScreen(m);
+    const shares=window.ClassPointerActivityShares,id=personId(m);
+    if(shares?.stopViewing){if(id)shares.stopViewing(id);if(m.studentId&&m.studentId!==id)shares.stopViewing(m.studentId)}
+    dirty(m.id);
+  }
+  // Stop every student's share at once: Pointer-page screens, activity screens, and (when it is open) the student whiteboards.
+  function stopAllStudentShares(){
+    for(const m of Array.from(B.members().values()))stopMemberShare(m);
+    for(const m of Array.from(B.presence?.().values()||[])){try{if(m.admitted&&m.connection?.open)B.send(m.connection,{type:'share-stop'})}catch(_){}}
+    window.ClassPointerActivityShares?.stopAllViewing?.();
+    if(on&&mode==='boards')hideWorkspace();
+  }
   function sendMode(m){
     if(!on||suspended||excluded(m,mode)){if(!on||excluded(m,mode))closeScreen(m);B.send(m.connection,{type:'board-mode',on:false});return}
     const paused=isBlocked(m);if(paused||mode!=='screens')closeScreen(m);
@@ -1788,6 +1805,7 @@
         tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
         tile.note.textContent=disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
         tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;
+        tile.stopX.hidden=!screens||paused||(!live&&!stoppedOf(m));
         setVideo(tile.video,screens&&!paused?live:null);
         if(!screens){const b=boardFor(m);paint(tile.canvas,b,null);tile.node.classList.toggle('drawing',!paused&&!!b.drafts.student)}else tile.node.classList.remove('drawing');
       }
@@ -1813,7 +1831,10 @@
     v.muted=true;v.autoplay=true;v.playsInline=true;v.hidden=true;
     const block=button('🚫 Pause','Pause '+unit.name,event=>{event.stopPropagation();toggleBlock(tile.unit.rep)},'board-block');
     tile.block=block;
-    node.append(c,v,note,label,block);
+    // ✕: stop just this boy's screen share (his computer is told to stop, so he does not call back).
+    const stopX=button('✕','Stop '+unit.name+'’s sharing',event=>{event.stopPropagation();stopMemberShare(tile.unit.rep)},'board-stop-x');
+    stopX.setAttribute('aria-label','Stop '+unit.name+'’s screen sharing');tile.stopX=stopX;
+    node.append(c,v,note,label,stopX,block);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
     node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
     return tile;
@@ -2354,6 +2375,13 @@
         markedWaits.set(mid,{id:mid,member:m,timer,resolve});
         B.send(m.connection,{type:'board-marked',id:mid,name,pages});
       });
+    },
+    stopMemberShare,stopAllStudentShares,
+    // True while any student is sharing a screen (a Pointer page, an activity) or the student whiteboards are open.
+    anyStudentSharing(){
+      if((window.ClassPointerActivityShares?.count?.()||0)>0)return true;
+      if(on&&mode==='boards')return true;
+      return Array.from(B.members().values()).some(m=>!!m.screenStream||!!m.screenCall);
     },
     navigateWorkspace(destination){
       if(destination==='teach'){hideWorkspace();return true}

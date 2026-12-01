@@ -201,20 +201,24 @@
     if(!/[\p{L}\p{N}]/u.test(text))return{icon:text,label:(node.title||'').split(/[.(]/)[0].trim()};
     return{icon:'',label:text};
   }
+  // The page controls of the bottom bar: ◀ [number / total] ▶. Typing a number and pressing Enter jumps to that page.
   function pageItems(){
-    const api=pdfApi(),nav=api?.pageNav?.(),G='Pages',out=[];
-    if(nav&&nav.count>0){
-      const go=index=>{if(nav.kind==='board')void api.showPage?.(index);else api.goToPage?.(index)};
-      const n=nav.count,from=Math.max(0,Math.min(nav.current-3,n-7)),to=Math.min(n,from+7);
-      out.push({group:G,id:'page-prev',icon:'◀',label:'Previous',title:'Previous page',hidden:nav.current<=0,onClick:()=>go(nav.current-1)});
-      for(let i=from;i<to;i++)out.push({group:G,id:'page-'+(i+1),label:String(i+1),title:'Go to page '+(i+1),cls:'fa-chip',pressed:i===nav.current,onClick:()=>go(i)});
-      out.push({group:G,id:'page-next',icon:'▶',label:'Next',title:'Next page',hidden:nav.current>=n-1,onClick:()=>go(nav.current+1)});
-      if(nav.kind==='board'){
-        out.push({group:G,id:'page-add',icon:'➕',label:'Add page',title:'Add a blank page after this one',hidden:n>=nav.max,onClick:()=>void api.addPage?.(false)},
-          {group:G,id:'page-all',icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',pressed:!!api.pagesPanelOpen?.(),onClick:()=>api.togglePagesPanel?.()});
-      }
-    }
-    out.push({group:G,id:'quick-templates',icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
+    const api=pdfApi(),nav=api?.pageNav?.(),out=[];
+    if(!(nav&&nav.count>0))return out;
+    const n=nav.count,go=index=>{index=Math.max(0,Math.min(n-1,index));if(nav.kind==='board')void api.showPage?.(index);else api.goToPage?.(index)};
+    out.push({id:'page-prev',icon:'◀',label:'Back',title:'Previous page',disabled:nav.current<=0,onClick:()=>go(nav.current-1)});
+    out.push({id:'page-box',label:(nav.current+1)+'/'+n,render(){
+      const box=document.createElement('span');box.className='fa-pagebox';
+      const input=document.createElement('input');input.type='number';input.min='1';input.max=String(n);input.step='1';input.inputMode='numeric';
+      input.value=String(nav.current+1);input.title='Type a page number and press Enter';input.setAttribute('aria-label','Page number, 1 to '+n);
+      const jump=()=>{const v=Math.round(Number(input.value));if(input.value===''||!Number.isFinite(v)){input.value=String(nav.current+1);return}go(v-1)};
+      input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();jump();input.blur()}else if(e.key==='Escape'){input.value=String(nav.current+1);input.blur()}});
+      for(const type of ['keyup','keypress'])input.addEventListener(type,e=>e.stopPropagation());
+      input.addEventListener('change',jump);
+      const total=document.createElement('span');total.className='fa-pagetotal';total.textContent='/ '+n;
+      box.append(input,total);return box;
+    }});
+    out.push({id:'page-next',icon:'▶',label:'Next',title:'Next page',disabled:nav.current>=n-1,onClick:()=>go(nav.current+1)});
     return out;
   }
   // The buttons of the old row under the lesson (zoom, Paste, Copy board, two pages...), read live from that row so they stay the same buttons.
@@ -285,17 +289,53 @@
   }
   // Text: change the words added last.
   function textExtras(){return [tile(navBtn('Change the words you added last'),{icon:'✏️',label:'Edit latest text'})].filter(Boolean)}
-  // Zoom, at the right end of the bottom bar (a PDF also has its page layouts here).
+  // Zoom: − / Fit / + (the page layouts moved into the ⋯ menu).
   function zoomItems(){
     const api=pdfApi();
     if(!api?.isOpen?.())return[];
-    const G='Zoom',pct=document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent?.trim()||'',out=[];
-    const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{group:G,...extra});if(t)out.push(t)};
-    add('Zoom out',{icon:'－',label:'Zoom out'});
-    if(pct)out.push({group:G,label:pct,cls:'fa-plain',onClick(){}});
-    add('Zoom in',{icon:'＋',label:'Zoom in'});
-    add('Fit the page',{icon:'↔',label:'Fit width'});
-    if(!isBoard()){add('Show two pages',{icon:'⧉',label:'Two pages'});add('Swap which side',{icon:'⇄',label:'Flip sides'});add('Show page 1',{icon:'◧',label:'Page 1 alone'})}
+    const out=[];
+    const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{...extra});if(t)out.push(t)};
+    add('Zoom out',{icon:'－',label:'Zoom out',id:'zoom-out'});
+    add('Fit the page',{icon:'↔',label:'Fit',id:'zoom-fit'});
+    add('Zoom in',{icon:'＋',label:'Zoom in',id:'zoom-in'});
+    return out;
+  }
+  // Is the teacher showing something to the students right now (PDF, whiteboard, webpage or screen)?
+  const presenting=()=>!!pdfApi()?.isOpen?.()||usable('stopScreen');
+  function stopPresenting(){
+    const stop=$('cpStopBtn');
+    if(stop){stop.click();return}
+    if(pdfApi()?.isOpen?.())pdfApi().close?.();
+    click('stopScreen');
+  }
+  // The ⋯ menu: layouts, saving, templates and clearing.
+  function moreItems(){
+    const board=isBoard(),api=pdfApi(),spread=!!api?.getLayout?.().spread,out=[];
+    const raw=prefix=>Array.from(document.getElementById('pdfNav')?.children||[]).find(b=>b.tagName==='BUTTON'&&(b.title||'').startsWith(prefix));
+    if(api?.isOpen?.()&&!board){
+      out.push({heading:'Page layout'});
+      const two=raw('Show two pages'),flip=raw('Swap which side'),one=raw('Show page 1');
+      if(two)out.push({icon:'⧉',label:spread?'Two pages: on':'Two pages',title:two.title,pressed:spread,onClick:()=>two.click()});
+      if(flip)out.push({icon:'⇄',label:'Flip sides',title:flip.title,disabled:!spread,onClick:()=>flip.click()});
+      if(one)out.push({icon:'◧',label:'Page 1 alone',title:one.title,disabled:!spread,onClick:()=>one.click()});
+    }
+    out.push({heading:'Files'});
+    if(window.FTTSavedWork){
+      out.push({icon:'💾',label:'Save',title:'Save this whiteboard in My files',onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
+        {icon:'📂',label:'My files',title:'Open your saved whiteboards',onClick:()=>window.FTTSavedWork?.open?.()},
+        {icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
+    }
+    if(board){
+      const nav=api?.pageNav?.();
+      if(nav&&nav.kind==='board'){
+        out.push({icon:'➕',label:'Add page',title:'Add a blank page after this one',hidden:nav.count>=nav.max,onClick:()=>void api.addPage?.(false)},
+          {icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',onClick:()=>api.togglePagesPanel?.()});
+      }
+      if(api?.pagesInfo?.())out.push({icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',onClick:()=>void exportPdf()});
+      const copy=navBtn('Copy a picture');
+      if(copy&&!copy.hidden)out.push({icon:'📄',label:'Copy board',title:copy.title,onClick:()=>copy.click()});
+    }
+    out.push({heading:'Clear'},...clearItems());
     return out;
   }
   // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
@@ -312,20 +352,20 @@
       {id:'fullscreen',icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',title:'Show the lesson across the whole screen',last:true,onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}
     ];
   }
+  // The bottom bar: one slim row. ◀ page ▶ · zoom · Send to students · Stop sharing · ⋯
   function actions(){
     const full=expanded();
     return [
       ...pageItems(),
-      {id:'quick-save',group:'Share',icon:'💾',label:'Save',title:'Save this whiteboard in My files',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.saveCurrent?.()},
-      {id:'quick-files',group:'Share',icon:'📂',label:'My files',title:'Open your saved whiteboards',hidden:!window.FTTSavedWork,onClick:()=>window.FTTSavedWork?.open?.()},
-      {id:'quick-send',group:'Share',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
-      {id:'quick-export',group:'Share',icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',hidden:!(isBoard()&&pdfApi()?.pagesInfo?.()),onClick:()=>void exportPdf()},
-      {id:'quick-copy',group:'Share',icon:'📄',label:'Copy board',title:'Copy a picture of the whole whiteboard, so you can paste it somewhere else',hidden:!(isBoard()&&navBtn('Copy a picture')&&!navBtn('Copy a picture').hidden),onClick:()=>navBtn('Copy a picture')?.click()},
-      {id:'quick-clear',group:'Share',icon:'🧽',label:'Clear',title:'Erase drawings',items:clearItems},
-      // Full screen hides the top bar, so its buttons come along here.
-      ...(full?classSpecs().map(spec=>({...spec,group:'Class',fullOnly:undefined})):[]),
+      ...(pageItems().length?[{spacer:true,cls:'fa-divider'}]:[]),
+      ...zoomItems(),
       {spacer:true},
-      ...zoomItems()
+      {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
+      {id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, whiteboard or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()},
+      {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
+      {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
+      // Full screen hides the top bar, so its buttons come along here.
+      ...(full?classSpecs().map(spec=>({...spec,group:undefined,fullOnly:undefined})):[])
     ];
   }
   FA.setActions?.(actions,{anchor:()=>{

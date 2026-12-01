@@ -101,7 +101,11 @@
     const heading=document.createElement('strong');heading.textContent=name+' · Live screen';heading.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     const enlarge=document.createElement('button');enlarge.type='button';enlarge.className='cp-screen-enlarge';enlarge.style.cssText=BUTTON;
     enlarge.onclick=()=>setFocus(focused===studentId?null:studentId);
-    top.append(heading,enlarge);
+    const xBtn=document.createElement('button');xBtn.type='button';xBtn.textContent='✕';xBtn.className='cp-screen-stop-x';
+    xBtn.title='Stop '+name+'’s sharing';xBtn.setAttribute?.('aria-label','Stop '+name+'’s screen sharing');
+    xBtn.style.cssText='min-width:34px;min-height:34px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-size:17px;font-weight:800;cursor:pointer';
+    xBtn.onclick=()=>stopViewing(studentId);
+    top.append(heading,enlarge,xBtn);
     const video=document.createElement('video');video.autoplay=true;video.playsInline=true;video.muted=true;
     video.setAttribute?.('aria-label',name+'’s shared screen');
     // Clicking the screen itself enlarges it; clicking the large screen returns to the gallery.
@@ -227,6 +231,8 @@
       const denied=new Set(Array.isArray(studentIds)?studentIds:[]);
       for(const id of Array.from(students.keys()))if(denied.has(id))closeStudent(id);
     },
+    stopViewing:studentId=>{if(typeof studentId==='string'&&students.has(studentId))stopViewing(studentId)},
+    stopAllViewing(){for(const id of Array.from(students.keys()))stopViewing(id)},
     closeAll(){for(const id of Array.from(students.keys()))closeStudent(id)}
   };
 })();

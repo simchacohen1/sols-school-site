@@ -155,19 +155,22 @@ test('a picked shape: a clear Outline / Filled choice with the same two icons, h
   assert.match(pdf,/function fillSelected\(on\)\{/);
 });
 
-test('Pages and Share are the two groups of the one bottom bar; Templates is in Pages, Send has a chooser, My files is a button',()=>{
+test('the one slim bottom bar: page box, zoom, Send has a chooser, red Stop sharing, and a ⋯ menu with Save, My files, Templates and Clear',()=>{
   const pages=annotate.slice(annotate.indexOf('function pageItems(){'),annotate.indexOf('// The buttons of the old row'));
   const actions=annotate.slice(annotate.indexOf('function actions(){'),annotate.indexOf('FA.setActions?.(actions'));
-  assert.match(pages,/id:'quick-templates'[^\n]*open\?\.\(\{templates:true\}\)/);
-  assert.match(pages,/label:'Add page'/);assert.match(pages,/label:'All pages'/);assert.match(pages,/label:'Previous'/);assert.match(pages,/label:'Next'/);
-  for(const id of ['quick-save','quick-files','quick-send','quick-export','quick-clear'])assert.match(actions,new RegExp("id:'"+id+"',group:'Share'"),id);
-  assert.match(actions,/id:'quick-save'[^\n]*window\.FTTSavedWork\?\.saveCurrent\?\.\(\)/);
-  assert.match(actions,/id:'quick-files'[^\n]*window\.FTTSavedWork\?\.open\?\.\(\)/);
-  assert.match(actions,/id:'quick-send'[^\n]*Every student gets their own copy|id:'quick-send'[^\n]*every student gets their own copy/i);
+  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('// The class buttons'));
+  assert.match(pages,/id:'page-prev'/);assert.match(pages,/id:'page-next'/);assert.match(pages,/fa-pagebox/);
+  assert.match(more,/label:'Templates'[^\n]*open\?\.\(\{templates:true\}\)/);
+  assert.match(more,/label:'Add page'/);assert.match(more,/label:'All pages'/);
+  assert.match(more,/label:'Save'[^\n]*saveCurrent\?\.\(\)/);
+  assert.match(more,/label:'My files'[^\n]*FTTSavedWork\?\.open\?\.\(\)/);
+  assert.match(more,/clearItems\(\)/);
+  assert.match(actions,/id:'quick-send'[^\n]*every student gets their own copy/i);
   assert.match(actions,/id:'quick-send'[^\n]*label:'Send to students'|label:'Send to students'[^\n]*id:'quick-send'/);
   assert.match(actions,/id:'quick-send'[^\n]*items:sendItems/);
-  const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('// The class buttons'));
-  assert.doesNotMatch(more,/FTTSavedWork|My files|Save/);
+  assert.match(actions,/id:'quick-stop'[^\n]*label:'Stop sharing'[^\n]*danger:true/);
+  assert.match(actions,/id:'quick-more'[^\n]*items:moreItems/);
+  assert.doesNotMatch(actions,/group:'Share'|group:'Pages'/,'one slim row, no group titles');
 });
 
 

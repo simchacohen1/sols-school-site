@@ -36,7 +36,7 @@ test('the classroom loads the updated PeerJS reconnection handling', () => {
   const html = fs.readFileSync(path.join(root, 'class-pointer-prototype/classroom.html'), 'utf8');
   assert.match(html, /classroom[.]js[?]v=\d{8}-\w+/);
   // The teacher's screen tiles and the "student stopped" message changed with the sharing tab (#700).
-  assert.match(html, /activity-screen-teacher[.]js[?]v=20261120-sharetab3/);
+  assert.match(html, /activity-screen-teacher[.]js[?]v=\d{8}-\w+/);
   assert.match(html, /student-boards[.]js[?]v=\d{8}-\w+/);
 });
 test('student pages refresh the shared gate for locked-classroom presentation controls',()=>{

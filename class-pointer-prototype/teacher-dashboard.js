@@ -392,6 +392,16 @@ function init(){
  liveWrap.append(stopBtn);
  if(fullBtn)liveWrap.append(fullBtn);
  tabsRow.append(liveWrap);
+ /* Always visible while any student is sharing a screen or whiteboard: one big red button stops them all. */
+ const stopStudentsBtn=iconButton('cp-stop-btn cp-stop-students-btn','stop','Stop students sharing');stopStudentsBtn.id='cpStopStudentsBtn';
+ stopStudentsBtn.textContent='';stopStudentsBtn.append(icon('stop'),el('span',null,'Stop students sharing'));
+ stopStudentsBtn.title='Stop every student’s screen or whiteboard share at once (use the ✕ on a boy’s tile to stop just him)';
+ stopStudentsBtn.hidden=true;
+ stopStudentsBtn.addEventListener('click',()=>{window.ClassPointerBoards?.stopAllStudentShares?.();setTimeout(syncStudentShares,300)});
+ tabsRow.append(stopStudentsBtn);
+ function syncStudentShares(){stopStudentsBtn.hidden=!(window.ClassPointerBoards?.anyStudentSharing?.())}
+ setInterval(syncStudentShares,600);
+ document.addEventListener('class-pointer-workspace',()=>setTimeout(syncStudentShares,50));
  controls.hidden=true;controls.classList.add('teacher-dashboard-source');
  const emptyActions=document.querySelector('.lesson-actions');if(emptyActions&&!emptyActions.children.length)emptyActions.hidden=true;
 

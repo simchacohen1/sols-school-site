@@ -393,3 +393,8 @@ body.teacher-view #stage.board-whole #pdfView{background:#e3e8f0;display:flex;fl
 body.teacher-view #stage.board-whole #pdfContent{margin:auto;flex:none}
 /* One Groups button: the one on the top bar. The gallery's own copy of it is hidden on the teacher page. */
 body.teacher-view .boards-bar button[title^="Put the students in small groups"]{display:none}
+
+.cp-tabs-row>.cp-stop-students-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #b91c1c;background:#dc2626;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.cp-tabs-row>.cp-stop-students-btn:hover{background:#b91c1c}
+.cp-tabs-row>.cp-stop-students-btn[hidden]{display:none}
+.cp-tabs-row>.cp-stop-students-btn svg{stroke:currentColor}

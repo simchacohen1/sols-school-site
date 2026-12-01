@@ -188,3 +188,7 @@ body.boards-on #studentDock{display:none!important}
 .student-board.boards-annotated .boards-title{font-size:14px;margin-right:2px}
 /* The slim bar is the teacher's clean design: page arrows and number, Save, My files, Back to Activity. Paste is in Insert. */
 .student-board.boards-annotated .boards-clip>button,.student-board.boards-annotated .board-pages-group button:not(.board-pages-step){display:none}
+
+.board-stop-x{position:absolute;top:6px;left:6px;z-index:3;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:#dc2626;color:#fff;font-size:17px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 1px 4px #0006}
+.board-stop-x:hover{background:#b91c1c}
+.board-stop-x[hidden]{display:none}

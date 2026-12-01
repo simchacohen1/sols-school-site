@@ -360,6 +360,14 @@
 #fttAnnotate .fa-actions .fa-act.fa-step{min-width:34px;width:34px;padding:2px 0}
 #fttAnnotate .fa-actions .fa-act.fa-plain{min-width:0;padding:2px 6px;pointer-events:none;background:transparent;font-weight:700}
 #fttAnnotate .fa-actions .fa-act.fa-plain .fa-al{font-size:13px}
+#fttAnnotate .fa-actions{align-items:center;flex-wrap:wrap}
+#fttAnnotate .fa-actions .fa-act .fa-ai{font-size:22px;line-height:24px}
+#fttAnnotate .fa-actions .fa-act .fa-al{font-size:12px;font-weight:700}
+#fttAnnotate .fa-pagebox{display:inline-flex;align-items:center;gap:6px;font-size:16px;font-weight:800;color:#334155}
+#fttAnnotate .fa-pagebox input{box-sizing:border-box;width:64px;height:44px;padding:0 6px;border-radius:10px;border:2px solid #94a3b8;background:#fff;color:#172033;font-size:20px;font-weight:800;text-align:center}
+#fttAnnotate .fa-pagebox input:focus{outline:3px solid #3b82f6;outline-offset:1px}
+#fttAnnotate .fa-actions .fa-act[data-action="quick-stop"]{min-width:128px;background:#dc2626;color:#fff;box-shadow:none}
+#fttAnnotate .fa-actions .fa-act[data-action="quick-stop"]:hover:enabled{background:#b91c1c}
 #fttAnnotate .fa-actions .fa-act.fa-main{background:#eef4ff;box-shadow:inset 0 0 0 1px #bfd2f7}
 #fttAnnotate .fa-tool .fa-ai{font-size:19px;line-height:22px}
 #fttAnnotate .fa-tool .fa-al{font-size:11px;font-weight:700;margin-top:1px}
@@ -703,6 +711,8 @@
       const nodes=[];let groupName=null,groupRow=null;
       for(const item of acts){
         if(item.spacer){groupName=null;const sp=document.createElement('span');sp.className='fa-spacer';nodes.push(sp);continue}
+        // A custom piece of the bar (the page number box): the page builds the node itself.
+        if(typeof item.render==='function'){groupName=null;try{nodes.push(item.render())}catch(e){console.warn('Drawing tools:',e)}continue}
         const b=itemButton(item,'fa-small fa-act',()=>actionClick(item));if(item.items)b.setAttribute('aria-haspopup','true');
         if(item.group){
           if(groupName!==item.group){

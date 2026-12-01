@@ -270,7 +270,10 @@
      Student request: make the old 10-word target round 20 words.
      The display uses the actual pool length so it stays correct if changed later. */
   const originalRenderShootRound = renderShootRound;
+  const pathStartShoot = startShootGame;
   startShootGame = function longerTargetShoot() {
+    // A guided-path session (words + onDone) keeps its own short round: it must ask exactly the path's words.
+    if (pathGameOpts(arguments[0])) return pathStartShoot.apply(this, arguments);
     cleanupGameRuntime();
     const learned = eligibleLearnedCards();
     if (learned.length < 3) {

@@ -9,7 +9,7 @@
   if (!M || !window.B3Words) return;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const STAGE_NAME = { learned: 'Learned', trace: 'Tracing', mc: 'Multiple choice', match: 'Matching' };
+  const STAGE_NAME = { trace: 'Tracing', mc: 'Multiple Choice', match: 'Matching', g_match: 'Match', g_shoot: 'Target Shoot', g_whack: 'Whack-a-Word', g_race: 'Word Race' };
   let focus = '';
 
   function dateText(ts) {
@@ -49,8 +49,8 @@
     const when = kind === 'fresh' ? (r.p.learnedAt ? 'Learned ' + dateText(r.p.learnedAt) + ' · not reviewed yet' : 'Not reviewed yet') : (r.p.last ? 'Last reviewed ' + dateText(r.p.last) : 'Not reviewed yet');
     let bar = '';
     if (kind === 'almost') {
-      const pct = Math.round(r.p.done / r.p.total * 100), todo = M.MASTERY_STAGES.filter(id => !r.p.doneIds.includes(id)).map(id => STAGE_NAME[id]);
-      bar = `<div class="mw-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.p.total}" aria-valuenow="${r.p.done}" aria-label="${r.p.done} of ${r.p.total} steps to mastered"><span style="width:${pct}%"></span></div><div class="mw-sub">${r.p.done} of ${r.p.total} steps · still to do: ${esc(todo.join(', '))}</div>`;
+      const pct = Math.round(r.p.done / r.p.total * 100), todo = M.MASTERY_ACTIVITIES.filter(id => !r.p.doneIds.includes(id)).map(id => STAGE_NAME[id]);
+      bar = `<div class="mw-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.p.total}" aria-valuenow="${r.p.done}" aria-label="${r.p.done} of ${r.p.total} activities to mastered"><span style="width:${pct}%"></span></div><div class="mw-sub">${r.p.done} of ${r.p.total} different activities done · any ${r.p.total - r.p.done} more of: ${esc(todo.join(', '))}</div>`;
     }
     return `<li class="mw-row ${kind}"><div class="mw-he" dir="rtl" lang="he">${esc(r.front)}</div>${pictureHTML(rec, r.g, r.it)}<div class="mw-mid"><div class="mw-en">${esc(r.english)}</div><div class="mw-when">${esc(when)}</div>${bar}</div></li>`;
   }
@@ -64,7 +64,7 @@
     const b = build();
     $('myWordsSummary').innerHTML = `<b>${b.rows.length}</b> learned · <b>${b.mastered.length}</b> mastered`;
     box.innerHTML =
-      section('mwMastered', '🏆', 'Mastered', b.mastered, 'mastered', b.rec, 'Learned, traced, multiple choice and matching all done.') +
+      section('mwMastered', '🏆', 'Mastered', b.mastered, 'mastered', b.rec, 'Learned, and gotten right in 5 different activities.') +
       section('mwAlmost', '🚀', 'Almost Mastered', b.almost, 'almost', b.rec, 'Keep practising these to master them.') +
       section('mwFresh', '🌱', 'Not Reviewed Yet', b.fresh, 'fresh', b.rec, 'Learned, but not practised or reviewed yet.');
     if (focus) { const t = $(focus === 'mastered' ? 'mwMastered' : 'mwAlmost'); if (t && focus === 'mastered') requestAnimationFrame(() => t.scrollIntoView({ block: 'start' })); }

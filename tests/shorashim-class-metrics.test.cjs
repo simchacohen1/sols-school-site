@@ -17,7 +17,7 @@ const items = {
 };
 const resolve = k => items[k] || null;
 const learn = (rec, k, t) => { rec.cards = rec.cards || {}; rec.cards[k] = { itemKey: k, itemType: 'shorashim', learnedAt: t || NOW - 5 * DAY }; };
-const master = (rec, k) => { rec.practice = rec.practice || {}; rec.practice[k] = { trace: 1, mc: 1, match: 1, last: NOW - DAY }; };
+const master = (rec, k) => { rec.practice = rec.practice || {}; rec.practice[k] = { trace: 1, mc: 1, match: 1, g_match: 1, g_race: 1, last: NOW - DAY }; }; // 5 different activities
 
 test('the teacher page uses the student page rule for which words count', () => {
   // the rule copied out of the student page, run against the shared one
@@ -44,6 +44,12 @@ test('mastered / almost mastered / not reviewed split', () => {
   master(rec, 'shorashim:a'); rec.practice['shorashim:b'] = { trace: 1, last: NOW };
   const m = C.boyMetrics('x', rec, resolve, NOW);
   assert.deepEqual([m.mastered, m.almost, m.fresh], [1, 1, 1]);
+  // 4 different activities is not enough, the same activity many times does not help
+  const AFTER = M.LEGACY_CUTOFF + 60000; // practised after the new rule went in
+  rec.practice['shorashim:b'] = { trace: 9, mc: 9, match: 1, g_match: 1, last: AFTER };
+  assert.equal(C.boyMetrics('x', rec, resolve, NOW).mastered, 1);
+  rec.practice['shorashim:b'].g_whack = 1;
+  assert.equal(C.boyMetrics('x', rec, resolve, NOW).mastered, 2);
 });
 
 test('time this week, accuracy and last active', () => {
@@ -79,8 +85,9 @@ test('recording answers, time and mastery on the student page', () => {
 test('class summary: mastered this week, 10 hardest words, boys not practising', () => {
   const mk = (name, last, miss) => { const r = { name, lastActive: last, stats: { daily: { [C.dayKey(NOW)]: { a: 5, r: 3, s: 60 } }, miss, tries: {} } }; Object.keys(items).slice(0, 2).forEach(k => { learn(r, k); r.stats.tries[k] = 6; }); return r; };
   const r1 = mk('Aryeh', NOW - DAY, { 'shorashim:a': 4, 'shorashim:b': 1 }), r2 = mk('Binyomin', NOW - 6 * DAY, { 'shorashim:a': 3 }), r3 = mk('Chaim', 0, {});
-  master(r1, 'shorashim:b'); r1.stats.masteredAt = { 'shorashim:b': NOW - DAY };
-  master(r2, 'shorashim:b'); r2.stats.masteredAt = { 'shorashim:b': NOW - 10 * DAY }; // last week
+  master(r1, 'shorashim:b'); r1.stats.masteredV2 = { 'shorashim:b': NOW - DAY };
+  master(r2, 'shorashim:b'); r2.stats.masteredV2 = { 'shorashim:b': NOW - 10 * DAY }; // last week
+  r2.stats.masteredAt = { 'shorashim:b': NOW - DAY }; // the old rule's date is ignored
   const boys = [['1', r1], ['2', r2], ['3', r3]].map(([id, r]) => C.boyMetrics(id, r, resolve, NOW));
   const s = C.classSummary(boys, NOW);
   assert.equal(s.masteredThisWeek, 1);
@@ -106,7 +113,8 @@ test('teacher and student pages are wired to the shared rule', () => {
   assert.ok(idx.includes('class-metrics-core.js') && idx.includes('activity-stats.js'));
   assert.match(tj, /ShorashimClass\.isAvailable/); assert.match(tm, /ShorashimClass\.isAvailable/);
   assert.match(tc, /renderDashboard = /); assert.match(tc, /openStudent = /);
-  ['Learned', 'Mastered', 'Almost mastered', 'Path', 'Trouble words', "This week's time", 'Accuracy', 'Last active'].forEach(h => assert.ok(tc.includes("'" + h + "'") || tc.includes('"' + h + '"'), h));
-  assert.match(tc, /data-sort/); assert.match(tc, /10 hardest words/); assert.match(tc, /Not practised in/);
+  ['Activities done', 'Words practised', 'Words mastered', 'Time', 'Accuracy', 'Last active'].forEach(h => assert.ok(tc.includes("'" + h + "'") || tc.includes('"' + h + '"'), h));
+  assert.ok(!/\['learned', 'Learned'/.test(tc), 'the confusing Learned column is gone');
+  assert.match(tc, /data-sort/); assert.match(tc, /10 hardest words/); assert.match(tc, /Did not practise/);
   assert.match(read('activity-stats.js'), /shorashim-answer/);
 });

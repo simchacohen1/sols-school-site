@@ -13,10 +13,12 @@ test('the counts agree: one word learned twice is one word everywhere', () => {
   assert.equal(groups.length, 2); // a + b merged, hidden word not counted
   assert.equal(groups.find(g => g.keys.length === 2).keys.length, 2);
   groups.forEach(g => assert.equal(M.isMasteredGroup(rec, g), false));
-  ['trace', 'mc', 'match'].forEach(s => M.recordPractice(rec, 'shorashim:b', s));
+  ['trace', 'mc', 'match', 'g_match'].forEach(s => M.recordPractice(rec, 'shorashim:b', s));
   const merged = groups.find(g => g.keys.includes('shorashim:b'));
-  assert.equal(M.isMasteredGroup(rec, merged), true); // progress on either copy counts for the word
-  assert.equal(M.groupProgress(rec, merged).done, 4);
+  assert.equal(M.isMasteredGroup(rec, merged), false); // 4 different activities is not enough
+  M.recordPractice(rec, 'shorashim:a', 'g_race'); // progress on either copy counts for the word
+  assert.equal(M.isMasteredGroup(rec, merged), true);
+  assert.equal(M.groupProgress(rec, merged).done, 5);
 });
 
 test('Review cycles, the Learned badge and My Words all use the shared learned-words groups', () => {

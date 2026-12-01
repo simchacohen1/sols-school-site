@@ -10,7 +10,13 @@
      stats.miss    { itemKey: wrong answers }      stats.tries { itemKey: all answers }
      stats.masteredAt { itemKey: time the word became mastered }
    Anything built from stats (accuracy, trouble words, time this week, daily chart, mastered this week) only covers the time
-   since the student page started keeping it. */
+   since the student page started keeping it.
+
+   For the Class tab's Today / This week / All time filter the page also keeps, per day:
+     stats.daily[day].st = { stageId: times }   the activities he did that day
+     stats.daily[day].w  = [ itemKey ]          the words he practised that day (kept for 8 days)
+     stats.masteredV2    { itemKey: time }      when the word reached the 5-different-activities rule
+   and the whole record carries  rec.presence = { at, act }  so the teacher can see who is in Shorashim right now. */
 (function (root, factory) {
   const M = typeof module === 'object' && module.exports ? require('./mastery-core.js') : root.ShorashimMastery;
   const api = factory(M);
@@ -18,7 +24,12 @@
   root.ShorashimClass = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (M) {
   'use strict';
-  const DAY = 86400000, INACTIVE_DAYS = 3, TROUBLE_MIN_MISSES = 2, MAX_DAILY_DAYS = 60;
+  const DAY = 86400000, INACTIVE_DAYS = 3, TROUBLE_MIN_MISSES = 2, MAX_DAILY_DAYS = 60, WORD_DAYS = 8, PRESENCE_MS = 3 * 60000;
+
+  /* Test and demo accounts never show on the teacher's class page or in its totals. */
+  const TEST_ACCOUNTS = ['moshe', 'simcha cohen', 'simcha cohen demo', 'shazak'];
+  const nameKey = s => String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const isTestAccount = (id, rec) => TEST_ACCOUNTS.includes(nameKey(rec && rec.name)) || TEST_ACCOUNTS.includes(nameKey(id));
 
   /* ---------- the one rule for "a word that counts" ---------- */
   const commonnessOf = item => { const n = Number(item && (item.commonness != null ? item.commonness : item.commonnessScore != null ? item.commonnessScore : item.frequency)); return Number.isFinite(n) ? Math.max(1, Math.min(10, Math.round(n))) : null; };
@@ -75,7 +86,8 @@
     return out.sort((a, b) => b.misses - a.misses || b.rate - a.rate);
   }
 
-  const masteredAtOf = (rec, g) => { const m = statsOf(rec).masteredAt || {}; const ts = g.keys.map(k => Number(m[k]) || 0).filter(Boolean); return ts.length ? Math.min(...ts) : 0; };
+  // "Mastered" changed to the 5-different-activities rule, so only the new field counts (old masteredAt dates were for the old rule).
+  const masteredAtOf = (rec, g) => { const m = statsOf(rec).masteredV2 || {}; const ts = g.keys.map(k => Number(m[k]) || 0).filter(Boolean); return ts.length ? Math.min(...ts) : 0; };
 
   function dailyActivity(rec, now, days) {
     days = days || 14; const d = dailyOf(rec), out = [], today = startOfDay(now);
@@ -144,13 +156,91 @@
   function markMastered(rec, group, now) {
     if (!rec || !group || !M.isMasteredGroup(rec, group) || masteredAtOf(rec, group)) return false;
     const st = rec.stats = rec.stats && typeof rec.stats === 'object' ? rec.stats : {};
-    (st.masteredAt = st.masteredAt || {})[group.keys[0]] = now; return true;
+    (st.masteredV2 = st.masteredV2 || {})[group.keys[0]] = now; return true;
   }
+  /* One right answer / finished trace / matched pair: which activity, which word, on which day. */
+  function recordActivity(rec, key, stage, now) {
+    if (!rec || !key || !stage) return;
+    const st = rec.stats = rec.stats && typeof rec.stats === 'object' ? rec.stats : {};
+    const day = dayKey(now), daily = st.daily = st.daily || {}, x = daily[day] = daily[day] || { a: 0, r: 0, s: 0 };
+    x.st = x.st && typeof x.st === 'object' ? x.st : {};
+    x.st[stage] = (Number(x.st[stage]) || 0) + 1;
+    if (stage !== 'learned') { x.w = Array.isArray(x.w) ? x.w : []; if (!x.w.includes(key)) x.w.push(key); }
+    prune(st, now);
+  }
+  const setPresence = (rec, act, now) => { if (rec) rec.presence = { at: now, act: act || '' }; };
+
+  /* ---------- the Class tab: Today / This week / All time ---------- */
+  const PERIODS = [['today', 'Today'], ['week', 'This week'], ['all', 'All time']];
+  const periodStart = (period, now) => period === 'week' ? startOfWeek(now) : period === 'all' ? 0 : startOfDay(now);
+  const PRACTICE_STAGES = M.STAGE_IDS.filter(id => id !== 'learned' && id !== 'review');
+  const ACTIVITY_LABELS = { trace: 'Tracing', mc: 'Multiple Choice', match: 'Matching', shoresh: 'Find the Shoresh', spot: 'Spot the Words', g_match: 'Match', g_shoot: 'Target Shoot', g_whack: 'Whack-a-Word', g_race: 'Word Race' };
+
+  const rangeDays = (rec, from) => Object.keys(dailyOf(rec)).filter(k => new Date(k + 'T12:00:00').getTime() >= from).map(k => dailyOf(rec)[k]);
+  const practisedSince = (rec, k, from) => { const p = (rec.practice && rec.practice[k]) || {}; return Number(p.last) >= from && PRACTICE_STAGES.some(id => M.countFor(rec, k, id) > 0); };
+
+  /* Everything one boy did in the chosen period. groups = his learned words (groupsOf). */
+  function periodMetrics(rec, groups, period, now) {
+    rec = rec || {};
+    const from = periodStart(period, now), out = { activities: {}, activityTotal: 0, words: 0, newlyMastered: 0, seconds: 0, answers: 0, right: 0, accuracy: null, lastActive: Number(rec.lastActive) || 0 };
+    if (period === 'all') {
+      Object.keys(rec.practice || {}).forEach(k => PRACTICE_STAGES.forEach(id => { const n = M.countFor(rec, k, id); if (n > 0) out.activities[id] = (out.activities[id] || 0) + n; }));
+      groups.forEach(g => { if (g.keys.some(k => PRACTICE_STAGES.some(id => M.countFor(rec, k, id) > 0))) out.words++; });
+      out.seconds = Number(rec.totalActiveSeconds) || 0;
+      const st = statsOf(rec); let tries = 0, miss = 0;
+      Object.keys(st.tries || {}).forEach(k => { tries += Number(st.tries[k]) || 0; });
+      Object.keys(st.miss || {}).forEach(k => { miss += Number(st.miss[k]) || 0; });
+      out.answers = tries; out.right = Math.max(0, tries - miss);
+      out.newlyMastered = groups.filter(g => M.isMasteredGroup(rec, g)).length;
+    } else {
+      const days = rangeDays(rec, from), seen = new Set();
+      days.forEach(x => {
+        out.seconds += Number(x.s) || 0; out.answers += Number(x.a) || 0; out.right += Number(x.r) || 0;
+        Object.keys(x.st || {}).forEach(id => { if (id === 'learned' || id === 'review') return; out.activities[id] = (out.activities[id] || 0) + (Number(x.st[id]) || 0); });
+        (x.w || []).forEach(k => seen.add(k));
+      });
+      // Older records have no per-day word list: fall back to "last practised since" for the words themselves.
+      groups.forEach(g => { if (g.keys.some(k => seen.has(k) || practisedSince(rec, k, from))) out.words++; });
+      out.newlyMastered = groups.filter(g => { const at = masteredAtOf(rec, g); return at >= from && M.isMasteredGroup(rec, g); }).length;
+    }
+    out.activityTotal = Object.keys(out.activities).reduce((n, id) => n + out.activities[id], 0);
+    out.accuracy = out.answers ? Math.round(out.right / out.answers * 100) : null;
+    out.active = out.activityTotal > 0 || out.words > 0 || out.seconds > 0 || out.answers > 0;
+    return out;
+  }
+
+  /* Class totals for the period, from the per-boy periodMetrics. */
+  function periodTotals(rows) {
+    let activities = 0, mastered = 0, seconds = 0, answers = 0, right = 0, words = 0, practised = 0;
+    rows.forEach(r => { const m = r.period; if (m.active) practised++; activities += m.activityTotal; mastered += m.newlyMastered; seconds += m.seconds; answers += m.answers; right += m.right; words += m.words; });
+    return { boys: rows.length, practised, activities, mastered, seconds, words, accuracy: answers ? Math.round(right / answers * 100) : null };
+  }
+
+  /* Who is in Shorashim right now, and in which activity. */
+  function whoIsHere(boys, now) {
+    return boys.filter(b => b.rec && b.rec.presence && Number(b.rec.presence.at) > now - PRESENCE_MS)
+      .map(b => ({ id: b.id, name: b.name, act: b.rec.presence.act || '', at: Number(b.rec.presence.at) }))
+      .sort((a, c) => c.at - a.at);
+  }
+
+  /* "Review complete today": every learned word was reviewed OR practised in any of the seven activities today. */
+  function reviewToday(rec, groups, now) {
+    rec = rec || {}; const from = startOfDay(now), seen = (rec.dailyReview && rec.dailyReview.date === dayKey(now) && rec.dailyReview.seen) || {};
+    const wToday = new Set((dailyOf(rec)[dayKey(now)] || {}).w || []);
+    let touched = 0;
+    groups.forEach(g => {
+      if (g.keys.some(k => seen[k] || wToday.has(k) || Number(rec.cards && rec.cards[k] && rec.cards[k].lastReviewedAt) >= from || practisedSince(rec, k, from))) touched++;
+    });
+    return { total: groups.length, seen: touched, complete: groups.length > 0 && touched >= groups.length };
+  }
+
   function prune(st, now) {
+    const wFrom = startOfDay(now) - WORD_DAYS * DAY;
+    Object.keys(st.daily || {}).forEach(k => { const x = st.daily[k]; if (x && x.w && new Date(k + 'T12:00:00').getTime() < wFrom) delete x.w; });
     const keys = Object.keys(st.daily || {}); if (keys.length <= MAX_DAILY_DAYS) return;
     const from = startOfDay(now) - MAX_DAILY_DAYS * DAY;
     keys.forEach(k => { if (new Date(k + 'T12:00:00').getTime() < from) delete st.daily[k]; });
   }
 
-  return { INACTIVE_DAYS, commonnessOf, isTeacherApproved, isAvailable, groupsOf, dayKey, startOfDay, startOfWeek, daysSince, categorize, weekTotals, accuracy, troubleWords, masteredAtOf, dailyActivity, pathInfo, boyMetrics, classSummary, recordAnswer, recordSeconds, markMastered, hasStats };
+  return { INACTIVE_DAYS, PRESENCE_MS, TEST_ACCOUNTS, isTestAccount, PERIODS, ACTIVITY_LABELS, periodStart, periodMetrics, periodTotals, whoIsHere, reviewToday, recordActivity, setPresence, commonnessOf, isTeacherApproved, isAvailable, groupsOf, dayKey, startOfDay, startOfWeek, daysSince, categorize, weekTotals, accuracy, troubleWords, masteredAtOf, dailyActivity, pathInfo, boyMetrics, classSummary, recordAnswer, recordSeconds, markMastered, hasStats };
 });

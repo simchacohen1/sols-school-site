@@ -1,5 +1,5 @@
 /* Shorashim teacher page: class settings for the new activities and the guided path.
-   - On/off switch for Find the Shoresh and for Spot the Words (settings.practiceModes).
+   - On/off switch for Find the Shoresh and for Spot the Words (settings.practiceModes). These are free-practice activities, not path steps.
    - Guided path batch size, 3 to 10, default 5 (settings.pathBatchSize).
    - "Guided path" table on the Mastery tab: where each boy is (batch, words mastered, step, missed words).
    Loaded after teacher.js and teacher-mastery.js (uses their globals: state, db, teacherSettingsPath, status, esc, $). */
@@ -41,10 +41,10 @@
     }
     const size = C.batchSizeOf(state.settings);
     box.innerHTML = `<h3>🧩 Practice activities &amp; guided path</h3>
-      <p class="mini-note">These apply to this class. Both new activities are off until you turn them on. They only use shorashim the boy has already learned.</p>
+      <p class="mini-note">These apply to this class. Both are extra activities for free practice (they are not part of the guided path). They are off until you turn them on, and only use shorashim the boy has already learned.</p>
       ${MODES.map(([id, name, note]) => `<div class="tp-row"><input type="checkbox" id="tpMode-${id}" ${modeOn(id) ? 'checked' : ''}><label for="tpMode-${id}">${esc(name)}<small>${esc(note)}</small></label></div>`).join('')}
       <div class="tp-batch"><label for="tpBatch">Guided path batch size</label><select id="tpBatch">${[3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${n === size ? ' selected' : ''}>${n} words${n === 5 ? ' (default)' : ''}</option>`).join('')}</select><span class="tp-saved" id="tpSaved" aria-live="polite"></span></div>
-      <p class="mini-note">A boy learns one batch, practises it easy to hard until every word is mastered, and only then gets the next batch. A batch he is already working on keeps its size.</p>`;
+      <p class="mini-note">A boy learns one batch, then practises it in activities picked at random (Matching, Multiple Choice, Tracing, Match, Target Shoot, Whack-a-Word, Word Race, never the same one twice in a row). A word is mastered once it is right in 5 different activities. Only when every word is mastered does he get the next batch. A batch he is already working on keeps its size.</p>`;
     MODES.forEach(([id]) => { $(`tpMode-${id}`).onchange = async e => {
       state.settings.practiceModes = { ...(state.settings.practiceModes || {}), [id]: e.target.checked };
       await saveSetting(`practiceModes/${id}`, e.target.checked); $('tpSaved').textContent = 'Saved';

@@ -16,6 +16,7 @@
   let run = null; // the running activity, so a new one cleanly replaces it
   // Every answer is announced so the guided path (and anything else) can learn which words were missed.
   const emit = (key, ok, stage) => { try { window.dispatchEvent(new CustomEvent('shorashim-answer', { detail: { key, ok: !!ok, stage } })); } catch (e) { /* old browser */ } };
+  const presence = a => { try { window.B3Presence && window.B3Presence.set(a); } catch (e) { /* not loaded */ } };
   const asOpts = o => (o && Array.isArray(o.words) ? o : null); // a click event is not options
 
   function words() {
@@ -45,6 +46,7 @@
   function startMultipleChoice(o) {
     stop(); const opts = asOpts(o);
     const learned = needWords(1, 'Multiple Choice'); if (!learned) return;
+    presence('mc');
     const pool = learned.concat(catalogWords());
     const rounds = opts ? opts.words.slice() : M.shuffleIn(learned, Math.random).slice(0, 10);
     if (!rounds.length) return;
@@ -90,6 +92,7 @@
   function startMatching(o) {
     stop(); const opts = asOpts(o);
     const learned = needWords(3, 'Matching'); if (!learned) return;
+    presence('match');
     const seen = new Set(), picks = [];
     // A guided session picks its own words first and tops up from the learned words.
     const order = opts ? opts.words.concat(M.shuffleIn(learned, Math.random)) : M.shuffleIn(learned, Math.random);
@@ -135,6 +138,7 @@
   function startTracing(o) {
     stop(); const opts = asOpts(o);
     const learned = needWords(1, 'Tracing'); if (!learned) return;
+    presence('trace');
     const deck = opts ? opts.words.filter(w => traceLetters(w.front).length) : M.shuffleIn(learned.filter(w => traceLetters(w.front).length), Math.random);
     if (!deck.length) { if (opts && opts.onDone) { opts.onDone({ right: 0, total: 0, none: true }); return; } alert('No words can be traced yet.'); return; }
     let idx = 0, skipped = 0;
@@ -254,6 +258,6 @@
   }
   // Other activity files (Find the Shoresh, Spot the Words) share the stage and the replace-the-running-one rule.
   const claim = cleanup => { stop(); run = { cleanup: cleanup || (() => {}) }; };
-  window.ShorashimPractice = { startMultipleChoice, startMatching, startTracing, traceLetters, open, claim, stop, speakBtn, emit, needWords, words };
+  window.ShorashimPractice = { presence, startMultipleChoice, startMatching, startTracing, traceLetters, open, claim, stop, speakBtn, emit, needWords, words };
   bind();
 })();

@@ -1,16 +1,21 @@
-/* Shorashim teacher page: the class view.
-   - Class summary (mastered this week, the 10 hardest words, boys who have not practised in 3+ days)
-   - Sortable class table, one row per boy
-   - Click a boy: his words (Mastered / Almost / Not reviewed, like My Words), trouble words, path progress and a 2 week chart
-   All numbers come from class-metrics-core.js, which uses the same rule as the student page.
-   Loaded after teacher.js, teacher-mastery.js and teacher-path.js (uses their globals: state, itemFor, esc, $, fmtSec, dateLabel, cardHTML). */
+/* Shorashim teacher page: the class view (Class tab).
+   - A filter at the top: Today (default), This week, All time, plus the class picker. Everything on the page follows it.
+   - "Right now": which boys are in Shorashim at this moment, and in which activity.
+   - Class totals for the period: how many boys practised, activities done, words mastered, time, accuracy.
+   - Sortable class table, one row per boy: which activities, words practised, words newly mastered, time, accuracy, last active.
+   - Click a boy: his words (Mastered / Almost / Not practised), trouble words, path progress and a 2 week chart.
+   Test and demo accounts are hidden from the list and the totals.
+   All numbers come from class-metrics-core.js, which uses the same rules as the student page.
+   Loaded after teacher.js, teacher-mastery.js and teacher-path.js (uses their globals: state, itemFor, esc, $, dateLabel, cardHTML). */
 (function () {
   'use strict';
   const C = window.ShorashimClass, M = window.ShorashimMastery;
   if (!C || !M) return;
 
-  const STAGE_NAME = { learned: 'Learned', trace: 'Tracing', mc: 'Multiple choice', match: 'Matching' };
-  let sortKey = 'name', sortDir = 1, openId = null, cache = [], roster = null, rosterAt = 0, loading = false, classes = [], clsFilter = '';
+  const ACT = C.ACTIVITY_LABELS;
+  const NOW_LABEL = { home: 'On the home screen', learn: 'Learning new words', review: 'Flashcard review', practice: 'Choosing an activity', games: 'Choosing a game' };
+  const nowLabel = a => NOW_LABEL[a] || ACT[a] || 'In Shorashim';
+  let period = 'today', sortKey = 'name', sortDir = 1, openId = null, cache = [], roster = null, rosterAt = 0, loading = false, classes = [], clsFilter = '', hiddenTest = 0;
 
   /* A teacher whose rules do not allow reading the whole student list gets her boys the way the Mastery tab does:
      the class rosters, then each boy's record. Owners and principals still use state.students. */
@@ -33,26 +38,36 @@
 
   const style = document.createElement('style');
   style.textContent = `
+  .cd-filter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 14px;padding:10px 14px;background:#fff;border:2px solid #c7d2fe;border-radius:16px}
+  .cd-seg{display:inline-flex;border:2px solid #4f46e5;border-radius:12px;overflow:hidden}
+  .cd-seg button{border:0;background:#fff;color:#4338ca;font-weight:800;padding:8px 16px;cursor:pointer;font-size:.95rem}
+  .cd-seg button+button{border-left:2px solid #4f46e5}.cd-seg button.on{background:#4f46e5;color:#fff}
+  .cd-filter label{font-weight:800;color:#475569;font-size:.9rem}
   .cd-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:0 0 16px}
   .cd-card{background:#fff;border:2px solid #e2e8f0;border-radius:16px;padding:14px 16px}
   .cd-card h3{margin:0 0 8px;font-size:.95rem;color:#475569;text-transform:uppercase;letter-spacing:.04em}
   .cd-big{font-size:2.6rem;font-weight:900;line-height:1;color:#4f46e5}.cd-sub{color:#64748b;font-size:.88rem;margin-top:6px}
+  .cd-now{margin:0;padding:0;list-style:none}.cd-now li{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f1f5f9}
+  .cd-dot{width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px #dcfce7;flex:none}
+  .cd-now b{min-width:6em}.cd-now span.act{color:#334155;font-weight:700}
   .cd-hard{margin:0;padding:0;list-style:none;counter-reset:h}.cd-hard li{display:flex;align-items:baseline;gap:8px;padding:4px 0;border-bottom:1px solid #f1f5f9;counter-increment:h}
   .cd-hard li:before{content:counter(h);width:1.4em;color:#94a3b8;font-weight:800;font-size:.8rem}
   .cd-he{font-size:1.25rem;font-weight:900;min-width:4.5em}.cd-en{flex:1;color:#334155}.cd-n{color:#b45309;font-weight:800;font-size:.85rem;white-space:nowrap}
   .cd-chips{display:flex;flex-wrap:wrap;gap:8px}.cd-chip{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:999px;padding:5px 12px;font-weight:800;font-size:.9rem;cursor:pointer}
   .cd-ok{color:#166534;font-weight:800}
+  .cd-rule{background:#eef2ff;border:2px solid #c7d2fe;border-radius:14px;padding:10px 14px;margin:0 0 14px;color:#312e81;font-size:.93rem}
   .cd-table{width:100%;border-collapse:collapse;font-size:.95rem}
   .cd-table th{position:sticky;top:0;background:#f8fafc;text-align:center;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;padding:9px 8px;border-bottom:2px solid #e2e8f0;cursor:pointer;white-space:nowrap;user-select:none}
   .cd-table th:first-child,.cd-table td:first-child{text-align:left}
   .cd-table th:hover{background:#eef2ff}.cd-table th .ar{color:#4f46e5;margin-left:3px}
-  .cd-table td{text-align:center;padding:10px 8px;border-bottom:1px solid #eef0f4;white-space:nowrap}
+  .cd-table td{text-align:center;padding:10px 8px;border-bottom:1px solid #eef0f4;vertical-align:middle}
+  .cd-table td.cd-acts{text-align:left;min-width:220px;white-space:normal}
   .cd-table tbody tr{cursor:pointer}.cd-table tbody tr:hover{background:#f5f7ff}
-  .cd-table tr.cd-inactive td{background:#fff5f5}.cd-table tr.cd-inactive:hover td{background:#fee2e2}
-  .cd-name{font-weight:900}.cd-late{color:#b91c1c;font-weight:800}.cd-dim{color:#94a3b8}
+  .cd-table tr.cd-idle td{background:#fafafa}.cd-table tr.cd-idle .cd-name{color:#64748b}
+  .cd-name{font-weight:900;white-space:nowrap}.cd-late{color:#b91c1c;font-weight:800}.cd-dim{color:#94a3b8}
   .cd-trouble{color:#b45309;font-weight:800}.cd-mast{color:#15803d;font-weight:900}
   .cd-acc{font-weight:800}.cd-acc.hi{color:#15803d}.cd-acc.mid{color:#b45309}.cd-acc.lo{color:#b91c1c}
-  .cd-path small{display:block;color:#64748b;font-size:.78rem}
+  .cd-act{display:inline-block;margin:2px 3px 2px 0;padding:2px 8px;border-radius:999px;background:#e0e7ff;color:#3730a3;font-size:.78rem;font-weight:800;white-space:nowrap}
   .cd-note{color:#64748b;font-size:.85rem;margin:8px 2px 0}
   .cd-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:14px 0}
   .cd-bar{height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin:6px 0}.cd-bar span{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#16a34a)}
@@ -67,6 +82,9 @@
   document.head.appendChild(style);
 
   const rel = (ts, since) => !ts ? 'Never' : since === 0 ? 'Today' : since === 1 ? 'Yesterday' : since + ' days ago';
+  const clock = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const lastText = (ts, since) => !ts ? 'Never' : since === 0 ? 'Today ' + clock(ts) : rel(ts, since);
+  const dur = sec => { sec = Math.round(sec || 0); return !sec ? '0m' : sec < 60 ? sec + 's' : fmtSec(sec); };
   const dateText = ts => {
     if (!ts) return '';
     const d = new Date(ts), n = new Date();
@@ -74,65 +92,98 @@
     if (d.toDateString() === new Date(n.getTime() - 86400000).toDateString()) return 'yesterday';
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
+  const PERIOD_NAME = { today: 'today', week: 'this week', all: 'in total' };
 
-  /* ---------- the class summary ---------- */
-  function summaryHTML(boys, sum) {
+  /* ---------- the filter ---------- */
+  function filterHTML() {
+    const picker = classes.length < 2 ? '' : `<label>Class <select id="cdClass"><option value="">All my classes</option>${classes.map(c => `<option value="${esc(c.id)}"${c.id === clsFilter ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
+    return `<div class="cd-filter"><div class="cd-seg" role="group" aria-label="Time period">${C.PERIODS.map(([k, label]) => `<button type="button" data-period="${k}" class="${k === period ? 'on' : ''}" aria-pressed="${k === period}">${label}</button>`).join('')}</div>${picker}</div>`;
+  }
+
+  /* ---------- "Right now" ---------- */
+  function rightNowHTML() {
+    const here = C.whoIsHere(cache, Date.now());
+    const list = here.length
+      ? `<ul class="cd-now">${here.map(h => `<li data-open="${esc(h.id)}"><span class="cd-dot"></span><b>${esc(h.name)}</b><span class="act">${esc(nowLabel(h.act))}</span></li>`).join('')}</ul>`
+      : '<p class="cd-sub">No boys are in Shorashim right now.</p>';
+    return `<div class="cd-card" id="cdNow"><h3>🟢 Right now · ${here.length} in Shorashim</h3>${list}</div>`;
+  }
+  function refreshNow() { const el = $('cdNow'); if (!el || !cache.length) return; const t = document.createElement('div'); t.innerHTML = rightNowHTML(); el.replaceWith(t.firstElementChild); }
+
+  /* ---------- the class totals ---------- */
+  function totalsHTML(t, reviewDone) {
+    const name = PERIOD_NAME[period];
+    const cards = [
+      ['Boys who practised', `${t.practised}<small> of ${t.boys}</small>`, period === 'all' ? 'ever' : name],
+      ['Activities done', t.activities, name],
+      [period === 'all' ? 'Words mastered' : 'Words newly mastered', t.mastered, period === 'all' ? 'in total' : name],
+      ['Time practising', dur(t.seconds), name],
+      ['Accuracy', t.accuracy == null ? '—' : t.accuracy + '%', t.accuracy == null ? 'fills in as the boys answer' : name]
+    ];
+    if (period === 'today') cards.push(['Review complete today', `${reviewDone.done}<small> of ${reviewDone.of}</small>`, 'every word reviewed or practised, in any of the 7 activities']);
+    return cards.map(([a, b, sub]) => `<div class="tstat"><span>${a}</span><b>${b}</b><span class="cd-sub" style="text-transform:none;letter-spacing:0">${esc(sub)}</span></div>`).join('');
+  }
+
+  function summaryHTML(rows, sum) {
+    const quiet = rows.filter(r => !r.period.active);
+    const nudge = quiet.length
+      ? `<div class="cd-chips">${quiet.map(r => `<button type="button" class="cd-chip" data-open="${esc(r.id)}">${esc(r.name)}${r.lastActive ? ' · last ' + (r.daysSince === 0 ? 'today' : r.daysSince + 'd ago') : ' · never'}</button>`).join('')}</div>`
+      : `<div class="cd-ok">✅ Every boy practised ${PERIOD_NAME[period] === 'in total' ? 'at some point' : PERIOD_NAME[period]}</div>`;
     const hard = sum.hardest.length
-      ? `<ol class="cd-hard">${sum.hardest.map(x => `<li><span class="cd-he" dir="rtl" lang="he">${esc(x.front)}</span><span class="cd-en">${esc(x.english)}</span><span class="cd-n">missed ${x.misses}× · ${x.boys} boy${x.boys === 1 ? '' : 's'}</span></li>`).join('')}</ol>`
-      : `<p class="cd-sub">No data yet. This fills in as the boys practise.</p>`;
-    const nudge = sum.inactive.length
-      ? `<div class="cd-chips">${sum.inactive.map(b => `<button type="button" class="cd-chip" data-open="${esc(b.id)}">${esc(b.name)} · ${b.daysSince == null ? 'never' : b.daysSince + ' days'}</button>`).join('')}</div>`
-      : `<div class="cd-ok">✅ Everyone practised in the last ${C.INACTIVE_DAYS} days</div>`;
-    return `<div class="cd-summary">
-      <div class="cd-card"><h3>🏆 Mastered this week</h3><div class="cd-big">${sum.masteredThisWeek}</div><div class="cd-sub">${sum.anyStats ? 'words across the class since Sunday' : 'Counting starts as the boys practise.'}</div></div>
-      <div class="cd-card"><h3>🔥 10 hardest words</h3>${hard}</div>
-      <div class="cd-card"><h3>💤 Not practised in ${C.INACTIVE_DAYS}+ days</h3>${nudge}</div></div>`;
+      ? `<details class="cd-sec" style="margin-top:6px"><summary>🔥 10 hardest words (all recorded answers)</summary><ol class="cd-hard">${sum.hardest.map(x => `<li><span class="cd-he" dir="rtl" lang="he">${esc(x.front)}</span><span class="cd-en">${esc(x.english)}</span><span class="cd-n">missed ${x.misses}× · ${x.boys} boy${x.boys === 1 ? '' : 's'}</span></li>`).join('')}</ol></details>`
+      : '';
+    return `<div class="cd-summary">${rightNowHTML()}<div class="cd-card"><h3>💤 Did not practise ${PERIOD_NAME[period]}</h3>${nudge}</div></div>${hard}`;
   }
 
   /* ---------- the class table ---------- */
   const COLS = [
-    ['name', 'Boy', b => (b.name || '').toLowerCase()],
-    ['learned', 'Learned', b => b.learned], ['mastered', 'Mastered', b => b.mastered], ['almost', 'Almost mastered', b => b.almost],
-    ['path', 'Path', b => b.path ? b.path.batch * 1000 + b.path.percent : -1],
-    ['trouble', 'Trouble words', b => b.troubleCount],
-    ['week', "This week's time", b => b.weekKnown ? b.weekSeconds : -1],
-    ['accuracy', 'Accuracy', b => b.accuracy == null ? -1 : b.accuracy],
-    ['last', 'Last active', b => b.lastActive || 0]
+    ['name', 'Boy', r => (r.name || '').toLowerCase()],
+    ['acts', 'Activities done', r => r.period.activityTotal],
+    ['words', 'Words practised', r => r.period.words],
+    ['mastered', 'Words mastered', r => r.period.newlyMastered],
+    ['time', 'Time', r => r.period.seconds],
+    ['accuracy', 'Accuracy', r => r.period.accuracy == null ? -1 : r.period.accuracy],
+    ['last', 'Last active', r => r.lastActive || 0]
   ];
 
-  function rowHTML(b) {
-    const acc = b.accuracy == null ? '<span class="cd-dim" title="Shows once the boy has answered questions">—</span>' : `<span class="cd-acc ${b.accuracy >= 85 ? 'hi' : b.accuracy >= 65 ? 'mid' : 'lo'}" title="${b.accuracyAnswers} answers in the last 2 weeks">${b.accuracy}%</span>`;
-    const path = b.path ? `${'Batch ' + b.path.batch}<small>${esc(b.path.step || '')}</small>` : '<span class="cd-dim">Not started</span>';
-    return `<tr class="cd-row${b.inactive ? ' cd-inactive' : ''}" data-open="${esc(b.id)}">
-      <td class="cd-name">${esc(b.name)}</td><td>${b.learned}</td><td class="cd-mast">${b.mastered}</td><td>${b.almost}</td>
-      <td class="cd-path">${path}</td><td class="${b.troubleCount ? 'cd-trouble' : 'cd-dim'}">${b.troubleCount || '—'}</td>
-      <td>${b.weekKnown ? (b.weekSeconds ? fmtSec(b.weekSeconds) : '0m') : '<span class="cd-dim">—</span>'}</td><td>${acc}</td>
-      <td class="${b.inactive ? 'cd-late' : ''}">${rel(b.lastActive, b.daysSince)}</td></tr>`;
+  const actChips = m => {
+    const ids = Object.keys(m.activities).filter(id => m.activities[id] > 0).sort((a, b) => m.activities[b] - m.activities[a]);
+    return ids.length ? ids.map(id => `<span class="cd-act" title="${esc(ACT[id] || id)}: ${m.activities[id]} right answers or finishes">${esc(ACT[id] || id)} ×${m.activities[id]}</span>`).join('') : '<span class="cd-dim">—</span>';
+  };
+
+  function rowHTML(r) {
+    const m = r.period;
+    const acc = m.accuracy == null ? '<span class="cd-dim" title="Shows once the boy has answered questions">—</span>' : `<span class="cd-acc ${m.accuracy >= 85 ? 'hi' : m.accuracy >= 65 ? 'mid' : 'lo'}" title="${m.right} right of ${m.answers} answers">${m.accuracy}%</span>`;
+    return `<tr class="cd-row${m.active ? '' : ' cd-idle'}" data-open="${esc(r.id)}">
+      <td class="cd-name">${esc(r.name)}</td><td class="cd-acts">${actChips(m)}</td>
+      <td>${m.words || '<span class="cd-dim">0</span>'}</td><td class="${m.newlyMastered ? 'cd-mast' : ''}">${m.newlyMastered || '<span class="cd-dim">0</span>'}</td>
+      <td>${m.seconds ? dur(m.seconds) : '<span class="cd-dim">0m</span>'}</td><td>${acc}</td>
+      <td class="${r.inactive ? 'cd-late' : ''}">${lastText(r.lastActive, r.daysSince)}</td></tr>`;
   }
 
-  function tableHTML(boys) {
+  function tableHTML(rows) {
     const col = COLS.find(c => c[0] === sortKey) || COLS[0];
-    const sorted = boys.slice().sort((a, b) => { const x = col[2](a), y = col[2](b); return (x < y ? -1 : x > y ? 1 : (a.name || '').localeCompare(b.name || '')) * sortDir; });
-    return `<div style="overflow:auto"><table class="cd-table"><thead><tr>${COLS.map(([k, label]) => `<th data-sort="${k}">${label}${k === sortKey ? `<span class="ar">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
-      <tbody>${sorted.map(rowHTML).join('') || '<tr><td colspan="9" class="cd-dim">No students yet.</td></tr>'}</tbody></table></div>
-      <p class="cd-note">Learned and Mastered use the same count as the student's own page. Accuracy, trouble words and time are counted from the moment the boys' pages started keeping them, so they fill in as the boys practise. A shaded row means no practice for ${C.INACTIVE_DAYS}+ days.</p>`;
+    const sorted = rows.slice().sort((a, b) => { const x = col[2](a), y = col[2](b); return (x < y ? -1 : x > y ? 1 : (a.name || '').localeCompare(b.name || '')) * sortDir; });
+    const masteredLabel = period === 'all' ? 'Words mastered' : 'Newly mastered';
+    return `<div style="overflow:auto"><table class="cd-table"><thead><tr>${COLS.map(([k, label]) => `<th data-sort="${k}">${k === 'mastered' ? masteredLabel : label}${k === sortKey ? `<span class="ar">${sortDir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
+      <tbody>${sorted.map(rowHTML).join('') || '<tr><td colspan="7" class="cd-dim">No students yet.</td></tr>'}</tbody></table></div>
+      <p class="cd-note">Everything above is for <b>${PERIOD_NAME[period]}</b>. Activity counts are right answers, finished traces and matched pairs. Accuracy, time and activities are counted from the moment the boys' pages started keeping them, so they fill in as the boys practise. A grey row means no practice ${PERIOD_NAME[period]}.${hiddenTest ? ` ${hiddenTest} test/demo account${hiddenTest === 1 ? ' is' : 's are'} hidden from this page.` : ''}</p>`;
   }
 
-  function classPicker() {
-    if (classes.length < 2) return '';
-    return `<label class="cd-note" style="display:block;margin:0 0 8px">Class <select id="cdClass"><option value="">All my classes</option>${classes.map(c => `<option value="${esc(c.id)}"${c.id === clsFilter ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
-  }
-
+  /* ---------- the whole page ---------- */
   function renderClass() {
-    const now = Date.now(), all = source(), inClass = clsFilter ? new Set(((classes.find(c => c.id === clsFilter) || {}).studentIds) || []) : null, entries = Object.entries(all).filter(([id]) => !inClass || inClass.has(id));
-    cache = entries.map(([id, s]) => C.boyMetrics(id, s, itemFor, now));
-    const sum = C.classSummary(cache, now);
-    const totalTime = entries.reduce((n, [, s]) => n + (s.totalActiveSeconds || 0), 0);
-    const done = entries.filter(([, s]) => reviewDone(s).complete).length;
-    $('teacherStats').innerHTML = [['Students', entries.length], ['Learned words', cache.reduce((n, b) => n + b.learned, 0)], ['Mastered words', cache.reduce((n, b) => n + b.mastered, 0)], ['Class study time', fmtSec(totalTime)], ['Review complete today', `${done}/${entries.length}`]]
-      .map(([a, b]) => `<div class="tstat"><span>${a}</span><b>${b}</b></div>`).join('');
+    const now = Date.now(), all = source(), inClass = clsFilter ? new Set(((classes.find(c => c.id === clsFilter) || {}).studentIds) || []) : null;
+    const entries = Object.entries(all).filter(([id]) => !inClass || inClass.has(id));
+    const real = entries.filter(([id, s]) => !C.isTestAccount(id, s));
+    hiddenTest = entries.length - real.length;
+    cache = real.map(([id, s]) => { const b = C.boyMetrics(id, s, itemFor, now); b.period = C.periodMetrics(s, b.groups, period, now); b.review = C.reviewToday(s, b.groups, now); return b; });
+    const sum = C.classSummary(cache, now), tot = C.periodTotals(cache);
+    let bar = $('cdFilter');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'cdFilter'; const tab = $('tab-dashboard'); tab.insertBefore(bar, tab.firstChild); }
+    bar.innerHTML = filterHTML();
+    $('teacherStats').innerHTML = totalsHTML(tot, { done: cache.filter(b => b.review.complete).length, of: cache.length });
     $('classSummary').innerHTML = summaryHTML(cache, sum);
-    $('classTable').innerHTML = classPicker() + tableHTML(cache);
+    $('classTable').innerHTML = `<div class="cd-rule">🎯 <b>Mastery rule:</b> a word counts as mastered once the boy has gotten it right in <b>${M.MASTERY_NEEDED} different activities</b> (any ${M.MASTERY_NEEDED} of Matching, Multiple Choice, Tracing, Match, Target Shoot, Whack-a-Word, Word Race). Doing the same activity again does not add to it.</div>` + tableHTML(cache);
     if (openId && source()[openId]) openBoy(openId, true);
   }
 
@@ -152,8 +203,8 @@
   function wordList(rows, kind) {
     if (!rows.length) return '<p class="cd-sub">None yet.</p>';
     return `<ul class="cd-words">${rows.map(r => {
-      const when = kind === 'fresh' ? (r.p.learnedAt ? 'learned ' + dateText(r.p.learnedAt) : '') : (r.p.last ? 'reviewed ' + dateText(r.p.last) : '');
-      const bar = kind === 'almost' ? `<span class="cd-mini" title="${r.p.done} of ${r.p.total} steps"><span style="width:${Math.round(r.p.done / r.p.total * 100)}%"></span></span><span class="cd-when">${esc(M.MASTERY_STAGES.filter(id => !r.p.doneIds.includes(id)).map(id => STAGE_NAME[id]).join(', '))} to do</span>` : '';
+      const when = kind === 'fresh' ? (r.p.learnedAt ? 'learned ' + dateText(r.p.learnedAt) : '') : (r.p.last ? 'practised ' + dateText(r.p.last) : '');
+      const bar = kind === 'almost' ? `<span class="cd-mini" title="${r.p.done} of ${r.p.total} different activities"><span style="width:${Math.round(r.p.done / r.p.total * 100)}%"></span></span><span class="cd-when">${r.p.done} of ${r.p.total} activities · done: ${esc(r.p.doneIds.map(id => ACT[id] || id).join(', '))}</span>` : '';
       return `<li><span class="cd-he" dir="rtl" lang="he">${esc(r.front)}</span><span class="cd-en">${esc(r.english)}</span>${bar}<span class="cd-when">${esc(when)}</span></li>`;
     }).join('')}</ul>`;
   }
@@ -171,7 +222,7 @@
     const cards = learned(s);
     box.classList.remove('hidden');
     box.innerHTML = `<div class="student-detail-head"><div><div class="eyebrow">Student details</div><h2>${esc(b.name)}</h2></div><button id="closeStudentCloud" class="ghost">Close</button></div>
-      <div class="teacher-grid">${[['Learned', b.learned], ['Mastered', b.mastered], ['Almost mastered', b.almost], ['Not reviewed yet', b.fresh], ['Accuracy', b.accuracy == null ? '—' : b.accuracy + '%'], ["This week's time", b.weekKnown ? fmtSec(b.weekSeconds) : '—'], ['Last active', rel(b.lastActive, b.daysSince)]].map(([a, v]) => `<div class="tstat"><span>${a}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="teacher-grid">${[['Words mastered', b.mastered], ['Almost mastered', b.almost], ['Not practised yet', b.fresh], ['Accuracy (2 weeks)', b.accuracy == null ? '—' : b.accuracy + '%'], ["This week's time", b.weekKnown ? dur(b.weekSeconds) : '—'], ['Last active', lastText(b.lastActive, b.daysSince)]].map(([a, v]) => `<div class="tstat"><span>${a}</span><b>${v}</b></div>`).join('')}</div>
       <div class="cd-detail-grid">
         <div class="cd-card"><h3>🧭 Path progress</h3>${pathBlock}</div>
         <div class="cd-card"><h3>📈 Last 2 weeks</h3>${chartSVG(days)}<div class="cd-sub">Bars are active time per day; the number above a bar is answers. ${total14 || mins14 ? `${mins14} min and ${total14} answers in 14 days.` : 'No activity recorded yet. It fills in as the boy practises.'}</div></div>
@@ -179,7 +230,7 @@
       </div>
       <details class="cd-sec" open><summary>🏆 Mastered <span class="cd-count">${cat.mastered.length}</span></summary>${wordList(cat.mastered, 'mastered')}</details>
       <details class="cd-sec" open><summary>🚀 Almost mastered <span class="cd-count">${cat.almost.length}</span></summary>${wordList(cat.almost, 'almost')}</details>
-      <details class="cd-sec" open><summary>🌱 Not reviewed yet <span class="cd-count">${cat.fresh.length}</span></summary>${wordList(cat.fresh, 'fresh')}</details>
+      <details class="cd-sec" open><summary>🌱 Not practised yet <span class="cd-count">${cat.fresh.length}</span></summary>${wordList(cat.fresh, 'fresh')}</details>
       <details class="cd-sec"><summary>Learning history and card gallery <span class="cd-count">${cards.length}</span></summary>
         <div>${cards.slice().sort((a, c) => c.learnedAt - a.learnedAt).map(c => { const i = itemFor(c.itemKey); return `<div class="history-row-cloud"><b dir="rtl">${esc(i && i.front || c.itemId)}</b><span>${esc(i && i.english || '')}</span><span>${esc(c.itemType)}</span><span>${dateLabel(c.learnedAt)}</span><span>${reviewCountText(c)}</span></div>`; }).join('') || '<p>No learned cards yet.</p>'}</div>
         <div class="teacher-gallery">${cards.map(cardHTML).join('')}</div></details>`;
@@ -189,8 +240,10 @@
 
   /* ---------- wiring ---------- */
   document.addEventListener('click', e => {
+    const pb = e.target.closest && e.target.closest('#cdFilter [data-period]');
+    if (pb) { period = pb.dataset.period; renderClass(); return; }
     const th = e.target.closest && e.target.closest('.cd-table th[data-sort]');
-    if (th) { const k = th.dataset.sort; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } $('classTable').innerHTML = classPicker() + tableHTML(cache); return; }
+    if (th) { const k = th.dataset.sort; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } renderClass(); return; }
     const o = e.target.closest && e.target.closest('[data-open]');
     if (o && ($('tab-dashboard') || document).contains(o)) openBoy(o.dataset.open);
   });
@@ -198,6 +251,8 @@
   document.addEventListener('change', e => { if (e.target && e.target.id === 'cdClass') { clsFilter = e.target.value; renderClass(); } });
   renderDashboard = function classRenderDashboard() { try { renderClass(); loadRoster(); } catch (err) { console.error('Class view failed', err); } };
   openStudent = function classOpenStudent(id) { openBoy(id); };
-  window.B3ClassView = { render: renderClass, open: openBoy, metrics: () => cache };
+  // The "Right now" list ages out on its own, even when no new data arrives.
+  setInterval(() => { try { refreshNow(); } catch (e) { /* page not ready */ } }, 20000);
+  window.B3ClassView = { render: renderClass, open: openBoy, metrics: () => cache, setPeriod: p => { period = p; renderClass(); } };
   if (typeof state !== 'undefined' && state && state.students && Object.keys(state.students).length) renderClass(); else setTimeout(loadRoster, 1500);
 })();

@@ -41,12 +41,12 @@ test('same spelling with different meanings stays one row but is flagged',()=>{
   assert.equal(g.length,1);assert.ok(g[0].flags[0].includes('different meanings'));
 });
 
-test('per-boy summary: mastered needs learned+tracing+multiple choice+matching; not started means nothing done',()=>{
+test('per-boy summary: mastered needs learned + 5 different activities; not started means nothing done',()=>{
   const groups=M.groupWords([1,2,3].map(n=>({key:'shorashim:w'+n,front:'א'.repeat(n),english:'e'+n})));
-  const rec={cards:{'shorashim:w1':{learnedAt:1},'shorashim:w2':{learnedAt:1}},practice:{'shorashim:w1':{trace:1,mc:3,match:1,g_race:2},'shorashim:w2':{trace:1}}};
+  const rec={cards:{'shorashim:w1':{learnedAt:1},'shorashim:w2':{learnedAt:1}},practice:{'shorashim:w1':{trace:1,mc:3,match:1,g_race:2,g_match:1},'shorashim:w2':{trace:1,mc:9,match:9,g_race:9,last:M.LEGACY_CUTOFF+1}}};
   const s=M.summarizeStudent(rec,groups);
   assert.deepEqual([s.words,s.mastered,s.started,s.notStarted],[3,1,2,1]);
-  assert.equal(s.stages.trace,2);assert.equal(s.stages.g_race,1);
+  assert.equal(s.stages.trace,2);assert.equal(s.stages.g_race,2);
 });
 
 test('stage filter modes',()=>{

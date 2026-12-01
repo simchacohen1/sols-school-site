@@ -57,7 +57,7 @@
 
   /* ================= A. Find the Shoresh ================= */
   function startFind(o) {
-    P.stop();
+    P.stop(); P.presence && P.presence("shoresh");
     const opts = o && (o.focusKeys || o.onDone || o.count) ? o : null;
     if (!modeOn('findShoresh')) { alert('Your teacher turned Find the Shoresh off for now.'); return; }
     const pl = plan(opts);
@@ -102,7 +102,7 @@
 
   /* ================= B. Spot the Words ================= */
   function startSpot(o) {
-    P.stop();
+    P.stop(); P.presence && P.presence("spot");
     const opts = o && (o.focusKeys || o.onDone || o.count) ? o : null;
     if (!modeOn('spotWords')) { alert('Your teacher turned Spot the Words off for now.'); return; }
     const pl = plan(opts);

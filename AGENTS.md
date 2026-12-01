@@ -69,6 +69,7 @@ If GitHub is unavailable, say that the overlap check could not be completed.
   never live), before telling me it is ready.
 - Cover the student and teacher sides as the feature needs, and send me screenshots of the key steps.
 - If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
+- Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 

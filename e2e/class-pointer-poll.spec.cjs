@@ -42,14 +42,14 @@ test('fictional teacher and two students: live votes, changes, privacy, reconnec
   await teacher.getByRole('checkbox',{name:'Show results to class'}).check();await expect(a.locator('progress')).toHaveCount(2);
   await teacher.getByRole('checkbox',{name:'Show results to class'}).uncheck();await expect(a.locator('progress')).toHaveCount(0);
   await a.evaluate(()=>ClassPointerPoll.reset());await teacher.evaluate(()=>document.dispatchEvent(new Event('classpointer:roster')));await expect(a.getByText('✅ You picked: 👎 No',{exact:true})).toBeVisible();
-  await teacher.getByRole('button',{name:'End poll',exact:true}).click();await expect(a.getByRole('button',{name:'👍 Yes',exact:true})).toBeDisabled();
-  await a.getByRole('button',{name:'Close',exact:true}).click();await teacher.evaluate(()=>document.dispatchEvent(new Event('classpointer:roster')));await expect(a.getByRole('dialog')).not.toBeVisible();
+  await teacher.getByRole('button',{name:'End poll',exact:true}).click();await expect(a.getByRole('dialog')).not.toBeVisible();
+  await teacher.evaluate(()=>document.dispatchEvent(new Event('classpointer:roster')));await expect(a.getByRole('dialog')).not.toBeVisible();
   await teacher.getByRole('button',{name:'New poll',exact:true}).click();await teacher.getByRole('button',{name:'Custom',exact:true}).click();
   await teacher.getByLabel('Question (optional)',{exact:true}).fill('Choose a color');await teacher.getByLabel('Answer 1',{exact:true}).fill('Red');
   await teacher.getByRole('button',{name:'Send',exact:true}).click();await expect(teacher.getByRole('alert')).toContainText('2–4');
   await teacher.getByLabel('Answer 2',{exact:true}).fill('Blue');await teacher.getByRole('button',{name:'Send',exact:true}).click();
   await expect(a.getByText('Choose a color',{exact:true})).toBeVisible();await expect(a.getByRole('button',{name:'Red',exact:true})).toBeVisible();await expect(a.locator('[aria-pressed=true]')).toHaveCount(0);
-  await teacher.evaluate(()=>document.dispatchEvent(new Event('class-pointer-teacher-signed-out')));await expect(a.getByRole('button',{name:'Red',exact:true})).toBeDisabled();
+  await teacher.evaluate(()=>document.dispatchEvent(new Event('class-pointer-teacher-signed-out')));await expect(a.getByRole('dialog')).not.toBeVisible();
   await teacher.evaluate(()=>ClassPointerPoll.reset());await a.evaluate(()=>ClassPointerPoll.reset());await expect(a.getByRole('dialog')).not.toBeVisible();
   await context.close();
 });
@@ -81,11 +81,77 @@ test('auto-close timer: default 1 minute, countdown, shrinks after answering, cl
   await context.clock.fastForward(10000);await expect(a.getByRole('timer')).toContainText('0:2');
   await context.clock.fastForward(21000);
   await expect(teacher.getByRole('button',{name:'New poll',exact:true})).toBeVisible();
-  await expect(b.getByText('Voting is closed.',{exact:true})).toBeVisible();   // b never answered: told once, in the small card
-  expect(await b.locator('dialog.cp-poll').evaluate(d=>d.matches(':modal'))).toBe(false);
-  await context.clock.fastForward(9000);await expect(b.locator('dialog.cp-poll')).not.toBeVisible();await expect(a.locator('dialog.cp-poll')).not.toBeVisible();
+  // A closed poll disappears at once for everyone, answered or not (results were not shared).
+  await expect(b.locator('dialog.cp-poll')).not.toBeVisible();await expect(a.locator('dialog.cp-poll')).not.toBeVisible();
   await teacher.getByRole('button',{name:'New poll',exact:true}).click();await teacher.getByLabel('Auto-close timer').selectOption('0');
   await teacher.getByRole('button',{name:'Send',exact:true}).click();
   await context.clock.fastForward(600000);await expect(b.getByRole('button',{name:'👍 Yes',exact:true})).toBeEnabled();
+  await context.close();
+});
+
+test('an answer that cannot reach the teacher is never shown as received: it is re-sent, the boy is told, and it is confirmed once it lands',async({browser})=>{
+  const context=await browser.newContext();await context.clock.install({time:new Date('2026-11-22T10:00:00Z')});
+  const teacher=await context.newPage(),a=await context.newPage();
+  let linkUp=false,sends=0;
+  await teacher.exposeFunction('deliver',async(id,message)=>a.evaluate(m=>window.ClassPointerPoll.fromTeacher(m),message));
+  await teacher.goto(base);
+  await teacher.evaluate(()=>{
+    window.testMembers=new Map([['a',{id:'a',studentId:'a',name:'Test Student A',admitted:true,connection:'a'}]]);
+    window.ClassPointerBridge={isTeacher:true,started:()=>true,members:()=>testMembers,presence:()=>new Map(),send:(id,m)=>window.deliver(id,m)};
+    window.ClassPointerDashboard={students:async()=>[{id:'a',name:'Test Student A'}]};
+  });
+  await a.exposeFunction('vote',m=>{sends++;if(!linkUp)return false;teacher.evaluate(({m})=>ClassPointerPoll.fromStudent(testMembers.get('a'),m),{m});return true});
+  await a.goto(base);await a.evaluate(()=>{window.ClassPointerBridge={isTeacher:false,embedded:true,sendTeacher:m=>window.vote(m)}});
+  await a.addScriptTag({url:base+'/poll-core.js'});await a.addScriptTag({url:base+'/poll.js'});
+  await teacher.addScriptTag({url:base+'/poll-core.js'});await teacher.addScriptTag({url:base+'/poll.js'});
+  await teacher.evaluate(()=>ClassPointerPoll.open());await teacher.getByLabel('Auto-close timer').selectOption('120');await teacher.getByRole('button',{name:'Send',exact:true}).click();
+  await a.getByRole('button',{name:'👍 Yes',exact:true}).click();
+  // The link is down: no "received" message, a "sending" one, then a clear warning after 5 seconds.
+  await expect(a.getByText('✅',{exact:false})).toHaveCount(0);
+  await expect(a.getByText('Sending your answer',{exact:false}).first()).toBeVisible();
+  await a.evaluate(()=>{});await context.clock.runFor(6000);
+  await expect(a.getByRole('alert')).toContainText('has not reached your teacher');
+  expect(sends).toBeGreaterThan(2);
+  await expect(teacher.locator('.cp-poll-roster li',{hasText:'STUDENT A'})).toContainText('waiting');
+  // The link comes back: the next automatic re-send lands and is confirmed.
+  linkUp=true;await context.clock.runFor(2000);
+  await expect(a.getByText('✅ You picked: ',{exact:false})).toBeVisible();await expect(a.getByRole('alert')).toHaveCount(0);
+  await expect(teacher.locator('.cp-poll-roster li',{hasText:'STUDENT A'})).toContainText('Yes');
+  await context.close();
+});
+
+test('a closed poll vanishes at once; with Show results it stays only briefly; a page that never saw it open never shows it; teacher Close ends it',async({browser})=>{
+  const context=await browser.newContext();await context.clock.install({time:new Date('2026-11-22T10:00:00Z')});
+  const teacher=await context.newPage(),a=await context.newPage(),late=await context.newPage();const students={a,late};
+  await teacher.exposeFunction('deliver',async(id,message)=>students[id]?.evaluate(m=>window.ClassPointerPoll.fromTeacher(m),message));
+  await teacher.goto(base);
+  await teacher.evaluate(()=>{
+    window.testMembers=new Map([['a',{id:'a',studentId:'a',name:'Test Student A',admitted:true,connection:'a'}]]);
+    window.ClassPointerBridge={isTeacher:true,started:()=>true,members:()=>testMembers,presence:()=>new Map(),send:(id,m)=>window.deliver(id,m)};
+    window.ClassPointerDashboard={students:async()=>[{id:'a',name:'Test Student A'}]};
+  });
+  await a.exposeFunction('vote',m=>teacher.evaluate(({m})=>ClassPointerPoll.fromStudent(testMembers.get('a'),m),{m}).then(()=>true));
+  await a.goto(base);await a.evaluate(()=>{window.ClassPointerBridge={isTeacher:false,embedded:true,sendTeacher:m=>window.vote(m)}});
+  await a.addScriptTag({url:base+'/poll-core.js'});await a.addScriptTag({url:base+'/poll.js'});
+  await late.goto(base);await late.evaluate(()=>{window.ClassPointerBridge={isTeacher:false,embedded:true,sendTeacher:()=>true}});
+  await late.addScriptTag({url:base+'/poll-core.js'});await late.addScriptTag({url:base+'/poll.js'});
+  await teacher.addScriptTag({url:base+'/poll-core.js'});await teacher.addScriptTag({url:base+'/poll.js'});
+  // 1) Results shared: they show briefly after the poll closes, then go.
+  await teacher.evaluate(()=>ClassPointerPoll.open());await teacher.getByLabel('Auto-close timer').selectOption('0');await teacher.getByRole('button',{name:'Send',exact:true}).click();
+  await a.getByRole('button',{name:'👍 Yes',exact:true}).click();await expect(a.getByText('✅ You picked: ',{exact:false})).toBeVisible();
+  await teacher.getByRole('checkbox',{name:'Show results to class'}).check();
+  await teacher.getByRole('button',{name:'End poll',exact:true}).click();
+  await expect(a.locator('progress')).toHaveCount(2);
+  // A page opened after the poll ended (reconnect / page switch) gets the ended state and shows nothing.
+  await teacher.evaluate(()=>document.dispatchEvent(new Event('classpointer:roster')));
+  await expect(late.locator('dialog.cp-poll')).not.toBeVisible();
+  await context.clock.runFor(9000);await expect(a.locator('dialog.cp-poll')).not.toBeVisible();
+  // 2) Teacher Close on an open poll ends it, and it disappears at once for the boy (results not shared).
+  await teacher.getByRole('button',{name:'New poll',exact:true}).click();await teacher.getByLabel('Auto-close timer').selectOption('0');await teacher.getByRole('button',{name:'Send',exact:true}).click();
+  await expect(a.getByRole('button',{name:'👍 Yes',exact:true})).toBeVisible();
+  await teacher.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(a.locator('dialog.cp-poll')).not.toBeVisible();
+  await teacher.evaluate(()=>document.dispatchEvent(new Event('classpointer:roster')));
+  await expect(late.locator('dialog.cp-poll')).not.toBeVisible();await expect(a.locator('dialog.cp-poll')).not.toBeVisible();
   await context.close();
 });

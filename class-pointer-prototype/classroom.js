@@ -909,7 +909,7 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   // What the lesson shows now: 'screen', 'pdf', 'webpage', 'whiteboard' or null (used by classroom-annotate.js).
   lessonKind:()=>state.sharing?'screen':state.pdf===true?(state.documentKind||'pdf'):null,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',
-  sendTeacher:message=>send(teacherConnection,message),started:()=>started,
+  sendTeacher:message=>{if(!teacherConnection?.open)return false;send(teacherConnection,message);return teacherConnection?.open===true},started:()=>started,
   // Student → teacher screen (Student boards, Screens mode). One-way: the teacher answers without sending video back.
   callTeacher:stream=>!isTeacher&&peer&&teacherConnection?.open?peer.call(room,stream,{metadata:{kind:'student-screen'}}):null,clearError,status,live,allowed,writingAllowed,selectsPieces:()=>!isTeacher&&toolAllowed('select'),submitStroke,redraw:drawPointers,members:()=>members,presence:()=>presence,sharing:()=>state.sharing,stopSharing,
   navigating:()=>navigating,

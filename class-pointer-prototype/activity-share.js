@@ -130,15 +130,16 @@
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
         if(admitted&&presenceConn?.open&&latestSession?.roomId===presenceTarget){
-          try{presenceConn.send(message)}catch{}
+          try{presenceConn.send(message);return true}catch{}
         }
+        return false;
       },status:()=>{},callTeacher:null};
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261201-stop1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/poll-core.js?v=2',root).href);
-    await load(new URL('class-pointer-prototype/poll.js?v=2',root).href);
+    await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href);
+    await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/student-boards.js?v=20261201-stop1',root).href);
@@ -987,8 +988,8 @@
       if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
-    function stopPresence(){
-      window.ClassPointerPoll?.reset();
+    function stopPresence(keepPollVote){
+      window.ClassPointerPoll?.reset(keepPollVote?{keepVote:true}:undefined);
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
@@ -1000,7 +1001,7 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    function retryPresence(){if(!latestSession)return;stopPresence();presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
     window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
     function showRemovedNotice(){
@@ -1014,7 +1015,7 @@
       if(!session||!sameStudent()){stopPresence();return}
       const room=session.roomId;
       if(removedRoom()===room||(presenceConn&&presenceConn.peer===room))return;
-      stopPresence();
+      stopPresence(true);
       try{
         if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
         const own=new Peer('class-pointer-student-'+crypto.randomUUID());

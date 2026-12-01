@@ -236,5 +236,6 @@ function levenshtein(a,b){const m=a.length,n=b.length;const dp=Array.from({lengt
 function updateStreakBar(){const bar=document.getElementById('streakBar');bar.innerHTML='';for(let i=0;i<totalMishnayos;i++){const d=document.createElement('div');d.className='streak-dot'+(i<currentMishna-1?' done':i===currentMishna-1?' today':'');bar.appendChild(d);}}
 function toHebNum(n){const h=['','א','ב','ג','ד','ה','ו','ז','ח','ט','י','יא','יב','יג','יד','טו','טז','יז','יח','יט','כ','כא','כב','כג','כד','כה','כו','כז','כח','כט','ל','לא','לב','לג','לד','לה','לו','לז','לח','לט','מ'];return h[n]||String(n);}
 </script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261202-poll3"></script>
 </body>
 </html>

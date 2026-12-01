@@ -108,6 +108,12 @@
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
+    // Tell the home page which class he is in right now, so it can pick that class for him (see index.html).
+    var nowClass = current || '';
+    if ((window.B3CurrentClassId || '') !== nowClass) {
+      window.B3CurrentClassId = nowClass;
+      try { window.dispatchEvent(new Event('b3:current-class')); } catch (e) { /* ignore */ }
+    }
     var mine = states[feature];
     if (feature && feature !== 'home' && mine && mine.locked) showCover(); else hideCover();
     // Class Pointer is spread over many pages (lesson overlay, whiteboard, share button), not one page of its own: while it

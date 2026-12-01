@@ -1844,6 +1844,32 @@ document.addEventListener("DOMContentLoaded",function(){
 
   let studentClassWatch=null,studentProfileWatch=null,studentMembershipWatch=null;
   let studentAccessRevoked=false;
+  // A boy in one class sees no class control at all. A boy in several is put in the class that is teaching now
+  // (live lesson, else the class whose schedule covers now) and gets a small "Change class" link, not a dropdown.
+  let manualClassPick=false;
+  function renderClassChanger(){
+    const bar=el("studentBar");if(!bar)return;
+    let wrap=el("changeClassWrap");
+    if(!wrap){wrap=document.createElement("span");wrap.id="changeClassWrap";wrap.className="hidden";wrap.style.cssText="font-size:13px;display:block;margin-top:2px";
+      const link=document.createElement("a");link.id="changeClassLink";link.href="#";link.textContent="Change class";link.style.cssText="color:#92400e;font-weight:700";
+      const list=document.createElement("span");list.id="changeClassList";list.className="hidden";list.style.cssText="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px";
+      link.addEventListener("click",e=>{e.preventDefault();list.classList.toggle("hidden");});
+      wrap.append(link,list);el("studentClassLabel").parentNode.insertBefore(wrap,el("studentClassLabel").nextSibling);}
+    const list=el("changeClassList");
+    list.replaceChildren(...studentClassChoices.filter(c=>c.id!==myClassId).map(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.name;b.dataset.classId=c.id;
+      b.onclick=()=>{manualClassPick=true;list.classList.add("hidden");enterStudent({id:myStudentId,name:myStudentName,classId:c.id});};return b;}));
+    list.classList.add("hidden");
+    wrap.classList.toggle("hidden",studentClassChoices.length<2);
+    // Just signed in (the lock check may already know the class in session): start in that class unless he chose one.
+    if(!manualClassPick)autoPickCurrentClass();
+  }
+  async function autoPickCurrentClass(){
+    const now=window.B3CurrentClassId||"";
+    if(!now||!myStudentId||now===myClassId||isStudentPreview)return;
+    if(!studentClassChoices.some(c=>c.id===now))return;
+    try{await enterStudent({id:myStudentId,name:myStudentName,classId:now});}catch(e){console.warn("Could not switch to the class in session",e);}
+  }
+  window.addEventListener("b3:current-class",()=>{manualClassPick=false;autoPickCurrentClass();});
   async function enterStudent(r){
     if(!isStudentPreview){
       const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
@@ -1900,11 +1926,7 @@ document.addEventListener("DOMContentLoaded",function(){
       void window.FTTFollowStudent?.start({workspaceId,classId:myClassId,studentId:myStudentId})
         .catch(error=>console.warn("Follow Teacher unavailable",error));
     }
-    let chooser=el("activeStudentClass");
-    if(!chooser){chooser=document.createElement("select");chooser.id="activeStudentClass";chooser.setAttribute("aria-label","Active class");el("studentBar").appendChild(chooser);}
-    chooser.replaceChildren(...studentClassChoices.map(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;return o;}));
-    chooser.value=myClassId;chooser.classList.toggle("hidden",studentClassChoices.length<2);
-    chooser.onchange=()=>enterStudent({id:myStudentId,name:myStudentName,classId:chooser.value});
+    renderClassChanger();
     if(studentClassWatch)studentClassWatch.off();if(studentProfileWatch)studentProfileWatch.off();if(studentMembershipWatch)studentMembershipWatch.off();
     const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+myClassId;
     const classRefs=[...(["name","active","siteEnabled","access","toolGrants"].map(field=>({field,ref:db.ref(classPath+"/"+field)}))),{field:"member",ref:db.ref(classPath+"/members/"+myStudentId)}];

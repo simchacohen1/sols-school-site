@@ -223,6 +223,15 @@
     states: function () { return states; },
     // A teacher's temporary unlock is honoured by the older page gate too.
     overrideOpen: function (id) { return !!(states[id] && states[id].kind === 'override-open'); },
+    // A tool inside its own weekly open window (e.g. Chayus Meter during davening). It stays open while the class is locked.
+    // With a class id: asks that one class (a student in several classes works in the one he picked).
+    scheduledOpen: function (id, classId) {
+      if (classId && core && locksByClass[classId] && core.FEATURES) {
+        var f = core.FEATURES.filter(function (x) { return x.id === id; })[0];
+        return !!f && core.featureState(locksByClass[classId], f, Date.now()).kind === 'scheduled-open';
+      }
+      return !!(states[id] && states[id].kind === 'scheduled-open');
+    },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; }
   };

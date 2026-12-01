@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="shared/grade-alerts-core.js?v=20261129-grade-alerts" defer></script>
 <script src="grade-alerts.js?v=20261130-perf1" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
-<script defer src="student-lock.js?v=20261125-ctx1" data-feature="home"></script>
+<script defer src="student-lock.js?v=20261201-sched2" data-feature="home"></script>
 </head>
 <body>
   <h1>Fun Torah Tools</h1>
@@ -1652,6 +1652,20 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
 
+  // The scheduled-open windows come from student-lock.js (it follows the class's locks live). Draw again the moment a window
+  // starts or ends, so a page that is already open does not wait for the 15-second refresh.
+  function scheduledOpenNow(gameId){try{return window.B3StudentLock?.scheduledOpen?.(gameId,myClassId)===true;}catch(e){return false;}}
+  let scheduledOpenSig="",scheduledOpenWatching=false;
+  function watchScheduledOpen(){
+    const lock=window.B3StudentLock;
+    if(scheduledOpenWatching||!lock||typeof lock.onChange!=="function")return;
+    scheduledOpenWatching=true;
+    lock.onChange(states=>{
+      const sig=Object.keys(states||{}).filter(id=>scheduledOpenNow(id)).sort().join(",");
+      if(sig!==scheduledOpenSig){scheduledOpenSig=sig;renderStudentAccess();}
+    });
+  }
+
   function renderStudentAccess(){
     el("classPointerStudentLink").classList.add("hidden"); // Student Pointer is now embedded in their activities.
     renderStudentSavedFilesLink();
@@ -1726,11 +1740,14 @@ document.addEventListener("DOMContentLoaded",function(){
     }
 
     const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date());
+    watchScheduledOpen();
     let visible=0;
     gameDefinitions.forEach(game=>{
       const globallyActive=currentSettings.games?.[game.id]!==false;
       const classOpen=currentSettings.classGames?.[myClassId]?.[game.id]!==false;
-      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId);
+      // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
+      // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
+      const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id);
       const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
       const closed=show&&!classOpen;
 

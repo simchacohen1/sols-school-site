@@ -156,11 +156,6 @@
     font-weight: 600;
     padding: 0;
   }
-  .sync-actions label.pts-check {
-    display: inline-flex; align-items: center; gap: 6px; margin: 0;
-    font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); cursor: pointer;
-  }
-  .sync-actions label.pts-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 
   /* One row per boy: name | 4 attendance periods | Daily Points categories | day's total. */
   .att-scroll { overflow-x: auto; padding-bottom: 4px; }
@@ -339,7 +334,6 @@
     <div class="sync-actions">
       <button id="selectAllSyncBtn" type="button">Select all</button>
       <button id="clearAllSyncBtn" type="button">Clear all</button>
-      <label class="pts-check"><input type="checkbox" class="sync-field" data-sync-key="points" checked> Also send Nigri's points (5 per boy who attended, 0 if absent all day)</label>
     </div>
     <div class="att-scroll" id="attBox">
       <div class="att-grid" id="attHead">
@@ -405,7 +399,6 @@ function backToChoices(){
 }
 const API_URL = "https://nigrisync.onrender.com/sync-points";
 const API_KEY = "1qaz2wsx";
-const NIGRI_POINTS = 5;          // what Nigri has always received per boy who attended (0 when absent all day)
 const PERIOD_KEYS = ["davening", "class1", "class2", "class3"];
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", cls: "p" },
@@ -730,11 +723,10 @@ syncBtn.addEventListener("click", async () => {
   const selectedFields = getSelectedSyncFields();
   if (selectedFields.length === 0) {
     statusEl.className = "error";
-    statusEl.textContent = "Choose at least one period or Points to sync.";
+    statusEl.textContent = "Choose at least one period to sync.";
     return;
   }
   const selectedPeriods = new Set(selectedFields.filter(key => PERIOD_KEYS.includes(key)));
-  const syncPoints = selectedFields.includes("points");
 
   const students = rows.map(r => {
     const student = { name: r.name, attendance: {}, lateMinutes: {} };
@@ -743,11 +735,10 @@ syncBtn.addEventListener("click", async () => {
       student.attendance[key] = r.att[key]; // "present" | "absent" | "excused" | "late"
       if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") student.lateMinutes[key] = String(r.late[key]).trim();
     });
-    if (syncPoints) student.points = isAllAbsent(r) ? 0 : NIGRI_POINTS;
     return student;
   });
 
-  const labels = { davening: "Davening", class1: "Class 1", class2: "Class 2", class3: "Class 3", points: "Points" };
+  const labels = { davening: "Davening", class1: "Class 1", class2: "Class 2", class3: "Class 3" };
   const selectedLabel = selectedFields.map(key => labels[key]).join(", ");
 
   syncBtn.disabled = true;

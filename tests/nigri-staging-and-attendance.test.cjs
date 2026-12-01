@@ -28,3 +28,14 @@ test('Attendance opens for the owner and for teachers the Nigri school check all
   assert.match(html, /href="weekly-marks.html"/); assert.match(html, /href="chossid-lamdan.html"/); assert.match(html, /href="classtime.html"/);
   assert.doesNotMatch(html, /school-marks.html/);
 });
+
+test('Attendance sync sends attendance only: no points checkbox and no points in the sync request', () => {
+  const html = read('sync-to-nigri/index.html');
+  assert.doesNotMatch(html, /Also send Nigri/);
+  assert.doesNotMatch(html, /data-sync-key="points"/);
+  assert.doesNotMatch(html, /NIGRI_POINTS|syncPoints|pts-check/);
+  const start = html.indexOf('syncBtn.addEventListener("click"');
+  const end = html.indexOf('// --- Daily Points (Student Rewards)');
+  assert.ok(start > 0 && end > start);
+  assert.doesNotMatch(html.slice(start, end), /student\.points|points:/);
+});

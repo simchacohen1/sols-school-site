@@ -73,8 +73,8 @@ test('students never get a send action: it only works on the teacher page',async
   assert.equal(await h.api.sendCurrent(),false);
   assert.equal(h.sent.length,0);
   assert.equal(h.body.children.length,0);
-  assert.match(saved,/file=>teacherPage\?teacherButtons\(file,ui,showFiles\):file\.worksheet/,'the teacher list gets its own buttons, students never do');
-  assert.match(saved,/function teacherButtons\([^)]*\)\{\s*return\[[\s\S]*?Send to students/,'Send to students is in the teacher buttons');
+  assert.match(saved,/if\(teacherPage\)\{cached=saved;showCards\(\)/,'the teacher list gets its own cards, students never do');
+  assert.match(saved,/function teacherButtons\([^)]*\)\{\s*return\{\s*main:\[[\s\S]*?Send to students/,'Send to students is one of the two buttons on a teacher card');
 });
 
 test('a saved whiteboard is sent from the picture saved beside it; one without a picture says so',()=>{

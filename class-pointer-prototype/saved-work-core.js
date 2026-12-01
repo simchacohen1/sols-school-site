@@ -49,14 +49,36 @@
   }
   // "חומש · יום ב׳ כ״ה חשון", or just the day when there is no lesson name. A second save on the same day is
   // "… (2)", then "(3)" and so on. "existing" is the names this student already has.
-  function autoName({date,lesson,existing}){
-    const day=hebrewDay(date||new Date())||new Date(date||Date.now()).toLocaleDateString();
-    const name=cleanName(lesson,Math.max(0,LIMITS.fileName-day.length-8));
+  // A teacher's board is named from what is on it (see contentTitle) or its subject, plus the plain date ("Chumash · Dec 1"),
+  // so plainDate asks for that date instead of the Hebrew day, and fallback names a board with neither.
+  function autoName({date,lesson,existing,plainDate,fallback}){
+    let day=hebrewDay(date||new Date())||new Date(date||Date.now()).toLocaleDateString();
+    if(plainDate){try{day=new Date(date||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric'})}catch(_){}}
+    const name=cleanName(lesson||(plainDate?fallback:''),Math.max(0,LIMITS.fileName-day.length-8));
     const base=name?name+' · '+day:day;
     const taken=new Set((existing||[]).map(item=>cleanName(item)));
     if(!taken.has(base))return base;
     for(let n=2;n<1000;n+=1){const next=base+' ('+n+')';if(!taken.has(next))return next}
     return base+' ('+Date.now().toString(36)+')';
+  }
+
+  // A short title taken from the words on a saved whiteboard: the first line of the topmost word on the first page that has
+  // words. '' when there are none. Names a teacher's new board ("Parshas Vayera · Dec 1") instead of the page title.
+  function contentTitle(data){
+    const pages=Array.isArray(data?.pages)?data.pages:[data];
+    for(const page of pages){
+      let best=null;
+      for(const stroke of Array.isArray(page?.strokes)?page.strokes:[]){
+        if(stroke?.tool!=='text'||typeof stroke.text!=='string')continue;
+        const line=cleanName(stroke.text.split('\n').find(part=>part.trim())||'',60);
+        const at=stroke.points&&stroke.points[0];
+        if(!line||!at||!Number.isFinite(Number(at.y)))continue;
+        const key=Number(at.y)*10+Number(at.x||0);
+        if(!best||key<best.key)best={key,line};
+      }
+      if(best)return best.line.length>28?best.line.slice(0,27).trim()+'…':best.line;
+    }
+    return '';
   }
 
   // ---------- Where things are kept ----------
@@ -286,7 +308,7 @@
   // An error whose words are already safe and plain enough to show.
   function plain(message){const error=Error(message);error.plain=true;return error}
 
-  const api={PREFS_ID,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
+  const api={PREFS_ID,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,contentTitle,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
     fileMetadata,fileFromMetadata,parseBoard,cleanFolders,folderTree,folderLabel,folderOptions,addFolder,renameFolder,removeFolder,setSaveTarget,groupFiles,groupBySubject,subjectsOf,
     fingerprint,cleanPosition,readPosition,savePosition,errorText,plain};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FTTSavedWorkCore=api;

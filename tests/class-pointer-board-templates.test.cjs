@@ -47,3 +47,20 @@ test('teacher save offers a folder and a template tick; no rules or data paths c
   assert.match(saved,/patch\(file,\{subject:/);
   assert.doesNotMatch(saved,/firebase\.database\(\)\.ref\([^)]*subject/);
 });
+
+test('a teacher board is named from its words or subject plus the plain date, never the page title', () => {
+  const Core = require('../class-pointer-prototype/saved-work-core.js');
+  const text = (y, x, value) => ({ tool: 'text', text: value, points: [{ x, y }] });
+  assert.equal(Core.contentTitle({ strokes: [text(0.5, 0.1, 'lower'), text(0.1, 0.4, 'Parshas Vayera\nsecond line')] }), 'Parshas Vayera');
+  assert.equal(Core.contentTitle({ pages: [{ strokes: [] }, { strokes: [text(0.2, 0.1, 'Page two words')] }] }), 'Page two words');
+  assert.equal(Core.contentTitle({ strokes: [{ tool: 'pen', points: [{ x: 0, y: 0 }] }] }), '');
+  const when = new Date(2026, 11, 1);
+  assert.equal(Core.autoName({ date: when, lesson: 'Chumash', existing: [], plainDate: true, fallback: 'Whiteboard' }), 'Chumash · Dec 1');
+  assert.equal(Core.autoName({ date: when, lesson: '', existing: [], plainDate: true, fallback: 'Whiteboard' }), 'Whiteboard · Dec 1');
+  assert.equal(Core.autoName({ date: when, lesson: '', existing: ['Whiteboard · Dec 1'], plainDate: true, fallback: 'Whiteboard' }), 'Whiteboard · Dec 1 (2)');
+});
+
+test('the page titles "Pointer Classroom" and "⚠ Whiteboard still on" are never used as a lesson name', () => {
+  const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '../class-pointer-prototype/saved-work.js'), 'utf8');
+  assert.match(code, /\^\(⚠\|whiteboard still on\|class pointer\|pointer classroom/);
+});

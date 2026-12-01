@@ -241,7 +241,7 @@
   // ---------- Small building blocks for the windows ----------
   function h(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!=null)node.textContent=text;return node}
   function button(text,onClick,cls){const node=h('button',cls,text);node.type='button';node.addEventListener('click',onClick);return node}
-  const style=h('style',null,'.ftt-saved-dialog{width:min(640px,94vw);max-height:86vh;overflow:auto;border:1px solid #c9d4e4;border-radius:16px;padding:18px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif}.ftt-saved-dialog::backdrop{background:#101d3888}.ftt-saved-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.ftt-saved-head h2{margin:0;font-size:22px}.ftt-saved button{cursor:pointer;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #b8c6dc;background:#f4f7fc;color:#172d49;font:600 15px system-ui,sans-serif}.ftt-saved button.main{background:#1d5cb2;border-color:#1d5cb2;color:#fff}.ftt-saved button.danger{color:#b4232f}.ftt-saved button:disabled{opacity:.55;cursor:default}.ftt-saved input[type=text],.ftt-saved select{min-height:40px;padding:6px 10px;border:1px solid #9fb0c9;border-radius:10px;font:16px system-ui,sans-serif;max-width:100%;box-sizing:border-box}.ftt-saved label{display:block;margin:12px 0 4px;font-weight:700}.ftt-saved-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #e4e9f1}.ftt-saved-row.sub{padding-left:26px}.ftt-saved-thumb{flex:none;width:72px;height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #d3dcea;border-radius:8px;background:#f4f7fc;overflow:hidden;font-size:20px}.ftt-saved-thumb.pdf{font:800 14px system-ui,sans-serif;color:#b4232f;background:#fdecee;border-color:#f0b9be}.ftt-saved-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}.ftt-saved-name{flex:1;min-width:150px;overflow-wrap:anywhere;font-weight:700}.ftt-saved-name small{display:block;font-weight:400;color:#51627a}.ftt-saved-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ftt-saved-group{margin:16px 0 0;font-size:17px;color:#234ea8}.ftt-saved-note{margin:10px 0;color:#3d4f68}.ftt-saved-hint{margin:10px 0;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid #f1d27a}.ftt-saved-status{min-height:22px;margin:12px 0 0;font-weight:700;color:#234ea8}.ftt-saved-tabs{display:flex;gap:8px;margin:14px 0 4px}.ftt-saved-tabs button[aria-selected=true]{background:#234ea8;border-color:#234ea8;color:#fff}');
+  const style=h('style',null,'.ftt-saved-dialog{width:min(640px,94vw);max-height:86vh;overflow:auto;border:1px solid #c9d4e4;border-radius:16px;padding:18px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif}.ftt-saved-dialog::backdrop{background:#101d3888}.ftt-saved-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.ftt-saved-head h2{margin:0;font-size:22px}.ftt-saved button{cursor:pointer;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #b8c6dc;background:#f4f7fc;color:#172d49;font:600 15px system-ui,sans-serif}.ftt-saved button.main{background:#1d5cb2;border-color:#1d5cb2;color:#fff}.ftt-saved button.danger{color:#b4232f}.ftt-saved button:disabled{opacity:.55;cursor:default}.ftt-saved input[type=text],.ftt-saved select{min-height:40px;padding:6px 10px;border:1px solid #9fb0c9;border-radius:10px;font:16px system-ui,sans-serif;max-width:100%;box-sizing:border-box}.ftt-saved label{display:block;margin:12px 0 4px;font-weight:700}.ftt-saved-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #e4e9f1}.ftt-saved-row.sub{padding-left:26px}.ftt-saved-thumb{flex:none;width:72px;height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #d3dcea;border-radius:8px;background:#f4f7fc;overflow:hidden;font-size:20px}.ftt-saved-thumb.pdf{font:800 14px system-ui,sans-serif;color:#b4232f;background:#fdecee;border-color:#f0b9be}.ftt-saved-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}.ftt-saved-name{flex:1;min-width:150px;overflow-wrap:anywhere;font-weight:700}.ftt-saved-name small{display:block;font-weight:400;color:#51627a}.ftt-saved-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ftt-saved-group{margin:16px 0 0;font-size:17px;color:#234ea8}.ftt-saved-note{margin:10px 0;color:#3d4f68}.ftt-saved-hint{margin:10px 0;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid #f1d27a}.ftt-saved-status{min-height:22px;margin:12px 0 0;font-weight:700;color:#234ea8}.ftt-saved-tabs{display:flex;gap:8px;margin:14px 0 4px}.ftt-saved-tabs button[aria-selected=true]{background:#234ea8;border-color:#234ea8;color:#fff}.ftt-saved-tabs{flex-wrap:wrap}.ftt-saved-search{display:block;width:100%;margin:10px 0 4px}.ftt-saved-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:14px}.ftt-saved-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #d3dcea;border-radius:14px;background:#fff;box-shadow:0 1px 4px #10223a14}.ftt-saved-card .ftt-saved-thumb{width:100%;height:auto;aspect-ratio:16/10;border-radius:10px;font-size:42px}.ftt-saved-cardname{font-weight:700;overflow-wrap:anywhere;line-height:1.25}.ftt-saved-cardmeta{font-size:13px;color:#51627a;min-height:17px}.ftt-saved-cardbtns{display:flex;gap:8px;margin-top:auto}.ftt-saved-cardbtns button.main,.ftt-saved-cardbtns button.send{padding:6px 12px;font-size:14px;white-space:nowrap}.ftt-saved-cardbtns button.send{flex:1}.ftt-saved-more{position:relative;flex:none}.ftt-saved-more>button{width:40px;padding:6px 0;font-size:20px;line-height:1}.ftt-saved-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:170px;padding:6px;border:1px solid #b8c6dc;border-radius:12px;background:#fff;box-shadow:0 8px 28px #10223a40;display:flex;flex-direction:column;gap:4px}.ftt-saved-menu.up{top:auto;bottom:calc(100% + 4px)}.ftt-saved-menu[hidden]{display:none}.ftt-saved-menu button{text-align:left;border-color:transparent;background:transparent;width:100%}.ftt-saved-menu button:hover{background:#eef3fb}');
   document.head.append(style);
 
   function openDialog(title){
@@ -337,18 +337,20 @@
     thumbBusy=false;
   }
   // Rename and Delete buttons, the same wherever a file is listed. refresh() runs after a change.
-  function manageButtons(file,ui,refresh){
+  // Each item is [text, action, class]; manageButtons makes buttons of them and the teacher's "⋯" menu lists them.
+  function manageItems(file,ui,refresh){
     return[
-      button('Rename',async()=>{
+      ['Rename',async()=>{
         const next=Core.cleanName(prompt('New name:',file.name)||'');if(!next||next===file.name)return;
         try{await store.rename(file,next);await refresh()}catch(error){ui.fail(error)}
-      }),
-      button('Delete',async()=>{
+      }],
+      ['Delete',async()=>{
         if(!await ask('Delete "'+file.name+'"? You cannot get it back.','Delete',true))return;
         try{await store.remove(file);if(current?.id===file.id)current=null;try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}await refresh()}catch(error){ui.fail(error)}
-      },'danger')
+      },'danger']
     ];
   }
+  const manageButtons=(file,ui,refresh)=>manageItems(file,ui,refresh).map(([text,action,cls])=>button(text,action,cls));
 
   // ---------- The whiteboard on this page ----------
   // The whiteboard code offers these when it is ready; until then Save and Open say so plainly.
@@ -372,8 +374,15 @@
   // The site's own names and the home page are not lesson names, so they give ''.
   function lessonName(){
     const first=Core.cleanName(String(document.title||'').split(/\s[|·–—-]\s/)[0],30);
-    return /^(class pointer|fun torah tools|shluchim online school|sols tools|home|student home|my files)/i.test(first)?'':first;
+    // The page title also says "⚠ Whiteboard still on – …" while the teacher is in another tab: never a lesson name.
+    return /^(⚠|whiteboard still on|class pointer|pointer classroom|classroom|fun torah tools|shluchim online school|sols tools|home|student home|my files)/i.test(first)?'':first;
   }
+  // A new teacher board is named from the words on it, else its subject, else "Whiteboard", plus the date: "Parshas Vayera · Dec 1".
+  function teacherBoardName(data,subject,existing){
+    return Core.autoName({date:new Date(),lesson:Core.contentTitle(data)||Core.cleanName(subject,30)||lessonName(),existing,plainDate:true,fallback:'Whiteboard'});
+  }
+  // Boards saved before this fix may carry the page's title as their name: show those as "Whiteboard" (the real name is kept).
+  const shownName=name=>Core.cleanName(String(name||'').replace(/^(⚠\s*)?(whiteboard still on|pointer classroom)/i,'Whiteboard'))||'Whiteboard';
 
   async function saveCurrent(){
     // Teacher with a student group's board open large: Save keeps that board (the same file Save group boards makes).
@@ -402,7 +411,9 @@
         ui.say('Saved as "'+title+'".');setTimeout(()=>ui.dialog.close(),1800);
         return;
       }
-      const name=h('input');name.type='text';name.maxLength=Core.LIMITS.fileName;name.id='fttSavedName';name.value=current?.name||fromTemplate?.name||'';name.placeholder='For example: Chumash notes';
+      const name=h('input');name.type='text';name.maxLength=Core.LIMITS.fileName;name.id='fttSavedName';name.placeholder='For example: Chumash notes';
+      // The suggested name comes from what is on the board (or its subject) plus the date; the teacher can change it.
+      name.value=current?.name||fromTemplate?.name||teacherBoardName(data,current?.subject||fromTemplate?.subject||'',(await store.list().catch(()=>[])).map(file=>file.name));
       const label=h('label',null,'Name');label.htmlFor=name.id;
       ui.body.append(label,name);
       const subject=subjectField(await store.list().then(Core.subjectsOf,()=>[]),current?current.subject:fromTemplate?.subject);
@@ -512,27 +523,81 @@
     }catch(error){ui.fail(error)}
   }
 
-  // The teacher's buttons for one whiteboard: open (a template opens fresh), send, folder and template.
+  // The teacher's controls for one whiteboard. Two buttons on the card: open (a template opens fresh) and send.
+  // Everything else (folder, template, rename, delete) goes under the "⋯" menu: {main:[buttons], menu:[[text,action,class]]}.
   function teacherButtons(file,ui,refresh){
-    return[
-      button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
-      // Starter templates are built in: they can only be used (a copy opens; the template never changes).
-      ...(file.starter?[]:[button('📤 Send to students',()=>sendFile(file,ui)),
-      button('Move to folder',async()=>{
-        const next=prompt('Folder for "'+file.name+'" (for example Chumash). Leave empty for no folder:',file.subject||'');
-        if(next==null)return;
-        try{await patch(file,{subject:Core.cleanName(next,Core.LIMITS.folderName)||''});await refresh()}catch(error){ui.fail(error)}
-      }),
-      button(file.template?'Not a template':'Make template',async()=>{
-        try{await patch(file,{template:file.template?'':'1'});await refresh()}catch(error){ui.fail(error)}
-      }),
-      ...manageButtons(file,ui,refresh)])
-    ];
+    return{
+      main:[
+        button(file.template?'Use template':'Open',()=>openBoard(file,ui),'main'),
+        // Starter templates are built in: they can only be used (a copy opens; the template never changes).
+        ...(file.starter?[]:[button('📤 Send to students',()=>sendFile(file,ui),'send')])
+      ],
+      menu:file.starter?[]:[
+        ['Move to folder',async()=>{
+          const next=prompt('Folder for "'+file.name+'" (for example Chumash). Leave empty for no folder:',file.subject||'');
+          if(next==null)return;
+          try{await patch(file,{subject:Core.cleanName(next,Core.LIMITS.folderName)||''});await refresh()}catch(error){ui.fail(error)}
+        }],
+        [file.template?'Not a template':'Make template',async()=>{
+          try{await patch(file,{template:file.template?'':'1'});await refresh()}catch(error){ui.fail(error)}
+        }],
+        ...manageItems(file,ui,refresh)
+      ]
+    };
+  }
+  // The "⋯" button and the small menu it opens. Only one menu is open at a time; a click anywhere else closes it.
+  let closeMenu=null;
+  function moreMenu(items,dialog){
+    const wrap=h('div','ftt-saved-more'),menu=h('div','ftt-saved-menu'),toggle=button('⋯',()=>{if(menu.hidden)show();else hide()});
+    toggle.setAttribute('aria-label','More actions');toggle.setAttribute('aria-haspopup','menu');toggle.setAttribute('aria-expanded','false');
+    menu.setAttribute('role','menu');menu.hidden=true;
+    const outside=event=>{if(!wrap.contains(event.target))hide()};
+    function hide(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');document.removeEventListener('click',outside,true);if(closeMenu===hide)closeMenu=null}
+    function show(){
+      if(closeMenu)closeMenu();
+      menu.className='ftt-saved-menu';menu.hidden=false;toggle.setAttribute('aria-expanded','true');
+      // Not enough room under the button inside the window: open upward.
+      try{if(dialog.getBoundingClientRect().bottom-toggle.getBoundingClientRect().bottom<menu.offsetHeight+20)menu.className='ftt-saved-menu up'}catch(_){}
+      closeMenu=hide;document.addEventListener('click',outside,true);
+    }
+    for(const[text,action,cls]of items){const item=button(text,()=>{hide();action()},cls);item.setAttribute('role','menuitem');menu.append(item)}
+    wrap.append(toggle,menu);return wrap;
+  }
+  // "Dec 1, 2026" in the teacher's own language.
+  function savedDay(time){
+    try{return new Date(time).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}catch(_){return new Date(time).toLocaleDateString()}
+  }
+  // One whiteboard as a card: big picture, name, date and the two buttons, with the rest under "⋯".
+  function boardCard(file,ui,refresh){
+    const card=h('div','ftt-saved-card'),name=h('div','ftt-saved-cardname',shownName(file.name));name.title=file.name;
+    const parts=file.starter?['⭐ Starter template']:[...(file.template?['⭐ Template']:[]),...(file.subject?['📁 '+file.subject]:[]),...(file.boardPages>1?[file.boardPages+' pages']:[]),...(file.savedAt?[savedDay(file.savedAt)]:[])];
+    const meta=h('div','ftt-saved-cardmeta',parts.join(' · ')),actions=teacherButtons(file,ui,refresh),buttons=h('div','ftt-saved-cardbtns');
+    buttons.append(...actions.main);
+    if(actions.menu.length)buttons.append(moreMenu(actions.menu,ui.dialog));
+    card.append(thumb(file),name,meta,buttons);
+    if(file.starter&&file.description)card.title=file.description;
+    return card;
   }
 
   async function open(opts){
     const ui=openDialog('My files'),list=h('div');
-    let onlyTemplates=!!(teacherPage&&opts&&opts.templates===true);
+    // Teacher: which tab of whiteboards is showing ('boards' or 'templates'), the files read last, and the search box.
+    let mode=teacherPage&&opts&&opts.templates===true?'templates':'boards',cached=[];
+    const search=h('input','ftt-saved-search');search.type='text';search.placeholder='Search by name or subject';search.setAttribute('aria-label','Search my files');
+    if(teacherPage)ui.dialog.style.width='min(1040px,96vw)';
+    // Newest first, as big picture cards. Starter templates (starter-templates.js) come first in the Templates tab.
+    const showCards=()=>{
+      const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean),templates=mode==='templates';
+      const starters=templates&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,description:t.description,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
+      const mine=cached.filter(file=>!!file.template===templates).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+      const shown=[...starters,...mine].filter(file=>{const text=(file.name+' '+shownName(file.name)+' '+(file.subject||'')+' '+(file.description||'')).toLowerCase();return words.every(word=>text.includes(word))});
+      list.replaceChildren();
+      if(!shown.length){list.append(h('p','ftt-saved-note',words.length?'Nothing matches "'+search.value.trim()+'".':templates?'No templates yet. Open a whiteboard, then use ⋯ → Make template.':'Nothing saved yet.'));return}
+      const grid=h('div','ftt-saved-grid');
+      for(const file of shown)grid.append(boardCard(file,ui,showFiles));
+      list.append(grid);
+    };
+    search.addEventListener('input',showCards);
     // Student pop-up: it follows what the teacher sends while it is open (see watch above).
     let seenIds=null,popSig=null;const sheetBox=h('div');
     const showFiles=async(quiet)=>{
@@ -551,12 +616,9 @@
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
-        const saved=files.filter(file=>file.kind==='whiteboard'&&(!(teacherPage&&onlyTemplates)||file.template));
-        // Every teacher also gets the built-in starter templates (starter-templates.js) at the top of the list.
-        const starters=teacherPage&&window.ClassPointerStarterTemplates?.list?window.ClassPointerStarterTemplates.list().map(t=>({id:'starter-'+t.id,starter:t.id,name:t.name,description:t.description,subject:t.subject,template:true,kind:'whiteboard',savedAt:0,boardPages:1})):[];
-        const boards=[...starters,...saved];
-        boards.templatesOnly=teacherPage&&onlyTemplates;
-        fileList(list,boards,state,file=>teacherPage?teacherButtons(file,ui,showFiles):file.worksheet
+        const saved=files.filter(file=>file.kind==='whiteboard');
+        if(teacherPage){cached=saved;showCards();ui.say('');return}
+        fileList(list,saved,state,file=>file.worksheet
           ?[button('Continue in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'),...manageButtons(file,ui,showFiles)]
           :[button('Open',()=>openBoard(file,ui),'main'),...manageButtons(file,ui,showFiles)]);
         ui.say('');
@@ -573,16 +635,18 @@
     }
     const folders=h('div');folders.hidden=true;
     const studentsPanel=h('div');studentsPanel.hidden=true;
-    const only=h('input');only.type='checkbox';only.id='fttSavedOnlyTemplates';only.checked=onlyTemplates;
-    const filter=h('label');filter.append(only,' Show templates only');
-    only.addEventListener('change',()=>{onlyTemplates=only.checked;showFiles()});
     const tabs=h('div','ftt-saved-tabs');tabs.setAttribute('role','tablist');
-    const tab=(text,panel,show)=>{
-      const node=button(text,()=>{for(const other of tabs.children)other.setAttribute('aria-selected',String(other===node));list.hidden=panel!==list;filter.hidden=panel!==list;folders.hidden=panel!==folders;studentsPanel.hidden=panel!==studentsPanel;ui.say('');show()});
-      node.setAttribute('role','tab');node.setAttribute('aria-selected',String(panel===list));tabs.append(node);
+    // "My whiteboards" and "Templates" share one list and the search box; the other two tabs have their own panels.
+    const tab=(text,panel,show,boardsMode)=>{
+      const selected=()=>panel===list&&mode===boardsMode;
+      const node=button(text,()=>{
+        if(boardsMode)mode=boardsMode;
+        for(const other of tabs.children)other.setAttribute('aria-selected',String(other===node));
+        list.hidden=panel!==list;search.hidden=panel!==list;folders.hidden=panel!==folders;studentsPanel.hidden=panel!==studentsPanel;ui.say('');show()});
+      node.setAttribute('role','tab');node.setAttribute('aria-selected',String(selected()));tabs.append(node);
     };
-    tab('My whiteboards',list,showFiles);tab('Class folders',folders,()=>showFolders(folders,ui));tab('Student files',studentsPanel,()=>showStudentFiles(studentsPanel,ui));
-    ui.body.append(tabs,filter,list,folders,studentsPanel);
+    tab('My whiteboards',list,showFiles,'boards');tab('Templates',list,showFiles,'templates');tab('Class folders',folders,()=>showFolders(folders,ui));tab('Student files',studentsPanel,()=>showStudentFiles(studentsPanel,ui));
+    ui.body.append(tabs,search,list,folders,studentsPanel);
     return showFiles();
   }
 
@@ -1044,7 +1108,7 @@
       if(file){name=file.name;folderId=file.folderId||'';subject=file.subject||''}
       else{
         const state=me.teacher?NO_FOLDERS:await store.folders().catch(()=>NO_FOLDERS),existing=(await store.list().catch(()=>[])).map(item=>item.name);
-        name=fromTemplate?.name?unique(fromTemplate.name,existing):Core.autoName({date:new Date(),lesson:lessonName(),existing});
+        name=fromTemplate?.name?unique(fromTemplate.name,existing):me.teacher?teacherBoardName(data,fromTemplate?.subject,existing):Core.autoName({date:new Date(),lesson:lessonName(),existing});
         folderId=state.saveTarget&&state.folders[state.saveTarget]?state.saveTarget:'';subject=fromTemplate?.subject||'';
       }
       const id=await store.saveBoard({id:file?file.id:undefined,name,folderId,subject,fromTeacher:file?.fromTeacher,important:file?.important,data,picture:await api.picture()});

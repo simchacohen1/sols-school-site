@@ -1,6 +1,8 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const NM = require('../sync-to-nigri/nigri-name-match.js');
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+// Git stores these files with LF endings, but a Windows checkout turns them into CRLF.
+// Normalize so the exact-text comparisons below pass on both Windows and Linux (CI).
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 
 const students = [
   { id: 's1', name: 'Ari Greenberg' }, { id: 's2', name: 'Zev Rosenfeld' }, { id: 's3', name: 'Leib Wolf' },

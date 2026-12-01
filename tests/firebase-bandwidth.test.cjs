@@ -3,9 +3,11 @@
 // Runs under plain `node --test` (this folder is not a Playwright runner folder),
 // and always closes its browser so a launch failure fails fast instead of hanging.
 const test=require('node:test'),assert=require('node:assert/strict');
-let chromium;try{({chromium}=require('playwright'))}catch{({chromium}=require('@playwright/test'))}
+let chromium;try{({chromium}=require('playwright'))}catch{try{({chromium}=require('@playwright/test'))}catch{}}
 
-test('Firebase Realtime Database Bandwidth Test',{timeout:60000},async()=>{
+// Needs Playwright installed (npm ci). Without it (for example a fresh worktree) skip
+// with a clear reason instead of crashing, so a missing install is not mistaken for a bandwidth problem.
+test('Firebase Realtime Database Bandwidth Test',{timeout:60000,skip:chromium?false:'Playwright is not installed here (run npm ci first)'},async()=>{
   let browser,totalBytesReceived=0;
   try{
     browser=await chromium.launch();

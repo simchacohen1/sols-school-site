@@ -408,7 +408,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
-<script src="../b3-race.js?v=race-sync-20261109"></script>
+<script src="../b3-race.js?v=race-lock-20261130"></script>
 <script src="rashi-letter-marks-core.js?v=20261122-student"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
@@ -1421,6 +1421,14 @@ let mpClass = null;                  // my class id ('' if none)
 let mpCenterPath = '';
 let mpPlayerId = '', mpPlayerName = '', mpPlayerRole = 'student';
 let mpCenterSummarySignatures = Object.create(null);
+// A site lock, a class lock or the Arcade lock takes a boy out of his Rashi race at once (the race talks straight to the
+// database, so nothing else would). Shared watcher: b3-race.js.
+let rashiLocks = null;
+function showRashiLocked(){const area=document.getElementById('simArea');if(!area)return;area.replaceChildren(el('p','prompt','🔒 '+window.B3Race.LOCKED_TEXT),el('p','prompt','You left your race. You can play again when your teacher unlocks games.'));}
+function watchRashiLocks(){
+  if(rashiLocks||!window.B3Race||!window.B3Race.watchLocks)return;
+  rashiLocks=window.B3Race.watchLocks({db,centerPath:mpCenterPath,role:mpPlayerRole,onLock:()=>{const wasInMultiplayer=!!simRoom||!!mpWatch;viewVersion++;leaveRoom();if(wasInMultiplayer)showRashiLocked();}});
+}
 function saveRashiHostRoom(code){const url=new URL(location.href);url.searchParams.set('b3Multiplayer','host');url.searchParams.set('b3MultiplayerRoom',code);history.replaceState(null,'',url.href);}
 function clearRashiRoomUrl(){const url=new URL(location.href);url.searchParams.delete('b3Multiplayer');url.searchParams.delete('b3MultiplayerRoom');history.replaceState(null,'',url.href);}
 function multiplayerCenterHref(){const url=new URL('../multiplayer/index.html',location.href),p=new URLSearchParams(location.search),classId=p.get('classId')||p.get('class')||mpClass;if(classId){url.searchParams.set('class',classId);url.searchParams.set('classId',classId);}return url.href;}
@@ -1458,6 +1466,8 @@ async function enterMultiplayer(msgText){
   const v=viewVersion;
   try{
     await myClassId();
+    watchRashiLocks();
+    if(rashiLocks&&rashiLocks.isLocked()){showRashiLocked();return;}
     if(!ROOMS_PATH){area.replaceChildren(el('p','prompt','Ask your teacher to add you to an active class before playing with friends.'));return;}
     const params=new URLSearchParams(location.search),roomCode=params.get('b3MultiplayerRoom'),mode=params.get('b3Multiplayer');
     if(roomCode){const err=await joinRoom(roomCode,mode==='host');if(err){area.replaceChildren(el('p','prompt',err));const b=el('button','sim-small-btn','← Back to Multiplayer Center');b.onclick=()=>{clearRashiRoomUrl();location.href=multiplayerCenterHref();};area.appendChild(b);}return;}

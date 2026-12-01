@@ -51,12 +51,55 @@
   function now() { return Date.now(); }
   function list(x) { return Array.isArray(x) ? x : (x && typeof x === "object" ? Object.keys(x).sort(function (a, b) { return a - b; }).map(function (k) { return x[k]; }) : []); }
 
+  /* Locks. A race talks straight to the database (no server in between), so nothing else would ever take a boy out of it
+   * when his teacher or the site locks games. This watches every lock that applies and calls onLock the moment one starts:
+   *   - the page's own gate (game-gate.js): the site lock, the class lock / Class Access, the tool switched off for the class;
+   *   - the Arcade lock of the older Locks panel (student-lock.js, feature "multiplayer-center");
+   *   - the Multiplayer Center's "Lock Games for Students" switch for the class.
+   * Teachers are never locked out. Returns { isLocked, stop }. */
+  var LOCKED_TEXT = "Games are locked right now";
+  function watchLocks(options) {
+    options = options || {};
+    var locked = false, teacherFlag = false, flagRef = null, flagCb = null, timer = null;
+    if (options.role === "teacher") return { isLocked: function () { return false; }, stop: function () {} };
+    var scope = String(options.centerPath || "").match(/^(.*\/classes\/[^/]+)\/rooms$/);
+    function anyLock() {
+      return !!((root.B3GameGate && root.B3GameGate.isLocked()) || (root.B3StudentLock && root.B3StudentLock.isLocked("multiplayer-center")) || teacherFlag);
+    }
+    function check() {
+      var now = anyLock();
+      if (now === locked) return;
+      locked = now;
+      if (now && options.onLock) options.onLock(); else if (!now && options.onUnlock) options.onUnlock();
+    }
+    if (typeof root.addEventListener === "function") root.addEventListener("b3gate:state", check);
+    if (scope && options.db) {
+      flagRef = options.db.ref(scope[1] + "/gamesLocked");
+      flagCb = flagRef.on("value", function (s) { teacherFlag = !!s.val(); check(); }, function () {});
+    }
+    if (typeof setInterval === "function") timer = setInterval(check, 1000);   // timed locks and schedules start and end by the clock
+    if (timer && typeof timer.unref === "function") timer.unref();
+    check();
+    return {
+      isLocked: function () { check(); return locked; },
+      stop: function () { if (timer && typeof clearInterval === "function") clearInterval(timer); if (typeof root.removeEventListener === "function") root.removeEventListener("b3gate:state", check); if (flagRef && flagCb) flagRef.off("value", flagCb); }
+    };
+  }
+
   function create(opts) {
     injectCss();
     var db = opts.db, path = opts.roomsPath, me = String(opts.studentId || ""), myName = String(opts.studentName || "Player");
     var box = opts.container, room = null, watch = null, view = 0, creating = false;
     var centerSummarySignatures = Object.create(null);
     var firebase = root.firebase;
+    // Every race object watches for itself: a page can make a new one while the older one still holds the room (Gematria does),
+    // and the older one must still leave when a lock starts. Only the oldest watchers are retired, to keep the number small.
+    var locks = watchLocks({ db: db, centerPath: opts.centerPath, role: opts.role, onLock: function () { view++; leave(); showLocked(); } });
+    if (box) { var held = box._b3rLocks || (box._b3rLocks = []); held.push(locks); while (held.length > 6) { try { held.shift().stop(); } catch (e) {} } }
+    function showLocked() {
+      var w = draw();
+      w.append(el("h3", "", "🔒 " + LOCKED_TEXT), el("p", "b3r-prompt", "You left your race. You can play again when your teacher unlocks games."));
+    }
     function centerRoomRef(code) {
       if (!opts.centerPath || !opts.gameKey) return null;
       return db.ref(opts.centerPath + "/" + opts.gameKey + "-" + code);
@@ -126,6 +169,7 @@
       options = options || {};
       var msg = typeof options === "string" ? options : "";
       leave(); view++;
+      if (locks.isLocked()) { showLocked(); return; }
       var w = draw();
       if (!me) { w.append(el("p", "b3r-prompt", "Please sign in on Fun Torah Tools to play with friends."), backBtn()); return; }
       if (!db || !path) { w.append(el("p", "b3r-prompt", "Ask your teacher to add you to a class to play with friends."), backBtn()); return; }
@@ -430,7 +474,7 @@
     root.history.replaceState(null, "", url.href);
   }
 
-  root.B3Race = { create: create, classRoomsPath: classRoomsPath, classCenterRoomsPath: classCenterRoomsPath,
+  root.B3Race = { create: create, watchLocks: watchLocks, LOCKED_TEXT: LOCKED_TEXT, classRoomsPath: classRoomsPath, classCenterRoomsPath: classCenterRoomsPath,
     launchFromUrl: launchFromUrl, saveHostRoomCode: saveHostRoomCode };
 })(window);
 

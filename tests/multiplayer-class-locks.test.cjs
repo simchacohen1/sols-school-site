@@ -44,7 +44,7 @@ test('unlocked: the student can use the Arcade', async () => {
 
 test('the Arcade switch locks every Arcade action for students, but not the teacher', async () => {
   const action = load(seed({ features: { 'multiplayer-center': { locked: true } } }));
-  for (const a of ['classmates', 'list-rooms', 'quick-play', 'create', 'online-list', 'send-invite', 'respond-invite']) {
+  for (const a of ['classmates', 'list-rooms', 'quick-play', 'create', 'online-list', 'send-invite', 'respond-invite', 'join', 'start-queued-round']) {
     await assert.rejects(asStudent(action, { action: a, gameKey: 'connect-four' }), refusal, a);
   }
   assert.ok(Array.isArray((await asTeacher(action, { action: 'classmates' })).classmates), 'the teacher is not locked out of his own class');

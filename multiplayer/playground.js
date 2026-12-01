@@ -180,10 +180,12 @@
       if (p.rm) chip.append(text('small', '', ' · in a game'));
       online.appendChild(chip);
       var g = p.gm;
-      if (g && g.s === 'lobby' && MODES[g.m] && (g.k || 1) < MAX_PLAYERS && !roomRef) {
+      // A game that has already started stays in the list: a late boy jumps straight into the round that is going.
+      if (g && (g.s === 'lobby' || g.s === 'playing') && MODES[g.m] && (g.k || 1) < MAX_PLAYERS && !roomRef) {
         any = true;
         var inv = g.i && g.i[me.id], card = text('div', 'pg-room' + (inv ? ' invited' : ''));
-        var info = text('div'); info.append(text('b', '', (inv ? '⭐ ' + (p.n || 'A classmate') + ' invited you!' : (p.n || 'A classmate') + ' is starting a game')), text('small', '', MODES[g.m].icon + ' ' + MODES[g.m].name + ' · ' + (g.k || 1) + ' player' + ((g.k || 1) === 1 ? '' : 's')));
+        var going = g.s === 'playing';
+        var info = text('div'); info.append(text('b', '', (inv ? '⭐ ' + (p.n || 'A classmate') + ' invited you!' : (p.n || 'A classmate') + (going ? ' is playing — jump in!' : ' is starting a game'))), text('small', '', MODES[g.m].icon + ' ' + MODES[g.m].name + ' · ' + (g.k || 1) + ' player' + ((g.k || 1) === 1 ? '' : 's') + (going ? ' · game on' : '')));
         var join = text('button', 'btn', 'Join'); join.type = 'button';
         join.addEventListener('click', function () { join.disabled = true; joinRoom(g.m, g.c); });
         card.append(faceEl(p.a), info, join); rooms.appendChild(card);
@@ -211,7 +213,7 @@
     var ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
       var v = s.val();
-      if (!v || v.state !== 'lobby') throw new Error('That game already started or closed.');
+      if (!v || (v.state !== 'lobby' && v.state !== 'playing')) throw new Error('That game closed.');
       if (Object.keys(v.players || {}).length >= MAX_PLAYERS) throw new Error('That game is full.');
       enterRoom(mode, code, false);
     }).catch(function (e) { notice(e && e.message || 'Could not join that game.', true); drawLobby(); });
@@ -220,6 +222,7 @@
   function enterRoom(mode, code, isHost) {
     roomMode = mode; roomCode = code; roomRef = db.ref(base + '/' + mode + '/rooms/' + code);
     P = new Map(); S = ''; M = {}; L = null; hostId = isHost ? me.id : '';
+    clearTimeout(lateJoinTimer); lateJoinTimer = null;
     ownRef = roomRef.child('players/' + me.id);
     ownRef.onDisconnect().remove();
     clearInterval(roomTimer); roomTimer = setInterval(function () { if (ownRef) ownRef.update({ ts: TS() }).catch(function () {}); }, 5000);
@@ -249,7 +252,7 @@
     if (id === me.id) { drawRoom(); return; }
     var wasIt = p.it;
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
-    p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin;
+    p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
     if (L && p.r === L.round && L.round) {
       if (roomMode === 'tag' && p.it && !wasIt && p.from && !L.over) {
         var from = P.get(p.from);
@@ -267,7 +270,18 @@
     }
     if (S === 'playing' && M.round && M.roster && M.roster[me.id]) {
       if (!L || L.round !== M.round) beginRound();
-    } else if (S === 'playing') { drawRoom(); }
+    } else if (S === 'playing') {
+      drawRoom();
+      // Joined while a round was already going: jump in (the roster was fixed before he came, so he spawns in himself).
+      if (!L && M.round && M.roster && !M.roster[me.id] && !lateJoinTimer) lateJoinTimer = setTimeout(function () { lateJoinTimer = null; maybeLateJoin(); }, 700);
+    }
+  }
+  var lateJoinTimer = null;
+  function maybeLateJoin() {
+    if (!roomRef || locked || S !== 'playing' || L || !M.round || !M.roster || M.roster[me.id]) return;
+    if (now() >= (M.startedAt || 0) + (M.roundMs || ROUND_MS)) return;   // that round is over: he plays the next one
+    var over = false; P.forEach(function (p) { if (p.id !== me.id && p.r === M.round && p.fin) over = true; });
+    if (!over) beginRound(true);
   }
   function leaveRoom(quiet) {
     if (!roomRef) return;
@@ -344,11 +358,12 @@
     var a = (index / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2;
     return { x: 27 + Math.cos(a) * 4.2, y: 13.5 + Math.sin(a) * 3.2 };
   }
-  function beginRound() {
+  function beginRound(late) {
     var ids = Object.keys(M.roster || {}).sort(), idx = Math.max(0, ids.indexOf(me.id)), sp = spawnPoint(idx, ids.length);
-    var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';
+    if (late) sp = spawnPoint(Math.floor(Math.random() * 12), 12);
+    var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';   // a boy who joins late hides
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
-      it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
+      it: roomMode === 'tag' && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });
     ownRef.update({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() });
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
@@ -504,32 +519,36 @@
     P.forEach(function (p) { if (inRound(p) && p.tm === 'h') n++; });
     return n;
   }
+  // How long this boy actually played in the round (a boy who joined late played less), for the fair IT share.
+  function playMs(t) { return Math.max(1000, Math.round(Math.min(t, L.startedAt + L.roundMs) - L.from0)); }
   function finishRound(t) {
     L.over = true; L.overAt = t; L.v = 0;
-    ownRef.update({ ms: Math.round(L.ms), fin: 1, v: 0, ts: TS() });
+    ownRef.update({ ms: Math.round(L.ms), pt: playMs(t), fin: 1, v: 0, ts: TS() });
     drawResult();
     setTimeout(function () { if (L && L.over) drawResult(); }, 1800);
   }
 
   // ---------- results ----------
   function members() {
-    var list = [{ id: me.id, n: me.name, a: me.av, it: L.it, ms: L.ms, tm: L.tm, by: L.by, self: true }];
-    P.forEach(function (p) { if (p.id !== me.id && p.r === L.round) list.push({ id: p.id, n: p.n, a: p.a, it: p.it, ms: p.ms, tm: p.tm, by: p.by }); });
+    var list = [{ id: me.id, n: me.name, a: me.av, it: L.it, ms: L.ms, pt: playMs(L.overAt || now()), tm: L.tm, by: L.by, self: true }];
+    P.forEach(function (p) { if (p.id !== me.id && p.r === L.round) list.push({ id: p.id, n: p.n, a: p.a, it: p.it, ms: p.ms, pt: p.pt || L.roundMs, tm: p.tm, by: p.by }); });
     return list;
   }
   function drawResult() {
     if (!L || !L.over) return;
     var list = members(), box = $('pgResult'), card = text('div', 'pg-result-card'), key;
     if (L.mode === 'tag') {
-      list.sort(function (a, b) { return a.ms - b.ms; });
-      var best = list[0] && list[0].ms;
-      key = list.map(function (m) { return m.id + ':' + Math.round(m.ms / 1000); }).join('|');
+      // Fair for late joiners: each boy is ranked by the share of HIS OWN playing time that he spent as IT.
+      list.forEach(function (m) { m.share = Math.min(1, m.ms / Math.max(1000, m.pt)); });
+      list.sort(function (a, b) { return a.share - b.share; });
+      var best = list[0] && list[0].share;
+      key = list.map(function (m) { return m.id + ':' + Math.round(m.share * 100); }).join('|');
       card.appendChild(text('h2', '', '⏱️ Time’s up!'));
-      var winners = list.filter(function (m) { return Math.round(m.ms / 1000) === Math.round(best / 1000); });
-      card.appendChild(text('p', '', winners.map(function (m) { return m.n; }).join(' & ') + (winners.length > 1 ? ' were' : ' was') + ' IT the least. 🏆'));
+      var winners = list.filter(function (m) { return Math.round(m.share * 100) === Math.round(best * 100); });
+      card.appendChild(text('p', '', winners.map(function (m) { return m.n; }).join(' & ') + (winners.length > 1 ? ' were' : ' was') + ' IT the smallest share of their time. 🏆'));
       var ol = text('ol');
       list.forEach(function (m) {
-        var li = text('li', winners.indexOf(m) >= 0 ? 'win' : ''); li.append(faceEl(m.a), text('span', '', (m.self ? 'You' : m.n) + (m.it ? ' (IT now)' : '')), text('span', 'v', 'IT for ' + fmt(m.ms)));
+        var li = text('li', winners.indexOf(m) >= 0 ? 'win' : ''); li.append(faceEl(m.a), text('span', '', (m.self ? 'You' : m.n) + (m.it ? ' (IT now)' : '')), text('span', 'v', Math.round(m.share * 100) + '% as IT (' + fmt(m.ms) + ' of ' + fmt(m.pt) + ')'));
         ol.appendChild(li);
       });
       card.appendChild(ol);

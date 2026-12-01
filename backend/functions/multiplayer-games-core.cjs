@@ -15,6 +15,12 @@ const GAMES = Object.freeze({
   'uno-style': { name: 'Uno-style Cards', minPlayers: 2, maxPlayers: 6 },
 });
 
+// Joining a game that has already started. "now": the boy jumps in straight away, with no points yet.
+// "next-round": the game is turn based (seats, hands, boards), so he waits in line and is seated when the round ends.
+const LATE_JOIN_NOW = Object.freeze(['bingo', 'math-race']);
+const MAX_WAITING = 12;
+const lateJoinMode = gameKey => (LATE_JOIN_NOW.includes(gameKey) ? 'now' : 'next-round');
+
 const MEMORY_FACES = Object.freeze(['🍎', '⭐', '🐟', '🌈', '⚽', '🦁', '🚀', '🌻']);
 
 function gameConfig(gameKey) {
@@ -704,4 +710,22 @@ function privateView(gameKey, state, studentId) {
   return {};
 }
 
-module.exports = { GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };
+// Who plays the next round: the winner (or, with no winner, the first seat) stays, the boys in line come next, and
+// anyone who does not fit steps out to the back of the line. Returns null while there are not enough players.
+function planNextRound(gameKey, room) {
+  const config = GAMES[gameKey];
+  const players = room.players || {};
+  const keep = participantIds(players).filter(id => players[id]?.role !== 'computer');
+  const waiting = Object.entries(room.waiting || {}).filter(([id, w]) => w && !keep.includes(id))
+    .sort((a, b) => (a[1].queuedAt || 0) - (b[1].queuedAt || 0) || a[0].localeCompare(b[0])).map(([id]) => id);
+  const winner = room.game?.winner && keep.includes(room.game.winner) ? room.game.winner : keep[0];
+  const order = [];
+  if (winner) order.push(winner);
+  for (const id of waiting) order.push(id);
+  for (const id of keep) if (!order.includes(id)) order.push(id);
+  const seated = order.slice(0, config.maxPlayers);
+  if (seated.length < config.minPlayers) return null;
+  return { seated, line: order.slice(config.maxPlayers), anchor: seated[0] };
+}
+
+module.exports = { LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };

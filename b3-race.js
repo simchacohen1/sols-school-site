@@ -140,12 +140,14 @@
     function draw() { var w = el("div", "b3r"); box.replaceChildren(w); return w; }
     function active(r) { return Object.entries((r && r.players) || {}).filter(function (x) { return x[1] && !x[1].left; }); }
     function allDone(r) { var a = active(r); return a.length > 0 && a.every(function (x) { return x[1].finishedAt; }); }
+    // A race that has started stays open: a boy who arrives late jumps in and starts from zero, until everybody has finished.
+    function startedOpen(r) { return !!r && r.state === "playing" && active(r).length > 0 && !allDone(r); }
     function openGames(all) {
       var t = now();
       return Object.entries(all || {}).filter(function (x) {
         var code = x[0], r = x[1];
-        return r && r.state === "lobby" && r.createdAt && t - r.createdAt < OPEN_MS && r.players && r.players[r.host] &&
-          !r.players[r.host].left && !(room && room.code === code) && active(r).length < MAX_PLAYERS;
+        if (!r || !r.createdAt || t - r.createdAt >= OPEN_MS || !r.players || (room && room.code === code) || active(r).length >= MAX_PLAYERS) return false;
+        return r.state === "lobby" ? !!(r.players[r.host] && !r.players[r.host].left) : startedOpen(r);
       });
     }
     function cleanup(all) {
@@ -195,8 +197,8 @@
       openGames(all).sort(function (a, b) { return a[1].createdAt - b[1].createdAt; }).forEach(function (x) {
         var code = x[0], r = x[1], names = active(r).map(function (p) { return p[1].name; });
         var card = el("div", "b3r-offer"), txt = el("div");
-        txt.append(el("b", null, (r.hostName || names[0] || "A friend") + " wants to play!"),
-          el("small", null, (r.label ? r.label + " · " : "") + names.length + " waiting: " + names.join(", ")));
+        txt.append(el("b", null, (r.hostName || names[0] || "A friend") + (r.state === "playing" ? " is racing!" : " wants to play!")),
+          el("small", null, (r.label ? r.label + " · " : "") + (r.state === "playing" ? "Race on — jump in! " + names.length + " racing: " : names.length + " waiting: ") + names.join(", ")));
         var j = el("button", "b3r-btn", "Join"); j.type = "button";
         j.onclick = function () { j.disabled = true; join(code).then(function (err) { if (err) start(err); }).catch(function () { start("Could not join. Try again."); }); };
         card.append(txt, j); offers.appendChild(card);
@@ -242,7 +244,7 @@
       var ref = db.ref(path + "/" + code), r = (await ref.once("value")).val();
       if (!r) return "That game closed. Try another one.";
       var existing = r.players && r.players[me];
-      if (r.state !== "lobby" && !(r.state === "playing" && existing)) return "That game already started.";
+      if (r.state !== "lobby" && !startedOpen(r) && !(r.state === "playing" && existing)) return "That game just finished. Try another one.";
       if ((reconnectAsHost || (existing && r.host === me)) && r.host === me && existing) { leave(); enter(code, true); return null; }
       if (active(r).length >= MAX_PLAYERS && !(r.players || {})[me]) return "That game is full.";
       leave();

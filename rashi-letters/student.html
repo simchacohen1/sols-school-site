@@ -1454,8 +1454,10 @@ async function myClassId(){
 
 function openGames(all){
   const now=Date.now();
-  return Object.entries(all||{}).filter(([code,r])=>r && r.state==='lobby' && (r.classId||'')===mpClass &&
-    r.createdAt && now-r.createdAt<MP_OPEN_MS && r.players && r.players[r.host] && !r.players[r.host].left &&
+  // A race that has started stays open: a boy who arrives late jumps in and starts from zero, until everybody has finished.
+  return Object.entries(all||{}).filter(([code,r])=>r && (r.classId||'')===mpClass &&
+    (r.state==='lobby' ? !!(r.players && r.players[r.host] && !r.players[r.host].left) : startedOpen(r)) &&
+    r.createdAt && now-r.createdAt<MP_OPEN_MS && r.players &&
     !(simRoom && simRoom.code===code) && activePlayers(r).length<8);
 }
 
@@ -1504,7 +1506,7 @@ function offerList(all){
   openGames(all).sort(([,a],[,b])=>a.createdAt-b.createdAt).forEach(([code,r])=>{
     const others=activePlayers(r).map(([,p])=>p.name);
     const card=el('div','mp-offer');
-    const txt=el('div','mp-offer-txt'); txt.append(el('b',null,(r.hostName||others[0]||'A friend')+' wants to play!'), el('small',null,others.length+' player'+(others.length===1?'':'s')+' waiting: '+others.join(', ')));
+    const txt=el('div','mp-offer-txt'); txt.append(el('b',null,(r.hostName||others[0]||'A friend')+(r.state==='playing'?' is racing!':' wants to play!')), el('small',null,(r.state==='playing'?'Race on — jump in! '+others.length+' racing: ':others.length+' player'+(others.length===1?'':'s')+' waiting: ')+others.join(', ')));
     const j=el('button','btn','Join'); j.onclick=()=>{ j.disabled=true; joinRoom(code).then(err=>{ if(err) enterMultiplayer(err); }).catch(()=>enterMultiplayer('Could not join. Try again.')); };
     card.append(txt,j); list.appendChild(card);
   });
@@ -1552,7 +1554,7 @@ async function joinRoom(code,reconnectAsHost){
   const ref=db.ref(ROOMS_PATH+'/'+code); const r=(await ref.once('value')).val();
   if(!r) return 'That game closed. Try another one.';
   const existing=r.players&&r.players[mpPlayerId];
-  if(r.state!=='lobby'&&!(r.state==='playing'&&existing)) return 'That game already started.';
+  if(r.state!=='lobby'&&!startedOpen(r)&&!(r.state==='playing'&&existing)) return 'That game just finished. Try another one.';
   if((reconnectAsHost||existing&&r.host===mpPlayerId)&&r.host===mpPlayerId&&existing){leaveRoom();enterRoom(code,true);return null;}
   if(activePlayers(r).length>=12 && !(r.players||{})[mpPlayerId]) return 'That game is full.';
   leaveRoom();   // if I was waiting in my own empty game, close it
@@ -1592,6 +1594,7 @@ function leaveRoom(){
   }catch(e){ console.error(e); }
 }
 
+function startedOpen(room){ return !!room && room.state==='playing' && activePlayers(room).length>0 && !allDone(room); }
 function activePlayers(room){ return Object.entries((room&&room.players)||{}).filter(([,p])=>p && !p.left); }
 function allDone(room){ const a=activePlayers(room); return a.length>0 && a.every(([,p])=>p.finishedAt); }
 

@@ -258,11 +258,14 @@
         ? { roomCode: saved.roomCode, gameKey: saved.gameKey } : null;
     } catch (e) { return null; }
   }
+  // A game that is already going can still be joined: races and the playground open to a late boy at once (he starts from zero);
+  // turn-based Arcade games seat him when the round ends. Games against the computer stay private.
+  function startedAndJoinable(room) { return (room.state === "playing" || room.state === "countdown") && room.computerOpponent !== true; }
   function renderRooms(all) {
     var ignored = declinedRooms(), visible = Object.entries(all || {}).filter(function (entry) {
       var id = entry[0], room = entry[1];
       return room && room.host !== sessionId && room.roomCode && gameFor(room.gameKey) && !ignored.has(id) &&
-        (room.state === "lobby" || (room.allowSpectators && ["playing", "finished"].includes(room.state))) &&
+        (room.state === "lobby" || startedAndJoinable(room) || (room.allowSpectators && ["playing", "finished"].includes(room.state))) &&
         (!room.invitedStudentId || room.invitedStudentId === sessionId || room.allowSpectators || room.playerCount >= room.maxPlayers) &&
         room.createdAt && Date.now() - Number(room.createdAt) < 20 * 60 * 1000;
     });
@@ -297,16 +300,17 @@
       var id = entry[0], room = entry[1], game = gameFor(room.gameKey), card = make("article", "invite");
       var count = Math.max(1, Number(room.playerCount) || 1), max = Number(room.maxPlayers) || 0;
       var full = max > 0 && count >= max, reserved = !!room.invitedStudentId && room.invitedStudentId !== sessionId;
-      var direct = room.invitedStudentId === sessionId, canJoin = room.state === "lobby" && !full && !reserved;
+      var started = startedAndJoinable(room), nextRound = started && room.lateJoin === "next-round";
+      var direct = room.invitedStudentId === sessionId, canJoin = (room.state === "lobby" && !full && !reserved) || (started && (!full || nextRound));
       var canWatch = max === 2 && room.allowSpectators === true;
       var label = direct ? "⭐ A personal invitation for you!" : (room.hostName || "A classmate") + (room.state === "lobby" ? " wants to play" : " is playing");
       card.append(make("h3", "", label), make("p", "", game.icon + " " + game.name));
-      card.appendChild(make("small", "", room.state === "playing" ? "Game in progress" : room.state === "finished" ? "Match finished" : full ? count + "/" + max + " Players — Full" : count + (max ? "/" + max : "") + " players waiting"));
+      card.appendChild(make("small", "", started ? (nextRound ? "Game in progress · you can join the next round" : "Game in progress · you can jump in") : room.state === "playing" ? "Game in progress" : room.state === "finished" ? "Match finished" : full ? count + "/" + max + " Players — Full" : count + (max ? "/" + max : "") + " players waiting"));
       if (direct) card.appendChild(make("small", "", (room.hostName || "A classmate") + " invited you to this match."));
       else if (reserved && room.state === "lobby") card.appendChild(make("small", "", "Reserved for " + (room.invitedStudentName || "an invited classmate") + "."));
       var actions = make("div", "invite-actions");
       if (canJoin) {
-        var join = make("button", "btn", "Join Game"); join.type = "button";
+        var join = make("button", "btn", started ? (nextRound ? "Join next round" : "Join now") : "Join Game"); join.type = "button";
         join.addEventListener("click", function () { join.disabled = true; route(game, "join", String(room.roomCode)); });
         actions.appendChild(join);
       }

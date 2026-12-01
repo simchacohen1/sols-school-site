@@ -666,7 +666,7 @@ async function startRace(){
 }
 
 $("starCount").textContent=P.stars;
-connect().then(()=>{const p=new URLSearchParams(location.search);if(p.get("b3Multiplayer")==="start"||p.get("b3MultiplayerRoom")){show("race");startRace();}});
+connect().then(()=>{const p=new URLSearchParams(location.search);if(p.get("b3Multiplayer")==="start"||p.get("b3MultiplayerRoom")){show("race");}});   // show("race") already starts the race; starting it a second time made a second race room that drew over the first
 window.__gematria={toLetters,withMarks,wordValue,WORDS,wordLevel,raceQuestions};
 })();
 </script>

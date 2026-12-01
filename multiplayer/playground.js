@@ -99,10 +99,11 @@
       window.B3MultiplayerIdentity.resolve(db, user, req, sessionId).then(function (info) {
         classInfo = info;
         me = { id: info.participantId, name: info.participantName, av: myAvatar(), teacher: info.role === 'teacher' };
-        base = 'multiplayerCenter/workspaces/' + info.workspaceId + '/classes/' + info.classId + '/games';
+        // Linked classes share one lobby (info.scopePath = lobbies/<id>); otherwise the class has its own. Locks stay per class below.
+        base = 'multiplayerCenter/workspaces/' + info.workspaceId + '/' + (info.scopePath || 'classes/' + info.classId) + '/games';
         if (me.teacher) { link.href = '../teacher-home.html?class=' + encodeURIComponent(info.classId); link.textContent = '← Back to teacher home'; }
         else { link.href = 'index.html?classId=' + encodeURIComponent(info.classId); }
-        notice('Playing as ' + me.name + ' · ' + info.className, false);
+        notice('Playing as ' + me.name + ' · ' + info.className + (info.lobbyId ? ' · shared lobby with linked classes' : ''), false);
         db.ref('.info/serverTimeOffset').on('value', function (s) { offset = Number(s.val()) || 0; });
         watchLock();
         setupLobby();

@@ -34,11 +34,15 @@ function recordWin(room, game) {
   room.wins[game.winner] = (Number(room.wins[game.winner]) || 0) + 1;
 }
 const safeName = value => String(value || 'Classmate').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 32) || 'Classmate';
+// A room lives under the boy's own class (`classes/<id>`) or, when the teacher linked classes, under the shared lobby
+// (`lobbies/<lobbyId>`). Pass a plain class id or a scope string from scopeOf().
+const scopeSeg = scope => (String(scope).includes('/') ? String(scope) : `classes/${scope}`);
+const scopeOf = actor => actor.scope || `classes/${actor.classId}`;
 const paths = (workspaceId, classId, roomCode) => ({
-  privateRoom: `b3Private/multiplayerGames/workspaces/${workspaceId}/classes/${classId}/rooms/${roomCode}`,
-  privateHands: `b3Private/multiplayerGames/workspaces/${workspaceId}/classes/${classId}/rooms/${roomCode}/hands`,
-  publicRoom: `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/strategyRooms/${roomCode}`,
-  invite: `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/rooms/arcade-${roomCode}`,
+  privateRoom: `b3Private/multiplayerGames/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/${roomCode}`,
+  privateHands: `b3Private/multiplayerGames/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/${roomCode}/hands`,
+  publicRoom: `multiplayerCenter/workspaces/${workspaceId}/${scopeSeg(classId)}/strategyRooms/${roomCode}`,
+  invite: `multiplayerCenter/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/arcade-${roomCode}`,
 });
 
 async function reserveMatchmakingRoom(db, path, candidate, gameKey, actorId) {
@@ -58,12 +62,38 @@ async function publishMatchmakingMirror(db, path, value, version) {
   });
 }
 
+// ── Linked classes (shared game lobby) ──────────────────────────────────────────────────────────────────────────
+// A teacher can link classes (for example B3 ET and B3 WT) so their boys share one game lobby. Links are written only by
+// this server (set-lobby-link): multiplayerCenter/workspaces/<ws>/lobbyLinks/<lobbyId> = { name, classes: {id: true},
+// teachers: {uid: true} } and lobbyOf/<classId> = <lobbyId>. An unlinked class keeps its own class-scoped lobby.
+// Locks, access and game points always stay with the boy's own class.
+async function resolveLobby(db, workspaceId, classId) {
+  const own = { scope: `classes/${classId}`, lobbyId: null, classIds: [classId] };
+  const base = `multiplayerCenter/workspaces/${workspaceId}`;
+  const lobbyId = (await db.ref(`${base}/lobbyOf/${classId}`).get()).val();
+  if (!SAFE_ID.test(String(lobbyId || ''))) return own;
+  const link = (await db.ref(`${base}/lobbyLinks/${lobbyId}`).get()).val();
+  const ids = Object.keys(link?.classes || {}).filter(id => SAFE_ID.test(id) && link.classes[id] === true);
+  if (!ids.includes(classId) || ids.length < 2) return own;
+  return { scope: `lobbies/${lobbyId}`, lobbyId, classIds: ids.sort() };
+}
+
+// Active members of every class in the actor's lobby, keyed by student id.
+async function lobbyMembers(db, actor) {
+  const ids = actor.lobbyClassIds?.length ? actor.lobbyClassIds : [actor.classId];
+  const rows = await Promise.all(ids.map(async id => {
+    const members = (await db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${id}/members`).get()).val() || {};
+    return Object.fromEntries(Object.entries(members).map(([studentId, member]) => [studentId, { ...member, classId: id }]));
+  }));
+  return Object.assign({}, ...rows);
+}
+
 async function authorizeActor(request, db, requestedWorkspace, requestedClassId) {
   const token = request.auth?.token;
   const studentId = String(token?.b3StudentId || '');
   const classId = String(requestedClassId || token?.b3ClassId || '');
   if (!SAFE_ID.test(classId) || !SAFE_ID.test(requestedWorkspace || '')) throw new HttpsError('permission-denied', 'Choose an assigned class to play.');
-  let member = null, cls = null, actorRole = 'student', participantId = studentId, name = '';
+  let member = null, cls = null, actorRole = 'student', participantId = studentId, name = '', ownerFlag = false, teacherUid = '';
   if (studentId) {
     if (!SAFE_ID.test(studentId)) throw new HttpsError('permission-denied', 'Your active class membership is required.');
     const membershipKey = `${requestedWorkspace}_${classId}`;
@@ -97,6 +127,7 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
       throw new HttpsError('permission-denied', 'An active teacher assignment for this class is required.');
     }
     participantId = `teacher_${uid}`;
+    ownerFlag = Boolean(authorizedOwner); teacherUid = uid;
     if (!SAFE_ID.test(participantId)) throw new HttpsError('permission-denied', 'This teacher account cannot join the game.');
     actorRole = 'teacher';
     name = safeName(teacher.displayName || token?.name || 'Teacher');
@@ -114,8 +145,10 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
   if (!centerEnabled || actorRole === 'student' && member?.toolAccess?.['multiplayer-center'] === false) {
     throw new HttpsError('permission-denied', 'Ask your teacher to turn on Multiplayer Center.');
   }
+  const lobby = await resolveLobby(db, requestedWorkspace, classId);
   return { studentId: participantId, participantId, actorRole, classId, workspaceId: requestedWorkspace, name,
-    lockSettings: legacySettings, classRow: cls, className: safeName(cls.name || classId) };
+    lockSettings: legacySettings, classRow: cls, className: safeName(cls.name || classId),
+    scope: lobby.scope, lobbyId: lobby.lobbyId, lobbyClassIds: lobby.classIds, ownerMode: ownerFlag, teacherUid };
 }
 
 function roomPublic(gameKey, room, state, timestamp) {
@@ -156,7 +189,7 @@ function inviteSummary(gameKey, room, state, timestamp) {
 }
 
 async function cleanupStaleRooms(db, actor) {
-  const classPath = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
+  const classPath = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}`;
   const base = `${classPath}/rooms`;
   const cutoff = now() - 20 * 60 * 1000;
   const stale = await db.ref(base).orderByChild('updatedAt').endAt(cutoff).limitToFirst(50).get();
@@ -165,7 +198,7 @@ async function cleanupStaleRooms(db, actor) {
   for (const [key, summary] of entries) {
     const roomCode = String(summary.roomCode || '');
     if (!SAFE_ID.test(roomCode)) { updates[`${base}/${key}`] = null; continue; }
-    const p = paths(actor.workspaceId, actor.classId, roomCode);
+    const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
     const snapshot = await db.ref(p.privateRoom).get();
     const room = snapshot.val();
     if (!room || room.state === 'lobby' && Number(room.updatedAt || room.createdAt) <= cutoff) {
@@ -181,7 +214,7 @@ async function cleanupStaleRooms(db, actor) {
     const expired = ['finished', 'closed'].includes(room.state) && age >= 20 * 60 * 1000;
     const abandoned = room.state === 'lobby' && age >= 20 * 60 * 1000 || room.state === 'playing' && age >= 6 * 60 * 60 * 1000;
     if (expired || abandoned) {
-      const p = paths(actor.workspaceId, actor.classId, roomCode);
+      const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
       updates[p.publicRoom] = null;
       updates[p.privateRoom] = null;
       updates[p.invite] = null;
@@ -228,7 +261,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   let roomCode = String(options.roomCode || ''), p;
   if (roomCode) {
     if (!/^\d{6}$/.test(roomCode)) throw new HttpsError('invalid-argument', 'Invalid reserved room code.');
-    p = paths(actor.workspaceId, actor.classId, roomCode);
+    p = paths(actor.workspaceId, scopeOf(actor), roomCode);
     const existing = (await db.ref(p.privateRoom).get()).val();
     if (existing) {
       if (existing.gameKey !== gameKey || existing.host !== actor.studentId) throw new HttpsError('already-exists', 'The reserved game room is unavailable.');
@@ -237,7 +270,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   } else {
     for (let attempts = 0; attempts < 8; attempts += 1) {
       roomCode = crypto.randomInt(100000, 1000000).toString();
-      p = paths(actor.workspaceId, actor.classId, roomCode);
+      p = paths(actor.workspaceId, scopeOf(actor), roomCode);
       if (!(await db.ref(p.privateRoom).get()).exists()) break;
       roomCode = '';
     }
@@ -292,13 +325,13 @@ async function newRoom(db, actor, gameKey, options = {}) {
 async function quickPlay(db, actor, gameKey) {
   if (actor.actorRole !== 'student') throw new HttpsError('permission-denied', 'Quick Play is for students.');
   if (!core.gameConfig(gameKey)) throw new HttpsError('invalid-argument', 'Unknown game.');
-  const base = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
+  const base = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}`;
   const queuePath = `${base}/quickPlay/${gameKey}`;
   const nowAt = now();
   // A finished (or long-abandoned) earlier match must not keep sending the student back to that old room.
   const mine = (await db.ref(`${queuePath}/${actor.studentId}`).get()).val();
   if (mine?.status === 'matched' && mine.roomCode) {
-    const old = (await db.ref(paths(actor.workspaceId, actor.classId, mine.roomCode).privateRoom).get()).val();
+    const old = (await db.ref(paths(actor.workspaceId, scopeOf(actor), mine.roomCode).privateRoom).get()).val();
     const over = old ? (old.state === 'finished' || old.state === 'closed') : nowAt - Number(mine.matchedAt || mine.createdAt || 0) > matchmaking.QUEUE_TTL_MS;
     if (over) {
       await db.ref(queuePath).transaction(entries => {
@@ -335,7 +368,7 @@ async function quickPlay(db, actor, gameKey) {
     return { status: 'matched', roomCode: entry.roomCode };
   }
   if (entry?.matchedWith && entry.roomCode) {
-    const roomPath = paths(actor.workspaceId, actor.classId, entry.roomCode).privateRoom;
+    const roomPath = paths(actor.workspaceId, scopeOf(actor), entry.roomCode).privateRoom;
     if ((await db.ref(roomPath).get()).exists()) return { status: 'matched', roomCode: entry.roomCode };
     return { status: 'matching', matchedWith: entry.matchedWith };
   }
@@ -343,7 +376,7 @@ async function quickPlay(db, actor, gameKey) {
 }
 
 async function updateInviteQueue(db, actor, gameKey, inviteId, targetId) {
-  const queuePath = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}/quickPlay/${gameKey}`;
+  const queuePath = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}/quickPlay/${gameKey}`;
   await db.ref(queuePath).transaction(entries => {
     if (targetId) return matchmaking.reserveForInvite(entries, [actor.studentId, targetId], now(), inviteId);
     return matchmaking.releaseInvite(entries, inviteId, now());
@@ -352,7 +385,7 @@ async function updateInviteQueue(db, actor, gameKey, inviteId, targetId) {
 
 async function cancelQuickPlay(db, actor, gameKey) {
   if (actor.actorRole !== 'student' || !core.gameConfig(gameKey)) throw new HttpsError('permission-denied', 'Only a signed-in student can cancel Quick Play.');
-  const path = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/classes/${actor.classId}/quickPlay/${gameKey}`;
+  const path = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}/quickPlay/${gameKey}`;
   let result;
   const tx = await db.ref(path).transaction(entries => {
     result = matchmaking.cancelQueue(entries, actor.studentId, now());
@@ -367,14 +400,102 @@ async function cancelQuickPlay(db, actor, gameKey) {
 // The older race games publish their waiting rooms as <gameKey>-<code> next to the arcade-<code> rooms.
 const RACE_GAME_KEYS = new Set(['shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters']);
 async function listPublicRooms(db, actor) {
-  const path = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/rooms`;
+  const path = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}/rooms`;
   const rooms = (await db.ref(path).get()).val() || {};
+  if (actor.lobbyId) {
+    // The race games still open their rooms per class: a boy in a shared lobby keeps seeing his own class's race rooms.
+    const own = (await db.ref(`multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/rooms`).get()).val() || {};
+    for (const [key, room] of Object.entries(own)) if (!key.startsWith('arcade-') && !rooms[key]) rooms[key] = room;
+  }
   const recent = Object.entries(rooms)
     .filter(([key, room]) => room && SAFE_ID.test(String(room.roomCode || '')) &&
       (key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`))
     .sort((a, b) => Number(b[1].updatedAt || b[1].createdAt || 0) - Number(a[1].updatedAt || a[1].createdAt || 0))
     .slice(0, 50);
   return { rooms: Object.fromEntries(recent) };
+}
+
+// ── Teacher: link classes into one game lobby ──────────────────────────────────────────────────────────────────
+// The classes a teacher may link are the classes assigned to that teacher (an owner may link any existing class).
+async function linkableClasses(db, actor) {
+  const base = `b3Games/workspaces/${actor.workspaceId}`;
+  let ids;
+  if (actor.ownerMode) {
+    const all = (await db.ref(`${base}/classes`).get()).val() || {};
+    ids = Object.keys(all).filter(id => SAFE_ID.test(id) && all[id]?.active !== false);
+  } else {
+    const teacher = (await db.ref(`${base}/teachers/${actor.teacherUid}`).get()).val() || {};
+    ids = Object.keys(teacher.classIds || {}).filter(id => SAFE_ID.test(id) && teacher.classIds[id] === true);
+  }
+  if (!ids.includes(actor.classId)) ids.push(actor.classId);
+  const rows = await Promise.all(ids.map(async id => {
+    const row = (await db.ref(`${base}/classes/${id}`).get()).val();
+    return row && row.active !== false ? { id, name: safeName(row.name || id) } : null;
+  }));
+  return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function getLobbyLink(db, actor) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only a teacher can see or change linked classes.');
+  const classes = await linkableClasses(db, actor);
+  const linked = actor.lobbyId ? actor.lobbyClassIds : [actor.classId];
+  const names = {};
+  await Promise.all(linked.map(async id => {
+    names[id] = classes.find(row => row.id === id)?.name
+      || safeName((await db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${id}/name`).get()).val() || id);
+  }));
+  return { classes, linked: linked.map(id => ({ id, name: names[id] })), isLinked: Boolean(actor.lobbyId) };
+}
+
+// Makes the lobby of the teacher's current class exactly `classIds` (it must include the current class). Fewer than two
+// classes means "not linked". A class that already belongs to a different link has to be unlinked there first.
+async function setLobbyLink(db, actor, requested) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only a teacher can see or change linked classes.');
+  const wanted = [...new Set((Array.isArray(requested) ? requested : []).map(String))];
+  if (wanted.length > 12 || wanted.some(id => !SAFE_ID.test(id))) throw new HttpsError('invalid-argument', 'Choose which classes to link.');
+  if (!wanted.includes(actor.classId)) wanted.push(actor.classId);
+  const allowed = new Set((await linkableClasses(db, actor)).map(row => row.id));
+  if (wanted.some(id => !allowed.has(id))) throw new HttpsError('permission-denied', 'You can only link classes that are assigned to you.');
+  const base = `multiplayerCenter/workspaces/${actor.workspaceId}`;
+  const [lobbyOfSnap, linksSnap] = await Promise.all([db.ref(`${base}/lobbyOf`).get(), db.ref(`${base}/lobbyLinks`).get()]);
+  const lobbyOf = lobbyOfSnap.val() || {}, links = linksSnap.val() || {};
+  const updates = {};
+  const currentId = actor.lobbyId;
+  // Classes already in a different link block this one.
+  for (const id of wanted) {
+    const other = lobbyOf[id];
+    if (other && other !== currentId && links[other]?.classes?.[id] === true && Object.keys(links[other].classes).length > 1) {
+      throw new HttpsError('failed-precondition', 'One of those classes is already linked with another class. Unlink it first.');
+    }
+  }
+  // Classes dropped from the current link go back to their own lobby. (Not when the whole link is removed below: the
+  // database refuses one update that writes both a node and a child of it.)
+  if (currentId && wanted.length >= 2) {
+    for (const id of Object.keys(links[currentId]?.classes || {})) {
+      if (!wanted.includes(id)) { updates[`${base}/lobbyLinks/${currentId}/classes/${id}`] = null; updates[`${base}/lobbyOf/${id}`] = null; }
+    }
+  }
+  if (wanted.length < 2) {
+    if (currentId) {
+      updates[`${base}/lobbyLinks/${currentId}`] = null;
+      new Set([...wanted, ...Object.keys(links[currentId]?.classes || {})]).forEach(id => { updates[`${base}/lobbyOf/${id}`] = null; });
+    }
+    if (Object.keys(updates).length) await db.ref().update(updates);
+    return { isLinked: false, linked: [{ id: actor.classId }] };
+  }
+  const lobbyId = currentId || `lobby-${crypto.randomBytes(5).toString('hex')}`;
+  // The teachers who may join the shared lobby: everyone assigned to any linked class, plus owners (checked live by the rules).
+  const teachers = (await db.ref(`b3Games/workspaces/${actor.workspaceId}/teachers`).get()).val() || {};
+  const teacherUids = {};
+  for (const [uid, row] of Object.entries(teachers)) {
+    if (!SAFE_ID.test(uid) || row?.active !== true || row.role !== 'teacher') continue;
+    if (wanted.some(id => row.classIds?.[id] === true)) teacherUids[uid] = true;
+  }
+  const classes = Object.fromEntries(wanted.map(id => [id, true]));
+  updates[`${base}/lobbyLinks/${lobbyId}`] = { classes, teachers: teacherUids, updatedAt: now(), updatedBy: actor.participantId };
+  wanted.forEach(id => { updates[`${base}/lobbyOf/${id}`] = lobbyId; });
+  await db.ref().update(updates);
+  return { isLinked: true, lobbyId, linked: wanted.map(id => ({ id })) };
 }
 
 const POLICY_PATH = actor => `b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/multiplayerGamePoints`;
@@ -396,6 +517,14 @@ async function setGamePointsPolicy(db, actor, value) {
 async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
   if (room.state !== 'finished' || !room.game?.finished || !room.finishedAt) return null;
   const policy = pointsCore.normalizePolicy((await db.ref(POLICY_PATH(actor)).get()).val());
+  // In a shared lobby each boy earns by his own class's point settings.
+  const lobbyOf = actor.lobbyId ? await lobbyMembers(db, actor) : {};
+  const policies = { [actor.classId]: policy };
+  const policyFor = async studentId => {
+    const classId = lobbyOf[studentId]?.classId || actor.classId;
+    policies[classId] ||= pointsCore.normalizePolicy((await db.ref(POLICY_PATH({ workspaceId: actor.workspaceId, classId })).get()).val());
+    return policies[classId];
+  };
   const results = matchmaking.completionResults(room);
   // Rematches and next-challenger rounds reuse the room, so each round needs its own award id.
   const baseAwardId = room.awardId || `${roomCode}_${room.createdAt}`;
@@ -406,11 +535,12 @@ async function persistCompletionAwards(db, actor, gameKey, roomCode, room) {
   for (const result of results) {
     const studentId = result.studentId;
     if (!SAFE_ID.test(studentId) || studentId.startsWith('computer_') || studentId.startsWith('bot_') || studentId.startsWith('teacher_')) continue;
-    const amount = pointsCore.amountFor({ ...result, sportsmanship: stayed }, policy);
+    const own = await policyFor(studentId);
+    const amount = pointsCore.amountFor({ ...result, sportsmanship: stayed }, own);
     if (!amount) continue;
     const dailyPath = `b3Private/multiplayerGames/gamePointsDaily/${studentId}/${day}`;
     let reservation;
-    await db.ref(dailyPath).transaction(current => { reservation = pointsCore.reserve(current, awardId, amount, policy.dailyCap); return reservation.record; });
+    await db.ref(dailyPath).transaction(current => { reservation = pointsCore.reserve(current, awardId, amount, own.dailyCap); return reservation.record; });
     earned[studentId] = reservation.grant;
     if (reservation.done || reservation.grant <= 0) continue;
     const paid = await gameCenter.award(db, {
@@ -431,7 +561,7 @@ function pointsSummary(result, room, studentId) {
 
 async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedInvite = null, blockedIds = null) {
   if (!SAFE_ID.test(roomCode || '') || !core.gameConfig(gameKey)) throw new HttpsError('invalid-argument', 'Invalid room or game.');
-  const p = paths(actor.workspaceId, actor.classId, roomCode);
+  const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
   let operationError = '';
   let previousRoom = null;
   const tx = await db.ref(p.privateRoom).transaction(current => {
@@ -696,7 +826,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
 const PRESENCE_FRESH_MS = 150_000;
 const INVITE_TTL_MS = 120_000;
 const INVITE_COOLDOWN_MS = 8_000;
-const classBase = actor => `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
+const classBase = actor => `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}`;
 
 // Light call from every student page about once a minute; it needs only the sign-in token and one membership read.
 async function presencePing(db, request, data) {
@@ -705,18 +835,28 @@ async function presencePing(db, request, data) {
   if (!SAFE_ID.test(studentId) || !SAFE_ID.test(classId) || !SAFE_ID.test(workspaceId)) return { ok: false };
   const member = (await db.ref(`b3Games/workspaces/${workspaceId}/classes/${classId}/members/${studentId}`).get()).val();
   if (!member || member.active === false) return { ok: false };
-  await db.ref(`multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/presence/${studentId}`)
+  const lobby = await resolveLobby(db, workspaceId, classId);
+  await db.ref(`multiplayerCenter/workspaces/${workspaceId}/${lobby.scope}/presence/${studentId}`)
     .set({ name: safeName(token.b3StudentName || member.name), at: now() });
   return { ok: true };
 }
 
+// Which lobby (shared or the class's own) this student plays in. Used by the invitation pop-up on every page.
+async function lobbyOfStudent(db, request, data) {
+  const token = request.auth?.token;
+  const studentId = String(token?.b3StudentId || ''), classId = String(token?.b3ClassId || ''), workspaceId = String(data.workspaceId || '');
+  if (!SAFE_ID.test(studentId) || !SAFE_ID.test(classId) || !SAFE_ID.test(workspaceId)) return { ok: false };
+  const lobby = await resolveLobby(db, workspaceId, classId);
+  return { ok: true, lobbyId: lobby.lobbyId };
+}
+
 async function onlineClassmates(db, actor) {
   const base = classBase(actor);
-  const [presenceSnap, membersSnap] = await Promise.all([
+  const [presenceSnap, members] = await Promise.all([
     db.ref(`${base}/presence`).get(),
-    db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/members`).get(),
+    lobbyMembers(db, actor),
   ]);
-  const members = membersSnap.val() || {}, cutoff = now() - PRESENCE_FRESH_MS;
+  const cutoff = now() - PRESENCE_FRESH_MS;
   const online = Object.entries(presenceSnap.val() || {})
     .filter(([id, row]) => id !== actor.studentId && SAFE_ID.test(id) && Number(row?.at) > cutoff &&
       members[id] && members[id].active !== false && members[id].toolAccess?.['multiplayer-center'] !== false)
@@ -732,12 +872,12 @@ async function sendInvite(db, actor, data) {
   if (!config) throw new HttpsError('invalid-argument', 'Choose a game to play.');
   if (!SAFE_ID.test(toId) || toId === actor.studentId) throw new HttpsError('invalid-argument', 'Choose a classmate to invite.');
   const base = classBase(actor);
-  const [memberSnap, presenceSnap, outSnap] = await Promise.all([
-    db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/members/${toId}`).get(),
+  const [members, presenceSnap, outSnap] = await Promise.all([
+    lobbyMembers(db, actor),
     db.ref(`${base}/presence/${toId}`).get(),
     db.ref(`${base}/invitesOut/${actor.studentId}`).get(),
   ]);
-  const member = memberSnap.val(), presence = presenceSnap.val(), previous = outSnap.val();
+  const member = members[toId], presence = presenceSnap.val(), previous = outSnap.val();
   if (!member || member.active === false || member.toolAccess?.['multiplayer-center'] === false) {
     throw new HttpsError('permission-denied', 'That classmate is not available for games.');
   }
@@ -771,9 +911,9 @@ async function respondInvite(db, actor, data) {
   await db.ref(path).remove();
   // The room was opened for this invitation only; close it so the sender is told it was declined.
   try {
-    const room = (await db.ref(paths(actor.workspaceId, actor.classId, invite.roomCode).privateRoom).get()).val();
+    const room = (await db.ref(paths(actor.workspaceId, scopeOf(actor), invite.roomCode).privateRoom).get()).val();
     if (room && room.host === fromId && room.state === 'lobby') {
-      await mutateRoom(db, { studentId: fromId, actorRole: 'student', workspaceId: actor.workspaceId, classId: actor.classId, name: safeName(room.hostName) },
+      await mutateRoom(db, { studentId: fromId, actorRole: 'student', workspaceId: actor.workspaceId, classId: actor.classId, scope: scopeOf(actor), name: safeName(room.hostName) },
         invite.gameKey, invite.roomCode, 'leave');
     }
   } catch (error) { console.warn('Arcade invite: could not close a declined room'); }
@@ -788,10 +928,12 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       throw new HttpsError('invalid-argument', 'That game action is too large.');
     }
     if (data.action === 'presence-ping') return await presencePing(db, request, data);
+    if (data.action === 'lobby-of') return await lobbyOfStudent(db, request, data);
     const actor = await authorizeActor(request, db, String(data.workspaceId || ''), String(data.classId || request.auth?.token?.b3ClassId || ''));
     if (data.action === 'identity') {
       return { workspaceId: actor.workspaceId, classId: actor.classId, participantId: actor.participantId,
-        participantName: actor.name, role: actor.actorRole, className: actor.className };
+        participantName: actor.name, role: actor.actorRole, className: actor.className,
+        lobbyId: actor.lobbyId || null, lobbyClassIds: actor.lobbyId ? actor.lobbyClassIds : null };
     }
     if (!['leave', 'cleanup', 'list-rooms'].includes(data.action) && !allowsMultiplayer({
       actorRole: actor.actorRole, classId: actor.classId, studentId: actor.studentId,
@@ -805,6 +947,8 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       const lock = await featureLockedForClass({ get: async path => (await db.ref(path).get()).val() }, actor.classId, 'multiplayer-center', Date.now(), actor.workspaceId);
       if (lock.locked) throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked by your teacher.');
     }
+    if (data.action === 'get-lobby-link') return await getLobbyLink(db, actor);
+    if (data.action === 'set-lobby-link') return await setLobbyLink(db, actor, data.classIds);
     if (data.action === 'online-list') return await onlineClassmates(db, actor);
     if (data.action === 'send-invite') return await sendInvite(db, actor, data);
     if (data.action === 'respond-invite') return await respondInvite(db, actor, data);
@@ -816,7 +960,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'get-points-policy') return await getGamePointsPolicy(db, actor);
     if (data.action === 'set-points-policy') return await setGamePointsPolicy(db, actor, data.policy);
     if (data.action === 'classmates') {
-      const members = (await db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/members`).get()).val() || {};
+      const members = await lobbyMembers(db, actor);
       return { classmates: Object.entries(members)
         .filter(([id, member]) => id !== actor.studentId && SAFE_ID.test(id) && member?.active !== false && member?.toolAccess?.['multiplayer-center'] !== false)
         .slice(0, 80).map(([studentId, member]) => ({ studentId, name: safeName(member.name) }))
@@ -825,7 +969,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'create') return await newRoom(db, actor, String(data.gameKey || ''), { computerOpponent: data.computerOpponent === true });
     if (data.action === 'get-private') {
       if (!SAFE_ID.test(data.roomCode || '') || !core.gameConfig(data.gameKey)) throw new HttpsError('invalid-argument', 'Invalid room or game.');
-      const p = paths(actor.workspaceId, actor.classId, data.roomCode);
+      const p = paths(actor.workspaceId, scopeOf(actor), data.roomCode);
       const [roomSnapshot, handSnapshot] = await Promise.all([db.ref(p.privateRoom).get(), db.ref(p.privateHands + '/' + actor.studentId).get()]);
       const room = roomSnapshot.val();
       if (!room || room.gameKey !== data.gameKey || !room.players?.[actor.studentId] || room.players[actor.studentId].active === false) {
@@ -837,7 +981,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'invite-target' && data.move?.studentId) {
       const target = String(data.move.studentId);
       if (!SAFE_ID.test(target) || target === actor.studentId) throw new HttpsError('invalid-argument', 'Choose a different classmate.');
-      const member = (await db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/members/${target}`).get()).val();
+      const member = (await lobbyMembers(db, actor))[target];
       if (!member || member.active === false || member.toolAccess?.['multiplayer-center'] === false) {
         throw new HttpsError('permission-denied', 'That classmate is not currently available for this game.');
       }
@@ -845,7 +989,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     }
     let blockedIds = null;
     if (data.action === 'start-queued-round') {
-      const members = (await db.ref(`b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/members`).get()).val() || {};
+      const members = await lobbyMembers(db, actor);
       blockedIds = new Set(Object.entries(members).filter(([, member]) => !member || member.active === false || member.toolAccess?.['multiplayer-center'] === false).map(([id]) => id));
     }
     return await mutateRoom(db, actor, String(data.gameKey || ''), String(data.roomCode || ''), String(data.action || ''), data.move, validatedInvite, blockedIds);
@@ -858,4 +1002,4 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
   }
 });
 
-exports._test = { authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
+exports._test = { resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };

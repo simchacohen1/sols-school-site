@@ -56,7 +56,8 @@
   }
   function listen(code) {
     roomCode = code;
-    const roomPath = `multiplayerCenter/workspaces/${classInfo.workspaceId}/classes/${classInfo.classId}/strategyRooms/${roomCode}`;
+    const scopePath = classInfo.scopePath || `classes/${classInfo.classId}`;
+    const roomPath = `multiplayerCenter/workspaces/${classInfo.workspaceId}/${scopePath}/strategyRooms/${roomCode}`;
     ref = db.ref(roomPath);
     listener = ref.on('value', snapshot => {
       room = snapshot.val();
@@ -77,7 +78,7 @@
       else el('coinResult').hidden = true;
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
     if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey)) {
-      privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/classes/${classInfo.classId}/rooms/${roomCode}/hands/${studentId}`);
+      privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/${scopePath}/rooms/${roomCode}/hands/${studentId}`);
       privateListener = privateRef.on('value', snapshot => {
         const privateData = snapshot.val() || {};
         privateHand = privateData.hand || [];

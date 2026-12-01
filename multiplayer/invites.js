@@ -115,13 +115,19 @@
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(classId + '') || !/^[A-Za-z0-9_-]{1,64}$/.test(studentId) || !/^[A-Za-z0-9_-]{1,64}$/.test(ws)) return;
       var db = fb.database();
       run = { workspaceId: ws, classId: classId, studentId: studentId, isLocked: options.isLocked, base: options.base || location.href, offset: 0, invites: {} };
-      run.ref = db.ref('multiplayerCenter/workspaces/' + ws + '/classes/' + classId + '/invites/' + studentId);
       run.offsetRef = db.ref('.info/serverTimeOffset');
       run.offsetHandler = function (snap) { run.offset = Number(snap.val()) || 0; };
       run.offsetRef.on('value', run.offsetHandler);
       run.handler = function (snap) { run.invites = snap.val() || {}; render(); };
-      // A read refusal (Arcade not turned on for this class) simply means no pop-ups.
-      run.ref.on('value', run.handler, function () { run.invites = {}; render(); });
+      // Invitations live in the lobby the student plays in: the shared lobby of linked classes, or the class's own.
+      var attach = function (lobbyId) {
+        if (!run) return;
+        var scope = /^[A-Za-z0-9_-]{1,64}$/.test(String(lobbyId || '')) ? 'lobbies/' + lobbyId : 'classes/' + classId;
+        run.ref = db.ref('multiplayerCenter/workspaces/' + ws + '/' + scope + '/invites/' + studentId);
+        // A read refusal (Arcade not turned on for this class) simply means no pop-ups.
+        run.ref.on('value', run.handler, function () { run.invites = {}; render(); });
+      };
+      call({ action: 'lobby-of', workspaceId: ws }).then(function (r) { attach(r && r.lobbyId); }, function () { attach(''); });
       run.renderTimer = setInterval(render, 2000);
       run.pingTimer = setInterval(ping, PING_MS);
       document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') ping(); });

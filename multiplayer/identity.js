@@ -39,8 +39,10 @@
         throw new Error('Your active class membership is required.');
       }
       name = String(identity.participantName || claims.b3StudentName || participantId);
+      var studentLobby = /^[A-Za-z0-9_-]{1,64}$/.test(String(identity.lobbyId || '')) ? String(identity.lobbyId) : '';
       return { workspaceId: WORKSPACE, classId: classId, participantId: participantId, participantName: name.slice(0, 32),
-        role: 'student', className: String(identity.className || classId), teacherClasses: null };
+        role: 'student', className: String(identity.className || classId), teacherClasses: null,
+        lobbyId: studentLobby, scopePath: studentLobby ? 'lobbies/' + studentLobby : 'classes/' + classId };
     } else {
       var teacher = (await db.ref('b3Games/workspaces/' + WORKSPACE + '/teachers/' + user.uid).once('value')).val();
       if (!teacher || teacher.active !== true) throw new Error('Sign in with an authorized teacher account.');
@@ -69,7 +71,12 @@
     if (!enabled || role === 'student' && cls.members?.[participantId]?.toolAccess?.['multiplayer-center'] === false) {
       throw new Error('Multiplayer Center is not enabled for this class.');
     }
+    // A teacher of a linked class joins the shared lobby (the teacher's own class locks and settings stay per class).
+    var lobbyId = (await db.ref('multiplayerCenter/workspaces/' + WORKSPACE + '/lobbyOf/' + classId).once('value').catch(function () { return null; }));
+    lobbyId = lobbyId && lobbyId.val();
+    lobbyId = VALID_ID.test(String(lobbyId || '')) ? String(lobbyId) : '';
     return { workspaceId: WORKSPACE, classId: classId, participantId: participantId, participantName: name.slice(0, 32), role: role,
+      lobbyId: lobbyId, scopePath: lobbyId ? 'lobbies/' + lobbyId : 'classes/' + classId,
       className: String(cls.name || classId), teacherClasses: role === 'teacher' ? Object.fromEntries(assigned.map(function (id) { return [id, String(id === classId ? cls.name || id : id)]; })) : null };
   }
 

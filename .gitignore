@@ -34,3 +34,6 @@ staging-results/
 
 # Extra git worktrees kept inside the checkout (other branches; never package or commit them)
 /_worktrees/
+
+# Crash dumps
+*.stackdump

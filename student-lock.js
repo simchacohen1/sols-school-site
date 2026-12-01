@@ -22,7 +22,7 @@
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 30 * 60 * 1000;
-  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false;
+  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
@@ -170,9 +170,10 @@
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(function (cid) {
       db.ref('b3Games/workspaces/' + WS + '/classes/' + cid + '/locks').on('value', function (snap) {
-        readFailed = false; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
-      }, function () { readFailed = true; /* keep the last known state */ });
+        readFailed = false; lockReady = true; locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {}); remember(); evaluate();
+      }, function () { readFailed = true; lockReady = true; /* keep the last known state */ });
     });
+    if (!ids.length) lockReady = true;
     evaluate();
   }
 
@@ -184,7 +185,7 @@
       // What was known on the previous page: covers at once, before the network answers.
       try {
         var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; evaluate(); }
+        if (c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
       } catch (e) { /* no cache */ }
       setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
       await follow();
@@ -193,12 +194,12 @@
   }
 
   // Game invitations and "who is online" for the Arcade: a pop-up on any student page (multiplayer/invites.js).
-  // It stays quiet while the Arcade is locked for this student.
+  // It stays quiet while the Arcade is locked for this student, and until his locks are known (no pop-up flash before the check).
   async function startArcadeInvites() {
     try {
       if (window.top !== window) return;
-      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261129-invites1', base).href);
-      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
+      if (!window.FTTArcadeInvites) await load(new URL('multiplayer/invites.js?v=20261201-invites2', base).href);
+      window.FTTArcadeInvites.start({ base: base.href, isLocked: function () { return !lockReady || !!(states['multiplayer-center'] && states['multiplayer-center'].locked); } });
     } catch (e) { /* invitations are optional */ }
   }
 

@@ -88,6 +88,27 @@ async function lobbyMembers(db, actor) {
   return Object.assign({}, ...rows);
 }
 
+// Classes of the actor's lobby where the Arcade is locked right now (the teacher's Locks panel: switch, schedules, overrides).
+// A locked boy is never offered as a classmate and never gets an invitation; his class's lock is checked on every call,
+// so when it ends he is back at once.
+async function lockedLobbyClassIds(db, actor) {
+  const ids = actor.lobbyClassIds?.length ? actor.lobbyClassIds : [actor.classId];
+  const store = { get: async path => (await db.ref(path).get()).val() };
+  const locked = new Set();
+  await Promise.all(ids.map(async id => {
+    try {
+      const lock = await featureLockedForClass(store, id, 'multiplayer-center', Date.now(), actor.workspaceId);
+      if (lock.locked) locked.add(id);
+    } catch (error) { /* an unreadable lock never hides a whole class */ }
+  }));
+  return locked;
+}
+
+// Members of the lobby who can be invited or listed right now: active, allowed, and not locked out of the Arcade.
+function availableForGames(member, lockedClasses) {
+  return Boolean(member) && member.active !== false && member.toolAccess?.['multiplayer-center'] !== false && !lockedClasses.has(member.classId);
+}
+
 async function authorizeActor(request, db, requestedWorkspace, requestedClassId) {
   const token = request.auth?.token;
   const studentId = String(token?.b3StudentId || '');
@@ -847,14 +868,15 @@ async function lobbyOfStudent(db, request, data) {
 
 async function onlineClassmates(db, actor) {
   const base = classBase(actor);
-  const [presenceSnap, members] = await Promise.all([
+  const [presenceSnap, members, lockedClasses] = await Promise.all([
     db.ref(`${base}/presence`).get(),
     lobbyMembers(db, actor),
+    lockedLobbyClassIds(db, actor),
   ]);
   const cutoff = now() - PRESENCE_FRESH_MS;
   const online = Object.entries(presenceSnap.val() || {})
     .filter(([id, row]) => id !== actor.studentId && SAFE_ID.test(id) && Number(row?.at) > cutoff &&
-      members[id] && members[id].active !== false && members[id].toolAccess?.['multiplayer-center'] !== false)
+      availableForGames(members[id], lockedClasses))
     .map(([studentId, row]) => ({ studentId, name: safeName(members[studentId].name || row.name) }))
     .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 80);
   return { online };
@@ -867,13 +889,14 @@ async function sendInvite(db, actor, data) {
   if (!config) throw new HttpsError('invalid-argument', 'Choose a game to play.');
   if (!SAFE_ID.test(toId) || toId === actor.studentId) throw new HttpsError('invalid-argument', 'Choose a classmate to invite.');
   const base = classBase(actor);
-  const [members, presenceSnap, outSnap] = await Promise.all([
+  const [members, lockedClasses, presenceSnap, outSnap] = await Promise.all([
     lobbyMembers(db, actor),
+    lockedLobbyClassIds(db, actor),
     db.ref(`${base}/presence/${toId}`).get(),
     db.ref(`${base}/invitesOut/${actor.studentId}`).get(),
   ]);
   const member = members[toId], presence = presenceSnap.val(), previous = outSnap.val();
-  if (!member || member.active === false || member.toolAccess?.['multiplayer-center'] === false) {
+  if (!availableForGames(member, lockedClasses)) {
     throw new HttpsError('permission-denied', 'That classmate is not available for games.');
   }
   if (!presence || now() - Number(presence.at) > PRESENCE_FRESH_MS) throw new HttpsError('failed-precondition', 'That classmate is not online right now.');
@@ -955,9 +978,9 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'get-points-policy') return await getGamePointsPolicy(db, actor);
     if (data.action === 'set-points-policy') return await setGamePointsPolicy(db, actor, data.policy);
     if (data.action === 'classmates') {
-      const members = await lobbyMembers(db, actor);
+      const [members, lockedClasses] = await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]);
       return { classmates: Object.entries(members)
-        .filter(([id, member]) => id !== actor.studentId && SAFE_ID.test(id) && member?.active !== false && member?.toolAccess?.['multiplayer-center'] !== false)
+        .filter(([id, member]) => id !== actor.studentId && SAFE_ID.test(id) && availableForGames(member, lockedClasses))
         .slice(0, 80).map(([studentId, member]) => ({ studentId, name: safeName(member.name) }))
         .sort((a, b) => a.name.localeCompare(b.name)) };
     }
@@ -976,16 +999,17 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'invite-target' && data.move?.studentId) {
       const target = String(data.move.studentId);
       if (!SAFE_ID.test(target) || target === actor.studentId) throw new HttpsError('invalid-argument', 'Choose a different classmate.');
-      const member = (await lobbyMembers(db, actor))[target];
-      if (!member || member.active === false || member.toolAccess?.['multiplayer-center'] === false) {
+      const [targetMembers, lockedClasses] = await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]);
+      const member = targetMembers[target];
+      if (!availableForGames(member, lockedClasses)) {
         throw new HttpsError('permission-denied', 'That classmate is not currently available for this game.');
       }
       validatedInvite = { studentId: target, name: safeName(member.name) };
     }
     let blockedIds = null;
     if (data.action === 'start-queued-round') {
-      const members = await lobbyMembers(db, actor);
-      blockedIds = new Set(Object.entries(members).filter(([, member]) => !member || member.active === false || member.toolAccess?.['multiplayer-center'] === false).map(([id]) => id));
+      const [members, lockedClasses] = await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]);
+      blockedIds = new Set(Object.entries(members).filter(([, member]) => !availableForGames(member, lockedClasses)).map(([id]) => id));
     }
     return await mutateRoom(db, actor, String(data.gameKey || ''), String(data.roomCode || ''), String(data.action || ''), data.move, validatedInvite, blockedIds);
   } catch (error) {

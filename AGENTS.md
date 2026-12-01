@@ -88,5 +88,11 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - PR closed without merging: first push the branch to GitHub, then delete it
   locally with `git branch -d`. Never use `git branch -D` without asking me.
 - Never delete remote branches. The kept worktrees listed above stay.
+- Standing rule, no need to ask me: once a PR is merged and confirmed live, always delete
+  its staging preview channel (own session's channel only), its worktree and its local
+  branch, following the safety checks above. Report that it was done.
+- Exception to the `git branch -D` ban: if every commit on the branch is already in
+  `origin/main` (check with `git cherry origin/main <branch>` showing nothing unmerged),
+  `git branch -D` is fine without asking. Otherwise keep asking first.
 
 These instructions do not replace repository protections or restricted deploy credentials.

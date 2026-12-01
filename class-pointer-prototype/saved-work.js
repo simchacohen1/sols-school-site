@@ -980,7 +980,7 @@
       const limit=(String(text).match(/already have (\d+) saved files/)||[])[1];
       if(!banner){
         banner=h('div','ftt-autosave-full');banner.setAttribute('role','alert');
-        banner.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483000;max-width:min(92vw,380px);padding:12px 14px;border-radius:14px;background:#fff7ed;color:#7c2d12;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #ea580c';
+        banner.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,380px);padding:12px 14px;border-radius:14px;background:#fff7ed;color:#7c2d12;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #ea580c';
         bannerMsg=h('div');banner.append(bannerMsg);
         const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
         row.append(button('Open My files',()=>{void open()},'main'));banner.append(row);
@@ -994,7 +994,7 @@
       if(!text){if(chip)chip.hidden=true;return}
       if(!chip){
         chip=h('div','ftt-autosave');chip.setAttribute('role','status');chip.setAttribute('aria-live','polite');
-        chip.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483000;padding:5px 12px;border-radius:999px;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 10px #0003';
+        chip.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483647;padding:5px 12px;border-radius:999px;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 10px #0003';
         document.body.append(chip);
       }
       chip.hidden=false;chip.textContent=text;chip.title=title||'';chip.style.background=tone==='warn'?'#9a3412e6':tone==='busy'?'#334155e6':'#14532de6';
@@ -1093,7 +1093,7 @@
       // Only a board with nothing on it, or one that is exactly what is already saved, can be replaced: never one with unsaved work.
       if(!now||!(blank(now)||(savedJson&&JSON.stringify(now)===savedJson)))return;
       const box=h('div','ftt-autosave-restore');box.setAttribute('role','alertdialog');box.setAttribute('aria-label','Restore your whiteboard');
-      box.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483000;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
+      box.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
       const when=new Date(draft.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
       box.append(h('div',null,'Your last whiteboard ('+when+') was not saved before the page closed.'));
       const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';

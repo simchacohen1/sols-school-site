@@ -28,7 +28,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade | SOLS Tools</title>
-<link rel="stylesheet" href="center.css?v=playground-20261129-1">
+<link rel="stylesheet" href="center.css?v=dreidel-20261201-1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -42,15 +42,15 @@
 <script src="identity.js?v=teacher-player-20261029-1"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../b3-race.js"></script>
-<script src="art.js?v=playground-20261129-1"></script>
-<script defer src="center.js?v=playground-20261201-gc"></script>
+<script src="art.js?v=dreidel-20261201-1"></script>
+<script defer src="center.js?v=dreidel-20261201-1"></script>
 <script defer src="../student-lock.js?v=20261130-mp-lock1" data-feature="multiplayer-center"></script>
 </head>
 <body>
 <main>
   <header><strong>🎲 Fun Torah Tools</strong><a href="../index.html">← Back to Fun Torah Tools</a></header>
   <h1>🎮 Multiplayer Arcade</h1>
-  <p class="intro">All 19 games are ready to browse. Choose a game from its category and invite your classmates to play.</p>
+  <p class="intro">All the games are ready to browse. Choose a game from its category and invite your classmates to play.</p>
   <section id="accountStatus" class="notice" role="status" aria-live="polite">Checking your Fun Torah Tools sign-in…</section>
   <section id="invitationSection" aria-labelledby="invitationHeading" hidden>
     <h2 id="invitationHeading">Friends waiting to play</h2>
@@ -63,6 +63,13 @@
     <p id="onlineStatus" role="status" aria-live="polite">Looking for classmates…</p>
     <label class="online-game-pick">Game to play <select id="onlineGame"></select></label>
     <ul id="onlineRows" class="online-rows"></ul>
+  </section>
+  <section id="gameSwitchesSettings" class="class-leaderboard game-coin-settings game-switches" aria-labelledby="gameSwitchesHeading" hidden>
+    <h2 id="gameSwitchesHeading">🎛️ Turn games on or off for this class</h2>
+    <p>A game that is off disappears from your boys' game list (you still see it here). A game already under way is left alone. Each change is saved right away.</p>
+    <div class="switch-actions"><button class="btn" type="button" id="switchAllOn">All on</button><button class="btn" type="button" id="switchAllOff">All off</button></div>
+    <div id="gameSwitchesList"></div>
+    <p id="gameSwitchesStatus" role="status" aria-live="polite"></p>
   </section>
   <section id="gamePointsSettings" class="class-leaderboard game-coin-settings" aria-labelledby="gamePointsSettingsHeading" hidden>
     <h2 id="gamePointsSettingsHeading">⚙️ Game points for this class</h2>
@@ -87,7 +94,7 @@
     <p id="linkedClassesStatus" role="status" aria-live="polite"></p>
   </section>
   <section aria-labelledby="gamesHeading">
-    <h2 id="gamesHeading" tabindex="-1">All 19 games, ready to play</h2>
+    <h2 id="gamesHeading" tabindex="-1">All games, ready to play</h2>
     <div id="gameCategories" class="category-shelf" role="group" aria-label="Game categories"></div>
     <p id="gameResultsSummary" class="visually-hidden" role="status" aria-live="polite"></p>
   </section>

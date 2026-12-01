@@ -1,0 +1,54 @@
+/* Dreidel arcade: Chanukah table, 3D stage, spin strength, controls. */
+.play-area.dreidel-mode{position:relative;border:3px solid #ffd45a;border-radius:26px;padding:14px;color:#fff;background:radial-gradient(circle at 20% 0,#2c4fb4 0,#14296b 45%,#0a1744 100%);box-shadow:0 10px 30px #0a174466}
+.dreidel-mode .room-top{grid-template-columns:1fr;border:0;padding:0}.dreidel-mode #roomCode,.dreidel-mode #players{display:none}
+.dreidel-mode .room-top .muted{margin:0;color:#fff;font-weight:900;font-size:17px;text-align:center}
+.dreidel-mode .actions{margin-top:10px;justify-content:center}.dreidel-mode .actions .player-turn{color:#ffe9a6}
+.dreidel-mode .coin-result{background:#ffd45a;color:#3b2a00;border-radius:14px;padding:10px 14px;font-weight:800;text-align:center}
+.dr-wrap{display:flex;flex-direction:column;gap:10px;color:#fff}
+.dr-hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.dr-round{background:#ffd45a;color:#3b2a00;border-radius:999px;padding:5px 14px;font-weight:900}
+.dr-scores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;flex:1}
+.dr-chip{display:flex;align-items:center;gap:6px;border:2px solid #ffffff55;background:#0a174499;border-radius:999px;padding:3px 12px 3px 5px;font-weight:800;font-size:14px}
+.dr-chip i{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid #fff}
+.dr-chip.me{border-color:#ffd45a;background:#1d3a96}.dr-chip.turn{box-shadow:0 0 0 3px #ffd45a99,0 0 16px #ffd45a}.dr-chip.done b:after{content:" ✓";color:#7dffb0}
+.dr-mute{appearance:none;border:2px solid #ffffff66;background:#0a174499;color:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-weight:800;cursor:pointer;min-height:36px}
+.dr-stage{position:relative;width:100%;height:min(62vh,520px);min-height:300px;border-radius:20px;overflow:hidden;background:linear-gradient(#0d1f5c,#1b3a94);border:2px solid #ffd45a88;touch-action:none;user-select:none;-webkit-user-select:none}
+.dr-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dr-banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:92%;text-align:center;background:#fff8dcf2;color:#2b2200;border:3px solid #ffd45a;border-radius:16px;padding:8px 16px;font-weight:900;font-size:18px;box-shadow:0 6px 18px #0006;pointer-events:none}
+.dr-banner[hidden],.dr-hint[hidden],.dr-called[hidden],.dr-results[hidden],.dr-meter[hidden],.dr-steer[hidden]{display:none}
+.dr-banner small{display:block;font-size:13px;font-weight:700;opacity:.85}
+.dr-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#0a1744d9;color:#fff;border:2px solid #ffd45a;border-radius:999px;padding:8px 18px;font-weight:900;font-size:17px;white-space:nowrap;pointer-events:none;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.dr-called{position:absolute;right:12px;top:12px;width:92px;height:92px;display:grid;place-items:center;background:#fff8dc;color:#14296b;border:4px solid #ffd45a;border-radius:20px;font-size:62px;font-weight:900;font-family:"David","Frank Ruhl Libre","Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif;box-shadow:0 6px 18px #0007}
+.dr-called small{position:absolute;bottom:-1px;font-size:11px;font-family:system-ui,sans-serif;font-weight:800}
+.dr-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.dr-strength{flex:1;min-width:230px}
+.dr-strength-top{display:flex;justify-content:space-between;font-weight:900;font-size:15px}
+.dr-bar{position:relative;height:22px;border-radius:999px;background:#0a1744;border:2px solid #ffffff66;overflow:hidden}
+.dr-bar>i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#38bdf8,#22c55e 55%,#facc15 80%,#f97316);transition:width .12s}
+.dr-strength small{display:block;margin-top:3px;font-weight:700;opacity:.9}
+.dr-modes{display:flex;gap:6px}
+.dr-modes button,.dr-stop{appearance:none;border:2px solid #ffffff77;background:#0a174499;color:#fff;border-radius:14px;padding:8px 14px;font:inherit;font-weight:900;cursor:pointer;min-height:44px}
+.dr-modes button[aria-pressed=true]{background:#ffd45a;color:#3b2a00;border-color:#fff}
+.dr-stop{background:linear-gradient(#ffe066,#f2b705);color:#3b2a00;font-size:20px;padding:10px 26px;border-color:#fff}.dr-stop:disabled{opacity:.5}
+.dr-meter{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(86%,460px);background:#0a1744e6;border:3px solid #ffd45a;border-radius:18px;padding:8px 12px 10px;pointer-events:none}
+.dr-meter b{display:block;text-align:center;margin-bottom:6px;font-size:15px}
+.dr-track{position:relative;height:26px;border-radius:999px;background:linear-gradient(90deg,#1e3a8a,#1e3a8a);overflow:hidden;border:2px solid #fff}
+.dr-zone{position:absolute;top:0;bottom:0;background:#facc1599;border-left:2px solid #facc15;border-right:2px solid #facc15}
+.dr-needle{position:absolute;top:-3px;bottom:-3px;width:8px;margin-left:-4px;border-radius:4px;background:#fff;box-shadow:0 0 10px #fff}
+.dr-steer{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:space-between;padding:0 10px;pointer-events:none}
+.dr-steer button{pointer-events:auto;width:84px;height:84px;border-radius:50%;border:4px solid #fff;background:#0a1744cc;color:#fff;font-size:38px;font-weight:900;cursor:pointer;touch-action:none}
+.dr-results{position:absolute;inset:0;display:grid;place-items:center;background:#0a1744c7;padding:12px;overflow:auto}
+.dr-results-card{width:min(94%,460px);background:#fff8dc;color:#2b2200;border:4px solid #ffd45a;border-radius:20px;padding:14px 18px;text-align:center}
+.dr-results-card h3{margin:0 0 6px;font-size:24px}.dr-results-card ol{list-style:none;margin:8px 0 0;padding:0;text-align:left}
+.dr-results-card li{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:10px;font-weight:800}.dr-results-card li.me{background:#ffe9a6}.dr-results-card li.win{background:#bff3c9}
+.dr-log{font-size:14px;color:#ffe9a6;font-weight:700;text-align:center;min-height:20px}
+.dr-fallback{padding:24px;text-align:center;font-weight:800}
+.dr-start{display:flex;flex-direction:column;gap:12px;align-items:center;padding:10px 4px 6px;text-align:center}
+.dr-start p{margin:0;max-width:520px}.dr-start .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.dr-start .btn{font-size:18px;padding:14px 22px}
+.dr-rules{background:#0a174499;border:2px solid #ffffff44;border-radius:14px;padding:8px 14px;margin:0;max-width:560px;font-size:14px;text-align:left}
+@media(max-width:560px){.dr-stage{height:min(56vh,430px)}.dr-called{width:70px;height:70px;font-size:46px}.dr-banner{font-size:15px}.dr-hint{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.dr-bar>i{transition:none}}
+
+/* The Dreidel table gets the room: a smaller page heading so the stage is on screen without scrolling. */
+body.dr-compact #gameHint{display:none}body.dr-compact h1{font-size:24px;margin:6px 0}body.dr-compact .game-title-art{width:1.2em;height:1.2em}body.dr-compact main{padding-top:6px}

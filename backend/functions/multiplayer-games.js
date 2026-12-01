@@ -6,6 +6,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const core = require('./multiplayer-games-core.cjs');
 const matchmaking = require('./multiplayer-matchmaking-core.cjs');
 const pointsCore = require('./multiplayer-game-points-core.cjs');
+const switchesCore = require('./multiplayer-game-switches-core.cjs');
 const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
@@ -299,7 +300,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   if (!roomCode) throw new HttpsError('resource-exhausted', 'Could not open a game room. Try again.');
   const computerOpponent = options.computerOpponent === true;
   if (computerOpponent && (actor.actorRole !== 'student' || !core.supportsComputerOpponent(gameKey))) {
-    throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe and Connect 4.');
+    throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe, Connect 4 and the Dreidel games.');
   }
   const computerId = computerOpponent ? `computer_${roomCode}` : '';
   const players = { [actor.studentId]: { name: actor.name, role: actor.actorRole, active: true, joinedAt: timestamp } };
@@ -423,8 +424,9 @@ const RACE_GAME_KEYS = new Set(['shorashim', 'yiddish', 'gematria', 'weekly-quiz
 async function listPublicRooms(db, actor) {
   const path = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}/rooms`;
   const rooms = (await db.ref(path).get()).val() || {};
+  const off = actor.actorRole === 'teacher' ? {} : await readGameSwitches(db, actor);
   const recent = Object.entries(rooms)
-    .filter(([key, room]) => room && SAFE_ID.test(String(room.roomCode || '')) &&
+    .filter(([key, room]) => room && !switchesCore.isDisabled(off, room.gameKey) && SAFE_ID.test(String(room.roomCode || '')) &&
       (key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`))
     .sort((a, b) => Number(b[1].updatedAt || b[1].createdAt || 0) - Number(a[1].updatedAt || a[1].createdAt || 0))
     .slice(0, 50);
@@ -512,6 +514,23 @@ async function setLobbyLink(db, actor, requested) {
   wanted.forEach(id => { updates[`${base}/lobbyOf/${id}`] = lobbyId; });
   await db.ref().update(updates);
   return { isLinked: true, lobbyId, linked: wanted.map(id => ({ id })) };
+}
+
+// ── Teacher switches: which games are on for this class ────────────────────────────────────────────────────────
+// Stored beside the class's other Arcade settings, where the class's boys can read it (the lists hide a game that is off).
+const SWITCHES_PATH = actor => `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/disabledGames`;
+async function readGameSwitches(db, actor) { return switchesCore.normalize((await db.ref(SWITCHES_PATH(actor)).get()).val()); }
+async function setGameSwitches(db, actor, data) {
+  if (actor.actorRole !== 'teacher') throw new HttpsError('permission-denied', 'Only this class’s teacher can turn games on or off.');
+  let disabled;
+  try { disabled = switchesCore.fromRequest(data); } catch (error) { throw new HttpsError('invalid-argument', error.message); }
+  await db.ref(SWITCHES_PATH(actor)).set(Object.keys(disabled).length ? disabled : null);
+  return { disabled, keys: switchesCore.ALL_GAME_KEYS };
+}
+// A boy cannot open, join or be invited to a game his teacher turned off (a game already under way is left alone).
+async function assertGameOn(db, actor, gameKey) {
+  if (actor.actorRole === 'teacher' || !gameKey) return;
+  if (switchesCore.isDisabled(await readGameSwitches(db, actor), gameKey)) throw new HttpsError('permission-denied', 'Your teacher turned this game off for now.');
 }
 
 const POLICY_PATH = actor => `b3Games/workspaces/${actor.workspaceId}/classes/${actor.classId}/multiplayerGamePoints`;
@@ -965,6 +984,9 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       const lock = await featureLockedForClass({ get: async path => (await db.ref(path).get()).val() }, actor.classId, 'multiplayer-center', Date.now(), actor.workspaceId);
       if (lock.locked) throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked by your teacher.');
     }
+    if (data.action === 'get-game-switches') return { disabled: await readGameSwitches(db, actor), keys: switchesCore.ALL_GAME_KEYS };
+    if (data.action === 'set-game-switches') return await setGameSwitches(db, actor, data);
+    if (['create', 'join', 'spectate', 'quick-play', 'send-invite'].includes(data.action)) await assertGameOn(db, actor, String(data.gameKey || ''));
     if (data.action === 'get-lobby-link') return await getLobbyLink(db, actor);
     if (data.action === 'set-lobby-link') return await setLobbyLink(db, actor, data.classIds);
     if (data.action === 'online-list') return await onlineClassmates(db, actor);

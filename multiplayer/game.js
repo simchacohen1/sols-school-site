@@ -13,10 +13,19 @@
     dominoes: { name: 'Dominoes', icon: '🁣', minPlayers: 2 },
     'go-fish': { name: 'Go Fish', icon: '🐟', minPlayers: 2 },
     'uno-style': { name: 'Uno-style Cards', icon: '🃏', minPlayers: 2 },
+    'dreidel-classic': { name: 'Dreidel Classic', icon: '🕎', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-battle': { name: 'Dreidel Battle', icon: '⚔️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-target': { name: 'Dreidel Target', icon: '🎯', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-longest': { name: 'Longest Spin', icon: '⏱️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-bowling': { name: 'Dreidel Bowling', icon: '🎳', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-gelt': { name: 'Gelt Grab', icon: '🪙', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-letter': { name: 'Letter Hunt', icon: '🔤', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
   };
   const params = new URLSearchParams(location.search);
   const gameKey = params.get('game') || '';
   const game = GAMES[gameKey];
+  const isDreidel = /^dreidel-/.test(gameKey) && !!game;
+  let dreidelUi = null;
   const el = id => document.getElementById(id);
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
   const board = el('board'), actions = el('actions');
@@ -87,7 +96,7 @@
       }, () => notice('Your private game information could not be loaded. Refresh to reconnect.', true));
     }
   }
-  function unlisten() { if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
+  function unlisten() { if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; } if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
   function clearSavedRejoin(code) {
     try {
       const key = 'fttMultiplayerRejoin:' + studentId, saved = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -127,6 +136,7 @@
     if (room.state === 'lobby') return room.host === studentId ? 'Waiting for classmates. You start the game when everyone is ready.' : 'Waiting for the host to start.';
     if ((room.finished || room.state === 'finished') && room.forfeitBy?.length && room.winner === studentId) return 'Your classmate left, so you win this game.';
     if (room.finished || room.state === 'finished') return room.draw ? 'It’s a draw!' : (room.winner === studentId ? 'You won! Great game.' : ((room.players || []).find(p => p.studentId === room.winner)?.name || 'A classmate') + ' won this game.');
+    if (isDreidel) return room.dreidel ? game.name + ' · Round ' + Math.min(room.dreidel.round, room.dreidel.rounds) + ' of ' + room.dreidel.rounds : 'Game in progress.';
     if (gameKey === 'math-race') return 'Solve the question with your classmates.';
     if (gameKey === 'set') return 'Find a set of three cards.';
     if (gameKey === 'bingo') return room.host === studentId ? 'Draw numbers for the class.' : 'Your card marks called numbers automatically.';
@@ -338,6 +348,25 @@
       } else notice('Your game is finished, but your points are still saving. Refresh this game to try again.', true);
     });
   }
+  // Dreidel games take two to six boys, or one boy against the computer: he chooses before a room is opened.
+  function dreidelStartMenu() {
+    board.replaceChildren(); actions.replaceChildren();
+    const panel = text('div', 'dr-start');
+    panel.append(text('h2', '', game.icon + ' ' + game.name), text('p', 'dr-rules', window.FTT_DREIDEL_UI?.rules?.[gameKey] || ''));
+    const row = text('div', 'row');
+    const open = computer => () => {
+      call('create', computer ? { computerOpponent: true } : {}).then(result => {
+        const next = new URL(location.href); next.searchParams.set('b3Multiplayer', 'host'); next.searchParams.set('b3MultiplayerRoom', result.roomCode);
+        if (computer) next.searchParams.set('b3ComputerOpponent', '1');
+        history.replaceState(null, '', next.href); board.replaceChildren(); listen(result.roomCode);
+        notice(computer ? 'Your game against the computer is ready. Flick to spin!' : 'Room ready. Your classmates can join from their invitations, then you press Start game.');
+      }).catch(showError);
+    };
+    row.append(button('👥 Play with classmates', open(false), 'btn'), button('🤖 Play alone vs the computer', open(true), 'btn'));
+    panel.append(row); board.appendChild(panel);
+    actions.append(button('Browse other games', backToCenter, 'quiet'));
+    notice('Choose how to play.');
+  }
   const COMPUTER_WAIT_MS = 30000;
   async function quickPlay() {
     const supportsComputer = game?.computerOpponent === true;
@@ -405,7 +434,32 @@
     node.setAttribute('aria-label', label ? 'Card ' + label : 'Empty square');
     return node;
   }
+  function drawDreidelBoard() {
+    const inPlay = room && ['playing', 'finished'].includes(room.state) && room.dreidel && window.FTT_DREIDEL_UI;
+    if (!inPlay) {
+      if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; }
+      board.replaceChildren();
+      if (room && ['lobby', 'countdown'].includes(room.state)) {
+        const panel = text('div', 'dr-start');
+        panel.append(text('h2', '', game.icon + ' ' + game.name));
+        panel.append(text('p', 'dr-rules', window.FTT_DREIDEL_UI?.rules?.[gameKey] || ''));
+        panel.append(text('p', '', 'In the room: ' + (room.players || []).map(player => player.name + (player.studentId === studentId ? ' (you)' : '')).join(', ')));
+        board.appendChild(panel);
+      }
+      return;
+    }
+    if (!dreidelUi) {
+      board.replaceChildren();
+      dreidelUi = window.FTT_DREIDEL_UI.create({
+        mount: board, gameKey, me: studentId, serverNow,
+        send: move => call('move', { move }),
+        notify: (value, isError) => notice(value, isError),
+      });
+    }
+    dreidelUi.update(room);
+  }
   function drawBoard() {
+    if (isDreidel) return drawDreidelBoard();
     board.replaceChildren();
     if (!room || room.state !== 'playing' && room.state !== 'finished') return;
     if (room.finished || room.state === 'finished') board.appendChild(text('div', 'game-result', statusText()));
@@ -804,6 +858,7 @@
   }
   function draw() {
     if (!room) return;
+    el('room').classList.toggle('dreidel-mode', isDreidel);
     el('room').classList.toggle('uno-mode', gameKey === 'uno-style');
     el('room').classList.toggle('ludo-mode', gameKey === 'ludo');
     el('room').classList.toggle('dominoes-mode', gameKey === 'dominoes');
@@ -844,8 +899,9 @@
     }
     studentId = savedId;
     setTitle();
+    if (isDreidel) document.body.classList.add('dr-compact');
     document.title = game.name + ' · Arcade · SOLS';
-    hint.textContent = gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
+    hint.textContent = isDreidel ? 'Spin with a flick or the power meter. Play with your classmates, or play alone against the computer.' : gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();
@@ -875,6 +931,7 @@
           } else if (params.get('b3Multiplayer') === 'start' || !params.has('b3Multiplayer')) {
             if (params.get('b3Multiplayer') === 'start') {
               roomSection.hidden = false;
+              if (isDreidel) { dreidelStartMenu(); return; }
               quickPlay();
               return;
             }
@@ -906,5 +963,13 @@
   }
   function lockWatch() { if (window.B3GameGate && window.B3GameGate.isLocked() && roomCode) leaveBecauseLocked(); }
   window.addEventListener('b3gate:state', lockWatch);
-  launch();
+  function loadScript(src) {
+    return new Promise((resolve, reject) => { const node = document.createElement('script'); node.src = src; node.onload = resolve; node.onerror = () => reject(new Error('Could not load ' + src)); document.head.appendChild(node); });
+  }
+  if (isDreidel) {
+    // The 3D table is only downloaded for the Dreidel games.
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'dreidel.css?v=dreidel-20261201-1'; document.head.appendChild(css);
+    loadScript('../vendor/three/0.149.0/three.min.js').then(() => loadScript('../backend/functions/dreidel-engine.js?v=dreidel-20261201-1')).then(() => loadScript('dreidel.js?v=dreidel-20261201-1')).then(launch)
+      .catch(() => { notice('The Dreidel game could not load. Check your connection and try again.', true); showBrowse(); });
+  } else launch();
 })();

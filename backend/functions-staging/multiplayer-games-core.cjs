@@ -1,5 +1,8 @@
 'use strict';
 
+const dreidel = require('./dreidel-engine.js');
+
+const DREIDEL_GAMES = Object.fromEntries(dreidel.MODE_KEYS.map(key => [key, { name: dreidel.MODES[key].name, minPlayers: 2, maxPlayers: 6, computerOpponent: true, dreidel: true }]));
 const GAMES = Object.freeze({
   'connect-four': { name: 'Connect 4', minPlayers: 2, maxPlayers: 2, computerOpponent: true },
   'tic-tac-toe': { name: 'Tic Tac Toe', minPlayers: 2, maxPlayers: 2, computerOpponent: true },
@@ -13,6 +16,7 @@ const GAMES = Object.freeze({
   dominoes: { name: 'Dominoes', minPlayers: 2, maxPlayers: 4 },
   'go-fish': { name: 'Go Fish', minPlayers: 2, maxPlayers: 6 },
   'uno-style': { name: 'Uno-style Cards', minPlayers: 2, maxPlayers: 6 },
+  ...DREIDEL_GAMES,
 });
 
 // Joining a game that has already started. "now": the boy jumps in straight away, with no points yet.
@@ -51,6 +55,7 @@ function asList(value) {
 function hydrateGameState(gameKey, input) {
   const state = input && typeof input === 'object' ? input : {};
   const ids = asList(state.playersOrder);
+  if (dreidel.isDreidel(gameKey)) return dreidel.hydrate(state);
   if (['connect-four', 'tic-tac-toe', 'checkers', 'reversi'].includes(gameKey)) {
     const size = gameKey === 'connect-four' ? 42 : gameKey === 'tic-tac-toe' ? 9 : 64;
     const board = asList(state.board);
@@ -92,6 +97,7 @@ function seededShuffle(values, seed) {
 function createGameState(gameKey, players, options = {}) {
   const ids = participantIds(players);
   if (!GAMES[gameKey]) throw new Error('Unknown multiplayer game.');
+  if (dreidel.isDreidel(gameKey)) return dreidel.createState(gameKey, ids, options.seed, Date.now());
   if (gameKey === 'connect-four') return { board: Array(42).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'tic-tac-toe') return { board: Array(9).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'memory-match') {
@@ -163,6 +169,7 @@ function lineWinner(board, width, height, count) {
 }
 
 function reject(message) { throw new Error(message); }
+const botIdsOf = players => Object.entries(players || {}).filter(([, player]) => player && player.active !== false && player.role === 'computer').map(([id]) => id);
 
 function applyMove(gameKey, state, playerId, move, players) {
   if (!GAMES[gameKey]) reject('Unknown multiplayer game.');
@@ -170,6 +177,7 @@ function applyMove(gameKey, state, playerId, move, players) {
   if (!players?.[playerId] || players[playerId].active === false) reject('Join this room before playing.');
   if (!move || typeof move !== 'object' || Array.isArray(move)) reject('Invalid move.');
   const ids = participantIds(players);
+  if (dreidel.isDreidel(gameKey)) return dreidel.applyMove(gameKey, state, playerId, move, { ids, botIds: botIdsOf(players), now: Date.now() });
   if (gameKey === 'memory-match') return moveMemory(state, playerId, move, ids);
   if (gameKey === 'bingo') return moveBingo(state, playerId, move, players);
   if (gameKey === 'math-race') return moveMathRace(state, playerId, move, players);
@@ -188,6 +196,7 @@ function applyMove(gameKey, state, playerId, move, players) {
 }
 
 function computerMove(gameKey, state, computerId) {
+  if (dreidel.isDreidel(gameKey)) return dreidel.botMove(gameKey, state, computerId, Date.now());
   if (gameKey === 'tic-tac-toe') {
     const botMark = state.playersOrder[0] === computerId ? 'X' : 'O';
     const humanMark = botMark === 'X' ? 'O' : 'X';
@@ -614,6 +623,11 @@ function startGameState(gameKey, state, ids) {
   if (!config) reject('Unknown multiplayer game.');
   if (ids.length < config.minPlayers) reject('Wait for another player to join.');
   if (ids.length > config.maxPlayers) reject('This room is full.');
+  if (dreidel.isDreidel(gameKey)) {
+    const fresh = dreidel.createState(gameKey, ids, state.seed || Date.now() % 2147483647, Date.now());
+    for (const key of Object.keys(state)) delete state[key];
+    return Object.assign(state, fresh);
+  }
   state.turn = ids[0];
   if (gameKey === 'tic-tac-toe' || gameKey === 'connect-four') {
     state.playersOrder = ids.slice();
@@ -639,6 +653,7 @@ function startGameState(gameKey, state, ids) {
 function skipAbsentPlayers(gameKey, state, players) {
   if (!state || state.finished) return false;
   const active = participantIds(players);
+  if (dreidel.isDreidel(gameKey)) return dreidel.skipAbsent(gameKey, state, active, botIdsOf(players), Date.now());
   if (gameKey === 'math-race') return advanceMathRace(state, active);
   if (!state.turn || active.includes(state.turn) || !active.length) return false;
   const joined = Object.entries(players || {}).filter(([, player]) => player)
@@ -667,7 +682,10 @@ function publicView(gameKey, state, room, now = Date.now()) {
     players, playerCount: players.length, turn: state.turn, finished: !!state.finished,
     winner: state.winner || null, draw: !!state.draw, moves: state.moves || 0,
   };
-  if (gameKey === 'connect-four' || gameKey === 'tic-tac-toe') {
+  if (dreidel.isDreidel(gameKey)) {
+    view.scores = Object.assign({}, state.scores || {});
+    view.dreidel = dreidel.publicView(state);
+  } else if (gameKey === 'connect-four' || gameKey === 'tic-tac-toe') {
     view.board = state.board.slice();
     if (gameKey === 'connect-four') view.playersOrder = state.playersOrder.slice();
     if (gameKey === 'tic-tac-toe') view.playersOrder = state.playersOrder.slice();
@@ -728,4 +746,4 @@ function planNextRound(gameKey, room) {
   return { seated, line: order.slice(config.maxPlayers), anchor: seated[0] };
 }
 
-module.exports = { LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };
+module.exports = { dreidel, LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };

@@ -4,9 +4,10 @@ const assert = require('node:assert/strict');
 const core = require('../backend/functions/multiplayer-games-core.cjs');
 
 test('computer fallback capability is explicit and limited to games with a server move engine', () => {
-  assert.deepEqual(Object.keys(core.GAMES).filter(core.supportsComputerOpponent), ['connect-four', 'tic-tac-toe']);
+  const withComputer = ['connect-four', 'tic-tac-toe', ...core.dreidel.MODE_KEYS];
+  assert.deepEqual(Object.keys(core.GAMES).filter(core.supportsComputerOpponent), withComputer);
   for (const gameKey of Object.keys(core.GAMES)) {
-    assert.equal(core.supportsComputerOpponent(gameKey), ['connect-four', 'tic-tac-toe'].includes(gameKey));
+    assert.equal(core.supportsComputerOpponent(gameKey), withComputer.includes(gameKey));
   }
   assert.equal(core.supportsComputerOpponent('not-a-game'), false);
 });

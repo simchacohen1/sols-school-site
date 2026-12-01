@@ -81,6 +81,9 @@ function packageSite(sourceRoot, outputRoot, env = process.env) {
   const policyOutput = path.join(output, 'backend', 'functions', 'student-tool-policy.js');
   fs.mkdirSync(path.dirname(policyOutput), { recursive: true });
   fs.copyFileSync(browserPolicy, policyOutput);
+  // The Dreidel arcade runs the same rules file in the browser that the server uses (pure functions, no secrets).
+  const dreidelEngine = path.join(source, 'backend', 'functions', 'dreidel-engine.js');
+  if (fs.existsSync(dreidelEngine)) fs.copyFileSync(dreidelEngine, path.join(output, 'backend', 'functions', 'dreidel-engine.js'));
   const result = stageSource(output, env);
   if (!fs.existsSync(path.join(output, 'index.html'))) throw new Error('Packaged staging site has no root index.html.');
   return { ...result, output, trackedOnly: !!tracked };

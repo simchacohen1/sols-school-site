@@ -19,7 +19,14 @@
     { key: "go-fish", name: "Go Fish", icon: "🐟", description: "Ask classmates for cards and collect complete sets.", url: "game.html?game=go-fish", mode: "start" },
     { key: "uno-style", name: "Uno-style Cards", icon: "UNO", description: "Match colors and numbers with simple action cards.", url: "game.html?game=uno-style", mode: "start" },
     { key: "tag", name: "Regular Tag", icon: "🏷️", description: "Run around the playground. Tag a classmate and they are IT!", url: "playground.html?game=tag", mode: "start" },
-    { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" }
+    { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" },
+    { key: "dreidel-classic", name: "Dreidel Classic", icon: "🕎", description: "Ante up, spin well, and win the pot: נ ג ה ש. A good spin controls the letter.", url: "game.html?game=dreidel-classic", mode: "start" },
+    { key: "dreidel-battle", name: "Dreidel Battle", icon: "⚔️", description: "Flick your dreidel into the arena. Last one still spinning wins.", url: "game.html?game=dreidel-battle", mode: "start" },
+    { key: "dreidel-target", name: "Dreidel Target", icon: "🎯", description: "Aim and land your spinning dreidel close to the bullseye.", url: "game.html?game=dreidel-target", mode: "start" },
+    { key: "dreidel-longest", name: "Longest Spin", icon: "⏱️", description: "Everyone spins at once. The last dreidel standing wins.", url: "game.html?game=dreidel-longest", mode: "start" },
+    { key: "dreidel-bowling", name: "Dreidel Bowling", icon: "🎳", description: "Spin your dreidel down the lane and knock over the pins.", url: "game.html?game=dreidel-bowling", mode: "start" },
+    { key: "dreidel-gelt", name: "Gelt Grab", icon: "🪙", description: "Steer your spinning dreidel across the table and grab the gelt.", url: "game.html?game=dreidel-gelt", mode: "start" },
+    { key: "dreidel-letter", name: "Letter Hunt", icon: "🔤", description: "A letter is called. Time your spin to land on it.", url: "game.html?game=dreidel-letter", mode: "start" }
   ];
   var sessionId = "", sessionName = "", db = null, roomsPollTimer = null, roomsCallable = null, roomsRequest = 0, scopeKey = "", classInfo = null, lockRef = null, lockListener = null;
   var statusBox = document.getElementById("accountStatus");
@@ -87,10 +94,10 @@
             gamesSection.insertBefore(overlay, document.getElementById("gameCategories"));
           }
           if (overlay) overlay.hidden = false;
-          document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = true; });
+          gamesAreLocked = true; applyLockToButtons();
         } else {
           if (overlay) overlay.hidden = true;
-          document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = !readyToPlay; });
+          gamesAreLocked = false; applyLockToButtons();
         }
       });
     }
@@ -124,6 +131,61 @@
         .catch(function () { status.textContent = "Could not save. Use whole numbers from 0 to 1000 and a computer multiplier below 1."; })
         .finally(function () { submit.disabled = false; });
     });
+  }
+
+  // ── Teacher: turn each game on or off for the class ─────────────────────────────────────────────────────
+  function setupSwitchesEditor() {
+    var section = document.getElementById("gameSwitchesSettings"), list = document.getElementById("gameSwitchesList"), status = document.getElementById("gameSwitchesStatus");
+    if (!section || !list) return;
+    section.hidden = false;
+    function draw() {
+      list.replaceChildren();
+      CATEGORIES.filter(function (c) { return c.key !== "all"; }).forEach(function (category) {
+        var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key; });
+        var group = make("div", "switch-group"), grid = make("div", "switch-list");
+        group.appendChild(make("h3", "", category.icon + " " + category.label));
+        games.forEach(function (game) {
+          var label = make("label", "switch" + (disabledGames[game.key] ? " off" : "")), box = document.createElement("input");
+          box.type = "checkbox"; box.checked = !disabledGames[game.key]; box.setAttribute("data-game", game.key);
+          box.setAttribute("aria-label", game.name + " is " + (box.checked ? "on" : "off"));
+          box.addEventListener("change", function () { save(game.key, box.checked); });
+          label.append(box, make("span", "", game.icon + " " + game.name + (box.checked ? "" : " (off)")));
+          grid.appendChild(label);
+        });
+        group.appendChild(grid); list.appendChild(group);
+      });
+    }
+    function save(key, on) {
+      var next = Object.assign({}, disabledGames);
+      if (on) delete next[key]; else next[key] = true;
+      send({ disabled: next });
+    }
+    function send(payload) {
+      status.textContent = "Saving…";
+      Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = true; });
+      arcadeCall(Object.assign({ action: "set-game-switches" }, payload))
+        .then(function (data) { disabledGames = data.disabled || {}; status.textContent = Object.keys(disabledGames).length ? Object.keys(disabledGames).length + " game(s) are off for your boys." : "All games are on."; })
+        .catch(function (error) { status.textContent = "Could not save. " + (error && error.message || "Try again."); })
+        .finally(function () { Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = false; }); draw(); drawCategoryHome(); });
+    }
+    document.getElementById("switchAllOn").addEventListener("click", function () { send({ mode: "all-on" }); });
+    document.getElementById("switchAllOff").addEventListener("click", function () { send({ mode: "all-off" }); });
+    redrawSwitches = draw; draw();
+  }
+  var redrawSwitches = function () {};
+  // Everyone reads the class's switches live, so a game a teacher turns off disappears from the boys' list at once.
+  function watchSwitches() {
+    var path = "multiplayerCenter/workspaces/" + classInfo.workspaceId + "/classes/" + classInfo.classId + "/disabledGames";
+    switchesRef = db.ref(path);
+    switchesListener = switchesRef.on("value", function (snap) {
+      var raw = snap.val() || {}, next = {};
+      Object.keys(raw).forEach(function (key) { if (raw[key] === true && gameFor(key)) next[key] = true; });
+      var same = JSON.stringify(next) === JSON.stringify(disabledGames);
+      disabledGames = next;
+      if (same && categoriesEl.childNodes.length) return;
+      drawCategoryHome(); redrawSwitches(); fillOnlineGames();
+      if (window.__lastRooms) renderRooms(window.__lastRooms);
+    }, function () {});
   }
 
   // ── Teacher: link classes so their boys share one game lobby ───────────────
@@ -163,7 +225,7 @@
   }
 
   // ── Student: who is online, and invite a classmate to a game ──────────────
-  var onlineTimer = null;
+  var onlineTimer = null, fillOnlineGames = function () {};
   function setupOnline() {
     var section = document.getElementById("onlineSection"), list = document.getElementById("onlineRows");
     var status = document.getElementById("onlineStatus"), select = document.getElementById("onlineGame");
@@ -171,9 +233,14 @@
       var box = document.getElementById("gameCenterBalance"), value = document.getElementById("gameCenterBalanceValue");
       if (box && value && data && Number.isFinite(Number(data.balance))) { value.textContent = String(Number(data.balance)); box.hidden = false; }
     }).catch(function () {});
-    var inviteGames = GAMES.filter(function (game) { return game.url.indexOf("game.html") === 0; });
     section.hidden = false;
-    inviteGames.forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; select.appendChild(option); });
+    fillOnlineGames = function () {
+      var keep = select.value;
+      select.replaceChildren();
+      GAMES.filter(function (game) { return game.url.indexOf("game.html") === 0 && gameVisible(game); }).forEach(function (game) { var option = make("option", "", game.icon + " " + game.name); option.value = game.key; select.appendChild(option); });
+      if (keep) select.value = keep;
+    };
+    fillOnlineGames();
     function draw(online) {
       list.replaceChildren();
       status.textContent = online.length ? online.length + (online.length === 1 ? " classmate is" : " classmates are") + " online. Pick a game and invite one."
@@ -184,6 +251,7 @@
         row.append(make("span", "online-dot"), make("span", "online-name", person.name), button);
         button.addEventListener("click", function () {
           var game = gameFor(select.value);
+          if (!game) return;
           button.disabled = true; status.textContent = "Inviting " + person.name + "…";
           arcadeCall({ action: "send-invite", toStudentId: person.studentId, gameKey: game.key })
             .then(function (result) { route(game, "join", result.roomCode); })
@@ -227,6 +295,7 @@
     { key: "strategy", label: "Board & Strategy", icon: "♟️" },
     { key: "cards", label: "Cards & Matching", icon: "UNO" },
     { key: "challenges", label: "Quick Challenges", icon: "⚡" },
+    { key: "dreidel", label: "Dreidel (Chanukah)", icon: "🕎" },
     { key: "playground", label: "Playground Games", icon: "🏃" }
   ];
   var GAME_CATEGORIES = {
@@ -234,16 +303,26 @@
     "connect-four": "strategy", "tic-tac-toe": "strategy", checkers: "strategy", reversi: "strategy", ludo: "strategy",
     "memory-match": "cards", set: "cards", dominoes: "cards", "go-fish": "cards", "uno-style": "cards",
     bingo: "challenges", "math-race": "challenges",
-    tag: "playground", manhunt: "playground"
+    tag: "playground", manhunt: "playground",
+    "dreidel-classic": "dreidel", "dreidel-battle": "dreidel", "dreidel-target": "dreidel", "dreidel-longest": "dreidel",
+    "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
+  // The teacher's on/off switches for this class: { gameKey: true } for each game that is off. A boy never sees a game that is off.
+  var disabledGames = {}, switchesRef = null, switchesListener = null;
+  var isTeacherView = function () { return !!classInfo && classInfo.role === "teacher"; };
+  var gameVisible = function (game) { return isTeacherView() || !disabledGames[game.key]; };
   // Keep every game visible at its full app-tile size from the first render.
-  var readyToPlay = false;
+  var readyToPlay = false, gamesAreLocked = false, panelLocked = false;
+  function applyLockToButtons() {
+    document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = !readyToPlay || gamesAreLocked || panelLocked; });
+  }
   var categoriesEl = document.getElementById("gameCategories");
   var gameResultsSummary = document.getElementById("gameResultsSummary");
   function drawGameCard(game) {
     var category = GAME_CATEGORIES[game.key];
-    var card = make("article", "game game-" + category + " game-" + game.key);
+    var card = make("article", "game game-" + category + " game-" + game.key + (disabledGames[game.key] ? " game-off" : ""));
+    if (disabledGames[game.key]) card.appendChild(make("span", "game-off-badge", "Off for students"));
     var button = make("button", "game-launch");
     var picture = make("span", "game-art");
     picture.setAttribute("aria-hidden", "true");
@@ -254,18 +333,20 @@
     footer.append(make("span", "game-type", CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", "Play  ›"));
     button.append(picture, details, footer);
     button.type = "button";
-    button.disabled = !readyToPlay;
+    button.disabled = !readyToPlay || gamesAreLocked || panelLocked;
     button.setAttribute("aria-label", "Start Game: " + game.name);
     button.addEventListener("click", function () { route(game, game.mode); });
     card.appendChild(button);
     return card;
   }
   function drawCategoryHome() {
-    document.getElementById("gamesHeading").textContent = "All 19 games, ready to play";
+    var shown = GAMES.filter(gameVisible);
+    document.getElementById("gamesHeading").textContent = shown.length ? "All " + shown.length + " games, ready to play" : "No games are on right now";
     categoriesEl.replaceChildren();
     categoriesEl.className = "category-shelf";
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
-      var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key; });
+      var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key && gameVisible(game); });
+      if (!games.length) return;
       var group = make("section", "category-group category-" + category.key);
       var heading = make("h3", "category-heading");
       var gameGrid = make("div", "category-game-grid");
@@ -281,7 +362,10 @@
       group.append(heading, gameGrid);
       categoriesEl.appendChild(group);
     });
-    gameResultsSummary.textContent = "All 19 games are ready to browse. Choose a game to play with your classmates.";
+    gameResultsSummary.textContent = shown.length ? "All " + shown.length + " games are ready to browse. Choose a game to play with your classmates."
+      : "Your teacher has turned the games off for now. They will come back when your teacher turns them on.";
+    if (!shown.length) categoriesEl.appendChild(make("p", "notice", "🎛️ Your teacher has turned the games off for now. They will show up here again when your teacher turns them on."));
+    applyLockToButtons();
   }
   function declinedRooms() {
     try { return new Set(JSON.parse(sessionStorage.getItem("fttMultiplayerDeclined:" + scopeKey) || "[]")); }
@@ -294,7 +378,7 @@
   function savedRejoin() {
     try {
       var saved = JSON.parse(sessionStorage.getItem("fttMultiplayerRejoin:" + sessionId) || "null");
-      return saved && /^\d{6}$/.test(saved.roomCode || "") && gameFor(String(saved.gameKey || ""))
+      return saved && /^\d{6}$/.test(saved.roomCode || "") && gameFor(String(saved.gameKey || "")) && gameVisible(gameFor(String(saved.gameKey || "")))
         ? { roomCode: saved.roomCode, gameKey: saved.gameKey } : null;
     } catch (e) { return null; }
   }
@@ -304,7 +388,7 @@
   function renderRooms(all) {
     var ignored = declinedRooms(), visible = Object.entries(all || {}).filter(function (entry) {
       var id = entry[0], room = entry[1];
-      return room && room.host !== sessionId && room.roomCode && gameFor(room.gameKey) && !ignored.has(id) &&
+      return room && room.host !== sessionId && room.roomCode && gameFor(room.gameKey) && gameVisible(gameFor(room.gameKey)) && !ignored.has(id) &&
         (room.state === "lobby" || startedAndJoinable(room) || (room.allowSpectators && ["playing", "finished"].includes(room.state))) &&
         (!room.invitedStudentId || room.invitedStudentId === sessionId || room.allowSpectators || room.playerCount >= room.maxPlayers) &&
         room.createdAt && Date.now() - Number(room.createdAt) < 20 * 60 * 1000;
@@ -375,7 +459,8 @@
     roomsCallable({ action: "list-rooms", workspaceId: classInfo.workspaceId, classId: classInfo.classId })
       .then(function (result) {
         if (request !== roomsRequest) return;
-        renderRooms(result.data && result.data.rooms || {});
+        window.__lastRooms = result.data && result.data.rooms || {};
+        renderRooms(window.__lastRooms);
       })
       .catch(function () {
         if (request !== roomsRequest) return;
@@ -433,17 +518,18 @@
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
+        watchSwitches();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
           var applyPanelLock = function () {
-            var panelLocked = window.B3StudentLock.isLocked("multiplayer-center");
-            document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = panelLocked || !readyToPlay; });
+            panelLocked = window.B3StudentLock.isLocked("multiplayer-center");
+            applyLockToButtons();
             var online = document.getElementById("onlineSection"); if (online && onlineTimer) online.hidden = panelLocked;
           };
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") { setupPointsEditor(); setupLinkEditor(); } else setupOnline();
+          if (classInfo.role === "teacher") { setupSwitchesEditor(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);
@@ -458,6 +544,7 @@
   window.addEventListener("pagehide", function () {
     clearInterval(roomsPollTimer); roomsPollTimer = null; roomsRequest += 1; clearInterval(onlineTimer);
     if (lockRef && lockListener) { lockRef.off("value", lockListener); lockRef = null; lockListener = null; }
+    if (switchesRef && switchesListener) { switchesRef.off("value", switchesListener); switchesRef = null; switchesListener = null; }
   });
   start();
 })();

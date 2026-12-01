@@ -108,3 +108,17 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 .game-reversi{--a:#00602d;--b:#14a66c}
 @media(prefers-reduced-motion:reduce){.game-illustration{transition:none}}
 .online-section{border-color:#7dd3a0;background:linear-gradient(135deg,#f1fff6,#fff)}.online-section h2{color:#166534}.online-game-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-weight:800;color:#34465f}.online-game-pick select{padding:9px 11px;border:2px solid #c9d6ea;border-radius:10px;font:inherit;background:#fff;max-width:100%}.online-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px;margin:0;padding:0;list-style:none}.online-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#e3f9ea;font-weight:850}.online-dot{width:11px;height:11px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px #bbf7d0;flex:none}.online-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.online-row .btn{margin-left:auto;min-height:38px}
+
+/* Dreidel (Chanukah) games and the teacher's on/off panel */
+.game-dreidel{--a:#1e3a8a;--b:#60a5fa}.game-dreidel-classic{--a:#1d4ed8;--b:#93c5fd}.game-dreidel-battle{--a:#7c2d12;--b:#fb923c}.game-dreidel-target{--a:#9f1239;--b:#fda4af}.game-dreidel-longest{--a:#4338ca;--b:#a5b4fc}.game-dreidel-bowling{--a:#0f766e;--b:#5eead4}.game-dreidel-gelt{--a:#a16207;--b:#fde047}.game-dreidel-letter{--a:#6d28d9;--b:#d8b4fe}
+.category-dreidel{--tile-a:#1d4ed8;--tile-b:#60a5fa}
+.game.game-off{outline:3px dashed #94a3b8;outline-offset:-3px}.game.game-off .game-launch{opacity:.6}
+.game-off-badge{position:absolute;top:8px;left:8px;z-index:3;background:#334155;color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.game-switches{max-width:980px}
+.game-switches .switch-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+.game-switches .switch-group{margin:12px 0}
+.game-switches .switch-group h3{margin:0 0 6px;font-size:16px}
+.game-switches .switch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
+.game-switches label.switch{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;cursor:pointer;min-height:44px}
+.game-switches label.switch.off{background:#f1f5f9;color:#64748b}
+.game-switches input[type=checkbox]{width:20px;height:20px;flex:none}

@@ -685,6 +685,18 @@
     markingTimer=setInterval(()=>{if(!window.ClassPointerPdf?.pagesInfo?.())closeMarkingBar()},2000);
   }
   function closeMarkingBar(){clearInterval(markingTimer);markingNode?.remove();markingNode=null;marking=null}
+  const newDeliverId=()=>{try{return crypto.randomUUID()}catch(_){return'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}};
+  // A small PNG (data address) of the first marked page: the picture shown on the file in his My files.
+  async function thumbDataUrl(dataUrl){
+    try{
+      const image=new Image();image.src=dataUrl;await image.decode();
+      const scale=Math.min(1,360/image.naturalWidth),canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const url=canvas.toDataURL('image/png');
+      return url.length<=190000?url:undefined;
+    }catch(_){return undefined}
+  }
   async function sendMarkedBack(context){
     const pdf=window.ClassPointerPdf,boards=window.ClassPointerBoards;
     if(!boards?.sendMarkedTo||typeof pdf?.exportPng!=='function')return'Open the classroom first, then try again.';
@@ -692,10 +704,18 @@
     let pictures;
     try{pictures=info&&info.count>1&&typeof pdf.exportPagePngs==='function'?await pdf.exportPagePngs():[await pdf.exportPng()]}catch(_){pictures=null}
     if(!pictures||!pictures.length||!pictures[0])return'The marked pages could not be made. Try again.';
-    const result=await boards.sendMarkedTo(context.studentId,pictures,{name:context.sheetName});
+    const pages=await boards.prepareMarked(pictures);
+    if(!pages)return'These pages are too big to send. Mark fewer pages or close other pictures, then try again.';
+    let result=await boards.sendMarkedTo(context.studentId,pages,{name:context.sheetName});
     if(result.ok)return'✓ Sent. '+context.studentName+' now has a copy in his My files, marked "Marked".';
+    // Not in the class right now: the server saves the copy straight into his My files, so he finds it next time he opens it.
+    if(result.reason==='absent'){
+      try{
+        await worksheetCall({action:'deliver',studentId:context.studentId,deliverId:newDeliverId(),name:context.sheetName,pages,thumb:await thumbDataUrl(pages[0].bg)});
+        return'✓ Saved in '+context.studentName+"'s My files. He was not in class, so he will see it, marked \"Marked\", with a notice, the next time he opens My files.";
+      }catch(error){return'It could not be saved in '+context.studentName+"'s My files: "+Core.errorText(error)}
+    }
     return{
-      absent:context.studentName+' is not in the class right now, so nothing was sent. When he joins, press Send back again.',
       timeout:context.studentName+"'s page did not answer, so it may not have arrived. Check that he is in the class and press Send back again.",
       full:context.studentName+"'s My files is full, so the copy was NOT saved. He needs to delete a file first.",
       off:'Saving is not turned on for '+context.studentName+' yet, or he is signed out, so nothing was saved.',

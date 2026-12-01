@@ -2333,16 +2333,20 @@
     sendPages,sendPieces,
     // Teacher: send the pages of a marked worksheet (pictures, one per page) to ONE student, who keeps them as a new file in his
     // My files. Resolves {ok} or {ok:false,reason:'absent'|'timeout'|'full'|'off'|'big'|'error'}. Nothing on his board changes.
-    async sendMarkedTo(studentId,blobs,info={}){
+    // The marked pages as readable JPEGs [{bg,box?}] (about 1000 px wide; together about 2.4 MB, the size of a student file), or null.
+    async prepareMarked(blobs){
       const list=Array.isArray(blobs)?blobs.slice(0,20):[];
-      if(!list.length||!list.every(blob=>blob&&/^image\/(png|jpeg|webp)$/.test(blob.type||'')))return{ok:false,reason:'error'};
+      if(!list.length||!list.every(blob=>blob&&/^image\/(png|jpeg|webp)$/.test(blob.type||'')))return null;
+      const budget=Math.max(60000,Math.min(300000,Math.floor(2400000/list.length)));
+      const pages=[];
+      for(const blob of list){const made=await markedPicture(blob,budget);if(!made)return null;pages.push(made)}
+      return pages;
+    },
+    async sendMarkedTo(studentId,pages,info={}){
+      if(!Array.isArray(pages)||!pages.length)return{ok:false,reason:'error'};
       const id=String(studentId||'');
       const m=Array.from(B.members().values()).concat(Array.from(B.presence?.().values()||[])).find(x=>x.admitted&&x.connection?.open&&(x.studentId===id||personId(x)===id));
       if(!m)return{ok:false,reason:'absent'};
-      // Tall worksheet pages are kept readable (about 1000 px wide); the pictures share about 2.4 MB, the size of a student file.
-      const budget=Math.max(60000,Math.min(300000,Math.floor(2400000/list.length)));
-      const pages=[];
-      for(const blob of list){const made=await markedPicture(blob,budget);if(!made)return{ok:false,reason:'big'};pages.push(made)}
       const mid=newSendId();
       const name=String(info.name||'').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
       return new Promise(resolve=>{

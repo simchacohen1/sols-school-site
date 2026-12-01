@@ -40,7 +40,22 @@
       $('addPdf').hidden=false;$('newFolder').hidden=false;if(quiet!==true)page.say('');
       render();
       announce(M.arrivals(lastKeys,items));lastKeys=items.map(item=>({key:item.key}));
+      markedNotice();
     }catch(error){if(quiet!==true){$('filesList').replaceChildren();page.fail(error)}}
+  }
+  // Work the teacher marked and sent back (even while he was signed out): once on this computer, a notice names it. Only recent
+  // ones (two weeks) are announced, and each only once.
+  function markedNotice(){
+    const fresh=allFiles.filter(file=>file.marked&&Date.now()-(file.savedAt||0)<14*24*3600*1000);
+    if(!fresh.length)return;
+    let seen=[];try{seen=JSON.parse(localStorage.getItem('fttMyFiles:'+who()+':seenMarked')||'[]')}catch(_){}
+    if(!Array.isArray(seen))seen=[];
+    const news=fresh.filter(file=>!seen.includes(file.id));
+    if(!news.length)return;
+    try{localStorage.setItem('fttMyFiles:'+who()+':seenMarked',JSON.stringify(seen.concat(news.map(file=>file.id)).slice(-60)))}catch(_){}
+    const box=$('mfNotice');
+    box.textContent='🔔 Your teacher marked your work: '+news.slice(0,3).map(file=>file.name.replace(/^Marked:\s*/,'')).join(', ')+(news.length>3?' and '+(news.length-3)+' more':'')+'. Look for the ✔ Marked badge.';box.hidden=false;
+    clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{box.hidden=true},20000);
   }
   // A short notice when the teacher sends something while this page is open.
   function announce(list){

@@ -27,7 +27,7 @@ test('My files shows a marked copy as a normal whiteboard item with the marked f
 test('the teacher sends the marked pages to one boy; he saves a new file and answers; his worksheet file is never written',()=>{
   const saved=read('saved-work.js'),boards=read('student-boards.js'),mine=read('my-files.js');
   assert.match(saved,/📨 Send back to student/);
-  assert.match(saved,/boards\.sendMarkedTo\(context\.studentId,pictures/);
+  assert.match(saved,/boards\.sendMarkedTo\(context\.studentId,pages/);
   // The student saves with saveBoard (a new file: no id) and the Marked flag, not saveWorksheet and not over an existing file.
   const keep=saved.slice(saved.indexOf('async function keepMarkedCopy'),saved.indexOf('async function keepTeacherCopy'));
   assert.match(keep,/store\.saveBoard\(\{name:/);assert.doesNotMatch(keep,/saveBoard\(\{id/);assert.doesNotMatch(keep,/saveWorksheet/);assert.match(keep,/marked:true/);
@@ -38,4 +38,15 @@ test('the teacher sends the marked pages to one boy; he saves a new file and ans
   assert.match(boards,/if\(message\.type==='board-marked'\)\{void markedFromTeacher\(message\);return true\}/);
   assert.match(boards,/board-marked-ack/);
   assert.match(mine,/✔ Marked/);
+});
+
+test('a boy who is not in class gets it by the server, saved in his My files; he sees a notice once',()=>{
+  const saved=read('saved-work.js'),mine=read('my-files.js');
+  // Only when he is not in class (absent), never after a timeout (he may already have it, which would make a second copy).
+  assert.match(saved,/result\.reason==='absent'/);
+  assert.match(saved,/worksheetCall\(\{action:'deliver',studentId:context\.studentId,deliverId:newDeliverId\(\)/);
+  assert.doesNotMatch(saved,/reason===.timeout.[^;]{0,40}deliver/);
+  // The notice names the marked files once per computer, only recent ones.
+  assert.match(mine,/function markedNotice\(\)/);assert.match(mine,/file\.marked&&Date\.now\(\)-\(file\.savedAt\|\|0\)<14\*24\*3600\*1000/);
+  assert.match(mine,/seenMarked/);assert.match(mine,/markedNotice\(\);/);
 });

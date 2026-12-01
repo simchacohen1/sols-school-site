@@ -169,7 +169,7 @@
       noticeEl.id = 'liveShareNotice';
       noticeEl.setAttribute('role', 'alert');
       noticeEl.style.cssText = 'margin:14px 0 0;padding:12px 14px;border-radius:12px;border:2px solid #d98c00;background:#fff4d6;color:#5a3b00;font-weight:800;font-size:16px;line-height:1.4;text-align:left';
-      const mount = $('chayusMount');
+      const mount = $('chayusMount') || document.querySelector('.chayus-panel');
       if (mount && mount.parentNode) mount.parentNode.insertBefore(noticeEl, mount); else document.body.appendChild(noticeEl);
     }
     noticeEl.hidden = !n;
@@ -260,7 +260,13 @@
     document.addEventListener('keydown', e => { if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); }, true);
     const seek = $('seek'); if (seek) seek.disabled = true;
 
-    // ----- his own meter, shared live with his teacher -----
+    shareLive(who, db);
+  }
+
+  // ----- his own meter, shared live with his teacher -----
+  // Used by the Davening page (startStudent) and by the stand-alone Chayus Meter page, which has the meter and saves
+  // his minutes but has no player: without this, a boy there had a working meter that his teacher saw as "off".
+  function shareLive(who, db) {
     const liveRef = db.ref(livePath(who.classId, who.studentId));
     let lastSent = '', lastAt = 0, sentOnce = false;
     let lastDetail = null;
@@ -404,14 +410,15 @@
   // ---------- start ----------
   let started = false, running = false, tries = 0;
   async function init() {
-    const page = root.__daveningPage;
+    const liveOnly = !root.__daveningPage && !!root.__chayusLiveOnly; // the stand-alone Chayus Meter page: share the meter, nothing else
+    const page = root.__daveningPage || (liveOnly ? {} : null);
     if (!page || started || running) return;
     running = true;
-    if (!tries) setRole('pending'); // later looks do not hide a guest's controls again
+    if (!tries && !liveOnly) setRole('pending'); // later looks do not hide a guest's controls again
     let who;
     try { who = await detectRole(); } catch (e) { who = { role: 'guest' }; }
     running = false;
-    setRole(who.role);
+    if (!liveOnly) setRole(who.role);
     if (who.role === 'teacher') share.role = 'teacher';
     if (who.role === 'guest') {
       // A slow sign-in restore must not leave a student with the full controls: look again a couple of times,
@@ -427,8 +434,8 @@
     const fb = root.firebase;
     const db = fb.database();
     try {
-      if (who.role === 'student') startStudent(page, who, db);
-      else await startTeacher(page, who, db);
+      if (who.role === 'student') { if (liveOnly) shareLive(who, db); else startStudent(page, who, db); }
+      else if (!liveOnly) await startTeacher(page, who, db);
     } catch (e) { console.warn('[Davening sync]', e); }
   }
   root.DaveningSync = { init, detectRole };

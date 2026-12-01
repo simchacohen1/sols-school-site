@@ -142,3 +142,29 @@ test('the student side never plays davening audio (teacher plays it on Zoom); th
   const teacher = src.slice(src.indexOf('async function startTeacher'));
   assert.ok(/audio\.currentTime/.test(teacher) && /audio\.paused/.test(teacher));
 });
+
+test('every page that runs the Chayus Meter also shares it live with the teacher (the stand-alone page used to be missed)', () => {
+  const pages = ['chayus-meter/index.html', 'davening_student_app_et/index.html', 'davening_student_app_wt/index.html'];
+  pages.forEach(p => {
+    const html = fs.readFileSync(path.join(root, p), 'utf8');
+    assert.match(html, /chayus-meter\/panel\.js/, p + ' runs the meter');
+    assert.match(html, /davening-sync\/sync\.js/, p + ' must load the live sync');
+  });
+  // the stand-alone page has no player, so it asks for meter-only mode
+  const standalone = fs.readFileSync(path.join(root, 'chayus-meter/index.html'), 'utf8');
+  assert.match(standalone, /window\.__chayusLiveOnly\s*=\s*true/);
+  assert.ok(standalone.indexOf('__chayusLiveOnly') < standalone.indexOf('davening-sync/sync.js'), 'the flag is set before the sync loads');
+  // and no other page in the site loads the meter panel without the sync
+  const { execSync } = require('node:child_process');
+  const all = execSync('git grep -l "chayus-meter/panel.js" -- "*.html"', { cwd: root }).toString().split(/\r?\n/).filter(Boolean);
+  all.forEach(p => assert.ok(pages.includes(p), p + ' loads the meter panel but is not covered by this test: add it to the list and give it the live sync'));
+});
+
+test('the live sharing is one function used by both the Davening page and the meter-only page', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync', 'sync.js'), 'utf8');
+  assert.match(src, /function shareLive\(who, db\)/);
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('function shareLive'));
+  assert.match(student, /shareLive\(who, db\)/);
+  assert.match(src, /if \(liveOnly\) shareLive\(who, db\); else startStudent\(page, who, db\)/);
+  assert.match(src, /else if \(!liveOnly\) await startTeacher/);
+});

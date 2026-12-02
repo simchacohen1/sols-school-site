@@ -354,7 +354,8 @@ async function quickPlay(db, actor, gameKey) {
   const mine = (await db.ref(`${queuePath}/${actor.studentId}`).get()).val();
   if (mine?.status === 'matched' && mine.roomCode) {
     const old = (await db.ref(paths(actor.workspaceId, scopeOf(actor), mine.roomCode).privateRoom).get()).val();
-    const over = old ? (old.state === 'finished' || old.state === 'closed') : nowAt - Number(mine.matchedAt || mine.createdAt || 0) > matchmaking.QUEUE_TTL_MS;
+    // A room that was abandoned while still 'playing' stops accepting players after 6 hours (see mutateRoom), so it counts as over too; otherwise the boy is sent back to that dead room for ever ("That game room has closed.").
+    const over = old ? (old.state === 'finished' || old.state === 'closed' || nowAt - Number(old.createdAt || 0) > 6 * 60 * 60 * 1000) : nowAt - Number(mine.matchedAt || mine.createdAt || 0) > matchmaking.QUEUE_TTL_MS;
     if (over) {
       await db.ref(queuePath).transaction(entries => {
         if (entries && entries[actor.studentId]?.roomCode === mine.roomCode) delete entries[actor.studentId];

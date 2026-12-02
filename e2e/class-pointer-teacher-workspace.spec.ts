@@ -605,7 +605,7 @@ test('a changed teacher sign-in is detected, nothing is written under the wrong 
   await page.evaluate(()=> (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
   // A new whiteboard is private; the class sees it (and the live picture exists) only after Show to students.
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream())).toBe(false);
-  await page.locator('#cpBoardShareBtn').click();
+  await page.locator('[data-action="quick-stop"]').click();
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream()?.active)).toBe(true);
   await page.evaluate(()=>{(window as any).__logoutStream=(window as any).ClassPointerPdf.presentationStream()});
   // Another tab of the same browser signs in a student: this tab's shared sign-in changes.
@@ -658,7 +658,7 @@ test('My Screen whiteboard supplies live frames with published pictures and pen 
   await page.evaluate(()=> (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
   // A new whiteboard is private; the class sees it (and the live picture exists) only after Show to students.
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream())).toBe(false);
-  await page.locator('#cpBoardShareBtn').click();
+  await page.locator('[data-action="quick-stop"]').click();
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream()?.active)).toBe(true);
   await page.evaluate(async()=>{const video=document.createElement('video');video.id='testPresentation';video.muted=true;video.srcObject=(window as any).ClassPointerPdf.presentationStream();document.body.append(video);await video.play()});
   await expect.poll(()=>page.locator('#testPresentation').evaluate((v:HTMLVideoElement)=>v.videoWidth)).toBeGreaterThan(0);

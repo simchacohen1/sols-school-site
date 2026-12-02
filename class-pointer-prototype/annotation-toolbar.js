@@ -368,6 +368,8 @@
 #fttAnnotate .fa-pagebox input:focus{outline:3px solid #3b82f6;outline-offset:1px}
 #fttAnnotate .fa-actions .fa-act[data-action="quick-stop"]{min-width:128px;background:#dc2626;color:#fff;box-shadow:none}
 #fttAnnotate .fa-actions .fa-act[data-action="quick-stop"]:hover:enabled{background:#b91c1c}
+#fttAnnotate .fa-actions .fa-act[data-action="quick-stop"].fa-go{background:#16a34a;color:#fff;box-shadow:inset 0 0 0 2px #166534}
+#fttAnnotate .fa-actions .fa-act[data-action="quick-stop"].fa-go:hover:enabled{background:#15803d}
 #fttAnnotate .fa-actions .fa-act.fa-main{background:#eef4ff;box-shadow:inset 0 0 0 1px #bfd2f7}
 #fttAnnotate .fa-tool .fa-ai{font-size:19px;line-height:22px}
 #fttAnnotate .fa-tool .fa-al{font-size:11px;font-weight:700;margin-top:1px}

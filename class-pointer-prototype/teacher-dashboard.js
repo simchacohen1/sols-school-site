@@ -400,6 +400,7 @@ function init(){
   const mode=sheet?'worksheet':pdf?.isBoardOpen?.()?'board':pdf?.isDocOpen?.()?'pdf':'';
   for(const [id,b] of modeButtons){b.setAttribute('aria-pressed',String(id===mode));b.classList.toggle('cp-mode-on',id===mode)}
   const started=!!$('openWhiteboard')&&!$('openWhiteboard').disabled;for(const b of modeButtons.values())b.disabled=!started;
+  try{syncShareBar()}catch{}
  }
  setInterval(syncModeSwitch,400);document.addEventListener('class-pointer-workspace',()=>setTimeout(syncModeSwitch,50));document.addEventListener('classpointer:board-share',syncModeSwitch);
  tabsRow.append(el('span','cp-tabs-spacer'));
@@ -588,19 +589,18 @@ function init(){
  });
 
  /* ---------- Whiteboard sharing: a new board is private; this bar shows it to the class or stops showing it ---------- */
- const shareBar=el('div','cp-board-share');shareBar.dataset.stageUi='true';shareBar.hidden=true;shareBar.id='cpBoardShare';
- const shareLabel=el('span','cp-board-share-label'),shareBtn=el('button','cp-board-share-btn');shareBtn.type='button';shareBtn.id='cpBoardShareBtn';
- shareBar.append(shareLabel,shareBtn);stage?.append(shareBar);
- for(const type of ['pointerdown','pointerup','pointermove','click','dblclick','wheel'])shareBar.addEventListener(type,e=>e.stopPropagation());
- shareBtn.addEventListener('click',()=>{const pdf=window.ClassPointerPdf;if(!pdf?.isDocOpen?.())return;pdf.shareBoard(!pdf.isBoardShared());syncShareBar()});
+ // No banner over the lesson: a small tag in the top bar (next to the mode switch) says Private or Live. The bottom-right
+ // button of the lesson bar (classroom-annotate.js, quick-stop) is the control: green Show to students, red Stop sharing.
+ const shareBar=el('span','cp-board-tag');shareBar.id='cpBoardShare';shareBar.hidden=true;shareBar.setAttribute('role','status');
+ modeSwitch.after(shareBar);
  function syncShareBar(){
   const open=docOpen(),shared=boardShared();
-  shareBar.hidden=!open;if(!open)return;
+  shareBar.hidden=!open||modeSwitch.hidden;if(shareBar.hidden)return;
   shareBar.classList.toggle('cp-board-private',!shared);shareBar.classList.toggle('cp-board-live',shared);
-  shareLabel.textContent=shared?'Students can see this':'🔒 Private — only you can see this';
-  shareBtn.textContent=shared?'Stop sharing':'Show to students';
-  shareBtn.title=shared?'Stop showing it to students. It stays open for you with all your work.':'Start showing this to the whole class';
+  shareBar.textContent=shared?'🟢 Live':'🔒 Private';
+  shareBar.title=shared?'Students can see this. Press Stop sharing (bottom right) to hide it.':'Only you can see this. Press Show to students (bottom right) to share it.';
  }
+ document.addEventListener('class-pointer-workspace',()=>setTimeout(syncShareBar,50));
  document.addEventListener('classpointer:board-share',()=>{syncShareBar();syncLive()});
  let wasLive=false;
  function syncLive(){

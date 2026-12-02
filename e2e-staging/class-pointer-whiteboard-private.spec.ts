@@ -85,8 +85,9 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   await teacher.locator('[data-source="openWhiteboard"]').click();
   const bar = teacher.locator('#cpBoardShare');
   await expect(bar).toBeVisible({ timeout: 30000 });
-  await expect(bar).toContainText('Private — only you can see this');
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  await expect(bar).toContainText('Private');
+  expect(await bar.evaluate((el) => !!el.closest('#stage'))).toBe(false); // no banner over the writing area
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students');
   await expect(teacher.locator('#cpStopBtn')).toContainText('Close whiteboard');
   await expect(teacher.locator('#cpStopBtn')).not.toContainText('Stop whiteboard');
   await shot(teacher, 'teacher-whiteboard-private-label-and-show-button');
@@ -110,17 +111,17 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
   await shot(teacher, 'teacher-private-board-with-drawing');
 
   // 2. Show to students starts sharing.
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
-  await expect(bar).toContainText('Students can see this');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Stop sharing');
+  await expect(bar).toContainText('Live');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await shot(student, 'student-sees-the-board-after-show-to-students');
   await shot(teacher, 'teacher-board-shared-stop-sharing-button');
 
   // 3. Stop sharing only stops showing it: the board and all the work stay open for the teacher.
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
-  await expect(bar).toContainText('Private — only you can see this');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students');
+  await expect(bar).toContainText('Private');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(false);
   expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
   expect(await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length)).toBe(marksBefore);
@@ -160,8 +161,8 @@ async function teacherAndStudent(browser: Browser) {
 }
 const closeTop = (teacher: Page) => teacher.locator('#cpStopBtn').click();
 async function expectPrivate(teacher: Page, student: Page, what: string, closeLabel: RegExp) {
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  await expect(teacher.locator('#cpBoardShare')).toContainText('Private', { timeout: 30000 });
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students');
   await expect(teacher.locator('#cpStopBtn')).toContainText(closeLabel);
   await teacher.waitForTimeout(3500);
   expect((await lessonShownToStudent(student)).shown, what + ': the student must see nothing').toBe(false);
@@ -173,12 +174,12 @@ test('PDF opens private, Show to students shares it, Stop sharing keeps it open,
   await expectPrivate(teacher, student, 'PDF', /Close PDF/);
   await shot(teacher, 'pdf-teacher-private-label-and-show-button');
   await shot(student, 'pdf-student-sees-nothing');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Stop sharing');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await shot(student, 'pdf-student-sees-it-after-show');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students');
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(false);
   expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isDocOpen())).toBe(true);
   await shot(teacher, 'pdf-teacher-still-open-after-stop-sharing');
@@ -193,10 +194,10 @@ test('webpage and still picture open private (nothing reaches the student until 
   await teacher.locator('#webpageFile').setInputFiles({ name: 'page.html', mimeType: 'text/html', buffer: Buffer.from('<h1>Private webpage</h1><p>Only the teacher</p>') });
   await expectPrivate(teacher, student, 'webpage', /Close webpage/);
   await shot(teacher, 'webpage-teacher-private-label-and-show-button');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Stop sharing');
+  await teacher.locator('[data-action="quick-stop"]').click();
+  await expect(teacher.locator('[data-action="quick-stop"]')).toContainText('Show to students');
   await closeTop(teacher);
   await expect(teacher.locator('#cpSourcePicker')).toBeVisible({ timeout: 30000 });
   // Still picture (what "Share a still picture instead" produces after the teacher picks a window).
@@ -248,7 +249,7 @@ test('switching tabs never starts sharing; Resume presenting brings back exactly
   await expectPrivate(teacher, student, 'PDF after tab switch and Resume', /Close PDF/);
   await shot(teacher, 'tabs-private-pdf-after-resume-still-private');
   // Shared PDF stays shared after the same trip (the teacher chose to show it earlier).
-  await teacher.locator('#cpBoardShareBtn').click();
+  await teacher.locator('[data-action="quick-stop"]').click();
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
   await teacher.locator('[data-workspace="screens"]').click();
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(false);
@@ -269,7 +270,7 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   await expect(modes.locator('.cp-mode-btn')).toHaveText(['Whiteboard', 'PDF', 'Fill-in worksheet']);
   await shot(teacher, 'mode-switch-before-anything-open');
   await modes.getByRole('button', { name: 'Whiteboard' }).click();
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 30000 });
+  await expect(teacher.locator('#cpBoardShare')).toContainText('Private', { timeout: 30000 });
   await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true');
   await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
   const box = (await teacher.locator('#stage').boundingBox())!;
@@ -279,7 +280,7 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   const marks = await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length);
   expect(marks).toBeGreaterThan(0);
   // Show the board to the student, then switch to PDF: the student's view goes away and nothing is shared afterwards.
-  await teacher.locator('#cpBoardShareBtn').click();
+  await teacher.locator('[data-action="quick-stop"]').click();
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
 
   // PDF: the library / upload opens; the board is still there until a PDF is chosen.

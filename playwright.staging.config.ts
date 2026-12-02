@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Local browser runs share ONE lock (D:/GitHub/_pwtools/playwright.lock). CI has its own machine and needs none.
+if (!process.env.CI && !process.env.FTT_PW_LOCK_HELD) {
+  console.warn('WARNING: not running under the shared Playwright lock. Run: node scripts/pw-lock.cjs run <your-session-name> -- <this command>');
+}
+
 // Unattended checks against the isolated staging site (issue #390).
 // Kept separate from playwright.config.ts so the normal PR suite never
 // calls the network, and these checks never run against local files.

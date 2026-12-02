@@ -50,9 +50,11 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 ### Playwright run rules (every session, every assistant)
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
-- Only one Playwright run at a time across all sessions: take a lock file in
-  `D:\GitHub\_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
-  Use the helper: `node scripts/pw-lock.cjs run <your-session-name> -- <test command>` (or `acquire` / `release` / `status`).
+- Only one Playwright run at a time across all sessions, on ONE shared lock file: D:/GitHub/_pwtools/playwright.lock.
+  Always run browser tests through the helper, which takes the lock atomically, waits if it is taken, and gives it back when
+  the run ends, fails or is interrupted: `node scripts/pw-lock.cjs run <your-session-name> -- <test command>`
+  (or `acquire` / `release` / `status` when you cannot wrap the command). Never create, edit or delete a lock file by hand,
+  and never use any other lock name: `run.lock` is retired (the helper still waits for one if an old session holds it).
   Stale rule: a lock held for more than 45 minutes while NO Playwright process is running (no `chrome-headless-shell`, no
   node running Playwright) is stale: the helper releases it (it deletes only the lock file, never a process) and continues.
   If any Playwright process is running, the lock is never stale, however old.

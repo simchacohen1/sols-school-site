@@ -1720,8 +1720,14 @@
   // The shape of a new board is worked out before the lesson area has its final size (the top of the page gets
   // slimmer once a lesson is open). When the area has settled and nothing is on the board yet, the empty board is
   // made again in exactly the area's shape, so it fills it from side to side and top to bottom.
+  // True while the teacher is in the middle of a stroke, an erase, a drag or typing: the board must not be rebuilt under them.
+  function penBusy(){return draft!==null||dragId!==null||erasePid!==null||!!edit||!!inlineEdit}
   function settleBoardShape(opened){
-    if(!isBoardOpen()||docId!==opened||boardPictures.length||pictureEdits.length||(B.highlights?.()||[]).length||inlineEdit)return;
+    if(!isBoardOpen()||docId!==opened)return;
+    // Never reshape the board under a stroke that is being drawn: the rebuild cancels it and the first line is lost. Look again
+    // once the pen is up; if that stroke has become a mark by then, the board keeps its shape (marks sit on it).
+    if(penBusy()){setTimeout(()=>settleBoardShape(opened),150);return}
+    if(boardPictures.length||pictureEdits.length||(B.highlights?.()||[]).length)return;
     const w=scroller.clientWidth,h=scroller.clientHeight;if(w<200||h<120)return;
     const want=Math.max(.36,Math.min(.75,h/w)),have=boardSize.h/boardSize.w;
     if(Math.abs(want-have)/have<.012)return;
@@ -1745,6 +1751,9 @@
   // Replace the whiteboard background for everyone while keeping marks, zoom and scroll.
   function publishBoard(){
     boardUpdate=boardUpdate.catch(()=>{}).then(async()=>{
+      if(!isBoardOpen())return;
+      // Rebuilding the board cancels a stroke in progress, so wait until the pen is up (a stuck pen gives up after 30 seconds).
+      for(let waited=0;penBusy()&&waited<30000;waited+=50)await new Promise(done=>setTimeout(done,50));
       if(!isBoardOpen())return;
       const token=opening,data=snapshotPayload(composeBoard(),boardSize.w,boardSize.h),view=currentView();
       await loadWebDoc(data);

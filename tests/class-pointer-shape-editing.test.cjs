@@ -478,7 +478,13 @@ test('the top of the teacher workspace is slim and the message line shares the t
 test('an empty new board takes the exact shape of the lesson area once the page has settled',()=>{
  assert.match(pdf,/const opened=docId;setTimeout\(\(\)=>settleBoardShape\(opened\),900\)/);
  // Only an untouched board is made again: nothing drawn, pasted or being typed.
- assert.match(pdf,/if\(!isBoardOpen\(\)\|\|docId!==opened\|\|boardPictures\.length\|\|pictureEdits\.length\|\|\(B\.highlights\?\.\(\)\|\|\[\]\)\.length\|\|inlineEdit\)return;/);
+  assert.match(pdf,/if\(!isBoardOpen\(\)\|\|docId!==opened\)return;/);
+  assert.match(pdf,/if\(boardPictures\.length\|\|pictureEdits\.length\|\|\(B\.highlights\?\.\(\)\|\|\[\]\)\.length\)return;/);
+  // A stroke, erase, drag or typing in progress is never cancelled by the board being made again: the reshape looks again once
+  // the pen is up, and every board rebuild (publishBoard) waits for the pen first. Otherwise the first line a teacher writes is lost.
+  assert.match(pdf,/function penBusy\(\)\{return draft!==null\|\|dragId!==null\|\|erasePid!==null\|\|!!edit\|\|!!inlineEdit\}/);
+  assert.match(pdf,/if\(penBusy\(\)\)\{setTimeout\(\(\)=>settleBoardShape\(opened\),150\);return\}/);
+  assert.match(pdf,/for\(let waited=0;penBusy\(\)&&waited<30000;waited\+=50\)await new Promise/);
  assert.match(pdf,/const want=Math\.max\(\.36,Math\.min\(\.75,h\/w\)\),have=boardSize\.h\/boardSize\.w;\s*if\(Math\.abs\(want-have\)\/have<\.012\)return;/);
  assert.match(pdf,/boardSize=\{w:boardSize\.w,h:Math\.round\(boardSize\.w\*want\)\};publishBoard\(\);/);
 });

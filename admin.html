@@ -151,12 +151,8 @@ const backToTools=document.getElementById("backToTools");
 backToTools.addEventListener("click",e=>{
   e.preventDefault();
   try{
-    const access=frame.contentWindow?.B3SiteSettings?.getCurrentAccess?.()||{};
-    // The owner keeps the existing B3 home. A regular teacher should never
-    // land on the owner's B3 dashboard; keep them in their scoped Teacher Center
-    // until the generic teacher home is available.
-    if(access.role==="admin") location.href="index.html";
-    else location.href="teacher-home.html";
+    // Everyone, owner included, goes back to their own Teacher Home (the owner's has the admin sidebar).
+    location.href="teacher-home.html";
   }catch(err){location.href="teacher-home.html";}
 });
 

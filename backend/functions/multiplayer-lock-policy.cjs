@@ -47,19 +47,22 @@ function scheduledOpen(settings, classId, date = new Date()) {
   return !ranges.some(range => inRange(local.minutes, range));
 }
 
-function allowsMultiplayer({ actorRole, classId, studentId, settings = {}, classRow = {}, date = new Date() }) {
+function allowsMultiplayer(args) { return allowsTool({ ...args, tool: TOOL }); }
+
+// The same checks for any one tool (Class Activities uses it with tool 'class-activities').
+function allowsTool({ tool = TOOL, actorRole, classId, studentId, settings = {}, classRow = {}, date = new Date() }) {
   if (actorRole === 'teacher') return true; // Caller must verify the active class assignment.
-  if (settings.games?.[TOOL] === false || settings.classGames?.[classId]?.[TOOL] === false) return false;
+  if (settings.games?.[tool] === false || settings.classGames?.[classId]?.[tool] === false) return false;
   if (classId !== 'et' && classId !== 'wt') {
     if (Number(classRow.access?.openUntil) > date.getTime()) return settings.siteEnabled !== false;
-    if (Number(classRow.access?.stars?.[TOOL]) > date.getTime()) return settings.siteEnabled !== false; // starred: open while the class is locked
+    if (Number(classRow.access?.stars?.[tool]) > date.getTime()) return settings.siteEnabled !== false; // starred: open while the class is locked
     return settings.siteEnabled !== false && classRow.siteEnabled !== false && classRow.access?.mode !== 'locked';
   }
   const overrideList = String(settings.classLockedGameOverride?.[classId] || '').split(',').map(value => value.trim());
-  const overrideUntil = Number(settings.classLockedGameOverrideUntil?.[classId]?.[TOOL]) || 0;
-  const classOverride = overrideList.includes(TOOL) && (!overrideUntil || overrideUntil > date.getTime());
-  if (classOverride || settings.studentGameOverrides?.[studentId]?.[TOOL] === true) return true;
+  const overrideUntil = Number(settings.classLockedGameOverrideUntil?.[classId]?.[tool]) || 0;
+  const classOverride = overrideList.includes(tool) && (!overrideUntil || overrideUntil > date.getTime());
+  if (classOverride || settings.studentGameOverrides?.[studentId]?.[tool] === true) return true;
   return settings.siteEnabled !== false && scheduledOpen(settings, classId, date);
 }
 
-module.exports = { allowsMultiplayer, scheduledOpen, newYorkNow, inRange, defaultWindows };
+module.exports = { allowsMultiplayer, allowsTool, scheduledOpen, newYorkNow, inRange, defaultWindows };

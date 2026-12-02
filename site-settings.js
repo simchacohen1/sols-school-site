@@ -61,6 +61,7 @@
     "rashi-letters": true,
     "shorashim": true,
     "class-gallery": true,
+    "class-activities": true,
     "game-show": true,
     "weekly-quiz": true,
     "multiplayer-center": true,

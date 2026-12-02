@@ -20,3 +20,5 @@ exports.stagingOwnerSignIn = require('./staging-owner-signin').stagingOwnerSignI
 exports.funTorahClassAccess = require('./class-access').funTorahClassAccess;
 exports.teacherStudentIndexOnTeacher = require('./teacher-student-index').teacherStudentIndexOnTeacher;
 exports.teacherStudentIndexOnMember = require('./teacher-student-index').teacherStudentIndexOnMember;
+exports.classActivities = require('./class-activities').classActivities;
+exports.classActivityServe = require('./class-activities').classActivityServe;

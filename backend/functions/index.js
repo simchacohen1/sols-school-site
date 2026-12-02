@@ -2985,3 +2985,5 @@ exports.gradeMishnahQuestionAnswer = mishnayosPractice.gradeMishnahQuestionAnswe
 exports.gradeMishnahExplanation = mishnayosPractice.gradeMishnahExplanation;
 exports.mishnayosAnswerKey = mishnayosPractice.mishnayosAnswerKey;
 exports.regenerateMishnahQuestions = mishnayosPractice.regenerateMishnahQuestions;
+exports.classActivities=require('./class-activities').classActivities;
+exports.classActivityServe=require('./class-activities').classActivityServe;

@@ -1,0 +1,61 @@
+'use strict';
+const {onRequest}=require('firebase-functions/v2/https');
+const admin=require('firebase-admin');
+const core=require('./class-activities-core.cjs');
+if(!admin.apps.length)admin.initializeApp();
+// STAGING COPY of backend/functions/class-activities.js (fun-torah-tools-staging only).
+// Differences: the staging bucket, owner and add-ons address, approved staging test accounts may use a password, only the staging
+// site and its preview addresses may call it, and any staging Hosting address may frame the add-ons page (previews have changing names).
+require('./firebase-resource-targets.cjs').assertNoProductionFirebaseTarget(admin.apps[0]);
+// Class Activities (see class-activities-core.cjs). Two functions:
+//   classActivities     – the site's pages call it (signed in): list, open, upload, update, delete.
+//   classActivityServe  – the separate add-ons address (Hosting rewrite /a/**) calls it to serve a page.
+const BUCKET='fun-torah-tools-staging.firebasestorage.app';
+const HOST='https://fun-torah-tools-staging-apps.web.app';
+const SITE_ORIGINS=['https://fun-torah-tools-staging.web.app',/^https:\/\/fun-torah-tools-staging--[a-z0-9-]+\.web\.app$/];
+const FRAME_ANCESTORS=['https://*.web.app'];
+
+const store=()=>{
+  const db=admin.database();
+  return{
+    get:async path=>(await db.ref(path).get()).val(),
+    set:(path,value)=>db.ref(path).set(value),
+    update:updates=>db.ref().update(updates),
+    remove:path=>db.ref(path).remove(),
+    oldKeys:async(path,cutoff,limit)=>{const snap=await db.ref(path).orderByKey().endAt(cutoff+'').limitToFirst(limit).get();return Object.keys(snap.val()||{})}
+  };
+};
+
+exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxInstances:10,memory:'512MiB',timeoutSeconds:60},async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
+  try{
+    const token=String(req.headers.authorization||'').replace(/^Bearer /,'');
+    if(!token)return res.status(401).json({error:'Sign-in required.'});
+    let identity;
+    try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
+    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:'owner@funtorahtools-staging.test',stagingPassword:true,host:HOST,
+      log:entry=>console.info('classActivities',JSON.stringify(entry))});
+    return res.status(200).json(result);
+  }catch(error){
+    const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
+    if(code===500)console.error('classActivities',error);
+    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message});
+  }
+});
+
+exports.classActivityServe=onRequest({region:'us-central1',maxInstances:20,memory:'512MiB',timeoutSeconds:30},async(req,res)=>{
+  const headers=core.pageHeaders(FRAME_ANCESTORS);
+  try{
+    if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
+    const match=/^\/a\/(ad_[a-z0-9]{8,40})\/?$/.exec(req.path||'');
+    const result=match?await core.serve({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET)}):{status:404};
+    for(const [k,v] of Object.entries(headers))res.set(k,v);
+    if(result.status!==200){res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Not available</title><body style="font:18px system-ui;padding:2em">This activity is not available. Go back and open it again.</body>');return}
+    return res.status(200).send(result.html);
+  }catch(error){
+    console.error('classActivityServe',error);
+    for(const [k,v] of Object.entries(headers))res.set(k,v);
+    return res.status(500).type('html').send('<!doctype html><meta charset="utf-8"><title>Not available</title><body style="font:18px system-ui;padding:2em">This activity could not load. Please try again.</body>');
+  }
+});

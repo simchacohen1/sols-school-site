@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class Activities (teacher) | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/teacher.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class Activities (teacher) | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Activities (teacher) | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261203-activities1">
+<style>
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.panel h2{margin:0 0 10px;font-size:19px}
+label{display:block;font-weight:700;margin:10px 0 4px}
+input[type=text]{width:100%;font:16px system-ui;padding:9px 10px;border:1px solid #b9c7d6;border-radius:8px}
+input[type=file]{font:15px system-ui;max-width:100%}
+.classes{display:flex;flex-wrap:wrap;gap:8px 16px}
+.classes label{display:flex;align-items:center;gap:6px;font-weight:600;margin:0}
+button.b{min-height:40px;padding:0 16px;border:1px solid var(--navy);border-radius:10px;background:var(--navy);color:#fff;font:700 15px system-ui;cursor:pointer}
+button.b.alt{background:#fff;color:var(--navy)}
+button.b.danger{background:#fff;color:var(--red);border-color:var(--red)}
+button.b[disabled]{opacity:.5;cursor:default}
+.warn{background:#fff8e6;border:1px solid #f0c27b;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.err{color:var(--red);font-weight:700;min-height:1.3em;margin:8px 0 0}
+.ok{color:var(--green);font-weight:700}
+.row{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:12px 0;border-top:1px solid #eef2f6}
+.row:first-of-type{border-top:0}
+.row .ic{font-size:34px;text-align:center}
+.row .nm{font-weight:800;font-size:17px;overflow-wrap:anywhere}
+.row .meta{color:var(--muted);font-size:13px;margin:2px 0 8px}
+.row .btns{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:800;background:#e5f7ec;color:#14703d;margin-left:6px}
+.tag.hid{background:#eceff3;color:#4a5563}
+.tag.off{background:#fdecea;color:var(--red)}
+.rename{display:flex;gap:8px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header class="top"><a href="../teacher-home.html" id="home">← Teacher Home</a><h1>🧩 Class Activities</h1></header>
+<main>
+  <p class="msg" id="msg">Loading…</p>
+  <div id="app" hidden>
+    <section class="panel">
+      <h2>Upload an activity</h2>
+      <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 5 MB.</p>
+      <div class="warn">The activity runs in a locked box. It cannot use the internet, load other websites, see students' accounts or marks, or send anyone away from this site. A page that needs outside links, fonts or libraries will not work; save it as a single file first.</div>
+      <label for="title">Title</label>
+      <input type="text" id="title" maxlength="60" placeholder="For example: Parsha crossword">
+      <label for="file">HTML file</label>
+      <input type="file" id="file" accept=".html,.htm,text/html">
+      <label>Which classes see it</label>
+      <div class="classes" id="classes"></div>
+      <p style="margin:14px 0 0"><button class="b" id="upload" type="button">Upload</button></p>
+      <p class="err" id="uploadErr" role="alert"></p>
+    </section>
+    <section class="panel">
+      <h2>Your activities</h2>
+      <p class="note" id="none" hidden>You have not uploaded any activities yet.</p>
+      <div id="list"></div>
+    </section>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261020-demo-student"></script>
+<script src="common.js?v=20261203-activities3"></script>
+<script>
+(function () {
+  'use strict';
+  var api = window.ClassActivitiesApi, el = api.el;
+  var $ = function (id) { return document.getElementById(id); };
+  var classes = [], activities = [], maxBytes = 5 * 1024 * 1024, replacing = '';
+
+  function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
+  function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+
+  function load() {
+    return api.call({ action: 'mine' }).then(function (d) {
+      classes = d.classes || []; activities = d.activities || []; maxBytes = d.maxBytes || maxBytes;
+      $('msg').hidden = true; $('app').hidden = false;
+      var box = $('classes'); box.textContent = '';
+      classes.forEach(function (c) {
+        var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
+      });
+      render();
+    }).catch(function (e) { $('msg').textContent = e.message || 'Could not load.'; $('msg').hidden = false; });
+  }
+
+  function act(body, doneText) {
+    return api.call(body).then(function () { return load(); }).catch(function (e) { alert(e.message || 'That did not work. Please try again.'); });
+  }
+
+  function render() {
+    var list = $('list'); list.textContent = '';
+    $('none').hidden = activities.length > 0;
+    activities.forEach(function (a) {
+      var row = el('div', { 'class': 'row', 'data-id': a.id });
+      row.appendChild(el('div', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
+      var body = el('div');
+      var nm = el('div', { 'class': 'nm' }, a.name);
+      nm.appendChild(el('span', { 'class': 'tag' + (a.hidden ? ' hid' : '') }, a.hidden ? 'Hidden' : 'Shown'));
+      if (a.disabled) nm.appendChild(el('span', { 'class': 'tag off' }, 'Switched off by an administrator'));
+      body.appendChild(nm);
+      body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(', ') + ' · ' + mb(a.size || 0) + ' · version ' + (a.version || 1)));
+      var rename = el('div', { 'class': 'rename', hidden: '' });
+      var inp = el('input', { type: 'text', maxlength: '60', 'aria-label': 'New title' }); inp.value = a.name;
+      var save = el('button', { 'class': 'b', type: 'button' }, 'Save name');
+      save.addEventListener('click', function () { act({ action: 'update', id: a.id, name: inp.value }); });
+      rename.appendChild(inp); rename.appendChild(save); body.appendChild(rename);
+      var btns = el('div', { 'class': 'btns' });
+      function button(text, cls, fn) { var b = el('button', { 'class': 'b ' + (cls || ''), type: 'button' }, text); b.addEventListener('click', fn); btns.appendChild(b); return b; }
+      button('Open', '', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + '&class=' + encodeURIComponent((a.classIds || [])[0] || ''); });
+      button(a.hidden ? 'Show to students' : 'Hide from students', 'alt', function () { act({ action: 'update', id: a.id, hidden: !a.hidden }); });
+      button('Rename', 'alt', function () { rename.hidden = !rename.hidden; if (!rename.hidden) inp.focus(); });
+      button('Replace file', 'alt', function () { replacing = a.id; $('replaceFile').value = ''; $('replaceFile').click(); });
+      button('Delete', 'danger', function () {
+        if (confirm('Delete "' + a.name + '" for good? Students will no longer see it and it cannot be brought back.')) act({ action: 'delete', id: a.id });
+      });
+      body.appendChild(btns); row.appendChild(body); list.appendChild(row);
+    });
+  }
+
+  function readHtml(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { reject(new Error('Choose an .html file first.')); return; }
+      if (!/\.html?$/i.test(file.name)) { reject(new Error('That is not an .html file.')); return; }
+      if (file.size > maxBytes) { reject(new Error('That file is bigger than 5 MB. Make it smaller and try again.')); return; }
+      file.text().then(resolve, function () { reject(new Error('That file could not be read.')); });
+    });
+  }
+
+  $('upload').addEventListener('click', function () {
+    var err = $('uploadErr'); err.className = 'err'; err.textContent = '';
+    var title = $('title').value.trim(), ids = checked($('classes')), btn = $('upload');
+    if (!title) { err.textContent = 'Give the activity a title.'; return; }
+    if (!ids.length) { err.textContent = 'Choose at least one class.'; return; }
+    readHtml($('file').files[0]).then(function (html) {
+      btn.disabled = true; err.textContent = 'Uploading…';
+      return api.call({ action: 'upload', name: title, classIds: ids, html: html });
+    }).then(function () {
+      err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.';
+      $('title').value = ''; $('file').value = '';
+      return load();
+    }).catch(function (e) { err.className = 'err'; err.textContent = e.message || 'The upload did not work.'; })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // Replace the file of an existing activity (same title, same classes, shown or hidden as before; the version goes up).
+  var rf = el('input', { type: 'file', id: 'replaceFile', accept: '.html,.htm,text/html', hidden: '' });
+  document.body.appendChild(rf);
+  rf.addEventListener('change', function () {
+    var a = activities.filter(function (x) { return x.id === replacing; })[0];
+    if (!a) return;
+    readHtml(rf.files[0]).then(function (html) {
+      return api.call({ action: 'upload', id: a.id, name: a.name, classIds: a.classIds, html: html });
+    }).then(load).catch(function (e) { alert(e.message || 'The new file could not be uploaded.'); });
+  });
+
+  load();
+})();
+</script>
+</body></html>

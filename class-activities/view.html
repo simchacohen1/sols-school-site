@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class Activity | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/view.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class Activity | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Class Activity | SOLS Tools</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+body{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#172033;color:#fff;min-height:52px}
+.bar button{white-space:nowrap;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#172033;font:800 15px system-ui;cursor:pointer}
+.bar .name{font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .note{margin-left:auto;font-size:12px;color:#aebbd0;white-space:nowrap}
+main{flex:1;min-height:0;position:relative}
+main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
+@media(max-width:560px){.bar .note{display:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button id="back" type="button">← Back</button>
+  <span id="icon" aria-hidden="true"></span>
+  <span class="name" id="title">Class Activity</span>
+  <span class="note">This activity runs in a locked box inside Shluchim Online School</span>
+</header>
+<main id="stage"><p class="msg" id="msg">Opening…</p></main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../site-settings.js?v=20261020-demo-student"></script>
+<script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../guest-mode.js?v=20261011-guest"></script>
+<script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="class-activities" data-back-href="index.html"></script>
+<script src="../teacher-addons-core.js?v=20261118-step2"></script>
+<script src="common.js?v=20261203-activities4"></script>
+<script>
+(function () {
+  'use strict';
+  var core = window.B3TeacherAddons, api = window.ClassActivitiesApi;
+  var params = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var teacherClass = params.get('class') || '';
+  function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
+  $('back').addEventListener('click', function () { location.href = teacherClass ? 'teacher.html' : 'index.html'; });
+  if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
+  var id = params.get('id') || '';
+  if (!core.validId(id)) { message('This activity could not be opened. Please go back and choose it again.'); return; }
+
+  var body = { action: 'open', id: id };
+  if (teacherClass) body.classId = teacherClass; // a teacher's preview names the class; a student's class comes from the sign-in
+  api.call(body).then(function (data) {
+    // The address must be one of the add-ons addresses, this activity, with the short pass; never anything else.
+    var u; try { u = new URL(data.url); } catch (e) { u = null; }
+    var okHost = u && core.ALLOWED_HOSTS.indexOf(u.origin) >= 0;
+    var okPath = u && u.pathname === '/a/' + id + '/' && /^[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$/.test(u.searchParams.get('t') || '') && !u.hash;
+    if (!okHost || !okPath) throw new Error('This activity could not be opened.');
+    $('title').textContent = core.cleanText(data.name, core.LIMITS.nameMax) || 'Class Activity';
+    $('icon').textContent = core.cleanText(data.icon, core.LIMITS.iconMax);
+    document.title = $('title').textContent + ' · Class Activities';
+    var frame = document.createElement('iframe');
+    // The sandbox is set first. No allow-same-origin, no allow-top-navigation, no allow-popups.
+    frame.setAttribute('sandbox', core.SANDBOX);
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.setAttribute('allow', '');
+    frame.setAttribute('title', $('title').textContent);
+    frame.src = u.href;
+    $('msg').hidden = true;
+    $('stage').appendChild(frame);
+  }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });
+})();
+</script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="class-activities"></script>
+</body>
+</html>

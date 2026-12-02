@@ -7,6 +7,8 @@ const STUDENT_PAGES = {
   "chavrusa/index.html": "chavrusa",
   "chazara/index.html": "chazara",
   "chossid-lamdan.html": "weekly-quiz",
+  "class-activities/index.html": "class-activities",
+  "class-activities/view.html": "class-activities",
   "class-gallery/index.html": "class-gallery",
   "class-pointer-prototype/classroom.html": "class-pointer",
   "class-pointer-prototype/index.html": "class-pointer",
@@ -47,6 +49,9 @@ const STUDENT_PAGES = {
   "yiddish/story2/index.html": "yiddish"
 };
 const EXEMPT_PAGES = {
+  "_apps-host/index.html": "separate add-ons address (never served by the site): static placeholder",
+  "_apps-host/a/ad_selftest01/index.html": "separate add-ons address: sandbox self-test page (staging only), no student data",
+  "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
   "admin.html": "teacher/admin",
   "all-pages.html": "index of every page (links only)",
@@ -59,6 +64,7 @@ const EXEMPT_PAGES = {
   "class-dashboard/index.html": "teacher dashboard",
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
+  "class-activities/teacher.html": "teacher",
   "daily-checklist/teacher.html": "teacher",
   "follow-teacher/teacher.html": "teacher",
   "game-show/teacher.html": "teacher",

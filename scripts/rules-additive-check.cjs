@@ -53,6 +53,9 @@ const ALLOWED_NEW = [
   // 2026-11-30 (owner approved): live Chayus Meter status for the teacher on the Davening pages. A boy writes only his own
   // entry (s, v, st, at; validated, server time); only the class's teachers and admins read it. No sound or text.
   ['b3Games', 'workspaces', '$workspaceId', 'daveningLive'],
+  // Teacher Add-ons step 1 (PENDING OWNER REVIEW): records only (who owns an add-on, its name/icon/classes, the owner's off switch).
+  // New private top-level node; no student access, no uploads, nothing existing changes.
+  ['teacherAddons'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

@@ -30,6 +30,7 @@
       {id:"mishnayos-practice",title:"Mishnayos Practice (classic)",icon:"🕍",href:"mishnayos/student.html",teacherHref:"mishnayos/teacher.html",studentHome:false}]},
     {id:"class",icon:"🏡",title:"Class Village",subtitle:"Your gallery and rewards",extra:"",tiles:[
       {id:"class-gallery",title:"Class Gallery",icon:"🖼️",href:"class-gallery/index.html"},
+      {id:"class-activities",title:"Class Activities",icon:"🧩",href:"class-activities/index.html",teacherHref:"class-activities/teacher.html"},
       {id:"gallery",title:"Gallery",icon:"🖼️",href:"class-gallery/index.html",studentHome:false},
       {id:"student-rewards",title:"Student Rewards",icon:"🌟",href:"student-rewards/student.html",teacherHref:"student-rewards/teacher.html"},
       {id:"daily-points",title:"Daily Points",icon:"✅",href:"student-rewards/student.html",teacherHref:"student-rewards/teacher.html?tab=Daily%20Points",studentHome:false},

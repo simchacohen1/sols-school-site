@@ -1,0 +1,252 @@
+'use strict';
+// Class Activities (HIGH RISK: it stores and serves a teacher's own HTML, which runs in students' browsers).
+//   • A teacher uploads one self-contained .html file (up to 5 MB) with a title, for one or more of their classes.
+//   • The file is stored by this server code only (Storage path classActivities/<id>.html is covered by the existing
+//     deny-all Storage rule, so a browser can never read or write it). Records use the Teacher Add-ons database node
+//     (teacherAddons/...), written only here (admin SDK); students and teachers have NO direct database access to them.
+//   • Students list their class's activities (shown ones only) and open one. Opening checks the sign-in, class membership,
+//     "shown", the owner's off switch and the class locks / Class Access, then returns a short-lived link on the SEPARATE
+//     add-ons address. That address serves the file with a strict policy (no network, no cookies, sandboxed, only our pages
+//     may frame it) and re-checks shown / off switch on every load.
+// The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
+const crypto=require('node:crypto');
+const {authorize,validId}=require('./teacher-student-files-core.cjs');
+const {featureLockedForClass}=require('./student-locks-core.cjs');
+const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+
+const WS='b3-2026';
+const base=`b3Games/workspaces/${WS}/`;
+const ROOT='teacherAddons/';
+const FEATURE='class-activities';
+const MAX_BYTES=5*1024*1024;
+const MAX_CLASSES=20;
+const MAX_PER_CLASS=40;
+const MAX_PER_TEACHER=60;
+const TOKEN_SECONDS=15*60;
+const ADDON_ID=/^ad_[a-z0-9]{8,40}$/;
+const TOKEN=/^[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$/;
+const fail=(message,code=403)=>Object.assign(new Error(message),{code});
+// Plain text only: no angle brackets, no control characters (shown as text, never as HTML).
+const cleanText=(value,max)=>{const t=String(value==null?'':value).replace(/[\u0000-\u001f\u007f<>]/g,' ').replace(/\s+/g,' ').trim();return t.length>max?t.slice(0,max).trim():t};
+const validAddonId=id=>typeof id==='string'&&ADDON_ID.test(id);
+const newAddonId=random=>{const chars='abcdefghijklmnopqrstuvwxyz0123456789',bytes=random(16);let out='ad_';for(let i=0;i<16;i++)out+=chars[bytes[i]%chars.length];return out};
+
+// Is this text a plausible HTML page? (Not a zip, an image or an empty file.) Size is in bytes of UTF-8.
+function checkHtml(html){
+  if(typeof html!=='string'||!html.trim())throw fail('Choose an .html file with something in it.',400);
+  const size=Buffer.byteLength(html,'utf8');
+  if(size>MAX_BYTES)throw fail('That file is bigger than 5 MB. Make it smaller and try again.',413);
+  if(html.indexOf('\u0000')>=0||!/<\s*(!doctype|html|head|body|script|div|canvas|svg|p|h1|main)\b/i.test(html))throw fail('That does not look like an HTML page.',400);
+  return size;
+}
+
+// Everything a browser may do with the served page. No network (connect-src none), no forms, no frames, no plugins,
+// the sandbox applies even if the address is opened by itself, and only our own pages may put it in a frame.
+function pageHeaders(frameAncestors){
+  const csp=["default-src 'none'","script-src 'unsafe-inline'","style-src 'unsafe-inline'","img-src data: blob:","font-src data:","media-src data: blob:","connect-src 'none'","worker-src blob:","form-action 'none'","base-uri 'none'","object-src 'none'","frame-src 'none'","frame-ancestors "+frameAncestors.join(' '),"sandbox allow-scripts allow-forms allow-modals"].join('; ');
+  return{
+    'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+    'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(self), autoplay=(self)',
+    'Cross-Origin-Resource-Policy':'cross-origin','X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store'
+  };
+}
+
+const isStudent=identity=>!!identity&&identity.b3StudentRole==='student';
+async function authorizeStudent({get,identity}){
+  const classId=String(identity.b3ClassId||''),studentId=String(identity.b3StudentId||'');
+  if(!validId(classId)||!validId(studentId))throw fail('Sign in as a student of this class.');
+  if(await get(`${base}classes/${classId}/active`)===false)throw fail('This class is not active.');
+  const member=await get(`${base}classes/${classId}/members/${studentId}`);
+  if(!member||member.active===false)throw fail('You are not in this class.');
+  return{classId,studentId};
+}
+// Is Class Activities open for this class right now? (Class Access switches/schedules and the teacher's own locks.)
+async function lockedFor({get,classId,studentId,now}){
+  const [settings,access,siteEnabled,grant]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${base}classes/${classId}/toolGrants/${FEATURE}`)]);
+  // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
+  if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;
+  const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined},date:new Date(now())});
+  if(!open)return true;
+  return(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked===true;
+}
+
+async function loadRecord({get,id}){
+  const [profile,state,off,owner]=await Promise.all([get(`${ROOT}profile/${id}`),get(`${ROOT}state/${id}`),get(`${ROOT}admin/${id}/disabled`),get(`${ROOT}owners/${id}`)]);
+  if(!profile||!state||!owner)return null;
+  return{id,profile,state,disabled:off===true,owner};
+}
+const publicRow=(r,teacher)=>({id:r.id,name:r.profile.name,icon:r.profile.icon||'🧩',version:r.profile.version||1,updatedAt:r.profile.updatedAt||0,
+  ...(teacher?{hidden:r.state.hidden===true,disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
+
+// Can this teacher / admin / owner manage this activity? (its owner, an admin, or the site owner)
+async function canManage({get,identity,record,ownerEmail,stagingPassword}){
+  if(!identity||identity.b3StudentRole||!identity.uid)return false;
+  const ownerOk=!!ownerEmail&&String(identity.email||'').toLowerCase()===ownerEmail&&identity.email_verified===true;
+  if(ownerOk||await get(`b3Games/admins/${identity.uid}/active`)===true)return true;
+  const provider=identity.firebase?.sign_in_provider;
+  if(provider!=='google.com'&&!(stagingPassword&&identity.b3StagingAccount===true&&provider==='password'))return false;
+  const teacher=await get(`${base}teachers/${identity.uid}`);
+  return record.owner===identity.uid&&!!teacher&&teacher.active===true;
+}
+
+// Any active teacher, an admin or the site owner (not tied to one class).
+async function requireTeacher({get,identity,ownerEmail,stagingPassword}){
+  if(!await canManage({get,identity,record:{owner:identity.uid},ownerEmail,stagingPassword}))throw fail('Teacher sign-in required.');
+}
+
+async function idsForClass(get,classId){return Object.keys(await get(`${ROOT}byClass/${classId}`)||{}).filter(validAddonId)}
+
+async function pruneTokens({store,now}){
+  // Token keys start with their expiry (base 36, 9 digits), so old ones are found by key without any index.
+  const cutoff=Math.floor(now()/1000).toString(36).padStart(9,'0');
+  const old=await store.oldKeys(`${ROOT}tokens`,cutoff,50);
+  for(const key of old)await store.remove(`${ROOT}tokens/${key}`);
+}
+
+async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
+  const get=store.get;
+  const action=String(body?.action||'');
+  if(!['list','open','upload','update','delete','mine'].includes(action))throw fail('Unknown request.',400);
+  const student=isStudent(identity);
+  if(log)log({action,uid:identity&&identity.uid});
+
+  // ---- Student (and teacher preview) lists / opens ----
+  if(action==='list'||action==='open'){
+    let classId,studentId,teacherView=false;
+    if(student){({classId,studentId}=await authorizeStudent({get,identity}))}
+    else{classId=body?.classId;await authorize({get,identity,classId,ownerEmail,stagingPassword});teacherView=true}
+    if(action==='list'){
+      const rows=[];
+      for(const id of await idsForClass(get,classId)){
+        const r=await loadRecord({get,id});
+        if(!r||r.disabled||(!teacherView&&r.state.hidden===true))continue;
+        rows.push(publicRow(r,false));
+      }
+      rows.sort((a,b)=>b.updatedAt-a.updatedAt);
+      return{activities:rows.slice(0,MAX_PER_CLASS),locked:student?await lockedFor({get,classId,studentId,now}):false};
+    }
+    const id=body?.id;
+    if(!validAddonId(id))throw fail('Choose a valid activity.',400);
+    const r=await loadRecord({get,id});
+    if(!r||r.disabled||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw fail('That activity is not available.',404);
+    if(student){
+      if(r.state.hidden===true)throw fail('Your teacher has hidden that activity.',404);
+      if(await lockedFor({get,classId,studentId,now}))throw fail('Class Activities are locked for your class right now.');
+    }else if(r.state.hidden===true&&!await canManage({get,identity,record:r,ownerEmail,stagingPassword}))throw fail('That activity is hidden.',404);
+    await pruneTokens({store,now}).catch(()=>{});
+    const exp=Math.floor(now()/1000)+TOKEN_SECONDS;
+    const token=exp.toString(36).padStart(9,'0')+random(24).toString('base64url');
+    await store.set(`${ROOT}tokens/${token}`,{id,exp,classId,...(teacherView?{preview:true}:{})});
+    return{url:`${host}/a/${id}/?t=${token}`,expiresInSeconds:TOKEN_SECONDS,name:r.profile.name,icon:r.profile.icon||'🧩'};
+  }
+
+  // ---- Teacher only from here ----
+  if(student)throw fail('Only a teacher can do that.');
+  if(!identity||!identity.uid)throw fail('Teacher sign-in required.');
+  if(action==='mine')await requireTeacher({get,identity,ownerEmail,stagingPassword});
+
+  if(action==='mine'){
+    // This teacher's activities, plus the classes they may use. (An admin/owner without a teacher record sees the two original classes.)
+    const mineIds=Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).filter(validAddonId);
+    const rows=[];
+    for(const id of mineIds){const r=await loadRecord({get,id});if(r)rows.push(publicRow(r,true))}
+    rows.sort((a,b)=>b.updatedAt-a.updatedAt);
+    const teacher=await get(`${base}teachers/${identity.uid}`);
+    let classIds=Object.keys(teacher&&teacher.classIds||{}).filter(k=>teacher.classIds[k]===true&&validId(k));
+    if(!classIds.length)classIds=['et','wt'];
+    const classes=[];
+    for(const id of classIds.slice(0,60)){
+      if(await get(`${base}classes/${id}/active`)===false)continue;
+      const name=await get(`${base}classes/${id}/name`);
+      classes.push({id,name:cleanText(name,60)||id});
+    }
+    return{activities:rows,classes,maxBytes:MAX_BYTES};
+  }
+
+  if(action==='upload'){
+    const classIds=[...new Set(Array.isArray(body?.classIds)?body.classIds:[])];
+    if(!classIds.length||classIds.length>MAX_CLASSES)throw fail('Choose at least one of your classes.',400);
+    for(const c of classIds)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+    const size=checkHtml(body?.html);
+    const name=cleanText(body?.name,60);
+    if(!name)throw fail('Give the activity a title.',400);
+    const icon=cleanText(body?.icon,16)||'🧩';
+    let id=body?.id,existing=null;
+    if(id!==undefined&&id!==null&&id!==''){
+      if(!validAddonId(id))throw fail('Choose a valid activity.',400);
+      existing=await loadRecord({get,id});
+      if(!existing||!await canManage({get,identity,record:existing,ownerEmail,stagingPassword}))throw fail('You can only replace your own activity.',404);
+    }else{
+      const mineCount=Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).length;
+      if(mineCount>=MAX_PER_TEACHER)throw fail('You already have '+MAX_PER_TEACHER+' activities. Delete one first.',409);
+      do{id=newAddonId(random)}while(await get(`${ROOT}owners/${id}`));
+    }
+    for(const c of classIds){
+      const n=(await idsForClass(get,c)).filter(x=>x!==id).length;
+      if(n>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
+    }
+    const stamp=now(),version=(existing?Number(existing.profile.version)||0:0)+1;
+    const hash=crypto.createHash('sha256').update(body.html,'utf8').digest('hex');
+    await bucket.file(`classActivities/${id}.html`).save(Buffer.from(body.html,'utf8'),{resumable:false,contentType:'text/html; charset=utf-8',metadata:{cacheControl:'no-store'}});
+    const oldClasses=existing?Object.keys(existing.profile.classIds||{}):[];
+    const ownerUid=existing?existing.owner:identity.uid;
+    const updates={
+      [`${ROOT}owners/${id}`]:ownerUid,
+      [`${ROOT}byOwner/${ownerUid}/${id}`]:true,
+      [`${ROOT}profile/${id}`]:{name,icon,classIds:Object.fromEntries(classIds.map(c=>[c,true])),version,createdAt:existing?existing.profile.createdAt||stamp:stamp,updatedAt:stamp},
+      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,uploadedAt:stamp,uploadedBy:identity.uid}
+    };
+    for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
+    for(const c of oldClasses)if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    await store.update(updates);
+    return{id,version,size,replaced:!!existing};
+  }
+
+  // update / delete: one existing activity
+  const id=body?.id;
+  if(!validAddonId(id))throw fail('Choose a valid activity.',400);
+  const record=await loadRecord({get,id});
+  if(!record||!await canManage({get,identity,record,ownerEmail,stagingPassword}))throw fail('You can only change your own activities.',404);
+  if(action==='delete'){
+    const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null};
+    for(const c of Object.keys(record.profile.classIds||{}))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    await store.update(updates);
+    await bucket.file(`classActivities/${id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
+    return{deleted:true};
+  }
+  // update: any of name, hidden, classIds
+  const updates={},profile={...record.profile},state={...record.state};
+  if(body.name!==undefined){const name=cleanText(body.name,60);if(!name)throw fail('Give the activity a title.',400);profile.name=name}
+  if(body.hidden!==undefined){if(typeof body.hidden!=='boolean')throw fail('Choose show or hide.',400);state.hidden=body.hidden}
+  if(body.classIds!==undefined){
+    const classIds=[...new Set(Array.isArray(body.classIds)?body.classIds:[])];
+    if(!classIds.length||classIds.length>MAX_CLASSES)throw fail('Choose at least one of your classes.',400);
+    for(const c of classIds)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+    for(const c of classIds)if(!(profile.classIds&&profile.classIds[c])&&(await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
+    for(const c of Object.keys(profile.classIds||{}))if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
+    profile.classIds=Object.fromEntries(classIds.map(c=>[c,true]));
+  }
+  profile.updatedAt=now();
+  updates[`${ROOT}profile/${id}`]=profile;updates[`${ROOT}state/${id}`]=state;
+  await store.update(updates);
+  return{updated:true};
+}
+
+// The separate add-ons address calls this for /a/<id>/?t=<token>. Returns {status, html?}. The token is only a short pass
+// from "open"; shown / off switch are checked again here, so hiding, deleting or switching off takes effect on the next load.
+async function serve({id,token,store,bucket,now=Date.now}){
+  if(!validAddonId(id)||typeof token!=='string'||!TOKEN.test(token))return{status:404};
+  const entry=await store.get(`${ROOT}tokens/${token}`);
+  if(!entry||entry.id!==id||!(Number(entry.exp)>Math.floor(now()/1000)))return{status:404};
+  const r=await loadRecord({get:store.get,id});
+  if(!r||r.disabled)return{status:404};
+  // A student's pass (it carries his class) is refused once hidden; a teacher's preview of a hidden one is allowed
+  // only until the pass expires, and the pass was only given to someone allowed to manage it.
+  if(r.state.hidden===true&&!entry.preview)return{status:404};
+  const [data]=await bucket.file(`classActivities/${id}.html`).download().catch(()=>[null]);
+  if(!data)return{status:404};
+  return{status:200,html:data};
+}
+
+module.exports={handle,serve,pageHeaders,checkHtml,cleanText,validAddonId,MAX_BYTES,MAX_PER_CLASS,TOKEN_SECONDS,FEATURE,ADDON_ID};

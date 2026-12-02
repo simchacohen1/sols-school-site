@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class Activities | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class Activities | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Activities | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261203-activities1">
+</head>
+<body>
+<header class="top"><a href="../index.html" id="home">← Home</a><h1>🧩 Class Activities</h1></header>
+<main>
+  <p class="note">Activities your teacher added for your class. Tap one to open it.</p>
+  <div class="locked-banner" id="lockedBanner" hidden>Class Activities are locked right now. Ask your teacher.</div>
+  <p class="msg" id="msg">Loading…</p>
+  <div class="cards" id="cards" hidden></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../site-settings.js?v=20261020-demo-student"></script>
+<script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../guest-mode.js?v=20261011-guest"></script>
+<script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="class-activities" data-back-href="../index.html"></script>
+<script src="common.js?v=20261203-activities3"></script>
+<script>
+(function () {
+  'use strict';
+  var api = window.ClassActivitiesApi, el = api.el;
+  var msg = document.getElementById('msg'), cards = document.getElementById('cards');
+  function note(text) { msg.textContent = text; msg.hidden = false; cards.hidden = true; }
+  api.call({ action: 'list' }).then(function (data) {
+    document.getElementById('lockedBanner').hidden = !data.locked;
+    var rows = data.activities || [];
+    if (!rows.length) { note('Your teacher has not added any activities yet.'); return; }
+    cards.textContent = '';
+    rows.forEach(function (a) {
+      var card = el('button', { 'class': 'card', type: 'button' });
+      card.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
+      card.appendChild(el('span', { 'class': 'nm' }, a.name));
+      card.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id); });
+      cards.appendChild(card);
+    });
+    msg.hidden = true; cards.hidden = false;
+  }).catch(function (e) { note(e.message || 'Class Activities could not load.'); });
+})();
+</script>
+<script defer src="../student-lock.js?v=20261125-ctx1" data-feature="class-activities"></script>
+</body>
+</html>

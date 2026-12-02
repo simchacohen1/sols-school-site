@@ -11,7 +11,9 @@ const SKIP_DIRS = new Set([
   'test-results', 'playwright-report',
   // Separate git worktrees kept inside the checkout. They hold other branches' files (real student names,
   // production endpoints) and must never be published to staging.
-  '_worktrees', 'worktrees'
+  '_worktrees', 'worktrees',
+  // The separate add-ons origin is deployed on its own; it must never be served from the main site.
+  '_apps-host'
 ]);
 const SKIP_FILES = /^(?:firebase.*\.json|package(?:-lock)?\.json|\.env(?:\..*)?|\.firebaserc|firebase-debug(?:\..*)?\.log|.*(?:service-account|firebase-adminsdk|credentials|secret).*\.json|.*\.(?:pem|key|p12|pfx|jks|md|markdown|ps1|cjs|rules|map|log))$/i;
 

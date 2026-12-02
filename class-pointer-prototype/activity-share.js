@@ -915,15 +915,24 @@
     // lesson picture: the small corner window leaves the whole page (Cancel, poll buttons, games) clickable. Only the
     // teacher-led presentation view that follows the teacher stays locked. Close stays idle-only.
     function syncIdleButtons(){shrinkBtn.hidden=followingPresentation()&&!idleOffer;closeShareBtn.hidden=!idleOffer;shrinkBtn.textContent=smallMode?'Make it big':'Make it small'}
+    // Small mode is a ROW at the top of the page (in the page's flow, not floating), so it pushes the page down and
+    // never sits on the student's name card, My files or any other content, at any window size.
     function applySmall(on){
       smallMode=on;const s=lessonOverlay.style;
       if(on){
-        s.inset='auto';s.right='14px';s.bottom='14px';s.width='min(340px,70vw)';s.height='240px';s.borderRadius='14px';s.boxShadow='0 8px 28px #0008';s.overflow='hidden';
+        s.position='relative';s.inset='auto';s.right='';s.bottom='';s.width='100%';s.height='132px';s.boxSizing='border-box';s.flexDirection='row';s.borderRadius='0';s.boxShadow='none';s.overflow='hidden';
+        lessonToolbar.style.flex='1 1 auto';lessonToolbar.style.flexWrap='wrap';lessonToolbar.style.justifyContent='flex-start';lessonToolbar.style.alignContent='center';
+        lessonStage.style.flex='0 0 236px';lessonStage.style.height='100%';lessonStage.style.margin='0 160px 0 0';   // leaves the page's own top-right pill (Teacher Tools) its space
         drawTools.style.display='none';lessonStatus.style.display='none';hitLayer.style.pointerEvents='none';
+        try{if(document.body.firstChild!==lessonOverlay)document.body.insertBefore(lessonOverlay,document.body.firstChild)}catch{}
       }else{
-        s.inset='0';s.right='';s.bottom='';s.width='';s.height='';s.borderRadius='';s.boxShadow='';s.overflow='';
+        s.position='fixed';s.inset='0';s.right='';s.bottom='';s.width='';s.height='';s.boxSizing='';s.flexDirection='column';s.borderRadius='';s.boxShadow='';s.overflow='';
+        lessonToolbar.style.flex='';lessonToolbar.style.flexWrap='';lessonToolbar.style.justifyContent='space-between';lessonToolbar.style.alignContent='';
+        lessonStage.style.flex='1';lessonStage.style.height='';lessonStage.style.margin='';
+        try{document.body.appendChild(lessonOverlay)}catch{}
         drawTools.style.display='flex';lessonStatus.style.display='';redrawToolbar();
       }
+      try{lessonVideo.play?.()?.catch?.(()=>{})}catch{}
       syncIdleButtons();
     }
     function setShareIdleOffer(flag){

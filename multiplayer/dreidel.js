@@ -228,22 +228,32 @@
       var men = new T.Group(), gold = new T.MeshStandardMaterial({ color: 0xe8b420, metalness: 0.75, roughness: 0.28, emissive: 0x3d2a00, emissiveIntensity: 0.35 });
       var wax = new T.MeshStandardMaterial({ color: 0xfff7e0, roughness: 0.6 });
       if (!glowTex) glowTex = radialTexture('rgba(255,220,120,0.95)', 'rgba(255,140,0,0)');
-      var ARMS_Y = 1.55, STEM_TOP = ARMS_Y + 0.12;
+      // Chabad style: a straight central stem, eight straight diagonal arms (no curves) that all end at the same height so the
+      // eight lights stand in one even row, and the shamash set apart on top of the stem, higher than the row.
+      var ROW_Y = 1.75, SPACING = 0.4, SLOPE = 0.55, STEM_TOP = ROW_Y + 0.5;
       var foot = new T.Mesh(new T.CylinderGeometry(0.62, 0.74, 0.14, 24), gold); foot.position.y = 0.07; men.add(foot);
       var foot2 = new T.Mesh(new T.CylinderGeometry(0.3, 0.5, 0.18, 24), gold); foot2.position.y = 0.23; men.add(foot2);
       var stem = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, STEM_TOP - 0.3, 12), gold); stem.position.y = 0.3 + (STEM_TOP - 0.3) / 2; men.add(stem);
       var knob = new T.Mesh(new T.SphereGeometry(0.13, 12, 8), gold); knob.position.y = 0.85; men.add(knob);
+      // one straight bar from (x1,y1) to (x2,y2)
+      var bar = function (x1, y1, x2, y2) {
+        var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
+        var m = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, len, 8), gold);
+        m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0); m.rotation.z = -Math.atan2(dx, dy); men.add(m);
+      };
       var candle = function (x, y, h) {
         var cup = new T.Mesh(new T.CylinderGeometry(0.11, 0.05, 0.1, 12), gold); cup.position.set(x, y + 0.02, 0); men.add(cup);
         var wick = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, h, 10), wax); wick.position.set(x, y + 0.07 + h / 2, 0); men.add(wick);
         var flame = new T.Mesh(new T.SphereGeometry(0.08, 10, 8), new T.MeshBasicMaterial({ color: 0xffd45a })); flame.scale.y = 1.7; flame.position.set(x, y + 0.07 + h + 0.12, 0); flame.userData.flame = true; men.add(flame);
         var glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85 })); glow.scale.set(0.55, 0.55, 1); glow.position.set(x, y + 0.07 + h + 0.14, 0); glow.userData.glow = true; men.add(glow);
       };
-      for (var k = 1; k <= 4; k += 1) {
-        var r = 0.3 * k, arc = new T.Mesh(new T.TorusGeometry(r, 0.04, 8, 36, Math.PI), gold); arc.rotation.z = Math.PI; arc.position.y = ARMS_Y; men.add(arc);
-        candle(-r, ARMS_Y, 0.4); candle(r, ARMS_Y, 0.4);
+      for (var k = 0; k < 4; k += 1) {
+        var r = SPACING * (k + 0.5);   // lights at ±0.2, ±0.6, ±1.0, ±1.4: eight, evenly spaced
+        var startY = ROW_Y - r * SLOPE;   // each straight arm leaves the stem lower the farther out it goes
+        bar(0, startY, -r, ROW_Y); bar(0, startY, r, ROW_Y);
+        candle(-r, ROW_Y, 0.4); candle(r, ROW_Y, 0.4);
       }
-      candle(0, STEM_TOP, 0.5);       // the shamash, the helper candle, stands a little higher in the middle
+      candle(0, STEM_TOP, 0.5);       // the shamash, the helper candle, stands apart on top of the stem, above the row
       men.rotation.y = 0.35; scene.add(men); scene.userData.menorah = men;
     }
 
@@ -256,7 +266,7 @@
       var spots = mode === 'dreidel-bowling' || mode === 'dreidel-distance' ? [[-6.2, -7.2], [6.2, -7.2], [0, -9.6], [-8, -4]] : [[-4.7, -3.3], [-5.9, -1.2], [-6.8, 1], [0, -5.4], [4.7, -3.3], [5.9, -1.2], [-5.6, 2.4], [5.6, 2.4]];
       camera.updateMatrixWorld(true); camera.updateProjectionMatrix();
       var topStrict = clamp(1 - 2 * ((stage.clientWidth < 520 ? 70 : 66) + 18) / (stage.clientHeight || 400), -0.3, 0.7);   // keep clear of the power bar
-      var v = new T.Vector3(), pts = [[-1.4, 0, 0], [1.4, 0, 0], [-1.4, 2.6, 0], [1.4, 2.6, 0], [0, 2.8, 0]], best = null;
+      var v = new T.Vector3(), pts = [[-1.6, 0, 0], [1.6, 0, 0], [-1.6, 2.6, 0], [1.6, 2.6, 0], [0, 3.4, 0]], best = null;
       [{ x: 0.92, top: topStrict, min: 0.3 }, { x: 0.98, top: 0.8, min: 0.22 }].forEach(function (lim) {
         if (best) return;
         spots.forEach(function (spot) {

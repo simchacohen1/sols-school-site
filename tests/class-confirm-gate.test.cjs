@@ -99,3 +99,10 @@ test('Class Pointer and the quick-panel class lists use the owner filter',()=>{
   assert.match(read('teacher-global-controls.js'),/pickableClasses\(\)\.forEach/);
   assert.match(read('class-confirm-gate.js'),/pointerClassChoice/);
 });
+test('the "All school classes" option is never treated as a class (it caused an endless redraw loop)',()=>{
+  const src=fs.readFileSync(path.join(__dirname,'..','class-confirm-gate.js'),'utf8');
+  assert.match(src,/o\.value !== ALL && o\.value !== SCHOOL/);
+  assert.match(src,/runs\.length > 40/,'a page that redraws nonstop must switch the filter off');
+  assert.match(src,/navAllowed\(\)\) root\.location\.reload\(\)/,'reloads for the class gate are limited');
+  assert.equal(gate.navAllowed(),true);
+});

@@ -572,7 +572,7 @@
     }
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
-      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261202-my-classes',base).href;
+      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261202-loopfix',base).href;
       gs.onload=function(){if(authorized){adoptLinkClass();if(!selected)selected=siteClass();syncClassButton();}};document.head.appendChild(gs);
     }
     var ticker=setInterval(ready,100);

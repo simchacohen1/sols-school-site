@@ -66,7 +66,7 @@
           const more=document.createElement('button');
           more.type='button';more.className='class-launch-button';more.setAttribute('data-school-classes','1');
           more.textContent=gate.showAllSchool()?'Only my classes':'All school classes';
-          more.addEventListener('click',()=>{gate.setShowAllSchool(!gate.showAllSchool());location.reload()});
+          more.addEventListener('click',()=>{gate.setShowAllSchool(!gate.showAllSchool());if(gate.navAllowed())location.reload()});
           buttons.appendChild(more);
         }
         // Never open a class quietly: the teacher confirms one first

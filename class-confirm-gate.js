@@ -120,6 +120,15 @@
     if (!mine.length) mine = ids.filter(function (id) { return id === 'et' || id === 'wt'; });
     return mine;
   }
+  // A page may reload or redirect itself for the class gate at most once every 15 seconds, so a bug can never loop.
+  function navAllowed() {
+    try {
+      var last = Number(root.sessionStorage.getItem('b3GateNavAt') || 0), now = Date.now();
+      if (last && now - last < 15000) return false;
+      root.sessionStorage.setItem('b3GateNavAt', String(now));
+    } catch (e) {}
+    return true;
+  }
   function pickable(ids) {
     ids = ids || [];
     if (!isOwner()) return ids;
@@ -175,7 +184,7 @@
         var cur = new URL(root.location.href);
         if (!(cur.searchParams.get('class') || '').trim()) {
           cur.searchParams.set('class', p.id);
-          root.location.replace(cur.href);
+          if (navAllowed()) root.location.replace(cur.href);
           return new Promise(function () {}); // the page reloads with the class in the link
         }
       }
@@ -219,7 +228,7 @@
         if (opts.reload) {
           var u = new URL(root.location.href);
           u.searchParams.set('class', id);
-          root.location.replace(u.href);
+          if (navAllowed()) root.location.replace(u.href);
           return; // stay pending: the page reloads with the class in the link
         }
         resolve(id);
@@ -248,7 +257,7 @@
         var go = btn('Open this class', true);
         go.disabled = true; go.style.opacity = '.5';
         sel.onchange = function () {
-          if (sel.value === SCHOOL) { setShowAllSchool(!showAllSchool()); root.location.reload(); return; }
+          if (sel.value === SCHOOL) { setShowAllSchool(!showAllSchool()); if (navAllowed()) root.location.reload(); return; }
           go.disabled = !sel.value; go.style.opacity = sel.value ? '1' : '.5';
         };
         go.onclick = function () { if (sel.value) finish(sel.value); };
@@ -317,7 +326,7 @@
         var stash = sel.__b3Stash || (sel.__b3Stash = []);
         var school = null;
         Array.prototype.forEach.call(sel.options, function (o) { if (o.value === SCHOOL) school = o; });
-        var classOpts = Array.prototype.filter.call(sel.options, function (o) { return SAFE.test(o.value) && o.value !== ALL; });
+        var classOpts = Array.prototype.filter.call(sel.options, function (o) { return SAFE.test(o.value) && o.value !== ALL && o.value !== SCHOOL; });
         if (expanded) {
           while (stash.length) { var back = stash.shift(); if (!Array.prototype.some.call(sel.options, function (o) { return o.value === back.value; })) sel.insertBefore(back, school); }
         } else {
@@ -354,9 +363,17 @@
       if (v === ALL || SAFE.test(v || '')) { if (v !== readSite()) setSite(v); api.effective = v; }
     }, true);
     var queued = false;
+    // Safety net: if the page ever redraws these lists nonstop, stop trimming them instead of flickering forever.
+    var runs = [], broken = false;
     function schedule() {
-      if (queued) return; queued = true;
-      (root.requestAnimationFrame || root.setTimeout)(function () { queued = false; relabelOptions(doc); limitOwnerDropdowns(doc); });
+      if (queued || broken) return; queued = true;
+      (root.requestAnimationFrame || root.setTimeout)(function () {
+        queued = false;
+        var now = Date.now(); runs.push(now);
+        while (runs.length && now - runs[0] > 2000) runs.shift();
+        if (runs.length > 40) { broken = true; try { console.warn('Class lists changed too often; the owner filter is switched off for this page.'); } catch (e) {} return; }
+        relabelOptions(doc); limitOwnerDropdowns(doc);
+      });
     }
     function start() {
       relabelOptions(doc); limitOwnerDropdowns(doc);
@@ -372,7 +389,7 @@
   var api = {
     choose: choose, plan: plan, requireInUrl: requireInUrl, KEY: KEY,
     label: label, setNames: setNames, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
-    ready: ready, mineOf: mineOf, showAllSchool: showAllSchool, setShowAllSchool: setShowAllSchool, SCHOOL: SCHOOL,
+    navAllowed: navAllowed, ready: ready, mineOf: mineOf, showAllSchool: showAllSchool, setShowAllSchool: setShowAllSchool, SCHOOL: SCHOOL,
     effective: '', allowAll: false
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.B3ClassGate = api;

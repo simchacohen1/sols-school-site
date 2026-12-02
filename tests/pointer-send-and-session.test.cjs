@@ -98,10 +98,15 @@ test('connection: the student pings every 4 seconds and shows Reconnecting… or
   const friendly = share.slice(share.indexOf('function friendlyLink'), share.indexOf('function classLink'));
   assert.doesNotMatch(advice + friendly, /peerjs|port 443|school network may block/i);
   assert.match(share, /linkPill\.textContent=kind==='bad'\?friendlyLink\(text\)/);
-  assert.match(share, /document\.visibilityState==='visible'&&latestSession&&!presenceConn/, 'a tab that wakes up retries at once');
+  assert.match(share, /document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.visibilityState==='visible'\)reconnectNow\(\)\}\)/, 'a tab that wakes up checks its connection at once');
   assert.match(share, /if\(message\.type==='pong'\)\{if\(Number\.isFinite\(message\.t\)\)\{rtt=Math\.max\(0,Date\.now\(\)-message\.t\);lastPong=Date\.now\(\)\}return\}/);
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);
-  assert.match(share, /window\.addEventListener\('online',\(\)=>\{if\(latestSession&&!presenceConn&&!presenceTimer\)\{presenceDelay=0;schedulePresence\(300\)\}\}\)/);
+  // When the internet returns he rejoins at once: no waiting out a retry timer, and a dead connection is replaced.
+  assert.match(share, /window\.addEventListener\('online',reconnectNow\)/);
+  assert.match(share, /function rebuildPresence\(\)\{const old=presenceConn;presenceConn=null;try\{old\?\.close\(\)\}catch\{\}stopHeartbeat\(\);presenceFailures=0;presenceDelay=0;schedulePresence\(300\)\}/);
+  assert.match(share, /if\(conn&&conn\.open\)\{[\s\S]*?lastPong<asked\)rebuildPresence\(\)\},3000\)/, 'a connection that looks fine must prove it within 3 seconds');
+  assert.match(share, /if\(age>20000&&gap<9000\)\{rebuildPresence\(\);return\}/, 'no answer for 20 seconds: replace it (but never because a sleeping tab was slow)');
+  assert.match(share, /presenceDelay=Math\.min\(presenceFailures>8\?60000:15000,\(presenceDelay\|\|2000\)\*2\)/, 'waits between tries stay short for the first few minutes');
   assert.doesNotMatch(share, /if\(\+\+presenceFailures>6\)return/, 'a poor connection no longer gives up for good');
 });
 

@@ -997,12 +997,20 @@
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
     // a slow answer (over 2 seconds) is a "Weak connection". The teacher sees the same as a dot next to the student's name.
     function stopHeartbeat(){cancelLater(pingTimer);pingTimer=null}
+    // Read-only view of the connection, for support and browser tests: is he connected, and did his teacher answer him recently?
+    window.ClassPointerConn={state:()=>({conn:connState,admitted,open:!!presenceConn?.open,pongAgeMs:lastPong?Date.now()-lastPong:null,lastPongAt:lastPong,failures:presenceFailures,delayMs:presenceDelay,retryWaiting:!!presenceTimer}),
+      // Browser tests only: ends his direct connection to the teacher, the way a real network loss eventually does (the page then rebuilds it).
+      simulateDrop:()=>{try{presenceConn?.close()}catch{}}};
     function startHeartbeat(conn){
       stopHeartbeat();lastPong=Date.now();rtt=0;
+      let lastTickAt=Date.now();
       const tick=()=>{
         pingTimer=null;
         if(presenceConn!==conn)return;
-        const age=Date.now()-lastPong;
+        const age=Date.now()-lastPong,gap=Date.now()-lastTickAt;lastTickAt=Date.now();
+        // No answer at all for 20 seconds (and this check itself was not held up by a sleeping tab): the connection is dead.
+        // Build a new one now, instead of waiting for the browser to notice.
+        if(age>20000&&gap<9000){rebuildPresence();return}
         if(!conn.open||age>12000)showConn('reconnecting');
         else if(rtt>2000||age>7000)showConn('weak');
         else showConn('ok');
@@ -1068,11 +1076,26 @@
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
-    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
-    window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
+    // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
+    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300)}
+    // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
+    // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
+    function reconnectNow(){
+      if(!latestSession||persistentShareWindow)return;
+      const conn=presenceConn;
+      if(conn&&conn.open){
+        const asked=Date.now();try{conn.send({type:'ping',t:asked,rtt:0,weak:connState!=='ok'})}catch{}
+        const check=later(()=>{if(presenceConn===conn&&lastPong<asked)rebuildPresence()},3000);check?.unref?.();
+        return;
+      }
+      rebuildPresence();
+    }
+    window.addEventListener('online',reconnectNow);
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
     // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
-    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&latestSession&&!presenceConn&&!persistentShareWindow){presenceDelay=0;schedulePresence(300)}});
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconnectNow()});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';

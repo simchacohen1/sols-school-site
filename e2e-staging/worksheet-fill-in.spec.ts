@@ -108,13 +108,15 @@ test('teacher puts answer boxes on a PDF, saves it to reuse, and sends it to the
   await expect(teacher.locator('.cp-source-tile[data-source=pointerWorksheet]')).toBeVisible();
   await shot(teacher, 'teacher-start-screen-with-fill-in-worksheet-choice');
   await teacher.locator('.cp-source-tile[data-source=pointerWorksheet]').click();
-  const library = teacher.locator('dialog#pointerPdfLibraryDialog');
-  await expect(library).toBeVisible();
-  await expect(library.getByRole('heading', { name: 'Fill-in worksheets' })).toBeVisible();
+  const files = teacher.locator('dialog#fttTeacherFiles');
+  await expect(files).toBeVisible();
+  await expect(files.getByRole('heading', { name: /Fill-in worksheets/ })).toBeVisible();
   await shot(teacher, 'teacher-fill-in-worksheets-start');
 
-  // Upload a PDF to start from.
-  await library.locator('#pointerLibraryFile').setInputFiles({ name: SHEET + '.pdf', mimeType: 'application/pdf', buffer: makePdf() });
+  // Upload a PDF to start from (the "Upload a PDF and add answer boxes" button asks for the file, then opens the box editor).
+  const chooser = teacher.waitForEvent('filechooser');
+  await files.getByRole('button', { name: /Upload a PDF and add answer boxes/ }).click();
+  await (await chooser).setFiles({ name: SHEET + '.pdf', mimeType: 'application/pdf', buffer: makePdf() });
   const editor = teacher.locator('#fttWsEditor');
   await expect(editor).toBeVisible({ timeout: 30000 });
   await expect(editor.locator('.we-stage canvas')).toBeVisible({ timeout: 30000 });
@@ -168,9 +170,9 @@ test('teacher puts answer boxes on a PDF, saves it to reuse, and sends it to the
   await expect(editor.getByText('4 in all')).toBeVisible();
   await shot(teacher, 'teacher-editor-page-2-box');
 
-  // Save only (it stays in the PDF Library to use again).
+  // Save only (it stays in My files to use again).
   await editor.getByRole('button', { name: /^💾 Save$/ }).click();
-  await expect(editor.locator('.we-status')).toContainText('Saved in your PDF Library', { timeout: 60000 });
+  await expect(editor.locator('.we-status')).toContainText('Saved in My files', { timeout: 60000 });
   await shot(teacher, 'teacher-editor-saved-to-reuse');
 
   // Save and send to the class: the usual "Send to the class?" question comes first.
@@ -285,9 +287,9 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
   await openTeacherClassroom(teacher);
   await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
   await teacher.locator('[data-action=quick-files]').click();
+  await teacher.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Student files' }).click();
   const dialog = teacher.locator('dialog.ftt-saved-dialog');
   await expect(dialog).toBeVisible({ timeout: 30000 });
-  await dialog.getByText('Student files', { exact: true }).click();
   await expect(dialog.locator('#fttStudentPick')).toBeVisible({ timeout: 45000 });
 
   for (const [account, shotName] of [[studentB!, 'teacher-sees-student-b-worksheet'], [studentA!, 'teacher-sees-student-a-worksheet']] as const) {
@@ -357,9 +359,9 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
 
   // Student B is signed out (not in the class): the server saves the marked copy straight into his My files.
   await teacher.locator('[data-action=quick-files]').click();
+  await teacher.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Student files' }).click();
   const files = teacher.locator('dialog.ftt-saved-dialog');
   await expect(files).toBeVisible({ timeout: 30000 });
-  await files.getByText('Student files', { exact: true }).click();
   await files.locator('#fttStudentPick').selectOption({ label: studentB!.name });
   await files.locator('.ftt-saved-row', { hasText: 'Worksheet, 2 pages' }).first().getByRole('button', { name: '✏️ Mark' }).click();
   await expect(bar).toContainText("Test Student A2's worksheet", { timeout: 90000 });
@@ -395,19 +397,28 @@ test('the teacher sees each boy\'s filled-in worksheet and marks one on the whit
 test('cleanup: the test worksheet is stopped, removed from the library, and the students\' copies are deleted', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.locator('.cp-source-tile[data-source=pointerWorksheet]').click();
-  const library = teacher.locator('dialog#pointerPdfLibraryDialog');
-  await expect(library).toBeVisible();
+  await teacher.locator('.cp-source-tile[data-source=pointerPdfLibrary]').click();
+  const files = teacher.locator('dialog#fttTeacherFiles');
+  await expect(files).toBeVisible();
+  const confirm = teacher.locator('dialog[aria-label="Please confirm"]');
+  // Stop sharing every test worksheet still sent to the class (the "Sent to this class" folder).
+  await files.locator('.tf-nav-item[data-view=sent]').click();
   for (let i = 0; i < 6; i += 1) {
-    const sent = library.locator('.pointer-library-row', { hasText: ANY }).filter({ has: teacher.getByRole('button', { name: 'Stop sharing' }) }).first();
+    const sent = files.locator('.tf-card', { hasText: ANY }).first();
     if (!(await sent.count())) break;
-    await sent.getByRole('button', { name: 'Stop sharing' }).click();
+    await sent.getByRole('button', { name: /More actions/ }).click();
+    await files.getByRole('menuitem', { name: 'Stop sharing' }).click();
+    await confirm.getByRole('button', { name: 'Stop sharing' }).click();
     await teacher.waitForTimeout(2500);
   }
+  // Then delete them from My files.
+  await files.locator('.tf-nav-item[data-view=all]').click();
   for (let i = 0; i < 6; i += 1) {
-    const mine = library.locator('.pointer-library-row', { hasText: ANY }).filter({ has: teacher.getByRole('button', { name: 'Delete' }) }).first();
+    const mine = files.locator('.tf-card', { hasText: ANY }).first();
     if (!(await mine.count())) break;
-    await mine.getByRole('button', { name: 'Delete' }).click();
+    await mine.getByRole('button', { name: /More actions/ }).click();
+    await files.getByRole('menuitem', { name: 'Delete' }).click();
+    await confirm.getByRole('button', { name: 'Delete' }).click();
     await teacher.waitForTimeout(2500);
   }
   for (const account of [studentA!, studentB!]) {

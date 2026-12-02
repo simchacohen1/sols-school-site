@@ -1,10 +1,10 @@
 'use strict';
 // Fill-in worksheets, the teacher's side: put answer boxes on a PDF.
 //   1. Pick a kind of box (typed answer, checkbox, drawing area).   2. Drag on the page where the students answer.
-//   3. Save (it goes in your PDF Library to use again) or Save and send to class.
+//   3. Save (it goes in My files to use again) or Save and send to class.
 // Click a box to move it, drag its corner to resize it, type a label for it, or delete it. The boxes are saved inside the
 // PDF itself (worksheet-fields-core.js), so a sent worksheet carries them to every student and the PDF still opens anywhere.
-// pdf-library.js opens this from the "Fill-in worksheet" menu item and from the rows of the library.
+// pdf-library.js opens this from the "Fill-in worksheet" card and from a PDF's ⋯ menu in My files.
 (function(){
   const Fields=window.FTTWorksheetFields;
   if(!Fields||new URL(location.href).searchParams.get('dashboard')!=='teacher'||!window.ClassPointerBridge?.isTeacher||window.FTTWorksheetEditor)return;
@@ -74,7 +74,7 @@
     const prev=btn('◀',()=>go(page-1)),next=btn('▶',()=>go(page+1)),count=el('span',null,''),status=el('span','we-status');status.setAttribute('role','status');
     prev.setAttribute('aria-label','Previous page');next.setAttribute('aria-label','Next page');
     const save=btn('💾 Save',()=>doSave(false),null),send=btn('📤 Save and send to class',()=>doSave(true),'we-main');
-    save.title='Keeps it in your PDF Library, so you can use it again';
+    save.title='Keeps it in My files, so you can use it again';
     bar.append(back,name,prev,count,next,status,save,send);
 
     const body=el('div','we-body'),aside=el('aside'),area=el('div','we-main-area'),stage=el('div','we-stage'),layer=el('div','we-layer');
@@ -232,7 +232,7 @@
           dirty=false;
         }
         if(thenSend){say('Sending…');await opts.onSend?.(savedResult,nameText);say('✓ Sent to the class')}
-        else say('✓ Saved in your PDF Library');
+        else say('✓ Saved in My files');
         if(thenSend&&savedResult)close(true);
       }catch(error){say(String(error?.message||error||'It could not be saved.').slice(0,160),true)}
       finally{busy=false;save.disabled=send.disabled=false}

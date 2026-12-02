@@ -28,7 +28,8 @@ const P={
  exit:'<path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 8l4 4-4 4M19 12H9"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
  back:'<path d="M15 6l-6 6 6 6"/>',
- worksheet:'<path d="M5 4h14v16H5z"/><path d="M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h3M14 15h3"/>'
+ worksheet:'<path d="M5 4h14v16H5z"/><path d="M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h3M14 15h3"/>',
+ files:'<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 10h18"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -438,6 +439,7 @@ function init(){
   const id=b.id||b.dataset.source;
   if(id&&id!=='shareScreen'&&LABELS[id])lastDoc=LABELS[id];
  },true);
+ document.addEventListener('pointer-file-opened',e=>{if(e.detail?.kind==='pdf')lastDoc='PDF'});
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
  function boardOpen(){return docOpen()&&!!window.ClassPointerPdf?.isBoardOpen?.()}
@@ -466,9 +468,10 @@ function init(){
  const tiles=[
   ['shareScreen','screen','#2563EB','Share my screen','A tab, window or full screen'],
   ['openWhiteboard','board','#C2410C','Whiteboard','A blank page to write on'],
-  ['openPdf','pdf','#15803D','PDF','Your library, or upload from your computer'],
+  ['openPdf','pdf','#15803D','PDF','Open one from your computer. It is saved in My files too'],
   ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file'],
-  ['pointerWorksheet','worksheet','#B45309','Fill-in worksheet','Answer boxes on a PDF, sent to every boy']
+  ['pointerWorksheet','worksheet','#B45309','Fill-in worksheet','Answer boxes on a PDF, sent to every boy'],
+  ['pointerPdfLibrary','files','#0E7490','My files','Your whiteboards, PDFs and worksheets']
  ];
  const tileButtons=[];
  for(const [id,ic,color,name,desc] of tiles){
@@ -476,11 +479,37 @@ function init(){
   const b=el('button','cp-source-tile');b.type='button';b.dataset.source=id;
   const i=el('span','cp-source-icon');i.append(icon(ic,32,color));
   b.append(i,el('span','cp-source-name',name),el('span','cp-source-desc',desc));
-  // The PDF card opens the library (Upload from computer is inside it); the old direct upload is the fallback.
-  b.addEventListener('click',()=>{if(id==='openPdf'&&$('pointerPdfLibrary')){$('pointerPdfLibrary').click();return}if(!original.disabled)original.click()});
+  // The PDF card chooses a PDF from the computer, opens it and keeps it in My files (pdf-library.js). The My files card
+  // opens the explorer. Everything else works as before.
+  b.addEventListener('click',()=>{if(id==='openPdf'&&window.PointerPdfLibrary?.chooseAndOpen){window.PointerPdfLibrary.chooseAndOpen();return}if(!original.disabled)original.click()});
   grid.append(b);tileButtons.push([b,original]);
  }
  pickerCard.append(grid);
+ /* Recent: the teacher's last 6 files (whiteboards, PDFs, worksheets) as pictures. One click opens it for teaching. Opening
+    never sends a file to students; only Send to class in My files does. */
+ const recentBox=el('div','cp-recent');recentBox.hidden=true;recentBox.setAttribute('aria-label','Recent files');
+ const recentRow=el('div','cp-recent-row');
+ recentBox.append(el('h3','cp-recent-title','Recent'),recentRow);
+ pickerCard.append(recentBox);
+ let recentToken=0;
+ async function refreshRecent(){
+  const files=window.FTTTeacherFiles;if(!files||pickerCard.hidden)return;
+  const token=++recentToken,list=await files.recent(6);
+  if(token!==recentToken||!list)return;
+  recentRow.replaceChildren();
+  for(const item of list){
+   const card=el('button','cp-recent-card');card.type='button';card.dataset.key=item.key;card.title=item.name;card.setAttribute('aria-label','Open '+item.name);
+   const cap=el('span','cp-recent-name',item.name);
+   card.append(files.thumb(item),cap);
+   card.addEventListener('click',()=>{card.disabled=true;Promise.resolve(files.openItem(item)).finally(()=>{card.disabled=false})});
+   recentRow.append(card);
+  }
+  recentBox.hidden=!list.length;
+ }
+ new MutationObserver(()=>{if(!pickerCard.hidden)void refreshRecent()}).observe(pickerCard,{attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('pointer-files-changed',()=>void refreshRecent());
+ window.addEventListener('ftt-myfiles-changed',()=>void refreshRecent());
+ setTimeout(()=>void refreshRecent(),1500);
  /* Resume presenting: shown on My screen after opening Student screens set the teacher's presentation aside. */
  let heldPresentation=null;
  const resumeBtn=el('button','cp-resume-btn','');resumeBtn.type='button';resumeBtn.hidden=true;resumeBtn.id='cpResumePresenting';

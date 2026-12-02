@@ -86,6 +86,10 @@ const wholeRow = (page: Page, name: string) => dialogText(page).locator('.ftt-sa
 const dialogText = (page: Page) => page.locator('dialog.ftt-saved-dialog');
 async function openMyFiles(page: Page, tab: 'My whiteboards' | 'Class folders' | 'Student files') {
   await page.locator('[data-action=quick-files]').click();
+  // My files is the File Explorer window now; the teacher's tools for the class are two links at the bottom of its left side.
+  if (tab === 'Class folders') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Class folders for students' }).click();
+  else if (tab === 'Student files') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Student files' }).click();
+  else await page.evaluate(() => (window as any).FTTSavedWork.openLegacy({ legacy: true }));
   const dialog = dialogText(page);
   await expect(dialog).toBeVisible({ timeout: 30000 });
   await dialog.getByText(tab, { exact: true }).click();

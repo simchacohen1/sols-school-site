@@ -124,7 +124,8 @@ test('the filled-in copy is an ordinary saved file with a picture per page; mark
 
 test('the pages: teacher button, student list, one-click save with a Hebrew-date name, teacher view of every page',()=>{
   const lib=read('class-pointer-prototype/pdf-library.js'),mine=read('class-pointer-prototype/my-files.js'),saved=read('class-pointer-prototype/saved-work.js');
-  assert.match(lib,/send\.textContent='📤 Send to class'/);assert.match(lib,/doSend\(meta\.name,name\.textContent\)/);assert.match(lib,/api\.send\(pdfId,title,choice\)/);
+  const files=read('class-pointer-prototype/teacher-files.js');
+  assert.match(files,/text:'Send to class…',fn:\(\)=>sendItem\(item\)/,'Send to class is in the file menu');assert.match(lib,/send:doSend/);assert.match(lib,/api\.send\(pdfId,title,choice\)/);
   assert.match(lib,/askSend\(title\)/,'sending asks first (subject and important)');
   assert.match(mine,/Core\.autoName\(\{date:new Date\(\),lesson:sheet\.sheetName/,'Hebrew-date name');
   assert.match(mine,/for\(let number=1;number<=pdf\.numPages;number\+=1\)pictures\.push\(first\|\|pagesNow\.has\(number\)\?await pagePicture\(number\):null\)/,'every page the first time, then only the pages that changed');

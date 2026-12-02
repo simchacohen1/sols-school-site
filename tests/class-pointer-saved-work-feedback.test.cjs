@@ -4,7 +4,7 @@ const js = fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prototype',
 test('Open and Delete ask on the page, not with the browser grey box', () => {
   assert.match(js, /function ask\(question,yes,danger\)/);
   assert.match(js, /if\(!await ask\('Delete "'\+file\.name\+'"\? You cannot get it back\.','Delete',true\)\)return;/);
-  assert.match(js, /if\(!await ask\(file\.template\?'Open a fresh copy/);
+  assert.match(js, /if\(confirm&&!await ask\(file\.template\?'Open a fresh copy/, 'asks before replacing a whiteboard that is on the screen, not on the empty start screen');
   assert.doesNotMatch(js, /if\(!confirm\(file\.template/);
 });
 

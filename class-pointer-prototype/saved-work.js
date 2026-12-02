@@ -166,17 +166,19 @@
     async picture(file,page=1){try{return await download(page>1?file.id+'-p'+Math.floor(page)+'.png':Core.objectName(file.id,'png'),Core.LIMITS.pngBytes)}catch(_){return null}},
     // The student's own settings (folders, stars): one small saved file. null when they have none yet.
     async prefs(){
-      try{return JSON.parse(await (await download(Core.objectName(Core.PREFS_ID,'json'),200*1024)).text())}
+      try{return JSON.parse(await (await download(Core.objectName(Core.PREFS_ID,'json'),1024*1024)).text())}
       catch(error){if(error?.code==='storage/object-not-found'||error instanceof SyntaxError)return null;throw error}
     },
     async savePrefs(data){
+      // A student's settings live with their files. A teacher's (folders, stars, last opened) live in the teacher's own
+      // whiteboard folder the same way, so no new Storage permission is needed.
       const me=await who();
-      if(me.teacher)throw Core.plain('Only a student has My files settings.');
       const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
-      if(blob.size>200*1024)throw Core.plain('There are too many folders or stars to save. Delete some, then try again.');
+      if(blob.size>(me.teacher?1024*1024:200*1024))throw Core.plain('There are too many folders or stars to save. Delete some, then try again.');
       await firebase.storage().ref(me.prefix).child(Core.objectName(Core.PREFS_ID,'json')).put(blob,{contentType:'application/json',customMetadata:{kind:'prefs',displayName:'My files settings',savedAt:String(Date.now())}});
     },
     async rename(file,name){return patch(file,{displayName:Core.cleanName(name)||file.name})},
+    async setTemplate(file,on){return patch(file,{template:on?'1':''})},
     async remember(file,place){return patch(file,{lastPage:String(place.page),zoom:String(place.zoom),placeAt:String(place.at)})},
     async remove(file){
       const me=await who(),folder=firebase.storage().ref(me.prefix);
@@ -448,10 +450,11 @@
 
   // A template is never changed: opening it gives a fresh copy on the whiteboard that is not tied to the file, so Save
   // can only make a new file. An ordinary file opens as itself and Save can save over it.
-  async function openBoard(file,ui){
+  // confirm:false skips the "it will replace what is on the whiteboard now" question (used when nothing is on the lesson screen yet).
+  async function openBoard(file,ui,{confirm=true}={}){
     const api=board();
     if(!api.canOpen){ui.say('Open your whiteboard first, then open this file.');return}
-    if(!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
+    if(confirm&&!await ask(file.template?'Open a fresh copy of the template "'+file.name+'"? It will replace what is on the whiteboard now. The template itself never changes.':'Open "'+file.name+'"? It will replace what is on the whiteboard now.','Open'))return;
     // A built-in starter template (starter-templates.js) comes from the page itself, not from a stored file.
     const starter=file.starter?window.ClassPointerStarterTemplates?.build?.(file.starter):null;
     if(file.starter&&!starter){ui.say('This starter template could not be opened.');return}
@@ -579,7 +582,13 @@
     return card;
   }
 
+  // The teacher's My files is the File Explorer window in teacher-files.js; this older window is kept only for its
+  // "Class folders" and "Student files" tabs (openLegacy({tab})).
   async function open(opts){
+    if(teacherPage&&window.FTTTeacherFiles?.open&&!(opts&&opts.legacy))return window.FTTTeacherFiles.open(opts&&typeof opts==='object'?{view:opts.templates===true?'templates':undefined,...opts}:undefined);
+    return openLegacy(opts);
+  }
+  async function openLegacy(opts){
     const ui=openDialog('My files'),list=h('div');
     // Teacher: which tab of whiteboards is showing ('boards' or 'templates'), the files read last, and the search box.
     let mode=teacherPage&&opts&&opts.templates===true?'templates':'boards',cached=[];
@@ -647,8 +656,26 @@
     };
     tab('My whiteboards',list,showFiles,'boards');tab('Templates',list,showFiles,'templates');tab('Class folders',folders,()=>showFolders(folders,ui));tab('Student files',studentsPanel,()=>showStudentFiles(studentsPanel,ui));
     ui.body.append(tabs,search,list,folders,studentsPanel);
+    const wanted=opts&&opts.tab;
+    if(wanted==='folders'||wanted==='students'){
+      const node=tabs.children[wanted==='folders'?2:3];
+      node?.click();return;
+    }
     return showFiles();
   }
+
+  // For the My files explorer (teacher-files.js): open or send one saved whiteboard without the old window around it.
+  // ui = {say(text), fail(error)}: where messages go. Opening a whiteboard shows it as the lesson (like the Whiteboard card);
+  // it is never sent to students' files.
+  const quietUi=ui=>({dialog:{close(){},getBoundingClientRect:()=>({bottom:0})},say:text=>ui?.say?.(text),fail:error=>ui?.fail?.(error)});
+  // Resolves true only when the whiteboard is now on the lesson screen (not when the teacher said Cancel or it failed).
+  async function openBoardFile(file,ui){
+    let ok=false;const quiet=quietUi(ui);quiet.dialog.close=()=>{ok=true};
+    // Nothing on the lesson screen yet (the start screen): there is nothing to replace, so no question. One click opens it.
+    let busy=true;try{busy=!!document.querySelector('#stage.pdf-open')}catch(_){/* ask, to be safe */}
+    await openBoard(file,quiet,{confirm:busy});return ok;
+  }
+  async function sendBoardFile(file,ui){return sendFile(file,quietUi(ui))}
 
   // Teacher: look at one student's saved whiteboards and the copies of what the teacher sent them. Read only:
   // small pictures, and View opens the picture larger. Nothing here can change or delete a student's file.
@@ -1216,5 +1243,5 @@
   })();
   auto.start();
 
-  window.FTTSavedWork={saveCurrent,open,sendCurrent,saveGroupBoards,keepTeacherCopy,keepMarkedCopy,markingBar,keepTeacherPages,store,worksheets,snapshot,watch,auto,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
+  window.FTTSavedWork={saveCurrent,open,openLegacy,openBoardFile,sendBoardFile,ask,sendCurrent,saveGroupBoards,keepTeacherCopy,keepMarkedCopy,markingBar,keepTeacherPages,store,worksheets,snapshot,watch,auto,ui:{h,button,openDialog,folderPicker,fileList,manageButtons}};
 })();

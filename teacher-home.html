@@ -203,10 +203,10 @@ async function render(user,access){
    }else if(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user)){
      // The owner's own Teacher Home: their own classes, plus the admin sidebar.
      // Access stays full owner access; this only decides which classes are drawn.
-     const teaching=await B3OwnerTeacherView.readTeaching(db,WS,user);
+     const ownClassIds=await B3OwnerTeacherView.readOwnClasses(db,WS,user);
      if(generation!==renderGeneration)return;
      ownerHome=true;
-     access={...access,classIds:teaching.classIds};
+     access={...access,classIds:ownClassIds};
    }else{location.replace("index.html");return}
  }
  const principal=access.accountType==="principal"&&!previewActive;

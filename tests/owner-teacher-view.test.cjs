@@ -270,3 +270,19 @@ test('Tool access overview: the Name column stays fixed when the table scrolls s
   assert.match(html, /\.access-overview-table tbody th\{z-index:2;background:#fff;/, 'name cells have their own background');
   assert.match(html, /\.access-overview-table thead th:first-child\{z-index:3\}/, 'the header corner stays above the scrolling cells');
 });
+
+test('the owner\'s own classes combine the teacher invitation and the teacher record', async () => {
+  const REC = 'b3Games/workspaces/b3-2026/teachers/owner-uid/classIds';
+  const both = fakeDb({ [INVITE_PATH]: invite({ classIds: { kita_a: true } }), [REC]: { kita_b: true, '*': true, off: false } });
+  assert.deepEqual(await V.readOwnClasses(both, 'b3-2026', owner), ['kita_a', 'kita_b']);
+  // only the teacher record (the invitation has no classes)
+  const recOnly = fakeDb({ [REC]: { kita_b: true } });
+  assert.deepEqual(await V.readOwnClasses(recOnly, 'b3-2026', owner), ['kita_b']);
+  // never for anyone but the verified owner, and never throws
+  assert.deepEqual(await V.readOwnClasses(both, 'b3-2026', teacher), []);
+  assert.deepEqual(await V.readOwnClasses(fakeDb({}, [], true), 'b3-2026', owner), []);
+});
+test('Teacher Home draws the owner\'s combined class list', () => {
+  const home = fs.readFileSync(path.join(ROOT, 'teacher-home.html'), 'utf8');
+  assert.match(home, /readOwnClasses\(db,WS,user\)/);
+});

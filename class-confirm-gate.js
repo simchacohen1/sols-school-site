@@ -85,9 +85,19 @@
       if (!db) return;
       var ws = (root.B3SiteSettings && root.B3SiteSettings.workspaceId) || 'b3-2026';
       taughtBusy = true;
-      db.ref('b3Games/workspaces/' + ws + '/teachers/' + u + '/classIds').once('value').then(function (snap) {
-        var v = snap.val() || {};
-        taught = Object.keys(v).filter(function (k) { return v[k] === true && SAFE.test(k); });
+      // Two places record the owner's classes: the teacher record and the owner's own teacher invitation. Use both.
+      var email = '';
+      try { email = String(root.firebase.auth().currentUser.email || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); } catch (e) {}
+      var base = 'b3Games/workspaces/' + ws;
+      var rec = db.ref(base + '/teachers/' + u + '/classIds').once('value').then(function (s) { return s.val() || {}; }, function () { return {}; });
+      var inv = email ? db.ref(base + '/teacherInvites/' + email).once('value').then(function (s) {
+        var i = s.val() || {};
+        return i.active === false || i.accountType === 'principal' || i.role === 'principal' ? {} : (i.classIds || {});
+      }, function () { return {}; }) : Promise.resolve({});
+      Promise.all([rec, inv]).then(function (both) {
+        var seen = {};
+        both.forEach(function (v) { Object.keys(v).forEach(function (k) { if (v[k] === true && SAFE.test(k)) seen[k] = 1; }); });
+        taught = Object.keys(seen);
         taughtFor = u; taughtBusy = false;
         try { root.dispatchEvent(new root.CustomEvent('b3-class-names')); } catch (e) {}
       }, function () { taughtBusy = false; taughtFor = u; });

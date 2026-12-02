@@ -260,7 +260,11 @@ async function cpLoadTaught(db,ws,w,tries){
   const uid=w.firebase.auth().currentUser?.uid;
   if(!uid){if((tries||0)<40)setTimeout(()=>cpLoadTaught(db,ws,w,(tries||0)+1),500);return}
   const mine=(await db.ref("b3Games/workspaces/"+ws+"/teachers/"+uid+"/classIds").once("value")).val()||{};
-  cpTaught=Object.keys(mine).filter(id=>mine[id]===true);
+  // The owner's own teacher invitation lists classes too: use both.
+  const key=String(w.firebase.auth().currentUser?.email||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+  let inv={};
+  try{const i=key?(await db.ref("b3Games/workspaces/"+ws+"/teacherInvites/"+key).once("value")).val()||{}:{};if(i.active!==false&&i.accountType!=="principal"&&i.role!=="principal")inv=i.classIds||{}}catch(e){}
+  cpTaught=[...new Set([...Object.keys(mine).filter(id=>mine[id]===true),...Object.keys(inv).filter(id=>inv[id]===true)])];
   if(currentTab==="access"&&isOwnerNow())renderOwnerControl();
  }catch(e){}
 }

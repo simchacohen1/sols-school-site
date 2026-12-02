@@ -73,6 +73,21 @@
     } catch (e) { return none; }
   }
 
+  // Every class the owner teaches, wherever it is recorded: the owner's own teacher invitation (above) AND the
+  // teacher record under teachers/<uid>/classIds. The owner's Teacher Home and every class dropdown use this
+  // one list. Never throws; "*" and inactive classes never count.
+  async function readOwnClasses(db, workspaceId, user) {
+    const ids = new Set((await readTeaching(db, workspaceId, user)).classIds);
+    try {
+      if (db && isOwnerUser(user) && user.uid && SAFE_ID.test(String(workspaceId || ''))) {
+        const snap = await db.ref('b3Games/workspaces/' + workspaceId + '/teachers/' + user.uid + '/classIds').once('value');
+        const rec = snap.val() || {};
+        Object.keys(rec).forEach(id => { if (id !== '*' && SAFE_ID.test(id) && rec[id] === true) ids.add(id); });
+      }
+    } catch (e) {}
+    return Array.from(ids).sort();
+  }
+
   // The access Teacher view gives right now, or null to keep the normal owner view.
   async function resolve(db, workspaceId, user, store) {
     if (getMode(store) !== 'teacher') return null;
@@ -160,7 +175,7 @@
   }
 
   const api = { OWNER_EMAIL, MODE_KEY, inviteKey, isOwnerUser, getMode, setMode, teachingClassIds, teacherAccess,
-    readTeaching, resolve, narrow, narrowInbox, toOwnerAdmin, toTeacherView, mountBanner, unmountBanner, mountSwitch, unmountSwitch };
+    readTeaching, readOwnClasses, resolve, narrow, narrowInbox, toOwnerAdmin, toTeacherView, mountBanner, unmountBanner, mountSwitch, unmountSwitch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B3OwnerTeacherView = api;
 })(typeof window === 'undefined' ? globalThis : window);

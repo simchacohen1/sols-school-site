@@ -239,8 +239,8 @@ test('search, sort and views make hundreds of files easy to find', async ({ brow
   await shot(page, 'small-thumbnails-more-at-once');
   // Type views: worksheets only, whiteboards only.
   await nav(page, 'worksheet').click();
-  await expect(dialog.locator('.tf-meta').first()).toContainText('Worksheet');
-  expect(await dialog.locator('.tf-meta', { hasNotText: 'Worksheet' }).count()).toBe(0);
+  await expect(dialog.locator('.tf-meta').first()).toHaveAttribute('data-kind', 'worksheet');
+  expect(await dialog.locator('.tf-meta:not([data-kind=worksheet])').count()).toBe(0);
   // "Show more" adds the next page.
   await nav(page, 'all').click();
   const before = await cards(page).count();
@@ -462,6 +462,41 @@ test('a board with words is saved by itself and shows in My files named from the
   await (await menuOf(page, mine)).getByRole('menuitem', { name: 'Delete' }).click();
   await confirmBox(page).getByRole('button', { name: 'Delete' }).click();
   await expect(cardOf(page, words)).toHaveCount(0, { timeout: 30000 });
+});
+
+test('card names stay readable: scale with the card, wrap, full name on hover, wide in list view, info line without the type word', async ({ browser }) => {
+  const page = await newPage(browser);
+  await openTeacherClassroom(page);
+  const dialog = await openMyFiles(page);
+  await expect(cards(page).first()).toBeVisible();
+  const fontOf = () => dialog.locator('.tf-name').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const bigger = dialog.getByRole('button', { name: 'Bigger thumbnails' }), smaller = dialog.getByRole('button', { name: 'Smaller thumbnails: see more files' });
+  for (let i = 0; i < 4; i += 1) await bigger.click();
+  const big = await fontOf();
+  for (let i = 0; i < 4; i += 1) await smaller.click();
+  const small = await fontOf();
+  expect(small).toBeLessThan(big);
+  expect(small).toBeGreaterThanOrEqual(10.5);
+  // Names wrap to two lines (not one cut-off line) even on the smallest cards, and the card shows the full name on hover.
+  const longCard = cardOf(page, /Mishnayos Chayei Sarah board \d+ \[e2e\]/).first();
+  await expect(longCard).toBeVisible();
+  const lines = await longCard.locator('.tf-name').evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+  expect(lines).toBeGreaterThanOrEqual(2);
+  expect(await longCard.getAttribute('title')).toMatch(/^Mishnayos Chayei Sarah board \d+ \[e2e\]$/);
+  await shot(page, 'smallest-cards-names-wrap');
+  // Info line: an icon, no type word, a short date ("Dec 1").
+  const meta = (await dialog.locator('.tf-meta').first().innerText()).trim();
+  expect(meta).not.toMatch(/Whiteboard|PDF|Worksheet/);
+  expect(meta).toMatch(/[A-Z][a-z]{2} \d{1,2}|pages/);
+  await expect(dialog.locator('.tf-meta .tf-kind').first()).toHaveAttribute('title', /Whiteboard|PDF|Worksheet/);
+  // List view: the name column shows the whole name on one line.
+  await dialog.getByRole('button', { name: /List/ }).click();
+  const name = dialog.locator('.tf-list .tf-name', { hasText: /Mishnayos Chayei Sarah board \d+ \[e2e\]/ }).first();
+  await expect(name).toBeVisible();
+  const clipped = await name.evaluate(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+  expect(clipped).toBe(false);
+  expect((await name.boundingBox())!.width).toBeGreaterThan(250);
+  await shot(page, 'list-view-full-names');
 });
 
 test('the explorer is usable on a narrow window (phone / small laptop)', async ({ browser }) => {

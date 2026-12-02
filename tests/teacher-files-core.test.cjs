@@ -153,3 +153,14 @@ test('the explorer wiring: one list, Open button only, ⋯ menu, drag and drop, 
   assert.match(saved,/window\.FTTTeacherFiles\.open\(/);
   assert.match(saved,/openLegacy\(opts\)/);
 });
+
+test('cards: the name scales with the card and wraps to two lines, the whole card shows the full name, the info line is an icon plus pages and a short date',()=>{
+  const ui=read('class-pointer-prototype/teacher-files.js');
+  assert.match(ui,/\.tf-name\{font-size:clamp\(11px,7\.2cqw,16px\)[^}]*-webkit-line-clamp:2/,'name font scales with the card, two lines before a cut');
+  assert.match(ui,/\.tf-card\{container-type:inline-size\}/);
+  assert.match(ui,/node\.title=item\.name/,'hover shows the full name');
+  assert.match(ui,/\.tf-list \.tf-name\{[^}]*-webkit-line-clamp:unset/,'list view shows the whole name');
+  assert.doesNotMatch(ui,/parts=\[Core\.typeLabel\(item\.kind\)\]/,'the type word is not in the info line');
+  assert.match(ui,/shortDay\(item\.time\)/);
+  assert.match(ui,/parts\.push\(item\.pages\+' pages'\)/);
+});

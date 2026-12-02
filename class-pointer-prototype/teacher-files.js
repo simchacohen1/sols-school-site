@@ -59,15 +59,20 @@
 .tf-card.dragging{opacity:.5}.tf-card.picked{outline:3px solid #1d5cb2}
 .tf-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:var(--tf-thumb,125px);background:#f4f7fc;border:1px solid #e1e8f3;border-radius:8px;overflow:hidden;font-size:38px;color:#51627a}
 .tf-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}
-.tf-name{font-weight:700;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.tf-meta{font-size:13px;color:#51627a;min-height:17px}
+.tf-card{container-type:inline-size}
+.tf-name{font-size:clamp(11px,7.2cqw,16px);font-weight:700;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tf-meta{display:flex;align-items:center;gap:6px;font-size:clamp(10px,5.6cqw,13px);color:#51627a;min-height:17px;white-space:nowrap}
+.tf-kind{font-size:1.25em;line-height:1}
 .tf-row{display:flex;gap:6px;align-items:center;margin-top:auto}
 .tf-row .tf-open{flex:1}
 .tf-star{position:absolute;top:10px;right:12px;font-size:18px;color:#e0a100;text-shadow:0 0 3px #fff}
 .tf-list{display:flex;flex-direction:column;gap:6px}
 .tf-list .tf-card{flex-direction:row;align-items:center;padding:6px 8px}
 .tf-list .tf-thumb{flex:none;width:72px;height:48px;font-size:22px}
-.tf-list .tf-text{flex:1;min-width:0}
+.tf-list .tf-card{container-type:normal}
+.tf-list .tf-text{flex:1;min-width:0;flex-direction:row;align-items:center;gap:14px}
+.tf-list .tf-name{flex:1 1 auto;min-width:0;display:block;font-size:16px;-webkit-line-clamp:unset;overflow:visible}
+.tf-list .tf-meta{flex:none;width:150px;font-size:13px}
 .tf-list .tf-row{margin:0;flex:none}
 .tf-list .tf-star{position:static}
 .tf-text{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -96,7 +101,8 @@
 
   // ---------- Loading everything ----------
   let data=null,loading=null,loadedAt=0,prefs=Core.emptyPrefs(),warnings=[];
-  const sameDay=time=>{try{return new Date(time).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}catch(_){return ''}};
+  // "Nov 29" (the year only when it is not this year).
+  const shortDay=time=>{try{const d=new Date(time),opts={month:'short',day:'numeric'};if(d.getFullYear()!==new Date().getFullYear())opts.year='numeric';return d.toLocaleDateString(undefined,opts)}catch(_){return ''}};
   async function readAll(){
     const sw=SW();
     if(!sw)throw Error('My files is not ready yet. Refresh the page and try again.');
@@ -406,15 +412,15 @@
     const node=h('div','tf-card');node.dataset.key=item.key;node.dataset.name=item.name;node.tabIndex=-1;
     if(item.source!=='sent'&&item.source!=='starter'){node.draggable=true;node.addEventListener('dragstart',event=>{event.dataTransfer.setData('text/x-ftt-key',item.key);event.dataTransfer.effectAllowed='move';node.classList.add('dragging')});node.addEventListener('dragend',()=>node.classList.remove('dragging'))}
     const thumb=thumbBox(item);
-    const name=h('div','tf-name',item.name);name.title=item.name;
-    const parts=[Core.typeLabel(item.kind)];
-    if(item.template)parts.push('⭐ Template');
-    if(item.boxes)parts.push(item.boxes+(item.boxes===1?' answer box':' answer boxes'));
+    // The whole card shows the full name when hovered; the name itself wraps to two lines before it is cut.
+    const name=h('div','tf-name',item.name);name.title=item.name;node.title=item.name;
+    // Info line: the type as a small icon (its words are the tooltip and the screen-reader label), then page count and a short date.
+    const kindText=Core.typeLabel(item.kind)+(item.template?' template':'')+(item.boxes?', '+item.boxes+(item.boxes===1?' answer box':' answer boxes'):'')+(item.sent?', sent to this class':'');
+    const kind=h('span','tf-kind',item.template?'⭐':ICON[item.sent?'sent':item.kind]||'📄');kind.title=kindText;kind.setAttribute('role','img');kind.setAttribute('aria-label',kindText);
+    const parts=[];
     if(item.pages>1)parts.push(item.pages+' pages');
-    if(item.subject&&item.source!=='starter')parts.push(item.subject);
-    if(item.time)parts.push(sameDay(item.time));
-    if(item.source==='starter')parts.push('Starter template');
-    const meta=h('div','tf-meta',parts.join(' · '));
+    if(item.time)parts.push(shortDay(item.time));
+    const meta=h('div','tf-meta');meta.dataset.kind=item.kind;meta.append(kind,h('span','tf-meta-text',parts.join(' · ')));
     const open=btn(item.template||item.source==='starter'?'Use':'Open',()=>void openAndClose(item),'main tf-open');
     open.setAttribute('aria-label',(item.template?'Use ':'Open ')+item.name);
     const row=h('div','tf-row');row.append(open);

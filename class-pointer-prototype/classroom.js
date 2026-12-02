@@ -16,7 +16,7 @@ function openFollowWhiteboard(){
   if(!isTeacher||!started||!window.ClassPointerPdf||followWhiteboardRoom===peer?.id||
       new URL(location.href).searchParams.get('followTeacherWhiteboard')!=='1')return;
   const whiteboard=$('openWhiteboard');
-  if(whiteboard){whiteboard.disabled=false;whiteboard.click();followWhiteboardRoom=peer.id}
+  if(whiteboard){whiteboard.disabled=false;window.ClassPointerPdf.shareNextBoard?.();whiteboard.click();followWhiteboardRoom=peer.id}
 }
 // Deferred document controls may load after the peer opens. Try once the page
 // is ready as well as when the authorized classroom connection opens.
@@ -162,7 +162,10 @@ function receivePictures(items){
   }
   if(lastWireStrokes)highlighter?.receive(resolvePictures(lastWireStrokes));
 }
-function send(connection,message){if(connection?.open){try{if(message.type==='highlights'&&Array.isArray(message.strokes))message={...message,strokes:wireStrokes(connection,message.strokes)};if(message.type==='lesson-marks'&&Array.isArray(message.strokes))message={...message,strokes:message.strokes.filter(stroke=>stroke.tool!=='picture')};if(message.type==='lesson-marks'&&window.ClassPointerPdf?.active())message=window.ClassPointerPdf.activityMarks?.(message)||message;if(message.type==='lesson-marks')message={...message,marksInVideo:marksInVideo(),boardBox:window.ClassPointerPdf?.active()?window.ClassPointerPdf.activityBoardBox?.()||null:null};connection.send(message)}catch{fail('The connection was interrupted. Please rejoin the class.')}}}
+// A whiteboard the teacher has open but is not showing yet (pdf-mode.js): nothing about it reaches a student.
+let boardPrivate=false;
+const PRIVATE_BOARD_TYPES=new Set(['pdf-offer','pdf-chunk','pdf-view','pdf-info','pdf-page-offer','pdf-page-chunk','highlights','lesson-marks','points','pictures','lesson-zones']);
+function send(connection,message){if(boardPrivate&&isTeacher&&PRIVATE_BOARD_TYPES.has(message?.type))return;if(connection?.open){try{if(message.type==='highlights'&&Array.isArray(message.strokes))message={...message,strokes:wireStrokes(connection,message.strokes)};if(message.type==='lesson-marks'&&Array.isArray(message.strokes))message={...message,strokes:message.strokes.filter(stroke=>stroke.tool!=='picture')};if(message.type==='lesson-marks'&&window.ClassPointerPdf?.active())message=window.ClassPointerPdf.activityMarks?.(message)||message;if(message.type==='lesson-marks')message={...message,marksInVideo:marksInVideo(),boardBox:window.ClassPointerPdf?.active()?window.ClassPointerPdf.activityBoardBox?.()||null:null};connection.send(message)}catch{fail('The connection was interrupted. Please rejoin the class.')}}}
 function ownMember(){return state.members.find(member=>member.id==='student:'+peer?.id)}
 function selected(member){return !!member?.admitted&&member.allowed===true&&state.mode==='selected'}
 function memberTools(member){return member?.tools||state.tools}
@@ -226,7 +229,8 @@ function flushPoints(){
 function publish(){
   clearTimeout(pointFlushTimer);pointFlushTimer=null;changedPoints.clear();
   state.members=[...members.values(),...presence.values()].filter(member=>member.admitted).map(member=>({id:member.id,name:member.name,color:member.color||'#57b8ff',admitted:true,allowed:member.allowed,tools:memberTools(member)}));
-  for(const member of members.values())if(member.admitted)send(member.connection,{type:'state',state});
+  const shown=boardPrivate?{...state,pdf:false,documentKind:null,points:{}}:state;
+  for(const member of members.values())if(member.admitted)send(member.connection,{type:'state',state:shown});
   for(const member of presence.values())if(member.admitted){send(member.connection,{type:'lesson-tools',level:levelOf(member)});send(member.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})}
   drawPointers();pointerPermission();
 }
@@ -930,6 +934,8 @@ window.ClassPointerBridge={isTeacher,send,fail,setNavigation,
   owner:()=>isTeacher?'teacher':'student:'+peer?.id,ownColor:()=>isTeacher?'#ffcc00':state.members.find(m=>m.id==='student:'+peer?.id)?.color||'#ffcc00',
   setPdf(on,kind='pdf'){state.pdf=on;state.documentKind=on?kind:null;state.points={};if(!on){highlightStore.reset();publishHighlights()}highlighter?.render();publish()},
   resetMarks(){state.points={};highlightStore.reset();publishHighlights();publish()},
+  // Teacher only: a whiteboard that is open for the teacher alone (true) or shown to the class (false).
+  setBoardPrivate(on){if(!isTeacher)return;on=on===true;if(boardPrivate===on)return;boardPrivate=on;publish();if(!on){publishHighlights();publishZones()}},
   // Teacher only: put the marks of a saved whiteboard back for everyone (pdf-mode.js importWhiteboard).
   restoreMarks(list){if(!isTeacher)return;state.points={};highlightStore.restore(list);publishHighlights();publish()},
   // Teacher only: the zones of the whiteboard page on show (none: the board is free). Every student is told which are theirs.

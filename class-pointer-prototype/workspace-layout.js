@@ -10,7 +10,7 @@
     tabs.className='cp-workspace-tabs';
     tabs.setAttribute('aria-label','Classroom sections');
     const items=[
-      ['teach','✏️','My Whiteboard','Teach from your whiteboard, a PDF, a webpage or your screen. Students see it.'],
+      ['teach','✏️','My Whiteboard','Teach from your whiteboard, a PDF, a webpage or your screen. Students see it only when you press Show to students.'],
       ['whiteboards','🎨','Student Whiteboards','Opens a private whiteboard on every student’s computer. Click My Whiteboard to bring them back.'],
       ['screens','🖥️','Student Screens','Asks every student to share their screen with you. Click My Whiteboard to bring them back.']
     ];

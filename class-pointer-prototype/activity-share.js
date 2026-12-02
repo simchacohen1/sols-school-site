@@ -435,9 +435,9 @@
     // The embedded activity presence view must have its own tools: the retired Pointer page is never opened.
     const drawTools=document.createElement('div');drawTools.id='fttLessonDrawTools';
     drawTools.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:100%';
-    const highlightShapes=[['highlight-rectangle','▧','Highlight rectangle'],['highlight-ellipse','◉','Highlight ellipse']];
+    const highlightShapes=[['highlight-rectangle','▧','Highlight box'],['highlight-ellipse','◉','Highlight ellipse']];
     const isHighlightShape=tool=>highlightShapes.some(([id])=>id===tool);
-    const lessonModes=[['select','🖱️','Select'],['point','☝','Pointer'],['highlight','🖍','Highlight'],['box','▧','Highlight box'],['pen','✎','Pen'],['line','━','Line'],['pen-arrow','➜','Arrow'],['rectangle','▭','Rectangle'],['ellipse','◯','Oval'],...highlightShapes,['triangle','△','Triangle'],['text','T','Text']];
+    const lessonModes=[['select','🖱️','Select'],['point','☝','Pointer'],['highlight','🖍','Highlight'],['box','▨','Box highlighter'],['pen','✎','Pen'],['line','━','Line'],['pen-arrow','➜','Arrow'],['rectangle','▭','Rectangle'],['ellipse','◯','Oval'],...highlightShapes,['triangle','△','Triangle'],['text','T','Text']];
     const toolButtons=new Map();let lessonLevel='none',lessonTool='point',lessonColor='#57b8ff',lessonSize=.016,lessonMarks={points:{},strokes:[],members:[]},lessonDraft=null;
     let selIds=[],selDrag=null,selPreview=new Map(),selSendAt=0;
     const lessonStage=document.createElement('div');

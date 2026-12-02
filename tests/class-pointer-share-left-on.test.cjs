@@ -13,7 +13,7 @@ test('teacher page: the 5-minute reminder also covers a shared screen and tells 
   assert.match(src, /reminderKeep\.addEventListener\('click',\(\)=>\{reminder\.hidden=true;if\(screenLive\)tellStudents\(false\)/);
   assert.match(src, /if\(wasScreen&&!screenLive\)tellStudents\(false\)/);
   // A shared screen counts as live for the check; the whiteboard behaviour (30 s away) is unchanged.
-  assert.match(src, /syncReminder\(isLive&&\(\(docOpen\(\)&&lastDoc==='Whiteboard'\)\|\|\(!docOpen\(\)&&sharingScreen\(\)\)\),!docOpen\(\)&&sharingScreen\(\)\)/);
+  assert.match(src, /syncReminder\(isLive&&\(\(boardShared\(\)\)\|\|\(!docOpen\(\)&&sharingScreen\(\)\)\),!docOpen\(\)&&sharingScreen\(\)\)/);
   assert.match(src, /const IDLE_MS=5\*60\*1000,AWAY_MS=30\*1000/);
 });
 

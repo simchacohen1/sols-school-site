@@ -441,6 +441,36 @@
   // A read-only video of the teacher board lets activity pages watch without
   // navigating away or participating in the document editing protocol.
   let boardPresentation=null,boardPresentationTimer=null,boardBackground=null;
+  // A whiteboard opens private: only the teacher sees it. "Show to students" (shareBoard) sends it to the class; "Stop sharing"
+  // takes it away from the class again but keeps the board, with all the work on it, open for the teacher.
+  // The same goes for every PDF, webpage and still picture: whatever the teacher opens is private until Show to students.
+  // docPrivate: an open document nobody but the teacher can see. docShared: it is being shown to the class.
+  let docShared=false,docPrivate=false,shareNextOpen=false;
+  // Switching to a PDF (or webpage) while a whiteboard is open: the board is saved first (My files, and a copy kept here) so
+  // switching back brings it back exactly as it was, private. Nothing is closed or lost, and nothing starts sharing.
+  let parkedBoard=null;
+  async function parkBoard(){
+    if(!isBoardOpen())return true;
+    try{await window.FTTSavedWork?.auto?.flush?.()}catch(_){}
+    let saved=null;try{saved=await exportWhiteboard()}catch(_){}
+    if(!saved)return false;
+    parkedBoard={saved};return true;
+  }
+  async function restoreParkedBoard(){
+    const p=parkedBoard;if(!p||!isTeacher)return false;
+    const ok=await importWhiteboard(p.saved);
+    if(!ok)parkedBoard=p;
+    return ok;
+  }
+  // Before a PDF or webpage replaces a whiteboard: keep the board, or ask first when it could not be kept.
+  async function keepBoardBeforeReplace(){
+    if(!isBoardOpen())return true;
+    const hasWork=(B.highlights?.()||[]).length>0||boardPictures.length>0||pictureEdits.length>0||(wbPages||[]).some(page=>page.strokes?.length||page.pictures?.length);
+    if(await parkBoard()||!hasWork)return true;
+    return confirm('This whiteboard could not be saved. If you open this, what is on the board will be lost. Open it anyway?');
+  }
+  const docIsOpen=()=>isTeacher&&!!lay&&!scroller.hidden;
+  const boardIsPrivate=()=>docPrivate;
   function stopBoardPresentation(){
     if(boardPresentationTimer!==null)clearInterval(boardPresentationTimer);
     boardPresentationTimer=null;
@@ -1333,11 +1363,12 @@
       const data=new TextEncoder().encode(JSON.stringify({html:prepared,width:Web.WIDTH,height}));
       if(data.length>Web.MAX_BYTES)throw Error('This webpage is larger than 8 MB.');
       if(token!==opening)return;
+      if(!(await keepBoardBeforeReplace())){showNote('');return}
       closePdf(true);const committed=opening;if(B.sharing())B.stopSharing();
       docLabel='webpage';fitWhole=false;syncFit();await loadWebDoc(data);if(opening!==committed)return;bytes=data;docName=P.cleanName(name);docId=crypto.randomUUID();
-      showNote('');B.resetMarks();B.setPdf(true,'webpage');lastOpen={kind:'web',source,file};
-      B.status('Webpage open. The ↖ arrow is your mouse: scroll, drag the page, click a link to open it for the class. Students follow you. Pick another tool on the left to point or draw.');
-      for(const member of B.members().values())if(member.admitted)deliver(member);
+      showNote('');docShared=false;docPrivate=true;B.setBoardPrivate?.(true);B.resetMarks();B.setPdf(true,'webpage');lastOpen={kind:'web',source,file};
+      B.status('Webpage open. Only you can see it until you press Show to students. The ↖ arrow is your mouse: scroll, drag the page, click a link to open it for the class. Pick another tool on the left to point or draw.');
+      notifyShare();if(shareNextOpen){shareNextOpen=false;shareBoard(true)}
     }catch(error){showNote('');B.fail(error.message||'Could not open this webpage.')}
     finally{$('openWebpage').disabled=false}
   }
@@ -1359,16 +1390,41 @@
       bytes=data;docName=board?P.cleanName(opts.name||'Whiteboard'):'Browser tab snapshot';docLabel=board?'whiteboard':'webpage';docId=crypto.randomUUID();if(board)boardUid=docId;
       boardSize=board?{w:width,h:height}:null;
       if(board&&Pages){wbPages=[newWbPage()];wbAt=0}
-      zones=[];zonesLocked=false;syncZones();
+      docShared=false;zones=[];zonesLocked=false;syncZones();
       // The whole board at a glance; a captured tab keeps fitting the width.
       fitWhole=!!board;updateControls();syncFit();relayout();scroller.scrollTop=0;scroller.scrollLeft=0;
-      showNote('');B.resetMarks();B.setPdf(true,board?'whiteboard':'webpage');updateControls();
-      if(board){startBoardPresentation(dataUrl);const opened=docId;setTimeout(()=>settleBoardShape(opened),900)}
+      showNote('');docPrivate=true;B.setBoardPrivate?.(true);B.resetMarks();B.setPdf(true,board?'whiteboard':'webpage');updateControls();
+      if(board){const opened=docId;setTimeout(()=>settleBoardShape(opened),900)}
       if(!board)lastOpen={kind:'snap',args:[dataUrl,width,height,opts]};
-      B.status(board?'Whiteboard open.':'Static tab snapshot open.');
-      for(const member of B.members().values())if(member.admitted)deliver(member);
+      B.status(board?'Whiteboard open. Only you can see it until you press Show to students.':'Still picture open. Only you can see it until you press Show to students.');
+      notifyShare();if(shareNextOpen){shareNextOpen=false;shareBoard(true)}
       return true;
     }catch(error){showNote('');B.fail(error.message||'Could not open the captured tab.');return false}
+  }
+  function notifyShare(){document.dispatchEvent(new CustomEvent('classpointer:board-share',{detail:{open:docIsOpen(),shared:docIsOpen()&&docShared}}))}
+  // Teacher: show the open document (whiteboard, PDF, webpage or picture) to the class (on=true) or stop showing it while it
+  // stays open here (on=false).
+  function shareBoard(on){
+    if(!docIsOpen())return false;
+    on=on!==false;
+    if(on===docShared)return true;
+    const board=isBoardOpen();
+    if(on){
+      docShared=true;docPrivate=false;if(!paged)docId=crypto.randomUUID();
+      B.setBoardPrivate?.(false);
+      for(const member of B.members().values())if(member.admitted)deliver(member);
+      if(board){try{startBoardPresentation(composeBoard())}catch(_){}}else startPdfPresentation();
+      if(paged)scheduleViewSend(true);
+      if(board)B.setZones?.(zones,zonesLocked);
+      B.status('Now shown to your students.');
+    }else{
+      docShared=false;docPrivate=true;
+      for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});
+      stopBoardPresentation();
+      B.setBoardPrivate?.(true);
+      B.status('Stopped showing it. It stays open for you, and only you can see it.');
+    }
+    notifyShare();return true;
   }
   function unload(hide){
     finishInline(false);
@@ -1389,16 +1445,16 @@
     const big=file.size>P.SMALL_BYTES;
     B.clearError();showNote(big?'Opening a large PDF… this can take a little while.':'Opening '+file.name+'…');
     try{
+      if(!(await keepBoardBeforeReplace())){showNote('');return false}
+      if(docShared){for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});docShared=false;docPrivate=true;stopBoardPresentation()}
       if(B.sharing())B.stopSharing();
       dropBoardPictures();
       const data=new Uint8Array(await file.arrayBuffer());
       const ok=await loadDoc(data,big);if(!ok)return false;
       paged=big;bytes=big?null:data;docName=P.cleanName(file.name.replace(/\.pdf$/i,''));docId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random());
-      showNote('');B.resetMarks();B.setPdf(true);
-      B.status(big?'Large PDF open. Students receive the pages you teach on, so the first page may take a moment.':'PDF open. Students receive it automatically. Use the buttons at the bottom of the lesson to zoom and turn pages.');
-      for(const member of B.members().values())if(member.admitted)deliver(member);
-      startPdfPresentation();
-      if(big)scheduleViewSend(true);
+      showNote('');docShared=false;docPrivate=true;B.setBoardPrivate?.(true);B.resetMarks();B.setPdf(true);
+      B.status('PDF open. Only you can see it until you press Show to students. Use the buttons at the bottom of the lesson to zoom and turn pages.');
+      notifyShare();if(shareNextOpen){shareNextOpen=false;shareBoard(true)}
       lastOpen={kind:'pdf',file};
       window.PointerPdfLibrary?.onOpened(file);
       return true;
@@ -1412,12 +1468,14 @@
     fitWhole=false;syncFit();
     if(!isTeacher){return}
     opening++;
-    const had=!!doc;
-    if(had)for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});
-    stopBoardPresentation();dropBoardPictures();docId=null;bytes=null;unload(true);strokes=[];
+    const had=!!doc,wasPrivate=docPrivate,wasBoard=isBoardOpen();
+    if(had&&!wasPrivate)for(const member of B.members().values())B.send(member.connection,{type:'pdf-close'});
+    stopBoardPresentation();dropBoardPictures();docId=null;bytes=null;unload(true);strokes=[];docShared=false;docPrivate=false;if(!quiet&&wasBoard)parkedBoard=null;
     window.PointerPdfLibrary?.onClosed();
     if(had||!quiet)B.setPdf(false);
+    B.setBoardPrivate?.(false);
     if(had)$('placeholder').hidden=B.sharing();
+    notifyShare();
   }
 
   // Teacher: send the file to a student (in small pieces, so a slow connection never freezes the page).
@@ -1436,7 +1494,7 @@
     }
     if(docId===token&&connection.open){B.send(connection,{type:'pdf-view',id:token,...currentView()});B.send(connection,{type:'highlights',strokes:B.highlights()})}
   }
-  function deliver(member){if(paged){sendInfo(member);B.send(member.connection,{type:'pdf-view',id:docId,...currentView()});B.send(member.connection,{type:'highlights',strokes:B.highlights()});pumpPages(member)}else sendFile(member)}
+  function deliver(member){if(boardIsPrivate())return;if(paged){sendInfo(member);B.send(member.connection,{type:'pdf-view',id:docId,...currentView()});B.send(member.connection,{type:'highlights',strokes:B.highlights()});pumpPages(member)}else sendFile(member)}
   function sendInfo(member){B.send(member.connection,{type:'pdf-info',id:docId,name:docName,ratios:ratiosList})}
   function wantedPages(){
     if(notReady()||!H)return[];
@@ -2091,8 +2149,9 @@
       if(used&&!kept?.ok&&!confirm('This whiteboard could not be saved to My files. If you start new slides, what is on this board will be lost. Start new slides anyway?'))return false;
       const open=$('openWhiteboard');
       if(!open||open.disabled){B.status('New slides could not be started right now.');return false}
-      const before=docId;open.click();
+      const before=docId,wasShared=docShared;if(wasShared)shareNextOpen=true;open.click();
       for(let i=0;i<150&&!(isBoardOpen()&&docId!==before);i++)await sleep(100);
+      shareNextOpen=false;
       if(!isBoardOpen()||docId===before){B.status('New slides could not be started. Try the Whiteboard button.');return false}
       B.status(used&&kept?.ok?'New blank slides. The last whiteboard is saved in My files.':'New blank slides.');
       return true;
@@ -2533,28 +2592,32 @@
   async function suspendDoc(){
     if(!isTeacher||!lay||scroller.hidden)return false;
     let snap=null;
-    if(isBoardOpen()){const saved=await exportWhiteboard();if(saved)snap={kind:'board',saved}}
-    else if(lastOpen)snap={...lastOpen,page:webMode?0:currentPage(),top:scroller.scrollTop,left:scroller.scrollLeft};
+    if(isBoardOpen()){const saved=await exportWhiteboard();if(saved)snap={kind:'board',saved,shared:docShared}}
+    else if(lastOpen)snap={...lastOpen,page:webMode?0:currentPage(),top:scroller.scrollTop,left:scroller.scrollLeft,shared:docShared};
     if(!snap)return false;
     held=snap;closePdf(true);return true;
   }
+  // Resume presenting brings the document back exactly as it was: shown to the class only if it was being shown when it was set aside.
   async function resumeHeld(){
     const s=held;held=null;
     if(!s||!isTeacher)return false;
-    if(s.kind==='board')return importWhiteboard(s.saved);
-    if(s.kind==='pdf'){const ok=await openFile(s.file);if(ok===false||!lay)return false;if(s.page)goToPage(s.page);return true}
-    if(s.kind==='web'){await openWebpage(s.source,s.file);if(!lay)return false;scroller.scrollTop=s.top;scroller.scrollLeft=s.left;return true}
-    if(s.kind==='snap')return !!(await openSnapshot(...s.args));
-    return false;
+    let ok=false;
+    if(s.kind==='board')ok=await importWhiteboard(s.saved);
+    else if(s.kind==='pdf'){ok=await openFile(s.file);if(ok===false||!lay)return false;if(s.page)goToPage(s.page);ok=true}
+    else if(s.kind==='web'){await openWebpage(s.source,s.file);if(!lay)return false;scroller.scrollTop=s.top;scroller.scrollLeft=s.left;ok=true}
+    else if(s.kind==='snap')ok=!!(await openSnapshot(...s.args));
+    if(ok&&s.shared)shareBoard(true);
+    return ok;
   }
   window.ClassPointerPdf={
+    parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
     openFile,currentPage,goToPage,
     getLayout:()=>({spread:layoutOpts.spread,rtl:layoutOpts.rtl,shift:layoutOpts.shift}),
     setLayout:opts=>changeLayout(opts),
     studentJoined:member=>{if(isTeacher&&docId&&(bytes||paged))deliver(member)},
-    close:closePdf,openSnapshot,reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
+    close:closePdf,openSnapshot,shareBoard,isBoardShared:()=>docIsOpen()&&docShared,isDocOpen:docIsOpen,isBoardOpen:()=>isBoardOpen(),shareNextBoard:()=>{shareNextOpen=true},reset:()=>{myZones=null;renderZones();studentReset()},isOpen:()=>!!lay,
     pastePicture,openUpload,uploadFiles,arrange,boardPictureCount:()=>boardPictures.length+pictureEdits.length+pictureCount(),
     pagesInfo,exportPagePngs,exportPieces,piecesFromSaved,showPage,addPage,newSlides,
     // Which whiteboard is open (a new one is a new id), so the automatic save never writes one board over another.

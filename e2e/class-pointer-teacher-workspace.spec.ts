@@ -169,7 +169,7 @@ test('full screen: the drawing toolbar is the only toolbar and its Switch presen
   await expect(bar.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (document.getElementById('teacherTool') as HTMLSelectElement).value)).toBe('select');
   await moreButton.click();
-  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Stop/ }).click();
+  await page.locator('#fttAnnotate .fa-fly').getByRole('button', { name: /Close whiteboard/ }).click();
   await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.isOpen())).toBe(false);
   expect(errors).toEqual([]);
   await context.close();
@@ -428,6 +428,7 @@ test('a student view draws the styled pieces of a text mark, Hebrew from the rig
 test('teacher pastes a screenshot onto the shared whiteboard, moves, resizes and annotates it', async ({ browser }) => {
   const context = await browser.newContext(); await wire(context);
   const page = await context.newPage(); const errors = await openTeacher(page);
+  page.on('dialog', d => d.accept().catch(() => undefined));
   await page.evaluate(() => (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
   await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.isOpen())).toBe(true);
   await expect(page.locator('#pdfContent iframe.lesson-webpage')).toHaveCount(1);
@@ -484,7 +485,7 @@ test('teacher pastes a screenshot onto the shared whiteboard, moves, resizes and
 
   // Closing the whiteboard discards its pictures.
   await page.locator('#cpStopBtn').click();
-  expect(await page.evaluate(() => (window as any).ClassPointerPdf.boardPictureCount())).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as any).ClassPointerPdf.boardPictureCount())).toBe(0);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -602,6 +603,9 @@ test('a changed teacher sign-in is detected, nothing is written under the wrong 
   const page = await context.newPage(); const errors = await openTeacher(page);
   await expect.poll(() => page.evaluate(() => (window as any).__writes.some((w: any) => w.op === 'set' && /classPointerSessions/.test(w.p)))).toBe(true);
   await page.evaluate(()=> (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
+  // A new whiteboard is private; the class sees it (and the live picture exists) only after Show to students.
+  await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream())).toBe(false);
+  await page.locator('#cpBoardShareBtn').click();
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream()?.active)).toBe(true);
   await page.evaluate(()=>{(window as any).__logoutStream=(window as any).ClassPointerPdf.presentationStream()});
   // Another tab of the same browser signs in a student: this tab's shared sign-in changes.
@@ -652,6 +656,9 @@ test('the Share button disappears for a student as soon as the teacher turns him
 test('My Screen whiteboard supplies live frames with published pictures and pen while switching modes preserves board work', async ({ browser }) => {
   const context=await browser.newContext();await wire(context);const page=await context.newPage();const errors=await openTeacher(page);
   await page.evaluate(()=> (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
+  // A new whiteboard is private; the class sees it (and the live picture exists) only after Show to students.
+  await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream())).toBe(false);
+  await page.locator('#cpBoardShareBtn').click();
   await expect.poll(()=>page.evaluate(()=>!!(window as any).ClassPointerPdf.presentationStream()?.active)).toBe(true);
   await page.evaluate(async()=>{const video=document.createElement('video');video.id='testPresentation';video.muted=true;video.srcObject=(window as any).ClassPointerPdf.presentationStream();document.body.append(video);await video.play()});
   await expect.poll(()=>page.locator('#testPresentation').evaluate((v:HTMLVideoElement)=>v.videoWidth)).toBeGreaterThan(0);

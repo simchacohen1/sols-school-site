@@ -398,3 +398,23 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-tabs-row>.cp-stop-students-btn:hover{background:#b91c1c}
 .cp-tabs-row>.cp-stop-students-btn[hidden]{display:none}
 .cp-tabs-row>.cp-stop-students-btn svg{stroke:currentColor}
+
+/* Whiteboard sharing bar (teacher-dashboard.js): private by default, big button to show it to the class. */
+.cp-board-share{position:absolute;z-index:30;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:8px 10px 8px 16px;border-radius:14px;border:2px solid #c2410c;background:#fff7ed;box-shadow:0 6px 18px #0003;cursor:default;max-width:calc(100% - 24px)}
+.cp-board-share[hidden]{display:none}
+.cp-board-share-label{font:800 16px system-ui,sans-serif;color:#7c2d12}
+.cp-board-share-btn{min-height:48px;padding:0 24px;border-radius:10px;border:2px solid #166534;background:#16a34a;color:#fff;font:800 18px system-ui,sans-serif;cursor:pointer}
+.cp-board-share-btn:hover{background:#15803d}
+.cp-board-share.cp-board-live{border-color:#166534;background:#f0fdf4}
+.cp-board-share.cp-board-live .cp-board-share-label{color:#14532d}
+.cp-board-share.cp-board-live .cp-board-share-btn{border-color:#b91c1c;background:#dc2626}
+.cp-board-share.cp-board-live .cp-board-share-btn:hover{background:#b91c1c}
+
+/* Mode switch: Whiteboard | PDF | Fill-in worksheet, next to the My Whiteboard tab. */
+.cp-mode-switch{display:inline-flex;align-items:center;margin-left:14px;border:2px solid #1d4ed8;border-radius:12px;overflow:hidden;background:#fff}
+.cp-mode-switch[hidden]{display:none}
+.cp-mode-btn{min-height:40px;padding:0 16px;border:0;border-right:1px solid #bfdbfe;background:#fff;color:#1e3a8a;font:700 15px system-ui,sans-serif;cursor:pointer}
+.cp-mode-btn:last-child{border-right:0}
+.cp-mode-btn:hover:not(:disabled){background:#eff6ff}
+.cp-mode-btn.cp-mode-on{background:#1d4ed8;color:#fff}
+.cp-mode-btn:disabled{opacity:.5;cursor:not-allowed}

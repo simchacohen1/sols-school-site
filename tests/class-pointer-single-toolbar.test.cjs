@@ -241,7 +241,7 @@ test('teacher: every old dock tool is on the one toolbar and drives the lessonâ€
   c.flyRow('Heart').click();assert.equal(c.toolSel.value,'heart');
   // Highlight box.
   c.tool('highlight').click();assert.equal(c.toolSel.value,'highlight');
-  c.tool('highlight').click();c.flyRow('Highlight box').click();assert.equal(c.toolSel.value,'box');
+  c.tool('highlight').click();c.flyRow('Box highlighter').click();assert.equal(c.toolSel.value,'box');
   // Shapes, with the triangle.
   c.tool('shape').click();
   assert.deepEqual(c.flyRows().map(b=>b.title),['Rectangle','Filled rectangle','Circle','Filled circle','Triangle','Filled triangle','Line','Arrow']);
@@ -411,8 +411,8 @@ test('the whiteboard and PDF offer both highlight shapes, starting yellow and sh
     const c=classroom({kind,highlightShapes:true});
     c.tool('shape').click();
     assert.deepEqual(c.flyRows().map(b=>b.title).slice(0,6),
-      ['Rectangle','Filled rectangle','Highlight rectangle','Circle','Filled circle','Highlight ellipse']);
-    c.flyRow('Highlight rectangle').click();
+      ['Rectangle','Filled rectangle','Highlight box','Circle','Filled circle','Highlight ellipse']);
+    c.flyRow('Highlight box').click();
     assert.equal(c.toolSel.value,'highlight-rectangle');
     assert.equal(c.colorSel.value,'#ffcc00');
     c.root.querySelectorAll('.fa-color').find(b=>b.dataset.color==='#1f2937').click();

@@ -51,9 +51,11 @@ test('teacher: opening Student screens sets the presentation aside; Resume prese
   assert.match(d,/window\.ClassPointerPdf\?\.resumeHeld\?\.\(\)/);
   assert.match(d,/if\(isLive&&heldPresentation\)\{heldPresentation=null;window\.ClassPointerPdf\?\.discardHeld/);
   // pdf-mode keeps exactly what was open: whiteboard (pictures + marks), PDF file + page, webpage, tab picture
-  assert.match(p,/snap=\{kind:'board',saved\}/);
+  assert.match(p,/snap=\{kind:'board',saved,shared:docShared\}/);
   assert.match(p,/lastOpen=\{kind:'pdf',file\}/);
   assert.match(p,/lastOpen=\{kind:'web',source,file\}/);
-  assert.match(p,/if\(s\.kind==='pdf'\)\{const ok=await openFile\(s\.file\);[^}]*goToPage\(s\.page\)/);
+  assert.match(p,/else if\(s\.kind==='pdf'\)\{ok=await openFile\(s\.file\);[^}]*goToPage\(s\.page\)/);
   assert.match(p,/suspend:suspendDoc,resumeHeld,hasHeld/);
+  // Resume brings it back shared only if it was shared when it was set aside (nothing starts sharing by itself)
+  assert.match(p,/if\(ok&&s\.shared\)shareBoard\(true\)/);
 });

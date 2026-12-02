@@ -5,6 +5,12 @@ const TS = () => firebase.database.ServerValue.TIMESTAMP;
 function quizRootFor(classId) { return ['et', 'wt'].includes(classId) ? 'b3Quiz' : 'b3Quiz/classes/' + classId; }
 function pageClassId() { return CLASS_SPACE ? WQ_CLASS : (['et', 'wt'].includes(WQ_CLASS) ? WQ_CLASS : 'et'); }
 function openAllStates(n) { const out = {}; for (let i = 0; i < n; i++) out[i] = { open: true, reveal: false }; return out; }
+// Teacher-paced: only question 1 is open, and its timer starts now. Self-paced: every question is open (as before).
+function startStates(n, settings) {
+  if (!settings || settings.pacing !== 'teacher') return openAllStates(n);
+  const out = {}; for (let i = 0; i < n; i++) out[i] = i === 0 ? { open: true, reveal: false, openedAt: TS() } : { open: false, reveal: false };
+  return out;
+}
 function nameOf(id) { return (roster[id] && roster[id].name) || id; }
 
 /* =====================  GIVE THE QUIZ  ===================== */
@@ -50,11 +56,12 @@ async function rosterForClass(classId) {
     try { members = (await db.ref('b3Games/workspaces/b3-2026/classes/' + classId + '/members').once('value')).val() || {}; } catch (e) { members = {}; }
     rows = Object.keys(members).filter(id => members[id] && members[id].active !== false).map(id => ({ id, name: members[id].name || id }));
   }
-  rows = rows.filter(x => !isHiddenStudent(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  rows = rows.filter(x => !isHiddenStudent(x.id, classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
   giveRosterCache[classId] = rows; return rows;
 }
 async function renderGiveStep() {
   const picker = byId('giveClassPicker'); if (!picker) return;
+  const gs = byId('giveSettings'); if (gs && !gs.dataset.ready) { gs.innerHTML = qsetFormHtml('give'); gs.dataset.ready = '1'; }
   if (!giveClasses.length) giveClasses = await loadGiveClasses();
   if (!giveClassId || !giveClasses.some(c => c.id === giveClassId)) giveClassId = pageClassId();
   picker.innerHTML = '';
@@ -73,9 +80,9 @@ function newLaunchBase(snapshot, classId, quizId, extra) {
   const n = asArray(snapshot.questions).length, id = extra.id;
   return Object.assign({
     quizId: quizId || '', quizSnapshot: snapshot, classId, targetStudents: null, note: '', deliveryType: 'link', strictLocks: true, showScore: false,
-    createdAt: TS(), started: true, startedAt: TS(), mode: 'paced', activeQuestion: 0, questionStates: openAllStates(n),
+    createdAt: TS(), started: true, startedAt: TS(), mode: 'paced', activeQuestion: 0, questionStates: startStates(n, extra.settings),
     attemptGroupId: id, attemptNumber: 1, retakeOf: ''
-  }, extra.fields || {});
+  }, extra.settings ? { settings: extra.settings } : {}, extra.fields || {});
 }
 async function giveQuiz() {
   const block = giveBlocker(); if (block) { byId('giveMsg').textContent = block; byId('giveBtn').disabled = true; return; }
@@ -88,7 +95,8 @@ async function giveQuiz() {
   try {
     const root = quizRootFor(classId), snapshot = { title: quiz.title || 'Untitled', skillType: quiz.skillType || 'comprehension', sourceLabel: quiz.sourceLabel || '', questions };
     const id = Date.now() + '_link_' + slugTitle(snapshot.title);
-    const launch = newLaunchBase(snapshot, classId, currentQuizId, { id, fields: { targetStudents: subset ? Object.fromEntries(studentIds.map(s => [s, true])) : null } });
+    const settings = qsetRead('give');
+    const launch = newLaunchBase(snapshot, classId, currentQuizId, { id, settings, fields: { targetStudents: subset ? Object.fromEntries(studentIds.map(s => [s, true])) : null } });
     await db.ref(root + '/launches/' + id).set(launch);
     if (!subset) await db.ref(root + '/settings/activeLaunchByClass/' + classId).set(id);
     await db.ref().update(WeeklyQuizAssignments.assignUpdates(root, studentIds, id, { kind: 'anytime', classId, assignedAt: TS() }));
@@ -164,7 +172,7 @@ function rosterRowsForLaunch(launch = liveLaunch) {
   // Quizzes ended from now on remember who the class was (expectedStudents); older ones use the class list as it is today.
   const expected = !(targets && targets.length) && launch.expectedStudents && Object.keys(launch.expectedStudents).filter(k => launch.expectedStudents[k]);
   const allowed = targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
-  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id, launch.classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
 function questionOptions(n, selected) { let s = ''; for (let i = 0; i < n; i++) s += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>Question ' + (i + 1) + '</option>'; return s; }
 function renderLive() {
@@ -190,6 +198,7 @@ function renderLive() {
   byId('liveQDetail').innerHTML = questionDetailHtml(q, activeLaunchId);
   byId('liveAnswer').textContent = 'Correct answer: ' + questionKeyText(q, activeLaunchId);
   byId('revealBtn').textContent = st.reveal ? 'Hide answer from students' : 'Reveal answer to students';
+  if (typeof renderLiveExtras === 'function') renderLiveExtras();
   const strip = byId('questionStrip'); strip.innerHTML = '';
   qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); });
 }
@@ -197,16 +206,21 @@ function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); 
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
 function nextQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.min(qs.length - 1, currentQ + 1)); }
 function launchRef() { return db.ref(QROOT + '/launches/' + activeLaunchId); }
-async function setCurrentOpen(open) { if (activeLaunchId) await launchRef().child('questionStates/' + currentQ + '/open').set(!!open); }
+async function setCurrentOpen(open) {
+  if (!activeLaunchId) return;
+  const u = { ['questionStates/' + currentQ + '/open']: !!open };
+  if (open && !qState(currentQ).open) u['questionStates/' + currentQ + '/openedAt'] = TS();
+  await launchRef().update(u);
+}
 async function toggleReveal() { if (activeLaunchId) await launchRef().child('questionStates/' + currentQ + '/reveal').set(!qState(currentQ).reveal); }
 async function setAllOpen(open) {
   if (!activeLaunchId || !liveQuestions().length) return;
   if (!open && !confirm('Lock every question? Students cannot answer any question until you open them again.')) return;
-  const updates = {}; liveQuestions().forEach((_, i) => { updates['questionStates/' + i + '/open'] = !!open; }); await launchRef().update(updates);
+  const updates = {}; liveQuestions().forEach((_, i) => { updates['questionStates/' + i + '/open'] = !!open; if (open && !qState(i).open) updates['questionStates/' + i + '/openedAt'] = TS(); }); await launchRef().update(updates);
 }
 async function moveEveryone() {
   if (!activeLaunchId) return; const q = Number(byId('moveAllSelect').value) || 0;
-  await launchRef().update({ moveTo: { q, n: Date.now() }, activeQuestion: q, ['questionStates/' + q + '/open']: true });
+  await launchRef().update(Object.assign({ moveTo: { q, n: Date.now() }, activeQuestion: q, ['questionStates/' + q + '/open']: true }, qState(q).open ? {} : { ['questionStates/' + q + '/openedAt']: TS() }));
   currentQ = q; liveQuestionPinned = false; renderLive();
 }
 async function moveStudentTo(studentId, q) {
@@ -255,13 +269,20 @@ async function copyStudentLink() {
 }
 function retakeFor(studentId) { resultsLaunchId = activeLaunchId; launchRetake(studentId); }
 
+// A boy is "in the quiz right now" when his page has checked in during the last 90 seconds (it checks in about once a minute).
+function isHereNow(studentId) {
+  // The page of each boy checks in on his own assignment note (settings/studentAssignments), a small tree, never on the launch.
+  const t = Number(((studentAssignmentQueue[studentId] || {})[activeLaunchId] || {}).lastSeen) || 0;
+  return !!t && (typeof serverNow === 'function' ? serverNow() : Date.now()) - t < 90000;
+}
 function renderLiveGrid() {
   const table = byId('liveGrid'); if (!table) return; const qs = liveQuestions(), students = rosterRowsForLaunch();
   if (!qs.length) { table.innerHTML = '<tr><td>No quiz is out.</td></tr>'; byId('liveSummary').innerHTML = ''; return; }
-  let html = '<thead><tr><th>Student</th>' + qs.map((_, i) => '<th>Q' + (i + 1) + '</th>').join('') + '<th>Score</th><th>Move / retake</th></tr></thead><tbody>';
+  let html = '<thead><tr><th>Student</th>' + qs.map((_, i) => '<th class="qhead" tabindex="0" role="button" title="See the results for question ' + (i + 1) + '" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">Q' + (i + 1) + '</th>').join('') + '<th>Score</th><th>Move / retake</th></tr></thead><tbody>';
   students.forEach(st => {
     let correct = 0; const done = !!(completions[activeLaunchId] && completions[activeLaunchId][st.id]);
-    html += '<tr><td>' + esc(st.name) + (done ? ' <span class="chip" title="Finished">done</span>' : '') + '</td>';
+    const here = !done && isHereNow(st.id), sentMark = typeof nigriMarkSent === 'function' ? nigriMarkSent(st.id) : null;
+    html += '<tr><td><span class="pdot' + (here ? ' on' : '') + '" title="' + (here ? 'In the quiz right now' : 'Not in the quiz right now') + '" data-here="' + (here ? '1' : '0') + '"></span> ' + esc(st.name) + (done ? ' <span class="chip" title="Finished">done</span>' : '') + (sentMark ? ' <span class="chip nigri-sent" title="Mark ' + esc(sentMark.mark) + '% sent to Nigri">✓ Nigri</span>' : '') + (sentMark && typeof nigriMarkChange === 'function' && nigriMarkChange(st.id) ? ' <button type="button" class="chip nigri-changed" data-sid="' + esc(st.id) + '" onclick="nigriMarkAcknowledge(this.dataset.sid)" title="Sent as ' + esc(sentMark.mark) + '%, now ' + esc(nigriMarkChange(st.id).now) + '%">mark changed since sending — update in Nigri?</button>' : '') + '</td>';
     qs.forEach((q, i) => {
       const r = responseFor(st.id, i), locked = !qState(i).open; let cls = 'blank', txt = '—';
       if (r) { const pt = WQTypes.pointsOf(r); correct += pt; if (pt >= 1) { cls = 'correct'; txt = '✓'; } else if (pt > 0) { cls = 'partial'; txt = '◐'; } else { cls = 'incorrect'; txt = '×'; } if (r.adjusted) cls += ' adjusted'; }
@@ -296,7 +317,7 @@ async function giveMakeup() {
   const base = allLaunches[makeupSource] || (makeupSource === activeLaunchId ? liveLaunch : null); if (!base) return;
   const ids = [...document.querySelectorAll('#makeupStudents input:checked')].map(x => x.value); if (!ids.length) { alert('Tick at least one student.'); return; }
   const snap = JSON.parse(JSON.stringify(base.quizSnapshot || {})), id = Date.now() + '_makeup_' + slugTitle(snap.title || 'quiz');
-  const launch = newLaunchBase(snap, base.classId, base.quizId, { id, fields: { targetStudents: Object.fromEntries(ids.map(s => [s, true])), deliveryType: 'makeup', makeupOf: makeupSource, note: 'Make-up' } });
+  const launch = newLaunchBase(snap, base.classId, base.quizId, { id, settings: base.settings ? qsetNormalize(base.settings) : null, fields: { targetStudents: Object.fromEntries(ids.map(s => [s, true])), deliveryType: 'makeup', makeupOf: makeupSource, note: 'Make-up' } });
   byId('makeupGiveBtn').disabled = true;
   try {
     await db.ref(QROOT + '/launches/' + id).set(launch);

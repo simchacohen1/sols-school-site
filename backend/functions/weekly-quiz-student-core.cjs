@@ -6,19 +6,45 @@ const validKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(val
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const rootFor=classId=>['et','wt'].includes(classId)?'b3Quiz':`b3Quiz/classes/${classId}`;
 
+// Quiz settings the teacher picks when giving the quiz (and can change while it is live).
+// Missing settings mean today's behaviour: no changes, marks when the teacher reveals, everyone at his own speed, no timer.
+function settingsOf(launch){
+  const s=launch&&launch.settings&&typeof launch.settings==='object'?launch.settings:{};
+  return {
+    changeAnswers:['no','finish','lock'].includes(s.changeAnswers)?s.changeAnswers:'no',
+    showCorrect:['now','end','reveal'].includes(s.showCorrect)?s.showCorrect:'reveal',
+    pacing:s.pacing==='teacher'?'teacher':'self',
+    timerSec:Math.max(0,Math.min(3600,Math.floor(Number(s.timerSec)||0)))
+  };
+}
+const TIMER_GRACE_MS=2500;
+// When this boy's clock for a question started: the teacher opening it (teacher-paced), or his own first look at it (self-paced).
+function timerStart(launch,studentId,q){
+  if(settingsOf(launch).pacing==='teacher'){
+    const st=launch.questionStates?.[q]||launch.questionStates?.[String(q)]||{};
+    return Number(st.openedAt)||null;
+  }
+  return Number(launch.timers?.[studentId]?.[q]??launch.timers?.[studentId]?.[String(q)])||null;
+}
+function timeIsUp(launch,studentId,q,now){
+  const sec=settingsOf(launch).timerSec,start=timerStart(launch,studentId,q);
+  return !!(sec&&start&&now>start+sec*1000+TIMER_GRACE_MS);
+}
+
 function safeMove(m){
   const q=Number(m?.q),n=Number(m?.n);
   return Number.isInteger(q)&&q>=0&&Number.isFinite(n)?{q,n}:null;
 }
 
-function safeLaunch(id,launch,studentId){
+function safeLaunch(id,launch,studentId,{completed=false,now=Date.now()}={}){
   if(!launch||typeof launch!=='object')return null;
   const snapshot=launch.quizSnapshot||{};
   const questionStates={};
-  for(const [index,state] of Object.entries(launch.questionStates||{}))questionStates[index]={open:state?.open===true,reveal:state?.reveal===true};
+  for(const [index,state] of Object.entries(launch.questionStates||{}))questionStates[index]={open:state?.open===true,reveal:state?.reveal===true,openedAt:Number(state?.openedAt)||0};
+  const settings=settingsOf(launch),seeKey=launch.showScore===true||(settings.showCorrect==='end'&&completed);
   const questions=Array.isArray(snapshot.questions)?snapshot.questions.map((question,index)=>{
     const state=launch.questionStates?.[index]||launch.questionStates?.[String(index)]||{};
-    const safe=WQT.publicQuestion(question||{},{reveal:launch.showScore===true||state.reveal===true,seed:id});
+    const safe=WQT.publicQuestion(question||{},{reveal:seeKey||state.reveal===true,seed:id});
     safe.skillType=String(question?.skillType||'');
     return safe;
   }):[];
@@ -28,7 +54,10 @@ function safeLaunch(id,launch,studentId){
     classId:String(launch.classId||''),
     note:String(launch.note||''),
     deliveryType:String(launch.deliveryType||''),
-    showScore:launch.showScore===true,
+    showScore:seeKey,
+    settings,
+    serverNow:now,
+    myTimers:studentId&&launch.timers&&typeof launch.timers[studentId]==='object'?launch.timers[studentId]:{},
     createdAt:launch.createdAt||null,
     startedAt:launch.startedAt||null,
     endedAt:launch.endedAt||null,
@@ -80,6 +109,7 @@ function assignedTo(launch,studentId,classId,{allowRevoked=false}={}){
 // (settings/studentAssignments/<studentId>/<launchId>), so several retakes or
 // make-ups can be open at once. The single legacy pointers are still honored.
 const ASSIGNMENT_LIMIT=40;
+const PRESENCE_EVERY_MS=45000;
 async function studentAssignments({student,get}){
   const [queue,personal,classPointer]=await Promise.all([
     get(`${student.root}/settings/studentAssignments/${student.studentId}`),
@@ -106,7 +136,7 @@ async function studentAssignments({student,get}){
     const answered=Object.values(responses||{}).filter(Boolean).length;
     return {
       id,source,
-      launch:safeLaunch(id,launch,student.studentId),
+      launch:safeLaunch(id,{...launch,timers:{[student.studentId]:(queue&&queue[id]&&queue[id].timers)||{}}},student.studentId,{completed:!!completion}),
       completion:safeCompletion(launch,completion),
       answered,
       status:completion?'completed':(answered?'in-progress':'not-started')
@@ -115,7 +145,8 @@ async function studentAssignments({student,get}){
   return {assignments:rows.filter(Boolean)};
 }
 
-function safeResponses(launch,responses){
+function safeResponses(launch,responses,{completed=false}={}){
+  const settings=settingsOf(launch);
   const safe={};
   for(const [index,response] of Object.entries(responses||{})){
     if(!response||typeof response!=='object')continue;
@@ -123,7 +154,7 @@ function safeResponses(launch,responses){
     const row={choiceIndex:Number(response.choiceIndex),submittedAt:response.submittedAt||null};
     if(response.type)row.type=String(response.type);
     if(response.answer&&typeof response.answer==='object')row.answer=response.answer;
-    if(launch.showScore===true||state.reveal===true){row.correct=response.correct===true;if(response.points!=null)row.points=Number(response.points);}
+    if(launch.showScore===true||state.reveal===true||settings.showCorrect==='now'||(settings.showCorrect==='end'&&completed)){row.correct=response.correct===true;if(response.points!=null)row.points=Number(response.points);}
     safe[index]=row;
   }
   return safe;
@@ -131,7 +162,7 @@ function safeResponses(launch,responses){
 
 function safeCompletion(launch,completion){
   if(!completion)return null;
-  return launch.showScore===true
+  return launch.showScore===true||(settingsOf(launch).showCorrect==='end')
     ?(({completedAt,correct,total,pct})=>({completedAt,correct,total,pct}))(completion)
     :{completedAt:completion.completedAt||null};
 }
@@ -159,14 +190,19 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       if(!assignedTo(launch,student.studentId,student.classId,{allowRevoked:true}))continue;
       const completion=await get(`${student.root}/completions/${id}/${student.studentId}`);
       if(!completion)continue;
-      safeLaunches[id]=safeLaunch(id,launch,student.studentId);
+      safeLaunches[id]=safeLaunch(id,launch,student.studentId,{completed:true,now});
       ownCompletions[id]=safeCompletion(launch,completion);
     }
     return {launches:safeLaunches,completions:ownCompletions};
   }
   if(action==='assignments')return studentAssignments({student,get});
   if(!validKey(launchId))fail(400,'Invalid quiz launch.');
-  const launch=await get(`${student.root}/launches/${launchId}`);
+  const rawLaunch=await get(`${student.root}/launches/${launchId}`);
+  // Per-boy notes (last seen, self-paced timer starts) live in his own assignment entry, NOT in the launch: the teacher's page
+  // re-downloads the whole launches tree whenever it changes, so a write per boy per minute there would be costly.
+  const entryPath=`${student.root}/settings/studentAssignments/${student.studentId}/${launchId}`;
+  const entry=rawLaunch?await get(entryPath):null;
+  const launch=rawLaunch&&entry&&typeof entry==='object'?{...rawLaunch,timers:{[student.studentId]:entry.timers||{}}}:rawLaunch;
   // A finished quiz stays reviewable even if its assignment was later revoked.
   if(!assignedTo(launch,student.studentId,student.classId,{allowRevoked:action==='review'}))fail(403,'This quiz is not assigned to your class.');
   if(action==='launch'){
@@ -174,7 +210,23 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       get(`${student.root}/responses/${launchId}/${student.studentId}`),
       get(`${student.root}/completions/${launchId}/${student.studentId}`)
     ]);
-    return {launch:safeLaunch(launchId,launch,student.studentId),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
+    // "Who is in the quiz right now" for the teacher's live table: a small note, at most once a minute per boy.
+    if(typeof set==='function'&&launch.started===true&&!launch.endedAt&&!completion&&entry&&typeof entry==='object'&&now-(Number(entry.lastSeen)||0)>PRESENCE_EVERY_MS){
+      try{await set(`${entryPath}/lastSeen`,now);}catch(e){/* presence is a nicety; never block the quiz */}
+    }
+    return {launch:safeLaunch(launchId,launch,student.studentId,{completed:!!completion,now}),responses:safeResponses(launch,responses,{completed:!!completion}),completion:safeCompletion(launch,completion)};
+  }
+  if(action==='start'){
+    // Self-paced timer: the boy's own clock for a question starts the first time he looks at it. Recorded once.
+    if(launch.started!==true||launch.endedAt)fail(409,'This quiz is not open yet.');
+    const qi=Number(body.questionIndex),total=Array.isArray(launch.quizSnapshot?.questions)?launch.quizSnapshot.questions.length:0;
+    if(!Number.isInteger(qi)||qi<0||qi>=total)fail(400,'Choose a valid question.');
+    if(!settingsOf(launch).timerSec||settingsOf(launch).pacing==='teacher')return {ok:true,startedAt:null};
+    if(!entry||typeof entry!=='object')return {ok:true,startedAt:null};   // no assignment note to keep the clock in
+    const path=`${entryPath}/timers/${qi}`;
+    await tx(path,current=>current===null?now:undefined);
+    const startedAt=Number(await get(path))||now;
+    return {ok:true,startedAt};
   }
   if(action==='review'){
     const [completion,responses]=await Promise.all([
@@ -182,7 +234,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       get(`${student.root}/responses/${launchId}/${student.studentId}`)
     ]);
     if(!completion)fail(403,'This quiz review is not available.');
-    return {launch:safeLaunch(launchId,launch,student.studentId),responses:safeResponses(launch,responses),completion:safeCompletion(launch,completion)};
+    return {launch:safeLaunch(launchId,launch,student.studentId,{completed:true,now}),responses:safeResponses(launch,responses,{completed:true}),completion:safeCompletion(launch,completion)};
   }
   if(action==='answer'){
     if(launch.started!==true||launch.endedAt)fail(409,'This quiz is not open yet.');
@@ -199,17 +251,30 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     const mode=String(launch.mode||'paced');
     const canAnswer=mode==='test'||state.open===true||(launch.strictLocks!==true&&questionIndex<Number(launch.activeQuestion||0));
     if(!canAnswer)fail(409,'This question is not open yet.');
+    if(timeIsUp(launch,student.studentId,questionIndex,now))fail(409,'Time is up for this question.');
     const finished=await get(`${student.root}/completions/${launchId}/${student.studentId}`);
     if(finished)fail(409,'This quiz has already been completed.');
     const answer={type:qType,answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,originalCorrect:graded.correct,originalPoints:graded.points,correct:graded.correct,points:graded.points,adjusted:false,name:student.name,submittedAt:now};
-    const result=await tx(`${student.root}/responses/${launchId}/${student.studentId}/${questionIndex}`,current=>current===null?answer:undefined);
-    if(!result?.committed)fail(409,'An answer is already saved for this question.');
-    return {ok:true};
+    const mayChange=settingsOf(launch).changeAnswers!=='no';
+    let changed=false;
+    // Self-paced timer: the first answer also starts his clock if he never looked first.
+    if(entry&&typeof entry==='object'&&settingsOf(launch).timerSec&&settingsOf(launch).pacing!=='teacher'&&!timerStart(launch,student.studentId,questionIndex)){
+      await tx(`${entryPath}/timers/${questionIndex}`,current=>current===null?now:undefined);
+    }
+    const result=await tx(`${student.root}/responses/${launchId}/${student.studentId}/${questionIndex}`,current=>{
+      if(current===null)return answer;
+      // A boy may change an answer only when the teacher allowed it, and never one the teacher has already adjusted.
+      if(mayChange&&current&&current.adjusted!==true){changed=true;return {...answer,firstSubmittedAt:current.firstSubmittedAt||current.submittedAt||now,changes:(Number(current.changes)||0)+1};}
+      return undefined;
+    });
+    if(!result?.committed)fail(409,mayChange?'This answer cannot be changed.':'An answer is already saved for this question.');
+    return {ok:true,changed};
   }
   if(action==='complete'){
     const answers=await get(`${student.root}/responses/${launchId}/${student.studentId}`)||{};
     const questions=Array.isArray(launch.quizSnapshot?.questions)?launch.quizSnapshot.questions:[];
-    if(!questions.length||questions.some((_,index)=>!answers[index]&&!answers[String(index)]))fail(409,'Answer every question before finishing.');
+    // A question whose timer ran out counts as missed, so a boy is never stuck on it.
+    if(!questions.length||questions.some((_,index)=>!answers[index]&&!answers[String(index)]&&!timeIsUp(launch,student.studentId,index,now)))fail(409,'Answer every question before finishing.');
     const result=completedRecord(launch,answers,now);
     const transaction=await tx(`${student.root}/completions/${launchId}/${student.studentId}`,current=>current===null?result:undefined);
     if(!transaction?.committed){
@@ -217,9 +282,9 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
       const completion=safeCompletion(launch,existing);
       return {ok:true,completion,alreadyCompleted:true};
     }
-    return {ok:true,completion:launch.showScore===true?result:{completedAt:result.completedAt}};
+    return {ok:true,completion:launch.showScore===true||settingsOf(launch).showCorrect==='end'?result:{completedAt:result.completedAt}};
   }
   fail(400,'Unknown Weekly Quiz action.');
 }
 
-module.exports={weeklyQuizStudentAction,assignedTo,safeLaunch,safeResponses,safeCompletion,authorizeStudent,completedRecord,rootFor};
+module.exports={weeklyQuizStudentAction,settingsOf,timeIsUp,assignedTo,safeLaunch,safeResponses,safeCompletion,authorizeStudent,completedRecord,rootFor};

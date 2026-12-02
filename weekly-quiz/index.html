@@ -126,6 +126,11 @@
   .nav button{width:44px;height:44px;padding:0;background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:12px}
   .nav button.answered{background:var(--good-bg);border-color:#8fd0ac;color:#17683d}
   .nav button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+  .nav button.right{background:var(--good-bg);border-color:#4fb27c;color:#17683d}
+  .nav button.wrong{background:var(--bad-bg);border-color:#e08a90;color:#a3333a}
+  .q-timer{display:inline-block;margin:6px 0 0;padding:4px 12px;border-radius:999px;background:var(--soft);font-weight:800;font-variant-numeric:tabular-nums}
+  .q-timer.low{background:var(--bad-bg);color:#a3333a}
+  .finish-row{text-align:center;margin-top:14px}
   .nav button:disabled{opacity:.35}
   .progress{text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
 
@@ -263,10 +268,12 @@
       </div>
       <div class="progress-bar" aria-hidden="true"><span id="progressFill"></span></div>
       <div class="qmeta" id="qmeta"></div>
+      <div class="q-timer hidden" id="qTimer" aria-live="off"></div>
       <div class="question" id="questionText" dir="auto"></div>
       <div class="question-audio"><button id="readAllBtn" class="listen-btn read-all" type="button" onclick="readQuestionAloud()" title="Hear the question and the choices" aria-label="Hear the question and the choices">🔊</button></div>
       <div class="choices" id="choices"></div>
       <div class="submit-row"><button class="primary" id="submitBtn" onclick="submitAnswer()">Submit answer</button></div>
+      <div class="finish-row"><button class="good hidden" id="finishBtn" onclick="finishQuiz()">Finish quiz</button><div id="finishNote" class="small hidden" style="margin-top:6px">When you press Finish your answers are final.</div></div>
       <div id="answerStatus" class="status hidden"></div>
       <div id="questionNav" class="nav hidden"></div>
       <div id="progressText" class="progress"></div>
@@ -847,7 +854,7 @@ function chooseActiveLaunch(id){
   const refresh=async()=>{
     try{
       const result=await callStudentQuiz('launch',{launchId:id});if(activeLaunchId!==id)return;
-      failures=0;quizLoadError='';launchData=result.launch||null;applyTeacherMoves(id);
+      failures=0;quizLoadError='';launchData=result.launch||null;if(launchData&&launchData.serverNow)clockSkew=Number(launchData.serverNow)-Date.now();applyTeacherMoves(id);
       if(!teacherPreview)myResponses=result.responses||{};
       assignedInfo[id]={launch:launchData,error:'',answered:Object.keys(myResponses||{}).length};
       if(result.completion)allCompletions[id]={[myStudentId]:result.completion};
@@ -872,6 +879,7 @@ function chooseActiveLaunch(id){
     if(l.endedAt||allCompletions[id]?.[myStudentId])return 60000; // finished: only a revoke or review can change
     if(!l.started)return 5000;                                // waiting for the teacher to start
     if(l.mode==='test')return 30000;                          // self-paced: every question is already open
+    if(l.settings&&l.settings.pacing!=='teacher'&&!l.settings.timerSec)return 8000; // self-paced, no timer: nothing the teacher does is urgent
     return 4000;                                              // teacher-paced live quiz
   };
   const tick=async()=>{
@@ -904,6 +912,40 @@ function applyTeacherMoves(id){
     });
     if(changed)localStorage.setItem(key,JSON.stringify(seen));
   }catch(e){}
+}
+// Quiz settings the teacher chose (and may change while the quiz is live). The server always sends them filled in.
+const DEFAULT_SETTINGS={changeAnswers:'no',showCorrect:'reveal',pacing:'self',timerSec:0};
+function quizSettings(){return Object.assign({},DEFAULT_SETTINGS,(launchData&&launchData.settings)||{});}
+let clockSkew=0,sentFlashKey='',sentFlashUntil=0,startingTimer={};
+function serverTime(){return Date.now()+clockSkew;}
+// When this question's clock started for this boy, or 0 (no timer / not started yet).
+function timerStartFor(i){
+  const S=quizSettings();if(!S.timerSec||teacherPreview)return 0;
+  if(S.pacing==='teacher')return Number(questionState(i).openedAt)||0;
+  const t=launchData&&launchData.myTimers;return Number(t&&(t[i]!==undefined?t[i]:t[String(i)]))||0;
+}
+function timeLeftMs(i){
+  const S=quizSettings(),start=timerStartFor(i);
+  return S.timerSec&&start?start+S.timerSec*1000-serverTime():null;
+}
+function timeIsUp(i){const left=timeLeftMs(i);return left!==null&&left<=0;}
+// Next question this boy can still answer (open, unanswered, time left), after question `from`; -1 when none.
+function nextOpenQuestion(from){
+  const n=rawQuestions().length,mode=launchData&&launchData.mode||'paced';
+  for(let k=1;k<n;k++){const i=(from+k)%n;if(!responseFor(i)&&studentEffectiveQuestionState(i,mode).open&&!timeIsUp(i))return i;}
+  return -1;
+}
+// A draft that shows his earlier answer, so he can change it.
+function draftFromResponse(view,resp){
+  const a=WQTypes.answerOf(resp)||{};
+  switch(view.type){
+    case 'checkbox':return {sel:(a.choiceIndexes||[]).map(Number)};
+    case 'highlight':return {words:(a.words||[]).map(Number)};
+    case 'gap':return {gaps:(a.gaps||[]).map(String)};
+    case 'sorter':return {order:(a.order||[]).map(Number)};
+    case 'categorizer':return {assign:(a.assign||[]).map(Number),selected:-1};
+    default:return {choice:a.choiceIndex!==undefined?Number(a.choiceIndex):null};
+  }
 }
 function getQuestions(){
   return rawQuestions().map((q,i)=>publicView(q,i,launchData,!!questionState(i).reveal));
@@ -968,9 +1010,11 @@ function render(){
     renderPastQuizzes();
     return;
   }
-  const mode=launchData.mode||'paced';
+  const mode=launchData.mode||'paced',S=quizSettings();
   displayedQuestion=Math.max(0,Math.min(questions.length-1,displayedQuestion));
-  if(mode==='paced'&&!studentCanVisitQuestion(displayedQuestion,mode)){
+  // Teacher-paced: everyone is on the teacher's question; he moves on only when the teacher presses Next.
+  if(S.pacing==='teacher'&&!teacherPreview)displayedQuestion=Math.max(0,Math.min(questions.length-1,Number(launchData.activeQuestion)||0));
+  if(S.pacing!=='teacher'&&mode==='paced'&&!studentCanVisitQuestion(displayedQuestion,mode)){
     const active=Math.max(0,Math.min(questions.length-1,Number(launchData.activeQuestion)||0));
     if(studentCanVisitQuestion(active,mode))displayedQuestion=active;
     else{
@@ -980,14 +1024,20 @@ function render(){
     }
   }
   const answeredCount=questions.reduce((n,_,i)=>n+(responseFor(i)?1:0),0);
-  if(answeredCount===questions.length){
+  // A question whose time ran out counts as missed, so the boy is never stuck on it.
+  const doneCount=questions.reduce((n,_,i)=>n+(responseFor(i)||timeIsUp(i)?1:0),0),allDone=doneCount===questions.length;
+  if(allDone&&S.changeAnswers==='no'){
     markCompletion();
     renderCompletionCard(questions);
     renderPastQuizzes();
     return;
   }
+  if(allDone&&S.changeAnswers!=='no'&&S.pacing!=='teacher'&&!responseFor(displayedQuestion)){
+    // Everything is answered or timed out and he may still change answers: show the last answered question, with Finish.
+    displayedQuestion=questions.reduce((m,_,i)=>responseFor(i)?i:m,displayedQuestion);
+  }
   const st=studentEffectiveQuestionState(displayedQuestion,mode),resp=responseFor(displayedQuestion);
-  if(!st.open&&!resp&&!st.reveal){
+  if(!st.open&&!resp&&!st.reveal&&!(S.timerSec&&timeIsUp(displayedQuestion))){
     document.getElementById('waitingCard').classList.remove('hidden');
     document.getElementById('waitingTitle').textContent='Waiting for Question '+(displayedQuestion+1)+'…';
     document.getElementById('waitingText').textContent='Your teacher will open it when the class is ready.';
@@ -1003,7 +1053,7 @@ function render(){
   const questionTextEl=document.getElementById('questionText'),questionParts=renderStudentQuestion(questionTextEl,q.q||'');
   questionTextEl.dataset.fullText=q.q||'';
 
-  renderAnswer(q,resp,st);renderNav(mode,questions);
+  renderAnswer(q,resp,st);renderNav(mode,questions);renderFinish(allDone,S);ensureTimerStarted(displayedQuestion);updateTimerText();
   document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
   const fill=document.getElementById('progressFill');if(fill)fill.style.width=Math.round(answeredCount/questions.length*100)+'%';
   renderPastQuizzes();
@@ -1015,6 +1065,42 @@ function scoreFromResponses(questions,responses){
   correct=Math.round(correct*100)/100;
   return {correct,answered,total:questions.length,pct:questions.length?Math.round(correct/questions.length*100):0};
 }
+function renderFinish(allDone,S){
+  const btn=document.getElementById('finishBtn'),note=document.getElementById('finishNote');if(!btn)return;
+  const show=allDone&&S.changeAnswers!=='no'&&!teacherPreview;
+  btn.classList.toggle('hidden',!show);note.classList.toggle('hidden',!show);
+}
+async function finishQuiz(){
+  const btn=document.getElementById('finishBtn');if(btn)btn.disabled=true;
+  try{await markCompletion();}finally{if(btn)btn.disabled=false;render();}
+}
+// Timer: the clock starts for him when he first looks at an open question (self-paced) or when the teacher opens it (teacher-paced).
+function ensureTimerStarted(i){
+  const S=quizSettings();
+  if(!S.timerSec||S.pacing==='teacher'||teacherPreview||timerStartFor(i)||responseFor(i)||startingTimer[activeLaunchId+':'+i])return;
+  if(!studentEffectiveQuestionState(i,launchData.mode||'paced').open)return;
+  const k=activeLaunchId+':'+i;startingTimer[k]=true;
+  callStudentQuiz('start',{launchId:activeLaunchId,questionIndex:i}).then(r=>{
+    if(r&&r.startedAt&&launchData){launchData.myTimers=Object.assign({},launchData.myTimers||{},{[i]:r.startedAt});render();}
+  }).catch(e=>console.warn('timer',e)).finally(()=>{delete startingTimer[k];});
+}
+let timerWasUp={};
+function updateTimerText(){
+  const el=document.getElementById('qTimer');if(!el||!launchData)return;
+  const i=displayedQuestion,left=timeLeftMs(i),qc=document.getElementById('quizCard');
+  if(left===null||(qc&&qc.classList.contains('hidden'))||(responseFor(i)&&quizSettings().changeAnswers==='no')){el.classList.add('hidden');return;}
+  el.classList.remove('hidden');
+  const sec=Math.max(0,Math.ceil(left/1000));
+  el.textContent=left<=0?"⏱ Time's up":'⏱ '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  el.classList.toggle('low',left<=10000);
+  const k=activeLaunchId+':'+i;
+  if(left<=0&&!timerWasUp[k]){
+    timerWasUp[k]=true;render();
+    // Time ran out on a question he left blank: move on to the next one he can still answer.
+    if(!responseFor(i)&&quizSettings().pacing!=='teacher'){const next=nextOpenQuestion(i);if(next>=0){displayedQuestion=next;render();}}
+  }
+}
+setInterval(updateTimerText,500);
 function renderCompletionCard(questions){
   const card=document.getElementById('completeCard'),scoreEl=document.getElementById('completeScore'),msg=document.getElementById('completeMessage'),btn=document.getElementById('completeReviewBtn');
   card.classList.remove('hidden');
@@ -1036,17 +1122,21 @@ function updateSubmit(){
   submit.classList.toggle('hidden',curLocked);submit.disabled=curLocked||!currentAnswer||submitting;
 }
 function renderAnswer(q,resp,st){
-  const box=document.getElementById('choices'),status=document.getElementById('answerStatus');
-  const locked=!!resp||!st.open||!!st.reveal;curLocked=locked;
+  const box=document.getElementById('choices'),status=document.getElementById('answerStatus'),S=quizSettings();
+  const up=timeIsUp(displayedQuestion);
+  // He may change an answer only while the teacher allows it, the question is still open and the time has not run out.
+  const canChange=S.changeAnswers!=='no'&&!!resp&&!!st.open&&!st.reveal&&!up;
+  const locked=(!!resp&&!canChange)||!st.open||!!st.reveal||up;curLocked=locked;
   const key=activeLaunchId+':'+displayedQuestion;
-  const sig=JSON.stringify([key,locked,!!st.reveal,resp||0,q]);
+  const sig=JSON.stringify([key,locked,!!st.reveal,resp||0,q,canChange]);
   if(sig!==answerSig){
     answerSig=sig;
     if(answerView)answerView.destroy();
-    const draft=(key===lastQKey&&!locked&&answerView)?answerView.getDraft():null;
+    let draft=(key===lastQKey&&!locked&&answerView)?answerView.getDraft():null;
+    if(!draft&&canChange)draft=draftFromResponse(q,resp);
     lastQKey=key;currentAnswer=null;
     answerView=WQUI.mount(box,q,{
-      response:resp,locked,reveal:!!st.reveal,draft,
+      response:canChange?null:resp,locked,reveal:!!st.reveal,draft,
       onChange:a=>{currentAnswer=a;updateSubmit();},
       onSubmit:()=>submitAnswer(),
       speak:(text,el)=>speakStudentText(text,el),
@@ -1054,11 +1144,24 @@ function renderAnswer(q,resp,st){
     });
     if(locked)currentAnswer=null;
   }
+  const submit=document.getElementById('submitBtn');if(submit)submit.textContent=canChange?'Change my answer':'Submit answer';
   updateSubmit();
   status.className='status hidden';
-  if(resp&&!st.reveal){status.textContent='Answer recorded.';status.classList.remove('hidden');}
-  if(st.reveal){
+  const flash=sentFlashKey===key&&Date.now()<sentFlashUntil;
+  const kindNow=resp&&resp.correct!==undefined?WQTypes.status(resp):'';
+  if(resp&&!st.reveal){
     status.classList.remove('hidden');
+    const wait=S.pacing==='teacher'?'Waiting for your teacher':'',edit=canChange?' (you can still change your answer)':'';
+    if(S.showCorrect==='now'&&kindNow){
+      status.classList.add(kindNow==='correct'?'good':(kindNow==='partial'?'part':'bad'));
+      status.textContent=(flash?'✓ Sent — ':'')+(kindNow==='correct'?'✓ Right!':kindNow==='partial'?'◐ Partly right':'✗ Not right')+(wait?' · '+wait:'')+edit;
+    }else{
+      status.classList.add('good');
+      status.textContent=wait?wait+edit:'✓ Sent'+edit;
+    }
+  }else if(up&&!resp){status.classList.remove('hidden');status.classList.add('bad');status.textContent="Time's up for this question.";}
+  if(st.reveal){
+    status.classList.remove('hidden');status.classList.remove('good','bad','part');
     const kind=resp?WQTypes.status(resp):'none';
     status.classList.add(kind==='correct'?'good':(kind==='partial'?'part':'bad'));
     status.textContent=kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
@@ -1067,9 +1170,11 @@ function renderAnswer(q,resp,st){
 
 function renderNav(mode,questions){
   const nav=document.getElementById('questionNav');nav.innerHTML='';nav.classList.remove('hidden');
+  if(quizSettings().pacing==='teacher'&&!teacherPreview){nav.classList.add('hidden');return;}
   questions.forEach((q,i)=>{
     const st=studentEffectiveQuestionState(i,mode),resp=responseFor(i),b=document.createElement('button');
     b.textContent=i+1;if(i===displayedQuestion)b.classList.add('active');if(resp)b.classList.add('answered');
+    if(resp&&quizSettings().showCorrect==='now'&&resp.correct!==undefined){b.classList.remove('answered');b.classList.add(WQTypes.status(resp)==='incorrect'?'wrong':'right');}
     b.disabled=!st.open&&!resp&&!st.reveal;
     b.onclick=()=>{stopSpeaking();displayedQuestion=i;render();};nav.appendChild(b);
   });
@@ -1077,7 +1182,7 @@ function renderNav(mode,questions){
 
 async function submitAnswer(){
   if(submitting)return;
-  const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||responseFor(displayedQuestion))return;
+  const qs=getQuestions(),q=qs[displayedQuestion],mode=launchData&&launchData.mode||'paced',st=studentEffectiveQuestionState(displayedQuestion,mode);if(!st.open||(responseFor(displayedQuestion)&&quizSettings().changeAnswers==='no')||timeIsUp(displayedQuestion))return;
   const s=document.getElementById('answerStatus');
   if(!currentAnswer){s.textContent=q.type==='mc'||q.type==='truefalse'?'Choose an answer first.':'Finish your answer first.';s.className='status bad';return;}
   const answer=currentAnswer,simple=answer.choiceIndex!==undefined;
@@ -1090,7 +1195,17 @@ async function submitAnswer(){
   submitting=true;updateSubmit();
   try{
     const payload=simple?{launchId:activeLaunchId,questionIndex:displayedQuestion,choiceIndex:answer.choiceIndex}:{launchId:activeLaunchId,questionIndex:displayedQuestion,answer};
-    await callStudentQuiz('answer',payload);if(refreshActiveLaunch)await refreshActiveLaunch();
+    await callStudentQuiz('answer',payload);
+    const from=displayedQuestion;sentFlashKey=activeLaunchId+':'+from;sentFlashUntil=Date.now()+1000;
+    if(refreshActiveLaunch)await refreshActiveLaunch();
+    // Show "✓ Sent" for about a second, then take him to the next open question (teacher-paced: he waits for the teacher).
+    if(quizSettings().pacing!=='teacher'){
+      setTimeout(()=>{
+        if(displayedQuestion!==from||!activeLaunchId)return;
+        const next=nextOpenQuestion(from);if(next>=0){stopSpeaking();displayedQuestion=next;}
+        render();
+      },1000);
+    }else setTimeout(render,1000);
   }
   catch(e){console.error(e);s.textContent=e.message||'Could not save your answer. Try again.';s.className='status bad';}
   finally{submitting=false;updateSubmit();}
@@ -1102,6 +1217,7 @@ async function markCompletion(){
   try{
     const id=activeLaunchId,result=await callStudentQuiz('complete',{launchId:id});
     if(result&&result.completion)allCompletions[id]={[myStudentId]:result.completion};
+    if(refreshActiveLaunch)await refreshActiveLaunch();
     renderAssigned();
     await listenForHistory();
   }catch(e){console.warn(e);}finally{markingComplete=false;}

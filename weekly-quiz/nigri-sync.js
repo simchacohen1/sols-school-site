@@ -395,6 +395,7 @@
   // The Given list (teacher-builder.js) sends and shows sent / not sent through this.
   window.B3QuizNigri = {
     open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },
+    nigriName(studentId) { return NIGRI_NAMES[studentId] || ''; },
     sentInfo(launchId) { const b = allLaunches[rootLaunchId(launchId)]; return (b && b.nigriSync) || null; }
   };
 })();

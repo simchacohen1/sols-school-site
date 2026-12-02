@@ -425,6 +425,8 @@
     100%{ box-shadow: 0 4px 0 #6e1f28, 0 0 0 0 rgba(140,47,57,0); }
   }
   audio{ flex:1; min-width:180px; height:38px; }
+  .teacher-audio-locked{ opacity:.4; filter:grayscale(1); cursor:not-allowed; }
+  .teacher-audio-hint{ font-size:.85rem; color:#6b5a3a; font-weight:600; }
   .status-tag{
     font-size:0.8rem;
     font-weight:600;
@@ -3670,7 +3672,106 @@ function applyManualCorrections(text, perekNum, posukNum){
 /* ---------- Teacher's recorded translation ("Need help? Hear it") ----------
    One recording per posuk per class, made by the teacher. No recording = no button. */
 let teacherHelpToken = 0, teacherHelpAudio = null, teacherHelpClassId;
-function stopTeacherHelpAudio(){ if(teacherHelpAudio){ try{ teacherHelpAudio.pause(); }catch(_e){} teacherHelpAudio = null; } }
+// 'idle' | 'playing' | 'paused'. While 'playing', every recording control is greyed out and refuses taps.
+let teacherHelpState = 'idle';
+const TEACHER_AUDIO_HINT = 'Finish listening first';
+const discardedRecorders = new WeakSet();   // recorders the student cancelled: their audio is thrown away, never saved
+function teacherAudioBlocksRecording(){ return teacherHelpState === 'playing'; }
+// The controls that start a recording (including the Redo buttons). Marked greyed out while the teacher's audio plays.
+const RECORD_CONTROL_SELECTOR = '.seal-btn, .chunk-token, .chunk-fix-pill, .word-fix-btn';
+let teacherLockObserver = null, teacherLockQueued = false;
+function applyTeacherAudioLock(){
+  const on = teacherAudioBlocksRecording();
+  document.querySelectorAll(RECORD_CONTROL_SELECTOR).forEach(el => {
+    if(on){
+      if(!el.classList.contains('teacher-audio-locked')){
+        el.dataset.titleBeforeLock = el.getAttribute('title') || '';
+        el.classList.add('teacher-audio-locked');
+        el.setAttribute('aria-disabled', 'true');
+      }
+      el.title = TEACHER_AUDIO_HINT;
+      if(el.classList.contains('seal-btn') && !(el.nextElementSibling && el.nextElementSibling.classList.contains('teacher-audio-hint'))){
+        const h = document.createElement('span');
+        h.className = 'teacher-audio-hint'; h.textContent = TEACHER_AUDIO_HINT;
+        el.insertAdjacentElement('afterend', h);
+      }
+    }else if(el.classList.contains('teacher-audio-locked')){
+      el.classList.remove('teacher-audio-locked');
+      el.removeAttribute('aria-disabled');
+      const before = el.dataset.titleBeforeLock;
+      if(before) el.title = before; else el.removeAttribute('title');
+      delete el.dataset.titleBeforeLock;
+    }
+  });
+  if(!on) document.querySelectorAll('.teacher-audio-hint').forEach(h => h.remove());
+}
+// Controls are redrawn often (split rows, translation pieces): lock the new ones too while audio is playing.
+function watchTeacherAudioLock(){
+  if(teacherLockObserver || typeof MutationObserver === 'undefined') return;
+  teacherLockObserver = new MutationObserver(() => {
+    if(!teacherAudioBlocksRecording() || teacherLockQueued) return;
+    teacherLockQueued = true;
+    requestAnimationFrame(() => { teacherLockQueued = false; applyTeacherAudioLock(); });
+  });
+  teacherLockObserver.observe(document.body, { childList:true, subtree:true });
+}
+// Stops and THROWS AWAY any recording in progress (nothing is saved or graded). True if one was cancelled.
+function discardActiveRecordings(){
+  let discarded = false;
+  const msg = 'Recording stopped and not saved.';
+  if(mediaRecorder && mediaRecorder.state === 'recording' && activeRecordingType){
+    discarded = true; discardedRecorders.add(mediaRecorder);
+    try{ mediaRecorder.stop(); }catch(_e){}
+  }
+  if(combinedRecorder && combinedRecorder.state === 'recording'){
+    discarded = true;
+    const rec = combinedRecorder, btn = combinedEl('combinedRecordBtn');
+    rec.onstop = null; try{ rec.stop(); }catch(_e){}
+    combinedRecorder = null; stopCombinedStream();
+    btn.classList.remove('recording'); btn.textContent = '🎙️'; btn.disabled = combinedLocked;
+    combinedEl('combinedStatus').textContent = msg;
+  }
+  if(splitRecorder && splitRecorder.state === 'recording'){
+    discarded = true;
+    const i = splitRecIdx;
+    splitRecorder.onstop = null; try{ splitRecorder.stop(); }catch(_e){}
+    splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
+    drawAllSplitRows();
+    const row = splitRowEl(i); if(row) row.querySelector('.status-tag').textContent = msg;
+  }
+  if((translationPillPhase === 'arming' || translationPillPhase === 'recording' || translationPillPhase === 'finishing') && translationRecorder){
+    discarded = true;
+    const rec = translationRecorder, stream = translationStream;
+    stopTranslationSilenceDetector();
+    if(translationHoldStartTimer){ clearTimeout(translationHoldStartTimer); translationHoldStartTimer = null; }
+    try{ rec.onstop = null; if(rec.state !== 'inactive') rec.stop(); }catch(_e){}
+    if(stream) stream.getTracks().forEach(t => t.stop());
+    stopMicMeter('translation');
+    translationSessionActive = false; translationPillPhase = 'idle'; translationStream = null; translationRecorder = null;
+    translationHoldTargetIndex = null; translationPendingArmIdx = null;
+    document.getElementById('translationStatus').textContent = msg;
+    renderCurrentChunk();
+  }
+  if(chunkFixActiveIndex !== null && chunkFixRecorder){
+    discarded = true; discardedRecorders.add(chunkFixRecorder);
+    if(chunkFixRecorder.state === 'recording'){ try{ chunkFixRecorder.stop(); }catch(_e){} }
+  }
+  if(wordFixActiveIndex !== null && wordFixRecorder){
+    discarded = true; discardedRecorders.add(wordFixRecorder);
+    if(wordFixRecorder.state === 'recording'){ try{ wordFixRecorder.stop(); }catch(_e){} }
+  }
+  return discarded;
+}
+function stopTeacherHelpAudio(){
+  if(teacherHelpAudio){ try{ teacherHelpAudio.pause(); }catch(_e){} teacherHelpAudio = null; }
+  setTeacherHelpState('idle');
+}
+function setTeacherHelpState(state){
+  teacherHelpState = state;
+  document.querySelectorAll('.teacher-help-wrap').forEach(w => { if(typeof w._sync === 'function') w._sync(); });
+  watchTeacherAudioLock();
+  applyTeacherAudioLock();
+}
 function clearTeacherHelp(){
   teacherHelpToken++;
   stopTeacherHelpAudio();
@@ -3688,23 +3789,44 @@ async function studentClassIdForHelp(){
 function addTeacherHelpButton(host, audioUrl){
   const wrap = document.createElement('div');
   wrap.className = 'teacher-help-wrap';
-  wrap.style.cssText = 'margin:6px 0;text-align:left;direction:ltr;';
+  wrap.style.cssText = 'margin:6px 0;text-align:left;direction:ltr;display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'btn small teacher-help-btn';
+  const stopBtn = document.createElement('button');
+  stopBtn.type = 'button'; stopBtn.className = 'btn small teacher-help-stop';
+  stopBtn.textContent = '⏹ Stop'; stopBtn.hidden = true;
   const idle = '🎧 Need help? Hear it';
-  btn.textContent = idle;
-  btn.onclick = () => {
-    if(teacherHelpAudio && teacherHelpAudio._btn === btn){ stopTeacherHelpAudio(); btn.textContent = idle; return; }
-    stopTeacherHelpAudio();
-    document.querySelectorAll('.teacher-help-btn').forEach(b => { b.textContent = idle; });
-    const a = new Audio(audioUrl); a._btn = btn; teacherHelpAudio = a;
-    btn.textContent = '⏹ Stop';
-    a.onended = () => { btn.textContent = idle; if(teacherHelpAudio === a) teacherHelpAudio = null; };
-    a.onerror = () => { btn.textContent = idle; };
-    a.play().catch(() => { btn.textContent = idle; });
+  // The play button doubles as Pause / Play (resume); Stop always goes back to the start.
+  wrap._sync = () => {
+    const mine = !!teacherHelpAudio && teacherHelpAudio._wrap === wrap;
+    const st = mine ? teacherHelpState : 'idle';
+    btn.textContent = st === 'playing' ? '⏸ Pause' : st === 'paused' ? '▶ Play' : idle;
+    stopBtn.hidden = st === 'idle';
   };
-  wrap.appendChild(btn);
+  const finish = a => { if(teacherHelpAudio === a){ teacherHelpAudio = null; setTeacherHelpState('idle'); } else wrap._sync(); };
+  btn.onclick = () => {
+    const mine = teacherHelpAudio && teacherHelpAudio._wrap === wrap;
+    if(mine && teacherHelpState === 'playing'){ teacherHelpAudio.pause(); setTeacherHelpState('paused'); return; }
+    if(mine && teacherHelpState === 'paused'){
+      discardActiveRecordings();
+      setTeacherHelpState('playing');
+      teacherHelpAudio.play().catch(() => finish(teacherHelpAudio));
+      return;
+    }
+    // Starting the teacher's audio cancels a recording in progress (the partial take is not kept).
+    discardActiveRecordings();
+    stopTeacherHelpAudio();
+    const a = new Audio(audioUrl); a._wrap = wrap; teacherHelpAudio = a;
+    a.onended = () => finish(a);
+    a.onerror = () => finish(a);
+    setTeacherHelpState('playing');
+    a.play().catch(() => finish(a));
+  };
+  stopBtn.onclick = () => { stopTeacherHelpAudio(); };
+  wrap.appendChild(btn); wrap.appendChild(stopBtn);
+  wrap._sync();
   host.appendChild(wrap);
+  applyTeacherAudioLock();
 }
 async function loadTeacherTranslationHelp(){
   clearTeacherHelp();
@@ -4523,6 +4645,7 @@ async function toggleRecording(type, btnEl){
     return;
   }
   if(activeRecordingType) return;
+  if(teacherAudioBlocksRecording()) return;   // the teacher's audio is playing: finish listening first
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){
     alert("This browser can't record audio. Please try a newer version of Chrome or Safari."); return;
   }
@@ -4531,6 +4654,10 @@ async function toggleRecording(type, btnEl){
   document.getElementById(type+'Status').textContent='Get ready…';
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(teacherAudioBlocksRecording()){   // the teacher's audio started while the mic was opening
+      stream.getTracks().forEach(t=>t.stop()); clearGenericRecordingReadyTimer(); setRecordingCueBlur(type,false);
+      btnEl.disabled=false; document.getElementById(type+'Status').textContent='Not recorded yet'; return;
+    }
     let opts={audioBitsPerSecond:32000};
     const types=['audio/webm;codecs=opus','audio/mp4','audio/aac','audio/ogg;codecs=opus'];
     const supported=types.find(t=>MediaRecorder.isTypeSupported(t)); if(supported) opts.mimeType=supported;
@@ -4560,6 +4687,9 @@ async function toggleRecording(type, btnEl){
       clearGenericRecordingReadyTimer(); stopGenericSilenceDetector(); genericRecordingReady=false; setRecordingCueBlur(type,false);
       btnEl.disabled=false;btnEl.classList.remove('recording');btnEl.textContent='🎙️';activeRecordingType=null;
       stream.getTracks().forEach(t=>t.stop());stopMicMeter(type);
+      if(discardedRecorders.has(mediaRecorder)){   // cancelled by the teacher's audio: nothing is kept
+        recordingStartedAt=null; document.getElementById(type+'Status').textContent='Recording stopped and not saved.'; return;
+      }
       if(elapsed!==null&&elapsed<800){
         document.getElementById(type+'Status').textContent='Recording was too short — please try again.';
         recordingStartedAt=null;return;
@@ -4742,6 +4872,7 @@ async function recordWordFix(index, btnEl){
     return;
   }
   if(wordFixActiveIndex !== null || !hebrewWords || !hebrewWords[index]){ return; }
+  if(teacherAudioBlocksRecording()) return;
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
     alert("This browser can't record audio. Please try a newer version of Chrome or Safari.");
     return;
@@ -4765,6 +4896,7 @@ async function recordWordFix(index, btnEl){
       const elapsedMs = startedAt ? (Date.now() - startedAt) : 0;
       stream.getTracks().forEach(t => t.stop());
       wordFixActiveIndex = null;
+      if(discardedRecorders.has(wordFixRecorder)){ btnEl.textContent = '🔁'; btnEl.title = originalTitle; return; }
       const actualType = wordFixRecorder.mimeType || 'audio/webm';
 
       // Same too-short guard as the main recording flow - a barely-there
@@ -4821,6 +4953,7 @@ async function recordWordFix(index, btnEl){
     // live before we start capturing (and before we start the elapsed-time
     // clock used for the too-short check above).
     setTimeout(() => {
+      if(discardedRecorders.has(wordFixRecorder)){ stream.getTracks().forEach(t => t.stop()); wordFixActiveIndex = null; btnEl.textContent = '🔁'; btnEl.title = originalTitle; return; }
       wordFixRecorder.start();
       startedAt = Date.now();
     }, 300);
@@ -5731,6 +5864,7 @@ function handleTranslationPillTap(e, idx){
   if(e && e.preventDefault) e.preventDefault();
 
   if(translationPillPhase === 'idle'){
+    if(teacherAudioBlocksRecording()) return;   // the teacher's audio is playing: finish listening first
     armTranslationPill(idx);
     return;
   }
@@ -6259,6 +6393,7 @@ async function recordChunkFix(index, btnEl){
     return;
   }
   if(chunkFixActiveIndex !== null || !translationLevels) return;
+  if(teacherAudioBlocksRecording()) return;
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
     alert("This browser can't record audio. Please try a newer version of Chrome or Safari.");
     return;
@@ -6281,6 +6416,7 @@ async function recordChunkFix(index, btnEl){
       const elapsedMs = startedAt ? (Date.now() - startedAt) : 0;
       stream.getTracks().forEach(t => t.stop());
       chunkFixActiveIndex = null;
+      if(discardedRecorders.has(chunkFixRecorder)){ statusEl.textContent = '🔁'; btnEl.title = 'Stopped — tap to try again'; return; }
       const actualType = chunkFixRecorder.mimeType || 'audio/webm';
 
       if(elapsedMs < 500){
@@ -6339,6 +6475,7 @@ async function recordChunkFix(index, btnEl){
       }
     };
     setTimeout(() => {
+      if(discardedRecorders.has(chunkFixRecorder)){ stream.getTracks().forEach(t => t.stop()); chunkFixActiveIndex = null; statusEl.textContent = '🔁'; btnEl.title = 'Stopped — tap to try again'; return; }
       chunkFixRecorder.start();
       startedAt = Date.now();
     }, 300);
@@ -7279,6 +7416,7 @@ async function restoreCombinedDraft(key, subs, token){
 async function toggleCombinedRecording(){
   if(combinedLocked || combinedBusy) return;
   if(combinedRecorder && combinedRecorder.state === 'recording'){ try{ combinedRecorder.stop(); }catch(_e){} return; }
+  if(teacherAudioBlocksRecording()) return;   // the teacher's audio is playing: finish listening first
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
     alert("This browser can't record audio. Please try a newer version of Chrome or Safari."); return;
   }
@@ -7287,6 +7425,9 @@ async function toggleCombinedRecording(){
   combinedEl('combinedStatus').textContent = 'Get ready…';
   try{
     combinedStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    if(teacherAudioBlocksRecording()){   // the teacher's audio started while the mic was opening
+      stopCombinedStream(); btn.disabled = combinedLocked; combinedEl('combinedStatus').textContent = 'Not recorded yet'; return;
+    }
     const opts = { audioBitsPerSecond:32000 };
     const supported = ['audio/webm;codecs=opus','audio/mp4','audio/aac','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
     if(supported) opts.mimeType = supported;
@@ -7515,6 +7656,7 @@ async function toggleSplitRecording(i){
   if(combinedLocked || combinedBusy) return;
   if(splitRecorder && splitRecorder.state === 'recording'){ if(splitRecIdx === i){ try{ splitRecorder.stop(); }catch(_e){} } return; }
   if(splitRecIdx >= 0) return;
+  if(teacherAudioBlocksRecording()) return;   // the teacher's audio is playing: finish listening first
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
     alert("This browser can't record audio. Please try a newer version of Chrome or Safari."); return;
   }
@@ -7523,6 +7665,9 @@ async function toggleSplitRecording(i){
   splitRowEl(i).querySelector('.status-tag').textContent = 'Get ready…';
   try{
     splitStream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    if(teacherAudioBlocksRecording()){   // the teacher's audio started while the mic was opening
+      splitStreamStop(); splitRecorder = null; splitRecIdx = -1; drawAllSplitRows(); return;
+    }
     const opts = { audioBitsPerSecond:32000 };
     const supported = ['audio/webm;codecs=opus','audio/mp4','audio/aac','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
     if(supported) opts.mimeType = supported;

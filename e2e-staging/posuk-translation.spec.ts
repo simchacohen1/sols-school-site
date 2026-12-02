@@ -113,8 +113,8 @@ test.describe.serial('posuk translation recording', () => {
     await expect(btn).toBeVisible({ timeout: 40000 });
     await expect(btn).toHaveText(/Need help\? Hear it/);
     await btn.click();
-    await expect(btn).toHaveText(/Stop/);
-    await btn.click();
+    await expect(page.locator('.teacher-help-stop')).toBeVisible();
+    await page.locator('.teacher-help-stop').click();
     await expect(btn).toHaveText(/Need help\? Hear it/);
     // posuk with no recording → no button
     await openPosuk(page, 2);

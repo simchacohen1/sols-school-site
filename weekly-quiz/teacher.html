@@ -1242,8 +1242,12 @@ var quizListenersAttached=false;
 function attachQuizListeners(){
   if(quizListenersAttached)return;quizListenersAttached=true;
   db.ref(QROOT+'/quizzes').on('value',snap=>{quizzes=snap.val()||{};renderQuizList();});
+  // Load the School Library up front so its tab count is right on first load (it redraws the tabs when it arrives).
+  if(window.WQLibrary&&typeof window.WQLibrary.ensure==='function')window.WQLibrary.ensure();
   db.ref(QROOT+'/launches').on('value',snap=>{
     allLaunches=snap.val()||{};if(typeof syncLive==='function')syncLive();
+    // The "Given" tab count comes from the launches, so redraw the quiz tabs as soon as they arrive.
+    if(typeof renderQuizList==='function')renderQuizList();
     // A new launch changes which history attempts belong together. Refresh the
     // on-demand response/completion snapshot when a history view is open so a
     // just-finished attempt cannot be hidden by the 60-second session cache.

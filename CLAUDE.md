@@ -50,6 +50,8 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 ### Playwright run rules (every session, every assistant)
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
+- Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Git Bash's plain `date` shows UTC, not
+  New York time, so never use it to decide whether it is school hours before scheduling or running anything tied to them.
 - Only one Playwright run at a time across all sessions, on ONE shared lock file: D:/GitHub/_pwtools/playwright.lock.
   Always run browser tests through the helper, which takes the lock atomically, waits if it is taken, and gives it back when
   the run ends, fails or is interrupted: `node scripts/pw-lock.cjs run <your-session-name> -- <test command>`

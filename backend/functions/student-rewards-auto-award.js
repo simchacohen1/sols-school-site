@@ -194,10 +194,13 @@ async function submissionOpenStatus(req,res,body){
   const config=await submissionOpenConfig(student.classId);
   const out={ok:true,...submissionOpenCore.publicStatus(config,student.studentId,rashiCore.sectionLabel)};
   if(kind==='rashi'){
-    out.sections=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(config,student.studentId,id)]));
+    const recs=(await rtdb.ref(`rashiLetters/recordings/${student.studentId}`).get()).val()||{};
+    // A redo asked for by the teacher opens that section for sending.
+    out.sections=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(config,student.studentId,id)||recs[id]?.redo===true]));
   }else if(body.selectionKey){
     const sel=posukReviewCore.posukKeysForSelection(String(body.selectionKey));
-    out.selectionOpen=!!sel&&submissionOpenCore.isPosukOpen(config,student.studentId,sel.keys);
+    // A redo asked for by the teacher opens that posuk for sending.
+    out.selectionOpen=!!sel&&(submissionOpenCore.isPosukOpen(config,student.studentId,sel.keys)||await posukReview.hasRedo({studentId:student.studentId,keys:sel.keys}));
   }
   return res.status(200).json(out);
 }
@@ -233,7 +236,7 @@ async function rashiStudentSubmit(req,res){
   const {studentId,classId}=student;
   const sectionId=String(req.query.section||'');
   if(!rashiCore.isSection(sectionId))return res.status(400).json({error:'Unknown Rashi section.'});
-  if(!submissionOpenCore.isRashiOpen(await submissionOpenConfig(classId),studentId,sectionId))return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
+  if(!submissionOpenCore.isRashiOpen(await submissionOpenConfig(classId),studentId,sectionId)&&(await rashiRecordRef(studentId,sectionId).get()).val()?.redo!==true)return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
   const rewardStudentId=await resolveRewardStudentId(studentId);
   if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
   // For Vayeira, the server supplies the canonical entire passage, never client-provided text.
@@ -321,7 +324,7 @@ async function rashiStudentStatus(req,res){
     sections[sectionId]=rashiCore.publicStatus(record,reqStatus);
   }
   const openConfig=await submissionOpenConfig(student.classId);
-  const open=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(openConfig,student.studentId,id)]));
+  const open=Object.fromEntries([...Object.keys(rashiCore.SECTIONS),...Object.keys(rashiCore.PASSAGES)].map(id=>[id,submissionOpenCore.isRashiOpen(openConfig,student.studentId,id)||rows[id]?.redo===true]));
   return res.status(200).json({ok:true,sections,open,dailyCount:await rashiDailyCount(student.studentId,rashiDate()),dailyLimit:RASHI_DAILY_LIMIT});
 }
 // A student's own running letter scores (which letters he still needs to practice), worked out from his graded readings.
@@ -365,7 +368,8 @@ async function rashiTeacherList(teacher){
       classId:item.workspaceClassId||info?.classId||'',className:info?.className||item.workspaceClassId||'',sectionId:item.sectionId,
       sectionLabel:rashiCore.sectionLabel(item.sectionId),words:record.words||[],attempt:record.attempt||1,createdAt:item.createdAt||record.createdAt||0,
       durationMs:record.durationMs||0,amount:item.amount,audioUrl,
-      v2:!!record.v2,letterReview:record.letterReview||null,gradedAt:record.gradedAt||null};
+      v2:!!record.v2,letterReview:record.letterReview||null,gradedAt:record.gradedAt||null,
+      redo:record.redo===true,redoNote:record.redo===true?String(record.redoNote||''):''};
   };
   const rows=(await Promise.all(pending.map(([id,item])=>rowFor(id,item,false)))).filter(Boolean);
   // The newest graded readings stay on screen so the teacher can change a grade.
@@ -421,6 +425,9 @@ async function rashiLetterMarks(teacher,body){
   if(!record||record.requestId!==requestId||record.attemptId!==item.attemptId)
     throw Object.assign(new Error('The student has already sent a newer recording, so this one cannot be graded any more. Press Refresh.'),{code:409});
   const scored=letterMarks.score((Array.isArray(record.words)?record.words:[]).join(' '),body.missed);   // 400 if a marked letter is not in the text
+  // Redo: the marks and points count as usual AND he is asked to record this section again (it opens for sending even if it was 5/5).
+  const wantRedo=body.redo===true;
+  const redoNote=wantRedo?[...String(body.redoNote==null?'':body.redoNote)].filter(c=>c>=' '&&c!=='<'&&c!=='>').join('').trim().slice(0,300):'';
   // Points earned on earlier sends of this section are not paid again: this send pays only what it adds.
   const prior=Math.max(0,Number(record.priorPoints)||0);
   const target=Math.max(0,scored.points-prior);
@@ -454,13 +461,14 @@ async function rashiLetterMarks(teacher,body){
     if(cur.attemptId!==item.attemptId)return;
     // gradedAt stays the time of the first grading, so a later change never moves the reading into another Nigri week.
     return {...cur,status:'approved',pointsPaid:target,priorPoints:prior,bestPoints:Math.max(prior,scored.points),gradedAt:cur.gradedAt||t,gradedBy:String(teacher.email||'').slice(0,200),reviewedAt:t,
-      letterReview:{...rest,letters,markedAt:t,markedBy:String(teacher.email||'').slice(0,200)}};
+      letterReview:{...rest,letters,markedAt:t,markedBy:String(teacher.email||'').slice(0,200)},
+      redo:wantRedo,redoNote:wantRedo&&redoNote?redoNote:null,redoAt:wantRedo?((cur.redo===true&&(cur.redoNote||'')===redoNote&&cur.redoAt)||t):null};
   });
   await rtdb.ref(`rashiLetters/recordingAudit/${requestId}`).update({
     requestId,studentId:item.practiceStudentId,sectionId:item.sectionId,attemptId:item.attemptId,classId:item.workspaceClassId||null,
     result:'graded',missedLetters:scored.missedCount,totalLetters:scored.total,points:target,balanceAfter,reviewedBy:teacher.email,reviewedAt:t
   }).catch(()=>{});
-  return {ok:true,points:delta,paidTotal:target,parts:scored.points,priorPoints:prior,canRerecord:Math.max(prior,scored.points)<5,priorPaid:before.paid,partsClean:scored.partsClean,missedCount:scored.missedCount,total:scored.total,pct:scored.pct,
+  return {ok:true,points:delta,paidTotal:target,parts:scored.points,priorPoints:prior,redo:wantRedo,canRerecord:wantRedo||Math.max(prior,scored.points)<5,priorPaid:before.paid,partsClean:scored.partsClean,missedCount:scored.missedCount,total:scored.total,pct:scored.pct,
     balanceAfter,saved:!!(tx&&tx.committed)};
 }
 // Teacher Delete for a bad recording: the 2 points it cost are refunded, any points it earned are taken back, nothing counts
@@ -1868,7 +1876,7 @@ exports.studentRewardsAutoAward = onRequest(
           const practice=await requirePracticeStudent(req,posukReviewCore.SOURCES.submit);
           if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
           const openSel=posukReviewCore.posukKeysForSelection(String(body.selectionKey||''));
-          if(openSel&&!submissionOpenCore.isPosukOpen(await submissionOpenConfig(practice.classId),practice.studentId,openSel.keys))return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
+          if(openSel&&!submissionOpenCore.isPosukOpen(await submissionOpenConfig(practice.classId),practice.studentId,openSel.keys)&&!(await posukReview.hasRedo({studentId:practice.studentId,keys:openSel.keys})))return res.status(403).json({error:SEND_CLOSED_MESSAGE,closed:true});
           const result=await posukReview.submit({studentId:practice.studentId,classId:practice.classId,
             selectionKey:String(body.selectionKey||''),attemptId:String(body.attemptId||''),
             hebrewText:String(body.hebrewText||''),sefer:String(body.sefer||'')});
@@ -1886,7 +1894,7 @@ exports.studentRewardsAutoAward = onRequest(
         if(action==="posuk-grade"){
           const result=await posukReview.grade({teacherEmail:teacher.email,scope:teacher.scope,
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
-            points:body.points,gold:body.gold===true,mistakes:body.mistakes});
+            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote});
           return res.status(200).json(result);
         }
         if(action==="posuk-word-marks"){

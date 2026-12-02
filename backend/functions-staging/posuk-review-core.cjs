@@ -15,6 +15,10 @@
 //             A re-record only pays the difference from the best score the
 //             student already earned on that posuk (6 then 10 -> +4), so
 //             points cannot be farmed.
+//   redo    : with a grade the teacher can also ask for a redo. The grade and its
+//             points count as usual; the posuk opens again for the student to
+//             record and send again (normal send fee), even when it would be
+//             gold-locked or not open for sending. Sending again clears the redo.
 //   discard : the teacher deletes a waiting recording without grading it.
 //             The 5-point charge is always refunded, nothing is awarded,
 //             the posuk is not locked and can be submitted again.
@@ -31,6 +35,7 @@ const GOLD_POINTS = 10;
 const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RANGE = 40;
 const MAX_MISTAKES = 100;
+const REDO_NOTE_MAX = 300;
 const SOURCES = Object.freeze({ submit: 'posuk-submit', gold: 'posuk-gold', refund: 'posuk-refund' });
 
 const validKey = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -66,7 +71,7 @@ function intInRange(v, min, max){
 function blockedReason(row, now){
   if(!row || typeof row !== 'object') return '';
   if(row.status === 'pending') return 'pending';
-  if(row.status === 'gold' && Number(row.lockedUntil) > now) return 'gold';
+  if(row.status === 'gold' && Number(row.lockedUntil) > now && row.redo !== true) return 'gold';
   return '';
 }
 
@@ -153,13 +158,17 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     // One transaction over this student's whole review node, so every posuk
     // in the selection is checked and marked pending together.
     const t = now();
-    let blocked = null;
+    let blocked = null, redoFrom = null;
     const tx = await reviewsRef(studentId).transaction(cur => {
-      blocked = null;
+      blocked = null; redoFrom = null;
       const next = { ...(cur || {}) };
       for(const key of sel.keys){
         const why = blockedReason(next[key], t);
         if(why){ blocked = { key, why, lockedUntil: next[key].lockedUntil || null }; return; }
+        // Sending again answers a redo request: remember which recording asked for it.
+        if(next[key] && next[key].redo === true && next[key].submissionId && !redoFrom)
+          redoFrom = { id: String(next[key].submissionId), note: next[key].redoNote || null, at: Number(next[key].redoAt) || null,
+            unit: next[key].unit || null, sefer: next[key].sefer || null, selectionKey: next[key].selectionKey || null };
       }
       for(const key of sel.keys) next[key] = { status: 'pending', submissionId: attemptId, selectionKey, submittedAt: t, bestPoints: Number(next[key]?.bestPoints) || 0 };
       return next;
@@ -179,9 +188,11 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       durationMs: Number(attempt.combinedDurationMs) || lineAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || partAudio.reduce((sum, l) => sum + (l.durationMs || 0), 0) || null,
       ...(isMishnah ? { unit: 'mishnah', lineAudio } : {}),
       ...(partAudio.length ? { partAudio, partsCount: partAudio.length, partTexts } : {}),
+      ...(redoFrom ? { redoFrom } : {}),
       status: 'pending', submittedAt: t, submitCost: SUBMIT_COST
     };
     await submissionRef(studentId, attemptId).set(submission);
+    if(redoFrom) await submissionRef(studentId, redoFrom.id).update({ redoResolvedAt: t, redoResolvedBy: attemptId }).catch(() => {});
 
     let charge = { ok: false, error: 'No Student Rewards profile.' };
     const rewardStudentId = resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null;
@@ -212,7 +223,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
 
   // points: a whole number 0-10. Can be called again to change the grade.
   // (Old cached pages that send gold + mistakes still work.)
-  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes }){
+  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes, redo, redoNote }){
     let score;
     if(picked !== undefined && picked !== null){
       score = intInRange(picked, 0, GOLD_POINTS);
@@ -223,8 +234,16 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       score = gold === true ? Math.max(0, GOLD_POINTS - m) : 0;
     }
     const t = now();
+    const wantRedo = redo === true;
+    const note = wantRedo ? [...String(redoNote == null ? '' : redoNote)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX) : '';
     const { ref, before } = await loadForTeacher({ scope, studentId, submissionId });
     if(before.status === 'deleted') fail('This recording was deleted.', 409);
+    if(wantRedo){
+      // A redo only makes sense while this is still his latest recording for the posuk.
+      const rows = (await reviewsRef(studentId).get()).val() || {};
+      if(!keysOf(before).some(key => rows[key] && rows[key].submissionId === submissionId))
+        fail('He already sent a newer recording for this posuk, so a redo is not needed.', 409);
+    }
 
     // The best score earned on these posuk(im) BEFORE this recording. It was
     // copied into the review row when the student sent it; once saved here it
@@ -250,8 +269,10 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       paidBefore = cur.status === 'pending' ? 0 : Number.isFinite(Number(cur.pointsPaid)) ? Number(cur.pointsPaid) : (Number(cur.pointsAwarded) || 0);
       delta = target - paidBefore;
       seq = (Number(cur.gradeSeq) || 0) + 1;
+      const sameRedo = cur.redo === true && (cur.redoNote || '') === note && !cur.redoResolvedAt;
       return { ...cur, status, score, mistakes: 0, bonus: 0, pointsAwarded: target, pointsPaid: target, priorPoints: prior, gradeSeq: seq,
-        gradedAt: t, gradedBy: String(teacherEmail || '').slice(0, 200), lockedUntil: status === 'gold' ? t + LOCK_MS : null, teacherNote: null };
+        gradedAt: t, gradedBy: String(teacherEmail || '').slice(0, 200), lockedUntil: status === 'gold' && !wantRedo ? t + LOCK_MS : null, teacherNote: null,
+        redo: wantRedo, redoNote: wantRedo && note ? note : null, redoAt: wantRedo ? (sameRedo && cur.redoAt ? cur.redoAt : t) : null, redoResolvedAt: null };
     });
     if(!tx.committed){
       const live = (await ref.get()).val() || {};
@@ -267,7 +288,8 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
         if(next[key] && next[key].submissionId !== submissionId) continue;
         next[key] = { status, submissionId, selectionKey: sub.selectionKey, submittedAt: sub.submittedAt || null,
           gradedAt: t, lockedUntil: sub.lockedUntil || null, score, bestPoints: Math.max(prior, score),
-          mistakes: 0, bonus: 0, pointsAwarded: target };
+          mistakes: 0, bonus: 0, pointsAwarded: target,
+          ...(sub.redo === true ? { redo: true, redoNote: sub.redoNote || null, redoAt: sub.redoAt || t, unit: sub.unit || null, sefer: sub.sefer || null } : {}) };
       }
       return next;
     });
@@ -288,7 +310,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       await ref.update({ pointsPosted: !!award.ok });
     }
     return { ok: true, submission: { ...sub, pointsPosted: delta !== 0 ? !!award.ok : null }, points: delta, pointsTotal: target,
-      pointsPosted: !!award.ok, score, priorPoints: prior, status };
+      pointsPosted: !!award.ok, score, priorPoints: prior, status, redo: wantRedo };
   }
 
   // The teacher deletes a waiting recording without grading it. The record is
@@ -326,11 +348,16 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
         const row = next[key];
         if(!row || row.submissionId !== submissionId) continue;
         const best = Number(row.bestPoints) || 0;
-        if(best > 0) next[key] = { status: statusForScore(best), score: best, bestPoints: best, lockedUntil: null, mistakes: 0, pointsAwarded: 0 };
+        // Deleting the recording he sent to answer a redo puts the redo request back.
+        const back = sub.redoFrom ? { redo: true, redoNote: sub.redoFrom.note || null, redoAt: sub.redoFrom.at || null, submissionId: sub.redoFrom.id,
+          unit: sub.redoFrom.unit || null, sefer: sub.redoFrom.sefer || null, selectionKey: sub.redoFrom.selectionKey || sub.selectionKey } : {};
+        if(best > 0) next[key] = { status: statusForScore(best), score: best, bestPoints: best, lockedUntil: null, mistakes: 0, pointsAwarded: 0, ...back };
         else delete next[key];
       }
       return Object.keys(next).length ? next : null;
     });
+
+    if(sub.redoFrom && sub.redoFrom.id) await submissionRef(studentId, sub.redoFrom.id).update({ redoResolvedAt: null, redoResolvedBy: null }).catch(() => {});
 
     let refund = { ok: true, amount: 0 };
     if(sub.submitCharged === true){
@@ -361,7 +388,14 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return { ok: true, total: record.total, suggested: record.suggested, markedAt: t };
   }
 
-  return { submit, grade, discard, postPoints, saveWordMarks };
+  // True when the teacher has asked this student to redo any of these posuk keys (a redo opens the posuk for sending).
+  async function hasRedo({ studentId, keys }){
+    if(!validKey(studentId) || !Array.isArray(keys) || !keys.length) return false;
+    const rows = (await reviewsRef(studentId).get()).val() || {};
+    return keys.some(key => rows[key] && rows[key].redo === true);
+  }
+
+  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo };
 }
 
 module.exports = { createPosukReview, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,

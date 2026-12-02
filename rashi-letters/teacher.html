@@ -117,6 +117,14 @@
   .rec-parts i.ok{ background:#2e7d4f; border-color:#1f5736; }
   .rec-parts i.no{ background:#fde0e0; border-color:#c0392b; }
   .rec-item.is-graded{ background:#f7fcf4; }
+  .rec-redo{ display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-top:8px; }
+  .rec-redo .redo-btn{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 12px; font-weight:800; cursor:pointer; color:#8c2f39; }
+  .rec-redo .redo-btn.on{ background:#fde0e0; border-color:#b3261e; color:#8e1b10; }
+  .rec-redo .redo-note{ flex:1 1 220px; min-width:180px; font:inherit; padding:6px 10px; border:2px solid #e0a29d; border-radius:10px; }
+  .rec-redo .redo-voice{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 10px; font-weight:700; cursor:pointer; }
+  .rec-redo .redo-voice.rec{ background:#fde0e0; border-color:#b3261e; color:#8e1b10; }
+  .rec-redo [hidden]{ display:none !important; }
+  .rec-status.redo{ background:#fde0e0; color:#8e1b10; }
   .btn-delete-rec{ margin-left:auto; background:#fff; color:#b3261e; border:1.5px solid #e0a29d; border-radius:8px; padding:3px 10px; font-size:.75rem; font-weight:700; cursor:pointer; }
   .btn-delete-rec:hover{ background:#fdecea; border-color:#b3261e; }
   .btn-delete-rec:disabled{ opacity:.5; cursor:not-allowed; }
@@ -271,6 +279,7 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 <script src="../site-settings.js?v=20261020-demo-student"></script>
 <script src="../teacher-class-scope.js"></script>
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
+<script src="../shared/redo-teacher.js?v=20261202-redo"></script>
 <script src="./rashi-letter-marks-core.js?v=20261122"></script>
 <script src="./history-core.js?v=20261126-onepage"></script>
 <script>
@@ -418,6 +427,9 @@ function rashiCardHtml(r,graded){
     '<div class="rec-form"><span class="rec-score" data-field="score"></span>'+
       '<button type="button" class="btn green rc-done" data-done="1"'+(graded?' hidden':'')+'>✅ Done — save</button>'+
       '<button type="button" class="btn-delete-rec" data-delete="1" title="Remove this bad recording and refund the 2 points">Delete</button></div>'+
+    '<div class="rec-redo"><button type="button" class="redo-btn" data-redo="1" aria-pressed="false" title="Give the marks AND ask him to record this again">↩ Redo</button>'+
+      '<input type="text" class="redo-note" data-field="redoNote" maxlength="300" placeholder="Short note for him (optional)" aria-label="Short note for the redo" hidden>'+
+      '<button type="button" class="redo-voice" data-redovoice="1" title="Record a short voice note that goes to his Messages" hidden>🎙 Voice note</button><span class="rec-meta" data-field="redoVoiceMsg"></span></div>'+
     '<div class="rec-msg" data-field="msg"></div></div>';
 }
 /* Player: a big Play button, a scrubber to jump anywhere, and 1x / 1.5x / 2x. The sound still comes from a plain <audio>
@@ -539,25 +551,43 @@ function wireRashiCard(card,r){
     scoreEl.innerHTML='<b>'+s.points+'/5 points</b> &nbsp; <span class="rec-parts" aria-label="Parts with no missed letter">'+s.partsClean.map(ok=>'<i class="'+(ok?'ok':'no')+'"></i>').join('')+'</span> &nbsp; '+
       (total-missed.size)+'/'+total+' letters correct ('+s.pct+'%)'+(graded?'':' · not graded yet');
     const st=card.querySelector('[data-field="status"]');
-    if(st){ st.textContent=graded?'✔ Marked · '+s.points+'/5':'Waiting'; st.classList.toggle('marked',graded); }
+    if(st){ st.textContent=(graded?'✔ Marked · '+s.points+'/5':'Waiting')+(graded&&redoSaved?' · ↩ Redo requested':''); st.classList.toggle('marked',graded); st.classList.toggle('redo',graded&&redoSaved); }
+    redoBtn.classList.toggle('on',redoOn); redoBtn.setAttribute('aria-pressed',String(redoOn)); noteEl.hidden=!redoOn; voiceBtn.hidden=!redoOn;
   };
+  // Redo: the marks and points count as usual AND he is asked to record it again. Saved together with the marks.
+  const redoBtn=card.querySelector('[data-redo]'),noteEl=card.querySelector('[data-field="redoNote"]'),voiceBtn=card.querySelector('[data-redovoice]');
+  const voice=B3RedoTeacher.wireVoice(card);
+  let redoOn=r.redo===true,redoSaved=redoOn,noteSaved=redoOn?(r.redoNote||''):'';
+  noteEl.value=noteSaved;
   paint();
   if(graded) msg.textContent='Saved. You can still change it.';
   const send=async()=>{
     clearTimeout(timer);timer=null;
     if(busy) return busy;
     const key=JSON.stringify([...missed].sort((a,b)=>a-b));
-    if(!dirty&&graded&&key===savedKey){ gradeSavers.delete(send); return; }
-    if(!dirty&&!graded){ gradeSavers.delete(send); return; }
+    const redoChanged=graded&&(redoOn!==redoSaved||(redoOn&&(B3RedoTeacher.cleanNote(noteEl.value)!==noteSaved||!!voice.get())));
+    if(!dirty&&!redoChanged&&graded&&key===savedKey){ gradeSavers.delete(send); return; }
+    if(!dirty&&!redoChanged&&!graded){ gradeSavers.delete(send); return; }
     dirty=false;
+    const sendingRedo=redoOn,sendingNote=sendingRedo?B3RedoTeacher.cleanNote(noteEl.value):'',sendingVoice=sendingRedo?voice.get():null;
     busy=(async()=>{
       msg.textContent='Saving…';
       try{
-        const out=await rashiApi('rashi-letter-marks',{requestId:r.id,missed:[...missed].sort((a,b)=>a-b)});
+        const out=await rashiApi('rashi-letter-marks',{requestId:r.id,missed:[...missed].sort((a,b)=>a-b),redo:sendingRedo,redoNote:sendingNote});
         graded=true;savedKey=key;
+        const newRedo=sendingRedo&&(!redoSaved||sendingNote!==noteSaved||!!sendingVoice);
+        redoSaved=sendingRedo;noteSaved=sendingNote;r.redo=sendingRedo;r.redoNote=sendingNote||null;
+        let redoWarn='';
+        if(newRedo){
+          voice.clear();
+          try{ await B3RedoTeacher.sendMessage({classId:r.classId,studentId:r.studentId,what:r.sectionLabel,note:sendingNote,voice:sendingVoice}); }
+          catch(err2){ console.error(err2); redoWarn=' ⚠️ The redo is saved, but the message to his Messages tab could not be sent: '+(err2.message||'try again')+'.'; }
+        }
         const moved=Number(out.points)||0;
         msg.textContent='✔️ Saved. '+out.parts+' of 5 parts perfect'+(out.priorPoints?' (he already earned '+out.priorPoints+' before, so this send adds '+out.paidTotal+')':'')+(moved>0?' · +'+moved+' points now':moved<0?' · '+Math.abs(moved)+' points taken back':'')+'.'+(out.canRerecord?' He can record it again.':'');
         card.classList.add('is-graded');paint();
+        if(sendingRedo) msg.textContent='↩ Redo requested — he can record it again. '+msg.textContent+redoWarn;
+        else if(redoWarn) msg.textContent+=redoWarn;
         if(doneBtn) doneBtn.hidden=true;
         // Remember the marks on the row so the card still looks marked if the tab is redrawn, and move it to "Marked today".
         r.letterReview={total,missed:[...missed].sort((a,b)=>a-b)};
@@ -580,6 +610,13 @@ function wireRashiCard(card,r){
     changed();
   });
   if(doneBtn) doneBtn.onclick=()=>{ dirty=true; send(); };
+  const redoChange=()=>{
+    paint();
+    if(!graded){ msg.textContent='Mark the letters (or press Done) and the redo is saved with the marks.'; return; }
+    msg.textContent='Saving in a few seconds… (tap again to change)';gradeSavers.add(send);clearTimeout(timer);timer=setTimeout(send,RASHI_SAVE_DELAY_MS);
+  };
+  redoBtn.onclick=ev=>{ redoOn=!redoOn; if(redoOn&&ev&&ev.detail>0) noteEl.focus({preventScroll:true}); redoChange(); };
+  noteEl.addEventListener('input',redoChange);
   const deleteBtn=card.querySelector('[data-delete]');
   if(deleteBtn) deleteBtn.onclick=async()=>{
     if(!confirm('Delete this recording from '+r.studentName+' ('+r.sectionLabel+')?\n\nHe gets his 2 points back (and any points it earned are taken back), it does not count anywhere, and he can send it again.')) return;

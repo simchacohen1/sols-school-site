@@ -1270,7 +1270,8 @@
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="record-mishnayos" data-feature-quiz="record-mishnayos-quiz"></script>
 <script src="../record_pesukim/posuk-word-marks-core.js?v=20261122-student"></script>
-<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-core.js?v=20261202-redo"></script>
+<script src="../shared/redo-notice.js?v=20261202-redo"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
@@ -1371,6 +1372,7 @@
     </div>
 
     <div id="bonusNotices"></div>
+    <div id="redoList"></div>
     <div id="ofsPanelHost"></div>
 
     <div class="selection-shell" id="selectionShell">
@@ -2633,7 +2635,7 @@ function enterApp(){
     name: studentName,
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
-  if(!window.B3_QUIZ_MODE){ loadBonusNotices(); if(typeof initOpenForSending==='function') initOpenForSending(); }
+  if(!window.B3_QUIZ_MODE){ loadBonusNotices(); startRedoWatch(); if(typeof initOpenForSending==='function') initOpenForSending(); }
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
   rebuildPerekOptionsForClassLimit();
@@ -7201,7 +7203,7 @@ function combinedSelectionState(reviews, keys, now){
   const rows = keys.map(k => ({ key:k, row:reviews[k] || null }));
   const pending = rows.find(r => r.row && r.row.status === 'pending');
   if(pending) return { kind:'pending', row:pending.row };
-  const locked = rows.find(r => r.row && r.row.status === 'gold' && Number(r.row.lockedUntil) > now);
+  const locked = rows.find(r => r.row && r.row.status === 'gold' && Number(r.row.lockedUntil) > now && r.row.redo !== true);
   if(locked) return { kind:'gold', row:locked.row, key:locked.key, partial: keys.length > 1 };
   return { kind:'open' };
 }
@@ -7270,6 +7272,11 @@ async function loadCombinedState(keepMessage){
     box.className = 'combined-state gold';
     box.textContent = '🏅 Gold standard! It is locked until ' + combinedDate(state.row.lockedUntil) + '. Pick a different Mishnah to practice.';
     setCombinedLocked(true);
+  }else if(keys.some(k => reviews[k] && reviews[k].redo === true)){
+    // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
+    const rr = keys.map(k => reviews[k]).find(x => x && x.redo === true);
+    box.className = 'combined-state retry redo';
+    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. Your grade of ' + (Number.isFinite(Number(rr.score)) ? Number(rr.score) + '/10' : 'this try') + ' still counts. Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
     box.textContent = '🔁 Your teacher gave your last try 0/10' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
@@ -7355,6 +7362,14 @@ async function deleteSubmittedRecording(submissionId, btn){
   }
 }
 
+/* Redo: the teacher graded a Mishnah and asked him to record it again. Shows the list at the top, a small notice right
+   away while he is on the page, and refreshes the open selection so it opens for sending (shared/redo-notice.js). */
+function startRedoWatch(){
+  if(teacherPreview || !studentId || !window.B3RedoNotice || window.__b3RedoWatch) return;
+  window.__b3RedoWatch = true;
+  B3RedoNotice.watch({ db, studentId, kind:'mishnah', host:document.getElementById('redoList'),
+    onChange:(rows, fresh) => { if(fresh.length && currentPosukKey) loadCombinedState(true); } });
+}
 async function loadBonusNotices(){
   if(teacherPreview || !studentId) return;
   try{

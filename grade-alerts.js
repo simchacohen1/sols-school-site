@@ -134,8 +134,11 @@
           card.appendChild(b);
         }
         // Write only when a value really changed: each write wakes the observer below, which used to repaint forever.
-        var text = count > 99 ? '99+' : String(count);
-        var label = count + ' graded ' + NAMES[kind] + (count === 1 ? ' recording' : ' recordings') + ' from your teacher. Tap to see.';
+        // A posuk your teacher asked you to record again shows a red "redo" badge until you send it again.
+        var redoN = Core.countRedo(unopened, kind);
+        var text = redoN ? 'redo' + (redoN > 1 ? ' ' + redoN : '') : count > 99 ? '99+' : String(count);
+        var label = redoN ? 'Your teacher asked you to record ' + (redoN === 1 ? 'one ' + NAMES[kind] + ' recording' : redoN + ' ' + NAMES[kind] + ' recordings') + ' again. Tap to see.'
+          : count + ' graded ' + NAMES[kind] + (count === 1 ? ' recording' : ' recordings') + ' from your teacher. Tap to see.';
         if (b.textContent !== text) b.textContent = text;
         if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
       });
@@ -165,7 +168,8 @@
     var dlg = el('div'); dlg.id = 'b3GradeDialog'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'b3GradeTitle');
     // More than a few new grades: one short summary with a compact list instead of a card for each.
     var summary = items.length > Core.SUMMARY_OVER;
-    var head = el('header'), h = el('h2', null, summary ? '📬 You got ' + items.length + ' grades' + (items.every(function (i) { return Date.now() - i.at < 7 * Core.DAY; }) ? ' this week' : '') + '!' : '📬 Your teacher graded your work!'); h.id = 'b3GradeTitle';
+    var anyRedo = items.some(function (i) { return i.redo; });
+    var head = el('header'), h = el('h2', null, anyRedo && !summary ? '↩ Your teacher asked you to record again' : summary ? '📬 You got ' + items.length + ' grades' + (items.every(function (i) { return Date.now() - i.at < 7 * Core.DAY; }) ? ' this week' : '') + '!' : '📬 Your teacher graded your work!'); h.id = 'b3GradeTitle';
     var posukN = Core.countFor(items, 'posuk'), mishnayosN = Core.countFor(items, 'mishnayos'), rashiN = Core.countFor(items, 'rashi');
     head.append(h, el('p', null, summary ? [posukN ? posukN + ' Posuk Practice' : '', mishnayosN ? mishnayosN + ' Mishnayos Practice' : '', rashiN ? rashiN + ' Rashi Letters' : ''].filter(Boolean).join(' · ') + '. Tap one to see your marks.' : items.length === 1 ? 'Tap the button to see your marks.' : items.length + ' recordings were graded. Tap one to see your marks.'));
     var list = el('div', 'gl');
@@ -183,7 +187,8 @@
       var card = el('div', 'gc'); card.setAttribute('data-grade-key', it.key);
       var g = el('div', 'gg'); g.appendChild(el('b', null, it.gradeText));
       if (it.pointsText) g.appendChild(el('span', 'gp', it.pointsText));
-      card.append(el('div', 'gt', it.tool), el('div', 'gn', it.title), g);
+      card.append(el('div', 'gt', it.redo ? '↩ Redo · ' + it.tool : it.tool), el('div', 'gn', it.title), g);
+      if (it.redo) card.appendChild(el('div', 'ok', 'Your teacher asked you to record this again.'));
       if (it.hasMarks) {
         var nothing = !it.readWrong.length && !it.translationWrong.length && !it.missedWords.length;
         if (nothing) card.appendChild(el('div', 'ok', 'Every word was right. Great job!'));
@@ -192,7 +197,7 @@
         if (it.missedWords.length) card.appendChild(wordRow('Not read right:', it.missedWords, 'wr'));
       }
       if (it.note) card.appendChild(el('div', 'note', '💬 ' + it.note));
-      var see = el('a', 'see', it.hasMarks ? '🔍 See my marks' : 'Open'); see.href = ROOT + it.href;
+      var see = el('a', 'see', it.redo ? '🎙 Record it again' : it.hasMarks ? '🔍 See my marks' : 'Open'); see.href = ROOT + it.href;
       see.addEventListener('click', function () { mark(it, { shown: true, viewed: true }); });
       card.appendChild(see); list.appendChild(card);
     });
@@ -207,6 +212,21 @@
     // The pop-up has now been shown: it will not pop up again by itself, but the badge stays until he opens the piece.
     if (markShown) items.forEach(function (it) { mark(it, { shown: true }); });
     paintBadges();
+  }
+
+  /* ---------- a redo arriving while he is on the home page ---------- */
+  // shared/redo-notice.js watches his review rows: when the teacher asks for a redo it shows a small notice at once,
+  // and the badge and pop-up are refreshed here.
+  function startRedoWatch() {
+    if (state.redoWatching === state.studentId || !window.B3RedoNotice || !db()) return;
+    state.redoWatching = state.studentId;
+    ['posuk', 'mishnah'].forEach(function (kind) {
+      B3RedoNotice.watch({
+        db: db(), studentId: state.studentId, kind: kind,
+        onChange: function (rows, fresh) { if (fresh.length) { setTimeout(function () { run(true); }, 400); setTimeout(function () { run(true); }, 4000); } },
+        onTap: function () { showPopup(currentPlan().badge, false); }
+      });
+    });
   }
 
   /* ---------- run ---------- */
@@ -229,6 +249,7 @@
       if (!isStudentSession(u, claims)) return;
       if (state.studentId !== claims.b3StudentId) { state.studentId = claims.b3StudentId; state.store = {}; state.items = []; }
       var seen = await loadSeen(); state.store = seen.store; state.since = seen.since;
+      startRedoWatch();
       var got = await Promise.all([postukItems().catch(function (e) { console.warn('Posuk grades unavailable', e); return []; }),
         rashiItems().catch(function (e) { console.warn('Rashi grades unavailable', e); return []; })]);
       state.items = got[0].concat(got[1]);

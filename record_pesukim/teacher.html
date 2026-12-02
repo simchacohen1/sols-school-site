@@ -645,6 +645,7 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
 <script src="../shared/submission-open-core.js?v=20261124"></script>
+<script src="../shared/redo-teacher.js?v=20261202-redo"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
@@ -4784,6 +4785,16 @@ function renderClassPosukDetail(posukKey, bodyEl){
   .grade-pts button:hover{ border-color:#d4a514; }
   .grade-pts button.on{ background:#fff3c4; border-color:#d4a514; }
   .grade-pts button.gold-btn{ border-color:#d4a514; }
+  .grade-redo{ display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-top:8px; width:100%; }
+  .grade-redo .redo-btn{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 12px; font-weight:800; cursor:pointer; color:#8c2f39; }
+  .grade-redo .redo-btn:hover{ border-color:#b3261e; }
+  .grade-redo .redo-btn.on{ background:#fde0e0; border-color:#b3261e; color:#8e1b10; }
+  .grade-redo kbd{ font:700 .7rem system-ui,sans-serif; border:1px solid #cfc3a6; border-radius:5px; padding:0 5px; background:#faf6ea; color:#6b6254; margin-left:4px; }
+  .grade-redo .redo-note{ flex:1 1 220px; min-width:180px; font:inherit; padding:6px 10px; border:2px solid #e0a29d; border-radius:10px; }
+  .grade-redo .redo-voice{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 10px; font-weight:700; cursor:pointer; }
+  .grade-redo .redo-voice.rec{ background:#fde0e0; border-color:#b3261e; color:#8e1b10; }
+  .grade-redo [hidden]{ display:none !important; }
+  .gm-chip.redo{ background:#fde0e0; color:#8e1b10; }
   .grade-card.is-graded{ border-color:#c9dfb8; }
   .grade-card-foot{ display:flex; justify-content:flex-end; margin-top:10px; padding-top:8px; border-top:1px dashed #e6dcc4; }
   .btn-delete-sub{ background:#fff; color:#b3261e; border:1.5px solid #e0a29d; border-radius:8px; padding:3px 10px; font-size:.75rem; font-weight:700; cursor:pointer; }
@@ -4913,6 +4924,9 @@ function gradeCardHtml(s, id, graded){
       ${gradePlayerHtml(s)}
       <div class="grade-form">
         <span class="grade-pts">${POSUK_GRADES.map(n => `<button type="button" data-pts="${n}"${n === POSUK_GOLD_POINTS ? ' class="gold-btn" title="Gold standard"' : ''}>${n === POSUK_GOLD_POINTS ? '🏅 10' : n}</button>`).join('')}</span>
+        <div class="grade-redo"><button type="button" class="redo-btn" data-redo="1" aria-pressed="false" title="Give the grade AND ask him to record this again (key: R)">↩ Redo<kbd>R</kbd></button>
+          <input type="text" class="redo-note" data-field="redoNote" maxlength="300" placeholder="Short note for him (optional)" aria-label="Short note for the redo" hidden>
+          <button type="button" class="redo-voice" data-redovoice="1" title="Record a short voice note that goes to his Messages" hidden>🎙 Voice note</button><span class="grade-hint" data-field="redoVoiceMsg"></span></div>
         ${B3PosukWordMarks.splitWords(s.hebrewText).length ? '<span class="grade-suggested" data-field="suggested" title="Only a suggestion, worked out from the word marks. It never changes the 0-10 grade or the points."></span>' : ''}
       </div>
       <div class="grade-msg" data-field="msg">${saved === null ? '' : 'Saved: ' + saved + '/10. You can still change it.'}</div>
@@ -4964,10 +4978,13 @@ function gradeDayKey(ts){
   const d = new Date(Number(ts) || 0);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+/* A redo is "requested" from the grade until he sends the posuk again (the server then marks it resolved). */
+function redoRequested(s){ return !!s && s.redo === true && !s.redoResolvedAt; }
 function gradeChipText(s){
   if(B3PosukGradingQueue.isPending(s)) return '⏳ Needs grading';
   const score = gradeScoreOf(s);
-  return score === null ? '✔️ Graded' : (score === POSUK_GOLD_POINTS ? '🏅 ' : '') + score + '/10';
+  const base = score === null ? '✔️ Graded' : (score === POSUK_GOLD_POINTS ? '🏅 ' : '') + score + '/10';
+  return redoRequested(s) ? '↩ Redo requested · ' + base : base;
 }
 function gradeShownByOpenFilter(s){
   if(!openOnlyPref() || !B3PosukGradingQueue.isPending(s)) return true;
@@ -5015,7 +5032,7 @@ function gradeRowHtml(s, showBoy){
     (showBoy ? `<span class="gm-who">${escapeHtml(gradeNameOf(s.sid))}</span>` : '') +
     (cls && gradeData.scope.length > 1 ? `<span class="gm-cls">${escapeHtml(cls)}</span>` : '') +
     `<span class="gm-ref">${escapeHtml(gradeRefLabel(s))}</span><span class="gm-time">${escapeHtml(time)}</span>` +
-    `<span class="gm-chip${pending ? ' wait' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
+    `<span class="gm-chip${pending ? ' wait' : redoRequested(s) ? ' redo' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
 }
 function renderGradeList(){
   const waitEl = document.getElementById('gradeWaiting'), earlEl = document.getElementById('gradeEarlier');
@@ -5060,7 +5077,7 @@ function gradeDaysOf(rows){
 function gradeWaitingInOrder(){
   return [...gradeDaysOf(gradeWaiting()).values()].flat();
 }
-function markingKeysHint(){ return 'Space = play / pause · 0–9 = grade (1 then 0 = 10) · G = 10 · or tap a number'; }
+function markingKeysHint(){ return 'Space = play / pause · 0–9 = grade (1 then 0 = 10) · G = 10 · R = also ask for a redo (press R first, then the grade) · or tap a number'; }
 async function startMarking(){
   await closeGradeOpen();
   const queue = gradeWaitingInOrder();
@@ -5176,6 +5193,7 @@ function markingKey(e, down){
   if(!down || e.repeat || !card) return;
   const click = n => { const b = card.querySelector('[data-pts="' + n + '"]'); if(b && !b.disabled) b.click(); };
   if(e.key === 'g' || e.key === 'G'){ e.preventDefault(); return click(10); }
+  if(e.key === 'r' || e.key === 'R'){ e.preventDefault(); const rb = card.querySelector('[data-redo]'); if(rb) rb.click(); return; }
   if(!/^[0-9]$/.test(e.key)) return;
   e.preventDefault();
   if(e.key === '1'){
@@ -5187,7 +5205,14 @@ function markingKey(e, down){
     click(Number(e.key));
   }
 }
-document.addEventListener('keydown', e => markingKey(e, true));
+document.addEventListener('keydown', e => {
+  if(gradeMarking) return markingKey(e, true);
+  // Outside Start marking: R on the open card toggles its Redo (not while typing in a box).
+  if((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))){
+    const rb = document.querySelector('.gm-item.is-open [data-redo]');
+    if(rb){ e.preventDefault(); rb.click(); }
+  }
+});
 document.addEventListener('keyup', e => markingKey(e, false));
 async function closeGradeOpen(){
   await flushGradeSaves();   // never lose a tap when a recording is closed
@@ -5495,18 +5520,38 @@ function wireGradeCard(card, s){
   let timer = null, busy = null;
   const msg = card.querySelector('[data-field="msg"]');
   const deleteBtn = card.querySelector('[data-delete]');
-  const paint = () => card.querySelectorAll('[data-pts]').forEach(b => b.classList.toggle('on', shown === Number(b.dataset.pts)));
+  // Redo: the grade counts as usual AND he is asked to record it again. Sent together with the grade.
+  const redoBtn = card.querySelector('[data-redo]'), noteEl = card.querySelector('[data-field="redoNote"]'), voiceBtn = card.querySelector('[data-redovoice]');
+  const voice = B3RedoTeacher.wireVoice(card);
+  let redoOn = redoRequested(s), redoSaved = redoOn, noteSaved = redoOn ? (s.redoNote || '') : '';
+  noteEl.value = noteSaved;
+  const redoNote = () => noteEl.value.trim();
+  const dirty = () => shown !== null && (shown !== saved || redoOn !== redoSaved || (redoOn && (redoNote() !== noteSaved || !!voice.get())));
+  const paint = () => {
+    card.querySelectorAll('[data-pts]').forEach(b => b.classList.toggle('on', shown === Number(b.dataset.pts)));
+    redoBtn.classList.toggle('on', redoOn); redoBtn.setAttribute('aria-pressed', String(redoOn));
+    noteEl.hidden = !redoOn; voiceBtn.hidden = !redoOn;
+  };
   paint();
   const send = async () => {
     clearTimeout(timer); timer = null;
     if(busy) return busy;                       // the tap that arrives while saving is sent right after
-    if(shown === null || shown === saved) { gradeSavers.delete(send); return; }
-    const sending = shown;
+    if(!dirty()) { gradeSavers.delete(send); return; }
+    const sending = shown, sendingRedo = redoOn, sendingNote = sendingRedo ? redoNote() : '', sendingVoice = sendingRedo ? voice.get() : null;
     busy = (async () => {
       msg.textContent = 'Saving…';
       try{
-        const data = await postGradeAction({ action:'posuk-grade', studentId:s.sid, submissionId:s.id, points: sending });
+        const data = await postGradeAction({ action:'posuk-grade', studentId:s.sid, submissionId:s.id, points: sending, redo: sendingRedo, redoNote: sendingNote });
         saved = sending;
+        const newRedo = sendingRedo && (!redoSaved || sendingNote !== noteSaved || !!sendingVoice);
+        redoSaved = sendingRedo; noteSaved = sendingNote;
+        s.redo = sendingRedo; s.redoNote = sendingNote || null; s.redoResolvedAt = null;
+        let redoWarn = '';
+        if(newRedo){
+          voice.clear();
+          try{ await B3RedoTeacher.sendMessage({ classId: gradeData.roster[s.sid] && gradeData.roster[s.sid].classId, studentId: s.sid, what: gradeRefLabel(s), note: sendingNote, voice: sendingVoice }); }
+          catch(err){ console.error(err); redoWarn = ' ⚠️ The redo is saved, but the message to his Messages tab could not be sent: ' + (err.message || 'try again') + '.'; }
+        }
         const moved = Number(data.points) || 0;
         msg.textContent = '✔️ Saved ' + sending + '/10 — ' + gradeOutcomeText(sending) + '. ' +
           (moved > 0 ? '+' + moved + ' points added.' : moved < 0 ? Math.abs(moved) + ' points taken back.' : (Number(data.priorPoints) > 0 && sending > 0 ? 'No new points (already earned ' + data.priorPoints + ').' : '')) +
@@ -5515,7 +5560,9 @@ function wireGradeCard(card, s){
         card.classList.add('is-graded');
         s.status = sending === POSUK_GOLD_POINTS ? 'gold' : (sending === 0 ? 'retry' : 'scored'); s.score = sending; s.gradedAt = s.gradedAt || Date.now();
         const chip = card.closest('.gm-item') && card.closest('.gm-item').querySelector('.gm-chip');
-        if(chip){ chip.textContent = gradeChipText(s); chip.classList.remove('wait'); }
+        if(chip){ chip.textContent = gradeChipText(s); chip.classList.remove('wait'); chip.classList.toggle('redo', redoRequested(s)); }
+        if(sendingRedo) msg.textContent = '↩ Redo requested — he can record it again. ' + msg.textContent;
+        if(redoWarn) msg.textContent += redoWarn;
         const waitCard = card.closest('.wt-card');
         if(waitCard){   // it stays here for now so the grade can still be changed; it moves to Earlier the next time the list is drawn
           waitCard.classList.add('wt-done');
@@ -5527,20 +5574,25 @@ function wireGradeCard(card, s){
       }catch(err){
         console.error(err);
         msg.textContent = '⚠️ Could not save the grade: ' + (err.message || 'try again') + ' Tap the number again to retry.';
-        shown = saved; paint();
+        shown = saved; redoOn = redoSaved; paint();
       }
     })();
     await busy; busy = null;
-    if(shown !== saved) return send();
+    if(dirty() && !/Could not save/.test(msg.textContent)) return send();
     gradeSavers.delete(send);
   };
-  card.querySelectorAll('[data-pts]').forEach(b => b.onclick = () => {
-    shown = Number(b.dataset.pts); paint();
-    if(shown === saved){ clearTimeout(timer); timer = null; if(!busy) gradeSavers.delete(send); return; }
+  const schedule = () => {
+    if(!dirty()){ clearTimeout(timer); timer = null; if(!busy) gradeSavers.delete(send); return; }
+    if(shown === null){ msg.textContent = 'Pick a grade 0–10 and the redo is saved with it.'; return; }
     msg.textContent = 'Saving in a few seconds… (tap another number to change it)';
     gradeSavers.add(send);
     clearTimeout(timer); timer = setTimeout(send, POSUK_GRADE_DELAY_MS);
-  });
+  };
+  card.querySelectorAll('[data-pts]').forEach(b => b.onclick = () => { shown = Number(b.dataset.pts); paint(); schedule(); });
+  // A mouse click on Redo moves into the note box; the R key does not, so the grade key can follow right away.
+  redoBtn.onclick = ev => { redoOn = !redoOn; paint(); if(redoOn && ev && ev.detail > 0) noteEl.focus({ preventScroll:true }); schedule(); };
+  noteEl.addEventListener('input', schedule);
+  noteEl.addEventListener('keydown', e => { e.stopPropagation(); });
   if(deleteBtn) deleteBtn.onclick = async () => {
     const who = gradeNameOf(s.sid) + ' · ' + gradeRefLabel(s);
     if(!confirm('Delete this recording from ' + who + ' without grading it?\n\nThe student gets their 5 points back, no points are awarded, the posuk is not locked, and they can submit it again.')) return;

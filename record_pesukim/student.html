@@ -27,7 +27,8 @@
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
-<script src="../shared/grade-alerts-core.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-core.js?v=20261202-redo"></script>
+<script src="../shared/redo-notice.js?v=20261202-redo"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
 <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="posuk-practice-scroll"></script>
 <script>
@@ -1360,6 +1361,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
     </div>
 
     <div id="bonusNotices"></div>
+    <div id="redoList"></div>
 
     <div class="selection-shell" id="selectionShell">
       <div class="mode-card">
@@ -2653,7 +2655,7 @@ function enterApp(){
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
   if(typeof initOpenForSending==='function')initOpenForSending();
-  if(window.POSUK_TOOL_MODE === 'practice') loadBonusNotices();
+  if(window.POSUK_TOOL_MODE === 'practice'){ loadBonusNotices(); startRedoWatch(); }
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
   rebuildPerekOptionsForClassLimit();
@@ -7654,7 +7656,7 @@ function combinedSelectionState(reviews, keys, now){
   const rows = keys.map(k => ({ key:k, row:reviews[k] || null }));
   const pending = rows.find(r => r.row && r.row.status === 'pending');
   if(pending) return { kind:'pending', row:pending.row };
-  const locked = rows.find(r => r.row && r.row.status === 'gold' && Number(r.row.lockedUntil) > now);
+  const locked = rows.find(r => r.row && r.row.status === 'gold' && Number(r.row.lockedUntil) > now && r.row.redo !== true);
   if(locked) return { kind:'gold', row:locked.row, key:locked.key, partial: keys.length > 1 };
   return { kind:'open' };
 }
@@ -7726,6 +7728,11 @@ async function loadCombinedState(keepMessage){
     const which = state.partial ? ' (Posuk ' + state.key.split('_').pop() + ')' : '';
     box.textContent = '🏅 Gold standard' + which + '! It is locked until ' + combinedDate(state.row.lockedUntil) + '. Pick a different posuk to practice.';
     setCombinedLocked(true);
+  }else if(keys.some(k => reviews[k] && reviews[k].redo === true)){
+    // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
+    const rr = keys.map(k => reviews[k]).find(x => x && x.redo === true);
+    box.className = 'combined-state retry redo';
+    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. Your grade of ' + (Number.isFinite(Number(rr.score)) ? Number(rr.score) + '/10' : 'this try') + ' still counts. Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
     box.textContent = '🔁 Your teacher gave your last try 0/10' +
@@ -7809,6 +7816,14 @@ async function deleteSubmittedRecording(submissionId, btn){
   }
 }
 
+/* Redo: the teacher graded a posuk and asked him to record it again. Shows the list at the top, a small notice right
+   away while he is on the page, and refreshes the open selection so it opens for sending (shared/redo-notice.js). */
+function startRedoWatch(){
+  if(teacherPreview || !studentId || !window.B3RedoNotice || window.__b3RedoWatch) return;
+  window.__b3RedoWatch = true;
+  B3RedoNotice.watch({ db, studentId, kind:'posuk', host:document.getElementById('redoList'),
+    onChange:(rows, fresh) => { if(fresh.length && currentPosukKey) loadCombinedState(true); } });
+}
 async function loadBonusNotices(){
   if(teacherPreview || !studentId) return;
   try{

@@ -26,6 +26,7 @@
   // A student may record when nothing is waiting or approved yet.
   const canRecord=status=>status==='none'||status==='rejected'||status==='rerecord'||!status;
   const bannerFor=(status,entry)=>{
+    if(status==='rerecord'&&entry&&entry.redo)return {icon:'↩',text:'Your teacher asked you to record this again'+(entry.redoNote?' — “'+entry.redoNote+'”':'')+'. Your '+(Number(entry.points)||0)+' of 5 points still count. Sending costs '+POINTS+' points as usual.',cls:'rr-rejected'};
     if(status==='rerecord')return {icon:'🔁',text:'Graded: you earned '+(Number(entry&&entry.points)||0)+' of 5 points. You can record it again to earn more (sending costs '+POINTS+' points).',cls:'rr-approved'};
     if(status==='approved'&&entry&&entry.letterMode)return {icon:'✅',text:'Graded! You earned '+(Number(entry.points)||0)+' of 5 points',cls:'rr-approved'};
     return BANNERS[status]||BANNERS.none;
@@ -96,7 +97,7 @@
     +'.rr-legend{color:#536180;font-size:14px;font-weight:700}.rr-letters{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin:8px 0}'
     +".rr-ltr{background:#fff;border:2px solid #e1dcfb;border-radius:12px;padding:6px 4px}.rr-ltr b{display:block;font-family:'Mekorot Rashi',serif;font-size:30px;line-height:1.2}.rr-ltr span{font-size:13px;font-weight:800}.rr-ltr-bad{background:#ffe8e8;border-color:#e08b8b;color:#a12b2b}.rr-ltr-ok{color:#176447}"
     +'.rr-pulse{animation:rrpulse 1s infinite}@keyframes rrpulse{50%{opacity:.55}}'
-    +'.rr-chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}'
+    +'.rr-chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}.rr-redo-tag{background:#dc2626;color:#fff}'
     +'.rr-open{border-radius:14px;padding:8px 12px;font-weight:800;margin:6px 0}.rr-open:empty{display:none}.rr-open-yes{background:#e3f6e8;color:#14532d}.rr-open-no{background:#f1f1f6;color:#40405a}'
     +'.rr-menu-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:2px solid #e1dcfb;border-radius:14px;padding:8px 12px;margin:8px 0}'
     +'.rr-passage{font-family:"Mekorot Rashi",serif;font-size:30px;line-height:1.85;display:block;width:100%;white-space:pre-wrap;text-align:right;padding:16px 20px;background:white;border-radius:18px;border:2px solid #c9bff5}'
@@ -341,7 +342,9 @@
     rows.forEach(r=>{const isOpen=sendOpen(r.sec.id);if(!cfg.isPreview()){r.openChip.textContent=isOpen?'✅ Open for sending':'🎧 Practice only';r.openChip.className='rr-chip '+(isOpen?'rr-open-yes':'rr-open-no');}
       if(dailyFull()&&isOpen)r.go.disabled=true;const e=map[r.sec.id],st=e&&e.canRerecord&&e.status==='approved'?'rerecord':(e&&e.status)||'none',b=bannerFor(st,e);
       r.chip.textContent=st==='none'?'Not recorded yet':b.icon+' '+b.text;r.chip.className='rr-chip '+b.cls;
-      if(st==='pending'||st==='approved')r.go.textContent='View';else if(st==='rerecord')r.go.textContent='🔁 Record again';
+      if(st==='pending'||st==='approved')r.go.textContent='View';else if(st==='rerecord')r.go.textContent=e&&e.redo?'↩ Redo — record again':'🔁 Record again';
+      // A redo goes to the top of the list with a red tag.
+      if(e&&e.redo===true){r.row.prepend(el('span','rr-chip rr-redo-tag','↩ Redo'));list.prepend(r.row);}
       // A graded reading can always be opened to see the teacher's marks, even when today's 3 readings are used up.
       if(e&&e.review&&(st==='approved'||st==='rerecord')&&r.go.textContent!=='View'){
         const see=button('👀 See my marks','gold',()=>open(r.sec,()=>openHub(sections),()=>openHub(sections)));r.go.before(see);}
@@ -375,12 +378,13 @@
       function show(){
         list.replaceChildren();
         const shown=[];
-        sections.filter(p=>String(p.perek)===select.value).forEach(p=>{
-          const status=map[p.id]?.status||'none',row=el('div','rr-menu-row');
+        sections.filter(p=>String(p.perek)===select.value).sort((a,b)=>(map[b.id]?.redo===true)-(map[a.id]?.redo===true)).forEach(p=>{
+          const status=map[p.id]?.status||'none',redo=map[p.id]?.redo===true,row=el('div','rr-menu-row');
           const details=el('div'),name=el('strong',null,'Perek '+p.perek+', Pasuk '+p.pasuk),preview=el('div','rr-note',p.text.slice(0,110)+(p.text.length>110?'…':''));
           preview.setAttribute('dir','rtl');preview.setAttribute('lang','he');details.append(name,preview);
           if(!cfg.isPreview()){const isOpen=sendOpen(p.id);details.append(el('span','rr-chip '+(isOpen?'rr-open-yes':'rr-open-no'),isOpen?'✅ Open for sending':'🎧 Practice only'));}
-          const go=button(status==='pending'?'⏳ Waiting':status==='approved'?'✅ View':'🎤 Record Reading','',()=>open({id:p.id,label:'Parshas Vayeira · '+p.perek+':'+p.pasuk,words:[p.text]},()=>openVayeiraHub(),()=>openVayeiraHub()));
+          if(redo)details.prepend(el('span','rr-chip rr-redo-tag','↩ Redo'));
+          const go=button(status==='pending'?'⏳ Waiting':redo?'↩ Redo — record again':status==='approved'?'✅ View':'🎤 Record Reading','',()=>open({id:p.id,label:'Parshas Vayeira · '+p.perek+':'+p.pasuk,words:[p.text]},()=>openVayeiraHub(),()=>openVayeiraHub()));
           if(dailyFull()&&sendOpen(p.id)&&status!=='pending'&&status!=='approved')go.disabled=true;
           row.append(details,go);list.append(row);shown.push({el:row,rule:'r:'+p.id});
         });

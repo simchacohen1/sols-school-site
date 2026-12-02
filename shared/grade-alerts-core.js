@@ -71,12 +71,15 @@
       const marks = posukWrongWords(sub, WM);
       const markedAt = num(sub.wordReview && sub.wordReview.markedAt) || 0;
       const points = num(sub.pointsAwarded) || 0;
+      // The teacher graded it AND asked him to record it again; it stays a "redo" until he sends it again.
+      const redo = sub.redo === true && !sub.redoResolvedAt;
+      const redoAt = redo ? (num(sub.redoAt) || gradedAt) : 0;
       items.push({
-        key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt),
-        sig: gradedAt + '|' + markedAt, title: refLabel(sub),
+        key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt, redoAt),
+        sig: gradedAt + '|' + markedAt + (redo ? '|r' + redoAt : ''), title: refLabel(sub), redo,
         gradeText: score + '/10' + (sub.status === 'gold' ? ' · Gold standard' : ''),
         pointsText: '+' + points + ' point' + (points === 1 ? '' : 's') + (num(sub.bonus) ? ' (includes ' + num(sub.bonus) + ' bonus)' : ''),
-        note: sub.teacherNote ? String(sub.teacherNote) : '',
+        note: redo && sub.redoNote ? String(sub.redoNote) : sub.teacherNote ? String(sub.teacherNote) : '',
         hasMarks: marks.hasMarks, readWrong: marks.read, translationWrong: marks.translation, missedWords: [],
         href: posukHref(sub, id)
       });
@@ -120,6 +123,7 @@
       const at = Math.max(num(e.reviewedAt) || 0, num(e.review && e.review.markedAt) || 0);
       if (!at) continue;
       const review = e.review || null, points = num(e.points) || 0;
+      const redo = e.redo === true, redoAt = redo ? (num(e.redoAt) || at) : 0;
       let gradeText, pointsText;
       if (e.status === 'rejected') { gradeText = 'Try again'; pointsText = ''; }
       else if (e.letterMode && review) { gradeText = points + ' of 5 points'; pointsText = ''; }
@@ -128,9 +132,9 @@
         pointsText = '+' + points + ' point' + (points === 1 ? '' : 's');
       }
       items.push({
-        key: 'rashi_' + id, kind: 'rashi', tool: 'Rashi Letters', at, sig: String(at),
+        key: 'rashi_' + id, kind: 'rashi', tool: 'Rashi Letters', at: Math.max(at, redoAt), sig: String(at) + (redo ? '|r' + redoAt : ''), redo,
         title: rashiLabel(id), gradeText, pointsText,
-        note: e.feedback ? String(e.feedback) : '',
+        note: redo && e.redoNote ? String(e.redoNote) : e.feedback ? String(e.feedback) : '',
         hasMarks: !!review, readWrong: [], translationWrong: [], missedWords: rashiMissedWords(review, LM),
         href: 'rashi-letters/student.html?gradeAlert=' + encodeURIComponent(id)
       });
@@ -145,9 +149,10 @@
     for (const it of items) {
       const seen = store && store[it.key];
       if (seen && seen.sig === it.sig) {
-        if (!seen.viewed) badge.push(it);
+        if (!seen.viewed || it.redo) badge.push(it);   // a redo keeps its badge until he sends the posuk again
         if (!seen.shown) popup.push(it);
       } else if (it.at > since) { badge.push(it); popup.push(it); }
+      else if (it.redo) badge.push(it);
     }
     const byNew = (a, b) => b.at - a.at;
     return { badge: badge.sort(byNew), popup: popup.sort(byNew) };
@@ -160,18 +165,20 @@
     if (posukScore(sub) === null || gradedAt === null) return null;
     const id = String(sub.id || '');
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
-    return { key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0), now) };
+    const redo = sub.redo === true && !sub.redoResolvedAt;   // same signature as fromPosuk, so opening a redo does not re-alert
+    return { key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, value: seenRecord(null, gradedAt + '|' + (num(sub.wordReview && sub.wordReview.markedAt) || 0) + (redo ? '|r' + (num(sub.redoAt) || gradedAt) : ''), now) };
   }
   function rashiSeen(id, e, now) {
     if (!e || (e.status !== 'approved' && e.status !== 'rejected') || !/^[A-Za-z0-9_-]{1,100}$/.test(String(id))) return null;
     const at = Math.max(num(e.reviewedAt) || 0, num(e.review && e.review.markedAt) || 0);
-    return at ? { key: 'rashi_' + id, value: seenRecord(null, String(at), now) } : null;
+    return at ? { key: 'rashi_' + id, value: seenRecord(null, String(at) + (e.redo === true ? '|r' + (num(e.redoAt) || at) : ''), now) } : null;
   }
   // More than this many new grades are shown as a short summary, not one card each.
   const SUMMARY_OVER = 5;
 
   const firstRunSince = now => now - FIRST_RUN_DAYS * DAY;
   const countFor = (items, kind) => items.filter(i => i.kind === kind).length;
+  const countRedo = (items, kind) => items.filter(i => i.kind === kind && i.redo).length;
 
-  return { DAY, FIRST_RUN_DAYS, posukScore, posukWrongWords, posukSeen, rashiSeen, SUMMARY_OVER, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor };
+  return { DAY, FIRST_RUN_DAYS, posukScore, posukWrongWords, posukSeen, rashiSeen, SUMMARY_OVER, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor, countRedo };
 });

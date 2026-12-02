@@ -38,8 +38,9 @@ function claim(current,seed){
   if(canRerecord(current))return next(Number(current.bestPoints)||0);
   return {block:status||'pending'};
 }
-// Graded by letter marks with fewer than 5 points: the student may send it again.
-const canRerecord=record=>!!record&&record.status==='approved'&&!!record.letterReview&&Number.isFinite(Number(record.bestPoints))&&Number(record.bestPoints)<MAX_POINTS;
+// Graded by letter marks with fewer than 5 points, or graded and the teacher asked for a redo: the student may send it again.
+// (Sending again replaces the record, which clears the redo. Points already earned are kept in priorPoints.)
+const canRerecord=record=>!!record&&record.status==='approved'&&!!record.letterReview&&Number.isFinite(Number(record.bestPoints))&&(Number(record.bestPoints)<MAX_POINTS||record.redo===true);
 const canSendAgain=record=>!!record&&(record.status==='rejected'||record.status==='deleted'||canRerecord(record));
 const requestIdFor=(studentId,sectionId,attemptId)=>`rashi_${studentId}_${sectionId}_${attemptId}`.replace(/[^A-Za-z0-9_-]/g,'-').slice(0,220);
 // Sending a recording costs 2 points (taken when it is sent). The teacher then taps the letters that were not recognized;
@@ -54,7 +55,8 @@ function publicStatus(record,requestStatus){
   const letterMode=!!record.letterReview;
   const points=status==='approved'?(letterMode?(Number(record.bestPoints)||0):RASHI_POINTS):0;
   return {status,attempt:Number(record.attempt)||1,submittedAt:record.createdAt||null,reviewedAt:record.reviewedAt||null,points,letterMode,
-    canRerecord:canRerecord(record),grade:record.grade??null,feedback:record.feedback||'',
+    canRerecord:canRerecord(record),redo:record.redo===true,redoNote:record.redo===true?String(record.redoNote||''):'',redoAt:record.redo===true?(Number(record.redoAt)||null):null,
+    grade:record.grade??null,feedback:record.feedback||'',
     review:publicReview(record)};
 }
 // The teacher's letter marks, for the student to see (the words he read, the letters marked, the 5 parts). Always the

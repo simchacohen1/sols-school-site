@@ -1053,11 +1053,25 @@ let makeupPreselected=new Set();
 
 // The owner's own test student is never listed or given quizzes.
 // Test and demo accounts are never listed or counted in a real class. (Fictional staging classes are all test accounts, so they stay visible.)
+const TEST_WORD=/(^|[^a-z0-9])(test|testing|tester|demo)([^a-z0-9]|$)/i;
+// Classes whose every boy looks like a test/demo account are test classes too (see markTestOnlyClass).
+const testOnlyClasses=new Set();
+function looksTestAccount(id,name){return TEST_WORD.test(String(id)+' '+String(name||''));}
+// A class is a test class when its id or name says so, or when all its boys are test accounts.
+function isTestClass(classId){
+  const id=String(classId||'');if(!id)return false;
+  if(/^TEST-/i.test(id)||testOnlyClasses.has(id))return true;
+  return TEST_WORD.test(id+' '+String((CLASS_ROSTERS[id]||{}).label||''));
+}
+// Call with a class's boys [{id,name}]: remembers it as a test class when none of them is a real boy.
+function markTestOnlyClass(classId,rows){
+  const real=(rows||[]).filter(x=>x.id!=='simcha_cohen');
+  if(real.length&&real.every(x=>looksTestAccount(x.id,x.name)))testOnlyClasses.add(String(classId));else testOnlyClasses.delete(String(classId));
+}
 function isHiddenStudent(id,classId,name){
   if(id==='simcha_cohen')return true;
-  if(/^TEST-/i.test(String(classId||'')))return false;
-  const label=String(name||(roster[id]&&roster[id].name)||'');
-  return /(^|[^a-z0-9])(test|demo)([^a-z0-9]|$)/i.test(String(id)+' '+label);
+  if(isTestClass(classId))return false;
+  return looksTestAccount(id,name||(roster[id]&&roster[id].name));
 }
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function slugTitle(s){return String(s||'quiz').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,35)||'quiz';}
@@ -1193,6 +1207,7 @@ if(CLASS_SPACE){
     const ids=Object.keys(members).filter(id=>members[id]&&members[id].active!==false);
     CLASS_ROSTERS[WQ_CLASS]={label:cls.name||WQ_CLASS,students:ids};
     roster={};ids.forEach(id=>{roster[id]={name:members[id].name||id};});
+    markTestOnlyClass(WQ_CLASS,ids.map(id=>({id,name:roster[id].name})));
     applyClassLabel(cls.name||WQ_CLASS);
     renderLiveGrid();renderResults();populateProgressStudents();
   });

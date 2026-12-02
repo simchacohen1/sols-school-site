@@ -56,6 +56,7 @@ async function rosterForClass(classId) {
     try { members = (await db.ref('b3Games/workspaces/b3-2026/classes/' + classId + '/members').once('value')).val() || {}; } catch (e) { members = {}; }
     rows = Object.keys(members).filter(id => members[id] && members[id].active !== false).map(id => ({ id, name: members[id].name || id }));
   }
+  markTestOnlyClass(classId, rows);
   rows = rows.filter(x => !isHiddenStudent(x.id, classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
   giveRosterCache[classId] = rows; return rows;
 }

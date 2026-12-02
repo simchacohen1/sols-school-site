@@ -58,3 +58,16 @@ test('home page sends only the verified owner to Teacher Home, once per tab', ()
   assert.match(i, /b3OwnerLanded/);
   assert.match(i, /emailVerified===true&&String\(user\.email\|\|""\)\.toLowerCase\(\)==="simcha5770@gmail\.com"/);
 });
+
+test('every sidebar link points at a real page in the site (no "Page not found")', () => {
+  const list = S.items(R, 'kita_a').concat(S.items(R, ''));
+  assert.ok(list.length >= 15);
+  list.forEach(i => {
+    const file = i.href.split(/[?#]/)[0];
+    assert.ok(!file.startsWith('/') && !/^https?:/.test(file), i.id + ' must be a site-relative path');
+    assert.ok(fs.existsSync(path.join(ROOT, file)), i.id + ' -> ' + file + ' does not exist');
+  });
+});
+test('the old class-locks/index.html page is not linked (it never existed)', () => {
+  assert.ok(!S.items(R, 'x').some(i => /class-locks/.test(i.href)));
+});

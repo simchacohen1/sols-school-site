@@ -48,7 +48,7 @@ test('owner signs in on the home page and lands on Teacher Home with the sidebar
   await shot(ownerPage, 'owner-lands-on-teacher-home-with-sidebar');
   const items = await ownerPage.locator('#b3OwnerSidebar button').allInnerTexts();
   expect(items.some(t => /Owner Admin/.test(t))).toBe(true);
-  expect(items.some(t => /Class locks/.test(t))).toBe(true);
+  expect(items.some(t => /Student tool access/.test(t))).toBe(true);
   expect(items.some(t => /Teacher Home/.test(t))).toBe(true);
 });
 
@@ -62,7 +62,7 @@ test('the landing happens once per tab: the home page stays reachable', async ()
 test('sidebar tools open in a panel on the same page and Teacher Home closes it', async () => {
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  for (const label of ['Owner Admin', 'Class locks', 'Class Access']) {
+  for (const label of ['Owner Admin', 'Student tool access', 'Class Access']) {
     await ownerPage.locator('#b3OwnerSidebar button', { hasText: label }).first().click();
     await expect(ownerPage.locator('#b3OwnerPane')).toHaveClass(/open/);
     const frame = ownerPage.frameLocator('#b3OwnerPane iframe');

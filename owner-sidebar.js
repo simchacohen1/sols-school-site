@@ -14,9 +14,8 @@
   const BASE_ITEMS = [
     { id: 'owner-admin', icon: '🛠️', title: 'Owner Admin', href: 'owner-admin.html' },
     { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html#tool-access-overview/' },
-    { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&embed=1' },
-    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&embed=1' },
-    { id: 'class-locks', icon: '🔒', title: 'Class locks', href: 'class-locks/index.html' }
+    { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
+    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' }
   ];
 
   // The admin-only tools from the shared registry (the same list the old owner home used).

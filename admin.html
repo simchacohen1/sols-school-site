@@ -103,6 +103,10 @@ html.embed aside,html.embed .topbar,html.embed .cp-switch{display:none!important
 html.embed .workspace{height:100vh!important}
 html.embed #adminFrame{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 html.embed .ta-panel{padding:16px 12px}
+/* panel=1: opened inside the owner sidebar on Teacher Home. Hides this page's own menu and header but, unlike embed=1, keeps the content frame visible (Students tab). */
+html.panelmode body{grid-template-columns:1fr}
+html.panelmode aside,html.panelmode .topbar{display:none!important}
+html.panelmode .workspace{height:100vh!important}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
 <script src="student-lock-core.js?v=20261130-openwin"></script>
@@ -142,6 +146,7 @@ const adminParams=new URLSearchParams(location.search);
 const requestedClassId=String(adminParams.get("class")||"").trim();
 const embedMode=adminParams.get("embed")==="1";
 if(embedMode)document.documentElement.classList.add("embed");
+if(adminParams.get("panel")==="1")document.documentElement.classList.add("panelmode");
 let currentTab=String(adminParams.get("tab")||"access").trim()||"access";
 if(currentTab==="settings"||currentTab==="special")currentTab="access";
 if(!tabs[currentTab])currentTab="access";

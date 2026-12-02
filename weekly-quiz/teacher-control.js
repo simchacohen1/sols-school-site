@@ -281,17 +281,19 @@ function renderLiveGrid() {
   if (!qs.length) { table.innerHTML = '<tr><td>No quiz is out.</td></tr>'; byId('liveSummary').innerHTML = ''; return; }
   let html = '<thead><tr><th>Student</th>' + qs.map((_, i) => '<th class="qhead" tabindex="0" role="button" title="See the results for question ' + (i + 1) + '" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">Q' + (i + 1) + '</th>').join('') + '<th>Score</th><th>Move / retake</th></tr></thead><tbody>';
   students.forEach(st => {
-    let correct = 0; const done = !!(completions[activeLaunchId] && completions[activeLaunchId][st.id]);
+    const done = !!(completions[activeLaunchId] && completions[activeLaunchId][st.id]), mk = WQMarks.markOf(qs.length, (liveResponses || {})[st.id]);
+    const final = done || !!(liveLaunch && liveLaunch.endedAt);
     const here = !done && isHereNow(st.id), sentMark = typeof nigriMarkSent === 'function' ? nigriMarkSent(st.id) : null;
     html += '<tr><td><span class="pdot' + (here ? ' on' : '') + '" title="' + (here ? 'In the quiz right now' : 'Not in the quiz right now') + '" data-here="' + (here ? '1' : '0') + '"></span> ' + esc(st.name) + (done ? ' <span class="chip" title="Finished">done</span>' : '') + (sentMark ? ' <span class="chip nigri-sent" title="Mark ' + esc(sentMark.mark) + '% sent to Nigri">✓ Nigri</span>' : '') + (sentMark && typeof nigriMarkChange === 'function' && nigriMarkChange(st.id) ? ' <button type="button" class="chip nigri-changed" data-sid="' + esc(st.id) + '" onclick="nigriMarkAcknowledge(this.dataset.sid)" title="Sent as ' + esc(sentMark.mark) + '%, now ' + esc(nigriMarkChange(st.id).now) + '%">mark changed since sending — update in Nigri?</button>' : '') + '</td>';
     qs.forEach((q, i) => {
       const r = responseFor(st.id, i), locked = !qState(i).open; let cls = 'blank', txt = '—';
-      if (r) { const pt = WQTypes.pointsOf(r); correct += pt; if (pt >= 1) { cls = 'correct'; txt = '✓'; } else if (pt > 0) { cls = 'partial'; txt = '◐'; } else { cls = 'incorrect'; txt = '×'; } if (r.adjusted) cls += ' adjusted'; }
+      if (r && WQMarks.isPending(r)) { cls = 'pending'; txt = '…'; }
+      else if (r) { const pt = WQTypes.pointsOf(r); if (pt >= 1) { cls = 'correct'; txt = '✓'; } else if (pt > 0) { cls = 'partial'; txt = '◐'; } else { cls = 'incorrect'; txt = '×'; } if (r.adjusted) cls += ' adjusted'; }
       if (locked) cls += ' locked';
       html += '<td class="cell ' + cls + '" onclick="openAnswerModal(\'' + esc(st.id) + '\',' + i + ',\'live\')">' + txt + '</td>';
     });
     const mv = moveChoice[st.id] || 0;
-    html += '<td><b>' + WQTypes.fmtPoints(correct) + '/' + qs.length + '</b> (' + Math.round(correct / qs.length * 100) + '%)</td>'
+    html += '<td class="live-mark" data-final="' + (final ? '1' : '0') + '" data-pending="' + mk.pending + '"><b>' + WQTypes.fmtPoints(mk.points) + '/' + qs.length + '</b> (' + mk.pct + '%)' + (mk.pending ? ' <span class="chip" title="Waiting for you to mark ' + mk.pending + ' answer' + (mk.pending === 1 ? '' : 's') + '">' + mk.pending + ' pending</span>' : '') + (final ? '' : ' <span class="small">so far</span>') + '</td>'
       + '<td class="move-cell"><select data-mv="' + esc(st.id) + '" aria-label="Question for ' + esc(st.name) + '" onchange="moveChoice[this.dataset.mv]=Number(this.value)">' + questionOptions(qs.length, mv) + '</select> '
       + '<button class="secondary small-btn" onclick="moveStudentTo(\'' + esc(st.id) + '\',moveChoice[\'' + esc(st.id) + '\']||0)">Go</button> '
       + '<button class="secondary small-btn" onclick="retakeFor(\'' + esc(st.id) + '\')">Retake</button></td></tr>';

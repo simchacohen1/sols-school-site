@@ -75,6 +75,8 @@ async function answerAll(page: Page, title: string) {
       await page.locator('#questionNav').getByRole('button', { name: '2', exact: true }).click();
     }
   }
+  // The quiz is handed in with the Finish quiz button (it no longer finishes by itself).
+  await page.locator('#finishBtn').click();
 }
 
 test.beforeAll(async () => {
@@ -190,6 +192,7 @@ test('teacher assigns three retakes to one boy; each stays open until he finishe
   await ari.locator('#questionNav').getByRole('button', { name: '2', exact: true }).click();
   await ari.getByRole('button', { name: /B\. Yes/ }).click();
   await ari.locator('#submitBtn').click();
+  await ari.locator('#finishBtn').click();
   await expect(ari.locator('#completeCard')).toBeVisible();
   await updateFixture({ [`${ROOT}/settings/activeLaunchByClass/${CLASS_ID}`]: null, [`${ROOT}/settings/studentActiveLaunch/${ARI}`]: null });
   await ari.reload();

@@ -436,12 +436,13 @@
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-assignments.js?v=20261026-376"></script>
 <script src="question-types.js?v=20261128-types"></script>
+<script src="live-marks.js?v=20261201-livemarks"></script>
 <script src="xlsx-writer.js?v=20261129-xlsx"></script>
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
 <script src="hebrew-speech.js?v=20261129-heb2"></script>
 <script src="hebrew-pointer.js?v=20261129-point1"></script>
 <script src="question-ui.js?v=20261129-audio2"></script>
-<script src="../student-report/quiz-history.js?v=20261027-376"></script>
+<script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261128-types">
 </head>
@@ -1639,7 +1640,7 @@ async function adjustCurrentAnswer(markCorrect){
     }else{
       const beforePts=WQTypes.pointsOf(r),afterPts=markCorrect?1:0,before=beforePts>=1;if(beforePts===afterPts&&!note){closeAnswerModal();return;}
       await writeAudit('score_adjustment',before,!!markCorrect,note,{originalCorrect:r.originalCorrect!==undefined?!!r.originalCorrect:before,beforePoints:beforePts,afterPoints:afterPts});
-      await ref.update({correct:!!markCorrect,points:afterPts,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||''});
+      await ref.update({correct:!!markCorrect,points:afterPts,pending:null,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||''});
     }
     await syncCompletionScore(ctx.launchId,ctx.studentId);
   }catch(e){console.error(e);alert('Could not save the change. Please check your connection and try again.');return;}
@@ -1714,7 +1715,7 @@ function allStudentsCsvRows(){
   const rows=[['Quiz','Class','First given','Times given',...students.map(st=>st.name)]];
   all.forEach(r=>{
     const latest=[...r.launchIds].sort((a,b)=>(Number(allLaunches[b]?.createdAt)||0)-(Number(allLaunches[a]?.createdAt)||0))[0],l=allLaunches[latest]||{};
-    rows.push([r.title,classLabel(l.classId),fmtDate(r.date),r.launchIds.size,...students.map(st=>{const q=r.cells[st.id];if(!q)return '';if(q.counted)return q.pct+'%';if(q.partial)return 'not finished ('+q.partial.answered+' of '+q.partial.total+' answered)';return 'not started';})]);
+    rows.push([r.title,classLabel(l.classId),fmtDate(r.date),r.launchIds.size,...students.map(st=>{const q=r.cells[st.id];if(!q)return '';if(q.counted)return q.pct+'%';if(q.partial)return (q.partial.total?Math.round(q.partial.correct/q.partial.total*100):0)+'% so far ('+q.partial.answered+' of '+q.partial.total+' answered)';return 'not started';})]);
   });
   rows.push([]);
   rows.push(['Average (finished quizzes)','','','',...students.map(st=>sums[st.id].avg===null?'':sums[st.id].avg+'%')]);
@@ -1764,7 +1765,7 @@ function renderAllStudentsTable(){
       const q=r.cells[st.id],open=' onclick="showStudentMarks(\''+esc(st.id)+'\')"';
       if(!q)return '<td class="cell" title="Not given to him" style="color:var(--muted);cursor:default">·</td>';
       if(q.counted)return '<td class="cell '+(q.pct>=70?'correct':'incorrect')+'"'+open+' title="'+esc(q.correct+' of '+q.total+' correct')+'">'+q.pct+'%<div class="small">'+q.correct+'/'+q.total+'</div></td>';
-      if(q.partial)return '<td class="cell blank"'+open+' title="Started, not finished">'+q.partial.answered+'/'+q.partial.total+'<div class="small">not finished</div></td>';
+      if(q.partial)return '<td class="cell blank"'+open+' title="Still working: this is his mark so far">'+(q.partial.total?Math.round(q.partial.correct/q.partial.total*100):0)+'%<div class="small">so far · '+q.partial.answered+'/'+q.partial.total+'</div></td>';
       if(q.closed)return '<td class="cell not-taken"'+open+' title="The quiz ended and he never took it">Not taken<div><button class="secondary not-taken-btn" onclick="event.stopPropagation();openMakeupDialog(\''+esc(latest)+'\',[\''+esc(st.id)+'\'])">Make-up</button></div></td>';
       return '<td class="cell blank"'+open+' title="Not started">—</td>';
     }).join('')+'</tr>';
@@ -1986,12 +1987,12 @@ populateProgressStudents();
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="teacher-builder.js?v=20261201-school-library"></script>
 <script src="school-library.js?v=20261201-school-library"></script>
-<script src="teacher-control.js?v=20261201-settings"></script>
+<script src="teacher-control.js?v=20261201-livemarks"></script>
 <script src="teacher-live.js?v=20261201-settings"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
 <script src="nigri-sync.js?v=20261130-nigri-given"></script>
-<script src="nigri-quiz-marks.js?v=20261201-settings"></script>
+<script src="nigri-quiz-marks.js?v=20261201-livemarks"></script>
 <script src="teacher-simple.js?v=20261128-home"></script>
 </body>
 </html>

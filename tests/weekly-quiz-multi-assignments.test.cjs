@@ -297,7 +297,7 @@ test('11. all-students table: class filter and spreadsheet rows',()=>{
   vm.runInNewContext(source+';this.et=allStudentsCsvRows();',ctx);
   const et=JSON.parse(JSON.stringify(ctx.et));
   assert.deepEqual(et[0],['Quiz','Class','First given','Times given','Levi','Yossi']);
-  assert.deepEqual(et[1],['ET quiz','ET','Oct 1',1,'80%','not finished (1 of 10 answered)']);
+  assert.deepEqual(et[1],['ET quiz','ET','Oct 1',1,'80%','10% so far (1 of 10 answered)']);
   assert.equal(et.length,6,'one quiz, a blank line, three total rows');
   assert.deepEqual(et[3],['Average (finished quizzes)','','','','80%','']);
   assert.deepEqual(et[4],['Correct answers','','','','8 of 10','0 of 0'],'never "8/10", which spreadsheets read as a date');

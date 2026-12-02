@@ -146,6 +146,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.locator('#questionNav').getByRole('button',{name:'2',exact:true}).click();
   await page.getByRole('button',{name:/B\. Two/}).click();
   await page.locator('#submitBtn').click();
+  await page.locator('#finishBtn').click();
   await expect.poll(async()=> (await readFixture(`${quizRoot}/completions/quiz_one/${ariId}`))?.pct).toBe(100);
   await page.reload();
   // A finished quiz never reopens by itself (issue #376); he opens it from his list.

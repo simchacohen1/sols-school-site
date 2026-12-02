@@ -970,5 +970,5 @@ function responseText(q, r, launchId) {
 })();
 
 // Result cells: ✓ correct, ◐ partial credit, × incorrect.
-function cellClass(r) { return WQT.status(r) === 'none' ? 'blank' : WQT.status(r); }
-function cellMark(r) { const s = WQT.status(r); return s === 'correct' ? '✓' : (s === 'partial' ? '◐' : '×'); }
+function cellClass(r) { return WQMarks.isPending(r) ? 'pending' : WQT.status(r) === 'none' ? 'blank' : WQT.status(r); }
+function cellMark(r) { if (WQMarks.isPending(r)) return '…'; const s = WQT.status(r); return s === 'correct' ? '✓' : (s === 'partial' ? '◐' : '×'); }

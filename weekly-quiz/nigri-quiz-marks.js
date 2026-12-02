@@ -20,14 +20,18 @@
   }
   const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  // One boy's mark for the quiz that is out: a percentage, only once he has finished.
-  function quizMark(studentId) {
-    const done = !!(completions[activeLaunchId] && completions[activeLaunchId][studentId]);
-    if (!done) return null;
+  // One boy's mark for the quiz that is out, worked out as he goes (a percentage of ALL the questions).
+  // It is final once he has pressed Finish or the quiz has ended; until then it is "so far". Answers waiting for the teacher count 0 until marked.
+  // A boy with no answers at all has no mark yet (nothing is sent for him).
+  function quizMarkInfo(studentId) {
     const qs = liveQuestions(); if (!qs.length) return null;
-    let points = 0; qs.forEach((_, i) => { const r = responseFor(studentId, i); if (r) points += WQTypes.pointsOf(r); });
-    return Math.round(points / qs.length * 100);
+    const mk = WQMarks.markOf(qs.length, (liveResponses || {})[studentId]);
+    if (!mk.answered) return null;
+    const final = !!(completions[activeLaunchId] && completions[activeLaunchId][studentId]) || !!(liveLaunch && liveLaunch.endedAt);
+    return { mark: mk.pct, pending: mk.pending, final, answered: mk.answered, total: mk.total };
   }
+  function quizMark(studentId) { const i = quizMarkInfo(studentId); return i ? i.mark : null; }
+  const markText = x => x.mark + '%' + (x.final ? '' : ' (so far)') + (x.pending ? ' (' + x.pending + ' pending)' : '');
   const sentRecord = id => (liveLaunch && liveLaunch.nigriMarks && liveLaunch.nigriMarks[id]) || null;
   window.nigriMarkSent = sentRecord;
   // A boy whose mark is different now from what was sent (e.g. the teacher adjusted an answer).
@@ -46,7 +50,7 @@
       const rec = sentRecord(st.id);
       if (rec) { already.push(st); const m = quizMark(st.id); if (m !== null && Number(rec.mark) !== m) changed.push({ id: st.id, name: st.name, was: Number(rec.mark), now: m }); return; }
       const m = quizMark(st.id);
-      if (m === null) notDone.push(st); else toSend.push({ id: st.id, name: st.name, nigriName: nigriNameFor(st.id, st.name), mark: m });
+      if (m === null) notDone.push(st); else { const info = quizMarkInfo(st.id); toSend.push({ id: st.id, name: st.name, nigriName: nigriNameFor(st.id, st.name), mark: m, final: info.final, pending: info.pending }); }
     });
     return { toSend, already, notDone, changed };
   }
@@ -58,7 +62,7 @@
     const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [] };
     b.disabled = !out || sending;
     b.textContent = !out ? 'Send marks to Nigri' : (p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri');
-    b.title = !out ? '' : (p.toSend.length ? 'Sends the marks of ' + p.toSend.length + ' finished boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every finished boy has already been sent.' : 'No boy has finished yet.'));
+    b.title = !out ? '' : (p.toSend.length ? 'Sends the marks so far of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every boy with a mark has already been sent.' : 'No boy has answered yet.'));
   }
   let sending = false;
 
@@ -66,7 +70,7 @@
     if (!activeLaunchId || !liveLaunch || sending) return;
     const status = byId('nigriMarksStatus'), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
     const p = plan();
-    if (!p.toSend.length) { alert(p.already.length ? 'Every boy who finished has already been sent to Nigri.' : 'No boy has finished this quiz yet, so there is no mark to send.'); return; }
+    if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const blocked = window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
@@ -79,9 +83,10 @@
     const old = liveLaunch.nigriSync ? '\n\nNote: this quiz was already sent from Results ("Send to Nigri"). Sending here adds another mark on Nigri.' : '';
     if (isFollowUp && !confirm('Nigri cannot add boys to the mark already sent for “' + baseTitle + '”.\n\nThese ' + p.toSend.length + ' boy(s) will be sent as ONE separate follow-up mark named “' + title + '” (only one follow-up is ever allowed). Continue?')) return;
     if (!confirm('Send ' + p.toSend.length + ' mark' + (p.toSend.length === 1 ? '' : 's') + ' for “' + title + '” to Nigri with your own Nigri login?\n\n'
-      + p.toSend.map(x => x.name + ': ' + x.mark + '%').join('\n')
+      + p.toSend.map(x => x.name + ': ' + markText(x)).join('\n')
       + (p.already.length ? '\n\nAlready sent, skipped: ' + p.already.map(x => x.name).join(', ') : '')
-      + (p.notDone.length ? '\nNot finished yet, not sent: ' + p.notDone.map(x => x.name).join(', ') : '') + old)) return;
+      + (p.toSend.some(x => !x.final || x.pending) ? '\n\nA mark shown as \"so far\" or \"pending\" may change. Nigri cannot be changed from here; the control panel warns you if a sent mark changes.' : '')
+      + (p.notDone.length ? '\nNo answers yet, not sent: ' + p.notDone.map(x => x.name).join(', ') : '') + old)) return;
     const id = activeLaunchId, ref = db.ref(QROOT + '/launches/' + id);
     sending = true; refreshButton(); say('Sending… this can take up to a minute.');
     // Another open control panel cannot send at the same moment.

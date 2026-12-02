@@ -1026,14 +1026,9 @@ function render(){
   const answeredCount=questions.reduce((n,_,i)=>n+(responseFor(i)?1:0),0);
   // A question whose time ran out counts as missed, so the boy is never stuck on it.
   const doneCount=questions.reduce((n,_,i)=>n+(responseFor(i)||timeIsUp(i)?1:0),0),allDone=doneCount===questions.length;
-  if(allDone&&S.changeAnswers==='no'){
-    markCompletion();
-    renderCompletionCard(questions);
-    renderPastQuizzes();
-    return;
-  }
-  if(allDone&&S.changeAnswers!=='no'&&S.pacing!=='teacher'&&!responseFor(displayedQuestion)){
-    // Everything is answered or timed out and he may still change answers: show the last answered question, with Finish.
+  // The quiz is handed in only when he presses Finish (or the teacher ends it); his mark is already counted as he goes.
+  if(allDone&&S.pacing!=='teacher'&&!responseFor(displayedQuestion)){
+    // Everything is answered or timed out: show the last answered question, with Finish.
     displayedQuestion=questions.reduce((m,_,i)=>responseFor(i)?i:m,displayedQuestion);
   }
   const st=studentEffectiveQuestionState(displayedQuestion,mode),resp=responseFor(displayedQuestion);
@@ -1067,7 +1062,8 @@ function scoreFromResponses(questions,responses){
 }
 function renderFinish(allDone,S){
   const btn=document.getElementById('finishBtn'),note=document.getElementById('finishNote');if(!btn)return;
-  const show=allDone&&S.changeAnswers!=='no'&&!teacherPreview;
+  const show=allDone&&!teacherPreview;
+  note.textContent=S.changeAnswers==='no'?'That was the last question. Press Finish to hand in your quiz.':'When you press Finish your answers are final.';
   btn.classList.toggle('hidden',!show);note.classList.toggle('hidden',!show);
 }
 async function finishQuiz(){

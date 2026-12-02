@@ -108,6 +108,7 @@
 @media(max-width:760px){.item-edit{grid-template-columns:auto 1fr auto auto}.item-edit select{grid-column:2/-1}}
 
 /* ---------- Live view: what the question looks like ---------- */
+td.pending{background:#e8eefc;color:#2a4a9a}
 td.partial{background:#fff3cf;color:#7a5200}
 tbody tr:hover td.partial{background:#ffeaa8}
 td.locked.partial{color:inherit}

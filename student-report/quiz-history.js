@@ -48,6 +48,7 @@ function attemptFor(id,l,responses,completion,joinedAt){
  let status='not_started',completedHow='';
  if(comp){status='completed';completedHow='submitted'}
  else if(closed&&total&&answered>=total){status='completed';completedHow='all answered, quiz closed'}
+ else if(closed&&total&&answered){status='completed';completedHow='quiz ended'}
  else if(answered)status='in_progress';
  const title=String((l.quizSnapshot&&l.quizSnapshot.title)||'Untitled quiz');
  return {

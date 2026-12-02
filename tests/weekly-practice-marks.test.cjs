@@ -45,7 +45,7 @@ test('a tool with no activity gives no mark', () => {
   const res = C.collectStudent({}, C.weekRange('2026-11-18'));
   assert.equal(res.posuk.mark, null); assert.equal(res.chidon.mark, null); assert.equal(res.rashi.mark, null);
 });
-test('Nigri bodies: right topic, homework, Friday date, only boys with a mark, empty mark skipped', () => {
+test('Nigri bodies: right topic, classwork, Friday date, only boys with a mark, empty mark skipped', () => {
   const range = C.weekRange('2026-11-18');
   const names = { a: 'Boy A', b: 'Boy B' };
   const rows = [
@@ -54,7 +54,7 @@ test('Nigri bodies: right topic, homework, Friday date, only boys with a mark, e
   const bodies = C.nigriBodies(rows, range, 'B3 ET', names);
   assert.deepEqual(bodies.map(b => b.kind), ['posuk', 'chidon']);
   const p = bodies[0].body;
-  assert.equal(p.topic, 'Chumash'); assert.equal(p.type, 'homework'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
+  assert.equal(p.topic, 'Chumash Translation'); assert.equal(p.type, 'classwork'); assert.equal(p.date, '2026-11-20'); assert.equal(p.class_section, 'B3 ET');
   assert.deepEqual(p.students.map(s => [s.name, s.mark]), [['Boy A', 80]]);
   assert.equal(bodies[1].body.topic, 'Chumash Comprehension');
 });
@@ -114,14 +114,14 @@ test('a 500 AFTER the mark was created keeps the week locked (the old empty-mark
   assert.equal(o.created, true); assert.equal(o.testId, '79'); assert.equal(o.complete, false); assert.deepEqual(o.failed, names);
 });
 test('a 500 BEFORE any mark was created leaves nothing half-saved (safe to try again)', () => {
-  const o = C.parseSendOutcome(false, { status: 'error', detail: "Could not select topic 'Chumash'", completed_before_failure: [] }, names);
+  const o = C.parseSendOutcome(false, { status: 'error', detail: "Could not select topic 'Chumash Translation'", completed_before_failure: [] }, names);
   assert.equal(o.created, false); assert.equal(o.complete, false); assert.deepEqual(o.failed, []);
 });
 test('a server error page with no JSON is treated as not created', () => {
   assert.equal(C.parseSendOutcome(false, null, names).created, false);
 });
 test('retry body: only the failed boys, same mark details, " (retry)" in the name', () => {
-  const body = { class_section: 'B3 ET', topic: 'Chumash', test_name: 'X - week of 2026-11-15', type: 'homework', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
+  const body = { class_section: 'B3 ET', topic: 'Chumash Translation', test_name: 'X - week of 2026-11-15', type: 'classwork', date: '2026-11-20', students: names.map(n => ({ name: n, mark: 90 })) };
   const r = C.retryBody(body, ['Vogel Leibel']);
   assert.equal(r.test_name, 'X - week of 2026-11-15 (retry)'); assert.deepEqual(r.students.map(s => s.name), ['Vogel Leibel']); assert.equal(r.date, '2026-11-20');
   assert.equal(body.students.length, 3);

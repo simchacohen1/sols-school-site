@@ -1,6 +1,6 @@
 /* Sync to Nigri → Weekly marks (sync-to-nigri/weekly-marks.html; it used to be a button on the Posuk Practice teacher page).
    For one class (East or West Track) and one week the teacher previews, per boy:
-     - Posuk Practice Scroll average   (teacher grades, x10 = %)   -> Nigri topic Chumash
+     - Posuk Practice Scroll average   (teacher grades, x10 = %)   -> Nigri topic Chumash Translation
      - Chumash chidon average                                      -> Nigri topic Chumash Comprehension
      - Rashi reading average                                       -> Nigri topic Chumash-Rashi
    then sends each mark with the same NigriConnect path the Weekly Quiz uses (each teacher's own Nigri login).

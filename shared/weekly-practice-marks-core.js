@@ -6,7 +6,7 @@
               Reading + translation is ONE combined grade. Topic "Chumash".
      chidon - Chumash chidon: average of that week's comprehension scores. Topic "Chumash Comprehension".
      rashi  - Rashi reading: average over all the letters he read that week (0-100): letters read correctly out of letters read. Topic "Chumash-Rashi".
-   A tool the student did not use that week gives no mark for that tool. Every mark is type "homework".
+   A tool the student did not use that week gives no mark for that tool. Every mark is type "classwork".
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -17,12 +17,12 @@
   'use strict';
   const TZ = 'America/New_York';
   const KINDS = Object.freeze({
-    posuk:  { key: 'posuk',  topic: 'Chumash',               label: 'Posuk Practice', mark: 'Posuk Practice' },
+    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice' },
     chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon' },
     rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading' }
   });
   const KIND_ORDER = Object.freeze(['posuk', 'chidon', 'rashi']);
-  const TYPE = 'homework';
+  const TYPE = 'classwork';
 
   // ---------- dates (all in New York time) ----------
   const pad = n => String(n).padStart(2, '0');

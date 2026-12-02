@@ -107,7 +107,12 @@ function init(){
  shareScreenBtn.addEventListener('click',()=>{const real=$('shareScreen');if(real&&!real.disabled)real.click()});
  function syncShareScreen(){const real=$('shareScreen');shareScreenBtn.hidden=!real||real.disabled}
  setInterval(()=>{if(!document.hidden)syncShareScreen()},600);syncShareScreen();
- topbar.append(shareScreenBtn,studentsWrap);
+ /* My files: always in the top bar, so the teacher can reach whiteboards, PDFs and worksheets from anywhere in Class Pointer. */
+ const myFilesBtn=el('button','cp-topbar-btn cp-myfiles-btn');myFilesBtn.type='button';myFilesBtn.id='cpMyFilesBtn';
+ myFilesBtn.append(icon('files',22),el('span',null,'My files'));
+ myFilesBtn.title='Your saved whiteboards, PDFs and worksheets';
+ myFilesBtn.addEventListener('click',()=>{if(window.FTTTeacherFiles?.open)void window.FTTTeacherFiles.open()});
+ topbar.append(myFilesBtn,shareScreenBtn,studentsWrap);
  const HINT_KEY='classPointerStudentsHintSeen';
  let hintSeen=false;try{hintSeen=localStorage.getItem(HINT_KEY)==='1'}catch{}
  function dismissHint(){studentsHint.hidden=true;if(hintSeen)return;hintSeen=true;try{localStorage.setItem(HINT_KEY,'1')}catch{}}

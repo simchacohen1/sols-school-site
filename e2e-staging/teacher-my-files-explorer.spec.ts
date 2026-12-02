@@ -25,7 +25,7 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(420000);
 
 const TAG = ' [e2e]';
-const PDF_COUNT = 130, BOARD_COUNT = 90;
+const PDF_COUNT = 130, BOARD_COUNT = 40; // a teacher may keep at most 200 saved whiteboards, and the shared fictional account already holds about 90
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
@@ -103,10 +103,10 @@ async function seed(page: Page) {
       const topic = topics[(i + 2) % topics.length], parsha = parshas[(i + 3) % parshas.length], name = `${topic} ${parsha} board ${pad(i)}${tag}`;
       jobs.push(async () => w.FTTSavedWork.store.saveBoard({ name, subject: topic, data: { version: 1, kind: 'lesson-whiteboard', size: { w: 1600, h: 900 }, pictures: [], strokes: [] }, picture: await png(`${topic} ${pad(i)}`, hues[i % hues.length]) }));
     }
-    let done = 0, failed = 0;
-    const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (_) { failed += 1; } } });
+    let done = 0, failed = 0; const errors: string[] = [];
+    const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (e) { failed += 1; if (errors.length < 3) errors.push(String((e as any)?.message || e)); } } });
     await Promise.all(lanes);
-    return { done, failed };
+    return { done, failed, errors };
   }, { pdfCount: PDF_COUNT, boardCount: BOARD_COUNT, tag: TAG });
 }
 async function cleanup(page: Page) {
@@ -120,8 +120,8 @@ async function cleanup(page: Page) {
     const pdfs = await w.PointerPdfLibrary.list();
     const boards = (await w.FTTSavedWork.store.list()).filter((f: any) => f.kind === 'whiteboard');
     const jobs: (() => Promise<unknown>)[] = [];
-    for (const f of pdfs) if (String(f.name).endsWith(tag)) jobs.push(async () => { await w.PointerPdfLibrary.remove(f.id); removed += 1; });
-    for (const f of boards) if (String(f.name).endsWith(tag)) jobs.push(async () => { await w.FTTSavedWork.store.remove(f); removed += 1; });
+    for (const f of pdfs) if (String(f.name).includes(tag)) jobs.push(async () => { await w.PointerPdfLibrary.remove(f.id); removed += 1; });
+    for (const f of boards) if (String(f.name).includes(tag)) jobs.push(async () => { await w.FTTSavedWork.store.remove(f); removed += 1; });
     await Promise.all(Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); } catch (_) { /* next */ } } }));
     // The teacher's folders / stars / last-opened settings file, so the next run starts clean.
     await fb.storage().ref(`pointerWhiteboards/${uid}/ftt-prefs.json`).delete().catch(() => undefined);
@@ -497,6 +497,54 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   expect(clipped).toBe(false);
   expect((await name.boundingBox())!.width).toBeGreaterThan(250);
   await shot(page, 'list-view-full-names');
+});
+
+test('old "Pointer Classroom" boards are renamed from their content; thumbnails fill the card; My files is always in the top bar', async ({ browser }) => {
+  const page = await newPage(browser);
+  await openTeacherClassroom(page);
+  // Two boards saved the old way: one with words on it, one empty.
+  const made = await page.evaluate(async tag => {
+    const w = window as any; await w.ClassPointerDashboard.ready;
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180; c.getContext('2d')!.fillRect(0, 0, 320, 180);
+    const picture = await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/png'));
+    const text = { tool: 'text', text: 'Zzold ' + tag.trim(), color: '#1f2937', size: 0.04, owner: 'teacher', points: [{ x: 0.1, y: 0.1 }] };
+    const base = { version: 1, kind: 'lesson-whiteboard', size: { w: 1600, h: 900 }, pictures: [] };
+    const a = await w.FTTSavedWork.store.saveBoard({ name: 'Pointer Classroom · Nov 29', data: { ...base, strokes: [text] }, picture });
+    const b = await w.FTTSavedWork.store.saveBoard({ name: 'Whiteboard still on – Pointer Classroom', data: { ...base, strokes: [] }, picture });
+    return [a, b];
+  }, TAG);
+  expect(made.length).toBe(2);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // The top bar button is on the start screen and stays when a whiteboard is open.
+  const topButton = page.locator('#cpMyFilesBtn');
+  await expect(topButton).toBeVisible({ timeout: 60000 });
+  await expect(topButton).toContainText('My files');
+  await shot(page, 'top-bar-my-files-button-start-screen');
+  await topButton.click();
+  await expect(files(page)).toBeVisible({ timeout: 30000 });
+  // The renamed board shows its words and the day; no "Pointer Classroom" name is left among ours.
+  const renamed = cardOf(page, 'Zzold ' + TAG.trim() + ' · ' + today);
+  await expect(renamed).toHaveCount(1, { timeout: 90000 });
+  await expect(files(page).locator('.tf-name', { hasText: /^Pointer Classroom|Whiteboard still on/ })).toHaveCount(0);
+  await expect(files(page).locator('.tf-name', { hasText: new RegExp('^Whiteboard · ' + today) }).first()).toBeVisible();
+  await shot(page, 'old-boards-renamed-from-content');
+  // Thumbnails zoom to fill the card.
+  await expect(renamed.locator('.tf-thumb img')).toBeVisible({ timeout: 60000 });
+  expect(await renamed.locator('.tf-thumb img').evaluate(el => getComputedStyle(el).objectFit)).toBe('cover');
+  await nav(page, 'pdf').click();
+  await expect(cards(page).first().locator('.tf-thumb img')).toBeVisible({ timeout: 90000 });
+  await shot(page, 'thumbnails-fill-the-card');
+  // The button also works with a whiteboard open.
+  await files(page).getByRole('button', { name: 'Close My files' }).click();
+  await page.locator('.cp-source-tile[data-source=openWhiteboard]').click();
+  await expect(topButton).toBeVisible();
+  await topButton.click();
+  await expect(files(page)).toBeVisible({ timeout: 30000 });
+  await shot(page, 'top-bar-my-files-button-with-whiteboard-open');
+  await files(page).getByRole('button', { name: 'Close My files' }).click();
+  // Delete the second one (an empty board renamed "Whiteboard · day"; only this test made it).
+  await page.evaluate(async ids => { const w = window as any; for (const f of await w.FTTSavedWork.store.list()) if (ids.includes(f.id)) await w.FTTSavedWork.store.remove(f); }, made);
 });
 
 test('the explorer is usable on a narrow window (phone / small laptop)', async ({ browser }) => {

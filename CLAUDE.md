@@ -52,6 +52,10 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Only one Playwright run at a time across all sessions: take a lock file in
   `D:\GitHub\_pwtools`; if it is taken, wait. Release it when the run ends, even on failure.
+  Use the helper: `node scripts/pw-lock.cjs run <your-session-name> -- <test command>` (or `acquire` / `release` / `status`).
+  Stale rule: a lock held for more than 45 minutes while NO Playwright process is running (no `chrome-headless-shell`, no
+  node running Playwright) is stale: the helper releases it (it deletes only the lock file, never a process) and continues.
+  If any Playwright process is running, the lock is never stale, however old.
 - Run tests with at most 2 workers (`--workers=2` or lower).
 - After a test run, stop only the `chrome-headless-shell` processes that YOUR OWN run started.
   Record the process IDs (PIDs) of the browsers/processes your run launches and stop only

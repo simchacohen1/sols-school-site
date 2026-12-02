@@ -58,7 +58,7 @@
 .tf-card:hover{border-color:#9db7ee;box-shadow:0 2px 10px #10223a1f}
 .tf-card.dragging{opacity:.5}.tf-card.picked{outline:3px solid #1d5cb2}
 .tf-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:var(--tf-thumb,125px);background:#f4f7fc;border:1px solid #e1e8f3;border-radius:8px;overflow:hidden;font-size:38px;color:#51627a}
-.tf-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}
+.tf-thumb img{width:100%;height:100%;object-fit:cover;object-position:top center;background:#fff}
 .tf-card{container-type:inline-size}
 .tf-name{font-size:clamp(11px,7.2cqw,16px);font-weight:700;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tf-meta{display:flex;align-items:center;gap:6px;font-size:clamp(10px,5.6cqw,13px);color:#51627a;min-height:17px;white-space:nowrap}
@@ -118,7 +118,34 @@
     const sent=sentR.status==='fulfilled'?sentR.value:[];
     data={boards,pdfs,sent,prefsOk:prefsR.status==='fulfilled'};
     loadedAt=Date.now();
+    setTimeout(()=>void renameOldBoards(),0);
     return data;
+  }
+  // Old boards still named after the page ("Pointer Classroom · Nov 29") get a name from the words written on them, plus the day
+  // they were saved ("Parshas Vayera · Nov 29"; "Whiteboard · Nov 29" when there are no words). Only those names are touched,
+  // each board once per page, a few at a time. Nothing else about the file changes.
+  const tried=new Set();let renaming=false;
+  async function renameOldBoards(){
+    if(renaming||!data)return;
+    const old=data.boards.filter(file=>Core.isDefaultBoardName(file.name)&&!tried.has(file.id)).slice(0,60);
+    if(!old.length)return;
+    renaming=true;let done=0;
+    try{
+      const taken=data.boards.map(file=>file.name);
+      for(const file of old){
+        tried.add(file.id);
+        try{
+          const board=await SW().store.readBoard(file,'lesson-whiteboard');
+          const name=SWC.autoName({date:new Date(file.savedAt||Date.now()),lesson:SWC.contentTitle(board),existing:taken,plainDate:true,fallback:'Whiteboard'});
+          await SW().store.rename(file,name);taken.push(name);done+=1;
+        }catch(_){/* a board that cannot be read keeps its name */}
+      }
+    }finally{renaming=false}
+    if(done){
+      invalidate();
+      document.dispatchEvent(new CustomEvent('pointer-files-changed',{detail:{renamed:done}}));
+      if(dialogOpen())setStatus('Gave '+done+' older whiteboard'+(done===1?'':'s')+' a name from what is written on '+(done===1?'it':'them')+'.');
+    }
   }
   function load(force){
     if(!force&&data&&Date.now()-loadedAt<30000)return Promise.resolve(data);

@@ -161,6 +161,10 @@
     }
     return out;
   }
-  const api={MAX_FOLDERS,PAGE,SORTS,clean,newId,emptyPrefs,cleanPrefs,addFolder,renameFolder,removeFolder,moveItems,setStar,markOpened,prune,buildItems,filterItems,search,sortItems,recent,page,counts,typeLabel};
+  // Boards saved before names came from the words on them carry the page's title ("Pointer Classroom · Nov 29",
+  // "Whiteboard still on – …"). Those, and only those, are renamed from their content.
+  const DEFAULT_BOARD_NAME=/^(?:⚠\s*)?(?:whiteboard still on|(?:pointer classroom|class pointer|classroom)\s*(?:[·–—-]|$))/i;
+  const isDefaultBoardName=name=>DEFAULT_BOARD_NAME.test(String(name||'').trim());
+  const api={MAX_FOLDERS,isDefaultBoardName,PAGE,SORTS,clean,newId,emptyPrefs,cleanPrefs,addFolder,renameFolder,removeFolder,moveItems,setStar,markOpened,prune,buildItems,filterItems,search,sortItems,recent,page,counts,typeLabel};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FTTTeacherFilesCore=api;
 })(typeof window==='undefined'?globalThis:window);

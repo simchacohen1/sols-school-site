@@ -164,3 +164,15 @@ test('cards: the name scales with the card and wraps to two lines, the whole car
   assert.match(ui,/shortDay\(item\.time\)/);
   assert.match(ui,/parts\.push\(item\.pages\+' pages'\)/);
 });
+
+test('old boards named after the page are recognised; real names are never touched',()=>{
+  for(const name of ['Pointer Classroom · Nov 29','pointer classroom','⚠ Whiteboard still on – Pointer Classroom','Whiteboard still on','Class Pointer · Dec 1','Classroom - Nov 3'])assert.ok(Core.isDefaultBoardName(name),name);
+  for(const name of ['Parshas Vayera · Nov 29','Whiteboard · Nov 29','Classroom rules','Pointer practice','',null])assert.ok(!Core.isDefaultBoardName(name),String(name));
+});
+
+test('polish: top bar My files button, thumbnails fill the card, old boards renamed from their content',()=>{
+  const dash=read('class-pointer-prototype/teacher-dashboard.js'),ui=read('class-pointer-prototype/teacher-files.js'),css=read('class-pointer-prototype/teacher-dashboard.css');
+  assert.match(dash,/myFilesBtn\.id='cpMyFilesBtn'/);assert.match(dash,/topbar\.append\(myFilesBtn,shareScreenBtn,studentsWrap\)/);
+  assert.match(ui,/\.tf-thumb img\{[^}]*object-fit:cover/);assert.match(css,/\.cp-recent-card \.tf-thumb img\{[^}]*object-fit:cover/);
+  assert.match(ui,/Core\.isDefaultBoardName\(file\.name\)/);assert.match(ui,/SWC\.contentTitle\(board\)/);assert.match(ui,/store\.rename\(file,name\)/);
+});

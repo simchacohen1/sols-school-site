@@ -10,6 +10,13 @@ Applies to all AI sessions working in this repository.
 - Test on staging or a preview link before live.
 - Use fictional test accounts only, never real students.
 
+## Live Cloud Functions: deployed only from main, only by the workflow
+
+- Live Cloud Functions (project `b3-games`) are deployed **only from `main`**, never from a branch, a worktree or a preview.
+- After a PR that changes `backend/functions` merges, the GitHub Action `.github/workflows/deploy-functions-from-main.yml` deploys the changed functions from `main` automatically, one at a time, in order. Details and the owner's one-time setup: `docs/LIVE-FUNCTIONS-DEPLOY.md`.
+- Sessions must **never** run a live function deploy themselves (no `firebase deploy --only functions...` against `b3-games`, no `gcloud functions deploy`, no workflow dispatch of the deploy workflow). Test on staging, open the PR, merge, then check the Action's run and verify the result.
+- If the Action lists changes as needing the owner (inline functions, dependency changes, removed exports), or fails, report it to the owner. Do not deploy by hand to get around it.
+
 ## Before starting
 
 Before starting, check open PRs touching the same files. If one exists, say so and ask me.

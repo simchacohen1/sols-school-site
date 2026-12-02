@@ -59,7 +59,7 @@ button.b[disabled]{opacity:.5;cursor:default}
   <div id="app" hidden>
     <section class="panel">
       <h2>Upload an activity</h2>
-      <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 5 MB.</p>
+      <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 25 MB.</p>
       <div class="warn">The activity runs in a locked box. It cannot use the internet, load other websites, see students' accounts or marks, or send anyone away from this site. A page that needs outside links, fonts or libraries will not work; save it as a single file first.</div>
       <label for="title">Title</label>
       <input type="text" id="title" maxlength="60" placeholder="For example: Parsha crossword">
@@ -88,7 +88,7 @@ button.b[disabled]{opacity:.5;cursor:default}
   'use strict';
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
-  var classes = [], activities = [], maxBytes = 5 * 1024 * 1024, replacing = '';
+  var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '';
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
@@ -144,7 +144,7 @@ button.b[disabled]{opacity:.5;cursor:default}
     return new Promise(function (resolve, reject) {
       if (!file) { reject(new Error('Choose an .html file first.')); return; }
       if (!/\.html?$/i.test(file.name)) { reject(new Error('That is not an .html file.')); return; }
-      if (file.size > maxBytes) { reject(new Error('That file is bigger than 5 MB. Make it smaller and try again.')); return; }
+      if (file.size > maxBytes) { reject(new Error('That file is ' + (file.size / 1048576).toFixed(1) + ' MB, which is bigger than the ' + Math.round(maxBytes / 1048576) + ' MB limit. Make it smaller and try again.')); return; }
       file.text().then(resolve, function () { reject(new Error('That file could not be read.')); });
     });
   }

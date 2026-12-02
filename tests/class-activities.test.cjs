@@ -59,9 +59,9 @@ test('only the owning teacher (and only for classes they teach) can upload or ch
 
 test('size and type limits',async()=>{
   const db=makeDb(seed()),c=ctx(db,makeBucket());
-  const big='<html>'+'a'.repeat(5*1024*1024);
-  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:big}),/bigger than 5 MB/);
-  await run(c,teacher('t1'),{action:'upload',name:'ok',classIds:['c1'],html:'<html>'+'a'.repeat(5*1024*1024-10)});
+  const big='<html>'+'a'.repeat(25*1024*1024);
+  await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:big}),/That file is 25.0 MB, which is bigger than the 25 MB limit/);
+  await run(c,teacher('t1'),{action:'upload',name:'ok',classIds:['c1'],html:'<html>'+'a'.repeat(25*1024*1024-10)});
   await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:'PK\u0003\u0004 not html'}),/does not look like/);
   await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:''}),/Choose an .html file/);
   await assert.rejects(run(c,teacher('t1'),{action:'upload',name:'  ',classIds:['c1'],html:HTML}),/title/);

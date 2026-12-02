@@ -1,6 +1,6 @@
 'use strict';
 // Class Activities (HIGH RISK: it stores and serves a teacher's own HTML, which runs in students' browsers).
-//   • A teacher uploads one self-contained .html file (up to 5 MB) with a title, for one or more of their classes.
+//   • A teacher uploads one self-contained .html file (up to 25 MB) with a title, for one or more of their classes.
 //   • The file is stored by this server code only (Storage path classActivities/<id>.html is covered by the existing
 //     deny-all Storage rule, so a browser can never read or write it). Records use the Teacher Add-ons database node
 //     (teacherAddons/...), written only here (admin SDK); students and teachers have NO direct database access to them.
@@ -18,7 +18,9 @@ const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
 const ROOT='teacherAddons/';
 const FEATURE='class-activities';
-const MAX_BYTES=5*1024*1024;
+const MAX_MB=25;
+const MAX_BYTES=MAX_MB*1024*1024;
+const megabytes=bytes=>(bytes/1048576).toFixed(1);
 const MAX_CLASSES=20;
 const MAX_PER_CLASS=40;
 const MAX_PER_TEACHER=60;
@@ -35,7 +37,7 @@ const newAddonId=random=>{const chars='abcdefghijklmnopqrstuvwxyz0123456789',byt
 function checkHtml(html){
   if(typeof html!=='string'||!html.trim())throw fail('Choose an .html file with something in it.',400);
   const size=Buffer.byteLength(html,'utf8');
-  if(size>MAX_BYTES)throw fail('That file is bigger than 5 MB. Make it smaller and try again.',413);
+  if(size>MAX_BYTES)throw fail('That file is '+megabytes(size)+' MB, which is bigger than the '+MAX_MB+' MB limit. Make it smaller and try again.',413);
   if(html.indexOf('\u0000')>=0||!/<\s*(!doctype|html|head|body|script|div|canvas|svg|p|h1|main)\b/i.test(html))throw fail('That does not look like an HTML page.',400);
   return size;
 }

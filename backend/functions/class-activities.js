@@ -22,7 +22,7 @@ const store=()=>{
   };
 };
 
-exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxInstances:10,memory:'512MiB',timeoutSeconds:60},async(req,res)=>{
+exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxInstances:10,memory:'1GiB',timeoutSeconds:120},async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
   try{

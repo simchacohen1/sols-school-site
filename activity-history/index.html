@@ -76,6 +76,16 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
 .grid td.cell{cursor:pointer;font-weight:700}
 .grid td.cell:hover{outline:2px solid #2563eb;outline-offset:-2px}
 .grid td.weak{background:#e5e7eb;color:#6b7280}.grid td.mid{background:#f0fdf4;color:#166534}.grid td.strong{background:#bbf7d0;color:#14532d}
+.grid td.cell{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.grid td.cell:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+.cellpop{position:fixed;z-index:50;width:max-content;max-width:min(380px,calc(100vw - 16px));background:#172033;color:#f8fafc;border-radius:12px;padding:10px 12px;box-shadow:0 10px 30px rgba(15,23,42,.35);font-size:13px;line-height:1.35;pointer-events:none;display:none}
+.cellpop h4{margin:0 0 6px;font-size:13px;font-weight:800}
+.cellpop ul{list-style:none;margin:0;padding:0}
+.cellpop li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.14)}
+.cellpop li .w{font-weight:700;overflow-wrap:anywhere}
+.cellpop li .p{font-weight:800;color:#86efac;text-align:right;white-space:nowrap}
+.cellpop li .t{grid-column:1/-1;color:#cbd5e1;font-size:12px}
+.cellpop .mo{margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#fde68a;font-weight:700}
 .grid td.name{cursor:pointer}.grid td.name:hover{color:#2563eb}
 .grid .cn{display:block;font-size:11px;font-weight:400;color:#94a3b8}
 .legend{font-size:12px;color:#64748b;margin:6px 2px}
@@ -114,7 +124,7 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
  <div id="overview">
   <h2 class="sec">Totals by tool <small id="totSub"></small></h2>
   <div class="cards" id="cards"></div>
-  <h2 class="sec">Each student, by tool <small>Tap a number to see that student's activities in that tool.</small></h2>
+  <h2 class="sec">Each student, by tool <small>Hover over a number (touch screens: press and hold) to preview; click or tap to open the list.</small></h2>
   <div class="card tablebox"><table class="grid"><thead id="gridHead"></thead><tbody id="gridBody"></tbody></table><div id="gridEmpty" class="empty" style="display:none">No students in this class.</div></div>
   <div class="legend"><i style="background:#bbf7d0"></i>strong (at or above the class average)<i style="background:#f0fdf4;border:1px solid #bbf7d0"></i>in between<i style="background:#e5e7eb"></i>weak (under half the average, or none)</div>
  </div>
@@ -313,6 +323,7 @@ const periodLabel=()=>({today:'today',yesterday:'yesterday',week:'this week',mon
 /* Level 1 = totals and grid (class + period). Level 2/3 = the detailed list, once a tool, a student or a search is chosen. */
 function drilled(){const f=filters();return !!(f.student||$('fTool').value||f.text.trim())}
 function draw(){
+ hidePop();
  const drill=drilled();
  $('overview').style.display=drill?'none':'';
  $('detailView').style.display=drill?'':'none';
@@ -331,7 +342,7 @@ function drawOverview(){
  const studs=Object.entries(people).filter(([,p])=>!f.classId||p.classNames[f.classId]).map(([id,p])=>({id,name:p.name,className:f.classId?'':p.className||''})).sort((a,b)=>a.name.localeCompare(b.name));
  const g=H.toolGrid(rows,studs,ids);
  $('gridHead').innerHTML='<tr><th>Student</th>'+ids.map(id=>'<th class="hd" data-tool="'+esc(id)+'" title="Open '+esc(H.TOOL_BY_ID[id].label)+'">'+esc(H.TOOL_BY_ID[id].icon)+'<br>'+esc(H.TOOL_BY_ID[id].label)+'</th>').join('')+'<th>Total</th></tr>';
- $('gridBody').innerHTML=g.rows.map(r=>'<tr><td class="name" data-student="'+esc(r.student.id)+'">'+esc(r.student.name)+(r.student.className?'<span class="cn">'+esc(r.student.className)+'</span>':'')+'</td>'+ids.map(id=>'<td class="cell '+H.cellLevel(r.counts[id],g.avg[id])+'" data-student="'+esc(r.student.id)+'" data-tool="'+esc(id)+'">'+r.counts[id]+'</td>').join('')+'<td><b>'+r.total+'</b></td></tr>').join('');
+ $('gridBody').innerHTML=g.rows.map(r=>'<tr><td class="name" data-student="'+esc(r.student.id)+'">'+esc(r.student.name)+(r.student.className?'<span class="cn">'+esc(r.student.className)+'</span>':'')+'</td>'+ids.map(id=>'<td class="cell '+H.cellLevel(r.counts[id],g.avg[id])+'" data-student="'+esc(r.student.id)+'" data-tool="'+esc(id)+'"'+(r.counts[id]?' tabindex="0"':'')+'>'+r.counts[id]+'</td>').join('')+'<td><b>'+r.total+'</b></td></tr>').join('');
  $('gridEmpty').style.display=g.rows.length?'none':'';
  $('status').textContent=rows.length+(rows.length===1?' activity':' activities')+' in '+periodLabel()+(notes.length?' · '+notes.join(' '):'');
 }
@@ -365,6 +376,77 @@ $('overview').addEventListener('click',e=>{
  const c=e.target.closest('[data-tool],[data-student]');if(!c)return;
  drillTo(c.dataset.tool,c.dataset.student);
 });
+/* ---------- Hover / press-and-hold preview for the "Each student, by tool" numbers (mouse, touchpad, keyboard, touch) ---------- */
+const POP_MAX=10; /* newest 10 shown, the rest as "+ X more" */
+const pop=document.createElement('div');pop.className='cellpop';pop.id='cellPop';pop.setAttribute('role','tooltip');pop.setAttribute('data-overlap-ok','hover preview of a table cell, shown only while pointing at it');
+document.body.appendChild(pop);
+let popTimer=0,popCell=null,pressTimer=0,suppressClick=false,pressXY=null;
+function popPoints(r){
+ if(typeof r.points==='number')return (r.points>0?'+':'')+fmtN(r.points)+(Math.abs(r.points)===1?' point':' points');
+ if(typeof r.spent==='number')return fmtN(r.spent)+' ★ spent';
+ return r.result?String(r.result):'';
+}
+function showPop(cell){
+ const sid=cell.dataset.student,tool=cell.dataset.tool,f=filters();
+ const rows=H.applyFilters(allRows,{student:sid,classId:f.classId,from:f.from,to:f.to,tool});
+ if(!rows.length){hidePop();return}
+ const p=people[sid];
+ let h='<h4>'+esc(p?p.name:sid)+' · '+esc(toolName(tool))+' · '+rows.length+(rows.length===1?' activity':' activities')+'</h4><ul>';
+ rows.slice(0,POP_MAX).forEach(r=>{h+='<li><span class="w">'+esc(r.what||'—')+'</span><span class="p">'+esc(popPoints(r))+'</span><span class="t">'+esc(fmtTime(r))+(r.status?' · '+esc(r.status):'')+'</span></li>'});
+ h+='</ul>';
+ if(rows.length>POP_MAX)h+='<div class="mo">+ '+(rows.length-POP_MAX)+' more · click to see all</div>';
+ pop.innerHTML=h;pop.style.display='block';pop.style.left='0px';pop.style.top='0px';
+ cell.setAttribute('aria-describedby','cellPop');popCell=cell;
+ const cr=cell.getBoundingClientRect(),pr=pop.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight,gap=8;
+ const left=Math.min(Math.max(8,cr.left+cr.width/2-pr.width/2),Math.max(8,vw-pr.width-8));
+ let top=cr.bottom+gap;
+ if(top+pr.height>vh-8&&cr.top-gap-pr.height>=8)top=cr.top-gap-pr.height;
+ else if(top+pr.height>vh-8)top=Math.max(8,vh-pr.height-8);
+ pop.style.left=left+'px';pop.style.top=top+'px';
+}
+function hidePop(){
+ clearTimeout(popTimer);clearTimeout(pressTimer);
+ pop.style.display='none';
+ if(popCell){popCell.removeAttribute('aria-describedby');popCell=null}
+}
+const gridBody=$('gridBody');
+const cellOf=e=>e.target.closest&&e.target.closest('td.cell');
+/* Mouse and Chromebook touchpad both arrive as a "mouse" pointer: hovering shows the preview. */
+gridBody.addEventListener('pointerover',e=>{
+ if(e.pointerType!=='mouse')return;
+ const c=cellOf(e);if(!c||c===popCell)return;
+ clearTimeout(popTimer);popTimer=setTimeout(()=>showPop(c),120);
+});
+gridBody.addEventListener('pointerout',e=>{
+ if(e.pointerType!=='mouse')return;
+ const c=cellOf(e);if(!c||c.contains(e.relatedTarget))return;
+ hidePop();
+});
+/* Keyboard: focusing a number shows it too. */
+gridBody.addEventListener('focusin',e=>{const c=cellOf(e);if(c)showPop(c)});
+gridBody.addEventListener('focusout',hidePop);
+gridBody.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){hidePop();return}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('td.cell')){e.preventDefault();e.target.click()}
+});
+/* Touch screens have no hover: press and hold a number for about half a second. A normal tap still opens the list. */
+gridBody.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse')return;
+ const c=cellOf(e);if(!c)return;
+ pressXY=[e.clientX,e.clientY];suppressClick=false;
+ clearTimeout(pressTimer);pressTimer=setTimeout(()=>{suppressClick=true;showPop(c)},450);
+});
+gridBody.addEventListener('pointermove',e=>{
+ if(!pressXY||e.pointerType==='mouse')return;
+ if(Math.abs(e.clientX-pressXY[0])>10||Math.abs(e.clientY-pressXY[1])>10){clearTimeout(pressTimer);pressXY=null}
+});
+['pointerup','pointercancel'].forEach(t=>gridBody.addEventListener(t,e=>{if(e.pointerType==='mouse')return;pressXY=null;clearTimeout(pressTimer);if(t==='pointercancel')hidePop()}));
+gridBody.addEventListener('contextmenu',e=>{if(cellOf(e)&&e.pointerType&&e.pointerType!=='mouse')e.preventDefault()});
+/* After a press-and-hold, lifting the finger must not also open the list. */
+gridBody.addEventListener('click',e=>{if(suppressClick&&cellOf(e)){suppressClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&popCell&&!e.target.closest('td.cell'))hidePop()});
+window.addEventListener('scroll',hidePop,true);
+window.addEventListener('resize',hidePop);
 $('crumbs').addEventListener('click',e=>{
  const b=e.target.closest('button[data-go]');if(!b)return;
  if(b.dataset.go==='all'){$('fTool').value=FIXED_TOOL||'';$('fStudent').value='';$('fText').value='';}

@@ -27,8 +27,8 @@ const plain=o=>JSON.parse(JSON.stringify(o));
 test('the Shapes menu is the teacher\'s: each closed shape twice, then line and arrow',()=>{
   const list=toolbar.match(/const SHAPES=\[(.*)\];/)[1];
   const kinds=[...list.matchAll(/\['([a-z]+)','([^']+)','([^']+)'\]/g)].map(m=>({id:m[1],icon:m[2],name:m[3]}));
-  assert.deepEqual(kinds.map(k=>k.name),['Rectangle','Filled rectangle','Circle','Filled circle','Triangle','Filled triangle','Line','Arrow']);
-  assert.deepEqual(kinds.map(k=>k.icon),['▭','▬','◯','⬤','△','▲','━','➜'],'the same icons as the teacher\'s menu');
+  assert.deepEqual(kinds.map(k=>k.name),['Rectangle','Filled rectangle','Highlight box','Circle','Filled circle','Highlight ellipse','Triangle','Filled triangle','Line','Arrow']);
+  assert.deepEqual(kinds.map(k=>k.icon),['▭','▬','▧','◯','⬤','◉','△','▲','━','➜'],'the same icons as the teacher\'s menu');
   // A menu choice is a shape and whether it is filled; the arrow is not a filled "arro".
   const kind=vm.runInNewContext(toolbar.match(/  const CLOSED=[^\n]*\n/)[0]+toolbar.match(/  const KINDS=[^\n]*\n/)[0]+toolbar.match(/  const shapeKind=[^\n]*\n/)[0]+';id=>shapeKind(id)');
   assert.deepEqual(plain(kind('rectf')),{tool:'rect',fill:true});assert.deepEqual(plain(kind('rect')),{tool:'rect',fill:false});
@@ -63,12 +63,12 @@ test('drawing: a triangle has three corners; a filled shape is filled with its c
 
 test('the toolbar makes filled shapes, and a picked shape gets an Outline / Filled choice for its own marks too',()=>{
   assert.match(toolbar,/const kind=st\.tool==='shape'\?shapeKind\(st\.shape\):\{tool:st\.tool,fill:false\},tool=kind\.tool;/);
-  assert.match(toolbar,/\.\.\.\(kind\.fill\?\{fill:true\}:\{\}\)\};/);
+  assert.match(toolbar,/\.\.\.\(kind\.fill\?\{fill:true\}:\{\}\),\.\.\.\(kind\.hl\?\{hl:true\}:\{\}\)\};/);
   assert.match(toolbar,/function pickedItemShape\(s\)\{/);
-  assert.match(toolbar,/if\(!item\|\|!CLOSED\.includes\(item\.tool\)\|\|item\.image\)return null;/,'a picture is not a shape');
+  assert.match(toolbar,/if\(!item\|\|!CLOSED\.includes\(item\.tool\)\|\|item\.image\|\|item\.hl\)return null;/,'a picture is not a shape');
   assert.match(toolbar,/changeItem\(now,item,\{fill:filled\?true:undefined\}\)/);
   // Clicking a filled shape anywhere inside picks it.
-  assert.match(toolbar,/if\(inside\|\|s\.fill===true\)return true;/);
+  assert.match(toolbar,/if\(inside\|\|s\.fill===true\|\|s\.hl===true\)return true;/);
   // The Outline / Filled choice follows what is picked: the bar is redrawn when a mark is picked, put down or deleted.
   assert.match(toolbar,/const hit=topHit\(s,p,true\);selected=hit\?hit\.id:null;sync\(\);/);
   assert.match(toolbar,/commit\(s,next\);sync\(\);return true/);

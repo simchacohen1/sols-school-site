@@ -115,7 +115,7 @@ test('a tool can have kinds: choosing it shows them in a labeled panel next to i
   assert.equal(calls.at(-1).tool,'pointer');assert.equal(calls.at(-1).variant,'star');
   assert.equal(t.tool('pointer').querySelector('.fa-ico').textContent,'★','the button shows the chosen kind');
   t.tool('shape').click();
-  assert.deepEqual(t.flyRows().map(b=>b.title),['Rectangle','Filled rectangle','Circle','Filled circle','Triangle','Filled triangle','Line','Arrow']);
+  assert.deepEqual(t.flyRows().map(b=>b.title),['Rectangle','Filled rectangle','Highlight box','Circle','Filled circle','Highlight ellipse','Triangle','Filled triangle','Line','Arrow']);
 });
 
 test('Clear clears right away, or opens a panel of choices when the lesson offers one',()=>{

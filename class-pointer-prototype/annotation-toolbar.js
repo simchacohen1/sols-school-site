@@ -42,10 +42,10 @@
   const KINDS=['pen','highlight','rect','ellipse','triangle','line','arrow','text'];
   // The Shapes menu: each closed shape twice, an outline and a filled one (the same menu the teacher's lesson has), then the line and the
   // arrow. A filled kind is the same shape drawn with fill:true.
-  const SHAPES=[['rect','▭','Rectangle'],['rectf','▬','Filled rectangle'],['ellipse','◯','Circle'],['ellipsef','⬤','Filled circle'],['triangle','△','Triangle'],['trianglef','▲','Filled triangle'],['line','━','Line'],['arrow','➜','Arrow']];
+  const SHAPES=[['rect','▭','Rectangle'],['rectf','▬','Filled rectangle'],['hlrect','▧','Highlight box'],['ellipse','◯','Circle'],['ellipsef','⬤','Filled circle'],['hlellipse','◉','Highlight ellipse'],['triangle','△','Triangle'],['trianglef','▲','Filled triangle'],['line','━','Line'],['arrow','➜','Arrow']];
   const CLOSED=['rect','ellipse','triangle'];
   // A menu choice as a mark: {tool, fill}.
-  const shapeKind=id=>{const filled=/f$/.test(id)&&id!=='arrow';const tool=filled?id.slice(0,-1):id;return{tool:KINDS.includes(tool)?tool:'rect',fill:filled&&CLOSED.includes(tool)}};
+  const shapeKind=id=>{if(id==='hlrect'||id==='hlellipse')return{tool:id==='hlrect'?'rect':'ellipse',fill:false,hl:true};const filled=/f$/.test(id)&&id!=='arrow';const tool=filled?id.slice(0,-1):id;return{tool:KINDS.includes(tool)?tool:'rect',fill:filled&&CLOSED.includes(tool)}};
   const TOOLS=[
     ['select','🖱️','Select','Click a mark to pick it. Drag to move it, drag a corner to resize it, click a color or a size to change it. Arrow keys move it 1 pixel (Shift: 10). Delete removes it. Double-click text to change it. Buttons and links on the page still work.'],
     ['pointer','🔴','Pointer','Use the page normally: click, type and scroll. Others see a dot where you point.'],
@@ -79,6 +79,8 @@
     if(['rect','ellipse','triangle','line','arrow'].includes(out.tool)){if(out.points.length!==2)return null}
     // A closed shape may be filled with its own color.
     if(raw.fill===true&&CLOSED.includes(out.tool))out.fill=true;
+    // A highlight box / ellipse: see-through color, no outline.
+    if(raw.hl===true&&(out.tool==='rect'||out.tool==='ellipse'))out.hl=true;
     if(tool==='text'){
       if(typeof raw.text!=='string'||!raw.text.trim()||raw.text.length>MAX_TEXT||out.points.length!==1)return null;
       out.text=raw.text;
@@ -124,8 +126,8 @@
           ctx.moveTo(x2,y2);ctx.lineTo(x2-head*Math.cos(a+.45),y2-head*Math.sin(a+.45));
         }
       }
-      if(s.fill===true&&CLOSED.includes(tool))ctx.fill();
-      ctx.stroke();
+      if(s.hl===true&&(tool==='rect'||tool==='ellipse')){ctx.globalAlpha=.35;ctx.fill()}
+      else{if(s.fill===true&&CLOSED.includes(tool))ctx.fill();ctx.stroke()}
     }else{
       const xy=pts.map(at);
       if(xy.every(p=>p[0]===xy[0][0]&&p[1]===xy[0][1])){ctx.beginPath();ctx.arc(xy[0][0],xy[0][1],lw/2,0,Math.PI*2);ctx.fill()}
@@ -161,7 +163,7 @@
     if(tool==='text')return true;
     const pts=s.points.map(p=>[p.x*w,p.y*h]);
     if(tool==='rect'||tool==='ellipse'||tool==='triangle'){
-      if(inside||s.fill===true)return true;
+      if(inside||s.fill===true||s.hl===true)return true;
       const [a,c]=[pts[0],pts[1]];
       if(tool==='triangle'){
         const x1=Math.min(a[0],c[0]),x2=Math.max(a[0],c[0]),y1=Math.min(a[1],c[1]),y2=Math.max(a[1],c[1]),mid=(x1+x2)/2;
@@ -478,7 +480,7 @@
   // A picked shape of the toolbar's own marks (a whiteboard, a worksheet): its two icons and whether it is filled now. A picture is not a shape.
   function pickedItemShape(s){
     const item=selected&&itemsOf(s).find(i=>i.id===selected);
-    if(!item||!CLOSED.includes(item.tool)||item.image)return null;
+    if(!item||!CLOSED.includes(item.tool)||item.image||item.hl)return null;
     const pair={rect:['▭','▬'],ellipse:['◯','⬤'],triangle:['△','▲']}[item.tool];
     return{outline:pair[0],filled:pair[1],filledNow:item.fill===true};
   }
@@ -867,7 +869,7 @@
     const max=s.maxItems||MAX_ITEMS_DEFAULT;
     if(itemsOf(s).length>=max){showTip('That is a lot of marks. Use 🗑 Clear or the eraser first.');pid=null;return}
     const kind=st.tool==='shape'?shapeKind(st.shape):{tool:st.tool,fill:false},tool=kind.tool;
-    draft={id:newId(s.idPrefix),tool,color:st.color,size:currentSize(s),points:tool==='pen'||tool==='highlight'?[{x:p.x,y:p.y}]:[{x:p.x,y:p.y},{x:p.x,y:p.y}],...(kind.fill?{fill:true}:{})};
+    draft={id:newId(s.idPrefix),tool,color:st.color,size:currentSize(s),points:tool==='pen'||tool==='highlight'?[{x:p.x,y:p.y}]:[{x:p.x,y:p.y},{x:p.x,y:p.y}],...(kind.fill?{fill:true}:{}),...(kind.hl?{hl:true}:{})};
     sendLive();scheduleRender();
   }
   capture.addEventListener('pointerdown',onCaptureDown);

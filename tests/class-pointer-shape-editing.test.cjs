@@ -98,7 +98,7 @@ test('the bridge sends student highlight-shape edits through the teacher',()=>{
 test('Select is offered on the teacher whiteboard, PDF and webpage, and to students editing highlight shapes',()=>{
  assert.match(html,/<option value="eraser">Eraser<\/option><option value="select">Select<\/option>/);
  assert.equal((html.match(/value="select"/g)||[]).length,2,'both classroom tool menus');
- assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):highlightShapes\(\)\.length>0\|\|!!B\.selectsPieces\?\.\(\)\);/);
+ assert.match(annotate,/const canSelect=\(\)=>allowed\('select'\)&&\(teacher\?\['whiteboard','pdf','webpage'\]\.includes\(B\.lessonKind\?\.\(\)\):\(highlightShapes\(\)\.length>0&&SELECTABLE\.includes\(B\.lessonKind\?\.\(\)\)\)\|\|!!B\.selectsPieces\?\.\(\)\);/);
  assert.match(annotate,/const out=\['pointer'\];\s*if\(canSelect\(\)\)out\.push\('select'\);/,'the Pointer is the mouse; Select is added where it works');
  assert.match(annotate,/recolor:color=>!!window\.ClassPointerPdf\?\.recolorSelected\?\.\(color\)/);
  // Select never moves the teacher's pointer for the class.

@@ -69,6 +69,7 @@
       out.tool=tool;
       // A closed shape may be filled with its own color (a picture, which is also a rectangle, never is).
       if(s.fill===true&&['rect','ellipse','triangle'].includes(tool)&&s.image==null)out.fill=true;
+      if(s.hl===true&&(tool==='rect'||tool==='ellipse')&&s.image==null)out.hl=true;
     }
     if(s.image!=null){
       // A picture: small, a real picture data: URL, and its corners are top-left then bottom-right.

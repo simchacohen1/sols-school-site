@@ -117,7 +117,7 @@ test('the student page lets a Select student pick the teacher\'s pieces (words g
   assert.match(pdf, /return !!B\.selectsPieces\?\.\(\)&&\(stroke\.owner==='teacher'\|\|stroke\.owner==='saved'\)/);
   assert.match(pdf, /const zoneHit=piecesOpen\(\)\?teacherMarkAt\(event,p,true,true\):null;/);
   assert.match(pdf, /picked\?\.tool==='text'&&at&&\(isTeacher\|\|zoneSelectable\(picked\)\)/);
-  assert.match(annotate, /highlightShapes\(\)\.length>0\|\|!!B\.selectsPieces\?\.\(\)/);
+  assert.match(annotate, /highlightShapes\(\)\.length>0&&SELECTABLE\.includes\(B\.lessonKind\?\.\(\)\)\)\|\|!!B\.selectsPieces\?\.\(\)/);
   assert.match(room, /selectsPieces:\(\)=>!isTeacher&&toolAllowed\('select'\)/);
   assert.match(read('class-pointer-prototype/annotation-toolbar.js'), /select:\['select','pointer','highlight','text','shape','eraser','pen'\]/);
 });

@@ -1,6 +1,6 @@
 'use strict';
 const APP_BUILD='2026-10-12-word-blaster';
-window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='build: '+APP_BUILD;b.style.cssText='position:fixed;bottom:6px;right:8px;font:11px monospace;color:#94a3a0;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px;z-index:9999;pointer-events:none';document.body.appendChild(b)});
+window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
 const C=window.YIDDISH_CONTENT,$=id=>document.getElementById(id),API=YiddishAPI;
 window.addEventListener('ftt:before-follow-navigation',e=>{if(busy||pending)e.preventDefault();});
 let group=0,part=0,round=null,showAll=false,progress={},config=null,student=null,busy=false,pending=null,advanceTimer=null,blast=null,storyQuiz=null,sentenceGame=null,soundGame=null;

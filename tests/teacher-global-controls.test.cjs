@@ -78,15 +78,15 @@ test('pages fetch the fixed toolbar, not a cached older copy', () => {
   assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261110-buttons1/);
 });
 
-test('quick buttons: inside the Class Pointer top bar there, movable and remembered everywhere else', () => {
+test('quick buttons: inside the Class Pointer top bar there, in their own reserved strip everywhere else (never floating)', () => {
   const s = read('teacher-global-controls.js');
   // Docked into the dark top bar of the Class Pointer page (never floating over its buttons).
   assert.match(s, /document\.querySelector\('\.cp-topbar'\)/);
   assert.match(s, /bar\.classList\.add\('docked'\)/);
   assert.match(s, /#fttTeacherQuickBar\.docked\{position:static/);
-  // Elsewhere: a grip moves them, the spot is remembered, and they stay on the screen.
-  assert.match(s, /fttTeacherQuickBarPos/);
-  assert.match(s, /ftt-quick-grip/);
-  assert.match(s, /Math\.min\(Math\.max\(0, window\.innerWidth - r\.width\), x\)/);
-  assert.match(s, /e\.key === 'Home'/);
+  // Elsewhere: an in-flow strip at the top of the page holds them, so content starts below and nothing is covered.
+  assert.match(s, /#fttTeacherQuickStrip\{display:flex/);
+  assert.match(s, /#fttTeacherQuickBar\{position:static/);
+  assert.doesNotMatch(s, /#fttTeacherQuickBar\{position:fixed/);
+  assert.match(s, /document\.body\.insertBefore\(strip, document\.body\.firstChild\)/);
 });

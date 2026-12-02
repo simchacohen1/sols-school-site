@@ -859,13 +859,17 @@
     btn.textContent = "← Fun Torah Tools";
     btn.setAttribute("aria-label", "Back to Fun Torah Tools home");
     btn.style.cssText = [
-      "position:fixed", "left:10px", "bottom:10px", "z-index:2147483000",
-      "padding:7px 13px", "border-radius:999px", "background:rgba(31,41,55,.88)",
+      "display:inline-block", "padding:7px 13px", "border-radius:999px", "background:rgba(31,41,55,.88)",
       "color:#fff", "font:700 13px/1.2 system-ui,-apple-system,Segoe UI,sans-serif",
       "text-decoration:none", "box-shadow:0 2px 8px rgba(0,0,0,.25)",
       "-webkit-tap-highlight-color:transparent"
     ].join(";");
-    document.body.appendChild(btn);
+    // In its own row at the end of the page (never floating over the page's content).
+    var homeRow = document.createElement("div");
+    homeRow.id = "b3HomeRow";
+    homeRow.style.cssText = "padding:10px;text-align:left";
+    homeRow.appendChild(btn);
+    document.body.appendChild(homeRow);
 
     function pageHasOwnHomeLink() {
       var links = document.querySelectorAll("a[href],[data-b3-home]");
@@ -880,7 +884,7 @@
       }
       return false;
     }
-    function refresh() { btn.style.display = pageHasOwnHomeLink() ? "none" : ""; }
+    function refresh() { homeRow.style.display = pageHasOwnHomeLink() ? "none" : ""; }
     refresh();
     setInterval(refresh, 1500);
   }

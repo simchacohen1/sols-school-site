@@ -42,7 +42,7 @@ body .card-panel{
 }
 .topbar h1 .sk-logo{flex:0 0 auto;width:1.35em;height:1.35em;filter:drop-shadow(0 2px 0 rgba(255,255,255,.9))}
 .topbar h1 .sk-words{display:flex;flex-direction:column}
-.topbar h1 .sk-words span{display:block;font-size:.56em;line-height:1.04;font-weight:900}
+.topbar h1 .sk-words span{display:block;font-size:.56em;line-height:1.4;font-weight:900}
 .topbar h1 .sk-words span + span{color:#2d3f8e}
 
 /* The "Back to Fun Torah Tools" button (it's the old "Not you?" button) */

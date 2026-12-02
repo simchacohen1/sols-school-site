@@ -285,54 +285,18 @@
     if (lock) lock.setAttribute('aria-expanded', String(which === 'access'));
   }
   // ---- Where the quick buttons sit ----
-  // On the Class Pointer page they live inside its dark top bar (never floating over the lesson, the staging note or the
-  // sharing button). Everywhere else they float, but the grip lets the teacher drag them aside and the page remembers.
-  var POS_KEY = 'fttTeacherQuickBarPos';
-  function readPos() {
-    try { var p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); return p && isFinite(p.x) && isFinite(p.y) ? p : null; } catch (e) { return null; }
-  }
-  function savePos(p) { try { if (p) localStorage.setItem(POS_KEY, JSON.stringify(p)); else localStorage.removeItem(POS_KEY); } catch (e) {} }
-  function placeBar(x, y) {
-    var r = bar.getBoundingClientRect();
-    x = Math.max(0, Math.min(Math.max(0, window.innerWidth - r.width), x));
-    y = Math.max(0, Math.min(Math.max(0, window.innerHeight - r.height), y));
-    bar.style.transform = 'none'; bar.style.left = Math.round(x) + 'px'; bar.style.top = Math.round(y) + 'px';
-    return { x: Math.round(x), y: Math.round(y) };
-  }
-  function applyPos() {
+  // They never float over a page. On the Class Pointer page they live inside its dark top bar. Everywhere else they sit in
+  // their own reserved strip at the very top of the page (in the page flow, so the page's content starts below it and
+  // nothing can end up underneath them).
+  var strip = null;
+  function placeInStrip() {
     if (!bar || bar.classList.contains('docked')) return;
-    var p = readPos();
-    if (!p) { bar.style.left = ''; bar.style.top = ''; bar.style.transform = ''; return; }
-    placeBar(p.x, p.y);
-  }
-  function setupMove(grip) {
-    var drag = null;
-    grip.addEventListener('pointerdown', function (e) {
-      if (e.button) return;
-      var r = bar.getBoundingClientRect();
-      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
-      try { grip.setPointerCapture(e.pointerId); } catch (x) {}
-      e.preventDefault();
-    });
-    grip.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      placeBar(e.clientX - drag.dx, e.clientY - drag.dy);
-    });
-    function end(e) {
-      if (!drag || (e && e.pointerId !== drag.id)) return;
-      drag = null;
-      var r = bar.getBoundingClientRect(); savePos({ x: Math.round(r.left), y: Math.round(r.top) });
-    }
-    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-    grip.addEventListener('dblclick', function () { savePos(null); applyPos(); });
-    grip.addEventListener('keydown', function (e) {
-      var step = e.shiftKey ? 40 : 10, r = bar.getBoundingClientRect(), x = r.left, y = r.top;
-      if (e.key === 'Home') { savePos(null); applyPos(); e.preventDefault(); return; }
-      if (e.key === 'ArrowLeft') x -= step; else if (e.key === 'ArrowRight') x += step; else if (e.key === 'ArrowUp') y -= step; else if (e.key === 'ArrowDown') y += step; else return;
-      e.preventDefault(); savePos(placeBar(x, y));
-    });
-    window.addEventListener('resize', applyPos);
-    applyPos();
+    if (!strip) { strip = el('div'); strip.id = 'fttTeacherQuickStrip'; }
+    if (bar.parentNode !== strip) strip.appendChild(bar);
+    if (strip.parentNode !== document.body || document.body.firstChild !== strip) document.body.insertBefore(strip, document.body.firstChild);
+    // The page's own Back button shares this one row (at the left, inside the strip's reserved side space).
+    var back = document.getElementById('b3BackNav');
+    if (back && back.parentNode !== strip) strip.insertBefore(back, strip.firstChild);
   }
   function dock() {
     if (!bar || location.pathname.slice(-38)!=='class-pointer-prototype/classroom.html') return;
@@ -341,20 +305,22 @@
     if (bar.parentNode !== top) {
       var spacer = top.querySelector('.cp-topbar-spacer');
       top.insertBefore(bar, spacer || top.children[1] || null);
-      bar.classList.add('docked'); document.body.classList.add('ftt-quick-docked'); bar.style.left = ''; bar.style.top = ''; bar.style.transform = '';
+      bar.classList.add('docked'); document.body.classList.add('ftt-quick-docked');
+      if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
     }
   }
   function setupUi() {
     if (bar) return;
     var style = el('style');
     style.textContent = [
-      '#fttTeacherQuickBar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:6px;background:#fff;border:0;padding:5px 6px 5px 10px;border-radius:999px;box-shadow:0 7px 22px #0f172a29;font:700 14px Arial,sans-serif;color:#1e293b;max-width:calc(100vw - 20px)}',
+      '#fttTeacherQuickStrip{display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:100%;min-height:52px;padding:6px 190px;position:relative;z-index:99980;pointer-events:none}',
+      '#fttTeacherQuickStrip>*{pointer-events:auto}',
+      '#fttTeacherQuickStrip:has(#fttTeacherQuickBar[hidden]){display:none}',
+      '#fttTeacherQuickStrip #b3BackNav{position:absolute;left:10px;top:50%;transform:translateY(-50%);max-width:170px}',
+      '@media print{#fttTeacherQuickStrip{display:none!important}}',
+      '#fttTeacherQuickBar{position:static;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbe3ef;padding:5px 8px 5px 10px;border-radius:999px;box-shadow:0 2px 8px #0f172a1f;font:700 14px Arial,sans-serif;color:#1e293b;max-width:100%}',
       '#fttTeacherQuickBar[hidden],#fttTeacherQuickModal[hidden]{display:none!important}',
-      // The grip on the left moves the buttons (they remember where they were put); on the Class Pointer page they sit inside its dark top bar instead.
-      '#fttTeacherQuickBar .ftt-quick-grip{cursor:grab;color:#94a3b8;font:800 14px Arial;letter-spacing:-2px;padding:6px 4px 6px 0;user-select:none;touch-action:none;align-self:stretch;display:inline-flex;align-items:center}',
-      '#fttTeacherQuickBar .ftt-quick-grip:focus-visible{outline:3px solid #2563eb;border-radius:6px}',
-      '#fttTeacherQuickBar.docked{position:static;transform:none;left:auto;top:auto;z-index:auto;background:transparent;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
-      '#fttTeacherQuickBar.docked .ftt-quick-grip{display:none}',
+      '#fttTeacherQuickBar.docked{position:static;background:transparent;border:0;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
       '#fttTeacherQuickBar.docked{gap:4px}#fttTeacherQuickBar.docked button{width:30px;height:30px;font-size:16px}',
       'body.teacher-view.ftt-quick-docked .cp-topbar.cp-topbar{gap:4px}body.ftt-quick-docked .cp-topbar .cp-topbar-btn,body.ftt-quick-docked .cp-topbar .cp-share-state{padding-left:10px;padding-right:10px}',
       // The picker's word "Class" is spelled out by its aria-label; hiding it gives the three buttons their room in the bar.
@@ -392,7 +358,7 @@
       '#fttTeacherQuickModal .ftt-quick-classes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:640px;margin:0 auto}',
       '#fttTeacherQuickModal .ftt-quick-classes button{min-width:150px;padding:14px 18px;border:2px solid #1d4ed8;border-radius:12px;background:#fff;color:#1d4ed8;font:700 17px Arial,sans-serif;cursor:pointer}',
       '#fttTeacherQuickModal .ftt-quick-classes button:hover,#fttTeacherQuickModal .ftt-quick-classes button:focus-visible{background:#1d4ed8;color:#fff}',
-      '@media(max-width:620px){#fttTeacherQuickBar{top:8px;bottom:auto;right:auto;left:50%;transform:translateX(-50%)}#fttTeacherQuickBar label{display:block}#fttTeacherQuickBar select{min-width:100px}#fttTeacherQuickBar button{padding:0;font-size:18px}#fttTeacherQuickModal{padding:0}#fttTeacherQuickModal .ftt-quick-card{width:100%;height:100%;border-radius:0}}'
+      '@media(max-width:900px){#fttTeacherQuickStrip{padding-left:12px;padding-right:12px;justify-content:flex-end}}@media(max-width:620px){#fttTeacherQuickBar label{display:block}#fttTeacherQuickBar select{min-width:100px}#fttTeacherQuickBar button{padding:0;font-size:18px}#fttTeacherQuickModal{padding:0}#fttTeacherQuickModal .ftt-quick-card{width:100%;height:100%;border-radius:0}}'
     ].join('\n');
     document.head.appendChild(style);
 
@@ -404,9 +370,6 @@
     follow = el('button', '', '👣'); follow.setAttribute('aria-label','Open or close Follow the Teacher'); follow.type = 'button'; follow.title = 'Open or close Follow the Teacher'; follow.setAttribute('aria-expanded','false');
     pointer = el('button', '', '👆'); pointer.id = 'fttTeacherQuickPointer'; pointer.type = 'button';
     pointer.setAttribute('aria-label','Open Class Pointer for the selected class'); pointer.title = 'Open Class Pointer for the selected class';
-    var grip = el('span', 'ftt-quick-grip', '⋮⋮'); grip.setAttribute('role','button'); grip.tabIndex = 0;
-    grip.title = 'Drag to move these buttons. Double-click to put them back.';
-    grip.setAttribute('aria-label','Move the teacher buttons. Use the arrow keys, or drag. Press Home to put them back.');
     classBtn = el('button', '', '🏫 Choose class ▾'); classBtn.id = 'fttTeacherClassBtn'; classBtn.type = 'button';
     classBtn.setAttribute('aria-haspopup', 'menu'); classBtn.setAttribute('aria-expanded', 'false');
     classMenu = el('div'); classMenu.id = 'fttTeacherClassMenu'; classMenu.hidden = true; classMenu.setAttribute('role', 'menu');
@@ -416,10 +379,10 @@
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', syncClassButton);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
-    bar.append(grip, classBtn, lock, follow, pointer);
-    document.body.appendChild(bar); document.body.appendChild(classMenu);
-    setupMove(grip);
-    setInterval(dock, 500); dock();
+    bar.append(classBtn, lock, follow, pointer);
+    document.body.appendChild(classMenu);
+    placeInStrip();
+    setInterval(function () { dock(); placeInStrip(); }, 500); dock();
     select.addEventListener('change', function () { updatePanelClass(select.value); });
     lock.addEventListener('click', function(){ act('access'); });
     follow.addEventListener('click', function(){ act('follow'); });

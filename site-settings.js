@@ -1739,9 +1739,14 @@
     link.id = "b3BackHome";
     link.href = SITE_BASE + "index.html";
     link.textContent = "\u2190 Fun Torah Tools";
-    link.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:2147483000;padding:8px 14px;border-radius:999px;" +
+    link.style.cssText = "display:inline-block;padding:8px 14px;border-radius:999px;" +
       "background:#1f2937;color:#fff;font:700 13px/1.2 Arial,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
-    document.body.appendChild(link);
+    // Its own row at the end of the page, never floating over the content.
+    const row = document.createElement("div");
+    row.id = "b3BackHomeRow";
+    row.style.cssText = "padding:14px;text-align:left";
+    row.appendChild(link);
+    document.body.appendChild(row);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showBackToHome, { once: true });

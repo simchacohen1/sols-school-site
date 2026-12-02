@@ -97,7 +97,7 @@ test('connection: the student pings every 4 seconds and shows Reconnecting… or
   const advice = share.slice(share.indexOf('function connAdvice'), share.indexOf('function showConn'));
   const friendly = share.slice(share.indexOf('function friendlyLink'), share.indexOf('function classLink'));
   assert.doesNotMatch(advice + friendly, /peerjs|port 443|school network may block/i);
-  assert.match(share, /linkPill\.textContent=kind==='bad'\?friendlyLink\(text\)/);
+  assert.match(share, /linkText\.textContent=kind==='bad'\?friendlyLink\(text\)/);
   assert.match(share, /document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.visibilityState==='visible'\)reconnectNow\(\)\}\)/, 'a tab that wakes up checks its connection at once');
   assert.match(share, /if\(message\.type==='pong'\)\{if\(Number\.isFinite\(message\.t\)\)\{rtt=Math\.max\(0,Date\.now\(\)-message\.t\);lastPong=Date\.now\(\)\}return\}/);
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);

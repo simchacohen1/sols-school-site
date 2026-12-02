@@ -24,6 +24,17 @@ Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every cod
 - Exception to the `git branch -D` ban: if every commit on the branch is already in `origin/main` (`git cherry origin/main <branch>` shows nothing unmerged), `git branch -D` is fine without asking him. Otherwise keep asking first.
 - Worktrees he still needs (never remove): multiplayer-center, ftt-staging-site-368, firebase-cost-audit.
 
+## Nothing may overlap (every page, every window size)
+No text, button, link, banner, pop-up, badge or floating control may ever sit on top of other text or controls, at any
+window size (laptop, small laptop, Chromebook). Fix collisions with layout, not z-index.
+- Floating buttons (Share screen, teacher bar, pills) get their own reserved space and the page leaves room for them,
+  so they never cover navigation like "Back to SOLS Tools" or anything else.
+- Status messages (private/live, connected, saved, poll ended, warnings) go in the top bar or a small corner tag with
+  its own space, never over the work area.
+- Notices close on their own within a few seconds or have a clear ✕. Real dialogs only take over when an action is needed.
+- `e2e/no-overlap-every-page.spec.ts` loads every teacher and student page at three window sizes and fails on any
+  overlap. It must pass before you call a change ready. Deliberate layering is marked `data-overlap-ok="why"`.
+
 ## Test it yourself in real browsers before saying it is ready
 He often cannot test, so "ready" means you already tested it. For every fix or feature:
 - Test it yourself in real browsers (Playwright) on a staging preview of your branch (see AGENTS.md for the preview channel), using only the fictional staging accounts. Never real students, never live.

@@ -494,7 +494,7 @@ function peerError(error){
 }
 function makePeer(id){
   if(typeof Peer==='undefined'){fail('The classroom connection library could not load. Refresh or ask the school to allow this page.');return null}
-  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
+  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
   instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
 async function startClass(){
@@ -511,7 +511,7 @@ async function startClass(){
     startButton.textContent='↻ Retry opening classroom';fail(error.message);return;
   }
   if(!openingClass)return;
-  peer=makePeer('class-pointer-'+crypto.randomUUID());if(!peer){
+  await window.ClassPointerPeerReady;peer=makePeer('class-pointer-'+crypto.randomUUID());if(!peer){
     openingClass=false;startButton.disabled=false;startButton.hidden=false;startButton.textContent='↻ Retry opening classroom';return;
   }
   const current=peer;
@@ -731,7 +731,7 @@ function goWaiting(text){
   setTimeout(()=>location.replace('dashboard.html'),2500);
 }
 function joinClass(event){
-  event.preventDefault();if(joining||peer)return;const name=C.cleanName($('studentName').value);if(!name){fail('Please enter your name.');return}
+  event.preventDefault();if(joining||peer)return;if(!window.__peerReadyDone&&window.ClassPointerPeerReady){window.ClassPointerPeerReady.then(()=>{window.__peerReadyDone=true;joinClass(event)});return}const name=C.cleanName($('studentName').value);if(!name){fail('Please enter your name.');return}
   clearError();joining=true;$('joinClass').disabled=true;status('Connecting to your teacher…');peer=makePeer();if(!peer){joining=false;$('joinClass').disabled=false;return}
   const current=peer;
   joinTimer=setTimeout(()=>{if(peer===current&&joining){if(autoJoin){scheduleReconnect();return}leaveClass();fail('Could not reach your teacher. Check the join link or try another network.')}},20000);

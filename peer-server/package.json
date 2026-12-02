@@ -1,0 +1,10 @@
+{
+  "name": "class-pointer-peer-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Our own PeerJS signalling server for Class Pointer (replaces the free public 0.peerjs.com).",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "dependencies": { "express": "^4.19.2", "peer": "^1.0.2" }
+}

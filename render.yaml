@@ -1,0 +1,15 @@
+# Render Blueprint for the Class Pointer PeerJS signalling server (see docs/OWN-PEERJS-SERVER.md).
+# Always-on paid plan: the free plan sleeps after idle time, which would repeat the "can't connect" problem.
+services:
+  - type: web
+    name: class-pointer-peer
+    runtime: node
+    plan: starter
+    rootDir: peer-server
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

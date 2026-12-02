@@ -25,6 +25,14 @@
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
   let linkPill=null,linkTimer=null,linkKey='';
+  // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
+  function friendlyLink(text){
+    const t=String(text||'');
+    if(/removed you|already connected|class is full|sign-in was not accepted|no internet/i.test(t))return t.replace(/ \(.*?\)/g,'').replace(/ – no internet or the school server can’t be reached\./,' – no internet. Check your Wi‑Fi.');
+    if(/not in a class/i.test(t))return 'Can’t connect – you are not in a class that is meeting now. Tell your teacher.';
+    if(/PERMISSION_DENIED|passcode|401/.test(t))return 'Can’t reach your teacher’s class. Sign out and sign in again. If it keeps happening, tell your teacher.';
+    return 'Can’t reach your teacher’s class right now. Trying again…';
+  }
   function classLink(kind,text){
     try{
       const key=kind+'|'+text;
@@ -39,7 +47,7 @@
         document.body.appendChild(linkPill);
       }
       clearTimeout(linkTimer);linkTimer=null;
-      linkPill.textContent=text;
+      linkPill.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
       linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
       linkPill.style.display='block';
       if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
@@ -849,7 +857,7 @@
     reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
     // ---------- What the student sees when there is no picture, and the connection sign ----------
-    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connPill=null;
+    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connPill=null,connSince=0,connTick=null,everConnected=false;
     // ---------- The teacher may have left the share on ----------
     // While the teacher is actively sharing, the picture stays in front (locked, as before). When the teacher's own
     // check says it may have been left on (lesson.shareMayBeLeftOn), the student is offered two buttons: shrink it into a
@@ -933,16 +941,33 @@
     // The first tap or key press anywhere starts a picture the browser would not start by itself.
     if(typeof document.addEventListener==='function')for(const type of ['pointerdown','keydown','touchend'])document.addEventListener(type,()=>{if(lessonVideo.srcObject&&lessonVideo.paused)tryPlay()},true);
     // The sign for a weak or lost connection: on any page, as long as this student is meant to be connected to a lesson.
+    // Why the student is not connected, in plain words, with what to do. Never just "Reconnecting…" with no reason.
+    function connAdvice(){
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'No internet. Check your Wi‑Fi. It reconnects by itself.';
+      const l=window.ClassPointerLinkStatus;
+      if(l&&l.kind==='bad'&&Date.now()-l.at<180000)return friendlyLink(l.text);
+      if(presenceFailures>=3)return 'Can’t reach your teacher’s class right now. Try refreshing the page. If it keeps happening, tell your teacher.';
+      return 'Can’t reach your teacher’s class right now. Trying again…';
+    }
+    // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
       if(!connPill){
         connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;padding:9px 14px;border-radius:999px;font:800 15px system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
+        connPill.style.cssText='display:none;position:fixed;left:14px;bottom:14px;z-index:2147483639;max-width:min(380px,calc(100vw - 28px));padding:9px 14px;border-radius:14px;font:800 15px/1.35 system-ui,sans-serif;color:white;box-shadow:0 6px 22px #0005;pointer-events:none';
         document.body.appendChild(connPill);
       }
+      if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
       connState=state;
       connPill.style.display=state==='ok'?'none':'block';
-      connPill.style.background=state==='reconnecting'?'#b91c1c':'#b45309';
-      connPill.textContent=state==='reconnecting'?'Reconnecting…':'Weak connection';
+      if(state==='reconnecting'){
+        const stuck=Date.now()-connSince>20000||(typeof navigator!=='undefined'&&navigator.onLine===false);
+        connPill.style.background=stuck?'#b91c1c':'#b45309';
+        connPill.textContent=stuck?connAdvice():(everConnected?'Reconnecting…':'Connecting to your teacher…');
+      }else{
+        connPill.style.background='#b45309';connPill.textContent='Weak connection';
+      }
+      cancelLater(connTick);connTick=null;
+      if(state!=='ok'){connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);connTick?.unref?.()}
       syncWaiting();
     }
     // Every 4 seconds the student pings the teacher's page. No answer for 12 seconds, or a closed connection, is "Reconnecting…";
@@ -1022,6 +1047,8 @@
     function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>6?30000:60000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
     window.addEventListener('online',()=>{if(latestSession&&!presenceConn&&!presenceTimer){presenceDelay=0;schedulePresence(300)}});
     window.addEventListener('offline',()=>{if(latestSession)showConn('reconnecting')});
+    // Self-heal: a tab that was in the background (timers are paused there) or a screen that woke up tries again at once.
+    if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&latestSession&&!presenceConn&&!persistentShareWindow){presenceDelay=0;schedulePresence(300)}});
     function showRemovedNotice(){
       const note=document.createElement('div');note.setAttribute('role','status');
       note.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483641;padding:12px 18px;border-radius:12px;background:#fff2ef;color:#8a2119;border:1px solid #e4a69e;font:700 15px system-ui,sans-serif;box-shadow:0 6px 24px #0003';
@@ -1059,7 +1086,7 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){admitted=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){admitted=true;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;

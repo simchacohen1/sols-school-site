@@ -286,6 +286,10 @@
         target.searchParams.set("class",id);
         location.assign(target.href);
       });
+      // Show the class's real name once it loads; the code stays as the fallback if it cannot be read.
+      fetchJson(databaseUrl()+"/b3Games/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/classes/"+encodeURIComponent(id)+"/name.json").then(function(name){
+        if(typeof name==="string"&&name.trim())btn.textContent=name.trim().slice(0,60);
+      }).catch(function(){});
       wrap.appendChild(btn);
     });
     panel.appendChild(wrap);

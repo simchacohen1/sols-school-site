@@ -7,11 +7,12 @@ import { loadCredentials, signInAdult, watchPage } from './staging-common';
 // FTT_STAGING_CREDENTIALS_FILE. Staging only.
 const site = (process.env.FTT_PICKER_SITE || '').replace(/\/$/, '');
 const tempClass = process.env.FTT_PICKER_CLASS || '';
+const tempName = process.env.FTT_PICKER_CLASS_NAME || '';
 const shotDir = process.env.FTT_PICKER_SHOTS || 'staging-results/picker';
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 
-test.skip(!site || !tempClass || !teacher, 'NOT VERIFIED: preview site, temp class or teacher credentials missing');
+test.skip(!site || !tempClass || !tempName || !teacher, 'NOT VERIFIED: preview site, temp class or teacher credentials missing');
 test.beforeAll(() => {
   if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(site)) throw new Error('FTT_PICKER_SITE must be a fun-torah-tools-staging site');
 });
@@ -28,9 +29,11 @@ for (const tool of [
     await expect(overlay.locator('#b3GateTitle')).toHaveText('Choose your class', { timeout: 45000 });
     await expect(overlay).not.toContainText('Open this tool from your Teacher Center.');
     const buttons = overlay.locator('button');
-    await expect(buttons.filter({ hasText: new RegExp(tempClass.replace(/[-_]/g, ' '), 'i') })).toHaveCount(1);
+    await expect(overlay.getByRole('button', { name: tempName, exact: true })).toHaveCount(1);
+    // Real class name shown, not the code, and no raw TEST- code left on the buttons that have a name.
+    await expect(buttons.filter({ hasText: tempClass.replace(/[-_]/g, ' ') })).toHaveCount(0);
     await page.screenshot({ path: `${shotDir}/${tool.name}-1-class-picker.png` });
-    await buttons.filter({ hasText: new RegExp(tempClass.replace(/[-_]/g, ' '), 'i') }).click();
+    await overlay.getByRole('button', { name: tempName, exact: true }).click();
     await expect(page).toHaveURL(new RegExp('class=' + tempClass));
     await expect(page.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 45000 });
     await expect(page.locator(tool.content).first()).toBeVisible({ timeout: 45000 });

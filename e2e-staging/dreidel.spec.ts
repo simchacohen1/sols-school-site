@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
 
-// Dreidel arcade on staging: every mode (the aim, hold and let go control, with the mouse and with touch) with three boys in one class plus one boy playing alone against the computer,
+// Dreidel arcade on staging: every mode (the aim, hold and let go control, with the mouse and with touch, and the dreidel each boy picked) with three boys in one class plus one boy playing alone against the computer,
 // the teacher's on/off panel, late joining and the class lock. Fictional staging accounts only; never real students, never live.
 // Set FTT_DREIDEL_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
 // Optional: FTT_DREIDEL_ONLY=dreidel-battle,dreidel-gelt runs just those modes.
@@ -29,6 +29,7 @@ const MODES = [
   { key: 'dreidel-bowling', title: 'Dreidel Bowling', aim: true, rounds: 5 },
   { key: 'dreidel-gelt', title: 'Gelt Grab', aim: true, rounds: 3 },
   { key: 'dreidel-letter', title: 'Letter Hunt', aim: false, rounds: 6 },
+  { key: 'dreidel-distance', title: 'Dreidel Distance', aim: true, rounds: 4 },
 ];
 const ONLY = (process.env.FTT_DREIDEL_ONLY || '').split(',').filter(Boolean);
 let shotNo = 0;
@@ -207,6 +208,12 @@ async function playToEnd(page: Page, mode: typeof MODES[number], how: 'mouse' | 
   throw new Error(`${mode.key}: the game did not finish in ${minutes} minutes`);
 }
 const chips = (page: Page) => page.locator('.dr-chip').allInnerTexts();
+// Choosing a dreidel on the cards (start menu or lobby); a boy with a touch screen taps.
+const pickCard = async (page: Page, name: string, touch = false) => {
+  const card = page.locator('.dr-lobby .dr-card', { hasText: name }).first();
+  await expect(card).toBeVisible({ timeout: 45000 });
+  if (touch) await card.tap(); else await card.click();
+};
 
 async function joinFromInvite(page: Page, hostName: string, title: string, buttonName: RegExp | string = 'Join Game') {
   await openCenter(page, page === s3 ? alef[2].name : alef[1].name);
@@ -221,10 +228,10 @@ test('teacher turns games on and off; a game that is off disappears for the boys
   await center(teacher);
   await expect(teacher.locator('#gameSwitchesSettings')).toBeVisible({ timeout: 45000 });
   await expect(teacher.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 30000 });
-  await expect(teacher.locator('#gameSwitchesList input[type=checkbox]')).toHaveCount(26);
-  await expect(s1.locator('.game')).toHaveCount(26);
+  await expect(teacher.locator('#gameSwitchesList input[type=checkbox]')).toHaveCount(28);
+  await expect(s1.locator('.game')).toHaveCount(28);
   await shot(teacher, 'switches-1-teacher-panel-all-on');
-  await shot(s1, 'switches-2-boy-sees-all-26');
+  await shot(s1, 'switches-2-boy-sees-all-28');
 
   // All off: the boys' list empties (no reload), the teacher still sees every game.
   await teacher.locator('#switchAllOff').click();
@@ -232,7 +239,7 @@ test('teacher turns games on and off; a game that is off disappears for the boys
   await expect(s1.locator('.game')).toHaveCount(0, { timeout: 30000 });
   await expect(s2.locator('.game')).toHaveCount(0, { timeout: 30000 });
   await expect(s1.locator('#gameCategories')).toContainText('turned the games off');
-  await expect(teacher.locator('.game')).toHaveCount(26);
+  await expect(teacher.locator('.game')).toHaveCount(28);
   await expect(teacher.locator('#gameSwitchesList input[type=checkbox]:checked')).toHaveCount(0);
   await shot(s1, 'switches-3-boy-sees-nothing-all-off');
   await shot(teacher, 'switches-4-teacher-all-off');
@@ -242,24 +249,36 @@ test('teacher turns games on and off; a game that is off disappears for the boys
 
   // All on again.
   await teacher.locator('#switchAllOn').click();
-  await expect(s1.locator('.game')).toHaveCount(26, { timeout: 30000 });
+  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
   await expect(s2.locator('.game-dreidel-battle')).toHaveCount(1);
+
+  // The new games are in the panel, and switching the Championship off hides it and makes the server refuse it.
+  await expect(teacher.locator('input[data-game="dreidel-championship"]')).toBeVisible();
+  await expect(teacher.locator('input[data-game="dreidel-distance"]')).toBeVisible();
+  await teacher.locator('input[data-game="dreidel-championship"]').uncheck();
+  await expect(s1.locator('.game-dreidel-championship')).toHaveCount(0, { timeout: 30000 });
+  await expect(s1.locator('.game-dreidel-distance')).toHaveCount(1);
+  const refusedChamp = await callArcade(s1, { action: 'create', classId: CLASS, gameKey: 'dreidel-championship' });
+  expect(refusedChamp.ok).toBe(false); expect(refusedChamp.message).toMatch(/turned this game off/i);
+  await shot(s1, 'switches-4b-championship-off-boy-no-longer-sees-it');
+  await teacher.locator('#switchAllOn').click();
+  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
 
   // Just Dreidel Battle and Tag off.
   await teacher.locator('input[data-game="dreidel-battle"]').uncheck();
   await expect(teacher.locator('#gameSwitchesStatus')).toContainText('1 game', { timeout: 20000 });
   await teacher.locator('input[data-game="tag"]').uncheck();
-  await expect(s1.locator('.game')).toHaveCount(24, { timeout: 30000 });
+  await expect(s1.locator('.game')).toHaveCount(26, { timeout: 30000 });
   await expect(s1.locator('.game-dreidel-battle')).toHaveCount(0);
   await expect(s1.locator('.game-tag')).toHaveCount(0);
   await expect(s1.locator('.game-dreidel-classic')).toHaveCount(1);
   await expect(s1.locator('#onlineGame option[value="dreidel-battle"]')).toHaveCount(0);
   await expect(teacher.locator('.game-dreidel-battle .game-off-badge')).toBeVisible();
-  await shot(s1, 'switches-5-boy-battle-and-tag-hidden-24-left');
+  await shot(s1, 'switches-5-boy-battle-and-tag-hidden-26-left');
   await shot(teacher, 'switches-6-teacher-battle-and-tag-off');
 
   await teacher.locator('#switchAllOn').click();
-  await expect(s1.locator('.game')).toHaveCount(26, { timeout: 30000 });
+  await expect(s1.locator('.game')).toHaveCount(28, { timeout: 30000 });
 });
 
 // ── 2. Every mode: three boys in one room, and one boy alone against the computer ─────────────────────────────
@@ -269,9 +288,11 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
     const soloPlay = (async () => {
       await solo.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${SOLO_CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
       await expect(solo.getByRole('button', { name: /Play alone vs the computer/ })).toBeVisible({ timeout: 45000 });
-      await shot(solo, `${mode.key}-solo-1-choose`);
+      await pickCard(solo, 'Comet');            // a game against the computer starts at once, so he picks on the start menu
+      await shot(solo, `${mode.key}-solo-1-choose-dreidel-then-play-alone`);
       await solo.getByRole('button', { name: /Play alone vs the computer/ }).click();
       await expect(solo.locator('.dr-stage')).toBeVisible({ timeout: 45000 });
+      await expect.poll(async () => (await dbg(solo))?.myType, { timeout: 30000 }).toBe('comet');
       await expect.poll(async () => (await chips(solo)).join('|'), { timeout: 30000 }).toMatch(/Computer/);
       await shot(solo, `${mode.key}-solo-2-ready`);
       await playToEnd(solo, mode, 'mouse');
@@ -283,6 +304,7 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
     // Host opens the room, the others join from their invitation cards.
     await s1.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
     await expect(s1.getByRole('button', { name: /Play with classmates/ })).toBeVisible({ timeout: 45000 });
+    await pickCard(s1, 'Needle');
     await s1.getByRole('button', { name: /Play with classmates/ }).click();
     await expect(s1.locator('#roomState')).toContainText('Waiting for classmates', { timeout: 45000 });
     await joinFromInvite(s2, alef[0].name, mode.title);
@@ -290,10 +312,18 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
     await joinFromInvite(s3, alef[0].name, mode.title);
     await expect(s3.locator('#roomState')).toContainText('Waiting for the host', { timeout: 45000 });
     for (const p of [s1, s2, s3]) for (const boy of alef) await expect(p.locator('.dr-start')).toContainText(boy.name, { timeout: 30000 });
-    await shot(s1, `${mode.key}-1-lobby-host-three-boys`);
+    // Before the game each boy picks his own dreidel in the lobby (the host chose on the start menu).
+    await pickCard(s2, 'Iron Anvil'); await pickCard(s3, 'Big Bertha', true);
+    for (const p of [s1, s2, s3]) {
+      await expect(p.locator('.dr-ready-chip', { hasText: 'Needle' })).toBeVisible({ timeout: 30000 });
+      await expect(p.locator('.dr-ready-chip', { hasText: 'Iron Anvil' })).toBeVisible({ timeout: 30000 });
+      await expect(p.locator('.dr-ready-chip', { hasText: 'Big Bertha' })).toBeVisible({ timeout: 30000 });
+    }
+    await shot(s1, `${mode.key}-1-lobby-three-boys-picked-needle-anvil-bertha`);
     await s1.getByRole('button', { name: 'Start game', exact: true }).click();
     for (const p of [s1, s2, s3]) await expect(p.locator('.dr-stage')).toBeVisible({ timeout: 45000 });
     for (const p of [s1, s2, s3]) await expect.poll(async () => (await chips(p)).length, { timeout: 30000 }).toBe(3);
+    expect((await dbg(s1)).myType).toBe('needle'); expect((await dbg(s2)).myType).toBe('anvil'); expect((await dbg(s3)).myType).toBe('tank');
     await shot(s1, `${mode.key}-2-three-boys-ready-desktop`);
     await shot(s3, `${mode.key}-2b-boy3-phone-width`);
 
@@ -403,4 +433,121 @@ test('older arcade games still work: Connect 4 against the computer, and Memory 
   for (const p of [s1, s2]) await expect(p.locator('.board-cell').first()).toBeVisible({ timeout: 45000 });
   await shot(s2, 'older-2-memory-match-two-boys-cards');
   for (const p of [s2, s1]) await p.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
+});
+
+
+// ── 6. The Championship ──────────────────────────────────────────────────────────────────────────────────────
+const champState = (page: Page) => page.evaluate(() => (window as any).__dreidelChamp?.state?.() || null);
+// One boy's whole tournament: whenever it is his turn, choose a living dreidel (alternating) and spin it the way a boy does; when he is out, watch.
+async function playChampionship(page: Page, how: 'mouse' | 'touch', minutes = 25, shotName = '') {
+  const stop = Date.now() + minutes * 60_000;
+  let spins = 0, sawOut = false, shots = 0, switched = false;
+  await expect.poll(async () => (await champState(page))?.roundMode, { timeout: 60000 }).toBeTruthy();
+  while (Date.now() < stop) {
+    const ch = await champState(page);
+    if (ch?.overlay && /is out/.test(ch.overlayText || '')) { sawOut = true; if (shotName && shots < 2) { shots += 1; await shot(page, `${shotName}-5-elimination-who-is-out`); } }
+    if (ch?.finished && /Champion/.test(ch.overlayText || '')) return { spins, sawOut };
+    const st = await dbg(page);
+    if (st?.canSpin) {
+      const mode = MODES.find(m => m.key === st.mode)!;
+      const living = page.locator('.dr-tray-row .dr-card:not(.out)');
+      const n = await living.count();
+      if (n > 1 && spins % 2 === 1) { await living.nth(n - 1).click(); switched = true; await page.waitForTimeout(200); }
+      if (shotName && spins === 0) await shot(page, `${shotName}-3-round-heading-and-my-three-dreidels`);
+      spins += 1;
+      await spinOnce(page, mode, how);
+      await page.waitForTimeout(500);
+    } else await page.waitForTimeout(600);
+  }
+  throw new Error('the Championship did not finish in ' + minutes + ' minutes');
+}
+const champWinner = (page: Page) => page.locator('.dr-champ-card.final h3').innerText();
+
+test('dreidel-championship: three boys pick three dreidels each and play a whole tournament (one on a slow, throttled computer) while a fourth plays alone against the computer', async () => {
+  test.setTimeout(45 * 60 * 1000);
+  const KEY = 'dreidel-championship', TITLE = 'Dreidel Championship';
+  // Boy 3 stands in for a Chromebook: his computer runs four times slower than normal.
+  const slow = await s3.context().newCDPSession(s3); await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const soloRun = (async () => {
+    await solo.goto(`${SITE}/multiplayer/game.html?game=${KEY}&classId=${SOLO_CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+    await expect(solo.getByRole('button', { name: /Play alone vs the computer/ })).toBeVisible({ timeout: 45000 });
+    // Alone against the computer starts at once, so all three dreidels are chosen on the start menu first.
+    await solo.getByRole('button', { name: /Play alone vs the computer/ }).click();
+    await expect(solo.locator('#message')).toContainText('three of your dreidels', { timeout: 15000 });
+    await pickCard(solo, 'Comet'); await pickCard(solo, 'Iron Anvil'); await pickCard(solo, 'Pixie');
+    await expect(solo.locator('.dr-slot.filled')).toHaveCount(3);
+    await shot(solo, 'champ-solo-1-three-dreidels-chosen');
+    await solo.getByRole('button', { name: /Play alone vs the computer/ }).click();
+    await expect(solo.locator('.dr-champ')).toBeVisible({ timeout: 45000 });
+    const r = await playChampionship(solo, 'mouse', 30, 'champ-solo');
+    expect(r.spins).toBeGreaterThanOrEqual(2);
+    await expect(solo.locator('#coinResult')).toBeVisible({ timeout: 45000 });
+    await shot(solo, 'champ-solo-6-finished');
+  })();
+
+  // The host chooses three on the start menu (he sees the rounds coming up), the others choose in the lobby.
+  await s1.goto(`${SITE}/multiplayer/game.html?game=${KEY}&classId=${CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+  await expect(s1.getByRole('button', { name: /Play with classmates/ })).toBeVisible({ timeout: 45000 });
+  await expect(s1.locator('.dr-modes-up .dr-mode-chip').first()).toBeVisible();
+  await pickCard(s1, 'Needle'); await s1.getByRole('button', { name: /Use the selected dreidel 3 times/ }).click();
+  await shot(s1, 'champ-1-host-start-menu-rounds-coming-up-and-three-dreidels');
+  await s1.getByRole('button', { name: /Play with classmates/ }).click();
+  await expect(s1.locator('#roomState')).toContainText('Waiting for classmates', { timeout: 45000 });
+  await joinFromInvite(s2, alef[0].name, TITLE);
+  await joinFromInvite(s3, alef[0].name, TITLE);
+  for (const p of [s1, s2, s3]) await expect(p.locator('.dr-modes-up .dr-mode-chip').first()).toBeVisible({ timeout: 45000 });
+  // The host cannot start until every boy has chosen his three dreidels.
+  await s1.getByRole('button', { name: 'Start game', exact: true }).click();
+  await expect(s1.locator('#message')).toContainText('to pick three dreidels', { timeout: 20000 });
+  await pickCard(s2, 'Iron Anvil'); await pickCard(s2, 'Big Bertha'); await pickCard(s2, 'Pixie');
+  await shot(s2, 'champ-2-boy2-lobby-three-different-dreidels');
+  await s2.getByRole('button', { name: /Lock in my 3 dreidels/ }).click();
+  await pickCard(s3, 'Classic Wood', true); await s3.getByRole('button', { name: /Use the selected dreidel 3 times/ }).tap();
+  await s3.getByRole('button', { name: /Lock in my 3 dreidels/ }).tap();
+  for (const p of [s1, s2, s3]) await expect(p.locator('.dr-ready-chip.ok')).toHaveCount(3, { timeout: 45000 });
+  await shot(s1, 'champ-2b-lobby-everyone-locked-in');
+  await s1.getByRole('button', { name: 'Start game', exact: true }).click();
+  for (const p of [s1, s2, s3]) await expect(p.locator('.dr-champ')).toBeVisible({ timeout: 45000 });
+  await shot(s1, 'champ-4-first-round-desktop'); await shot(s3, 'champ-4b-first-round-boy3-phone');
+
+  const runs = await Promise.all([playChampionship(s1, 'mouse', 35, 'champ-boy1'), playChampionship(s2, 'mouse', 35), playChampionship(s3, 'touch', 35, 'champ-boy3-phone'), soloRun]);
+  void runs;
+  // Everyone saw the same single champion, and exactly one boy still has a dreidel.
+  const headings = await Promise.all([s1, s2, s3].map(champWinner));
+  const names = headings.map(h => h.replace(/^🏆\s*/, '').replace(/ is the Dreidel Champion!$/, '').replace(/^You are the Dreidel Champion!$/, 'ME'));
+  expect(headings.every(h => /Champion/.test(h))).toBe(true);
+  expect(headings.filter(h => /^🏆 You are/.test(h)).length).toBeLessThanOrEqual(1);
+  void names;
+  const states = await Promise.all([s1, s2, s3].map(champState));
+  expect(states.map(x => x.boysIn)).toEqual([1, 1, 1]);
+  expect(JSON.stringify(states[1].alive)).toBe(JSON.stringify(states[0].alive));
+  const living = (Object.values(states[0].alive) as boolean[][]).filter(a => a.some(Boolean)).length;
+  expect(living).toBe(1);
+  for (const p of [s1, s2, s3]) await expect(p.locator('#coinResult')).toBeVisible({ timeout: 45000 });
+  await shot(s1, 'champ-6-finished-boy1'); await shot(s2, 'champ-6-finished-boy2'); await shot(s3, 'champ-6-finished-boy3-phone');
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+});
+
+test('dreidel-championship: a boy who arrives while the tournament is under way waits for the next one', async () => {
+  test.setTimeout(10 * 60 * 1000);
+  const KEY = 'dreidel-championship', TITLE = 'Dreidel Championship';
+  await s1.goto(`${SITE}/multiplayer/game.html?game=${KEY}&classId=${CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+  await expect(s1.getByRole('button', { name: /Play with classmates/ })).toBeVisible({ timeout: 45000 });
+  await pickCard(s1, 'Comet'); await s1.getByRole('button', { name: /Use the selected dreidel 3 times/ }).click();
+  await s1.getByRole('button', { name: /Play with classmates/ }).click();
+  await expect(s1.locator('#roomState')).toContainText('Waiting for classmates', { timeout: 45000 });
+  await joinFromInvite(s2, alef[0].name, TITLE);
+  await pickCard(s2, 'Pixie'); await s2.getByRole('button', { name: /Use the selected dreidel 3 times/ }).click(); await s2.getByRole('button', { name: /Lock in my 3 dreidels/ }).click();
+  await expect(s1.locator('.dr-ready-chip.ok')).toHaveCount(2, { timeout: 45000 });
+  await s1.getByRole('button', { name: 'Start game', exact: true }).click();
+  for (const p of [s1, s2]) await expect(p.locator('.dr-champ')).toBeVisible({ timeout: 45000 });
+  // The late boy sees the tournament under way and is told he joins the next one; he cannot spin in this one.
+  await openCenter(s3, alef[2].name);
+  const invite = s3.locator('.invite').filter({ hasText: alef[0].name }).filter({ hasText: TITLE }).last();
+  await expect(invite).toContainText('join the next round', { timeout: 40000 });
+  await invite.getByRole('button', { name: 'Join next round' }).click();
+  await expect(s3.locator('#roomState')).toContainText('next round', { timeout: 45000 });
+  expect((await dbg(s3))?.canSpin ?? false).toBe(false);
+  await shot(s3, 'champ-late-join-waits-for-the-next-tournament');
+  for (const p of [s3, s1, s2]) await p.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
 });

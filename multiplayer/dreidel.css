@@ -60,3 +60,36 @@
 
 /* The Dreidel table gets the room: a smaller page heading so the stage is on screen without scrolling. */
 body.dr-compact #gameHint{display:none}body.dr-compact h1{font-size:24px;margin:6px 0}body.dr-compact .game-title-art{width:1.2em;height:1.2em}body.dr-compact main{padding-top:6px}
+
+/* Choosing dreidels (before a game) */
+.dr-lobby{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:left;width:100%}
+.dr-lobby h3{margin:4px 0 0;font-size:22px;text-align:center;color:#ffe066}
+.dr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.dr-card{appearance:none;display:grid;grid-template-columns:54px 1fr;grid-template-areas:"icon name" "icon blurb" "bars bars" "facts facts";gap:2px 10px;align-items:center;text-align:left;font:inherit;color:#fff;background:#0a1744b3;border:3px solid #ffffff44;border-radius:16px;padding:10px 12px;cursor:pointer}
+.dr-card:hover{border-color:#ffd45a99}.dr-card.on{border-color:#ffd45a;background:#1d3a96;box-shadow:0 0 0 3px #ffd45a55}
+.dr-card .dr-icon{grid-area:icon;width:54px;height:66px}.dr-card b{grid-area:name;font-size:17px}.dr-card small{grid-area:blurb;font-size:12.5px;line-height:1.25;opacity:.9}
+.dr-card-bars{grid-area:bars;display:grid;gap:3px;margin-top:6px}.dr-bar-row{display:grid;grid-template-columns:46px 1fr;gap:6px;align-items:center;font-size:12px}
+.dr-bar-row em{font-style:normal;font-weight:800;opacity:.9}.dr-bar-track{display:block;height:9px;border-radius:99px;background:#ffffff26;overflow:hidden}.dr-bar-track i{display:block;height:100%;border-radius:99px}
+.dr-card-facts{grid-area:facts;font-size:11.5px;opacity:.8;margin-top:4px}
+.dr-card.small{grid-template-columns:38px 1fr;grid-template-areas:"icon name" "bars bars";padding:6px 8px;border-width:2px;border-radius:12px;position:relative}
+.dr-card.small .dr-icon{width:38px;height:46px}.dr-card.small b{font-size:14px}.dr-card.small .dr-bar-row{font-size:10.5px;grid-template-columns:38px 1fr}.dr-card.small .dr-bar-track{height:7px}
+.dr-card.out{opacity:.45;filter:grayscale(.8);cursor:not-allowed}.dr-card:disabled{cursor:default}.dr-out-mark{position:absolute;top:4px;right:8px;font-weight:900;color:#fecaca;font-size:12px}
+.dr-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dr-slot{appearance:none;display:grid;justify-items:center;gap:2px;font:inherit;color:#fff;background:#0a174499;border:3px dashed #ffffff55;border-radius:14px;padding:8px 6px;cursor:pointer}
+.dr-slot.filled{border-style:solid;border-color:#ffffff66}.dr-slot.active{border-color:#ffd45a;box-shadow:0 0 0 3px #ffd45a55}
+.dr-slot .dr-icon{width:40px;height:48px}.dr-slot-empty{font-size:30px;font-weight:900;opacity:.6;height:48px;display:grid;place-items:center}.dr-slot small{opacity:.8}.dr-slot b{font-size:13px;text-align:center}
+.dr-modes-up{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dr-modes-up small{opacity:.8}
+.dr-mode-chip{display:inline-block;background:#ffffff1f;border:2px solid #ffffff44;border-radius:999px;padding:2px 10px;font-weight:800;font-size:13px}.dr-mode-chip.now{background:#ffd45a;color:#3b2a00;border-color:#fff}
+.dr-champ-rules{margin:0;font-size:13.5px;opacity:.95;background:#0a174499;border:2px solid #ffffff33;border-radius:12px;padding:8px 12px}
+.dr-lobby-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.dr-btn{appearance:none;font:inherit;font-weight:900;font-size:16px;color:#3b2a00;background:linear-gradient(#ffe066,#f2b705);border:2px solid #fff;border-radius:14px;padding:10px 18px;cursor:pointer;min-height:44px}.dr-btn.quiet{background:#0a174499;color:#fff;border-color:#ffffff77}.dr-btn:disabled{opacity:.5;cursor:default}
+.dr-ready{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.dr-ready-chip{background:#ffffff1f;border:2px solid #ffffff44;border-radius:999px;padding:2px 12px;font-weight:700;font-size:13px}.dr-ready-chip.ok{background:#16a34a55;border-color:#86efac}
+/* The Championship screen */
+.dr-champ{position:relative;display:flex;flex-direction:column;gap:10px;color:#fff}
+.dr-champ-head{display:flex;flex-direction:column;gap:4px}.dr-champ-title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:16px}.dr-champ-next small{opacity:.8}
+.dr-champ-tray{display:flex;flex-direction:column;gap:6px}.dr-tray-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dr-champ-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#0a1744d9;border-radius:20px;padding:12px}.dr-champ-overlay[hidden]{display:none}
+.dr-champ-card{width:min(94%,480px);background:#fff8dc;color:#2b2200;border:4px solid #ffd45a;border-radius:20px;padding:14px 18px;text-align:center}
+.dr-champ-card h3{margin:0 0 8px;font-size:22px}.dr-champ-card ul,.dr-champ-card ol{list-style:none;margin:6px 0 0;padding:0;text-align:left}
+.dr-champ-card li{padding:5px 8px;border-radius:10px;font-weight:800;display:flex;justify-content:space-between;gap:10px}.dr-champ-card li.me{background:#ffe9a6}.dr-champ-card li.win{background:#bff3c9}
+@media(max-width:560px){.dr-cards{grid-template-columns:1fr}.dr-slots{gap:5px}.dr-tray-row{gap:5px}.dr-card.small b{font-size:12px}}

@@ -26,7 +26,9 @@
     { key: "dreidel-longest", name: "Longest Spin", icon: "⏱️", description: "Everyone spins at once. The last dreidel standing wins.", url: "game.html?game=dreidel-longest", mode: "start" },
     { key: "dreidel-bowling", name: "Dreidel Bowling", icon: "🎳", description: "Spin your dreidel down the lane and knock over the pins.", url: "game.html?game=dreidel-bowling", mode: "start" },
     { key: "dreidel-gelt", name: "Gelt Grab", icon: "🪙", description: "Steer your spinning dreidel across the table and grab the gelt.", url: "game.html?game=dreidel-gelt", mode: "start" },
-    { key: "dreidel-letter", name: "Letter Hunt", icon: "🔤", description: "A letter is called. Time your spin to land on it.", url: "game.html?game=dreidel-letter", mode: "start" }
+    { key: "dreidel-letter", name: "Letter Hunt", icon: "🔤", description: "A letter is called. Time your spin to land on it.", url: "game.html?game=dreidel-letter", mode: "start" },
+    { key: "dreidel-distance", name: "Dreidel Distance", icon: "📏", description: "Pick a real dreidel, aim down the runway and let go. Whose dreidel travels farthest while still spinning?", url: "game.html?game=dreidel-distance", mode: "start" },
+    { key: "dreidel-championship", name: "Dreidel Championship", icon: "🏆", description: "Bring three dreidels into a tournament of different games. The last dreidel in each round is out. Last boy standing wins!", url: "game.html?game=dreidel-championship", mode: "start" }
   ];
   var sessionId = "", sessionName = "", db = null, roomsPollTimer = null, roomsCallable = null, roomsRequest = 0, scopeKey = "", classInfo = null, lockRef = null, lockListener = null;
   var statusBox = document.getElementById("accountStatus");
@@ -305,7 +307,7 @@
     bingo: "challenges", "math-race": "challenges",
     tag: "playground", manhunt: "playground",
     "dreidel-classic": "dreidel", "dreidel-battle": "dreidel", "dreidel-target": "dreidel", "dreidel-longest": "dreidel",
-    "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel"
+    "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel", "dreidel-distance": "dreidel", "dreidel-championship": "dreidel"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;
   // The teacher's on/off switches for this class: { gameKey: true } for each game that is off. A boy never sees a game that is off.

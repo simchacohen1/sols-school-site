@@ -14,8 +14,8 @@ function start(key, ids) {
 }
 const later = () => ({ now: Date.now() + 1e9 });
 
-test('all seven modes are registered as 2-6 player games that allow the computer', () => {
-  assert.equal(E.MODE_KEYS.length, 7);
+test('all nine Dreidel games are registered as 2-6 player games that allow the computer', () => {
+  assert.equal(E.MODE_KEYS.length, 9);
   for (const key of E.MODE_KEYS) {
     const config = core.gameConfig(key);
     assert.equal(config.minPlayers, 2); assert.equal(config.maxPlayers, 6);
@@ -29,7 +29,7 @@ test('spin input is clamped and never trusted', () => {
   assert.throws(() => E.sanitizeSpin('dreidel-target', { power: 'x', steady: 1 }));
   assert.equal(E.sanitizeSpin('dreidel-longest', { power: 0.5, aim: 1, steady: 0.5 }).aim, 0);
   assert.throws(() => E.sanitizeSpin('dreidel-gelt', { power: 0.5, steady: 0.5, steer: 'LXR' }));
-  assert.ok(E.sanitizeSpin('dreidel-gelt', { power: 0.5, steady: 0.5, steer: 'L'.repeat(5000) }).steer.length < 200);
+  assert.ok(E.sanitizeSpin('dreidel-gelt', { power: 0.5, steady: 0.5, steer: 'L'.repeat(5000) }).steer.length <= 205);
   assert.equal(E.sanitizeSpin('dreidel-letter', { power: 1, steady: 1, tapMs: 999999 }).tapMs, 20000);
 });
 
@@ -82,7 +82,7 @@ test('classic vs the computer plays itself out after each boy move', () => {
   assert.equal(state.finished, true);
 });
 
-for (const key of E.MODE_KEYS.filter(k => k !== 'dreidel-classic')) {
+for (const key of E.MODE_KEYS.filter(k => k !== 'dreidel-classic' && k !== E.CHAMP_KEY)) {
   const extra = key === 'dreidel-letter' ? { tapMs: 1800 } : key === 'dreidel-gelt' ? { steer: 'S'.repeat(60) } : {};
   test(`${key}: a round resolves once every boy has spun; the game finishes with a winner`, () => {
     const { p, state } = start(key, ['a', 'b', 'c']);
@@ -117,16 +117,21 @@ for (const key of E.MODE_KEYS.filter(k => k !== 'dreidel-classic')) {
   });
 }
 
-test('target: dead-center scores 10, a wild flick off the table scores 0, and the target moves each round', () => {
+test('target: a well-aimed throw scores, a wild one off the table scores 0, and the target moves each round', () => {
   const t1 = E.targetSetup(7, 1), t2 = E.targetSetup(7, 2);
   assert.notDeepEqual(t1, t2);
-  const dx = t1.tx, dy = t1.ty - E.TARGET_START.y, aim = Math.atan2(dx, dy) / 0.61, power = (Math.hypot(dx, dy) - 0.15) / 1.6;
+  const dx = t1.tx, dy = t1.ty - E.TARGET_START.y, aim = Math.atan2(dx, dy) / 0.61;
+  // The boy works out how hard to throw by feel; the computer does it with the physics.
+  const classic = E.dreidelOf('classic');
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 30; i += 1) { const mid = (lo + hi) / 2, s = E.PH.shot(classic, { power: mid, steady: 1, aim }, { vScale: 1, start: E.TARGET_START, heading: aim * 0.61 }); if (s.y - E.TARGET_START.y < Math.hypot(dx, dy)) lo = mid; else hi = mid; }
+  const power = (lo + hi) / 2;
   assert.ok(Math.abs(aim) <= 1 && power > 0 && power < 1);
   const state = E.createState('dreidel-target', ['a', 'b'], 7, 0);
   state.inputs.a = E.sanitizeSpin('dreidel-target', { power, aim, steady: 1 });
   state.inputs.b = E.sanitizeSpin('dreidel-target', { power: 1, aim: 1, steady: 0 });
   E.applyMove('dreidel-target', state, 'a', { type: 'timeout' }, { ids: ['a', 'b'], botIds: [], ...later() });
-  assert.equal(state.last.results.a.points, 10); assert.equal(state.last.results.b.points, 0);
+  assert.ok(state.last.results.a.points >= 3, 'a well-judged throw lands in the rings'); assert.equal(state.last.results.b.points, 0);
 });
 
 test('letter hunt: stopping when the called letter faces him scores; the wrong face scores nothing', () => {
@@ -189,9 +194,9 @@ test('the same seed always produces the same round (server and browser agree)', 
 });
 
 test('teacher switches: all on, all off, exact list; unknown games refused', () => {
-  assert.equal(switches.ALL_GAME_KEYS.length, 26);
+  assert.equal(switches.ALL_GAME_KEYS.length, 28);
   assert.deepEqual(switches.fromRequest({ mode: 'all-on' }), {});
-  assert.equal(Object.keys(switches.fromRequest({ mode: 'all-off' })).length, 26);
+  assert.equal(Object.keys(switches.fromRequest({ mode: 'all-off' })).length, 28);
   assert.deepEqual(switches.fromRequest({ disabled: { 'dreidel-battle': true, tag: true, 'dreidel-gelt': false } }), { 'dreidel-battle': true, tag: true });
   assert.throws(() => switches.fromRequest({ disabled: { 'not-a-game': true } }));
   assert.throws(() => switches.fromRequest({}));

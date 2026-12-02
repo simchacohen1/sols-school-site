@@ -97,7 +97,7 @@ function seededShuffle(values, seed) {
 function createGameState(gameKey, players, options = {}) {
   const ids = participantIds(players);
   if (!GAMES[gameKey]) throw new Error('Unknown multiplayer game.');
-  if (dreidel.isDreidel(gameKey)) return dreidel.createState(gameKey, ids, options.seed, Date.now());
+  if (dreidel.isDreidel(gameKey)) return dreidel.createState(gameKey, ids, options.seed, Date.now(), { picks: options.picks, botIds: botIdsOf(players) });
   if (gameKey === 'connect-four') return { board: Array(42).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'tic-tac-toe') return { board: Array(9).fill(''), playersOrder: ids.slice(), otherPlayer: ids[1] || '', turn: ids[0] || '', winner: null, draw: false, finished: false, moves: 0 };
   if (gameKey === 'memory-match') {
@@ -624,7 +624,8 @@ function startGameState(gameKey, state, ids) {
   if (ids.length < config.minPlayers) reject('Wait for another player to join.');
   if (ids.length > config.maxPlayers) reject('This room is full.');
   if (dreidel.isDreidel(gameKey)) {
-    const fresh = dreidel.createState(gameKey, ids, state.seed || Date.now() % 2147483647, Date.now());
+    // The dreidels the boys picked in the lobby carry over into the game that starts.
+    const fresh = dreidel.createState(gameKey, ids, state.seed || Date.now() % 2147483647, Date.now(), { picks: state.picks, botIds: ids.filter(id => /^computer_/.test(id)) });
     for (const key of Object.keys(state)) delete state[key];
     return Object.assign(state, fresh);
   }
@@ -746,4 +747,10 @@ function planNextRound(gameKey, room) {
   return { seated, line: order.slice(config.maxPlayers), anchor: seated[0] };
 }
 
-module.exports = { dreidel, LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };
+// A boy chooses his dreidel (one for a regular game, three for the Championship) before the game starts.
+function setDreidelPick(gameKey, state, playerId, list) {
+  if (!dreidel.isDreidel(gameKey)) reject('This game has no dreidels to choose.');
+  return dreidel.setPick(gameKey, state, playerId, list);
+}
+
+module.exports = { setDreidelPick, dreidel, LATE_JOIN_NOW, MAX_WAITING, lateJoinMode, planNextRound, GAMES, gameConfig, supportsComputerOpponent, participantIds, hydrateGameState, createGameState, startGameState, applyMove, computerMove, skipAbsentPlayers, publicView, privateView, lineWinner, checkersMoves, reversiFlips, hasBingo, makeBingoCard, isSet, hasSet };

@@ -84,6 +84,9 @@ function packageSite(sourceRoot, outputRoot, env = process.env) {
   // The Dreidel arcade runs the same rules file in the browser that the server uses (pure functions, no secrets).
   const dreidelEngine = path.join(source, 'backend', 'functions', 'dreidel-engine.js');
   if (fs.existsSync(dreidelEngine)) fs.copyFileSync(dreidelEngine, path.join(output, 'backend', 'functions', 'dreidel-engine.js'));
+  // The Dreidel physics (shared by the Cloud Function and the browser) is loaded before the engine.
+  const dreidelPhysics = path.join(source, 'backend', 'functions', 'dreidel-physics.js');
+  if (fs.existsSync(dreidelPhysics)) fs.copyFileSync(dreidelPhysics, path.join(output, 'backend', 'functions', 'dreidel-physics.js'));
   const result = stageSource(output, env);
   if (!fs.existsSync(path.join(output, 'index.html'))) throw new Error('Packaged staging site has no root index.html.');
   return { ...result, output, trackedOnly: !!tracked };

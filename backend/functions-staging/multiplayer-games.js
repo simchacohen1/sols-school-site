@@ -312,6 +312,8 @@ async function newRoom(db, actor, gameKey, options = {}) {
     ...(options.autoStart === true ? { autoStart: true, invitedStudentId: options.invitedStudentId, invitedStudentName: options.invitedStudentName } : {}),
   };
   const state = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
+  // The host's dreidel(s), chosen on the start menu (a bad list is ignored: he plays the default one).
+  if (options.dreidels && core.dreidel.isDreidel(gameKey)) { try { core.setDreidelPick(gameKey, state, actor.studentId, options.dreidels); } catch (error) { /* default dreidel */ } }
   if (computerOpponent) { core.startGameState(gameKey, state, core.participantIds(room.players)); room.state = 'playing'; room.startedAt = timestamp; }
   const privateRoom = { ...room, game: state };
   let publishedRoom = privateRoom;
@@ -717,7 +719,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       for (const [id, player] of Object.entries(formerPlayers)) if (id !== winnerId) room.spectators[id] = { name: player.name, joinedAt: now() };
       room.winnerQueue = queue.slice(1); room.host = winnerId; room.hostName = winner.name;
       delete room.invitedStudentId; delete room.invitedStudentName;
-      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
+      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
       core.startGameState(gameKey, room.game, core.participantIds(room.players));
       room.round = (Number(room.round) || 1) + 1; room.state = 'playing'; room.startedAt = now(); delete room.finishedAt; delete room.forfeitBy;
     } else if (action === 'start-queued-round') {
@@ -744,19 +746,32 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       room.players = nextPlayers; room.waiting = nextWaiting;
       room.host = plan.anchor; room.hostName = nextPlayers[plan.anchor].name;
       delete room.invitedStudentId; delete room.invitedStudentName;
-      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
+      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
       core.startGameState(gameKey, room.game, core.participantIds(room.players));
       room.round = (Number(room.round) || 1) + 1; room.state = 'playing'; room.startedAt = stamp; delete room.finishedAt; delete room.forfeitBy;
     } else if (action === 'rematch-draw') {
       if (!twoPlayerGame(gameKey) || room.state !== 'finished' || !room.game?.draw || !room.players?.[actor.studentId] || room.players[actor.studentId].active === false) {
         operationError = 'Only current players can restart a drawn match.'; return;
       }
-      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff) });
+      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
       core.startGameState(gameKey, room.game, core.participantIds(room.players));
       room.round = (Number(room.round) || 1) + 1; room.state = 'playing'; room.startedAt = now(); delete room.finishedAt;
+    } else if (action === 'dreidel-pick') {
+      // A boy chooses his dreidel (one for a regular game, three for the Championship) before the game starts; a boy waiting in line may choose for the next one.
+      const isPlayer = room.players?.[actor.studentId] && room.players[actor.studentId].active !== false, isWaiting = Boolean(room.waiting?.[actor.studentId]);
+      if (!core.dreidel.isDreidel(gameKey) || (!isPlayer && !isWaiting)) { operationError = 'Join this room before choosing a dreidel.'; return; }
+      if (isPlayer && !['lobby', 'countdown'].includes(room.state)) { operationError = 'The game has started, so your dreidel is already chosen.'; return; }
+      try { core.setDreidelPick(gameKey, game, actor.studentId, move && move.dreidels); }
+      catch (error) { operationError = error.message; return; }
+      room.updatedAt = now();
     } else if (action === 'start') {
       if (actor.studentId !== room.host) { operationError = 'Only the host can start this game.'; return; }
       if (room.state !== 'lobby') { operationError = 'This game has already started.'; return; }
+      if (gameKey === core.dreidel.CHAMP_KEY) {
+        // Everyone sees the modes coming up and picks his three dreidels first.
+        const waitingFor = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer' && !game.picked?.[id]);
+        if (waitingFor.length) { operationError = 'Waiting for ' + waitingFor.map(id => room.players[id].name || 'a classmate').join(', ') + ' to pick three dreidels.'; return; }
+      }
       try { core.startGameState(gameKey, game, core.participantIds(room.players)); }
       catch (error) { operationError = error.message; return; }
       room.state = 'playing'; room.startedAt = now();
@@ -1007,7 +1022,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
         .slice(0, 80).map(([studentId, member]) => ({ studentId, name: safeName(member.name) }))
         .sort((a, b) => a.name.localeCompare(b.name)) };
     }
-    if (data.action === 'create') return await newRoom(db, actor, String(data.gameKey || ''), { computerOpponent: data.computerOpponent === true });
+    if (data.action === 'create') return await newRoom(db, actor, String(data.gameKey || ''), { computerOpponent: data.computerOpponent === true, dreidels: data.dreidels });
     if (data.action === 'get-private') {
       if (!SAFE_ID.test(data.roomCode || '') || !core.gameConfig(data.gameKey)) throw new HttpsError('invalid-argument', 'Invalid room or game.');
       const p = paths(actor.workspaceId, scopeOf(actor), data.roomCode);

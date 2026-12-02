@@ -12,7 +12,9 @@
     'dreidel-longest': 'Hold to charge, let go in the golden zone: the stronger and steadier the spin, the longer it lasts.',
     'dreidel-bowling': 'Aim down the lane, hold to charge, let go! Hit the front pin and let the pins fall!',
     'dreidel-gelt': 'Aim, hold, let go to launch your dreidel, then steer it with your finger, mouse or the arrow keys to grab the gelt.',
-    'dreidel-letter': 'Watch the dreidel turn. Tap when the called letter faces you!'
+    'dreidel-letter': 'Watch the dreidel turn. Tap when the called letter faces you!',
+    'dreidel-distance': 'Aim down the runway, hold to charge, let go! The dreidel that travels farthest while still spinning wins.',
+    'dreidel-championship': 'Pick three dreidels. Each round is a different game: the dreidel that finishes last is out. Last boy with a dreidel left wins!'
   };
   var strengthLabel = function (power) {
     var p = Math.round(Math.max(0, Math.min(1, power)) * 100);
@@ -114,20 +116,25 @@
     var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c);
   }
-  // A real dreidel: a cube with a letter on each side, a pyramid that ends in a point below it, a sloped shoulder and a handle above it.
-  function makeDreidel(colorHex, scale) {
+  // A real dreidel: a cube with a letter on each side, a pyramid that ends in a tip below it, a sloped shoulder and a handle above it.
+  // Its shape follows the dreidel type: the width of its body from its size, a sharp, rounded or wide blunt tip from its tip radius, and
+  // the heavy iron ones are shiny metal.
+  function makeDreidel(colorHex, scale, typeId, trimHex) {
     if (!faceTextures) { faceTextures = E.LETTERS.map(letterTexture); streakTex = streakTexture(); shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)'); }
+    var dt = E.dreidelOf(typeId || 'classic'), wk = clamp(Math.pow(dt.R / 0.02, 0.85), 0.7, 1.45), metal = dt.id === 'anvil' || dt.id === 'tank';
     var face = function (i) { return new T.MeshStandardMaterial({ map: faceTextures[i], roughness: 0.4, metalness: 0.05 }); };
     var plain = new T.MeshStandardMaterial({ color: 0xf6dd8a, roughness: 0.5 });
-    var tint = new T.MeshStandardMaterial({ color: new T.Color(colorHex), roughness: 0.3, metalness: 0.2 });
+    var tint = new T.MeshStandardMaterial({ color: new T.Color(colorHex), roughness: metal ? 0.28 : 0.3, metalness: metal ? 0.85 : 0.2 });
     var gold = new T.MeshStandardMaterial({ color: 0xe0a91c, metalness: 0.6, roughness: 0.3, emissive: 0x4a3200, emissiveIntensity: 0.4 });
-    var TIP = 0.7, BODY = 0.72, HALF = BODY / 2, DIAG = HALF * Math.SQRT2;
+    var trim = trimHex ? new T.MeshStandardMaterial({ color: new T.Color(trimHex), metalness: 0.4, roughness: 0.35 }) : gold;
+    var TIP = dt.tip === 'sharp' ? 0.95 : dt.tip === 'wide' ? 0.45 : 0.7, BODY = 0.72 * wk, HALF = BODY / 2, DIAG = HALF * Math.SQRT2;
+    var tipR = dt.tip === 'sharp' ? 0.012 : dt.tip === 'wide' ? 0.16 * wk : 0.05;
     // Box faces are +x, -x, +y, -y, +z, -z. In front (+z) נ, then clockwise ג (+x), ה (-z), ש (-x), so angle 0/90/180/270 shows נ ג ה ש.
     var body = new T.Mesh(new T.BoxGeometry(BODY, BODY, BODY), [face(1), face(3), plain, plain, face(0), face(2)]); body.position.y = TIP + HALF;
-    var point = new T.Mesh(new T.ConeGeometry(DIAG, TIP, 4, 1), tint); point.rotation.set(Math.PI, Math.PI / 4, 0); point.position.y = TIP / 2;
-    var tipBall = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), gold); tipBall.position.y = 0.02;
-    var lowerBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), gold); lowerBand.position.y = TIP + 0.01;
-    var upperBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), gold); upperBand.position.y = TIP + BODY - 0.01;
+    var point = new T.Mesh(new T.CylinderGeometry(DIAG, tipR, TIP, 4, 1), tint); point.rotation.y = Math.PI / 4; point.position.y = TIP / 2;
+    var tipBall = new T.Mesh(new T.SphereGeometry(Math.max(0.03, tipR * 0.95), 10, 6), gold); tipBall.position.y = Math.max(0.02, tipR * 0.5);
+    var lowerBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), trim); lowerBand.position.y = TIP + 0.01;
+    var upperBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), trim); upperBand.position.y = TIP + BODY - 0.01;
     var shoulder = new T.Mesh(new T.CylinderGeometry(0.15, DIAG, 0.22, 4, 1), tint); shoulder.rotation.y = Math.PI / 4; shoulder.position.y = TIP + BODY + 0.11;
     var stem = new T.Mesh(new T.CylinderGeometry(0.05, 0.065, 0.5, 12), gold); stem.position.y = TIP + BODY + 0.22 + 0.25;
     var cap = new T.Mesh(new T.SphereGeometry(0.1, 14, 10), gold); cap.position.y = TIP + BODY + 0.22 + 0.52;
@@ -138,22 +145,24 @@
     var spinner = new T.Group(); spinner.add(body, point, tipBall, lowerBand, upperBand, shoulder, stem, cap, blur, blurPoint);
     var pivot = new T.Group(); pivot.add(spinner); pivot.scale.setScalar(0.82);
     var ringMat = new T.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
-    var ring = new T.Mesh(new T.RingGeometry(0.12, 0.5, 28), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
-    var shadow = new T.Mesh(new T.CircleGeometry(0.62, 24), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+    var ring = new T.Mesh(new T.RingGeometry(0.12 * wk, 0.5 * wk, 28), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+    var shadow = new T.Mesh(new T.CircleGeometry(0.62 * wk, 24), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
     var root = new T.Group(); root.add(shadow, ring, pivot); root.scale.setScalar(scale || 1);
-    return { root: root, pivot: pivot, spinner: spinner, blur: blurMat, ring: ringMat, shadow: shadow, tint: tint, ang: 0, omega: 0, lie: 0, wob: 0, color: colorHex, label: null, badge: null, alive: true };
+    return { root: root, pivot: pivot, spinner: spinner, blur: blurMat, ring: ringMat, shadow: shadow, tint: tint, trim: trim, typeId: dt.id, height: (TIP + BODY + 0.22 + 0.62) * 0.82,
+      ang: 0, omega: 0, lie: 0, wob: 0, color: colorHex, label: null, badge: null, alive: true };
   }
   function setLabel(d, text, color) {
     if (d.label) { d.root.remove(d.label); d.label.material.map.dispose(); d.label.material.dispose(); }
-    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, 2.45, 0); d.root.add(d.label);
+    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, (d.height || 1.9) + 0.55, 0); d.root.add(d.label);
   }
 
   // ── The screen ────────────────────────────────────────────────────────────────────────────────────────────────
-  function create(opts) {
+  function createInner(opts) {
     var mount = opts.mount, mode = opts.gameKey, me = opts.me, info = E.MODES[mode];
     var room = null, dd = null, names = {}, order = [];
     var seenSeq = null, queue = [], anim = null, sceneRound = 0, mySubmittedRound = 0, destroyed = false, lastTimeout = 0, finalShown = false;
-    var best = 0, lastPower = null, timingNote = '';
+    var best = 0, lastPower = null, timingNote = '', typeOverride = {};
+    var embedded = opts.embedded === true;     // inside the Championship screen: that screen shows the results and the round headings
 
     // DOM
     mount.replaceChildren();
@@ -179,7 +188,7 @@
     var log = el('div', 'dr-log', ''); log.setAttribute('aria-live', 'polite');
     wrap.append(hud, stage, controls, log); mount.append(wrap);
     // 3D
-    var renderer, scene, camera, ctl = null, dre = {}, world, clock = 0, raf = 0, lastTs = 0, glOk = true, fdt = 0.016, frameNo = 0;
+    var renderer, scene, camera, ctl = null, dre = {}, world, clock = 0, raf = 0, lastTs = 0, glOk = true, fdt = 0.016, frameNo = 0, slowSum = 0, slowFrames = 0, slowLast = 0;
     try {
       renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -190,6 +199,10 @@
     }
 
     function nameOf(id) { return names[id] || 'A classmate'; }
+    // The dreidel a boy plays: chosen before the game (and, in the Championship, revealed in the replay of the round).
+    function typeOf(id) { if (typeOverride[id]) return typeOverride[id]; var p = dd && dd.picks && dd.picks[id]; return (p && p[0]) || E.DEFAULT_DREIDEL; }
+    function typeName(id) { return E.dreidelOf(typeOf(id)).name; }
+    function labelOf(id) { return nameOf(id) + (id === me ? ' (you)' : '') + ' · ' + typeName(id); }
     function colorOf(id) { var i = order.indexOf(id); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
     function amPlayer() { return !!(room && (room.players || []).some(function (p) { return p.studentId === me; })); }
     function nowMs() { return performance.now(); }
@@ -240,7 +253,7 @@
     var menorahState = { fits: false, scale: 0 };
     function fitMenorah() {
       var men = scene && scene.userData.menorah; if (!men || !glOk) return;
-      var spots = mode === 'dreidel-bowling' ? [[-6.2, -7.2], [6.2, -7.2], [0, -9.6], [-8, -4]] : [[-4.7, -3.3], [-5.9, -1.2], [-6.8, 1], [0, -5.4], [4.7, -3.3], [5.9, -1.2], [-5.6, 2.4], [5.6, 2.4]];
+      var spots = mode === 'dreidel-bowling' || mode === 'dreidel-distance' ? [[-6.2, -7.2], [6.2, -7.2], [0, -9.6], [-8, -4]] : [[-4.7, -3.3], [-5.9, -1.2], [-6.8, 1], [0, -5.4], [4.7, -3.3], [5.9, -1.2], [-5.6, 2.4], [5.6, 2.4]];
       camera.updateMatrixWorld(true); camera.updateProjectionMatrix();
       var topStrict = clamp(1 - 2 * ((stage.clientWidth < 520 ? 70 : 66) + 18) / (stage.clientHeight || 400), -0.3, 0.7);   // keep clear of the power bar
       var v = new T.Vector3(), pts = [[-1.4, 0, 0], [1.4, 0, 0], [-1.4, 2.6, 0], [1.4, 2.6, 0], [0, 2.8, 0]], best = null;
@@ -289,10 +302,20 @@
     function ensureDreidels(ids, scale) {
       Object.keys(dre).forEach(function (id) { if (ids.indexOf(id) < 0) { world.remove(dre[id].root); delete dre[id]; } });
       ids.forEach(function (id, i) {
-        if (!dre[id]) { var d = makeDreidel(COLORS[i % COLORS.length], scale); dre[id] = d; world.add(d.root); }
-        if (!dre[id].label || dre[id].labelFor !== nameOf(id)) { setLabel(dre[id], nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); dre[id].labelFor = nameOf(id); }
+        if (!dre[id]) { var d = makeDreidel(E.dreidelOf(typeOf(id)).color, scale, typeOf(id), colorOf(id)); dre[id] = d; world.add(d.root); }
+        if (!dre[id].label || dre[id].labelFor !== labelOf(id)) { setLabel(dre[id], labelOf(id), id === me ? '#ffe066' : '#fff'); dre[id].labelFor = labelOf(id); }
       });
     }
+    // A boy's dreidel type changed (he picked another, or a classmate's choice was revealed): rebuild its model in place.
+    function rebuildDreidel(id) {
+      var old = dre[id]; if (!old) return;
+      var parent = old.root.parent, nd = makeDreidel(E.dreidelOf(typeOf(id)).color, old.baseScale || old.root.scale.x, typeOf(id), colorOf(id));
+      nd.baseScale = old.baseScale; nd.laneX = old.laneX; nd.root.position.copy(old.root.position); nd.root.scale.copy(old.root.scale); nd.root.visible = old.root.visible;
+      if (parent) { parent.remove(old.root); parent.add(nd.root); }
+      disposeGroup(old.root); dre[id] = nd; setLabel(nd, labelOf(id), id === me ? '#ffe066' : '#fff'); nd.labelFor = labelOf(id);
+      if (old.laneLabelY) nd.label.position.y = old.laneLabelY, nd.laneLabelY = old.laneLabelY;
+    }
+    function syncTypes() { Object.keys(dre).forEach(function (id) { if (id !== 'center' && dre[id].typeId !== typeOf(id)) rebuildDreidel(id); }); }
     function resetDreidel(d) { d.lie = 0; d.wob = 0; d.lift = 0; d.prevAng = null; d.rateS = 0; d.alive = true; d.root.visible = true; d.root.scale.setScalar(d.baseScale || d.root.scale.x); if (d.badge) { d.root.remove(d.badge); d.badge = null; } }
 
     // The camera for each mode, pulled back a little on a narrow screen so the table, the dreidels and the menorah all fit.
@@ -311,9 +334,10 @@
       if (mode === 'dreidel-bowling') { setCam(0, 5.2, 7.5, 0, 0.4, -3.2); }
       else if (mode === 'dreidel-longest') { setCam(0, 4.8, 7.0, 0, 0.7, 0); }
       else if (mode === 'dreidel-letter') { setCam(0, 2.8, 6.4, 0, 1.4, 0); }
+      else if (mode === 'dreidel-distance') { setCam(0, 5.6, 8.8, 0, 0.2, -3.6); }
       else if (mode === 'dreidel-classic') { setCam(0, 5.0, 7.0, 0, 0.5, 0); }
       else { setCam(0, 7.0, 6.3, 0, 0, -0.2); }
-      if (mode === 'dreidel-bowling') {
+      if (mode === 'dreidel-bowling' || mode === 'dreidel-distance') {
         var floor = new T.Mesh(new T.PlaneGeometry(60, 40), new T.MeshStandardMaterial({ color: 0x14307d, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.3, -6); world.add(floor);
       } else {
         var tbl = discTable(mode === 'dreidel-longest' ? 3.4 : 3.5, mode === 'dreidel-battle' ? 0x2a3f8f : 0x1f4fb8); world.add(tbl);
@@ -346,7 +370,8 @@
       var ids = order.slice(), n = ids.length, setup = E.roundSetup(mode, dd.seed, round);
       geltLive = null; charge = null; timingNote = '';
       if (mode === 'dreidel-classic') {
-        ensureDreidels(['center'], 1.25); var c = dre.center; resetDreidel(c); c.baseScale = 1.25; c.root.position.set(0, 0, 0); c.ang = 0; poseDreidel(c);
+        var turnId = (room.turn || dd.turn) || order[0]; typeOverride.center = typeOf(turnId); ensureDreidels(['center'], 1.25); if (dre.center.typeId !== typeOverride.center) rebuildDreidel('center');
+        var c = dre.center; resetDreidel(c); c.baseScale = 1.25; if (c.trim && c.trim.color) c.trim.color.set(colorOf(turnId)); c.root.position.set(0, 0, 0); c.ang = 0; poseDreidel(c);
         var turnName = (room.turn || dd.turn) ? nameOf((room.turn || dd.turn)) : ''; setLabel(c, turnName ? turnName + "'s spin" : 'Dreidel', '#ffe066'); drawPot(dd.pot);
       } else if (mode === 'dreidel-battle') {
         ensureDreidels(ids, 1); var starts = E.battleStarts(dd.seed, round, n);
@@ -363,6 +388,8 @@
         ids.forEach(function (id, i) { var d = dre[id]; resetDreidel(d); d.baseScale = 1; d.root.position.set((i - (n - 1) / 2) * Math.min(1.35, 5.4 / Math.max(n, 1)), 0, 0); d.ang = Math.random() * TAU; poseDreidel(d); });
       } else if (mode === 'dreidel-bowling') {
         buildLanes(ids, setup);
+      } else if (mode === 'dreidel-distance') {
+        buildRunways(ids);
       } else if (mode === 'dreidel-gelt') {
         ensureDreidels(ids, 0.8); buildCoins(setup);
         ids.forEach(function (id, i) { var d = dre[id]; resetDreidel(d); d.baseScale = 0.8; d.root.position.set((i - (n - 1) / 2) * 0.35, 0, 0.85 * S); d.ang = Math.random() * TAU; poseDreidel(d); d.root.visible = id === me; });
@@ -382,7 +409,7 @@
     }
     var lanesKey = '', pinParts = null;
     function buildLanes(ids, setup) {
-      var key = ids.join('|');
+      var key = ids.map(function (id) { return id + ':' + typeOf(id); }).join('|');
       if (key === lanesKey && Object.keys(dre).length === ids.length) {
         // Same boys as last round: only stand the pins and the dreidels up again (building the lanes is the heavy part).
         ids.forEach(function (id) {
@@ -405,7 +432,7 @@
         var lx = (i - (n - 1) / 2) * spacing, g = new T.Group(); g.userData.lane = true;
         var lane = new T.Mesh(pinParts.lane, pinParts.wood); lane.position.set(lx, -0.06, -2.6); g.add(lane);
         var gut = new T.Mesh(pinParts.gutter, pinParts.blue); gut.position.set(lx, -0.12, -2.6); g.add(gut);
-        var d = makeDreidel(COLORS[i % COLORS.length], 0.62); d.baseScale = 0.62; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); d.label.position.y = 2.95; g.add(d.root);
+        var d = makeDreidel(E.dreidelOf(typeOf(id)).color, 0.62, typeOf(id), colorOf(id)); d.baseScale = 0.62; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, labelOf(id), id === me ? '#ffe066' : '#fff'); d.labelFor = labelOf(id); d.label.position.y = 2.95; d.laneLabelY = 2.95; g.add(d.root);
         var pins = []; setup.pins.forEach(function (p) {
           var pg = new T.Group(), body = new T.Mesh(pinParts.body, pinParts.white); body.position.y = 0.25;
           var head = new T.Mesh(pinParts.head, pinParts.white); head.position.y = 0.58; var stripe = new T.Mesh(pinParts.stripe, pinParts.red); stripe.position.y = 0.45;
@@ -414,6 +441,36 @@
         pinMeshes[id] = pins; world.add(g);
       });
       var span = Math.max(1, n - 1) * spacing; setCam(0, 4.6 + span * 0.28, 7 + span * 0.45, 0, 0.3, -3.0); fitMenorah();
+    }
+    // Distance: every boy has his own runway with a start line and a marker every half metre; the dreidel goes away from the camera.
+    var runKey = '', runParts = null, DZ = 1.45;
+    function runZ(y) { return 1.2 - (y + 1) * DZ; }
+    function buildRunways(ids) {
+      var key = ids.map(function (id) { return id + ':' + typeOf(id); }).join('|'), n = ids.length, spacing = 2.3;
+      if (key === runKey && Object.keys(dre).length === n) {
+        ids.forEach(function (id) { var d = dre[id]; resetDreidel(d); d.baseScale = 0.8; d.root.scale.setScalar(0.8); d.root.position.set(d.laneX, 0, 1.2); d.ang = Math.random() * TAU; poseDreidel(d); });
+        return;
+      }
+      runKey = key;
+      Object.keys(dre).forEach(function (id) { var p = dre[id].root.parent; if (p) p.remove(dre[id].root); }); dre = {};
+      world.children.slice().forEach(function (c) { if (c.userData.lane) { world.remove(c); disposeGroup(c); } });
+      if (!runParts) runParts = { lane: new T.BoxGeometry(1.9, 0.12, 12.5), gutter: new T.BoxGeometry(2.1, 0.1, 12.5), mark: new T.BoxGeometry(1.9, 0.02, 0.06), wood: new T.MeshStandardMaterial({ color: 0xb5834a, roughness: 0.7 }),
+        blue: new T.MeshStandardMaterial({ color: 0x1b2f78 }), line: new T.MeshBasicMaterial({ color: 0xffffff }), start: new T.MeshBasicMaterial({ color: 0xffd45a }) };
+      laneInfo = { spacing: spacing, n: n };
+      ids.forEach(function (id, i) {
+        var lx = (i - (n - 1) / 2) * spacing, g = new T.Group(); g.userData.lane = true;
+        function shared(mesh) { mesh.userData.keep = true; return mesh; }
+        var lane = shared(new T.Mesh(runParts.lane, runParts.wood)); lane.position.set(lx, -0.06, -3.8); g.add(lane);
+        var gut = shared(new T.Mesh(runParts.gutter, runParts.blue)); gut.position.set(lx, -0.12, -3.8); g.add(gut);
+        for (var k = 0; k <= 7; k += 1) {
+          var mk = shared(new T.Mesh(runParts.mark, k === 0 ? runParts.start : runParts.line)); mk.position.set(lx, 0.01, runZ(-1 + k)); g.add(mk);
+          if (k >= 2 && k % 2 === 0) { var lab = textSprite((k / 2) + ' m', '#fff', 1.1); lab.position.set(lx + 1.2, 0.35, runZ(-1 + k)); g.add(lab); }
+        }
+        var d = makeDreidel(E.dreidelOf(typeOf(id)).color, 0.8, typeOf(id), colorOf(id)); d.baseScale = 0.8; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d;
+        setLabel(d, labelOf(id), id === me ? '#ffe066' : '#fff'); d.labelFor = labelOf(id); g.add(d.root);
+        world.add(g);
+      });
+      var span = Math.max(1, n - 1) * spacing; setCam(0, 5.6 + span * 0.3, 8.8 + span * 0.5, 0, 0.2, -3.8); fitMenorah();
     }
     function buildCoins(setup) {
       geltCoinMeshes.forEach(function (m) { world.remove(m); m.geometry.dispose(); }); geltCoinMeshes = [];
@@ -437,7 +494,7 @@
     // ── Input: point to aim, hold to charge the power bar, let go to spin ──
     var charge = null, aimNow = 0, dbgRelease = null, introUntil = 0, introShown = false, introTimer = 0;
     var ZONE = [0.72, 0.92], PERIOD = 1.6;       // the golden zone on the bar, and the seconds the bar takes to fill and empty once
-    var AIM_RANGE = { 'dreidel-battle': 0.9, 'dreidel-target': 0.61, 'dreidel-bowling': 0.3, 'dreidel-gelt': 0.7 };
+    var AIM_RANGE = { 'dreidel-battle': 0.9, 'dreidel-target': 0.61, 'dreidel-bowling': 0.3, 'dreidel-gelt': 0.7, 'dreidel-distance': 0.3 };
     var groundPlane = glOk ? new T.Plane(new T.Vector3(0, 1, 0), -0.05) : null, aimRay = glOk ? new T.Raycaster() : null, aimHit = glOk ? new T.Vector3() : null;
     function canSpin() {
       if (!room || !dd || room.state !== 'playing' || dd.finished || room.finished || !amPlayer() || anim || queue.length || submitting || nowMs() < introUntil) return false;
@@ -554,7 +611,7 @@
     function stopLetter() {
       var setup = letterSetup(), ms = Math.round(nowMs() - letterT0), d = dre[me];
       ms = clamp(ms, 0, 20000);
-      var at = E.letterAt(setup, ms), hit = at.face === setup.letter, precision = Math.round((1 - Math.abs(at.offset) / 45) * 100) / 100;
+      var at = E.letterAt(setup, ms, E.dreidelOf(typeOf(me))), hit = at.face === setup.letter, precision = Math.round((1 - Math.abs(at.offset) / 45) * 100) / 100;
       if (d) { d.frozen = true; d.ang = at.angle * DEG; poseDreidel(d); }
       timingNote = hit ? 'Great timing! ' + Math.round(precision * 100) + '% centered' : 'Missed it — that was the ' + E.LETTERS[at.face] + '.';
       recordStrength(hit ? precision : 0.05, hit ? 'Timing ' + Math.round(precision * 100) + '%' : 'Wrong face — try again next round');
@@ -592,7 +649,7 @@
     }
     stage.addEventListener('pointermove', trackPointer); stage.addEventListener('pointerdown', trackPointer);
     function startGeltLive(input) {
-      var setup = E.roundSetup(mode, dd.seed, dd.round), s = E.geltStart(setup, input);
+      var setup = E.roundSetup(mode, dd.seed, dd.round), s = E.geltStart(setup, input, E.dreidelOf(typeOf(me)));
       geltLive = { input: input, s: s, steer: '', next: nowMs() + 600, setup: setup, round: dd.round }; pointerWorld = null; meterBox.hidden = true;
       var d = dre[me]; resetDreidel(d); d.root.visible = true; d.live = true;
       var p = w(s.x, s.y); d.root.position.set(p.x, 0, p.z); steer.hidden = false;
@@ -631,12 +688,12 @@
     }
     function refreshHud() {
       if (!dd) return;
-      roundEl.textContent = dd.finished || room.finished ? 'Game over' : 'Round ' + Math.min(dd.round, dd.rounds) + ' of ' + dd.rounds;
+      roundEl.textContent = opts.title || (dd.finished || room.finished ? 'Game over' : 'Round ' + Math.min(dd.round, dd.rounds) + ' of ' + dd.rounds);
       scoresEl.replaceChildren();
       (dd.order || order).forEach(function (id) {
         var chip = el('span', 'dr-chip' + (id === me ? ' me' : '') + (mode === 'dreidel-classic' && (room.turn || dd.turn) === id ? ' turn' : '') + ((dd.submitted || []).indexOf(id) >= 0 && mode !== 'dreidel-classic' ? ' done' : '')), dot = el('i');
         dot.style.background = colorOf(id); var who = el('b', '', nameOf(id) + (id === me ? ' (you)' : ''));
-        chip.append(dot, who, el('span', '', ' ' + ((dd.scores || {})[id] || 0) + (mode === 'dreidel-classic' ? ' 🪙' : ' pts')));
+        chip.title = typeName(id); chip.append(dot, who, el('span', '', ' ' + ((dd.scores || {})[id] || 0) + (opts.scoreUnit || (mode === 'dreidel-classic' ? ' 🪙' : ' pts'))));
         scoresEl.appendChild(chip);
       });
       var msg = '';
@@ -659,11 +716,14 @@
     function nextAnim() {
       if (anim || !queue.length) return;
       var rec = queue.shift(), t0 = nowMs();
+      if (rec.results) Object.keys(rec.results).forEach(function (id) { if (rec.results[id] && rec.results[id].dreidel) typeOverride[id] = rec.results[id].dreidel; });
+      syncTypes();
       if (rec.kind === 'spin') anim = animClassic(rec, t0);
       else if (mode === 'dreidel-battle') anim = animBattle(rec, t0);
       else if (mode === 'dreidel-target') anim = animTarget(rec, t0);
       else if (mode === 'dreidel-longest') anim = animLongest(rec, t0);
       else if (mode === 'dreidel-bowling') anim = animBowling(rec, t0);
+      else if (mode === 'dreidel-distance') anim = animDistance(rec, t0);
       else if (mode === 'dreidel-gelt') anim = animGelt(rec, t0);
       else if (mode === 'dreidel-letter') anim = animLetter(rec, t0);
       if (anim) { banner.hidden = true; log.textContent = ''; }
@@ -685,7 +745,9 @@
     function animClassic(rec, t0) {
       var d = dre.center; if (!d || !glOk) return { end: t0 + 400, step: function () {}, done: function () { classicDone(rec); } };
       resetDreidel(d); d.baseScale = 1.25; d.root.scale.setScalar(1.25);
-      var color = colorOf(rec.by); d.tint.color.set(color);
+      var color = colorOf(rec.by);
+      typeOverride.center = (rec.dreidel || typeOf(rec.by)); if (dre.center.typeId !== typeOverride.center) { rebuildDreidel('center'); d = dre.center; }
+      d.tint.color.set(E.dreidelOf(typeOverride.center).color); if (d.trim && d.trim.color) d.trim.color.set(color);
       setLabel(d, nameOf(rec.by) + "'s spin", '#ffe066');
       var finalDeg = rec.letter * 90 + 360 * (6 + (rec.k)), dur = 3800; Sound.whirr(rec.power, 3.6);
       var cands = String(rec.cands).split(',').map(Number), shown = -1;
@@ -824,6 +886,36 @@
         done: function () { }
       };
     }
+    function animDistance(rec, t0) {
+      var ids = rec.order, paths = {}, maxT = 0, done = {}, winner = null;
+      ids.forEach(function (id) {
+        var d = dre[id], r = rec.results[id]; if (!d || !r) return;
+        resetDreidel(d); d.baseScale = 0.8; d.root.scale.setScalar(0.8); paths[id] = nums(r.path); if (r.rank === 1) winner = id;
+        maxT = Math.max(maxT, (paths[id].length / 2 - 1) * 0.2);
+      });
+      Sound.whirr(0.8, 3);
+      return {
+        end: t0 + maxT * 1000 + 3600,
+        step: function (now) {
+          var t = (now - t0) / 1000;
+          ids.forEach(function (id) {
+            var d = dre[id], p = paths[id], r = rec.results[id]; if (!d || !p || p.length < 2) return;
+            var last = p.length / 2 - 1, f = clamp(t / 0.2, 0, last), i0 = Math.floor(f), i1 = Math.min(i0 + 1, last), k = f - i0;
+            var x = lerp(p[i0 * 2], p[i1 * 2], k), y = lerp(p[i0 * 2 + 1], p[i1 * 2 + 1], k);
+            d.root.position.set(d.laneX + x * 1.5, 0, runZ(y));
+            var moving = f < last; if (moving) turn(d, 24); else { d.wob = 0.05 + (r.wobble || 0) * 0.3 * Math.min(1, (t - last * 0.2) / 1.5); turn(d, 8); }
+            if (!moving && r.fellFirst) d.lie = Math.min(1.45, (t - last * 0.2) * 2);
+            poseDreidel(d);
+            if (!moving && !done[id]) { done[id] = 1; var b = badgeSprite(r.none ? '✖' : r.meters + ' m', r.rank === 1 ? '#7dffb0' : '#ffd45a'); b.scale.set(1.5, 1.5, 1); b.position.set(0, d.height + 0.9, 0); d.root.add(b); d.badge = b; if (id === me || ids.length < 3) Sound.clink(); }
+          });
+          if (!rec._said && t > maxT + 0.6) {
+            rec._said = 1; Sound.win(); var m = rec.results[me];
+            showBanner((winner ? nameOf(winner) : 'Someone') + ' threw it farthest! 🏆', myLine(rec, m ? (m.none ? 'no throw' : m.meters + ' m' + (m.fellFirst ? ' (it fell over first)' : '')) : ''), 5000); log.textContent = summarize(rec);
+          }
+        },
+        done: function () { ids.forEach(function (id) { var d = dre[id]; if (d && d.badge) { d.root.remove(d.badge); d.badge = null; } }); }
+      };
+    }
     function animGelt(rec, t0) {
       var ids = rec.order, paths = {}, maxLen = 0, setup = E.roundSetup(mode, dd.seed, rec.round), dur = 4200, gone = {};
       buildCoins(setup);
@@ -851,7 +943,7 @@
       ids.forEach(function (id, i) {
         var d = dre[id], r = rec.results[id]; if (!d) return;
         d.root.position.set((i - (n - 1) / 2) * Math.min(1.6, 6 / Math.max(n, 1)), 0, 0); d.root.scale.setScalar(Math.min(1.0, 3.2 / Math.max(n, 3)));
-        d.ang = (r.tapMs >= 0 ? E.letterAt(setup, r.tapMs).angle : 0) * DEG; poseDreidel(d);
+        d.ang = (r.tapMs >= 0 ? E.letterAt(setup, r.tapMs, E.dreidelOf(r.dreidel || typeOf(id))).angle : 0) * DEG; poseDreidel(d);
         var b = badgeSprite(r.hit ? '+' + r.points : '✖', r.hit ? '#7dffb0' : '#fca5a5'); b.position.set(0, 2.9, 0); d.root.add(b); d.badge = b;
       });
       called.hidden = false; var hitMe = rec.results[me] && rec.results[me].hit;
@@ -862,7 +954,7 @@
 
     // ── Final results ──
     function showFinal() {
-      if (finalShown) return; finalShown = true;
+      if (finalShown || embedded) return; finalShown = true;
       var rows = (dd.order || order).slice().sort(function (a, b) { return ((dd.scores || {})[b] || 0) - ((dd.scores || {})[a] || 0); });
       var card = el('div', 'dr-results-card'), win = room.winner || dd.winner || rows[0];
       card.append(el('h3', '', win === me ? '🏆 You win!' : '🏆 ' + nameOf(win) + ' wins!'));
@@ -877,6 +969,9 @@
     function frame(ts) {
       if (destroyed) return; raf = requestAnimationFrame(frame);
       var now = nowMs(), dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; fdt = dt; frameNo += 1;
+      // A slow machine (a Chromebook): if frames take too long, draw at a lower pixel density so it stays smooth.
+      slowSum += Math.min(0.2, (ts - (slowLast || ts)) / 1000); slowLast = ts; slowFrames += 1;
+      if (slowFrames >= 90) { if (glOk && slowSum / slowFrames > 0.034 && renderer.getPixelRatio() > 1) renderer.setPixelRatio(1); slowSum = 0; slowFrames = 0; }
       if (!dd) return;
       if (glOk) {
         ensureResize(); clock += dt;
@@ -887,12 +982,12 @@
         if (!anim && sceneRound) {
           Object.keys(dre).forEach(function (id) {
             var d = dre[id]; if (mode === 'dreidel-letter') {
-              if (d.frozen) return; var setup = letterSetup(), ms = now - letterT0, a = (setup.phase0 + setup.omega * ms / 1000) % 360; d.ang = a * DEG; poseDreidel(d);
+              if (d.frozen) return; var setup = letterSetup(), ms = now - letterT0, a = E.letterAt(setup, ms, E.dreidelOf(typeOf(id))).angle; d.ang = a * DEG; poseDreidel(d);
             } else if (mode !== 'dreidel-classic' && !(geltLive && id === me)) { if (!(mode === 'dreidel-gelt' && !d.root.visible)) idleSpin(d, dt, id === me && charge ? 2 + 16 * chargeLevel() : (mySubmittedRound === dd.round || id !== me ? 3 : 1.4)); }
           });
         }
         if (geltLive) geltStepLive(now);
-        if (!introShown && sceneRound && !anim && !queue.length && amPlayer() && !dd.finished && !room.finished) { introShown = true; showIntro(); }
+        if (!introShown && sceneRound && !anim && !queue.length && amPlayer() && !dd.finished && !room.finished) { introShown = true; if (!opts.noIntro) showIntro(); }
         if (!geltLive && info.aim && canSpin() && (keysDown.L || keysDown.R)) aimNow = clamp(aimNow + (keysDown.R ? 1 : -1) * 1.3 * dt, -1, 1);
         updateMeterUi(); updateArrow();
         if (scene.userData.menorah) scene.userData.menorah.children.forEach(function (c) { var f = Math.sin(clock * 9 + c.position.x * 5); if (c.userData.flame) c.scale.y = 1.6 + f * 0.25; else if (c.userData.glow) { var g = 0.55 + f * 0.06; c.scale.set(g, g, 1); } });
@@ -928,12 +1023,237 @@
     function drawPotIf() { if (potShown !== dd.pot) { potShown = dd.pot; drawPot(dd.pot); } }
     function destroy() {
       destroyed = true; cancelAnimationFrame(raf); clearTimeout(introTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
-      try { if (renderer) renderer.dispose(); } catch (e) {} mount.replaceChildren();
+      try { if (renderer) { renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } } catch (e) {} mount.replaceChildren();
     }
     // A tiny hook so automated browser checks can read what the table shows.
-    window.__dreidelDebug = { state: function () { return { mode: mode, round: dd && dd.round, sceneRound: sceneRound, animating: !!anim, queued: queue.length, canSpin: canSpin(), glOk: glOk, charging: !!charge, level: chargeLevel(), aim: aimNow, intro: nowMs() < introUntil, introShown: introShown, introText: intro.hidden ? '' : intro.textContent, bestPower: best, lastPower: lastPower, submitted: dd && dd.submitted, finalShown: finalShown, release: dbgRelease, arrowVisible: !!(arrow && arrow.visible), meterVisible: !meterBox.hidden, menorah: menorahState, blur: dre[me] ? Math.round(dre[me].blur.opacity * 100) / 100 : 0 }; }, spin: function (input) { if (canSpin()) sendSpin(input); } };
+    window.__dreidelDebug = { state: function () { return { mode: mode, myType: typeOf(me), round: dd && dd.round, sceneRound: sceneRound, animating: !!anim, queued: queue.length, canSpin: canSpin(), glOk: glOk, charging: !!charge, level: chargeLevel(), aim: aimNow, intro: nowMs() < introUntil, introShown: introShown, introText: intro.hidden ? '' : intro.textContent, bestPower: best, lastPower: lastPower, submitted: dd && dd.submitted, finalShown: finalShown, release: dbgRelease, arrowVisible: !!(arrow && arrow.visible), meterVisible: !meterBox.hidden, menorah: menorahState, blur: dre[me] ? Math.round(dre[me].blur.opacity * 100) / 100 : 0 }; }, spin: function (input) { if (canSpin()) sendSpin(input); } };
+    // The Championship screen asks whether the replay has played out, and changes which of a boy's dreidels is on the table.
+    function idle() { return !anim && !queue.length; }
+    function setMyType(typeId) { typeOverride[me] = typeId; syncTypes(); }
+    return { update: update, destroy: destroy, idle: idle, setMyType: setMyType };
+  }
+
+
+  // ── Choosing dreidels ─────────────────────────────────────────────────────────────────────────────────────────────
+  var BARS = [['spin', 'Spin', '#a78bfa'], ['power', 'Power', '#f87171'], ['aim', 'Aim', '#4ade80'], ['speed', 'Speed', '#38bdf8']];
+  var MODE_ICON = function (key) { return (E.MODES[key] || {}).icon || '🎲'; };
+  var MODE_NAME = function (key) { return (E.MODES[key] || {}).name || key; };
+  // A small drawing of the dreidel: its width from its size, its tip from its tip.
+  function dreidelIcon(typeId) {
+    var d = E.dreidelOf(typeId), ns = 'http://www.w3.org/2000/svg', wk = clamp(Math.pow(d.R / 0.02, 0.85), 0.7, 1.45), W = 34 * wk, tipH = d.tip === 'sharp' ? 34 : d.tip === 'wide' ? 14 : 24;
+    var tipW = d.tip === 'sharp' ? 2 : d.tip === 'wide' ? W * 0.42 : W * 0.14, bodyTop = 34, bodyH = W * 0.85, cx = 40, tipTop = bodyTop + bodyH;
+    var svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 80 100'); svg.setAttribute('class', 'dr-icon'); svg.setAttribute('aria-hidden', 'true');
+    var add = function (tag, attrs) { var n = document.createElementNS(ns, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); }); svg.appendChild(n); return n; };
+    add('rect', { x: cx - 2.5, y: 6, width: 5, height: 20, rx: 2, fill: '#d9a520' }); add('circle', { cx: cx, cy: 6, r: 5, fill: '#e0a91c' });
+    add('polygon', { points: (cx - 6) + ',26 ' + (cx + 6) + ',26 ' + (cx + W / 2) + ',' + bodyTop + ' ' + (cx - W / 2) + ',' + bodyTop, fill: d.color });
+    add('rect', { x: cx - W / 2, y: bodyTop, width: W, height: bodyH, fill: '#fff4c2', stroke: '#c9a227', 'stroke-width': 1.5 });
+    var t = add('text', { x: cx, y: bodyTop + bodyH * 0.72, 'text-anchor': 'middle', 'font-size': Math.round(bodyH * 0.8), 'font-weight': 900, fill: '#14296b' }); t.textContent = 'ש';
+    add('polygon', { points: (cx - W / 2) + ',' + tipTop + ' ' + (cx + W / 2) + ',' + tipTop + ' ' + (cx + tipW / 2) + ',' + (tipTop + tipH) + ' ' + (cx - tipW / 2) + ',' + (tipTop + tipH), fill: d.color });
+    add('rect', { x: cx - W / 2, y: tipTop - 2, width: W, height: 3, fill: '#e0a91c' });
+    return svg;
+  }
+  function barsEl(bars) {
+    var box = el('div', 'dr-card-bars');
+    BARS.forEach(function (b) {
+      var row = el('div', 'dr-bar-row'), track = el('span', 'dr-bar-track'), fill = el('i'); fill.style.width = (bars[b[0]] || 0) + '%'; fill.style.background = b[2];
+      row.title = b[1] + ' ' + (bars[b[0]] || 0); track.appendChild(fill); row.append(el('em', '', b[1]), track); box.appendChild(row);
+    });
+    return box;
+  }
+  function dreidelCardEl(typeId, state, onPick) {
+    var c = E.dreidelCard(typeId), b = el('button', 'dr-card' + (state.on ? ' on' : '') + (state.small ? ' small' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', state.on ? 'true' : 'false'); b.setAttribute('aria-label', c.name + '. ' + c.blurb);
+    b.append(dreidelIcon(typeId), el('b', '', c.name));
+    if (!state.small) b.append(el('small', '', c.blurb));
+    b.append(barsEl(c.bars));
+    if (!state.small) b.append(el('span', 'dr-card-facts', c.grams + ' g · ' + c.mm + ' mm wide · tip ' + c.tipMm + ' mm · off-centre ' + c.offMm + ' mm'));
+    if (onPick) b.addEventListener('click', function () { onPick(typeId); });
+    return b;
+  }
+  // What a boy sees before a game: the dreidels to choose from (one for a regular game, three for the Championship, with the rounds coming up).
+  // Re-run with every room update; the boy's unsent choice is kept on the host element in between.
+  function renderLobby(host, ctx) {
+    host.__ctx = ctx;     // handlers redraw from the newest room data, never from the one they were created with
+    var room = ctx.room, dd = room && room.dreidel, key = ctx.gameKey, champ = key === E.CHAMP_KEY, me = ctx.me, menu = ctx.menu === true;   // menu: before a room exists
+    var st = host.__draft = host.__draft || { list: [], slot: 0, sending: false, locked: false, error: '' };
+    var saved = dd && dd.picks && dd.picks[me] ? dd.picks[me].slice() : [];
+    var picked = champ ? (menu ? !![0, 1, 2].every(function (i) { return st.list[i]; }) : !!(dd && (dd.picked || []).indexOf(me) >= 0)) : saved.length > 0 || menu;
+    if (!champ) st.list = menu ? (st.list.length ? st.list : [E.DEFAULT_DREIDEL]) : (saved.length ? saved : [E.DEFAULT_DREIDEL]);
+    else if (picked && !st.list.length && !menu) st.list = saved.slice(0, 3);
+    host.replaceChildren();
+    var box = el('div', 'dr-lobby');
+    box.append(el('h3', '', champ ? 'Pick your three dreidels' : 'Choose your dreidel'));
+    if (champ) {
+      var seq = dd && dd.champ ? dd.champ.seq.slice(0, 7) : E.CHAMP_MODES.slice(), mods = el('div', 'dr-modes-up');
+      mods.append(el('b', '', dd && dd.champ ? 'The rounds coming up: ' : 'The rounds (you will see their order before it starts): '));
+      seq.forEach(function (k, i) { mods.append(el('span', 'dr-mode-chip', (i + 1) + ' ' + MODE_ICON(k) + ' ' + MODE_NAME(k))); });
+      mods.append(el('small', '', dd && dd.champ ? 'then it goes round again in a new order' : 'then it goes round again in a new order'));
+      box.append(mods, el('p', 'dr-champ-rules', 'Each round you play one of your dreidels. The dreidel that finishes last is out (with more boys, the bottom half). When all three of a boy\'s dreidels are out, he is out. The last boy with a dreidel left wins. Pick any mix, or the same dreidel three times.'));
+      var slots = el('div', 'dr-slots');
+      for (var i = 0; i < 3; i += 1) (function (i) {
+        var id = st.list[i], slot = el('button', 'dr-slot' + (st.slot === i ? ' active' : '') + (id ? ' filled' : '')); slot.type = 'button';
+        slot.append(el('small', '', 'Dreidel ' + (i + 1)), id ? dreidelIcon(id) : el('span', 'dr-slot-empty', '?'), el('b', '', id ? E.dreidelOf(id).name : 'Pick one below'));
+        slot.addEventListener('click', function () { st.slot = i; renderLobby(host, host.__ctx || ctx); });
+        slots.appendChild(slot);
+      })(i);
+      box.append(slots);
+    } else if (!champ) {
+      box.append(el('p', 'dr-champ-rules', 'Each dreidel has real properties: its weight, size, tip and balance decide how long it spins, how hard it hits, how well it aims and how far it travels. No dreidel is best at everything.'));
+    }
+    var grid = el('div', 'dr-cards');
+    E.DREIDEL_IDS.forEach(function (id) {
+      var on = champ ? st.list[st.slot] === id : st.list[0] === id;
+      grid.appendChild(dreidelCardEl(id, { on: on }, function (typeId) {
+        if (menu) { if (champ) { st.list[st.slot] = typeId; var nxt = [0, 1, 2].filter(function (i) { return !st.list[i]; })[0]; st.slot = nxt == null ? st.slot : nxt; } else st.list = [typeId]; renderLobby(host, host.__ctx || ctx); return; }
+        if (!champ) { st.list = [typeId]; st.sending = true; renderLobby(host, host.__ctx || ctx); ctx.pick([typeId]).then(function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }, function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }); return; }
+        st.list[st.slot] = typeId; st.locked = false;
+        var next = [0, 1, 2].filter(function (i) { return !st.list[i]; })[0];
+        st.slot = next == null ? st.slot : next; renderLobby(host, host.__ctx || ctx);
+      }));
+    });
+    box.append(grid);
+    if (champ) {
+      var row = el('div', 'dr-lobby-actions'), same = el('button', 'dr-btn quiet', 'Use the selected dreidel 3 times'); same.type = 'button';
+      same.addEventListener('click', function () { var id = st.list[st.slot] || st.list[0]; if (id) { st.list = [id, id, id]; renderLobby(host, host.__ctx || ctx); } });
+      var ready = st.list[0] && st.list[1] && st.list[2], lock = el('button', 'dr-btn', picked ? '✓ Locked in. Change my dreidels' : 'Lock in my 3 dreidels'); lock.type = 'button'; lock.disabled = !ready || st.sending; lock.hidden = menu;
+      lock.addEventListener('click', function () { if (!ready) return; st.sending = true; renderLobby(host, host.__ctx || ctx); ctx.pick(st.list.slice(0, 3)).then(function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }, function () { st.sending = false; renderLobby(host, host.__ctx || ctx); }); });
+      row.append(same, lock); box.append(row);
+      if (menu) box.append(el('p', 'dr-champ-rules', ready ? '✓ Your three dreidels are chosen. Now choose how to play.' : 'Choose all three dreidels, then choose how to play.'));
+    }
+    var who = el('div', 'dr-ready');
+    ((room && room.players) || []).forEach(function (p) {
+      var list = dd && dd.picks && dd.picks[p.studentId], ok = champ ? !!(dd && (dd.picked || []).indexOf(p.studentId) >= 0) || /^computer_/.test(p.studentId) : true;
+      who.append(el('span', 'dr-ready-chip' + (ok ? ' ok' : ''), (ok ? '✓ ' : '… ') + p.name + (p.studentId === me ? ' (you)' : '') + (!champ && list && list[0] ? ' · ' + E.dreidelOf(list[0]).name : '')));
+    });
+    if (!menu) box.append(who);
+    host.append(box);
+  }
+  // What the boy chose on the start menu, ready to send when he opens a room (null when the Championship's three are not all chosen).
+  function draftPicks(host, gameKey) {
+    var st = host && host.__draft, champ = gameKey === E.CHAMP_KEY;
+    if (champ) return st && [0, 1, 2].every(function (i) { return st.list[i]; }) ? st.list.slice(0, 3) : null;
+    return [st && st.list[0] ? st.list[0] : E.DEFAULT_DREIDEL];
+  }
+
+  // ── The Championship screen ───────────────────────────────────────────────────────────────────────────────────────
+  // One regular round screen per round (a different game each time), with the Championship's own heading, the boy's three dreidels to
+  // choose from, and what happens to the dreidels that lost.
+  function createChampionship(opts) {
+    var mount = opts.mount, me = opts.me, room = null, dd = null, inner = null, viewIdx = -1, mySlot = -1, destroyed = false, advancing = false, replayStarted = false, shownSeq = null;
+    var wrap = el('div', 'dr-champ'), head = el('div', 'dr-champ-head'), hold = el('div', 'dr-champ-inner'), tray = el('div', 'dr-champ-tray'), overlay = el('div', 'dr-champ-overlay');
+    overlay.hidden = true; wrap.append(head, hold, tray, overlay); mount.replaceChildren(wrap);
+    function nameOf(id) { var p = ((room && room.players) || []).filter(function (x) { return x.studentId === id; })[0]; return p ? p.name : 'A classmate'; }
+    function aliveSlots(id) { var a = (dd && dd.champ && dd.champ.alive[id]) || []; return [0, 1, 2].filter(function (i) { return a[i]; }); }
+    function boysIn() { return ((dd && dd.order) || []).filter(function (id) { return aliveSlots(id).length > 0; }); }
+    function myType() { var p = dd && dd.picks && dd.picks[me]; return p && p[mySlot] ? p[mySlot] : E.DEFAULT_DREIDEL; }
+    function ensureSlot() { var al = aliveSlots(me); if (al.length && al.indexOf(mySlot) < 0) mySlot = al[0]; }
+    function leftCount() { return boysIn().length; }
+    function counts() { var out = {}; ((dd && dd.order) || []).forEach(function (id) { out[id] = aliveSlots(id).length; }); return out; }
+    function players(ids) { return ((room && room.players) || []).filter(function (p) { return ids.indexOf(p.studentId) >= 0; }); }
+    // What the round screen is shown: the round about to be played, or (once the server settled it) the round with its results.
+    function adapt(kind) {
+      var c = dd.champ, ids = kind === 'result' ? (dd.last.order || []).slice() : boysIn(), picks = {};
+      ids.forEach(function (id) {
+        var list = dd.picks[id] || [], first = aliveSlots(id)[0];
+        picks[id] = [id === me && mySlot >= 0 ? myType() : (list[first == null ? 0 : first] || E.DEFAULT_DREIDEL)];
+      });
+      var view = { mode: kind === 'result' ? dd.last.mode : c.roundMode, seed: dd.seed, turn: '', round: kind === 'result' ? 2 : 1, rounds: 1, turnEnds: 0, roundEnds: dd.roundEnds, submitted: (dd.submitted || []).filter(function (id) { return ids.indexOf(id) >= 0; }),
+        pot: 0, gelt: {}, last: kind === 'result' ? dd.last : null, lastSeq: kind === 'result' ? 1 : 0, recent: null, scores: counts(), order: ids, picks: picks, finished: kind === 'result' };
+      return { dreidel: view, players: players(ids), state: 'playing', turn: '', finished: false, winner: null };
+    }
+    function startInner(idx) {
+      if (inner) { inner.destroy(); inner = null; }
+      hold.replaceChildren();
+      viewIdx = idx; advancing = false; replayStarted = false; ensureSlot();
+      inner = createInner({ mount: hold, gameKey: dd.champ.roundMode, me: me, serverNow: opts.serverNow,
+        send: function (move) { return opts.send(Object.assign({}, move, { slot: mySlot })); }, notify: opts.notify, embedded: true, noIntro: idx > 0, scoreUnit: ' 🎲', title: 'Round ' + (idx + 1) });
+      inner.update(adapt('play'));
+      if (mySlot >= 0) inner.setMyType(myType());
+    }
+    function drawHead() {
+      head.replaceChildren();
+      if (!dd || !dd.champ) return;
+      var c = dd.champ, idx = Math.min(viewIdx < 0 ? c.idx : viewIdx, c.seq.length - 1), now = c.seq[idx];
+      var top = el('div', 'dr-champ-title'); top.append(el('b', '', '🏆 Championship · Round ' + (idx + 1)), el('span', 'dr-mode-chip now', MODE_ICON(now) + ' ' + MODE_NAME(now)), el('span', '', leftCount() + (leftCount() === 1 ? ' boy' : ' boys') + ' still in'));
+      var next = el('div', 'dr-champ-next'); next.append(el('small', '', 'Coming up: '));
+      c.seq.slice(idx + 1, idx + 4).forEach(function (k) { next.append(el('span', 'dr-mode-chip', MODE_ICON(k) + ' ' + MODE_NAME(k))); });
+      head.append(top, next);
+    }
+    // The boy's own three dreidels: pick which one plays this round. Knocked-out ones are crossed out.
+    function drawTray() {
+      tray.replaceChildren();
+      if (!dd || !dd.champ || !dd.picks[me]) return;
+      var al = aliveSlots(me); if (!al.length || (dd.finished || (room && room.finished))) return;
+      var canChange = !advancing && (dd.submitted || []).indexOf(me) < 0;
+      tray.append(el('b', '', 'Your dreidels: choose the one for this round'));
+      var row = el('div', 'dr-tray-row');
+      [0, 1, 2].forEach(function (i) {
+        var id = dd.picks[me][i], out = al.indexOf(i) < 0, chip = dreidelCardEl(id, { on: i === mySlot && !out, small: true }, null);
+        chip.classList.toggle('out', out); chip.disabled = out || !canChange;
+        if (out) chip.append(el('span', 'dr-out-mark', '✖ out'));
+        chip.addEventListener('click', function () { if (out || !canChange) return; mySlot = i; if (inner) inner.setMyType(myType()); drawTray(); });
+        row.appendChild(chip);
+      });
+      tray.append(row);
+    }
+    function showOverlay(rec, done) {
+      var box = el('div', 'dr-champ-card');
+      box.append(el('h3', '', '💥 Out this round'));
+      var ul = el('ul');
+      (rec.eliminated || []).forEach(function (o) {
+        var left = aliveSlots(o.id).length;
+        ul.append(el('li', o.id === me ? 'me' : '', nameOf(o.id) + (o.id === me ? ' (you)' : '') + ': ' + E.dreidelOf(o.dreidel).name + ' is out' + (left === 0 ? ' · and that was the last one: ' + (o.id === me ? 'you are' : 'he is') + ' out of the Championship!' : ' · ' + left + ' left')));
+      });
+      box.append(ul); overlay.replaceChildren(box); overlay.hidden = false;
+      setTimeout(function () { overlay.hidden = true; done(); }, 3200);
+    }
+    function showFinalCard() {
+      var c = dd.champ, rows = ((dd.order) || []).slice().sort(function (a, b) { return aliveSlots(b).length - aliveSlots(a).length || (c.outRound[b] || 0) - (c.outRound[a] || 0); });
+      var box = el('div', 'dr-champ-card final'), win = dd.winner || (room && room.winner) || rows[0];
+      box.append(el('h3', '', win === me ? '🏆 You are the Dreidel Champion!' : '🏆 ' + nameOf(win) + ' is the Dreidel Champion!'));
+      var ol = el('ol');
+      rows.forEach(function (id, i) {
+        var li = el('li', (id === me ? 'me ' : '') + (id === win ? 'win' : '')), alive = aliveSlots(id).length;
+        li.append(el('span', '', (i + 1) + '. ' + nameOf(id) + (id === me ? ' (you)' : '')), el('span', '', alive ? '🎲'.repeat(alive) + ' left' : 'out in round ' + (c.outRound[id] || '?')));
+        ol.appendChild(li);
+      });
+      box.append(ol); overlay.replaceChildren(box); overlay.hidden = false; Sound.win();
+    }
+    function tick() {
+      if (destroyed || !advancing || !inner) return;
+      if (inner.idle() && replayStarted) {
+        advancing = false; var rec = dd.last, idx = dd.champ.idx, finished = dd.finished || (room && room.finished);
+        showOverlay(rec, function () {
+          if (destroyed) return;
+          if (finished) { if (inner) { inner.destroy(); inner = null; } hold.replaceChildren(); showFinalCard(); drawHead(); drawTray(); return; }
+          startInner(idx); drawHead(); drawTray();
+        });
+      }
+    }
+    var timer = setInterval(tick, 250);
+    function update(r) {
+      room = r; dd = r && r.dreidel; if (!dd || !dd.champ) return;
+      var c = dd.champ; ensureSlot();
+      if (shownSeq === null) shownSeq = dd.lastSeq || 0;
+      var finished = dd.finished || r.finished;
+      if (!inner && !advancing) {
+        if (finished) { hold.replaceChildren(); if (overlay.hidden) showFinalCard(); drawHead(); drawTray(); return; }
+        startInner(c.idx);
+      } else if (inner && !advancing && c.idx > viewIdx && dd.last && dd.last.kind === 'round') {
+        // The server settled the round we are looking at: play it back, then show who is out.
+        advancing = true; replayStarted = false; inner.update(adapt('result')); setTimeout(function () { replayStarted = true; }, 300);
+      } else if (inner && !advancing) {
+        inner.update(adapt('play'));
+      }
+      drawHead(); drawTray();
+    }
+    function destroy() { destroyed = true; clearInterval(timer); if (inner) { inner.destroy(); inner = null; } mount.replaceChildren(); }
+    window.__dreidelChamp = { state: function () { return { idx: viewIdx, serverIdx: dd && dd.champ && dd.champ.idx, roundMode: dd && dd.champ && dd.champ.roundMode, mySlot: mySlot, advancing: advancing, alive: dd && dd.champ && dd.champ.alive, finished: !!(dd && dd.finished) || !!(room && room.finished), overlay: !overlay.hidden, overlayText: overlay.hidden ? '' : overlay.textContent, boysIn: boysIn().length }; },
+      pickSlot: function (i) { mySlot = i; if (inner) inner.setMyType(myType()); drawTray(); } };
     return { update: update, destroy: destroy };
   }
 
-  window.FTT_DREIDEL_UI = { create: create, Sound: Sound, rules: HINTS };
+  function create(opts) { return opts.gameKey === E.CHAMP_KEY ? createChampionship(opts) : createInner(opts); }
+
+  window.FTT_DREIDEL_UI = { create: create, renderLobby: renderLobby, draftPicks: draftPicks, Sound: Sound, rules: HINTS };
 })();

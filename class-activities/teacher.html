@@ -86,6 +86,8 @@ button.b[disabled]{opacity:.5;cursor:default}
 <script>
 (function () {
   'use strict';
+  // Inside the owner sidebar panel the sidebar already has "Teacher Home", so the page's own link is hidden there.
+  try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '';

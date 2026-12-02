@@ -15,7 +15,8 @@
     { id: 'owner-admin', icon: '🛠️', title: 'Owner Admin', href: 'owner-admin.html' },
     { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html#tool-access-overview/' },
     { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
-    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' }
+    { id: 'student-tools', icon: '🎛️', title: 'Student tool access', href: 'admin.html?tab=students&panel=1' },
+    { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' }
   ];
 
   // The admin-only tools from the shared registry (the same list the old owner home used).

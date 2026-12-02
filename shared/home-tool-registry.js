@@ -49,6 +49,7 @@
     {id:"manage-class",icon:"🎛️",title:"Student tool access",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
     {id:"homework",elId:"homeworkCenterCard",icon:"📚",title:"Homework & Assignments",href:"assignment-center/teacher.html",grant:"homework",audiences:["admin","teacher"]},
     {id:"daily-points-dashboard",icon:"✓",title:"Daily Points",href:"student-rewards/teacher.html",audiences:["admin"]},
+    {id:"class-activities",icon:"🧩",title:"Class Activities",href:"class-activities/teacher.html",audiences:["admin","teacher"],noPreview:true},
     {id:"class-pointer",icon:"👆",title:"Classroom Pointer",href:"class-pointer-prototype/dashboard.html?teacher=1",grant:"class-pointer",audiences:["admin","teacher"]},
     {id:"send-everyone-share",icon:"🖥",title:"Send Everyone to Share Screen",href:"class-pointer-prototype/classroom.html?dashboard=teacher&sendEveryoneShare=1",grant:"class-pointer",audiences:["teacher"],noPreview:true},
     {id:"follow-teacher",icon:"👣",title:"Follow the Teacher",href:"follow-teacher/teacher.html",newTab:true,audiences:["admin","teacher"],noPreview:true},

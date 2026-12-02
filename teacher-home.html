@@ -78,8 +78,8 @@
 </style>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261020-demo-student"></script>
 <script src="school-scope.js?v=20261107"></script>
-<script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261202-owner-home"></script>
-<script src="shared/home-tool-registry.js?v=20261120-shared-tiles"></script>
+<script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-activities-link"></script>
+<script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="student-tool-controls.js"></script>
@@ -224,7 +224,7 @@ async function render(user,access){
  const grants=row.toolGrants||{},enabled=Object.entries(grants).filter(x=>x[1]===true&&TOOLS[x[0]]);
  if(["et","wt"].includes(id)&&siteSettings.games?.["multiplayer-center"]!==false&&siteSettings.classGames?.[id]?.["multiplayer-center"]!==false&&!enabled.some(x=>x[0]==="multiplayer-center"))enabled.push(["multiplayer-center",true]);
  if(grants["student-rewards"]===true&&!enabled.some(([tool])=>tool==="daily-points"))enabled.push(["daily-points",true]);
- const cls=encodeURIComponent(id),on=new Set(enabled.map(x=>x[0])),isOn=tool=>on.has(tool);
+ const cls=encodeURIComponent(id),on=new Set(enabled.map(x=>x[0])),isOn=tool=>tool==="class-activities"||on.has(tool);
  const places=R.renderMap({audience:"teacher",isOn,hrefFor:t=>previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)});
  const teacherCards=R.renderTeacherTools({audience:"teacher",classId:id,isOn,preview:previewActive,previewHref:tool=>previewHref(tool,id)});
  const teacherBox='<div class="teacher-tools-section"><h3>👨‍🏫 Teacher Tools</h3><p class="teacher-tools-subtitle">For you and this class</p><div class="teacher-tools-container">'+teacherCards+'</div></div>';

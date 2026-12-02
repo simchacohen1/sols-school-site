@@ -457,7 +457,7 @@ test('student home: the Chayus Meter tile is titled Davening and opens the ET or
   assert.match(registry, /classHref:\{et:"davening_student_app_et\/index\.html",wt:"davening_student_app_wt\/index\.html"\}/);
   const home = read('index.html');
   assert.match(home, /data-game-id="chayus-meter"\]\[data-class-href-/);
-  assert.match(home, /home-tool-registry\.js\?v=20261129-davening-tile/);
+  assert.match(home, /home-tool-registry\.js\?v=20261203-activities-link/);
 });
 
 test('a rejected Chayus save is shown to the student instead of being ignored', () => {

@@ -83,7 +83,7 @@
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="student-tool-controls.js"></script>
-<script src="class-confirm-gate.js?v=20261126-site-class"></script>
+<script src="class-confirm-gate.js?v=20261202-my-classes"></script>
 </head><body>
 <button id="signOut" class="signout-pill hidden">Sign out</button>
 <h1 id="homeTitle">Fun Torah Tools</h1>
@@ -122,7 +122,8 @@ function setupTopBar(ids,snaps,access){
  bar.classList[rows.length?'remove':'add']('hidden');
  // One class choice for the whole teacher site (saved for this account). Teacher Home follows it live.
  window.__b3ClassLive=!previewActive;
- const pickRows=G?rows.filter(x=>G.pickable(rows.map(r=>r.id)).includes(x.id)):rows;
+ // Every class goes into the dropdown; for the owner the class gate trims it to the classes they teach and adds "All school classes".
+ const pickRows=rows;
  pick.innerHTML='<option value="all">All classes</option>'+pickRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(lab(x))+'</option>').join('');
  const cards=document.querySelectorAll?[...document.querySelectorAll('#classes .class-card')]:[];
  const apply=()=>cards.forEach((c,i)=>{const id=rows[i]?.id;if(c.style)c.style.display=pick.value==='all'||id===pick.value?'':'none';});

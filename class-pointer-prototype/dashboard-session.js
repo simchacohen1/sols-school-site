@@ -182,8 +182,8 @@
         if(picker){
           const base=db.ref('b3Games/workspaces/'+ws+'/classes');
           let ids=access.role==='admin'?Object.keys((await base.once('value')).val()||{}):(access.classIds||[]).filter(C.validId);
-          // The owner's picker lists only B3 ET and B3 WT (the class being taught always stays listed).
-          if(window.B3ClassGate?.pickable)ids=window.B3ClassGate.pickable(ids).concat(ids.filter(id=>id===classId&&!window.B3ClassGate.pickable(ids).includes(id)));
+          // The owner's picker lists only the classes they teach plus "All school classes": the shared class gate
+          // trims this select (the class being taught always stays listed) once the owner's classes are known.
           picker.replaceChildren();
           for(const id of ids){
             const classRow=id===classId?row:(await base.child(id).once('value')).val();

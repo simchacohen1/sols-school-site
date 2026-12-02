@@ -104,6 +104,8 @@
       btn.addEventListener('click', function() { updatePanelClass(row.id); });
       list.appendChild(btn);
     });
+    var schoolBtn = schoolToggle(function() { var w = pending; pending = null; askClass(w); });
+    if (schoolBtn) list.appendChild(schoolBtn);
     chooser.appendChild(list);
     chooser.hidden = false;
     modal.hidden = false;
@@ -122,6 +124,17 @@
   }
   function gateApi() { return window.B3ClassGate || null; }
   // The owner's class lists show only B3 ET and B3 WT; the class already chosen always stays listed.
+  // Owner view only: a list shows the classes the owner teaches, with a button that reveals every school class.
+  function schoolToggle(rerender) {
+    var g = gateApi();
+    if (!g || !g.isOwner || !g.isOwner()) return null;
+    var all = g.showAllSchool();
+    if (!all && pickableClasses().length >= classes.length) return null;
+    var b = el('button', '', all ? 'Only my classes' : 'All school classes');
+    b.type = 'button'; b.setAttribute('data-school-classes', '1');
+    b.addEventListener('click', function(e) { e.stopPropagation(); g.setShowAllSchool(!all); rerender(); });
+    return b;
+  }
   function pickableClasses() {
     var g = gateApi(); if (!g) return classes;
     var ok = g.pickable(classes.map(function(r) { return r.id; }));
@@ -209,6 +222,8 @@
       b.addEventListener('click', function() { switchClass(item.id); });
       classMenu.appendChild(b);
     });
+    var school = schoolToggle(function() { closeClassMenu(); openClassMenu(); });
+    if (school) classMenu.appendChild(school);
     var r = classBtn.getBoundingClientRect();
     classMenu.style.top = Math.round(r.bottom + 6) + 'px';
     classMenu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 200))) + 'px';
@@ -557,7 +572,7 @@
     }
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
-      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261126-site-class',base).href;
+      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261202-my-classes',base).href;
       gs.onload=function(){if(authorized){adoptLinkClass();if(!selected)selected=siteClass();syncClassButton();}};document.head.appendChild(gs);
     }
     var ticker=setInterval(ready,100);

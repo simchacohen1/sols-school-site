@@ -238,14 +238,41 @@ let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
 let cpClass=requestedClassId||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
+// Owner view: the class buttons show only the classes the owner teaches (teachers/<uid>/classIds, else ET and WT),
+// with an "All school classes" button that reveals the rest. Teachers only ever get their own classes anyway.
+let cpTaught=null;
+function cpShowAll(){try{return sessionStorage.getItem("b3ShowAllSchoolClasses")==="1"}catch(e){return false}}
+function cpVisibleClasses(){
+ if(!isOwnerNow()||cpShowAll())return CP_CLASSES;
+ let mine=CP_CLASSES.filter(c=>cpTaught&&cpTaught.includes(c.id));
+ if(!mine.length)mine=CP_CLASSES.filter(c=>c.id==="et"||c.id==="wt");
+ mine=CP_CLASSES.filter(c=>mine.includes(c)||c.id===cpClass);
+ return mine.length?mine:CP_CLASSES;
+}
 function cpClassTabs(){
- return CP_CLASSES.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ const vis=cpVisibleClasses();
+ let html=vis.map(c=>'<button type="button" data-cp-class="'+cpEsc(c.id)+'" class="'+(c.id===cpClass?'on':'')+'"><span class="cp-dot"></span>'+cpEsc(c.name)+'</button>').join('');
+ if(isOwnerNow()&&(cpShowAll()||vis.length<CP_CLASSES.length))html+='<button type="button" data-cp-school="1">'+(cpShowAll()?"Only my classes":"All school classes")+'</button>';
+ return html;
+}
+async function cpLoadTaught(db,ws,w,tries){
+ try{
+  const uid=w.firebase.auth().currentUser?.uid;
+  if(!uid){if((tries||0)<40)setTimeout(()=>cpLoadTaught(db,ws,w,(tries||0)+1),500);return}
+  const mine=(await db.ref("b3Games/workspaces/"+ws+"/teachers/"+uid+"/classIds").once("value")).val()||{};
+  cpTaught=Object.keys(mine).filter(id=>mine[id]===true);
+  if(currentTab==="access"&&isOwnerNow())renderOwnerControl();
+ }catch(e){}
 }
 // When this page is shown inside the owner home bar, tell it which class is showing (it names it in its title).
 function cpTellHost(){
   try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
 }
 function cpBindClassTabs(panel){
+ panel.querySelectorAll("[data-cp-school]").forEach(b=>b.onclick=()=>{
+   try{if(cpShowAll())sessionStorage.removeItem("b3ShowAllSchoolClasses");else sessionStorage.setItem("b3ShowAllSchoolClasses","1")}catch(e){}
+   renderOwnerControl();
+ });
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
    try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}
@@ -263,6 +290,7 @@ function cpWatchClasses(){
    cpWatchClassIds(db,ws,ids,()=>currentTab==="access"&&!isOwnerNow());
    return;
  }
+ cpLoadTaught(db,ws,w);
  db.ref("b3Games/workspaces/"+ws+"/classes").on("value",snapshot=>{
    cpRecords=snapshot.val()||{};
    const all=Object.entries(cpRecords).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);

@@ -38,6 +38,8 @@
       try{
         const rows=access.role==='admin'?(await classes.once('value')).val()||{}:Object.fromEntries(await Promise.all((access.classIds||[]).filter(C.validId).map(async id=>[id,(await classes.child(id).once('value')).val()])));
         if(current!==generation)return;
+        await window.B3ClassGate?.ready?.();
+        if(current!==generation)return;
         const shown=window.B3ClassGate?.pickable?window.B3ClassGate.pickable(Object.keys(rows)):Object.keys(rows);
         for(const [id,row] of Object.entries(rows)){
           if(!C.permitted(access,id,row)||!shown.includes(id))continue;
@@ -57,6 +59,15 @@
             location.assign(target.href);
           });
           buttons.appendChild(btn);
+        }
+        // Owner view only: only the classes the owner teaches, with a way to reach every class in the school.
+        const gate=window.B3ClassGate;
+        if(gate?.isOwner?.()&&(gate.showAllSchool()||shown.length<Object.keys(rows).length)){
+          const more=document.createElement('button');
+          more.type='button';more.className='class-launch-button';more.setAttribute('data-school-classes','1');
+          more.textContent=gate.showAllSchool()?'Only my classes':'All school classes';
+          more.addEventListener('click',()=>{gate.setShowAllSchool(!gate.showAllSchool());location.reload()});
+          buttons.appendChild(more);
         }
         // Never open a class quietly: the teacher confirms one first
         // ("Continue with ET?" if used last time, else "Choose a class…").

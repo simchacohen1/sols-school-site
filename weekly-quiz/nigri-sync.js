@@ -224,7 +224,7 @@
     '<div class="modal-box">' +
       '<div class="topline"><h2 style="margin:0">Send to Nigri</h2><button type="button" class="secondary" id="nigriClose">Close</button></div>' +
       '<div class="small" id="nigriBaseNote" style="margin-top:4px"></div>' +
-      '<div data-nigri-connect hidden></div>' +
+      '<div data-nigri-connect="link" hidden style="margin:6px 0"></div>' +
       '<div class="ng-grid">' +
         '<label>Nigri Section<input id="nigriSection" type="text" value="Shluchim OS"></label>' +
         '<label>Grade<input id="nigriGrade" type="text"></label>' +
@@ -296,7 +296,7 @@
     if (unresolved.length && !confirm('These students still say Review / leave unchanged: ' + unresolved.map((s) => s.nigriName).join(', ') + '. Continue without guessing their attendance?')) return;
     // A teacher syncs with his own Nigri login; stop here (nothing sent) if he has not connected it.
     // If nigri-connect.js did not load: the owner keeps the old path; a teacher is stopped (never the old key).
-    const blocked = window.NigriConnect ? await window.NigriConnect.cannotSync()
+    const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)()
       : (window.B3NigriGate && (window.B3NigriGate.result || {}).reason !== 'owner' ? 'The Nigri sync helper did not load. Refresh the page.' : null);
     if (blocked) { $('nigriStatus').className = 'err'; $('nigriStatus').textContent = blocked; return; }
     if (!confirm('Save "' + packet.name + '" to Nigri as ' + packet.topic + ' (' + packet.grade + ', ' + packet.date + ')?')) return;

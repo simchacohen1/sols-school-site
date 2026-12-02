@@ -81,10 +81,11 @@ test('School Marks pages show the Connect box and send through NigriConnect (own
 
 test('Weekly Quiz: Connect box in the modal; teachers send with their own login, owner path unchanged', () => {
   const js = read('weekly-quiz/nigri-sync.js');
-  assert.match(js, /'<div data-nigri-connect hidden><\/div>'/);
+  assert.match(js, /data-nigri-connect="link" hidden/);
   assert.match(js, /if \(window\.NigriConnect && \(await window\.NigriConnect\.ready\)\.role !== 'owner'\) \{\s+\/\/[^\n]*\n\s+res = \(await window\.NigriConnect\.sendMarks\(body\)\)\.response; via = 'teacher';\s+\} else if \(window\.NigriAuth\) \{/);
   assert.match(js, /: \(window\.B3NigriGate && \(window\.B3NigriGate\.result \|\| \{\}\)\.reason !== 'owner' \? 'The Nigri sync helper did not load\. Refresh the page\.' : null\);/);
-  assert.match(read('weekly-quiz/teacher.html'), /nigri-auth\.js"><\/script><script src="\.\.\/sync-to-nigri\/nigri-connect\.js\?v=\d+"><\/script>/);
+  assert.match(read('weekly-quiz/teacher.html'), /nigri-auth\.js"><\/script><script src="\.\.\/sync-to-nigri\/nigri-connect\.js\?v=[\w-]+"><\/script>/);
+  assert.match(read('weekly-quiz/nigri-quiz-marks.js'), /ensureConnected/);
 });
 
 test('NigriConnect: teachers never send the shared key; password field is cleared and never stored', () => {

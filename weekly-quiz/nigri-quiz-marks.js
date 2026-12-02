@@ -72,7 +72,7 @@
     const p = plan();
     if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
-    const blocked = window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.';
+    const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
     const snap = liveLaunch.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
     // Nigri cannot add boys to a mark that already exists. So the first send is the one mark; boys who finish later go in ONE

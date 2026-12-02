@@ -74,6 +74,7 @@
     boxes().forEach(host => {
       if (state.role !== 'teacher') { host.hidden = true; host.textContent = ''; return; }
       host.hidden = false;
+      if (host.getAttribute('data-nigri-connect') === 'link') { renderLink(host); return; }
       if (!document.getElementById('fttNcCss')) { const s = document.createElement('style'); s.id = 'fttNcCss'; s.textContent = CSS; document.head.appendChild(s); }
       const box = document.createElement('section');
       box.className = 'ftt-nc' + (state.saved ? ' connected' : '');
@@ -117,6 +118,67 @@
       host.replaceChildren(box);
     });
   }
+  // Small link version: "Nigri account: connected ✓ · change". The sign-in itself is the dialog below.
+  function renderLink(host) {
+    const wrap = document.createElement('span'); wrap.className = 'ftt-nc-link small'; wrap.style.cssText = 'font-size:13px;color:#4a6274;white-space:nowrap';
+    if (!state.ready) { wrap.textContent = 'Nigri account: checking…'; host.replaceChildren(wrap); return; }
+    const a = document.createElement('a'); a.href = '#'; a.style.cssText = 'color:#2d6ea3;font-weight:700'; a.textContent = state.saved ? 'change' : 'connect';
+    a.onclick = e => { e.preventDefault(); openDialog(); };
+    wrap.append(state.saved ? 'Nigri account: connected ✓ · ' : 'Nigri account: not connected · ', a);
+    host.replaceChildren(wrap);
+  }
+  // The sign-in box (Nigri username + password) in a small window. Resolves true once his login is saved, false if he cancels.
+  let dialogOpen = null;
+  function openDialog() {
+    if (dialogOpen) return dialogOpen;
+    dialogOpen = new Promise(resolve => {
+      const prevFocus = document.activeElement;
+      const over = document.createElement('div');
+      over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', 'Nigri sign-in'); over.id = 'fttNigriDialog';
+      over.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
+      const box = document.createElement('div');
+      box.style.cssText = 'background:#fff;color:#18324a;border-radius:14px;padding:20px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)';
+      const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 4px;font-size:19px'; h.textContent = state.saved ? 'Change your Nigri login' : 'Sign in to Nigri';
+      const p = document.createElement('p'); p.style.cssText = 'margin:4px 0 12px;color:#4a6274;font-size:14px;line-height:1.4';
+      p.textContent = 'Your marks are saved to Nigri with your own login. It is stored locked on the sync service; nobody, not even the owner, can see your password.';
+      const field = ph => { const i = document.createElement('input'); i.placeholder = ph; i.autocomplete = 'off'; i.maxLength = 200; i.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px;border:1px solid #bdd5e8;border-radius:9px;font:inherit'; return i; };
+      const user = field('Nigri username'), pass = field('Nigri password'); pass.type = 'password'; user.id = 'fttNigriUser'; pass.id = 'fttNigriPass';
+      const msg = document.createElement('div'); msg.setAttribute('role', 'status'); msg.style.cssText = 'min-height:1.2em;font-size:14px;margin:4px 0 10px';
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end';
+      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+      const done = ok => { document.removeEventListener('keydown', onKey, true); over.remove(); dialogOpen = null; try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {} resolve(ok); };
+      const go = button(state.saved ? 'Save new login' : 'Sign in and continue', '', async () => {
+        const u = user.value.trim(), pw = pass.value;
+        if (!u || !pw) { msg.style.color = '#b91c1c'; msg.textContent = 'Enter your Nigri username and password.'; return; }
+        go.disabled = true; msg.style.color = ''; msg.textContent = 'Saving…';
+        const r = await call('PUT', { username: u, password: pw });
+        pass.value = '';                       // never kept on the page
+        if (r.ok && r.saved) { set({ saved: true, hint: r.hint, error: '' }); done(true); }
+        else { msg.style.color = '#b91c1c'; msg.textContent = r.message || 'Could not save your login.'; go.disabled = false; }
+      });
+      const cancel = button('Cancel', 'plain', () => done(false));
+      go.style.cssText = 'padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;border:0;background:#2d6ea3;color:#fff';
+      cancel.style.cssText = 'padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#2d6ea3;border:1px solid #bdd5e8';
+      row.append(cancel);
+      if (state.saved) {
+        const off = button('Disconnect', 'danger', async () => {
+          if (!confirm('Disconnect your Nigri account? You will be asked to sign in again before sending.')) return;
+          off.disabled = true; msg.textContent = 'Disconnecting…';
+          const r = await call('DELETE');
+          if (r.ok) { set({ saved: false, hint: '' }); done(false); } else { msg.style.color = '#b91c1c'; msg.textContent = r.message; off.disabled = false; }
+        });
+        off.style.cssText = 'padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#b91c1c;border:1px solid #fecaca';
+        row.append(off);
+      }
+      row.append(go);
+      document.addEventListener('keydown', onKey, true);
+      pass.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+      over.addEventListener('mousedown', e => { if (e.target === over) done(false); });
+      box.append(h, p, user, pass, msg, row); over.append(box); document.body.appendChild(over);
+      user.focus();
+    });
+    return dialogOpen;
+  }
   function button(text, cls, onclick) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = onclick; return b;
   }
@@ -142,6 +204,15 @@
     if (!state.saved) return 'Connect your Nigri account first (the box on this page).';
     return null;
   }
+  // Like cannotSync, but a teacher who has not connected yet is asked for his Nigri login right here (a small sign-in box).
+  // null = OK to go on; otherwise a plain reason (nothing was sent).
+  async function ensureConnected() {
+    await ready;
+    if (state.role === 'owner') return null;
+    if (state.role !== 'teacher') return 'Nigri sync is not turned on for your school.';
+    if (!state.saved) await openDialog();
+    return state.saved ? null : 'Nigri sign-in was cancelled. Nothing was sent.';
+  }
   async function sendMarks(body, ownerSend) {
     await ready;
     if (state.role === 'owner') return { response: await ownerSend(), via: 'owner' };
@@ -159,5 +230,5 @@
     return { response, via: 'teacher' };
   }
 
-  window.NigriConnect = { ready, state, cannotSync, sendMarks, onChange: fn => { listeners.push(fn); } };
+  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, onChange: fn => { listeners.push(fn); } };
 })();

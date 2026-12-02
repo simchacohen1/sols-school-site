@@ -646,6 +646,7 @@
         <button class="secondary" onclick="openMakeupDialog()">Make-up…</button>
         <button class="secondary" id="zoomBtn" onclick="openZoomView()">Show on Zoom</button>
         <span class="spacer"></span>
+        <span data-nigri-connect="link" hidden></span>
         <span id="nigriMarksStatus" class="small nigri-status" role="status"></span>
         <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
         <button class="danger" onclick="stopLaunch()">End quiz</button>
@@ -1990,9 +1991,9 @@ populateProgressStudents();
 <script src="teacher-control.js?v=20261201-livemarks"></script>
 <script src="teacher-live.js?v=20261201-settings"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
-<script src="nigri-sync.js?v=20261130-nigri-given"></script>
-<script src="nigri-quiz-marks.js?v=20261201-livemarks"></script>
+<script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261202-dialog"></script>
+<script src="nigri-sync.js?v=20261202-dialog"></script>
+<script src="nigri-quiz-marks.js?v=20261202-dialog"></script>
 <script src="teacher-simple.js?v=20261128-home"></script>
 </body>
 </html>

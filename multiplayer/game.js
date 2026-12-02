@@ -359,7 +359,7 @@
         const next = new URL(location.href); next.searchParams.set('b3Multiplayer', 'host'); next.searchParams.set('b3MultiplayerRoom', result.roomCode);
         if (computer) next.searchParams.set('b3ComputerOpponent', '1');
         history.replaceState(null, '', next.href); board.replaceChildren(); listen(result.roomCode);
-        notice(computer ? 'Your game against the computer is ready. Flick to spin!' : 'Room ready. Your classmates can join from their invitations, then you press Start game.');
+        notice(computer ? 'Your game against the computer is ready. Aim, hold, let go to spin!' : 'Room ready. Your classmates can join from their invitations, then you press Start game.');
       }).catch(showError);
     };
     row.append(button('👥 Play with classmates', open(false), 'btn'), button('🤖 Play alone vs the computer', open(true), 'btn'));
@@ -901,7 +901,7 @@
     setTitle();
     if (isDreidel) document.body.classList.add('dr-compact');
     document.title = game.name + ' · Arcade · SOLS';
-    hint.textContent = isDreidel ? 'Spin with a flick or the power meter. Play with your classmates, or play alone against the computer.' : gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
+    hint.textContent = isDreidel ? 'Aim, hold, let go: point where you want to go, hold the mouse button, your finger or the space bar to charge the power bar, and let go to spin. Play with your classmates, or play alone against the computer.' : gameKey === 'memory-match' ? 'Flip cards to find pairs. A match earns another turn.' : gameKey === 'bingo' ? 'The host draws numbers. Your card is marked as numbers are called.' : gameKey === 'go-fish' ? 'Ask for a rank already in your hand and collect four-of-a-kind books.' : gameKey === 'uno-style' ? 'Play a matching color or number. Wild cards let you pick a color.' : 'Take turns, make your move, and see who wins!';
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();

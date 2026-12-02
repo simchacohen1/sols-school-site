@@ -1,20 +1,23 @@
 (function () {
   'use strict';
-  // Dreidel arcade screen: a 3D Chanukah table, a flick or power-meter spin, spin strength, sound, and the seven modes.
+  // Dreidel arcade screen: a 3D Chanukah table, ONE simple control (aim with the pointer, hold to charge the power bar, let go to spin), sound, and the seven modes.
   // The server settles every round with FTT_DREIDEL (backend/functions/dreidel-engine.js); this file only draws what it settled.
   var E = window.FTT_DREIDEL, T = window.THREE;
   var COLORS = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#f97316'];
   var TAU = Math.PI * 2, S = 3.0, DEG = Math.PI / 180;
   var HINTS = {
-    'dreidel-classic': 'Flick the dreidel up! A stronger, steadier spin lets you see more faces and keep the best one.',
-    'dreidel-battle': 'Flick toward your rivals. Hit them to drain their spin, but a flick that is too wild can send you off the edge!',
-    'dreidel-target': 'Aim at the bullseye. A harder flick lands farther away, a straighter flick lands closer to where you aim.',
-    'dreidel-longest': 'Flick hard and straight: the stronger and steadier the spin, the longer it lasts.',
-    'dreidel-bowling': 'Aim down the lane and flick. Hit the front pin and let the pins fall!',
-    'dreidel-gelt': 'Flick to launch your dreidel, then steer it with your finger, mouse or the arrow keys to grab the gelt.',
+    'dreidel-classic': 'Hold the mouse button, your finger or the space bar to charge, then let go! A stronger, steadier spin lets you see more faces and keep the best one.',
+    'dreidel-battle': 'Aim at your rivals, hold to charge, let go! Hit them to drain their spin, but a spin that is too wild can send you off the edge!',
+    'dreidel-target': 'Aim at the bullseye, hold to charge, let go! A stronger spin lands farther away, a steadier one lands closer to where you aim.',
+    'dreidel-longest': 'Hold to charge, let go in the golden zone: the stronger and steadier the spin, the longer it lasts.',
+    'dreidel-bowling': 'Aim down the lane, hold to charge, let go! Hit the front pin and let the pins fall!',
+    'dreidel-gelt': 'Aim, hold, let go to launch your dreidel, then steer it with your finger, mouse or the arrow keys to grab the gelt.',
     'dreidel-letter': 'Watch the dreidel turn. Tap when the called letter faces you!'
   };
-  var strengthLabel = E.strengthLabel;
+  var strengthLabel = function (power) {
+    var p = Math.round(Math.max(0, Math.min(1, power)) * 100);
+    return p >= 90 ? 'Amazing spin! 🌟' : p >= 75 ? 'Strong spin!' : p >= 50 ? 'Good spin' : p >= 25 ? 'Gentle spin: let the bar rise higher' : 'Weak spin: hold longer before you let go';
+  };
 
   // ── Sound (made in the browser, no files) ─────────────────────────────────────────────────────────────────────
   var Sound = (function () {
@@ -101,27 +104,48 @@
   }
 
   // ── The dreidel ───────────────────────────────────────────────────────────────────────────────────────────────
-  var faceTextures = null;
+  var faceTextures = null, streakTex = null, shadowTex = null, glowTex = null;
+  function streakTexture() {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64; var g = c.getContext('2d');
+    for (var i = 0; i < 16; i += 1) { g.fillStyle = 'rgba(255,255,255,' + (i % 2 ? 0.6 : 0.2) + ')'; g.fillRect(i * 16, 0, 9, 64); }
+    var tex = new T.CanvasTexture(c); tex.wrapS = T.RepeatWrapping; return tex;
+  }
+  function radialTexture(inner, outer) {
+    var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c);
+  }
+  // A real dreidel: a cube with a letter on each side, a pyramid that ends in a point below it, a sloped shoulder and a handle above it.
   function makeDreidel(colorHex, scale) {
-    if (!faceTextures) faceTextures = E.LETTERS.map(letterTexture);
-    var mat = function (i) { return new T.MeshStandardMaterial({ map: faceTextures[i], roughness: 0.45, metalness: 0.05 }); };
+    if (!faceTextures) { faceTextures = E.LETTERS.map(letterTexture); streakTex = streakTexture(); shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)'); }
+    var face = function (i) { return new T.MeshStandardMaterial({ map: faceTextures[i], roughness: 0.4, metalness: 0.05 }); };
     var plain = new T.MeshStandardMaterial({ color: 0xf6dd8a, roughness: 0.5 });
+    var tint = new T.MeshStandardMaterial({ color: new T.Color(colorHex), roughness: 0.3, metalness: 0.2 });
+    var gold = new T.MeshStandardMaterial({ color: 0xe0a91c, metalness: 0.6, roughness: 0.3, emissive: 0x4a3200, emissiveIntensity: 0.4 });
+    var TIP = 0.7, BODY = 0.72, HALF = BODY / 2, DIAG = HALF * Math.SQRT2;
     // Box faces are +x, -x, +y, -y, +z, -z. In front (+z) נ, then clockwise ג (+x), ה (-z), ש (-x), so angle 0/90/180/270 shows נ ג ה ש.
-    var body = new T.Mesh(new T.BoxGeometry(0.64, 0.64, 0.64), [mat(1), mat(3), plain, plain, mat(0), mat(2)]);
-    body.position.y = 0.82;
-    var coneMat = new T.MeshStandardMaterial({ color: new T.Color(colorHex), roughness: 0.35, metalness: 0.25 });
-    var cone = new T.Mesh(new T.ConeGeometry(0.46, 0.52, 4, 1), coneMat); cone.rotation.set(Math.PI, Math.PI / 4, 0); cone.position.y = 0.26;
-    var stem = new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.36, 12), new T.MeshStandardMaterial({ color: 0xd9a520, metalness: 0.35, roughness: 0.4, emissive: 0x4a3200, emissiveIntensity: 0.5 })); stem.position.y = 1.32;
-    var knob = new T.Mesh(new T.SphereGeometry(0.09, 14, 10), stem.material); knob.position.y = 1.52;
-    var band = new T.Mesh(new T.BoxGeometry(0.68, 0.06, 0.68), coneMat); band.position.y = 0.52;
-    var spinner = new T.Group(); spinner.add(body, cone, stem, knob, band);
-    var pivot = new T.Group(); pivot.add(spinner);
-    var root = new T.Group(); root.add(pivot); root.scale.setScalar(scale || 1);
-    return { root: root, pivot: pivot, spinner: spinner, ang: 0, omega: 0, lie: 0, wob: 0, color: colorHex, label: null, badge: null, alive: true };
+    var body = new T.Mesh(new T.BoxGeometry(BODY, BODY, BODY), [face(1), face(3), plain, plain, face(0), face(2)]); body.position.y = TIP + HALF;
+    var point = new T.Mesh(new T.ConeGeometry(DIAG, TIP, 4, 1), tint); point.rotation.set(Math.PI, Math.PI / 4, 0); point.position.y = TIP / 2;
+    var tipBall = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), gold); tipBall.position.y = 0.02;
+    var lowerBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), gold); lowerBand.position.y = TIP + 0.01;
+    var upperBand = new T.Mesh(new T.BoxGeometry(BODY + 0.03, 0.05, BODY + 0.03), gold); upperBand.position.y = TIP + BODY - 0.01;
+    var shoulder = new T.Mesh(new T.CylinderGeometry(0.15, DIAG, 0.22, 4, 1), tint); shoulder.rotation.y = Math.PI / 4; shoulder.position.y = TIP + BODY + 0.11;
+    var stem = new T.Mesh(new T.CylinderGeometry(0.05, 0.065, 0.5, 12), gold); stem.position.y = TIP + BODY + 0.22 + 0.25;
+    var cap = new T.Mesh(new T.SphereGeometry(0.1, 14, 10), gold); cap.position.y = TIP + BODY + 0.22 + 0.52;
+    // A faint striped sleeve that fades in when the dreidel turns fast, so a quick spin reads as motion instead of a flicker.
+    var blurMat = new T.MeshBasicMaterial({ map: streakTex, color: 0xfff6c8, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
+    var blur = new T.Mesh(new T.CylinderGeometry(DIAG + 0.06, DIAG + 0.06, BODY + 0.2, 28, 1, true), blurMat); blur.position.y = TIP + HALF;
+    var blurPoint = new T.Mesh(new T.CylinderGeometry(DIAG + 0.04, 0.03, TIP, 28, 1, true), blurMat); blurPoint.position.y = TIP / 2;
+    var spinner = new T.Group(); spinner.add(body, point, tipBall, lowerBand, upperBand, shoulder, stem, cap, blur, blurPoint);
+    var pivot = new T.Group(); pivot.add(spinner); pivot.scale.setScalar(0.82);
+    var ringMat = new T.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
+    var ring = new T.Mesh(new T.RingGeometry(0.12, 0.5, 28), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+    var shadow = new T.Mesh(new T.CircleGeometry(0.62, 24), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+    var root = new T.Group(); root.add(shadow, ring, pivot); root.scale.setScalar(scale || 1);
+    return { root: root, pivot: pivot, spinner: spinner, blur: blurMat, ring: ringMat, shadow: shadow, tint: tint, ang: 0, omega: 0, lie: 0, wob: 0, color: colorHex, label: null, badge: null, alive: true };
   }
   function setLabel(d, text, color) {
     if (d.label) { d.root.remove(d.label); d.label.material.map.dispose(); d.label.material.dispose(); }
-    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, 2.1, 0); d.root.add(d.label);
+    d.label = textSprite(text, color || '#fff', 2.3); d.label.position.set(0, 2.45, 0); d.root.add(d.label);
   }
 
   // ── The screen ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,8 +153,7 @@
     var mount = opts.mount, mode = opts.gameKey, me = opts.me, info = E.MODES[mode];
     var room = null, dd = null, names = {}, order = [];
     var seenSeq = null, queue = [], anim = null, sceneRound = 0, mySubmittedRound = 0, destroyed = false, lastTimeout = 0, finalShown = false;
-    var best = 0, lastPower = null, inputMode = 'flick', timingNote = '';
-    try { var saved = localStorage.getItem('fttDreidelInput'); if (saved === 'meter' || saved === 'flick') inputMode = saved; } catch (e) {}
+    var best = 0, lastPower = null, timingNote = '';
 
     // DOM
     mount.replaceChildren();
@@ -138,33 +161,25 @@
     var muteBtn = el('button', 'dr-mute', Sound.isMuted() ? '🔇 Sound off' : '🔊 Sound on'); muteBtn.type = 'button';
     muteBtn.addEventListener('click', function () { Sound.setMuted(!Sound.isMuted()); muteBtn.textContent = Sound.isMuted() ? '🔇 Sound off' : '🔊 Sound on'; Sound.unlock(); Sound.tick(); });
     hud.append(roundEl, scoresEl, muteBtn);
-    var stage = el('div', 'dr-stage'), canvas = el('canvas'); canvas.setAttribute('aria-label', 'Dreidel table. Flick upward to spin.');
+    var stage = el('div', 'dr-stage'), canvas = el('canvas'); canvas.setAttribute('aria-label', 'Dreidel table. Point where you want to go, hold to charge the power bar, and let go to spin.');
     var banner = el('div', 'dr-banner'), hint = el('div', 'dr-hint'), called = el('div', 'dr-called'), results = el('div', 'dr-results');
     banner.hidden = true; called.hidden = true; results.hidden = true;
     banner.setAttribute('role', 'status'); banner.setAttribute('aria-live', 'polite');
-    var meterBox = el('div', 'dr-meter'), meterTitle = el('b', '', ''), track = el('div', 'dr-track'), zone = el('div', 'dr-zone'), needle = el('div', 'dr-needle');
-    track.append(zone, needle); meterBox.append(meterTitle, track); meterBox.hidden = true;
+    var meterBox = el('div', 'dr-meter'), meterTitle = el('b', '', ''), track = el('div', 'dr-track'), fill = el('i', 'dr-fill'), zone = el('div', 'dr-zone'), needle = el('div', 'dr-needle');
+    track.append(fill, zone, needle); meterBox.append(meterTitle, track); meterBox.hidden = true;
     var steer = el('div', 'dr-steer'), leftBtn = el('button', '', '◀'), rightBtn = el('button', '', '▶'); leftBtn.type = rightBtn.type = 'button'; steer.append(leftBtn, rightBtn); steer.hidden = true;
     leftBtn.setAttribute('aria-label', 'Steer left'); rightBtn.setAttribute('aria-label', 'Steer right');
-    stage.append(canvas, banner, called, meterBox, steer, hint, results);
+    var intro = el('div', 'dr-intro'); intro.hidden = true; intro.setAttribute('role', 'status');
+    stage.append(canvas, banner, called, meterBox, steer, intro, hint, results);
     var controls = el('div', 'dr-controls'), strength = el('div', 'dr-strength'), sTop = el('div', 'dr-strength-top'), sName = el('span', '', 'Spin strength'), sVal = el('span', '', '—');
-    var bar = el('div', 'dr-bar'), barFill = el('i'), sNote = el('small', '', 'Flick faster and straighter to spin longer.');
+    var bar = el('div', 'dr-bar'), barFill = el('i'), sNote = el('small', '', 'Hold to charge the bar, let go to spin.');
     sTop.append(sName, sVal); bar.append(barFill); strength.append(sTop, bar, sNote);
-    var modes = el('div', 'dr-modes'), flickBtn = el('button', '', '👆 Flick'), meterBtn = el('button', '', '🎚️ Power meter'); flickBtn.type = meterBtn.type = 'button';
-    modes.append(flickBtn, meterBtn);
     var stopBtn = el('button', 'dr-stop', '✋ STOP'); stopBtn.type = 'button'; stopBtn.hidden = mode !== 'dreidel-letter';
-    controls.append(strength, mode === 'dreidel-letter' ? stopBtn : modes);
+    controls.append(strength); if (mode === 'dreidel-letter') controls.append(stopBtn);
     var log = el('div', 'dr-log', ''); log.setAttribute('aria-live', 'polite');
     wrap.append(hud, stage, controls, log); mount.append(wrap);
-    function setInputMode(m) {
-      inputMode = m; try { localStorage.setItem('fttDreidelInput', m); } catch (e) {}
-      flickBtn.setAttribute('aria-pressed', m === 'flick'); meterBtn.setAttribute('aria-pressed', m === 'meter'); meter = null;
-    }
-    flickBtn.addEventListener('click', function () { setInputMode('flick'); });
-    meterBtn.addEventListener('click', function () { setInputMode('meter'); });
-
     // 3D
-    var renderer, scene, camera, ctl = null, dre = {}, world, clock = 0, raf = 0, lastTs = 0, glOk = true;
+    var renderer, scene, camera, ctl = null, dre = {}, world, clock = 0, raf = 0, lastTs = 0, glOk = true, fdt = 0.016, frameNo = 0;
     try {
       renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -197,18 +212,51 @@
       for (var i = 0; i < 90; i += 1) arr.push((Math.random() - 0.5) * 40, 4 + Math.random() * 14, -12 - Math.random() * 12);
       pts.setAttribute('position', new T.Float32BufferAttribute(arr, 3));
       scene.add(new T.Points(pts, new T.PointsMaterial({ color: 0xfff1b0, size: 0.18 })));
-      var men = new T.Group(), gold = new T.MeshStandardMaterial({ color: 0xe0a91c, metalness: 0.7, roughness: 0.3 });
-      var base = new T.Mesh(new T.CylinderGeometry(0.5, 0.7, 0.18, 16), gold); men.add(base);
-      var stem = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 1.4, 10), gold); stem.position.y = 0.8; men.add(stem);
-      for (var k = -4; k <= 4; k += 1) {
-        var h = k === 0 ? 1.9 : 1.35, x = k * 0.32;
-        var cup = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.1, 8), gold); cup.position.set(x, h - 0.05, 0); men.add(cup);
-        var candle = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.34, 8), new T.MeshStandardMaterial({ color: 0xffffff })); candle.position.set(x, h + 0.14, 0); men.add(candle);
-        var flame = new T.Mesh(new T.SphereGeometry(0.075, 8, 6), new T.MeshBasicMaterial({ color: 0xffd45a })); flame.scale.y = 1.6; flame.position.set(x, h + 0.4, 0); flame.userData.flame = true; men.add(flame);
-        if (k !== 0) { var arm = new T.Mesh(new T.BoxGeometry(0.34, 0.05, 0.05), gold); arm.position.set(x, 0.95, 0); }
+      var men = new T.Group(), gold = new T.MeshStandardMaterial({ color: 0xe8b420, metalness: 0.75, roughness: 0.28, emissive: 0x3d2a00, emissiveIntensity: 0.35 });
+      var wax = new T.MeshStandardMaterial({ color: 0xfff7e0, roughness: 0.6 });
+      if (!glowTex) glowTex = radialTexture('rgba(255,220,120,0.95)', 'rgba(255,140,0,0)');
+      var ARMS_Y = 1.55, STEM_TOP = ARMS_Y + 0.12;
+      var foot = new T.Mesh(new T.CylinderGeometry(0.62, 0.74, 0.14, 24), gold); foot.position.y = 0.07; men.add(foot);
+      var foot2 = new T.Mesh(new T.CylinderGeometry(0.3, 0.5, 0.18, 24), gold); foot2.position.y = 0.23; men.add(foot2);
+      var stem = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, STEM_TOP - 0.3, 12), gold); stem.position.y = 0.3 + (STEM_TOP - 0.3) / 2; men.add(stem);
+      var knob = new T.Mesh(new T.SphereGeometry(0.13, 12, 8), gold); knob.position.y = 0.85; men.add(knob);
+      var candle = function (x, y, h) {
+        var cup = new T.Mesh(new T.CylinderGeometry(0.11, 0.05, 0.1, 12), gold); cup.position.set(x, y + 0.02, 0); men.add(cup);
+        var wick = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, h, 10), wax); wick.position.set(x, y + 0.07 + h / 2, 0); men.add(wick);
+        var flame = new T.Mesh(new T.SphereGeometry(0.08, 10, 8), new T.MeshBasicMaterial({ color: 0xffd45a })); flame.scale.y = 1.7; flame.position.set(x, y + 0.07 + h + 0.12, 0); flame.userData.flame = true; men.add(flame);
+        var glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85 })); glow.scale.set(0.55, 0.55, 1); glow.position.set(x, y + 0.07 + h + 0.14, 0); glow.userData.glow = true; men.add(glow);
+      };
+      for (var k = 1; k <= 4; k += 1) {
+        var r = 0.3 * k, arc = new T.Mesh(new T.TorusGeometry(r, 0.04, 8, 36, Math.PI), gold); arc.rotation.z = Math.PI; arc.position.y = ARMS_Y; men.add(arc);
+        candle(-r, ARMS_Y, 0.4); candle(r, ARMS_Y, 0.4);
       }
-      var curve = new T.Mesh(new T.TorusGeometry(1.3, 0.04, 8, 30, Math.PI), gold); curve.position.y = 1.0; curve.rotation.z = Math.PI; men.add(curve);
-      men.position.set(-5.4, 0, -5.2); men.scale.setScalar(mode === 'dreidel-bowling' ? 0.8 : 1.15); if (mode === 'dreidel-bowling') men.position.set(-9.5, 0, -8); scene.add(men); scene.userData.menorah = men;
+      candle(0, STEM_TOP, 0.5);       // the shamash, the helper candle, stands a little higher in the middle
+      men.rotation.y = 0.35; scene.add(men); scene.userData.menorah = men;
+    }
+
+    // Put the menorah where the picture has room: try a few spots around the table, shrink it until all of it is inside the
+    // picture (any screen shape), and keep the spot where it can be the biggest. First try to keep clear of the power bar at the
+    // top; if a small screen has no room for that, allow it up there.
+    var menorahState = { fits: false, scale: 0 };
+    function fitMenorah() {
+      var men = scene && scene.userData.menorah; if (!men || !glOk) return;
+      var spots = mode === 'dreidel-bowling' ? [[-6.2, -7.2], [6.2, -7.2], [0, -9.6], [-8, -4]] : [[-4.7, -3.3], [-5.9, -1.2], [-6.8, 1], [0, -5.4], [4.7, -3.3], [5.9, -1.2], [-5.6, 2.4], [5.6, 2.4]];
+      camera.updateMatrixWorld(true); camera.updateProjectionMatrix();
+      var topStrict = clamp(1 - 2 * ((stage.clientWidth < 520 ? 70 : 66) + 18) / (stage.clientHeight || 400), -0.3, 0.7);   // keep clear of the power bar
+      var v = new T.Vector3(), pts = [[-1.4, 0, 0], [1.4, 0, 0], [-1.4, 2.6, 0], [1.4, 2.6, 0], [0, 2.8, 0]], best = null;
+      [{ x: 0.92, top: topStrict, min: 0.3 }, { x: 0.98, top: 0.8, min: 0.22 }].forEach(function (lim) {
+        if (best) return;
+        spots.forEach(function (spot) {
+          for (var s = 1.15; s >= lim.min; s *= 0.95) {
+            men.scale.setScalar(s); men.position.set(spot[0], 0, spot[1]); men.updateMatrixWorld(true);
+            var ok = pts.every(function (p) { v.set(p[0], p[1], p[2]).applyMatrix4(men.matrixWorld).project(camera); return v.x > -lim.x && v.x < lim.x && v.y > -0.98 && v.y < lim.top; });
+            if (ok) { if (!best || s > best.s * 1.02) best = { s: s, x: spot[0], z: spot[1] }; return; }
+          }
+        });
+      });
+      if (best) { men.scale.setScalar(best.s); men.position.set(best.x, 0, best.z); men.rotation.y = Math.atan2(camera.position.x - best.x, camera.position.z - best.z); }   // turn it to face the camera
+      men.visible = !!best;
+      menorahState = { fits: !!best, scale: best ? Math.round(best.s * 100) / 100 : 0 };
     }
 
     // ── Mode scenes ──
@@ -222,10 +270,21 @@
       var m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color: color, side: T.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = y || 0.02; return m;
     }
     function idleSpin(d, dt, speed) { d.ang += (speed || 2) * dt; poseDreidel(d); }
+    // Spin at a rate in radians per second, the same on every screen whatever its frame rate.
+    function turn(d, rate) { d.ang += rate * fdt; }
     function poseDreidel(d) {
-      d.spinner.rotation.y = -d.ang * 1;     // d.ang is in radians, the same turning direction as the engine's angle
+      d.spinner.rotation.y = -d.ang;     // d.ang is in radians, the same turning direction as the engine's angle
       d.pivot.rotation.z = d.lie; d.pivot.rotation.x = d.wob;
       d.root.position.y = (d.lift || 0) + 0.3 * (d.lie / 1.45);
+      if (d.poseFrame !== frameNo) {
+        d.poseFrame = frameNo;
+        var da = d.prevAng == null ? 0 : Math.abs(d.ang - d.prevAng) % TAU; if (da > Math.PI) da = TAU - da; d.prevAng = d.ang;
+        var rate = fdt > 0 ? da / fdt : 0; d.rateS = d.rateS == null ? 0 : d.rateS + (rate - d.rateS) * 0.3;
+        var k = clamp((d.rateS - 9) / 12, 0, 1) * (d.lie > 0.3 ? 0 : 1);    // fast spin: show the blur sleeve and a ring of dust at the tip
+        d.blur.opacity = 0.8 * k; d.ring.opacity = 0.7 * k;
+      }
+      var up = d.root.position.y / (d.root.scale.x || 1);
+      d.shadow.position.y = 0.012 - up; d.shadow.scale.setScalar(1 / (1 + Math.max(0, up) * 0.5));
     }
     function ensureDreidels(ids, scale) {
       Object.keys(dre).forEach(function (id) { if (ids.indexOf(id) < 0) { world.remove(dre[id].root); delete dre[id]; } });
@@ -234,17 +293,26 @@
         if (!dre[id].label || dre[id].labelFor !== nameOf(id)) { setLabel(dre[id], nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); dre[id].labelFor = nameOf(id); }
       });
     }
-    function resetDreidel(d) { d.lie = 0; d.wob = 0; d.lift = 0; d.alive = true; d.root.visible = true; d.root.scale.setScalar(d.baseScale || d.root.scale.x); if (d.badge) { d.root.remove(d.badge); d.badge = null; } }
+    function resetDreidel(d) { d.lie = 0; d.wob = 0; d.lift = 0; d.prevAng = null; d.rateS = 0; d.alive = true; d.root.visible = true; d.root.scale.setScalar(d.baseScale || d.root.scale.x); if (d.badge) { d.root.remove(d.badge); d.badge = null; } }
 
+    // The camera for each mode, pulled back a little on a narrow screen so the table, the dreidels and the menorah all fit.
+    var camBase = null;
+    function setCam(px, py, pz, lx, ly, lz) { camBase = [px, py, pz, lx, ly, lz]; applyCam(); }
+    function applyCam() {
+      if (!camBase) return;
+      var f = 1 + clamp(1.7 - camera.aspect, 0, 1) * 0.7;
+      camera.position.set(camBase[3] + (camBase[0] - camBase[3]) * f, camBase[4] + (camBase[1] - camBase[4]) * f, camBase[5] + (camBase[2] - camBase[5]) * f);
+      camera.lookAt(camBase[3], camBase[4], camBase[5]);
+    }
     var geltCoinMeshes = [], pinMeshes = {}, targetGroup = null, arrow = null, centerCoins = null, geltLive = null, laneInfo = {};
     function buildScene() {
       if (!glOk) return;
       addDecor();
-      if (mode === 'dreidel-bowling') { camera.position.set(0, 5.2, 7.5); camera.lookAt(0, 0.4, -3.2); }
-      else if (mode === 'dreidel-longest') { camera.position.set(0, 4.8, 7.0); camera.lookAt(0, 0.7, 0); }
-      else if (mode === 'dreidel-letter') { camera.position.set(0, 2.8, 6.4); camera.lookAt(0, 1.4, 0); }
-      else if (mode === 'dreidel-classic') { camera.position.set(0, 5.0, 7.0); camera.lookAt(0, 0.5, 0); }
-      else { camera.position.set(0, 7.0, 6.3); camera.lookAt(0, 0, -0.2); }
+      if (mode === 'dreidel-bowling') { setCam(0, 5.2, 7.5, 0, 0.4, -3.2); }
+      else if (mode === 'dreidel-longest') { setCam(0, 4.8, 7.0, 0, 0.7, 0); }
+      else if (mode === 'dreidel-letter') { setCam(0, 2.8, 6.4, 0, 1.4, 0); }
+      else if (mode === 'dreidel-classic') { setCam(0, 5.0, 7.0, 0, 0.5, 0); }
+      else { setCam(0, 7.0, 6.3, 0, 0, -0.2); }
       if (mode === 'dreidel-bowling') {
         var floor = new T.Mesh(new T.PlaneGeometry(60, 40), new T.MeshStandardMaterial({ color: 0x14307d, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.3, -6); world.add(floor);
       } else {
@@ -254,16 +322,21 @@
           var edge = new T.Mesh(new T.TorusGeometry(S * 0.95, 0.07, 8, 64), new T.MeshBasicMaterial({ color: 0xef4444 })); edge.rotation.x = Math.PI / 2; edge.position.y = 0.05; world.add(edge);
         }
       }
-      arrow = new T.Mesh(new T.ConeGeometry(0.2, 0.7, 12), new T.MeshBasicMaterial({ color: 0xffe066 })); arrow.visible = false; world.add(arrow);
+      // The aim arrow lies flat on the table and points from the boy's dreidel where he is aiming; it stretches while he charges.
+      arrow = new T.Group(); var aMat = new T.MeshBasicMaterial({ color: 0xffe066 });
+      var shaft = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 1.0, 10), aMat); shaft.position.y = 0.5;
+      var head = new T.Mesh(new T.ConeGeometry(0.22, 0.5, 14), aMat); head.position.y = 1.25;
+      arrow.add(shaft, head); arrow.visible = false; world.add(arrow);
       if (mode === 'dreidel-classic') {
         centerCoins = new T.Group(); centerCoins.position.set(2.2, 0, 1.2); world.add(centerCoins);
       }
+      fitMenorah();
     }
     function ensureResize() {
       if (!glOk) return;
       var wpx = stage.clientWidth || 640, hpx = stage.clientHeight || 400;
       if (canvas.width !== Math.floor(wpx * renderer.getPixelRatio()) || canvas.height !== Math.floor(hpx * renderer.getPixelRatio())) {
-        renderer.setSize(wpx, hpx, false); camera.aspect = wpx / hpx; camera.updateProjectionMatrix();
+        renderer.setSize(wpx, hpx, false); camera.aspect = wpx / hpx; applyCam(); camera.updateProjectionMatrix(); fitMenorah();
       }
     }
 
@@ -271,7 +344,7 @@
     function setupRound(round) {
       sceneRound = round; if (!glOk) return;
       var ids = order.slice(), n = ids.length, setup = E.roundSetup(mode, dd.seed, round);
-      geltLive = null; meter = null; timingNote = '';
+      geltLive = null; charge = null; timingNote = '';
       if (mode === 'dreidel-classic') {
         ensureDreidels(['center'], 1.25); var c = dre.center; resetDreidel(c); c.baseScale = 1.25; c.root.position.set(0, 0, 0); c.ang = 0; poseDreidel(c);
         var turnName = (room.turn || dd.turn) ? nameOf((room.turn || dd.turn)) : ''; setLabel(c, turnName ? turnName + "'s spin" : 'Dreidel', '#ffe066'); drawPot(dd.pot);
@@ -294,13 +367,13 @@
         ensureDreidels(ids, 0.8); buildCoins(setup);
         ids.forEach(function (id, i) { var d = dre[id]; resetDreidel(d); d.baseScale = 0.8; d.root.position.set((i - (n - 1) / 2) * 0.35, 0, 0.85 * S); d.ang = Math.random() * TAU; poseDreidel(d); d.root.visible = id === me; });
       } else if (mode === 'dreidel-letter') {
-        ensureDreidels([me], 1.9); var dm = dre[me]; resetDreidel(dm); dm.baseScale = 1.9; dm.root.position.set(0, 0, 0); dm.frozen = false; dm.root.visible = true;
+        ensureDreidels([me], 1.5); var dm = dre[me]; resetDreidel(dm); dm.baseScale = 1.5; dm.root.position.set(0, 0, 0); dm.frozen = false; dm.root.visible = true;
         if (dm.label) dm.label.visible = false;
         letterT0 = nowMs(); called.hidden = false; called.replaceChildren(document.createTextNode(E.LETTERS[setup.letter]), el('small', '', E.LETTER_NAMES[setup.letter]));
       }
       refreshHud();
     }
-    var letterT0 = 0, meter = null;
+    var letterT0 = 0;
     function drawPot(n) {
       if (!centerCoins) return;
       disposeGroup(centerCoins); var gold = new T.MeshStandardMaterial({ color: 0xf5c518, metalness: 0.35, roughness: 0.35, emissive: 0x6b4a00, emissiveIntensity: 0.6 });
@@ -332,7 +405,7 @@
         var lx = (i - (n - 1) / 2) * spacing, g = new T.Group(); g.userData.lane = true;
         var lane = new T.Mesh(pinParts.lane, pinParts.wood); lane.position.set(lx, -0.06, -2.6); g.add(lane);
         var gut = new T.Mesh(pinParts.gutter, pinParts.blue); gut.position.set(lx, -0.12, -2.6); g.add(gut);
-        var d = makeDreidel(COLORS[i % COLORS.length], 0.62); d.baseScale = 0.62; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); d.label.position.y = 2.6; g.add(d.root);
+        var d = makeDreidel(COLORS[i % COLORS.length], 0.62); d.baseScale = 0.62; d.laneX = lx; d.root.position.set(lx, 0, 1.2); dre[id] = d; setLabel(d, nameOf(id) + (id === me ? ' (you)' : ''), id === me ? '#ffe066' : '#fff'); d.label.position.y = 2.95; g.add(d.root);
         var pins = []; setup.pins.forEach(function (p) {
           var pg = new T.Group(), body = new T.Mesh(pinParts.body, pinParts.white); body.position.y = 0.25;
           var head = new T.Mesh(pinParts.head, pinParts.white); head.position.y = 0.58; var stripe = new T.Mesh(pinParts.stripe, pinParts.red); stripe.position.y = 0.45;
@@ -340,7 +413,7 @@
         });
         pinMeshes[id] = pins; world.add(g);
       });
-      var span = Math.max(1, n - 1) * spacing; camera.position.set(0, 4.6 + span * 0.28, 7 + span * 0.45); camera.lookAt(0, 0.3, -3.0);
+      var span = Math.max(1, n - 1) * spacing; setCam(0, 4.6 + span * 0.28, 7 + span * 0.45, 0, 0.3, -3.0); fitMenorah();
     }
     function buildCoins(setup) {
       geltCoinMeshes.forEach(function (m) { world.remove(m); m.geometry.dispose(); }); geltCoinMeshes = [];
@@ -361,10 +434,13 @@
       sName.textContent = 'Spin strength'; sNote.textContent = (label || strengthLabel(power)) + '  ·  Best this game: ' + Math.round(best * 100) + '%';
     }
 
-    // ── Input: a flick, or the swinging power meter ──
-    var drag = null, dbgFlick = null;
+    // ── Input: point to aim, hold to charge the power bar, let go to spin ──
+    var charge = null, aimNow = 0, dbgRelease = null, introUntil = 0, introShown = false, introTimer = 0;
+    var ZONE = [0.72, 0.92], PERIOD = 1.6;       // the golden zone on the bar, and the seconds the bar takes to fill and empty once
+    var AIM_RANGE = { 'dreidel-battle': 0.9, 'dreidel-target': 0.61, 'dreidel-bowling': 0.3, 'dreidel-gelt': 0.7 };
+    var groundPlane = glOk ? new T.Plane(new T.Vector3(0, 1, 0), -0.05) : null, aimRay = glOk ? new T.Raycaster() : null, aimHit = glOk ? new T.Vector3() : null;
     function canSpin() {
-      if (!room || !dd || room.state !== 'playing' || dd.finished || room.finished || !amPlayer() || anim || queue.length || submitting) return false;
+      if (!room || !dd || room.state !== 'playing' || dd.finished || room.finished || !amPlayer() || anim || queue.length || submitting || nowMs() < introUntil) return false;
       if (mode === 'dreidel-classic') return (room.turn || dd.turn) === me;
       return mySubmittedRound !== dd.round && (dd.submitted || []).indexOf(me) < 0 && sceneRound === dd.round;
     }
@@ -380,90 +456,97 @@
         opts.notify(String(error && error.message || 'That spin could not be sent. Try again.'), true); refreshHud();
       });
     }
-    function angleToAim(dx, dy) { return clamp(Math.atan2(dx, -dy) / 0.7, -1, 1); }
-    function onDown(ev) {
-      Sound.unlock();
-      if (ev.target.closest && ev.target.closest('.dr-steer')) return;
-      if (geltLive) return;
-      if (!canSpin()) return;
-      if (mode === 'dreidel-letter') { stopLetter(); return; }
-      if (inputMode === 'meter') { meterTap(); return; }
-      var r = stage.getBoundingClientRect();
-      drag = { pts: [{ x: ev.clientX - r.left, y: ev.clientY - r.top, t: ev.timeStamp }], h: r.height };
-      try { stage.setPointerCapture(ev.pointerId); } catch (e) {}
-    }
-    function flickStats(d) {
-      var pts = d.pts, last = pts[pts.length - 1], cut = last.t - 130, first = pts[0];
-      for (var i = pts.length - 1; i >= 0; i -= 1) { first = pts[i]; if (pts[i].t <= cut) break; }
-      var dx = last.x - first.x, dy = last.y - first.y, dt = Math.max(16, last.t - first.t), dist = Math.hypot(dx, dy);
-      var speed = dist / dt * 1000 / d.h;                    // stage heights per second
-      var whole = { x: last.x - pts[0].x, y: last.y - pts[0].y }, len = Math.hypot(whole.x, whole.y) || 1, dev = 0;
-      pts.forEach(function (p) { dev = Math.max(dev, Math.abs((p.x - pts[0].x) * whole.y - (p.y - pts[0].y) * whole.x) / len); });
-      var steady = clamp(1 - (dev / len) * 3.2, 0, 1);
-      return { dx: whole.x, dy: whole.y, len: len, speed: speed, power: clamp((speed - 0.35) / 2.0, 0, 1), steady: steady, aim: angleToAim(whole.x, whole.y), up: whole.y < -8 };
-    }
-    function onMove(ev) {
-      if (!drag) return;
-      var r = stage.getBoundingClientRect(); drag.pts.push({ x: ev.clientX - r.left, y: ev.clientY - r.top, t: ev.timeStamp });
-      if (drag.pts.length > 60) drag.pts.shift();
-      var s = flickStats(drag); showStrength(s.power, 'Flicking… ' + strengthLabel(s.power)); updateArrow(s.aim);
-    }
-    function onUp(ev) {
-      if (!drag) return;
-      var d = drag; drag = null; try { stage.releasePointerCapture(ev.pointerId); } catch (e) {}
-      var s = flickStats(d); dbgFlick = { pts: d.pts.length, speed: s.speed, len: s.len, power: s.power, steady: s.steady, aim: s.aim, h: d.h };
-      if (!s.up || s.len < 28) { showStrength(0, 'That was too short. Flick upward and let go!'); updateArrow(null); return; }
-      Sound.whirr(s.power, 2.5); recordStrength(s.power, strengthLabel(s.power) + (s.steady > 0.8 ? ' · Nice and straight!' : s.steady < 0.45 ? ' · Wobbly — try a straighter flick' : ''));
-      sendSpin({ power: s.power, aim: s.aim, steady: s.steady });
-    }
     function sendSpin(input) {
-      updateArrow(null);
       if (mode === 'dreidel-gelt') { startGeltLive(input); return; }
       submit(input, function () { /* he may try again */ });
     }
-    stage.addEventListener('pointerdown', onDown); stage.addEventListener('pointermove', onMove);
-    stage.addEventListener('pointerup', onUp); stage.addEventListener('pointercancel', function () { drag = null; updateArrow(null); });
+    function wrapPi(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+    // Aim: where the pointer is on the table, seen from the boy's dreidel, as a number from -1 (far left) to 1 (far right).
+    function aimFromPointer(ev) {
+      if (!glOk || !info.aim || !dre[me]) return;
+      var r = stage.getBoundingClientRect();
+      aimRay.setFromCamera({ x: ((ev.clientX - r.left) / r.width) * 2 - 1, y: -((ev.clientY - r.top) / r.height) * 2 + 1 }, camera);
+      if (!aimRay.ray.intersectPlane(groundPlane, aimHit)) return;
+      var d = dre[me], px = d.root.position.x / S, py = -d.root.position.z / S, vx = aimHit.x / S - px, vy = -aimHit.z / S - py;
+      if (Math.hypot(vx, vy) < 0.08) return;                     // right on top of the dreidel: no direction to read
+      var hp = Math.atan2(vy, vx), off = mode === 'dreidel-battle' ? wrapPi(hp - Math.atan2(-py, -px)) : wrapPi(Math.PI / 2 - hp);
+      aimNow = clamp(off / AIM_RANGE[mode], -1, 1);
+    }
+    // The power bar fills up and down while he holds; the level at the moment he lets go is the spin strength.
+    function chargeLevel() { if (!charge) return 0; var u = ((nowMs() - charge.t0) / 1000 / PERIOD) % 1; return u < 0.5 ? u * 2 : 2 - u * 2; }
+    function startCharge(src, ev) {
+      Sound.unlock();
+      if (geltLive || !canSpin()) return false;
+      if (mode === 'dreidel-letter') { stopLetter(); return true; }
+      charge = { t0: nowMs(), src: src, id: ev ? ev.pointerId : null };
+      if (ev) { aimFromPointer(ev); try { stage.setPointerCapture(ev.pointerId); } catch (e) {} }
+      Sound.tick(); return true;
+    }
+    function releaseCharge() {
+      if (!charge) return;
+      var level = chargeLevel(), held = nowMs() - charge.t0; charge = null;
+      if (!canSpin()) return;
+      if (held < 160) { showStrength(0, 'Hold a little longer, watch the bar, then let go!'); return; }
+      var steady = level >= ZONE[0] && level <= ZONE[1] ? 1 : 0.7, aim = info.aim ? aimNow : 0;
+      dbgRelease = { power: level, aim: aim, steady: steady, heldMs: Math.round(held) };
+      Sound.whirr(level, 2.5);
+      recordStrength(level, strengthLabel(level) + (steady === 1 ? ' · Golden zone!' : ' · Let go in the golden zone for a steadier spin'));
+      sendSpin({ power: level, aim: aim, steady: steady });
+    }
+    function onDown(ev) {
+      if (ev.target.closest && ev.target.closest('.dr-steer')) return;
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      Sound.unlock();
+      if (geltLive) return;
+      startCharge('pointer', ev);
+    }
+    function onMove(ev) {
+      if (geltLive) return;
+      if (charge && charge.src === 'pointer') { if (ev.pointerId === charge.id) aimFromPointer(ev); }
+      else if (ev.pointerType === 'mouse' && canSpin()) aimFromPointer(ev);
+    }
+    function onUp(ev) {
+      if (!charge || charge.src !== 'pointer' || ev.pointerId !== charge.id) return;
+      try { stage.releasePointerCapture(ev.pointerId); } catch (e) {}
+      aimFromPointer(ev); releaseCharge();
+    }
+    stage.addEventListener('pointerdown', onDown); stage.addEventListener('pointermove', onMove); stage.addEventListener('pointerup', onUp);
+    stage.addEventListener('pointercancel', function () { charge = null; });
+    stage.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     stopBtn.addEventListener('click', function () { Sound.unlock(); if (canSpin()) stopLetter(); });
-    function updateArrow(aim) {
+    function updateArrow() {
       if (!glOk || !arrow) return;
-      if (aim == null || !dre[me] || mode === 'dreidel-classic' || mode === 'dreidel-longest' || mode === 'dreidel-letter' || mode === 'dreidel-gelt') { arrow.visible = false; return; }
-      var d = dre[me], dx, dz, len = 1.3;
-      if (mode === 'dreidel-battle') {
-        var px = d.root.position.x / S, py = -d.root.position.z / S, h = Math.atan2(-py, -px) + aim * 0.9; dx = Math.cos(h); dz = -Math.sin(h);
-      } else { var ang = aim * (mode === 'dreidel-target' ? 0.61 : 0.3); dx = Math.sin(ang); dz = -Math.cos(ang); }
-      arrow.position.set(d.root.position.x + dx * len, 0.3, d.root.position.z + dz * len);
+      var d = dre[me];
+      if (!d || !info.aim || !canSpin() || geltLive || !d.root.visible) { arrow.visible = false; return; }
+      var dx, dz;
+      if (mode === 'dreidel-battle') { var px = d.root.position.x / S, py = -d.root.position.z / S, h = Math.atan2(-py, -px) + aimNow * AIM_RANGE[mode]; dx = Math.cos(h); dz = -Math.sin(h); }
+      else { var ang = aimNow * AIM_RANGE[mode]; dx = Math.sin(ang); dz = -Math.cos(ang); }
+      var sc = clamp(d.baseScale || 1, 0.75, 1.25), pulse = 1 + Math.sin(clock * 6) * 0.05, gap = 0.45 + 0.5 * sc;
+      arrow.position.set(d.root.position.x + dx * gap, 0.1, d.root.position.z + dz * gap);
+      arrow.scale.set(sc * pulse, sc * (0.7 + 0.6 * chargeLevel()) * pulse, sc * pulse);
       arrow.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx, 0, dz).normalize()); arrow.visible = true;
     }
-
-    // Power meter: tap to stop the swinging aim arrow, then the power meter. A golden zone gives the steadiest spin.
-    var ZONE = [0.72, 0.92];
-    function meterStages() { return info.aim ? ['aim', 'power'] : ['power']; }
-    function meterValue(stage, t) {
-      if (stage === 'aim') return Math.sin(t / 1.9 * TAU);
-      var u = (t / 1.5) % 1; return u < 0.5 ? u * 2 : 2 - u * 2;
-    }
-    function meterTap() {
-      if (!meter) startMeter();
-      var st = meterStages()[meter.stage], v = meterValue(st, (nowMs() - meter.t0) / 1000); meter.values[st] = v;
-      Sound.tick();
-      if (meter.stage + 1 < meterStages().length) { meter.stage += 1; meter.t0 = nowMs(); return; }
-      var power = meter.values.power, steady = power >= ZONE[0] && power <= ZONE[1] ? 1 : 0.7, aim = meter.values.aim || 0;
-      meter = null; meterBox.hidden = true; Sound.whirr(power, 2.5);
-      recordStrength(power, strengthLabel(power) + (steady === 1 ? ' · Golden zone!' : ' · Aim for the golden zone for a steadier spin'));
-      sendSpin({ power: power, aim: aim, steady: steady });
-    }
-    function startMeter() { meter = { stage: 0, t0: nowMs(), values: {} }; }
+    // The bar on the stage: always there while it is his turn, filling up and down while he holds.
+    var meterText = '';
     function updateMeterUi() {
-      var show = glOk && inputMode === 'meter' && mode !== 'dreidel-letter' && canSpin() && !geltLive;
-      if (!show) { meterBox.hidden = true; if (!canSpin()) meter = null; return; }
-      if (!meter) startMeter();
+      var show = glOk && mode !== 'dreidel-letter' && canSpin() && !geltLive;
+      if (!show) { meterBox.hidden = true; if (charge && !canSpin()) charge = null; return; }
       meterBox.hidden = false;
-      var st = meterStages()[meter.stage], v = meterValue(st, (nowMs() - meter.t0) / 1000);
-      meterTitle.textContent = st === 'aim' ? 'Tap to set your direction ➜' : 'Tap to set your power ➜ (aim for the gold)';
-      zone.style.display = st === 'power' ? '' : 'none'; zone.style.left = ZONE[0] * 100 + '%'; zone.style.width = (ZONE[1] - ZONE[0]) * 100 + '%';
-      needle.style.left = (st === 'aim' ? (v + 1) / 2 : v) * 100 + '%';
-      if (st === 'aim') updateArrow(v); else if (meter.values.aim != null) updateArrow(meter.values.aim);
-      if (st === 'power') showStrength(v, 'Meter: ' + Math.round(v * 100) + '%');
+      var lvl = chargeLevel(), text = charge ? 'Let go in the gold!' : info.aim ? 'Aim, then hold to charge' : 'Hold to charge';
+      if (text !== meterText) { meterText = text; meterTitle.textContent = text; }
+      zone.style.left = ZONE[0] * 100 + '%'; zone.style.width = (ZONE[1] - ZONE[0]) * 100 + '%';
+      fill.style.width = lvl * 100 + '%'; needle.style.left = lvl * 100 + '%';
+      if (charge) showStrength(lvl, 'Charging: ' + Math.round(lvl * 100) + '%');
+    }
+    // A two-second hint before the first turn.
+    function showIntro() {
+      var title = mode === 'dreidel-letter' ? 'Watch, then tap!' : info.aim ? 'Aim, hold, let go!' : 'Hold, let go!';
+      var steps = mode === 'dreidel-letter' ? ['👀 Watch the letter', '👆 Tap!'] : info.aim ? ['🎯 Aim', '✋ Hold', '🚀 Let go!'] : ['✋ Hold', '🚀 Let go!'];
+      var row = el('div', 'dr-intro-steps');
+      steps.forEach(function (t, i) { var chip = el('span', 'dr-intro-step', t); chip.style.animationDelay = i * 0.55 + 's'; row.appendChild(chip); });
+      intro.replaceChildren(el('div', 'dr-intro-title', title), row); intro.hidden = false;
+      introUntil = nowMs() + 2000; clearTimeout(introTimer);
+      introTimer = setTimeout(function () { intro.hidden = true; refreshHud(); }, 2000);
     }
 
     // Letter hunt: stop the turning dreidel
@@ -487,8 +570,16 @@
     }
     bindHold(leftBtn, function (v) { holdL = v; }); bindHold(rightBtn, function (v) { holdR = v; });
     var keysDown = {};
+    function typingTarget(t) { var n = t && t.tagName; return n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || n === 'BUTTON' || !!(t && t.isContentEditable); }
     function onKey(ev) {
-      var k = ev.key; if (k === 'ArrowLeft' || k === 'a' || k === 'A') keysDown.L = ev.type === 'keydown'; else if (k === 'ArrowRight' || k === 'd' || k === 'D') keysDown.R = ev.type === 'keydown'; else return;
+      var k = ev.key;
+      if (k === ' ' || k === 'Spacebar') {
+        if (typingTarget(ev.target)) return;
+        if (ev.type === 'keydown') { if (canSpin() || charge) { ev.preventDefault(); if (!ev.repeat && !charge) startCharge('key', null); } }
+        else if (charge && charge.src === 'key') { ev.preventDefault(); releaseCharge(); }
+        return;
+      }
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') keysDown.L = ev.type === 'keydown'; else if (k === 'ArrowRight' || k === 'd' || k === 'D') keysDown.R = ev.type === 'keydown'; else return;
       if (geltLive) ev.preventDefault();
     }
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
@@ -521,7 +612,7 @@
         if (g.s.score > before) { Sound.coin(); }
       }
       var d = dre[me], p = w(g.s.x, g.s.y);
-      d.root.position.x = lerp(d.root.position.x, p.x, 0.35); d.root.position.z = lerp(d.root.position.z, p.z, 0.35); d.ang += 0.5; poseDreidel(d);
+      d.root.position.x = lerp(d.root.position.x, p.x, 0.35); d.root.position.z = lerp(d.root.position.z, p.z, 0.35); turn(d, 24); poseDreidel(d);
       geltCoinMeshes.forEach(function (m, i) { m.visible = g.s.got.indexOf(i) < 0; });
       var left = Math.max(0, Math.ceil((g.s.ticks - g.s.t) / 10));
       hint.hidden = false; hint.textContent = '⏱ ' + left + 's · Gelt: ' + g.s.score;
@@ -558,7 +649,7 @@
         var waiting = (dd.order || order).filter(function (id) { return (dd.submitted || []).indexOf(id) < 0 && id !== me && !/^computer_/.test(id); });
         msg = waiting.length ? 'Spin sent! Waiting for ' + waiting.map(nameOf).join(', ') + '…' : 'Spin sent!';
       } else if (mode === 'dreidel-letter') { var st = letterSetup(); msg = 'Called letter: ' + E.LETTERS[st.letter] + ' (' + E.LETTER_NAMES[st.letter] + '). Tap or press STOP when it faces you!'; }
-      else msg = inputMode === 'meter' ? 'Tap the meter at the right moment. ' + (info.aim ? 'First the direction, then the power.' : '') : HINTS[mode];
+      else msg = HINTS[mode];
       hint.hidden = !msg || !!geltLive; if (msg) hint.textContent = msg;
       called.hidden = !(mode === 'dreidel-letter' && glOk && !dd.finished && !room.finished);
     }
@@ -594,7 +685,7 @@
     function animClassic(rec, t0) {
       var d = dre.center; if (!d || !glOk) return { end: t0 + 400, step: function () {}, done: function () { classicDone(rec); } };
       resetDreidel(d); d.baseScale = 1.25; d.root.scale.setScalar(1.25);
-      var color = colorOf(rec.by); d.spinner.children[1].material.color.set(color); d.spinner.children[4].material.color.set(color);
+      var color = colorOf(rec.by); d.tint.color.set(color);
       setLabel(d, nameOf(rec.by) + "'s spin", '#ffe066');
       var finalDeg = rec.letter * 90 + 360 * (6 + (rec.k)), dur = 3800; Sound.whirr(rec.power, 3.6);
       var cands = String(rec.cands).split(',').map(Number), shown = -1;
@@ -638,8 +729,8 @@
             var gone = t >= out.t && out.how !== 'last' && out.how !== 'none';
             if (gone && out.how === 'fell') { d.root.position.y = -Math.min(2.2, (t - out.t) * 3); d.root.scale.setScalar(Math.max(0.01, d.baseScale * (1 - (t - out.t) * 0.7))); if (!fell[id]) { fell[id] = 1; Sound.fall(); } }
             else if (gone && out.how === 'stopped') { d.lie = Math.min(1.45, (t - out.t) * 5); d.wob = 0; d.ang += 0; if (!fell[id]) { fell[id] = 1; Sound.fall(); } }
-            else { d.ang += (out.how === 'none' ? 0 : 0.7); d.wob = Math.sin(t * 9 + n) * 0.06; }
-            if (out.how === 'fell' && gone) d.ang += 0.2;
+            else { turn(d, out.how === 'none' ? 0 : 22); d.wob = Math.sin(t * 9 + n) * 0.06; }
+            if (out.how === 'fell' && gone) turn(d, 12);
             poseDreidel(d); d.root.position.y += 0;
           });
           while (nextHit < hits.length && Number(hits[nextHit][0]) <= t) { Sound.hit(); nextHit += 1; }
@@ -660,11 +751,11 @@
             var d = dre[id], r = rec.results[id]; if (!d || !r) return;
             var u = clamp(t / flight, 0, 1), sx = (i - (ids.length - 1) / 2) * 0.5, sz = 0.9 * S, p = w(r.lx, r.ly);
             d.root.position.x = lerp(sx, p.x, easeOut(u)); d.root.position.z = lerp(sz, p.z, easeOut(u));
-            d.lift = Math.sin(u * Math.PI) * 1.4; d.ang += 0.6; d.wob = u < 1 ? 0.12 : Math.sin(now / 90) * 0.05;
+            d.lift = Math.sin(u * Math.PI) * 1.4; turn(d, 24); d.wob = u < 1 ? 0.12 : Math.sin(now / 90) * 0.05;
             if (r.off && u >= 1) { d.root.position.y = -Math.min(2, (t - flight) / 250); d.root.visible = t - flight < 900; }
             poseDreidel(d);
             if (u >= 1 && !landed[id]) {
-              landed[id] = 1; var badge = badgeSprite(r.off ? '✖' : '+' + r.points, r.points >= 7 ? '#7dffb0' : r.points >= 3 ? '#ffd45a' : '#cbd5e1'); badge.position.set(0, 2.4, 0); d.root.add(badge); d.badge = badge;
+              landed[id] = 1; var badge = badgeSprite(r.off ? '✖' : '+' + r.points, r.points >= 7 ? '#7dffb0' : r.points >= 3 ? '#ffd45a' : '#cbd5e1'); badge.position.set(0, 2.85, 0); d.root.add(badge); d.badge = badge;
               if (id === me || ids.length < 3) r.points >= 5 ? Sound.good() : Sound.clink();
             }
           });
@@ -684,7 +775,7 @@
           ids.forEach(function (id) {
             var d = dre[id], r = rec.results[id]; if (!d) return;
             var left = r.seconds - t;
-            if (left > 0) { d.ang += 0.9 * clamp(left / 3, 0.3, 1); d.wob = left < 1.8 ? Math.sin(t * 22) * 0.18 * (1 - left / 1.8) : 0; d.lie = 0; }
+            if (left > 0) { turn(d, 26 * clamp(left / 3, 0.25, 1)); d.wob = left < 1.8 ? Math.sin(t * 22) * 0.18 * (1 - left / 1.8) : 0; d.lie = 0; }
             else { d.lie = Math.min(1.45, -left * 4); d.wob = 0; if (!fell[id]) { fell[id] = 1; Sound.fall(); } }
             poseDreidel(d);
           });
@@ -716,7 +807,7 @@
             var d = dre[id], pl = plans[id]; if (!d || !pl) return;
             var u = clamp(t / pl.travel, 0, 1), y = u * pl.r.reach, x = pl.r.slope * y + pl.r.curve * (y / 3) * (y / 3);
             var lx = (li - (ids.length - 1) / 2) * laneInfo.spacing;
-            d.root.position.set(lx + x * 1.5, 0, 1.2 - y * 1.5 - (y > 0 ? 0 : 0)); d.ang += 0.8; d.wob = 0.05;
+            d.root.position.set(lx + x * 1.5, 0, 1.2 - y * 1.5 - (y > 0 ? 0 : 0)); turn(d, 26); d.wob = 0.05;
             if (u >= 1) { d.lie = Math.min(1.45, (t - pl.travel) / 160); }
             poseDreidel(d);
             pl.down.forEach(function (i) {
@@ -745,7 +836,7 @@
           ids.forEach(function (id) {
             var d = dre[id], p = paths[id]; if (!d || p.length < 2) return;
             var f = u * (p.length / 2 - 1), i0 = Math.floor(f), i1 = Math.min(i0 + 1, p.length / 2 - 1), k = f - i0, pos = w(lerp(p[i0 * 2], p[i1 * 2], k), lerp(p[i0 * 2 + 1], p[i1 * 2 + 1], k));
-            d.root.position.x = pos.x; d.root.position.z = pos.z; d.ang += 0.5; d.wob = 0.06; poseDreidel(d);
+            d.root.position.x = pos.x; d.root.position.z = pos.z; turn(d, 24); d.wob = 0.06; poseDreidel(d);
             var got = String(rec.results[id].got || '').split(',').filter(Boolean).map(Number);
             got.forEach(function (ci, gi) { if (u >= (gi + 1) / (got.length + 1) && !gone[ci]) { gone[ci] = 1; if (geltCoinMeshes[ci]) geltCoinMeshes[ci].visible = false; Sound.coin(); } });
           });
@@ -761,7 +852,7 @@
         var d = dre[id], r = rec.results[id]; if (!d) return;
         d.root.position.set((i - (n - 1) / 2) * Math.min(1.6, 6 / Math.max(n, 1)), 0, 0); d.root.scale.setScalar(Math.min(1.0, 3.2 / Math.max(n, 3)));
         d.ang = (r.tapMs >= 0 ? E.letterAt(setup, r.tapMs).angle : 0) * DEG; poseDreidel(d);
-        var b = badgeSprite(r.hit ? '+' + r.points : '✖', r.hit ? '#7dffb0' : '#fca5a5'); b.position.set(0, 2.5, 0); d.root.add(b); d.badge = b;
+        var b = badgeSprite(r.hit ? '+' + r.points : '✖', r.hit ? '#7dffb0' : '#fca5a5'); b.position.set(0, 2.9, 0); d.root.add(b); d.badge = b;
       });
       called.hidden = false; var hitMe = rec.results[me] && rec.results[me].hit;
       showBanner('The letter was ' + E.LETTERS[setup.letter] + ' (' + E.LETTER_NAMES[setup.letter] + ')', myLine(rec, hitMe ? 'perfect timing!' : 'not this time'), 3400); log.textContent = summarize(rec);
@@ -785,24 +876,26 @@
     // ── Frame loop ──
     function frame(ts) {
       if (destroyed) return; raf = requestAnimationFrame(frame);
-      var now = nowMs(), dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts;
+      var now = nowMs(), dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016); lastTs = ts; fdt = dt; frameNo += 1;
       if (!dd) return;
       if (glOk) {
         ensureResize(); clock += dt;
         if (!anim && queue.length) nextAnim();
         if (anim) { anim.step(now); if (now >= anim.end) { var a = anim; anim = null; a.done(); banner.hidden = true; if (dd && !dd.finished && !room.finished) sceneRound = 0; refreshHud(); nextAnim(); } }
         if (!anim && !queue.length && dd && !dd.finished && !room.finished && sceneRound !== dd.round) setupRound(dd.round);
-        if (!anim && mode === 'dreidel-classic' && dre.center && sceneRound) { idleSpin(dre.center, dt, 1.0); if (dre.center.label) dre.center.label.visible = true; }
+        if (!anim && mode === 'dreidel-classic' && dre.center && sceneRound) { idleSpin(dre.center, dt, charge ? 2 + 16 * chargeLevel() : 1.0); if (dre.center.label) dre.center.label.visible = true; }
         if (!anim && sceneRound) {
           Object.keys(dre).forEach(function (id) {
             var d = dre[id]; if (mode === 'dreidel-letter') {
               if (d.frozen) return; var setup = letterSetup(), ms = now - letterT0, a = (setup.phase0 + setup.omega * ms / 1000) % 360; d.ang = a * DEG; poseDreidel(d);
-            } else if (mode !== 'dreidel-classic' && !(geltLive && id === me)) { if (!(mode === 'dreidel-gelt' && !d.root.visible)) idleSpin(d, dt, mySubmittedRound === dd.round || id !== me ? 3 : 1.4); }
+            } else if (mode !== 'dreidel-classic' && !(geltLive && id === me)) { if (!(mode === 'dreidel-gelt' && !d.root.visible)) idleSpin(d, dt, id === me && charge ? 2 + 16 * chargeLevel() : (mySubmittedRound === dd.round || id !== me ? 3 : 1.4)); }
           });
         }
         if (geltLive) geltStepLive(now);
-        updateMeterUi();
-        if (scene.userData.menorah) scene.userData.menorah.children.forEach(function (c) { if (c.userData.flame) c.scale.y = 1.5 + Math.sin(clock * 9 + c.position.x * 5) * 0.25; });
+        if (!introShown && sceneRound && !anim && !queue.length && amPlayer() && !dd.finished && !room.finished) { introShown = true; showIntro(); }
+        if (!geltLive && info.aim && canSpin() && (keysDown.L || keysDown.R)) aimNow = clamp(aimNow + (keysDown.R ? 1 : -1) * 1.3 * dt, -1, 1);
+        updateMeterUi(); updateArrow();
+        if (scene.userData.menorah) scene.userData.menorah.children.forEach(function (c) { var f = Math.sin(clock * 9 + c.position.x * 5); if (c.userData.flame) c.scale.y = 1.6 + f * 0.25; else if (c.userData.glow) { var g = 0.55 + f * 0.06; c.scale.set(g, g, 1); } });
         if ((dd.finished || room.finished) && !anim && !queue.length) showFinal();
         renderer.render(scene, camera);
       }
@@ -825,7 +918,7 @@
         else if (dd.last) startReplay(dd.last);
         seenSeq = dd.lastSeq;
       }
-      if (glOk && !scene.userData.built) { scene.userData.built = true; buildScene(); setInputMode(inputMode); raf = requestAnimationFrame(frame); }
+      if (glOk && !scene.userData.built) { scene.userData.built = true; buildScene(); raf = requestAnimationFrame(frame); }
       if (glOk && !sceneRound && !anim && !queue.length && !dd.finished && !r.finished) setupRound(dd.round);
       if (glOk && sceneRound === dd.round && mode === 'dreidel-classic' && !anim) drawPotIf();
       if (!glOk) { raf = raf || requestAnimationFrame(frame); }
@@ -834,12 +927,11 @@
     var potShown = -1;
     function drawPotIf() { if (potShown !== dd.pot) { potShown = dd.pot; drawPot(dd.pot); } }
     function destroy() {
-      destroyed = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
+      destroyed = true; cancelAnimationFrame(raf); clearTimeout(introTimer); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
       try { if (renderer) renderer.dispose(); } catch (e) {} mount.replaceChildren();
     }
-    flickBtn.setAttribute('aria-pressed', inputMode === 'flick'); meterBtn.setAttribute('aria-pressed', inputMode === 'meter');
     // A tiny hook so automated browser checks can read what the table shows.
-    window.__dreidelDebug = { state: function () { return { mode: mode, round: dd && dd.round, sceneRound: sceneRound, animating: !!anim, queued: queue.length, canSpin: canSpin(), glOk: glOk, inputMode: inputMode, bestPower: best, lastPower: lastPower, submitted: dd && dd.submitted, finalShown: finalShown, flick: dbgFlick }; }, spin: function (input) { if (canSpin()) sendSpin(input); } };
+    window.__dreidelDebug = { state: function () { return { mode: mode, round: dd && dd.round, sceneRound: sceneRound, animating: !!anim, queued: queue.length, canSpin: canSpin(), glOk: glOk, charging: !!charge, level: chargeLevel(), aim: aimNow, intro: nowMs() < introUntil, introShown: introShown, introText: intro.hidden ? '' : intro.textContent, bestPower: best, lastPower: lastPower, submitted: dd && dd.submitted, finalShown: finalShown, release: dbgRelease, arrowVisible: !!(arrow && arrow.visible), meterVisible: !meterBox.hidden, menorah: menorahState, blur: dre[me] ? Math.round(dre[me].blur.opacity * 100) / 100 : 0 }; }, spin: function (input) { if (canSpin()) sendSpin(input); } };
     return { update: update, destroy: destroy };
   }
 

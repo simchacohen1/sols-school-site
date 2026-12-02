@@ -1,9 +1,10 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
 
-// Dreidel arcade on staging: all seven modes with three boys in one class plus one boy playing alone against the computer,
+// Dreidel arcade on staging: every mode (the aim, hold and let go control, with the mouse and with touch) with three boys in one class plus one boy playing alone against the computer,
 // the teacher's on/off panel, late joining and the class lock. Fictional staging accounts only; never real students, never live.
 // Set FTT_DREIDEL_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
 // Optional: FTT_DREIDEL_ONLY=dreidel-battle,dreidel-gelt runs just those modes.
@@ -17,7 +18,9 @@ const alef = credentials?.studentAccounts.filter(s => s.classId === 'TEST-ALEF')
 const beis = credentials?.studentAccounts.find(s => s.classId === 'TEST-BEIS');
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
-const CLASS = 'TEST-ALEF';
+// The session's OWN temporary fictional classes (scripts/staging-test-class.mjs), never the shared TEST-ALEF / TEST-BEIS.
+let CLASS = '', SOLO_CLASS = '';
+const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 const MODES = [
   { key: 'dreidel-classic', title: 'Dreidel Classic', aim: false, rounds: 5 },
   { key: 'dreidel-battle', title: 'Dreidel Battle', aim: true, rounds: 3 },
@@ -43,8 +46,8 @@ test.skip(!SITE || alef.length < 3 || !beis || !teacherAccount, 'NOT VERIFIED: s
 
 const contexts: BrowserContext[] = [];
 const watches: { who: string; watch: PageWatch }[] = [];
-async function newPage(browser: Browser, who: string, width = 1100, height = 860) {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+async function newPage(browser: Browser, who: string, width = 1100, height = 860, touch = false) {
+  const ctx = await browser.newContext({ viewport: { width, height }, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   contexts.push(ctx);
   const page = await ctx.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => undefined));
@@ -67,23 +70,26 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 
 let s1: Page, s2: Page, s3: Page, solo: Page, teacher: Page;
 test.beforeAll(async ({ browser }) => {
-  [s1, s2, s3, solo, teacher] = await Promise.all([newPage(browser, 'boy1'), newPage(browser, 'boy2'), newPage(browser, 'boy3', 420, 860), newPage(browser, 'solo-boy'), newPage(browser, 'teacher')]);
+  for (const id of ['TEST-DREIDEL-AIM', 'TEST-DREIDEL-AIM-SOLO']) { try { tempClass('delete', id); } catch (_) { /* nothing left over from an earlier run */ } }
+  CLASS = tempClass('create', '--name', 'dreidel-aim', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--student', 'test_student_alef3', '--teacher', teacherAccount!.uid!);
+  SOLO_CLASS = tempClass('create', '--name', 'dreidel-aim-solo', '--student', 'test_student_beis');
+  [s1, s2, s3, solo, teacher] = await Promise.all([newPage(browser, 'boy1'), newPage(browser, 'boy2'), newPage(browser, 'boy3', 420, 860, true), newPage(browser, 'solo-boy'), newPage(browser, 'teacher')]);
   await Promise.all([
-    signInStudent(s1, alef[0], 'Test Class Alef'), signInStudent(s2, alef[1], 'Test Class Alef'), signInStudent(s3, alef[2], 'Test Class Alef'),
-    signInStudent(solo, beis!, 'Test Class Beis'), signInAdult(teacher, teacherAccount!, SITE),
+    signInStudent(s1, alef[0], 'Temp Test ' + CLASS.slice(5)), signInStudent(s2, alef[1], 'Temp Test ' + CLASS.slice(5)), signInStudent(s3, alef[2], 'Temp Test ' + CLASS.slice(5)),
+    signInStudent(solo, beis!, 'Temp Test ' + SOLO_CLASS.slice(5)), signInAdult(teacher, teacherAccount!, SITE),
   ]);
-  // The solo boy is in the fictional class Test Class Beis. Make sure that class may use the Arcade (fictional staging data only).
+  // The solo boy is in his own temporary fictional class. Make sure that class may use the Arcade (fictional staging data only).
   if (ownerAccount) {
     const ownerPage = await newPage(browser, 'owner');
     await signInAdult(ownerPage, ownerAccount, SITE);
-    const granted = await ownerPage.evaluate(async () => {
+    const granted = await ownerPage.evaluate(async (soloClass: string) => {
       try {
-        const ref = (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/TEST-BEIS/toolGrants/multiplayer-center');
+        const ref = (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + soloClass + '/toolGrants/multiplayer-center');
         if ((await ref.once('value')).val() !== true) await ref.set(true);
         return true;
       } catch (e: any) { return String(e?.message || e); }
-    });
-    expect(granted, 'the owner could not enable the Arcade for the fictional class Test Class Beis').toBe(true);
+    }, SOLO_CLASS);
+    expect(granted, 'the owner could not enable the Arcade for the temporary solo class').toBe(true);
   }
 });
 test.afterAll(async () => {
@@ -94,6 +100,7 @@ test.afterAll(async () => {
     expect(watch.pageErrors, `${who} browser errors`).toEqual([]);
   }
   for (const c of contexts) await c.close();
+  for (const id of [CLASS, SOLO_CLASS]) if (id) { try { tempClass('delete', id); } catch (_) { console.error('Could not delete the temporary class ' + id); } }
 });
 
 async function callArcade(page: Page, data: Record<string, unknown>) {
@@ -119,34 +126,45 @@ async function openCenter(page: Page, name: string, cls = CLASS) {
   await expect(page.locator('#b3-gate-overlay')).toHaveCount(0, { timeout: 30000 });
 }
 
-// ── Playing ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Playing ───────────────────────────────────────────────────────────────────�
 const dbg = (page: Page) => page.evaluate(() => (window as any).__dreidelDebug?.state?.() || null);
-async function useMeter(page: Page) {
-  const button = page.getByRole('button', { name: /Power meter/ });
-  if (await button.count()) await button.click();
+const cdpSessions = new WeakMap<Page, any>();
+async function touchSession(page: Page) {
+  if (!cdpSessions.has(page)) cdpSessions.set(page, await page.context().newCDPSession(page));
+  return cdpSessions.get(page);
 }
-// One real spin with the keyboard-free inputs a boy has: the swinging meter, a mouse flick, or (Letter Hunt) the STOP button.
-async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', shotName = '') {
+// One real spin the way a boy does it: point at where to go, hold (mouse button or finger) while the on-screen bar fills up and
+// down, and let go when the bar is at the wanted level. For Letter Hunt a boy just taps the STOP button (or the table).
+async function spinOnce(page: Page, mode: typeof MODES[number], how: 'mouse' | 'touch', shotName = '') {
   const box = (await page.locator('.dr-stage').boundingBox())!;
-  const cx = box.x + box.width / 2;
   if (mode.key === 'dreidel-letter') {
     await page.waitForTimeout(900 + Math.floor(Math.random() * 1800));
-    await page.locator('.dr-stop').click();
+    if (how === 'touch') await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.5); else await page.locator('.dr-stop').click();
     return;
   }
-  if (how === 'meter') {
-    await useMeter(page);
-    for (let i = 0; i < (mode.aim ? 2 : 1); i += 1) {
-      await page.waitForTimeout(450 + Math.floor(Math.random() * 600));
-      if (shotName && i === (mode.aim ? 1 : 0)) await shot(page, shotName);
-      await page.mouse.click(cx, box.y + box.height * 0.45);
-    }
-  } else {
-    const y = box.y + box.height * 0.85;
-    await page.mouse.move(cx, y); await page.mouse.down();
-    await page.mouse.move(cx + (Math.random() - 0.5) * 60, y - box.height * 0.6, { steps: 8 });
-    await page.mouse.up();
+  const at = { x: box.x + box.width * (0.35 + Math.random() * 0.3), y: box.y + box.height * (0.22 + Math.random() * 0.2) };
+  const wanted = 0.4 + Math.random() * 0.5;
+  if (mode.aim) await expect.poll(async () => (await dbg(page))?.arrowVisible, { message: 'the aim arrow shows while it is his turn', timeout: 5000 }).toBe(true);
+  await expect.poll(async () => (await dbg(page))?.meterVisible, { message: 'the power bar shows while it is his turn', timeout: 5000 }).toBe(true);
+  const cdp = how === 'touch' ? await touchSession(page) : null;
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 1 }] });
+  else { await page.mouse.move(at.x, at.y); await page.mouse.down(); }
+  let level = 0;
+  for (let i = 0; i < 160; i += 1) {
+    const st = await dbg(page);
+    if (st?.charging) { level = st.level; if (level >= wanted && i > 2) break; }
+    await page.waitForTimeout(25);
   }
+  if (shotName) await shot(page, shotName);
+  if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  else await page.mouse.up();
+  // The spin that was sent carries the bar level at the moment of letting go.
+  await expect.poll(async () => (await dbg(page))?.release, { timeout: 8000 }).not.toBeNull();
+  const rel = (await dbg(page)).release;
+  expect(rel.power).toBeGreaterThanOrEqual(0); expect(rel.power).toBeLessThanOrEqual(1);
+  expect(rel.heldMs).toBeGreaterThan(150);
+  // Spin strength = the bar level at the moment of letting go: the strength shown to the boy is exactly that level.
+  await expect(page.locator('.dr-strength-top span').last()).toHaveText(Math.round(rel.power * 100) + '%');
   if (mode.key === 'dreidel-gelt') {
     // Steer a little with the arrow keys until the time runs out and the boy's gelt is sent.
     const steer = page.locator('.dr-steer');
@@ -155,23 +173,32 @@ async function spinOnce(page: Page, mode: typeof MODES[number], how: 'meter' | '
     }
   }
 }
-async function playToEnd(page: Page, mode: typeof MODES[number], how: 'meter' | 'flick', minutes = 12, shotName = '') {
+async function playToEnd(page: Page, mode: typeof MODES[number], how: 'mouse' | 'touch', minutes = 12, shotName = '') {
   const stop = Date.now() + minutes * 60_000;
-  let spins = 0, readyShot = false, replayShot = false, lastLog = 0;
+  let spins = 0, replayShot = false, lastLog = 0;
   await expect(page.locator('.dr-stage')).toBeVisible({ timeout: 60000 });
+  // There are no separate Flick / Power meter buttons any more: one control for everything.
+  await expect(page.getByRole('button', { name: /Flick|Power meter/ })).toHaveCount(0);
+  // A two-second hint comes before the first turn.
+  const introSeen = await (await page.waitForFunction(() => { const st = (window as any).__dreidelDebug?.state?.(); return st && st.introShown ? (st.intro ? 'live' : 'past') : false; }, null, { polling: 30, timeout: 60000 })).jsonValue();
+  const intro = introSeen === 'live' ? await dbg(page) : null;
+  if (intro?.intro) {
+    expect(intro.introText).toMatch(mode.key === 'dreidel-letter' ? /Watch, then tap!/ : mode.aim ? /Aim, hold, let go!/ : /Hold, let go!/);
+    if (shotName) await shot(page, `${shotName}-2c-two-second-hint`);
+  }
   while (Date.now() < stop) {
     const st = await dbg(page);
     if (st?.finalShown) return spins;
     if (st?.canSpin) {
       spins += 1;
-      if (shotName && !readyShot && spins === 2) { readyShot = true; await shot(page, `${shotName}-4-your-turn-flick-or-meter`); }
-      await spinOnce(page, mode, spins % 3 === 0 ? 'flick' : how, shotName && spins === 1 ? `${shotName}-3-power-meter-and-strength` : '');
+      if (spins === 1) expect((await dbg(page))?.menorah?.fits, 'the whole menorah is inside the picture').toBe(true);
+      if (shotName && spins === 1) await shot(page, `${shotName}-3-aim-arrow-and-power-bar-ready`);
+      await spinOnce(page, mode, how, shotName && spins === 2 ? `${shotName}-4-holding-the-bar-fills` : '');
       await page.waitForTimeout(400);
     } else {
       if (process.env.FTT_DREIDEL_LOG && Date.now() - lastLog > 10_000) {
         lastLog = Date.now();
-        const extra = await page.evaluate(() => ({ gate: !!document.querySelector('#b3-gate-overlay'), watchOnly: /Watch only/.test(document.body.innerText), url: location.pathname.slice(-18) })).catch(() => null);
-        console.log(`[${mode.key}] ${page.viewportSize()?.width} ${new Date().toISOString().slice(11, 19)} spins=${spins} state=${JSON.stringify(st && { round: st.round, scene: st.sceneRound, anim: st.animating, queued: st.queued, can: st.canSpin, sub: st.submitted })} ${JSON.stringify(extra)}`);
+        console.log(`[${mode.key}] ${page.viewportSize()?.width} ${new Date().toISOString().slice(11, 19)} spins=${spins} state=${JSON.stringify(st && { round: st.round, scene: st.sceneRound, anim: st.animating, queued: st.queued })}`);
       }
       if (shotName && !replayShot && st?.animating && spins >= 2) { replayShot = true; await page.waitForTimeout(1600); await shot(page, `${shotName}-5-the-spin-replay`); }
       await page.waitForTimeout(500);
@@ -240,14 +267,14 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
   test(`${mode.key}: three boys play a full game together while a fourth plays alone against the computer`, async () => {
     test.setTimeout(20 * 60 * 1000);
     const soloPlay = (async () => {
-      await solo.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=TEST-BEIS&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+      await solo.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${SOLO_CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
       await expect(solo.getByRole('button', { name: /Play alone vs the computer/ })).toBeVisible({ timeout: 45000 });
       await shot(solo, `${mode.key}-solo-1-choose`);
       await solo.getByRole('button', { name: /Play alone vs the computer/ }).click();
       await expect(solo.locator('.dr-stage')).toBeVisible({ timeout: 45000 });
       await expect.poll(async () => (await chips(solo)).join('|'), { timeout: 30000 }).toMatch(/Computer/);
       await shot(solo, `${mode.key}-solo-2-ready`);
-      await playToEnd(solo, mode, 'meter');
+      await playToEnd(solo, mode, 'mouse');
       await expect(solo.locator('.dr-results-card')).toBeVisible({ timeout: 30000 });
       await expect(solo.locator('#coinResult')).toBeVisible({ timeout: 45000 });
       await shot(solo, `${mode.key}-solo-3-finished-points`);
@@ -270,7 +297,7 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
     await shot(s1, `${mode.key}-2-three-boys-ready-desktop`);
     await shot(s3, `${mode.key}-2b-boy3-phone-width`);
 
-    const spins = await Promise.all([playToEnd(s1, mode, 'meter', 12, mode.key), playToEnd(s2, mode, 'meter'), playToEnd(s3, mode, 'flick'), soloPlay]);
+    const spins = await Promise.all([playToEnd(s1, mode, 'mouse', 12, mode.key), playToEnd(s2, mode, 'mouse'), playToEnd(s3, mode, 'touch', 12, mode.key + '-phone'), soloPlay]);
     expect(spins[0]).toBeGreaterThanOrEqual(mode.rounds);
     for (const p of [s1, s2, s3]) await expect(p.locator('.dr-results-card')).toBeVisible({ timeout: 30000 });
     // Everyone ends with the same scoreboard and exactly one winner.
@@ -281,6 +308,24 @@ for (const mode of MODES.filter(m => !ONLY.length || ONLY.includes(m.key))) {
     // Game Center points are paid by the existing arcade settlement (shown to each boy who played).
     for (const p of [s1, s2, s3]) await expect(p.locator('#coinResult')).toBeVisible({ timeout: 45000 });
     await shot(s1, `${mode.key}-3-finished-boy1`); await shot(s2, `${mode.key}-3-finished-boy2`); await shot(s3, `${mode.key}-3-finished-boy3-phone`);
+  });
+}
+
+// ── 2b. The two-second hint before the first turn ────────────────────────────────────────────────────────────
+for (const mode of [MODES[1], MODES[0], MODES[6]]) {
+  test(`${mode.key}: a two-second hint shows before the first turn, then the boy can spin`, async () => {
+    test.setTimeout(5 * 60 * 1000);
+    await solo.goto(`${SITE}/multiplayer/game.html?game=${mode.key}&classId=${SOLO_CLASS}&b3Multiplayer=start`, { waitUntil: 'domcontentloaded' });
+    await solo.getByRole('button', { name: /Play alone vs the computer/ }).click({ timeout: 45000 });
+    await solo.waitForFunction(() => (window as any).__dreidelDebug?.state?.().intro === true, null, { polling: 20, timeout: 60000 });
+    const st = await dbg(solo);
+    expect(st.introText).toMatch(mode.key === 'dreidel-letter' ? /Watch, then tap!/ : mode.aim ? /Aim, hold, let go!/ : /Hold, let go!/);
+    expect(st.canSpin, 'nobody can spin while the hint is showing').toBe(false);
+    await shot(solo, `${mode.key}-hint-two-seconds-before-the-first-turn`);
+    await solo.waitForFunction(() => (window as any).__dreidelDebug?.state?.().intro === false, null, { polling: 50, timeout: 10000 });
+    await expect.poll(async () => (await dbg(solo))?.canSpin, { timeout: 15000 }).toBe(true);
+    await shot(solo, `${mode.key}-hint-gone-ready-to-spin`);
+    await solo.getByRole('button', { name: /Leave game|Browse other games/ }).first().click({ timeout: 8000 }).catch(() => undefined);
   });
 }
 
@@ -306,7 +351,7 @@ test('late joining: a third boy joins a game under way, waits, and is seated in 
   await expect(s3.locator('.dr-hint')).toContainText('watching');
   expect((await dbg(s3)).canSpin).toBe(false);
   await shot(s3, 'late-join-1-waiting-for-next-round');
-  await Promise.all([playToEnd(s1, mode, 'meter'), playToEnd(s2, mode, 'meter')]);
+  await Promise.all([playToEnd(s1, mode, 'mouse'), playToEnd(s2, mode, 'mouse')]);
   await expect(s1.locator('.dr-results-card')).toBeVisible();
   // The next round starts by itself and seats him.
   await expect(s3.locator('.dr-stage')).toBeVisible({ timeout: 60000 });

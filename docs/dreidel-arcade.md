@@ -8,11 +8,11 @@ inside a game is only a score.
 | Key | Name | Rounds | Skill |
 | --- | --- | --- | --- |
 | `dreidel-classic` | Dreidel Classic | 5 (turns) | Strong, steady spin sees up to three faces and keeps the best (ג > ה > נ > ש) |
-| `dreidel-battle` | Dreidel Battle | 3 | Flick direction and power; hit rivals, do not fall off the rim; last one spinning wins |
+| `dreidel-battle` | Dreidel Battle | 3 | Aim direction and charged power; hit rivals, do not fall off the rim; last one spinning wins |
 | `dreidel-target` | Dreidel Target | 5 | Power sets distance, aim sets direction, straightness sets scatter; closer to the center scores more |
 | `dreidel-longest` | Longest Spin | 3 | Spin time = power x steadiness |
 | `dreidel-bowling` | Dreidel Bowling | 5 | Aim down the lane; pins fall in chain reactions |
-| `dreidel-gelt` | Gelt Grab | 3 | Flick sets speed and time; then steer live to collect gelt |
+| `dreidel-gelt` | Gelt Grab | 3 | Aim and charged power set speed and time; then steer live to collect gelt |
 | `dreidel-letter` | Letter Hunt | 6 | Stop the turning dreidel on the called letter (timing) |
 
 ## How it works
@@ -23,8 +23,10 @@ inside a game is only a score.
   same file to draw the round setup (target, pins, gelt, called letter) and to steer.
 - A round resolves when every boy has spun. If a boy does not, any screen sends `timeout` after the timer and he scores 0 for
   the round. A boy who left does not hold the game. The computer plays by the same rules (`botInput`).
-- Spin input is a flick (speed = power, direction = aim, straightness = steadiness) or the swinging power meter (golden zone =
-  steady). The strength bar shows the spin so boys can learn to improve.
+- Spin input is one control in every mode: point the mouse (or finger) where you want to go (an arrow from the dreidel shows
+  it = aim), hold the mouse button / finger / space bar so the power bar fills up and down, and let go (the bar level = power;
+  letting go in the golden zone = steady). A two-second "Aim, hold, let go!" hint shows before the first turn. Letter Hunt keeps
+  its tap / STOP timing. The strength bar shows the spin so boys can learn to improve.
 - `multiplayer/dreidel.js` (+ `dreidel.css`) is the 3D table (three.js, vendored in `vendor/three/`), sound is synthesized in the
   browser. It is only downloaded for the Dreidel games.
 

@@ -32,6 +32,7 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
 - Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
+- For Playwright, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
 

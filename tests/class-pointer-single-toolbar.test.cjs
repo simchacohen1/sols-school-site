@@ -532,3 +532,21 @@ test('layout: the visible board is the drawable board at every zoom, and the Dra
   assert.match(toolbarSrc,/fa-two \.fa-tools\{display:grid;grid-template-columns:repeat\(2,56px\)/);
   assert.match(toolbarSrc,/if\(open&&s\.alwaysLabels&&bar\.scrollHeight>bar\.clientHeight\+1\)root\.classList\.add\('fa-two'\)/);
 });
+
+test('the Highlight tool opens Freehand, Box and Ellipse; they share one highlight color, and the Shapes menu keeps them too',()=>{
+  for(const kind of ['whiteboard','pdf']){
+    const c=classroom({kind,highlightShapes:true});
+    c.tool('highlight').click();
+    assert.deepEqual(c.flyRows().map(b=>b.title).slice(0,3),['Freehand','Box','Ellipse']);
+    c.flyRow('Box').click();
+    assert.equal(c.toolSel.value,'highlight-rectangle');
+    assert.equal(c.colorSel.value,'#ffcc00');
+    c.root.querySelectorAll('.fa-color').find(b=>b.dataset.color==='#1f2937').click();
+    c.tool('highlight').click();
+    c.flyRow('Ellipse').click();
+    assert.equal(c.toolSel.value,'highlight-ellipse');
+    assert.equal(c.colorSel.value,'#1f2937','the same highlight color');
+    c.tool('shape').click();
+    assert.ok(c.flyRows().map(b=>b.title).includes('Highlight box'),'still in Shapes');
+  }
+});

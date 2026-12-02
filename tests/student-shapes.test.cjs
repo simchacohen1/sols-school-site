@@ -62,7 +62,7 @@ test('drawing: a triangle has three corners; a filled shape is filled with its c
 });
 
 test('the toolbar makes filled shapes, and a picked shape gets an Outline / Filled choice for its own marks too',()=>{
-  assert.match(toolbar,/const kind=st\.tool==='shape'\?shapeKind\(st\.shape\):\{tool:st\.tool,fill:false\},tool=kind\.tool;/);
+  assert.match(toolbar,/const kind=st\.tool==='shape'\?shapeKind\(st\.shape\):st\.tool==='highlight'&&\/\^hl\/\.test\(st\.variant\.highlight\|\|''\)\?shapeKind\(st\.variant\.highlight\):\{tool:st\.tool,fill:false\},tool=kind\.tool;/);
   assert.match(toolbar,/\.\.\.\(kind\.fill\?\{fill:true\}:\{\}\),\.\.\.\(kind\.hl\?\{hl:true\}:\{\}\)\};/);
   assert.match(toolbar,/function pickedItemShape\(s\)\{/);
   assert.match(toolbar,/if\(!item\|\|!CLOSED\.includes\(item\.tool\)\|\|item\.image\|\|item\.hl\)return null;/,'a picture is not a shape');

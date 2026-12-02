@@ -44,6 +44,8 @@
   // arrow. A filled kind is the same shape drawn with fill:true.
   const SHAPES=[['rect','▭','Rectangle'],['rectf','▬','Filled rectangle'],['hlrect','▧','Highlight box'],['ellipse','◯','Circle'],['ellipsef','⬤','Filled circle'],['hlellipse','◉','Highlight ellipse'],['triangle','△','Triangle'],['trianglef','▲','Filled triangle'],['line','━','Line'],['arrow','➜','Arrow']];
   const CLOSED=['rect','ellipse','triangle'];
+  // The Highlight tool's kinds: freehand, or a see-through box or ellipse (the same ones as in Shapes). They share the highlight color.
+  const HIGHLIGHTS=[['highlight','🖍','Freehand'],['hlrect','▧','Box'],['hlellipse','◉','Ellipse']];
   // A menu choice as a mark: {tool, fill}.
   const shapeKind=id=>{if(id==='hlrect'||id==='hlellipse')return{tool:id==='hlrect'?'rect':'ellipse',fill:false,hl:true};const filled=/f$/.test(id)&&id!=='arrow';const tool=filled?id.slice(0,-1):id;return{tool:KINDS.includes(tool)?tool:'rect',fill:filled&&CLOSED.includes(tool)}};
   const TOOLS=[
@@ -266,7 +268,7 @@
   const isDelegate=s=>!!s.delegate;
   function supports(s,tool){return !s.tools||s.tools.includes(tool)}
   // Kinds of one tool: [[id, icon, name], ...]. Shapes always have kinds; a surface may add its own for any tool.
-  function variantsOf(s,tool){const v=s.variants&&s.variants[tool];return v&&v.length?v:tool==='shape'?SHAPES:null}
+  function variantsOf(s,tool){const v=s.variants&&s.variants[tool];return v&&v.length?v:tool==='shape'?SHAPES:tool==='highlight'?HIGHLIGHTS:null}
   const variantOf=tool=>tool==='shape'?st.shape:st.variant[tool];
   function setVariant(tool,id){if(tool==='shape')st.shape=id;else st.variant[tool]=id}
   // Undo history is kept per surface (and per student, for a student's screen).
@@ -610,7 +612,7 @@
     if(st.tool!==tool){selected=tool==='select'?selected:null;laser=null;try{s.live?.(null,null)}catch{}}
     st.tool=tool;closeFly();
     // Each drawing tool keeps its own color (the highlighter starts yellow).
-    const color=toolColors[colorKey(s,tool)]||s.variantColor?.(tool,variantOf(tool))?.defaultColor;
+    const remembered=toolColors[colorKey(s,tool)],color=remembered&&colorsOf(s).some(c=>c[0]===remembered)?remembered:s.variantColor?.(tool,variantOf(tool))?.defaultColor||remembered;
     if(color&&colorsOf(s).some(c=>c[0]===color))st.color=color;
     applyDelegate();
     // A tool with kinds (shapes, highlighter, pointer) shows them in a labeled panel next to its button straight away.
@@ -868,7 +870,7 @@
     if(st.tool==='eraser'){drag={erased:new Set(),before:itemsOf(s)};eraseAt(s,p);return}
     const max=s.maxItems||MAX_ITEMS_DEFAULT;
     if(itemsOf(s).length>=max){showTip('That is a lot of marks. Use 🗑 Clear or the eraser first.');pid=null;return}
-    const kind=st.tool==='shape'?shapeKind(st.shape):{tool:st.tool,fill:false},tool=kind.tool;
+    const kind=st.tool==='shape'?shapeKind(st.shape):st.tool==='highlight'&&/^hl/.test(st.variant.highlight||'')?shapeKind(st.variant.highlight):{tool:st.tool,fill:false},tool=kind.tool;
     draft={id:newId(s.idPrefix),tool,color:st.color,size:currentSize(s),points:tool==='pen'||tool==='highlight'?[{x:p.x,y:p.y}]:[{x:p.x,y:p.y},{x:p.x,y:p.y}],...(kind.fill?{fill:true}:{}),...(kind.hl?{hl:true}:{})};
     sendLive();scheduleRender();
   }

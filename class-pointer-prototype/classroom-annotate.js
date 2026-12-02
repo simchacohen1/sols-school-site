@@ -28,7 +28,7 @@
   // ---------- Toolbar tools <-> the lesson's own tool menu ----------
   // [toolbar kind, icon, name, value in the lesson's tool menu (when it differs)]
   const POINTERS=[['target','◎','Target'],['arrow','➤','Arrow'],['star','★','Star'],['heart','♥','Heart'],['paw','🐾','Paw print'],['sparkle','✦','Sparkle']];
-  const HIGHLIGHTS=[['highlight','🖍','Highlighter'],['box','▨','Box highlighter']];
+  const HIGHLIGHTS=[['highlight','🖍','Freehand'],['box','▨','Box highlighter']];
   // Each closed shape comes twice: an outline and a filled one (the filled one is the same tool, drawn filled with its color).
   // [toolbar kind, icon, name, value in the lesson's tool menu, filled?]
   const SHAPES=[['rect','▭','Rectangle','rectangle'],['rectf','▬','Filled rectangle','rectangle',true],['ellipse','◯','Circle','ellipse'],['ellipsef','⬤','Filled circle','ellipse',true],['triangle','△','Triangle','triangle'],['trianglef','▲','Filled triangle','triangle',true],['line','━','Line','line'],['arrow','➜','Arrow','pen-arrow']];
@@ -37,6 +37,8 @@
   // The Highlight box and ellipse are in Shapes on every lesson, a shared screen too.
   const highlightShapes=()=>[...SELECTABLE,'screen'].includes(B.lessonKind?.())?HIGHLIGHT_SHAPES:[];
   const lessonShapes=()=>[...SHAPES.slice(0,2),...highlightShapes().slice(0,1),...SHAPES.slice(2,4),...highlightShapes().slice(1),...SHAPES.slice(4)];
+  // The Highlight tool's menu: Freehand, Box, Ellipse (the same see-through shapes as in Shapes), then the old box highlighter.
+  const highlightKinds=()=>[HIGHLIGHTS[0],...highlightShapes().map(([id,icon,name])=>[id,icon,name.replace('Highlight ','').replace(/^./,c=>c.toUpperCase())]),HIGHLIGHTS[1]];
   let shapeVariant='rect';
   const shapeNamed=(value,filled)=>SHAPES.find(kind=>valueOf(kind)===value&&(kind[4]===true)===filled);
   const valueOf=kind=>kind[3]||kind[0];
@@ -52,7 +54,7 @@
     // One Pointer for the mouse and the dot (clicks, typing and scrolling work as usual), then Select for marks.
     const out=['pointer'];
     if(canSelect())out.push('select');
-    if(kinds(HIGHLIGHTS).length)out.push('highlight');
+    if(kinds(highlightKinds()).length)out.push('highlight');
     if(allowed('text'))out.push('text');
     if(kinds(lessonShapes()).length)out.push('shape');
     if(allowed('eraser'))out.push('eraser');
@@ -83,7 +85,7 @@
   const lesson={id:'classroom',
     get defaultTool(){return teacher&&B.lessonKind?.()==='whiteboard'?(canSelect()?'select':'pen'):'pointer'},
     get tools(){return tools()},
-    get variants(){return{pointer:kinds(POINTERS),highlight:kinds(HIGHLIGHTS),shape:kinds(lessonShapes())}},
+    get variants(){return{pointer:kinds(POINTERS),highlight:kinds(highlightKinds()),shape:kinds(lessonShapes())}},
     // On the lesson the Pointer is also the mouse: click, type and scroll as usual while the class sees a dot where you point.
     toolLabels:{pointer:['🔴','Pointer',teacher?'Use the page normally: click, type, scroll and move the shared screen. The class sees a dot where you point.':'Use the page normally: click, type and scroll. Your teacher sees a dot where you point.'],
       select:['🖱️','Select','Click one of your marks to pick it: drag to move it, drag a corner to resize it, click a color or a size. Click words again to type in them. Everything else works like a normal mouse: scroll, drag the page, click a link to open it for the class.',6]},
@@ -99,7 +101,7 @@
     get label(){return !teacher?'Your tools for the lesson. Your teacher chooses which ones you can use.':canSelect()?'Drawing on your lesson. Students see it. The arrow picks your marks and works as your mouse.':'Drawing on your lesson. Students see it. (Select is not available on a shared screen.)'},
     rect:()=>lessonOn()&&inFront()?stage.getBoundingClientRect():null,
     colors:colors.length?colors:undefined,
-    variantColor:(tool,variant)=>tool==='shape'&&HIGHLIGHT_SHAPES.some(kind=>kind[0]===variant)?{key:'highlightShape',defaultColor:'#ffcc00'}:null,
+    variantColor:(tool,variant)=>tool==='highlight'||(tool==='shape'&&HIGHLIGHT_SHAPES.some(kind=>kind[0]===variant))?{key:'highlight',defaultColor:'#ffcc00'}:null,
     defaultColor:teacher?undefined:'',
     sizes:()=>sizes.length?sizes:undefined,
     delegate:{
@@ -138,7 +140,7 @@
     const v=toolSel.value;let tool=null,variant;
     if(POINTERS.some(kind=>kind[0]===v)){tool='pointer';variant=v}
     else if(HIGHLIGHTS.some(kind=>kind[0]===v)){tool='highlight';variant=v}
-    else if(HIGHLIGHT_SHAPES.some(kind=>kind[0]===v)){tool='shape';variant=v}
+    else if(HIGHLIGHT_SHAPES.some(kind=>kind[0]===v)){tool=FA.state().tool==='highlight'?'highlight':'shape';variant=v}
     else if(SHAPES.some(kind=>valueOf(kind)===v)){tool='shape';const current=SHAPES.find(kind=>kind[0]===shapeVariant);variant=current&&valueOf(current)===v?current[0]:SHAPES.find(kind=>valueOf(kind)===v)[0]}
     else if(['pen','text','eraser','select'].includes(v))tool=v;
     if(!tool||FA.state().surface!=='classroom')return;
@@ -153,7 +155,7 @@
       if(on&&!pushed){pushed=true;FA.push(lesson)}
       else if(!on&&pushed){pushed=false;FA.release(lesson)}
       FA.setReason('lesson',on);
-      const sig=on?tools().join()+'|'+[POINTERS,HIGHLIGHTS,lessonShapes()].map(list=>kinds(list).length).join():'';
+      const sig=on?tools().join()+'|'+[POINTERS,highlightKinds(),lessonShapes()].map(list=>kinds(list).length).join():'';
       if(sig!==lastSig){lastSig=sig;FA.refresh()}
       const s=FA.state();
       if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');

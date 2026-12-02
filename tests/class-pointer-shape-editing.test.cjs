@@ -1080,7 +1080,7 @@ test('the student toolbar offers Select with Highlight or Pen permission, and wi
  assert.match(shareSource,/if\(lessonTool==='select'\)\{startSelect\(e,p\);return\}/);
  assert.match(shareSource,/if\(lessonTool==='select'\)\{moveSelect\(e\);return\}/);
  assert.match(shareSource,/if\(lessonTool==='select'\)\{endSelect\(true\);return\}/);
- assert.match(shareSource,/const selectColor=color=>\{lessonColor=color;if\(isHighlightShape\(lessonTool\)\)highlightColor=color;if\(lessonTool==='select'\)recolorSelection\(color\);/);
+ assert.match(shareSource,/const selectColor=color=>\{lessonColor=color;if\(isHighlightKind\(lessonTool\)\)highlightColor=color;if\(lessonTool==='select'\)recolorSelection\(color\);/);
  // Live to the teacher while dragging, and once more on release.
  assert.match(shareSource,/const now=Date\.now\(\);if\(now-selSendAt>=90\)\{selSendAt=now;sendChanges\(selPreview\)\}/);
  assert.match(shareSource,/if\(drag&&commit&&drag\.moved\)sendChanges\(selPreview\)/);

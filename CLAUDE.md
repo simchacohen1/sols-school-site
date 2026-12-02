@@ -12,7 +12,7 @@ If GitHub issues are unavailable or another agent has overlapping work, stop
 rather than guessing. These instructions also apply to Claude Desktop.
 
 ## Live Cloud Functions: only from main, only by the Action
-Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). Temporary exception until he says the Action works: after your PR has merged, you may deploy the functions it changed by hand, but only from a worktree at current `origin/main` (fetch first, nothing uncommitted), one function at a time, never from a branch. If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
+Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
 
 ## Worktrees: one per session, cleaned up after merge (disk space rule)
 Each copy of B3-games is about 0.5 GB and his C: drive is nearly full. Every coding assistant (Claude, Codex, anyone else) must:

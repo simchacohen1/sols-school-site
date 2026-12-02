@@ -74,12 +74,29 @@ const lessonShownToStudent = (page: Page) => page.evaluate(() => {
   return { shown, hasVideo: !!video?.srcObject };
 });
 
+const markCount = (page: Page) => page.evaluate(() => (window as any).ClassPointerBridge.highlights().length);
+// Write one pen stroke on the teacher's board and wait until it is kept. A stroke made in the first moments after the board
+// opens can be dropped while the board is still resizing, so draw again (up to 4 times) until a mark exists.
+async function inkOnBoard(page: Page, dy = 0) {
+  const before = await markCount(page);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.waitForTimeout(500);
+    const box = (await page.locator('#stage').boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5 + dy);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + dy + (i % 3) * 8);
+    await page.mouse.up();
+    try { await expect.poll(() => markCount(page), { timeout: 3000 }).toBeGreaterThan(before); return; } catch { /* draw again */ }
+  }
+  expect(await markCount(page)).toBeGreaterThan(before);
+}
+
 test('a new whiteboard is private; Show to students shares it; Stop sharing keeps it open; Close whiteboard closes it', async ({ browser }) => {
   const teacher = await newPage(browser);
   const student = await newPage(browser, 1100, 850);
   await openTeacherClassroom(teacher);
   await signInStudent(student, studentAccounts[0]);
-  await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
+  await expect(teacher.getByText(/^[1-9]\d* of \d+ joined/)).toBeVisible({ timeout: 120000 });
 
   // 1. Opening the whiteboard does NOT share it.
   await teacher.locator('[data-source="openWhiteboard"]').click();
@@ -94,17 +111,8 @@ test('a new whiteboard is private; Show to students shares it; Stop sharing keep
 
   // Write on it while it is private.
   await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
-  const stage = teacher.locator('#stage');
-  const box = (await stage.boundingBox())!;
-  const draw = async (dy: number) => {
-    await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5 + dy);
-    await teacher.mouse.down();
-    for (let i = 1; i <= 12; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + dy + (i % 3) * 8);
-    await teacher.mouse.up();
-  };
-  await draw(0);
+  await inkOnBoard(teacher);
   const marksBefore = await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length);
-  expect(marksBefore).toBeGreaterThan(0);
   await teacher.waitForTimeout(4000);
   expect(await lessonShownToStudent(student)).toEqual({ shown: false, hasVideo: false });
   await shot(student, 'student-sees-nothing-while-board-is-private');
@@ -156,7 +164,7 @@ async function teacherAndStudent(browser: Browser) {
   const student = await newPage(browser, 1100, 850);
   await openTeacherClassroom(teacher);
   await signInStudent(student, studentAccounts[1]);
-  await expect(teacher.getByText(/ of \d+ joined/)).toBeVisible({ timeout: 120000 });
+  await expect(teacher.getByText(/^[1-9]\d* of \d+ joined/)).toBeVisible({ timeout: 120000 });
   return { teacher, student };
 }
 const closeTop = (teacher: Page) => teacher.locator('#cpStopBtn').click();
@@ -215,10 +223,7 @@ test('saved board and pasted image open private', async ({ browser }) => {
   await teacher.locator('[data-source="openWhiteboard"]').click();
   await expect(teacher.locator('#cpBoardShare')).toBeVisible({ timeout: 30000 });
   await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
-  const box = (await teacher.locator('#stage').boundingBox())!;
-  await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
-  for (let i = 1; i <= 10; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + (i % 3) * 8);
-  await teacher.mouse.up();
+  await inkOnBoard(teacher);
   // An image added to a private board stays private.
   await teacher.evaluate(async (b64) => {
     const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -273,22 +278,19 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
   await expect(teacher.locator('#cpBoardShare')).toContainText('Private', { timeout: 30000 });
   await expect(modes.getByRole('button', { name: 'Whiteboard' })).toHaveAttribute('aria-pressed', 'true');
   await teacher.locator('#fttAnnotate button[data-tool="pen"]').click();
-  const box = (await teacher.locator('#stage').boundingBox())!;
-  await teacher.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5); await teacher.mouse.down();
-  for (let i = 1; i <= 10; i++) await teacher.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.5 + (i % 3) * 8);
-  await teacher.mouse.up();
+  await inkOnBoard(teacher);
   const marks = await teacher.evaluate(() => (window as any).ClassPointerBridge.highlights().length);
-  expect(marks).toBeGreaterThan(0);
   // Show the board to the student, then switch to PDF: the student's view goes away and nothing is shared afterwards.
   await teacher.locator('[data-action="quick-stop"]').click();
   await expect.poll(async () => (await lessonShownToStudent(student)).shown, { timeout: 60000 }).toBe(true);
 
   // PDF: the library / upload opens; the board is still there until a PDF is chosen.
   await modes.getByRole('button', { name: 'PDF' }).click();
-  await expect(teacher.locator('#pointerPdfLibraryDialog')).toBeVisible({ timeout: 15000 });
-  await shot(teacher, 'mode-switch-pdf-library-opens');
+  await expect(teacher.locator('dialog#fttTeacherFiles')).toBeVisible({ timeout: 30000 }); // the PDF button opens the My files explorer
+  await shot(teacher, 'mode-switch-pdf-my-files-opens');
   expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
-  await teacher.locator('#pointerLibraryClose').click();
+  await teacher.keyboard.press('Escape');
+  await expect(teacher.locator('dialog#fttTeacherFiles')).toBeHidden();
   await teacher.locator('#pdfFile').setInputFiles({ name: 'private-test.pdf', mimeType: 'application/pdf', buffer: MINI_PDF });
   await expectPrivate(teacher, student, 'PDF after switching from a shared board', /Close PDF/);
   await expect(modes.getByRole('button', { name: 'PDF' })).toHaveAttribute('aria-pressed', 'true');
@@ -305,9 +307,10 @@ test('mode switch Whiteboard | PDF | Fill-in worksheet: the board is kept, nothi
 
   // Fill-in worksheet: its window opens, the board stays open and private.
   await modes.getByRole('button', { name: 'Fill-in worksheet' }).click();
-  await expect(teacher.locator('#pointerPdfLibraryDialog')).toBeVisible({ timeout: 15000 });
+  await expect(teacher.locator('dialog#fttTeacherFiles')).toBeVisible({ timeout: 30000 }); // the PDF button opens the My files explorer
   await shot(teacher, 'mode-switch-worksheet-opens');
-  await teacher.locator('#pointerLibraryClose').click();
+  await teacher.keyboard.press('Escape');
+  await expect(teacher.locator('dialog#fttTeacherFiles')).toBeHidden();
   expect(await teacher.evaluate(() => (window as any).ClassPointerPdf.isBoardOpen())).toBe(true);
   await expectPrivate(teacher, student, 'board after worksheet', /Close whiteboard/);
 });

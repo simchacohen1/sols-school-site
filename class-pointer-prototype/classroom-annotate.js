@@ -382,7 +382,13 @@
     return r.width?{left:r.left,width:r.width}:null;
   }});
   // The Insert tool sits with the other tools: pictures and PDFs go on the whiteboard.
-  FA.setToolActions?.(()=>[{id:'insert',icon:'🖼️',label:'Insert',order:8,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
+  // Clear all sits right after the Eraser (teacher only): every drawing on this board or PDF goes, mine and every student's.
+  // The classroom's tool order ends with the Eraser at 7, so Clear all is 8 and Insert 9.
+  function clearAllDrawings(){
+    if(!confirm('Clear all drawings?\n\nThis erases every drawing on this page, yours and every student\u2019s. Pictures stay. Undo brings them back.'))return;
+    click('clearAllHighlights');
+  }
+  FA.setToolActions?.(()=>[{id:'clear-all',icon:'\u{1F5D1}\uFE0F',label:'Clear all',order:8,title:'Clear all drawings on this page: yours and every student\u2019s',hidden:!teacher,onClick:clearAllDrawings},{id:'insert',icon:'🖼️',label:'Insert',order:9,title:'Insert a picture or PDF, or paste',hidden:!(isBoard()&&pdfApi()?.openUpload),items:insertItems}]);
 
   // Class buttons on the top bar (Poll, Groups, Zones, Slides). Each opens a small labeled panel right under its button.
   function placeTopButtons(){

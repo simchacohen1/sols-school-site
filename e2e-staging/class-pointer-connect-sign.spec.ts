@@ -56,9 +56,10 @@ async function openTeacherClassroom(page: Page) {
     await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
   }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+  const whiteboard = page.locator('.cp-source-tile[data-source="openWhiteboard"]');
+  await expect(whiteboard).toBeVisible({ timeout: 60000 });
   // Start a lesson, so there is something for the boys to join.
-  await page.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboard.click();
   await page.waitForTimeout(3000);
 }
 
@@ -103,6 +104,13 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
   expect((await boy.locator('#fttClassLinkStatus').innerText().catch(() => '')).trim()).not.toMatch(/peerjs|port|443|server|service|network|error/i);
   await shot(boy, 'boy-blocked-red-with-reason');
+  // The failure log: closing the page sends the record of this problem (reason + how long). Checked afterwards in the staging database.
+  // A problem that lasts 90 seconds is reported while the page is still open ("still-trying"); closing the page reports the rest.
+  const isLog = (r: any) => r.method() === 'POST' && /classPointerShareAuth/.test(r.url()) && /"action":"linkLog"/.test(r.postData() || '');
+  const first = await boy.waitForRequest(isLog, { timeout: 120000 }).catch(() => null);
+  console.log('LINKLOG POST (still-trying) SEEN:', !!first, first ? first.postData() : '');
+  expect(first).not.toBeNull();
+  await boy.close({ runBeforeUnload: true }).catch(() => undefined);
   console.log('RED SIGN TEXT:', text);
 });
 

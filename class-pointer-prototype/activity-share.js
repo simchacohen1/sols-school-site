@@ -17,6 +17,26 @@
   const endpoint='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const studentAuth='https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth';
   const ws='b3-2026';
+  // Failure log: which reason a boy hits when he cannot connect, and for how long. See link-log.js for exactly what is sent
+  // (no name, no student id, no passcode, no IP address). If link-log.js does not load, nothing is logged and nothing else changes.
+  let linkTracker=null,logClass='';
+  const logAnon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch{return 'anon'+Math.random().toString(16).slice(2,10)}})();
+  function startLinkLog(){
+    try{
+      const lib=window.ClassPointerLinkLog;if(!lib||linkTracker||persistentShareWindow)return;
+      const version=(()=>{try{return new URL(src).searchParams.get('v')||''}catch{return ''}})().slice(0,24);
+      const browser=lib.browserFamily();
+      linkTracker=lib.createTracker({
+        meta:()=>({cls:/^[A-Za-z0-9_-]{1,100}$/.test(logClass)?logClass:'unknown',anon:logAnon,v:version,ua:browser.ua,mobile:browser.mobile}),
+        send:record=>{try{fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action:'linkLog'},record)),keepalive:true}).catch(()=>{})}catch{}}
+      });
+      if(typeof setInterval==='function'){const timer=setInterval(()=>linkTracker.tick(),15000);timer?.unref?.()}
+      window.addEventListener('pagehide',()=>linkTracker?.hide());
+    }catch{/* logging must never break the page */}
+  }
+  function linkNote(kind,text){
+    try{if(!linkTracker)return;if(kind==='ok')linkTracker.connected();else linkTracker.note(window.ClassPointerLinkLog.codeFor(kind,text))}catch{}
+  }
   const load=(url)=>new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=reject;
     document.head.appendChild(script);
@@ -38,7 +58,7 @@
       const key=kind+'|'+text;
       window.ClassPointerLinkStatus={kind,text,at:Date.now()};
       if(key===linkKey)return;
-      linkKey=key;
+      linkKey=key;linkNote(kind,text);
       (kind==='bad'?console.warn:console.info)('[Class Pointer] '+text);
       if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
       if(!linkPill){
@@ -87,6 +107,8 @@
       pin=sessionStorage.getItem('b3Games_classPin');
     }
     if(!id||!pin||!(/^[A-Za-z0-9_-]{1,100}$/).test(id))return;
+    // Not awaited: if the log script is slow or missing, the page carries on exactly as before.
+    load(new URL('class-pointer-prototype/link-log.js?v=20261202-log1',root).href).then(startLinkLog,()=>{});
     // game-gate owns Firebase startup on activity/presentation pages. Waiting
     // here prevents two app SDK loads from replacing each other's services.
     if(window.B3GameGateAuthReady)await window.B3GameGateAuthReady;
@@ -118,7 +140,7 @@
     // It respects a selected class and never revives a removed membership.
     if(!window.FunTorahStudentClass)await load(new URL('student-class.js',root).href);
     const scope=await window.FunTorahStudentClass.resolve(firebase.database(),id);
-    let classId=scope.classId;
+    let classId=scope.classId;logClass=classId;
     let classIdSet=new Set([classId]);
     if(scope.workspaceId!==ws||!/^[A-Za-z0-9_-]{1,100}$/.test(classId||'')){classLink('bad','Can’t connect – you are not in a class that uses Class Pointer (class: '+(classId||'none')+').');return}
     function sameStudent(){return sessionStorage.getItem('b3Games_studentId')===id &&
@@ -957,6 +979,8 @@
         document.body.appendChild(connPill);
       }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
+      // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
+      if(state==='reconnecting'){if(typeof navigator!=='undefined'&&navigator.onLine===false)linkNote('bad','No internet');else if(connState==='ok'&&everConnected)linkNote('bad','dropped')}
       connState=state;
       connPill.style.display=state==='ok'?'none':'block';
       if(state==='reconnecting'){
@@ -1306,7 +1330,7 @@
       lastRows=snapshot.val();
       const next=current(lastRows);
       // The lesson that is live right now decides which of his classes this page is working in.
-      if(next&&next.__classId&&next.__classId!==classId)classId=next.__classId;
+      if(next&&next.__classId&&next.__classId!==classId){classId=next.__classId;logClass=classId}
       // Tell the lock check which class is teaching now: that class's locks govern his tools (not another class's).
       try{const liveClass=next?(next.__classId||classId):'';if((window.ClassPointerLiveClass||'')!==liveClass){window.ClassPointerLiveClass=liveClass;window.dispatchEvent(new Event('b3:live-class'))}}catch{}
       watchGrace(next);

@@ -63,7 +63,7 @@ test('off() detaches every class listener, and on() never double-subscribes',()=
 });
 
 test('the page works in the class of the lesson that is live, and does not treat his own other class as another person',()=>{
-  assert.match(text,/if\(next&&next\.__classId&&next\.__classId!==classId\)classId=next\.__classId;/);
+  assert.match(text,/if\(next&&next\.__classId&&next\.__classId!==classId\)\{classId=next\.__classId;logClass=classId\}/);
   assert.match(text,/classIdSet\.has\(sessionStorage\.getItem\('b3Games_studentClass'\)\)/);
   assert.match(text,/Class Pointer is not turned on for your class/);
 });

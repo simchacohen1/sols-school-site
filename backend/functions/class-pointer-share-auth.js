@@ -10,6 +10,27 @@ if(!admin.apps.length)admin.initializeApp();
 const validRoom=s=>typeof s==='string'&&/^class-pointer-[a-f0-9-]{36}$/.test(s);
 const validId=s=>key(s);
 const error=(code,message)=>{throw Object.assign(new Error(message),{code})};
+// Only these values are ever stored from a failure-log record; anything else is dropped. Mirrors class-pointer-prototype/link-log.js.
+const LINK_CODES=['no-internet','sign-in-rejected','not-in-class','lesson-list-blocked','lesson-list-error','relay-unreachable','teacher-unreachable','peer-error','ticket-401','ticket-403','ticket-429','ticket-5xx','ticket-other','removed','elsewhere','full','teacher-refused','dropped','lesson-moved','joining','other'];
+const LINK_OUTCOMES=['connected','page-closed','still-trying','lesson-over'];
+const LINK_BROWSERS=['chrome','edge','firefox','safari','other'];
+function cleanLinkLog(b){
+ const int=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.round(Number(v)))):null;
+ const ms=int(b.ms,3600000);
+ if(ms===null||!LINK_OUTCOMES.includes(b.out)||!LINK_CODES.includes(b.first)||!LINK_CODES.includes(b.last))return null;
+ const reasons={};
+ if(b.reasons&&typeof b.reasons==='object')for(const code of Object.keys(b.reasons).slice(0,8)){
+  if(LINK_CODES.includes(code)){const v=int(b.reasons[code],3600000);if(v!==null)reasons[code]=v}
+ }
+ const hex=(s,n)=>typeof s==='string'&&new RegExp('^[a-f0-9]{1,'+n+'}$').test(s)?s:'';
+ return {
+  ep:hex(b.ep,16),anon:hex(b.anon,16),ms,out:b.out,first:b.first,last:b.last,reasons,
+  cls:typeof b.cls==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(b.cls)?b.cls:'unknown',
+  v:typeof b.v==='string'?b.v.replace(/[^A-Za-z0-9._-]/g,'').slice(0,24):'',
+  ua:LINK_BROWSERS.includes(b.ua)?b.ua:'other',mobile:b.mobile===true
+ };
+}
+exports.cleanLinkLog=cleanLinkLog;
 exports.classPointerShareAuth=onRequest({
  region:'us-central1',
  cors:['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'],
@@ -19,6 +40,25 @@ exports.classPointerShareAuth=onRequest({
  if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
  if(Buffer.byteLength(JSON.stringify(req.body||{}))>4000)return res.status(413).json({error:'Request too large.'});
  try{
+  // Failure log from a boy's page: which reason stopped him connecting, and for how long. Anonymous on purpose: nothing that
+  // names the boy is stored. The network origin is only used (hashed, never stored as is) to limit how many records one origin can write.
+  // It needs no class lesson, because the problem it records is often that there is none he can reach.
+  if(req.body&&req.body.action==='linkLog'){
+   const rec=cleanLinkLog(req.body);
+   if(!rec)return res.status(400).json({error:'Invalid.'});
+   const db=admin.database();
+   const addr='b3Private/classPointerLinkLogLimits/i_'+crypto.createHash('sha256').update(String(req.ip||'unknown')).digest('hex').slice(0,32);
+   let busy=false;
+   await db.ref(addr).transaction(previous=>{
+    const now=Date.now(),row=previous&&previous.until>now?previous:{count:0,until:now+3600000};
+    if(row.count>=600){busy=true;return undefined}
+    return {count:row.count+1,until:row.until};
+   });
+   if(busy)return res.status(429).json({error:'Too many.'});
+   const day=new Date().toISOString().slice(0,10).replace(/-/g,'');
+   await db.ref('b3Private/classPointerLinkLog/'+day).push(Object.assign({at:admin.database.ServerValue.TIMESTAMP},rec));
+   return res.json({ok:true});
+  }
   const db=admin.database(),body=req.body||{},action=body.action;
   const studentId=body.studentId,room=body.room,classId=body.classId,workspaceId='b3-2026';
   if(!validRoom(room)||!validId(classId))error(400,'Invalid class session.');

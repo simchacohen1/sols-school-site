@@ -35,7 +35,7 @@ function pageNote(text, kind) {
 
 /* =====================  HOME: my quizzes  ===================== */
 let quizTab = 'current';
-function setQuizTab(tab) { quizTab = ['past', 'drafts', 'given'].includes(tab) ? tab : 'current'; renderQuizList(); if (quizTab === 'given') ensureGivenData(); }
+function setQuizTab(tab) { quizTab = ['past', 'drafts', 'given', 'library'].includes(tab) ? tab : 'current'; renderQuizList(); if (quizTab === 'given') ensureGivenData(); if (quizTab === 'library' && window.WQLibrary) window.WQLibrary.ensure(); }
 function quizTypeSummary(q) {
   const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
   return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
@@ -44,15 +44,19 @@ function renderQuizList() {
   const box = byId('quizList'); if (!box) return;
   const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase();
   const everything = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
-  const all = everything.filter(x => x.q.draft !== true), drafts = everything.filter(x => myDraft(x.q));
+  const all = everything.filter(x => x.q.draft !== true && x.q.libraryHidden !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
   const given = givenLaunchRows();
-  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.filter(x => x.l.hiddenFromList !== true).length };
-  ['current', 'given', 'past', 'drafts'].forEach(k => {
+  const counts = { current: all.filter(x => !isPast(x)).length, past: all.filter(isPast).length, drafts: drafts.length, given: given.filter(x => x.l.hiddenFromList !== true).length, library: window.WQLibrary ? window.WQLibrary.count() : 0 };
+  ['current', 'given', 'past', 'drafts', 'library'].forEach(k => {
     const tab = byId('quizTab' + k[0].toUpperCase() + k.slice(1)), n = byId('quizCount' + k[0].toUpperCase() + k.slice(1));
     if (n) n.textContent = counts[k];
     if (tab) { tab.classList.toggle('active', quizTab === k); tab.setAttribute('aria-selected', quizTab === k ? 'true' : 'false'); }
   });
+  const qs = byId('quizSearch'); if (qs && quizTab !== 'library') qs.placeholder = 'Search my quizzes…';
+  if (quizTab !== 'library' && window.WQLibrary) window.WQLibrary.hideFilters();
+  const homeTitle = byId('homeQuizzesTitle'); if (homeTitle) homeTitle.textContent = quizTab === 'library' ? 'School Library' : 'My quizzes';
+  if (quizTab === 'library' && window.WQLibrary) { box.innerHTML = ''; window.WQLibrary.render(box, search); return; }
   if (quizTab === 'drafts') { box.innerHTML = ''; renderDraftList(box, drafts, search); return; }
   if (quizTab === 'given') { box.innerHTML = ''; renderGivenList(box, given, search); return; }
   const rows = all.filter(x => isPast(x) === (quizTab === 'past'))
@@ -73,17 +77,24 @@ function renderQuizList() {
       h('div', { class: 'quiz-item-meta' },
         h('span', { class: 'chip blue', text: skillLabel(q.skillType || 'comprehension') }),
         h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
-        types ? h('span', { class: 'quiz-item-types', text: types }) : null),
+        types ? h('span', { class: 'quiz-item-types', text: types }) : null,
+        quizMissingAnswers(q) ? h('span', { class: 'chip lib-warn', title: 'Open it and fill in the missing answers before giving it.', text: '⚠ ' + quizMissingAnswers(q) + ' need' + (quizMissingAnswers(q) === 1 ? 's' : '') + ' an answer' }) : null),
       h('div', { class: 'quiz-item-actions' },
         h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + (q.title || 'Untitled'), onclick: () => giveQuizToClass(id) }),
         h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + (q.title || 'Untitled'), onclick: () => loadQuizEditor(id) }),
-        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) })));
+        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) }),
+        window.WQLibrary ? h('button', { type: 'button', class: 'link-btn', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
+        window.WQLibrary && q.copiedFromLibrary && window.WQLibrary.isAdmin() ? h('button', { type: 'button', class: 'link-btn', text: 'Update the library version', title: 'Replace the School Library questions with this edited copy.', onclick: () => window.WQLibrary.updateFromMine(id) }) : null));
     box.appendChild(card);
   });
 }
 function applyQuizFilters() { renderQuizList(); }
 function filterQuizList() { renderQuizList(); }
+// Questions with no saved answer (flagged by an import) must be completed before a quiz can be given.
+function quizMissingAnswers(q) { return asArray(q && q.questions).filter(x => x && x.needsAnswer === true).length; }
 function giveQuizToClass(id) {
+  const miss = quizMissingAnswers(quizzes[id]);
+  if (miss) { pageNote('This quiz has ' + miss + ' question' + (miss === 1 ? '' : 's') + ' with no saved answer. Open it with Edit and fill in the answers before giving it.', 'error'); return; }
   loadQuizEditor(id, true);
   showSetupStep('assign');
 }

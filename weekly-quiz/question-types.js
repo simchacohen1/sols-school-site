@@ -72,6 +72,36 @@
     });
     return out;
   }
+  // "Meanings" answers (typed gaps with meanings:true): the key is ONE string such as "head, top, beginning" or
+  // "1) call 2) read". A student gets full credit for typing ANY ONE of the listed meanings (or several), ignoring
+  // case, punctuation and extra spaces, and half credit for a meaning that is one letter off. The key stays whole for teachers.
+  function meaningList(s) {
+    return str(s).replace(/\d+\s*\)/g, ',').split(/[,;\/־]|\s-\s/).map(norm).filter(Boolean);
+  }
+  function oneLetterOff(a, b) {
+    if (a === b) return true;
+    var la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < la && j < lb) {
+      if (a.charAt(i) === b.charAt(j)) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (la === lb) { i++; j++; } else if (la > lb) i++; else j++;
+    }
+    return diff + (la - i) + (lb - j) <= 1;
+  }
+  // 1 = a listed meaning, 0.5 = one letter off a listed meaning (only for meanings of 4+ letters), 0 = no match.
+  function meaningScore(typed, keys) {
+    var want = [], best = 0;
+    arr(keys).forEach(function (k) { want = want.concat(meaningList(k)); });
+    meaningList(typed).forEach(function (t) {
+      want.forEach(function (k) {
+        if (t === k) best = 1;
+        else if (best < 0.5 && k.length >= 4 && t.length >= 4 && oneLetterOff(t, k)) best = 0.5;
+      });
+    });
+    return best;
+  }
   var BLANK_RE = /_{3,}/g;
   function gapCount(text) { return (str(text).match(BLANK_RE) || []).length; }
   function gapParts(text) { return str(text).split(/_{3,}/); }
@@ -123,6 +153,7 @@
       if (reveal) v.correctWords = arr(q.correctWords).map(Number);
     } else if (t === 'gap') {
       v.text = str(q.text); v.gapCount = gapCount(q.text); v.gapMode = q.gapMode === 'dropdown' ? 'dropdown' : 'typed';
+      if (q.meanings === true && v.gapMode === 'typed') v.meanings = true;
       if (v.gapMode === 'dropdown') {
         var opt = arr(q.options).map(str), po = permutation(opt.length, seed + '|opt', false);
         v.options = po.map(function (k) { return opt[k]; });
@@ -190,12 +221,13 @@
     if (t === 'gap') {
       var gaps = arr(answer.gaps), nGaps = gapCount(q.text);
       if (!nGaps || gaps.length !== nGaps) return bad('Fill in every gap.');
-      var clean = [], ok = 0, keys = arr(q.answers);
+      var clean = [], ok = 0, keys = arr(q.answers), meanings = q.meanings === true && q.gapMode !== 'dropdown';
       for (i = 0; i < nGaps; i++) {
         var g = str(gaps[i]).trim();
         if (g.length > 120) return bad('That answer is too long.');
         clean.push(g);
-        if (g && arr(keys[i]).some(function (k) { return norm(k) === norm(g); })) ok++;
+        if (meanings) { if (g) ok += meaningScore(g, keys[i]); }
+        else if (g && arr(keys[i]).some(function (k) { return norm(k) === norm(g); })) ok++;
       }
       return finish(t, { gaps: clean }, ok / nGaps);
     }
@@ -314,6 +346,7 @@
     else if (t === 'highlight') { row.text = str(q.text); row.correctWords = arr(q.correctWords).map(Number); }
     else if (t === 'gap') {
       row.gapMode = q.gapMode === 'dropdown' ? 'dropdown' : 'typed'; row.markup = gapMarkup(q);
+      if (q.meanings === true) row.meanings = true;
       var accepted = {}; arr(q.answers).forEach(function (a) { arr(a).forEach(function (x) { accepted[norm(x)] = 1; }); });
       row.options = arr(q.options).map(str).filter(function (o) { return !accepted[norm(o)]; });
       if (!row.options.length) row.options = ['', ''];
@@ -374,6 +407,7 @@
       need(ans.length === n && ans.every(function (a) { return a.length; }), 'Every gap needs an answer.');
       q.text = str(parsed.text).trim().replace(/_{3,}/g, '___'); q.answers = ans.slice(0, n);
       q.gapMode = row.gapMode === 'dropdown' ? 'dropdown' : 'typed';
+      if (row.meanings === true && q.gapMode === 'typed') q.meanings = true;
       if (q.gapMode === 'dropdown') {
         var seen = {}, opts = [];
         ans.forEach(function (a) { var o = a[0]; if (o && !seen[norm(o)]) { seen[norm(o)] = 1; opts.push(o); } });
@@ -651,7 +685,7 @@
 
   return {
     TYPE_IDS: TYPE_IDS, LABELS: LABELS, HINTS: HINTS, ICONS: ICONS, PARTIAL: PARTIAL, LIMITS: LIMITS,
-    arr: arr, typeOf: typeOf, norm: norm, tokenize: tokenize, gapCount: gapCount, gapParts: gapParts,
+    arr: arr, typeOf: typeOf, norm: norm, meaningScore: meaningScore, tokenize: tokenize, gapCount: gapCount, gapParts: gapParts,
     permutation: permutation, publicQuestion: publicQuestion, grade: grade,
     pointsOf: pointsOf, answerOf: answerOf, status: status, fmtPoints: fmtPoints,
     keyText: keyText, answerText: answerText, questionLine: questionLine,

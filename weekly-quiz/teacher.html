@@ -686,7 +686,9 @@
             <button type="button" role="tab" id="quizTabGiven" class="quiz-tab" aria-selected="false" onclick="setQuizTab('given')">Given <span class="quiz-tab-count" id="quizCountGiven">0</span></button>
             <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')">Past <span class="quiz-tab-count" id="quizCountPast">0</span></button>
             <button type="button" role="tab" id="quizTabDrafts" class="quiz-tab" aria-selected="false" onclick="setQuizTab('drafts')">Drafts <span class="quiz-tab-count" id="quizCountDrafts">0</span></button>
+            <button type="button" role="tab" id="quizTabLibrary" class="quiz-tab" aria-selected="false" onclick="setQuizTab('library')">School Library <span class="quiz-tab-count" id="quizCountLibrary">0</span></button>
           </div>
+          <div id="libraryFilters" class="lib-filters hidden"></div>
           <div id="libraryMsg" class="small" role="status" style="font-weight:600;color:var(--good);margin:6px 0"></div>
           <div id="quizList" class="quiz-list" role="tabpanel"></div>
         </section>
@@ -1897,7 +1899,8 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261130-nigri-given"></script>
+<script src="teacher-builder.js?v=20261201-school-library"></script>
+<script src="school-library.js?v=20261201-school-library"></script>
 <script src="teacher-control.js?v=20261129-nottaken"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>

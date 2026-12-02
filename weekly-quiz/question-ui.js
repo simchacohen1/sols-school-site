@@ -224,7 +224,7 @@
         }
         field.disabled = locked || reveal;
         if (reveal && view.answers) {
-          var ok = arr(view.answers[i]).some(function (a) { return W.norm(a) === W.norm(vals[i]); });
+          var ok = view.meanings ? W.meaningScore(vals[i], view.answers[i]) > 0 : arr(view.answers[i]).some(function (a) { return W.norm(a) === W.norm(vals[i]); });
           field.classList.add(ok ? 'ok' : 'no');
         }
         field.addEventListener('input', function () { draft.gaps[i] = field.value; emit(); });

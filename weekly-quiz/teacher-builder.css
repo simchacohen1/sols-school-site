@@ -158,3 +158,16 @@ ol.qd-list li::before{content:counter(qd) ". ";font-weight:700;color:var(--muted
 .qstrip button.open{border-color:#8fd0ac;background:var(--good-bg)}
 .qstrip button:not(.open){background:#eef2f6;color:#8896a6}
 .qstrip button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* ===== School Library ===== */
+.lib-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.lib-filters.hidden{display:none}
+.lib-filters select{padding:7px 10px;border:1px solid var(--line,#dbe4ee);border-radius:8px;background:#fff;font:inherit}
+.chip.lib-warn{background:#fff3d6;color:#8a5a00}
+.lib-count{margin:4px 0 8px;color:#56687a}
+.lib-overlay{position:fixed;inset:0;background:rgba(20,30,45,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}
+.lib-dialog{background:#fff;border-radius:14px;padding:20px;max-width:460px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.lib-dialog h3{margin:0 0 6px}
+.lib-field{display:grid;gap:4px;margin:10px 0;font-weight:600}
+.lib-field input{padding:9px 10px;border:1px solid var(--line,#dbe4ee);border-radius:8px;font:inherit;font-weight:400}
+.lib-dialog-actions{display:flex;gap:10px;margin-top:12px}

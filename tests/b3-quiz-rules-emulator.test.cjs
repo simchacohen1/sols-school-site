@@ -67,6 +67,7 @@ test.before(async () => {
       'b3Quiz/classes/alpha/settings/studentAssignments/kid_alpha/A1': { assignedAt: 1 },
       'b3Quiz/practiceAttempts/kid_et/a1': { score: 5 },
       'b3Quiz/quizzes/Q1': { title: 'Synthetic quiz' },
+      'b3Quiz/library/L1': { title: 'Library quiz', questions: [{ q: 'x' }], addedByUid: 'admin_one', grade: 'B6' },
       // per-class quiz data
       'b3Quiz/classes/alpha/launches/A1': { classId: 'alpha' },
       'b3Quiz/classes/alpha/responses/A1/kid_alpha': { 0: { correct: true } },
@@ -241,4 +242,42 @@ testEmulator('retake lists (studentAssignments): a student reads only his own li
   await no(set(ref(who.kidAlpha(), 'b3Quiz/classes/alpha/settings/studentAssignments/kid_alpha/A9'), { assignedAt: 2 }));
   await ok(set(ref(who.tAlpha(), 'b3Quiz/classes/alpha/settings/studentAssignments/kid_alpha/A2'), { assignedAt: 3 }));
   await no(set(ref(who.tBeta(), 'b3Quiz/classes/alpha/settings/studentAssignments/kid_alpha/A3'), { assignedAt: 3 }));
+});
+
+testEmulator('School Library: any active teacher reads it, students and signed-out visitors cannot', async () => {
+  await ok(get(ref(who.tEt(), 'b3Quiz/library')));
+  await ok(get(ref(who.tAlpha(), 'b3Quiz/library')));
+  await ok(get(ref(who.tBeta(), 'b3Quiz/library/L1')));
+  await ok(get(ref(who.admin(), 'b3Quiz/library')));
+  await ok(get(ref(who.owner(), 'b3Quiz/library')));
+  await no(get(ref(who.tOff(), 'b3Quiz/library')));
+  await no(get(ref(who.kidEt(), 'b3Quiz/library')));
+  await no(get(ref(who.kidAlpha(), 'b3Quiz/library/L1')));
+  await no(get(ref(who.anon(), 'b3Quiz/library')));
+});
+
+testEmulator('School Library: a teacher can add a quiz as themself, but not edit, replace or remove one', async () => {
+  const good = { title: 'Mine', questions: [{ q: 'x' }], addedByUid: 't_alpha', grade: 'B6' };
+  await ok(set(ref(who.tAlpha(), 'b3Quiz/library/new_alpha'), good));
+  await no(set(ref(who.tAlpha(), 'b3Quiz/library/new_alpha'), Object.assign({}, good, { title: 'Changed' })));
+  await no(update(ref(who.tAlpha(), 'b3Quiz/library/new_alpha'), { title: 'Changed' }));
+  await no(remove(ref(who.tAlpha(), 'b3Quiz/library/new_alpha')));
+  await no(set(ref(who.tBeta(), 'b3Quiz/library/new_alpha'), good));
+  await no(update(ref(who.tBeta(), 'b3Quiz/library/L1'), { title: 'Hijacked' }));
+  await no(remove(ref(who.tBeta(), 'b3Quiz/library/L1')));
+  // cannot add a quiz in someone else's name, or an incomplete one, or while inactive, or as a student
+  await no(set(ref(who.tAlpha(), 'b3Quiz/library/spoof'), Object.assign({}, good, { addedByUid: 'admin_one' })));
+  await no(set(ref(who.tAlpha(), 'b3Quiz/library/bad'), { title: 'No questions', addedByUid: 't_alpha' }));
+  await no(set(ref(who.tOff(), 'b3Quiz/library/off'), Object.assign({}, good, { addedByUid: 't_off' })));
+  await no(set(ref(who.kidEt(), 'b3Quiz/library/kid'), good));
+  await no(set(ref(who.anon(), 'b3Quiz/library/anon'), good));
+});
+
+testEmulator('School Library: the owner and an admin can edit and remove library quizzes', async () => {
+  await ok(update(ref(who.admin(), 'b3Quiz/library/L1'), { title: 'Edited by admin' }));
+  await ok(update(ref(who.owner(), 'b3Quiz/library/L1'), { title: 'Edited by owner' }));
+  await no(update(ref(who.fakeOwner(), 'b3Quiz/library/L1'), { title: 'Edited by an unverified email' }));
+  await ok(remove(ref(who.admin(), 'b3Quiz/library/new_alpha')));
+  await ok(set(ref(who.owner(), 'b3Quiz/library/L2'), { title: 'Owner added', questions: [{ q: 'x' }], addedByUid: 'owner_uid' }));
+  await ok(remove(ref(who.owner(), 'b3Quiz/library/L2')));
 });

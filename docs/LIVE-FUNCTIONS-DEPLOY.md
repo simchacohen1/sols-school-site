@@ -27,7 +27,22 @@ The owner deploys those by hand, then runs the workflow manually with
 **acknowledge_manual_changes** ticked so `main` counts as deployed. To redeploy particular
 functions from `main`, run it manually and list their names in **functions** (owner only).
 
-## One-time setup (owner)
+## Setup that exists (done 2026-12-02)
+
+- Service account `live-functions-deployer@b3-games.iam.gserviceaccount.com`, with only:
+  `roles/cloudfunctions.developer`, the custom role `firebaseDeployConfigReader`,
+  `roles/serviceusage.serviceUsageConsumer` (project level), and
+  `roles/iam.serviceAccountUser` on the runtime service account
+  `568530046190-compute@developer.gserviceaccount.com` only.
+- Workload identity provider `live-functions-from-main` in pool `github-actions-prod`; it accepts
+  only this workflow file on `refs/heads/main`.
+- Repository variables `LIVE_FUNCTIONS_WIF_PROVIDER` and `LIVE_FUNCTIONS_DEPLOY_SERVICE_ACCOUNT`.
+- The login uses a short-lived access token (lifetime 1 hour, so one run should finish within it),
+  not a credentials file, because the functions call `admin.initializeApp()` when loaded.
+- If a function needs more (for example access to a secret it declares, or another runtime
+  service account), the deploy fails with a permission error naming it. Grant exactly that.
+
+## One-time setup (the commands that were run)
 
 The older provider `teacher-class-access` accepts only `deploy-class-access.yml`, so this
 workflow needs its own. Run once (needs project owner rights):

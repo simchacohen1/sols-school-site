@@ -28,16 +28,22 @@
 <title>Admin | SOLS Tools</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
-body{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
-aside{background:#172033;color:#fff;padding:24px 16px;position:sticky;top:0;height:100vh}
+/* The two-column layout lives on .shell, never on <body>: the teacher quick-controls strip is inserted as the first child of
+   <body>, and as a grid item it used to take the narrow menu column and squeeze the page into a strip. */
+body{display:flex;flex-direction:column;height:100vh}
+.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr)}
+/* Bottom room: the owner's floating "Switch to Teacher view" button is fixed at the bottom-left, so the menu keeps its own space above it. */
+aside{background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.aside-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px 12px}
+aside::after{content:"";flex:none;height:68px}
 .brand{font-size:22px;font-weight:900;margin:0 8px 5px}.brand-sub{font-size:12px;color:#aebbd0;margin:0 8px 24px;line-height:1.4}
 nav{display:grid;gap:7px}.nav-btn{width:100%;border:0;border-radius:11px;background:transparent;color:#dbe5f4;text-align:left;padding:12px 13px;font-size:14px;font-weight:800;cursor:pointer}
 .nav-btn:hover{background:#24314a}.nav-btn.active{background:#fff;color:#172033}
 .back{display:block;margin-top:24px;color:#cbd5e1;text-decoration:none;font-size:13px;font-weight:800;padding:11px 13px;border-top:1px solid #334155}
-main{min-width:0}.topbar{height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;height:calc(100vh - 72px)}
+main{min-width:0;min-height:0;display:flex;flex-direction:column}.topbar{flex:none;height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;flex:1 1 auto;min-height:0}
 .topbar h1{font-size:23px;margin:0}.topbar p{font-size:12px;color:#64748b;margin:4px 0 0}
 iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
-@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;padding:14px}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}.workspace{height:calc(100vh - 270px)}}
+@media(max-width:760px){body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
 .ta-panel{display:none;position:absolute;inset:0;overflow:auto;background:#f1f5f9;padding:28px 20px;z-index:4}
 #ownerControlPanel{position:relative;inset:auto;overflow:visible}
 .workspace{overflow:auto}
@@ -98,9 +104,9 @@ iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
 .cp-os-edit label{font-weight:700;font-size:13px}.cp-os-edit input[type=time],.cp-os-edit select{padding:5px;border:1px solid #cbd5e1;border-radius:8px}
 .cp-msg{min-height:22px;margin-top:10px;font-weight:800;color:#475569;text-align:center}
 /* embed=1: Class Access opened from the home-page padlock, locked to one class. */
-html.embed body{grid-template-columns:1fr}
+html.embed body{display:block;height:auto}html.embed .shell{display:block}
 html.embed aside,html.embed .topbar,html.embed .cp-switch{display:none!important}
-html.embed .workspace{height:100vh!important}
+html.embed main{display:block}html.embed .workspace{height:100vh!important}
 html.embed #adminFrame{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 html.embed .ta-panel{padding:16px 12px}
 /* panel=1: opened inside the owner sidebar on Teacher Home. Hides this page's own menu and header but, unlike embed=1, keeps the content frame visible (Students tab). */
@@ -112,7 +118,9 @@ html.panelmode .workspace{height:100vh!important}
 <script src="student-lock-core.js?v=20261130-openwin"></script>
 </head>
 <body>
+<div class="shell">
 <aside>
+<div class="aside-scroll">
   <div class="brand">Teacher Tools</div>
   <div class="brand-sub">Your classes, students, and activities.</div>
   <nav>
@@ -124,6 +132,7 @@ html.panelmode .workspace{height:100vh!important}
   <button id="viewAsTeacher" class="nav-btn" type="button" style="display:none;margin-top:18px">👀 View as Teacher<small>Preview another teacher's account</small></button>
   <button id="teacherCenterSignOut" class="nav-btn" type="button" style="display:none">Sign out</button>
   <a class="back" id="backToTools" href="index.html">← Back to Fun Torah Tools</a>
+</div>
 </aside>
 <main>
   <div class="topbar"><div><h1 id="pageTitle">Class Access</h1><p id="pageSub">Open, close, and schedule your classes.</p></div></div>
@@ -135,6 +144,7 @@ html.panelmode .workspace{height:100vh!important}
 
   </div>
 </main>
+</div>
 <script>
 const tabs={
   access:["Class Access","Lock or unlock classes and games, set schedules, and manage access exceptions."],

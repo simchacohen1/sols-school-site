@@ -40,13 +40,14 @@ test('every sidebar item opens a real, non-blank page with nothing over the titl
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
-  const labels = (await page.locator('#b3OwnerSidebar button').allInnerTexts()).map(t => t.trim()).filter(t => !/Teacher Home$/.test(t));
+  const tools = page.locator('#b3OwnerSidebar .b3-sb-scroll button:not([data-b3-view-as])');
+  const labels = (await tools.evaluateAll(els => els.map(e => ((e.querySelector('.b3-lb') || e).textContent || '').trim()))).filter(t => !/^Teacher Home$/.test(t));
   expect(labels.length).toBeGreaterThanOrEqual(15);
   const problems: string[] = [];
   let n = 0;
   for (const label of labels) {
     n += 1;
-    const button = page.locator('#b3OwnerSidebar button', { hasText: label.replace(/^\S+\s/, '') }).first();
+    const button = tools.filter({ has: page.locator('.b3-lb', { hasText: label }) }).first();
     const popup = page.waitForEvent('popup', { timeout: 1500 }).catch(() => null);
     await button.click();
     const opened = await popup;

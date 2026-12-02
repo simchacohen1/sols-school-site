@@ -31,9 +31,9 @@
 /* The two-column layout lives on .shell, never on <body>: the teacher quick-controls strip is inserted as the first child of
    <body>, and as a grid item it used to take the narrow menu column and squeeze the page into a strip. */
 body{display:flex;flex-direction:column;height:100vh}
-.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr)}
+.shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--b3-aw,230px) minmax(0,1fr)}
 /* Bottom room: the owner's floating "Switch to Teacher view" button is fixed at the bottom-left, so the menu keeps its own space above it. */
-aside{background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+aside{position:relative;background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:visible}aside.b3-collapsed{padding-top:16px}aside.b3-collapsed .aside-scroll{padding:0 6px 12px}aside.b3-collapsed .nav-btn,aside.b3-collapsed .back{padding-left:0;padding-right:0;text-align:center}
 .aside-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px 12px}
 aside::after{content:"";flex:none;height:68px}
 .brand{font-size:22px;font-weight:900;margin:0 8px 5px}.brand-sub{font-size:12px;color:#aebbd0;margin:0 8px 24px;line-height:1.4}
@@ -43,7 +43,7 @@ nav{display:grid;gap:7px}.nav-btn{width:100%;border:0;border-radius:11px;backgro
 main{min-width:0;min-height:0;display:flex;flex-direction:column}.topbar{flex:none;height:72px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 28px}.workspace{position:relative;flex:1 1 auto;min-height:0}
 .topbar h1{font-size:23px;margin:0}.topbar p{font-size:12px;color:#64748b;margin:4px 0 0}
 iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
-@media(max-width:760px){body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
+@media(max-width:760px){aside{width:auto!important}aside .b3-rs-toggle{display:none}body{height:auto;min-height:100vh;display:block}.shell{display:block}aside{padding:14px;display:block;overflow:visible}.aside-scroll{overflow:visible;padding:0}aside::after{display:none}.brand-sub{margin-bottom:12px}nav{grid-template-columns:repeat(2,1fr)}.back{margin-top:12px}.topbar{display:none}main{display:block}.workspace{height:calc(100vh - 270px);min-height:420px}}
 .ta-panel{display:none;position:absolute;inset:0;overflow:auto;background:#f1f5f9;padding:28px 20px;z-index:4}
 #ownerControlPanel{position:relative;inset:auto;overflow:visible}
 .workspace{overflow:auto}
@@ -121,8 +121,8 @@ html.panelmode .workspace{height:100vh!important}
 <div class="shell">
 <aside>
 <div class="aside-scroll">
-  <div class="brand">Teacher Tools</div>
-  <div class="brand-sub">Your classes, students, and activities.</div>
+  <div class="brand b3-hide-collapsed">Teacher Tools</div>
+  <div class="brand-sub b3-hide-collapsed">Your classes, students, and activities.</div>
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
     <button class="nav-btn" data-tab="students">👥 Students<small>Roster · passcodes · each student's tools</small></button>
@@ -747,5 +747,5 @@ frame.addEventListener("load",()=>{
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="admin-teacher-preview.js?v=20261008-1"></script>
-</body>
+<script src="resizable-sidebar.js?v=20261203-resize"></script><script>(function(){var side=document.querySelector("aside");if(!window.B3Resizable||!side||document.documentElement.classList.contains("panelmode"))return;B3Resizable.iconize(side);B3Resizable.attach(side,{key:"admin-menu",def:230,min:170,max:420,collapsedW:60,onChange:function(w){document.documentElement.style.setProperty("--b3-aw",w+"px")}});})();</script></body>
 </html>

@@ -53,6 +53,7 @@
 .approvals-card h2{margin:0 0 4px;color:#26364a}.approvals-card p{margin:0 0 12px;color:#64748b;font-size:14px}
 .approvals-card a{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin:8px 0;text-decoration:none;color:#1f2937;font-weight:800}
 .approvals-card button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#26364a;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#teacherPreviewBanner{position:sticky;top:0;z-index:50;margin:-12px -12px 14px;padding:12px 16px;background:#0f766e;color:#fff;font-weight:700;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#teacherPreviewBanner a{margin-left:auto;background:#fff;color:#0f766e;text-decoration:none;font-weight:800;border-radius:999px;padding:7px 14px}
 @media(max-width:620px){.signout-pill{top:58px}#homeTitle{padding-top:104px}}
 .class-card{margin:0 0 34px}
 .class-card h2{font-family:'Fredoka',sans-serif;font-size:30px;color:#0f3b5f;text-align:center;margin:8px 0 0}
@@ -78,7 +79,7 @@
 </style>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261020-demo-student"></script>
 <script src="school-scope.js?v=20261107"></script>
-<script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-activities-link"></script>
+<script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
 <script src="teacher-preview.js?v=20261008-1"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
@@ -178,6 +179,15 @@ async function weeklyMarksReminder(user,ids,snaps){
  const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');};
  q('weeklyMarksLater').onclick=()=>hide(laterKey);q('weeklyMarksDone').onclick=()=>hide(doneKey);
 }
+// "Viewing as <teacher> — Back to owner": a bar at the very top of the page (in the page flow, so nothing sits on top of it).
+function showPreviewBanner(name){
+ let bar=q('teacherPreviewBanner');
+ if(!bar){bar=document.createElement('div');bar.id='teacherPreviewBanner';bar.setAttribute('role','status');document.body.insertBefore(bar,document.body.firstChild);}
+ bar.replaceChildren();
+ const text=document.createElement('span');text.append('Viewing as ');const who=document.createElement('b');who.textContent=name;text.append(who,' (read-only) — ');
+ const back=document.createElement('a');back.id='exitTeacherPreview';back.href='teacher-home.html';back.textContent='Back to owner';
+ bar.append(text,back);
+}
 async function render(user,access){
  const generation=++renderGeneration;
  ownerHome=false;
@@ -232,14 +242,14 @@ async function render(user,access){
  }).join("")||(ownerHome?'<div class="gate">You have no classes of your own yet. Use the admin tools on the left, or assign classes to your own email in Owner Admin.</div>':'<div class="gate">No classes are assigned to this teacher yet.</div>');
  if(!previewActive&&window.B3StudentToolControls)window.B3StudentToolControls.bind(q("classes"));
  setupTopBar(ids,snaps,access);
- if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||''});
+ if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||'',listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)});
  weeklyMarksReminder(user,ids,snaps).catch(()=>{});
  if(previewActive){
    q('signOut').classList.add('hidden');
    q('who').textContent='Viewing as '+user.email;
    const welcome=q('who').parentElement;
    welcome.querySelector('.sub').textContent='Explore the teacher’s assigned classes and tools in read-only view. You remain signed in as the owner.';
-   if(!q('exitTeacherPreview')){const exit=document.createElement('a');exit.id='exitTeacherPreview';exit.href='admin.html?v=20261008-teacher-preview';exit.className='sign';exit.textContent='Exit teacher view';exit.style.cssText='display:inline-block;margin-top:14px;color:#fff';welcome.append(exit);}
+   showPreviewBanner(user.email);
  }
 }
 q("classes").onclick=e=>{if(e.target.closest&&e.target.closest("[data-act-as-student]"))api.openActAsStudentPicker();};

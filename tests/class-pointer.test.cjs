@@ -144,6 +144,13 @@ test('connection errors distinguish blocked service, expired rooms and unsupport
   f.context.peerFailure={type};f.run('started=false;admitted=false;peerError(peerFailure)');assert.ok(f.elements.get('error').textContent.includes(expected));
  }
 });
+test('a WebRTC error on the teacher page during an open class is a brief note, never the red student banner',()=>{
+ const f=teacherFixture();
+ f.context.peerFailure={type:'webrtc'};
+ f.run('started=true;peerError(peerFailure)');
+ assert.equal(f.elements.get('error').textContent||'', '');
+ assert.ok(!(f.elements.get('error').hidden===false));
+});
 test('transient signaling errors during an active lesson show reconnecting instead of a fatal error',()=>{
  const f=teacherFixture();
  f.context.peerFailure={type:'network'};

@@ -486,6 +486,10 @@ function peerError(error){
   // The teacher's own class is open: "peer-unavailable" only means one student's tab or sharing window is already gone
   // (for example when they stop sharing). That is not a closed class, so the join-link message must not be shown.
   if(isTeacher&&started&&kind==='peer-unavailable'){status('A student has just left.');return}
+  // Same for "webrtc": on the teacher's page it only means one student's connection failed or was replaced mid-setup
+  // (for example a late connection candidate for a student who just rejoined). The class itself is fine, and the
+  // "ask the school to allow WebRTC" message is for students, so it must never show as a red banner here.
+  if(isTeacher&&(started||openingClass)&&kind==='webrtc'){status('One student’s connection was reset; they will rejoin on their own.');return}
   fail(message);if(!started&&!admitted){if(isTeacher){endClass();fail(message)}else{leaveClass();fail(message)}}
 }
 function makePeer(id){

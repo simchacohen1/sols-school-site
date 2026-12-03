@@ -32,15 +32,17 @@ async function relayServers() {
 function createApp() {
   const app = express();
   app.set('trust proxy', true);
-  // Other websites may not read these answers (CORS), and one address is limited to 120 asks a minute.
+  // Other websites may not read these answers (CORS), and one address is limited to 3000 asks a minute (a whole school can share one address).
   const hits = new Map();
   setInterval(() => hits.clear(), 60000).unref();
   const guard = (req, res, next) => {
     const origin = req.headers.origin;
     if (origin && !originOk(origin)) return res.status(403).json({ error: 'Not allowed.' });
     if (origin) { res.set('Access-Control-Allow-Origin', origin); res.set('Vary', 'Origin'); }
+    // A whole school can sit behind ONE address (every boy of every class at class change). The check is tiny, so the limit is high:
+    // a refusal here sends a boy to the other connection service and away from his teacher.
     const n = (hits.get(req.ip) || 0) + 1; hits.set(req.ip, n);
-    if (n > 120) return res.status(429).json({ error: 'Too many.' });
+    if (n > Number(process.env.RATE_LIMIT_PER_MINUTE || 3000)) return res.status(429).json({ error: 'Too many.' });
     next();
   };
   app.get('/health', guard, (req, res) => res.json({ ok: true }));

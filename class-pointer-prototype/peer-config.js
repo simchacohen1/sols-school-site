@@ -60,22 +60,34 @@
   // check that timed out on one side). A STUDENT who cannot find the teacher calls flip(): the next connection uses the other
   // service, and keeps using it until the next problem. The teacher never flips: he is the one being looked for.
   var flipped = false;
+  // The teacher writes which service he is on into his lesson record (peerSide); a boy then goes straight to that service instead of
+  // guessing and being bounced (which used to cost 10 to 30 seconds of "Can't reach your teacher's class").
+  var forcedSide = null;
   var ready = decide();
+  function baseOurs() { return forcedSide ? forcedSide === 'ours' : !!choice.ours; }
+  function relaysNow() { return choice.ice && choice.ice.length ? choice.ice : relaysCache; }
+  function sideNow() { var ours = flipped ? !baseOurs() : baseOurs(); return ours ? 'ours' : 'public'; }
   var api = {
     host: PEER_HOST, build: build, ready: ready,
     options: function () {
-      if (!flipped) return build(choice);
-      // The other side: ours if we normally use the free service, the free service if we normally use ours.
-      return build({ ours: !choice.ours, ice: choice.ours ? [] : (choice.ice && choice.ice.length ? choice.ice : relaysCache) });
+      if (!forcedSide && !flipped) return build(choice);
+      var ours = sideNow() === 'ours';
+      // Our server: with the relay servers we know. The free service: default settings, as before.
+      return build({ ours: ours, ice: ours ? relaysNow() : [] });
     },
     flip: function () { flipped = !flipped; return flipped; },
-    choice: function () { return { ours: choice.ours, flipped: flipped, relays: choice.ice.length }; }
+    // Use the side the teacher is on. Asking again for the side already in use changes nothing (a flip made since then is kept).
+    useSide: function (side) { if ((side === 'ours' || side === 'public') && forcedSide !== side) { forcedSide = side; flipped = false; } return sideNow(); },
+    side: sideNow,
+    choice: function () { return { ours: choice.ours, flipped: flipped, forced: forcedSide, relays: choice.ice.length }; }
   };
   var relaysCache = [];
   ready.then(function (c) { if (c && c.ice && c.ice.length) relaysCache = c.ice; });
   root.ClassPointerPeerReady = ready;
   root.ClassPointerPeerOptions = api.options;
   root.ClassPointerPeerFlip = api.flip;
+  root.ClassPointerPeerUseSide = api.useSide;
+  root.ClassPointerPeerSide = api.side;
   root.ClassPointerPeerConfig = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

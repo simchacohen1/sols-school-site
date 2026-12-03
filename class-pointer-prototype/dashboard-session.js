@@ -36,7 +36,7 @@
         await armOffline(ref);
         if(row&&row.roomId===ref.key)await ref.child(OFFLINE).remove();
         // The record is gone (for example removed by an older copy of this page): put it back.
-        else await ref.set({roomId:ref.key,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,studentScreenSharing:sharingOn});
+        else await ref.set({roomId:ref.key,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,...peerSideRow(),studentScreenSharing:sharingOn});
       });
     }catch(error){
       // Still offline or the sign-in is refreshing: try a few more times, then wait for the next reconnect.
@@ -87,6 +87,9 @@
   const liveRow=(row,key,now)=>!!row&&row.roomId===key&&Number.isFinite(row.createdAt)&&now-row.createdAt<MAX_AGE_MS&&row.createdAt-now<60000&&!(Number.isFinite(row.teacherOfflineAt)&&now-row.teacherOfflineAt>=GRACE_MS)&&!stale(row,now);
   // Taking over your own lesson (or, for the administrator, another account's stale/confirmed one) makes this lesson the lead one.
   const leadNow=context=>leadOverride||context.lead!==false;
+  // Which connection service this teacher page is on ("ours" = peer.sols.tools, "public" = 0.peerjs.com). Boys read it from the lesson
+  // record and go straight to the same service, so a boy never has to guess and be bounced.
+  const peerSideRow=()=>{try{const s=window.ClassPointerPeerSide?.();return s==='ours'||s==='public'?{peerSide:s}:{}}catch{return {}}};
   function stopHeartbeat(){if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}}
   function startHeartbeat(context,ref){
     stopHeartbeat();
@@ -325,7 +328,7 @@
     await armOffline(ref).catch(()=>{});
     if(current!==revision){await disarmOffline(ref);return}
     sharingOn=false;
-    await ref.set({roomId:room,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,studentScreenSharing:false});
+    await ref.set({roomId:room,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,...peerSideRow(),studentScreenSharing:false});
     // A lesson that cannot be marked offline must not open: students would trust it for hours after a crash.
     try{await armOffline(ref)}catch(error){await ref.remove().catch(()=>{});if(activeRef===ref){activeRef=null;activePolicyRef=null}throw error}
     if(current!==revision){await Promise.all([ref.remove(),policyRef.remove(),disarmOffline(ref)]);return}

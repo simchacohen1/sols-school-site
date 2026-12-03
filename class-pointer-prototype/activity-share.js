@@ -43,11 +43,13 @@
   });
   // Connection settings for the PeerJS server (our own server when healthy, else the free public one). Never blocks for long:
   // if the settings file cannot load or the check hangs, the page carries on with the default settings.
-  const peerOptions=async()=>{
+  const peerOptions=async(teacherSide)=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own4',root).href).catch(()=>{}),wait(4000)]);
+      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261203-side1',root).href).catch(()=>{}),wait(4000)]);
       await Promise.race([window.ClassPointerPeerReady,wait(4000)]);
+      // The teacher's lesson record says which service he is on: go straight there.
+      if(teacherSide==='ours'||teacherSide==='public')window.ClassPointerPeerUseSide?.(teacherSide);
     }catch{}
     try{return window.ClassPointerPeerOptions?.()}catch{return undefined}
   };
@@ -1179,7 +1181,7 @@
       stopPresence(true);
       try{
         if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-        const peerOpts=await peerOptions();const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
+        const peerOpts=await peerOptions(session.peerSide);const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
         if(typeof own.on!=='function'||typeof own.connect!=='function'){try{own.destroy?.()}catch{}return}
         presencePeer=own;
         own.on('call',incoming=>{if(presencePeer!==own){try{incoming.close()}catch{}return}incomingLesson(incoming)});
@@ -1538,7 +1540,7 @@
       const ticket=await issueTicket(lesson);
       if(!usable())throw Error('The lesson ended or sharing permission changed.');
       if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
-      const peerOpts=await peerOptions();const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),peerOpts);
+      const peerOpts=await peerOptions(lesson?.peerSide);const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),peerOpts);
       peer=connection;
       await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(Error('Connection timed out')),15000);

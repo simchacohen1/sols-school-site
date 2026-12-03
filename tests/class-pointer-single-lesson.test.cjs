@@ -185,3 +185,18 @@ test('students prefer the class teacher’s lesson over an administrator’s, wh
   assert.match(src,/\(b\[1\]\.leadTeacher!==false\)-\(a\[1\]\.leadTeacher!==false\)/);
   assert.match(source('classroom.js'),/own teacher/);
 });
+
+test('the teacher’s lesson record says which connection service he is on (peerSide), so boys go straight there',async()=>{
+  const f=fixture({});f.context.window.ClassPointerPeerSide=()=>'ours';
+  await f.open();
+  assert.equal(f.rows[mine].peerSide,'ours');
+  const g=fixture({});g.context.window.ClassPointerPeerSide=()=>'public';await g.open();
+  assert.equal(g.rows[mine].peerSide,'public');
+  // No peer-config on the page (older page copy / unknown): nothing is written, boys fall back to their own choice and the flip.
+  const h=fixture({});await h.open();
+  assert.equal('peerSide' in h.rows[mine],false);
+  const share=source('activity-share.js');
+  assert.match(share,/peerOptions\(session\.peerSide\)/);
+  assert.match(share,/peerOptions\(lesson\?\.peerSide\)/);
+  assert.match(share,/window\.ClassPointerPeerUseSide\?\.\(teacherSide\)/);
+});

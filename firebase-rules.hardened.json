@@ -218,6 +218,9 @@
                   "tabId": {
                     ".validate": "newData.isString() && newData.val().length <= 40"
                   },
+                  "peerSide": {
+                    ".validate": "newData.isString() && (newData.val() == 'ours' || newData.val() == 'public')"
+                  },
                   "leadTeacher": {
                     ".validate": "newData.isBoolean()"
                   },

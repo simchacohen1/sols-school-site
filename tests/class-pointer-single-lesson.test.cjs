@@ -87,13 +87,66 @@ test('the teacher window shows "This lesson was taken over" and the student page
 
 const adminAccess={role:'admin',classIds:['*']},principalAccess={role:'teacher',accountType:'principal'};
 
-test('an administrator or principal cannot start a lesson in a class whose own teacher is live, and gets a clear message',async()=>{
-  for(const access of [adminAccess,principalAccess]){
-    const f=fixture({[older]:live(older,60000)});
-    await assert.rejects(()=>f.openAs(access),/own teacher is already teaching it/);
-    assert.ok(!f.rows[mine],'nothing was written for the visitor');
-    assert.ok(f.rows[older],'the teacher lesson is untouched');
+test('a principal cannot start a lesson in a class whose own teacher is live, and gets a clear message',async()=>{
+  const f=fixture({[older]:live(older,60000)});
+  await assert.rejects(()=>f.openAs(principalAccess),/own teacher is already teaching it/);
+  assert.ok(!f.rows[mine],'nothing was written for the visitor');
+  assert.ok(f.rows[older],'the teacher lesson is untouched');
+});
+
+test('the administrator is asked before taking over another account’s live lesson; cancelling leaves everything as it was',async()=>{
+  const f=fixture({[older]:live(older,60000)});
+  const asked=[];f.context.window.ClassPointerAskTakeover=info=>{asked.push(info);return false};
+  await assert.rejects(()=>f.openAs(adminAccess),/Not opened/);
+  assert.equal(asked.length,1);assert.equal(asked[0].own,false);
+  assert.ok(!f.rows[mine]&&f.rows[older],'nothing written, the other lesson untouched');
+  const g=fixture({[older]:live(older,60000)});
+  g.context.window.ClassPointerAskTakeover=()=>true;
+  await g.openAs(adminAccess);
+  assert.equal(g.rows[mine].leadTeacher,true,'taken over as the class’s lead lesson');
+});
+
+test('your OWN lesson left open in another tab never locks you out: you are asked, and continuing here makes the other tab end itself',async()=>{
+  for(const access of [principalAccess,adminAccess]){
+    const f=fixture({[older]:live(older,3600000,{teacherUid:'t1',leadTeacher:true})});
+    const asked=[];f.context.window.ClassPointerAskTakeover=info=>{asked.push(info);return true};
+    await f.openAs(access);
+    assert.equal(asked.length,1);assert.equal(asked[0].own,true);
+    assert.equal(f.rows[mine].leadTeacher,true);
+    // The older tab sees this newer same-rank lesson and ends itself ("taken over").
+    const g=fixture({});await g.open(older);
+    g.push({[older]:live(older,3600000,{leadTeacher:true,teacherUid:'t1'}),[mine]:live(mine,500,{leadTeacher:true,teacherUid:'t1'})});
+    assert.deepEqual(g.events,['class-pointer-taken-over']);
   }
+});
+
+test('answering "Cancel" to your own other lesson opens nothing',async()=>{
+  const f=fixture({[older]:live(older,60000,{teacherUid:'t1',leadTeacher:true})});
+  f.context.window.ClassPointerAskTakeover=()=>false;
+  await assert.rejects(()=>f.openAs(principalAccess),/Not opened/);
+  assert.ok(!f.rows[mine]);
+});
+
+test('a lesson whose page stopped responding (no lastSeenAt stamp for 3 minutes) is dead: swept when a lesson opens, and never blocks',async()=>{
+  const t=Date.now();
+  const f=fixture({[older]:live(older,600000,{lastSeenAt:t-400000,leadTeacher:true}),[newer]:live(newer,600000,{lastSeenAt:t-5000,leadTeacher:false})});
+  await f.openAs(principalAccess);   // the stale lead lesson does not block; the recently seen one is another teacher’s but not lead
+  const removed=f.ops.filter(([op,p])=>op==='remove'&&p.startsWith(SESSIONS+'/')).map(([,p])=>p.split('/').pop());
+  assert.deepEqual(removed,[older]);
+  assert.ok(f.rows[newer],'a lesson stamped moments ago is alive and stays');
+  // A lesson without any stamp (older page copy) is judged only by the old rules.
+  const g=fixture({[older]:live(older,600000)});await g.open();assert.ok(g.rows[older]);
+});
+
+test('the open lesson stamps lastSeenAt and tabId when it opens, and a heartbeat keeps stamping it',()=>{
+  const f=fixture({});
+  return f.open().then(()=>{
+    assert.ok(f.rows[mine].lastSeenAt&&f.rows[mine].tabId);
+    const code=source('dashboard-session.js');
+    assert.match(code,/const HEARTBEAT_MS=20000,STALE_MS=180000/);
+    assert.match(code,/ref\.child\('lastSeenAt'\)\.set\(firebase\.database\.ServerValue\.TIMESTAMP\)/);
+    assert.doesNotMatch(source('activity-share.js').match(/const teacherGone=.*/)[0],/lastSeenAt/, 'a lesson is never ended by the stamp (a sleeping teacher tab must not end boys’ shares); it only ranks competing lessons');
+  });
 });
 
 test('an administrator can open a class whose teacher is not live (old, offline, or absent)',async()=>{

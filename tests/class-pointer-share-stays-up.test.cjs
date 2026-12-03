@@ -404,6 +404,9 @@ test('a student\'s own page tells the teacher when he stops and hears Stop viewi
   assert.match(share,/const TEACHER_GRACE_MS=120000;/);
   assert.match(share,/&&!teacherGone\(v\)\)/);
   // (main's own "send saved work" feature, added after #772, legitimately mentions saved-work here, so that is not checked.)
-  assert.doesNotMatch(share,/lastSeenAt|teacherPresenting|SESSION_GRACE|sessionGoneTimer|lesson-ended/);
+  assert.doesNotMatch(share,/teacherPresenting|SESSION_GRACE|sessionGoneTimer|lesson-ended/);
+  // lastSeenAt (the teacher page's "I am alive" stamp) may only RANK competing lessons for a boy in two classes; it never ends a lesson.
+  assert.match(share,/const teacherGone=v=>Number\.isFinite\(v\.teacherOfflineAt\)&&serverNow\(\)-v\.teacherOfflineAt>=TEACHER_GRACE_MS;/);
+  assert.equal((share.match(/lastSeenAt/g)||[]).length,2,'only the frozen() ranking helper mentions the stamp');
   assert.doesNotMatch(read('class-pointer-prototype/activity-screen-teacher.js'),/presenting/);
 });

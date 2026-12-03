@@ -36,7 +36,7 @@
         await armOffline(ref);
         if(row&&row.roomId===ref.key)await ref.child(OFFLINE).remove();
         // The record is gone (for example removed by an older copy of this page): put it back.
-        else await ref.set({roomId:ref.key,teacherUid:context.user.uid,leadTeacher:context.lead!==false,createdAt:firebase.database.ServerValue.TIMESTAMP,studentScreenSharing:sharingOn});
+        else await ref.set({roomId:ref.key,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,studentScreenSharing:sharingOn});
       });
     }catch(error){
       // Still offline or the sign-in is refreshing: try a few more times, then wait for the next reconnect.
@@ -78,8 +78,31 @@
   //    and its window says so (event class-pointer-taken-over). It never recreates itself, so two windows cannot fight;
   //  - a teacher taking the class back does so only by explicitly starting a lesson again.
   const GRACE_MS=120000,MAX_AGE_MS=14400000;
-  let takenOver=false,guardOff=null,serverOffset=0;
-  const liveRow=(row,key,now)=>!!row&&row.roomId===key&&Number.isFinite(row.createdAt)&&now-row.createdAt<MAX_AGE_MS&&row.createdAt-now<60000&&!(Number.isFinite(row.teacherOfflineAt)&&now-row.teacherOfflineAt>=GRACE_MS);
+  // A lesson whose page is open and responding stamps lastSeenAt every HEARTBEAT_MS. Over STALE_MS without a stamp it is dead
+  // (frozen or asleep tab, crash without a clean close). Lessons from older page copies have no stamp and are judged as before.
+  const HEARTBEAT_MS=20000,STALE_MS=180000;
+  let takenOver=false,guardOff=null,serverOffset=0,leadOverride=false,heartbeatTimer=null;
+  const tabId='tab'+Math.random().toString(36).slice(2,10);
+  const stale=(row,now)=>Number.isFinite(row?.lastSeenAt)&&now-row.lastSeenAt>=STALE_MS;
+  const liveRow=(row,key,now)=>!!row&&row.roomId===key&&Number.isFinite(row.createdAt)&&now-row.createdAt<MAX_AGE_MS&&row.createdAt-now<60000&&!(Number.isFinite(row.teacherOfflineAt)&&now-row.teacherOfflineAt>=GRACE_MS)&&!stale(row,now);
+  // Taking over your own lesson (or, for the administrator, another account's stale/confirmed one) makes this lesson the lead one.
+  const leadNow=context=>leadOverride||context.lead!==false;
+  function stopHeartbeat(){if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}}
+  function startHeartbeat(context,ref){
+    stopHeartbeat();
+    if(typeof setInterval!=='function')return;
+    const beat=async()=>{
+      if(activeRef!==ref||ending||takenOver||endRequested===ref){stopHeartbeat();return}
+      try{
+        const row=(await ref.once('value')).val();
+        if(activeRef!==ref||ending||takenOver)return;
+        // Never write a bare stamp into a record that is gone (that would leave a stub): put the whole lesson back instead.
+        if(row&&row.roomId===ref.key)await writeSession(ref,()=>ref.child('lastSeenAt').set(firebase.database.ServerValue.TIMESTAMP));
+        else await restoreSession(ref,context,0);
+      }catch{/* the next beat tries again */}
+    };
+    heartbeatTimer=setInterval(beat,HEARTBEAT_MS);heartbeatTimer?.unref?.();
+  }
   // A class's own teacher (leadTeacher) always outranks an administrator or principal who has access to every class:
   // the visitor's lesson never replaces the teacher's, whichever was opened last. Within one rank the newest wins.
   const isLead=row=>row.leadTeacher!==false;
@@ -91,7 +114,7 @@
   }
   function markTakenOver(byRoom,byLead,mineLead){
     if(takenOver)return;
-    takenOver=true;
+    takenOver=true;stopHeartbeat();
     try{guardOff?.()}catch{}guardOff=null;
     try{document.dispatchEvent(typeof CustomEvent==='function'?new CustomEvent('class-pointer-taken-over',{detail:{by:byRoom,byLead:byLead===true,mineLead:mineLead!==false}}):new Event('class-pointer-taken-over'))}catch{}
   }
@@ -102,7 +125,7 @@
     const handler=snapshot=>{
       if(activeRef!==ref){try{sessions.off('value',handler)}catch{}return}
       const other=newerLiveLesson(snapshot.val()||{},ref.key,Date.now()+serverOffset);
-      if(other)markTakenOver(other[0],isLead(other[1]),context.lead);
+      if(other)markTakenOver(other[0],isLead(other[1]),leadNow(context));
     };
     guardOff=()=>sessions.off('value',handler);
     sessions.on('value',handler,()=>{});
@@ -115,7 +138,7 @@
       if(key===ref.key||!C.validRoom(key))continue;
       const off=Number.isFinite(row?.teacherOfflineAt)?now-row.teacherOfflineAt:null;
       const stub=!row||typeof row!=='object'||!row.roomId;
-      const dead=stub?(off===null||off>=GRACE_MS):(row.roomId!==key||!Number.isFinite(row.createdAt)||now-row.createdAt>=MAX_AGE_MS||(off!==null&&off>=GRACE_MS));
+      const dead=stub?(off===null||off>=GRACE_MS):(row.roomId!==key||!Number.isFinite(row.createdAt)||now-row.createdAt>=MAX_AGE_MS||(off!==null&&off>=GRACE_MS)||stale(row,now));
       if(dead)jobs.push(sessions.child(key).remove(),context.db.ref(permissionPath(key)).remove());
     }
     await Promise.all(jobs.map(job=>Promise.resolve(job).catch(()=>{})));
@@ -123,6 +146,7 @@
   // Closing or reloading the teacher page ends the lesson for students at once (no grace period).
   if(typeof window.addEventListener==='function')window.addEventListener('pagehide',event=>{
     if(event?.persisted||!activeRef)return;
+    stopHeartbeat();
     try{activeRef.child(OFFLINE).onDisconnect().cancel().catch(()=>{})}catch{}
     try{activeRef.remove().catch(()=>{})}catch{}
     try{activePolicyRef?.remove().catch(()=>{})}catch{}
@@ -136,6 +160,41 @@
     });
     sessionWrites=pending;
     return pending;
+  }
+  // ---------- "You already have this lesson open in another tab — continue here?" ----------
+  // Resolves true (continue here: this tab takes the lesson over, the other one ends itself) or false (leave it as it is).
+  // window.ClassPointerAskTakeover can replace the dialog (browser tests and automation).
+  function ago(ms){
+    if(!Number.isFinite(ms)||ms<0)return '';
+    const m=Math.round(ms/60000);
+    return m<1?'less than a minute ago':m===1?'1 minute ago':m<60?m+' minutes ago':Math.round(m/60)+' hours ago';
+  }
+  function askTakeover(info){
+    if(typeof window.ClassPointerAskTakeover==='function')return Promise.resolve(window.ClassPointerAskTakeover(info)).then(v=>v===true);
+    if(typeof document==='undefined'||!document.body||typeof document.createElement!=='function')return Promise.resolve(false);
+    return new Promise(resolve=>{
+      const veil=document.createElement('div');
+      if(typeof veil.addEventListener!=='function'){resolve(false);return}
+      veil.id='cpOwnLessonChoice';veil.setAttribute('role','alertdialog');veil.setAttribute('aria-modal','true');veil.setAttribute('aria-labelledby','cpOwnLessonTitle');
+      veil.style.cssText='position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:#0f172acc;font:16px/1.5 system-ui,sans-serif';
+      const box=document.createElement('div');box.style.cssText='max-width:480px;margin:16px;padding:22px;border-radius:16px;background:#fff;color:#0f172a;box-shadow:0 20px 60px #0006';
+      const h=document.createElement('h2');h.id='cpOwnLessonTitle';h.style.cssText='margin:0 0 8px;font-size:20px';
+      h.textContent=info.own?'You already have this lesson open in another tab':'Another account has this lesson open';
+      const p=document.createElement('p');p.style.cssText='margin:0 0 16px';
+      const when=ago(info.startedAgoMs),seen=ago(info.seenAgoMs);
+      p.textContent=info.own
+        ?'This class already has a lesson of yours open'+(when?' (started '+when+(seen?', last active '+seen:'')+')':'')+' in another tab or window. Continue here to move the lesson to this tab. The other tab will end its lesson.'
+        :'This class has a lesson open under a different teacher account'+(when?' (started '+when+(seen?', last active '+seen:'')+')':'')+'. If that lesson is old or left open by mistake, take over here. The other lesson will end and the students will follow this one.';
+      const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap';
+      const yes=document.createElement('button');yes.type='button';yes.textContent=info.own?'Continue here':'Take over here';
+      yes.style.cssText='min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font:800 16px system-ui;cursor:pointer';
+      const no=document.createElement('button');no.type='button';no.textContent='Cancel';
+      no.style.cssText='min-height:44px;padding:0 18px;border:1px solid #94a3b8;border-radius:10px;background:#fff;color:#0f172a;font:700 16px system-ui;cursor:pointer';
+      const done=value=>{try{veil.remove()}catch{}resolve(value)};
+      yes.addEventListener('click',()=>done(true));no.addEventListener('click',()=>done(false));
+      row.append(yes,no);box.append(h,p,row);veil.appendChild(box);document.body.appendChild(veil);
+      try{yes.focus()}catch{}
+    });
   }
   // ---------- Teacher sign-in guard ----------
   // Firebase keeps ONE signed-in account per browser profile, shared by every tab. If a student (or
@@ -201,7 +260,7 @@
           });
         }
         if(!teacherUid)teacherUid=user.uid;
-        resolve({db,ref,user,row,lead:!(access.role==='admin'||access.accountType==='principal')});
+        resolve({db,ref,user,row,role:access.role,lead:!(access.role==='admin'||access.accountType==='principal')});
       }catch(error){reject(error)}
     });
   });
@@ -241,11 +300,22 @@
     const context=await ready;
     if(!C.validRoom(room))throw Error('The classroom connection is not ready.');
     if(!firebase.auth().currentUser||firebase.auth().currentUser.uid!==context.user.uid){teacherSessionChanged();throw Error(SIGNIN_CHANGED)};
-    // An administrator or principal cannot start a lesson in a class whose own teacher is already teaching it.
+    // An administrator or principal cannot start a lesson in a class whose own teacher is already teaching it...
+    leadOverride=false;
     if(context.lead===false){
       const rows=(await context.ref.child('classPointerSessions').once('value')).val()||{},now=Date.now()+serverOffset;
-      if(Object.entries(rows).some(([key,row])=>liveRow(row,key,now)&&isLead(row)))
-        throw Error('This class’s own teacher is already teaching it. Students always see their own teacher’s lesson, so nothing you share here would reach them. Try again after the teacher ends the lesson, or choose another class.');
+      const blockers=Object.entries(rows).filter(([key,row])=>liveRow(row,key,now)&&isLead(row));
+      if(blockers.length){
+        // ...but never from his OWN lesson: a lesson this same account left open in another tab (or a frozen one) must not lock him out.
+        const own=blockers.every(([,row])=>row.teacherUid===context.user.uid);
+        const owner=context.role==='admin';
+        if(!own&&!owner)
+          throw Error('This class’s own teacher is already teaching it. Students always see their own teacher’s lesson, so nothing you share here would reach them. Try again after the teacher ends the lesson, or choose another class.');
+        const newest=blockers.map(([,row])=>row).sort((a,b)=>b.createdAt-a.createdAt)[0];
+        const go=await askTakeover({own,startedAgoMs:now-newest.createdAt,seenAgoMs:Number.isFinite(newest.lastSeenAt)?now-newest.lastSeenAt:null});
+        if(!go)throw Error('Not opened: this class already has a lesson open'+(own?' in another tab of yours':' under another account')+', and it was left as it is.');
+        leadOverride=true;   // this lesson continues as the class’s lead lesson; the other one ends itself when it sees this one
+      }
     }
     const ref=context.ref.child('classPointerSessions/'+room);activeRef=ref;
     const policyRef=context.db.ref(permissionPath(room));activePolicyRef=policyRef;
@@ -255,7 +325,7 @@
     await armOffline(ref).catch(()=>{});
     if(current!==revision){await disarmOffline(ref);return}
     sharingOn=false;
-    await ref.set({roomId:room,teacherUid:context.user.uid,leadTeacher:context.lead!==false,createdAt:firebase.database.ServerValue.TIMESTAMP,studentScreenSharing:false});
+    await ref.set({roomId:room,teacherUid:context.user.uid,leadTeacher:leadNow(context),createdAt:firebase.database.ServerValue.TIMESTAMP,lastSeenAt:firebase.database.ServerValue.TIMESTAMP,tabId,studentScreenSharing:false});
     // A lesson that cannot be marked offline must not open: students would trust it for hours after a crash.
     try{await armOffline(ref)}catch(error){await ref.remove().catch(()=>{});if(activeRef===ref){activeRef=null;activePolicyRef=null}throw error}
     if(current!==revision){await Promise.all([ref.remove(),policyRef.remove(),disarmOffline(ref)]);return}
@@ -264,6 +334,7 @@
     try{const offset=(await context.db.ref('.info/serverTimeOffset').once('value')).val();if(Number.isFinite(offset))serverOffset=offset}catch{}
     await sweepDeadLessons(context,ref).catch(()=>{});
     guardSingleLesson(context,ref);
+    startHeartbeat(context,ref);
     void clearAbandoned(context,room);
   },async requestScreenSharing(){
     const ref=activeRef;if(!ref)throw Error('Open a classroom before sending students.');
@@ -320,7 +391,7 @@
       if(enabled!==true)window.ClassPointerActivityShares?.closeAll();
     });
   },async end(){
-    revision++;
+    revision++;stopHeartbeat();
     const ref=activeRef,policyRef=activePolicyRef;
     if(!ref)return;
     const context=await ready;

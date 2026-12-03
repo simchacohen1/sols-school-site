@@ -209,6 +209,12 @@
                   "teacherOfflineAt": {
                     ".validate": "newData.isNumber()"
                   },
+                  "lastSeenAt": {
+                    ".validate": "newData.isNumber()"
+                  },
+                  "tabId": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
                   "leadTeacher": {
                     ".validate": "newData.isBoolean()"
                   },

@@ -53,6 +53,17 @@
   };
   // The teacher and this page can be on different connection services; after a failure the next try uses the other one.
   const flipPeerSide=()=>{try{window.ClassPointerPeerFlip?.()}catch{}};
+  // A boy in two classes (for example B5 Morning and B5 Afternoon) sees a lesson from each. The highest-ranked one is his lesson, but a
+  // leftover lesson whose teacher page is gone must not hold him away from the live one. A lesson whose teacher cannot be reached twice
+  // in a row is skipped for 5 minutes, IF another live lesson exists (with no alternative he keeps trying it). Reaching the teacher clears it.
+  const badRooms=new Map(),unreachableCount=new Map();let reevaluateLessons=()=>{};
+  function noteUnreachable(room){
+    try{
+      const n=(unreachableCount.get(room)||0)+1;unreachableCount.set(room,n);
+      if(n>=2){unreachableCount.set(room,0);badRooms.set(room,Date.now()+300000);reevaluateLessons()}
+    }catch{}
+  }
+  function noteReached(room){unreachableCount.delete(room);badRooms.delete(room)}
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
@@ -1172,7 +1183,7 @@
         if(presencePeer!==own||latestSession?.roomId!==room)return;
         // The teacher's room may not be registered yet (student page opened as the lesson starts):
         // retry with backoff instead of giving up until a reload.
-        own.on('error',e=>{if(presencePeer!==own)return;flipPeerSide();classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
+        own.on('error',e=>{if(presencePeer!==own)return;flipPeerSide();if(e?.type==='peer-unavailable')noteUnreachable(room);classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
         own.on('disconnected',()=>{if(presencePeer===own&&!own.destroyed){try{own.reconnect()}catch{}}});
         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'joinIssue',room,classId,studentId:id,pin,peerId:own.id}),signal:AbortSignal.timeout(15000)});
         const ticket=await response.json().catch(()=>({}));
@@ -1185,7 +1196,7 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){admitted=true;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){noteReached(room);admitted=true;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1381,10 +1392,17 @@
     const serverNow=()=>Date.now()+serverOffset;
     const teacherGone=v=>Number.isFinite(v.teacherOfflineAt)&&serverNow()-v.teacherOfflineAt>=TEACHER_GRACE_MS;
     function current(rows){
-      return Object.entries(rows||{}).filter(([key,v])=>v&&v.roomId===key&&/^class-pointer-[a-f0-9-]{36}$/.test(key)
+      // When two lessons compete (a boy in two classes), a lesson whose teacher page stopped stamping "I am alive" for 3 minutes ranks
+      // below one that is still stamping. This is ONLY used to choose between lessons: a lesson is never ended because of it.
+      const frozen=v=>Number.isFinite(v.lastSeenAt)&&serverNow()-v.lastSeenAt>=180000;
+      const ranked=Object.entries(rows||{}).filter(([key,v])=>v&&v.roomId===key&&/^class-pointer-[a-f0-9-]{36}$/.test(key)
         &&Number.isFinite(v.createdAt)&&Date.now()-v.createdAt<14400000&&Date.now()-v.createdAt>=-60000&&!teacherGone(v))
-        .sort((a,b)=>((b[1].leadTeacher!==false)-(a[1].leadTeacher!==false))||b[1].createdAt-a[1].createdAt||(a[0]<b[0]?1:-1))[0]?.[1]||null;
+        .sort((a,b)=>(frozen(a[1])-frozen(b[1]))||((b[1].leadTeacher!==false)-(a[1].leadTeacher!==false))||b[1].createdAt-a[1].createdAt||(a[0]<b[0]?1:-1));
+      // Skip a lesson whose teacher could not be reached (see noteUnreachable), but only when another live lesson exists.
+      const usable=ranked.filter(([key])=>!(badRooms.get(key)>Date.now()));
+      return (usable[0]||ranked[0])?.[1]||null;
     }
+    reevaluateLessons=()=>{if(lastRows)void onSessions({val:()=>lastRows})};
     // No database event arrives when the grace period runs out, so look again at that moment.
     function watchGrace(next){
       cancelLater(graceTimer);graceTimer=null;

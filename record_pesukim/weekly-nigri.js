@@ -3,6 +3,8 @@
      - Posuk Practice Scroll average   (teacher grades, x10 = %)   -> Nigri topic Chumash Translation
      - Chumash chidon average                                      -> Nigri topic Chumash Comprehension
      - Rashi reading average                                       -> Nigri topic Chumash-Rashi
+   The teacher sees exactly what will be created on Nigri (class, subject, topic, type, name, date) and can edit each field;
+   the last choices are remembered per teacher, class and tool. Clicking a score shows the results behind it.
    then sends each mark with the same NigriConnect path the Weekly Quiz uses (each teacher's own Nigri login).
    A week is locked only when every boy saved. If some boys failed, the week shows who and offers "Retry failed".
    Only the owner can unlock a week (to send it again).
@@ -30,6 +32,9 @@
       '#wpnBox table{border-collapse:collapse;width:100%;margin:10px 0}#wpnBox th,#wpnBox td{border:1px solid #d5e0e9;padding:6px 8px;text-align:center}#wpnBox td:first-child,#wpnBox th:first-child{text-align:left}' +
       '#wpnBox .wpn-none{color:#8a96a3}#wpnBox .wpn-warn{background:#fff4cf;border:1px solid #d9b94a;border-radius:8px;padding:8px 10px;margin:8px 0}' +
       '#wpnBox .wpn-sent{color:#1d6b2f;font-weight:700}#wpnBox .wpn-err{color:#a12d12;font-weight:700}#wpnBox label{font-weight:700;margin-right:12px}' +
+      '#wpnBox .wpn-weeks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}#wpnBox .wpn-weeks button[aria-pressed="true"]{background:#1d4f7c;outline:3px solid #9cc7e8}#wpnBox .wpn-weektitle{font-weight:800;font-size:18px;margin:4px 0 8px}' +
+      '#wpnBox .wpn-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 12px;margin:6px 0;padding:10px;border:1px solid #d5e0e9;border-radius:10px;background:#f7fafc}#wpnBox .wpn-form label{display:block;margin:0;font-size:13px}#wpnBox .wpn-form input,#wpnBox .wpn-form select{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:7px;border:1px solid #b9cbdb;border-radius:8px;font:inherit}#wpnBox .wpn-form h4{grid-column:1/-1;margin:0}' +
+      '#wpnBox button.wpn-score{background:none;color:#18324a;border:0;border-bottom:2px dotted #2d6ea3;border-radius:0;padding:0 2px;margin:0;font-weight:700;cursor:pointer}#wpnBox #wpnBreakdown{border:2px solid #2d6ea3;border-radius:10px;background:#f4faff;padding:10px 12px;margin:8px 0}#wpnBox #wpnBreakdown table{margin:6px 0}' +
       '#wpnBox button{padding:8px 14px;border-radius:9px;border:0;background:#2d6ea3;color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}#wpnBox button:disabled{opacity:.45;cursor:not-allowed}#wpnBox button.wpn-x{background:#6b7785}';
     document.head.appendChild(style);
     const btn = document.createElement('button');
@@ -58,13 +63,17 @@
     const lastWeek = C.addDays(C.sundayOf(today), -7);
     box.innerHTML = '<h2 style="margin-top:0">Weekly marks to Nigri</h2>' +
       '<p class="small">One average per boy for Posuk Practice, Chidon and Rashi reading. A boy who did nothing in a tool that week gets no mark for it. Weeks run Sunday to Saturday (New York time) and the mark is dated that Friday.</p>' +
-      '<div><label>Class <select id="wpnClass">' + classKeys().map(k => '<option value="' + k + '">' + esc(classLabel(k)) + '</option>').join('') + '</select></label>' +
-      '<label>Any day in the week <input type="date" id="wpnDate" value="' + lastWeek + '"></label>' +
-      '<button type="button" id="wpnPreview">Preview</button><button type="button" class="wpn-x" id="wpnClose">Close</button></div>' +
+      '<div><label>Class <select id="wpnClass">' + classKeys().map(k => '<option value="' + k + '">' + esc(classLabel(k)) + '</option>').join('') + '</select></label></div>' +
+      '<div class="wpn-weeks" role="group" aria-label="Choose the week">' + C.weekPresets(today).map(w => '<button type="button" data-week="' + w.key + '" data-date="' + w.date + '" aria-pressed="false">' + w.label + '</button>').join('') +
+      '<label>Another week <input type="date" id="wpnDate" value="' + lastWeek + '"></label><button type="button" class="wpn-x" id="wpnClose">Close</button></div>' +
+      '<div id="wpnWeekTitle" class="wpn-weektitle" aria-live="polite"></div>' +
       (STAGING_OFF ? '<div class="wpn-warn">Staging: Nigri sending is switched off. You can preview and test the numbers only.</div>' : '') +
       '<div id="wpnOut" aria-live="polite"></div>';
     $('wpnClose').onclick = () => $('wpnModal').classList.add('hidden');
-    $('wpnPreview').onclick = () => preview();
+    box.querySelectorAll('button[data-week]').forEach(b => { b.onclick = () => { $('wpnDate').value = b.dataset.date; preview(); }; });
+    $('wpnDate').onchange = () => preview();
+    $('wpnClass').onchange = () => preview();
+    showWeek(C.weekRange(lastWeek));
   }
 
   async function rashiForWeek(ids, range, cls) {
@@ -167,10 +176,37 @@
     preview(true);
   }
 
+  // The week as a teacher reads it, and which quick button it matches.
+  function showWeek(range) {
+    const t = $('wpnWeekTitle'); if (t) t.textContent = C.weekTitle(range);
+    document.querySelectorAll('#wpnBox button[data-week]').forEach(b => { b.setAttribute('aria-pressed', String(C.sundayOf(b.dataset.date) === range.start)); });
+  }
+  // Last choices (class, subject, topic, type) are remembered per teacher, class and tool in this browser.
+  const memKey = (cls, kind) => { let u = ''; try { u = (firebase.auth().currentUser || {}).uid || ''; } catch (e) {} return 'b3WeeklyNigriChoice:' + u + ':' + cls + ':' + kind; };
+  function recalled(cls, kind) {
+    try {
+      const v = JSON.parse(localStorage.getItem(memKey(cls, kind)) || 'null') || {};
+      const ok = {};
+      ['class_section', 'topic'].forEach(k => { if (typeof v[k] === 'string' && v[k].trim()) ok[k] = v[k].trim().slice(0, 200); });
+      if (typeof v.subject === 'string') ok.subject = v.subject.trim().slice(0, 200);
+      if (typeof v.type === 'string' && C.TYPES.some(t => t[1] === v.type)) ok.type = v.type;
+      return ok;
+    } catch (e) { return {}; }
+  }
+  function remember(cls, kind, f) {
+    try { localStorage.setItem(memKey(cls, kind), JSON.stringify({ class_section: f.class_section, subject: f.subject, topic: f.topic, type: f.type })); } catch (e) { /* not remembered */ }
+  }
+  // The lists the fields offer. Built in until Nigri's own lists for the class are connected (window.NigriLists.forClass).
+  function listsFor(classSection) {
+    let own = null; try { own = window.NigriLists && window.NigriLists.forClass && window.NigriLists.forClass(classSection); } catch (e) {}
+    return Object.assign({ classes: classKeys().map(classLabel), subjects: C.SUBJECTS.slice(), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
+  }
+
   async function preview(again) {
     const out = $('wpnOut'), cls = $('wpnClass').value, dateVal = $('wpnDate').value, range = C.weekRange(dateVal);
     if (!range) { out.innerHTML = '<p class="wpn-err">Choose a date.</p>'; return; }
     if (again !== true && range.to > Date.now() + 1000 && C.nyDateIso(Date.now()) <= range.end && !confirm('This week is not over yet. Preview it anyway?')) { out.textContent = ''; state = null; return; }
+    showWeek(range);
     out.textContent = 'Loading…';
     try {
       if (!Object.keys(studentsMap || {}).length && typeof loadStudents === 'function') await loadStudents();
@@ -192,21 +228,51 @@
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
           rashiPending: (rashi.byStudent[p.id] || {}).pending }, range,
           typeof effComprehensionScore === 'function' ? { chidonScore: effComprehensionScore } : {}) }));
-      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error };
+      const fields = {}; C.KIND_ORDER.forEach(k => { fields[k] = Object.assign(C.defaultFields(k, range, classLabel(cls)), recalled(cls, k)); });
+      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, fields };
       render();
     } catch (e) { out.innerHTML = '<p class="wpn-err">Could not build the preview: ' + esc(e.message || e) + '</p>'; }
   }
 
-  function cell(r) { return r.mark === null ? '<span class="wpn-none">–</span>' : r.mark + '% <span class="wpn-none">(' + r.n + ')</span>'; }
+  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>'; }
+  const nyDay = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+  // Small panel under the table: every result that went into one boy's average, and how many were counted.
+  function showBreakdown(i, kind) {
+    const s = state, row = s && s.rows[i]; if (!row) return;
+    const res = row.result[kind], items = ((row.result.details || {})[kind] || []).slice().sort((a, b) => a.at - b.at);
+    const host = $('wpnBreakdown'); if (!host) return;
+    const how = kind === 'rashi' ? 'Each reading counts by how many letters it had, so the mark is the average over all the letters read.' : 'The mark is the plain average of these scores, rounded.';
+    host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
+      '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' +
+      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + esc(d.item) + '</td><td>' + d.score + '%</td></tr>').join('') : '<tr><td colspan="3">No details available.</td></tr>') +
+      '</tbody></table>';
+    host.hidden = false;
+    $('wpnBdClose').onclick = () => { host.hidden = true; host.innerHTML = ''; };
+    host.scrollIntoView && host.scrollIntoView({ block: 'nearest' });
+  }
   const dateOf = rec => (rec && rec.at ? new Date(Number(rec.at)).toLocaleDateString() : '');
 
   // What the week's record for one kind says, and which buttons go with it.
   // States: (none) -> sending -> sent | partial | unconfirmed.  partial -> retrying -> sent | partial.
+  // Exactly what will be created on Nigri for this tool, as editable fields. Text fields suggest Nigri's values but accept others.
+  function formHtml(k) {
+    const f = state.fields[k], L = listsFor(f.class_section), id = n => 'wpnDl_' + k + '_' + n;
+    const dl = (n, list) => '<datalist id="' + id(n) + '">' + list.map(x => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>';
+    return '<div class="wpn-form" data-kind="' + k + '"><h4>' + esc(C.KINDS[k].label) + ': what will be created on Nigri</h4>' +
+      '<label>Class / grade<input data-f="class_section" list="' + id('c') + '" value="' + esc(f.class_section) + '"></label>' +
+      '<label>Subject<input data-f="subject" list="' + id('s') + '" value="' + esc(f.subject) + '" placeholder="Automatic (Nigri picks it)"></label>' +
+      '<label>Topic<input data-f="topic" list="' + id('t') + '" value="' + esc(f.topic) + '"></label>' +
+      '<label>Type<select data-f="type">' + L.types.map(t => '<option value="' + esc(t[1]) + '"' + (t[1] === f.type ? ' selected' : '') + '>' + esc(t[0]) + '</option>').join('') + '</select></label>' +
+      '<label>Mark name<input data-f="test_name" value="' + esc(f.test_name) + '"></label>' +
+      '<label>Date<input type="date" data-f="date" value="' + esc(f.date) + '"></label>' +
+      dl('c', L.classes) + dl('s', L.subjects) + dl('t', L.topics) + '</div>';
+  }
   function kindHtml(k, count) {
     const s = state, rec = s.sent[k], st = rec && rec.state, label = C.KINDS[k].label, owner = isOwnerNow();
     const mark = rec && rec.testId ? ' (mark #' + esc(rec.testId) + ')' : '';
     let html = '<div class="wpn-kind" data-state="' + esc(st || 'none') + '">';
     if (!rec) {
+      html += formHtml(k);
       const disabled = STAGING_OFF || !count || (k === 'rashi' && s.rashiError);
       html += '<button type="button" data-kind="' + k + '" ' + (disabled ? 'disabled' : '') + '>Send ' + esc(label) + ' (' + count + ' boy' + (count === 1 ? '' : 's') + ')</button>' +
         '<span id="wpnS_' + k + '" class="small">' + (!count ? 'Nothing to send this week.' : '') + '</span>';
@@ -243,11 +309,16 @@
     html += pendingHtml();
     if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classLabel(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +
-      (s.rows.length ? s.rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + cell(r.result.posuk) + '</td><td>' + cell(r.result.chidon) + '</td><td>' + cell(r.result.rashi) + '</td></tr>').join('') : '<tr><td colspan="4">No students found for this class on this page.</td></tr>') +
-      '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets.</p><div id="wpnSend">';
+      (s.rows.length ? s.rows.map((r, i) => '<tr><td>' + esc(r.name) + '</td><td>' + cell(r.result.posuk, i, 'posuk') + '</td><td>' + cell(r.result.chidon, i, 'chidon') + '</td><td>' + cell(r.result.rashi, i, 'rashi') + '</td></tr>').join('') : '<tr><td colspan="4">No students found for this class on this page.</td></tr>') +
+      '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets. Click a score to see the results behind it.</p><div id="wpnBreakdown" hidden></div><div id="wpnSend">';
     C.KIND_ORDER.forEach(k => { html += kindHtml(k, s.rows.filter(r => r.result[k].mark !== null).length); });
     html += '</div>';
     out.innerHTML = html;
+    out.querySelectorAll('button.wpn-score').forEach(b => { b.onclick = () => { const [i, k] = b.dataset.bd.split(':'); showBreakdown(Number(i), k); }; });
+    out.querySelectorAll('.wpn-form [data-f]').forEach(inp => {
+      const handler = () => { const kind = inp.closest('.wpn-form').dataset.kind; s.fields[kind][inp.dataset.f] = inp.value; remember(s.cls, kind, s.fields[kind]); };
+      inp.addEventListener('input', handler); inp.addEventListener('change', handler);
+    });
     out.querySelectorAll('button[data-kind]').forEach(b => { b.onclick = () => send(b.dataset.kind); });
     out.querySelectorAll('button[data-retry]').forEach(b => { b.onclick = () => retry(b.dataset.retry); });
     out.querySelectorAll('button[data-unlock]').forEach(b => { b.onclick = () => unlock(b.dataset.unlock); });
@@ -306,8 +377,11 @@
   async function send(kind) {
     const s = state, status = $('wpnS_' + kind), btn = document.querySelector('button[data-kind="' + kind + '"]');
     if (STAGING_OFF) { status.textContent = 'Nigri sending is off on staging.'; return; }
-    const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames).find(b => b.kind === kind);
+    const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames, s.fields).find(b => b.kind === kind);
     if (!item) { status.textContent = 'Nothing to send.'; return; }
+    const bad = checkFields(item.body);
+    if (bad) { status.className = 'wpn-err'; status.textContent = bad; return; }
+    remember(s.cls, kind, s.fields[kind]);
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
     if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
     const b = item.body;
@@ -353,13 +427,23 @@
     }
   }
 
+  // Nothing is sent with a missing or impossible field.
+  function checkFields(b) {
+    if (!b.class_section) return 'Choose the class / grade.';
+    if (!b.topic) return 'Choose the topic.';
+    if (!C.TYPES.some(t => t[1] === b.type)) return 'Choose the type (Quiz, Test / Project, Classwork or Homework).';
+    if (!b.test_name) return 'Give the mark a name.';
+    if (!C.parseIso(b.date)) return 'Choose a valid date.';
+    return '';
+  }
+
   // Retry only the boys that did not save. Nigri's sync cannot add rows to a mark that already exists, so this saves a small
   // extra mark (name + " (retry)") for them.
   async function retry(kind) {
     const s = state, prior = s.sent[kind], status = $('wpnS_' + kind);
     if (STAGING_OFF) { status.textContent = 'Nigri sending is off on staging.'; return; }
     if (!prior || prior.state !== 'partial' || !(prior.failed || []).length) return;
-    const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames).find(x => x.kind === kind);
+    const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames, Object.assign({}, s.fields, { [kind]: Object.assign({}, s.fields[kind], prior.name ? { test_name: prior.name } : {}) })).find(x => x.kind === kind);
     const b = item && C.retryBody(item.body, prior.failed);
     if (!b || !b.students.length) { status.className = 'wpn-err'; status.textContent = 'Those boys have no ' + C.KINDS[kind].label + ' mark in this preview any more.'; return; }
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
@@ -421,10 +505,10 @@
     await openModal();
     const wanted = new URLSearchParams(location.search).get('class'), sel = $('wpnClass');
     if (wanted && sel && [...sel.options].some(o => o.value === wanted)) sel.value = wanted;
-    if (want) preview(true);
+    if (want || INLINE) preview(true); // the Sync to Nigri page opens straight on last week
   }
 
-  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome }; // lets tests check which route a send takes
+  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome, loadState: st => { state = st; render(); } }; // lets tests check which route a send takes
   injectUi();
   autoOpen();
 })();

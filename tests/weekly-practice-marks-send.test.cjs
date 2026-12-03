@@ -100,5 +100,7 @@ test('with no saved match, a differently spelled boy is only a guess to confirm,
   assert.deepEqual(r.unmatched, ['Totally Different']); assert.equal(people.length, 1);
 });
 test('the page no longer keeps matches in this browser', () => {
-  assert.ok(!/localStore|localStorage/.test(src));
+  // Name matches live in the database for the whole class. (Only the teacher's last form choices are kept in the browser.)
+  assert.ok(!src.split(/\r?\n/).some(line => /localStore|localStorage/.test(line) && /match/i.test(line)));
+  assert.ok(!/localStorage\.setItem\(['"]nigri/i.test(src));
 });

@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="School usage report | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/school-usage-report/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="School usage report | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School usage report | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
+header{background:#172033;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+body.embed header{display:none}
+h1{margin:0;font-size:23px}.sub{color:#b9c6da;font-size:13px;margin-top:4px}
+button,select,input{font:inherit}
+.btn{border:0;border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
+.btn.light{background:#fff;color:#1f2937;border:1px solid #cbd5e1}
+.btn.go{background:#166534}
+.wrap{max-width:1400px;margin:20px auto;padding:0 16px 40px}
+.gate{text-align:center;padding:60px 20px;font-size:17px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 18px rgba(15,23,42,.05)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.bar label{display:block;font-size:12px;font-weight:700;color:#475569}
+.bar select,.bar input{margin-top:3px;padding:8px 10px;border-radius:9px;border:1px solid #cbd5e1;background:#fff}
+.periods{display:flex;flex-wrap:wrap;gap:6px}
+.periods button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer}
+.periods button[aria-pressed=true]{background:#172033;color:#fff;border-color:#172033}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;border-bottom:2px solid #e2e8f0}
+.tabs button{border:0;background:none;padding:10px 16px;font-weight:700;color:#475569;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:#172033;border-bottom-color:#2563eb}
+.status{color:#64748b;font-size:14px;margin:6px 0 10px;min-height:20px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.note{font-size:13px;color:#64748b;margin:4px 0 10px}
+.tablebox{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid #eef2f7;vertical-align:top}
+th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#64748b;white-space:nowrap}
+td.n,th.n{text-align:center}
+tr.none td{background:#fef2f2}
+.sec{margin:18px 0 8px;font-size:16px;color:#334155}
+.sec small{font-weight:400;color:#64748b}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155;white-space:nowrap}
+.pill.g{background:#dcfce7;color:#166534}.pill.y{background:#fef3c7;color:#92400e}.pill.r{background:#fee2e2;color:#991b1b}.pill.b{background:#dbeafe;color:#1e40af}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.chart{padding:14px 16px}
+.chart h3{margin:0 0 10px;font-size:14px;color:#334155}
+.brow{display:grid;grid-template-columns:minmax(120px,190px) 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.brow .track{background:#e2e8f0;border-radius:6px;height:14px;overflow:hidden}
+.brow .fill{display:block;height:100%;background:#3b82f6;border-radius:6px}
+.brow .fill.warn{background:#f59e0b}
+.brow .v{text-align:right;font-weight:700}
+.alert{padding:12px 16px;margin-bottom:12px;border-left:5px solid #dc2626;background:#fef2f2;font-size:14px}
+.alert.ok{border-left-color:#16a34a;background:#f0fdf4}
+.alert ul{margin:6px 0 0;padding-left:20px}
+.cls{padding:14px 16px;margin-bottom:12px}
+.cls h3{margin:0 0 6px;font-size:16px}
+.cls .meta{font-size:13px;color:#64748b;margin-bottom:8px}
+.thin{background:#f8fafc;border:1px dashed #94a3b8;padding:10px 12px;border-radius:10px;font-size:13px;color:#475569;margin:8px 0}
+.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;padding:4px 0}
+.tr{font-weight:700;white-space:nowrap}.tr.up{color:#166534}.tr.down{color:#991b1b}.tr.flat{color:#64748b}
+.spark{display:inline-flex;gap:2px;align-items:flex-end;height:18px;vertical-align:middle;margin-left:6px}
+.spark i{display:block;width:6px;background:#93c5fd;border-radius:2px 2px 0 0}
+.flagrow td{background:#fff7ed}
+@media(max-width:700px){.wrap{padding:0 10px 30px}header{padding:14px 12px}}
+</style>
+</head><body>
+<header><div><h1>📊 School usage report</h1><div class="sub" id="who">Usage and progress for your school. Read only.</div></div></header>
+<div class="wrap">
+<div id="gate" class="gate card">Checking your account…</div>
+<div id="app" style="display:none">
+ <div class="bar">
+  <label id="schoolWrap" style="display:none">School<br><select id="fSchool"></select></label>
+  <div><div class="note" style="margin:0 0 3px;font-weight:700">Period</div>
+   <div class="periods" id="periods" role="group" aria-label="Period">
+    <button type="button" data-p="week">This week</button><button type="button" data-p="lastweek">Last week</button><button type="button" data-p="month">This month</button><button type="button" data-p="custom">Custom dates</button>
+   </div></div>
+  <label>From<br><input type="date" id="fFrom"></label>
+  <label>To<br><input type="date" id="fTo"></label>
+  <button class="btn light" id="refresh" type="button">↻ Reload data</button>
+ </div>
+ <div class="status" id="status" role="status"></div>
+ <div class="tabs" role="tablist">
+  <button type="button" role="tab" data-t="usage" aria-selected="true">1 · Usage</button>
+  <button type="button" role="tab" data-t="progress" aria-selected="false">2 · Progress</button>
+  <button type="button" role="tab" data-t="students" aria-selected="false">3 · Student detail</button>
+ </div>
+ <div id="panel"></div>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261020-demo-student"></script>
+<script src="../school-scope.js?v=20261203-usage"></script>
+<script src="../backend/functions/student-tool-policy.js"></script>
+<script src="../private-media.js?v=20261015-private"></script>
+<script src="../weekly-quiz/question-types.js?v=20261128-types"></script>
+<script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
+<script src="../chayus-meter/history.js?v=20261126-history"></script>
+<script src="../shorashim/booklet-3rd-grade.js"></script>
+<script src="../shorashim/chumash-vocab.js"></script>
+<script src="../activity-history/core.js?v=20261203-usage"></script>
+<script src="core.js?v=20261203-usage"></script>
+<script>
+(function(){
+'use strict';
+const H=window.ActivityHistoryCore,U=window.SchoolUsageCore;
+const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
+const params=new URLSearchParams(location.search);
+if(params.get('embed')==='1')document.body.classList.add('embed');
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+const db=firebase.database(),$=id=>document.getElementById(id);
+const LEGACY=['et','wt'];
+const obj=v=>v&&typeof v==='object'?v:{};
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
+const WSP='b3Games/workspaces/'+WS;
+let user=null,access=null,isOwner=false,schools={},classCatalog=[],teacherCatalog=[],rashiAdminAsked=false;
+let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
+let period='week',tab='usage',cache={};
+
+/* ---------- Who is this, and which school ---------- */
+async function schoolsForPerson(){
+ if(isOwner){
+  const [sRaw,inv]=await Promise.all([get(WSP+'/schools'),get(WSP+'/teacherInvites')]);
+  schools=B3SchoolScope.normalizeSchools(sRaw||{});
+  const invites=obj(inv);
+  teacherCatalog=Object.keys(invites).map(id=>({id,rec:invites[id]})).filter(x=>x.rec&&typeof x.rec==='object'&&x.rec.active!==false&&!(x.rec.accountType==='principal'||x.rec.role==='principal'))
+   .map(x=>({id:x.id,name:String(x.rec.name||x.rec.email||x.id),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
+  return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
+ }
+ const chk=await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
+ if(!chk.schoolId)return [];
+ schools[chk.schoolId]={name:chk.schoolName||'My school'};
+ teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:String(access.supervisedTeachers[id].name||id),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
+ return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
+}
+async function classRecords(){
+ let allRaw=await get(WSP+'/classes');
+ if(allRaw===undefined){
+  allRaw={};await Promise.all((access.classIds||[]).filter(id=>id&&id!=='*').map(async id=>{const row=await get(WSP+'/classes/'+id);if(row)allRaw[id]=row}));
+ }
+ return obj(allRaw);
+}
+
+/* ---------- Loading (reads only, same sources as Activity History) ---------- */
+async function loadClass(c,classes,notes){
+ const legacy=LEGACY.includes(c.id),rows=[],students=[];
+ const ids=Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(([id])=>id);
+ const shRoot=legacy?'posukPractice/shorashimLearning/students/':'posukPractice/shorashimLearning/classes/'+c.id+'/students/';
+ const need=ids.length>0,classPeople={};
+ const [catalog,quizRoot,chayus,pointer]=await Promise.all([
+  need?get(shRoot.replace(/students\/$/,'catalog')):null,
+  need?(async()=>{const q=legacy?'b3Quiz':'b3Quiz/classes/'+c.id;const [launches,responses,completions]=await Promise.all([get(q+'/launches'),get(q+'/responses'),get(q+'/completions')]);return {launches,responses,completions}})():null,
+  (async()=>{try{if(!need||!user||!window.ChayusHistory||!window.B3StudentTools||!window.B3StudentTools.granted(c.rec,'chayus-meter'))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:120,projectId:firebase.app().options.projectId})}catch(e){return null}})(),
+  get(WSP+'/classes/'+c.id+'/classPointerSessions')
+ ]);
+ const lookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
+ Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)rows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:''})});
+ await Promise.all(ids.map(async id=>{
+  const m=obj(c.members[id]);
+  const [profile,att,chz,sh,rashiP]=await Promise.all([m.name?null:get('b3Games/students/'+id+'/profile'),get('posukPractice/attempts/'+id),get('posukPractice/chazara/events/'+id),get(shRoot+id),get('rashiLetters/progress/'+id)]);
+  const name=String(m.name||(profile&&profile.name)||id),who={sid:id,name,classId:c.id,className:c.name};
+  classPeople[id]={name,classId:c.id,className:c.name};
+  students.push({id,name,classId:c.id,className:c.name,schoolName:c.schoolName});
+  rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chz),...H.shorashimRows(who,sh,lookup),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
+  if(quizRoot&&window.B3QuizHistory){try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0})))}catch(e){}}
+ }));
+ try{
+  if(need&&user&&!(isOwner&&rashiAdminAsked)){
+   if(isOwner)rashiAdminAsked=true;
+   const list=await rashiList(c.id),known=new Set(classes.map(x=>x.id));
+   rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,classId:c.id,className:c.name}));
+  }
+ }catch(e){notes.push('Rashi recordings could not be loaded for '+c.name+'.')}
+ return {rows,students};
+}
+async function rashiList(classId){
+ const token=await user.getIdToken();
+ const res=await fetch('https://us-central1-'+firebase.app().options.projectId+'.cloudfunctions.net/studentRewardsAutoAward',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'rashi-list-pending',classId})});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+ return data;
+}
+async function loadRewards(){
+ const ownerPaths=['dailyAwards','pointRequests','pointAdjustments','redemptionsByStudent','rewards','classes','students'];
+ if(isOwner){
+  try{const vals=await Promise.all(ownerPaths.map(async p=>(await db.ref('studentRewards/'+p).once('value')).val()));return Object.fromEntries(ownerPaths.map((p,i)=>[p,vals[i]||{}]))}catch(e){}
+ }
+ const token=await user.getIdToken();
+ const res=await fetch('https://us-central1-b3-games.cloudfunctions.net/studentRewardsTeacher',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'load'})});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+ return data.root||{};
+}
+async function loadSchool(schoolId){
+ const key=schoolId;
+ if(loaded.key===key&&!loaded.stale)return;
+ rashiAdminAsked=false;
+ const notes=[];$('status').textContent='Loading classes…';
+ const all=await classRecords();
+ /* Which classes belong to this school: the classes of its teachers (the owner's list), or the principal's own supervised classes. */
+ const mine=teacherCatalog.filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
+ const classTeachers={};mine.forEach(t=>t.classIds.forEach(cid=>{(classTeachers[cid]=classTeachers[cid]||[]).push(t)}));
+ let ids;
+ if(isOwner)ids=Object.keys(classTeachers);
+ else ids=(access.classIds||[]).filter(id=>id&&id!=='*');
+ const classes=ids.filter(id=>all[id]&&all[id].active!==false).map(id=>{
+  const rec=all[id],ts=classTeachers[id]||[],sid=ts[0]&&ts[0].schoolId||schoolId,sname=(schools[sid]||{}).name||'No school set';
+  const c={id,name:String(rec.name||id.toUpperCase()),members:obj(rec.members),toolGrants:obj(rec.toolGrants),rec:{id,toolGrants:obj(rec.toolGrants),members:obj(rec.members)},grade:rec.grade,schoolId:sid,schoolName:sname,teacherNames:ts.map(t=>t.name)};
+  c.grade=U.gradeOf({grade:rec.grade,name:c.name});
+  return c;
+ });
+ const rows=[],students=[];let done=0;
+ const queue=classes.slice();
+ await Promise.all([0,1,2].map(async()=>{
+  while(queue.length){
+   const c=queue.shift();
+   try{const r=await loadClass(c,classes,notes);rows.push(...r.rows);students.push(...r.students)}catch(e){console.error(e);notes.push('Could not load '+c.name+'.')}
+   done++;$('status').textContent='Loaded '+done+' of '+classes.length+' classes…';
+  }
+ }));
+ try{
+  const root=await loadRewards(),byId=Object.fromEntries(classes.map(c=>[c.id,c]));
+  const people={};students.forEach(s=>{people[s.id]={name:s.name,classId:s.classId,className:s.className,classNames:{}}});
+  const classMap={};Object.entries(obj(root.classes)).forEach(([rid,rc])=>{classMap[rid]=(rc&&rc.b3ClassId)||rid});
+  H.rewardRows(root,people).forEach(r=>{const b=classMap[r.classId]||r.classId;if(byId[b]){r.classId=b;r.className=byId[b].name}else{const p=people[r.sid];r.classId=p.classId;r.className=p.className}rows.push(r)});
+ }catch(e){notes.push('Daily Points, Prize Store and Rashi recordings could not be loaded right now.')}
+ const prepared=U.prepare(H.dedupe(rows));
+ const teachers=mine.map(t=>({id:t.id,name:t.name,classIds:t.classIds.filter(c=>classes.some(x=>x.id===c)),schoolName:(schools[t.schoolId]||{}).name||'No school set'}));
+ loaded={key,classes,students,rows:prepared,teachers,notes,stale:false};
+ cache={};
+}
+
+/* ---------- Drawing ---------- */
+const fmtN=n=>(Math.round(n*10)/10).toLocaleString();
+const fmtD=t=>t?new Date(t).toLocaleDateString():'Never';
+const range=()=>{const r=U.periodRange(period,Date.now(),{from:$('fFrom').value,to:$('fTo').value});return r};
+const rangeLabel=()=>{const r=range();return ({week:'this week',lastweek:'last week',month:'this month',custom:'the chosen dates'}[period])+' ('+(r.from||'start')+' to '+(r.to||'today')+')'};
+function setPeriod(p){
+ period=p;
+ if(p!=='custom'){const r=U.periodRange(p);$('fFrom').value=r.from;$('fTo').value=r.to}
+ document.querySelectorAll('#periods button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p?'true':'false'));
+}
+function bars(items,max,warn){
+ const m=max||Math.max(1,...items.map(i=>i.value));
+ return items.map(i=>'<div class="brow"><span>'+esc(i.label)+'</span><span class="track"><span class="fill'+(warn&&warn(i)?' warn':'')+'" style="width:'+Math.round(Math.max(0,Math.min(1,i.value/m))*100)+'%"></span></span><span class="v">'+esc(i.text!==undefined?i.text:i.value)+'</span></div>').join('');
+}
+function usageView(){
+ const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range()});
+ const tools=U.TOOLS;
+ let h='';
+ const bad=[];
+ if(u.noActivityClasses.length)bad.push('<b>Classes with no activity:</b> '+u.noActivityClasses.map(c=>esc(c.name)).join(', '));
+ if(u.noActivityTeachers.length)bad.push('<b>Teachers with no activity in their classes:</b> '+u.noActivityTeachers.map(t=>esc(t.name)).join(', '));
+ h+=bad.length?'<div class="alert"><b>Needs attention</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul></div>':'<div class="alert ok">Every class and teacher had some activity in '+esc(rangeLabel())+'.</div>';
+ h+='<div class="toolbar"><div class="note">Activity '+esc(rangeLabel())+'. Student names are not shown on this tab. “Active” = a boy who did something himself in a tool; points a teacher posts do not count as a boy being active.</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
+ const used=u.toolTotals.filter(t=>t.count>0).sort((a,b)=>b.count-a.count);
+ h+='<div class="charts"><div class="card chart"><h3>Tools used (all classes)</h3>'+bars(u.toolTotals.slice().sort((a,b)=>b.count-a.count).map(t=>({label:t.label,value:t.count})),0,i=>i.value===0)+'<div class="note">Most used: '+(u.most.length?esc(u.most.map(t=>t.label+' ('+t.count+')').join(', ')):'none')+'.<br>'+(u.leastIsUnused?'Not used at all: ':'Least used: ')+esc(u.least.map(t=>t.label).join(', ')||'none')+'.</div></div>';
+ const allClasses=[].concat.apply([],u.schools.map(s=>[].concat.apply([],s.grades.map(g=>g.classes))));
+ h+='<div class="card chart"><h3>Active boys by class</h3>'+bars(allClasses.map(c=>({label:c.name,value:c.active,text:c.active+' / '+c.total})),0,i=>i.value===0).replace(/(width:)(\d+)%/g,'$1$2%')+'</div></div>';
+ u.schools.forEach(s=>{
+  h+='<h2 class="sec">'+esc(s.name)+'</h2>';
+  s.grades.forEach(g=>{
+   h+='<div class="card tablebox" style="margin-bottom:12px"><table><thead><tr><th>'+esc(g.grade)+' · Class</th><th>Teacher</th><th class="n">Active / total</th><th class="n">Activities</th><th>Tools used</th></tr></thead><tbody>'+g.classes.map(c=>'<tr class="'+(c.noActivity?'none':'')+'"><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.teachers.join(', ')||'—')+'</td><td class="n">'+c.active+' / '+c.total+'</td><td class="n">'+c.activities+'</td><td>'+(c.noActivity?'<span class="pill r">No activity</span>':tools.filter(t=>c.tools[t.id]).map(t=>'<span class="pill b" title="'+esc(t.label)+'">'+esc(t.label)+' · '+c.tools[t.id]+'</span>').join(' '))+'</td></tr>').join('')+'</tbody></table></div>';
+  });
+ });
+ h+='<h2 class="sec">Teachers <small>activity in the teacher’s own classes, by tool</small></h2><div class="card tablebox"><table><thead><tr><th>Teacher</th><th>Classes</th><th class="n">Total</th>'+tools.map(t=>'<th class="n">'+esc(t.label)+'</th>').join('')+'</tr></thead><tbody>'+(u.teachers.map(t=>'<tr class="'+(t.noActivity?'none':'')+'"><td><b>'+esc(t.name)+'</b>'+(t.noActivity?' <span class="pill r">No activity</span>':'')+'</td><td>'+esc(t.classNames.join(', '))+'</td><td class="n"><b>'+t.total+'</b></td>'+tools.map(x=>'<td class="n">'+(t.tools[x.id]||'·')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">No teachers.</td></tr>')+'</tbody></table></div>';
+ h+='<div class="note">Class Pointer lessons are counted only while the lesson is still saved. Class Activities and games are not recorded per class yet, so they do not appear here.</div>';
+ cache.csv=()=>U.usageCsv(u);cache.name='usage';
+ return h;
+}
+const trendHtml=(t,weeks)=>{
+ const label={improving:'▲ improving',dropping:'▼ dropping',flat:'► flat',unknown:'· not enough weeks'}[t];
+ const cls={improving:'up',dropping:'down',flat:'flat',unknown:'flat'}[t];
+ const mx=Math.max(1,...weeks.map(w=>w.avg||0));
+ return '<span class="tr '+cls+'">'+label+'</span><span class="spark" aria-hidden="true">'+weeks.map(w=>'<i style="height:'+Math.max(2,Math.round((w.avg||0)/mx*18))+'px;opacity:'+(w.n?1:.25)+'"></i>').join('')+'</span>';
+};
+const pctCell=(a,n)=>a===null?'<span title="'+(n?'Only '+n+' scored tries, not enough for an average':'No scored tries')+'" style="color:#94a3b8">'+(n?'few':'—')+'</span>':'<b>'+a+'%</b>';
+function progressView(){
+ const p=U.progress({rows:loaded.rows,classes:loaded.classes,students:loaded.students,range:range(),now:Date.now()});
+ const S=U.SCORED,L=U.TOOL_BY_ID,R=U.RULES;
+ let h='<div class="toolbar"><div class="note">Scores '+esc(rangeLabel())+'. Trends compare the last '+R.trendWeeks+' weeks. A class is only judged with at least '+R.minClassScored+' scored tries and at least half the boys active, so a class that rarely uses the site is not shown as doing badly. A boy is flagged for low scores (under '+R.lowScore+'% with '+R.lowMinScored+'+ tries) or for no activity for '+R.inactiveDays+'+ days while his class is active. Shorashim shows cards learned (a count, not a %).</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
+ p.grades.forEach(g=>{
+  h+='<h2 class="sec">'+esc(g.schoolName?g.schoolName+' · ':'')+esc(g.grade)+' <small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+' side by side</small></h2>';
+  h+='<div class="card tablebox" style="margin-bottom:10px"><table><thead><tr><th>Class</th><th class="n">Boys active</th><th class="n">Overall</th>'+S.map(id=>'<th>'+esc(L[id].label)+'</th>').join('')+'<th class="n">Shorashim cards</th></tr></thead><tbody>'+g.classes.map(c=>'<tr><td><b>'+esc(c.name)+'</b>'+(c.enough?'':'<br><span class="pill y">Too little data to judge</span>')+'</td><td class="n">'+c.active+' / '+c.total+'</td><td class="n">'+(c.enough?pctCell(c.overall,c.scored):'<span style="color:#94a3b8">—</span>')+'</td>'+S.map(id=>'<td>'+(c.enough?pctCell(c.tools[id].avg,c.tools[id].n)+'<br>'+trendHtml(c.tools[id].trend,c.tools[id].weeks):'<span style="color:#94a3b8">'+(c.tools[id].n+' tries')+'</span>')+'</td>').join('')+'<td class="n">'+c.cards+'</td></tr>').join('')+'</tbody></table></div>';
+  g.classes.forEach(c=>{
+   const flagged=c.students.filter(s=>s.flags.length);
+   h+='<details class="card cls"><summary>'+esc(c.name)+' · boys'+(flagged.length?' · <span class="pill r">'+flagged.length+' flagged</span>':'')+(c.enough?'':' · <span class="pill y">too little data</span>')+'</summary>';
+   if(!c.enough)h+='<div class="thin"><b>Too little data to judge this class.</b> '+esc(c.reason)+' Averages are shown for information only and no boy is marked for low scores.</div>';
+   h+='<div class="tablebox"><table><thead><tr><th>Boy</th><th class="n">Overall</th>'+S.map(id=>'<th class="n">'+esc(L[id].label)+'</th>').join('')+'<th class="n">Cards</th><th>Strengths</th><th>Weak spots</th><th>Flag</th></tr></thead><tbody>'+c.students.map(s=>'<tr class="'+(s.flags.length?'flagrow':'')+'"><td><b>'+esc(s.name)+'</b><br><small style="color:#94a3b8">last active '+esc(fmtD(s.lastActive))+'</small></td><td class="n">'+pctCell(s.overall,s.scored)+'</td>'+S.map(id=>'<td class="n">'+pctCell(s.avgs[id].avg,s.avgs[id].n)+'</td>').join('')+'<td class="n">'+s.cards+'</td><td>'+esc(s.strengths.join(', ')||'—')+'</td><td>'+esc(s.weak.join(', ')||'—')+'</td><td>'+(s.flags.map(f=>'<span class="pill r">'+esc(f)+'</span>').join(' ')||'')+'</td></tr>').join('')+'</tbody></table></div></details>';
+  });
+ });
+ if(!p.classes.length)h+='<div class="card gate">No classes to show.</div>';
+ cache.csv=()=>U.progressCsv(p);cache.name='progress';
+ return h;
+}
+function studentsView(){
+ const list=U.studentDetail({rows:loaded.rows,students:loaded.students,range:range()});
+ let h='<div class="toolbar"><div class="note">Activity '+esc(rangeLabel())+'. “Last active” is the most recent activity ever, not only in this period.</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
+ h+='<div class="card tablebox"><table><thead><tr><th>Student</th><th>Class</th><th>Tools used</th><th class="n">Activities</th><th>Last active</th></tr></thead><tbody>'+list.map(s=>'<tr class="'+(s.activities?'':'none')+'"><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.className)+'</td><td>'+(s.toolNames.map(n=>'<span class="pill b">'+esc(n)+'</span>').join(' ')||'<span class="pill r">None</span>')+'</td><td class="n">'+s.activities+'</td><td>'+esc(fmtD(s.lastActive))+'</td></tr>').join('')+'</tbody></table></div>';
+ cache.csv=()=>U.studentsCsv(list);cache.name='students';
+ return h;
+}
+function draw(){
+ if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';return}
+ $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():studentsView();
+ const dl=$('dl');
+ if(dl)dl.onclick=()=>{
+  const blob=new Blob([cache.csv()],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='school-usage-'+cache.name+'-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ };
+ $('status').textContent=loaded.classes.length+' classes, '+loaded.students.length+' students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');
+}
+document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('click',()=>{setPeriod(b.dataset.p);draw()}));
+['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',()=>{setPeriod('custom');draw()}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));draw()}));
+async function reload(){
+ try{await loadSchool($('fSchool').value);draw()}catch(e){console.error(e);$('status').textContent='Could not load the report: '+(e.message||e)}
+}
+$('fSchool').addEventListener('change',reload);
+$('refresh').onclick=()=>{loaded.stale=true;reload()};
+
+async function start(u,authorized,acc){
+ user=u;access=acc||{authorized};
+ if(access.actingAsStudent){$('gate').textContent='You are viewing as a student. Exit student view to see this report.';return}
+ if(!u||!access.authorized){
+  $('app').style.display='none';$('gate').style.display='';
+  $('gate').innerHTML='Sign in with your Google account to see the School usage report.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
+  $('login').onclick=()=>api.signInWithGoogle();return;
+ }
+ isOwner=access.role==='admin';
+ const principal=access.accountType==='principal';
+ if(!isOwner&&!principal){$('app').style.display='none';$('gate').style.display='';$('gate').textContent='The School usage report is only for the owner and school principals.';return}
+ try{
+  const list=await schoolsForPerson();
+  if(!list.length){$('app').style.display='none';$('gate').style.display='';$('gate').textContent=isOwner?'No schools are set up yet. Add schools in Owner Admin first.':'Your account is not assigned to a school yet. Ask the owner to set your school in Owner Admin.';return}
+  $('gate').style.display='none';$('app').style.display='';
+  $('fSchool').innerHTML=list.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+  $('schoolWrap').style.display=isOwner&&list.length>1?'':'none';
+  $('who').textContent=isOwner?'Owner view: pick a school. Read only.':'Your school: '+list[0].name+'. Read only.';
+  setPeriod('week');
+  await reload();
+ }catch(e){console.error(e);$('gate').style.display='';$('gate').textContent='Could not load the report: '+(e.message||e)}
+}
+if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
+else $('gate').textContent='Sign-in could not start. Please refresh the page.';
+})();
+</script>
+<script>if(new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"><\/script>')</script>
+</body></html>

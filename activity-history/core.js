@@ -92,7 +92,7 @@
         if (cp !== null) parts.push('Questions ' + pct(cp) + '%');
         var disputed = a.hebrewDisputeStatus && a.hebrewDisputeStatus !== 'resolved';
         var status = disputed ? 'Disputed' : parts.length ? 'Scored' : 'Not scored yet';
-        out.push(mk(who, 'posuk', t, posukLabel(key), parts.join(' · ') || '—', status, { key: key + '/' + tid, posukKey: key }));
+        out.push(mk(who, 'posuk', t, posukLabel(key), parts.join(' · ') || '—', status, { key: key + '/' + tid, posukKey: key, scores: { read: read === null ? null : pct(read), trans: tr === null ? null : pct(tr), comp: cp === null ? null : pct(cp) } }));
       });
     });
     return out;
@@ -194,7 +194,7 @@
         if (rev && Number(rev.total) > 0) result = 'Reading ' + Math.round((Number(rev.total) - Number(rev.missedCount || 0)) / Number(rev.total) * 100) + '%';
         var secs = Number(r.durationMs) ? ' · ' + Math.round(Number(r.durationMs) / 1000) + ' sec' : '';
         out.push(mk(who, 'rashi', timeOf(r.createdAt), String(r.sectionLabel || r.sectionId || 'Reading') + (Number(r.attempt) > 1 ? ' · try #' + Number(r.attempt) : ''),
-          result + secs, graded ? 'Graded' : 'Waiting for grading', { key: r.id, fullId: 'rashi:' + r.id, audioUrl: r.audioUrl || '', audioPath: '' }));
+          result + secs, graded ? 'Graded' : 'Waiting for grading', { key: r.id, fullId: 'rashi:' + r.id, audioUrl: r.audioUrl || '', audioPath: '', score: rev && Number(rev.total) > 0 ? Math.round((Number(rev.total) - Number(rev.missedCount || 0)) / Number(rev.total) * 100) : null }));
       });
     });
     return out;
@@ -219,7 +219,7 @@
         var done = a.status === 'completed';
         out.push(mk(who, 'quiz', num(a.date) || num(z.lastDate) || num(z.date) || 0, z.title || 'Weekly Quiz',
           done ? a.correct + ' / ' + a.total + ' (' + a.pct + '%)' : (a.answered || 0) + ' of ' + a.total + ' answered',
-          done ? 'Completed' : 'In progress', { key: z.key + '/' + i }));
+          done ? 'Completed' : 'In progress', { key: z.key + '/' + i, score: done && isFinite(Number(a.pct)) ? Number(a.pct) : null }));
       });
     });
     return out;

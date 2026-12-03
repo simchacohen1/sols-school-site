@@ -82,6 +82,47 @@ async function run(browser: Browser, stamp: 'none' | 'frozen', label: string) {
   await wipe(owner1, MORNING); await wipe(owner1, AFTERNOON);
 }
 
+// The live B5 case: the other class's teacher page is ALIVE (an older lead lesson left open), and the owner opens the morning class
+// afterwards. The boys must follow the lesson that was opened last.
+test('an older, still-open lead lesson in the other class does not hold the boy away from the lesson opened last', async ({ browser }) => {
+  const other = await browser.newContext({ viewport: { width: 1300, height: 800 } });
+  contexts.push(other);
+  const tPage = await other.newPage();
+  tPage.on('dialog', d => d.accept().catch(() => undefined));
+  await tPage.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+  await tPage.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+  await tPage.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: (teacher as any).email, password: (teacher as any).password });
+  const admin = await ownerPage(browser);
+  await wipe(admin, MORNING); await wipe(admin, AFTERNOON);
+  // The afternoon class's own teacher (lead) opens a real lesson first and leaves it open.
+  await tPage.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${AFTERNOON}`, { waitUntil: 'domcontentloaded' });
+  await expect(tPage.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
+  await expect.poll(async () => admin.evaluate(async ({ base, cls }) => Object.keys((await (window as any).firebase.database().ref(`${base}/${cls}/classPointerSessions`).once('value')).val() || {}).length, { base: BASE, cls: AFTERNOON }), { timeout: 60000 }).toBe(1);
+  await admin.waitForTimeout(3000);
+  // Then the owner (administrator) teaches the morning class.
+  await admin.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${MORNING}`, { waitUntil: 'domcontentloaded' });
+  await expect(admin.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
+  await expect.poll(async () => admin.evaluate(async ({ base, cls }) => Object.keys((await (window as any).firebase.database().ref(`${base}/${cls}/classPointerSessions`).once('value')).val() || {}).length, { base: BASE, cls: MORNING }), { timeout: 60000 }).toBe(1);
+  const sctx = await browser.newContext({ viewport: { width: 1100, height: 850 } });
+  contexts.push(sctx);
+  const boy = await sctx.newPage();
+  boy.on('dialog', d => d.accept().catch(() => undefined));
+  await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(boy.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await boy.locator('#studentNameInput').fill(studentAccount!.name);
+  await boy.locator('#classPinInput').fill(studentAccount!.passcode);
+  await boy.locator('#studentSignInBtn').click();
+  const pick = boy.getByRole('button', { name: 'Temp Test ' + AFTERNOON.slice(5), exact: true }).or(boy.getByRole('button', { name: 'Temp Test ' + MORNING.slice(5), exact: true }));
+  await pick.or(boy.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
+  if (await pick.first().isVisible()) await pick.first().click();
+  await expect(boy.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+  await expect(admin.getByText(/^[1-9]\d* of \d+ joined/)).toBeVisible({ timeout: 150000 });   // the owner (opened last) sees the boy
+  await shot(admin, 'alive-older-lead-owner-sees-boy-joined');
+  await shot(boy, 'alive-older-lead-boy-connected');
+  await tPage.close();
+  await wipe(admin, MORNING); await wipe(admin, AFTERNOON);
+});
+
 test('leftover lead lesson in the other class with no sign of life (old page copy): the boy still reaches the live lesson', async ({ browser }) => {
   await run(browser, 'none', 'stuck-no-stamp');
 });

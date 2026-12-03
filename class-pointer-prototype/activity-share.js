@@ -1395,12 +1395,19 @@
       // When two lessons compete (a boy in two classes), a lesson whose teacher page stopped stamping "I am alive" for 3 minutes ranks
       // below one that is still stamping. This is ONLY used to choose between lessons: a lesson is never ended because of it.
       const frozen=v=>Number.isFinite(v.lastSeenAt)&&serverNow()-v.lastSeenAt>=180000;
-      const ranked=Object.entries(rows||{}).filter(([key,v])=>v&&v.roomId===key&&/^class-pointer-[a-f0-9-]{36}$/.test(key)
-        &&Number.isFinite(v.createdAt)&&Date.now()-v.createdAt<14400000&&Date.now()-v.createdAt>=-60000&&!teacherGone(v))
-        .sort((a,b)=>(frozen(a[1])-frozen(b[1]))||((b[1].leadTeacher!==false)-(a[1].leadTeacher!==false))||b[1].createdAt-a[1].createdAt||(a[0]<b[0]?1:-1));
+      const eligible=Object.entries(rows||{}).filter(([key,v])=>v&&v.roomId===key&&/^class-pointer-[a-f0-9-]{36}$/.test(key)
+        &&Number.isFinite(v.createdAt)&&Date.now()-v.createdAt<14400000&&Date.now()-v.createdAt>=-60000&&!teacherGone(v));
       // Skip a lesson whose teacher could not be reached (see noteUnreachable), but only when another live lesson exists.
-      const usable=ranked.filter(([key])=>!(badRooms.get(key)>Date.now()));
-      return (usable[0]||ranked[0])?.[1]||null;
+      const usable=eligible.filter(([key])=>!(badRooms.get(key)>Date.now()));
+      const pool=usable.length?usable:eligible;
+      // Inside ONE class the class's own teacher (lead) beats an administrator, then the newest lesson wins (as always).
+      const inClass=(a,b)=>(frozen(a[1])-frozen(b[1]))||((b[1].leadTeacher!==false)-(a[1].leadTeacher!==false))||b[1].createdAt-a[1].createdAt||(a[0]<b[0]?1:-1);
+      const bestOfClass=new Map();
+      for(const entry of pool){const c=entry[1].__classId||'';const best=bestOfClass.get(c);if(!best||inClass(entry,best)<0)bestOfClass.set(c,entry)}
+      // BETWEEN classes (a boy in two classes, e.g. B5 Morning and B5 Afternoon) the lesson opened most recently wins: a teacher's
+      // older lesson in the other class, left open, must not hold the boys away from the class that is teaching now.
+      const ranked=[...bestOfClass.values()].sort((a,b)=>(frozen(a[1])-frozen(b[1]))||b[1].createdAt-a[1].createdAt||(a[0]<b[0]?1:-1));
+      return ranked[0]?.[1]||null;
     }
     reevaluateLessons=()=>{if(lastRows)void onSessions({val:()=>lastRows})};
     // No database event arrives when the grace period runs out, so look again at that moment.

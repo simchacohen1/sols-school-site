@@ -94,6 +94,24 @@
     for(let i=1;i<=behind;i++)add(first-i);
     return out;
   }
-  const api={SMALL_BYTES,PAGED_MAX_BYTES,PAGE_MAX,MAX_PAGES,PAGE_IMAGE_WIDTH,cleanInfo,cleanPageOffer,acceptPageChunk,pagesNear,GAP,MIN_ZOOM,MAX_ZOOM,MAX_BYTES,CHUNK,ZOOM_STEPS,clamp,layout,pageAt,pageTop,nextZoom,cleanView,cleanName,chunkCount,cleanOffer,acceptChunk,assemble};
+  // ---- What the boys' picture shows, and how a point on it maps to the board (pure, tested with node) ----
+  // The picture is exactly the VISIBLE part of the board: the window size, but never wider or taller than the board that is left to show
+  // (a board smaller than the window is centred with grey around it; that grey is not part of the picture). W,H = board size in screen
+  // pixels at the current zoom; scrollLeft/scrollTop = how far the window is scrolled; vw,vh = the lesson window's size.
+  function sharedSize(vw,vh,W,H,scrollLeft,scrollTop){
+    vw=Math.max(1,Math.round(vw));vh=Math.max(1,Math.round(vh));
+    if(!(W>0&&H>0))return{vw,vh};
+    return{vw:Math.max(1,Math.min(vw,Math.round(W-(scrollLeft||0)))),vh:Math.max(1,Math.min(vh,Math.round(H-(scrollTop||0))))};
+  }
+  // A point on the picture (0..1 across and down it) -> the board's own position (0..1 across and down the whole board), and back.
+  function pictureToBoard(point,view,W,H,scrollLeft,scrollTop){return{...point,x:((scrollLeft||0)+point.x*view.vw)/W,y:((scrollTop||0)+point.y*view.vh)/H}}
+  function boardToPicture(point,view,W,H,scrollLeft,scrollTop){return{...point,x:(point.x*W-(scrollLeft||0))/view.vw,y:(point.y*H-(scrollTop||0))/view.vh}}
+  // The boy's window: the picture is shown as large as fits with the same shape (bars at the sides or top), like the teacher's board.
+  function fitPicture(picW,picH,screenW,screenH){
+    if(!(picW>0&&picH>0&&screenW>0&&screenH>0))return{left:0,top:0,width:screenW||0,height:screenH||0,scale:1};
+    const scale=Math.min(screenW/picW,screenH/picH),width=picW*scale,height=picH*scale;
+    return{left:(screenW-width)/2,top:(screenH-height)/2,width,height,scale};
+  }
+  const api={sharedSize,pictureToBoard,boardToPicture,fitPicture,SMALL_BYTES,PAGED_MAX_BYTES,PAGE_MAX,MAX_PAGES,PAGE_IMAGE_WIDTH,cleanInfo,cleanPageOffer,acceptPageChunk,pagesNear,GAP,MIN_ZOOM,MAX_ZOOM,MAX_BYTES,CHUNK,ZOOM_STEPS,clamp,layout,pageAt,pageTop,nextZoom,cleanView,cleanName,chunkCount,cleanOffer,acceptChunk,assemble};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerPdfCore=api;
 })(typeof window==='undefined'?{}:window);

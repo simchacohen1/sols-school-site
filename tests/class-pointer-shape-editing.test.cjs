@@ -682,8 +682,8 @@ function grabFunction(source,start){
 function whiteboardRoom({viewW=1200,viewH=800,boardRatio=9/16,scrollLeft=0,scrollTop=0}={}){
  // The whiteboard fits whole inside the view: pdf-mode.js relayout(), base=min(width,floor(height/ratio)).
  const W=Math.min(viewW,Math.floor(viewH/boardRatio)),H=W*boardRatio;
- const sandbox={scroller:{clientWidth:viewW,clientHeight:viewH,scrollLeft,scrollTop},W,H};
- const activityPoint=vm.runInNewContext(grabFunction(pdf,'function activityPoint(point,toDocument=true)')+';activityPoint',sandbox);
+ const sandbox={P:require('../class-pointer-prototype/pdf-core.js'),scroller:{clientWidth:viewW,clientHeight:viewH,scrollLeft,scrollTop},W,H};
+ const activityPoint=vm.runInNewContext(grabFunction(pdf,'function sharedSize()')+';'+grabFunction(pdf,'function activityPoint(point,toDocument=true)')+';activityPoint',sandbox);
  const convert=grabFunction(read('class-pointer-prototype/classroom.js'),'function studentMessageToDocument(message)');
  const win={ClassPointerPdf:{active:()=>true,activityPoint}};
  const toDocument=vm.runInNewContext(convert+';studentMessageToDocument',{window:win,C,Number,Math});
@@ -714,7 +714,8 @@ test('twelve student marks of different sizes all stay, even ones that reach the
   if(!C.cleanStroke(old))before++;
  }
  assert.equal(store.strokes.length,12);
- assert.ok(before>=4,'before the fix several of these marks were refused (here '+before+')');
+ // The boys' picture is now exactly the board, so no mark can reach an empty strip any more (the edge hold below is only a safety net).
+ assert.equal(before,0,'no mark is outside the board before any holding (here '+before+')');
 });
 
 test('a mark drawn fully inside the board is not moved by the fix',()=>{
@@ -907,7 +908,7 @@ test('the teacher keeps a student\'s words at the size the student chose, even w
  // Lines (not words) keep their thickness.
  const pen={tool:'pen',color:'#c62828',size:.016,points:[{x:.1,y:.1},{x:.2,y:.2}]};
  assert.equal(toDocument({type:'highlight',stroke:pen}).stroke.size,.016);
- assert.match(read('class-pointer-prototype/pdf-mode.js'),/function activityTextScale\(\)\{const vw=scroller\.clientWidth;return vw&&W\?vw\/W:1\}/);
+ assert.match(read('class-pointer-prototype/pdf-mode.js'),/function activityTextScale\(\)\{const vw=sharedSize\(\)\.vw;return vw&&W\?vw\/W:1\}/);
 });
 
 test('a student types where they click: no pop-up box, with size, bold and Ctrl+B like the teacher',()=>{
@@ -975,7 +976,7 @@ test('a student\'s typing box stays on the board, and the teacher tells the stud
  assert.equal(tall.cut,true);
  for(const stroke of tall.strokes)assert.ok(stroke.points[0].y+.0078*1.25*2.4*16/9<=.4+1e-6,'above the bottom of the board');
  assert.match(shareSource,/const fit=lessonMarks\.boardBox,right=fit&&fit\.w>\.2\?Math\.min\(\.96,fit\.w-\.02\):\.96,bottom=fit&&fit\.h>\.2\?Math\.min\(1,fit\.h\):1;/);
- assert.match(read('class-pointer-prototype/pdf-mode.js'),/function activityBoardBox\(\)\{\s*const vw=scroller\.clientWidth,vh=scroller\.clientHeight;/);
+ assert.match(read('class-pointer-prototype/pdf-mode.js'),/function activityBoardBox\(\)\{\s*const view=sharedSize\(\),vw=view\.vw,vh=view\.vh;/);
  // The sizes the teacher sends back are the sizes the student chose.
  assert.match(read('class-pointer-prototype/pdf-mode.js'),/\.\.\.\(stroke\.tool==='text'\?\{size:stroke\.size\/activityTextScale\(\)\}:\{\}\),points:stroke\.points\.map\(p=>activityPoint\(p,false\)\)/);
 });

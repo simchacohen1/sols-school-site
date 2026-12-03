@@ -597,14 +597,18 @@ function init(){
  /* ---------- Whiteboard sharing: a new board is private; this bar shows it to the class or stops showing it ---------- */
  // No banner over the lesson: a small tag in the top bar (next to the mode switch) says Private or Live. The bottom-right
  // button of the lesson bar (classroom-annotate.js, quick-stop) is the control: green Show to students, red Stop sharing.
- const shareBar=el('span','cp-board-tag');shareBar.id='cpBoardShare';shareBar.hidden=true;shareBar.setAttribute('role','status');
+ // This tag is ALSO a button that does the same as the lesson bar's Show to students / Stop sharing. It lives in the top bar (which wraps
+ // at any window width), so the control to share the whiteboard is visible at every window size, not only in full screen.
+ const shareBar=el('button','cp-board-tag');shareBar.type='button';shareBar.id='cpBoardShare';shareBar.hidden=true;
+ shareBar.addEventListener('click',()=>{try{window.ClassPointerPdf?.shareBoard?.(!boardShared())}catch{}});
  modeSwitch.after(shareBar);
  function syncShareBar(){
   const open=docOpen(),shared=boardShared();
   shareBar.hidden=!open||modeSwitch.hidden;if(shareBar.hidden)return;
   shareBar.classList.toggle('cp-board-private',!shared);shareBar.classList.toggle('cp-board-live',shared);
-  shareBar.textContent=shared?'🟢 Live':'🔒 Private';
-  shareBar.title=shared?'Students can see this. Press Stop sharing (bottom right) to hide it.':'Only you can see this. Press Show to students (bottom right) to share it.';
+  shareBar.textContent=shared?'🟢 Live · Stop sharing':'🔒 Private · Show to students';
+  shareBar.setAttribute('aria-pressed',String(shared));
+  shareBar.title=shared?'Students can see this. Press to stop showing it to them (the board stays open for you).':'Only you can see this. Press to show it to the whole class.';
  }
  document.addEventListener('class-pointer-workspace',()=>setTimeout(syncShareBar,50));
  document.addEventListener('classpointer:board-share',()=>{syncShareBar();syncLive()});

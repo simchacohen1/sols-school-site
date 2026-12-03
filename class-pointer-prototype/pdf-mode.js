@@ -478,9 +478,14 @@
     old?.getTracks().forEach(track=>track.stop());
     if(old)document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:null}}));
   }
+  // What the students' picture shows: the visible part of the BOARD itself. A board smaller than the lesson window (it sits centred with grey
+  // on both sides) used to be drawn at the left of a window-sized white picture, so a boy drew in empty space that is not on the board and
+  // half of his screen was the whole board. The picture is now exactly the visible board, so a boy's screen is the board scaled to fit
+  // (same shape, bars at the sides if his window is a different shape) and one point on his screen is the same point on mine.
+  function sharedSize(){return P.sharedSize(scroller.clientWidth,scroller.clientHeight,W,H,scroller.scrollLeft,scroller.scrollTop)}
   function paintBoardPresentation(canvas){
     if(!isBoardOpen()||!W||!H)return;
-    const width=Math.max(1,Math.round(scroller.clientWidth)),height=Math.max(1,Math.round(scroller.clientHeight));
+    const view=sharedSize(),width=view.vw,height=view.vh;
     const scale=Math.min(1,1920/width,1080/height);
     canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
     const ctx=canvas.getContext('2d');if(!ctx)return;
@@ -555,7 +560,7 @@
   // PDF mode must publish that video too, not only the separate Pointer join-page PDF protocol.
   function paintPdfPresentation(canvas){
     if(!isTeacher||!doc||webMode||scroller.hidden||!lay||!W||!H)return;
-    const vw=Math.max(1,Math.round(scroller.clientWidth)),vh=Math.max(1,Math.round(scroller.clientHeight));
+    const view=sharedSize(),vw=view.vw,vh=view.vh;
     const scale=Math.min(1,1920/vw,1080/vh);
     const cw=Math.max(1,Math.round(vw*scale)),ch=Math.max(1,Math.round(vh*scale));
     if(canvas.width!==cw)canvas.width=cw;
@@ -1190,16 +1195,15 @@
   // uses fractions of the entire document. Translate only at that boundary.
   function activityPoint(point,toDocument=true){
     if(!point||!W||!H)return point;
-    const vw=scroller.clientWidth,vh=scroller.clientHeight;
+    const view=sharedSize(),vw=view.vw,vh=view.vh;
     if(!vw||!vh)return point;
-    return {...point,x:toDocument?(scroller.scrollLeft+point.x*vw)/W:(point.x*W-scroller.scrollLeft)/vw,
-      y:toDocument?(scroller.scrollTop+point.y*vh)/H:(point.y*H-scroller.scrollTop)/vh};
+    return toDocument?P.pictureToBoard(point,view,W,H,scroller.scrollLeft,scroller.scrollTop):P.boardToPicture(point,view,W,H,scroller.scrollLeft,scroller.scrollTop);
   }
   // A student draws on a picture of the teacher's view (width vw); the teacher keeps sizes as fractions of the board (width W).
-  function activityTextScale(){const vw=scroller.clientWidth;return vw&&W?vw/W:1}
+  function activityTextScale(){const vw=sharedSize().vw;return vw&&W?vw/W:1}
   // The part of the student's picture the board covers, as fractions of the picture: a student's words stay inside it.
   function activityBoardBox(){
-    const vw=scroller.clientWidth,vh=scroller.clientHeight;
+    const view=sharedSize(),vw=view.vw,vh=view.vh;
     return vw&&vh&&W&&H?{w:Math.max(0,Math.min(1,(W-scroller.scrollLeft)/vw)),h:Math.max(0,Math.min(1,(H-scroller.scrollTop)/vh))}:null;
   }
   function activityMarks(message){

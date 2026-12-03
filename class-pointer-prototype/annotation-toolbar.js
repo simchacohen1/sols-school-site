@@ -761,7 +761,14 @@
     const box=actionBox.style;
     // Always along the bottom of the window, as wide as the board.
     box.top='auto';box.bottom='8px';
-    if(a&&a.width>0){box.left=Math.round(a.left)+'px';box.width=Math.round(a.width)+'px';box.right='auto'}
+    if(a&&a.width>0){
+      // The row never reaches past the window: a board wider than the window (or starting off to one side) must not push the right-hand
+      // buttons (Show to students, Stop sharing, More) out of sight. Clamp it to what is on the screen.
+      const vw=window.innerWidth||document.documentElement.clientWidth||0;
+      let left=Math.round(a.left),right=Math.round(a.left+a.width);
+      if(vw>0){left=Math.max(4,left);right=Math.min(vw-4,right);if(right-left<200){left=4;right=vw-4}}
+      box.left=left+'px';box.width=Math.max(0,right-left)+'px';box.right='auto';
+    }
     else{box.left='84px';box.right='12px';box.width='auto'}
   }
   window.addEventListener('resize',()=>layoutActions());

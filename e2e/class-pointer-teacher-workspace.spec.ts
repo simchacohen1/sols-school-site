@@ -598,6 +598,35 @@ test('one student sharing from two tabs gets one tile; a tile enlarges and retur
   await context.close();
 });
 
+// Live report 3 Dec: the button that shows the whiteboard to students was only visible in full screen. At every window size a teacher
+// really uses (1366, 1024 and 800 wide), the way to show/stop the whiteboard must be on screen: the top-bar button AND the lesson bar's
+// Show to students button must lie inside the window, not on top of each other, and work.
+for (const [width, height] of [[1366, 768], [1024, 700], [800, 600]] as const) {
+  test(`the Show to students button is on screen and clear of everything else at ${width}x${height}`, async ({ browser }) => {
+    const context = await browser.newContext(); await wire(context, { realSession: true });
+    const page = await context.newPage(); const errors = await openTeacher(page);
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => (document.getElementById('openWhiteboard') as HTMLButtonElement).click());
+    const top = page.locator('#cpBoardShare');
+    const bar = page.locator('[data-action="quick-stop"]');
+    await expect(top).toBeVisible();
+    await expect(bar).toBeVisible();
+    const inside = async (loc: typeof top) => { const b = (await loc.boundingBox())!; return b.x >= -0.5 && b.y >= -0.5 && b.x + b.width <= width + 0.5 && b.y + b.height <= height + 0.5; };
+    expect(await inside(top), 'top-bar share button is inside the window').toBe(true);
+    expect(await inside(bar), 'lesson-bar Show to students button is inside the window').toBe(true);
+    const a = (await top.boundingBox())!, b = (await bar.boundingBox())!;
+    expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, 'the two buttons do not overlap').toBe(true);
+    // Both really work: the top-bar button shows the board to the class, and the lesson bar then offers Stop sharing.
+    await expect(top).toContainText('Private');
+    await top.click();
+    await expect(top).toContainText('Live');
+    await expect(bar).toContainText('Stop sharing');
+    await shot(page, `board-share-visible-${width}`);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+}
+
 test('a changed teacher sign-in is detected, nothing is written under the wrong account, and signing in again resumes', async ({ browser }) => {
   const context = await browser.newContext(); await wire(context, { realSession: true });
   const page = await context.newPage(); const errors = await openTeacher(page);

@@ -5,9 +5,13 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync('class-pointer-prototype/pdf-mode.js','utf8');
 const code=source.slice(source.indexOf('  function activityPoint('),source.indexOf('  // ---------- Pointing and drawing'));
+// sharedSize() (what the boys' picture shows) is a one-line helper defined just above the board presentation code.
+const sharedSizeStart=source.indexOf('  function sharedSize(){');
+const sharedSizeCode=source.slice(sharedSizeStart,source.indexOf('\n',sharedSizeStart));
+const P=require('../class-pointer-prototype/pdf-core.js');
 function fixture({W=1200,H=80000,left=0,top=2400,width=1200,height=600}={}){
- const context=vm.createContext({W,H,scroller:{scrollLeft:left,scrollTop:top,clientWidth:width,clientHeight:height}});
- vm.runInContext(code,context);return context;
+ const context=vm.createContext({P,W,H,scroller:{scrollLeft:left,scrollTop:top,clientWidth:width,clientHeight:height}});
+ vm.runInContext(sharedSizeCode,context);vm.runInContext(code,context);return context;
 }
 test('student midpoint on page 3 maps to visible document coordinates and round trips',()=>{
  const f=fixture();const p=f.activityPoint({x:.5,y:.5,tool:'target'});

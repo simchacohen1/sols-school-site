@@ -64,6 +64,10 @@
   function gradeOf(cls) {
     var g = String(obj(cls).grade == null ? '' : cls.grade).trim();
     if (g) return /^\d+$/.test(g) ? 'Grade ' + Number(g) : g;
+    /* Our class names start with B and the grade number: "B3 ET" is grade 3, "B5 ET Morning" grade 5, "B8 ET2" grade 8.
+       This is checked first, so a number later in the name (the "2" in "ET2") is never taken for the grade. */
+    var bn = String(obj(cls).name || '').match(/^\s*b\s*(\d{1,2})(?!\d)/i);
+    if (bn && Number(bn[1]) >= 1 && Number(bn[1]) <= 12) return 'Grade ' + Number(bn[1]);
     var m = String(obj(cls).name || '').match(/(\d{1,2})\s*(?:st|nd|rd|th)?\b/i);
     if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12) return 'Grade ' + Number(m[1]);
     return 'Grade not set';

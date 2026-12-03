@@ -18,6 +18,12 @@ test('grade comes from the grade field, then the class name', () => {
   assert.equal(C.gradeOf({ grade: '3' }), 'Grade 3');
   assert.equal(C.gradeOf({ name: '4th Grade Alef' }), 'Grade 4');
   assert.equal(C.gradeOf({ name: 'ET' }), 'Grade not set');
+  /* Real class names: B + grade number first, and a later number never wins. */
+  assert.equal(C.gradeOf({ name: 'B3 ET' }), 'Grade 3');
+  assert.equal(C.gradeOf({ name: 'B5 ET Morning' }), 'Grade 5');
+  assert.equal(C.gradeOf({ name: 'B8 ET2' }), 'Grade 8');
+  assert.equal(C.gradeOf({ name: 'b10 WT' }), 'Grade 10');
+  assert.equal(C.gradeOf({ name: 'B3 ET 2' }), 'Grade 3');
 });
 
 test('prepare: a posuk try with a Questions score also counts as Chidon; reading is the posuk score', () => {

@@ -10,6 +10,14 @@ Applies to all AI sessions working in this repository.
 - Test on staging or a preview link before live.
 - Use fictional test accounts only, never real students.
 
+## No live changes during school hours
+
+- During school hours, New York time (Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm), **never**:
+  merge a PR to `main`, deploy anything to live (hosting, Cloud Functions, rules, the Render service), or change live class, teacher or student records (Firestore, Storage, passcodes, class access, locks).
+- Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Plain `date` in Git Bash shows UTC, so never use it for this.
+- Inside school hours, finish the work, test it on staging and have the PR ready, then **wait until school is over and go ahead** (still only with the owner's OK where the rules above require it). Every merge to `main` triggers live deploys, so a merge counts as a live change.
+- Applies to every session and assistant, including scripts and scheduled tasks.
+
 ## Live Cloud Functions: deployed only from main, only by the workflow
 
 - Live Cloud Functions (project `b3-games`) are deployed **only from `main`**, never from a branch, a worktree or a preview.

@@ -11,6 +11,11 @@ explicit owner approval for production deployments.
 If GitHub issues are unavailable or another agent has overlapping work, stop
 rather than guessing. These instructions also apply to Claude Desktop.
 
+## No live changes during school hours
+Never merge to `main`, deploy to live, or change live class/teacher/student records during school hours, New York time:
+Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm. Check with PowerShell `Get-Date` (Git Bash plain `date` is UTC,
+do not use it). Wait until after school, then go ahead. A merge to `main` triggers live deploys, so it counts. See [AGENTS.md](AGENTS.md).
+
 ## Live Cloud Functions: only from main, only by the Action
 Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
 

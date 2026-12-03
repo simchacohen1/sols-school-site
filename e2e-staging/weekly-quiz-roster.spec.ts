@@ -25,7 +25,7 @@ test('class "testing": Give step and Quiz control list the test boys', async ({ 
   await page.goto(`${SITE}/weekly-quiz/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#giveSettings')).toBeAttached({ timeout: 60000 });
   await page.evaluate(async root => {
-    await (window as any).firebase.database().ref(root + '/quizzes/rostertest').set({ title: 'Roster check', skillType: 'general', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
+    await (window as any).firebase.database().ref(root + '/quizzes/rostertest').set({ title: 'Roster check', skillType: 'mixed', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
       questions: [{ q: 'One?', choices: ['Right', 'Wrong'], correctIndex: 0, skillType: 'general' }] });
   }, 'b3Quiz/classes/' + CLASS);
   await page.reload({ waitUntil: 'domcontentloaded' });

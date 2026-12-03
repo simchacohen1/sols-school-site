@@ -26,7 +26,7 @@ test.skip(!SITE || !CLASS || students.length < 2 || !teacherAccount, 'NOT VERIFI
 
 const QROOT = 'b3Quiz/classes/' + CLASS;
 const QUIZ = (title: string) => ({
-  title, skillType: 'general', sourceLabel: '', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
+  title, skillType: 'mixed', sourceLabel: '', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
   questions: [
     { q: 'First question?', choices: ['First right', 'First wrong A', 'First wrong B'], correctIndex: 0, skillType: 'general' },
     { q: 'Second question?', choices: ['Second wrong A', 'Second right', 'Second wrong B'], correctIndex: 1, skillType: 'general' },

@@ -18,6 +18,52 @@
     if (skill === 'mixed' || skill === 'integrated') return 'Chumash';
     return 'Chumash Comprehension';
   }
+  // Plain-words reason the class cannot be filed in Nigri yet. Checked BEFORE anything is sent, so the teacher is told which
+  // field is missing and how to fix it (the server only says "missing class_section, topic, test_name, or students").
+  // A missing SUBJECT is not an error: the teacher picks one in a small box (chooseTopic below).
+  // Only B3 ET and B3 WT exist as Nigri classes for marks today; staging and localhost use a stand-in Nigri that takes any class.
+  const NIGRI_MARK_SECTIONS = ['B3 ET', 'B3 WT'];
+  const onTestSite = /(^|\.)fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  function whyNotSendable(classId) {
+    const section = sectionFor(classId);
+    if (!section || (!onTestSite && !NIGRI_MARK_SECTIONS.includes(section))) {
+      return 'Nothing was sent. Missing: the Nigri class (Nigri calls it "class_section"). This class (“' + (classLabel(classId) || classId) + '”) is not linked to a Nigri class yet. '
+        + 'Right now only the B3 ET and B3 WT classes can send marks to Nigri. To fix it: ask the owner to link this class to its Nigri class, or send from the ET or WT class.';
+    }
+    return '';
+  }
+  // Nigri subjects a mark can be filed under (same list as the older Results screen).
+  const NIGRI_TOPICS = ['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash Havana', 'Chumash', 'Chumash-Rashi', 'Chumash-HW', 'Halacha-Yahadus', 'Parsha'];
+  // A quiz set to "Any subject" has no Nigri subject, so ask for one in a small box. Resolves to the chosen subject, or '' if cancelled.
+  function chooseTopic(quizTitle) {
+    return new Promise(resolve => {
+      const prevFocus = document.activeElement;
+      const over = document.createElement('div');
+      over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); over.setAttribute('aria-label', 'Choose the Nigri subject'); over.id = 'fttNigriTopicDialog';
+      over.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
+      const box = document.createElement('div');
+      box.style.cssText = 'background:#fff;color:#18324a;border-radius:14px;padding:20px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)';
+      const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 4px;font-size:19px'; h.textContent = 'Which Nigri subject?';
+      const p = document.createElement('p'); p.style.cssText = 'margin:4px 0 12px;color:#4a6274;font-size:14px;line-height:1.4';
+      p.textContent = '“' + quizTitle + '” is set to “Any subject”, but Nigri files every mark under a subject. Choose the one to use for this mark.';
+      const sel = document.createElement('select'); sel.id = 'fttNigriTopicSelect';
+      sel.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px;border:1px solid #bdd5e8;border-radius:9px;font:inherit';
+      const first = document.createElement('option'); first.value = ''; first.textContent = 'Choose a subject…'; sel.appendChild(first);
+      NIGRI_TOPICS.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+      const msg = document.createElement('div'); msg.setAttribute('role', 'status'); msg.style.cssText = 'min-height:1.2em;font-size:14px;margin:0 0 8px;color:#b91c1c';
+      const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+      const mkBtn = (text, plain, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn;
+        b.style.cssText = 'padding:10px 16px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;' + (plain ? 'background:#fff;color:#2d6ea3;border:1px solid #bdd5e8' : 'border:0;background:#2d6ea3;color:#fff'); return b; };
+      const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(''); } };
+      const done = v => { document.removeEventListener('keydown', onKey, true); over.remove(); try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {} resolve(v); };
+      const ok = mkBtn('Use this subject', false, () => { if (!sel.value) { msg.textContent = 'Choose a subject first.'; return; } done(sel.value); });
+      row.append(mkBtn('Cancel', true, () => done('')), ok);
+      document.addEventListener('keydown', onKey, true);
+      over.addEventListener('mousedown', e => { if (e.target === over) done(''); });
+      box.append(h, p, sel, msg, row); over.append(box); document.body.appendChild(over);
+      sel.focus();
+    });
+  }
   const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
   // One boy's mark for the quiz that is out, worked out as he goes (a percentage of ALL the questions).
@@ -72,6 +118,14 @@
     const p = plan();
     if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
+    const notSendable = whyNotSendable(liveLaunch.classId);
+    if (notSendable) { say(notSendable, 'err'); alert(notSendable); return; }
+    // The subject: from the quiz, or one already chosen for this quiz's first mark, or ask now (Any subject).
+    let topic = topicFor((liveLaunch.quizSnapshot || {}).skillType) || String(liveLaunch.nigriTopic || '');
+    if (!topic) {
+      topic = await chooseTopic((liveLaunch.quizSnapshot || {}).title || 'This quiz');
+      if (!topic) { const m = 'No Nigri subject chosen. Nothing was sent.'; say(m, 'err'); return; }
+    }
     const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
     if (blocked) { say(blocked, 'err'); alert(blocked); return; }
     const snap = liveLaunch.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
@@ -96,7 +150,7 @@
       claimed = !!claim.committed;
       if (!claimed) { say('Marks are already being sent from another screen. Wait a minute and look again.', 'err'); return; }
       const body = {
-        class_section: sectionFor(liveLaunch.classId), topic: topicFor(snap.skillType), test_name: title, type: 'quiz', date: isoToday(), description: '',
+        class_section: sectionFor(liveLaunch.classId), topic: topic, test_name: title, type: 'quiz', date: isoToday(), description: '',
         students: p.toSend.map(x => ({ name: x.nigriName, mark: x.mark, attendance: 'present' }))
       };
       const ownerSend = () => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.response);
@@ -105,12 +159,16 @@
       if (res && res.ok && data.status === 'success') {
         const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
         const ok = p.toSend.filter(x => !failed.some(f => f.includes(x.nigriName)));
-        const updates = {}; if (ok.length) { if (isFollowUp) updates['nigriFollowUp'] = { testId: String(data.test_id || ''), name: title, at: TS() }; else updates['nigriMarksEntry'] = { testId: String(data.test_id || ''), name: title, at: TS() }; }
+        const updates = {}; if (ok.length && !topicFor(snap.skillType) && !liveLaunch.nigriTopic) updates['nigriTopic'] = topic;
+        if (ok.length) { if (isFollowUp) updates['nigriFollowUp'] = { testId: String(data.test_id || ''), name: title, at: TS() }; else updates['nigriMarksEntry'] = { testId: String(data.test_id || ''), name: title, at: TS() }; }
         ok.forEach(x => { updates['nigriMarks/' + x.id] = { mark: x.mark, at: TS(), testId: String(data.test_id || '') }; });
         if (Object.keys(updates).length) await ref.update(updates);
         say('Sent ' + ok.length + ' mark' + (ok.length === 1 ? '' : 's') + ' to Nigri' + (data.test_id ? ' (mark #' + data.test_id + ')' : '') + '.' + (failed.length ? ' Nigri refused: ' + failed.join('; ') + ' — press the button again to retry those.' : ''), failed.length ? 'err' : 'ok');
       } else {
-        say('Nigri did not save the marks: ' + (data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').') + ' Nothing was marked as sent.', 'err');
+        const why = data.detail || data.error || 'Unknown error (' + (res ? res.status : 'no answer') + ').';
+        const empty = ['class_section', 'topic', 'test_name'].filter(k => !body[k]).concat(body.students && body.students.length ? [] : ['students']);
+        const named = /^missing /i.test(String(why)) && empty.length ? ' The empty field(s): ' + empty.join(', ') + '.' : '';
+        say('Nigri did not save the marks: ' + why + named + ' Nothing was marked as sent.', 'err');
       }
     } catch (e) {
       console.error(e); say('Could not send: ' + (e && e.message ? e.message : e) + ' Nothing was marked as sent.', 'err');

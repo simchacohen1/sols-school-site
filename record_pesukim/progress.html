@@ -731,7 +731,7 @@ function readTranslateCell(attempts){
   return chips.length ? { read, translate, html: chips.join('') } : null;
 }
 // The teacher's grade for a posuk (the new one-recording way), as a small mark on its tile.
-function reviewFlag(row){ return !row ? '' : row.status === 'gold' ? '🏅' : row.status === 'scored' ? '⭐' : row.status === 'pending' ? '⏳' : row.status === 'retry' ? '🔁' : ''; }
+function reviewFlag(row){ return !row ? '' : row.status === 'gold' ? '🏅' : row.status === 'scored' ? '⭐' : row.status === 'pending' ? '⏳' : row.status === 'retry' ? '🔁' : row.status === 'redo' ? '↩' : ''; }
 function slugKeyFor(sefer, perek, posuk){
   const slug = Object.keys(PARSHA_TO_SEFER).find(s => PARSHA_TO_SEFER[s] === sefer && reviewRows[s + '_' + perek + '_' + posuk]);
   return slug ? slug + '_' + perek + '_' + posuk : '';

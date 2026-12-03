@@ -113,6 +113,8 @@
       '#b3GradeDialog a.see{justify-self:start;background:#1d4ed8;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;text-decoration:none}' +
       '#b3GradeDialog .gs{gap:6px}#b3GradeDialog a.gr{display:flex;gap:8px;align-items:center;border:2px solid #fecaca;border-left:6px solid #dc2626;border-radius:10px;padding:8px 10px;background:#fff7f7;color:#1e293b;text-decoration:none}' +
       '#b3GradeDialog a.gr .gt2{font-size:11px;font-weight:800;color:#b91c1c;text-transform:uppercase;min-width:44px}#b3GradeDialog a.gr .gn2{flex:1}#b3GradeDialog a.gr b{color:#14532d}' +
+      '#b3GradesBanner{display:block;box-sizing:border-box;width:min(560px,100%);margin:10px auto;padding:14px 18px;border-radius:16px;background:#16a34a;color:#fff;border:3px solid #fde047;box-shadow:0 4px 12px #0f172a40;font:800 20px/1.3 Arial,sans-serif;text-align:center;text-decoration:none;cursor:pointer}' +
+      '#b3GradesBanner small{display:block;font-size:14px;font-weight:700;margin-top:2px;opacity:.95}#b3GradesBanner:hover{background:#15803d}' +
       '#b3GradeDialog footer{padding:12px 18px 16px;display:flex;justify-content:flex-end}' +
       '#b3GradeDialog footer button{border-radius:10px;padding:10px 18px;border:1px solid #cbd5e1;background:#fff;font:800 14px Arial,sans-serif;cursor:pointer;color:#1e293b}';
     document.head.appendChild(s);
@@ -143,6 +145,28 @@
         if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
       });
     });
+  }
+
+  /* ---------- the banner: new Posuk Practice grades he has not looked at yet ---------- */
+  // Gone as soon as he has opened them (Posuk Practice marks them as seen) until the teacher grades something new.
+  function paintBanner() {
+    css();
+    var items = state.items.length ? Core.unseen(state.items.filter(function (i) { return i.kind === 'posuk'; }), state.store, state.since).filter(function (i) { return tileUsable(i.kind); }) : [];
+    var b = document.getElementById('b3GradesBanner');
+    if (!items.length) { if (b) b.remove(); return; }
+    var redoN = items.filter(function (i) { return i.redo; }).length;
+    var sub = redoN ? 'Tap to see your marks' + (redoN === 1 ? ' and 1 posuk to try again' : ' and ' + redoN + ' posuk to try again') : 'Tap to see your marks';
+    if (!b) {
+      b = document.createElement('a'); b.id = 'b3GradesBanner'; b.setAttribute('role', 'status');
+      b.href = ROOT + 'record_pesukim/student.html';
+      var bar = document.getElementById('studentBar');
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(b, bar.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
+    }
+    if (b.dataset.n !== String(items.length) + '|' + redoN) {
+      b.dataset.n = String(items.length) + '|' + redoN;
+      b.replaceChildren(document.createTextNode('🎉 Your grades are in!'));
+      var sm = document.createElement('small'); sm.textContent = sub; b.appendChild(sm);
+    }
   }
 
   /* ---------- the pop-up ---------- */
@@ -212,6 +236,7 @@
     // The pop-up has now been shown: it will not pop up again by itself, but the badge stays until he opens the piece.
     if (markShown) items.forEach(function (it) { mark(it, { shown: true }); });
     paintBadges();
+    paintBanner();
   }
 
   /* ---------- a redo arriving while he is on the home page ---------- */
@@ -256,8 +281,8 @@
       state.lastRun = Date.now();
       await homeReady();
       var plan = currentPlan();
-      paintBadges();
-      setTimeout(paintBadges, 2500);   // tiles can still change once class settings finish loading
+      paintBadges(); paintBanner();
+      setTimeout(function () { paintBadges(); paintBanner(); }, 2500);   // tiles can still change once class settings finish loading
       window.dispatchEvent(new CustomEvent('b3-grade-alerts', { detail: { badge: plan.badge.length, popup: plan.popup.length } }));
       if (plan.popup.length) showPopup(plan.popup, true);
     } catch (e) { console.warn('Grade alerts unavailable', e); }
@@ -268,7 +293,7 @@
   var queued = false;
   if (window.MutationObserver) new MutationObserver(function () {
     if (queued || !state.items.length) return; queued = true;
-    setTimeout(function () { queued = false; paintBadges(); }, 150);
+    setTimeout(function () { queued = false; paintBadges(); paintBanner(); }, 150);
   }).observe(document.documentElement, { childList: true, subtree: true });
 
   var tries = 0, wait = setInterval(function () {

@@ -1907,7 +1907,7 @@ exports.studentRewardsAutoAward = onRequest(
         if(action==="posuk-grade"){
           const result=await posukReview.grade({teacherEmail:teacher.email,scope:teacher.scope,
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
-            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote});
+            points:body.points,gold:body.gold===true,mistakes:body.mistakes,redo:body.redo===true,redoNote:body.redoNote,noMark:body.noMark===true});
           return res.status(200).json(result);
         }
         if(action==="posuk-word-marks"){

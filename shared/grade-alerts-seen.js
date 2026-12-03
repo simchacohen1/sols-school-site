@@ -21,5 +21,20 @@
     });
     try { localStorage.setItem(lk, JSON.stringify(local)); } catch (e) {}
   }
-  window.B3GradeSeen = { markOpened: markOpened, studentId: studentId };
+  // What he has already seen: { store: {<key>: {sig, shown, viewed, at}}, since: ms }. Same storage as the home page (newest note wins).
+  async function readStore(id) {
+    var local = {}, remote = {}, d = null;
+    try { local = JSON.parse(localStorage.getItem('b3GradeAlerts:' + id) || '{}') || {}; } catch (e) {}
+    try { d = window.firebase && firebase.apps.length ? firebase.database() : null; } catch (e) {}
+    if (d) { try { remote = (await d.ref('posukPractice/students/' + id + '/gradeAlerts').once('value')).val() || {}; } catch (e) {} }
+    var store = {};
+    Object.keys(local).concat(Object.keys(remote)).forEach(function (k) {
+      if (k === '_since') return;
+      var a = local[k], b = remote[k];
+      store[k] = !a ? b : !b ? a : (Number(b.at) || 0) >= (Number(a.at) || 0) ? b : a;
+    });
+    var since = Number(remote._since) || Number(local._since) || 0;
+    return { store: store, since: since };
+  }
+  window.B3GradeSeen = { markOpened: markOpened, studentId: studentId, readStore: readStore };
 })();

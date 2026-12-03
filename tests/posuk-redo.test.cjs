@@ -164,3 +164,62 @@ test('shared teacher helper: the note is cleaned and the message names what to r
   assert.equal(T.messageText('Perek 29 · Posuk 5', 'Slower'), '↩ Please record Perek 29 · Posuk 5 again. Slower');
   assert.equal(T.messageText('Perek 29 · Posuk 5', ''), '↩ Please record Perek 29 · Posuk 5 again.');
 });
+
+// ---- Redo WITHOUT a mark ("Send redo (no mark)")
+test('redo with no mark: no points, status "redo", posuk reopens, sending again clears it', async () => {
+  const s = setup(); await send(s, 'a1');
+  const out = await grade(s, 'a1', { noMark: true, redo: true, redoNote: 'Slower please' });
+  assert.equal(out.redo, true); assert.equal(out.points, 0); assert.equal(out.score, null); assert.equal(out.status, 'redo');
+  assert.equal(s.balance(), -5);                      // only the send fee, nothing paid
+  assert.equal(s.sub('a1').status, 'redo'); assert.equal(s.sub('a1').score, null); assert.equal(s.sub('a1').redoNote, 'Slower please');
+  assert.equal(s.row().status, 'redo'); assert.equal(s.row().score, null); assert.equal(s.row().redo, true);
+  assert.equal(await s.review.hasRedo({ studentId: SID, keys: [KEY] }), true);
+  s.tick(1000);
+  const r = await send(s, 'a2');                      // not blocked, normal fee
+  assert.equal(r.pointsCharged, 5); assert.equal(s.sub('a1').redoResolvedAt > 0, true);
+  await grade(s, 'a2', { points: 10 });
+  assert.equal(s.balance(), -5 - 5 + 10);
+});
+
+test('noMark needs redo: a plain grade or a missing number is never treated as a no-mark redo', async () => {
+  const s = setup(); await send(s, 'a1');
+  const out = await grade(s, 'a1', { noMark: true });  // no redo flag: old behaviour (0/10)
+  assert.equal(out.score, 0); assert.equal(s.sub('a1').status, 'retry');
+});
+
+test('a no-mark redo is refused once the recording has a mark; a mark can follow a no-mark redo', async () => {
+  const s = setup(); await send(s, 'a1'); await grade(s, 'a1', { points: 6 });
+  await assert.rejects(grade(s, 'a1', { noMark: true, redo: true }), /already has a mark/);
+  const t = setup(); await send(t, 'a1'); await grade(t, 'a1', { noMark: true, redo: true });
+  const out = await grade(t, 'a1', { points: 8, redo: true });
+  assert.equal(out.score, 8); assert.equal(t.balance(), -5 + 8); assert.equal(t.sub('a1').status, 'scored');
+});
+
+test('alerts: a no-mark redo shows as "Redo" with its note, redos first, and unseen() drops what he has opened', () => {
+  const subs = {
+    a: { id: 'a', status: 'redo', redo: true, redoNote: 'Slower', gradedAt: 2000, redoAt: 2000, perek: 1, startPosuk: 6, endPosuk: 6, sefer: 'Bereishis' },
+    b: { id: 'b', status: 'scored', score: 8, pointsAwarded: 8, gradedAt: 3000, perek: 1, startPosuk: 7, endPosuk: 7, sefer: 'Bereishis', teacherNote: 'Nice' },
+    c: { id: 'c', status: 'pending', perek: 1, startPosuk: 8, endPosuk: 8 },
+  };
+  const items = alerts.fromPosuk(subs, null);
+  assert.deepEqual(items.map(i => i.key).sort(), ['posuk_a', 'posuk_b']);
+  const a = items.find(i => i.key === 'posuk_a');
+  assert.equal(a.gradeText, 'Redo'); assert.equal(a.noMark, true); assert.equal(a.redo, true); assert.equal(a.note, 'Slower'); assert.equal(a.pointsText, '');
+  const list = alerts.unseen(items, {}, 0);
+  assert.deepEqual(list.map(i => i.key), ['posuk_a', 'posuk_b']);                 // redo first even though b is newer
+  const store = { [a.key]: alerts.seenFromItem(a, 5000).value };
+  assert.deepEqual(alerts.unseen(items, store, 0).map(i => i.key), ['posuk_b']);   // opened = gone
+  assert.deepEqual(alerts.unseen(items, {}, 9999), []);                            // older than the first-run time
+  const regraded = alerts.fromPosuk({ ...subs, b: { ...subs.b, gradedAt: 6000 } }, null).find(i => i.key === 'posuk_b');
+  assert.deepEqual(alerts.unseen([regraded], { posuk_b: alerts.seenFromItem(items.find(i => i.key === 'posuk_b'), 5000).value }, 0).map(i => i.key), ['posuk_b']);   // graded again = new
+  assert.equal(alerts.posukSeen(subs.a, 1).key, 'posuk_a');
+});
+
+test('page wiring: the no-mark button, the home banner and the top-of-page grades list', () => {
+  const teacher = fs.readFileSync('record_pesukim/teacher.html', 'utf8'), student = fs.readFileSync('record_pesukim/student.html', 'utf8'), home = fs.readFileSync('grade-alerts.js', 'utf8');
+  assert.match(teacher, /data-redonomark="1"[^>]*>Send redo \(no mark\)</);
+  assert.match(teacher, /noMark: true, redo: true/);
+  assert.match(teacher, /markingPicked\(card, s, null\)/);
+  assert.match(student, /id="newGrades"/); assert.match(student, /Your grades are in!/); assert.match(student, /Try again/);
+  assert.match(home, /Your grades are in!/); assert.match(home, /Core\.unseen\(/);
+});

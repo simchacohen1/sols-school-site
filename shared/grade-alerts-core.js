@@ -63,9 +63,11 @@
   function fromPosuk(submissions, WM) {
     const items = [];
     for (const [rowKey, sub] of Object.entries(submissions || {})) {
-      const score = posukScore(sub);
+      // A redo sent without a mark (status 'redo') has no grade: the student sees "Redo" and the note.
+      const noMark = !!sub && sub.status === 'redo' && sub.redo === true;
+      const score = noMark ? null : posukScore(sub);
       const gradedAt = num(sub && sub.gradedAt);
-      if (score === null || gradedAt === null) continue;
+      if ((score === null && !noMark) || gradedAt === null) continue;
       const id = String(sub.id || rowKey);
       if (!/^[A-Za-z0-9_-]{1,100}$/.test(id) || !num(sub.perek) || !num(sub.startPosuk)) continue;
       const marks = posukWrongWords(sub, WM);
@@ -77,8 +79,9 @@
       items.push({
         key: (isMishnah(sub) ? 'mishnayos_' : 'posuk_') + id, kind: isMishnah(sub) ? 'mishnayos' : 'posuk', tool: isMishnah(sub) ? 'Mishnayos Practice' : 'Posuk Practice', at: Math.max(gradedAt, markedAt, redoAt),
         sig: gradedAt + '|' + markedAt + (redo ? '|r' + redoAt : ''), title: refLabel(sub), redo,
-        gradeText: score + '/10' + (sub.status === 'gold' ? ' · Gold standard' : ''),
-        pointsText: '+' + points + ' point' + (points === 1 ? '' : 's') + (num(sub.bonus) ? ' (includes ' + num(sub.bonus) + ' bonus)' : ''),
+        noMark, score,
+        gradeText: noMark ? 'Redo' : score + '/10' + (sub.status === 'gold' ? ' · Gold standard' : ''),
+        pointsText: noMark ? '' : '+' + points + ' point' + (points === 1 ? '' : 's') + (num(sub.bonus) ? ' (includes ' + num(sub.bonus) + ' bonus)' : ''),
         note: redo && sub.redoNote ? String(sub.redoNote) : sub.teacherNote ? String(sub.teacherNote) : '',
         hasMarks: marks.hasMarks, readWrong: marks.read, translationWrong: marks.translation, missedWords: [],
         href: posukHref(sub, id)
@@ -162,7 +165,7 @@
   function seenRecord(key, sig, now) { return { sig: String(sig), shown: true, viewed: true, at: now }; }
   function posukSeen(sub, now) {
     const gradedAt = num(sub && sub.gradedAt);
-    if (posukScore(sub) === null || gradedAt === null) return null;
+    if ((posukScore(sub) === null && !(sub && sub.status === 'redo' && sub.redo === true)) || gradedAt === null) return null;
     const id = String(sub.id || '');
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return null;
     const redo = sub.redo === true && !sub.redoResolvedAt;   // same signature as fromPosuk, so opening a redo does not re-alert
@@ -173,6 +176,20 @@
     const at = Math.max(num(e.reviewedAt) || 0, num(e.review && e.review.markedAt) || 0);
     return at ? { key: 'rashi_' + id, value: seenRecord(null, String(at) + (e.redo === true ? '|r' + (num(e.redoAt) || at) : ''), now) } : null;
   }
+  // Grades he has not looked at yet: new since the last time (or first week), or shown but never opened. A redo he has already
+  // opened is NOT listed again here (it stays in the tool's redo list until he sends the posuk again).
+  function unseen(items, store, since) {
+    const out = [];
+    for (const it of items) {
+      const seen = store && store[it.key];
+      if (seen && seen.sig === it.sig) { if (!seen.viewed) out.push(it); }
+      else if (it.at > since) out.push(it);
+    }
+    // Redos first, then the newest first.
+    return out.sort((a, b) => (b.redo ? 1 : 0) - (a.redo ? 1 : 0) || b.at - a.at);
+  }
+  // The "seen" note for an item the student has now looked at (same key and sig as the item).
+  const seenFromItem = (item, now) => ({ key: item.key, value: seenRecord(null, item.sig, now) });
   // More than this many new grades are shown as a short summary, not one card each.
   const SUMMARY_OVER = 5;
 
@@ -180,5 +197,5 @@
   const countFor = (items, kind) => items.filter(i => i.kind === kind).length;
   const countRedo = (items, kind) => items.filter(i => i.kind === kind && i.redo).length;
 
-  return { DAY, FIRST_RUN_DAYS, posukScore, posukWrongWords, posukSeen, rashiSeen, SUMMARY_OVER, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor, countRedo };
+  return { DAY, FIRST_RUN_DAYS, unseen, seenFromItem, posukScore, posukWrongWords, posukSeen, rashiSeen, SUMMARY_OVER, fromPosuk, rashiMissedWords, rashiLabel, fromRashi, plan, firstRunSince, countFor, countRedo };
 });

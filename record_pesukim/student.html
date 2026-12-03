@@ -27,9 +27,9 @@
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
-<script src="../shared/grade-alerts-core.js?v=20261202-redo"></script>
-<script src="../shared/redo-notice.js?v=20261202-redo"></script>
-<script src="../shared/grade-alerts-seen.js?v=20261129-grade-alerts2"></script>
+<script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
+<script src="../shared/redo-notice.js?v=20261203-grades"></script>
+<script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
 <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
@@ -1331,6 +1331,19 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .split-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
   .split-ctl audio{ height:34px; max-width:100%; }
   .split-ctl .status-tag{ flex:1 1 100%; }
+  #newGrades:empty{ display:none; }
+  .ng-box{ margin:0 0 14px; padding:14px; border-radius:16px; background:#ecfdf3; border:3px solid #16a34a; }
+  .ng-box h2{ margin:0 0 4px; font-size:1.4rem; color:#14532d; }
+  .ng-box .ng-sub{ margin:0 0 10px; font-weight:700; color:#166534; }
+  .ng-list{ display:grid; gap:10px; }
+  .ng-row{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; background:#fff; border:2px solid #bbf7d0; border-left:8px solid #16a34a; border-radius:12px; padding:10px 12px; }
+  .ng-row.redo{ border-color:#fecaca; border-left-color:#dc2626; background:#fff7f7; }
+  .ng-mark{ font-size:1.5rem; font-weight:900; color:#14532d; min-width:78px; }
+  .ng-row.redo .ng-mark{ color:#b91c1c; }
+  .ng-what{ font-weight:800; flex:1 1 160px; }
+  .ng-note{ flex:1 1 100%; font-style:italic; color:#334155; font-weight:600; }
+  .ng-go{ background:#1d4ed8; color:#fff; border-radius:12px; padding:10px 18px; font-weight:900; font-size:1.05rem; text-decoration:none; }
+  .ng-row.redo .ng-go{ background:#dc2626; }
   .combined-history-row.from-alert{ outline:3px solid #dc2626; outline-offset:3px; border-radius:10px; }
   .bonus-notice{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:10px 0; padding:12px 14px; border-radius:14px; background:#fff7dc; border:2px solid var(--gold); font-weight:800; }
 </style>
@@ -1363,6 +1376,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
     </div>
 
     <div id="bonusNotices"></div>
+    <div id="newGrades" aria-live="polite"></div>
     <div id="redoList"></div>
 
     <div class="selection-shell" id="selectionShell">
@@ -2657,7 +2671,7 @@ function enterApp(){
     lastActive: firebase.database.ServerValue.TIMESTAMP
   });
   if(typeof initOpenForSending==='function')initOpenForSending();
-  if(window.POSUK_TOOL_MODE === 'practice'){ loadBonusNotices(); startRedoWatch(); }
+  if(window.POSUK_TOOL_MODE === 'practice'){ loadBonusNotices(); startRedoWatch(); loadNewGrades(); }
   // Nothing is selectable until we know which class's practice window applies.
   practiceScopeReady = false;
   rebuildPerekOptionsForClassLimit();
@@ -7835,6 +7849,7 @@ function combinedStatusLabel(s){
     (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
   if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
   if(s.status === 'retry') return '🔁 0/10 — try again';
+  if(s.status === 'redo') return '↩ Redo — your teacher asked you to record it again' + (s.redoResolvedAt ? ' (done)' : '');
   return '';
 }
 
@@ -7877,7 +7892,7 @@ async function loadCombinedState(keepMessage){
     // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
     const rr = keys.map(k => reviews[k]).find(x => x && x.redo === true);
     box.className = 'combined-state retry redo';
-    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. Your grade of ' + (Number.isFinite(Number(rr.score)) ? Number(rr.score) + '/10' : 'this try') + ' still counts. Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
+    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. ' + (Number.isFinite(Number(rr.score)) && rr.score != null ? 'Your grade of ' + Number(rr.score) + '/10 still counts. ' : '') + 'Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
     box.textContent = '🔁 Your teacher gave your last try 0/10' +
@@ -7968,6 +7983,35 @@ function startRedoWatch(){
   window.__b3RedoWatch = true;
   B3RedoNotice.watch({ db, studentId, kind:'posuk', host:document.getElementById('redoList'),
     onChange:(rows, fresh) => { if(fresh.length && currentPosukKey) loadCombinedState(true); } });
+}
+/* "Your grades are in": the psukim graded since he last looked, at the very top. Redos first, each with its mark (or "Redo"),
+   the teacher's note and a Try again button. Showing them counts as seeing them, so the home page banner goes away until
+   the teacher grades something new (same "seen" notes as the home page: shared/grade-alerts-seen.js). */
+async function loadNewGrades(){
+  const box = document.getElementById('newGrades');
+  if(!box || teacherPreview || !studentId || !window.B3GradeAlerts || !window.B3GradeSeen || window.__b3NewGrades) return;
+  window.__b3NewGrades = true;
+  try{
+    const [snap, seen] = await Promise.all([db.ref('posukPractice/submissions/' + studentId).once('value'), B3GradeSeen.readStore(studentId)]);
+    const all = B3GradeAlerts.fromPosuk(snap.val() || {}, window.B3PosukWordMarks).filter(i => i.kind === 'posuk');
+    const since = seen.since || B3GradeAlerts.firstRunSince(Date.now());
+    const items = B3GradeAlerts.unseen(all, seen.store, since).slice(0, 30);
+    if(!items.length) return;
+    const esc = combinedEscape;
+    const tryAgain = it => { const q = new URLSearchParams(it.href.split('?')[1] || ''); q.delete('marks'); return 'student.html?' + q.toString(); };
+    box.innerHTML = '<div class="ng-box"><h2>🎉 Your grades are in!</h2><p class="ng-sub">' +
+      (items.some(i => i.redo) ? 'Your teacher asked you to try some again. Tap Try again.' : 'Here is what your teacher graded.') + '</p><div class="ng-list">' +
+      items.map(it => '<div class="ng-row' + (it.redo ? ' redo' : '') + '" data-ng="' + esc(it.key) + '">' +
+        '<span class="ng-mark">' + (it.noMark ? '↩ Redo' : esc(String(it.score)) + '/10' + (it.redo ? '' : it.score === 10 ? ' 🏅' : '')) + '</span>' +
+        '<span class="ng-what">' + esc(it.title) + (it.redo && !it.noMark ? ' · Redo' : '') + '</span>' +
+        (it.redo ? '<a class="ng-go" href="' + esc(tryAgain(it)) + '">🎙 Try again</a>' : it.hasMarks ? '<a class="ng-go" href="' + esc(it.href) + '">🔍 See my marks</a>' : '') +
+        (it.note ? '<span class="ng-note">💬 ' + esc(it.note) + '</span>' : '') + '</div>').join('') + '</div></div>';
+    // The redo list below would show the same posuk twice while this box is up.
+    const hide = document.createElement('style');
+    hide.textContent = items.filter(i => i.redo).map(i => '#redoList [data-redo-row="' + i.key.replace(/^posuk_/, '') + '"]').join(',') + '{display:none}';
+    if(hide.textContent.length > 12) document.head.appendChild(hide);
+    B3GradeSeen.markOpened(studentId, items.map(i => B3GradeAlerts.seenFromItem(i, Date.now())));
+  }catch(err){ console.warn('Could not show the new grades', err); }
 }
 async function loadBonusNotices(){
   if(teacherPreview || !studentId) return;

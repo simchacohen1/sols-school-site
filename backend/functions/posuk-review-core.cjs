@@ -19,6 +19,8 @@
 //             points count as usual; the posuk opens again for the student to
 //             record and send again (normal send fee), even when it would be
 //             gold-locked or not open for sending. Sending again clears the redo.
+//           Or a redo WITHOUT a mark (noMark): no grade and no points; the posuk
+//             just opens again and the student sees "Redo" with the note.
 //   discard : the teacher deletes a waiting recording without grading it.
 //             The 5-point charge is always refunded, nothing is awarded,
 //             the posuk is not locked and can be submitted again.
@@ -223,9 +225,13 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
 
   // points: a whole number 0-10. Can be called again to change the grade.
   // (Old cached pages that send gold + mistakes still work.)
-  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes, redo, redoNote }){
-    let score;
-    if(picked !== undefined && picked !== null){
+  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes, redo, redoNote, noMark }){
+    // A redo with no mark: only when the teacher asks for it on purpose (noMark) together with a redo and no number.
+    const markless = noMark === true && redo === true && (picked === undefined || picked === null);
+    let score = null;
+    if(markless){
+      // no grade at all
+    }else if(picked !== undefined && picked !== null){
       score = intInRange(picked, 0, GOLD_POINTS);
       if(score === null) fail('Pick a grade from 0 to 10.');
     }else{
@@ -238,6 +244,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     const note = wantRedo ? [...String(redoNote == null ? '' : redoNote)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX) : '';
     const { ref, before } = await loadForTeacher({ scope, studentId, submissionId });
     if(before.status === 'deleted') fail('This recording was deleted.', 409);
+    if(markless && before.status !== 'pending' && before.status !== 'redo') fail('This recording already has a mark. Give a mark with the redo instead.', 409);
     if(wantRedo){
       // A redo only makes sense while this is still his latest recording for the posuk.
       const rows = (await reviewsRef(studentId).get()).val() || {};
@@ -259,12 +266,13 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     // A change of an already-saved grade: bestPoints in the row then includes
     // this recording's own score, so only trust it for a first grade.
     if(before.status !== 'pending' && !(before.priorPoints !== undefined && before.priorPoints !== null)) prior = 0;
-    const status = statusForScore(score);
-    const target = pointsForGrade({ score, prior });
+    const status = markless ? 'redo' : statusForScore(score);
+    const target = markless ? 0 : pointsForGrade({ score, prior });
     let delta = 0, seq = 0, paidBefore = 0;
     const tx = await ref.transaction(cur => {
       if(cur === null) return null;
       if(cur.status === 'deleted') return;
+      if(markless && cur.status !== 'pending' && cur.status !== 'redo') return;
       // Older grades only recorded pointsAwarded (gold + any bonus), so that is what was paid.
       paidBefore = cur.status === 'pending' ? 0 : Number.isFinite(Number(cur.pointsPaid)) ? Number(cur.pointsPaid) : (Number(cur.pointsAwarded) || 0);
       delta = target - paidBefore;
@@ -287,7 +295,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       for(const key of keysOf(sub)){
         if(next[key] && next[key].submissionId !== submissionId) continue;
         next[key] = { status, submissionId, selectionKey: sub.selectionKey, submittedAt: sub.submittedAt || null,
-          gradedAt: t, lockedUntil: sub.lockedUntil || null, score, bestPoints: Math.max(prior, score),
+          gradedAt: t, lockedUntil: sub.lockedUntil || null, score, bestPoints: markless ? prior : Math.max(prior, score),
           mistakes: 0, bonus: 0, pointsAwarded: target,
           ...(sub.redo === true ? { redo: true, redoNote: sub.redoNote || null, redoAt: sub.redoAt || t, unit: sub.unit || null, sefer: sub.sefer || null } : {}) };
       }

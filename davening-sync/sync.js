@@ -332,7 +332,9 @@
     classes.sort((a, b) => a.name.localeCompare(b.name));
     sel.replaceChildren(...classes.map(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; return o; }));
     const preferred = classes.find(c => c.id === page.kind) || classes[0];
-    try { const saved = localStorage.getItem('daveningClass_' + page.kind); if (saved && classes.some(c => c.id === saved)) sel.value = saved; else sel.value = preferred.id; } catch (_) { sel.value = preferred.id; }
+    // The class shared by every teacher page (never this page's own memory).
+    let shared = ''; try { shared = (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
+    sel.value = classes.some(c => c.id === shared) ? shared : preferred.id;
 
     let pubRef = null, seq = 0, timer = null, liveOff = null, roster = {};
 
@@ -386,7 +388,7 @@
     }
 
     async function select(classId) {
-      try { localStorage.setItem('daveningClass_' + page.kind, classId); } catch (_) { /* optional */ }
+      try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ }
       if (pubRef) { try { await pubRef.onDisconnect().cancel(); await pubRef.remove(); } catch (_) { /* ignore */ } }
       if (liveOff) { liveOff(); liveOff = null; }
       pubRef = db.ref(playerPath(classId, page.kind));

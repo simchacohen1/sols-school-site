@@ -424,3 +424,8 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-mode-btn:hover:not(:disabled){background:#eff6ff}
 .cp-mode-btn.cp-mode-on{background:#1d4ed8;color:#fff}
 .cp-mode-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* The class being taught is the big coloured class tag on this page too (colour = the class, set by the teacher bar script). */
+body.teacher-view .cp-topbar .pointer-class-picker{flex:0 0 auto}
+body.teacher-view .cp-topbar .pointer-class-picker select{background:var(--ftt-class-colour,#2a3a5c);color:#fff;font-weight:800;font-size:15px;min-width:84px;max-width:118px;text-overflow:ellipsis;box-shadow:0 0 0 2px #ffffff55}
+html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select{box-shadow:0 0 0 3px #facc15}

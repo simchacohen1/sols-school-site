@@ -44,7 +44,7 @@ button{border:0;border-radius:9px;padding:11px 16px;font-weight:800;cursor:point
 .week.on{border:2px solid var(--blue);background:#eef7fd}.tag{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px}.tag.sent{background:#e1f5e8;color:#1d6b2f}.tag.not{background:#fdeaea;color:var(--bad)}
 .ratings{white-space:nowrap;font-size:13px;color:var(--muted)}
 @media(max-width:700px){.fields{grid-template-columns:1fr}th:nth-child(5),td:nth-child(5){min-width:240px}}
-</style></head>
+</style><script src="../site-class.js?v=20261203"></script></head>
 <body><div class="wrap">
 <a class="back" href="./index.html">← Back to Sync choices</a>
 <h1>A Chossid is a Lamdan — Weekly Marks</h1>
@@ -270,7 +270,7 @@ async function start(){
     let list=world.classes.filter(c=>teacherMode||!ROSTER||sectionOf(c));
     if(!list.length){$('rows').innerHTML='<tr><td colspan="5">No classes found in Student Rewards for this account.</td></tr>';return}
     $('classSel').innerHTML=list.map(c=>'<option value="'+esc(c.id)+'">'+esc(classSection(c))+'</option>').join('');
-    const want=(new URLSearchParams(location.search).get('class')||'').toLowerCase();let saved='';try{saved=localStorage.getItem(LAST_KEY)||''}catch(e){}
+    const want=(new URLSearchParams(location.search).get('class')||(window.B3SiteClass&&B3SiteClass.get())||'').toLowerCase();let saved='';try{saved=localStorage.getItem(LAST_KEY)||''}catch(e){}
     const pickId=(list.find(c=>sectionOf(c)===want)||list.find(c=>c.id===saved)||list[0]).id;
     $('classSel').value=pickId;cls=list.find(c=>c.id===pickId);world.classes=list;
     await openDraft(L.fridayOf(L.nyToday()));

@@ -692,6 +692,8 @@ async function markingScopeClassIds(){
     const registry=(await db.ref('b3Games/workspaces/'+teacherWorkspace+'/classes').once('value')).val()||{};
     return Object.keys(registry).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&registry[id]?.active!==false);
   }
+  // The class chosen for the whole site decides what is marked, unless this is the all-my-classes marking view.
+  if(!markingViewRequested&&requestedTeacherClass&&/^[A-Za-z0-9_-]{1,100}$/.test(requestedTeacherClass)&&(teacherAccess.role==='admin'||(teacherAccess.classIds||[]).includes(requestedTeacherClass)))return [requestedTeacherClass];
   return myMarkingClassIds();
 }
 async function scopedRosterSnapshot(overrideIds){

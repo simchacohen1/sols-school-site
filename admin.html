@@ -236,7 +236,7 @@ async function renderTeacherAccess(msg){
 // class is locked.
 let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
-let cpClass=requestedClassId||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
+let cpClass=requestedClassId||(()=>{try{let v=localStorage.getItem("b3TeacherClass:*")||"";if(v==="all")v=localStorage.getItem("b3TeacherClassLast:*")||"";return v||localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})(); // the link wins, then the class shared by every teacher page, then the old memory
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
 // Owner view: the class buttons show only the classes the owner teaches (teachers/<uid>/classIds, else ET and WT),
 // with an "All school classes" button that reveals the rest. Teachers only ever get their own classes anyway.
@@ -279,7 +279,7 @@ function cpBindClassTabs(panel){
  });
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
-   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}
+   try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}try{if(window.self===window.top&&window.B3ClassGate)window.B3ClassGate.setSite(cpClass)}catch(e){}
    cpTellHost();
    renderOwnerControl();
  });

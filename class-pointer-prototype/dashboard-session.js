@@ -259,6 +259,7 @@
           picker.addEventListener('change',()=>{
             if(!picker.value||picker.value===classId)return;
             if(!document.getElementById('endClass').disabled&&!confirm('End this classroom and switch classes?')){picker.value=classId;return}
+            try{window.B3ClassGate?.setSite(picker.value)}catch{}   // switching here is the one way to move a live lesson; it is the class for the whole site too
             window.ClassPointerDashboard?.end().finally(()=>location.assign('classroom.html?dashboard=teacher&class='+encodeURIComponent(picker.value)));
           });
         }

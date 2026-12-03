@@ -147,7 +147,7 @@ button{cursor:pointer}
 @media(max-width:520px){.head h1{font-size:25px}.big-add{font-size:22px}.grid{grid-template-columns:repeat(2,1fr);gap:10px}.lb-main{padding:8px 44px}}
 </style>
 <script defer src="../student-lock.js?v=20261125-ctx1" data-feature="class-gallery"></script>
-</head>
+<script src="../site-class.js?v=20261203"></script></head>
 <body>
 <div class="wrap">
   <div class="head">
@@ -253,7 +253,7 @@ const ROSTERS = {
 };
 const SUBJECTS=['Chumash','Mishnayos','Shorashim','Whiteboard','Other'];
 const galleryWorkspaceId=window.B3_APP_CONTEXT?.workspaceId||'b3-2026';
-const galleryClassId=String(new URLSearchParams(location.search).get('class')||sessionStorage.getItem('b3Games_studentClass')||'et').trim();
+const galleryClassId=String(new URLSearchParams(location.search).get('class')||sessionStorage.getItem('b3Games_studentClass')||(window.B3SiteClass&&B3SiteClass.get())||'et').trim();
 const legacyGallery=['et','wt'].includes(galleryClassId);
 const galleryResourcePath='b3Games/workspaces/'+galleryWorkspaceId+'/classes/'+galleryClassId+'/resources/gallery';
 // Guest Mode shows made-up students and posts, never the real gallery.
@@ -656,7 +656,7 @@ $('subject').innerHTML='<option value="">Choose a subject…</option>'+SUBJECTS.
 $('classSelect').addEventListener('change',e=>{const s=$('studentName'),roster=ROSTERS[e.target.value];s.innerHTML=roster?'<option value="">Choose the boy…</option>'+roster.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join(''):'<option value="">Choose the class first…</option>';});
 function bindStudentGalleryIdentity(){
   const classPicker=$('classSelect'),namePicker=$('studentName');
-  if(isTeacher){classPicker.disabled=false;namePicker.disabled=false;$('teacherWho').style.display='';return true;}
+  if(isTeacher){classPicker.disabled=false;namePicker.disabled=false;$('teacherWho').style.display='';const want=galleryClassId==='et'?'B3 ET':galleryClassId==='wt'?'B3 WT':'';if(want&&!classPicker.value){classPicker.value=want;classPicker.dispatchEvent(new Event('change'))}return true;}
   const studentName=String(sessionStorage.getItem('b3Games_studentName')||sessionStorage.getItem('posukPractice_studentName')||storedPresenceName||'').trim();
   if(!presenceStudentId||!studentName){alert('Please sign in as a student first.');return false;}
   const className=galleryClassId==='et'?'B3 ET':galleryClassId==='wt'?'B3 WT':galleryClassId;

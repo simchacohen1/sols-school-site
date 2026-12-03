@@ -16,6 +16,9 @@
   var accessFrame = null, followFrame = null, activePanel = '';
   var classes = [], selected = '', identity = 0, authorized = false;
   var lastFollowClass = '';
+  // The class this page was opened on, and whether a live Class Pointer lesson is holding it there
+  // while the shared class moved on in another tab.
+  var loadedClass = '', held = false;
   // A button pressed before any class is chosen waits here ('access', 'follow'
   // or 'pointer') while the panel asks "Which class?" (issue 769).
   var pending = '', chooser = null, popoutBtn = null;
@@ -176,6 +179,35 @@
     if (saved === 'all' || classIsValid(saved)) return saved;
     return '';
   }
+  // A live Class Pointer lesson (presenting, or students sharing) never changes class because of another tab.
+  function lessonIsLive() {
+    try { return onPointerPage() && typeof window.__b3LessonLive === 'function' && !!window.__b3LessonLive(); } catch (_) { return false; }
+  }
+  // What the class tag shows: the class this page is really on (a held live lesson keeps its own class).
+  function shownClass() { return held && loadedClass ? loadedClass : pageClass(); }
+  function goToClass(id) {
+    var url = new URL(location.href);
+    if (id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
+    if (url.href !== location.href) location.assign(url.href);
+  }
+  // The shared class changed (here or in another tab).
+  function onClassChanged(e) {
+    var id = e && e.detail && e.detail.id;
+    if (!authorized || !id || !e.detail.remote) { syncClassButton(); return; }
+    if (window.__b3ClassLive) { syncClassButton(); return; }            // Teacher Home follows live
+    var same = id === loadedClass || id === selected || (id === 'all' && !loadedClass);
+    if (same) { held = false; syncClassButton(); return; }
+    if (lessonIsLive()) { held = true; syncClassButton(); return; }       // stays on its class until the lesson ends
+    if (id !== 'all' && !classIsValid(id)) return;
+    goToClass(id);
+  }
+  // Once a held lesson has ended, follow the shared class again.
+  function followAfterLesson() {
+    if (!held || lessonIsLive() || !authorized) return;
+    held = false;
+    var now = siteClass();
+    if (now && now !== loadedClass) goToClass(now); else syncClassButton();
+  }
   // A class named in the page link (?class=) is the teacher's class for the whole site.
   function adoptLinkClass() {
     var g = gateApi();
@@ -183,13 +215,26 @@
     // (Where the choice is "All classes", a link to the latest single class is just that page's fallback.)
     if (g && classIsValid(linked) && g.getSite() !== linked && !(g.getSite() === 'all' && linked === g.getLast())) g.setSite(linked);
   }
+  // Each class has its own colour so the teacher always sees at a glance which class every page is on.
+  var TONES = {et: '#1d4ed8', wt: '#15803d', all: '#334155'};
+  var OTHER_TONES = ['#7e22ce', '#c2410c', '#0f766e', '#be185d', '#a16207'];
+  function toneOf(id) {
+    if (!id) return '#475569';
+    if (TONES[id]) return TONES[id];
+    var n = 0; for (var i = 0; i < id.length; i++) n += id.charCodeAt(i);
+    return OTHER_TONES[n % OTHER_TONES.length];
+  }
   function syncClassButton() {
     if (!classBtn) return;
-    var id = pageClass();
-    classBtn.textContent = '🏫 ' + (id ? className(id) : 'Choose class') + ' ▾';
-    classBtn.title = onPointerPage() ? 'The class cannot change during a live lesson' : 'Class for every teacher page. Click to switch.';
-    classBtn.disabled = onPointerPage();
-    classBtn.setAttribute('aria-label', 'Class: ' + (id ? className(id) : 'none chosen') + '. Switch class for all teacher pages.');
+    var id = shownClass(), name = id ? className(id) : 'Choose class';
+    classBtn.replaceChildren(el('span', 'ftt-class-label', held ? 'LIVE LESSON' : 'CLASS'), el('span', 'ftt-class-name', name), el('span', 'ftt-class-caret', '▾'));
+    [classBtn, bar, strip].forEach(function(n) { if (n) n.style.setProperty('--ftt-class-colour', toneOf(id)); });
+    document.documentElement.setAttribute('data-b3-class', id || '');
+    document.documentElement.setAttribute('data-b3-held', held ? '1' : '');
+    document.documentElement.style.setProperty('--ftt-class-colour', toneOf(id));
+    classBtn.title = held ? 'A live lesson is on ' + name + '. It follows the shared class when the lesson ends. Click to switch this lesson.'
+      : 'Class for every teacher page. Click to switch.';
+    classBtn.setAttribute('aria-label', 'Class: ' + (id ? name : 'none chosen') + '. Switch class for all teacher pages.');
   }
   function closeClassMenu() {
     if (classMenu) classMenu.hidden = true;
@@ -199,7 +244,10 @@
     var g = gateApi();
     closeClassMenu();
     if (!g || (id !== 'all' && !classIsValid(id))) return;
-    if (id === pageClass()) return;
+    if (id === shownClass()) { if (held) { held = false; syncClassButton(); } return; }
+    // Switching on the live lesson's own tab is the one way to move it, and it ends that lesson.
+    if (lessonIsLive() && !window.confirm('This ends the live lesson. Switch to ' + className(id) + '?')) return;
+    held = false;
     g.setSite(id);
     // A page that follows the choice live (Teacher Home) does not need a reload.
     if (window.__b3ClassLive) { syncClassButton(); return; }
@@ -208,9 +256,9 @@
     location.assign(url.href);
   }
   function openClassMenu() {
-    if (!classMenu || onPointerPage()) return;
+    if (!classMenu) return;
     if (!classMenu.hidden) { closeClassMenu(); return; }
-    var g = gateApi(), current = pageClass();
+    var g = gateApi(), current = shownClass();
     classMenu.replaceChildren();
     var shown = classes.map(function(row) { return row.id; });
     if (g) shown = g.pickable(shown);
@@ -344,9 +392,15 @@
       '#fttTeacherQuickBar.docked #fttTeacherQuickLock{background:#1f2937;box-shadow:0 0 0 1px #ffffff66}',
       '#fttTeacherQuickBar.docked button[aria-expanded=true],#fttTeacherQuickBar.docked button[aria-current=page]{background:#dbeafe;color:#1e3a8a}',
       '#fttTeacherQuickBar label{font-size:13px;font-weight:800}',
-      '#fttTeacherQuickBar #fttTeacherClassBtn{width:auto;height:34px;padding:0 12px;background:#e0f2fe;color:#075985;font:800 14px Arial;white-space:nowrap}',
-      '#fttTeacherQuickBar #fttTeacherClassBtn:disabled{cursor:default;opacity:.8}',
-      '#fttTeacherQuickBar.docked #fttTeacherClassBtn{height:30px;font-size:13px;background:#ffffff26;color:#fff}',
+      // The big class tag: its own colour per class (ET blue, WT green, others their own), one tap to switch.
+      'body button#fttTeacherClassBtn{width:auto;height:42px;padding:0 16px;display:inline-flex;align-items:center;gap:9px;background:var(--ftt-class-colour,#475569);color:#fff;font:800 22px Arial,sans-serif;white-space:nowrap;border-radius:999px;box-shadow:0 2px 6px #0f172a40}',
+      'body button#fttTeacherClassBtn .ftt-class-label{font:800 11px Arial,sans-serif;letter-spacing:.08em;opacity:.9}',
+      'body button#fttTeacherClassBtn .ftt-class-caret{font-size:15px;opacity:.9}',
+      'body #fttTeacherQuickBar.docked #fttTeacherClassBtn{background:var(--ftt-class-colour,#475569);height:34px;font-size:17px;padding:0 12px;box-shadow:0 0 0 2px #ffffffaa}',
+      'body #fttTeacherQuickBar.docked #fttTeacherClassBtn .ftt-class-label{display:none}',
+      '#homeClassBar:has(#fttTeacherClassBtn) label[for=homeClassSelect],#homeClassBar:has(#fttTeacherClassBtn) #homeClassSelect{display:none}',
+      '#fttTeacherQuickStrip{border-bottom:4px solid var(--ftt-class-colour,transparent)}',
+      '@media(max-width:620px){body button#fttTeacherClassBtn{font-size:18px;padding:0 12px}body button#fttTeacherClassBtn .ftt-class-label{display:none}}',
       '#fttTeacherClassMenu{position:fixed;z-index:100400;min-width:170px;max-height:70vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 12px 36px #0f172a40;padding:6px;display:flex;flex-direction:column;gap:2px;font-family:Arial,sans-serif}',
       '#fttTeacherClassMenu[hidden]{display:none!important}',
       '#fttTeacherClassMenu button{width:auto;height:auto;border:0;background:#fff;color:#1e293b;text-align:left;padding:10px 12px;border-radius:9px;font:700 15px Arial;cursor:pointer;display:block}',
@@ -390,14 +444,14 @@
     classMenu = el('div'); classMenu.id = 'fttTeacherClassMenu'; classMenu.hidden = true; classMenu.setAttribute('role', 'menu');
     classMenu.setAttribute('aria-label', 'Switch class for every teacher page');
     classBtn.addEventListener('click', openClassMenu);
-    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && e.target !== classBtn && !classMenu.contains(e.target)) closeClassMenu(); });
+    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && !classBtn.contains(e.target) && !classMenu.contains(e.target)) closeClassMenu(); });
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
-    window.addEventListener('b3-class-changed', syncClassButton);
+    window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
     bar.append(classBtn, lock, follow, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
-    setInterval(function () { dock(); placeInStrip(); }, 500); dock();
+    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock();
     select.addEventListener('change', function () { updatePanelClass(select.value); });
     lock.addEventListener('click', function(){ act('access'); });
     follow.addEventListener('click', function(){ act('follow'); });
@@ -457,10 +511,13 @@
       if (homePointer) homePointer.remove();
       homePointer = null;
       bar.hidden = false;
+      if (classBtn && classBtn.parentNode !== bar) bar.insertBefore(classBtn, bar.firstChild);
       syncPointerButtons();
       return;
     }
     bar.hidden = true;
+    // The owner's home bar already has the lock; the class tag moves in there as its first item (its old Class picker is hidden).
+    if (classBtn && classBtn.parentNode !== homeBar) homeBar.insertBefore(classBtn, homeBar.firstChild);
     if (!homeFollow || !homeBar.contains(homeFollow)) {
       homeFollow = el('button','ftt-home-follow','👣');
       homeFollow.type = 'button';homeFollow.title = 'Open or close Follow the Teacher';
@@ -532,6 +589,8 @@
       authorized=true;
       selected = ids.includes(requested) ? requested : siteClass();
       adoptLinkClass();
+      // The class this page opened on (the link's class, else the shared one): other tabs' changes are compared with it.
+      loadedClass = ids.includes(requested) ? requested : (gateApi() && gateApi().getSite() === 'all' && !siteClass() ? '' : siteClass());
       setupUi();
       syncClassPicker();
       syncHomeButton(access);
@@ -572,7 +631,7 @@
     }
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {
-      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261202-loopfix',base).href;
+      var gs=el('script');gs.src=new URL('class-confirm-gate.js?v=20261203-siteclass',base).href;
       gs.onload=function(){if(authorized){adoptLinkClass();if(!selected)selected=siteClass();syncClassButton();}};document.head.appendChild(gs);
     }
     var ticker=setInterval(ready,100);

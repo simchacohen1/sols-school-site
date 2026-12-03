@@ -890,6 +890,8 @@ new ResizeObserver(drawPointers).observe($('stage'));$('lesson').addEventListene
 function publishHighlights(){highlighter?.receive(highlightStore.strokes);for(const member of members.values())if(member.admitted)send(member.connection,{type:'highlights',strokes:highlightStore.strokes});for(const member of presence.values())if(member.admitted)send(member.connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members})}
 function submitStroke(stroke){if(isTeacher){if(highlightStore.add('teacher',stroke))publishHighlights();else fail('Highlight limit reached. Undo or clear some highlights.')}else if(writingAllowed(stroke.tool))send(teacherConnection,{type:'highlight',stroke})}
 function live(){return state.sharing||state.pdf===true}
+// The teacher bar asks this: a lesson that is open, presenting or has students sharing never changes class because another tab did.
+window.__b3LessonLive=()=>!!isTeacher&&!!(started||openingClass||state.sharing||state.pdf===true);
 if(window.createClassHighlighter)highlighter=window.createClassHighlighter({
   teacher:isTeacher,allowed:()=>!navigating&&writingAllowed($(isTeacher?'teacherTool':'studentTool').value),sharing:()=>state.sharing&&!state.pdf,owner:()=>isTeacher?'teacher':'student:'+peer?.id,
   ownerName:owner=>owner==='teacher'?'Teacher':state.members.find(m=>m.id===owner)?.name||'Student',

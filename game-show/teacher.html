@@ -392,7 +392,7 @@
   /* Keep anything marked "hidden" hidden, even buttons with class="btn" */
   [hidden] { display: none !important; }
 </style>
-</head>
+<script src="../site-class.js?v=20261203"></script></head>
 <body class="play-mode">
 
 <div class="lock-overlay" id="lockOverlay">
@@ -607,7 +607,7 @@ const TEACHER_PASSWORD = "class123";
 
 // Every teacher opens Game Show from their assigned class. Missing/invalid class
 // context fails closed instead of falling back to a shared ET/WT game.
-const REQUESTED_GS_CLASS = (new URLSearchParams(location.search).get('class') || 'unassigned').trim();
+const REQUESTED_GS_CLASS = (new URLSearchParams(location.search).get('class') || (window.B3SiteClass && B3SiteClass.get()) || 'unassigned').trim();
 const GS_CLASS = /^[A-Za-z0-9_-]{1,100}$/.test(REQUESTED_GS_CLASS) ? REQUESTED_GS_CLASS : 'unassigned';
 const CLASS_SPACE = true;
 

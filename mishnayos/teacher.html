@@ -70,7 +70,7 @@ tr:last-child td{border-bottom:0;}
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
-</head>
+<script src="../site-class.js?v=20261203"></script></head>
 <body>
 <button id="signOut" class="signout-pill hidden">Sign out</button>
 <div class="wrap">
@@ -100,7 +100,7 @@ function getPerekCount(seder,masech){const v=SEDER_DATA[seder]?.[masech];return 
 function getMishnaCount(seder,masech,perek){const v=SEDER_DATA[seder]?.[masech];return v?v[perek-1]||0:0;}
 function toHebNum(n){const h=['','א','ב','ג','ד','ה','ו','ז','ח','ט','י','יא','יב','יג','יד','טו','טז','יז','יח','יט','כ'];return h[n]||String(n);}
 const api=window.B3SiteSettings,WS=api.workspaceId||'b3-2026';
-const params=new URLSearchParams(location.search),classId=params.get('class')||'';
+const params=new URLSearchParams(location.search),classId=params.get('class')||(window.B3SiteClass&&B3SiteClass.get())||'';
 let db,currentAssignments=[],students=[];
 (function(){if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);db=firebase.database();loadSederOptions();api.onAuthStateChanged((user,authorized,access)=>{if(!access?.authorized){location.replace('../teacher-home.html');return;}document.getElementById('signOut').classList.remove('hidden');document.getElementById('signOut').onclick=()=>api.signOut().then(()=>location.reload());if(!classId){document.getElementById('progressWrap').innerHTML='<div class="empty">Choose a class from Teacher Home to see its Mishnayos.</div>';return;}loadAssignments();loadStudentProgress();});})();
 function loadSederOptions(){const sel=document.getElementById('sederSel');getSederList().forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});onSederChange();}

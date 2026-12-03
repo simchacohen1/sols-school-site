@@ -438,7 +438,7 @@ body > .subtitle::after {
 <script src="guest-mode.js?v=20261011-guest" defer></script>
 <script src="site-settings.js?v=20261020-demo-student" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
-<script src="class-confirm-gate.js?v=20261202-loopfix" defer></script>
+<script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
 // Sync to Nigri card: hidden unless the owner, or a teacher whose school has "Syncs to Nigri" on (school-scope.js).
 document.addEventListener("DOMContentLoaded",function(){
@@ -2766,7 +2766,9 @@ document.addEventListener("DOMContentLoaded",function(){
   // ---- Owner home bar: class picker + padlock that opens Class Access in place.
   const homeClassBarAllowed=window.top===window&&pageParams.get("adminPage")!=="1"&&!isStudentPreview;
   let homeClassUnsub=null,homeClassNames={et:"ET",wt:"WT"};
-  let homeClassId=(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
+  // The class is the one shared by every teacher page (saved for this account); the old home-only memory is just the fallback.
+  const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
+  let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
   function homeClassAccessUrl(){return "admin.html?tab=access&embed=1&class="+encodeURIComponent(homeClassId);}
   function syncHomeClassAccess(){
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[homeClassId]||homeClassId);
@@ -2784,6 +2786,7 @@ document.addEventListener("DOMContentLoaded",function(){
     const ref=db.ref("b3Games/workspaces/"+workspaceId+"/classes");
     const applyList=list=>{
       homeClassNames={};list.forEach(c=>homeClassNames[c.id]=c.id==="et"||c.id==="wt"?c.id.toUpperCase():c.name);
+      const siteNow=siteClassNow();if(siteNow&&homeClassNames[siteNow])homeClassId=siteNow;
       if(!homeClassNames[homeClassId])homeClassId=list[0].id;
       const select=el("homeClassSelect");select.innerHTML="";
       list.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=homeClassNames[c.id];select.appendChild(o);});
@@ -2817,7 +2820,7 @@ document.addEventListener("DOMContentLoaded",function(){
     const id=String(e.data.classId||"");
     if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
     if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
-    homeClassId=id;
+    homeClassId=id;if(window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
     const select=el("homeClassSelect");
     if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}
@@ -2826,6 +2829,7 @@ document.addEventListener("DOMContentLoaded",function(){
   el("homeClassSelect").addEventListener("change",e=>{
     homeClassId=e.target.value;
     try{localStorage.setItem("b3ControlClass",homeClassId)}catch(err){}
+    if(window.B3ClassGate)window.B3ClassGate.setSite(homeClassId);
     syncHomeClassAccess();
   });
   el("homeClassLock").addEventListener("click",openHomeClassAccess);

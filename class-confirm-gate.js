@@ -55,11 +55,32 @@
   function writeLast(id) { lsSet(KEY, id); }
   function setSite(id) {
     if (id !== ALL && !SAFE.test(id || '')) return;
+    // A panel embedded in a page (Follow, Class Access) never changes the class for the whole site; only a page of its own does.
+    try { if (root.self && root.top && root.self !== root.top) return; } catch (e) { return; }
     var u = uid();
+    remoteSeen = '';   // a choice made here: the next change from another tab is news again
     if (u) lsSet(SITE + u, id);
     lsSet(SITE + ANY, id);
-    if (id !== ALL) { if (u) lsSet(LAST + u, id); lsSet(LAST + ANY, id); writeLast(id); }
+    if (id !== ALL) { if (u) lsSet(LAST + u, id); lsSet(LAST + ANY, id); writeLast(id); lsSet('b3ControlClass', id); }
     try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: id } })); } catch (e) {}
+  }
+  // Another tab of this browser switched the class: tell this page too, right away.
+  // (The browser fires "storage" only in the OTHER tabs, never in the tab that wrote.)
+  // setSite writes the account's key and the "newest teacher" key, so the first one seen
+  // is acted on and the twin write is ignored (same value).
+  var remoteSeen = '';
+  function watchOtherTabs() {
+    if (!root.addEventListener || root.__b3ClassStorageWatch) return;
+    root.__b3ClassStorageWatch = true;
+    root.addEventListener('storage', function (e) {
+      if (!e || !e.key || e.key.indexOf(SITE) !== 0 || !e.newValue) return;
+      var u = uid(), mine = SITE + (u || ANY);
+      if (e.key !== mine && e.key !== SITE + ANY) return;   // another account's choice is not ours
+      if (e.newValue !== ALL && !SAFE.test(e.newValue)) return;
+      if (e.newValue === remoteSeen) return;
+      remoteSeen = e.newValue;
+      try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: e.newValue, remote: true } })); } catch (err) {}
+    });
   }
   // The owner's class pickers list only B3 ET and B3 WT; every other class is
   // reached through Teacher Tools (a ?class= link still opens any class).
@@ -384,10 +405,12 @@
     }
     if (doc.body) start(); else doc.addEventListener('DOMContentLoaded', start, { once: true });
   }
-  if (typeof document !== 'undefined') watchPage();
+  if (typeof document !== 'undefined') { watchPage(); watchOtherTabs(); }
 
   var api = {
     choose: choose, plan: plan, requireInUrl: requireInUrl, KEY: KEY,
+    watchOtherTabs: watchOtherTabs,
+    current: function () { var s = readSite(); return s === ALL ? readLast() : s; },
     label: label, setNames: setNames, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
     navAllowed: navAllowed, ready: ready, mineOf: mineOf, showAllSchool: showAllSchool, setShowAllSchool: setShowAllSchool, SCHOOL: SCHOOL,
     effective: '', allowAll: false

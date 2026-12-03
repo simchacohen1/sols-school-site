@@ -619,7 +619,6 @@ function renderHolidayList(){
 function renderAll(){
   if(!dateSelect.value)return;
   renderAbsentControls(); renderPairs();
-  localStorage.setItem("chavrusaClass_"+teacherScope,classSelect.value);
   localStorage.setItem("chavrusaDate",dateSelect.value);
 }
 
@@ -663,9 +662,8 @@ document.getElementById("fullBtn").addEventListener("click",async()=>{
 });
 
 function startPage(){
-  const savedClass=localStorage.getItem("chavrusaClass_"+teacherScope);
   if(preferredClassId && classes[preferredClassId]) classSelect.value=preferredClassId;
-  else if(savedClass && classes[savedClass]) classSelect.value=savedClass;
+  // (no class memory of its own: the class shared by every teacher page decides)
 
   // Always open to today's school date. If today is not a listed school day,
   // open to the next available school date instead.

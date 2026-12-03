@@ -53,7 +53,8 @@
         var admin = (await db.ref('b3Games/admins/' + user.uid).once('value')).val();
         if (!admin || admin.active === false) throw new Error('Sign in with an authorized teacher account.');
       }
-      classId = String(requestedClassId || assigned[0] || (ownerMode ? 'et' : ''));
+      // No class in the link: use the class the teacher picked for the whole site (never just the first or ET).
+      classId = String(requestedClassId || siteClass(user.uid, assigned, ownerMode) || assigned[0] || (ownerMode ? 'et' : ''));
       if (!VALID_ID.test(classId) || !ownerMode && assigned.indexOf(classId) < 0) throw new Error('Choose a class assigned to your teacher account.');
       participantId = 'teacher_' + user.uid;
       name = String(teacher.displayName || user.displayName || 'Teacher');
@@ -80,5 +81,14 @@
       className: String(cls.name || classId), teacherClasses: role === 'teacher' ? Object.fromEntries(assigned.map(function (id) { return [id, String(id === classId ? cls.name || id : id)]; })) : null };
   }
 
-  root.B3MultiplayerIdentity = { resolve: resolve };
+  // The teacher's site-wide class (saved by class-confirm-gate.js for this account), if it is one this account can use.
+  function siteClass(uid, assigned, ownerMode) {
+    try {
+      var id = localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || '';
+      if (id === 'all') id = localStorage.getItem('b3TeacherClassLast:' + uid) || localStorage.getItem('b3TeacherClassLast:*') || '';
+      return VALID_ID.test(id) && (ownerMode || assigned.indexOf(id) >= 0) ? id : '';
+    } catch (e) { return ''; }
+  }
+
+  root.B3MultiplayerIdentity = { resolve: resolve, siteClass: siteClass };
 })(window);

@@ -33,6 +33,14 @@ test('a text with no trop is cut into even parts, and a very short posuk cannot 
   assert.equal(split.canSplit(BERESHIS_1_1), true);
 });
 
+test('a lopsided cut is balanced: Bereishis 22:6 splits into 3 parts, not 11 + 3', () => {
+  const text = 'וַיִּקַּ֨ח אַבְרָהָ֜ם אֶת־עֲצֵ֣י הָעֹלָ֗ה וַיָּ֙שֶׂם֙ עַל־יִצְחָ֣ק בְּנ֔וֹ וַיִּקַּ֣ח בְּיָד֔וֹ אֶת־הָאֵ֖שׁ וְאֶת־הַֽמַּאֲכֶ֑לֶת וַיֵּלְכ֥וּ שְׁנֵיהֶ֖ם יַחְדָּֽו׃';
+  const parts = split.splitPosuk(text);
+  assert.deepEqual(parts.map(p => words(p).length), [7, 4, 3]);
+  assert.match(parts[0], /בְּנ֔וֹ$/); assert.match(parts[1], /^וַיִּקַּ֣ח/); assert.match(parts[1], /הַֽמַּאֲכֶ֑לֶת$/); assert.match(parts[2], /^וַיֵּלְכ֥וּ/);
+  assert.deepEqual(words(parts.join(' ')), words(text));
+});
+
 // ---- the server: one send, every part, one fee ----
 function fakeDb(initial = {}){
   const root = JSON.parse(JSON.stringify(initial));

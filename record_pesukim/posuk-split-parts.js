@@ -4,7 +4,7 @@
    joining the parts with a space gives back the same words. */
 (function (root) {
   'use strict';
-  var MAX_PARTS = 4, MIN_WORDS = 3, TARGET_WORDS = 8;
+  var MAX_PARTS = 4, MIN_WORDS = 3, TARGET_WORDS = 8, MAX_PART_WORDS = 8;
   // How strong a break each mark makes. Esnachta is the main break of a posuk.
   var STRENGTH = {
     '֑': 10,                       // esnachta
@@ -54,8 +54,27 @@
       for (var j = start; j < cuts.length; j++) { chosen.push(cuts[j]); pick(j + 1, chosen); chosen.pop(); }
     })(0, []);
     if (!best) return null;
-    var edges2 = [0].concat(best, [n]), out = [];
-    for (var p = 0; p < edges2.length - 1; p++) out.push(w.slice(edges2[p], edges2[p + 1]).join(' '));
+    var out = [];
+    // Balance: a part longer than MAX_PART_WORDS gets split again at its strongest trop mark (while under MAX_PARTS),
+    // as long as each piece keeps at least MIN_WORDS words. Ties go to the cut nearest the middle of the part.
+    var cutsAll = best.slice();
+    while (cutsAll.length + 1 < MAX_PARTS) {
+      var e = [0].concat(cutsAll, [n]), pick2 = null;
+      for (var q = 0; q < e.length - 1; q++) {
+        var a = e[q], b = e[q + 1];
+        if (b - a <= MAX_PART_WORDS) continue;
+        for (var c2 = a + MIN_WORDS; c2 <= b - MIN_WORDS; c2++) {
+          var st = strengthAfter(w[c2 - 1]);
+          if (st <= 0) continue;
+          var off = Math.abs(c2 - (a + b) / 2);
+          if (!pick2 || st > pick2.st || (st === pick2.st && off < pick2.off) || (st === pick2.st && off === pick2.off && b - a > pick2.len)) pick2 = { c: c2, st: st, off: off, len: b - a };
+        }
+      }
+      if (!pick2) break;
+      cutsAll.push(pick2.c); cutsAll.sort(function (x, y) { return x - y; });
+    }
+    var edges3 = [0].concat(cutsAll, [n]);
+    for (var p = 0; p < edges3.length - 1; p++) out.push(w.slice(edges3[p], edges3[p + 1]).join(' '));
     return out;
   }
 

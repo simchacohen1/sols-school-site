@@ -39,3 +39,15 @@ test('a new class record has no tool grants',()=>{
  assert.match(m,/\.set\(\{name:name,active:true(,schoolId:school)?\}\)/); // every class now belongs to a school
  assert.ok(!/toolGrants/.test(m));
 });
+
+test('Sync to Nigri stays in the owner\'s Teacher view and is never shown to other teachers', () => {
+  const R = globalThis.B3HomeToolRegistry || require('../shared/home-tool-registry.js');
+  const owner = R.renderTeacherTools({ audience: 'teacher', classId: 'c1', isOn: () => false, isOwner: true });
+  const other = R.renderTeacherTools({ audience: 'teacher', classId: 'c1', isOn: () => false, isOwner: false });
+  const none = R.renderTeacherTools({ audience: 'teacher', classId: 'c1', isOn: () => false });
+  assert.ok(owner.includes('sync-to-nigri/index.html?class=c1'), 'owner Teacher view keeps Sync to Nigri');
+  assert.ok(!other.includes('sync-to-nigri/'), 'other teachers never get it');
+  assert.ok(!none.includes('sync-to-nigri/'));
+  assert.ok(R.renderTeacherTools({ audience: 'admin' }).includes('sync-to-nigri/index.html'), 'owner view unchanged');
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'teacher-home.html'), 'utf8'), /isOwner:!previewActive&&!!\(window\.B3OwnerTeacherView&&B3OwnerTeacherView\.isOwnerUser\(user\)\)/);
+});

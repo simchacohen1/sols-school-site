@@ -85,9 +85,38 @@ test('both roster copies (weekly quiz sync and weekly practice marks) list the s
   const names = new Function('return ' + grab(/const NIGRI_NAMES = (\{[\s\S]*?\});/))();
   global.window = {}; eval(fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri-roster.js', 'utf8'));
   const R = global.window.WEEKLY_NIGRI_ROSTER; delete global.window;
-  assert.deepEqual(R.rosters, rosters);
-  assert.deepEqual(R.names, names);
+  // The weekly quiz sync only covers B3. The weekly practice marks may cover more classes (B5 ET Morning, added 3 Dec 2026): the B3 lists
+  // and the B3 boys' Nigri names must stay identical in both copies.
+  assert.deepEqual({ et: R.rosters.et, wt: R.rosters.wt }, rosters);
+  for (const sid of [...rosters.et, ...rosters.wt]) assert.equal(R.names[sid], names[sid], sid);
   assert.ok(R.rosters.et.includes('berel_raichik') && R.names.berel_raichik === 'Raichik Berel');
+});
+
+test('B5 ET Morning is on the weekly marks list: Nigri class "B5 ET", every boy written "Last First", no clashes with B3', () => {
+  global.window = {}; eval(fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri-roster.js', 'utf8'));
+  const R = global.window.WEEKLY_NIGRI_ROSTER; delete global.window;
+  const b5 = R.rosters.b5_et_morning;
+  assert.equal(R.classSections.b5_et_morning, 'B5 ET');
+  assert.equal(b5.length, 16);
+  assert.equal(new Set(b5).size, 16, 'no boy twice');
+  const nigriNames = b5.map(sid => R.names[sid]);
+  assert.ok(nigriNames.every(n => typeof n === 'string' && /^\S+( \S+)+$/.test(n)), 'every name is "Last First" (at least two words)');
+  assert.equal(new Set(nigriNames).size, 16, 'no two B5 boys share a Nigri name');
+  // The boy with the b5 id suffix is written without it, like Nigri writes him.
+  assert.equal(R.names.zev_rosenfeld_b5, 'Rosenfeld Zev');
+  assert.ok(!b5.includes('zev_rosenfeld'), 'the B3 WT boy is a different boy');
+  // Ids never overlap with B3's, so a boy cannot be taken for a B3 boy.
+  for (const sid of b5) { assert.ok(!R.rosters.et.includes(sid) && !R.rosters.wt.includes(sid), sid); assert.ok(R.names[sid], sid + ' has a Nigri name'); }
+  // The two odd class entries (a single name and a test entry) are not sent to Nigri.
+  assert.ok(!nigriNames.some(n => /^simcha$/i.test(n) || /^Zev Reb$|^Reb Zev$/i.test(n)));
+  // The older classes are untouched.
+  assert.equal(R.classSections.et, 'B3 ET'); assert.equal(R.classSections.wt, 'B3 WT');
+});
+
+test('the weekly marks page lists every roster class, so B5 ET is a choice next to B3 ET and B3 WT', () => {
+  const page = fs.readFileSync(__dirname + '/../record_pesukim/weekly-nigri.js', 'utf8');
+  assert.match(page, /function classKeys\(\) \{ return ROSTER \? Object\.keys\(ROSTER\.rosters\) : \['test'\]; \}/);
+  assert.match(page, /const classLabel = k => \(ROSTER \? ROSTER\.classSections\[k\] : 'Staging test class'\)/);
 });
 
 test('owner send: sign-in first, old key only as the 401 fallback, same key as the Weekly Quiz', () => {

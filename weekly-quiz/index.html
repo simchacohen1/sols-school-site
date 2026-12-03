@@ -307,7 +307,7 @@ let quizAuthPending=true;
 let teacherPreview=false;
 let myStudentId='';
 let myName='';
-let myClassId='';
+let myClassId='',myActiveClasses=[];
 let classLaunchId='';
 let personalLaunchId='';
 let activeLaunchId='';
@@ -352,7 +352,7 @@ async function callStudentQuizFunction(action,payload){
   const token=await user.getIdToken();
   let response;
   // 503 is a temporary problem, so the quiz keeps retrying quietly.
-  try{response=await fetch(STUDENT_WEEKLY_QUIZ_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,...payload})});}
+  try{response=await fetch(STUDENT_WEEKLY_QUIZ_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action,classId:myClassId,...payload})});}
   catch(e){throw quizError(503,'The quiz could not connect. Check your internet and try again.');}
   const data=await response.json().catch(()=>({}));
   if(response.status===401)throw quizError(401,'Please sign in again to open your quiz.');
@@ -627,6 +627,28 @@ function enterStudent(displayName,studentId,classId){
   listenForHistory();
 }
 
+// A boy in two classes (B5 ET Morning and Afternoon, ET and WT) signs in to one but may be given a quiz in the other. These switch him to the
+// quiz's class so it opens and his answers and marks go to that class. The server only allows a class he really is an active member of.
+const classTried={};
+function switchToClass(c){
+  if(!c||c===myClassId||teacherPreview)return false;
+  myClassId=c;QROOT=/^[A-Za-z0-9_-]{1,100}$/.test(c)&&!['et','wt'].includes(c)?'b3Quiz/classes/'+c:'b3Quiz';
+  try{sessionStorage.setItem('weeklyQuiz_classId',c);}catch(e){}
+  detachLaunchListeners();
+  activeLaunchId='';launchData=null;myResponses={};quizLoadError='';assignmentsLoaded=false;serverAssignmentIds=null;
+  classLaunchId='';personalLaunchId='';assignmentQueueIds=[];
+  render();listenForLaunches();listenForHistory();
+  return true;
+}
+// Which of his other classes is this quiz in? '' if none (he is then really not in its class).
+async function classOfLaunch(id){
+  for(const c of myActiveClasses){
+    if(c===myClassId)continue;
+    try{await callStudentQuizFunction('launch',{launchId:id,classId:c});return c;}catch(e){/* not his quiz in that class */}
+  }
+  return '';
+}
+const notAssigned=e=>!!e&&e.status===403&&/not assigned/i.test(e.message||'');
 async function restoreLogin(){
 const account=await window.B3TeacherAccountReady;
 if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
@@ -665,7 +687,10 @@ if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     const signedInClass=String(sessionStorage.getItem('b3Games_studentClass')||'').trim();
     let tokenClass='';
     try{const user=await waitForStudentAuth();if(user&&user.getIdTokenResult)tokenClass=String(((await user.getIdTokenResult()).claims||{}).b3ClassId||'');}catch(e){}
-    const classId=activeClasses.includes(signedInClass)?signedInClass:(activeClasses.includes(tokenClass)?tokenClass:(activeClasses[0]||String(signedInClass||d.classId||sessionStorage.getItem('weeklyQuiz_classId')||studentClass(id)||'').trim()));
+    // A teacher's link names its class (?class=...). A boy who is in that class too opens it there, not in the class he signed in to.
+    const wantedClass=String(new URLSearchParams(location.search).get('class')||'').trim();
+    myActiveClasses=activeClasses.slice();
+    const classId=(wantedClass&&activeClasses.includes(wantedClass))?wantedClass:activeClasses.includes(signedInClass)?signedInClass:(activeClasses.includes(tokenClass)?tokenClass:(activeClasses[0]||String(signedInClass||d.classId||sessionStorage.getItem('weeklyQuiz_classId')||studentClass(id)||'').trim()));
     if(!classId)return switchStudent(false);
     enterStudent(d&&d.name?String(d.name):name,id,classId);
   }catch(e){console.warn(e);}
@@ -761,7 +786,13 @@ function launchCreatedAt(id,info){return Number((info&&info.launch&&info.launch.
 function isLaunchCompleted(id){return !!(allCompletions[id]&&allCompletions[id][myStudentId]);}
 async function loadOneAssignment(id){
   try{const r=await callStudentQuiz('launch',{launchId:id});assignedInfo[id]={launch:r.launch||null,error:'',answered:Object.keys(r.responses||{}).length};if(r.completion)allCompletions[id]={[myStudentId]:r.completion};}
-  catch(e){assignedInfo[id]={launch:null,error:e.message||'Could not open this quiz.',status:e.status||0};}
+  catch(e){
+    if(!teacherPreview&&notAssigned(e)&&myActiveClasses.length>1&&!classTried[id]){
+      classTried[id]=true;const c=await classOfLaunch(id);
+      if(c&&switchToClass(c)){assignedInfo[id]={launch:null,error:'',answered:0,status:0};return;}
+    }
+    assignedInfo[id]={launch:null,error:e.message||'Could not open this quiz.',status:e.status||0};
+  }
 }
 async function loadAssignments(){
   const seq=(loadAssignments.seq=(loadAssignments.seq||0)+1);
@@ -776,6 +807,19 @@ async function loadAssignments(){
       listed.push(row.id);
       assignedInfo[row.id]={launch:row.launch,error:'',answered:Number(row.answered)||0};
       if(row.completion)allCompletions[row.id]={[myStudentId]:row.completion};
+    }
+    // His other classes' quizzes too (the server checks he is a member of each); opening one switches him to that class.
+    if(!teacherPreview)for(const c of myActiveClasses){
+      if(c===myClassId)continue;
+      try{
+        const more=await callStudentQuizFunction('assignments',{classId:c});
+        for(const row of more.assignments||[]){
+          if(!row||!row.id||!row.launch||listed.includes(row.id))continue;
+          listed.push(row.id);
+          assignedInfo[row.id]={launch:row.launch,error:'',answered:Number(row.answered)||0};
+          if(row.completion)allCompletions[row.id]={[myStudentId]:row.completion};
+        }
+      }catch(e){/* that class has no quiz list for him */}
     }
   }catch(e){if(!(e.status===400&&/Unknown/i.test(e.message||'')))console.warn('Could not load the assignment list:',e);listed=null;}
   if(seq!==loadAssignments.seq)return;
@@ -842,6 +886,9 @@ function renderPreviewBar(){
 let quizLoadError='';
 function chooseActiveLaunch(id){
   id=id||'';
+  // A quiz of his other class: switch to that class first; the list reloads and this quiz opens there.
+  const lc=id&&assignedInfo[id]&&assignedInfo[id].launch&&assignedInfo[id].launch.classId;
+  if(lc&&lc!==myClassId&&!teacherPreview&&myActiveClasses.includes(lc)){userPickedLaunchId=id;switchToClass(lc);return;}
   if(id===activeLaunchId&&(launchData||launchPollTimer))return;
   if(launchPollTimer)clearTimeout(launchPollTimer);launchPollTimer=null;refreshActiveLaunch=null;
   activeLaunchId=id;launchData=null;myResponses={};selectedChoice=null;currentAnswer=null;answerSig='';lastQKey='';displayedQuestion=moveTargets[id]||0;quizLoadError='';
@@ -865,6 +912,10 @@ function chooseActiveLaunch(id){
       console.warn('Could not refresh quiz:',error);if(activeLaunchId!==id)return;
       // A permanent answer (not assigned / not found) is shown right away; a
       // network blip only shows after repeated failures so the quiz is not interrupted.
+      if(!teacherPreview&&notAssigned(error)&&myActiveClasses.length>1&&!classTried[id]){
+        classTried[id]=true;const c=await classOfLaunch(id);
+        if(c&&activeLaunchId===id&&switchToClass(c))return;
+      }
       failures++;
       if([400,403,404].includes(error.status)||(!launchData&&failures>=2)||failures>=6){quizLoadError=error.message||'Could not load this quiz.';render();}
     }

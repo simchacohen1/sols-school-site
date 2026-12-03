@@ -76,9 +76,14 @@ function safeLaunch(id,launch,studentId,{completed=false,now=Date.now()}={}){
   };
 }
 
-async function authorizeStudent({decoded,get}){
-  const studentId=String(decoded?.b3StudentId||''),classId=String(decoded?.b3ClassId||'');
-  if(decoded?.b3StudentRole!=='student'||!validKey(studentId)||!validKey(classId))fail(401,'Student sign-in required.');
+// A boy in two classes (B5 ET Morning and Afternoon, ET and WT) signs in to one of them, but the teacher may give a quiz to the OTHER.
+// `requestedClassId` is the class the page says he is acting in (the quiz's class). It is honored only if he really is an active member of
+// that class: every check below runs for THAT class exactly as if he had signed in to it, so a class he is not in is refused as before.
+async function authorizeStudent({decoded,get,requestedClassId}){
+  const studentId=String(decoded?.b3StudentId||''),tokenClassId=String(decoded?.b3ClassId||'');
+  if(decoded?.b3StudentRole!=='student'||!validKey(studentId)||!validKey(tokenClassId))fail(401,'Student sign-in required.');
+  const wanted=String(requestedClassId||'');
+  const classId=wanted&&wanted!==tokenClassId&&validKey(wanted)?wanted:tokenClassId;
   const [profile,memberships,cls]=await Promise.all([
     get(`b3Games/students/${studentId}/profile`),
     get(`b3Games/students/${studentId}/memberships`),
@@ -181,7 +186,7 @@ function completedRecord(launch,answers,now){
 }
 
 async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now()}){
-  const student=await authorizeStudent({decoded,get});
+  const student=await authorizeStudent({decoded,get,requestedClassId:body.classId});
   const action=String(body.action||''),launchId=String(body.launchId||'');
   if(action==='history'){
     const launches=await get(`${student.root}/launches`);

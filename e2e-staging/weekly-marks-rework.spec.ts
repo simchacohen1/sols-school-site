@@ -48,7 +48,7 @@ test('weekly marks page: week buttons, editable Nigri fields with defaults, reme
       await expect(f.locator('[data-f="topic"]')).toHaveValue(topic);
       await expect(f.locator('[data-f="type"]')).toHaveValue('classwork');
       await expect(f.locator('[data-f="class_section"]')).not.toHaveValue('');
-      await expect(f.locator('[data-f="subject"]')).toBeVisible();
+      await expect(f.locator('[data-f="subject"]')).toHaveCount(0); // Nigri has no subject field
       await expect(f.locator('[data-f="test_name"]')).toHaveValue(/week of \d{4}-\d{2}-\d{2}$/);
       await expect(f.locator('[data-f="date"]')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
       expect(await f.locator('[data-f="type"] option').allTextContents()).toEqual(['Quiz', 'Test / Project', 'Classwork', 'Homework']);
@@ -59,21 +59,18 @@ test('weekly marks page: week buttons, editable Nigri fields with defaults, reme
     // Remembered per class and tool: change Posuk Practice, come back to the page, it is still changed; the other tools are not
     await form('posuk').locator('[data-f="topic"]').fill('Chumash');
     await form('posuk').locator('[data-f="type"]').selectOption('quiz');
-    await form('posuk').locator('[data-f="subject"]').fill('Chumash');
     await form('posuk').locator('[data-f="topic"]').dispatchEvent('change');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.wpn-form', { timeout: 60000 });
     await expect(form('posuk').locator('[data-f="topic"]')).toHaveValue('Chumash');
     await expect(form('posuk').locator('[data-f="type"]')).toHaveValue('quiz');
-    await expect(form('posuk').locator('[data-f="subject"]')).toHaveValue('Chumash');
     await expect(form('chidon').locator('[data-f="topic"]')).toHaveValue('Chumash Comprehension');
     await expect(form('chidon').locator('[data-f="type"]')).toHaveValue('classwork');
     await page.screenshot({ path: path.join(SHOTS, '3-choices-remembered.png') });
     // put the defaults back so later runs start clean
     await form('posuk').locator('[data-f="topic"]').fill('Chumash Translation');
     await form('posuk').locator('[data-f="type"]').selectOption('classwork');
-    await form('posuk').locator('[data-f="subject"]').fill('');
-    await form('posuk').locator('[data-f="subject"]').dispatchEvent('change');
+    await form('posuk').locator('[data-f="topic"]').dispatchEvent('change');
 
     // Score breakdown: load a sample week with real-shaped results (staging has no graded work), then click a score.
     await page.evaluate(() => {

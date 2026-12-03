@@ -188,22 +188,23 @@ test('the week is shown as Sun Nov 22 - Sat Nov 28 and the three quick buttons p
   assert.deepEqual(p.map(x => [x.key, x.label, x.date]), [['this', 'This week', '2026-11-29'], ['last', 'Last week', '2026-11-22'], ['before', 'Week before', '2026-11-15']]);
   assert.equal(C.weekPresets('2026-11-29')[0].date, '2026-11-29'); // a Sunday starts its own week
 });
-test('defaults: classwork, Chumash Translation / Chumash Comprehension / Chumash-Rashi, Friday date, automatic subject', () => {
+test('defaults: classwork, Chumash Translation / Chumash Comprehension / Chumash-Rashi, Friday date, no subject', () => {
   const r = C.weekRange('2026-11-18');
   const d = k => C.defaultFields(k, r, 'B3 ET');
   assert.deepEqual([d('posuk').topic, d('chidon').topic, d('rashi').topic], ['Chumash Translation', 'Chumash Comprehension', 'Chumash-Rashi']);
-  assert.ok(['posuk', 'chidon', 'rashi'].every(k => d(k).type === 'classwork' && d(k).subject === '' && d(k).date === '2026-11-20'));
+  assert.ok(['posuk', 'chidon', 'rashi'].every(k => d(k).type === 'classwork' && !('subject' in d(k)) && d(k).date === '2026-11-20'));
   assert.deepEqual(C.TYPES.map(t => t[1]), ['quiz', 'test', 'classwork', 'homework']);
 });
-test('edited fields change what is sent; a blank field falls back to the default; subject is sent only when filled', () => {
+test('edited fields change what is sent; a blank field falls back to the default; no subject is ever sent', () => {
   const rows = [{ sid: 'a', result: { posuk: { mark: 80, n: 1 }, chidon: { mark: 90, n: 1 }, rashi: { mark: null, n: 0 } } }];
   const names = { a: 'Boy A' }, r = C.weekRange('2026-11-18');
   const plain = C.nigriBodies(rows, r, 'B3 ET', names);
-  assert.equal(plain[0].body.subject, undefined);
+  assert.ok(!('subject' in plain[0].body));
   const edited = C.nigriBodies(rows, r, 'B3 ET', names, { posuk: { class_section: ' B3 WT ', subject: 'Chumash', topic: 'Chumash', type: 'quiz', test_name: 'My quiz', date: '2026-11-19' }, chidon: { topic: '', test_name: '  ' } });
   const p = edited.find(b => b.kind === 'posuk').body, c = edited.find(b => b.kind === 'chidon').body;
-  assert.deepEqual([p.class_section, p.subject, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
-  assert.deepEqual([c.topic, c.type, c.test_name, c.subject], ['Chumash Comprehension', 'classwork', 'Chumash Chidon - week of 2026-11-15', undefined]);
+  assert.deepEqual([p.class_section, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
+  assert.ok(!('subject' in p), 'even an old remembered subject is never sent');
+  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon - week of 2026-11-15']);
 });
 test('a score keeps the results behind it: date, item, score, and how many were counted', () => {
   const r = C.weekRange('2026-11-18');
@@ -223,6 +224,7 @@ test('a score keeps the results behind it: date, item, score, and how many were 
 test('the page shows the week buttons, the editable Nigri fields and clickable scores, and checks fields before sending', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, '..', 'record_pesukim', 'weekly-nigri.js'), 'utf8');
-  for (const needle of ['data-week', 'wpnWeekTitle', 'what will be created on Nigri', 'data-f="class_section"', 'data-f="subject"', 'data-f="topic"', 'data-f="type"', 'data-f="test_name"', 'data-f="date"', 'wpn-score', 'showBreakdown', 'checkFields(item.body)', 'remember(s.cls, kind']) assert.ok(src.includes(needle), needle);
+  for (const needle of ['data-week', 'wpnWeekTitle', 'what will be created on Nigri', 'data-f="class_section"', 'data-f="topic"', 'data-f="type"', 'data-f="test_name"', 'data-f="date"', 'wpn-score', 'showBreakdown', 'checkFields(item.body)', 'remember(s.cls, kind']) assert.ok(src.includes(needle), needle);
   assert.ok(!src.includes('Any day in the week'));
+  assert.ok(!/subject/i.test(src.replace(/Nigri has no subject/g, '')), 'the page has no Subject field');
 });

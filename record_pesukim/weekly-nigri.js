@@ -3,7 +3,7 @@
      - Posuk Practice Scroll average   (teacher grades, x10 = %)   -> Nigri topic Chumash Translation
      - Chumash chidon average                                      -> Nigri topic Chumash Comprehension
      - Rashi reading average                                       -> Nigri topic Chumash-Rashi
-   The teacher sees exactly what will be created on Nigri (class, subject, topic, type, name, date) and can edit each field;
+   The teacher sees exactly what will be created on Nigri (class, topic, type, name, date) and can edit each field;
    the last choices are remembered per teacher, class and tool. Clicking a score shows the results behind it.
    then sends each mark with the same NigriConnect path the Weekly Quiz uses (each teacher's own Nigri login).
    A week is locked only when every boy saved. If some boys failed, the week shows who and offers "Retry failed".
@@ -181,25 +181,24 @@
     const t = $('wpnWeekTitle'); if (t) t.textContent = C.weekTitle(range);
     document.querySelectorAll('#wpnBox button[data-week]').forEach(b => { b.setAttribute('aria-pressed', String(C.sundayOf(b.dataset.date) === range.start)); });
   }
-  // Last choices (class, subject, topic, type) are remembered per teacher, class and tool in this browser.
+  // Last choices (class, topic, type) are remembered per teacher, class and tool in this browser.
   const memKey = (cls, kind) => { let u = ''; try { u = (firebase.auth().currentUser || {}).uid || ''; } catch (e) {} return 'b3WeeklyNigriChoice:' + u + ':' + cls + ':' + kind; };
   function recalled(cls, kind) {
     try {
       const v = JSON.parse(localStorage.getItem(memKey(cls, kind)) || 'null') || {};
       const ok = {};
       ['class_section', 'topic'].forEach(k => { if (typeof v[k] === 'string' && v[k].trim()) ok[k] = v[k].trim().slice(0, 200); });
-      if (typeof v.subject === 'string') ok.subject = v.subject.trim().slice(0, 200);
       if (typeof v.type === 'string' && C.TYPES.some(t => t[1] === v.type)) ok.type = v.type;
       return ok;
     } catch (e) { return {}; }
   }
   function remember(cls, kind, f) {
-    try { localStorage.setItem(memKey(cls, kind), JSON.stringify({ class_section: f.class_section, subject: f.subject, topic: f.topic, type: f.type })); } catch (e) { /* not remembered */ }
+    try { localStorage.setItem(memKey(cls, kind), JSON.stringify({ class_section: f.class_section, topic: f.topic, type: f.type })); } catch (e) { /* not remembered */ }
   }
   // The lists the fields offer. Built in until Nigri's own lists for the class are connected (window.NigriLists.forClass).
   function listsFor(classSection) {
     let own = null; try { own = window.NigriLists && window.NigriLists.forClass && window.NigriLists.forClass(classSection); } catch (e) {}
-    return Object.assign({ classes: classKeys().map(classLabel), subjects: C.SUBJECTS.slice(), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
+    return Object.assign({ classes: classKeys().map(classLabel), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
   }
 
   async function preview(again) {
@@ -260,12 +259,11 @@
     const dl = (n, list) => '<datalist id="' + id(n) + '">' + list.map(x => '<option value="' + esc(x) + '"></option>').join('') + '</datalist>';
     return '<div class="wpn-form" data-kind="' + k + '"><h4>' + esc(C.KINDS[k].label) + ': what will be created on Nigri</h4>' +
       '<label>Class / grade<input data-f="class_section" list="' + id('c') + '" value="' + esc(f.class_section) + '"></label>' +
-      '<label>Subject<input data-f="subject" list="' + id('s') + '" value="' + esc(f.subject) + '" placeholder="Automatic (Nigri picks it)"></label>' +
       '<label>Topic<input data-f="topic" list="' + id('t') + '" value="' + esc(f.topic) + '"></label>' +
       '<label>Type<select data-f="type">' + L.types.map(t => '<option value="' + esc(t[1]) + '"' + (t[1] === f.type ? ' selected' : '') + '>' + esc(t[0]) + '</option>').join('') + '</select></label>' +
       '<label>Mark name<input data-f="test_name" value="' + esc(f.test_name) + '"></label>' +
       '<label>Date<input type="date" data-f="date" value="' + esc(f.date) + '"></label>' +
-      dl('c', L.classes) + dl('s', L.subjects) + dl('t', L.topics) + '</div>';
+      dl('c', L.classes) + dl('t', L.topics) + '</div>';
   }
   function kindHtml(k, count) {
     const s = state, rec = s.sent[k], st = rec && rec.state, label = C.KINDS[k].label, owner = isOwnerNow();

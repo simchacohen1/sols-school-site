@@ -26,7 +26,6 @@
   // Nigri's mark types (label, value sent). The page uses these lists as the fallback when Nigri's own lists are not available.
   const TYPES = Object.freeze([['Quiz', 'quiz'], ['Test / Project', 'test'], ['Classwork', 'classwork'], ['Homework', 'homework']]);
   const TOPICS = Object.freeze(['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash', 'Chumash-Rashi', 'Halacha-Yahadus', 'Parsha']);
-  const SUBJECTS = Object.freeze(['Chumash', 'Halacha', 'Shoroshim', 'Parsha']);
 
   // ---------- dates (all in New York time) ----------
   const pad = n => String(n).padStart(2, '0');
@@ -159,18 +158,18 @@
   }
 
   // ---------- Nigri request bodies ----------
-  const FIELD_KEYS = ['class_section', 'subject', 'topic', 'type', 'test_name', 'date'];
+  const FIELD_KEYS = ['class_section', 'topic', 'type', 'test_name', 'date'];
   function cleanFields(o) {
     const out = {};
-    FIELD_KEYS.forEach(k => { const v = o && typeof o[k] === 'string' ? o[k].trim() : ''; if (v || k === 'subject') out[k] = v.slice(0, 200); });
+    FIELD_KEYS.forEach(k => { const v = o && typeof o[k] === 'string' ? o[k].trim() : ''; if (v) out[k] = v.slice(0, 200); });
     return out;
   }
   const markName = (kind, range) => KINDS[kind].mark + ' - week of ' + range.start;
   // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
   function defaultFields(kind, range, classSection) {
-    return { class_section: classSection, subject: '', topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
+    return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
   }
-  // overrides: { [kind]: partial fields }. A blank value falls back to the default. `subject` is sent only when filled in.
+  // overrides: { [kind]: partial fields }. A blank value falls back to the default. (Nigri has no subject field, so none is sent.)
   function nigriBodies(rows, range, classSection, nigriNames, overrides) {
     const bodies = [];
     KIND_ORDER.forEach(kind => {
@@ -183,7 +182,6 @@
       const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
       const body = { class_section: f.class_section, topic: f.topic, test_name: f.test_name, type: f.type,
         date: f.date, description: KINDS[kind].label + ' average for the week ' + weekLabel(range) + '.', students };
-      if (f.subject) body.subject = f.subject;
       bodies.push({ kind, body });
     });
     return bodies;
@@ -234,6 +232,6 @@
     return Object.assign({}, body, { test_name: body.test_name + ' (retry)', students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, SUBJECTS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
     posukGrade10, posukPercent, avg, collectStudent, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

@@ -33,7 +33,10 @@ test('Share My Screen is not offered while the student\'s whiteboard is shown (a
   // told when the board opens or closes, goes back to the activity, comes back, and when the teacher pauses it
   assert.ok((boards.match(/announceBoard\(\)/g)||[]).length>=5,'called from show, back, return, ui');
   assert.match(share,/document\.addEventListener\?\.\('classpointer:student-board'/);
-  assert.match(share,/!lessonOnAir&&!\(boardShown&&!s\?\.open\)\?'flex':'none'/);
+  // (3 Dec: the button now stays visible but greyed, with the reason, instead of disappearing; it still cannot be used meanwhile.)
+  assert.match(share,/held=!!offered&&!s\?\.open&&\(lessonOnAir\|\|boardShown\)/);
+  assert.match(share,/if\(held\|\|busy\|\|btn\.disabled\)btn\.disabled=held\|\|busy;/);
+  assert.match(share,/Close your whiteboard to share your screen\./);
   // a running share's Stop button is untouched by the whiteboard
   assert.match(share,/holder\.style\.display=lessonOnAir\?'none':'flex'/);
 });

@@ -407,7 +407,12 @@
       else if(s?.open){btn.textContent='✖ Cancel';btn.style.background='#64748b';label.textContent='Choose Entire Screen in the sharing tab that opened.'}
       else{btn.textContent='🖥 Share My Screen';btn.style.background='#1d4ed8';label.textContent=IDLE_TEXT}
       // A sharing tab that is open keeps its Stop / Cancel button here whatever else happens.
-      holder.style.display=((active&&permissionReady)||s?.open)&&!lessonOnAir&&!(boardShown&&!s?.open)?'flex':'none';
+      // The button is on the screen whenever the teacher has allowed sharing. While the teacher is showing the lesson (it always comes
+      // first) or the boy's own whiteboard is open it cannot be used yet: it stays visible but greyed, and says why, instead of vanishing.
+      const offered=(active&&permissionReady)||s?.open,held=!!offered&&!s?.open&&(lessonOnAir||boardShown);
+      holder.style.display=offered?'flex':'none';
+      if(held||busy||btn.disabled)btn.disabled=held||busy;
+      if(held)label.textContent=lessonOnAir?'Your teacher is showing the lesson right now. You can share your screen as soon as they stop.':'Close your whiteboard to share your screen.';
     }
     // While the student's whiteboard is on display there is no Share My Screen button (as while the teacher presents).
     // A share or a sharing tab that is already open keeps its Stop / Cancel button.

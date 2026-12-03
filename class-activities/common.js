@@ -28,7 +28,7 @@
         .catch(function () { throw new Error('No internet connection. Please try again.'); });
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (data) {
-        if (!response.ok) throw new Error(data.error || 'Class Activities could not be opened.');
+        if (!response.ok) { var err = new Error(data.error || 'Class Activities could not be opened.'); err.status = response.status; throw err; }
         return data;
       });
     });

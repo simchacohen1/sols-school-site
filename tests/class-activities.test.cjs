@@ -12,7 +12,7 @@ function makeDb(seed){
   const walk=(p,create)=>{const parts=p.split('/').filter(Boolean);let node=data;for(const k of parts.slice(0,-1)){if(node[k]==null||typeof node[k]!=='object'){if(!create)return[null,null];node[k]={}}node=node[k]}return[node,parts[parts.length-1]]};
   const get=async p=>{const [n,k]=walk(p,false);if(!n)return null;const v=k===undefined?data:n[k];return v===undefined?null:JSON.parse(JSON.stringify(v))};
   const set=async(p,v)=>{const [n,k]=walk(p,true);if(v===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(v))};
-  return{data,store:{get,set,update:async u=>{for(const [p,v] of Object.entries(u))await set(p,v)},remove:p=>set(p,null),
+  return{data,store:{get,set,take:async p=>{const [n,k]=walk(p,false);if(!n||n[k]===undefined)return null;const v=JSON.parse(JSON.stringify(n[k]));delete n[k];return v},update:async u=>{for(const [p,v] of Object.entries(u))await set(p,v)},remove:p=>set(p,null),
     oldKeys:async(p,cutoff,limit)=>{const [n,k]=walk(p,false);const obj=n&&n[k]||{};return Object.keys(obj).filter(x=>x<=cutoff+'').slice(0,limit)}}};
 }
 function makeBucket(){const files=new Map();return{files,file:name=>({save:async b=>{files.set(name,Buffer.from(b))},download:async()=>{if(!files.has(name))throw new Error('nf');return[files.get(name)]},delete:async()=>{files.delete(name)}})}}
@@ -74,15 +74,24 @@ test('open gives a short pass; serve checks it, hidden and the off switch every 
   const opened=await run(c,student('s1','c1'),{action:'open',id:up.id});
   const m=/^https:\/\/apps\.test\/a\/(ad_[a-z0-9]{16})\/\?t=(.+)$/.exec(opened.url);assert.ok(m);
   const token=m[2],serve=()=>core.serve({id:up.id,token,store:db.store,bucket,now:c.now});
-  assert.equal((await serve()).status,200);assert.equal((await serve()).html.toString(),HTML);
+  assert.equal(opened.expiresInSeconds,300,'a pass lasts 5 minutes');
   assert.equal((await core.serve({id:up.id,token:'x'.repeat(40),store:db.store,bucket,now:c.now})).status,404,'unknown pass');
   assert.equal((await core.serve({id:'ad_other00000000000',token,store:db.store,bucket,now:c.now})).status,404,'pass for another activity');
-  assert.equal((await core.serve({id:up.id,token,store:db.store,bucket,now:()=>c.now()+16*60*1000})).status,404,'pass expired');
+  assert.equal((await core.serve({id:up.id,token,store:db.store,bucket,now:()=>c.now()+301*1000})).status,404,'pass expired');
+  // Each check below uses a fresh pass: a pass works once.
+  const fresh=async()=>{const o=await run(c,student('s1','c1'),{action:'open',id:up.id});return /t=(.+)$/.exec(o.url)[1]};
+  const serveFresh=async()=>core.serve({id:up.id,token:await fresh(),store:db.store,bucket,now:c.now});
+  assert.equal((await serve()).status,200);assert.equal((await serve()).status,404,'the same address cannot be used twice');
+  const again=await serveFresh();assert.equal(again.status,200);assert.equal(again.html.toString(),HTML);
   await run(c,teacher('t1'),{action:'update',id:up.id,hidden:true});
-  assert.equal((await serve()).status,404,'hidden takes effect on the next load');
+  await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/hidden/);
+  const beforeHide=await fresh2();
+  async function fresh2(){await run(c,teacher('t1'),{action:'update',id:up.id,hidden:false});const t=await fresh();await run(c,teacher('t1'),{action:'update',id:up.id,hidden:true});return t}
+  assert.equal((await core.serve({id:up.id,token:beforeHide,store:db.store,bucket,now:c.now})).status,404,'hidden takes effect on the next load, even with a pass made before');
   await run(c,teacher('t1'),{action:'update',id:up.id,hidden:false});
+  const beforeOff=await fresh();
   db.data.teacherAddons.admin={[up.id]:{disabled:true}};
-  assert.equal((await serve()).status,404,'owner off switch');
+  assert.equal((await core.serve({id:up.id,token:beforeOff,store:db.store,bucket,now:c.now})).status,404,'owner off switch');
   await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/not available/);
   assert.deepEqual((await run(c,student('s1','c1'),{action:'list'})).activities,[]);
 });
@@ -177,4 +186,69 @@ test('the upload page can be reached by clicking: Teacher Tools card, owner side
   assert.ok(sidebar.items(reg,'').some(i=>i.title==='Class Activities'&&i.href==='class-activities/teacher.html'),'owner sidebar item');
   assert.match(read('class-pointer-prototype/teacher-dashboard.js'),/menuItem\('Class Activities'[^\n]*class-activities\/teacher\.html/);
   assert.match(read('teacher-home.html'),/isOn=tool=>tool==="class-activities"\|\|on\.has\(tool\)/);
+});
+
+// ---- security: a link works once, only inside the frame, for the student it was made for ----
+const tokenOf=o=>/t=(.+)$/.exec(o.url)[1];
+test('a link works once, is refused when opened directly, and is tied to the student and class it was made for',async()=>{
+  const db=makeDb(seed()),bucket=makeBucket(),c=ctx(db,bucket);
+  const up=await run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:HTML});
+  const open=async(who=student('s1','c1'))=>tokenOf(await run(c,who,{action:'open',id:up.id}));
+  const serve=(token,extra={})=>core.serve({id:up.id,token,store:db.store,bucket,now:c.now,...extra});
+  const wsb=db.data.b3Games.workspaces['b3-2026'];
+  const t=await open();
+  const rec=db.data.teacherAddons.tokens[t];
+  assert.equal(rec.studentId,'s1');assert.equal(rec.classId,'c1');assert.equal(rec.uid,'u_s1');assert.equal(rec.exp-Math.floor(c.now()/1000),300);
+  // typed or pasted into the address bar: refused, and the real frame can still use it afterwards
+  assert.equal((await serve(t,{fetchDest:'document'})).status,404,'a direct visit is refused');
+  assert.equal((await serve(t,{fetchDest:'iframe'})).status,200,'the frame still gets it');
+  assert.equal((await serve(t,{fetchDest:'iframe'})).status,404,'a saved copy of the address does not work again');
+  // two requests at the same moment: only one wins
+  const t2=await open();
+  const [a,b]=await Promise.all([serve(t2),serve(t2)]);
+  assert.deepEqual([a.status,b.status].sort(),[200,404]);
+  // a pass made for a student who then leaves the class, or whose class gets locked, is refused
+  const t3=await open();wsb.classes.c1.members.s1.active=false;
+  assert.equal((await serve(t3)).status,404,'student removed');
+  wsb.classes.c1.members.s1.active=true;
+  const t4=await open();wsb.classes.c1.access={mode:'locked'};
+  assert.equal((await serve(t4)).status,404,'class locked after opening');
+  delete wsb.classes.c1.access;
+  // a pass that does not name a student (or names another class) is refused
+  const t5=await open();delete db.data.teacherAddons.tokens[t5].studentId;
+  assert.equal((await serve(t5)).status,404,'no student on the pass');
+  const t6=await open();db.data.teacherAddons.tokens[t6].classId='c2';
+  assert.equal((await serve(t6)).status,404,'pass for a class the activity is not in');
+  // a teacher's preview pass still works once, even for a hidden activity
+  await run(c,teacher('t1'),{action:'update',id:up.id,hidden:true});
+  const tp=tokenOf(await run(c,teacher('t1'),{action:'open',classId:'c1',id:up.id}));
+  assert.equal(db.data.teacherAddons.tokens[tp].preview,true);
+  assert.equal((await serve(tp)).status,200);assert.equal((await serve(tp)).status,404);
+});
+
+test('check: an open copy must close when hidden, deleted, switched off, locked, or the student has left',async()=>{
+  const db=makeDb(seed()),c=ctx(db,makeBucket());
+  const up=await run(c,teacher('t1'),{action:'upload',name:'x',classIds:['c1'],html:HTML});
+  const chk=(who=student('s1','c1'))=>run(c,who,{action:'check',id:up.id,...(who.b3StudentRole?{}:{classId:'c1'})});
+  const wsb=db.data.b3Games.workspaces['b3-2026'];
+  assert.deepEqual(await chk(),{open:true});
+  await run(c,teacher('t1'),{action:'update',id:up.id,hidden:true});
+  assert.deepEqual(await chk(),{open:false},'hidden');
+  assert.deepEqual(await chk(teacher('t1')),{open:true},'the teacher can still look at a hidden one');
+  await run(c,teacher('t1'),{action:'update',id:up.id,hidden:false});
+  assert.deepEqual(await chk(),{open:true});
+  wsb.classes.c1.access={mode:'locked'};assert.deepEqual(await chk(),{open:false},'class locked');delete wsb.classes.c1.access;
+  db.data.b3Games.siteSettings={games:{'class-activities':false}};assert.deepEqual(await chk(),{open:false},'Class Activities turned off');
+  db.data.b3Games.siteSettings={siteEnabled:false};assert.deepEqual(await chk(),{open:false},'site locked');
+  db.data.b3Games.siteSettings={};
+  delete wsb.classes.c1.toolGrants;assert.deepEqual(await chk(),{open:false},'Class Access grant removed');
+  wsb.classes.c1.toolGrants={'class-activities':true};
+  db.data.teacherAddons.admin={[up.id]:{disabled:true}};assert.deepEqual(await chk(),{open:false},'owner off switch');
+  delete db.data.teacherAddons.admin;
+  wsb.classes.c1.members.s1.active=false;await assert.rejects(chk(),/not in this class/,'student removed: an error the viewer treats as closed');
+  wsb.classes.c1.members.s1.active=true;
+  assert.deepEqual(await run(c,student('s3','c2'),{action:'check',id:up.id}),{open:false},'a student of another class');
+  await run(c,teacher('t1'),{action:'delete',id:up.id});
+  assert.deepEqual(await chk(),{open:false},'deleted');
+  const logs=[];await run({...c,log:e=>logs.push(e)},student('s1','c1'),{action:'check',id:up.id});assert.equal(logs.length,0,'checks are not logged');
 });

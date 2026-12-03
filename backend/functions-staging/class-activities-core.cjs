@@ -24,7 +24,7 @@ const megabytes=bytes=>(bytes/1048576).toFixed(1);
 const MAX_CLASSES=20;
 const MAX_PER_CLASS=40;
 const MAX_PER_TEACHER=60;
-const TOKEN_SECONDS=15*60;
+const TOKEN_SECONDS=5*60;
 const ADDON_ID=/^ad_[a-z0-9]{8,40}$/;
 const TOKEN=/^[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$/;
 const fail=(message,code=403)=>Object.assign(new Error(message),{code});
@@ -108,12 +108,13 @@ async function pruneTokens({store,now}){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','upload','update','delete','mine'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
-  if(log)log({action,uid:identity&&identity.uid});
+  // "check" is the open viewer asking every few seconds whether it must close; it is not logged (too many).
+  if(log&&action!=='check')log({action,uid:identity&&identity.uid});
 
-  // ---- Student (and teacher preview) lists / opens ----
-  if(action==='list'||action==='open'){
+  // ---- Student (and teacher preview) lists / opens / "still open?" checks ----
+  if(action==='list'||action==='open'||action==='check'){
     let classId,studentId,teacherView=false;
     if(student){({classId,studentId}=await authorizeStudent({get,identity}))}
     else{classId=body?.classId;await authorize({get,identity,classId,ownerEmail,stagingPassword});teacherView=true}
@@ -130,6 +131,14 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const id=body?.id;
     if(!validAddonId(id))throw fail('Choose a valid activity.',400);
     const r=await loadRecord({get,id});
+    if(action==='check'){
+      // Must the open copy close? Closed = deleted, switched off, taken off this class, hidden (students), or the class/site locked.
+      // A student who is no longer in the class gets an error from authorizeStudent above, which the viewer also treats as closed.
+      let open=!!r&&!r.disabled&&r.profile.classIds&&r.profile.classIds[classId]===true;
+      if(open&&student)open=r.state.hidden!==true&&!await lockedFor({get,classId,studentId,now});
+      else if(open&&r.state.hidden===true)open=await canManage({get,identity,record:r,ownerEmail,stagingPassword});
+      return{open:!!open};
+    }
     if(!r||r.disabled||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw fail('That activity is not available.',404);
     if(student){
       if(r.state.hidden===true)throw fail('Your teacher has hidden that activity.',404);
@@ -138,7 +147,9 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     await pruneTokens({store,now}).catch(()=>{});
     const exp=Math.floor(now()/1000)+TOKEN_SECONDS;
     const token=exp.toString(36).padStart(9,'0')+random(24).toString('base64url');
-    await store.set(`${ROOT}tokens/${token}`,{id,exp,classId,...(teacherView?{preview:true}:{})});
+    // The link is made for this student (or this teacher's preview), this class and this one activity, lasts a few minutes,
+    // and works ONCE (serve takes it). The apps address has no sign-in, so serve re-checks all of this from the record.
+    await store.set(`${ROOT}tokens/${token}`,{id,exp,classId,...(teacherView?{preview:true,uid:identity.uid}:{studentId,uid:identity.uid})});
     return{url:`${host}/a/${id}/?t=${token}`,expiresInSeconds:TOKEN_SECONDS,name:r.profile.name,icon:r.profile.icon||'🧩'};
   }
 
@@ -237,17 +248,36 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
 
 // The separate add-ons address calls this for /a/<id>/?t=<token>. Returns {status, html?}. The token is only a short pass
 // from "open"; shown / off switch are checked again here, so hiding, deleting or switching off takes effect on the next load.
-async function serve({id,token,store,bucket,now=Date.now}){
+// The link works once and only as the content of the viewer's frame:
+//   • fetchDest is the browser's own Sec-Fetch-Dest header. A page opened by typing or pasting the address says "document" (not
+//     "iframe") and is refused WITHOUT using up the link, so the real frame still loads. A browser that sends no such header
+//     is still held by the one-use rule below.
+//   • The pass is taken (deleted) the moment the page is served; a second use, a saved copy of the address, or an expired
+//     pass all get "not available".
+//   • The pass names the student and class it was made for: that student must still be in the class and the class not locked.
+async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   if(!validAddonId(id)||typeof token!=='string'||!TOKEN.test(token))return{status:404};
+  if(fetchDest&&String(fetchDest).toLowerCase()!=='iframe')return{status:404};
   const entry=await store.get(`${ROOT}tokens/${token}`);
   if(!entry||entry.id!==id||!(Number(entry.exp)>Math.floor(now()/1000)))return{status:404};
-  const r=await loadRecord({get:store.get,id});
+  const get=store.get;
+  const r=await loadRecord({get,id});
   if(!r||r.disabled)return{status:404};
-  // A student's pass (it carries his class) is refused once hidden; a teacher's preview of a hidden one is allowed
-  // only until the pass expires, and the pass was only given to someone allowed to manage it.
-  if(r.state.hidden===true&&!entry.preview)return{status:404};
+  if(!entry.preview){
+    // A student's pass: it must name him and his class, and everything is checked again now.
+    const classId=String(entry.classId||''),studentId=String(entry.studentId||'');
+    if(!validId(classId)||!validId(studentId)||!(r.profile.classIds&&r.profile.classIds[classId]===true)||r.state.hidden===true)return{status:404};
+    if(await get(`${base}classes/${classId}/active`)===false)return{status:404};
+    const member=await get(`${base}classes/${classId}/members/${studentId}`);
+    if(!member||member.active===false)return{status:404};
+    if(await lockedFor({get,classId,studentId,now}))return{status:404};
+  }
+  // A teacher's preview of a hidden one is allowed only until the pass expires, and the pass was only given to someone allowed to manage it.
   const [data]=await bucket.file(`classActivities/${id}.html`).download().catch(()=>[null]);
   if(!data)return{status:404};
+  // Use it up. Only one request can win this.
+  const taken=await store.take(`${ROOT}tokens/${token}`);
+  if(!taken||taken.id!==id)return{status:404};
   return{status:200,html:data};
 }
 

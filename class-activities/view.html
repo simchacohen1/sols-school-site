@@ -59,7 +59,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="../game-gate.js?v=20261130-mp-lock1" data-game-id="class-activities" data-back-href="index.html"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
-<script src="common.js?v=20261203-activities4"></script>
+<script src="common.js?v=20261203-activities5"></script>
 <script>
 (function () {
   'use strict';
@@ -72,6 +72,38 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
   var id = params.get('id') || '';
   if (!core.validId(id)) { message('This activity could not be opened. Please go back and choose it again.'); return; }
+
+  // While the activity is open this page asks the server every few seconds (and when the tab is shown again) whether it must
+  // close: hidden, deleted, switched off, class or site locked, or this student no longer in the class. If so the frame is
+  // removed at once. A definite "no" (the server answered) closes it; a lost connection closes it only after several tries.
+  var CHECK_MS = 4000, MAX_LOST = 5;
+  function watchOpen(frame) {
+    var lost = 0, timer = null, closed = false;
+    function close(text) {
+      if (closed) return; closed = true;
+      clearTimeout(timer);
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      frame.removeAttribute('src');
+      message(text);
+    }
+    function check() {
+      if (closed) return;
+      clearTimeout(timer);
+      var chk = { action: 'check', id: id };
+      if (teacherClass) chk.classId = teacherClass;
+      api.call(chk).then(function (d) {
+        lost = 0;
+        if (d && d.open === false) close('Your teacher closed this activity');
+      }).catch(function (e) {
+        if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { close('Your teacher closed this activity'); return; }
+        lost += 1;
+        if (lost >= MAX_LOST) close('This activity was closed because the connection was lost. Go back and open it again.');
+      }).then(function () { if (!closed) timer = setTimeout(check, CHECK_MS); });
+    }
+    timer = setTimeout(check, CHECK_MS);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+  }
 
   var body = { action: 'open', id: id };
   if (teacherClass) body.classId = teacherClass; // a teacher's preview names the class; a student's class comes from the sign-in
@@ -93,6 +125,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     frame.src = u.href;
     $('msg').hidden = true;
     $('stage').appendChild(frame);
+    watchOpen(frame);
   }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });
 })();
 </script>

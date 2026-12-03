@@ -56,14 +56,26 @@
     }, function () { return choice; });
   }
 
+  // A teacher and a student can land on different services (for example a teacher tab opened before our server existed, or a
+  // check that timed out on one side). A STUDENT who cannot find the teacher calls flip(): the next connection uses the other
+  // service, and keeps using it until the next problem. The teacher never flips: he is the one being looked for.
+  var flipped = false;
   var ready = decide();
   var api = {
     host: PEER_HOST, build: build, ready: ready,
-    options: function () { return build(choice); },
-    choice: function () { return { ours: choice.ours, relays: choice.ice.length }; }
+    options: function () {
+      if (!flipped) return build(choice);
+      // The other side: ours if we normally use the free service, the free service if we normally use ours.
+      return build({ ours: !choice.ours, ice: choice.ours ? [] : (choice.ice && choice.ice.length ? choice.ice : relaysCache) });
+    },
+    flip: function () { flipped = !flipped; return flipped; },
+    choice: function () { return { ours: choice.ours, flipped: flipped, relays: choice.ice.length }; }
   };
+  var relaysCache = [];
+  ready.then(function (c) { if (c && c.ice && c.ice.length) relaysCache = c.ice; });
   root.ClassPointerPeerReady = ready;
   root.ClassPointerPeerOptions = api.options;
+  root.ClassPointerPeerFlip = api.flip;
   root.ClassPointerPeerConfig = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -461,6 +461,9 @@ function removeStudentDeliberately(entry){
 }
 function peerError(error){
   const kind=error?.type;
+  // A student who cannot find the teacher (or reach the connection service) tries the OTHER service next time: the teacher may
+  // be on the free public service while this page chose ours, or the other way round. Never done by the teacher's page.
+  if(!isTeacher&&!admitted&&['peer-unavailable','network','socket-error','socket-closed','server-error'].includes(kind)){try{window.ClassPointerPeerFlip?.()}catch{}}
   const message=kind==='peer-unavailable'?'This class is no longer open. Ask your teacher for a new join link.':
     ['network','socket-error','socket-closed','server-error'].includes(kind)?'Could not reach the classroom connection service ('+kind+'). Try joining again. If this repeats, ask the school to allow secure WebSocket connections to 0.peerjs.com on port 443.':
     kind==='webrtc'?'The browser could not connect to the teacher. Ask the school to allow WebRTC connections.':
@@ -734,7 +737,7 @@ function joinClass(event){
   event.preventDefault();if(joining||peer)return;if(!window.__peerReadyDone&&window.ClassPointerPeerReady){window.ClassPointerPeerReady.then(()=>{window.__peerReadyDone=true;joinClass(event)});return}const name=C.cleanName($('studentName').value);if(!name){fail('Please enter your name.');return}
   clearError();joining=true;$('joinClass').disabled=true;status('Connecting to your teacher…');peer=makePeer();if(!peer){joining=false;$('joinClass').disabled=false;return}
   const current=peer;
-  joinTimer=setTimeout(()=>{if(peer===current&&joining){if(autoJoin){scheduleReconnect();return}leaveClass();fail('Could not reach your teacher. Check the join link or try another network.')}},20000);
+  joinTimer=setTimeout(()=>{if(peer===current&&joining){try{window.ClassPointerPeerFlip?.()}catch{}if(autoJoin){scheduleReconnect();return}leaveClass();fail('Could not reach your teacher. Check the join link or try another network.')}},20000);
   peer.on('open',()=>{
     if(peer!==current)return;
     teacherConnection=peer.connect(room,{reliable:true});const connection=teacherConnection;

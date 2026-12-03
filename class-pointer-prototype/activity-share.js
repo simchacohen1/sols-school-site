@@ -46,11 +46,13 @@
   const peerOptions=async()=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own1',root).href).catch(()=>{}),wait(4000)]);
+      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261202-own4',root).href).catch(()=>{}),wait(4000)]);
       await Promise.race([window.ClassPointerPeerReady,wait(4000)]);
     }catch{}
     try{return window.ClassPointerPeerOptions?.()}catch{return undefined}
   };
+  // The teacher and this page can be on different connection services; after a failure the next try uses the other one.
+  const flipPeerSide=()=>{try{window.ClassPointerPeerFlip?.()}catch{}};
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
@@ -1158,11 +1160,11 @@
         own.on('call',incoming=>{if(presencePeer!==own){try{incoming.close()}catch{}return}incomingLesson(incoming)});
         classLink('wait','Connecting to your teacher’s class…');
         try{await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('timeout')),15000);own.once('open',()=>{clearTimeout(t);resolve()});own.once('error',e=>{clearTimeout(t);reject(e)})})}
-        catch(e){if(presencePeer===own)classLink('bad','Can’t connect – the classroom connection service could not be reached ('+(e?.type||e?.message||'error')+'). The school network may block it (0.peerjs.com, port 443). Trying again.');throw e}
+        catch(e){if(presencePeer===own){flipPeerSide();}if(presencePeer===own)classLink('bad','Can’t connect – the classroom connection service could not be reached ('+(e?.type||e?.message||'error')+'). The school network may block it (0.peerjs.com, port 443). Trying again.');throw e}
         if(presencePeer!==own||latestSession?.roomId!==room)return;
         // The teacher's room may not be registered yet (student page opened as the lesson starts):
         // retry with backoff instead of giving up until a reload.
-        own.on('error',e=>{if(presencePeer!==own)return;classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
+        own.on('error',e=>{if(presencePeer!==own)return;flipPeerSide();classLink('bad',e?.type==='peer-unavailable'?'Can’t connect – your teacher’s lesson is not reachable yet. Trying again.':'Can’t connect – classroom connection problem ('+(e?.type||'error')+'). Trying again.');retryPresence()});
         own.on('disconnected',()=>{if(presencePeer===own&&!own.destroyed){try{own.reconnect()}catch{}}});
         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'joinIssue',room,classId,studentId:id,pin,peerId:own.id}),signal:AbortSignal.timeout(15000)});
         const ticket=await response.json().catch(()=>({}));
@@ -1513,7 +1515,7 @@
       // The connection service socket may drop while the picture keeps flowing: reconnect it, do not end the share.
       connection.on?.('disconnected',()=>{if(peer===connection&&!connection.destroyed){try{connection.reconnect()}catch{}}});
       // The teacher's page could not be reached at all (its own connection is down for a moment): call again later.
-      connection.on?.('error',error=>{if(peer===connection&&error?.type==='peer-unavailable')lost()});
+      connection.on?.('error',error=>{if(peer===connection&&error?.type==='peer-unavailable'){flipPeerSide();lost()}});
       let linked=false,dropTimer=null;
       const isLinked=()=>['connected','completed'].includes(media.peerConnection?.iceConnectionState);
       media.on('iceStateChanged',state=>{

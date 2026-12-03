@@ -55,10 +55,12 @@ async function newPage(browser: Browser, width: number, height: number, mode: Mo
   return page;
 }
 
-async function run(browser: Browser, mode: Mode, expectHost: string) {
+// teacherMode / studentMode default to `mode`. A split (teacher on one service, student on the other) must still connect:
+// the student tries the other service when it cannot find the teacher.
+async function run(browser: Browser, mode: Mode, expectHost: string, split?: { teacher: Mode; student: Mode; hosts: string[] }) {
   const sockets: string[] = [];
-  const teacher = await newPage(browser, 1400, 900, mode === 'relay-only' ? 'ours' : mode, sockets);
-  const student = await newPage(browser, 1100, 850, mode, sockets);
+  const teacher = await newPage(browser, 1400, 900, split ? split.teacher : mode === 'relay-only' ? 'ours' : mode, sockets);
+  const student = await newPage(browser, 1100, 850, split ? split.student : mode, sockets);
 
   await teacher.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await teacher.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -81,7 +83,8 @@ async function run(browser: Browser, mode: Mode, expectHost: string) {
 
   const peerSockets = sockets.filter(u => /peerjs|peer\.sols\.tools/.test(u));
   expect(peerSockets.length, 'signalling sockets opened: ' + sockets.join(' | ')).toBeGreaterThan(0);
-  for (const u of peerSockets) expect(u).toContain(expectHost);
+  if (split) for (const h of split.hosts) expect(peerSockets.some(u => u.includes(h)), 'a signalling socket on ' + h + ': ' + peerSockets.join(' | ')).toBe(true);
+  else for (const u of peerSockets) expect(u).toContain(expectHost);
   await expect(teacher.locator('#error')).toBeHidden();
   return { teacher, student };
 }
@@ -95,6 +98,14 @@ test('our server healthy: teacher and student connect through peer.sols.tools', 
 
 test('our server unreachable: both fall back to 0.peerjs.com and still connect', async ({ browser }) => {
   await run(browser, 'fallback', '0.peerjs.com');
+});
+
+// The live failure of 2 Dec: the teacher and the student were on DIFFERENT services and the student never found the teacher.
+test('split: teacher on the free service, student on ours: the student still finds the teacher', async ({ browser }) => {
+  await run(browser, 'ours', 'peer.sols.tools', { teacher: 'fallback', student: 'ours', hosts: ['0.peerjs.com', 'peer.sols.tools'] });
+});
+test('split: teacher on ours, student on the free service: the student still finds the teacher', async ({ browser }) => {
+  await run(browser, 'ours', 'peer.sols.tools', { teacher: 'ours', student: 'fallback', hosts: ['0.peerjs.com', 'peer.sols.tools'] });
 });
 
 test('relay only (no direct connection allowed): the student still connects through the Cloudflare relay', async ({ browser }) => {

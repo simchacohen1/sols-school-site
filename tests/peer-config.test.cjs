@@ -32,3 +32,19 @@ test('health check returns an error status: falls back', async () => {
   const api = load(url => url.endsWith('/health') ? json({}, false) : json({ iceServers: [] }));
   await api.ready; assert.deepStrictEqual(api.options(), {});
 });
+test('a student who cannot find the teacher flips to the other service and back again', async () => {
+  const api = load(url => url.endsWith('/health') ? json({ ok: true }) : json({ iceServers: [{ urls: ['turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }));
+  await api.ready;
+  assert.strictEqual(api.options().host, 'peer.sols.tools');
+  api.flip();
+  assert.strictEqual(api.options().host, undefined, 'flipped: the free public service (no custom host)');
+  api.flip();
+  assert.strictEqual(api.options().host, 'peer.sols.tools');
+});
+test('our server unreachable for this page: flipping tries ours instead of the free service', async () => {
+  const api = load(() => Promise.reject(new Error('down')));
+  await api.ready;
+  assert.deepStrictEqual(api.options(), {});
+  api.flip();
+  assert.strictEqual(api.options().host, 'peer.sols.tools');
+});

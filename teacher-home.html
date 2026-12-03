@@ -35,6 +35,8 @@
 .teacher-bar strong{font-family:'Fredoka',sans-serif;font-size:18px;color:#1f2a44}
 .teacher-bar .sub{color:#92400e;font-weight:700;font-size:14px;margin-top:3px}
 .teacher-bar p{margin:6px 0 0;font-size:14px;color:#475569}
+.school-usage-btn{display:inline-block;margin-top:4px;padding:10px 20px;border-radius:999px;background:#2563eb;color:#fff;font:700 16px 'Fredoka',sans-serif;text-decoration:none;box-shadow:0 4px 12px rgba(37,99,235,.3)}
+.school-usage-btn:hover,.school-usage-btn:focus-visible{background:#1d4ed8;outline:3px solid #bfdbfe}
 .gate{max-width:520px;margin:24px auto;padding:26px;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.10);color:#475569}
 .gate h2{margin:0 0 8px;color:#26364a}
 .sign{border:0;border-radius:11px;padding:12px 18px;background:#2563eb;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}.sign:disabled{opacity:.6;cursor:wait}
@@ -79,9 +81,9 @@
 </style>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261020-demo-student"></script>
 <script src="school-scope.js?v=20261107"></script>
-<script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
+<script src="principal-scope.js?v=20261203-principal"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
-<script src="teacher-preview.js?v=20261008-1"></script>
+<script src="teacher-preview.js?v=20261203-principal"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="student-tool-controls.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
@@ -200,7 +202,7 @@ async function render(user,access){
      if(generation!==renderGeneration)return;
      const teacher=choices.find(t=>t.id===previewTeacherId&&t.type===(previewParams.get('previewType')||'teacher'));
      if(!teacher)throw new Error('This teacher is no longer active or available.');
-     previewActive=true;user={email:teacher.name};access={authorized:true,role:'teacher',classIds:teacher.classIds};
+     previewActive=true;user={email:teacher.name};access={authorized:true,role:'teacher',accountType:teacher.accountType==='principal'?'principal':'teacher',supervisedTeachers:teacher.supervisedTeachers||{},classIds:teacher.classIds};
    }catch(error){q('app').classList.add('hidden');q('gate').classList.remove('hidden');q('gate').textContent=error.message;return;}
  }
  if(access?.actingAsStudent){q("app").classList.add("hidden");q("gate").classList.remove("hidden");q("gate").textContent="You are viewing Fun Torah Tools as "+access.actingAsStudent.name+". Press “Exit student view” at the bottom to return to your teacher account.";return}
@@ -219,11 +221,11 @@ async function render(user,access){
      access={...access,classIds:ownClassIds};
    }else{location.replace("index.html");return}
  }
- const principal=access.accountType==="principal"&&!previewActive;
+ const principal=access.accountType==="principal";
  q("homeTitle").textContent=principal?"Principal Center":"Fun Torah Tools";
  q("homeSubtitle").textContent=principal?"Teachers, supervised classes and learning tools":"Your classes and teaching tools";
  const supervised=principal?Object.values(access.supervisedTeachers||{}):[];
- q("principalSummary").innerHTML=principal?'<p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p><p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p><p><a class="school-usage-link" href="school-usage-report/index.html" style="display:inline-block;margin-top:6px;font-weight:700;color:#2563eb">📊 School usage report</a></p>':"";
+ q("principalSummary").innerHTML=principal?'<p><a class="school-usage-btn" href="school-usage-report/index.html"><span aria-hidden="true">📊</span> School usage report</a></p><p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p><p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p>':"";
  q("gate").classList.add("hidden");q("app").classList.remove("hidden");q("signOut").classList.remove("hidden");q("who").textContent=user?.email||"Teacher";
  if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
  const ids=access.classIds||[],snaps=await Promise.all(ids.map(id=>db.ref("b3Games/workspaces/"+WS+"/classes/"+id).once("value"))),siteSettings=access.role!=="admin"&&ids.some(id=>id==="et"||id==="wt")?(await db.ref("b3Games/siteSettings").once("value")).val()||{}:{};

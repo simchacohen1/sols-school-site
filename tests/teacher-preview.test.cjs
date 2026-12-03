@@ -56,3 +56,23 @@ test('tool preview drops unsafe class ids and still works without a class list',
  assert.deepEqual(readonlyAccess({verified:true,classId:'b',classIds:['a','../x','',7,'a']}).classIds,['b','a']);
  assert.deepEqual(readonlyAccess({verified:true,classId:'b'}).classIds,['b']);
 });
+
+test('view-as keeps a principal a principal, so the owner sees the same home (School usage report button)',()=>{
+ const rows=entries({p:{role:'teacher',accountType:'principal',classIds:{a:true},supervisedTeachers:{t1:{name:'Rabbi T',classIds:{a:true}}}},t:{role:'teacher',accountType:'teacher',classIds:{b:true}}},
+  {pi:{email:'p@example.com',claimedUid:'p',role:'principal',accountType:'principal'},ti:{email:'t@example.com',claimedUid:'t'},ni:{email:'n@example.com',role:'principal',classIds:{c:true}}},'owner');
+ const by=Object.fromEntries(rows.map(r=>[r.id,r]));
+ assert.equal(by.pi.accountType,'principal');assert.deepEqual(Object.keys(by.pi.supervisedTeachers),['t1']);
+ assert.equal(by.ti.accountType,'teacher');assert.deepEqual(by.ti.supervisedTeachers,{});
+ assert.equal(by.ni.accountType,'principal');
+});
+test('teacher home shows the School usage report button for a principal, in view-as too',()=>{
+ const html=require('node:fs').readFileSync('teacher-home.html','utf8');
+ assert.match(html,/const principal=access\.accountType==="principal";/,'view-as must not hide the principal home');
+ assert.match(html,/class="school-usage-btn" href="school-usage-report\/index\.html"/);
+ assert.match(html,/accountType:teacher\.accountType==='principal'\?'principal':'teacher'/,'preview carries the account type');
+});
+test('teacher home loads principal-scope.js (the live principal access refresh uses B3PrincipalScope)',()=>{
+ const html=require('node:fs').readFileSync('teacher-home.html','utf8');
+ assert.match(html,/<script src="principal-scope\.js/);
+ assert.ok(html.indexOf('principal-scope.js')<html.indexOf('B3PrincipalScope.accessFromPrincipalRecord'));
+});

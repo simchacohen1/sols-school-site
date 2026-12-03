@@ -1,5 +1,9 @@
 // Owner-only, read-only teacher home preview. Never changes authentication or grants.
 (function(root){
+  // A principal is a teacher-level account that also sees the School usage report; the preview must show the same home.
+  const isPrincipal=r=>!!r&&(r.accountType==='principal'||r.role==='principal');
+  const kind=(...recs)=>recs.some(isPrincipal)?'principal':'teacher';
+  const supervised=(...recs)=>{const r=recs.find(x=>isPrincipal(x)&&x.supervisedTeachers&&typeof x.supervisedTeachers==='object');return r?r.supervisedTeachers:{};};
   function entries(teachers,invites,ownerUid){
     const result=[],seen=new Set();
     Object.entries(invites||{}).forEach(([id,invite])=>{
@@ -8,11 +12,11 @@
       const effective=record||invite;
       if(['owner','admin'].includes(effective.role))return;
       if(uid)seen.add(uid);
-      result.push({id,type:'invite',name:invite.name||invite.email||id,email:invite.email||'',classIds:Object.keys(effective.classIds||{}).filter(k=>k!=='*'&&effective.classIds[k]===true)});
+      result.push({id,type:'invite',name:invite.name||invite.email||id,email:invite.email||'',accountType:kind(record,invite),supervisedTeachers:supervised(record,invite),classIds:Object.keys(effective.classIds||{}).filter(k=>k!=='*'&&effective.classIds[k]===true)});
     });
     Object.entries(teachers||{}).forEach(([id,record])=>{
       if(id===ownerUid||seen.has(id)||record.active===false||['owner','admin'].includes(record.role))return;
-      result.push({id,type:'teacher',name:record.displayName||record.name||record.email||id,email:record.email||'',classIds:Object.keys(record.classIds||{}).filter(k=>k!=='*'&&record.classIds[k]===true)});
+      result.push({id,type:'teacher',name:record.displayName||record.name||record.email||id,email:record.email||'',accountType:kind(record),supervisedTeachers:supervised(record),classIds:Object.keys(record.classIds||{}).filter(k=>k!=='*'&&record.classIds[k]===true)});
     });
     return result.sort((a,b)=>a.name.localeCompare(b.name));
   }

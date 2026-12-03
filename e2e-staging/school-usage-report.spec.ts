@@ -111,7 +111,7 @@ test('principal sees only his own school; teacher is refused', async ({ browser 
   try {
     await signInAdult(page, principal!, SITE);
     await open(page, `${SITE}/teacher-home.html`);
-    await expect(page.locator('a.school-usage-link')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('a.school-usage-btn')).toBeVisible({ timeout: 60000 });
     await page.screenshot({ path: path.join(SHOTS, '5-principal-home-has-link.png') });
     await open(page, `${SITE}/school-usage-report/index.html`);
     await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });

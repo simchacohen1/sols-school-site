@@ -23,3 +23,9 @@
 .cp-poll-roster li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:20px}.cp-poll-roster li:last-child{border-bottom:0}
 .cp-vote{display:inline-block;border-radius:999px;padding:4px 14px;font-weight:800;white-space:nowrap}
 .cp-vote.cp-up{background:#16a34a;color:#fff}.cp-vote.cp-down{background:#dc2626;color:#fff}.cp-vote.cp-wait{background:#e5e7eb;color:#4b5563;font-weight:600}
+/* Always fits the boy's own screen and always tappable, whatever the teacher's zoom or window size is. */
+.cp-poll{max-width:calc(100vw - 16px);overscroll-behavior:contain}.cp-poll:not(.cp-poll-mini){max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+.cp-poll button,.cp-poll input,.cp-poll select{touch-action:manipulation;pointer-events:auto}
+.cp-poll button{min-height:44px}
+.cp-poll-forced{position:fixed;inset:0;margin:auto;height:fit-content;z-index:2147483646}
+@media(max-height:560px){.cp-poll-yesno button{min-height:84px;font-size:32px}.cp-poll{padding:14px}}

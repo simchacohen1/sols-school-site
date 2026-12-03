@@ -212,7 +212,7 @@
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261201-stop1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href);
-    await load(new URL('class-pointer-prototype/poll.js?v=5',root).href);
+    await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href);
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
@@ -911,6 +911,12 @@
     hitLayer.addEventListener('pointercancel',()=>{if(lessonTool==='select'){endSelect(false);return}lessonDraft=null;renderLessonMarks()});
     hitLayer.addEventListener('pointerleave',()=>{if(lessonTool==='point'&&presenceConn?.open)presenceConn.send({type:'pointer-hide'})});
     lessonVideo.addEventListener('loadedmetadata',renderLessonMarks);
+    // The teacher's picture can change size or shape in the middle of a lesson (he zooms the page, resizes his window, or shows a bigger
+    // board). The video then reports a new size ("resize"): lay the pointer and drawings out again at once so they stay on the right spot
+    // and the picture keeps fitting this boy's own screen.
+    lessonVideo.addEventListener('resize',renderLessonMarks);
+    if(typeof window.addEventListener==='function'){window.addEventListener('resize',renderLessonMarks);window.addEventListener('orientationchange',renderLessonMarks)}
+    try{window.visualViewport?.addEventListener?.('resize',renderLessonMarks)}catch{}
     if(typeof ResizeObserver==='function')new ResizeObserver(renderLessonMarks).observe(lessonStage);
     lessonToolbar.append(lessonStatus,drawTools,back);
     // A plain dark window is what students called "a black or blue screen": the window was open but there was no picture in it

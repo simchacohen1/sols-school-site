@@ -2,8 +2,15 @@
 // A poll lives only in this classroom's teacher tab. No results or names go to Reports/storage.
 (function(){
   const B=window.ClassPointerBridge,C=window.ClassPointerPollCore;if(!B||!C)return;
-  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('poll.css?v=3',document.currentScript.src).href;document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('poll.css?v=4',document.currentScript.src).href;document.head.append(css);
   const dialog=document.createElement('dialog');dialog.className='cp-poll';dialog.setAttribute('aria-label','Class poll');
+  // Where the poll lives. Normally the lesson stage (or the page body on activity pages). While an element is shown full screen, the poll
+  // must live INSIDE it: only a full-screen element's own contents are drawn and tappable above it, so a poll outside it is hidden or dead.
+  function host(){
+    const full=document.fullscreenElement;
+    if(full&&full.nodeType===1&&full!==dialog&&!/^(VIDEO|IMG|CANVAS|IFRAME)$/.test(full.tagName))return full;
+    return B.embedded?document.body:(document.getElementById('stage')||document.body);
+  }
   (B.embedded?document.body:(document.getElementById('stage')||document.body)).append(dialog);
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel'])dialog.addEventListener(type,e=>e.stopPropagation());
   let poll=null,roster=[],lastFocus=null,authorized=true,epoch=0,dismissed=null;
@@ -39,9 +46,23 @@
   function place(mode){
     dialog.classList.toggle('cp-poll-mini',mode==='mini');
     if(dialog.open&&dialog.dataset.mode!==mode)dialog.close();
-    if(!dialog.open){if(mode==='modal'){lastFocus=document.activeElement;dialog.showModal()}else dialog.show()}
+    // A poll must always be on screen and tappable: never inert, never left behind in a container that was replaced or is not full screen.
+    dialog.inert=false;
+    const h=host();if(dialog.parentElement!==h)h.append(dialog);
+    if(!dialog.open){
+      if(mode==='modal'){
+        lastFocus=document.activeElement;
+        // If the browser refuses a modal (for example the dialog was detached a moment ago), show it as a fixed card instead of not at all.
+        try{dialog.showModal();dialog.classList.remove('cp-poll-forced')}catch{try{dialog.show()}catch{dialog.setAttribute('open','')}dialog.classList.add('cp-poll-forced')}
+      }else dialog.show();
+    }
     dialog.dataset.mode=mode;
   }
+  // Going into or out of full screen puts the lesson in front of anything opened earlier: open the poll again so it is on top again.
+  if(typeof document.addEventListener==='function')document.addEventListener('fullscreenchange',()=>{
+    if(!dialog.open)return;
+    const mode=dialog.dataset.mode||'modal';dialog.close();place(mode);
+  });
   function endPoll(){if(!poll?.open)return;poll.open=false;clearTimeout(pollTimer);pollTimer=null;broadcast();if(dialog.open&&B.isTeacher)teacherResults()}
   function connections(){return [...(B.members?.().values()||[]),...(B.presence?.().values()||[])].filter(m=>m.admitted)}
   const identity=m=>m.studentId||m.id;

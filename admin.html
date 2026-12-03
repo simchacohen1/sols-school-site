@@ -526,19 +526,24 @@ function renderOwnerPlatformClass(panel){
  // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
  // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.
  panel.querySelectorAll("[data-cp-big]").forEach(b=>b.onclick=()=>{
-   const open=b.dataset.cpBig==="open",api=cpApi();
-   return cpSave(async()=>{
+   const open=b.dataset.cpBig==="open",api=cpApi();let grantFailed=[];
+   return Promise.resolve(cpSave(async()=>{
      if(open){
        if(teacherMode){
          await api.manageClassAccessAction(id,"platform",{mode:"open"});
-         await Promise.all(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         // One tool the server refuses must never stop OPEN before the locks are cleared (it did: "Invalid tool setting").
+         const grantResults=await Promise.allSettled(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
+         grantFailed=distinct.filter((t,i)=>grantResults[i].status==="rejected").map(t=>t.name||t.id);
        }else{
          const u={[base+"/access/mode"]:"open",[base+"/siteEnabled"]:true,[base+"/access/openUntil"]:null,[base+"/access/stars"]:null};
          distinct.forEach(t=>{u[base+"/toolGrants/"+t.id]=true});
          await db.ref().update(u);
        }
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
-       if(lockOverrides.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:lockOverrides})}catch(e){console.warn("Could not end timed feature settings",e)}}
+       // Timed feature settings are read fresh, not from the panel's last picture (which can be a moment behind right after LOCK).
+       let ov=lockOverrides;
+       try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
+       if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
      }else{
        if(teacherMode)await api.manageClassAccessAction(id,"platform",{mode:"locked"});
        else await db.ref().update({[base+"/access/mode"]:"locked",[base+"/access/openUntil"]:null});
@@ -546,7 +551,9 @@ function renderOwnerPlatformClass(panel){
        // Starred tools stay open: put their feature lock back to open after locking everything.
        for(const [k,v] of Object.entries(row.access?.stars||{})){if(Number(v)>Date.now()){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:cpFeatureOf(k),locked:false})}catch(e){console.warn("Could not keep starred tool open",k,e)}}}
      }
-   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓");
+   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓")).then(()=>{
+     if(open&&grantFailed.length){cpMsg=name+" is OPEN and every lock is cleared, but these tools could not be switched on: "+grantFailed.join(", ")+".";renderOwnerControl()}
+   });
  });
  panel.querySelectorAll("[data-cp-new-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpNewTimed);
    return cpSave(async()=>{

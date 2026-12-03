@@ -92,6 +92,8 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
     if (typeof body.locked !== 'boolean') fail(400, 'Invalid lock setting.');
     const updates = {};
     for (const f of lockCore.FEATURES) { updates[`${root}/features/${f.id}`] = body.locked ? { locked: true, by: identity.uid, at: now } : null; handLock(updates, f, body.locked, auth.name); }
+    // Opening clears EVERY feature lock stored for the class, also a key this code no longer lists, so nothing can stay stuck.
+    if (body.locked === false) for (const key of Object.keys(locks.features || {})) if (!lockCore.FEATURES.some(f => f.id === key)) updates[`${root}/features/${key}`] = null;
     await store.update(updates);
     return { ok: true };
   }

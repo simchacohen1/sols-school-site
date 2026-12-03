@@ -56,7 +56,34 @@
   // ---------- Class connection status (shown to the student, and logged for support) ----------
   // Every step that used to fail silently now says what is wrong: "Connected to class" or "Can't connect – <reason>".
   // Good news fades after 3 seconds; a problem stays on screen. Not shown in the sharing tab.
-  let linkPill=null,linkText=null,linkTimer=null,linkKey='';
+  let linkKey='';
+  // ONE small banner for everything about the class connection (never two, never stacked). Normal connecting shows nothing:
+  // the banner only appears once the trouble has lasted BANNER_DELAY, and it goes away the moment the boy is connected.
+  const BANNER_DELAY=5000;
+  let bannerEl=null,bannerWant=null,bannerSince=0,bannerTimer=null;
+  function paintBanner(){
+    try{
+      if(!bannerWant||persistentShareWindow||typeof document.body?.appendChild!=='function'){if(bannerEl)bannerEl.style.display='none';return}
+      if(!bannerEl){
+        bannerEl=document.createElement('div');bannerEl.id='fttConnectionSign';bannerEl.setAttribute('role','status');bannerEl.setAttribute('aria-live','polite');
+        // A small row of its own at the very top of the page (the page flows below it), never floating over the content.
+        bannerEl.style.cssText='display:none;box-sizing:border-box;width:100%;padding:6px 12px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
+        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(bannerEl,document.body.firstChild);else document.body.appendChild(bannerEl);
+      }
+      bannerEl.textContent=bannerWant.text;bannerEl.style.background=bannerWant.color;bannerEl.style.display='block';
+    }catch{/* a status line must never break the page */}
+  }
+  // banner(text,color) = trouble right now; banner(null) = connected. keep=true: only start the clock, do not replace words already there.
+  function banner(text,color,keep){
+    try{
+      if(!text){bannerWant=null;bannerSince=0;clearTimeout(bannerTimer);bannerTimer=null;paintBanner();return}
+      if(!bannerSince)bannerSince=Date.now();
+      if(!(keep&&bannerWant))bannerWant={text,color};
+      const left=BANNER_DELAY-(Date.now()-bannerSince);
+      if(left>0){if(!bannerTimer){bannerTimer=setTimeout(()=>{bannerTimer=null;paintBanner()},left);bannerTimer?.unref?.()}return}
+      paintBanner();
+    }catch{}
+  }
   // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
   function friendlyLink(text){
     const t=String(text||'');
@@ -72,22 +99,10 @@
       if(key===linkKey)return;
       linkKey=key;linkNote(kind,text);
       (kind==='bad'?console.warn:console.info)('[Class Pointer] '+text);
-      if(persistentShareWindow||typeof document.body?.appendChild!=='function')return;
-      if(!linkPill){
-        linkPill=document.createElement('div');linkPill.id='fttClassLinkStatus';linkPill.setAttribute('role','status');linkPill.setAttribute('aria-live','polite');
-        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
-        linkPill.style.cssText='display:block;box-sizing:border-box;width:100%;padding:8px 14px;font:700 14px/1.35 system-ui,sans-serif;color:#fff;text-align:center';
-        linkText=document.createElement('span');linkPill.appendChild(linkText);
-        const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close this message');
-        x.style.cssText='margin-left:10px;border:0;background:transparent;color:#fff;font:700 16px system-ui;cursor:pointer;padding:4px 8px';
-        x.addEventListener('click',()=>{linkPill.style.display='none'});linkPill.appendChild(x);
-        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(linkPill,document.body.firstChild);else document.body.appendChild(linkPill);
-      }
-      clearTimeout(linkTimer);linkTimer=null;
-      linkText.textContent=kind==='bad'?friendlyLink(text):text;   // boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support
-      linkPill.style.background=kind==='ok'?'#15803d':kind==='bad'?'#b91c1c':'#475569';
-      linkPill.style.display='block';
-      if(kind!=='bad')linkTimer=setTimeout(()=>{if(linkPill)linkPill.style.display='none'},kind==='ok'?3000:12000);
+      // Boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support.
+      if(kind==='ok')banner(null);
+      else if(kind==='bad')banner(friendlyLink(text),'#b91c1c');
+      else banner('Connecting to your teacher…','#b45309',true);   // "wait": normal connecting; only the clock starts
     }catch{/* a status line must never break the page */}
   }
   // Plain-language reason for a refused request to the class server.
@@ -913,7 +928,7 @@
     reopen.addEventListener('click',()=>{if(lessonActive){userClosed=false;lessonOverlay.style.display='flex';reopen.style.display='none';watchWaiting();lessonVideo.play?.().catch(()=>{})}});
     function closeLessonCall(){cancelLater(lessonReceiveTimer);lessonReceiveTimer=null;const old=lessonCall;lessonCall=null;try{old?.close()}catch{}lessonVideo.srcObject=null;syncWaiting()}
     // ---------- What the student sees when there is no picture, and the connection sign ----------
-    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connPill=null,connSince=0,connTick=null,everConnected=false;
+    let connState='ok',rtt=0,lastPong=0,pingTimer=null,waitTimer=null,connSince=0,connTick=null,everConnected=false;
     // ---------- The teacher may have left the share on ----------
     // While the teacher is actively sharing, the picture stays in front (locked, as before). When the teacher's own
     // check says it may have been left on (lesson.shareMayBeLeftOn), the student is offered two buttons: shrink it into a
@@ -1016,24 +1031,17 @@
     }
     // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
-      if(!connPill){
-        connPill=document.createElement('div');connPill.id='fttConnectionSign';connPill.setAttribute('role','status');
-        // A row of its own at the very top of the page (the page flows below it), never floating over the content.
-        connPill.style.cssText='display:none;box-sizing:border-box;width:100%;padding:9px 14px;font:800 15px/1.35 system-ui,sans-serif;color:white;text-align:center';
-        if(typeof document.body.insertBefore==='function'&&document.body.firstChild)document.body.insertBefore(connPill,document.body.firstChild);else document.body.appendChild(connPill);
-      }
       if(state==='ok'){connSince=0}else if(connState==='ok'||!connSince){connSince=Date.now()}
       // For the failure log: the connection dropped after it had worked, or the boy's internet is off.
       if(state==='reconnecting'){if(typeof navigator!=='undefined'&&navigator.onLine===false)linkNote('bad','No internet');else if(connState==='ok'&&everConnected)linkNote('bad','dropped')}
       connState=state;
-      connPill.style.display=state==='ok'?'none':'block';
-      if(state==='reconnecting'){
+      // The one banner: nothing while connected, and nothing for the first few seconds of normal connecting (see banner()).
+      if(state==='ok')banner(null);
+      else if(state==='reconnecting'){
         const stuck=Date.now()-connSince>20000||(typeof navigator!=='undefined'&&navigator.onLine===false);
-        connPill.style.background=stuck?'#b91c1c':'#b45309';
-        connPill.textContent=stuck?connAdvice():(everConnected?'Reconnecting…':'Connecting to your teacher…');
-      }else{
-        connPill.style.background='#b45309';connPill.textContent='Weak connection';
-      }
+        const l=window.ClassPointerLinkStatus,recentBad=l&&l.kind==='bad'&&Date.now()-l.at<30000;
+        banner(stuck?connAdvice():recentBad?friendlyLink(l.text):(everConnected?'Reconnecting…':'Connecting to your teacher…'),stuck||recentBad?'#b91c1c':'#b45309');
+      }else banner('Weak connection','#b45309');
       cancelLater(connTick);connTick=null;
       if(state!=='ok'){connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);connTick?.unref?.()}
       syncWaiting();

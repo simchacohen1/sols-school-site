@@ -100,12 +100,10 @@ test('sharing is one small pill on several student pages; Connected clears in 3 
     // The teacher turns Student Screens on, so the boys are allowed to share.
     await teacher.getByRole('button', { name: /^Student Screens/ }).click();
 
-    // "Connected to class" note: shown, then gone after about 3 seconds.
-    const note = s1.locator('#fttClassLinkStatus');
-    await expect(note).toBeVisible({ timeout: 10000 });
-    await shot(s1, 'rashi-connected-note-shown');
-    await expect(note).toBeHidden({ timeout: 4500 });
-    await shot(s1, 'rashi-connected-note-gone-after-3-seconds');
+    // A connected boy sees no connection banner at all (no "Connected to class" note, nothing stacked).
+    await expect(s1.locator('#fttClassLinkStatus')).toHaveCount(0);
+    await expect(s1.locator('#fttConnectionSign')).toBeHidden();
+    await shot(s1, 'rashi-connected-no-banner');
 
     // Each boy shares: his own page shows only a small pill, no big box, no preview.
     for (const [i, [s, p]] of pages.entries()) {

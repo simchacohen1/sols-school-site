@@ -102,7 +102,9 @@ test('classroom service blocked: amber "Connecting…" first, then red with a re
   expect(text).not.toBe('Reconnecting…');
   // Plain words only: no technical terms anywhere on the boy's screen.
   expect(text).not.toMatch(/peerjs|port|443|server|service|network|error/i);
-  expect((await boy.locator('#fttClassLinkStatus').innerText().catch(() => '')).trim()).not.toMatch(/peerjs|port|443|server|service|network|error/i);
+  // Only ONE banner exists (never a second one stacked above it).
+  expect(await boy.locator('#fttClassLinkStatus').count()).toBe(0);
+  expect(await boy.locator('#fttConnectionSign').count()).toBe(1);
   await shot(boy, 'boy-blocked-red-with-reason');
   // The failure log: closing the page sends the record of this problem (reason + how long). Checked afterwards in the staging database.
   // A problem that lasts 90 seconds is reported while the page is still open ("still-trying"); closing the page reports the rest.

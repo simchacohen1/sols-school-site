@@ -9,8 +9,29 @@
 
   // Nigri spells names its own way. The table lives in nigri-sync.js (switched off on staging, where only fictional names exist);
   // any boy it does not list is sent under the name on his roster.
-  const nigriNameFor = (id, fallback) => (window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback;
-  const sectionFor = classId => classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : classLabel(classId);
+  // B5 ET Morning and B5 ET Afternoon (both are Nigri class "B5 ET") come from the weekly marks roster file, the same lists the Weekly marks
+  // page uses. That file is empty on staging (real names never go there), so on staging only the fictional-class rules apply.
+  const ROSTER = window.WEEKLY_NIGRI_ROSTER || null;
+  // The list this class uses: its own id ("b5_et_afternoon"), or else its name written as an id ("B5 ET · Afternoon" -> b5_et_afternoon).
+  function rosterKey(id) {
+    if (!ROSTER || !ROSTER.rosters || id === 'et' || id === 'wt') return '';
+    if (ROSTER.rosters[id]) return id;
+    const k = String(classLabel(id) || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return ROSTER.rosters[k] ? k : '';
+  }
+  const isRosterClass = id => !!rosterKey(id);
+  const nameWords = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  // The boy's Nigri name ("Last First") from that class's list: by his id, or by the same words in any order. '' = he is not on the list.
+  function rosterNigriName(classId, id, name) {
+    const list = ROSTER.rosters[rosterKey(classId)], names = ROSTER.names || {};
+    if (list.includes(id)) return names[id] || '';
+    const w = nameWords(name); if (!w) return '';
+    const hit = list.filter(sid => nameWords(names[sid]) === w);
+    return hit.length === 1 ? names[hit[0]] : '';
+  }
+  const nigriNameFor = (id, fallback, classId) => isRosterClass(classId) ? rosterNigriName(classId, id, fallback)
+    : ((window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback);
+  const sectionFor = classId => classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : isRosterClass(classId) ? ROSTER.classSections[rosterKey(classId)] : classLabel(classId);
   function topicFor(skill) {
     if (skill === 'general') return '';
     if (skill === 'shorashim') return 'Shoroshim';
@@ -21,14 +42,15 @@
   // Plain-words reason the class cannot be filed in Nigri yet. Checked BEFORE anything is sent, so the teacher is told which
   // field is missing and how to fix it (the server only says "missing class_section, topic, test_name, or students").
   // A missing SUBJECT is not an error: the teacher picks one in a small box (chooseTopic below).
-  // Only B3 ET and B3 WT exist as Nigri classes for marks today; staging and localhost use a stand-in Nigri that takes any class.
-  const NIGRI_MARK_SECTIONS = ['B3 ET', 'B3 WT'];
+  // Only these exist as Nigri classes for marks today (B3 ET, B3 WT, and B5 ET from the roster file); staging and localhost use a
+  // stand-in Nigri that takes any class.
+  const NIGRI_MARK_SECTIONS = Array.from(new Set(['B3 ET', 'B3 WT'].concat(ROSTER && ROSTER.classSections ? Object.values(ROSTER.classSections) : []))).sort();
   const onTestSite = /(^|\.)fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   function whyNotSendable(classId) {
     const section = sectionFor(classId);
     if (!section || (!onTestSite && !NIGRI_MARK_SECTIONS.includes(section))) {
       return 'Nothing was sent. Missing: the Nigri class (Nigri calls it "class_section"). This class (“' + (classLabel(classId) || classId) + '”) is not linked to a Nigri class yet. '
-        + 'Right now only the B3 ET and B3 WT classes can send marks to Nigri. To fix it: ask the owner to link this class to its Nigri class, or send from the ET or WT class.';
+        + 'Right now only these classes can send marks to Nigri: ' + NIGRI_MARK_SECTIONS.join(', ') + '. To fix it: ask the owner to link this class to its Nigri class.';
     }
     return '';
   }
@@ -91,21 +113,26 @@
 
   // Who would go now: finished and not yet sent.
   function plan() {
-    const rows = rosterRowsForLaunch(), toSend = [], already = [], notDone = [], changed = [];
+    const rows = rosterRowsForLaunch(), toSend = [], already = [], notDone = [], changed = [], unlisted = [];
+    const classId = liveLaunch && liveLaunch.classId;
     rows.forEach(st => {
       const rec = sentRecord(st.id);
       if (rec) { already.push(st); const m = quizMark(st.id); if (m !== null && Number(rec.mark) !== m) changed.push({ id: st.id, name: st.name, was: Number(rec.mark), now: m }); return; }
       const m = quizMark(st.id);
-      if (m === null) notDone.push(st); else { const info = quizMarkInfo(st.id); toSend.push({ id: st.id, name: st.name, nigriName: nigriNameFor(st.id, st.name), mark: m, final: info.final, pending: info.pending }); }
+      if (m === null) { notDone.push(st); return; }
+      const nn = nigriNameFor(st.id, st.name, classId);
+      // A boy of a B5 class who is not on that class's Nigri list is not sent (Nigri would refuse his row): he is named to the teacher.
+      if (!nn) { unlisted.push(st); return; }
+      const info = quizMarkInfo(st.id); toSend.push({ id: st.id, name: st.name, nigriName: nn, mark: m, final: info.final, pending: info.pending });
     });
-    return { toSend, already, notDone, changed };
+    return { toSend, already, notDone, changed, unlisted };
   }
 
   const btn = () => byId('nigriMarksBtn');
   function refreshButton() {
     const b = btn(); if (!b) return;
     const out = !!liveLaunch;
-    const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [] };
+    const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] };
     b.disabled = !out || sending;
     b.textContent = !out ? 'Send marks to Nigri' : (p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri');
     b.title = !out ? '' : (p.toSend.length ? 'Sends the marks so far of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every boy with a mark has already been sent.' : 'No boy has answered yet.'));
@@ -116,6 +143,7 @@
     if (!activeLaunchId || !liveLaunch || sending) return;
     const status = byId('nigriMarksStatus'), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
     const p = plan();
+    if (!p.toSend.length && p.unlisted.length) { const m = 'Nothing was sent. Not on the Nigri list for this class: ' + p.unlisted.map(x => x.name).join(', ') + '. To fix it: ask the owner to add them to the Nigri list.'; say(m, 'err'); alert(m); return; }
     if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const notSendable = whyNotSendable(liveLaunch.classId);
@@ -140,7 +168,8 @@
       + p.toSend.map(x => x.name + ': ' + markText(x)).join('\n')
       + (p.already.length ? '\n\nAlready sent, skipped: ' + p.already.map(x => x.name).join(', ') : '')
       + (p.toSend.some(x => !x.final || x.pending) ? '\n\nA mark shown as \"so far\" or \"pending\" may change. Nigri cannot be changed from here; the control panel warns you if a sent mark changes.' : '')
-      + (p.notDone.length ? '\nNo answers yet, not sent: ' + p.notDone.map(x => x.name).join(', ') : '') + old)) return;
+      + (p.notDone.length ? '\nNo answers yet, not sent: ' + p.notDone.map(x => x.name).join(', ') : '')
+      + (p.unlisted.length ? '\nNot on the Nigri list for this class, not sent (ask the owner to add them): ' + p.unlisted.map(x => x.name).join(', ') : '') + old)) return;
     const id = activeLaunchId, ref = db.ref(QROOT + '/launches/' + id);
     sending = true; refreshButton(); say('Sending… this can take up to a minute.');
     // Another open control panel cannot send at the same moment.

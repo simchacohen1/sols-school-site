@@ -56,6 +56,9 @@
 
   function classKeys() { return ROSTER ? Object.keys(ROSTER.rosters) : ['test']; }
   const classLabel = k => (ROSTER ? ROSTER.classSections[k] : 'Staging test class');
+  // What the screen shows for a class (B5 ET Morning and B5 ET Afternoon are two classes but one Nigri class, "B5 ET"). classLabel stays
+  // the Nigri class name that is sent.
+  const classTitle = k => (ROSTER && ROSTER.classTitles && ROSTER.classTitles[k]) || classLabel(k);
 
   async function openModal() {
     const box = $('wpnBox'); $('wpnModal').classList.remove('hidden');
@@ -63,7 +66,7 @@
     const lastWeek = C.addDays(C.sundayOf(today), -7);
     box.innerHTML = '<h2 style="margin-top:0">Weekly marks to Nigri</h2>' +
       '<p class="small">One average per boy for Posuk Practice, Chidon and Rashi reading. A boy who did nothing in a tool that week gets no mark for it. Weeks run Sunday to Saturday (New York time) and the mark is dated that Friday.</p>' +
-      '<div><label>Class <select id="wpnClass">' + classKeys().map(k => '<option value="' + k + '">' + esc(classLabel(k)) + '</option>').join('') + '</select></label></div>' +
+      '<div><label>Class <select id="wpnClass">' + classKeys().map(k => '<option value="' + k + '">' + esc(classTitle(k)) + '</option>').join('') + '</select></label></div>' +
       '<div class="wpn-weeks" role="group" aria-label="Choose the week">' + C.weekPresets(today).map(w => '<button type="button" data-week="' + w.key + '" data-date="' + w.date + '" aria-pressed="false">' + w.label + '</button>').join('') +
       '<label>Another week <input type="date" id="wpnDate" value="' + lastWeek + '"></label><button type="button" class="wpn-x" id="wpnClose">Close</button></div>' +
       '<div id="wpnWeekTitle" class="wpn-weektitle" aria-live="polite"></div>' +
@@ -198,7 +201,7 @@
   // The lists the fields offer. Built in until Nigri's own lists for the class are connected (window.NigriLists.forClass).
   function listsFor(classSection) {
     let own = null; try { own = window.NigriLists && window.NigriLists.forClass && window.NigriLists.forClass(classSection); } catch (e) {}
-    return Object.assign({ classes: classKeys().map(classLabel), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
+    return Object.assign({ classes: Array.from(new Set(classKeys().map(classLabel))), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
   }
 
   async function preview(again) {
@@ -301,11 +304,11 @@
 
   function render() {
     const out = $('wpnOut'), s = state, unmatched = s.unmatched, ungraded = s.rows.reduce((n, r) => n + r.result.ungraded, 0);
-    let html = '<h3>' + esc(classLabel(s.cls)) + ' · week ' + esc(C.weekLabel(s.range)) + ' · dated ' + esc(s.range.friday) + '</h3>';
+    let html = '<h3>' + esc(classTitle(s.cls)) + ' · week ' + esc(C.weekLabel(s.range)) + ' · dated ' + esc(s.range.friday) + '</h3>';
     if (ungraded) html += '<div class="wpn-warn">⚠️ ' + ungraded + ' recording' + (ungraded === 1 ? ' is' : 's are') + ' still waiting to be graded this week. Ungraded work is left out of the averages. Grade it first if you want it counted.</div>';
     if (s.rashiError) html += '<div class="wpn-warn">⚠️ Rashi grades could not be loaded (' + esc(s.rashiError) + '). Rashi marks cannot be sent until this works.</div>';
     html += pendingHtml();
-    if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classLabel(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
+    if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classTitle(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +
       (s.rows.length ? s.rows.map((r, i) => '<tr><td>' + esc(r.name) + '</td><td>' + cell(r.result.posuk, i, 'posuk') + '</td><td>' + cell(r.result.chidon, i, 'chidon') + '</td><td>' + cell(r.result.rashi, i, 'rashi') + '</td></tr>').join('') : '<tr><td colspan="4">No students found for this class on this page.</td></tr>') +
       '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets. Click a score to see the results behind it.</p><div id="wpnBreakdown" hidden></div><div id="wpnSend">';
@@ -487,7 +490,7 @@
   async function unlock(kind) {
     const s = state, rec = s.sent[kind], status = $('wpnS_' + kind);
     if (!rec || !isOwnerNow()) return;
-    if (!confirm('Unlock ' + C.KINDS[kind].label + ' for ' + classLabel(s.cls) + ', week ' + C.weekLabel(s.range) + '?\n\n' +
+    if (!confirm('Unlock ' + C.KINDS[kind].label + ' for ' + classTitle(s.cls) + ', week ' + C.weekLabel(s.range) + '?\n\n' +
       (rec.testId ? 'Nigri mark #' + rec.testId + ' ("' + (rec.name || '') + '") is NOT deleted by this. Delete or fix it in Nigri first, otherwise sending again makes a second mark.'
         : 'A mark may already exist in Nigri. Check first, otherwise sending again makes a second mark.') + '\n\nThis only lets the week be sent again.')) return;
     try { await weekRef(s, kind).remove(); delete s.sent[kind]; render(); }

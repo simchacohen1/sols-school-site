@@ -177,14 +177,26 @@
         new Promise(resolve=>setTimeout(resolve,8000))
       ]);
     }
-    let auth;
-    try{auth=await fetch(studentAuth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',studentId:id,pin})})}
-    catch{classLink('bad','Can’t connect – no internet or the school server can’t be reached.');return}
-    if(!auth.ok||!(await auth.json()).ok){classLink('bad','Can’t connect – your sign-in was not accepted. Sign out and sign in again.');return}
-    // Use the same class resolver as the existing student dashboard.
-    // It respects a selected class and never revives a removed membership.
-    if(!window.FunTorahStudentClass)await load(new URL('student-class.js',root).href);
-    const scope=await window.FunTorahStudentClass.resolve(firebase.database(),id);
+    // A school-network hiccup, a busy server or a slow start must never leave this page without its Share My Screen button
+    // until the boy reloads: the sign-in check and the class lookup are simply tried again (slowly, for as long as the page is open).
+    // Only a clear "no" ends it.
+    let scope=null;
+    for(let attempt=0;!scope;attempt++){
+      if(attempt&&typeof setTimeout!=='function')return;
+      if(attempt)await new Promise(resolve=>setTimeout(resolve,Math.min(30000,2000*2**Math.min(attempt-1,4))));
+      if(sessionStorage.getItem('b3Games_studentId')!==id)return;
+      let auth;
+      try{auth=await fetch(studentAuth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',studentId:id,pin}),...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(15000)}:{})})}
+      catch{classLink('bad','Can’t connect – no internet or the school server can’t be reached.');if(typeof setTimeout!=='function')return;continue}
+      if(auth.status===429||auth.status>=500){classLink('bad','Can’t reach your teacher’s class right now. Trying again…');if(typeof setTimeout!=='function')return;continue}
+      if(!auth.ok||!(await auth.json().catch(()=>null))?.ok){classLink('bad','Can’t connect – your sign-in was not accepted. Sign out and sign in again.');return}
+      // Use the same class resolver as the existing student dashboard.
+      // It respects a selected class and never revives a removed membership.
+      try{
+        if(!window.FunTorahStudentClass)await load(new URL('student-class.js',root).href);
+        scope=await window.FunTorahStudentClass.resolve(firebase.database(),id);
+      }catch{classLink('bad','Can’t reach your teacher’s class right now. Trying again…')}
+    }
     let classId=scope.classId;logClass=classId;
     let classIdSet=new Set([classId]);
     if(scope.workspaceId!==ws||!/^[A-Za-z0-9_-]{1,100}$/.test(classId||'')){classLink('bad','Can’t connect – you are not in a class that uses Class Pointer (class: '+(classId||'none')+').');return}
@@ -213,11 +225,11 @@
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href);
-    await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href);
+    await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href);
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261201-tfiles2',root).href).catch(()=>{});
@@ -309,6 +321,9 @@
     let boardShown=false;   // this student's own whiteboard is on display (student-boards.js tells us)
     let lessonOnAir=false,sharePaused=false;   // teacher presenting (own tab) / told to pause by the own tab (sharing tab)
     let active=null,peer=null,call=null,stream=null,busy=false,latestSession=null,permission={},permissionKey='',permissionRequest=0,permissionReady=false;
+    // permissionPending: sharing is on for the class but this boy's own permission has not been confirmed yet (being asked, or the school
+    // server did not answer). The button then stays on screen, greyed, instead of vanishing: a slow check must never look like "no button".
+    let permissionPending=false,oneMomentTimer=null;
     // Remembered per tab (sessionStorage survives a refresh of the same tab): this student was sharing from this tab
     // when the page was unloaded. A deliberate stop, the end of the lesson or a "no" from the teacher clear it.
     const RESUME_KEY='fttShareTabWasSharing';
@@ -384,7 +399,7 @@
       tell({type:'holder',open:!settled||!!stream||!!active||busy,sharing:!!stream});
       // While sharing: a title and one short line. Otherwise nothing but the big button.
       if(headline)headline.textContent=sharePaused?'Paused ⏸':stream?'Sharing your screen ✅':'';
-      if(shareLine)shareLine.textContent=sharePaused?'Your teacher is presenting. Keep this tab open: sharing continues when they stop.':stream?'Keep this tab open':'';
+      if(shareLine)shareLine.textContent=sharePaused?'Your teacher is presenting. Keep this tab open: sharing continues when they stop.':stream?'Keep this tab open':(settled&&permissionReady&&!active&&!resumeNeeded&&!busy?'Screen sharing is not on right now. You can close this tab.':'');
       try{document.title=(sharePaused?'⏸ Sharing paused':stream?'📺 Sharing':'Screen Share')+' · SOLS'}catch{}
     }
     // The student ended it (Stop here, Stop in his other tab, or the browser's own Stop sharing bar).
@@ -393,7 +408,16 @@
       stop();
       if(!persistentShareWindow)return;
       tell({type:'holder',open:false,sharing:false});
-      later(()=>{try{window.close()}catch{}},150);
+      later(()=>{
+        try{window.close()}catch{}
+        // A browser that does not let the tab close itself must not leave a dead page: it goes back to a ready, clickable button
+        // (the next Share My Screen finds this very tab and brings it forward).
+        later(()=>{
+          if(window.closed===true||stream||busy)return;
+          busy=false;btn.disabled=false;resumeNeeded=false;clearResume();autoTried=true;styleIdleButton();status('');fallback.hidden=true;
+          setHolderDisplay(active?'flex':'none');report();
+        },500);
+      },150);
     }
     // Tell the teacher's page now, so the screen tile goes away at once instead of waiting for a reconnect.
     function tellTeacherStopped(){if(admitted&&presenceConn?.open){try{presenceConn.send({type:'board-screen',sharing:false,from:'share-tab'})}catch{}}}
@@ -413,6 +437,10 @@
       holder.style.display=offered?'flex':'none';
       if(held||busy||btn.disabled)btn.disabled=held||busy;
       if(held)label.textContent=lessonOnAir?'Your teacher is showing the lesson right now. You can share your screen as soon as they stop.':'Close your whiteboard to share your screen.';
+      // Sharing is on but this boy's own permission is not confirmed yet: the button stays, greyed, instead of vanishing.
+      const checking=!offered&&!active&&permissionPending&&latestSession?.studentScreenSharing===true;
+      btn.style.opacity=checking?'.55':'';
+      if(checking){holder.style.display='flex';label.textContent='Checking with your teacher. One moment…'}
     }
     // While the student's whiteboard is on display there is no Share My Screen button (as while the teacher presents).
     // A share or a sharing tab that is already open keeps its Stop / Cancel button.
@@ -1248,7 +1276,10 @@
       if(event?.detail?.locked){
         try{stopPresence()}catch{}
         if(persistentShareWindow)studentStop();else if(stream)stop();
-      }else if(lastRows)void onSessions({val:()=>lastRows});
+      }
+      // Locked or unlocked, ask the school server again for this boy's permission: while it was locked the answer was "no", and a
+      // lock that ends (or is lifted by the teacher) must bring the button back without anyone doing anything.
+      try{if(latestSession&&sameStudent())void watchPermission(latestSession,true);else if(lastRows)void onSessions({val:()=>lastRows})}catch{}
     });
     // Another boy (or another class) signing in on this same page must not leave the old connection
     // running, and must not leave the new boy waiting for a refresh: drop everything that belonged to
@@ -1266,7 +1297,7 @@
         try{sessions.off('value',onSessions)}catch{}
         cancelLater(graceTimer);graceTimer=null;cancelLater(resubscribeTimer);resubscribeTimer=null;lastRows=null;
         latestSession=null;active=null;presenceTarget='';presenceDelay=0;presenceFailures=0;
-        permissionKey='';permissionRequest++;permission={};permissionReady=false;holder.style.display='none';
+        permissionKey='';permissionRequest++;permission={};permissionReady=false;permissionPending=false;holder.style.display='none';
         // The "removed from this lesson" note belongs to the previous boy's browser session only.
         try{sessionStorage.removeItem('classPointerRemovedRoom')}catch{}
         // Until a new boy is confirmed, nobody owns this connection (so the same boy signing back in is picked up too).
@@ -1295,14 +1326,14 @@
 
     // A failed check (school network hiccup, busy server) must never end a share that is running. Only a clear
     // "no" from the school server, or the teacher turning sharing off, does. A failed check is tried again quietly.
-    let permissionRetryTimer=null,permissionRetries=0;
+    let permissionRetryTimer=null,permissionRetries=0,lockedRecheckTimer=null;
     function retryPermission(key){
       cancelLater(permissionRetryTimer);permissionRetryTimer=null;
-      if(permissionRetries>=6)return;
+      // Never gives up: a school network that is busy for ten minutes must not leave a boy without the button for the rest of the lesson.
       permissionRetryTimer=quietLater(()=>{
         permissionRetryTimer=null;
         if(permissionKey===key&&latestSession)void watchPermission(latestSession,true);
-      },Math.min(30000,3000*2**permissionRetries++));
+      },Math.min(30000,3000*2**Math.min(permissionRetries++,4)));
     }
     // Calling the teacher again after a dropped connection (see connectShare).
     const RECALL_DELAYS=[1000,2000,4000,8000,15000,30000,30000,30000];
@@ -1312,15 +1343,16 @@
       const hasRequest=(request&&['screens','boards'].includes(request.mode))||(session?.studentScreenSharing===true&&Number.isFinite(at));
       // Sharing enabled without a request: the student may start sharing himself.
       const enabledOnly=!hasRequest&&session?.studentScreenSharing===true;
-      if(!hasRequest&&!enabledOnly){permissionKey='';permission={};permissionReady=false;refreshSessionState();return}
+      if(!hasRequest&&!enabledOnly){permissionKey='';permission={};permissionReady=false;permissionPending=false;refreshSessionState();return}
       const key=session.roomId+':'+String(session.permissionRevision||'')+':'+(enabledOnly?'enabled':String(at||''));
       if(permissionKey===key&&permissionReady&&again!==true)return;
       if(permissionKey!==key){permissionRetries=0;cancelLater(permissionRetryTimer);permissionRetryTimer=null}
       // Until his own permission is confirmed the button is hidden, so a teacher's change hides it at once.
       // (A share already running is not interrupted while the check is in progress.)
-      const keep=permission;permissionKey=key;permission={};permissionReady=false;const current=++permissionRequest;
-      // (In the sharing tab the Resume button stays while this is checked, so it never blinks out on a refresh.)
-      if(!stream&&!holderState?.open){if(persistentShareWindow)setHolderDisplay(resumeNeeded?'flex':'none');else holder.style.display='none'}else if(stream){permission=keep;permissionReady=true}
+      const keep=permission;permissionKey=key;permission={};permissionReady=false;permissionPending=true;const current=++permissionRequest;
+      // (In the sharing tab the button stays while this is checked, so it never blinks out on a refresh. In the boy's own tab it is greyed.)
+      if(stream){permission=keep;permissionReady=true}
+      else if(!persistentShareWindow&&!holderState?.open)showLinked();
       // unsure: no clear answer came back (no internet, time-out, busy or broken server).
       let unsure=false,failedStatus=0,failedText='';
       try{
@@ -1332,11 +1364,13 @@
         }catch(error){unsure=true;throw error}
         if(current!==permissionRequest||latestSession?.roomId!==session.roomId||permissionKey!==key)return;
         if(response.ok&&result?.ok){
-          permission={screenSharingDenied:result.screenSharingDenied===true,whiteboardDenied:result.whiteboardDenied===true};permissionReady=true;permissionRetries=0;
+          permission={screenSharingDenied:result.screenSharingDenied===true,whiteboardDenied:result.whiteboardDenied===true,locked:result.locked===true};permissionReady=true;permissionPending=false;permissionRetries=0;
+          // Class Pointer is locked for now: ask again every so often, so the button is back by itself when the lock ends.
+          if(result.locked===true){cancelLater(lockedRecheckTimer);lockedRecheckTimer=quietLater(()=>{lockedRecheckTimer=null;if(permissionKey===key&&latestSession)void watchPermission(latestSession,true)},20000)}
         }else if(enabledOnly&&response.status===403&&/no active student activity request/i.test(result?.error||'')){
           // The sharing service in use does not answer this question without a request yet; it still
           // refuses a student the teacher turned off when he tries to share.
-          permission={};permissionReady=true;
+          permission={};permissionReady=true;permissionPending=false;
         }else{
           unsure=response.status===429||response.status>=500;
           failedStatus=response.status;failedText=result?.error;
@@ -1344,10 +1378,10 @@
         }
       }catch{
         if(current===permissionRequest&&permissionKey===key){
-          if(enabledOnly){permission={};permissionReady=true}
+          if(enabledOnly){permission={};permissionReady=true;permissionPending=false}
           // A share that is running keeps its last known permission; the check is simply tried again.
-          else if(unsure&&(stream||holderState?.sharing)){permission=keep;permissionReady=true}
-          else{permission={};permissionReady=false;status(unsure?'Checking with your teacher. One moment…':'Could not check sharing permissions. Ask your teacher to resend.');
+          else if(unsure&&(stream||holderState?.sharing)){permission=keep;permissionReady=true;permissionPending=false}
+          else{permission={};permissionReady=false;permissionPending=unsure;status(unsure?'Checking with your teacher. One moment…':'Could not check sharing permissions. Ask your teacher to resend.');
             if(!unsure)classLink('bad','Screen sharing is ON but you can’t share – '+classLinkWhy(failedStatus,failedText));}
           if(unsure&&!enabledOnly)retryPermission(key);
         }
@@ -1378,17 +1412,22 @@
         if(!persistentShareWindow){showLinked();return}
         // A lesson that is gone cannot be resumed; otherwise keep the Resume button while the permission is checked.
         if(!latestSession&&resumeNeeded){resumeNeeded=false;clearResume();styleIdleButton()}
-        setHolderDisplay(resumeNeeded?'flex':'none');
+        // Still being confirmed (sharing is on, the school server has not answered yet): the button, or its start-up stand-in, stays
+        // on the page. A blank page with nothing to click is what a boy reads as "stuck".
+        const confirming=permissionPending&&latestSession?.studentScreenSharing===true;
+        if(confirming&&!resumeNeeded&&!(shareArea&&shareArea.children.length>1))setHolderDisplay('flex');
+        else if(!confirming)setHolderDisplay(resumeNeeded?'flex':'none');
         if(!was)report();
         return;
       }
-      const shareable=next?.studentScreenSharing===true&&permission?.screenSharingDenied!==true?next:null;
+      const shareable=next?.studentScreenSharing===true&&permission?.screenSharingDenied!==true&&permission?.locked!==true?next:null;
       if(!shareable||!active||shareable.roomId!==active.roomId){if(stream)stop()}
       active=shareable;
       if(!persistentShareWindow){showLinked();return}
       // Permission is known and there is nothing to share to (sharing turned off, a "no" for this student): nothing to resume.
       if(resumeNeeded&&!active){resumeNeeded=false;clearResume();styleIdleButton()}
       setHolderDisplay(active||resumeNeeded?'flex':'none');
+      if(active&&/One moment/.test(label.textContent))status('');
       report();
       // The sharing tab asks for the screen by itself as soon as it knows sharing is allowed.
       if(active&&!autoTried&&!stream&&!busy&&!sharePaused){autoTried=true;void beginShare()}
@@ -1435,7 +1474,7 @@
       // Student switching must never reuse another boy's classroom invitation.
       if(sessionStorage.getItem('b3Games_studentId')!==id){
         if(stream)stop();
-        latestSession=null;active=null;permissionKey='';permissionRequest++;permission={};permissionReady=false;holder.style.display='none';
+        latestSession=null;active=null;permissionKey='';permissionRequest++;permission={};permissionReady=false;permissionPending=false;holder.style.display='none';
         followSession(null);
         return;
       }
@@ -1452,7 +1491,7 @@
       if(!next)classLink('wait',lastRows&&Object.keys(lastRows).length?'No open lesson right now (the last one is old or ended). Waiting for your teacher.':'Waiting for your teacher to open Class Pointer for your class ('+classId+').');
       else if(!admitted)classLink('wait','Found your teacher’s lesson. Connecting…');
       followSession(next);
-      if(next)await watchPermission(next);else{permissionKey='';permissionRequest++;permission={};permissionReady=false;refreshSessionState()}
+      if(next)await watchPermission(next);else{permissionKey='';permissionRequest++;permission={};permissionReady=false;permissionPending=false;refreshSessionState()}
     }
     // The database refuses a student who is signed in for another class, or whose class does not have Class Pointer turned on.
     // Say which, instead of showing a scary error to every student of a class that simply does not use Class Pointer.
@@ -1471,7 +1510,7 @@
     }
     function onSessionsError(error){
       explainRefusal(error,classId);
-      stopPresence();latestSession=null;permissionKey='';permissionRequest++;permission={};permissionReady=false;active=null;holder.style.display='none';stop();
+      stopPresence();latestSession=null;permissionKey='';permissionRequest++;permission={};permissionReady=false;permissionPending=false;active=null;holder.style.display='none';stop();
       // The database cancelled this listener. Without listening again this boy would have no
       // Share My Screen button for the rest of the day, so try again, slowly.
       cancelLater(graceTimer);graceTimer=null;lastRows=null;
@@ -1612,7 +1651,13 @@
     async function beginShare(){
       if(stream){studentStop();return}
       if(sharePaused||lessonOnAir)return;   // the teacher's presentation comes first
-      if(!active&&resumeNeeded&&!busy){status('One moment…');return}
+      if(!active&&!busy&&(resumeNeeded||permissionPending)){
+        // Sharing is not confirmed for this boy yet. Say so, and never leave that sentence on the page once it is: it is cleared
+        // the moment sharing is confirmed (or given up after a few seconds), so the button is simply ready to click again.
+        status('One moment…');
+        cancelLater(oneMomentTimer);oneMomentTimer=quietLater(()=>{oneMomentTimer=null;if(label.textContent==='One moment…'){status('');if(!active&&resumeNeeded&&!permissionPending){resumeNeeded=false;clearResume();styleIdleButton()}}},6000);
+        return;
+      }
       if(busy||!active||!sameStudent())return;
       const lesson=active;
       busy=true;btn.disabled=true;
@@ -1655,7 +1700,15 @@
       // This page is sharing by itself (no sharing tab could be opened): the button stops it.
       if(stream){stop();return}
       // In the student's own tab the button opens the sharing tab, or ends it.
-      if(holderState?.open){tell({type:'stop'});label.textContent='Stopping…';return}
+      if(holderState?.open){
+        tell({type:'stop'});label.textContent='Stopping…';
+        // The sharing tab normally answers within a moment. If it does not (it was closed, or frozen in the background) this
+        // page must not wait on it: after a few seconds it counts as gone and the boy can share again.
+        const waitedFor=holderState;
+        quietLater(()=>{if(holderState===waitedFor&&Date.now()-holderSeen>=2500){holderState=null;window.ClassPointerBoards?.clearScreenMarks?.();showLinked()}},3000);
+        return;
+      }
+      if(!active&&!busy&&permissionPending){label.textContent='Checking with your teacher. One moment…';return}
       openHolder();
     }
     btn.addEventListener('click',shareClick);

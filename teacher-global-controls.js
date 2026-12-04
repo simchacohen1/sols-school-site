@@ -193,6 +193,9 @@
   // The shared class changed (here or in another tab).
   function onClassChanged(e) {
     var id = e && e.detail && e.detail.id;
+    // The buttons (Class Pointer, Class Access, Follow) act on the shared class: whenever it changes, here or in another tab,
+    // they move to it, so Class Pointer never reopens on a class the teacher used earlier.
+    if (id && id !== 'all' && ID.test(id)) selected = id;
     if (!authorized || !id || !e.detail.remote) { syncClassButton(); return; }
     if (window.__b3ClassLive) { syncClassButton(); return; }            // Teacher Home follows live
     var same = id === loadedClass || id === selected || (id === 'all' && !loadedClass);

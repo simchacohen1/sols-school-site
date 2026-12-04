@@ -151,6 +151,10 @@
       if ((anchor.getAttribute("href") || "").startsWith("#")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      // Only a real click by the owner is a request to move to another page. A click the page makes by itself
+      // (a hidden link that opens a tab, a file download) or a link that is not a page (blob:, data:, javascript:)
+      // is simply blocked, never reported as "goes outside the tool".
+      if (!event.isTrusted || anchor.hasAttribute("download") || !/^https?:$/.test(target.protocol)) return;
       window.parent.postMessage({type:"b3-teacher-preview-link", href:target.href}, window.parent.location.origin);
       return;
     }

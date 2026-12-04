@@ -110,7 +110,7 @@ html.embed main{display:block}html.embed .workspace{height:100vh!important}
 html.embed #adminFrame{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 html.embed .ta-panel{padding:16px 12px}
 /* panel=1: opened inside the owner sidebar on Teacher Home. Hides this page's own menu and header but, unlike embed=1, keeps the content frame visible (Students tab). */
-html.panelmode body{grid-template-columns:1fr}
+html.panelmode body{grid-template-columns:1fr}html.panelmode .shell{grid-template-columns:minmax(0,1fr)}
 html.panelmode aside,html.panelmode .topbar{display:none!important}
 html.panelmode .workspace{height:100vh!important}
 </style>
@@ -394,10 +394,13 @@ function renderOwnerControl(){
   const games=cpGames().filter(g=>s.games?.[g.id]!==false);
   const rows=games.map(g=>{
     const open=s.classGames?.[cls]?.[g.id]!==false,starred=stars.includes(g.id);
-    const note=starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
+    // What students really get right now: the class lock beats a game's own switch (a starred game stays open during the lock).
+    // The tool list must never say "Open" while the banner above says the class is locked.
+    const eff=open&&(info.open||starred),lockedNow=open&&!eff;
+    const note=lockedNow?"Switched on, but "+cls.toUpperCase()+" is locked right now":starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
     return '<div class="cp-row"><button type="button" class="cp-star'+(starred?" on":"")+'" data-cp-star="'+cpEsc(g.id)+'" title="'+(starred?"Remove "+CL+" star":"Keep this game open for "+CL+" while "+CL+" is locked")+'" aria-label="Star '+cpEsc(g.name)+' for '+CL+'"'+(cpBusy?" disabled":"")+'>⭐</button>'
       +'<div class="cp-name">'+badge+cpEsc(g.name)+(note?'<small>'+note+'</small>':"")+'</div>'
-      +'<button type="button" class="cp-toggle '+(open?"open":"closed")+'" data-cp-game="'+cpEsc(g.id)+'"'+(cpBusy?" disabled":"")+'>'+(open?"✅ "+CL+" Open":"⛔ "+CL+" Closed")+'</button></div>';
+      +'<button type="button" class="cp-toggle '+(eff?"open":"closed")+'" data-cp-game="'+cpEsc(g.id)+'"'+(cpBusy?" disabled":"")+'>'+(eff?"✅ "+CL+" Open":lockedNow?"🔒 "+CL+" Locked":"⛔ "+CL+" Closed")+'</button></div>';
   }).join("");
   panel.innerHTML='<div class="cp-wrap cls-'+cls+'"><div class="cp-switch">'+tabsHtml+'</div>'
     +(s.siteEnabled===false?'<div class="cp-emergency"><span>🚨 Emergency lock is ON — every class is locked.</span><button type="button" id="cpEmergencyOff">Turn emergency lock off</button></div>':"")

@@ -31,6 +31,8 @@
   main{max-width:1560px;margin:16px auto;padding:0 18px}
   .notice{padding:15px;background:#fff8df;border:1px solid #e8c267;border-radius:12px;line-height:1.5;margin-bottom:12px}
   #status{padding:20px;background:white;border-radius:12px}
+  #linkNote{display:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin-bottom:10px;background:#fff8df;border:1px solid #e8c267;border-radius:12px;font-weight:700}
+  #linkNote button{border:0;background:#334155;color:#fff;border-radius:8px;padding:6px 12px;font:700 14px Arial,sans-serif;cursor:pointer}
   #viewer{display:none;width:100%;height:calc(100vh - 230px);min-height:550px;border:1px solid #ccd4e1;border-radius:12px;background:#fff}
   .muted{font-size:13px;color:#64748b}
 </style>
@@ -46,6 +48,7 @@
 <main>
 <div class="notice"><strong>Read-only teacher preview.</strong> Explore the teacher tool's screens without changing student data, awards, approvals or settings. Some older tools may still display owner-only information or may not load every interactive section correctly. This preview does not sign in as the selected teacher.</div>
 <div id="status" role="status">Verifying teacher and class access…</div>
+<div id="linkNote" role="status"><span id="linkNoteText"></span><button type="button" id="linkNoteClose" aria-label="Close this notice">✕</button></div>
 <iframe id="viewer" title="Read-only teacher tool" sandbox="allow-scripts allow-same-origin" referrerpolicy="same-origin"></iframe>
 <p class="muted">To make real changes, exit this preview and open your own teacher or administrator dashboard.</p>
 </main>
@@ -96,6 +99,17 @@
     status.textContent = text;
     viewer.style.display = "none";
   }
+  // A link the preview will not follow never replaces the page the owner is looking at: it shows a short notice
+  // in its own row above the page (closes itself, or with ✕), and the tool stays open.
+  const linkNoteBox = document.getElementById("linkNote");
+  let linkNoteTimer = 0;
+  function linkNote(text) {
+    document.getElementById("linkNoteText").textContent = text;
+    linkNoteBox.style.display = "flex";
+    clearTimeout(linkNoteTimer);
+    linkNoteTimer = setTimeout(() => { linkNoteBox.style.display = "none"; }, 8000);
+  }
+  document.getElementById("linkNoteClose").addEventListener("click", () => { linkNoteBox.style.display = "none"; });
   function sameToolPath(url) {
     if (!currentTool[1]) return false;
     const initial = new URL(currentTool[1], root);
@@ -131,7 +145,7 @@
       base.href = selected.href;
       documentCopy.head.prepend(base);
       const first = documentCopy.createElement("script");
-      first.src = new URL("teacher-preview-readonly.js?v=20261108-1", root).href;
+      first.src = new URL("teacher-preview-readonly.js?v=20261204-synthetic", root).href;
       first.dataset.teacherPreviewGuard = "1";
       base.after(first);
       // Compat SDK methods need patching before the tool's own code runs.
@@ -166,7 +180,7 @@
     let target;
     try { target = new URL(event.data.href); } catch (_) { return; }
     if (sameToolPath(target)) openToolPage(target.href);
-    else message("This link goes outside the selected tool. Return to the teacher's dashboard to choose another tool.");
+    else linkNote("This link goes outside the selected tool. Use “Back to teacher view” to choose another tool.");
   });
   if (!SAFE.test(teacherId) || !SAFE.test(classId) || !TOOLS[toolId] ||
       !["teacher", "invite"].includes(type)) {

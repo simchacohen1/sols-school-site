@@ -16,6 +16,15 @@ Never merge to `main`, deploy to live, or change live class/teacher/student reco
 Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm. Check with PowerShell `Get-Date` (Git Bash plain `date` is UTC,
 do not use it). Wait until after school, then go ahead. A merge to `main` triggers live deploys, so it counts. See [AGENTS.md](AGENTS.md).
 
+## No-wipe rules (parallel sessions must not undo each other)
+Sessions of the owner and Shmully run in parallel. To stop them undoing each other's work (full text in [AGENTS.md](AGENTS.md)):
+1. At session start, check open PRs and active branches for changes to the same files/pages. If another session is on the same page, warn the owner before starting.
+2. Open a draft PR as soon as the session starts, so others can see what is in progress.
+3. Right before merging: pull the latest `main`, rerun the tests, then merge.
+4. Merge conflict: keep both sides. Never drop `main`'s changes. If unsure, stop and tell the owner instead of guessing.
+5. Every fix gets a regression test, so a later session cannot silently undo it.
+6. Staging is always built from current `main` plus the branch, never the branch alone.
+
 ## Live Cloud Functions: only from main, only by the Action
 Live Cloud Functions are deployed ONLY from `main`, never from a branch. After a PR that changes `backend/functions` merges, the Action `deploy-functions-from-main.yml` deploys the changed functions automatically, one at a time. Never run a live function deploy yourself (no `firebase deploy` or `gcloud functions deploy` against `b3-games`, and do not dispatch that workflow). If the Action fails or lists changes as needing the owner, tell him. Do not deploy by hand. See [AGENTS.md](AGENTS.md) and `docs/LIVE-FUNCTIONS-DEPLOY.md`.
 

@@ -40,6 +40,17 @@ If GitHub is unavailable, say that the overlap check could not be completed.
 - Never edit, commit, or switch branches in a shared checkout, including the
   main checkout or another session's worktree.
 
+## No-wipe rules (parallel sessions must not undo each other)
+
+Several sessions (the owner's and Shmully's) work at once. These rules stop one session wiping out another's work.
+
+1. **Overlap check at session start.** Check open PRs and active branches (`gh pr list`, `git branch -r`, and the files each changes) for the same files or pages you are about to touch. If another session is working on the same page, warn the owner before starting.
+2. **Draft PR right away.** Open a draft PR as soon as the session starts (after the first commit), so other sessions can see what is in progress. Mark it ready only when it is finished.
+3. **Right before merging:** pull the latest `main` into the branch, rerun the tests, then merge. Never merge on a test run that predates the latest `main`.
+4. **Merge conflicts: keep both sides.** Never drop `main`'s changes to make a conflict go away. If you are unsure how to combine them, stop and tell the owner instead of guessing.
+5. **Every fix gets a regression test**, so a later session cannot silently undo it.
+6. **Staging is always built from current `main` plus the branch**, never the branch alone.
+
 ## Optional coordination
 
 - Opening a focused issue and posting a work claim before editing is optional.

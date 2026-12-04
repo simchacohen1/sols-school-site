@@ -338,10 +338,10 @@
     <div class="att-scroll" id="attBox">
       <div class="att-grid" id="attHead">
         <div></div>
-        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="davening" checked><span>Dav</span></label></div>
-        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class1" checked><span>Cl 1</span></label></div>
-        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class2" checked><span>Cl 2</span></label></div>
-        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class3" checked><span>Cl 3</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="davening"><span>Dav</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class1"><span>Cl 1</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class2"><span>Cl 2</span></label></div>
+        <div class="col-label"><label class="sync-col-label"><input type="checkbox" class="sync-field" data-sync-key="class3"><span>Cl 3</span></label></div>
         <div id="catHead" style="display:contents"></div>
         <div class="col-label">Day total</div>
       </div>
@@ -486,11 +486,17 @@ function saveCurrentDraft() {
   rows.forEach(r => {
     const lateMinutes = {};
     PERIOD_KEYS.forEach(key => { if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") lateMinutes[key] = String(r.late[key]).trim(); });
-    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes };
+    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes, ratings: Object.assign({}, dp.ready ? r.rating : r.draftRating) };
   });
   const drafts = loadAllDrafts();
-  drafts[draftKey(section, dateInput.value)] = { savedAt: Date.now(), students };
+  // The ticked Dav / Cl 1-3 boxes are saved with the class + date too, so each class keeps its own.
+  drafts[draftKey(section, dateInput.value)] = { savedAt: Date.now(), students, sync: getSelectedSyncFields() };
   saveAllDrafts(drafts);
+}
+// Boxes start unticked; a class + date that has a saved draft gets back exactly the boxes it had ticked.
+function applySyncDraft(draft) {
+  const ticked = new Set(draft && Array.isArray(draft.sync) ? draft.sync : []);
+  document.querySelectorAll(".sync-field").forEach(cb => { cb.checked = ticked.has(cb.dataset.syncKey); });
 }
 function clearCurrentDraft() {
   const drafts = loadAllDrafts();
@@ -645,6 +651,7 @@ function renderStudents(options) {
   statusEl.className = "";
   statusEl.textContent = "";
 
+  applySyncDraft(draft);
   rows = makeRows(names, draft);
   if (draft && draft.students) {
     statusEl.className = "pending";
@@ -668,7 +675,8 @@ function makeRows(names, draft) {
       att[key] = STATUS_OPTIONS.some(o => o.value === v) ? v : "present";
       if (att[key] === "late" && saved.lateMinutes && saved.lateMinutes[key]) late[key] = saved.lateMinutes[key];
     });
-    return { name, att, late, sid: "", rating: {}, saved: null };
+    const draftRating = (saved && saved.ratings && typeof saved.ratings === "object") ? Object.assign({}, saved.ratings) : {};
+    return { name, att, late, sid: "", rating: {}, saved: null, draftRating };
   });
 }
 
@@ -692,6 +700,7 @@ studentList.addEventListener("change", e => {
     drawRow(idx);
   } else if (t.classList.contains("rating")) {
     rows[idx].rating[t.dataset.cat] = t.value;
+    saveCurrentDraft();
     drawRow(idx);
   }
 });
@@ -702,9 +711,9 @@ studentList.addEventListener("input", e => {
   if (rows[idx]) { rows[idx].late[t.dataset.period] = t.value; saveCurrentDraft(); }
 });
 
-document.querySelectorAll(".sync-field").forEach(cb => cb.addEventListener("change", updateButtons));
-selectAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = true); updateButtons(); });
-clearAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = false); updateButtons(); });
+document.querySelectorAll(".sync-field").forEach(cb => cb.addEventListener("change", () => { updateButtons(); saveCurrentDraft(); }));
+selectAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = true); updateButtons(); saveCurrentDraft(); });
+clearAllSyncBtn.addEventListener("click", () => { document.querySelectorAll(".sync-field").forEach(cb => cb.checked = false); updateButtons(); saveCurrentDraft(); });
 
 classSelect.addEventListener("change", () => {
   localStorage.setItem(LAST_CLASS_KEY, classSelect.value);
@@ -891,6 +900,9 @@ async function dpLoad(keepMessage) {
         r.saved = { points: Number(d.award.points || 0), absent: !!(d.att && d.att.status === "absent") };
         const by = Object.values(d.award.byCategory || {});
         dp.cats.forEach(cat => { const found = by.find(x => x && x.category === cat.name); if (found && found.rating) r.rating[cat.name] = found.rating; });
+      } else {
+        // Not saved in Student Rewards yet: bring back the ratings this class + date had picked (never another class's).
+        dp.cats.forEach(cat => { const v = r.draftRating && r.draftRating[cat.name]; if (RATINGS.includes(v)) r.rating[cat.name] = v; });
       }
     });
     dp.ready = true; dp.loading = false;

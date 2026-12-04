@@ -39,3 +39,18 @@ test('Attendance sync sends attendance only: no points checkbox and no points in
   assert.ok(start > 0 && end > start);
   assert.doesNotMatch(html.slice(start, end), /student\.points|points:/);
 });
+
+test('Attendance: Dav / Cl 1-3 boxes start unticked and each class + date keeps its own ticks and ratings', () => {
+  const html = read('sync-to-nigri/index.html');
+  assert.equal((html.match(/class="sync-field" data-sync-key="[a-z0-9]+"( checked)?>/g) || []).length, 4);
+  assert.doesNotMatch(html, /class="sync-field" data-sync-key="[a-z0-9]+" checked/);
+  // Ticks are saved in the class + date draft, restored by applySyncDraft on every render, and saved on every change.
+  assert.match(html, /sync: getSelectedSyncFields\(\)/);
+  assert.match(html, /function applySyncDraft\(draft\)[\s\S]*?ticked\.has\(cb\.dataset\.syncKey\)/);
+  assert.match(html, /applySyncDraft\(draft\);\s*rows = makeRows\(names, draft\)/);
+  assert.match(html, /cb\.addEventListener\("change", \(\) => \{ updateButtons\(\); saveCurrentDraft\(\); \}\)/);
+  // Ratings carry over only from this class + date's own draft.
+  assert.match(html, /ratings: Object\.assign\(\{\}, dp\.ready \? r\.rating : r\.draftRating\)/);
+  assert.match(html, /r\.draftRating && r\.draftRating\[cat\.name\]/);
+  assert.match(html, /rows\[idx\]\.rating\[t\.dataset\.cat\] = t\.value;\s*saveCurrentDraft\(\)/);
+});

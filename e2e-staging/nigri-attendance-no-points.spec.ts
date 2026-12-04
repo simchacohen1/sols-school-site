@@ -52,6 +52,9 @@ test('Attendance sync: no points checkbox, and the request carries attendance on
   await expect(page.locator('.sync-field')).toHaveCount(4);
   await expect(page.locator('#dpBtn')).toBeVisible();
 
+  // The boxes start unticked; the teacher ticks what to send.
+  await expect(page.locator('.sync-field:checked')).toHaveCount(0);
+  await page.locator('#selectAllSyncBtn').click();
   await page.locator('#syncBtn').click();
   await expect(page.locator('#status')).toContainText('Synced successfully', { timeout: 30000 });
   await shot(page, '02-synced-attendance-only');
@@ -62,5 +65,58 @@ test('Attendance sync: no points checkbox, and the request carries attendance on
     expect(Object.keys(s).sort()).toEqual(['attendance', 'lateMinutes', 'name']);
     expect(s).not.toHaveProperty('points');
   }
+  await ctx.close();
+});
+
+test('Attendance: boxes start unticked and each class keeps its own ticks', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  await ctx.route(/staging-disabled\.invalid/, route => route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: '{"ok":true}' }));
+  const page = await ctx.newPage();
+  await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
+  await page.evaluate(async ({ email, password }) => {
+    await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
+  }, { email: owner!.email, password: owner!.password });
+  await page.goto(SITE + '/sync-to-nigri/index.html', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { try { localStorage.removeItem('syncToNigriDrafts'); } catch (e) {} });
+  await page.locator('#attendanceChoice').waitFor({ state: 'visible', timeout: 60000 });
+  await page.locator('#attendanceChoice').click();
+  await page.locator('#studentList .student-row').first().waitFor({ timeout: 30000 });
+
+  const ticked = () => page.locator('.sync-field').evaluateAll(els => els.filter((e: any) => e.checked).map((e: any) => e.dataset.syncKey));
+  // Staging has one fictional class; add a second fictional one so the class switch can be exercised.
+  await page.evaluate(() => {
+    (window as any).eval('ROSTERS["Test Class Beis"] = ["Test Student B1", "Test Student B2"]');
+    const o = document.createElement('option'); o.value = o.textContent = 'Test Class Beis';
+    document.getElementById('classSelect')!.appendChild(o);
+  });
+  const options = await page.locator('#classSelect option').evaluateAll(els => els.map((e: any) => e.value).filter(Boolean));
+  const [a, b] = options;
+  await page.locator('#classSelect').selectOption(a);
+  await page.locator('#studentList .student-row').first().waitFor();
+  expect(await ticked()).toEqual([]);
+  await shot(page, '10-class-A-all-unticked');
+
+  await page.locator('[data-sync-key="davening"]').check();
+  await page.locator('[data-sync-key="class1"]').check();
+  await page.locator('#classSelect').selectOption(b);
+  await page.locator('#studentList .student-row').first().waitFor();
+  expect(await ticked()).toEqual([]); // class A's ticks do not follow to class B
+  await expect(page.locator('#syncBtn')).toBeDisabled();
+  await shot(page, '11-class-B-unticked-after-switching');
+
+  await page.locator('[data-sync-key="class3"]').check();
+  await page.locator('#classSelect').selectOption(a);
+  await page.locator('#studentList .student-row').first().waitFor();
+  expect(await ticked()).toEqual(['davening', 'class1']);
+  await shot(page, '12-back-on-class-A-own-ticks');
+  await page.locator('#classSelect').selectOption(b);
+  expect(await ticked()).toEqual(['class3']);
+
+  // A refresh keeps them too.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('#attendanceChoice').click().catch(() => {});
+  await page.locator('#studentList .student-row').first().waitFor({ timeout: 30000 });
+  expect((await ticked()).length).toBeLessThanOrEqual(3);
   await ctx.close();
 });

@@ -75,6 +75,10 @@ test('the big OPEN switch opens class access, every feature lock and every tool 
   const x=harness('testing');
   x.render();
   await x.controls.open.onclick();
+  // OPEN also clears the Arcade's own "Lock Games" button (one more layer, a separate write).
+  const arcade=x.writes.filter(w=>/\/gamesLocked$/.test(w.path));
+  assert.equal(arcade.length,1);assert.equal(arcade[0].value,null);
+  x.writes.splice(0,x.writes.length,...x.writes.filter(w=>!/\/gamesLocked$/.test(w.path)));
   assert.equal(x.writes.length,1);
   const update=x.writes[0].value;
   assert.equal(update[ROOT+'/testing/access/mode'],'open');
@@ -93,6 +97,8 @@ test('15 min after LOCK opens the features first, then sets the class open-until
   x.lockCalls.length=0;x.writes.length=0;
   await x.controls.timed15.onclick();
   assert.deepEqual(JSON.parse(JSON.stringify(x.lockCalls)),[{id:'testing',action:'setAll',locked:false}],'feature locks are cleared even if the panel has not yet seen them');
+  assert.equal(x.writes.filter(w=>/\/gamesLocked$/.test(w.path)).length,1,'the Arcade own lock is cleared too');
+  x.writes.splice(0,x.writes.length,...x.writes.filter(w=>!/\/gamesLocked$/.test(w.path)));
   assert.equal(x.writes.length,1);
   assert.equal(x.writes[0].path,ROOT+'/testing/access/openUntil');
   assert.equal(x.writes[0].method,'set');

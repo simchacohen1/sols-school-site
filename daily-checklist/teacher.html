@@ -52,6 +52,7 @@ td.edit:hover{background:#eef6ff}
 td.edit:focus{outline:2px solid #2d6ea3;outline-offset:-2px}
 .star{color:#d92d20}
 .muted{color:#5d6b7a;font-size:13px}
+#mashpiaMsg.err{color:#b91c1c;font-weight:700}
 .erow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eef2f6}
 .erow input[type=text]{width:100%}
 .erow .btns{display:flex;gap:4px}
@@ -414,7 +415,7 @@ $("exportRange").onclick=async function(){
   $("mashpiaSync").onclick=async function(){
     var btn=$("mashpiaSync"),msg=$("mashpiaMsg");
     if(!classId)return;
-    btn.disabled=true;msg.textContent="Opening Mashpia…";
+    btn.disabled=true;msg.classList.remove("err");msg.textContent="Opening Mashpia…";
     pre=window.open("","b3-mashpia");     /* opened right at the click so the browser allows it; an existing Mashpia tab is reused as is */
     try{
       var d=$("day").value;
@@ -423,7 +424,7 @@ $("exportRange").onclick=async function(){
       var students=Core.buildStudents(answers,roster,mapping);   /* demo/test students are left out */
       $("mashpiaMatch").hidden=true;
       var res=await M.run(env,d,students);
-      if(!res.ok){msg.textContent=res.message;btn.disabled=false;return}
+      if(!res.ok){msg.textContent="Sync failed: "+res.message;msg.classList.add("err");btn.disabled=false;return}
       var changed=false,itemsFailed=false;
       try{changed=await applyMashpiaItems(cls,res.items)}catch(e){console.error(e);itemsFailed=true}
       var pulled=0;
@@ -435,7 +436,10 @@ $("exportRange").onclick=async function(){
       var anyAnswer=students.some(function(s){return s.items.length||s.no.length});
       showMatchUp(cls,res.unmatched,res.candidates);
       msg.textContent=anyAnswer||pulled?res.message+extra:(stale||itemsFailed?extra.trim():changed?"Checklist items updated from Mashpia. No answers to send yet.":"Checklist items already match Mashpia. No answers to send yet.");
-    }catch(e){console.error(e);msg.textContent="Could not sync right now. Try again in a minute."}
+      msg.classList.remove("err");
+      /* Always reload the grid from the database after a good sync, so what Mashpia changed shows without pressing Refresh. */
+      try{cache={};await loadConfig();await drawGrid(true)}catch(e){console.error(e);msg.textContent+=" The sync worked, but the grid could not reload. Press Refresh."}
+    }catch(e){console.error(e);msg.textContent="Sync did not finish: "+((e&&e.message)||"unknown problem")+". Check that you are logged in to Mashpia and online, then press Sync again.";msg.classList.add("err")}
     btn.disabled=false;
   };
   $("day").addEventListener("change",function(){$("mashpiaMsg").textContent=""});

@@ -208,13 +208,16 @@
   window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; } };
 
   function showOpen() {
+    lastClosed = null;
     setGateLocked(false);
     markFirstDecision();
     reveal();
     removeOverlay();
   }
 
+  var lastClosed = null;
   function showClosed(title, message, isLock) {
+    lastClosed = { title: title, message: message, isLock: isLock };
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
     document.querySelectorAll("audio,video").forEach(function(media){
@@ -468,8 +471,9 @@
         var src = new EventSource(url);
         var changed = function () { if (first) { first = false; return; } clearTimeout(classWatch.timer); classWatch.timer = setTimeout(checkNow, 250); };
         src.addEventListener("put", changed); src.addEventListener("patch", changed);
-        src.addEventListener("auth_revoked", function () { try { src.close(); } catch (e) {} classWatch.id = ""; });
-        src.addEventListener("cancel", function () { try { src.close(); } catch (e) {} classWatch.id = ""; });
+        src.addEventListener("auth_revoked", function () { try { src.close(); } catch (e) {} classWatch.id = ""; setTimeout(checkNow, 1000); });
+        src.addEventListener("cancel", function () { try { src.close(); } catch (e) {} classWatch.id = ""; setTimeout(checkNow, 1000); });
+        src.onerror = function () { if (src.readyState === 2) { classWatch.id = ""; setTimeout(checkNow, 5000); } };
         classWatch.sources.push(src);
       });
     }).catch(function () { classWatch.id = ""; });
@@ -804,6 +808,22 @@
     });
   }
 
+  // The cover is only a picture on the student's screen: a boy can delete or hide it in the browser's tools. The server refuses
+  // the actions that matter (the Arcade, class activities), and this watch puts the cover straight back, so removing it never
+  // gives a working page. It also stops the page behind it from being used while the cover is gone.
+  function coverIntact() {
+    if (!overlay || !overlay.isConnected || overlay.hidden) return false;
+    try {
+      var cs = getComputedStyle(overlay), r = overlay.getBoundingClientRect();
+      return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0.9 && cs.pointerEvents !== "none" && r.width > 50 && r.height > 50;
+    } catch (e) { return true; }
+  }
+  setInterval(function () {
+    if (lastClosed && !coverIntact()) {
+      removeOverlay();
+      showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock);
+    }
+  }, 400);
   ["click","pointerdown","keydown","submit"].forEach(function(type){
     document.addEventListener(type,function(event){
       if(!overlay||overlay.contains(event.target))return;
@@ -814,6 +834,10 @@
   if (!isGuestPreview()) watchTeacherAccess();
   checkNow();
   setInterval(checkNow, POLL_INTERVAL_MS);
+  // While a lock cover is showing, look again every few seconds (the live stream is the fast path; this is the safety net), so an
+  // unlock reaches a tab even when its stream was dropped, and a tab that was in the background shows the open page without a reload.
+  setInterval(function () { if (gateLocked && document.visibilityState !== "hidden") checkNow(); }, 5000);
+  window.addEventListener("online", checkNow);
   // Live push: the settings are watched with a Firebase streaming read, so a lock or unlock a teacher presses reaches a
   // student who is already inside a tool within seconds (the 30 second poll above stays as the backup).
   var settingsLive = { open: function () {}, close: function () {} };
@@ -831,6 +855,11 @@
         };
         source.addEventListener("put", onChange);
         source.addEventListener("patch", onChange);
+        var opened = source;
+        source.onerror = function () {
+          // The browser reconnects by itself unless the server ended the stream for good; then open a fresh one.
+          if (opened.readyState === 2 && source === opened) { source = null; setTimeout(function () { if (document.visibilityState !== "hidden") settingsLive.open(); }, 5000); }
+        };
       } catch (e) { source = null; /* the poll still covers it */ }
     };
     settingsLive.close = function () {

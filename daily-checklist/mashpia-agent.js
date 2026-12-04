@@ -28,10 +28,20 @@
   if (window.__b3MashpiaAgent) { announce(); toast('B3 Mashpia Sync is ready. Go back to the Daily Checklist and press Sync.'); return; }
   window.__b3MashpiaAgent = true;
 
-  function post(path, body) {
+  /* One request to Mashpia. A dropped connection, a 429 or a 5xx (Mashpia waking up or busy) is tried again up to 3 times
+     with a short pause, so the teacher does not have to press Sync again. Real answers (including "not logged in") are never retried. */
+  function post(path, body, attempt) {
+    attempt = attempt || 1;
+    function again(why) {
+      if (attempt >= 3) throw { code: 'network', message: 'Mashpia is not answering (' + why + '). Wait a minute, then press Sync again.' };
+      return new Promise(function (r) { setTimeout(r, 700 * attempt); }).then(function () { return post(path, body, attempt + 1); });
+    }
     return fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, body: j }; }); });
+      .then(function (r) {
+        if (r.status === 429 || r.status >= 500) return again('error ' + r.status);
+        return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, body: j }; });
+      }, function () { return again('no connection'); });
   }
 
   function run(msg) {
@@ -76,7 +86,7 @@
     var id = ev.data.id;
     toast('Syncing the Daily Checklist to Mashpia…');
     run(ev.data).then(function (res) {
-      toast((ev.data.students && ev.data.students.length ? Core.summary(res) : 'Checklist items read from Mashpia') + ' (refresh the grid to see it)');
+      toast(ev.data.students && ev.data.students.length ? Core.summary(res) : 'Checklist items read from Mashpia');
       reply({ b3: 'mashpia-result', id: id, ok: true, result: res });
     }, function (err) {
       var message = (err && err.message) || 'Could not reach Mashpia right now.';

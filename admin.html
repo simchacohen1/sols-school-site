@@ -540,6 +540,8 @@ function renderOwnerPlatformClass(panel){
          await db.ref().update(u);
        }
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
+       // The Arcade's own "Lock Games" button is one more layer: OPEN clears it too, or the boys stay out of the games.
+       try{await db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/gamesLocked").set(null)}catch(e){console.warn("Could not clear the Arcade's own lock",e)}
        // Timed feature settings are read fresh, not from the panel's last picture (which can be a moment behind right after LOCK).
        let ov=lockOverrides;
        try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
@@ -563,6 +565,7 @@ function renderOwnerPlatformClass(panel){
        // stay out behind the padlock. Always done, never decided from the panel's last picture of the class, which can be
        // a moment behind right after LOCK. Done first, so a failure shows before the class claims to be unlocked.
        await api.manageStudentLocks(id,{action:"setAll",locked:false});
+       try{await db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/gamesLocked").set(null)}catch(e){console.warn("Could not clear the Arcade's own lock",e)}
        let ov=lockOverrides;
        try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
        if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}

@@ -89,19 +89,33 @@ async function lobbyMembers(db, actor) {
   return Object.assign({}, ...rows);
 }
 
-// Classes of the actor's lobby where the Arcade is locked right now (the teacher's Locks panel: switch, schedules, overrides).
-// A locked boy is never offered as a classmate and never gets an invitation; his class's lock is checked on every call,
-// so when it ends he is back at once.
+// Is the Arcade closed for the boys of this class right now? ONE answer for everything a boy can do here: the site lock, the
+// class lock from Class Access (locked, schedule, timed unlock, starred tool), the tool switched off for the class, the
+// teacher's "Lock Games" button in the Arcade, and the older Locks-panel record. Pass `settings` / `classRow` when the caller
+// already read them. Unreadable data counts as locked (the server never opens the Arcade because a read failed).
+async function classGamesLocked(db, workspaceId, classId, { settings, classRow, studentId = '' } = {}) {
+  if (!SAFE_ID.test(String(classId || ''))) return true;
+  try {
+    const store = { get: async path => (await db.ref(path).get()).val() };
+    const [siteSettings, row, flag, lock] = await Promise.all([
+      settings !== undefined ? settings : store.get('b3Games/siteSettings'),
+      classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
+      store.get(`multiplayerCenter/workspaces/${workspaceId}/classes/${classId}/gamesLocked`),
+      featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
+    ]);
+    if (flag === true || lock.locked) return true;
+    return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
+  } catch (error) { return true; }
+}
+
+// Classes of the actor's lobby where the Arcade is locked right now (see classGamesLocked). A locked boy is never offered as a
+// classmate, never gets an invitation and his games are hidden from the others; his class's lock is checked on every call, so
+// when it ends he is back at once.
 async function lockedLobbyClassIds(db, actor) {
   const ids = actor.lobbyClassIds?.length ? actor.lobbyClassIds : [actor.classId];
-  const store = { get: async path => (await db.ref(path).get()).val() };
+  const settings = (await db.ref('b3Games/siteSettings').get()).val() || {};
   const locked = new Set();
-  await Promise.all(ids.map(async id => {
-    try {
-      const lock = await featureLockedForClass(store, id, 'multiplayer-center', Date.now(), actor.workspaceId);
-      if (lock.locked) locked.add(id);
-    } catch (error) { /* an unreadable lock never hides a whole class */ }
-  }));
+  await Promise.all(ids.map(async id => { if (await classGamesLocked(db, actor.workspaceId, id, { settings })) locked.add(id); }));
   return locked;
 }
 
@@ -199,7 +213,7 @@ function roomPublic(gameKey, room, state, timestamp) {
 function inviteSummary(gameKey, room, state, timestamp) {
   const config = core.gameConfig(gameKey);
   return {
-    host: room.host, hostName: room.hostName, hostRole: room.players?.[room.host]?.role || 'student', gameKey,
+    host: room.host, hostName: room.hostName, hostRole: room.players?.[room.host]?.role || 'student', hostClassId: room.hostClassId || null, gameKey,
     gameName: config.name, gameUrl: '../multiplayer/game.html?game=' + encodeURIComponent(gameKey),
     roomCode: room.roomCode, state: room.state, playerCount: core.participantIds(room.players).length,
     maxPlayers: config.maxPlayers, allowSpectators: room.allowSpectators === true,
@@ -210,10 +224,19 @@ function inviteSummary(gameKey, room, state, timestamp) {
   };
 }
 
+// How long a room may sit unused before it leaves everyone's lobby: a waiting room nobody touches, a game nobody moves in.
+const LOBBY_IDLE_MS = 10 * 60 * 1000;
+const PLAYING_IDLE_MS = 15 * 60 * 1000;
+const staleRoom = (room, at = now()) => {
+  const age = at - Number(room?.updatedAt || room?.createdAt || 0);
+  if (!room || ['closed', 'finished'].includes(room.state)) return true;
+  if (room.state === 'lobby') return age >= LOBBY_IDLE_MS;
+  return age >= PLAYING_IDLE_MS;
+};
 async function cleanupStaleRooms(db, actor) {
   const classPath = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}`;
   const base = `${classPath}/rooms`;
-  const cutoff = now() - 20 * 60 * 1000;
+  const cutoff = now() - LOBBY_IDLE_MS;
   const stale = await db.ref(base).orderByChild('updatedAt').endAt(cutoff).limitToFirst(50).get();
   const updates = {};
   const entries = Object.entries(stale.val() || {}).filter(([key, row]) => key.startsWith('arcade-') && core.gameConfig(row?.gameKey));
@@ -223,7 +246,8 @@ async function cleanupStaleRooms(db, actor) {
     const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
     const snapshot = await db.ref(p.privateRoom).get();
     const room = snapshot.val();
-    if (!room || room.state === 'lobby' && Number(room.updatedAt || room.createdAt) <= cutoff) {
+    if (!room || staleRoom(room)) {
+      // Nobody is using it any more: the room leaves the lobby and anyone still on its page is told it closed.
       updates[p.privateRoom] = null;
       updates[p.publicRoom] = null;
       updates[p.invite] = null;
@@ -232,15 +256,11 @@ async function cleanupStaleRooms(db, actor) {
   const oldRooms = await db.ref(`${classPath}/strategyRooms`).orderByChild('updatedAt').endAt(cutoff).limitToFirst(50).get();
   for (const [roomCode, room] of Object.entries(oldRooms.val() || {})) {
     if (!room || !core.gameConfig(room.gameKey)) continue;
-    const age = now() - Number(room.updatedAt || room.createdAt || 0);
-    const expired = ['finished', 'closed'].includes(room.state) && age >= 20 * 60 * 1000;
-    const abandoned = room.state === 'lobby' && age >= 20 * 60 * 1000 || room.state === 'playing' && age >= 6 * 60 * 60 * 1000;
-    if (expired || abandoned) {
-      const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
-      updates[p.publicRoom] = null;
-      updates[p.privateRoom] = null;
-      updates[p.invite] = null;
-    }
+    if (!SAFE_ID.test(roomCode) || !staleRoom(room)) continue;
+    const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
+    updates[p.publicRoom] = null;
+    updates[p.privateRoom] = null;
+    updates[p.invite] = null;
   }
   if (Object.keys(updates).length) await db.ref().update(updates);
   return { cleaned: entries.length };
@@ -258,7 +278,7 @@ async function publishRoom(db, gameKey, room, state, p, beforeRoom) {
   const timestamp = now();
   const writes = {
     [p.publicRoom]: roomPublic(gameKey, room, state, timestamp),
-    [p.invite]: room.state === 'lobby' || room.allowSpectators && ['playing', 'finished'].includes(room.state) || startedAndJoinable(room)
+    [p.invite]: room.state === 'lobby' || room.allowSpectators && room.state === 'playing' || startedAndJoinable(room)
       ? inviteSummary(gameKey, room, state, timestamp) : null,
   };
   const ids = new Set([...Object.keys(beforeRoom?.players || {}), ...Object.keys(room.players || {})]);
@@ -273,6 +293,19 @@ async function publishRoom(db, gameKey, room, state, p, beforeRoom) {
     }
   }
   await db.ref().update(writes);
+}
+
+// One open game per boy. The room he hosts is remembered here (server-only data) so opening a new game, or joining a
+// classmate's, closes the old one instead of leaving it in everyone's lobby.
+const hostedPath = actor => `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}/hosted/${actor.studentId}`;
+async function closeOwnOtherRooms(db, actor, keepCode = '') {
+  if (actor.actorRole !== 'student' || !SAFE_ID.test(String(actor.studentId || ''))) return;
+  let previous;
+  try { previous = (await db.ref(hostedPath(actor)).get()).val(); } catch (error) { return; }
+  if (!previous || previous.roomCode === keepCode || !SAFE_ID.test(String(previous.roomCode || '')) || !core.gameConfig(previous.gameKey)) return;
+  try { await mutateRoom(db, actor, previous.gameKey, previous.roomCode, 'leave'); }
+  catch (error) { /* already closed, or he is no longer in it: nothing to close */ }
+  try { await db.ref(hostedPath(actor)).remove(); } catch (error) { /* the next call tries again */ }
 }
 
 async function newRoom(db, actor, gameKey, options = {}) {
@@ -298,6 +331,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
     }
   }
   if (!roomCode) throw new HttpsError('resource-exhausted', 'Could not open a game room. Try again.');
+  await closeOwnOtherRooms(db, actor, roomCode);
   const computerOpponent = options.computerOpponent === true;
   if (computerOpponent && (actor.actorRole !== 'student' || !core.supportsComputerOpponent(gameKey))) {
     throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe, Connect 4 and the Dreidel games.');
@@ -306,7 +340,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   const players = { [actor.studentId]: { name: actor.name, role: actor.actorRole, active: true, joinedAt: timestamp } };
   if (computerOpponent) players[computerId] = { name: 'Computer', role: 'computer', active: true, joinedAt: timestamp + 1 };
   const room = {
-    roomCode, gameKey, host: actor.studentId, hostName: actor.name, state: 'lobby', createdAt: timestamp,
+    roomCode, gameKey, host: actor.studentId, hostName: actor.name, hostClassId: actor.classId, state: 'lobby', createdAt: timestamp,
     updatedAt: timestamp, awardId: crypto.randomUUID(), allowSpectators: twoPlayerGame(gameKey), round: 1, players,
     ...(computerOpponent ? { computerOpponent: true, computerId } : {}), ...(options.matchmaking === true ? { matchmaking: true } : {}),
     ...(options.autoStart === true ? { autoStart: true, invitedStudentId: options.invitedStudentId, invitedStudentName: options.invitedStudentName } : {}),
@@ -328,7 +362,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   }
   const publishedState = core.hydrateGameState(gameKey, publishedRoom.game);
   const publicSnapshot = roomPublic(gameKey, publishedRoom, publishedState, mirrorVersion);
-  const inviteSnapshot = publishedRoom.state === 'lobby' || publishedRoom.allowSpectators && ['playing', 'finished'].includes(publishedRoom.state) || startedAndJoinable(publishedRoom)
+  const inviteSnapshot = publishedRoom.state === 'lobby' || publishedRoom.allowSpectators && publishedRoom.state === 'playing' || startedAndJoinable(publishedRoom)
     ? inviteSummary(gameKey, publishedRoom, publishedState, mirrorVersion) : null;
   if (options.matchmaking === true) {
     // A creator retry repairs a failed/missing mirror from the latest room,
@@ -342,6 +376,9 @@ async function newRoom(db, actor, gameKey, options = {}) {
     const secret = core.privateView(gameKey, publishedState, actor.studentId);
     if (secret.hand?.length || secret.card?.board?.length) multi[p.privateHands + '/' + actor.studentId] = secret;
     await db.ref().update(multi);
+  }
+  if (actor.actorRole === 'student') {
+    try { await db.ref(hostedPath(actor)).set({ roomCode, gameKey, at: now() }); } catch (error) { /* the room itself is saved */ }
   }
   return { roomCode, public: roomPublic(gameKey, publishedRoom, publishedState, now()) };
 }
@@ -424,16 +461,45 @@ async function cancelQuickPlay(db, actor, gameKey) {
 
 // The older race games publish their waiting rooms as <gameKey>-<code> next to the arcade-<code> rooms.
 const RACE_GAME_KEYS = new Set(['shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters']);
+// Which class opened a room: the class written on it, else the class of its host (a boy of the lobby).
+const hostClassOf = (room, members) => room.hostClassId || members[room.host]?.classId || '';
+// A game follows the lock and the game switches of EACH class that takes part: a class that is locked, or has the game
+// switched off, has no games in anybody's lobby, and a game opened in such a class is not offered to the other classes either.
+async function hostClassOpenFor(db, actor, gameKey, hostClassId, lockedClasses) {
+  if (!hostClassId || hostClassId === actor.classId) return true;
+  if (lockedClasses.has(hostClassId)) return false;
+  const off = switchesCore.normalize((await db.ref(SWITCHES_PATH({ workspaceId: actor.workspaceId, classId: hostClassId })).get()).val());
+  return !switchesCore.isDisabled(off, gameKey);
+}
+async function assertHostClassOpen(db, actor, gameKey, roomCode) {
+  if (actor.actorRole === 'teacher' || !SAFE_ID.test(roomCode) || !core.gameConfig(gameKey)) return;
+  const room = (await db.ref(paths(actor.workspaceId, scopeOf(actor), roomCode).privateRoom).get()).val();
+  if (!room?.hostClassId || room.hostClassId === actor.classId) return;
+  const locked = await lockedLobbyClassIds(db, actor);
+  if (!(await hostClassOpenFor(db, actor, gameKey, room.hostClassId, locked))) throw new HttpsError('permission-denied', 'That game is not open right now.');
+}
 async function listPublicRooms(db, actor) {
   const path = `multiplayerCenter/workspaces/${actor.workspaceId}/${scopeOf(actor)}/rooms`;
   const rooms = (await db.ref(path).get()).val() || {};
   const off = actor.actorRole === 'teacher' ? {} : await readGameSwitches(db, actor);
-  const recent = Object.entries(rooms)
-    .filter(([key, room]) => room && !switchesCore.isDisabled(off, room.gameKey) && SAFE_ID.test(String(room.roomCode || '')) &&
-      (key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`))
-    .sort((a, b) => Number(b[1].updatedAt || b[1].createdAt || 0) - Number(a[1].updatedAt || a[1].createdAt || 0))
-    .slice(0, 50);
-  return { rooms: Object.fromEntries(recent) };
+  const student = actor.actorRole !== 'teacher';
+  const [members, lockedClasses] = student ? await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]) : [{}, new Set()];
+  const at = now();
+  const open = {};   // per host class and game: does that class let this game be seen
+  const recent = [];
+  for (const [key, room] of Object.entries(rooms)) {
+    if (!room || switchesCore.isDisabled(off, room.gameKey) || !SAFE_ID.test(String(room.roomCode || '')) ||
+        !(key.startsWith('arcade-') && core.gameConfig(room.gameKey) || RACE_GAME_KEYS.has(room.gameKey) && key === `${room.gameKey}-${room.roomCode}`)) continue;
+    if (key.startsWith('arcade-') && staleRoom(room, at)) continue;   // finished, closed or idle: it is on its way out
+    if (student) {
+      const hostClass = hostClassOf(room, members), id = `${hostClass}:${room.gameKey}`;
+      open[id] ??= await hostClassOpenFor(db, actor, room.gameKey, hostClass, lockedClasses);
+      if (!open[id]) continue;
+    }
+    recent.push([key, room]);
+  }
+  recent.sort((a, b) => Number(b[1].updatedAt || b[1].createdAt || 0) - Number(a[1].updatedAt || a[1].createdAt || 0));
+  return { rooms: Object.fromEntries(recent.slice(0, 50)) };
 }
 
 // ── Teacher: link classes into one game lobby ──────────────────────────────────────────────────────────────────
@@ -749,6 +815,36 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
       core.startGameState(gameKey, room.game, core.participantIds(room.players));
       room.round = (Number(room.round) || 1) + 1; room.state = 'playing'; room.startedAt = stamp; delete room.finishedAt; delete room.forfeitBy;
+    } else if (action === 'play-again') {
+      // "Play again" in the same room: the boys still here play a new round with each other, nobody makes a new game.
+      // The first boy to press it resets the room; a press that arrives after that finds the new round and changes nothing.
+      const me = room.players?.[actor.studentId];
+      if (!me || me.active === false) { operationError = 'Only a player in this game can play again.'; return; }
+      if (room.state !== 'finished') return room;
+      const config = core.gameConfig(gameKey), stamp = now();
+      const nextPlayers = {};
+      for (const [id, player] of Object.entries(room.players || {})) {
+        if (player && player.active !== false) nextPlayers[id] = { ...player, active: true, joinedAt: player.joinedAt || stamp };
+      }
+      // Boys waiting in line for the next round take the free seats.
+      const nextWaiting = {};
+      for (const [id, entry] of waitingEntries(room)) {
+        if (!blockedIds?.has(id) && Object.keys(nextPlayers).length < config.maxPlayers) nextPlayers[id] = { name: entry.name, role: entry.role === 'teacher' ? 'teacher' : 'student', active: true, joinedAt: stamp };
+        else nextWaiting[id] = entry;
+      }
+      room.players = nextPlayers; room.waiting = nextWaiting;
+      if (!nextPlayers[room.host]) { room.host = actor.studentId; room.hostName = me.name; }
+      delete room.invitedStudentId; delete room.invitedStudentName; delete room.finishedAt; delete room.forfeitBy; delete room.countdownAt;
+      room.game = core.createGameState(gameKey, room.players, { seed: crypto.randomInt(1, 0x7fffffff), picks: game.picks });
+      room.round = (Number(room.round) || 1) + 1; room.state = 'lobby'; room.startedAt = null;
+      const ids = core.participantIds(room.players);
+      try {
+        if (room.computerOpponent === true && ids.length >= 2) {
+          core.startGameState(gameKey, room.game, ids); room.state = 'playing'; room.startedAt = stamp;
+        } else if (twoPlayerGame(gameKey) && ids.length >= 2) {
+          core.startGameState(gameKey, room.game, ids); room.state = 'countdown'; room.countdownAt = stamp + 3000;
+        }
+      } catch (error) { room.state = 'lobby'; delete room.countdownAt; }   // e.g. the Championship needs every boy's dreidels first
     } else if (action === 'rematch-draw') {
       if (!twoPlayerGame(gameKey) || room.state !== 'finished' || !room.game?.draw || !room.players?.[actor.studentId] || room.players[actor.studentId].active === false) {
         operationError = 'Only current players can restart a drawn match.'; return;
@@ -811,11 +907,16 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       if (matchmaking.shouldAbortCountdown(room)) {
         room.state = 'closed'; room.closedAt = now();
       }
+      {
+        // Nobody left in the room (every player has gone, none waiting): it leaves the lobby now, not after the idle timeout.
+        const left = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
+        if (room.state !== 'closed' && !left.length && !Object.keys(room.waiting || {}).length) { room.state = 'closed'; room.closedAt = now(); }
+      }
       if (room.host === actor.studentId && room.state !== 'closed') {
-        // A host leaving a game in progress hands the room to another player instead of
-        // ending it for everyone (the host can still rejoin). A lobby host closes the room.
+        // A host leaving a game in progress (or one just finished, with classmates still looking at the result) hands the room
+        // to another player instead of ending it for everyone (the host can still rejoin). A lobby host closes the room.
         const humans = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
-        if (room.state === 'playing' && humans.length) {
+        if (['playing', 'finished'].includes(room.state) && humans.length) {
           room.host = humans[0]; room.hostName = room.players[humans[0]].name;
           // Bingo numbers are drawn by the first seat, so the new host takes it.
           if (gameKey === 'bingo') game.playersOrder = [humans[0], ...core.participantIds(room.players).filter(id => id !== humans[0])];
@@ -994,11 +1095,12 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     })) {
       throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked for your class. Ask your teacher to unlock it.');
     }
-    // The class locks from the teacher's Locks panel (the Arcade switch, schedules of all his teachers, temporary overrides).
-    // Everything a student does here is refused while it is locked, except leaving a room.
+    // Every lock a teacher or the school can set (site lock, Class Access, the Arcade's own "Lock Games" button, the older Locks
+    // panel). Everything a student does here is refused while it is locked, the room list included, except leaving a room.
     if (actor.actorRole === 'student' && !['leave', 'cleanup'].includes(data.action)) {
-      const lock = await featureLockedForClass({ get: async path => (await db.ref(path).get()).val() }, actor.classId, 'multiplayer-center', Date.now(), actor.workspaceId);
-      if (lock.locked) throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked by your teacher.');
+      if (await classGamesLocked(db, actor.workspaceId, actor.classId, { settings: actor.lockSettings, classRow: actor.classRow, studentId: actor.studentId })) {
+        throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked by your teacher.');
+      }
     }
     if (data.action === 'get-game-switches') return { disabled: await readGameSwitches(db, actor), keys: switchesCore.ALL_GAME_KEYS };
     if (data.action === 'set-game-switches') return await setGameSwitches(db, actor, data);
@@ -1010,6 +1112,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (data.action === 'respond-invite') return await respondInvite(db, actor, data);
     if (data.action === 'cleanup') return await cleanupStaleRooms(db, actor);
     if (data.action === 'list-rooms') return await listPublicRooms(db, actor);
+    if (['join', 'spectate'].includes(data.action)) await assertHostClassOpen(db, actor, String(data.gameKey || ''), String(data.roomCode || ''));
     if (data.action === 'quick-play') return await quickPlay(db, actor, String(data.gameKey || ''));
     if (data.action === 'cancel-quick-play') return await cancelQuickPlay(db, actor, String(data.gameKey || ''));
     if (data.action === 'game-center-balance') return { balance: await gameCenter.getBalance(db, actor.studentId) };
@@ -1045,11 +1148,14 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       validatedInvite = { studentId: target, name: safeName(member.name) };
     }
     let blockedIds = null;
-    if (data.action === 'start-queued-round') {
+    if (['start-queued-round', 'play-again'].includes(data.action)) {
       const [members, lockedClasses] = await Promise.all([lobbyMembers(db, actor), lockedLobbyClassIds(db, actor)]);
       blockedIds = new Set(Object.entries(members).filter(([, member]) => !availableForGames(member, lockedClasses)).map(([id]) => id));
     }
-    return await mutateRoom(db, actor, String(data.gameKey || ''), String(data.roomCode || ''), String(data.action || ''), data.move, validatedInvite, blockedIds);
+    const outcome = await mutateRoom(db, actor, String(data.gameKey || ''), String(data.roomCode || ''), String(data.action || ''), data.move, validatedInvite, blockedIds);
+    // Joining a classmate's game ends the game he opened himself (one open game per boy).
+    if (data.action === 'join') await closeOwnOtherRooms(db, actor, String(data.roomCode || ''));
+    return outcome;
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     console.error('Multiplayer game action failed:', JSON.stringify({

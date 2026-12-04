@@ -44,3 +44,14 @@ test('admin story grant opens Yiddish for a new class',async()=>{const x=setup('
 test('B3 classes keep the story without any grant',async()=>{const x=setup('et',{storyGranted:false}),{token}=await login(x,'et');const st=await x.service({action:'status',token});assert.equal(st.noStory,undefined)});
 test('Yiddish: dozens of correct classroom logins from one address never lock anyone out (issue 421)',async()=>{const x=setup();for(let i=0;i<60;i++)assert.ok((await login(x)).token)});
 test('Yiddish: repeated wrong passcodes are still locked out, even for the right passcode afterwards',async()=>{const x=setup();for(let i=0;i<8;i++)await assert.rejects(login(x,'alpha','0000'),/individual passcode/);await assert.rejects(login(x,'alpha','1234'),/Too many sign-in attempts/)});
+test('Yiddish follows a locked class timed unlock and starred tool, and closes again when they run out',async()=>{
+ const x=setup(),{token}=await login(x),cls=x.data['b3Games/workspaces/b3-2026/classes/alpha'];
+ cls.siteEnabled=false;cls.access={mode:'locked'};
+ await assert.rejects(x.service({action:'status',token}),/closed/,'locked class: closed');
+ cls.access={mode:'locked',openUntil:Date.now()+60000};
+ assert.ok(await x.service({action:'status',token}),'a timed unlock opens it');
+ cls.access={mode:'locked',openUntil:Date.now()-1000};
+ await assert.rejects(x.service({action:'status',token}),/closed/,'when the time is up it is closed again');
+ cls.access={mode:'locked',stars:{yiddish:Date.now()+60000}};
+ assert.ok(await x.service({action:'status',token}),'a starred tool stays open while the class is locked');
+});

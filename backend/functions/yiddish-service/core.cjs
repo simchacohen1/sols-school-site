@@ -76,7 +76,7 @@ async function identity(body){
  if(legacy(classId)){
   const settings=await get('b3Games/siteSettings')||{};
   if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(policy.isClassOpen(settings,classId,new Date(now()))||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))))fail(403,'Yiddish is closed for your class right now.');
- }else if(row.classRecord.toolGrants?.yiddish!==true||row.classRecord.siteEnabled===false||row.classRecord.access?.mode==='locked')fail(403,'Yiddish is closed for your class right now.');
+ }else if(row.classRecord.toolGrants?.yiddish!==true||(!(Number(row.classRecord.access?.openUntil)>now()||Number(row.classRecord.access?.stars?.yiddish)>now())&&(row.classRecord.siteEnabled===false||row.classRecord.access?.mode==='locked')))fail(403,'Yiddish is closed for your class right now.');
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 

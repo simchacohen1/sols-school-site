@@ -236,7 +236,7 @@ test('page: tab already set up -> one click, result line', async () => {
 test('page: new tab -> opens Mashpia, shows setup, syncs once the bookmark announces ready', async () => {
   const w = fakeWin(), e = fakeEnv(w);
   const p = Sync.run(e, '2026-11-18', STUDENTS);
-  e.advance(1500);
+  e.advance(5000);
   assert.equal(w.location.href, 'https://mashpia.com/new/missions/mark');
   assert.equal(e.setup, 1);
   e.fire({ b3: 'mashpia-ready' });
@@ -337,4 +337,58 @@ test('demo/test students are skipped entirely', () => {
   const s = Core.buildStudents({}, roster, { x1: 'Real K' });
   assert.deepEqual(s.map(x => x.name), ['Real Kid']);
   assert.equal(s[0].mashpiaName, 'Real K');
+});
+
+test('page: a slow tab is not reloaded at 1.5 s (that wiped the bookmark and forced extra presses); it syncs when it answers', async () => {
+  const w = fakeWin(), e = fakeEnv(w);
+  const p = Sync.run(e, '2026-11-18', STUDENTS);
+  e.advance(1500);
+  assert.equal(w.location.href, 'about:blank');
+  assert.equal(e.setup, 0);
+  e.fire({ b3: 'mashpia-pong' });
+  assert.equal(syncs(w).length, 1);
+  e.fire({ b3: 'mashpia-result', id: 'id1', ok: true, result: { synced: 2, notFound: [], greyed: [], missingItems: [] } });
+  assert.equal((await p).ok, true);
+});
+
+test('agent: retries a dropped connection and a 503, then succeeds without a second press', async () => {
+  const calls = []; let n = 0;
+  const listeners = [], replies = [];
+  const win = { location: { hostname: 'mashpia.com' }, opener: { postMessage() {} }, addEventListener: (t, fn) => listeners.push(fn) };
+  const el = { style: {}, appendChild() {} };
+  const ctx = vm.createContext({
+    window: win, location: win.location, alert: () => {}, setTimeout: (fn) => setTimeout(fn, 1), clearTimeout, JSON, Promise, Array, String, Object, Date, Math,
+    document: { getElementById: () => el, createElement: () => el, body: { appendChild() {} } },
+    fetch: async (url, opt) => {
+      const body = JSON.parse(opt.body); calls.push(url); n++;
+      if (n === 1) throw new TypeError('Failed to fetch');
+      if (n === 2) return { status: 503, json: async () => null };
+      if (url.includes('grid')) return { status: 200, json: async () => ({ success: true, data: grid() }) };
+      const data = {}; body.user_ids.forEach(i => { data[i] = {}; });
+      return { status: 200, json: async () => ({ success: true, data }) };
+    }
+  });
+  vm.runInContext(['(function(){', coreText, agentText, '})();'].join(String.fromCharCode(10)), ctx);
+  listeners.forEach(fn => fn({ origin: 'https://fun-torah-tools-staging.web.app', data: { b3: 'mashpia-sync', id: 'r1', date: '2026-11-18', students: STUDENTS }, source: { postMessage: (m) => replies.push(m) } }));
+  await new Promise(r => setTimeout(r, 300));
+  const res = replies.find(m => m.b3 === 'mashpia-result');
+  assert.equal(res.ok, true);
+  assert.ok(calls.length >= 3);
+});
+
+test('agent: gives up after 3 failed tries with a plain-words error', async () => {
+  const listeners = [], replies = [];
+  const win = { location: { hostname: 'mashpia.com' }, opener: { postMessage() {} }, addEventListener: (t, fn) => listeners.push(fn) };
+  const el = { style: {}, appendChild() {} };
+  const ctx = vm.createContext({
+    window: win, location: win.location, alert: () => {}, setTimeout: (fn) => setTimeout(fn, 1), clearTimeout, JSON, Promise, Array, String, Object, Date, Math,
+    document: { getElementById: () => el, createElement: () => el, body: { appendChild() {} } },
+    fetch: async () => { throw new TypeError('Failed to fetch'); }
+  });
+  vm.runInContext(['(function(){', coreText, agentText, '})();'].join(String.fromCharCode(10)), ctx);
+  listeners.forEach(fn => fn({ origin: 'https://fun-torah-tools-staging.web.app', data: { b3: 'mashpia-sync', id: 'r2', date: '2026-11-18', students: STUDENTS }, source: { postMessage: (m) => replies.push(m) } }));
+  await new Promise(r => setTimeout(r, 300));
+  const res = replies.find(m => m.b3 === 'mashpia-result');
+  assert.equal(res.ok, false);
+  assert.match(res.message, /not answering.*press Sync again/);
 });

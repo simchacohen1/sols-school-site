@@ -70,7 +70,8 @@ test('both copies of the Arcade function carry the lock check', () => {
   for (const f of ['backend/functions/multiplayer-games.js', 'backend/functions-staging/multiplayer-games.js']) {
     const src = fs.readFileSync(f, 'utf8');
     assert.match(src, /featureLockedForClass\(/);
-    assert.match(src, /actor\.classId, 'multiplayer-center', Date\.now\(\), actor\.workspaceId\)/);
+    assert.match(src, /featureLockedForClass\(store, classId, 'multiplayer-center', Date\.now\(\), workspaceId\)/);
+    assert.match(src, /classGamesLocked\(db, actor\.workspaceId, actor\.classId/);
     assert.match(src, /Multiplayer Arcade is locked by your teacher/);
   }
 });

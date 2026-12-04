@@ -47,7 +47,7 @@ body.presentation header,.presentation .list{display:none}.presentation main{pad
 body.role-pending .teacher-only{visibility:hidden}body.role-student .teacher-only,body.role-student .teacher-panel{display:none!important}.student-only,.teacher-panel{display:none}body.role-student .student-only{display:block}body.role-student .student-only.inline{display:inline-flex}body.role-teacher .teacher-panel{display:block}body.role-teacher #chayusMount{display:none}
 .student-bar{margin:6px auto 4px;max-width:800px}.live-status{font-weight:800;color:var(--muted);min-height:24px}.tap-audio{margin-top:8px;font-size:20px;padding:14px 22px}#chayusMount{margin-top:26px;text-align:left}#chayusMount .chayus-panel{width:100%;max-width:none;margin:0}
 .teacher-panel{width:min(980px,100%);margin:0 auto 24px;background:var(--card);border-radius:28px;padding:24px 32px;box-shadow:0 12px 36px rgba(20,30,60,.08)}.teacher-panel h2{margin:0 0 6px;font-size:22px}.sync-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.sync-row select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font:inherit}.sync-note{color:var(--muted);font-weight:700;margin:4px 0 14px}.live-count{font-weight:900;margin:10px 0}
-.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.live-row{display:grid;grid-template-columns:1fr 60px;grid-template-areas:"n l" "b b";gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#f8fafc}.live-name{grid-area:n;font-weight:800}.live-label{grid-area:l;grid-column:2;font-size:12px;color:var(--muted);font-weight:800;text-align:right;white-space:nowrap;justify-self:end}.live-bar{grid-area:b;height:7px;background:#e3ecf8;border-radius:5px;overflow:hidden}.live-bar i{display:block;height:100%;background:linear-gradient(90deg,#00aa91,#ffb938);border-radius:5px;transition:width .6s}.live-off{opacity:.5}.live-voice{background:#fff8e6;border-color:#f5d78f}.live-voice .live-label{color:#8a5a00}.live-quiet .live-label{color:#2346c7}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.live-row{display:grid;grid-template-columns:1fr 60px;grid-template-areas:"n l" "b b";gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#f8fafc}.live-name{grid-area:n;font-weight:800}.live-label{grid-area:l;grid-column:2;font-size:12px;color:var(--muted);font-weight:800;text-align:right;white-space:nowrap;justify-self:end}.live-bar{grid-area:b;height:7px;background:#e3ecf8;border-radius:5px;overflow:hidden}.live-bar i{display:block;height:100%;background:linear-gradient(90deg,#00aa91,#ffb938);border-radius:5px;transition:width .6s}.live-off{opacity:.5}.live-voice{background:#fff8e6;border-color:#f5d78f}.live-voice .live-label{color:#8a5a00}.live-quiet .live-label{color:#2346c7}.live-note{grid-column:1/-1;font-size:12px;font-weight:800;color:#9a3412;background:#fff1e6;border-radius:8px;padding:4px 8px}
 @media(max-width:620px){main{padding:10px}.card{padding:24px 12px;border-radius:20px}.controls .big{min-width:150px}.controls .side{min-width:105px;font-size:17px}.audio-progress{grid-template-columns:50px 1fr 50px}.grid{grid-template-columns:1fr 1fr}.track-btn{font-size:18px}}
 </style>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
@@ -203,12 +203,12 @@ const volume=document.getElementById('volume'),volLabel=document.getElementById(
 index=firstIncludedIndex();load(index,false);
 window.__daveningPage={kind:'et',tracks,audio,getIndex:()=>index,load,showSpeed:r=>{const v=String(Number(r));const o=[...speed.options].find(x=>x.value===v);if(o)speed.value=v},setAutoNext:v=>{autoNext.checked=v}};
 </script>
-<script defer src="../davening-sync/sync.js?v=20261201-notice1"></script>
+<script defer src="../davening-sync/sync.js?v=20261204-micnote"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261203-share1"></script>
 <script defer src="../fresh-page.js?v=20261130-fresh"></script>
-<script defer src="../chayus-meter/core.js?v=20261125-chayus3"></script>
+<script defer src="../chayus-meter/core.js?v=20261204-loudfix"></script>
 <script defer src="../chayus-meter/points.js?v=20261130-signin"></script>
-<script defer src="../chayus-meter/panel.js?v=20261130-fresh"></script>
+<script defer src="../chayus-meter/panel.js?v=20261204-loudfix"></script>
 <script async src="../teacher-global-bootstrap.js?v=20261020"></script>
 </body>
 </html>

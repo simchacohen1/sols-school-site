@@ -78,7 +78,7 @@
   panel.innerHTML = `<h2>🎙️ My Chayus Meter</h2>
 <p id="chayusStatus" class="chayus-status" role="status">The microphone is off. Turn it on only if you want to.</p>
 <div id="chayusBody" class="chayus-body">
-  <div id="chayusCircle" class="chayus-meter" data-state="off" data-voice="off" role="img" aria-label="Chayus meter. It glows while your voice is heard steadily. A normal voice counts fully and a stronger voice counts up to double. Shouting adds nothing more.">
+  <div id="chayusCircle" class="chayus-meter" data-state="off" data-voice="off" role="img" aria-label="Chayus meter. It glows while your voice is heard steadily. Every second of your voice counts the same, soft or loud.">
     <div class="chayus-halo"></div>
     <svg viewBox="0 0 120 120" aria-hidden="true">
       <defs>
@@ -107,7 +107,7 @@
   <p id="chayusSaveWarn" class="chayus-save-warn" role="alert" hidden></p>
 </div>
 <div id="chayusControls" class="chayus-controls"></div>
-<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while a voice is heard: a normal voice counts fully and a stronger voice counts up to double, so shouting adds nothing more. Class audio from your speakers does not count. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
+<p class="chayus-privacy">Microphone access starts only when you choose it, and your browser asks permission each time. Sound is analyzed on this computer only. It is never recorded, saved, or sent anywhere. While your meter is on, your teacher can see on the Davening page whether it is on and whether it hears your voice right now (a status only, never the sound). The number of minutes your voice was heard today is saved, to give you your Chayus points (1 point for each level, up to 10 a day). Your time counts only while your voice is heard, one second for each second, whether your voice is soft or loud, and the meter adjusts to your own microphone and room. Class audio from your speakers, other noise and music do not count, and muting the class audio gives no extra time. It does not judge kavana, words, pronunciation, or davening quality.</p>`;
   document.head.append(style);
   // On the Davening pages the meter sits inside the player's own card (#chayusMount): one screen.
   const mount = document.getElementById('chayusMount');
@@ -119,6 +119,7 @@
   const celebrateBox = $('chayusCelebrate');
   let meter = null, stream = null, context = null, analyser = null, sampleTimer = null, starting = false;
   const samples = new Float32Array(2048);
+  const spectrum = new Float32Array(1024); // analyser.frequencyBinCount for fftSize 2048
   const points = window.ChayusPoints || null;
   const REPORT_EVERY_MS = 30000;
   let server = null, signedOut = false, reportTimer = null, reporting = false, lastReported = -1, celebrateTimer = null;
@@ -238,7 +239,9 @@
   function classAux() {
     if (!classAudio) return undefined;
     const a = classAudio;
-    const playing = !a.paused && !a.ended && a.currentTime > 0 && !a.muted && a.volume > 0;
+    // Muting (or turning the volume to 0) does NOT make it "not playing": that used to lower the bar and double the counted time.
+    const playing = !a.paused && !a.ended && a.currentTime > 0;
+    const silenced = a.muted || a.volume === 0;
     if (!playing) { playingSince = 0; return { playing: false }; }
     if (!playingSince) playingSince = performance.now();
     if (!classAnalyser && context) {
@@ -253,12 +256,12 @@
     let level;
     if (classAnalyser) {
       classAnalyser.getFloatTimeDomainData(classSamples);
-      level = window.ChayusMeter.rmsFromFloatSamples(classSamples) * a.volume;
+      level = window.ChayusMeter.rmsFromFloatSamples(classSamples) * (silenced ? 1 : a.volume);
       playbackSeen = Math.max(playbackSeen, level);
       // A capture that stays silent while the class audio plays cannot be trusted: say the level is unknown.
       if (performance.now() - playingSince > 3000 && playbackSeen < 0.0015) level = undefined;
     }
-    return { playing: true, playbackLevel: level };
+    return { playing: true, playbackLevel: level, muted: silenced };
   }
 
   function button(label, fn, primary = false) {
@@ -284,6 +287,8 @@
       : shown === 'paused' ? 'Paused. Nothing is being measured.'
       : shown === 'off' ? ''
       : live.gentleVolumeHint ? 'A comfortable voice is perfect. No need to be loud.'
+      : live.micHealth === 'silent' ? 'I hear nothing from your microphone. Is it muted or unplugged? Tell your teacher if it stays like this.'
+      : live.micHealth === 'quiet' ? 'Your microphone seems very quiet. Move a little closer to it, or tell your teacher.'
       : live.voiceHeard ? 'I hear you davening!' : 'Listening quietly…';
   }
   function showFeedback(message) {
@@ -367,7 +372,13 @@
       sampleTimer = setInterval(() => {
         if (!analyser) return;
         analyser.getFloatTimeDomainData(samples);
-        const message = meter.sample(window.ChayusMeter.rmsFromFloatSamples(samples), performance.now(), classAux());
+        // The spectrum tells speech from noise and music (see core.js). If it cannot be read, the level alone is used.
+        let features = null;
+        try {
+          analyser.getFloatFrequencyData(spectrum);
+          features = window.ChayusMeter.spectralFeatures(spectrum, context.sampleRate, analyser.fftSize);
+        } catch (_) { features = null; }
+        const message = meter.sample(window.ChayusMeter.rmsFromFloatSamples(samples), performance.now(), classAux(), features);
         checkNewDay();
         paintMeter('on');
         paintLevel();

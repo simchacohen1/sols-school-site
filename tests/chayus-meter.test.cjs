@@ -327,23 +327,162 @@ test('only seconds a voice is heard count: quiet time, pauses and clock time do 
   assert.equal(m.snapshot().activeSeconds, 10);
 });
 
-test('a normal voice counts 1x, a stronger voice up to 2x, and shouting adds nothing beyond that', () => {
+test('every heard second counts once: soft, normal and loud voices earn the same time', () => {
   function counted(level) {
     const m = calibrated();
     feed(m, level, 1000, 11000);
     return m.snapshot().countedSeconds;
   }
-  const bar = 0.007; // the lowest bar a microphone can have
-  assert.equal(counted(0.015), 10);                              // normal voice: exactly 1x
-  const between = counted(bar * 4.5);
-  assert.ok(between > 10 && between < 20, 'in between was ' + between);
-  // A strong voice is 2x. (The bar drifts up a hair under a continuous voice, hence the small tolerance.)
-  for (const strong of [0.1, 0.3, 0.95]) {
-    const seconds = counted(strong);
-    assert.ok(seconds >= 19.5 && seconds <= 20, 'strong voice ' + strong + ' counted ' + seconds);
-  }
+  for (const level of [0.012, 0.015, 0.04, 0.1, 0.3, 0.95]) assert.equal(counted(level), 10, 'level ' + level);
   assert.equal(voiceWeight(0.001, 0.007), 0);
-  assert.equal(voiceWeight(0.5, 0.007), 2);
+  assert.equal(voiceWeight(0.5, 0.007), 1);
+});
+
+test('REGRESSION: muting the class audio no longer doubles the counted time', () => {
+  // The same boy, the same voice. Before the fix, muting dropped the echo bar and every second counted double.
+  function counted(muted) {
+    const m = createMeter({ calibrationMs: 1000 });
+    m.start(0);
+    for (let t = 200; t <= 1000; t += 200) m.sample(0.003, t);
+    for (let t = 1200; t <= 61000; t += 200) {
+      const playback = 0.04 + 0.02 * Math.sin(t / 700);
+      const voice = (t / 200) % 5 === 0 ? 0 : 0.08;
+      // muted: nothing comes out of the speakers, so the mic hears only the boy
+      const mic = (muted ? 0 : 0.7 * playback) + voice;
+      m.sample(mic, t, { playing: true, playbackLevel: playback, muted });
+    }
+    return m.snapshot().countedSeconds;
+  }
+  const open = counted(false), muted = counted(true);
+  assert.ok(muted <= open * 1.25 + 2, 'muted counted ' + muted + ' against ' + open + ' unmuted');
+  assert.ok(muted <= 60, 'a minute of davening can never count more than a minute: ' + muted);
+});
+
+test('REGRESSION: a loud boy and a soft boy davening the same minutes get the same counted time', () => {
+  function counted(level, room) {
+    const m = createMeter();
+    m.start(0);
+    for (let t = 200; t <= 3000; t += 200) m.sample(room, t);
+    for (let t = 3200; t <= 123000; t += 200) m.sample((t / 200) % 5 === 0 ? room : level, t);
+    return m.snapshot().countedSeconds;
+  }
+  const loud = counted(0.25, 0.01);
+  const normal = counted(0.03, 0.003);
+  const soft = counted(0.012, 0.0015);
+  assert.equal(loud, normal);
+  assert.equal(normal, soft);
+  assert.ok(soft >= 90, 'soft boy counted ' + soft + ' of about 96 s spoken');
+});
+
+test('a weak microphone (voice about 0.5% of full scale) is measured against its own background and counts', () => {
+  const m = createMeter();
+  m.start(0);
+  for (let t = 200; t <= 3000; t += 200) m.sample(0.0006 * (1 + (t / 200 % 3) * 0.1), t);
+  for (let t = 3200; t <= 63000; t += 200) m.sample((t / 200) % 5 === 0 ? 0.0006 : 0.005, t);
+  const data = m.snapshot();
+  assert.ok(data.soundActivityPercent >= 75, 'weak mic heard only ' + data.soundActivityPercent + '%');
+  assert.equal(m.live().micHealth, null);
+  // ...and that same weak mic's room sound alone still earns nothing
+  const roomOnly = createMeter();
+  roomOnly.start(0);
+  for (let t = 200; t <= 3000; t += 200) roomOnly.sample(0.0006, t);
+  for (let t = 3200; t <= 63000; t += 200) roomOnly.sample(0.0006 + 0.0002 * Math.sin(t / 250), t);
+  assert.equal(roomOnly.snapshot().countedSeconds, 0);
+});
+
+// ---- Speech detection (spectrum) -----------------------------------------------------------------------
+
+const SR = 48000, FFT = 2048;
+// A spectrum in dB per bin: noise floor plus optional peaks (Hz => dB).
+function spectrum(floorDb, peaks = {}) {
+  const bins = new Float32Array(FFT / 2).fill(floorDb);
+  for (const [hz, db] of Object.entries(peaks)) { const i = Math.round(Number(hz) / (SR / FFT)); bins[i] = db; bins[i - 1] = db - 6; bins[i + 1] = db - 6; }
+  return bins;
+}
+function voicedSpectrum() {
+  const peaks = {};
+  for (let k = 1; k <= 14; k++) peaks[180 * k] = -30 - k * 1.5; // harmonics of a 180 Hz voice
+  return spectrum(-85, peaks);
+}
+
+test('speech-like spectra pass; hiss, rumble and a bare hum do not', () => {
+  const { spectralFeatures, isSpeechLike } = require('../chayus-meter/core.js');
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  assert.ok(isSpeechLike(voice), JSON.stringify(voice));
+  const hiss = spectralFeatures(spectrum(-60), SR, FFT);                       // broadband noise, flat
+  assert.equal(isSpeechLike(hiss), false, JSON.stringify(hiss));
+  const rumble = spectralFeatures(spectrum(-90, { 50: -25, 100: -30 }), SR, FFT); // fan / mains hum, all below the voice band
+  assert.equal(isSpeechLike(rumble), false, JSON.stringify(rumble));
+  assert.equal(isSpeechLike(null), true, 'with no spectrum the level alone decides, as before');
+  assert.equal(spectralFeatures(null, SR, FFT), null);
+});
+
+test('REGRESSION: loud hiss or noise earns nothing, while the same level of voice counts', () => {
+  const { spectralFeatures } = require('../chayus-meter/core.js');
+  const noise = spectralFeatures(spectrum(-60), SR, FFT);
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  function counted(features) {
+    const m = createMeter({ calibrationMs: 1000 });
+    m.start(0);
+    for (let t = 200; t <= 1000; t += 200) m.sample(0.003, t, undefined, voice);
+    // loud, varying sound well above the bar the whole time
+    for (let t = 1200; t <= 61000; t += 200) m.sample((t / 200) % 7 === 0 ? 0.02 : 0.06 + 0.02 * Math.sin(t / 300), t, undefined, features);
+    return m.snapshot().countedSeconds;
+  }
+  assert.ok(counted(noise) < 5, 'noise counted ' + counted(noise));
+  assert.ok(counted(voice) >= 50, 'voice counted ' + counted(voice));
+});
+
+test('REGRESSION: a steady tone or hum that never varies is not speech, even with a voice-like spectrum', () => {
+  const { spectralFeatures } = require('../chayus-meter/core.js');
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  const m = createMeter({ calibrationMs: 1000 });
+  m.start(0);
+  for (let t = 200; t <= 1000; t += 200) m.sample(0.003, t, undefined, voice);
+  for (let t = 1200; t <= 61000; t += 200) m.sample(0.06, t, undefined, voice); // perfectly steady
+  assert.ok(m.snapshot().countedSeconds < 6, 'steady sound counted ' + m.snapshot().countedSeconds);
+});
+
+test('speech with natural ups and downs counts even when the spectrum is read every frame', () => {
+  const { spectralFeatures } = require('../chayus-meter/core.js');
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  const hiss = spectralFeatures(spectrum(-60), SR, FFT);
+  const m = createMeter({ calibrationMs: 1000 });
+  m.start(0);
+  for (let t = 200; t <= 1000; t += 200) m.sample(0.003, t, undefined, voice);
+  // a consonant (hiss-like) every 8th frame must not cut the count
+  for (let t = 1200; t <= 61000; t += 200) m.sample(0.05 + 0.02 * Math.sin(t / 220), t, undefined, (t / 200) % 8 === 0 ? hiss : voice);
+  assert.ok(m.snapshot().countedSeconds >= 55, 'speech counted ' + m.snapshot().countedSeconds);
+});
+
+// ---- Microphone health --------------------------------------------------------------------------------
+
+test('a muted or dead microphone is reported as silent, and a very weak one as quiet', () => {
+  const dead = createMeter();
+  dead.start(0);
+  for (let t = 200; t <= 12000; t += 200) dead.sample(0, t);
+  assert.equal(dead.live().micHealth, 'silent');
+  const quiet = createMeter();
+  quiet.start(0);
+  for (let t = 200; t <= 3000; t += 200) quiet.sample(0.0015, t);
+  for (let t = 3200; t <= 60000; t += 200) quiet.sample(0.0015 + 0.0003 * Math.sin(t / 200), t);
+  assert.equal(quiet.live().micHealth, 'quiet');
+  const fine = createMeter();
+  fine.start(0);
+  for (let t = 200; t <= 3000; t += 200) fine.sample(0.003, t);
+  for (let t = 3200; t <= 60000; t += 200) fine.sample((t / 200) % 5 === 0 ? 0.003 : 0.05, t);
+  assert.equal(fine.live().micHealth, null);
+  assert.equal(createMeter().live().micHealth, null);
+});
+
+test('the panel passes the spectrum, treats muted class audio as still playing, and shows the mic hint', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  assert.ok(src.includes('getFloatFrequencyData') && src.includes('spectralFeatures'));
+  assert.ok(!/playing = [^;]*!a\.muted/.test(src), 'muting must not turn the class audio into "not playing"');
+  assert.ok(src.includes('muted: silenced'));
+  assert.ok(src.includes("micHealth === 'silent'") && src.includes("micHealth === 'quiet'"));
+  assert.ok(!/fetch\(|XMLHttpRequest|WebSocket|MediaRecorder|RTCPeerConnection/.test(src));
 });
 
 test('counted time is bounded so a day cannot grow past the top level', () => {
@@ -487,4 +626,13 @@ test('Davening and Chayus pages refresh themselves when a new version is publish
   assert.match(fresh, /__chayusMicOn/);
   assert.match(fs.readFileSync(path.join(root, 'davening_student_app', 'index.html'), 'utf8'), /location\.replace\('\.\.\/index\.html'\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'davening_student_app_et', 'index.html'), 'utf8'), /B3 ET Davening Player/);
+});
+
+test('REGRESSION: a boy already davening, without pauses, when he turns the meter on is not taught his own voice as background', () => {
+  const { spectralFeatures } = require('../chayus-meter/core.js');
+  const voice = spectralFeatures(voicedSpectrum(), SR, FFT);
+  const m = createMeter(); // default 3 s calibration
+  m.start(0);
+  for (let t = 200; t <= 63000; t += 200) m.sample(0.06 + 0.02 * Math.sin(t / 220), t, undefined, voice);
+  assert.ok(m.snapshot().countedSeconds >= 50, 'counted ' + m.snapshot().countedSeconds);
 });

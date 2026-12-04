@@ -39,10 +39,15 @@ async function fakeMic(page, mode) {
       if (mode === 'none') throw Object.assign(new Error('none'), { name: 'NotFoundError' });
       const ctx = new AudioContext(); await ctx.resume();
       const osc = ctx.createOscillator(); const gain = ctx.createGain(); const dest = ctx.createMediaStreamDestination();
-      osc.frequency.value = 220; gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
-      // Speech-like: short gaps between bursts, like words with breaths. A constant tone would count as room hum.
-      window.__mic.level = 0.1; let tick = 0;
-      setInterval(() => { gain.gain.value = (tick++ % 5 === 4) ? 0 : window.__mic.level; }, 100);
+      // Speech-like: the loudness rises and falls like words, driven by an oscillator on the AUDIO clock (so it also varies
+      // when the page's fake clock is stepped). A perfectly steady tone is correctly not counted as speech.
+      const burst = ctx.createGain(); burst.gain.value = 0.8;
+      const lfo = ctx.createOscillator(); const lfoDepth = ctx.createGain();
+      lfo.type = 'square'; lfo.frequency.value = 2.3; lfoDepth.gain.value = 0.2;
+      lfo.connect(lfoDepth); lfoDepth.connect(burst.gain); lfo.start();
+      osc.frequency.value = 220; gain.gain.value = 0.1; osc.connect(gain); gain.connect(burst); burst.connect(dest); osc.start();
+      window.__mic.level = 0.1;
+      setInterval(() => { gain.gain.value = window.__mic.level; }, 100);
       const stream = dest.stream;
       stream.getTracks().forEach(track => { const stop = track.stop.bind(track); track.stop = () => { window.__mic.stopped++; stop(); }; });
       return stream;
@@ -89,9 +94,11 @@ for (const cls of ['et', 'wt']) {
       });
       await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
       await expect(page.locator('#chayusStatus')).toContainText('Microphone on');
-      await page.clock.runFor(20000);
+      // Step the fake clock with short real pauses so the audio-clock "words" move between steps.
+      const step = async seconds => { for (let i = 0; i < seconds; i++) { await page.clock.runFor(1000); await page.waitForTimeout(70); } };
+      await step(20);
       await expect(page.locator('#chayusLevelNext')).toContainText('until Level 1 · Spark');
-      await page.clock.runFor(60000);
+      await step(75); // a flat 1 second per second of voice (loudness no longer counts double), so allow extra time
       await expect(page.locator('#chayusLevelName')).toHaveText('Level 1 · Spark');
       expect((await page.evaluate(() => window.__celebrations)).join(' | ')).toContain('Level 1: Spark');
       await expect(page.locator('#chayusPoints')).toHaveText('1 / 10 points today');
@@ -104,6 +111,23 @@ for (const cls of ['et', 'wt']) {
       await page.getByRole('button', { name: 'Turn microphone off' }).click();
       await expect(page.locator('#chayusLevelName')).toHaveText('Level 1 · Spark');
       expect(await page.locator('.chayus-panel').innerText()).not.toMatch(/d+s*%/);
+    });
+
+    test('REGRESSION: a loud voice earns real time only, never double', async ({ page }) => {
+      await page.clock.install();
+      await fakePoints(page);
+      await fakeMic(page, 'ok');
+      await page.goto(`${origin}/davening_student_app_${cls}/index.html`);
+      await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
+      await expect(page.locator('#chayusStatus')).toContainText('Microphone on');
+      await page.evaluate(() => { window.__mic.level = 0.6; }); // a strong voice: used to count 2x
+      for (let i = 0; i < 63; i++) { await page.clock.runFor(1000); await page.waitForTimeout(70); }
+      await page.getByRole('button', { name: /Pause/ }).click(); // hands over the running total
+      const reports = await page.evaluate(() => window.__reports);
+      expect(reports.length).toBeGreaterThan(0);
+      // about 60 s of meter time, minus the room-sound start-up and the breaths: well under the 126 s a 2x count would give
+      expect(Math.max(...reports)).toBeLessThanOrEqual(62);
+      await expect(page.locator('#chayusLevelName')).not.toHaveText(/Level [2-9]/);
     });
 
     test('nothing starts by itself; permission is asked only on a click', async ({ page }) => {

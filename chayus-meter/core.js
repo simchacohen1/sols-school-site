@@ -13,23 +13,31 @@
   const DEFAULT_CALIBRATION_MS = 3000;
   // Lowest room-sound estimate and lowest "voice heard" bar (as a 0..1 signal level). Small on purpose: a quiet
   // davening voice on a laptop microphone is only about 1 to 3 percent of full scale.
-  const MIN_FLOOR = 0.002;
+  // A weak microphone can have a room sound well under 0.2%, so the floor must go lower than that.
+  const MIN_FLOOR = 0.0004;
   // The "voice heard" bar sits a little above this microphone's room sound. These numbers were lowered from
   // 2.2x + 0.004 (minimum 0.011) because students found the bar too strict in the morning, when voices are
   // quieter. Once a voice is heard it stays heard until it drops below 75% of the bar, so the small dips
   // between words do not cut counted time.
-  const MIN_THRESHOLD = 0.007;
-  const THRESHOLD_FLOOR_FACTOR = 1.8;
-  const THRESHOLD_EXTRA = 0.0025;
+  // The bar is RELATIVE to this boy's own background (about 7 dB above it), never a fixed loudness: a soft voice or a
+  // weak microphone is judged against its own room sound.
+  const MIN_THRESHOLD = 0.0012;
+  const THRESHOLD_FLOOR_FACTOR = 2.2;
+  const THRESHOLD_EXTRA = 0.0006;
   const MAX_THRESHOLD = 0.1;
   const RELEASE_RATIO = 0.75;
   const MAX_SAMPLE_GAP_MS = 600;
-  // Counted time. Only seconds in which a voice is heard count, and a stronger voice counts more: up to
-  // NORMAL_VOICE_RATIO times the bar is a normal voice (1x), and it rises smoothly to 2x at STRONG_VOICE_RATIO
-  // times the bar. Nothing louder earns more than 2x.
-  const NORMAL_VOICE_RATIO = 3;
-  const STRONG_VOICE_RATIO = 6;
-  const MAX_WEIGHT = 2;
+  // Counted time: every second in which a voice is heard counts exactly once. Loudness NEVER adds time. (It used to
+  // count up to 2x for a voice well above the bar. That favoured loud boys and strong microphones, and muting the
+  // class audio lowered the bar and so doubled the counted time.)
+  // Speech detection: a frame only counts as a voice when most of its energy is in the voice band and the spectrum is
+  // harmonic (not flat and hiss-like). Sound that never varies at all (a tone, a hum, a fan) is not speech.
+  const SPEECH_BAND_RATIO_MIN = 0.5;
+  const SPEECH_FLATNESS_MAX = 0.45;
+  const VOICE_BAND_LOW_HZ = 150, VOICE_BAND_HIGH_HZ = 4000, SPECTRUM_LOW_HZ = 40, SPECTRUM_HIGH_HZ = 12000;
+  const STEADY_WINDOW = 15, STEADY_VARIATION_MAX = 0.06;
+  // Microphone health: a dead or muted mic is silent; a weak one never rises clearly above its own background.
+  const SILENT_LEVEL = 0.0008, SILENT_AFTER_MS = 8000, QUIET_AFTER_MS = 45000, QUIET_RATIO = 3;
   // Class audio coming out of the student's own speakers. The mic hears it again, so it is modelled as
   // (echo gain x the level of the class audio) and the voice must be clearly above that.
   const ECHO_MIN_PLAYBACK = 0.004;
@@ -70,11 +78,31 @@
     return Math.sqrt(sum / samples.length);
   }
 
-  // 1x for a normal voice, rising smoothly to at most 2x for a stronger one.
+  // Every heard second counts once. Kept so older callers still work; loudness never changes the answer.
   function voiceWeight(level, threshold) {
-    if (!(threshold > 0) || !(level >= threshold)) return 0;
-    const ratio = level / threshold;
-    return 1 + (MAX_WEIGHT - 1) * clamp((ratio - NORMAL_VOICE_RATIO) / (STRONG_VOICE_RATIO - NORMAL_VOICE_RATIO), 0, 1);
+    return threshold > 0 && level >= threshold ? 1 : 0;
+  }
+
+  // Speech-likeness of one frame from the analyser's spectrum (decibels per bin). Pure, so it can be tested.
+  function spectralFeatures(dbBins, sampleRate, fftSize) {
+    if (!dbBins || !dbBins.length || !(sampleRate > 0) || !(fftSize > 0)) return null;
+    const hz = sampleRate / fftSize;
+    let total = 0, voice = 0, logSum = 0, count = 0;
+    for (let i = 1; i < dbBins.length; i++) {
+      const f = i * hz;
+      if (f < SPECTRUM_LOW_HZ || f > SPECTRUM_HIGH_HZ) continue;
+      const db = Number.isFinite(dbBins[i]) ? Math.max(-140, dbBins[i]) : -140;
+      const power = Math.pow(10, db / 10);
+      total += power;
+      if (f >= VOICE_BAND_LOW_HZ && f <= VOICE_BAND_HIGH_HZ) { voice += power; logSum += Math.log(power + 1e-14); count++; }
+    }
+    if (!(total > 0) || !count) return null;
+    const mean = voice / count;
+    return { speechRatio: voice / total, flatness: mean > 0 ? Math.exp(logSum / count) / mean : 1 };
+  }
+  function isSpeechLike(features) {
+    if (!features) return true; // no spectrum available: judged on level alone
+    return features.speechRatio >= SPEECH_BAND_RATIO_MIN && features.flatness <= SPEECH_FLATNESS_MAX;
   }
 
   // Where a day's counted seconds put the student: current level, and how close the next one is.
@@ -137,6 +165,14 @@
     let echoKnown = false;
     let calibrationEchoGain = Infinity;
     let fastFloor = Infinity;
+    let calibrationLevels = [];
+    let calibrationSpeech = [];
+    let speechEvidence = 1;
+    let recentLevels = [];
+    let voiceLevel = 0;
+    let voicedFrames = 0;
+    let peakLevel = 0;
+    let micMs = 0;
 
     function addCounted(ms) {
       // A day never counts past the top level, so a long session cannot grow without limit.
@@ -149,6 +185,9 @@
       if (!aux || !aux.playing) return 0;
       const playback = aux.playbackLevel;
       if (!(playback >= ECHO_MIN_PLAYBACK)) return 0;
+      // The class audio is still playing but muted (or turned right down). Muting must NOT lower the bar: keep what was
+      // learned about the echo, and do not learn from it while nothing comes out of the speakers.
+      if (aux.muted) return echoKnown ? echoGain * playback : 0;
       const ratio = clamp(level / playback, 0, ECHO_MAX_GAIN);
       if (calibrating) {
         calibrationEchoGain = Math.min(calibrationEchoGain, ratio);
@@ -183,7 +222,8 @@
       loudMs = 0;
       lastTime = null; // Never count inactive or background-tab gaps.
     }
-    function sample(rms, at, aux) {
+    // features (optional): { speechRatio, flatness } of this frame from spectralFeatures(). Without it the frame is judged on level alone.
+    function sample(rms, at, aux, features) {
       if (!running || finished) return null;
       if (!Number.isFinite(rms) || !Number.isFinite(at)) return null;
       if (at < lastTime) return null; // Do not rewind the clock on stale samples.
@@ -196,8 +236,14 @@
         calibrationElapsed += elapsed;
         // Keep the quietest moment heard. A boy who is already davening when he
         // turns the meter on must not teach it that his voice is room noise.
-        calibrationFloor = Math.min(calibrationFloor, level);
+        // Use a low percentile (not the single quietest frame, which one dropped sample would spoil).
+        // With a spectrum, speech-like frames are not room sound: a boy who is already davening must not teach the
+        // meter that his own voice is the background. If every frame so far is speech, assume the room is well below it.
+        if (features && isSpeechLike(features)) calibrationSpeech.push(level); else calibrationLevels.push(level);
+        const pct = list => { const sorted = list.slice().sort((a, b) => a - b); return sorted[Math.floor((sorted.length - 1) * 0.2)]; };
+        calibrationFloor = calibrationLevels.length ? pct(calibrationLevels) : 0.25 * pct(calibrationSpeech);
         noiseFloor = clamp(calibrationFloor, MIN_FLOOR, 0.055);
+        micMs += elapsed; peakLevel = Math.max(peakLevel, level);
         echoLevel(level, aux, true);
         return null;
       }
@@ -211,7 +257,7 @@
         const echo = echoLevel(level, aux, false);
         if (echo > 0) {
           threshold = Math.max(threshold, echo * ECHO_CLEAR_FACTOR + ECHO_EXTRA);
-        } else if (!(aux.playbackLevel >= 0)) {
+        } else if (!aux.muted && !(aux.playbackLevel >= 0)) {
           // The page could not tell us the class audio level: treat steady sound as background instead.
           fastFloor = !Number.isFinite(fastFloor) ? level
             : level < fastFloor ? 0.7 * fastFloor + 0.3 * level : fastFloor + (level - fastFloor) * FAST_FLOOR_RISE;
@@ -221,14 +267,38 @@
         fastFloor = Infinity;
       }
       threshold = Math.min(threshold, 0.6);
+      // Speech detection: only speech-like sound is a voice. Evidence is smoothed so a consonant or a breath inside a
+      // word does not cut the count, and sound that never varies (a tone, a hum, a fan) is not speech.
+      let speechy = isSpeechLike(features);
+      if (features) {
+        recentLevels.push(level);
+        if (recentLevels.length > STEADY_WINDOW) recentLevels.shift();
+        if (recentLevels.length >= STEADY_WINDOW) {
+          const mean = recentLevels.reduce((a, b) => a + b, 0) / recentLevels.length;
+          const variance = recentLevels.reduce((a, b) => a + (b - mean) * (b - mean), 0) / recentLevels.length;
+          if (mean > threshold && Math.sqrt(variance) / mean < STEADY_VARIATION_MAX) speechy = false;
+        }
+        speechEvidence += ((speechy ? 1 : 0) - speechEvidence) * 0.4;
+      } else {
+        speechEvidence = 1;
+      }
+      const speechOk = speechEvidence >= 0.5;
       // Once heard, a voice stays heard until it falls clearly below the bar (the dips between words).
-      const isActive = level >= (lastActive ? threshold * RELEASE_RATIO : threshold);
+      const isActive = speechOk && level >= (lastActive ? threshold * RELEASE_RATIO : threshold);
+      peakLevel = Math.max(peakLevel, level); micMs += elapsed;
+      if (isActive) {
+        // This boy's own voice level, learned quickly at first and then slowly. Only used to judge his microphone.
+        voicedFrames++;
+        voiceLevel = voicedFrames === 1 ? level : voiceLevel + (level - voiceLevel) * (voicedFrames < 25 ? 0.3 : 0.02);
+      }
       // Room noise estimate: drops quickly in the short gaps between words and
       // rises only very slowly, so steady davening is not mistaken for noise
       // while a constant hum (a fan, a heater) is gradually tuned out.
       noiseFloor = clamp(level < noiseFloor
         ? 0.7 * noiseFloor + 0.3 * level
-        : playing ? noiseFloor : noiseFloor + (level - noiseFloor) * 0.0015, MIN_FLOOR, 0.06);
+        : playing && !(aux && aux.muted) ? noiseFloor
+        // Steady sound that is not speech (music, noise) is tuned out faster than a voice would be.
+        : noiseFloor + (level - noiseFloor) * (features && !speechOk ? 0.02 : features && isActive ? 0 : 0.0015), MIN_FLOOR, 0.06);
       // Display-only state. A quiet voice and a loud voice move it identically.
       lastActive = isActive;
       steadiness += ((isActive ? 1 : 0) - steadiness) * (1 - Math.exp(-elapsed / STEADINESS_WINDOW_MS));
@@ -238,8 +308,8 @@
       if (isActive) {
         activeMs += elapsed;
         intervalActiveMs += elapsed;
-        // A voice held through a small dip between words still counts as a normal voice (1x).
-        addCounted(elapsed * Math.max(1, voiceWeight(level, threshold)));
+        // Every heard second counts once, however loud the voice is.
+        addCounted(elapsed);
       }
       if (measuredMs >= nextFeedbackAt) {
         const fraction = intervalMeasuredMs ? intervalActiveMs / intervalMeasuredMs : 0;
@@ -250,6 +320,16 @@
         intervalActiveMs = 0;
         nextFeedbackAt += feedbackEveryMs;
         return message;
+      }
+      return null;
+    }
+    // Whether this boy's microphone looks usable: 'silent' (muted or not working), 'quiet' (never rises clearly above its
+    // own background) or null. Never shown as a score, only as a hint.
+    function micHealth() {
+      if (!running && !micMs) return null;
+      if (micMs >= SILENT_AFTER_MS && peakLevel <= SILENT_LEVEL) return 'silent';
+      if (calibrationElapsed >= calibrationMs && measuredMs >= QUIET_AFTER_MS && activeMs < measuredMs * 0.03) {
+        return peakLevel < Math.max(noiseFloor * QUIET_RATIO, 0.004) ? 'quiet' : null;
       }
       return null;
     }
@@ -281,6 +361,7 @@
         voiceHeard: running && lastActive,
         steadiness: round(clamp(steadiness, 0, 1), 3),
         gentleVolumeHint: running && loudMs >= LOUD_HINT_AFTER_MS,
+        micHealth: running ? micHealth() : null,
         countedSeconds: round(countedMs / 1000),
         ...levelInfo(countedMs / 1000)
       };
@@ -322,7 +403,7 @@
       finished = true;
       return snapshot();
     }
-    return { start, pause, sample, snapshot, live, restore, finish, consumeLevelUp, adoptCountedSeconds, resetDay };
+    return { start, pause, sample, snapshot, live, micHealth, restore, finish, consumeLevelUp, adoptCountedSeconds, resetDay };
   }
 
   /*
@@ -359,5 +440,5 @@
       };
     }).sort((a, b) => a.studentName.localeCompare(b.studentName));
   }
-  return { createMeter, feedbackFor, rmsFromFloatSamples, teacherRows, levelInfo, voiceWeight, LEVELS };
+  return { createMeter, feedbackFor, rmsFromFloatSamples, teacherRows, levelInfo, voiceWeight, spectralFeatures, isSpeechLike, LEVELS };
 });

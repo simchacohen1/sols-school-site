@@ -127,7 +127,7 @@ test('the teacher label for a boy who is not reporting says it may not be reachi
 test('both Davening pages load the version with the notice', () => {
   ['davening_student_app_et', 'davening_student_app_wt'].forEach(dir => {
     const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
-    assert.match(html, /davening-sync\/sync\.js\?v=20261201-notice1/);
+    assert.match(html, /davening-sync\/sync\.js\?v=20261204-micnote/);
   });
 });
 
@@ -167,4 +167,31 @@ test('the live sharing is one function used by both the Davening page and the me
   assert.match(student, /shareLive\(who, db\)/);
   assert.match(src, /if \(liveOnly\) shareLive\(who, db\); else startStudent\(page, who, db\)/);
   assert.match(src, /else if \(!liveOnly\) await startTeacher/);
+});
+
+test('teacher note: a boy whose mic hears no voice, or hardly any, is flagged; a boy who davens is not', () => {
+  const on = { kind: 'quiet' }, voice = { kind: 'voice' };
+  function run(sequence, stepMs = 5000) {
+    let state = null, note = null, t = 1000000;
+    for (const d of sequence) { const r = S.micWatch(state, d, t); state = r.state; note = r.note; t += stepMs; }
+    return note;
+  }
+  const repeat = (d, n) => Array.from({ length: n }, () => d);
+  // meter on for 2 minutes and never a voice: "may be too quiet or not working"
+  const never = run(repeat(on, 25));
+  assert.equal(never.kind, 'never');
+  assert.ok(/too quiet or not working/.test(never.text));
+  // not flagged too early
+  assert.equal(run(repeat(on, 8)), null);
+  // davening (voice most of the time): no note
+  assert.equal(run(Array.from({ length: 80 }, (_, i) => (i % 4 === 0 ? on : voice))), null);
+  // on for over 5 minutes, voice only a sliver of it
+  const rare = run(Array.from({ length: 80 }, (_, i) => (i === 3 ? voice : on)));
+  assert.equal(rare.kind, 'rare');
+  // meter off or paused resets everything
+  assert.equal(S.micWatch({ onMs: 999999, voiceMs: 0, last: 1 }, { kind: 'off' }, 5).note, null);
+  assert.equal(S.micWatch({ onMs: 999999, voiceMs: 0, last: 1 }, { kind: 'paused' }, 5).state, null);
+  // a long gap (tab asleep) cannot add more than one tick of time
+  const r = S.micWatch({ onMs: 0, voiceMs: 0, last: 0 }, on, 3600000);
+  assert.equal(r.state.onMs, 10000);
 });

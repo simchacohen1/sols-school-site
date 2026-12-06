@@ -525,11 +525,27 @@ async function redeem(rewardId){
   }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check My purchases to see if it went through, then try again.':(err.message||String(err)),'error')}
   finally{state.busy=false;renderTab()}
 }
+// An in-page question instead of the browser's confirm(): a Chromebook or browser that blocks pop-up dialogs answers
+// confirm() with "no" at once, which made Cancel look like it did nothing.
+function askYesNo(message,yesLabel='Yes',noLabel='No, keep it'){
+  return new Promise(resolve=>{
+    const wrap=document.createElement('div');wrap.id='prizeAskBox';wrap.setAttribute('role','alertdialog');wrap.setAttribute('aria-label',message);
+    wrap.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+    const box=document.createElement('div');box.style.cssText='background:#fff;color:#0f172a;border-radius:16px;padding:22px;max-width:420px;width:100%;box-shadow:0 18px 45px rgba(0,0,0,.3);font:600 17px system-ui,sans-serif';
+    const text=document.createElement('p');text.textContent=message;text.style.cssText='margin:0 0 18px;line-height:1.4';
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap';
+    const done=v=>{wrap.remove();resolve(v)};
+    const no=document.createElement('button');no.type='button';no.textContent=noLabel;no.className='ghost';no.onclick=()=>done(false);
+    const yes=document.createElement('button');yes.type='button';yes.id='prizeAskYes';yes.textContent=yesLabel;yes.onclick=()=>done(true);
+    row.append(no,yes);box.append(text,row);wrap.append(box);document.body.append(wrap);yes.focus();
+  });
+}
 async function cancelRequest(requestId){
   const item=state.root?.redemptions?.[requestId]||Object.values(state.root?.redemptions||{}).find(p=>p&&p.id===requestId);
   if(!item||String(item.status||'pending')!=='pending'){C.toast('That request can no longer be canceled.','error');return}
   const rewardName=state.root?.rewards?.[item.rewardId]?.name||'this reward',cost=Number(item.cost)||0;
-  if(!confirm(`Cancel your request for ${rewardName}? ${cost} ★ will go back to your balance.`))return;
+  if(state.busy||document.getElementById('prizeAskBox'))return;
+  if(!await askYesNo(`Cancel your request for ${rewardName}? ${cost} ★ will go back to your balance.`,'Yes, cancel it'))return;
   if(teacherPreview){
     item.status='canceled';item.reviewedAt=Date.now();
     state.serverRewardBalance+=cost;state.student.rewardBalance=state.serverRewardBalance;

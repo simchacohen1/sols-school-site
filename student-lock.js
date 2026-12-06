@@ -31,6 +31,13 @@
       var s = document.createElement('script'); s.src = url; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
     });
   }
+  // My files opens in a new tab, where no lesson is running, so that tab does not know which class the boy is in right now. The page
+  // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
+  // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
+  function openerClass() {
+    if (feature !== 'class-pointer') return '';
+    try { var id = new URLSearchParams(location.search).get('liveClass') || ''; return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : ''; } catch (e) { return ''; }
+  }
   function emit() { listeners.slice().forEach(function (fn) { try { fn(states); } catch (e) { /* a listener must not stop the others */ } }); }
 
   // ---------- the cover ----------
@@ -108,7 +115,7 @@
     if (!core) return;
     // The locks come from the class the student is in right now (live lesson's class, else the class in session);
     // only when neither applies is a tool locked because ANY of his classes locks it.
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || ''),
+    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()),
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);

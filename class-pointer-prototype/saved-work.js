@@ -246,6 +246,13 @@
   const style=h('style',null,'.ftt-saved-dialog{width:min(640px,94vw);max-height:86vh;overflow:auto;border:1px solid #c9d4e4;border-radius:16px;padding:18px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif}.ftt-saved-dialog::backdrop{background:#101d3888}.ftt-saved-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.ftt-saved-head h2{margin:0;font-size:22px}.ftt-saved button{cursor:pointer;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #b8c6dc;background:#f4f7fc;color:#172d49;font:600 15px system-ui,sans-serif}.ftt-saved button.main{background:#1d5cb2;border-color:#1d5cb2;color:#fff}.ftt-saved button.danger{color:#b4232f}.ftt-saved button:disabled{opacity:.55;cursor:default}.ftt-saved input[type=text],.ftt-saved select{min-height:40px;padding:6px 10px;border:1px solid #9fb0c9;border-radius:10px;font:16px system-ui,sans-serif;max-width:100%;box-sizing:border-box}.ftt-saved label{display:block;margin:12px 0 4px;font-weight:700}.ftt-saved-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #e4e9f1}.ftt-saved-row.sub{padding-left:26px}.ftt-saved-thumb{flex:none;width:72px;height:48px;display:flex;align-items:center;justify-content:center;border:1px solid #d3dcea;border-radius:8px;background:#f4f7fc;overflow:hidden;font-size:20px}.ftt-saved-thumb.pdf{font:800 14px system-ui,sans-serif;color:#b4232f;background:#fdecee;border-color:#f0b9be}.ftt-saved-thumb img{width:100%;height:100%;object-fit:contain;background:#fff}.ftt-saved-name{flex:1;min-width:150px;overflow-wrap:anywhere;font-weight:700}.ftt-saved-name small{display:block;font-weight:400;color:#51627a}.ftt-saved-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.ftt-saved-group{margin:16px 0 0;font-size:17px;color:#234ea8}.ftt-saved-note{margin:10px 0;color:#3d4f68}.ftt-saved-hint{margin:10px 0;padding:8px 12px;border-radius:10px;background:#fff7dc;border:1px solid #f1d27a}.ftt-saved-status{min-height:22px;margin:12px 0 0;font-weight:700;color:#234ea8}.ftt-saved-tabs{display:flex;gap:8px;margin:14px 0 4px}.ftt-saved-tabs button[aria-selected=true]{background:#234ea8;border-color:#234ea8;color:#fff}.ftt-saved-tabs{flex-wrap:wrap}.ftt-saved-search{display:block;width:100%;margin:10px 0 4px}.ftt-saved-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:14px}.ftt-saved-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #d3dcea;border-radius:14px;background:#fff;box-shadow:0 1px 4px #10223a14}.ftt-saved-card .ftt-saved-thumb{width:100%;height:auto;aspect-ratio:16/10;border-radius:10px;font-size:42px}.ftt-saved-cardname{font-weight:700;overflow-wrap:anywhere;line-height:1.25}.ftt-saved-cardmeta{font-size:13px;color:#51627a;min-height:17px}.ftt-saved-cardbtns{display:flex;gap:8px;margin-top:auto}.ftt-saved-cardbtns button.main,.ftt-saved-cardbtns button.send{padding:6px 12px;font-size:14px;white-space:nowrap}.ftt-saved-cardbtns button.send{flex:1}.ftt-saved-more{position:relative;flex:none}.ftt-saved-more>button{width:40px;padding:6px 0;font-size:20px;line-height:1}.ftt-saved-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:170px;padding:6px;border:1px solid #b8c6dc;border-radius:12px;background:#fff;box-shadow:0 8px 28px #10223a40;display:flex;flex-direction:column;gap:4px}.ftt-saved-menu.up{top:auto;bottom:calc(100% + 4px)}.ftt-saved-menu[hidden]{display:none}.ftt-saved-menu button{text-align:left;border-color:transparent;background:transparent;width:100%}.ftt-saved-menu button:hover{background:#eef3fb}');
   document.head.append(style);
 
+  // The My files page is a new tab with no lesson in it: tell it which class the lesson is in, so its lock check asks that class.
+  function myFilesUrl(){
+    const url=new URL('my-files.html',scriptUrl),live=String(window.ClassPointerLiveClass||'');
+    if(/^[A-Za-z0-9_-]{1,100}$/.test(live))url.searchParams.set('liveClass',live);
+    return url.href;
+  }
+
   function openDialog(title){
     const dialog=h('dialog','ftt-saved ftt-saved-dialog'),head=h('div','ftt-saved-head'),body=h('div'),status=h('p','ftt-saved-status');
     status.setAttribute('role','status');
@@ -621,21 +628,21 @@
           for(const sheet of waiting){
             const row=h('div','ftt-saved-row'),icon=h('span','ftt-saved-thumb','📋');icon.setAttribute('aria-hidden','true');
             const name=h('span','ftt-saved-name',sheet.name);name.append(h('small',null,'Worksheet from your teacher · New'));
-            row.append(icon,name,button('Open in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'));sheetBox.append(row);
+            row.append(icon,name,button('Open in My files',()=>window.open(myFilesUrl(),'_blank'),'main'));sheetBox.append(row);
           }
           if(fresh.length)setTimeout(()=>ui.say('New from your teacher: '+(fresh.length===1?(fresh[0].name):fresh.length+' new files')),0);
         }
         const saved=files.filter(file=>file.kind==='whiteboard');
         if(teacherPage){cached=saved;showCards();ui.say('');return}
         fileList(list,saved,state,file=>file.worksheet
-          ?[button('Continue in My files',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank'),'main'),...manageButtons(file,ui,showFiles)]
+          ?[button('Continue in My files',()=>window.open(myFilesUrl(),'_blank'),'main'),...manageButtons(file,ui,showFiles)]
           :[button('Open',()=>openBoard(file,ui),'main'),...manageButtons(file,ui,showFiles)]);
         ui.say('');
       }catch(error){list.replaceChildren();ui.fail(error)}
     };
     if(!teacherPage){
       ui.body.append(h('p','ftt-saved-note','Your saved whiteboards. Only you can see them.'),sheetBox,list,
-        button('📂 See all my files and PDFs',()=>window.open(new URL('my-files.html',scriptUrl).href,'_blank')));
+        button('📂 See all my files and PDFs',()=>window.open(myFilesUrl(),'_blank')));
       snapshot().then(snap=>{if(popSig===null)popSig=snap.sig},()=>{});   // what is here when the pop-up opens
       const stop=watch(snap=>{if(popSig===null||snap.sig===popSig){if(popSig===null)popSig=snap.sig;return}popSig=snap.sig;return showFiles(true)});
       const again=()=>showFiles(true);window.addEventListener?.('ftt-myfiles-changed',again);

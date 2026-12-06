@@ -1349,7 +1349,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script defer src="../gallery-share.js?v=20261022-pointer2"></script>
-<script defer src="../student-lock.js?v=20261205-usage2" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
+<script defer src="../student-lock.js?v=20261205-lockfix1" data-feature="posuk-practice-scroll" data-feature-quiz="chumash-quiz"></script>
 </head>
 <body>
 <div class="wrap">
@@ -3114,6 +3114,7 @@ perekSelect.onchange = async () => {
 };
 
 async function loadSelectedPesukim(){
+  if(toolIsLockedNow()){ resetScroll(); return; }
   const perekNum = parseInt(perekSelect.value);
   const startPosuk = parseInt(posukSelect.value);
   if(!startPosuk){ resetScroll(); return; }
@@ -3321,7 +3322,17 @@ window.setMsgHe = function(el, text){
    pesukim freely in either direction, not just forward after saving.
    Each handles rolling into the adjacent perek once the current one's
    pesukim run out in that direction. */
+/* A locked class (class lock, or the Locks switch for this tool) must hold on every posuk: while locked, nothing here may
+   load, move to or change a posuk, whatever pressed Next Posuk / Prev Posuk or changed the menus. */
+function toolIsLockedNow(){
+  try{
+    if(window.B3GameGate&&window.B3GameGate.isLocked&&window.B3GameGate.isLocked())return true;
+    const L=window.B3StudentLock;
+    return !!(L&&L.feature&&L.isLocked(L.feature));
+  }catch(_e){return false}
+}
 async function goToPosuk(direction){
+  if(toolIsLockedNow())return;
   if(currentIsRange) return;
   const btn = document.getElementById(direction === 1 ? 'nextPosukBtn' : 'prevPosukBtn');
   btn.disabled = true;
@@ -8135,7 +8146,7 @@ async function teacherRegenerateQuestions(btn){
   setTimeout(() => clearInterval(t), 60000);
 })();
 </script>
-<script defer src="../class-pointer-prototype/activity-share.js?v=20261204-share3"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261205-big1"></script>
 </body>
 </html>
 

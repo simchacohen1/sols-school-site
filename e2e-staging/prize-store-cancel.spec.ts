@@ -65,6 +65,9 @@ test('a boy buys a prize and Cancel returns the points and removes the pending r
   expect(afterBuy).toBe(before - 10);
 
   await page.locator('.cancel-request[data-cancel-request]').first().click();
+  await expect(page.locator('#prizeAskBox')).toContainText('Cancel your request');
+  await shot(page, 'cancel-question-in-the-page');
+  await page.locator('#prizeAskYes').click();
   await expect(page.getByText(/Request canceled/i).first()).toBeVisible({ timeout: 30000 });
   await shot(page, 'cancel-clicked-request-canceled-message');
   await expect(page.locator('.cancel-request[data-cancel-request]')).toHaveCount(pendingBefore, { timeout: 30000 });
@@ -73,7 +76,7 @@ test('a boy buys a prize and Cancel returns the points and removes the pending r
 
   expect(cancelCalls.length).toBeGreaterThanOrEqual(1);
   expect(cancelCalls.at(-1)?.status, 'server answer: ' + cancelCalls.at(-1)?.body).toBe(200);
-  expect(dialogs.join(' ')).toContain('Cancel your request');
+  expect(dialogs.join(' '), 'no browser pop-up dialog is used for Cancel').not.toContain('Cancel your request');
   await ctx.close();
 });
 

@@ -39,13 +39,18 @@
     return name ? name + ' ' + text : text;
   }
 
-  // who: 'father' | 'mother' | 'both'. Returns { items, skipped }.
-  // A parent with no usable number is skipped with a note; the same number is never queued twice for one boy.
-  function buildQueue(students, who, template) {
+  function rolesFor(who) { return who === 'father' ? ['father'] : who === 'mother' ? ['mother'] : ['father', 'mother']; }
+  function validWho(w) { return w === 'father' || w === 'mother' || w === 'both'; }
+
+  // who: 'father' | 'mother' | 'both' for everyone; overrides: { <student id>: who } for single boys.
+  // Returns { items, skipped }. A parent with no usable number is skipped with a note;
+  // the same number is never queued twice for one boy.
+  function buildQueue(students, who, template, overrides) {
     var items = [], skipped = [];
-    var roles = who === 'father' ? ['father'] : who === 'mother' ? ['mother'] : ['father', 'mother'];
     (students || []).forEach(function (s) {
       var seen = {};
+      var pick = overrides && Object.prototype.hasOwnProperty.call(overrides, s.id) && validWho(overrides[s.id]) ? overrides[s.id] : who;
+      var roles = rolesFor(pick);
       roles.forEach(function (role) {
         var phone = normalizePhone(s[role + 'Phone']);
         var label = String(s[role] || '').trim();
@@ -80,7 +85,52 @@
     return list;
   }
 
+  /* ---------- Saved messages (wording only, never numbers or parent data) ---------- */
+  var TEMPLATE_MAX = 100, NAME_MAX = 60, TEXT_MAX = 1000;
+  // Seven or more digits in a row (even with spaces, dots, dashes or a +) looks like a phone number.
+  function looksLikeNumber(text) { return /\+?\d[\d\s().-]{5,}\d/.test(String(text || '')); }
+  function cleanTemplate(t) {
+    if (!t || typeof t !== 'object') return null;
+    var name = String(t.name == null ? '' : t.name).trim().slice(0, NAME_MAX);
+    var text = String(t.text == null ? '' : t.text).trim().slice(0, TEXT_MAX);
+    var id = String(t.id == null ? '' : t.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if (!name || !text || !id) return null;
+    return { id: id, name: name, text: text, updatedAt: Number(t.updatedAt) || 0 };
+  }
+  // Whatever comes back from storage (a list or a keyed object) becomes a clean, sorted list.
+  function normalizeTemplates(raw) {
+    var list = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.keys(raw).map(function (k) { var v = raw[k]; return v && typeof v === 'object' ? Object.assign({ id: k }, v) : null; }) : []);
+    return list.map(cleanTemplate).filter(Boolean)
+      .sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; })
+      .slice(0, TEMPLATE_MAX);
+  }
+  function newTemplateId(now) { return 't' + (now || Date.now()).toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+  // Returns { list, error }. Pass id to edit an existing one; a name already used by another one is refused.
+  function saveTemplate(list, input, now) {
+    var name = String(input && input.name || '').trim(), text = String(input && input.text || '').trim();
+    var cur = normalizeTemplates(list);
+    if (!name) return { list: cur, error: 'Give the message a name.' };
+    if (!text) return { list: cur, error: 'Type the message first.' };
+    if (looksLikeNumber(text) || looksLikeNumber(name)) return { list: cur, error: 'Saved messages hold wording only: take out any phone number.' };
+    var id = input.id && cur.some(function (t) { return t.id === input.id; }) ? input.id : '';
+    if (cur.some(function (t) { return t.id !== id && t.name.toLowerCase() === name.toLowerCase(); })) return { list: cur, error: 'A saved message called "' + name + '" already exists. Pick another name or edit that one.' };
+    if (!id && cur.length >= TEMPLATE_MAX) return { list: cur, error: 'Too many saved messages. Delete one first.' };
+    var row = { id: id || newTemplateId(now), name: name.slice(0, NAME_MAX), text: text.slice(0, TEXT_MAX), updatedAt: now || Date.now() };
+    var next = cur.filter(function (t) { return t.id !== row.id; }).concat([row]);
+    return { list: normalizeTemplates(next), error: '', saved: row };
+  }
+  function deleteTemplate(list, id) { return normalizeTemplates(list).filter(function (t) { return t.id !== id; }); }
+  // What is written to the teacher's record: a keyed object of {name, text, updatedAt} and nothing else.
+  function templatesForStorage(list) {
+    var out = {};
+    normalizeTemplates(list).forEach(function (t) { out[t.id] = { name: t.name, text: t.text, updatedAt: t.updatedAt }; });
+    return out;
+  }
+
   var api = {
+    rolesFor: rolesFor, validWho: validWho, looksLikeNumber: looksLikeNumber, normalizeTemplates: normalizeTemplates,
+    saveTemplate: saveTemplate, deleteTemplate: deleteTemplate, templatesForStorage: templatesForStorage,
+    TEMPLATE_MAX: TEMPLATE_MAX,
     RECENT_KEY: RECENT_KEY, RECENT_MAX: RECENT_MAX,
     normalizePhone: normalizePhone, firstNameOf: firstNameOf, buildMessage: buildMessage,
     buildQueue: buildQueue, waUrl: waUrl, readRecent: readRecent, rememberMessage: rememberMessage

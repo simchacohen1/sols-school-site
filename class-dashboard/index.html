@@ -395,9 +395,9 @@
   .pick { display:inline-flex; align-items:center; gap:6px; font-size:.78rem; color:var(--ink-soft); cursor:pointer; white-space:nowrap; flex:none; }
   .pick input { width:20px; height:20px; accent-color:var(--whatsapp-deep); cursor:pointer; }
   .card.picked { border-color:var(--whatsapp-deep); box-shadow:0 0 0 2px #25d36644; }
-  .msg-overlay { position:fixed; inset:0; z-index:1200; background:rgba(40,30,15,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .msg-overlay { position:fixed; inset:0; z-index:1200; background:rgba(40,30,15,.5); display:flex; align-items:center; justify-content:center; padding:84px 16px 16px; }  /* top space is reserved for the class tag bar, so it never sits over the box */
   .msg-overlay[hidden] { display:none; }
-  .msg-dialog { background:#fffdf8; border-radius:16px; width:min(720px,100%); max-height:calc(100vh - 32px); overflow:auto;
+  .msg-dialog { background:#fffdf8; border-radius:16px; width:min(720px,100%); max-height:calc(100vh - 100px); overflow:auto;
     padding:20px 22px; box-shadow:0 12px 40px #0004; display:flex; flex-direction:column; gap:12px; }
   .msg-dialog h2 { margin:0; font-size:1.25rem; }
   .msg-dialog label.field { font-weight:700; font-size:.88rem; display:block; margin-bottom:4px; }
@@ -408,8 +408,21 @@
   .msg-who label.field { display:block; }
   .msg-recent { display:flex; flex-direction:column; gap:5px; }
   .msg-recent[hidden] { display:none; }
-  .msg-recent button { text-align:left; border:1px solid #e3d5b0; background:#fff; border-radius:8px; padding:6px 10px; font-size:.82rem; cursor:pointer; color:var(--ink); }
-  .msg-recent button:hover { background:#fbf0d0; }
+  .msg-pick { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .msg-pick li { display:flex; gap:6px; align-items:stretch; }
+  .msg-pick .pick-main { flex:1; min-width:0; display:flex; align-items:center; gap:10px; text-align:left; border:1px solid #cdb97f; background:#fff; border-radius:10px; padding:8px 11px; cursor:pointer; color:#2a2118; font:inherit; font-size:.88rem; }
+  .msg-pick .pick-main:hover, .msg-pick .pick-main:focus-visible { background:#fbf0d0; border-color:var(--gold-deep); }
+  .msg-pick .pick-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .msg-pick .pick-name { font-weight:700; }
+  .msg-pick .pick-text { color:#2a2118; overflow-wrap:anywhere; }
+  .msg-pick .pick-chip { flex:none; font-size:.74rem; font-weight:700; color:#fff; background:var(--whatsapp-deep); border-radius:12px; padding:3px 10px; }
+  .msg-pick .pick-act { flex:none; align-self:center; }
+  .msg-who-each { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between; }
+  .msg-who-each select { font:inherit; font-size:.82rem; padding:3px 6px; border:1px solid #cdb97f; border-radius:8px; background:#fff; }
+  .msg-line { margin-top:4px; padding:5px 8px; background:#fff; border-radius:6px; border:1px solid #e6efe6; }
+  .msg-line b { display:block; font-size:.74rem; color:var(--ink-soft); }
+  .msg-preview li.boy { background:#f7fbf7; }
+  .msg-saverow input { flex:1; min-width:180px; border:1px solid #d9c9a3; border-radius:10px; padding:7px 10px; font:inherit; font-size:.88rem; }
   .msg-preview { list-style:none; margin:0; display:flex; flex-direction:column; gap:6px; max-height:230px; overflow:auto; border:1px solid #eee0c2; border-radius:10px; padding:8px; background:#fff; }
   .msg-preview li { font-size:.85rem; line-height:1.4; padding:6px 8px; border-radius:8px; background:#f7fbf7; }
   .msg-preview li.skip { background:#fdf0ec; color:#8a3a2a; }
@@ -476,17 +489,28 @@
         <span class="msg-hint" id="msgMicNote"></span>
       </div>
       <p class="msg-hint">Each boy's first name is filled in automatically: it goes at the start, or wherever you put {name}.</p>
-      <div class="msg-recent" id="msgRecent" hidden>
-        <label class="field">Recent messages (tap to reuse)</label>
-        <div id="msgRecentList" class="msg-recent"></div>
+      <div class="msg-saverow msg-row" style="margin-top:2px">
+        <input type="text" id="tplName" maxlength="60" placeholder="Name to save this message as, e.g. didn't finish his work" aria-label="Name for this saved message">
+        <button class="msg-btn" type="button" id="tplSave">💾 Save this message</button>
+        <button class="msg-btn" type="button" id="tplCancel" hidden>Cancel edit</button>
+      </div>
+      <p class="msg-hint" id="tplNote" aria-live="polite">Saved messages keep wording only (no names or numbers) and stay with your account.</p>
+      <div id="msgSaved" style="margin-top:6px">
+        <label class="field">Saved messages · click one to use it</label>
+        <ul class="msg-pick" id="msgSavedList"></ul>
+        <p class="msg-hint" id="msgSavedEmpty">None saved yet.</p>
+      </div>
+      <div id="msgRecent" class="msg-recent" style="margin-top:6px" hidden>
+        <label class="field">Recent messages · click one to use it</label>
+        <ul class="msg-pick" id="msgRecentList"></ul>
       </div>
       <div class="msg-who" style="margin-top:6px">
-        <label class="field">Send to</label>
+        <label class="field">Send to (sets everyone; change any boy below)</label>
         <label><input type="radio" name="msgWho" value="father"> Father</label>
         <label><input type="radio" name="msgWho" value="mother"> Mother</label>
         <label><input type="radio" name="msgWho" value="both" checked> Both</label>
       </div>
-      <label class="field" style="margin-top:6px">Preview</label>
+      <label class="field" style="margin-top:6px">Preview · pick father, mother or both for each boy</label>
       <ul class="msg-preview" id="msgPreview"></ul>
       <p class="msg-note" id="msgSkipNote" hidden></p>
       <div class="msg-row" style="margin-top:8px">
@@ -1277,42 +1301,120 @@ const PM = window.B3ParentMessages;
 const msgEl = id => document.getElementById(id);
 let msgQueue = [], msgIndex = 0, recognition = null;
 function msgWho() { const r = document.querySelector('input[name="msgWho"]:checked'); return r ? r.value : "both"; }
+let msgOverrides = {};          // student id -> "father" | "mother" | "both" for single boys (the top choice sets them all)
+const WHO_LABEL = { father: "Father", mother: "Mother", both: "Both" };
 function renderPreview() {
   const list = msgEl("msgPreview"), skipNote = msgEl("msgSkipNote");
   list.replaceChildren();
-  const template = msgEl("msgText").value;
-  const q = PM.buildQueue(pickedStudents(), msgWho(), template);
+  const template = msgEl("msgText").value, top = msgWho();
+  const boys = pickedStudents();
+  const q = PM.buildQueue(boys, top, template, msgOverrides);
   msgQueue = q.items;
-  if (!template.trim()) {
-    appendText(list, "li", "Type a message to see each parent's version here.");
-  } else {
-    q.items.forEach(it => {
-      const li = appendText(list, "li", "");
-      appendText(li, "b", `To ${it.first}'s ${it.who}`);
-      li.appendChild(document.createTextNode(it.text));
+  boys.forEach(s => {
+    const mine = msgOverrides[s.id] && PM.validWho(msgOverrides[s.id]) ? msgOverrides[s.id] : top;
+    const li = appendText(list, "li", "", "boy");
+    li.dataset.sid = String(s.id);
+    const head = appendText(li, "div", "", "msg-who-each");
+    appendText(head, "strong", `${s.first} ${s.last}`);
+    const sel = document.createElement("select");
+    sel.className = "who-each"; sel.dataset.sid = String(s.id);
+    sel.setAttribute("aria-label", `Send to for ${s.first} ${s.last}`);
+    ["father", "mother", "both"].forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = WHO_LABEL[v]; sel.appendChild(o); });
+    sel.value = mine;
+    sel.addEventListener("change", () => {
+      if (sel.value === msgWho()) delete msgOverrides[s.id]; else msgOverrides[s.id] = sel.value;
+      renderPreview();
     });
-    if (!q.items.length) appendText(list, "li", "No parent with a number in this selection.", "skip");
-  }
+    head.appendChild(sel);
+    if (template.trim()) q.items.filter(it => it.id === s.id).forEach(it => {
+      const line = appendText(li, "div", "", "msg-line");
+      appendText(line, "b", `To ${it.who}`);
+      line.appendChild(document.createTextNode(it.text));
+    });
+    q.skipped.filter(k => k.id === s.id).forEach(k => appendText(li, "div", `No number saved for ${k.role}: skipped.`, "msg-note"));
+  });
+  if (!template.trim()) appendText(list, "li", "Type a message to see each parent's version here.");
+  else if (!q.items.length) appendText(list, "li", "No parent with a number in this selection.", "skip");
   if (q.skipped.length) {
     skipNote.hidden = false;
     skipNote.textContent = "Skipped, no number saved: " + q.skipped.map(k => `${k.first}'s ${k.role}`).join(", ") + ".";
   } else { skipNote.hidden = true; skipNote.textContent = ""; }
   msgEl("msgStart").disabled = !(template.trim() && q.items.length);
 }
+function useText(text) { msgEl("msgText").value = text; renderPreview(); msgEl("msgText").focus(); }
+function pickRow(list, label, text, onUse) {
+  const li = document.createElement("li");
+  const main = document.createElement("button"); main.type = "button"; main.className = "pick-main";
+  const body = appendText(main, "span", "", "pick-body");
+  if (label) appendText(body, "span", label, "pick-name");
+  appendText(body, "span", text, "pick-text");
+  appendText(main, "span", "Use", "pick-chip");
+  main.addEventListener("click", onUse);
+  li.appendChild(main); list.appendChild(li);
+  return li;
+}
 function renderRecent() {
   const recent = PM.readRecent(window.localStorage), box = msgEl("msgRecentList");
   box.replaceChildren();
   msgEl("msgRecent").hidden = !recent.length;
-  recent.forEach(text => {
-    const b = appendText(box, "button", text); b.type = "button";
-    b.addEventListener("click", () => { msgEl("msgText").value = text; renderPreview(); msgEl("msgText").focus(); });
+  recent.forEach(text => pickRow(box, "", text, () => useText(text)));
+}
+
+/* Saved messages: named, kept on the teacher's own private record (wording only), edit and delete. */
+let TEMPLATES = [], editingTpl = "";
+function tplRef() {
+  const u = firebase.auth().currentUser;
+  return u ? firebase.database().ref("studentRewards/privateClassDashboardTemplates/" + u.uid) : null;
+}
+function tplNote(text, bad) { const n = msgEl("tplNote"); n.textContent = text; n.className = bad ? "msg-note" : "msg-hint"; }
+async function loadTemplates() {
+  try { const r = tplRef(); if (r) TEMPLATES = PM.normalizeTemplates((await r.once("value")).val()); }
+  catch (e) { console.warn("Saved messages unavailable", e); tplNote("Saved messages could not be loaded right now.", true); }
+  renderSaved();
+}
+async function persistTemplates() {
+  const r = tplRef(); if (!r) return true;      // Guest demo: kept for this visit only
+  try { await r.set(PM.templatesForStorage(TEMPLATES)); return true; }
+  catch (e) { console.warn(e); tplNote("Could not save right now. Try again.", true); return false; }
+}
+function setEditing(id) {
+  editingTpl = id || "";
+  msgEl("tplSave").textContent = editingTpl ? "💾 Update saved message" : "💾 Save this message";
+  msgEl("tplCancel").hidden = !editingTpl;
+  if (!editingTpl) msgEl("tplName").value = "";
+}
+function renderSaved() {
+  const box = msgEl("msgSavedList");
+  box.replaceChildren();
+  msgEl("msgSavedEmpty").hidden = !!TEMPLATES.length;
+  TEMPLATES.forEach(t => {
+    const li = pickRow(box, t.name, t.text, () => { useText(t.text); tplNote(`Using "${t.name}".`); });
+    const edit = appendText(li, "button", "Edit", "msg-btn pick-act"); edit.type = "button";
+    edit.addEventListener("click", () => { useText(t.text); msgEl("tplName").value = t.name; setEditing(t.id); tplNote(`Editing "${t.name}": change the message or name, then press Update.`); msgEl("tplName").focus(); });
+    const del = appendText(li, "button", "Delete", "msg-btn pick-act"); del.type = "button";
+    del.addEventListener("click", async () => {
+      if (!window.confirm(`Delete the saved message "${t.name}"?`)) return;
+      TEMPLATES = PM.deleteTemplate(TEMPLATES, t.id);
+      if (editingTpl === t.id) setEditing("");
+      if (await persistTemplates()) tplNote(`Deleted "${t.name}".`);
+      renderSaved();
+    });
   });
+}
+async function saveCurrentTemplate() {
+  const r = PM.saveTemplate(TEMPLATES, { id: editingTpl, name: msgEl("tplName").value, text: msgEl("msgText").value });
+  if (r.error) { tplNote(r.error, true); return; }
+  TEMPLATES = r.list;
+  const wasEditing = !!editingTpl;
+  if (await persistTemplates()) tplNote(`${wasEditing ? "Updated" : "Saved"} "${r.saved.name}".`);
+  setEditing(""); renderSaved();
 }
 function openMsgDialog() {
   if (!pickedStudents().length) return;
   msgEl("msgCompose").hidden = false; msgEl("msgStep").hidden = true;
   msgEl("msgText").value = "";
-  renderRecent(); renderPreview();
+  msgOverrides = {}; setEditing(""); tplNote("Saved messages keep wording only (no names or numbers) and stay with your account.");
+  renderRecent(); renderPreview(); loadTemplates();
   msgEl("msgOverlay").hidden = false;
   msgEl("msgText").focus();
 }
@@ -1389,7 +1491,10 @@ function wireMessaging() {
   msgEl("pickClear").addEventListener("click", clearPicks);
   msgEl("msgOpen").addEventListener("click", openMsgDialog);
   msgEl("msgText").addEventListener("input", renderPreview);
-  document.querySelectorAll('input[name="msgWho"]').forEach(r => r.addEventListener("change", renderPreview));
+  // The top choice sets every boy; each can then be changed on his own row.
+  document.querySelectorAll('input[name="msgWho"]').forEach(r => r.addEventListener("change", () => { msgOverrides = {}; renderPreview(); }));
+  msgEl("tplSave").addEventListener("click", saveCurrentTemplate);
+  msgEl("tplCancel").addEventListener("click", () => { setEditing(""); tplNote("Edit cancelled."); });
   msgEl("msgInsertName").addEventListener("click", () => {
     const box = msgEl("msgText"), a = box.selectionStart == null ? box.value.length : box.selectionStart, b = box.selectionEnd == null ? a : box.selectionEnd;
     box.value = box.value.slice(0, a) + "{name}" + box.value.slice(b);

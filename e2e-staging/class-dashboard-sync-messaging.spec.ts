@@ -41,15 +41,15 @@ const MSG = "didn't finish Chumash page 12 in class today.";
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
-let ctx: BrowserContext, backup: any = null, recordTouched = false;
-const db = (page: Page, op: 'get' | 'set' | 'remove', value?: unknown) => page.evaluate(async ({ op, value, REC }) => {
+let ctx: BrowserContext, backup: any = null, recordTouched = false, tplBackup: any = null, tplPath = '';
+const db = (page: Page, op: 'get' | 'set' | 'remove', value?: unknown, at = REC) => page.evaluate(async ({ op, value, REC }) => {
   const ref = (window as any).firebase.database().ref(REC);
   try {
     if (op === 'get') return { ok: true, value: (await ref.once('value')).val() };
     if (op === 'set') await ref.set(value); else await ref.remove();
     return { ok: true };
   } catch (e: any) { return { ok: false, code: String(e?.code || e?.message || e) }; }
-}, { op, value, REC });
+}, { op, value, REC: at });
 
 test.beforeAll(async ({ browser }) => {
   ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
@@ -61,6 +61,10 @@ test.beforeAll(async ({ browser }) => {
   expect(got.ok, 'the staging owner can read the private record').toBe(true);
   backup = (got as any).value;
   recordTouched = true;
+  // The saved messages of the staging owner: kept aside for the run and put back afterwards.
+  tplPath = 'studentRewards/privateClassDashboardTemplates/' + await page.evaluate(() => (window as any).firebase.auth().currentUser.uid);
+  tplBackup = ((await db(page, 'get', undefined, tplPath)) as any).value;
+  await db(page, 'remove', undefined, tplPath);
   expect((await db(page, 'set', { ...FAKE, savedAt: Date.now() })).ok).toBe(true);
   await page.close();
 });
@@ -71,6 +75,7 @@ test.afterAll(async () => {
       await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
       await db(page, backup ? 'set' : 'remove', backup);
+      if (tplPath) await db(page, tplBackup ? 'set' : 'remove', tplBackup, tplPath);
     } catch { console.error('Could not put the staging private record back; remove ' + REC + ' on staging by hand.'); }
   }
   await ctx?.close().catch(() => undefined);
@@ -180,7 +185,7 @@ test('2b. one message, first name filled in, father/mother/both, step through th
   await expect(page.locator('#msgOverlay')).toBeVisible();
   await page.locator('#msgText').fill(MSG);
   // Both: Testy father+mother, Sample mother (father has no number), Madeup nobody (skipped).
-  const preview = page.locator('#msgPreview li');
+  const preview = page.locator('#msgPreview .msg-line');
   await expect(preview).toHaveCount(3);
   await expect(preview.nth(0)).toContainText("Testy didn't finish Chumash page 12 in class today.");
   await expect(preview.nth(2)).toContainText("Sample didn't finish");
@@ -224,18 +229,114 @@ test('2b. one message, first name filled in, father/mother/both, step through th
   await expect(page.locator('#msgOverlay')).toBeHidden();
   // Recent messages come back, newest first, and reuse works.
   await page.locator('#msgOpen').click();
-  await expect(page.locator('#msgRecentList button').first()).toHaveText(MSG);
+  await expect(page.locator('#msgRecentList .pick-text').first()).toHaveText(MSG);
   await page.locator('#msgText').fill('A second message about {name}.');
   await page.locator('#msgStart').click();
   await page.locator('#msgDone').click();
   await page.locator('#msgOpen').click();
-  await expect(page.locator('#msgRecentList button').first()).toHaveText('A second message about {name}.');
-  await page.locator('#msgRecentList button', { hasText: "didn't finish" }).click();
+  await expect(page.locator('#msgRecentList .pick-text').first()).toHaveText('A second message about {name}.');
+  await page.locator('#msgRecentList .pick-main', { hasText: "didn't finish" }).click();
   await expect(page.locator('#msgText')).toHaveValue(MSG);
   await shot(page, 'recent-messages-reuse');
   // Only wording is remembered, never a number or a name list.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(stored).not.toMatch(/555|0100/);
+  await page.close();
+});
+
+test('2d. per-boy father/mother/both, saved messages (save, use, edit, delete, kept), clear recent list', async () => {
+  const page = await openDashboard('et');
+  await page.locator('.tab-btn', { hasText: 'B3 ET' }).click();
+  await page.locator('#pickAll').click();
+  await page.locator('#msgOpen').click();
+  await page.locator('#msgText').fill(MSG);
+  const lines = page.locator('#msgPreview .msg-line');
+  const rowOf = (first: string) => page.locator('#msgPreview li.boy', { hasText: first });
+  // Top choice "Mother" sets everyone; then Testy alone is changed to Both, and Sample to Father (no number: skipped).
+  await page.locator('input[name="msgWho"][value="mother"]').check();
+  await expect(lines).toHaveCount(2);                       // Testy mother, Sample mother
+  await expect(rowOf('Testy').locator('select.who-each')).toHaveValue('mother');
+  await rowOf('Testy').locator('select.who-each').selectOption('both');
+  await expect(lines).toHaveCount(3);
+  await expect(rowOf('Testy').locator('.msg-line')).toHaveCount(2);
+  await rowOf('Sample').locator('select.who-each').selectOption('father');
+  await expect(rowOf('Sample').locator('.msg-line')).toHaveCount(0);
+  await expect(rowOf('Sample')).toContainText('No number saved for father');
+  await shot(page, 'per-boy-recipient-Testy-both-Sample-father-skipped');
+  // The top choice again resets every boy.
+  await page.locator('input[name="msgWho"][value="father"]').check();
+  await expect(rowOf('Testy').locator('select.who-each')).toHaveValue('father');
+  await expect(rowOf('Sample').locator('select.who-each')).toHaveValue('father');
+  await rowOf('Testy').locator('select.who-each').selectOption('mother');
+  await page.locator('#msgStart').click();
+  await expect(page.locator('#msgStepInfo')).toContainText('Chat 1 of 1');   // only Testy's mother has a number now
+  await page.locator('#msgOpenChat').click();
+  expect((await page.evaluate(() => (window as any).__opened as string[]))[0]).toContain('wa.me/15550100102');
+  await page.locator('#msgDone').click();
+
+  // Saved messages.
+  await page.locator('#msgOpen').click();
+  await expect(page.locator('#msgSavedEmpty')).toBeVisible();
+  await page.locator('#msgText').fill("didn't finish his work");
+  await page.locator('#tplSave').click();
+  await expect(page.locator('#tplNote')).toContainText('Give the message a name');
+  await page.locator('#tplName').fill('Unfinished work');
+  await page.locator('#tplSave').click();
+  await expect(page.locator('#tplNote')).toContainText('Saved "Unfinished work"');
+  await page.locator('#msgText').fill('Please call me about {name}.');
+  await page.locator('#tplName').fill('Call me');
+  await page.locator('#tplSave').click();
+  await expect(page.locator('#msgSavedList .pick-name')).toHaveText(['Call me', 'Unfinished work']);
+  // A phone number is refused.
+  await page.locator('#msgText').fill('Call 555 010 0199 about {name}');
+  await page.locator('#tplName').fill('With number');
+  await page.locator('#tplSave').click();
+  await expect(page.locator('#tplNote')).toContainText('wording only');
+  await expect(page.locator('#msgSavedList li')).toHaveCount(2);
+  // One click uses a saved message.
+  await page.locator('#msgText').fill('');
+  await page.locator('#msgSavedList .pick-main', { hasText: 'Unfinished work' }).click();
+  await expect(page.locator('#msgText')).toHaveValue("didn't finish his work");
+  await expect(page.locator('#msgPreview .msg-line').first()).toContainText("Testy didn't finish his work");
+  await shot(page, 'saved-messages-list-and-recent');
+  // Edit.
+  await page.locator('#msgSavedList li', { hasText: 'Unfinished work' }).getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('#tplName')).toHaveValue('Unfinished work');
+  await page.locator('#msgText').fill("didn't finish his Chumash work");
+  await page.locator('#tplSave').click();
+  await expect(page.locator('#tplNote')).toContainText('Updated "Unfinished work"');
+  await expect(page.locator('#msgSavedList li')).toHaveCount(2);
+  // Kept: close, reload, still there (saved on the teacher's own record, wording only).
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#privateGate')).toBeHidden({ timeout: 60000 });
+  await page.locator('.tab-btn', { hasText: 'B3 ET' }).click();
+  await page.locator('#pickAll').click();
+  await page.locator('#msgOpen').click();
+  await expect(page.locator('#msgSavedList li')).toHaveCount(2);
+  await page.locator('#msgSavedList .pick-main', { hasText: 'Chumash work' }).click();
+  await expect(page.locator('#msgText')).toHaveValue("didn't finish his Chumash work");
+  const stored = await page.evaluate(async () => { const u = (window as any).firebase.auth().currentUser.uid; return JSON.stringify((await (window as any).firebase.database().ref('studentRewards/privateClassDashboardTemplates/' + u).once('value')).val()); });
+  expect(stored).not.toMatch(/555|Alpha|Bravo|Testy|Dad |Mom /);
+  expect(Object.values(JSON.parse(stored)).every((v: any) => Object.keys(v).sort().join() === 'name,text,updatedAt')).toBe(true);
+  // Delete.
+  await page.locator('#msgSavedList li', { hasText: 'Call me' }).getByRole('button', { name: 'Delete' }).click();   // the page's confirm is accepted by the dialog handler
+  await expect(page.locator('#msgSavedList li')).toHaveCount(1);
+  await expect(page.locator('#tplNote')).toContainText('Deleted "Call me"');
+  // Recent messages: a clear clickable list, one click puts it in the box.
+  await page.locator('#msgText').fill('Recent one about {name}.');
+  await page.locator('#msgStart').click();
+  await page.locator('#msgDone').click();
+  await page.locator('#msgOpen').click();
+  const recent = page.locator('#msgRecentList .pick-main').first();
+  await expect(recent).toBeVisible();
+  await expect(recent).toContainText('Use');
+  await expect(page.locator('#msgRecent label')).toContainText('click one to use it');
+  const colour = await recent.locator('.pick-text').evaluate(e => getComputedStyle(e).color);
+  expect(colour).toBe('rgb(42, 33, 24)');                    // dark text, not gray
+  await page.locator('#msgText').fill('');
+  await recent.click();
+  await expect(page.locator('#msgText')).toHaveValue('Recent one about {name}.');
+  await shot(page, 'recent-messages-clear-list-one-click');
   await page.close();
 });
 
@@ -258,6 +359,8 @@ test('2c. layout: nothing overlaps at a laptop, small laptop and Chromebook size
     await page.locator('#msgOpen').click();
     const dialogFits = await page.evaluate(() => { const d = document.querySelector('.msg-dialog') as HTMLElement, r = d.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
     expect(dialogFits, `message box fits at ${size.width}x${size.height}`).toBe(true);
+    const clear = await page.evaluate(() => { const d = (document.querySelector('.msg-dialog') as HTMLElement).getBoundingClientRect(), bar = document.querySelector('#fttTeacherClassBtn')?.parentElement?.getBoundingClientRect(); return !bar || d.top >= bar.bottom - 1 || d.left >= bar.right || d.right <= bar.left; });
+    expect(clear, `the class tag bar does not sit over the message box at ${size.width}x${size.height}`).toBe(true);
     if (size.width === 1024) await shot(page, 'message-box-small-laptop');
     await page.locator('#msgCancel').click();
     await page.locator('#pickClear').click();

@@ -1,4 +1,6 @@
 // Restored from the deployed function source on 2026-10-08; behavior retained.
+// 2026-12-06: comment-only edit so the deploy-from-main Action redeploys this
+// function and it binds the rotated ANTHROPIC_API_KEY secret version.
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const { paidHandler, ALLOWED_ORIGINS } = require("./paid-api");

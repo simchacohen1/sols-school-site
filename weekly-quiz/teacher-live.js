@@ -98,13 +98,15 @@ function tickLiveTimer() {
   if (zoomOn()) renderZoom();
 }
 setInterval(tickLiveTimer, 1000);
-setInterval(() => { if (byId('panelLive') && byId('panelLive').classList.contains('active') && typeof renderLiveGrid === 'function') renderLiveGrid(); }, 15000);
+// The "in the quiz right now" dots age by the clock, so the table also redraws every 5 seconds (answers themselves arrive live).
+setInterval(() => { if (byId('panelLive') && byId('panelLive').classList.contains('active') && typeof renderLiveGrid === 'function') renderLiveGrid(); }, 5000);
 
 function renderLiveExtras() {
   const s = liveSettings(), on = !!liveLaunch;
   const box = byId('liveSettings'); if (box) { if (!box.dataset.ready) { box.innerHTML = qsetFormHtml('live', 'saveLiveSettings()'); box.dataset.ready = '1'; } qsetWrite('live', s); box.classList.toggle('disabled', !on); }
   const next = byId('nextAllBtn'); if (next) { next.disabled = !on; next.textContent = 'Next question for everyone ▶'; }
   const zb = byId('zoomBtn'); if (zb) zb.disabled = !on;
+  const hint = byId('liveMoreHint'); if (hint) hint.textContent = on ? (s.pacing === 'teacher' ? 'Teacher-paced' : 'Self-paced') + ' · ' + (s.timerSec ? s.timerSec + ' s timer' : 'no timer') + ' · quiz settings, move everyone, one student' : 'Quiz settings, move everyone, one student';
   tickLiveTimer();
   if (zoomOn()) renderZoom();
 }
@@ -188,3 +190,17 @@ function renderZoom() {
     + '<button class="secondary" id="zoomExit" onclick="closeZoomView()">Exit (Esc)</button></div>';
   root.innerHTML = html;
 }
+
+// Quiz control fits the window: the three sections fill what is left under the page header, so the page itself never scrolls
+// (only the responses table does). --wq-top is where the dashboard starts, measured from the top of the page.
+(function () {
+  function fit() {
+    const el = document.getElementById('wqLive'); if (!el || !el.offsetParent) return;
+    const top = el.getBoundingClientRect().top + (window.pageYOffset || 0);
+    document.documentElement.style.setProperty('--wq-top', Math.round(top) + 'px');
+  }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(document.body); }
+  document.addEventListener('click', e => { const d = document.getElementById('liveMore'); if (d && d.open && !d.contains(e.target)) d.open = false; });
+  window.addEventListener('load', fit); setTimeout(fit, 400); setTimeout(fit, 1500);
+})();

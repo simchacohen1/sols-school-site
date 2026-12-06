@@ -139,18 +139,13 @@ function syncLive() {
   selectedRunId = id;
   const sel = byId('runSelect'); if (sel) {
     sel.innerHTML = ids.length ? ids.map(x => { const l = allLaunches[x] || {}, s = l.quizSnapshot || {}; return '<option value="' + esc(x) + '">' + esc((s.title || 'Untitled') + ' — ' + launchWho(l) + (launchKindLabel(l) ? ' (' + launchKindLabel(l) + ')' : '') + ' — ' + fmtDate(l.createdAt)) + '</option>'; }).join('') : '<option value="">No quiz is out</option>';
-    sel.value = id; byId('runPickWrap').classList.toggle('hidden', ids.length < 2);
+    sel.value = id; byId('runPickWrap').classList.toggle('hidden', ids.length < 1);
   }
   attachLiveLaunch(id);
 }
 function selectRunning(id) { selectedRunId = id; syncLive(); }
-function changeLiveClass() { liveClassId = byId('liveClassSelect').value; selectedRunId = ''; syncLive(); }
-function fillLiveClassSelect() {
-  const sel = byId('liveClassSelect'); if (!sel) return;
-  const ids = Object.keys(CLASS_ROSTERS); if (!ids.includes(liveClassId)) ids.push(liveClassId);
-  sel.innerHTML = ids.map(id => '<option value="' + esc(id) + '">' + esc(classLabel(id)) + '</option>').join(''); sel.value = liveClassId;
-  byId('liveClassWrap').classList.toggle('hidden', ids.length < 2);
-}
+// The class is the shared class choice of the whole site (the Class button at the top of every teacher page); this page only shows it.
+function fillLiveClassSelect() { const t = byId('liveClassTag'); if (t) t.textContent = classLabel(liveClassId); }
 
 function detachLive() { if (liveLaunchRef) liveLaunchRef.off(); if (liveResponseRef) liveResponseRef.off(); if (liveCompletionRef) liveCompletionRef.off(); liveLaunchRef = liveResponseRef = liveCompletionRef = null; }
 function attachLiveLaunch(id) {
@@ -164,6 +159,7 @@ function attachLiveLaunch(id) {
   liveCompletionRef.on('value', s => { completions[id] = s.val() || {}; if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); renderLiveGrid(); });
 }
 let liveQuestionPinned = false;
+function setLiveQState(open) { const el = byId('liveQState'); if (!el) return; el.classList.toggle('hidden', open === null); el.classList.toggle('open', open === true); el.textContent = open ? 'OPEN' : 'LOCKED'; }
 function liveQuestions() { return liveLaunch && liveLaunch.quizSnapshot ? asArray(liveLaunch.quizSnapshot.questions) : []; }
 function qState(i, launch = liveLaunch) { const qs = (launch && launch.questionStates) || {}; return qs[i] || qs[String(i)] || { open: false, reveal: false }; }
 function responseFor(studentId, i, responses = liveResponses) { const r = responses[studentId] || {}; return r[i] || r[String(i)] || null; }
@@ -183,7 +179,7 @@ function renderLive() {
   byId('liveLaunchMeta').textContent = liveLaunch ? (launchWho(liveLaunch) + ' • ' + skillLabel(snap.skillType) + ' • given ' + fmtDate(liveLaunch.createdAt) + (launchKindLabel(liveLaunch) ? ' • ' + launchKindLabel(liveLaunch) : '')) : '';
   byId('liveStatus').textContent = out ? 'Out — students can answer' : (liveLaunch && liveLaunch.endedAt ? 'Ended' : 'Not out'); byId('liveStatus').classList.toggle('live', out);
   byId('liveLinkBox').value = activeLaunchId ? getLaunchLink(activeLaunchId) : '';
-  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) { scoreBtn.disabled = !liveLaunch; scoreBtn.textContent = liveLaunch && liveLaunch.showScore === true ? 'Score & review shown to students' : 'Score & review hidden from students'; }
+  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) { scoreBtn.disabled = !liveLaunch; scoreBtn.textContent = liveLaunch && liveLaunch.showScore === true ? 'Score & review: shown' : 'Score & review: hidden'; }
   // move-to selects keep their choice across refreshes
   const all = byId('moveAllSelect'), one = byId('moveOneSelect'), who = byId('moveOneStudent');
   if (all && one && who) {
@@ -191,19 +187,20 @@ function renderLive() {
     all.innerHTML = questionOptions(qs.length, keepAll); one.innerHTML = questionOptions(qs.length, keepOne);
     who.innerHTML = rosterRowsForLaunch().map(x => '<option value="' + esc(x.id) + '"' + (x.id === keepWho ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
   }
-  if (!qs.length) { byId('liveQnum').textContent = 'Question —'; byId('liveQtext').textContent = 'No quiz is out. Go to Home, pick a quiz and use “Give to class”.'; byId('liveQDetail').innerHTML = ''; byId('liveAnswer').textContent = ''; byId('questionStrip').innerHTML = ''; return; }
+  if (!qs.length) { byId('liveQnum').textContent = 'Question —'; if (byId('liveQShort')) byId('liveQShort').textContent = 'Q — of —'; setLiveQState(null); byId('liveQtext').textContent = 'No quiz is out. Go to Home, pick a quiz and use “Give to class”.'; byId('liveQDetail').innerHTML = ''; byId('liveAnswer').textContent = ''; byId('questionStrip').innerHTML = ''; return; }
   currentQ = Math.max(0, Math.min(qs.length - 1, currentQ));
   const q = qs[currentQ], st = qState(currentQ), t = WQTypes.typeOf(q);
-  byId('liveQnum').textContent = 'Question ' + (currentQ + 1) + ' of ' + qs.length + ' • ' + WQTypes.label(t) + (st.open ? ' • OPEN' : ' • LOCKED');
+  byId('liveQnum').textContent = 'Question ' + (currentQ + 1) + ' of ' + qs.length + ' • ' + WQTypes.label(t); setLiveQState(st.open);
+  const qshort = byId('liveQShort'); if (qshort) { qshort.textContent = 'Q' + (currentQ + 1) + ' of ' + qs.length; qshort.title = WQTypes.label(t); }
   byId('liveQtext').textContent = t === 'mc' || t === 'truefalse' || t === 'checkbox' ? (q.q || '') : WQTypes.questionLine(WQTypes.publicQuestion(q, { reveal: true, seed: activeLaunchId }));
   byId('liveQDetail').innerHTML = questionDetailHtml(q, activeLaunchId);
   byId('liveAnswer').textContent = 'Correct answer: ' + questionKeyText(q, activeLaunchId);
-  byId('revealBtn').textContent = st.reveal ? 'Hide answer from students' : 'Reveal answer to students';
+  byId('revealBtn').textContent = st.reveal ? 'Hide answer' : 'Reveal answer';
   if (typeof renderLiveExtras === 'function') renderLiveExtras();
   const strip = byId('questionStrip'); strip.innerHTML = '';
-  qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); });
+  qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); }); const act = strip.querySelector('button.active'); if (act) strip.scrollLeft = Math.max(0, act.offsetLeft - strip.clientWidth / 2);
 }
-function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); }
+function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); renderLiveGrid(); }
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
 function nextQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.min(qs.length - 1, currentQ + 1)); }
 function launchRef() { return db.ref(QROOT + '/launches/' + activeLaunchId); }
@@ -256,12 +253,12 @@ async function stopLaunch() {
   if (!activeLaunchId || !liveLaunch) return;
   const targets = liveLaunch.targetStudents ? Object.keys(liveLaunch.targetStudents).filter(k => liveLaunch.targetStudents[k]) : [];
   if (!confirm('End “' + ((liveLaunch.quizSnapshot && liveLaunch.quizSnapshot.title) || 'this quiz') + '” for ' + launchWho(liveLaunch) + '? Students can no longer answer. All answers stay saved.')) return;
-  const id = activeLaunchId, ended = { started: false, endedAt: TS(), showScore: true };
+  const id = activeLaunchId, endClassId = liveLaunch.classId, ended = { started: false, endedAt: TS(), showScore: true };
   const expected = expectedStudentsUpdate(liveLaunch); if (expected) ended.expectedStudents = expected;
   if (targets.length) await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT, id, targets, {}));
   await db.ref(QROOT + '/launches/' + id).update(ended);
   if (targets.length) { for (const sid of targets) { const s = await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).once('value'); if (s.val() === id) await db.ref(QROOT + '/settings/studentActiveLaunch/' + sid).remove(); } }
-  if (activeLaunchByClass[liveLaunch.classId] === id) await db.ref(QROOT + '/settings/activeLaunchByClass/' + liveLaunch.classId).remove();
+  if (activeLaunchByClass[endClassId] === id) await db.ref(QROOT + '/settings/activeLaunchByClass/' + endClassId).remove();
   selectedRunId = ''; setTimeout(syncLive, 300);
 }
 async function copyStudentLink() {
@@ -276,33 +273,78 @@ function isHereNow(studentId) {
   const t = Number(((studentAssignmentQueue[studentId] || {})[activeLaunchId] || {}).lastSeen) || 0;
   return !!t && (typeof serverNow === 'function' ? serverNow() : Date.now()) - t < 90000;
 }
-function renderLiveGrid() {
+// Live Student Responses. The data comes from realtime listeners, so every answer shows within a second or two;
+// "Auto-refresh" off only freezes the table (Refresh now updates it).
+let liveGridPaused = false, liveGridView = 'this';
+function setLiveAutoRefresh(on) {
+  liveGridPaused = !on;
+  const b = byId('liveRefreshNow'); if (b) b.classList.toggle('hidden', !!on);
+  if (on) renderLiveGrid(true);
+}
+function setLiveGridView(v) {
+  liveGridView = v === 'all' ? 'all' : 'this';
+  const t = byId('liveViewThis'), a = byId('liveViewAll');
+  if (t) t.classList.toggle('active', liveGridView === 'this'); if (a) a.classList.toggle('active', liveGridView === 'all');
+  renderLiveGrid(true);
+}
+function liveAnswerCell(stId, i, qs, cq) {
+  const r = responseFor(stId, i), locked = !qState(i).open; let cls = 'blank', txt = '\u2013';
+  if (r && WQMarks.isPending(r)) { cls = 'pending'; txt = '\u2026'; }
+  else if (r) { const pt = WQTypes.pointsOf(r); if (pt >= 1) { cls = 'correct'; txt = '\u2713'; } else if (pt > 0) { cls = 'partial'; txt = '~'; } else { cls = 'incorrect'; txt = '\u2717'; } if (r.adjusted) cls += ' adjusted'; }
+  if (locked) cls += ' locked';
+  if (i === cq) cls += ' qcur';
+  return '<td class="cell ' + cls + '" title="Review or adjust this answer" onclick="openAnswerModal(\'' + esc(stId) + '\',' + i + ',\'live\')">' + txt + '</td>';
+}
+// One big grid: boys down the side, questions across the top, one box per answer, the score at the end of each row and
+// "Correct (out of N)" along the bottom. The current question's column is highlighted. Click a box to review or adjust the answer,
+// a question heading for its results, a boy's name to move him or give him a retake.
+function renderLiveGrid(force) {
+  if (liveGridPaused && force !== true) return;
   const table = byId('liveGrid'); if (!table) return; const qs = liveQuestions(), students = rosterRowsForLaunch();
+  const stamp = byId('liveUpdated'); if (stamp) stamp.textContent = qs.length ? 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
   if (!qs.length) { table.innerHTML = '<tr><td>No quiz is out.</td></tr>'; byId('liveSummary').innerHTML = ''; return; }
-  let html = '<thead><tr><th>Student</th>' + qs.map((_, i) => '<th class="qhead" tabindex="0" role="button" title="See the results for question ' + (i + 1) + '" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">Q' + (i + 1) + '</th>').join('') + '<th>Score</th><th>Move / retake</th></tr></thead><tbody>';
+  const cq = Math.max(0, Math.min(qs.length - 1, currentQ));
+  const headCell = i => '<th class="qhead' + (i === cq ? ' qcurrent' : '') + '" tabindex="0" role="button" title="See question ' + (i + 1) + ' and its results" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">Q' + (i + 1) + '</th>';
+  let html = '<thead><tr><th class="stcol">Student</th>' + qs.map((_, i) => headCell(i)).join('') + '<th class="scorecol">Score</th></tr></thead><tbody>';
+  let marksSent = 0;
   students.forEach(st => {
     const done = !!(completions[activeLaunchId] && completions[activeLaunchId][st.id]), mk = WQMarks.markOf(qs.length, (liveResponses || {})[st.id]);
     const final = done || !!(liveLaunch && liveLaunch.endedAt);
     const here = !done && isHereNow(st.id), sentMark = typeof nigriMarkSent === 'function' ? nigriMarkSent(st.id) : null;
-    html += '<tr><td><span class="pdot' + (here ? ' on' : '') + '" title="' + (here ? 'In the quiz right now' : 'Not in the quiz right now') + '" data-here="' + (here ? '1' : '0') + '"></span> ' + esc(st.name) + (done ? ' <span class="chip" title="Finished">done</span>' : '') + (sentMark ? ' <span class="chip nigri-sent" title="Mark ' + esc(sentMark.mark) + '% sent to Nigri">✓ Nigri</span>' : '') + (sentMark && typeof nigriMarkChange === 'function' && nigriMarkChange(st.id) ? ' <button type="button" class="chip nigri-changed" data-sid="' + esc(st.id) + '" onclick="nigriMarkAcknowledge(this.dataset.sid)" title="Sent as ' + esc(sentMark.mark) + '%, now ' + esc(nigriMarkChange(st.id).now) + '%">mark changed since sending — update in Nigri?</button>' : '') + '</td>';
-    qs.forEach((q, i) => {
-      const r = responseFor(st.id, i), locked = !qState(i).open; let cls = 'blank', txt = '—';
-      if (r && WQMarks.isPending(r)) { cls = 'pending'; txt = '…'; }
-      else if (r) { const pt = WQTypes.pointsOf(r); if (pt >= 1) { cls = 'correct'; txt = '✓'; } else if (pt > 0) { cls = 'partial'; txt = '◐'; } else { cls = 'incorrect'; txt = '×'; } if (r.adjusted) cls += ' adjusted'; }
-      if (locked) cls += ' locked';
-      html += '<td class="cell ' + cls + '" onclick="openAnswerModal(\'' + esc(st.id) + '\',' + i + ',\'live\')">' + txt + '</td>';
-    });
-    const mv = moveChoice[st.id] || 0;
-    html += '<td class="live-mark" data-final="' + (final ? '1' : '0') + '" data-pending="' + mk.pending + '"><b>' + WQTypes.fmtPoints(mk.points) + '/' + qs.length + '</b> (' + mk.pct + '%)' + (mk.pending ? ' <span class="chip" title="Waiting for you to mark ' + mk.pending + ' answer' + (mk.pending === 1 ? '' : 's') + '">' + mk.pending + ' pending</span>' : '') + (final ? '' : ' <span class="small">so far</span>') + '</td>'
-      + '<td class="move-cell"><select data-mv="' + esc(st.id) + '" aria-label="Question for ' + esc(st.name) + '" onchange="moveChoice[this.dataset.mv]=Number(this.value)">' + questionOptions(qs.length, mv) + '</select> '
-      + '<button class="secondary small-btn" onclick="moveStudentTo(\'' + esc(st.id) + '\',moveChoice[\'' + esc(st.id) + '\']||0)">Go</button> '
-      + '<button class="secondary small-btn" onclick="retakeFor(\'' + esc(st.id) + '\')">Retake</button></td></tr>';
+    if (sentMark) marksSent++;
+    html += '<tr data-sid="' + esc(st.id) + '"><td class="stname" tabindex="0" role="button" data-sid="' + esc(st.id) + '" title="Move ' + esc(st.name) + ' to a question, or give him a retake" onclick="openBoyMenu(this.dataset.sid,this)" onkeydown="if(event.key===\'Enter\')openBoyMenu(this.dataset.sid,this)"><span class="pdot' + (here ? ' on' : '') + '" title="' + (here ? 'In the quiz right now' : 'Not in the quiz right now') + '" data-here="' + (here ? '1' : '0') + '"></span> <span class="stn">' + esc(st.name) + '</span>' + (done ? ' <span class="chip" title="Finished">done</span>' : '')
+      + (sentMark ? ' <span class="chip nigri-sent" title="Mark ' + esc(sentMark.mark) + '% sent to Nigri">\u2713 Nigri</span>' : '')
+      + (sentMark && typeof nigriMarkChange === 'function' && nigriMarkChange(st.id) ? ' <button type="button" class="chip nigri-changed" data-sid="' + esc(st.id) + '" onclick="event.stopPropagation();nigriMarkAcknowledge(this.dataset.sid)" title="Sent as ' + esc(sentMark.mark) + '%, now ' + esc(nigriMarkChange(st.id).now) + '%">mark changed since sending \u2014 update in Nigri?</button>' : '') + '</td>';
+    qs.forEach((q, i) => { html += liveAnswerCell(st.id, i, qs, cq); });
+    html += '<td class="live-mark" data-final="' + (final ? '1' : '0') + '" data-pending="' + mk.pending + '"><b>' + WQTypes.fmtPoints(mk.points) + '/' + qs.length + '</b> <span class="pct">(' + mk.pct + '%)</span>' + (mk.pending ? ' <span class="chip" title="Waiting for you to mark ' + mk.pending + ' answer' + (mk.pending === 1 ? '' : 's') + '">' + mk.pending + ' pending</span>' : '') + (final ? '' : ' <span class="small">so far</span>') + '</td></tr>';
   });
-  table.innerHTML = html + '</tbody>';
+  html += '</tbody><tfoot><tr><td class="stcol">Correct (out of ' + students.length + ')</td>' + qs.map((_, i) => '<td class="cor' + (i === cq ? ' qcur' : '') + '">' + students.filter(st => { const r = responseFor(st.id, i); return r && WQTypes.pointsOf(r) >= 1; }).length + '/' + students.length + '</td>').join('') + '<td></td></tr></tfoot>';
+  table.innerHTML = html;
   let totalAnswered = 0, totalCorrect = 0; Object.values(liveResponses).forEach(sr => Object.values(sr || {}).forEach(r => { if (r) { totalAnswered++; totalCorrect += WQTypes.pointsOf(r); } }));
   const finished = students.filter(s => completions[activeLaunchId] && completions[activeLaunchId][s.id]).length;
-  byId('liveSummary').innerHTML = '<div class="summary"><div>Students</div><b>' + students.length + '</b></div><div class="summary"><div>Finished</div><b>' + finished + '</b></div><div class="summary"><div>Answers submitted</div><b>' + totalAnswered + '</b></div><div class="summary"><div>Points so far</div><b>' + WQTypes.fmtPoints(totalCorrect) + '</b></div>';
+  const tile = (label, value) => '<div class="summary"><div>' + label + '</div><b>' + value + '</b></div>';
+  byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect));
 }
+
+// A boy's name opens a small menu: move him to a question (Move him) or give him a retake.
+let boyMenuFor = '';
+function closeBoyMenu() { const m = byId('boyMenu'); if (m) m.classList.add('hidden'); boyMenuFor = ''; }
+function openBoyMenu(studentId, anchor) {
+  const m = byId('boyMenu'); if (!m || !liveLaunch) return;
+  if (boyMenuFor === studentId && !m.classList.contains('hidden')) { closeBoyMenu(); return; }
+  const st = rosterRowsForLaunch().find(x => x.id === studentId); boyMenuFor = studentId;
+  byId('boyMenuName').textContent = st ? st.name : studentId;
+  byId('boyMenuQ').innerHTML = questionOptions(liveQuestions().length, moveChoice[studentId] || 0);
+  m.classList.remove('hidden');
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  m.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.bottom + 4)) + 'px';
+  byId('boyMenuQ').focus();
+}
+async function boyMenuMove() { const id = boyMenuFor; if (!id) return; moveChoice[id] = Number(byId('boyMenuQ').value) || 0; closeBoyMenu(); await moveStudentTo(id, moveChoice[id]); }
+function boyMenuRetake() { const id = boyMenuFor; if (!id) return; closeBoyMenu(); retakeFor(id); }
+document.addEventListener('click', e => { const m = byId('boyMenu'); if (m && !m.classList.contains('hidden') && !m.contains(e.target) && !e.target.closest('.stname')) closeBoyMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBoyMenu(); });
 
 /* =====================  MAKE-UP  ===================== */
 let makeupSource = '', makeupLastLink = '';

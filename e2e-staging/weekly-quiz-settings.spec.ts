@@ -178,7 +178,7 @@ test('1. self-paced, change until Finish, right away: ✓ Sent, auto-advance, ch
 });
 
 test('2. teacher: click a question column for results, Zoom view without names, hidden test/demo accounts', async () => {
-  await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('×', { timeout: 20000 });
+  await expect(liveRow('Test Student A2').locator('td.cell').first()).toContainText('✗', { timeout: 20000 });
   await teacher.locator('#liveGrid th.qhead').first().click();
   const modal = teacher.locator('#qResultsModal');
   await expect(modal).toBeVisible();
@@ -216,51 +216,47 @@ test('2. teacher: click a question column for results, Zoom view without names, 
   expect(rule).toEqual({ realClassDemo: true, realClassTest: true, realClassNormal: false, fictionalClass: false });
 });
 
-test('3. Send marks to Nigri: only finished boys, ✓ on each, never the same mark twice', async () => {
+test('3. Send marks to Nigri (#1118 marks): every boy with a mark goes at once, a ✓ on each, never the same mark twice, a later change is flagged', async () => {
   const btn = teacher.locator('#nigriMarksBtn');
   await expect(btn).toBeVisible();
-  await expect(btn).toContainText('(1)', { timeout: 15000 });
+  // Marks count as the boys go: boy 1 is finished (100%), boys 2 and 3 have one wrong answer each (0% so far).
+  await expect(btn).toContainText('(3)', { timeout: 15000 });
   await btn.click();
-  await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 1 mark', { timeout: 20000 });
-  await expect(liveRow('Test Student A1').locator('.nigri-sent')).toBeVisible();
-  await expect(liveRow('Test Student A2').locator('.nigri-sent')).toHaveCount(0);
+  await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 3 marks', { timeout: 20000 });
+  for (const n of ['Test Student A1', 'Test Student A2', 'Test Student A3']) await expect(liveRow(n).locator('.nigri-sent')).toBeVisible();
   const sent1 = await teacherEval(() => (window as any).__nigriSent);
   expect(sent1).toHaveLength(1);
-  expect(sent1[0].students.map((s: any) => s.name)).toEqual(['Test Student A1']);
-  expect(sent1[0].students[0].mark).toBe(100);
-  await shot(teacher, 'teacher-nigri-marks-sent-one-boy-check');
+  expect(sent1[0].students.map((s: any) => s.name).sort()).toEqual(['Test Student A1', 'Test Student A2', 'Test Student A3']);
+  const markOf = (n: string) => sent1[0].students.find((s: any) => s.name === n).mark;
+  expect([markOf('Test Student A1'), markOf('Test Student A2'), markOf('Test Student A3')]).toEqual([100, 0, 0]);
+  await shot(teacher, 'teacher-nigri-marks-sent-all-three-boys-check');
   // Pressing it again with nothing new sends nothing.
   await btn.click();
   expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(1);
-  // A second boy finishes: only he is sent now.
+  // Boy 2 finishes (his mark rises from 0% to 33%): he is flagged as changed since sending, and nothing is resent.
   await boys[1].bringToFront();
   await boys[1].locator('#questionNav button').nth(1).click(); await answer(boys[1], 'Second right');
   await expect(boys[1].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 6000 });
   await answer(boys[1], 'Third wrong A');
   await boys[1].locator('#finishBtn').click();
   await expect(boys[1].locator('#completeCard')).toBeVisible({ timeout: 15000 });
-  await expect(btn).toContainText('(1)', { timeout: 15000 });
-  await btn.click();
-  await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent 1 mark', { timeout: 20000 });
-  const sent2 = await teacherEval(() => (window as any).__nigriSent);
-  expect(sent2).toHaveLength(2);
-  expect(sent2[1].students.map((s: any) => s.name)).toEqual(['Test Student A2']);
-  expect(sent2[1].students[0].mark).toBe(33);
-  // Nigri cannot add a boy to the mark already sent, so he went in ONE clearly named follow-up, never under the same name.
-  expect(sent2[0].test_name).toBe('Settings quiz one');
-  expect(sent2[1].test_name).toBe('Settings quiz one (late boys)');
-  await expect(liveRow('Test Student A2').locator('.nigri-sent')).toBeVisible();
-  await shot(teacher, 'teacher-nigri-marks-second-boy-sent-first-not-repeated');
-  // A third boy finishing later cannot get another follow-up: nothing more is sent.
+  const changed2 = liveRow('Test Student A2').locator('.nigri-changed');
+  await expect(changed2).toContainText('mark changed since sending — update in Nigri?', { timeout: 20000 });
+  await expect(liveRow('Test Student A1').locator('.nigri-changed')).toHaveCount(0);
+  await expect(liveRow('Test Student A3').locator('.nigri-changed')).toHaveCount(0);
+  await shot(teacher, 'teacher-nigri-second-boy-mark-changed-since-sending');
+  await changed2.click();
+  await expect(changed2).toHaveCount(0, { timeout: 15000 });
+  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(1);
+  // Boy 3 finishes with the same 0%: no warning, nothing sent.
   await boys[2].bringToFront();
   await expect(boys[2].locator('#qmeta')).toContainText('Question 2 of 3', { timeout: 6000 });   // he already answered question 1
   await answer(boys[2], 'Second wrong A'); await expect(boys[2].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 6000 });
   await answer(boys[2], 'Third wrong A'); await boys[2].locator('#finishBtn').click();
   await expect(boys[2].locator('#completeCard')).toBeVisible({ timeout: 15000 });
-  await expect(btn).toContainText('(1)', { timeout: 15000 });
   await btn.click();
-  await expect(teacher.locator('#nigriMarksStatus')).toContainText('by hand', { timeout: 10000 });
-  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(2);
+  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(1);
+  await expect(liveRow('Test Student A3').locator('.nigri-changed')).toHaveCount(0);
   // A changed mark: teacher adjusts boy 1's first answer after it was sent -> warning for that boy only, nothing resent.
   await teacher.evaluate(`db.ref(QROOT + '/responses/' + activeLaunchId + '/test_student_alef/0').update({ points: 0, correct: false, adjusted: true })`).catch(() => undefined);
   const changed = liveRow('Test Student A1').locator('.nigri-changed');
@@ -269,7 +265,7 @@ test('3. Send marks to Nigri: only finished boys, ✓ on each, never the same ma
   await shot(teacher, 'teacher-nigri-mark-changed-since-sending-warning');
   await changed.click();
   await expect(changed).toHaveCount(0, { timeout: 15000 });
-  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(2);
+  expect(await teacherEval(() => (window as any).__nigriSent.length)).toBe(1);
 });
 
 test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyone, time up locks, marks at the end', async () => {
@@ -294,6 +290,8 @@ test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyo
   await shot(boys[1], 'boy2-time-is-up-question-locked');
   await expect(teacher.locator('#liveCountdown')).toContainText('Time is up', { timeout: 20000 });
   await shot(teacher, 'teacher-timer-ran-out-question-locked');
+  // Settings, "Move everyone" and "One student" sit in the page's More panel.
+  if (!(await teacher.locator('#liveMore').evaluate(el => (el as HTMLDetailsElement).open))) await teacher.locator('#liveMore > summary').click();
   // Teacher presses Next for everyone: all three boys move to question 2.
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   for (const b of boys) await expect(b.locator('#qmeta')).toContainText('Question 2 of 3', { timeout: 15000 });
@@ -312,6 +310,9 @@ test('4. teacher-paced with a timer: Waiting for your teacher, Next moves everyo
   await teacher.getByRole('button', { name: /Next question for everyone/ }).click();
   await expect(boys[0].locator('#qmeta')).toContainText('Question 3 of 3', { timeout: 15000 });
   await answer(boys[0], 'Third right');
+  // #1118: a quiz where answers cannot be changed no longer ends by itself; the boy presses Finish after the last question.
+  await expect(boys[0].locator('#finishBtn')).toBeVisible({ timeout: 15000 });
+  await boys[0].locator('#finishBtn').click();
   await expect(boys[0].locator('#completeCard')).toBeVisible({ timeout: 15000 });
   await expect(boys[0].locator('#completeScore')).toContainText('3 / 3', { timeout: 15000 });
   await shot(boys[0], 'boy1-finished-score-shown-at-the-end');

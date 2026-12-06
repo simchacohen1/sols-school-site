@@ -70,12 +70,9 @@ async function timeBack(page: Page, since: number, limitMs = 180000, timeline: s
     if (admitted(s) && s.lastPongAt > since) return Date.now() - since;
     await page.waitForTimeout(400);
   }
-  const banner = await page.evaluate(() => (document.body.innerText.match(/(Can.t reach[^
-]*|Still trying[^
-]*|Waiting for[^
-]*)/) || [''])[0]).catch(() => '');
+  const banner = await page.evaluate(() => { const m = document.body.innerText.match(/(Can.t reach|Still trying|Waiting for|Reconnecting)[^\r\n]*/); return m ? m[0] : ''; }).catch(() => '');
   timeline.push(`GAVE UP after ${Math.round(limitMs / 1000)}s; banner on boy's screen: "${banner}"`);
-  return Date.now() - since > 0 ? -1 : -1;
+  return -1;
 }
 const consoleLogs: Record<string, string[]> = {};
 function captureConsole(page: Page, who: string) {

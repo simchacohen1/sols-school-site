@@ -37,6 +37,12 @@
 .teacher-bar p{margin:6px 0 0;font-size:14px;color:#475569}
 .school-usage-btn{display:inline-block;margin-top:4px;padding:10px 20px;border-radius:999px;background:#2563eb;color:#fff;font:700 16px 'Fredoka',sans-serif;text-decoration:none;box-shadow:0 4px 12px rgba(37,99,235,.3)}
 .school-usage-btn:hover,.school-usage-btn:focus-visible{background:#1d4ed8;outline:3px solid #bfdbfe}
+.ph-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:900px;margin:12px auto}
+.ph-tile{display:flex;flex-direction:column;gap:6px;padding:20px;border-radius:20px;background:#fff;border:3px solid #2563eb;color:#1e293b;text-decoration:none;box-shadow:0 6px 16px rgba(37,99,235,.18);text-align:center}
+.ph-tile b{font:700 20px 'Fredoka',sans-serif}.ph-tile span.ph-icon{font-size:38px}.ph-tile small{color:#64748b;font-size:14px}
+a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bfdbfe}
+.ph-tile.off{border-color:#cbd5e1;box-shadow:none;opacity:.75}
+.ph-more{text-align:center;margin:8px 0}
 .gate{max-width:520px;margin:24px auto;padding:26px;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.10);color:#475569}
 .gate h2{margin:0 0 8px;color:#26364a}
 .sign{border:0;border-radius:11px;padding:12px 18px;background:#2563eb;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}.sign:disabled{opacity:.6;cursor:wait}
@@ -83,7 +89,7 @@
 <script src="school-scope.js?v=20261107"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
-<script src="teacher-preview.js?v=20261203-principal"></script>
+<script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="student-tool-controls.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
@@ -225,9 +231,21 @@ async function render(user,access){
  q("homeTitle").textContent=principal?"Principal Center":"Fun Torah Tools";
  q("homeSubtitle").textContent=principal?"Teachers, supervised classes and learning tools":"Your classes and teaching tools";
  const supervised=principal?Object.values(access.supervisedTeachers||{}):[];
- q("principalSummary").innerHTML=principal?'<p><a class="school-usage-btn" href="school-usage-report/index.html"><span aria-hidden="true">📊</span> School usage report</a></p><p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p><p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p>':"";
+ const showClasses=previewParams.get('classes')==='1',principalHome=principal&&!showClasses,pvq=previewActive?'?'+new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher'}).toString():'';
+ const firstClass=(access.classIds||[])[0]||'';
+ const tiles=principalHome?'<div class="ph-tiles" id="principalTiles">'
+  +'<a class="ph-tile" id="phStudentReport" href="'+(previewActive?(firstClass?previewHref('student-report',firstClass):'#'):'student-report/index.html')+'"><span class="ph-icon" aria-hidden="true">📈</span><b>Student Report</b><small>Every tool, by student or whole class</small></a>'
+  +'<a class="ph-tile school-usage-btn-tile" id="phUsage" href="school-usage-report/index.html'+pvq+'"><span class="ph-icon" aria-hidden="true">📊</span><b>School usage report</b><small>How your school uses the tools</small></a>'
+  +(previewActive?'<span class="ph-tile off" id="phExport" aria-disabled="true"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>Read-only view: downloads are off here</small></span>':'<a class="ph-tile" id="phExport" href="student-report/index.html?schoolExport=1"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>One ZIP: every class CSV, quiz PDFs and a combined CSV</small></a>')
+  +'</div>':'';
+ q("principalSummary").innerHTML=principal?(principalHome?'':'<p><a class="school-usage-btn" href="school-usage-report/index.html'+pvq+'"><span aria-hidden="true">📊</span> School usage report</a></p>')+tiles+'<p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p>'+(principalHome?'<p class="ph-more"><a id="phClassTools" href="teacher-home.html?'+(previewActive?new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher',classes:'1'}).toString():'classes=1')+'">Open a class teacher tools</a></p>':'<p class="ph-more"><a href="teacher-home.html'+pvq+'">← Back to Principal Home</a></p>')+'<p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p>':"";
  q("gate").classList.add("hidden");q("app").classList.remove("hidden");q("signOut").classList.remove("hidden");q("who").textContent=user?.email||"Teacher";
  if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
+ if(principalHome){
+  q("classes").replaceChildren();q("homeTopBar").classList.add("hidden");
+  q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
+  finishPreview(user);return;
+ }
  const ids=access.classIds||[],snaps=await Promise.all(ids.map(id=>db.ref("b3Games/workspaces/"+WS+"/classes/"+id).once("value"))),siteSettings=access.role!=="admin"&&ids.some(id=>id==="et"||id==="wt")?(await db.ref("b3Games/siteSettings").once("value")).val()||{}:{};
  if(generation!==renderGeneration)return;
  q("classes").innerHTML=snaps.map((s,i)=>{
@@ -246,6 +264,9 @@ async function render(user,access){
  setupTopBar(ids,snaps,access);
  if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||'',listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)});
  weeklyMarksReminder(user,ids,snaps).catch(()=>{});
+ finishPreview(user);
+}
+function finishPreview(user){
  if(previewActive){
    q('signOut').classList.add('hidden');
    q('who').textContent='Viewing as '+user.email;

@@ -193,5 +193,18 @@
     const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
     saveBlob(blob,'quiz-reports-'+safeName(className)+'-'+new Date().toISOString().slice(0,10)+'.zip');
   }
-  root.B3QuizExports={makePdf,savePdf,saveZip,safeName};
+  /* Whole school export: entries are {path,kind:'csv',text} or {path,kind:'pdf',report}. Built entirely in the browser. */
+  async function saveEntries(entries,zipName,onProgress){
+    await ensureLibraries(true);
+    if(!zipReady())throw new Error('ZIP library is unavailable. Check your internet connection and try again.');
+    if(!pdfReady())throw new Error('PDF library is unavailable. Check your internet connection and try again.');
+    const zip=new root.JSZip();let n=0;
+    for(const e of entries){
+      zip.file(e.path,e.kind==='pdf'?makePdf(e.report):e.text);
+      n++;if(onProgress)onProgress(n,entries.length);
+      if(n%5===0)await new Promise(r=>setTimeout(r,0));
+    }
+    saveBlob(await zip.generateAsync({type:'blob',compression:'STORE'}),zipName);
+  }
+  root.B3QuizExports={makePdf,savePdf,saveZip,saveEntries,safeName};
 })(window);

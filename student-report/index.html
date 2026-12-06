@@ -121,12 +121,13 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="../yiddish/api.js"></script>
 <script src="../weekly-quiz/question-types.js?v=20261128-types"></script>
 <script src="quiz-history.js?v=20261201-livemarks"></script>
-<script src="quiz-export.js?v=20261030-quizzes-only"></script>
+<script src="quiz-export.js?v=20261206-school"></script>
+<script src="school-export.js?v=20261206-school"></script>
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
 </head><body>
 <header>
  <div><h1>📈 Student Report</h1><div class="sub">Every tool, one place — by student or whole class</div></div>
- <div class="noprint" style="display:flex;gap:8px"><button class="btn" id="refresh">↻ Refresh</button><button class="btn" id="csv" title="One row per student in the selected class">⬇ Class CSV (whole class)</button><button class="btn blue" id="classQuizzesZip" title="One quizzes-only PDF per student in the selected class">⬇ All Students Quiz PDFs (ZIP)</button><span id="zipStatus" role="status" aria-live="polite"></span></div>
+ <div class="noprint" style="display:flex;gap:8px"><button class="btn" id="refresh">↻ Refresh</button><button class="btn" id="csv" title="One row per student in the selected class">⬇ Class CSV (whole class)</button><button class="btn blue" id="classQuizzesZip" title="One quizzes-only PDF per student in the selected class">⬇ All Students Quiz PDFs (ZIP)</button><button class="btn blue" id="schoolExport" style="display:none" title="One ZIP: a folder per class with its CSV and quiz PDFs, plus one combined CSV of every student">⬇ Whole school export</button><span id="zipStatus" role="status" aria-live="polite"></span></div>
 </header>
 <div class="wrap">
  <div id="gate" class="gate">Checking your teacher account…</div>
@@ -256,7 +257,8 @@ async function enabledToolsFor(c,legacy){
 
 /* ---------- Loading ---------- */
 async function classIdsFor(acc,u){
- let allRaw=await get('b3Games/workspaces/'+WS+'/classes');
+ /* Only the owner and ordinary teachers read the whole classes node. A principal reads just the classes assigned to them. */
+ let allRaw=acc.accountType==='principal'&&acc.role!=='admin'?undefined:await get('b3Games/workspaces/'+WS+'/classes');
  if(allRaw===undefined){
   // This account is not allowed to read every class (stricter database rules): read only its own classes.
   const own=(acc.classIds||[]).filter(id=>id&&id!=='*');
@@ -598,6 +600,30 @@ async function classQuizzesZip(){
  finally{b.disabled=false}
 }
 
+/* Whole school export: every class this person may see, for the selected time period. Reads only; builds the ZIP in the browser. */
+async function schoolExport(){
+ const b=$('schoolExport'),days=Number($('period').value),period=$('period').selectedOptions[0].text,pl=period;
+ b.disabled=true;
+ try{
+  const out=[];
+  for(let i=0;i<classes.length;i++){
+   const c=classes[i];
+   $('zipStatus').textContent='Reading '+c.name+' ('+(i+1)+' of '+classes.length+')…';
+   if(!loaded[c.id])loaded[c.id]=await loadClass(c);
+   const d=loaded[c.id],students=[],view=d.students.map(s=>summarize(s,d)); /* rows for the chosen period, even for classes never drawn */
+   for(let k=0;k<view.length;k++){
+    $('zipStatus').textContent=c.name+': quizzes '+(k+1)+' of '+view.length+'…';
+    students.push({id:view[k].id,name:view[k].name,report:await quizExportInput(view[k],c.id,period,days,d.quizRoot)});
+   }
+   out.push({id:c.id,name:c.name,head:classCsvHead(pl),rows:view.map(classCsvRow),students});
+  }
+  const plan=B3SchoolExport.plan({classes:out,periodLabel:period});
+  await B3QuizExports.saveEntries(plan.entries,plan.zipName,(n,t)=>{$('zipStatus').textContent='Building ZIP '+n+' of '+t+'…'});
+  $('zipStatus').textContent='ZIP downloaded: '+out.length+' classes, '+plan.students+' students.';
+ }catch(e){$('zipStatus').textContent='Download failed.';alert('Could not build the whole school export: '+(e.message||e))}
+ finally{b.disabled=false}
+}
+
 /* ---------- CSV ---------- */
 function classCsvHead(pl){return ['Student','Last active','Tools used','Posuk pesukim at 100%','Posuk pesukim tried','Posuk tries ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed','Shorashim cards','Rashi unit','Rashi accuracy %','Gematria stars','Gematria accuracy %','Yiddish words learned','Halacha sections','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes assigned ('+pl+')','Points']}
 function classCsvRow(s){const t=s.t;return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.mastered??'',t.posuk?.pesukim??'',t.posuk?.tries??'',t.chazara?.inPeriod??'',t.chazara?.reviewed??'',t.shorashim?.cards??'',t.rashi?.unit??'',t.rashi?.acc??'',t.gematria?.stars??'',t.gematria?.acc??'',t.yiddish?.learned??'',t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??'',t.quiz?.assigned??'',s.rew?.balance??'']}
@@ -635,9 +661,14 @@ async function start(u,authorized,acc){
   classes=await classIdsFor(access,u);
   if(!classes.length){$('gate').textContent='No classes are assigned to this teacher account yet.';return}
   const names={};classes.forEach(c=>{names[c.id]=c.name});
-  current=await B3ClassGate.choose({ids:classes.map(c=>c.id),names});
+  /* The Whole school export needs no class choice: its link opens the report on the first class. */
+  const exportAllowed=B3SchoolExport.allowed(access,{readOnlyPreview:/^about:/.test(location.href)});
+  current=exportAllowed&&new URLSearchParams(location.search).get('schoolExport')==='1'?classes[0].id:await B3ClassGate.choose({ids:classes.map(c=>c.id),names});
   $('gate').style.display='none';$('app').style.display='';
+  /* The Whole school export is for the principal (their own school) and the owner, never inside the read-only "view as" frame. */
+  if(exportAllowed)$('schoolExport').style.display='';
   drawTabs();show(false);
+  if(new URLSearchParams(location.search).get('schoolExport')==='1'&&$('schoolExport').style.display==='')$('schoolExport').focus();
   const sid=new URLSearchParams(location.search).get('student');if(sid)openId=sid;
  }catch(e){console.error(e);$('gate').textContent='Could not load your classes: '+(e.message||e)}
 }
@@ -645,6 +676,7 @@ $('period').onchange=()=>drawTable();
 $('refresh').onclick=()=>show(true);
 $('csv').onclick=csv;
 $('classQuizzesZip').onclick=classQuizzesZip;
+$('schoolExport').onclick=schoolExport;
 if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
 else $('gate').textContent='Teacher access could not start. Please refresh the page.';
 })();

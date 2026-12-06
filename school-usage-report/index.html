@@ -123,6 +123,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 <script src="../shorashim/booklet-3rd-grade.js"></script>
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261203-usage"></script>
+<script src="../teacher-preview.js?v=20261206-school3"></script>
 <script src="core.js?v=20261203-usage"></script>
 <script>
 (function(){
@@ -138,7 +139,7 @@ const obj=v=>v&&typeof v==='object'?v:{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
 const WSP='b3Games/workspaces/'+WS;
-let user=null,access=null,isOwner=false,schools={},classCatalog=[],teacherCatalog=[],rashiAdminAsked=false;
+let user=null,access=null,isOwner=false,preview=null,schools={},classCatalog=[],teacherCatalog=[],rashiAdminAsked=false;
 let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
 let period='week',tab='usage',cache={};
 
@@ -152,14 +153,16 @@ async function schoolsForPerson(){
    .map(x=>({id:x.id,name:String(x.rec.name||x.rec.email||x.id),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
   return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
  }
- const chk=await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
+ /* A principal (or the owner viewing as one) sees exactly one school: the principal's own. */
+ const chk=preview?{schoolId:preview.schoolId,schoolName:preview.schoolId?String(obj(await get(WSP+'/schools/'+preview.schoolId)).name||''):''}:await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
  if(!chk.schoolId)return [];
  schools[chk.schoolId]={name:chk.schoolName||'My school'};
  teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:String(access.supervisedTeachers[id].name||id),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
 async function classRecords(){
- let allRaw=await get(WSP+'/classes');
+ /* Only the owner reads the whole classes node. A principal reads just the classes assigned to them, one by one. */
+ let allRaw=isOwner?await get(WSP+'/classes'):undefined;
  if(allRaw===undefined){
   allRaw={};await Promise.all((access.classIds||[]).filter(id=>id&&id!=='*').map(async id=>{const row=await get(WSP+'/classes/'+id);if(row)allRaw[id]=row}));
  }
@@ -358,6 +361,15 @@ async function start(u,authorized,acc){
   $('gate').innerHTML='Sign in with your Google account to see the School usage report.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
   $('login').onclick=()=>api.signInWithGoogle();return;
  }
+ const pvId=params.get('previewTeacher');
+ if(pvId&&access.role==='admin'){
+  /* Owner "view as": show exactly what that principal sees (their one school), never the owner's picker. */
+  try{
+   const entry=(await B3TeacherPreview.list(db,WS,access,u.uid)).find(t=>t.id===pvId&&t.type===(params.get('previewType')||'teacher'));
+   if(!entry||entry.accountType!=='principal'){$('app').style.display='none';$('gate').style.display='';$('gate').textContent='The School usage report is only for school principals.';return}
+   preview=entry;access={authorized:true,role:'teacher',accountType:'principal',supervisedTeachers:entry.supervisedTeachers||{},classIds:entry.classIds||[]};
+  }catch(e){$('app').style.display='none';$('gate').style.display='';$('gate').textContent='This principal could not be opened: '+(e.message||e);return}
+ }
  isOwner=access.role==='admin';
  const principal=access.accountType==='principal';
  if(!isOwner&&!principal){$('app').style.display='none';$('gate').style.display='';$('gate').textContent='The School usage report is only for the owner and school principals.';return}
@@ -367,7 +379,7 @@ async function start(u,authorized,acc){
   $('gate').style.display='none';$('app').style.display='';
   $('fSchool').innerHTML=list.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
   $('schoolWrap').style.display=isOwner&&list.length>1?'':'none';
-  $('who').textContent=isOwner?'Owner view: pick a school. Read only.':'Your school: '+list[0].name+'. Read only.';
+  $('who').textContent=isOwner?'Owner view: pick a school. Read only.':(preview?'Viewing as '+preview.name+' (read only). ':'')+'Your school: '+list[0].name+'. Read only.';
   setPeriod('week');
   await reload();
  }catch(e){console.error(e);$('gate').style.display='';$('gate').textContent='Could not load the report: '+(e.message||e)}

@@ -46,7 +46,7 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
  try{
   browser=await chromium.launch().catch(()=>chromium.launch());
   const results={};
-  for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
+  for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35&classes=1',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
    const page=await browser.newPage();
    await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
    await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));

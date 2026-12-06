@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function dashboard(rows,search=''){
  const nodes={},reads=[],listeners={};
- const node=id=>nodes[id]||(nodes[id]={classList:{values:new Set(),add(...v){v.forEach(x=>this.values.add(x))},remove(...v){v.forEach(x=>this.values.delete(x))}},parentElement:{appendChild(){}},innerHTML:'',textContent:'',replaceChildren(){this.innerHTML=''}});
+ const node=id=>nodes[id]||(nodes[id]={classList:{values:new Set(),add(...v){v.forEach(x=>this.values.add(x))},remove(...v){v.forEach(x=>this.values.delete(x))}},parentElement:{appendChild(){},querySelector(){return {}}},innerHTML:'',textContent:'',replaceChildren(){this.innerHTML=''}});
  const api={workspaceId:'b3-2026',onAuthStateChanged:cb=>api.callback=cb};
  const document={getElementById:node,createElement:()=>({set textContent(v){this.innerHTML=String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}})};
  const db={ref:p=>({
@@ -34,7 +34,7 @@ test('teacher entry waits for auth before showing Google sign-in to signed-out v
 });
 test('principal dashboard removes class links immediately when supervision is revoked',async()=>{
  const teacherPath='b3Games/workspaces/b3-2026/teachers/principal-1';
- const x=dashboard({[teacherPath]:{role:'teacher',accountType:'principal',active:true,classIds:{et:true},supervisedTeachers:{rabbiA:{name:'Rabbi A',classIds:{et:true}}}},'b3Games/workspaces/b3-2026/classes/et':{name:'ET',active:true,toolGrants:{chazara:true}}});
+ const x=dashboard({[teacherPath]:{role:'teacher',accountType:'principal',active:true,classIds:{et:true},supervisedTeachers:{rabbiA:{name:'Rabbi A',classIds:{et:true}}}},'b3Games/workspaces/b3-2026/classes/et':{name:'ET',active:true,toolGrants:{chazara:true}}},'?classes=1');
  await x.run({authorized:true,role:'teacher',accountType:'principal',classIds:['et'],supervisedTeachers:{rabbiA:{name:'Rabbi A',classIds:{et:true}}}});
  await new Promise(setImmediate);
  assert.match(x.nodes.classes.innerHTML,/ET/);
@@ -42,4 +42,13 @@ test('principal dashboard removes class links immediately when supervision is re
  await new Promise(setImmediate);
  assert.doesNotMatch(x.nodes.classes.innerHTML,/ET/);
  assert.ok(x.nodes.signOut.classList.values.has('hidden'));
+});
+
+test('principal lands on Principal Home tiles, not a class\'s teacher tools',async()=>{
+ const teacherPath='b3Games/workspaces/b3-2026/teachers/principal-1';
+ const x=dashboard({[teacherPath]:{role:'teacher',accountType:'principal',active:true,classIds:{et:true},supervisedTeachers:{rabbiA:{name:'Rabbi A',classIds:{et:true}}}},'b3Games/workspaces/b3-2026/classes/et':{name:'ET',active:true,toolGrants:{chazara:true}}});
+ await x.run({authorized:true,role:'teacher',accountType:'principal',classIds:['et'],supervisedTeachers:{rabbiA:{name:'Rabbi A',classIds:{et:true}}}});
+ await new Promise(setImmediate);
+ for(const id of ['phStudentReport','phUsage','phExport'])assert.match(x.nodes.principalSummary.innerHTML,new RegExp('id="'+id+'"'));
+ assert.doesNotMatch(x.nodes.classes.innerHTML,/class-card/);
 });

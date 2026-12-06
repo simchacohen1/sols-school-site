@@ -253,7 +253,7 @@
   const current = document.currentScript;
   if (!current || !current.src) return;
   const script = document.createElement('script');
-  script.src = new URL('teacher-global-controls.js?v=20261204-pointer', current.src).href;
+  script.src = new URL('teacher-global-controls.js?v=20261205-follow', current.src).href;
   script.async = true;
   (document.head || document.documentElement).appendChild(script);
 })();

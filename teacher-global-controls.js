@@ -195,10 +195,11 @@
     var id = e && e.detail && e.detail.id;
     // The buttons (Class Pointer, Class Access, Follow) act on the shared class: whenever it changes, here or in another tab,
     // they move to it, so Class Pointer never reopens on a class the teacher used earlier.
+    var wasSelected = selected;   // what this page was on BEFORE the change: only that decides whether the page must move
     if (id && id !== 'all' && ID.test(id)) selected = id;
     if (!authorized || !id || !e.detail.remote) { syncClassButton(); return; }
     if (window.__b3ClassLive) { syncClassButton(); return; }            // Teacher Home follows live
-    var same = id === loadedClass || id === selected || (id === 'all' && !loadedClass);
+    var same = id === loadedClass || id === wasSelected || (id === 'all' && !loadedClass);
     if (same) { held = false; syncClassButton(); return; }
     if (lessonIsLive()) { held = true; syncClassButton(); return; }       // stays on its class until the lesson ends
     if (id !== 'all' && !classIsValid(id)) return;

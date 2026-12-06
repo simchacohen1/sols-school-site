@@ -381,11 +381,51 @@
     width:min(560px,calc(100% - 28px)); z-index:1100; border-radius:12px;
     padding:13px 16px; background:#3a2f22; color:#fff; font-size:.88rem;
     box-shadow:0 6px 22px #0003; }
+
+  /* Message selected parents (WhatsApp click-to-chat). Own row in the bar, own dialog: nothing sits over the cards. */
+  .msg-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex-basis:100%; }
+  .msg-bar .msg-count { font-size:.85rem; color:var(--ink-soft); }
+  .msg-btn { border:1px solid var(--gold); background:#fffdf8; color:var(--gold-deep); border-radius:16px;
+    padding:6px 13px; font-size:.84rem; font-weight:600; cursor:pointer; }
+  .msg-btn:hover:not([disabled]) { background:#fbf0d0; }
+  .msg-btn[disabled] { opacity:.5; cursor:not-allowed; }
+  .msg-btn.primary { background:var(--whatsapp); border-color:var(--whatsapp-deep); color:#fff; }
+  .msg-btn.primary:hover:not([disabled]) { background:var(--whatsapp-deep); }
+  .card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .pick { display:inline-flex; align-items:center; gap:6px; font-size:.78rem; color:var(--ink-soft); cursor:pointer; white-space:nowrap; flex:none; }
+  .pick input { width:20px; height:20px; accent-color:var(--whatsapp-deep); cursor:pointer; }
+  .card.picked { border-color:var(--whatsapp-deep); box-shadow:0 0 0 2px #25d36644; }
+  .msg-overlay { position:fixed; inset:0; z-index:1200; background:rgba(40,30,15,.5); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .msg-overlay[hidden] { display:none; }
+  .msg-dialog { background:#fffdf8; border-radius:16px; width:min(720px,100%); max-height:calc(100vh - 32px); overflow:auto;
+    padding:20px 22px; box-shadow:0 12px 40px #0004; display:flex; flex-direction:column; gap:12px; }
+  .msg-dialog h2 { margin:0; font-size:1.25rem; }
+  .msg-dialog label.field { font-weight:700; font-size:.88rem; display:block; margin-bottom:4px; }
+  .msg-dialog textarea { width:100%; min-height:96px; border:1px solid #d9c9a3; border-radius:10px; padding:10px 12px; font:inherit; resize:vertical; background:#fff; }
+  .msg-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .msg-hint { font-size:.8rem; color:var(--ink-soft); margin:0; }
+  .msg-who label { display:inline-flex; align-items:center; gap:6px; margin-right:14px; font-size:.92rem; cursor:pointer; }
+  .msg-who label.field { display:block; }
+  .msg-recent { display:flex; flex-direction:column; gap:5px; }
+  .msg-recent[hidden] { display:none; }
+  .msg-recent button { text-align:left; border:1px solid #e3d5b0; background:#fff; border-radius:8px; padding:6px 10px; font-size:.82rem; cursor:pointer; color:var(--ink); }
+  .msg-recent button:hover { background:#fbf0d0; }
+  .msg-preview { list-style:none; margin:0; display:flex; flex-direction:column; gap:6px; max-height:230px; overflow:auto; border:1px solid #eee0c2; border-radius:10px; padding:8px; background:#fff; }
+  .msg-preview li { font-size:.85rem; line-height:1.4; padding:6px 8px; border-radius:8px; background:#f7fbf7; }
+  .msg-preview li.skip { background:#fdf0ec; color:#8a3a2a; }
+  .msg-preview b { display:block; font-size:.76rem; color:var(--ink-soft); font-weight:700; }
+  .msg-step { border:1px solid var(--whatsapp-deep); border-radius:12px; padding:12px 14px; background:#f3fbf5; display:flex; flex-direction:column; gap:8px; }
+  .msg-step[hidden] { display:none; }
+  .msg-note { font-size:.84rem; color:#8a3a2a; margin:0; }
+  .msg-mic.on { background:#d64a3b; color:#fff; border-color:#b83a2d; }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
+<script src="../site-class.js?v=20261203"></script>
+<script src="../class-confirm-gate.js?v=20261203-siteclass"></script>
+<script src="parent-messages.js?v=20261205-wa"></script>
 </head>
 <body>
 <script src="../guest-mode.js?v=20261011-guest"></script>
@@ -415,6 +455,54 @@
   <div class="group-actions" id="groupActions"></div>
   <div class="search-wrap">
     <input type="text" id="searchBox" placeholder="Search by name or city…">
+  </div>
+  <div class="msg-bar" id="msgBar" aria-label="Message parents">
+    <button class="msg-btn" type="button" id="pickAll">Select all</button>
+    <button class="msg-btn" type="button" id="pickClear">Clear</button>
+    <button class="msg-btn primary" type="button" id="msgOpen" disabled>💬 Message selected (0)</button>
+    <span class="msg-count" id="pickCount" aria-live="polite">No one selected</span>
+  </div>
+</div>
+
+<div class="msg-overlay" id="msgOverlay" hidden>
+  <div class="msg-dialog" role="dialog" aria-modal="true" aria-labelledby="msgTitle">
+    <h2 id="msgTitle">Message parents on WhatsApp</h2>
+    <div id="msgCompose">
+      <label class="field" for="msgText">Your message (type it once)</label>
+      <textarea id="msgText" placeholder="didn't finish Chumash page 12 in class today."></textarea>
+      <div class="msg-row" style="margin-top:6px">
+        <button class="msg-btn msg-mic" type="button" id="msgMic" aria-pressed="false">🎤 Say it</button>
+        <button class="msg-btn" type="button" id="msgInsertName">Insert {name}</button>
+        <span class="msg-hint" id="msgMicNote"></span>
+      </div>
+      <p class="msg-hint">Each boy's first name is filled in automatically: it goes at the start, or wherever you put {name}.</p>
+      <div class="msg-recent" id="msgRecent" hidden>
+        <label class="field">Recent messages (tap to reuse)</label>
+        <div id="msgRecentList" class="msg-recent"></div>
+      </div>
+      <div class="msg-who" style="margin-top:6px">
+        <label class="field">Send to</label>
+        <label><input type="radio" name="msgWho" value="father"> Father</label>
+        <label><input type="radio" name="msgWho" value="mother"> Mother</label>
+        <label><input type="radio" name="msgWho" value="both" checked> Both</label>
+      </div>
+      <label class="field" style="margin-top:6px">Preview</label>
+      <ul class="msg-preview" id="msgPreview"></ul>
+      <p class="msg-note" id="msgSkipNote" hidden></p>
+      <div class="msg-row" style="margin-top:8px">
+        <button class="msg-btn primary" type="button" id="msgStart" disabled>Start sending</button>
+        <button class="msg-btn" type="button" id="msgCancel">Cancel</button>
+      </div>
+    </div>
+    <div class="msg-step" id="msgStep" hidden>
+      <div id="msgStepInfo" aria-live="polite"></div>
+      <div class="msg-row">
+        <button class="msg-btn primary" type="button" id="msgOpenChat">Open chat 1 of 1</button>
+        <button class="msg-btn" type="button" id="msgNext" disabled>Next</button>
+        <button class="msg-btn" type="button" id="msgDone">Close</button>
+      </div>
+      <p class="msg-hint">WhatsApp opens with the message already typed. Press Send there, come back, then press Next.</p>
+    </div>
   </div>
 </div>
 
@@ -640,11 +728,40 @@ async function fetchWeather() {
    RENDERING
    ========================================================= */
 let currentTab = "B3 WT";
+// The dashboard shows the class the teacher picked for the whole site (the class tag at the top).
+// Shared id 'et'/'wt' <-> tab "B3 ET"/"B3 WT". "All classes" or any other class changes nothing here.
+const TAB_FOR_SHARED = { et: "B3 ET", wt: "B3 WT" };
+function sharedTab() {
+  const id = window.B3SiteClass ? window.B3SiteClass.get() : "";
+  return TAB_FOR_SHARED[id] || "";
+}
+// Tells the class tag this page works on the shared class (not on a ?class= link), so the tag always shows the shared class.
+function declareShownClass() {
+  const id = Object.keys(TAB_FOR_SHARED).find(k => TAB_FOR_SHARED[k] === currentTab);
+  if (id && window.B3ClassGate) window.B3ClassGate.effective = id;
+}
+function followSharedClass(id) {
+  const tab = TAB_FOR_SHARED[id];
+  if (!tab || tab === currentTab) return;
+  currentTab = tab;
+  declareShownClass();
+  if (dashboardStarted) { clearPicks(); buildTabs(); renderGrid(); buildGroupActions(); }
+}
+// A switch made in the class tag here, or in another tab, moves the dashboard too.
+window.addEventListener("b3-class-changed", e => followSharedClass(e && e.detail && e.detail.id));
+function pickTab(cls) {
+  currentTab = cls; declareShownClass(); clearPicks(); buildTabs(); renderGrid(); buildGroupActions();
+  // Switching here changes the shared class too, so the class tag at the top follows.
+  const id = Object.keys(TAB_FOR_SHARED).find(k => TAB_FOR_SHARED[k] === cls);
+  if (id && window.B3ClassGate && window.B3ClassGate.setSite) window.B3ClassGate.setSite(id);
+}
 let showMyTime = false;
 const zmanimCache = {}; // id -> zmanim result (refreshed once per load / per day change)
 const classCounts = {};
 // Runs once the private student details have loaded.
 function startDashboard(){
+  currentTab = sharedTab() || currentTab;
+  declareShownClass();
   sortStudents();
   STUDENTS.forEach(s => classCounts[s.cls] = (classCounts[s.cls] || 0) + 1);
   init();
@@ -662,7 +779,7 @@ function buildTabs() {
     const btn = document.createElement("button");
     btn.className = "tab-btn" + (cls === currentTab ? " active" : "");
     btn.textContent = `${cls} (${classCounts[cls]})`;
-    btn.onclick = () => { currentTab = cls; buildTabs(); renderGrid(); buildGroupActions(); };
+    btn.onclick = () => pickTab(cls);
     tabsEl.appendChild(btn);
   });
 }
@@ -994,7 +1111,10 @@ function buildCardHTML(s) {
 
   return `
     <div class="card" id="${cardId(s)}" data-name="${(s.first + ' ' + s.last).toLowerCase()}" data-city="${s.city.toLowerCase()}">
-      <div class="card-name">${s.first} ${s.last}</div>
+      <div class="card-head">
+        <div class="card-name">${s.first} ${s.last}</div>
+        <label class="pick" title="Select to message this boy's parents"><input type="checkbox" class="pick-box" data-sid="${safeHtml(s.id)}" aria-label="Select ${safeHtml(s.first)} ${safeHtml(s.last)}"> Select</label>
+      </div>
       <div class="card-location">
         ${s.flag} ${locationLabel}
       </div>
@@ -1120,6 +1240,173 @@ function applySearchFilter() {
 }
 
 /* =========================================================
+   MESSAGE SELECTED PARENTS (WhatsApp click-to-chat)
+   Numbers stay in memory only; this page is owner-only.
+   ========================================================= */
+const picked = new Set();               // student ids ticked on the cards
+function pickedStudents() { return STUDENTS.filter(s => picked.has(String(s.id))); }
+function updatePickUi() {
+  const n = pickedStudents().length;
+  document.getElementById("pickCount").textContent = n ? `${n} selected` : "No one selected";
+  const open = document.getElementById("msgOpen");
+  open.disabled = !n; open.textContent = `💬 Message selected (${n})`;
+  document.querySelectorAll(".pick-box").forEach(box => {
+    const on = picked.has(box.dataset.sid);
+    box.checked = on;
+    const card = box.closest(".card"); if (card) card.classList.toggle("picked", on);
+  });
+}
+function clearPicks() { picked.clear(); updatePickUi(); }
+function pickAllVisible() {
+  const grid = document.getElementById("grid-" + currentTab.replace(/\s+/g, ""));
+  if (!grid) return;
+  grid.querySelectorAll(".card").forEach(card => {
+    if (card.style.display === "none") return;
+    const box = card.querySelector(".pick-box"); if (box) picked.add(box.dataset.sid);
+  });
+  updatePickUi();
+}
+document.addEventListener("change", e => {
+  const box = e.target && e.target.classList && e.target.classList.contains("pick-box") ? e.target : null;
+  if (!box) return;
+  if (box.checked) picked.add(box.dataset.sid); else picked.delete(box.dataset.sid);
+  updatePickUi();
+});
+
+const PM = window.B3ParentMessages;
+const msgEl = id => document.getElementById(id);
+let msgQueue = [], msgIndex = 0, recognition = null;
+function msgWho() { const r = document.querySelector('input[name="msgWho"]:checked'); return r ? r.value : "both"; }
+function renderPreview() {
+  const list = msgEl("msgPreview"), skipNote = msgEl("msgSkipNote");
+  list.replaceChildren();
+  const template = msgEl("msgText").value;
+  const q = PM.buildQueue(pickedStudents(), msgWho(), template);
+  msgQueue = q.items;
+  if (!template.trim()) {
+    appendText(list, "li", "Type a message to see each parent's version here.");
+  } else {
+    q.items.forEach(it => {
+      const li = appendText(list, "li", "");
+      appendText(li, "b", `To ${it.first}'s ${it.who}`);
+      li.appendChild(document.createTextNode(it.text));
+    });
+    if (!q.items.length) appendText(list, "li", "No parent with a number in this selection.", "skip");
+  }
+  if (q.skipped.length) {
+    skipNote.hidden = false;
+    skipNote.textContent = "Skipped, no number saved: " + q.skipped.map(k => `${k.first}'s ${k.role}`).join(", ") + ".";
+  } else { skipNote.hidden = true; skipNote.textContent = ""; }
+  msgEl("msgStart").disabled = !(template.trim() && q.items.length);
+}
+function renderRecent() {
+  const recent = PM.readRecent(window.localStorage), box = msgEl("msgRecentList");
+  box.replaceChildren();
+  msgEl("msgRecent").hidden = !recent.length;
+  recent.forEach(text => {
+    const b = appendText(box, "button", text); b.type = "button";
+    b.addEventListener("click", () => { msgEl("msgText").value = text; renderPreview(); msgEl("msgText").focus(); });
+  });
+}
+function openMsgDialog() {
+  if (!pickedStudents().length) return;
+  msgEl("msgCompose").hidden = false; msgEl("msgStep").hidden = true;
+  msgEl("msgText").value = "";
+  renderRecent(); renderPreview();
+  msgEl("msgOverlay").hidden = false;
+  msgEl("msgText").focus();
+}
+function closeMsgDialog() {
+  stopListening();
+  msgEl("msgOverlay").hidden = true;
+  msgQueue = []; msgIndex = 0;              // numbers are dropped from memory when the box closes
+  msgEl("msgText").value = "";
+}
+function showStep() {
+  const total = msgQueue.length, info = msgEl("msgStepInfo");
+  info.replaceChildren();
+  const open = msgEl("msgOpenChat"), next = msgEl("msgNext");
+  if (msgIndex >= total) {
+    appendText(info, "strong", `All done: ${total} chat${total === 1 ? "" : "s"} opened.`);
+    open.hidden = true; next.hidden = true; return;
+  }
+  const it = msgQueue[msgIndex];
+  open.hidden = false; next.hidden = false;
+  appendText(info, "div", `Chat ${msgIndex + 1} of ${total}: ${it.first}'s ${it.who}`);
+  appendText(info, "div", it.text, "msg-hint");
+  open.textContent = `Open chat ${msgIndex + 1} of ${total}`;
+  open.disabled = false; next.disabled = true;
+}
+function startSending() {
+  PM.rememberMessage(window.localStorage, msgEl("msgText").value);
+  stopListening();
+  msgIndex = 0;
+  msgEl("msgCompose").hidden = true; msgEl("msgStep").hidden = false;
+  showStep();
+}
+function openCurrentChat() {
+  const it = msgQueue[msgIndex]; if (!it) return;
+  window.open(PM.waUrl(it.phone, it.text), "_blank", "noopener");
+  msgEl("msgOpenChat").disabled = true;
+  const total = msgQueue.length;
+  msgEl("msgNext").disabled = false;
+  msgEl("msgNext").textContent = msgIndex + 1 >= total ? "Finish" : `Next (chat ${msgIndex + 2} of ${total})`;
+}
+function nextChat() { msgIndex++; msgEl("msgNext").textContent = "Next"; showStep(); }
+
+/* Speech-to-text (the browser's own; Chrome and Edge). */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function stopListening() {
+  if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+  const mic = msgEl("msgMic"); if (mic) { mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); mic.textContent = "🎤 Say it"; }
+}
+function toggleListening() {
+  const note = msgEl("msgMicNote");
+  if (recognition) { stopListening(); note.textContent = ""; return; }
+  if (!SpeechRec) { note.textContent = "Saying it needs Chrome or Edge. You can still type."; return; }
+  const rec = new SpeechRec();
+  rec.lang = "en-US"; rec.continuous = true; rec.interimResults = false;
+  rec.onresult = ev => {
+    let said = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) said += ev.results[i][0].transcript;
+    if (!said.trim()) return;
+    const box = msgEl("msgText");
+    box.value = (box.value ? box.value.replace(/\s*$/, " ") : "") + said.trim();
+    renderPreview();
+  };
+  rec.onerror = ev => { note.textContent = ev.error === "not-allowed" ? "Allow the microphone for this page, then try again." : "Could not hear that. Try again or type."; stopListening(); };
+  rec.onend = () => { if (recognition === rec) stopListening(); };
+  recognition = rec;
+  try { rec.start(); } catch (e) { recognition = null; return; }
+  note.textContent = "Listening… speak, then press the button again to stop.";
+  const mic = msgEl("msgMic"); mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); mic.textContent = "⏹ Stop";
+}
+let messagingWired = false;
+function wireMessaging() {
+  if (messagingWired) { updatePickUi(); return; }
+  messagingWired = true;
+  msgEl("pickAll").addEventListener("click", pickAllVisible);
+  msgEl("pickClear").addEventListener("click", clearPicks);
+  msgEl("msgOpen").addEventListener("click", openMsgDialog);
+  msgEl("msgText").addEventListener("input", renderPreview);
+  document.querySelectorAll('input[name="msgWho"]').forEach(r => r.addEventListener("change", renderPreview));
+  msgEl("msgInsertName").addEventListener("click", () => {
+    const box = msgEl("msgText"), a = box.selectionStart == null ? box.value.length : box.selectionStart, b = box.selectionEnd == null ? a : box.selectionEnd;
+    box.value = box.value.slice(0, a) + "{name}" + box.value.slice(b);
+    box.focus(); box.selectionStart = box.selectionEnd = a + 6; renderPreview();
+  });
+  msgEl("msgMic").addEventListener("click", toggleListening);
+  msgEl("msgStart").addEventListener("click", startSending);
+  msgEl("msgCancel").addEventListener("click", closeMsgDialog);
+  msgEl("msgDone").addEventListener("click", closeMsgDialog);
+  msgEl("msgOpenChat").addEventListener("click", openCurrentChat);
+  msgEl("msgNext").addEventListener("click", nextChat);
+  msgEl("msgOverlay").addEventListener("keydown", e => { if (e.key === "Escape") closeMsgDialog(); });
+  if (!SpeechRec) msgEl("msgMicNote").textContent = "Saying it needs Chrome or Edge.";
+  updatePickUi();
+}
+
+/* =========================================================
    INIT
    ========================================================= */
 function init() {
@@ -1128,6 +1415,7 @@ function init() {
   buildGridShells();
   buildAllCards();
   renderGrid();
+  wireMessaging();
 
   document.getElementById("searchBox").addEventListener("input", applySearchFilter);
 

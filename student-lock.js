@@ -101,6 +101,29 @@
       document.documentElement.appendChild(t); }
     t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(function () { t.hidden = true; }, 2500);
   }
+  // ---------- "can't check locks" notice ----------
+  // If the lock check cannot start (slow sign-in, no internet) it keeps trying every few seconds. After a few failed tries this small
+  // bar appears in its OWN row at the top of the page (it pushes the page down, it never covers anything) and has a clear close button.
+  // It goes away by itself the moment the check works.
+  var noticeEl = null, noticeClosed = false;
+  function showCheckNotice() {
+    if (noticeClosed || !document.body) return;
+    if (!noticeEl) {
+      noticeEl = document.createElement('div'); noticeEl.id = 'b3LockCheckNotice'; noticeEl.setAttribute('role', 'status');
+      noticeEl.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;padding:4px 12px;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;font:600 13px/1.3 system-ui,Segoe UI,Arial,sans-serif';
+      var msg = document.createElement('span'); msg.textContent = "Can't check your teacher's locks right now. Trying again…";
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close this message');
+      x.style.cssText = 'border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0 4px';
+      x.addEventListener('click', function () { noticeClosed = true; noticeEl.hidden = true; noticeEl.style.display = 'none'; });
+      noticeEl.append(msg, x);
+      document.body.insertBefore(noticeEl, document.body.firstChild);
+    }
+    noticeEl.hidden = false; noticeEl.style.display = 'flex';
+  }
+  function hideCheckNotice() {
+    noticeClosed = false;
+    if (noticeEl) { noticeEl.hidden = true; noticeEl.style.display = 'none'; }
+  }
   if (feature === 'home') {
     // A locked tile does not open (capture phase: before the tile's own click handling).
     document.addEventListener('click', function (e) {
@@ -211,6 +234,7 @@
     });
     Object.keys(locksByClass).forEach(function (cid) { if (!attached[cid]) attachLive(cid); });
   }
+  var wired = false, checkFails = 0, RETRY_MS = Number(window.B3LockRetryMs) || 3000, NOTICE_AFTER_FAILS = 3;   // B3LockRetryMs: tests only
   async function follow() {
     var db = await ensureFirebase(), ids = await classIdsOf(db);
     followDb = db;
@@ -218,10 +242,33 @@
     ids.forEach(attachLive);
     if (!ids.length) lockReady = true;
     evaluate();
+    if (wired) return;   // a retry must not stack a second set of timers and listeners
+    wired = true;
     setInterval(refreshLocks, 15000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshLocks(); });
     window.addEventListener('focus', refreshLocks);
     window.addEventListener('online', refreshLocks);
+  }
+  // The check used to give up for good if it failed to start (a sign-in that was slow to come back, a dropped connection while the
+  // page loaded): the tool then stayed open with no lock check until a reload. Now it tries again every few seconds until it works.
+  async function followUntilItWorks() {
+    for (;;) {
+      try {
+        if (!core) {
+          await load(new URL('student-lock-core.js', base).href + (script && /[?]/.test(script.src) ? '?' + script.src.split('?')[1] : ''));
+          core = window.B3StudentLockCore;
+          if (!core) throw new Error('lock rules did not load');
+        }
+        await follow();
+        checkFails = 0; hideCheckNotice();
+        return;
+      } catch (error) {
+        checkFails++; readFailed = true;
+        console.warn('Student lock check could not start (try ' + checkFails + '); trying again.', error);
+        if (checkFails >= NOTICE_AFTER_FAILS) showCheckNotice();
+        await new Promise(function (r) { setTimeout(r, RETRY_MS); });
+      }
+    }
   }
 
   async function start() {
@@ -232,11 +279,11 @@
       // What was known on the previous page: covers at once, before the network answers.
       try {
         var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
+        if (core && c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
       } catch (e) { /* no cache */ }
-      setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
-      await follow();
-    } catch (error) { console.warn('Student lock check unavailable; the page stays open.', error); }
+    } catch (error) { console.warn('Student lock rules did not load yet; trying again.', error); }
+    setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
+    followUntilItWorks();           // not awaited: it keeps trying in the background
     startArcadeInvites();
   }
 
@@ -280,7 +327,9 @@
       return !!(states[id] && states[id].kind === 'scheduled-open');
     },
     onChange: function (fn) { listeners.push(fn); },
-    get readFailed() { return readFailed; }
+    get readFailed() { return readFailed; },
+    // For tests and support: how many tries in a row failed to start the check (0 = working).
+    checkFailures: function () { return checkFails; }
   };
   if (!feature) { console.warn('student-lock.js needs data-feature on its script tag.'); return; }
   waitForStudent();

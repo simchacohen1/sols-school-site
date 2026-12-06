@@ -260,6 +260,12 @@ window.WEEKLY_NIGRI_ROSTER = {
     b7_wt_morning: 'B7 WT', b7_wt_afternoon: 'B7 WT', b8_et_1_morning: 'B8 ET 1', b8_et_1_afternoon: 'B8 ET 1', b8_et_2_morning: 'B8 ET 2',
     b8_et_2_afternoon: 'B8 ET 2', b8_wt_morning: 'B8 WT', b8_wt_afternoon: 'B8 WT'
   },
+  // A class that mixes boys of two Nigri classes (B4 ET 1+2 Afternoon). It is NOT in `rosters`/`classSections` on purpose: it has no
+  // single Nigri class. Each boy is sent to the Nigri class of his own morning class, found on the `parts` rosters (by id, or by the
+  // same words of his name). A boy found on none of them is listed and not sent. Used by weekly-quiz/nigri-quiz-marks.js.
+  splitClasses: {
+    b4_et_1_2_afternoon: { title: 'B4 ET 1+2 Afternoon', parts: ['b4_et_1_morning', 'b4_et_2_morning'] }
+  },
   // What the screens call each class (the two B5 ET classes must not look the same in a list). Not sent to Nigri.
   classTitles: {
     et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET Morning', b5_et_afternoon: 'B5 ET Afternoon',

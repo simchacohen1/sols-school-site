@@ -32,8 +32,13 @@ test('the Weekly marks page shows the class title but still sends the Nigri clas
 });
 
 // ---- the Weekly Quiz button, run with the real file and fake page parts ----
-function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id }) {
-  const alerts = [], sent = [], status = { textContent: '', className: '' };
+function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id, dialogAnswer = true, liveExtra = {} }) {
+  const alerts = [], sent = [], status = { textContent: '', className: '' }, dialogs = [], updates = [];
+  // A tiny fake page so the split dialog can open: it records what the teacher is shown and presses Send (or Cancel).
+  const el = () => ({ style: {}, children: [], setAttribute() {}, addEventListener() {}, focus() {}, remove() {}, append(...a) { this.children.push(...a); this.lastChild = a[a.length - 1]; }, appendChild(c) { this.append(c); return c; } });
+  const made = [];
+  const document = { activeElement: null, addEventListener() {}, removeEventListener() {}, createElement() { const e = el(); made.push(e); return e; },
+    body: { appendChild() { const t = made.find(e => e.id === 'fttNigriSplitText'), b = made.find(e => e.id === (dialogAnswer ? 'fttNigriSplitSend' : 'fttNigriSplitCancel')); dialogs.push(t.textContent); b.onclick(); } } };
   const answered = Object.fromEntries(boys.map(b => [b.id, true]));
   const ok = { ok: true, json: async () => ({ status: 'success', test_id: '7', results: [] }) };
   const sandbox = {
@@ -43,16 +48,16 @@ function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host =
       NigriConnect: { ensureConnected: async () => '', sendMarks: async body => { sent.push(body); return { response: ok }; } },
       NigriAuth: { request: async () => ({ response: null }) },
     },
-    location: { hostname: host }, activeLaunchId: 'L1', liveLaunch: { classId, quizSnapshot: { title: 'Quiz', skillType: skill } },
+    document, location: { hostname: host }, activeLaunchId: 'L1', liveLaunch: Object.assign({ classId, quizSnapshot: { title: 'Quiz', skillType: skill } }, liveExtra),
     completions: { L1: Object.fromEntries(boys.map(b => [b.id, true])) }, liveResponses: answered,
     liveQuestions: () => [1, 2], WQMarks: { markOf: () => ({ answered: 2, pct: 50, pending: 0, total: 2 }) },
     rosterRowsForLaunch: () => boys, classLabel: label, QROOT: 'q', TS: () => 0,
     byId: id => (id === 'nigriMarksStatus' ? status : { disabled: false, textContent: '', title: '', hidden: false }),
-    db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async () => {} }) },
+    db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async u => { updates.push(u); } }) },
     alert: m => alerts.push(m), confirm: () => true, setInterval: () => {}, console, Date, Number, String, Object, Promise, Array, Set, RegExp,
   };
   vm.createContext(sandbox); vm.runInContext(quizSrc, sandbox);
-  return sandbox.window.sendQuizMarksToNigri().then(() => ({ alerts, sent, status: status.textContent }));
+  return sandbox.window.sendQuizMarksToNigri().then(() => ({ alerts, sent, status: status.textContent, dialogs, updates }));
 }
 
 test('Quiz, B5 ET Afternoon: sent to Nigri class "B5 ET" under each boy\'s "Last First" name (by id, or by the same words)', async () => {
@@ -131,7 +136,7 @@ test('every class title maps to Nigri by the rule (drop Morning/Afternoon), all 
   assert.equal(R.classSections.b8_et_2_morning, 'B8 ET 2'); assert.equal(R.classSections.b4_wt_afternoon, 'B4 WT');
 });
 
-test('no boy is on the lists of two different Nigri classes, and the combined B4 ET 1+2 afternoon is not linked', () => {
+test('no boy is on the lists of two different Nigri classes, and the combined B4 ET 1+2 afternoon has no single Nigri class', () => {
   const R = loadRoster();
   const home = {};
   for (const [k, list] of Object.entries(R.rosters)) for (const sid of list) { home[sid] = home[sid] || new Set(); home[sid].add(R.classSections[k]); }
@@ -174,4 +179,70 @@ test('Quiz: every linked class sends to its own Nigri class', async () => {
     assert.equal(r.sent.length, 1, k); assert.equal(r.sent[0].class_section, R.classSections[k], k);
     assert.equal(r.sent[0].students[0].name, R.names[sid], k);
   }
+});
+
+// ---- B4 ET 1+2 Afternoon: one site class, two Nigri classes. Each boy goes to the Nigri class of his own morning class. ----
+const AFT = { classId: 'b4_et_1_2_afternoon', label: () => 'B4 ET 1+2 · Afternoon' };
+const boy = (R, sid, id) => ({ id: id || sid, name: siteName(R.names[sid]) });
+
+test('B4 ET 1+2 Afternoon: each boy is sent to his own class (B4 ET 1 or B4 ET 2), one mark per Nigri class, split shown first', async () => {
+  const R = loadRoster();
+  const one = R.rosters.b4_et_1_morning.slice(0, 2), two = R.rosters.b4_et_2_morning.slice(0, 2);
+  // one boy by roster id, one by the same words of his name (a different site id), mixed order
+  const boys = [boy(R, one[0]), boy(R, two[0], 'site-x1'), boy(R, one[1], 'site-x2'), boy(R, two[1])];
+  const r = await runQuiz(Object.assign({ boys }, AFT));
+  assert.equal(r.sent.length, 2);
+  const by = Object.fromEntries(r.sent.map(b => [b.class_section, b]));
+  assert.deepEqual(Object.keys(by).sort(), ['B4 ET 1', 'B4 ET 2']);
+  assert.deepEqual([...by['B4 ET 1'].students.map(s => s.name)].sort(), [...one].map(s => R.names[s]).sort());
+  assert.deepEqual([...by['B4 ET 2'].students.map(s => s.name)].sort(), [...two].map(s => R.names[s]).sort());
+  assert.deepEqual([...by['B4 ET 2'].students.map(s => s.student_id)].sort(), ['site-x1', two[1]].sort());
+  for (const b of r.sent) { assert.equal(b.test_name, 'Quiz'); assert.equal(b.type, 'quiz'); }
+  // the split was shown before sending
+  assert.equal(r.dialogs.length, 1);
+  assert.match(r.dialogs[0], /▶ B4 ET 1 · “Quiz” · 2 boys/); assert.match(r.dialogs[0], /▶ B4 ET 2 · “Quiz” · 2 boys/);
+  for (const sid of one.concat(two)) assert.ok(r.dialogs[0].includes(siteName(R.names[sid])), sid);
+  // what is saved on the quiz remembers each boy's class and each class's mark
+  const u = Object.assign({}, ...r.updates);
+  assert.deepEqual([...u.nigriMarksEntry.sections].sort(), ['B4 ET 1', 'B4 ET 2']);
+  assert.equal(u['nigriMarks/' + one[0]].section, 'B4 ET 1'); assert.equal(u['nigriMarks/' + two[1]].section, 'B4 ET 2');
+});
+
+test('B4 ET 1+2 Afternoon: a boy whose class cannot be found is listed on the split screen and NOT sent', async () => {
+  const R = loadRoster();
+  const a = R.rosters.b4_et_1_morning[0], b = R.rosters.b4_et_2_morning[0];
+  const r = await runQuiz(Object.assign({ boys: [boy(R, a), boy(R, b), { id: 'zz', name: 'Nobody Known' }] }, AFT));
+  assert.equal(r.sent.length, 2);
+  assert.ok(!r.sent.some(x => x.students.some(s => /Known/.test(s.name))));
+  assert.match(r.dialogs[0], /could not be found, so he is NOT sent.*Nobody Known/);
+  // only unknown boys: nothing is sent and no split screen is needed
+  const none = await runQuiz(Object.assign({ boys: [{ id: 'zz', name: 'Nobody Known' }] }, AFT));
+  assert.equal(none.sent.length, 0); assert.equal(none.dialogs.length, 0);
+  assert.match(none.status, /Not on the Nigri list for this class: Nobody Known/);
+});
+
+test('B4 ET 1+2 Afternoon: Cancel on the split screen sends nothing; a boy named like two different boys is never guessed', async () => {
+  const R = loadRoster();
+  const cancel = await runQuiz(Object.assign({ boys: [boy(R, R.rosters.b4_et_1_morning[0])], dialogAnswer: false }, AFT));
+  assert.equal(cancel.sent.length, 0); assert.equal(cancel.dialogs.length, 1);
+  // a made-up roster where the same words are in BOTH classes: his class is unknown, so he is not sent
+  const roster = loadRoster(); roster.rosters.b4_et_2_morning.push('dup_boy'); roster.rosters.b4_et_1_morning.push('dup_boy2');
+  roster.names.dup_boy = 'Same Name'; roster.names.dup_boy2 = 'Same Name';
+  const r = await runQuiz(Object.assign({ boys: [{ id: 'site9', name: 'Name Same' }], roster }, AFT));
+  assert.equal(r.sent.length, 0); assert.match(r.status, /Name Same/);
+});
+
+test('B4 ET 1+2 Afternoon: a boy who finishes later goes to a follow-up mark of HIS class only; the other class gets its first mark', async () => {
+  const R = loadRoster();
+  const a = R.rosters.b4_et_1_morning[0], b = R.rosters.b4_et_2_morning[0];
+  const r = await runQuiz(Object.assign({ boys: [boy(R, a), boy(R, b)], liveExtra: { nigriMarksEntry: { testId: '5', name: 'Quiz', sections: ['B4 ET 1'] } } }, AFT));
+  const by = Object.fromEntries(r.sent.map(x => [x.class_section, x]));
+  assert.equal(by['B4 ET 1'].test_name, 'Quiz (late boys)');
+  assert.equal(by['B4 ET 2'].test_name, 'Quiz');
+});
+
+test('the other classes still send exactly one mark with no split screen', async () => {
+  const R = loadRoster();
+  const r = await runQuiz({ classId: 'b4_et_1_morning', boys: [boy(R, R.rosters.b4_et_1_morning[0])] });
+  assert.equal(r.sent.length, 1); assert.equal(r.sent[0].class_section, 'B4 ET 1'); assert.equal(r.dialogs.length, 0);
 });

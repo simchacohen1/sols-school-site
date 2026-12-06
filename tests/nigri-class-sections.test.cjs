@@ -33,7 +33,7 @@ test('every site class (B3 ET/WT, B2-B8 ET/WT, ET 1/ET 2, Morning/Afternoon) map
 
 test('the Weekly Quiz send also names the quiz student (student_id) so the service can find a non-B3 boy\'s Nigri id', () => {
   const src = fs.readFileSync(root + '/weekly-quiz/nigri-quiz-marks.js', 'utf8');
-  assert.match(src, /students: p\.toSend\.map\(x => \(\{ name: x\.nigriName, student_id: x\.id,/);
+  assert.match(src, /students: g\.boys\.map\(x => \(\{ name: x\.nigriName, student_id: x\.id,/);
   const core = fs.readFileSync(root + '/shared/weekly-practice-marks-core.js', 'utf8');
   assert.match(core, /name: nigriNames\[r\.sid\], student_id: r\.id \|\| r\.sid,/);
 });

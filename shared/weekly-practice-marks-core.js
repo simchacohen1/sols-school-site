@@ -219,7 +219,7 @@
     const bodies = [];
     KIND_ORDER.forEach(kind => {
       const students = rows.filter(r => r.result[kind].mark !== null).map(r => ({
-        name: nigriNames[r.sid], mark: r.result[kind].mark, attendance: 'present',
+        name: nigriNames[r.sid], student_id: r.id || r.sid, mark: r.result[kind].mark, attendance: 'present',
         comment: kind === 'posuk' ? r.result[kind].n + ' graded posuk' + (r.result[kind].n === 1 ? '' : 'im') + ' averaged'
           : r.result[kind].n + ' ' + KINDS[kind].label + ' result' + (r.result[kind].n === 1 ? '' : 's') + ' averaged'
       }));

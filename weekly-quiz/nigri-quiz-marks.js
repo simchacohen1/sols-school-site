@@ -180,7 +180,7 @@
       if (!claimed) { say('Marks are already being sent from another screen. Wait a minute and look again.', 'err'); return; }
       const body = {
         class_section: sectionFor(liveLaunch.classId), topic: topic, test_name: title, type: 'quiz', date: isoToday(), description: '',
-        students: p.toSend.map(x => ({ name: x.nigriName, mark: x.mark, attendance: 'present' }))
+        students: p.toSend.map(x => ({ name: x.nigriName, student_id: x.id, mark: x.mark, attendance: 'present' }))   // student_id: the service finds a non-B3 boy's Nigri id from the owner's saved import
       };
       const ownerSend = () => window.NigriAuth.request('/sync-marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.response);
       const sent = await window.NigriConnect.sendMarks(body, ownerSend);

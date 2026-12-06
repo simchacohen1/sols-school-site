@@ -1,0 +1,4 @@
+{
+  "_note": "The 18 Nigri classes (class_section) the site sends marks to. Same list as NIGRI_CLASS_SECTIONS in the NigriSync repo (nigri_marks_sections.py). Morning and Afternoon of one grade are ONE Nigri class. tests/nigri-class-sections.test.cjs fails if the site's class table and this list differ.",
+  "sections": ["B2 ET", "B2 WT", "B3 ET", "B3 WT", "B4 ET 1", "B4 ET 2", "B4 WT", "B5 ET", "B5 WT", "B6 ET 1", "B6 ET 2", "B6 WT", "B7 ET 1", "B7 ET 2", "B7 WT", "B8 ET 1", "B8 ET 2", "B8 WT"]
+}

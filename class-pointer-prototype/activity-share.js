@@ -98,9 +98,13 @@
     }catch{}
   }
   // What a boy reads for a problem: plain words, no technical terms. Messages that are already plain and say what to do pass through.
+  const WAITING_TEACHER='Waiting for your teacher…';
+  const tone=text=>text===WAITING_TEACHER?'#b45309':'#b91c1c';   // waiting is amber; real problems are red
   function friendlyLink(text){
     const t=String(text||'');
     if(/removed you|already connected|class is full|sign-in was not accepted|no internet/i.test(t))return t.replace(/ \(.*?\)/g,'').replace(/ – no internet or the school server can’t be reached\./,' – no internet. Check your Wi‑Fi.');
+    // The teacher's page is gone for a moment (a drop, a refresh, a sleeping laptop): that is waiting, not a failure on the boy's side.
+    if(/teacher’s lesson is not reachable|teacher’s page did not (answer|accept)/i.test(t))return WAITING_TEACHER;
     if(/not in a class/i.test(t))return 'Can’t connect – you are not in a class that is meeting now. Tell your teacher.';
     if(/PERMISSION_DENIED|passcode|401/.test(t))return 'Can’t reach your teacher’s class. Sign out and sign in again. If it keeps happening, tell your teacher.';
     return 'Can’t reach your teacher’s class right now. Trying again…';
@@ -114,7 +118,7 @@
       (kind==='bad'?console.warn:console.info)('[Class Pointer] '+text);
       // Boys see plain words; the full technical text stays in the console and window.ClassPointerLinkStatus for support.
       if(kind==='ok')banner(null);
-      else if(kind==='bad')banner(friendlyLink(text),'#b91c1c');
+      else if(kind==='bad'){const plain=friendlyLink(text);banner(plain,tone(plain))}
       else banner('Connecting to your teacher…','#b45309',true);   // "wait": normal connecting; only the clock starts
     }catch{/* a status line must never break the page */}
   }
@@ -1079,7 +1083,7 @@
       const l=window.ClassPointerLinkStatus;
       if(l&&l.kind==='bad'&&Date.now()-l.at<180000)return friendlyLink(l.text);
       if(presenceFailures>=3)return 'Can’t reach your teacher’s class right now. Try refreshing the page. If it keeps happening, tell your teacher.';
-      return 'Can’t reach your teacher’s class right now. Trying again…';
+      return WAITING_TEACHER;
     }
     // The sign is amber while it is still trying (first 20 seconds), and red with a reason only if it really is stuck.
     function showConn(state){
@@ -1092,7 +1096,8 @@
       else if(state==='reconnecting'){
         const stuck=Date.now()-connSince>20000||(typeof navigator!=='undefined'&&navigator.onLine===false);
         const l=window.ClassPointerLinkStatus,recentBad=l&&l.kind==='bad'&&Date.now()-l.at<30000;
-        banner(stuck?connAdvice():recentBad?friendlyLink(l.text):(everConnected?'Reconnecting…':'Connecting to your teacher…'),stuck||recentBad?'#b91c1c':'#b45309');
+        const said=stuck?connAdvice():recentBad?friendlyLink(l.text):(everConnected?'Reconnecting…':'Connecting to your teacher…');
+        banner(said,stuck||recentBad?tone(said):'#b45309');
       }else banner('Weak connection','#b45309');
       cancelLater(connTick);connTick=null;
       if(state!=='ok'){connTick=later(()=>{connTick=null;if(connState!=='ok')showConn(connState)},3000);connTick?.unref?.()}

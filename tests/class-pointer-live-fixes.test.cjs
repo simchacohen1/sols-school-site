@@ -31,7 +31,9 @@ test('students from Fun Torah Tools never see a Join button and reconnect on the
   // Unexpected closes reconnect; only "removed" stops reconnecting with the removal message.
   assert.match(classroom,/connection\.on\('close',\(\)=>\{if\(teacherConnection===connection\)\{if\(autoJoin\)\{scheduleReconnect\(\);return\}/);
   assert.match(classroom,/if\(message\.type==='removed'\)\{stopReconnecting=true;/);
-  assert.match(classroom,/if\(kind==='peer-unavailable'\)\{goWaiting\(/);
+  // A teacher who cannot be found is "Waiting for your teacher…" and is retried; it never says the lesson closed (see
+  // class-pointer-teacher-drop-waiting.test.cjs).
+  assert.match(classroom,/if\(kind==='peer-unavailable'\)\{scheduleReconnect\(undefined,'Waiting for your teacher…'\)/);
 });
 
 test('retired student entry never reopens the old separate Pointer classroom',()=>{

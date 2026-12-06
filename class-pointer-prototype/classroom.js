@@ -21,7 +21,8 @@ function openFollowWhiteboard(){
 // Deferred document controls may load after the peer opens. Try once the page
 // is ready as well as when the authorized classroom connection opens.
 document.addEventListener('DOMContentLoaded',openFollowWhiteboard,{once:true});
-let reconnectTimer=null,reconnectAttempts=0,stopReconnecting=false,replacedHere=false;
+let reconnectTimer=null,reconnectAttempts=0,stopReconnecting=false,replacedHere=false,waitingSince=0;
+const TEACHER_GONE_MS=10*60*1000;   // a boy keeps waiting this long for a teacher who dropped before going back to his dashboard
 let peer=null,teacherConnection=null,screen=null,mediaCall=null,viewportController=null,state={sharing:false,mode:'selected',tools:{pointer:true,highlight:false,pen:false,select:false},members:[],points:{}},started=false,openingClass=false,admitted=false,joining=false,joinTimer=null;
 let closingClass=false,endPromise=Promise.resolve();
 let captureControl=null,tabScrollOn=false;
@@ -472,7 +473,9 @@ function peerError(error){
     'The classroom connection failed'+(typeof kind==='string'&&/^[a-z-]+$/.test(kind)?' ('+kind+')':'')+'. Try joining again.';
   if(autoJoin){
     // The lesson is gone (teacher closed or reopened it): wait for the next one on the class page.
-    if(kind==='peer-unavailable'){goWaiting('Your teacher’s lesson closed. Waiting for the next one…');return}
+    // The teacher's connection can drop for a moment (Wi-Fi blip, laptop asleep). That is not a closed lesson: only the teacher's
+    // own 'ended' message says so. Keep trying and say what is happening.
+    if(kind==='peer-unavailable'){scheduleReconnect(undefined,'Waiting for your teacher…');return}
     if(['network','socket-error','socket-closed','server-error'].includes(kind)&&admitted){
       status('Connection interrupted. Reconnecting…');
       if(peer&&!peer.destroyed&&peer.disconnected){try{peer.reconnect()}catch{}}
@@ -708,19 +711,24 @@ function leaveClass(){
   state={sharing:false,mode:'selected',tools:{pointer:false,highlight:false,pen:false,select:false},members:[],points:{}};$('joinForm').hidden=autoJoin;$('joinClass').disabled=false;$('leaveClass').hidden=true;$('pointerLayer').replaceChildren();$('permissionText').textContent=autoJoin?'Connecting to your class.':'Enter your name to join your class.';status(autoJoin?'Connecting to your class…':'Not connected.');
 }
 function joinSucceeded(){
-  reconnectAttempts=0;clearError();
+  reconnectAttempts=0;waitingSince=0;clearError();
   try{const saved=JSON.parse(sessionStorage.getItem('classPointerDashboardJoin')||'null');if(saved&&saved.room===room){saved.at=Date.now();sessionStorage.setItem('classPointerDashboardJoin',JSON.stringify(saved))}}catch{}
 }
 // Students who came from Fun Torah Tools reconnect on their own; there is no Join button to press.
-function scheduleReconnect(delay){
+function scheduleReconnect(delay,text){
   if(!autoJoin||stopReconnecting)return;
   clearTimeout(reconnectTimer);clearTimeout(joinTimer);
   const wasAdmitted=admitted;
   leaveClass();
   reconnectAttempts++;
-  if(reconnectAttempts>8){goWaiting('Still trying to reach your teacher…');return}
-  const wait=delay??Math.min(15000,1000*2**Math.min(reconnectAttempts-1,4));
-  status(wasAdmitted?'Connection interrupted. Reconnecting…':'Connecting to your teacher…');
+  if(!waitingSince)waitingSince=Date.now();
+  // Never send him to the dashboard because of a drop. Only after a very long silence is the lesson treated as gone
+  // (the dashboard then finds the teacher's next lesson).
+  if(Date.now()-waitingSince>TEACHER_GONE_MS){goWaiting('Your teacher has not come back. Taking you to your dashboard…');return}
+  // Retries are spread out (the first by up to 2.5 s, later ones by ±25%) so a whole class does not reconnect in the same second.
+  const base=delay??Math.min(15000,1000*2**Math.min(reconnectAttempts-1,4));
+  const wait=Math.round(reconnectAttempts===1?base+Math.random()*2500:base*(0.75+Math.random()*0.5));
+  status(text||(reconnectAttempts>2?'Waiting for your teacher…':wasAdmitted?'Connection interrupted. Reconnecting…':'Connecting to your teacher…'));
   reconnectTimer=setTimeout(()=>{if(!stopReconnecting&&!peer)joinClass({preventDefault(){}})},wait);
 }
 // Go back to the class waiting page; it joins the teacher's current or next lesson automatically.

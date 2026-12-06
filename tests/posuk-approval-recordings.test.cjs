@@ -44,12 +44,12 @@ test("Posuk approval counts follow the active class rosters and pending grade qu
   assert.equal(counts, undefined);
   emit(studentPath("fictional_wt"), {});
   assert.deepEqual(counts, {total: 2, classes: [
-    {id: "et", name: "ET", count: 2},
-    {id: "wt", name: "WT", count: 1}
+    {id: "et", name: "B3 ET", count: 2},
+    {id: "wt", name: "B3 WT", count: 1}
   ]});
 
   emit(studentPath("fictional_shared"), {ready: {id: "ready", status: "gold"}});
-  assert.deepEqual(counts, {total: 1, classes: [{id: "et", name: "ET", count: 1}]});
+  assert.deepEqual(counts, {total: 1, classes: [{id: "et", name: "B3 ET", count: 1}]});
 
   const denied = Error("Fictional read denied");
   listeners.get(studentPath("fictional_wt")).onError(denied);

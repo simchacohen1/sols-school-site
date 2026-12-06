@@ -7330,9 +7330,9 @@ function initOpenForSending(){
   bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-family:inherit;font-weight:800';
   bar.innerHTML = '<span>View:</span><span style="padding:8px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span>'
     + '<a href="teacher.html?class=' + encodeURIComponent(classId) + '" style="padding:8px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none">Teacher view</a>'
-    + '<small style="font-weight:700;color:#64748b">Class ' + classId.toUpperCase() + ' · nothing you do here is saved as student work</small>';
+    + '<small style="font-weight:700;color:#64748b">Class ' + (/^(et|wt)$/.test(classId) ? 'B3 ' : '') + classId.toUpperCase() + ' · nothing you do here is saved as student work</small>';
   document.getElementById('app').prepend(bar);
-  ofs = B3OpenForSending.create(Object.assign({ mode:'teacher', classId, className: classId.toUpperCase(),
+  ofs = B3OpenForSending.create(Object.assign({ mode:'teacher', classId, className: (/^(et|wt)$/.test(classId) ? 'B3 ' : '') + classId.toUpperCase(),
     call: B3OpenForSending.teacherCall(classId), students: () => B3OpenForSending.loadRoster(classId) }, common));
 }
 function applyCombinedOpenUi(info, problem){

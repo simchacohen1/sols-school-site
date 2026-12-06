@@ -319,7 +319,7 @@
     ofsItems=items;ofsUni=uni;ofsScope=scope;
     if(!ofs){
       const base={getItems:()=>ofsItems,universe:()=>ofsUni,scopeLabel:()=>ofsScope};
-      ofs=B.create(teacher?Object.assign(base,{mode:'teacher',classId,className:classId.toUpperCase(),call:B.teacherCall(classId),students:()=>B.loadRoster(classId)}):Object.assign(base,{mode:'student'}));
+      ofs=B.create(teacher?Object.assign(base,{mode:'teacher',classId,className:(/^(et|wt)$/.test(classId)?'B3 ':'')+classId.toUpperCase(),call:B.teacherCall(classId),students:()=>B.loadRoster(classId)}):Object.assign(base,{mode:'student'}));
     }
     parent.insertBefore(ofs.el,before&&before.parentNode===parent?before:null);
     if(teacher)ofs.paint();else ofs.setStatus({all:false,rules:Object.keys(openMap).filter(id=>openMap[id]===true).map(id=>'r:'+id)});

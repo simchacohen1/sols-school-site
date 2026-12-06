@@ -568,7 +568,7 @@
       if (access.role === 'admin') {
         var all = (await db.ref('b3Games/workspaces/'+workspace+'/classes').once('value')).val() || {};
         rows = Object.keys(all).filter(function(id){return ID.test(id) && all[id] && all[id].active !== false;}).map(function(id){
-          return {id:id,name:(id==='et'||id==='wt')?id.toUpperCase():String(all[id].name||id)};
+          return {id:id,name:(id==='et'||id==='wt')?'B3 '+id.toUpperCase():String(all[id].name||id)};
         });
       } else {
         var own = (access.classIds||[]).filter(function(id){return ID.test(id) && id !== '*';});
@@ -576,7 +576,7 @@
           return db.ref('b3Games/workspaces/'+workspace+'/classes/'+id+'/name').once('value').then(function(s){return s.val();}).catch(function(){return null;});
         }));
         rows = own.map(function(id,i){
-          return {id:id,name:(id==='et'||id==='wt')?id.toUpperCase():String(names[i]||id)};
+          return {id:id,name:(id==='et'||id==='wt')?'B3 '+id.toUpperCase():String(names[i]||id)};
         });
       }
       if (serial !== identity) return;

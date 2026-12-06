@@ -234,7 +234,7 @@ async function renderTeacherAccess(msg){
 // One class at a time: status, Automatic / Open now / Lock now, and every
 // game with a one-tap Open/Closed switch. Starred games stay open while the
 // class is locked.
-let CP_CLASSES=[{id:"et",name:"ET"},{id:"wt",name:"WT"}];
+let CP_CLASSES=[{id:"et",name:"B3 ET"},{id:"wt",name:"B3 WT"}];
 let cpRecords={},cpClassesUnsub=false,cpFallbackWatching=false,cpHostedClass="";
 let cpClass=requestedClassId||(()=>{try{let v=localStorage.getItem("b3TeacherClass:*")||"";if(v==="all")v=localStorage.getItem("b3TeacherClassLast:*")||"";return v||localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})(); // the link wins, then the class shared by every teacher page, then the old memory
 let cpSettings=null,cpUnsub=null,cpTimer=null,cpBusy=false,cpMsg="";
@@ -415,7 +415,7 @@ function renderOwnerControl(){
   panel.querySelectorAll("[data-cp-mode]").forEach(b=>b.onclick=()=>cpSave(()=>api.updateClassMode(cls,b.dataset.cpMode),{auto:"Back on the recess schedule ✓",open:cls.toUpperCase()+" opened ✓",locked:cls.toUpperCase()+" locked ✓"}[b.dataset.cpMode]));
   panel.querySelectorAll("[data-cp-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpTimed);cpSave(()=>api.updateClassTimedOpen(cls,m),m?CL+" unlocked for "+m+" minutes ✓":"Timed unlock ended ✓")});
   panel.querySelectorAll("[data-cp-game]").forEach(b=>b.onclick=()=>{const id=b.dataset.cpGame,open=s.classGames?.[cls]?.[id]!==false,name=games.find(g=>g.id===id)?.name||id;
-    cpSave(async()=>{await api.updateClassGameEnabled(cls,id,!open);if(open&&stars.includes(id))await api.setClassLockedGame(cls,id,false);},name+(open?" closed":" opened")+" for "+cls.toUpperCase()+" ✓")});
+    cpSave(async()=>{await api.updateClassGameEnabled(cls,id,!open);if(open&&stars.includes(id))await api.setClassLockedGame(cls,id,false);},name+(open?" closed":" opened")+" for "+(/^(et|wt)$/.test(cls)?"B3 ":"")+cls.toUpperCase()+" ✓")});
   panel.querySelectorAll("[data-cp-all]").forEach(b=>b.onclick=()=>{const open=b.dataset.cpAll==="open";
     if(!confirm((open?"Open":"Close")+" ALL "+games.length+" games for "+CL+"?"))return;
     cpSave(async()=>{for(const g of games){const cur=s.classGames?.[cls]?.[g.id]!==false;if(cur!==open)await api.updateClassGameEnabled(cls,g.id,open);if(!open&&stars.includes(g.id))await api.setClassLockedGame(cls,g.id,false);}},"All games "+(open?"opened":"closed")+" for "+CL+" ✓")});

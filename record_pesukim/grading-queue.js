@@ -47,7 +47,7 @@
         .filter(([id, row]) => /^[A-Za-z0-9_-]{1,100}$/.test(id) && row && row.active !== false && (!onlyClasses || onlyClasses.has(id)))
         .map(([id, row]) => ({
           id,
-          name: id === "et" || id === "wt" ? id.toUpperCase() : String(row.name || id).replace(/^B3\s+/i, ""),
+          name: id === "et" || id === "wt" ? "B3 " + id.toUpperCase() : String(row.name || id).replace(/^B3\s+/i, ""),
           ids: Object.keys(row.members || {}).filter(studentId => row.members[studentId] && row.members[studentId].active !== false)
         }));
       const wanted = new Set(classes.flatMap(({ids}) => ids));

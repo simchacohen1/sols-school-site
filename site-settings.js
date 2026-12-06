@@ -763,7 +763,7 @@
 
       ["et", "wt"].forEach(function (classId) {
         updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/id"] = classId;
-        updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/name"] = classId.toUpperCase();
+        if (!existingClasses[classId] || !existingClasses[classId].name) updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/name"] = "B3 " + classId.toUpperCase();   // never put a renamed class back
         updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/teacherIds/" + user.uid] = true;
         if (legacyPin !== null && legacyPin !== undefined && legacyPin !== "") {
           updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/classPin"] = String(legacyPin);

@@ -436,7 +436,7 @@ body > .subtitle::after {
 <script src="follow-teacher/core.js?v=20261020-follow-pointer1" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
-<script src="site-settings.js?v=20261020-demo-student" defer></script>
+<script src="site-settings.js?v=20261206-keep-class-names" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
@@ -532,7 +532,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   <div id="homeClassBar" class="home-class-bar hidden">
     <label for="homeClassSelect">Class</label>
-    <select id="homeClassSelect" aria-label="Choose class"><option value="et">ET</option><option value="wt">WT</option></select>
+    <select id="homeClassSelect" aria-label="Choose class"><option value="et">B3 ET</option><option value="wt">B3 WT</option></select>
     <button id="homeClassLock" class="home-class-lock" type="button" title="Open Class Access for this class" aria-label="Open Class Access for this class">🔒</button>
   </div>
   <div id="homeAccessModal" class="home-access-modal hidden" role="dialog" aria-modal="true" aria-labelledby="homeAccessTitle">
@@ -678,7 +678,7 @@ document.addEventListener("DOMContentLoaded",function(){
     return Object.keys(snap.val()||{});
   }
   const dayLabels={sun:"Sun",mon:"Mon",tue:"Tue",wed:"Wed",thu:"Thu",fri:"Fri",sat:"Sat"};
-  const classLabels={et:"ET",wt:"WT"};
+  const classLabels={et:"B3 ET",wt:"B3 WT"};
 
   // Student-to-class assignment is data-driven. New memberships live under
   // the workspace; legacy allowedStudents.classId remains a temporary fallback.
@@ -1151,9 +1151,9 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function approvalClassSplitText(map){
     if(!map)return "";
-    const names={et:"ET",wt:"WT"};
+    const names={et:"B3 ET",wt:"B3 WT"};
     // Student Rewards class ids are long ids (for example class-b3-wt); show the class name.
-    const label=function(k){const n=String(approvalClassNames[k]||names[k]||k||"Unassigned");return n.replace(/^B3\s+/i,"");};
+    const label=function(k){const n=String(approvalClassNames[k]||names[k]||k||"Unassigned");return /^(et|wt)$/.test(k)?n:n.replace(/^B3\s+/i,"");};
     const parts=Object.keys(map).filter(function(k){return map[k]>0;}).sort(function(a,b){return label(a).localeCompare(label(b));}).map(function(k){return label(k)+" "+map[k];});
     return parts.length?"("+parts.join(" · ")+")":"";
   }
@@ -1203,7 +1203,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(approvalAllClasses()){note.textContent="Showing every class.";return;}
     approvalMyClassIds().then(function(ids){
       if(approvalAllClasses())return;
-      note.textContent="Posuk recordings: only my classes ("+ids.map(function(id){return approvalClassNames[id]||id.toUpperCase();}).join(", ")+").";
+      note.textContent="Posuk recordings: only my classes ("+ids.map(function(id){return approvalClassNames[id]||(id==="et"||id==="wt"?"B3 "+id.toUpperCase():id.toUpperCase());}).join(", ")+").";
     });
   }
   // Approval sources are watched with live listeners instead of being
@@ -1838,7 +1838,7 @@ document.addEventListener("DOMContentLoaded",function(){
       // not depend on an unauthenticated Firebase roster read timing out.
       const stored=sessionStorage.getItem("b3Games_studentId")===r.id?sessionStorage.getItem("b3Games_studentClass"):"";
       classId=stored||r.classId||legacyMigrationClass(r.id);
-      studentClassChoices=classId?[{id:classId,name:classId.toUpperCase()}]:[];
+      studentClassChoices=classId?[{id:classId,name:classId==="et"||classId==="wt"?"B3 "+classId.toUpperCase():classId.toUpperCase()}]:[];
     }
     if(!classId)return{ok:false,reason:"Your class is not assigned yet. Ask your teacher."};
     return{ok:true,id:r.id,name:r.name,classId,customToken:r.classId===classId?r.customToken:"",choices:studentClassChoices.slice()};
@@ -2765,7 +2765,7 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   // ---- Owner home bar: class picker + padlock that opens Class Access in place.
   const homeClassBarAllowed=window.top===window&&pageParams.get("adminPage")!=="1"&&!isStudentPreview;
-  let homeClassUnsub=null,homeClassNames={et:"ET",wt:"WT"};
+  let homeClassUnsub=null,homeClassNames={et:"B3 ET",wt:"B3 WT"};
   // The class is the one shared by every teacher page (saved for this account); the old home-only memory is just the fallback.
   const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
   let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
@@ -2785,7 +2785,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(homeClassUnsub)return;
     const ref=db.ref("b3Games/workspaces/"+workspaceId+"/classes");
     const applyList=list=>{
-      homeClassNames={};list.forEach(c=>homeClassNames[c.id]=c.id==="et"||c.id==="wt"?c.id.toUpperCase():c.name);
+      homeClassNames={};list.forEach(c=>homeClassNames[c.id]=c.id==="et"||c.id==="wt"?"B3 "+c.id.toUpperCase():c.name);
       const siteNow=siteClassNow();if(siteNow&&homeClassNames[siteNow])homeClassId=siteNow;
       if(!homeClassNames[homeClassId])homeClassId=list[0].id;
       const select=el("homeClassSelect");select.innerHTML="";
@@ -2797,7 +2797,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const rows=snapshot.val()||{};
       const all=Object.entries(rows).filter(([id,row])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&row&&row.active!==false);
       all.sort(([a,ar],[b,br])=>{const p=id=>id==="et"?0:id==="wt"?1:2;return p(a)-p(b)||String(ar.name||a).localeCompare(String(br.name||b));});
-      applyList(all.length?all.map(([id,row])=>({id,name:String(row.name||id)})):[{id:"et",name:"ET"},{id:"wt",name:"WT"}]);
+      applyList(all.length?all.map(([id,row])=>({id,name:String(row.name||id)})):[{id:"et",name:"B3 ET"},{id:"wt",name:"B3 WT"}]);
     };
     // Some databases (the staging one) allow reading one class at a time but not the whole list: then use the admin's own classes.
     const onError=async e=>{

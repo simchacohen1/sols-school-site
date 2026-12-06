@@ -188,7 +188,7 @@
       teacher = {user,access,publicKey:await publicTeacherKey(user.uid)};
       if (!assigned.length) throw Error('No classes are assigned to your teacher account.');
       q('classSelect').replaceChildren(...assigned.map(id => {
-        const option = document.createElement('option');option.value=id;option.textContent=id.toUpperCase();return option;
+        const option = document.createElement('option');option.value=id;option.textContent=(/^(et|wt)$/.test(id)?'B3 ':'')+id.toUpperCase();return option;
       }));
       // Class selection stays available inside the Follow Teacher panel.
       q('classSelect').disabled = false;

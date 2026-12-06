@@ -71,7 +71,7 @@ function showNoStory(){noStory=true;round=null;blast=null;storyQuiz=null;sentenc
 function render(){
   if(!student||!config||noStory)return;
   if(!round&&!blast&&!storyQuiz&&!sentenceGame&&!soundGame&&!window.yiddishFriendsOpen){$('words').hidden=false;$('toolbar').hidden=false;}
-  $('login').hidden=true;$('lesson').hidden=false;$('who').textContent=student.name+' · '+student.classId.toUpperCase();
+  $('login').hidden=true;$('lesson').hidden=false;$('who').textContent=student.name+' · '+(/^(et|wt)$/.test(student.classId)?'B3 ':'')+student.classId.toUpperCase();
   const ids=[...new Set(config.sections.flatMap(s=>s.words))];
   $('stats').textContent=`${ids.filter(id=>status(progress[id])==='Learned').length} learned · ${ids.filter(id=>status(progress[id])==='Practicing').length} practicing`;
   $('segments').replaceChildren();

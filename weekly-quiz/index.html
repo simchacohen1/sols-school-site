@@ -131,6 +131,7 @@
   .q-timer{display:inline-block;margin:6px 0 0;padding:4px 12px;border-radius:999px;background:var(--soft);font-weight:800;font-variant-numeric:tabular-nums}
   .q-timer.low{background:var(--bad-bg);color:#a3333a}
   .finish-row{text-align:center;margin-top:14px}
+  #finishNote.bad{color:#a3333a;font-weight:700}
   .nav button:disabled{opacity:.35}
   .progress{text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
 
@@ -1114,13 +1115,19 @@ function scoreFromResponses(questions,responses){
 function renderFinish(allDone,S){
   const btn=document.getElementById('finishBtn'),note=document.getElementById('finishNote');if(!btn)return;
   const show=allDone&&!teacherPreview;
-  note.textContent=S.changeAnswers==='no'?'That was the last question. Press Finish to hand in your quiz.':'When you press Finish your answers are final.';
+  note.textContent=finishFailed?finishRetryText():S.changeAnswers==='no'?'That was the last question. Press Finish to hand in your quiz.':'When you press Finish your answers are final.';
+  note.classList.toggle('bad',finishFailed);
   btn.classList.toggle('hidden',!show);note.classList.toggle('hidden',!show);
 }
 async function finishQuiz(){
   const btn=document.getElementById('finishBtn');if(btn)btn.disabled=true;
-  try{await markCompletion();}finally{if(btn)btn.disabled=false;render();}
+  finishFailedMessage='';finishFailed=false;
+  let ok=false;
+  try{ok=await markCompletion();}finally{if(btn)btn.disabled=false;finishFailed=!ok&&!teacherPreview;render();}
 }
+let finishFailedMessage='',finishFailed=false;
+// The Finish press did not save: say so and leave the button ready, so he presses it again (his answers are already saved one by one).
+function finishRetryText(){return "Your quiz didn't finish saving"+(finishFailedMessage?' ('+finishFailedMessage+')':'')+'. Your answers are safe. Press Finish quiz again.';}
 // Timer: the clock starts for him when he first looks at an open question (self-paced) or when the teacher opens it (teacher-paced).
 function ensureTimerStarted(i){
   const S=quizSettings();
@@ -1259,15 +1266,25 @@ async function submitAnswer(){
 }
 
 async function markCompletion(){
-  if(teacherPreview)return;
-  if(markingComplete||!activeLaunchId||!myStudentId)return;markingComplete=true;
+  if(teacherPreview)return true;
+  if(markingComplete)return true; // a press is already being saved: never send a second one
+  if(!activeLaunchId||!myStudentId)return false;
+  markingComplete=true;
+  let ok=false;
   try{
-    const id=activeLaunchId,result=await callStudentQuiz('complete',{launchId:id});
+    const id=activeLaunchId;let result;
+    try{result=await callStudentQuiz('complete',{launchId:id});}
+    catch(e){
+      // "Already saved / already completed" means the quiz is handed in: that is success, not a failure.
+      if(e&&e.status===409&&/already/i.test(e.message||''))result={ok:true,alreadyCompleted:true};else throw e;
+    }
+    ok=true;
     if(result&&result.completion)allCompletions[id]={[myStudentId]:result.completion};
     if(refreshActiveLaunch)await refreshActiveLaunch();
     renderAssigned();
     await listenForHistory();
-  }catch(e){console.warn(e);}finally{markingComplete=false;}
+  }catch(e){console.warn(e);if(!ok)finishFailedMessage=(e&&e.message)||'';}finally{markingComplete=false;}
+  return ok;
 }
 
 function completedLaunchRows(){

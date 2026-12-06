@@ -34,6 +34,9 @@
 <script src="bulk-roster.js?v=20261123-706b"></script>
 <script src="class-roster-tools.js?v=20261123-roster"></script>
 <script src="owner-export.js?v=20261109-724"></script>
+<script src="sync-to-nigri/nigri-name-match.js?v=20261206-ids"></script>
+<script src="sync-to-nigri/nigri-student-import-core.js?v=20261206-ids"></script>
+<script src="sync-to-nigri/nigri-student-import.js?v=20261206-ids"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#1f2937;font-size:17px}
@@ -288,6 +291,11 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
  <p class="hint" style="margin-top:14px">To take back a whole import, use <b>Undo Import</b> in this school&rsquo;s menu.</p>
 </div>
 <div id="bmAuditArea" style="margin-top:10px"></div>
+</section>
+
+<section class="card hidden" id="nigriImportCard" data-view="nigri"><div class="card-head"><h2>&#x1F194; Import Nigri student IDs</h2></div>
+<p class="hint">Upload your Nigri students export (<code>.xlsx</code> or <code>.csv</code> with <code>LastName, kidFirst, childID, childGrades</code>, optional Hebrew names). <b>The file is read in this browser only</b> and is never uploaded. Each boy is matched to one of <b>this school's</b> students by name inside his class. Only the Nigri ids are saved (no names, no classes), so weekly marks can reach the right boy on Nigri.</p>
+<div id="nigriImportHost"></div>
 </section>
 
 <section class="card hidden" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
@@ -1584,7 +1592,7 @@ q("toolAccessDownload").onclick=()=>{
 // browser's Back button and reloading both work. Every card stays in the page;
 // render() shows only the cards of the open view and fills them with the open
 // school's data or the platform-wide tool access overview.
-const SECTIONS=[["principals","🎓","Principals"],["teachers","👤","Teachers"],["roster","🗂️","Classes & Students"],["classes","📚","Classes"],["students","👥","Students"],["bulk","📋","Bulk Upload"],["undo","↩️","Undo Import"],["manage","🧹","Bulk Manage"]];
+const SECTIONS=[["principals","🎓","Principals"],["teachers","👤","Teachers"],["roster","🗂️","Classes & Students"],["classes","📚","Classes"],["students","👥","Students"],["bulk","📋","Bulk Upload"],["undo","↩️","Undo Import"],["manage","🧹","Bulk Manage"],["nigri","🆔","Nigri Student IDs"]];
 const navPath=(...parts)=>parts.filter(Boolean).map(encodeURIComponent).join("/");
 const byName=(a,b)=>String(a||"").localeCompare(String(b||""));
 const inSchool=o=>!!o&&!!nav.school&&o.schoolId===nav.school;
@@ -1609,7 +1617,12 @@ function applyNav(){
 }
 window.addEventListener("hashchange",applyNav);
 // Bulk tools keep what they loaded on screen; clear it when another school is opened.
+function renderNigriImport(){
+ if(!window.NigriStudentImportUI||!nav.school)return;
+ NigriStudentImportUI.show(q("nigriImportHost"),{classes:()=>schoolClassIds().map(id=>({id,name:classData[id].name||id,students:classStudentIds(id).map(sid=>({id:sid,name:studentName(sid)}))}))},schoolData[nav.school]&&schoolData[nav.school].name);
+}
 function resetSchoolTools(){
+ if(window.NigriStudentImportUI)NigriStudentImportUI.reset();
  bulkReset();q("bulkProgress").style.display="none";q("bulkLog").style.display="none";
  undoSel.clear();q("undoArea").style.display="none";q("rbArea").innerHTML="";
  bm.students=[];bm.batches=[];bm.selected.clear();q("bmArea").style.display="none";q("bmPreviewArea").innerHTML="";q("bmAuditArea").innerHTML="";
@@ -1625,6 +1638,7 @@ function render(){
  if(!nav.school)return;
  renderSchoolHome();renderPrincipalAssignments();renderTeachers();renderClasses();renderStudentSection();
  if(view==="class")renderClassPage();
+ if(view==="nigri")renderNigriImport();
  if(view==="roster")renderRoster();
 }
 function renderNav(view){

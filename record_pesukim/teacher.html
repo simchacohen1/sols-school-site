@@ -925,7 +925,12 @@ async function handleTeacherAuth(user,authorized,access){
     allAttemptsCache=null;allReviewsCache=null;
     if(requestedTeacherClass){document.getElementById('studentViewLink').href='student.html?class='+encodeURIComponent(requestedTeacherClass);document.getElementById('viewSwitch').style.display='flex';}
     await loadStudents();
-    if(new URLSearchParams(location.search).get('review')!=='disputes') setTab('grade');
+    const linkQ=new URLSearchParams(location.search), linkStudent=linkQ.get('student')||'', linkPosuk=linkQ.get('posuk')||'';
+    if(linkStudent&&studentsMap[linkStudent]&&/^[A-Za-z0-9_-]{1,100}$/.test(linkStudent)){
+      // A link from the Weekly marks breakdown: open that boy at that posuk (its Chidon / comprehension tab).
+      openStudentAt(linkStudent, /^[A-Za-z0-9_-]{1,100}$/.test(linkPosuk)?linkPosuk:null, linkQ.get('tab')==='comprehension'?'comprehension':null);
+    }
+    else if(linkQ.get('review')!=='disputes') setTab('grade');
   }
 }
 
@@ -4971,7 +4976,11 @@ function submissionPosukKeys(s){
 /* ---------- Marking list: one place for all of my classes ----------
    Filters at the top (Today / This week / All, one boy, needs grading / graded). The list is grouped by day.
    Click a row to open that recording right there, ready to grade or delete. Only one is open at a time. */
-const gradeView = { range:'all', sid:'', text:'', openKey:'', backTo:'' };   // sid = the boy picked in the "Who recorded" strip
+// A link from the Weekly marks breakdown (?view=marking&open=<student>|<recording id>) opens that recording straight away.
+const gradeView = { range:'all', sid:'', text:'', openKey:linkedRecordingKey(), backTo:'' };   // sid = the boy picked in the "Who recorded" strip
+function linkedRecordingKey(){
+  try{ const o = new URLSearchParams(location.search).get('open') || ''; return /^[A-Za-z0-9_-]{1,100}\|[A-Za-z0-9_-]{1,100}$/.test(o) ? o : ''; }catch(_e){ return ''; }
+}
 let gradeData = { items:[], roster:{}, scope:[], openConfigs:{} };
 function gradeNameOf(sid){ const r = gradeData.roster[sid]; return (r && r.name) || studentsMap[sid] || sid; }
 function gradeClassLabel(sid){

@@ -20,7 +20,7 @@
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
 <link rel="image_src" href="https://sols.tools/sols-share-image.png">
-<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261127"></script>
+<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261206-ids"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nigri Sync | SOLS Tools</title>
@@ -279,6 +279,7 @@
   <div id="modeChooser">
     <h1>Sync to Nigri</h1>
     <div data-nigri-connect hidden></div>
+    <div data-nigri-ids hidden></div>
     <div class="sub">What would you like to sync?</div>
     <div class="mode-choice-grid">
       <button class="mode-choice" type="button" id="attendanceChoice" hidden onclick="openAttendance()">
@@ -359,7 +360,7 @@
   </div>
 </div>
 
-<script src="nigri-name-match.js?v=20261129-match"></script>
+<script src="nigri-name-match.js?v=20261129-match"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.

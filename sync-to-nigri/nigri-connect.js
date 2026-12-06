@@ -104,7 +104,9 @@
           const u = user.value.trim(), pw = pass.value;
           if (!u || !pw) { msg.className = 'msg err'; msg.textContent = 'Enter your Nigri username and password.'; return; }
           go.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving…';
+          const firstTime = !state.saved;
           const r = await call('PUT', { username: u, password: pw });
+          if (r.ok && r.saved && firstTime) readClassesOnce(u, pw);   // his first sign-in: read his own class IDs once, same login
           pass.value = '';                       // never kept on the page
           if (r.ok) { editing = false; set({ saved: r.saved, hint: r.hint }); }
           else { msg.className = 'msg err'; msg.textContent = r.message; go.disabled = false; }
@@ -151,7 +153,9 @@
         const u = user.value.trim(), pw = pass.value;
         if (!u || !pw) { msg.style.color = '#b91c1c'; msg.textContent = 'Enter your Nigri username and password.'; return; }
         go.disabled = true; msg.style.color = ''; msg.textContent = 'Saving…';
+        const firstTime = !state.saved;
         const r = await call('PUT', { username: u, password: pw });
+        if (r.ok && r.saved && firstTime) readClassesOnce(u, pw);   // his first sign-in: read his own class IDs once, same login
         pass.value = '';                       // never kept on the page
         if (r.ok && r.saved) { set({ saved: true, hint: r.hint, error: '' }); done(true); }
         else { msg.style.color = '#b91c1c'; msg.textContent = r.message || 'Could not save your login.'; go.disabled = false; }
@@ -178,6 +182,11 @@
       user.focus();
     });
     return dialogOpen;
+  }
+  // First sign-in only: hand the same login to the class reader (nigri-ids-setup.js) for ONE read-only look at his own classes.
+  // It copies the password into its request at once; nothing here or there keeps it.
+  function readClassesOnce(u, pw) {
+    try { if (window.NigriIdsSetup && typeof window.NigriIdsSetup.startRead === 'function') window.NigriIdsSetup.startRead(u, pw); } catch (e) { /* the box shows what happened */ }
   }
   function button(text, cls, onclick) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = onclick; return b;

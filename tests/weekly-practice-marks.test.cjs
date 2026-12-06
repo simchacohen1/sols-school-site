@@ -217,7 +217,7 @@ test('a score keeps the results behind it: date, item, score, and how many were 
   assert.equal(res.posuk.n, 2); assert.equal(res.details.posuk.length, 2);
   assert.deepEqual(res.details.posuk.map(d => d.score).sort((a, b) => a - b), [80, 100]);
   assert.ok(res.details.posuk.some(d => d.item === 'Bereishis 1:1'));
-  assert.deepEqual(res.details.chidon.map(d => [d.item, d.score]), [['Chidon posuk a', 95]]);
+  assert.deepEqual(res.details.chidon.map(d => [d.item, d.score]), [['Chidon · posuk a', 95]]);
   assert.equal(res.rashi.mark, 85); assert.deepEqual(res.details.rashi.map(d => d.weight), [10, 30]);
   assert.equal(res.details.posuk.length, res.posuk.n);
 });
@@ -227,4 +227,56 @@ test('the page shows the week buttons, the editable Nigri fields and clickable s
   for (const needle of ['data-week', 'wpnWeekTitle', 'what will be created on Nigri', 'data-f="class_section"', 'data-f="topic"', 'data-f="type"', 'data-f="test_name"', 'data-f="date"', 'wpn-score', 'showBreakdown', 'checkFields(item.body)', 'remember(s.cls, kind']) assert.ok(src.includes(needle), needle);
   assert.ok(!src.includes('Any day in the week'));
   assert.ok(!/subject/i.test(src.replace(/Nigri has no subject/g, '')), 'the page has no Subject field');
+});
+
+// ---- breakdown lines say exactly what each score was, and open the recording / result ----
+test('breakdown: a Posuk Practice line names the sefer, perek and posuk (a range for several pesukim), never just "recording"', () => {
+  const r = C.weekRange('2026-11-18'), at = r.from + 1000;
+  const res = C.collectStudent({ submissions: {
+    a: { id: 'sub1', status: 'scored', score: 8, gradedAt: at, sefer: 'Bereishis', perek: 24, startPosuk: 3, endPosuk: 5 },
+    b: { id: 'sub2', status: 'scored', score: 10, gradedAt: at + 1, perek: 12, startPosuk: 7, endPosuk: 7 },
+    c: { id: 'sub3', status: 'scored', score: 10, gradedAt: at + 2, posukKeys: ['ChayeiSarah_24_10'] }
+  } }, r);
+  const items = res.details.posuk.map(d => d.item);
+  assert.deepEqual(items, ['Bereishis · Perek 24 · Posuk 3–5', 'Perek 12 · Posuk 7', 'Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.ok(items.every(i => !/^Posuk Practice recording$/.test(i)));
+  assert.deepEqual(res.details.posuk.map(d => d.ref), [{ type: 'posuk', id: 'sub1' }, { type: 'posuk', id: 'sub2' }, { type: 'posuk', id: 'sub3' }]);
+});
+test('breakdown: a recording with no posuk on it says so instead of pretending', () => {
+  const r = C.weekRange('2026-11-18');
+  const res = C.collectStudent({ submissions: { a: { id: 'x', status: 'scored', score: 5, gradedAt: r.from + 5 } } }, r);
+  assert.match(res.details.posuk[0].item, /which posuk is not recorded/);
+});
+test('breakdown: a Chidon line says which Chidon (parsha, perek, posuk or range)', () => {
+  const r = C.weekRange('2026-11-18'), at = r.from + 1000;
+  const res = C.collectStudent({ attempts: { ChayeiSarah_24_10: { x: { comprehensionScore: 90, timestamp: at } }, 'Bereishis_1_3-5': { y: { comprehensionScore: 70, timestamp: at } } } }, r);
+  assert.deepEqual(res.details.chidon.map(d => d.item).sort(), ['Chidon · Bereishis · Perek 1 · Posuk 3–5', 'Chidon · Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.deepEqual(res.details.chidon.map(d => d.ref.posukKey).sort(), ['Bereishis_1_3-5', 'ChayeiSarah_24_10']);
+});
+test('breakdown: a Rashi line says which Rashi (section) and keeps the letters count', () => {
+  const r = C.weekRange('2026-11-18'), at = r.from + 1000;
+  const res = C.collectStudent({ rashi: [{ grade: 90, weight: 30, gradedAt: at, sectionLabel: 'Vayeira · Section 2', requestId: 'req9' }, { grade: 80, gradedAt: at + 1 }] }, r);
+  assert.equal(res.details.rashi[0].item, 'Rashi reading · Vayeira · Section 2 (30 letters)');
+  assert.deepEqual(res.details.rashi[0].ref, { type: 'rashi', id: 'req9' });
+  assert.match(res.details.rashi[1].item, /which section is not recorded/);
+});
+test('breakdown: each line links to the recording or result (and to nothing when it cannot)', () => {
+  assert.equal(C.detailLink('posuk', { type: 'posuk', id: 'sub1' }, 'stu1', 'et'), 'record_pesukim/teacher.html?view=marking&open=stu1%7Csub1');
+  assert.equal(C.detailLink('chidon', { type: 'chidon', posukKey: 'ChayeiSarah_24_10' }, 'stu1', 'et'), 'record_pesukim/teacher.html?class=et&student=stu1&posuk=ChayeiSarah_24_10&tab=comprehension');
+  assert.equal(C.detailLink('rashi', { type: 'rashi', id: 'req9' }, 'stu1', 'et'), 'rashi-letters/teacher.html?class=et&open=req9');
+  assert.equal(C.detailLink('posuk', { type: 'posuk', id: '' }, 'stu1', 'et'), '');
+  assert.equal(C.detailLink('rashi', null, 'stu1', 'et'), '');
+});
+test('breakdown: the page draws the lines as links, and the teacher pages and the Rashi server answer them', () => {
+  const fs = require('fs');
+  const page = fs.readFileSync('record_pesukim/weekly-nigri.js', 'utf8');
+  assert.match(page, /C\.detailLink\(kind, d\.ref, row\.id/);
+  assert.match(page, /class="wpn-open"/);
+  const teacher = fs.readFileSync('record_pesukim/teacher.html', 'utf8');
+  assert.match(teacher, /get\('open'\)/); assert.match(teacher, /linkQ\.get\('student'\)/);
+  assert.match(fs.readFileSync('rashi-letters/teacher.html', 'utf8'), /function focusLinkedRecording/);
+  for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.match(src, /sectionLabel:rashiCore\.sectionLabel\(String\(record\.sectionId\|\|rowKey\)\),requestId:String\(record\.requestId\|\|''\)/, f);
+  }
 });

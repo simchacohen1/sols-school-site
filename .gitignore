@@ -37,3 +37,9 @@ staging-results/
 
 # Crash dumps
 *.stackdump
+
+# Nigri student exports (real student data): never commit
+students*with*id*.xlsx
+students*with*id*.csv
+KidsExport*
+TeacherChilds*

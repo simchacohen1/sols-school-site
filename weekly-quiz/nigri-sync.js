@@ -19,8 +19,8 @@
   const SYNC_URL = 'https://nigrisync.onrender.com/sync-marks';
   const SYNC_KEY = '1qaz2wsx';
   const NIGRI_TYPE_MAP = { 'Quiz': 'quiz', 'Test/Project': 'test', 'Classwork': 'classwork', 'Homework': 'homework' };
-  const NIGRI_TOPICS = ['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash Havana', 'Chumash',
-    'Chumash-Rashi', 'Chumash-HW', 'Halacha-Yahadus', 'Parsha'];
+  const Topic = window.B3NigriTopic;   // weekly-quiz/nigri-topic-memory.js
+  const NIGRI_TOPICS = Topic.TOPICS;
   const NIGRI_ROSTERS = {
     et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf']
@@ -34,14 +34,8 @@
     leib_wolf: 'Wolf Yisroel Arye Leib'
   };
 
-  // Quiz type -> Nigri topic (quiz types are named after the Nigri topics).
-  function skillTopic(s) {
-    if (s === 'general') return '';
-    if (s === 'shorashim') return 'Shoroshim';
-    if (s === 'translation') return 'Chumash Translation';
-    if (s === 'mixed' || s === 'integrated') return 'Chumash';
-    return 'Chumash Comprehension';
-  }
+  const skillTopic = Topic.skillTopic;   // the quiz's subject -> its Nigri topic
+  const topicStore = () => { try { return window.localStorage; } catch (e) { return null; } };
 
   // ---------- Small helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -228,7 +222,7 @@
       '<div class="ng-grid">' +
         '<label>Nigri Section<input id="nigriSection" type="text" value="Shluchim OS"></label>' +
         '<label>Grade<input id="nigriGrade" type="text"></label>' +
-        '<label>Nigri Topic<select id="nigriTopic"><option value="">Choose a topic</option>' + NIGRI_TOPICS.map((t) => '<option>' + h(t) + '</option>').join('') + '</select></label>' +
+        '<label>Nigri Topic<select id="nigriTopic"><option value="">Choose a topic</option>' + NIGRI_TOPICS.map((t) => '<option>' + h(t) + '</option>').join('') + '</select><span class="small" id="nigriTopicNote"></span></label>' +
         '<label>Nigri Type<select id="nigriType"><option>Quiz</option><option>Test/Project</option><option>Classwork</option><option>Homework</option></select></label>' +
         '<label>Date<input id="nigriDate" type="date"></label>' +
         '<label>Name<input id="nigriName" type="text"></label>' +
@@ -244,7 +238,12 @@
     '</div>';
   document.body.appendChild(modal);
 
-  let nigriBaseId = '';
+  let nigriBaseId = '', nigriSkill = '', nigriClassId = '';
+  // He may change the topic; it is remembered for this class and this quiz subject.
+  $('nigriTopic').addEventListener('change', () => {
+    Topic.remember(topicStore(), nigriClassId, nigriSkill, $('nigriTopic').value);
+    $('nigriTopicNote').textContent = Topic.note(nigriSkill, $('nigriTopic').value);
+  });
 
   function openNigri() {
     if (!resultsLaunchId || !allLaunches[resultsLaunchId]) { alert('Choose a test from Quiz History first.'); return; }
@@ -254,7 +253,9 @@
     $('nigriBaseNote').textContent = (snap.title || 'Quiz') + ' • ' + gradeLabel(l.classId) +
       (nigriBaseId !== resultsLaunchId ? ' • Using the original test; each boy\'s latest retake / make-up is counted automatically.' : ' • Each boy\'s latest retake / make-up is counted automatically.');
     $('nigriGrade').value = gradeLabel(l.classId);
-    $('nigriTopic').value = skillTopic(skill);
+    nigriSkill = skill; nigriClassId = l.classId;
+    $('nigriTopic').value = Topic.choose(topicStore(), l.classId, skill).topic;
+    $('nigriTopicNote').textContent = Topic.note(skill, $('nigriTopic').value);
     $('nigriType').value = 'Quiz';
     $('nigriDate').value = isoDate(l.createdAt);
     $('nigriName').value = snap.title || 'Weekly Quiz';
@@ -290,6 +291,7 @@
       date: $('nigriDate').value, name: $('nigriName').value.trim(),
       description: $('nigriDescription').value.trim(), comment: $('nigriComment').value.trim()
     };
+    if (!packet.topic) { alert('Choose the Nigri topic for this mark before saving.'); return; }
     if (!packet.name) { alert('Give this mark a Name before saving.'); return; }
     if (!packet.date) { alert('Choose a date before saving.'); return; }
     const unresolved = students.filter((s) => s.attendance === 'review' && s.missing);

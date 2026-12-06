@@ -1928,10 +1928,10 @@ exports.studentRewardsAutoAward = onRequest(
             if(!teacherClassScope.validKey(id)||(teacher.scope&&!teacher.scope.students?.[id]))continue;
             const rows=(await rtdb.ref(`rashiLetters/recordings/${id}`).get()).val()||{};
             const graded=[];let pending=0;
-            for(const record of Object.values(rows)){
+            for(const [rowKey,record] of Object.entries(rows)){
               if(!record||(teacher.scope&&!teacherClassScope.recordAllowed(teacher.scope,id,record)))continue;
               if(record.status==='pending'&&Number(record.createdAt)>=from&&Number(record.createdAt)<to)pending++;
-              else if(Number(record.gradedAt)>=from&&Number(record.gradedAt)<to){const m=rashiMarkOf(record);if(m)graded.push({...m,gradedAt:Number(record.gradedAt)});}
+              else if(Number(record.gradedAt)>=from&&Number(record.gradedAt)<to){const m=rashiMarkOf(record);if(m)graded.push({...m,gradedAt:Number(record.gradedAt),sectionId:String(record.sectionId||rowKey),sectionLabel:rashiCore.sectionLabel(String(record.sectionId||rowKey)),requestId:String(record.requestId||'')});}
             }
             out[id]={graded,pending};
           }

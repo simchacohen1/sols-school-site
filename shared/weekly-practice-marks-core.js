@@ -97,6 +97,38 @@
   const posukPercent = sub => { const g = posukGrade10(sub); return g === null ? null : Math.round(g * 10); };
   const avg = list => { const v = list.filter(n => typeof n === 'number' && Number.isFinite(n)); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
 
+  // ---------- what each line of a breakdown says ----------
+  // "Perek 24 · Posuk 3–5" from the numbers on a Posuk Practice recording (a range when it covers several pesukim).
+  function perekPosukLabel(perek, a, b) {
+    const p = Number(perek), x = Number(a), y = Number(b == null ? a : b);
+    if (!(p > 0) || !(x > 0)) return '';
+    return 'Perek ' + p + ' · Posuk ' + x + (y > x ? '–' + y : '');
+  }
+  // A posuk key is "<ParshaSlug>_<perek>_<posuk>" or "<ParshaSlug>_<perek>_<from>-<to>"; the slug has no spaces ("ChayeiSarah").
+  function parsePosukKey(key) {
+    const parts = String(key || '').split('_');
+    if (parts.length < 3) return null;
+    const last = parts.pop(), perek = parseInt(parts.pop(), 10), slug = parts.join('');
+    const m = /^(\d+)(?:-(\d+))?$/.exec(last);
+    if (!m || !(perek > 0)) return null;
+    return { slug, perek, from: Number(m[1]), to: Number(m[2] || m[1]) };
+  }
+  const slugWords = slug => String(slug || '').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+  function posukKeyLabel(key) {
+    const k = parsePosukKey(key);
+    if (!k) return String(key || '').replace(/_/g, ' ');
+    return (k.slug ? slugWords(k.slug) + ' · ' : '') + perekPosukLabel(k.perek, k.from, k.to);
+  }
+  // The line for one graded Posuk Practice recording: which perek and posuk (the sefer when it is known).
+  function posukItemLabel(sub) {
+    const ref = perekPosukLabel(sub.perek, sub.startPosuk, sub.endPosuk);
+    if (ref) return (sub.sefer ? sub.sefer + ' · ' : '') + ref;
+    const keys = Array.isArray(sub.posukKeys) && sub.posukKeys.length ? sub.posukKeys : [];
+    if (keys.length) return posukKeyLabel(keys[0]) + (keys.length > 1 ? ' – ' + (parsePosukKey(keys[keys.length - 1]) || {}).to : '');
+    if (sub.selectionKey) return posukKeyLabel(sub.selectionKey);
+    return String(sub.posukLabel || sub.title || sub.name || sub.posuk || sub.ref || 'Posuk Practice recording (which posuk is not recorded)');
+  }
+
   // ---------- collect one student ----------
   // input: { submissions: {id: sub}, attempts: {posukKey: {attemptId: attempt}}, rashi: [{grade, gradedAt}], rashiPending: n }
   // options: range, chidonScore(attempt) -> 0..100 | null, chidonTime(attempt) -> ms
@@ -114,7 +146,7 @@
       const pct = posukPercent(sub);
       if (pct !== null && inWeek(sub.gradedAt, range)) {
         posuk.push(pct);
-        details.posuk.push({ at: Number(sub.gradedAt), item: String(sub.posukLabel || sub.title || sub.name || sub.posuk || sub.ref || 'Posuk Practice recording'), score: pct });
+        details.posuk.push({ at: Number(sub.gradedAt), item: posukItemLabel(sub), score: pct, ref: { type: 'posuk', id: sub.id ? String(sub.id) : '' } });
       }
     });
     Object.entries((input && input.attempts) || {}).forEach(([posukKey, byAttempt]) => {
@@ -122,7 +154,7 @@
         const s = chidonScore(a);
         if (typeof s === 'number' && Number.isFinite(s) && inWeek(chidonTime(a), range)) {
           chidon.push(clamp(Math.round(s), 0, 100));
-          details.chidon.push({ at: Number(chidonTime(a)), item: 'Chidon ' + String(posukKey).replace(/_/g, ' '), score: clamp(Math.round(s), 0, 100) });
+          details.chidon.push({ at: Number(chidonTime(a)), item: 'Chidon · ' + posukKeyLabel(posukKey), score: clamp(Math.round(s), 0, 100), ref: { type: 'chidon', posukKey: String(posukKey) } });
         }
       });
     });
@@ -134,7 +166,8 @@
       if (r && typeof r.grade === 'number' && Number.isFinite(r.grade) && inWeek(r.gradedAt, range)) {
         const g = clamp(Math.round(r.grade), 0, 100), w = Number(r.weight) > 0 ? Number(r.weight) : 1;
         rashi.push(g); rashiWeightSum += w; rashiWeighted += g * w;
-        details.rashi.push({ at: Number(r.gradedAt), item: 'Rashi reading' + (Number(r.weight) > 0 ? ' (' + Number(r.weight) + ' letters)' : ''), score: g, weight: w });
+        details.rashi.push({ at: Number(r.gradedAt), item: 'Rashi reading · ' + (r.sectionLabel ? String(r.sectionLabel) : 'which section is not recorded') + (Number(r.weight) > 0 ? ' (' + Number(r.weight) + ' letters)' : ''), score: g, weight: w,
+          ref: { type: 'rashi', id: r.requestId ? String(r.requestId) : '' } });
       }
     });
     ungraded += Number(input && input.rashiPending) || 0;
@@ -144,6 +177,18 @@
       rashi: { n: rashi.length, mark: rashiWeightSum ? Math.round(rashiWeighted / rashiWeightSum) : null },
       ungraded, details
     };
+  }
+
+
+  // Where a breakdown line opens (a path relative to the site root + query), or '' when there is nothing to open.
+  // `classId` is the class the page is showing (the teacher pages need it to open on the right class).
+  function detailLink(kind, ref, sid, classId) {
+    if (!ref || !sid) return '';
+    const q = o => Object.keys(o).filter(k => o[k]).map(k => k + '=' + encodeURIComponent(o[k])).join('&');
+    if (ref.type === 'posuk' && ref.id) return 'record_pesukim/teacher.html?' + q({ view: 'marking', open: sid + '|' + ref.id });
+    if (ref.type === 'chidon' && ref.posukKey) return 'record_pesukim/teacher.html?' + q({ class: classId, student: sid, posuk: ref.posukKey, tab: 'comprehension' });
+    if (ref.type === 'rashi' && ref.id) return 'rashi-letters/teacher.html?' + q({ class: classId, open: ref.id });
+    return '';
   }
 
   // ---------- matching practice students to Nigri names ----------
@@ -233,5 +278,5 @@
   }
 
   return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
-    posukGrade10, posukPercent, avg, collectStudent, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
+    posukGrade10, posukPercent, avg, collectStudent, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

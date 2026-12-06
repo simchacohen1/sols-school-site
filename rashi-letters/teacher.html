@@ -532,8 +532,24 @@ async function loadRecordings(){
   const list=document.getElementById('recList');
   if(!teacherScope){ list.innerHTML='<div class="empty">Sign in to see recordings.</div>'; return; }
   await flushGradeSaves();   // never lose a tap when the list is refreshed
-  try{ const out=await rashiApi('rashi-list-pending'); renderRecordings(out.requests||[],out.recent||[]); }
+  try{ const out=await rashiApi('rashi-list-pending'); renderRecordings(out.requests||[],out.recent||[]); focusLinkedRecording(); }
   catch(error){ list.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load recordings.')+'</div>'; }
+}
+/* A link from the Weekly marks breakdown (?open=<recording id>) scrolls to that reading and marks it. Only the newest graded
+   readings are listed here, so an older one gets a plain note instead. */
+let linkedRecordingDone=false;
+function focusLinkedRecording(){
+  if(linkedRecordingDone)return;
+  const id=new URLSearchParams(location.search).get('open')||'';
+  if(!/^[A-Za-z0-9_-]{1,120}$/.test(id))return;
+  linkedRecordingDone=true;
+  const list=document.getElementById('recList');
+  const card=[...list.querySelectorAll('.rec-item')].find(e=>e.getAttribute('data-id')===id);
+  if(card){ card.style.outline='3px solid #2d6ea3'; card.scrollIntoView({block:'center'}); return; }
+  const note=document.createElement('div');
+  note.className='empty'; note.setAttribute('data-linked-missing','1');
+  note.textContent='That reading is older than the list shows here, so it cannot be opened from this link.';
+  list.prepend(note);
 }
 function wireRashiCard(card,r){
   if(!card||!r) return;

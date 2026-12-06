@@ -239,6 +239,9 @@
   function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>'; }
   const nyDay = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
   // Small panel under the table: every result that went into one boy's average, and how many were counted.
+  // The class the page itself was opened on (the teacher pages we link to need it), and a link that works from this page's folder.
+  const pageClassId = () => new URLSearchParams(location.search).get('class') || '';
+  const sitePath = href => { const base = location.pathname.replace(/[^/]*$/, ''); const up = /\/(sync-to-nigri|record_pesukim|weekly-quiz)\/$/.test(base) ? '../' : ''; return up + href; };
   function showBreakdown(i, kind) {
     const s = state, row = s && s.rows[i]; if (!row) return;
     const res = row.result[kind], items = ((row.result.details || {})[kind] || []).slice().sort((a, b) => a.at - b.at);
@@ -246,7 +249,7 @@
     const how = kind === 'rashi' ? 'Each reading counts by how many letters it had, so the mark is the average over all the letters read.' : 'The mark is the plain average of these scores, rounded.';
     host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
       '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' +
-      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + esc(d.item) + '</td><td>' + d.score + '%</td></tr>').join('') : '<tr><td colspan="3">No details available.</td></tr>') +
+      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + d.score + '%</td></tr>'; }).join('') : '<tr><td colspan="3">No details available.</td></tr>') +
       '</tbody></table>';
     host.hidden = false;
     $('wpnBdClose').onclick = () => { host.hidden = true; host.innerHTML = ''; };
@@ -311,7 +314,7 @@
     if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classTitle(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +
       (s.rows.length ? s.rows.map((r, i) => '<tr><td>' + esc(r.name) + '</td><td>' + cell(r.result.posuk, i, 'posuk') + '</td><td>' + cell(r.result.chidon, i, 'chidon') + '</td><td>' + cell(r.result.rashi, i, 'rashi') + '</td></tr>').join('') : '<tr><td colspan="4">No students found for this class on this page.</td></tr>') +
-      '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets. Click a score to see the results behind it.</p><div id="wpnBreakdown" hidden></div><div id="wpnSend">';
+      '</tbody></table><p class="small">Percent shown, with how many results were averaged in brackets. Click a score to see the results behind it, and click a line to open that recording or result.</p><div id="wpnBreakdown" hidden></div><div id="wpnSend">';
     C.KIND_ORDER.forEach(k => { html += kindHtml(k, s.rows.filter(r => r.result[k].mark !== null).length); });
     html += '</div>';
     out.innerHTML = html;

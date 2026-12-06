@@ -18,6 +18,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_SPECTATORS = 12;
 // How long a player who left mid-game has to come back before classmates may continue without them.
 const AWAY_GRACE_MS = 45_000;
+// A player whose page has sent no sign of life for this long is treated as gone: the others may continue without him.
+const SILENT_MS = 30_000;
+// A boy whose game tab is in the background (looking at Zoom) reports in rarely: browsers slow or freeze background timers. He tells the
+// server he is hidden, and then he counts as present for much longer.
+const HIDDEN_SILENT_MS = 10 * 60_000;
 const twoPlayerGame = gameKey => core.gameConfig(gameKey)?.maxPlayers === 2;
 const activeQueue = room => (Array.isArray(room.winnerQueue) ? room.winnerQueue : []).filter(id => room.spectators?.[id]);
 const now = () => Date.now();
@@ -43,6 +48,7 @@ const paths = (workspaceId, classId, roomCode) => ({
   privateRoom: `b3Private/multiplayerGames/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/${roomCode}`,
   privateHands: `b3Private/multiplayerGames/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/${roomCode}/hands`,
   publicRoom: `multiplayerCenter/workspaces/${workspaceId}/${scopeSeg(classId)}/strategyRooms/${roomCode}`,
+  seen: `multiplayerCenter/workspaces/${workspaceId}/${scopeSeg(classId)}/strategySeen/${roomCode}`,
   invite: `multiplayerCenter/workspaces/${workspaceId}/${scopeSeg(classId)}/rooms/arcade-${roomCode}`,
 });
 
@@ -250,6 +256,7 @@ async function cleanupStaleRooms(db, actor) {
       // Nobody is using it any more: the room leaves the lobby and anyone still on its page is told it closed.
       updates[p.privateRoom] = null;
       updates[p.publicRoom] = null;
+      updates[p.seen] = null;
       updates[p.invite] = null;
     } else if (room.state !== 'lobby') updates[p.invite] = null;
   }
@@ -260,6 +267,7 @@ async function cleanupStaleRooms(db, actor) {
     const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
     updates[p.publicRoom] = null;
     updates[p.privateRoom] = null;
+    updates[p.seen] = null;
     updates[p.invite] = null;
   }
   if (Object.keys(updates).length) await db.ref().update(updates);
@@ -668,6 +676,8 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
   const p = paths(actor.workspaceId, scopeOf(actor), roomCode);
   let operationError = '';
   let previousRoom = null;
+  // "Continue without him": who has been silent (no sign of life from his page) is read once, before the transaction.
+  const seen = action === 'claim-forfeit' ? ((await db.ref(p.seen).get()).val() || {}) : {};
   const tx = await db.ref(p.privateRoom).transaction(current => {
     operationError = '';
     if (current == null) { operationError = 'That game room is no longer available.'; return null; }
@@ -929,6 +939,14 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
       if (room.state !== 'playing' || !room.players?.[actor.studentId] || room.players[actor.studentId].active === false) {
         operationError = 'Only a player in this game can continue without a classmate.'; return;
       }
+      // A boy whose page went quiet (closed laptop, dead Wi-Fi, a closed tab with no goodbye) never pressed "leave", so he still counts as
+      // in the game and everyone waits for him. After SILENT_MS without a sign of life he is treated exactly like a boy who left.
+      const silentIds = silentPlayerIds(room.players, seen, actor.studentId);
+      for (const id of silentIds) { room.players[id].active = false; room.players[id].leftAt = now() - AWAY_GRACE_MS - 1; }
+      if (silentIds.includes(room.host)) {
+        const humans = core.participantIds(room.players).filter(id => room.players[id]?.role !== 'computer');
+        if (humans.length) { room.host = humans[0]; room.hostName = room.players[humans[0]].name; }
+      }
       const away = Object.entries(room.players).filter(([, player]) => player && player.active === false && player.role !== 'computer');
       if (!away.length) { operationError = 'Everyone is still in the game.'; return; }
       if (away.some(([, player]) => now() - Number(player.leftAt || 0) < AWAY_GRACE_MS)) {
@@ -938,7 +956,7 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
         // Everyone else left: the student who stayed wins. Players who left earn nothing.
         game.finished = true; game.winner = actor.studentId; game.draw = false;
         room.forfeitBy = away.map(([id]) => id).slice(0, 8);
-      } else if (!core.skipAbsentPlayers(gameKey, game, room.players)) {
+      } else if (!core.skipAbsentPlayers(gameKey, game, room.players) && !silentIds.length) {   // a silent boy is taken out even when it is not his turn
         operationError = 'The game can continue — it is not an absent classmate’s turn.'; return;
       }
       if (game.finished) { room.state = 'finished'; room.finishedAt = now(); recordWin(room, game); }
@@ -970,6 +988,31 @@ async function mutateRoom(db, actor, gameKey, roomCode, action, move, validatedI
   }
   return { roomCode, public: roomPublic(gameKey, room, room.game, now()), private: core.privateView(gameKey, room.game, actor.studentId),
     ...(points ? { points } : {}) };
+}
+
+// Players (not the asker, not bots) whose page has not been heard from for SILENT_MS. Only a boy who has been heard from at least once counts,
+// so a classmate on an older page that never reports in is never treated as gone.
+// A report-in is stored as { at, hidden }; plain numbers (older reports) are the time only.
+const seenAt = entry => Number(entry && typeof entry === 'object' ? entry.at : entry);
+function silentPlayerIds(players, seen, exceptId, at = now()) {
+  return Object.entries(players || {})
+    .filter(([id, player]) => id !== exceptId && player && player.active !== false && player.role !== 'computer'
+      && Number.isFinite(seenAt(seen?.[id])) && at - seenAt(seen[id]) > (seen[id] && seen[id].hidden === true ? HIDDEN_SILENT_MS : SILENT_MS))
+    .map(([id]) => id);
+}
+
+// Light call from a game page every few seconds while a game is being played: it is how the others learn that a boy has vanished.
+// It needs only the sign-in token and one small read, and writes one number into a node only the server can write.
+async function roomPing(db, request, data) {
+  const token = request.auth?.token;
+  const studentId = String(token?.b3StudentId || ''), workspaceId = String(data.workspaceId || ''), roomCode = String(data.roomCode || '');
+  const scopePath = String(data.scopePath || '');
+  if (!SAFE_ID.test(studentId) || !SAFE_ID.test(workspaceId) || !SAFE_ID.test(roomCode) || !/^(classes|lobbies)\/[A-Za-z0-9_-]{1,80}$/.test(scopePath)) return { ok: false };
+  const p = paths(workspaceId, scopePath, roomCode);
+  const players = (await db.ref(`${p.publicRoom}/players`).get()).val();
+  if (!players || typeof players !== 'object' || !Object.values(players).some(player => player && player.studentId === studentId)) return { ok: false };
+  await db.ref(`${p.seen}/${studentId}`).set({ at: now(), hidden: data.hidden === true });
+  return { ok: true };
 }
 
 // ── Who is online, and game invitations ─────────────────────────────────────────────────────────────────────────
@@ -1082,6 +1125,7 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
       throw new HttpsError('invalid-argument', 'That game action is too large.');
     }
     if (data.action === 'presence-ping') return await presencePing(db, request, data);
+    if (data.action === 'room-ping') return await roomPing(db, request, data);
     if (data.action === 'lobby-of') return await lobbyOfStudent(db, request, data);
     const actor = await authorizeActor(request, db, String(data.workspaceId || ''), String(data.classId || request.auth?.token?.b3ClassId || ''));
     if (data.action === 'identity') {
@@ -1165,4 +1209,4 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
   }
 });
 
-exports._test = { resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };
+exports._test = { silentPlayerIds, roomPing, SILENT_MS, HIDDEN_SILENT_MS, resolveLobby, lobbyMembers, getLobbyLink, setLobbyLink, authorizeActor, mutateRoom, newRoom, paths, reserveMatchmakingRoom, publishMatchmakingMirror, listPublicRooms, persistCompletionAwards, pointsCore };

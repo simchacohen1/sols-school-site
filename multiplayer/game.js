@@ -34,6 +34,9 @@
   const title = el('gameTitle'), hint = el('gameHint'), message = el('message'), roomSection = el('room');
   const board = el('board'), actions = el('actions');
   let db = null, callable = null, classInfo = null, studentId = '', roomCode = '', room = null, privateHand = [], privateCard = null, ref = null, privateRef = null, listener = null, privateListener = null, pending = false, authReady = false, selectedChecker = null, selectedSet = [], askRank = null, selectedUno = null, mathDraft = '', countdownTimer = null, countdownRetryTimer = null, countdownStarting = false, awayTimer = null, settlementRetryTimer = null, settlementInFlight = '', settledRoomCode = '', settlementRetries = 0, queuedRoundTimer = null, queuedRoundKey = '', wasInLine = false;
+  // Who has gone quiet: each player's page reports in every PING_MS while a game is on; the others see the times and, after SILENT_MS, may continue without him.
+  const PING_MS = 10000, SILENT_MS = 30000, HIDDEN_SILENT_MS = 600000;
+  let seenRef = null, seenListener = null, seenMap = {}, pingTimer = null, silentTimer = null, silentKey = '';
 
   function text(tag, className, value) {
     const node = document.createElement(tag);
@@ -81,6 +84,7 @@
       roomSection.hidden = false;
       // A message from the lobby (such as who the host is still waiting for) must not stay on screen once the game has begun.
       if (isDreidel && lastRoomState === 'lobby' && room.state === 'playing') notice('');
+      if (room.state === 'playing' && lastRoomState !== 'playing') setTimeout(sendPing, 0);
       lastRoomState = room.state;
       el('roomCode').textContent = 'Room code ' + roomCode;
       // The boy who was waiting in line has just been seated: replace the "you're in the next round" message.
@@ -94,6 +98,11 @@
       if (room.state === 'finished') settleFinishedRoom();
       else el('coinResult').hidden = true;
     }, () => notice('The game connection was interrupted. Refresh to reconnect.', true));
+    seenMap = {}; silentKey = '';
+    seenRef = db.ref(`multiplayerCenter/workspaces/${classInfo.workspaceId}/${scopePath}/strategySeen/${roomCode}`);
+    seenListener = seenRef.on('value', snapshot => { seenMap = snapshot.val() || {}; checkSilent(); }, () => {});
+    clearInterval(pingTimer); clearInterval(silentTimer);
+    pingTimer = setInterval(sendPing, PING_MS); silentTimer = setInterval(checkSilent, 5000); sendPing();
     if (['bingo', 'dominoes', 'go-fish', 'uno-style'].includes(gameKey)) {
       privateRef = db.ref(`b3Private/multiplayerGames/workspaces/${classInfo.workspaceId}/${scopePath}/rooms/${roomCode}/hands/${studentId}`);
       privateListener = privateRef.on('value', snapshot => {
@@ -104,7 +113,7 @@
       }, () => notice('Your private game information could not be loaded. Refresh to reconnect.', true));
     }
   }
-  function unlisten() { if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; } if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
+  function unlisten() { if (seenRef && seenListener) seenRef.off('value', seenListener); seenRef = seenListener = null; clearInterval(pingTimer); clearInterval(silentTimer); pingTimer = silentTimer = null; seenMap = {}; silentKey = ''; if (dreidelUi) { dreidelUi.destroy(); dreidelUi = null; } if (ref && listener) ref.off('value', listener); if (privateRef && privateListener) privateRef.off('value', privateListener); clearInterval(countdownTimer); clearTimeout(countdownRetryTimer); clearTimeout(settlementRetryTimer); clearTimeout(awayTimer); clearTimeout(queuedRoundTimer); queuedRoundTimer = null; queuedRoundKey = ''; countdownTimer = countdownRetryTimer = settlementRetryTimer = awayTimer = null; ref = listener = privateRef = privateListener = null; }
   function clearSavedRejoin(code) {
     try {
       const key = 'fttMultiplayerRejoin:' + studentId, saved = JSON.parse(sessionStorage.getItem(key) || 'null');
@@ -299,11 +308,42 @@
       actions.append(button('Browse other games', leaveRoom, 'quiet'));
     }
   }
+  // Report in while a game is on (a small call, not the game's own pending lock), so the others can tell a quiet boy from a gone one.
+  function sendPing() {
+    if (!callable || !classInfo || !roomCode || !room || room.state !== 'playing') return;
+    if (!(room.players || []).some(player => player.studentId === studentId)) return;
+    const scopePath = classInfo.scopePath || `classes/${classInfo.classId}`;
+    Promise.resolve(callable({ action: 'room-ping', workspaceId: classInfo.workspaceId, scopePath, roomCode, hidden: document.hidden === true })).catch(() => {});
+  }
+  // A report-in is { at, hidden } (older ones are just the time). A boy whose tab is in the background counts as present for much longer,
+  // because browsers slow or freeze background timers; he reports in at once when he leaves or returns to the tab.
+  const seenAtOf = entry => Number(entry && typeof entry === 'object' ? entry.at : entry);
+  document.addEventListener('visibilitychange', () => sendPing());
+  // The other players whose page has said nothing for SILENT_MS (judged by the server's clock). A boy who never reported in is not listed.
+  function silentPlayers() {
+    if (!room || room.state !== 'playing') return [];
+    return (room.players || []).filter(player => player && player.studentId !== studentId && player.active !== false
+      && Number.isFinite(seenAtOf(seenMap[player.studentId])) && serverNow() - seenAtOf(seenMap[player.studentId]) > (seenMap[player.studentId].hidden === true ? HIDDEN_SILENT_MS : SILENT_MS));
+  }
+  // Redraw only when the list of quiet boys changes, so the game is not redrawn every few seconds for nothing.
+  function checkSilent() {
+    const key = silentPlayers().map(player => player.studentId).sort().join(',');
+    if (key === silentKey) return;
+    silentKey = key; draw();
+  }
   // When a classmate leaves mid-game, wait a short grace period for them to come back,
   // then let the players who stayed continue (or win, if nobody else is left).
   function addAwayControls() {
     clearTimeout(awayTimer); awayTimer = null;
     const away = room?.awayPlayers || [];
+    const quiet = silentPlayers();
+    if (!away.length && quiet.length && room.state === 'playing') {
+      const quietNames = quiet.map(player => player.name).join(', '), onlyOne = quiet.length === 1;
+      const aloneNow = activePlayerCount(room) - quiet.length <= 1;
+      actions.append(text('div', 'player-turn', quietNames + (onlyOne ? " hasn't" : " haven't") + ' answered for 30 seconds. Continue without ' + (onlyOne ? 'him' : 'them') + '?'));
+      actions.append(button(aloneNow ? 'End game — I win' : 'Continue without ' + (onlyOne ? 'him' : 'them'), () => call('claim-forfeit').catch(showError), 'btn', pending));
+      return;
+    }
     if (!away.length || room.state !== 'playing') return;
     const names = away.map(player => player.name).join(', ');
     const readyAt = Math.max(...away.map(player => Number(player.leftAt) || 0)) + (Number(room.awayGraceMs) || 45000);

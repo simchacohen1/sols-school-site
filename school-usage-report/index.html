@@ -172,14 +172,19 @@ async function loadClass(c,classes,notes){
  const ids=Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(([id])=>id);
  const shRoot=legacy?'posukPractice/shorashimLearning/students/':'posukPractice/shorashimLearning/classes/'+c.id+'/students/';
  const need=ids.length>0,classPeople={};
- const [catalog,quizRoot,chayus,pointer]=await Promise.all([
+ const [catalog,quizRoot,chayus,pointer,usageLog]=await Promise.all([
   need?get(shRoot.replace(/students\/$/,'catalog')):null,
   need?(async()=>{const q=legacy?'b3Quiz':'b3Quiz/classes/'+c.id;const [launches,responses,completions]=await Promise.all([get(q+'/launches'),get(q+'/responses'),get(q+'/completions')]);return {launches,responses,completions}})():null,
   (async()=>{try{if(!need||!user||!window.ChayusHistory||!window.B3StudentTools||!window.B3StudentTools.granted(c.rec,'chayus-meter'))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:120,projectId:firebase.app().options.projectId})}catch(e){return null}})(),
-  get(WSP+'/classes/'+c.id+'/classPointerSessions')
+  get(WSP+'/classes/'+c.id+'/classPointerSessions'),
+  get('b3UsageLog/'+WS+'/'+c.id)
  ]);
  const lookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
- Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)rows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:''})});
+ const sessionRows=[];
+ Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)sessionRows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:''})});
+ /* Usage log: undefined = could not be read (its database rules are not live yet), null = nothing recorded yet. */
+ if(usageLog===undefined&&!notes.some(n=>/usage log/.test(n)))notes.push('The usage log could not be read, so Class Activities opens and games are not counted (Class Pointer shows only lessons still saved).');
+ rows.push(...U.usageLogRows({events:usageLog,classId:c.id,className:c.name,studentIds:ids,sessionRows}));
  await Promise.all(ids.map(async id=>{
   const m=obj(c.members[id]);
   const [profile,att,chz,sh,rashiP]=await Promise.all([m.name?null:get('b3Games/students/'+id+'/profile'),get('posukPractice/attempts/'+id),get('posukPractice/chazara/events/'+id),get(shRoot+id),get('rashiLetters/progress/'+id)]);
@@ -289,7 +294,7 @@ function usageView(){
   });
  });
  h+='<h2 class="sec">Teachers <small>activity in the teacher’s own classes, by tool</small></h2><div class="card tablebox"><table><thead><tr><th>Teacher</th><th>Classes</th><th class="n">Total</th>'+tools.map(t=>'<th class="n">'+esc(t.label)+'</th>').join('')+'</tr></thead><tbody>'+(u.teachers.map(t=>'<tr class="'+(t.noActivity?'none':'')+'"><td><b>'+esc(t.name)+'</b>'+(t.noActivity?' <span class="pill r">No activity</span>':'')+'</td><td>'+esc(t.classNames.join(', '))+'</td><td class="n"><b>'+t.total+'</b></td>'+tools.map(x=>'<td class="n">'+(t.tools[x.id]||'·')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">No teachers.</td></tr>')+'</tbody></table></div>';
- h+='<div class="note">Class Pointer lessons are counted only while the lesson is still saved. Class Activities and games are not recorded per class yet, so they do not appear here.</div>';
+ h+='<div class="note">Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started; earlier use was not saved (earlier Class Pointer lessons show only while still saved). A teacher or boy opening Class Activities counts once for the class.</div>';
  cache.csv=()=>U.usageCsv(u);cache.name='usage';
  return h;
 }

@@ -1,0 +1,93 @@
+/* Usage log: one tiny, append-only record each time a teacher starts a Class Pointer lesson, a teacher or student opens
+   Class Activities, or a student opens a game. It saves ONLY who, when and which class: {tool, by, at, game?, s?}.
+   No names, no content. Used by the owner-only School usage report (school-usage/).
+   Path: b3UsageLog/<workspace>/<classId>/<pushId>   (rules: firebase-rules*.json, block "b3UsageLog").
+
+   BEST EFFORT: record() never throws, never returns a rejected promise, never waits for anything the page needs,
+   shows nothing to anyone, and gives up after 8 seconds. A failed write is simply not counted. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(root);
+  else root.B3UsageLog = factory(root);
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this), function (root) {
+  'use strict';
+
+  var TOOLS = ['class-pointer', 'class-activities', 'game'];
+  /* Student tools that count as "games" for the report (data-game-id of the page). Everything else a student opens is
+     counted by Activity History or is not a game. */
+  var GAME_IDS = ['game-show', 'multiplayer-center', 'kodesh-construct', 'gematria'];
+  var THROTTLE_MS = 5 * 60 * 1000; /* the same person opening the same thing again within 5 minutes counts once */
+  var TIMEOUT_MS = 8000;
+  var seen = {};
+
+  function validId(v) { return typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v); }
+  function isGame(gameId) { return GAME_IDS.indexOf(String(gameId || '')) !== -1; }
+
+  /* The record that is saved (pure; tested). Returns null when something is missing, so nothing is written. */
+  function buildEvent(o) {
+    if (!o || TOOLS.indexOf(o.tool) === -1 || !validId(o.classId) || !validId(o.by)) return null;
+    var ev = { tool: o.tool, by: o.by, at: { '.sv': 'timestamp' } };
+    if (o.tool === 'game') {
+      if (!validId(o.game) || String(o.game).length > 40) return null;
+      ev.game = o.game;
+    }
+    if (o.session != null) {
+      if (!validId(String(o.session)) || String(o.session).length > 24) return null;
+      ev.s = String(o.session);
+    }
+    return ev;
+  }
+
+  function databaseUrl(o) {
+    var w = root.window || root, loc = root.location || {};
+    var cfg = w.B3_STAGING_FIREBASE_CONFIG || {};
+    var staging = loc.hostname === 'fun-torah-tools-staging.web.app' || loc.hostname === 'fun-torah-tools-staging.firebaseapp.com' || cfg.projectId === 'fun-torah-tools-staging';
+    var base = staging
+      ? String(cfg.databaseURL || (w.B3_FIREBASE_CONFIG && w.B3_FIREBASE_CONFIG.databaseURL) || 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com')
+      : String((w.B3_FIREBASE_CONFIG && w.B3_FIREBASE_CONFIG.databaseURL) || 'https://b3-games-default-rtdb.firebaseio.com');
+    var ns = '';
+    try { var u = new URL(base); ns = u.searchParams.get('ns') || ''; u.search = ''; base = u.href; } catch (e) { /* keep base */ }
+    return { base: base.replace(/\/+$/, ''), ns: (o && o.ns) || ns };
+  }
+
+  function workspaceId(o) {
+    if (o && validId(o.workspaceId)) return o.workspaceId;
+    var w = root.window || root, id = '';
+    try { id = (w.B3_APP_CONTEXT && w.B3_APP_CONTEXT.workspaceId) || w.B3_WORKSPACE_ID || (root.sessionStorage && root.sessionStorage.getItem('b3Games_workspaceId')) || ''; } catch (e) { /* storage blocked */ }
+    return validId(id) ? id : 'b3-2026';
+  }
+
+  function throttled(key) {
+    var now = Date.now();
+    if (seen[key] && now - seen[key] < THROTTLE_MS) return true;
+    try {
+      var s = root.sessionStorage, raw = s && s.getItem('b3UsageLog:' + key);
+      if (raw && now - Number(raw) < THROTTLE_MS) { seen[key] = now; return true; }
+      if (s) s.setItem('b3UsageLog:' + key, String(now));
+    } catch (e) { /* storage blocked: the in-memory check above still applies */ }
+    seen[key] = now;
+    return false;
+  }
+
+  /* o: {tool, classId, by, game?, session?, workspaceId?, ns?}. Fire and forget. */
+  function record(o) {
+    try {
+      var ev = buildEvent(o);
+      if (!ev) return Promise.resolve(false);
+      if (throttled([o.tool, o.classId, o.by, o.game || '', o.session || ''].join(':'))) return Promise.resolve(false);
+      var w = root.window || root;
+      var auth = w.firebase && w.firebase.auth && w.firebase.auth();
+      var user = auth && auth.currentUser;
+      if (!user || typeof user.getIdToken !== 'function' || typeof root.fetch !== 'function') return Promise.resolve(false);
+      return Promise.resolve(user.getIdToken()).then(function (token) {
+        var db = databaseUrl(o);
+        var url = db.base + '/b3UsageLog/' + encodeURIComponent(workspaceId(o)) + '/' + encodeURIComponent(o.classId) + '.json?auth=' + encodeURIComponent(token) + (db.ns ? '&ns=' + encodeURIComponent(db.ns) : '');
+        var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) { /* nothing to do */ } }, TIMEOUT_MS);
+        return root.fetch(url, { method: 'POST', body: JSON.stringify(ev), keepalive: true, signal: ctl ? ctl.signal : undefined })
+          .then(function (res) { clearTimeout(timer); return !!(res && res.ok); }, function () { clearTimeout(timer); return false; });
+      }).catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+
+  return { record: record, buildEvent: buildEvent, isGame: isGame, GAME_IDS: GAME_IDS, TOOLS: TOOLS, validId: validId };
+});

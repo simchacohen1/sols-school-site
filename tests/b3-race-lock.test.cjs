@@ -83,7 +83,7 @@ test('teachers are never locked out of a race', () => {
 });
 
 test('every race page uses the lock-aware race code and a gate that announces locks; Rashi uses the shared watcher', () => {
-  const gateVersion = /game-gate\.js\?v=20261204-lockfix1/, raceVersion = /b3-race\.js\?v=race-lock-20261130/;
+  const gateVersion = /game-gate\.js\?v=20261205-usage2/, raceVersion = /b3-race\.js\?v=race-lock-20261130/;
   for (const page of ['shorashim/index.html', 'yiddish/index.html', 'gematria/index.html', 'weekly-quiz/practice.html', 'rashi-letters/student.html']) {
     const html = read(page);
     assert.match(html, gateVersion, page + ' gate');

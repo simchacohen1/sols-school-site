@@ -83,6 +83,7 @@ button.b[disabled]{opacity:.5;cursor:default}
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261020-demo-student"></script>
 <script src="common.js?v=20261203-activities5"></script>
+<script src="../usage-log.js?v=20261203-usage1"></script>
 <script>
 (function () {
   'use strict';
@@ -105,7 +106,19 @@ button.b[disabled]{opacity:.5;cursor:default}
         var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if (window.B3SiteClass && B3SiteClass.get() === c.id) cb.checked = true; lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
       });
       render();
+      logOpen();
     }).catch(function (e) { $('msg').textContent = e.message || 'Could not load.'; $('msg').hidden = false; });
+  }
+
+  // Usage log: one "opened Class Activities" record per class this teacher has, once per page visit. Best effort and silent.
+  var visit = Math.random().toString(36).slice(2, 12), logged = false;
+  function logOpen() {
+    if (logged) return; logged = true;
+    try {
+      var u = window.firebase && firebase.auth && firebase.auth().currentUser;
+      if (!u || !window.B3UsageLog) return;
+      classes.slice(0, 12).forEach(function (c) { window.B3UsageLog.record({ tool: 'class-activities', classId: c.id, by: u.uid, session: visit }); });
+    } catch (e) { /* never affects the page */ }
   }
 
   function act(body, doneText) {

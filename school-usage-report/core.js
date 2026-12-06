@@ -22,7 +22,11 @@
     { id: 'prize', label: 'Prize Store', kind: 'count' },
     { id: 'daily', label: 'Daily Points', kind: 'count', teacherPosted: true },
     { id: 'points', label: 'Teacher Points', kind: 'count', teacherPosted: true },
-    { id: 'pointer', label: 'Class Pointer lessons', kind: 'count', teacherPosted: true, classLevel: true }
+    { id: 'pointer', label: 'Class Pointer lessons', kind: 'count', teacherPosted: true, classLevel: true },
+    /* From the usage log (usage-log.js, database node b3UsageLog: who / when / which class only). Opens by a teacher or a student
+       count for the class; they never make a boy "active". Games are a student action and are counted per boy. */
+    { id: 'activities', label: 'Class Activities opens', kind: 'count', teacherPosted: true, classLevel: true },
+    { id: 'games', label: 'Games played', kind: 'count' }
   ];
   var TOOL_BY_ID = {};
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });
@@ -75,6 +79,27 @@
   function gradeOrder(g) { var m = /(\d+)/.exec(g); return m ? Number(m[1]) : 99; }
 
   /* ---------- Rows ---------- */
+  /* Usage log events of ONE class [{tool, by, at, game?}] -> report rows. Lessons that are still saved as Class Pointer sessions
+     (sessionRows) are used only for the time before this class's first logged lesson, so a lesson is never counted twice.
+     A game counts for a boy only when the log's student id is a member of the class. */
+  function usageLogRows(o) {
+    var events = o.events, studentIds = {}, sessionRows = o.sessionRows || [], out = [];
+    (o.studentIds || []).forEach(function (id) { studentIds[id] = 1; });
+    Object.keys(obj(events)).forEach(function (k) {
+      var e = obj(events[k]), at = Number(e.at);
+      if (!(at > 0) || !e.tool) return;
+      var tool = e.tool === 'class-pointer' ? 'pointer' : e.tool === 'class-activities' ? 'activities' : e.tool === 'game' ? 'games' : '';
+      if (!tool) return;
+      if (tool === 'games' && !studentIds[e.by]) return;
+      out.push({ id: 'usage:' + o.classId + ':' + k, sid: tool === 'games' ? e.by : '', student: '', classId: o.classId, className: o.className, tool: tool, when: at,
+        what: tool === 'pointer' ? 'Class Pointer lesson' : tool === 'activities' ? 'Class Activities opened' : 'Game opened' + (e.game ? ': ' + e.game : ''), result: '', status: '' });
+    });
+    var firstPointer = 0;
+    out.forEach(function (r) { if (r.tool === 'pointer' && (!firstPointer || r.when < firstPointer)) firstPointer = r.when; });
+    var kept = sessionRows.filter(function (r) { return !firstPointer || r.when < firstPointer; });
+    return kept.concat(out);
+  }
+
   /* Adds the derived Chidon rows (the Questions part of a Posuk Practice try) and gives every row a numeric score or null. */
   function prepare(rows) {
     var out = [];
@@ -275,6 +300,6 @@
   }
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
-    prepare: prepare, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
+    prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
     toCsv: toCsv, usageCsv: usageCsv, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

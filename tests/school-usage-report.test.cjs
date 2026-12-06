@@ -122,3 +122,41 @@ test('CSV: quotes, BOM, and spreadsheet formulas are neutralised', () => {
   assert.match(C.progressCsv(p), /\(whole class\),No: /);
   assert.match(C.studentsCsv(C.studentDetail({ rows: [], students, range: C.periodRange('week', NOW) })), /Aaron,0,,Never/);
 });
+
+/* ---- usage log (b3UsageLog): Class Pointer lessons, Class Activities opens, games ---- */
+const ev = (tool, by, at, game) => ({ tool, by, at, game });
+test('usageLogRows: lessons, Class Activities opens and games become rows; games only for boys of the class', () => {
+  const rows = C.usageLogRows({ classId: 'c1', className: '3rd Grade A', studentIds: ['a', 'b'], events: {
+    k1: ev('class-pointer', 't1', day(1)), k2: ev('class-activities', 't1', day(1)), k3: ev('class-activities', 'a', day(2)),
+    k4: ev('game', 'a', day(2), 'game-show'), k5: ev('game', 'stranger', day(2), 'gematria'), k6: ev('bogus', 'a', day(1)), k7: ev('game', 'b', 0)
+  } });
+  const by = t => rows.filter(r => r.tool === t);
+  assert.equal(by('pointer').length, 1); assert.equal(by('activities').length, 2); assert.equal(by('games').length, 1);
+  assert.equal(by('games')[0].sid, 'a'); assert.equal(by('activities')[0].sid, '', 'class-level: no boy and no teacher id');
+  assert.equal(rows.every(r => r.classId === 'c1'), true);
+  assert.equal(C.usageLogRows({ classId: 'c1', className: 'x', studentIds: [], events: null }).length, 0);
+});
+test('usageLogRows: a lesson still saved as a Class Pointer session is not counted twice once the log has lessons', () => {
+  const session = (at) => ({ id: 'pointer:c1:' + at, sid: '', classId: 'c1', tool: 'pointer', when: at });
+  const events = { k1: ev('class-pointer', 't1', day(1)) };
+  const rows = C.usageLogRows({ classId: 'c1', className: 'x', studentIds: [], events, sessionRows: [session(day(10)), session(day(1))] });
+  assert.deepEqual(rows.filter(r => r.tool === 'pointer').map(r => r.when).sort(), [day(10), day(1)].sort(), 'older saved lesson kept, the logged one not doubled');
+  const noLog = C.usageLogRows({ classId: 'c1', className: 'x', studentIds: [], events: null, sessionRows: [session(day(1))] });
+  assert.equal(noLog.length, 1, 'with no log yet the saved lessons still count');
+});
+test('usage tab counts the three tools per class and per teacher; games make a boy active, opens do not; CSV has the columns', () => {
+  const logRows = C.usageLogRows({ classId: 'c1', className: '3rd Grade A', studentIds: ['a', 'b'], events: {
+    k1: ev('class-pointer', 't1', day(1)), k2: ev('class-activities', 't1', day(1)), k3: ev('class-activities', 'b', day(1)), k4: ev('game', 'a', day(1), 'game-show') } });
+  const rows = C.prepare(logRows);
+  const u = C.usage({ rows, classes, students, teachers, range: { from: '2026-11-29', to: '2026-12-05' } });
+  const c1 = u.schools[0].grades[0].classes.find(c => c.id === 'c1');
+  assert.equal(c1.tools.pointer, 1); assert.equal(c1.tools.activities, 2); assert.equal(c1.tools.games, 1);
+  assert.equal(c1.active, 1, 'only the boy who played a game is active'); assert.equal(c1.activities, 1);
+  assert.equal(u.teachers.find(t => t.id === 't1').tools.activities, 2);
+  assert.equal(u.toolTotals.find(t => t.id === 'games').count, 1);
+  const csv = C.usageCsv(u);
+  assert.match(csv, /Class Activities opens/); assert.match(csv, /Games played/);
+  const detail = C.studentDetail({ rows, students, range: { from: '2026-11-29', to: '2026-12-05' } });
+  assert.equal(detail.find(s => s.id === 'a').tools.games, 1);
+  assert.equal(detail.find(s => s.id === 'b').activities, 0, 'a Class Activities open is not a boy activity');
+});

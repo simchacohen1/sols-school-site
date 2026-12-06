@@ -56,6 +56,9 @@ const ALLOWED_NEW = [
   // Teacher Add-ons step 1 (PENDING OWNER REVIEW): records only (who owns an add-on, its name/icon/classes, the owner's off switch).
   // New private top-level node; no student access, no uploads, nothing existing changes.
   ['teacherAddons'],
+  // Usage log (PENDING OWNER REVIEW, HIGH RISK rules): who/when/which class for Class Pointer lessons, Class Activities opens and games.
+  // New private top-level node, append only, read by the owner, principals and the class's own teachers. Nothing existing changes.
+  ['b3UsageLog'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

@@ -207,12 +207,34 @@
   }
   window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; } };
 
+  // Usage log (see usage-log.js): one tiny who/when/which-class record when a STUDENT opens a game or Class Activities.
+  // Best effort: it runs after the page is already open, never waits for anything, shows nothing and swallows every error.
+  var usageLogged = false;
+  function recordUsage() {
+    try {
+      if (usageLogged || isGuestPreview() || !studentActive || !studentClassId) return;
+      if (storedTeacherBypass() || (verifiedTeacherAccess && verifiedTeacherAccess.authorized)) return;
+      var tool = gameId === "class-activities" ? "class-activities" : (["game-show", "multiplayer-center", "kodesh-construct", "gematria"].indexOf(gameId) !== -1 ? "game" : "");
+      if (!tool) return;
+      usageLogged = true;
+      var classId = studentClassId, studentId = getStoredStudentId();
+      setTimeout(function () {
+        Promise.resolve().then(function () {
+          return window.B3UsageLog ? null : loadOneScript(new URL("usage-log.js?v=20261203-usage1", rootBase).href);
+        }).then(function () {
+          return window.B3UsageLog && window.B3UsageLog.record({ tool: tool, classId: classId, by: studentId, game: tool === "game" ? gameId : undefined });
+        }).catch(function () {});
+      }, 2500);
+    } catch (e) {}
+  }
+
   function showOpen() {
     lastClosed = null;
     setGateLocked(false);
     markFirstDecision();
     reveal();
     removeOverlay();
+    recordUsage();
   }
 
   var lastClosed = null;

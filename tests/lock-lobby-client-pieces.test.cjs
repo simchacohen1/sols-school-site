@@ -51,6 +51,6 @@ test('every page that loads the lock files uses the new version, so the fix reac
   const files = execSync('git ls-files "*.html"', { encoding: 'utf8' }).split('\n').filter(f => f && !f.startsWith('preview-pointer-repair/') && !f.startsWith('backup-before'));
   for (const f of files) {
     const html = read(f);
-    for (const m of html.matchAll(/(game-gate|student-lock)\.js\?v=([A-Za-z0-9._-]+)/g)) assert.equal(m[2], '20261204-lockfix1', `${f}: ${m[0]}`);
+    for (const m of html.matchAll(/(game-gate|student-lock)\.js\?v=([A-Za-z0-9._-]+)/g)) assert.equal(m[2], '20261205-usage2', `${f}: ${m[0]}`);
   }
 });

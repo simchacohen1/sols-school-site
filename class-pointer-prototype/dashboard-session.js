@@ -339,6 +339,8 @@
     await sweepDeadLessons(context,ref).catch(()=>{});
     guardSingleLesson(context,ref);
     startHeartbeat(context,ref);
+    // Usage log: who started a lesson, when, in which class. Best effort and silent: it never delays or blocks the lesson.
+    try{window.B3UsageLog?.record({tool:'class-pointer',classId,by:context.user.uid,session:room.slice(-12),workspaceId:ws})}catch{}
     void clearAbandoned(context,room);
   },async requestScreenSharing(){
     const ref=activeRef;if(!ref)throw Error('Open a classroom before sending students.');

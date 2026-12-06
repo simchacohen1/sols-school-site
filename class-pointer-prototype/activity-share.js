@@ -1460,7 +1460,7 @@
     // over: this page stops its own capture and hides the button, exactly as when a lesson ends.
     // When the teacher returns the stamp is cleared and the button comes back without a refresh.
     const TEACHER_GRACE_MS=120000;
-    let serverOffset=0,lastRows=null,graceTimer=null,resubscribeTimer=null,resubscribeDelay=0;
+    let serverOffset=0,lastRows=null,graceTimer=null,resubscribeTimer=null,resubscribeDelay=0,lastStampRoom='',lastStampAt=0;
     try{firebase.database().ref('.info/serverTimeOffset').on('value',snapshot=>{serverOffset=Number(snapshot.val())||0})}catch{}
     const serverNow=()=>Date.now()+serverOffset;
     const teacherGone=v=>Number.isFinite(v.teacherOfflineAt)&&serverNow()-v.teacherOfflineAt>=TEACHER_GRACE_MS;
@@ -1511,6 +1511,10 @@
       try{setShareIdleOffer(next?.shareMayBeLeftOn===true)}catch{}
       if(!next)classLink('wait',lastRows&&Object.keys(lastRows).length?'No open lesson right now (the last one is old or ended). Waiting for your teacher.':'Waiting for your teacher to open Class Pointer for your class ('+classId+').');
       else if(!admitted)classLink('wait','Found your teacher’s lesson. Connecting…');
+      // The teacher stamped "I am alive" while this boy is waiting between tries: try now (spread over a couple of seconds so a whole
+      // class does not knock in the same moment) instead of waiting out a long retry delay.
+      if(next&&Number.isFinite(next.lastSeenAt)&&next.roomId===presenceTarget&&next.roomId===lastStampRoom&&next.lastSeenAt!==lastStampAt&&!admitted&&presenceTimer&&presenceDelay>3000){presenceDelay=2000;schedulePresence(300+Math.floor(Math.random()*REJOIN_SPREAD_MS))}
+      lastStampRoom=next?.roomId||'';lastStampAt=Number.isFinite(next?.lastSeenAt)?next.lastSeenAt:0;
       followSession(next);
       if(next)await watchPermission(next);else{permissionKey='';permissionRequest++;permission={};permissionReady=false;permissionPending=false;refreshSessionState()}
     }

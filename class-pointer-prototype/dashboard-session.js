@@ -90,7 +90,8 @@
   // Which connection service this teacher page is on ("ours" = peer.sols.tools, "public" = 0.peerjs.com). Boys read it from the lesson
   // record and go straight to the same service, so a boy never has to guess and be bounced.
   const peerSideRow=()=>{try{const s=window.ClassPointerPeerSide?.();return s==='ours'||s==='public'?{peerSide:s}:{}}catch{return {}}};
-  function stopHeartbeat(){if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}}
+  let beatNow=null;   // stamps "I am alive" right now (used when the teacher's connection comes back, so waiting boys retry at once)
+  function stopHeartbeat(){beatNow=null;if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}}
   function startHeartbeat(context,ref){
     stopHeartbeat();
     if(typeof setInterval!=='function')return;
@@ -104,7 +105,7 @@
         else await restoreSession(ref,context,0);
       }catch{/* the next beat tries again */}
     };
-    heartbeatTimer=setInterval(beat,HEARTBEAT_MS);heartbeatTimer?.unref?.();
+    heartbeatTimer=setInterval(beat,HEARTBEAT_MS);heartbeatTimer?.unref?.();beatNow=beat;
   }
   // A class's own teacher (leadTeacher) always outranks an administrator or principal who has access to every class:
   // the visitor's lesson never replaces the teacher's, whichever was opened last. Within one rank the newest wins.
@@ -272,6 +273,7 @@
   ready.catch(()=>{});
   window.ClassPointerDashboard={
   ready,
+  pulse(){return beatNow?beatNow():Promise.resolve()},
   async students(){
     const context=await ready;
     const members=context.row.members||{};

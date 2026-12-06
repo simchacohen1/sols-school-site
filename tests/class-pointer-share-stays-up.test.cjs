@@ -407,6 +407,8 @@ test('a student\'s own page tells the teacher when he stops and hears Stop viewi
   assert.doesNotMatch(share,/teacherPresenting|SESSION_GRACE|sessionGoneTimer|lesson-ended/);
   // lastSeenAt (the teacher page's "I am alive" stamp) may only RANK competing lessons for a boy in two classes; it never ends a lesson.
   assert.match(share,/const teacherGone=v=>Number\.isFinite\(v\.teacherOfflineAt\)&&serverNow\(\)-v\.teacherOfflineAt>=TEACHER_GRACE_MS;/);
-  assert.equal((share.match(/lastSeenAt/g)||[]).length,2,'only the frozen() ranking helper mentions the stamp');
+  // The only other use is the retry nudge (a waiting boy tries sooner when the stamp changes); it never ends or hides a lesson.
+  const withoutNudge=share.split('\n').filter(line=>!/lastStampAt/.test(line)).join('\n');
+  assert.equal((withoutNudge.match(/lastSeenAt/g)||[]).length,2,'only the frozen() ranking helper mentions the stamp');
   assert.doesNotMatch(read('class-pointer-prototype/activity-screen-teacher.js'),/presenting/);
 });

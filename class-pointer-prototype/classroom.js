@@ -484,6 +484,8 @@ function peerError(error){
     if(kind==='browser-incompatible'){stopReconnecting=true;leaveClass();fail(message);return}
     scheduleReconnect();return;
   }
+  // After a sleep the connection service may still hold the teacher's old registration for a moment: try again shortly.
+  if(isTeacher&&started&&kind==='unavailable-id'){status('Classroom connection interrupted; reconnecting…');setTimeout(()=>teacherReconnectNow(true),2000);return}
   // Temporary PeerJS signalling interruptions should not end a functioning lesson.
   if(['network','socket-error','socket-closed','server-error'].includes(kind)&&(started||admitted)){
     status('Classroom connection interrupted; reconnecting…');
@@ -501,10 +503,39 @@ function peerError(error){
 }
 function makePeer(id){
   if(typeof Peer==='undefined'){fail('The classroom connection library could not load. Refresh or ask the school to allow this page.');return null}
-  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
+  const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');
+    // The teacher is reachable again: tell waiting boys now (they watch this stamp) instead of letting them wait out their timers.
+    if(isTeacher&&started){try{void window.ClassPointerDashboard?.pulse?.()}catch{}}});
   instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
-window.ClassPointerTeacherDebug=()=>({peerOpen:!!(peer&&peer.open),peerDisconnected:!!(peer&&peer.disconnected),presence:presence.size,members:members.size});
+let sweepDrops=0,teacherWakes=0,teacherReconnects=0,lastSweepAt=Date.now();
+window.ClassPointerTeacherDebug=()=>({peerOpen:!!(peer&&peer.open),peerDisconnected:!!(peer&&peer.disconnected),presence:presence.size,members:members.size,sweepDrops,teacherWakes,teacherReconnects});
+// The teacher's laptop sleeps and wakes: the connection service link is dead by then. Reconnect AT ONCE (not after the next
+// failed heartbeat), and never judge a boy by the silence that happened while this page was asleep.
+function teacherReconnectNow(force){
+  if(!isTeacher||!started||!peer||peer.destroyed)return;
+  const sock=peer.socket&&peer.socket._socket;
+  const dead=peer.disconnected||(sock&&typeof sock.readyState==='number'&&sock.readyState!==1);
+  if(!dead&&!force)return;
+  teacherReconnects++;
+  console.info('[Class Pointer] teacher: reconnecting to the connection service now');
+  // disconnect() makes the 'disconnected' handler (see makePeer) reconnect straight away.
+  if(!peer.disconnected){try{peer.disconnect()}catch{}}else{try{peer.reconnect()}catch{}}
+}
+function teacherWoke(){
+  if(!isTeacher||!started)return;
+  teacherWakes++;lastSweepAt=Date.now();
+  const now=Date.now();
+  for(const m of presence.values())m.lastPing=m.lastPing?now:0;
+  for(const m of members.values())m.lastPing=m.lastPing?now:0;
+  // Only when the link is really down: a link that survived the sleep still holds the boys' connection requests that arrived while
+  // this page slept, and replacing it would throw those away (they would then wait out their own timeouts).
+  teacherReconnectNow(false);
+}
+if(isTeacher){
+  for(const type of ['visibilitychange','focus','online','pageshow'])(type==='visibilitychange'?document:window).addEventListener(type,()=>{if(type==='visibilitychange'&&document.hidden)return;teacherReconnectNow(false)});
+  document.addEventListener('resume',teacherWoke);   // Page Lifecycle: the browser woke a frozen page
+}
 async function startClass(){
   if(!isTeacher||started||openingClass||closingClass)return;
   openingClass=true;
@@ -991,8 +1022,12 @@ window.addEventListener('pagehide',()=>{if(isTeacher)endClass();else leaveClass(
 const SILENT_MS=60000;
 if(isTeacher&&typeof setInterval==='function')setInterval(()=>{
   const now=Date.now();
-  for(const m of Array.from(presence.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){try{m.connection.close()}catch{}dropPresence(m)}
-  for(const m of Array.from(members.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){try{m.connection.close()}catch{}removeMember(m)}
+  // This timer runs every 5 s. A much longer gap means this whole page was asleep (laptop lid, frozen tab): wake up properly
+  // first, so the boys are not dropped for the silence that happened while the teacher was away.
+  if(now-lastSweepAt>12000)teacherWoke();
+  lastSweepAt=now;
+  for(const m of Array.from(presence.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}dropPresence(m)}
+  for(const m of Array.from(members.values()))if(m.lastPing&&now-m.lastPing>SILENT_MS){sweepDrops++;try{m.connection.close()}catch{}removeMember(m)}
 },5000);
 // Open teacher classroom is the only start action needed. Wait for class-scoped
 // authorization in startClass, then establish and publish the session automatically.

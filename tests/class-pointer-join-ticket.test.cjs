@@ -206,8 +206,11 @@ test('teacher-side gate: malformed tickets are dropped without a server call and
   assert.equal(calls.length, 0);
   assert.deepEqual({ ...(await gate.verify('a1'.repeat(32), 'p-12345678')) }, { studentId: 'avi', studentName: 'Avi Synthetic' });
   assert.deepEqual({ action: calls[0].action, classId: calls[0].classId, room: calls[0].room, peerId: calls[0].peerId }, { action: 'joinVerify', classId: 'et', room: ROOM, peerId: 'p-12345678' });
-  let accepted = 0; for (let i = 0; i < 60; i++) if (await gate.verify('a1'.repeat(32), 'p-12345678')) accepted++;
-  assert.ok(accepted <= 29, 'a flood of join messages cannot make the teacher page hammer the server');
+  // A whole class rejoining after a Wi-Fi drop (found by the 12-boy test: the old limit of 30 a minute turned boys away for 30 s).
+  let rejoin = 0; for (let i = 0; i < 100; i++) if (await gate.verify('a1'.repeat(32), 'p-12345678')) rejoin++;
+  assert.equal(rejoin, 100, 'a class of 12 boys retrying every few seconds is never turned away by the teacher page');
+  let accepted = 0; for (let i = 0; i < 1000; i++) if (await gate.verify('a1'.repeat(32), 'p-12345678')) accepted++;
+  assert.ok(accepted <= 399, 'a flood of join messages cannot make the teacher page hammer the server');
   // a plain (non-signed-in) lesson page is not in required mode
   sandbox.location.search = '';
   vm.runInNewContext(fs.readFileSync(__dirname + '/../class-pointer-prototype/join-auth.js', 'utf8'), sandbox);

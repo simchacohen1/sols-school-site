@@ -33,8 +33,11 @@
   // ---- teacher ----
   const dashboardTeacher=query.get('dashboard')==='teacher'&&/^[A-Za-z0-9_-]{1,100}$/.test(query.get('class')||'');
   const classId=query.get('class');
+  // A whole class rejoining after a Wi-Fi drop (each boy tries every few seconds) used up the old limit of 30 a minute, so the teacher's page
+  // turned boys away as "not verified" for half a minute. The server still checks every ticket; this only stops a runaway page.
+  const VERIFY_PER_MINUTE=400;
   let recent=[];                                   // timestamps of verify calls in the last minute
-  const tooMany=()=>{const now=Date.now();recent=recent.filter(t=>now-t<60000);if(recent.length>=30)return true;recent.push(now);return false};
+  const tooMany=()=>{const now=Date.now();recent=recent.filter(t=>now-t<60000);if(recent.length>=VERIFY_PER_MINUTE)return true;recent.push(now);return false};
   const currentRoom=()=>{try{return new URL(document.getElementById('joinLink').value).searchParams.get('room')}catch{return null}};
   async function teacherToken(){const user=root.firebase&&firebase.auth().currentUser;if(!user)throw Error('Teacher sign-in missing');return user.getIdToken()}
   async function verify(ticket,peerId){

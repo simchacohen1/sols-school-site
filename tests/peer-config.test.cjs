@@ -48,7 +48,7 @@ test('our server unreachable for this page: flipping tries ours instead of the f
   api.flip();
   assert.strictEqual(api.options().host, 'peer.sols.tools');
 });
-test('a boy goes straight to the side the teacher is on (peerSide), and an unchanged side keeps a flip made since', async () => {
+test('a boy goes straight to the side the teacher is on (peerSide), and a failed attempt never moves him off it', async () => {
   const api = load(url => url.endsWith('/health') ? json({ ok: true }) : json({ iceServers: [{ urls: ['turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' }] }));
   await api.ready;
   assert.strictEqual(api.side(), 'ours');
@@ -56,9 +56,8 @@ test('a boy goes straight to the side the teacher is on (peerSide), and an uncha
   assert.strictEqual(api.options().host, undefined, 'teacher on the free service: the boy uses it at once');
   assert.strictEqual(api.useSide('ours'), 'ours');
   const o = api.options(); assert.strictEqual(o.host, 'peer.sols.tools'); assert.ok(o.config.iceServers.some(s => String(s.urls).includes('turns:')), 'with the relay servers');
-  api.flip(); assert.strictEqual(api.side(), 'public');
-  api.useSide('ours'); assert.strictEqual(api.side(), 'public', 'same side asked again: the flip stays');
-  api.useSide('bogus'); assert.strictEqual(api.side(), 'public', 'an unknown value changes nothing');
+  api.flip(); assert.strictEqual(api.side(), 'ours', 'the teacher is on ours: a failed attempt (for example right after an internet drop) does not flip the boy');
+  api.useSide('bogus'); assert.strictEqual(api.side(), 'ours', 'an unknown value changes nothing');
 });
 test('this page reports which side it is on, for the teacher’s lesson record', async () => {
   const down = load(() => Promise.reject(new Error('down'))); await down.ready;

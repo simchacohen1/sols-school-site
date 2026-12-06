@@ -46,7 +46,7 @@
   const peerOptions=async(teacherSide)=>{
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
     try{
-      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261203-side1',root).href).catch(()=>{}),wait(4000)]);
+      if(!window.ClassPointerPeerOptions&&document.readyState)await Promise.race([load(new URL('class-pointer-prototype/peer-config.js?v=20261206-noflip1',root).href).catch(()=>{}),wait(4000)]);
       await Promise.race([window.ClassPointerPeerReady,wait(4000)]);
       // The teacher's lesson record says which service he is on: go straight there.
       if(teacherSide==='ours'||teacherSide==='public')window.ClassPointerPeerUseSide?.(teacherSide);
@@ -505,7 +505,7 @@
     // from whichever Fun Torah Tools page he is on, so he shows as joined without pressing anything.
     // The teacher's page admits him only with a fresh server-issued ticket for this class and lesson,
     // gives him no lesson data here, and a deliberate removal by the teacher stops it.
-    let presencePeer=null,presenceConn=null,presenceTimer=null,presenceDelay=0,presenceTarget='',presenceFailures=0;
+    let presencePeer=null,presenceConn=null,presenceTimer=null,presenceDelay=0,presenceTarget='',presenceFailures=0,connectingSince=0;
     // The ordinary activity gate stays locked. Only server-admitted teaching
     // surfaces and explicitly permitted share controls can receive interaction.
     window.B3PointerAssignedUI={allowsEvent(target){
@@ -1168,6 +1168,7 @@
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
     function stopPresence(keepPollVote){
+      if(!keepPollVote)connectingSince=0;
       window.ClassPointerPoll?.reset(keepPollVote?{keepVote:true}:undefined);
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
@@ -1177,13 +1178,23 @@
       // Lost while the lesson is still on: say so. A lesson that really ended (no session) clears the sign.
       showConn(latestSession?'reconnecting':'ok');
     }
+    // A whole class that loses the Wi-Fi together must not come back through the teacher's door in the same instant (and must not retry in
+    // lock-step): the first rejoin is spread over a few seconds, and every retry delay varies by up to a quarter either way.
+    const REJOIN_SPREAD_MS=2500,OPEN_WAIT_MS=12000,ADMIT_WAIT_MS=15000;
+    function jittered(ms){return Math.round(ms*(0.75+Math.random()*0.5))}
+    // Safety net: whatever the cause, a boy who has a lesson to join but no working connection for 30 seconds, with nothing waiting
+    // to retry, starts again (an attempt that never opened and never failed used to leave him on "Can't reach your teacher" for good).
+    if(typeof setInterval==='function'){const watchdog=setInterval(()=>{
+      if(!latestSession||persistentShareWindow||presenceTimer||!connectingSince)return;
+      if(Date.now()-connectingSince>30000&&!(presenceConn&&presenceConn.open&&admitted))rebuildPresence();
+    },10000);watchdog?.unref?.()}
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
     // Waits between tries: 4, 8, then 15 seconds at most for the first few minutes; only a long run of failures slows to 30–60 seconds.
-    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(presenceDelay)}
+    function retryPresence(){if(!latestSession)return;stopPresence(true);presenceFailures++;presenceDelay=Math.min(presenceFailures>8?60000:15000,(presenceDelay||2000)*2);schedulePresence(jittered(presenceDelay))}
     // Throw away a connection that is dead or unsure, and build a new one now (no waiting for a retry timer).
-    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300)}
+    function rebuildPresence(){const old=presenceConn;presenceConn=null;try{old?.close()}catch{}stopHeartbeat();presenceFailures=0;presenceDelay=0;schedulePresence(300+Math.floor(Math.random()*REJOIN_SPREAD_MS))}
     // The internet came back, or the screen woke up: do not wait out a retry timer. A connection that still looks fine must prove it
     // (his teacher answers a ping within 3 seconds), otherwise it is replaced.
     function reconnectNow(){
@@ -1206,7 +1217,7 @@
       note.textContent='Your teacher removed you from the class.';document.body.appendChild(note);later(()=>note.remove(),9000);
     }
     async function connectPresence(){
-      presenceTimer=null;
+      presenceTimer=null;connectingSince=Date.now();
       const session=latestSession;
       if(!session||!sameStudent()){stopPresence();return}
       const room=session.roomId;
@@ -1232,12 +1243,17 @@
         // Not in this class or signed out: stop (but say why). Server trouble: try again later.
         if(!response.ok||!ticket.ok){classLink('bad','Can’t connect – '+classLinkWhy(response.status,ticket.error));if(response.status>=400&&response.status<500&&response.status!==429){stopPresence();return}throw Error('ticket')}
         const conn=own.connect(room,{reliable:true});presenceConn=conn;
-        conn.on('open',()=>{if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName});startHeartbeat(conn)}});
+        // PeerJS never reports a connection that simply does not open (ICE that fails right after the internet returns, a teacher page that
+        // is busy): without a time limit that left the boy waiting for good. Give it OPEN_WAIT_MS, then try again like any other failure.
+        const openTimer=later(()=>{if(presenceConn===conn&&!conn.open){presenceConn=null;try{conn.close()}catch{}classLink('bad','Can’t connect – your teacher’s page did not answer in time. Trying again.');retryPresence()}},OPEN_WAIT_MS);
+        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName});startHeartbeat(conn);
+          // Open but never admitted (no 'present' answer): same thing.
+          later(()=>{if(presenceConn===conn&&!admitted){presenceConn=null;try{conn.close()}catch{}retryPresence()}},ADMIT_WAIT_MS)}});
         conn.on('data',message=>{
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;

@@ -341,7 +341,8 @@ function callStudent(member){
   member.mediaTimer=setTimeout(()=>{if(members.get(member.id)===member&&state.sharing&&!member.videoReady)fail(member.name+' has not received the lesson. School network restrictions may be blocking it.')},20000);
 }
 function receiveStudent(connection){
-  if(!started||members.has('student:'+connection.peer)){connection.close();return}
+  const tag=String(connection.peer).slice(-6),T0=Date.now();console.info('[Class Pointer] teacher: incoming connection '+tag+' (presence '+presence.size+')');connection.on('open',()=>console.info('[Class Pointer] teacher: connection '+tag+' open after '+(Date.now()-T0)+' ms'));connection.on('close',()=>console.info('[Class Pointer] teacher: connection '+tag+' closed'));connection.on('error',e=>console.info('[Class Pointer] teacher: connection '+tag+' error '+(e&&e.type||e)));
+  if(!started||members.has('student:'+connection.peer)){console.info('[Class Pointer] teacher: refused '+tag+' (class not started or duplicate)');connection.close();return}
   let member=null;
   const handshake=setTimeout(()=>{if(!member)connection.close()},15000);
   const admitJoin=message=>{
@@ -393,7 +394,7 @@ function receiveStudent(connection){
         // Background connection from another Fun Torah Tools page. Always needs a server-verified ticket.
         if(!gate?.required||joinPending){connection.close();return}
         joinPending=true;
-        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity)}).catch(()=>{joinPending=false;connection.close()});
+        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity)}).catch(()=>{joinPending=false;connection.close()});
         return;
       }
       if(gate&&gate.required){
@@ -500,6 +501,7 @@ function makePeer(id){
   const instance=new Peer(id||'class-pointer-student-'+crypto.randomUUID(),window.ClassPointerPeerOptions?.());instance.on('error',peerError);instance.on('open',()=>{clearError();if(started||admitted)status('Classroom connection restored.');});
   instance.on('disconnected',()=>{status('Connection service interrupted. Existing lesson connections may still work.');if(!instance.destroyed)instance.reconnect()});return instance;
 }
+window.ClassPointerTeacherDebug=()=>({peerOpen:!!(peer&&peer.open),peerDisconnected:!!(peer&&peer.disconnected),presence:presence.size,members:members.size});
 async function startClass(){
   if(!isTeacher||started||openingClass||closingClass)return;
   openingClass=true;

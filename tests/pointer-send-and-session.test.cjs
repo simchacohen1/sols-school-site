@@ -109,7 +109,7 @@ test('connection: the student pings every 4 seconds and shows Reconnecting… or
   assert.match(share, /window\.addEventListener\('offline',\(\)=>\{if\(latestSession\)showConn\('reconnecting'\)\}\)/);
   // When the internet returns he rejoins at once: no waiting out a retry timer, and a dead connection is replaced.
   assert.match(share, /window\.addEventListener\('online',reconnectNow\)/);
-  assert.match(share, /function rebuildPresence\(\)\{const old=presenceConn;presenceConn=null;try\{old\?\.close\(\)\}catch\{\}stopHeartbeat\(\);presenceFailures=0;presenceDelay=0;schedulePresence\(300\)\}/);
+  assert.match(share, /function rebuildPresence\(\)\{const old=presenceConn;presenceConn=null;try\{old\?\.close\(\)\}catch\{\}stopHeartbeat\(\);presenceFailures=0;presenceDelay=0;schedulePresence\(300\+Math\.floor\(Math\.random\(\)\*REJOIN_SPREAD_MS\)\)\}/, 'rebuilds at once, spread over a few seconds so a whole class does not arrive together');
   assert.match(share, /if\(conn&&conn\.open\)\{[\s\S]*?lastPong<asked\)rebuildPresence\(\)\},3000\)/, 'a connection that looks fine must prove it within 3 seconds');
   assert.match(share, /if\(age>20000&&gap<9000\)\{rebuildPresence\(\);return\}/, 'no answer for 20 seconds: replace it (but never because a sleeping tab was slow)');
   assert.match(share, /presenceDelay=Math\.min\(presenceFailures>8\?60000:15000,\(presenceDelay\|\|2000\)\*2\)/, 'waits between tries stay short for the first few minutes');
@@ -135,4 +135,18 @@ test('connection: the dot is orange for a weak link, red for no signal, and abse
   assert.equal(linkState({ lastPing: now - 3000, rtt: 2200, weak: false }), 'weak', 'slow answers');
   assert.equal(linkState({ lastPing: now - 3000, rtt: 0, weak: true }), 'weak', 'the student reports a bad link');
   assert.equal(linkState({ lastPing: now - 25000, rtt: 100, weak: false }), 'lost', 'nothing for 25 seconds');
+});
+
+test('reconnect: an attempt that never opens or is never admitted is retried, a whole class does not rejoin in lock-step, and a watchdog catches the rest', () => {
+  // 12-boy stability check: after a whole-class Wi-Fi blip every boy sat on "Can't reach your teacher's class" for 2+ minutes,
+  // with no retry timer running, because a connection that never opened never reported a failure.
+  assert.match(share, /const REJOIN_SPREAD_MS=2500,OPEN_WAIT_MS=12000,ADMIT_WAIT_MS=15000/);
+  assert.match(share, /const openTimer=later\(\(\)=>\{if\(presenceConn===conn&&!conn\.open\)\{presenceConn=null;try\{conn\.close\(\)\}catch\{\}[\s\S]*?retryPresence\(\)\}\},OPEN_WAIT_MS\)/, 'a connection that does not open in 12 s is retried');
+  assert.match(share, /conn\.on\('open',\(\)=>\{cancelLater\(openTimer\)/, 'the timer is cancelled when it opens');
+  assert.match(share, /later\(\(\)=>\{if\(presenceConn===conn&&!admitted\)\{presenceConn=null;try\{conn\.close\(\)\}catch\{\}retryPresence\(\)\}\},ADMIT_WAIT_MS\)/, 'open but never admitted is retried too');
+  assert.match(share, /schedulePresence\(jittered\(presenceDelay\)\)/, 'retry delays vary so boys do not retry in lock-step');
+  assert.match(share, /function jittered\(ms\)\{return Math\.round\(ms\*\(0\.75\+Math\.random\(\)\*0\.5\)\)\}/);
+  assert.match(share, /if\(Date\.now\(\)-connectingSince>30000&&!\(presenceConn&&presenceConn\.open&&admitted\)\)rebuildPresence\(\)/, 'watchdog: 30 s without a working connection starts over');
+  assert.match(share, /\},10000\);watchdog\?\.unref\?\.\(\)/, 'the watchdog timer is unref-ed so a test process (and CI) can exit');
+  assert.match(share, /if\(message\.type==='present'\)\{noteReached\(room\);admitted=true;connectingSince=0;/);
 });

@@ -75,7 +75,10 @@
       // Our server: with the relay servers we know. The free service: default settings, as before.
       return build({ ours: ours, ice: ours ? relaysNow() : [] });
     },
-    flip: function () { flipped = !flipped; return flipped; },
+    // Once the teacher's side is known (his lesson record), a failed attempt never moves the boy off it: the teacher never flips, so
+    // flipping only put boys on the wrong service after a short internet drop (the first try fails with 'network', the boy flipped, and
+    // then waited on a service his teacher was not on).
+    flip: function () { if (forcedSide) return flipped; flipped = !flipped; return flipped; },
     // Use the side the teacher is on. Asking again for the side already in use changes nothing (a flip made since then is kept).
     useSide: function (side) { if ((side === 'ours' || side === 'public') && forcedSide !== side) { forcedSide = side; flipped = false; } return sideNow(); },
     side: sideNow,

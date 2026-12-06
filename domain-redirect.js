@@ -10,3 +10,17 @@
   if (host !== 'funtorahtools.com' && host !== 'www.funtorahtools.com') return;
   location.replace('https://sols.tools' + location.pathname + location.search + location.hash);
 })();
+
+/*
+ * Seasonal Chanukah theme: one shared file, loaded from here so no page needs its own edit. It switches itself on
+ * and off by the Hebrew date and does nothing on excluded pages (see chanukah-theme.js). Failures are harmless.
+ */
+(function () {
+  try {
+    if (window.top !== window.self || window.B3ChanukahTheme) return;
+    var s = document.createElement('script');
+    s.src = '/chanukah-theme.js?v=20261205-1';
+    s.async = true;
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();

@@ -137,6 +137,12 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
   Chromebook size and fails if any visible elements overlap. It must pass before a PR is ready. A deliberate layering
   (rare) is marked `data-overlap-ok="why"` on the element; never silence the check any other way.
 
+## Avoid page scrolling (design rule)
+
+Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things
+on top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll
+inside their own box. Check this in screenshots before asking for review.
+
 ## Workspace and disk space
 
 - Do not reuse a shared checkout for edits; avoid unnecessary dependency installs.

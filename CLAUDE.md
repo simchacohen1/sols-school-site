@@ -49,6 +49,11 @@ window size (laptop, small laptop, Chromebook). Fix collisions with layout, not 
 - `e2e/no-overlap-every-page.spec.ts` loads every teacher and student page at three window sizes and fails on any
   overlap. It must pass before you call a change ready. Deliberate layering is marked `data-overlap-ok="why"`.
 
+## Avoid page scrolling (design rule)
+Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things on
+top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside
+their own box. Check this in screenshots before asking for review. See [AGENTS.md](AGENTS.md).
+
 ## Test it yourself in real browsers before saying it is ready
 He often cannot test, so "ready" means you already tested it. For every fix or feature:
 - Test it yourself in real browsers (Playwright) on a staging preview of your branch (see AGENTS.md for the preview channel), using only the fictional staging accounts. Never real students, never live.

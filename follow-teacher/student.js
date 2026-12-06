@@ -11,7 +11,7 @@
   let policySignature = '';
   function policyChanged(run) {
     const state=run?.state;
-    const signature=state && C.fresh(state, Date.now() + (run.serverOffset || 0))
+    const signature=state && C.fresh(state, nowOf(run))
       ? [state.revision,state.mode,state.destination,state.subdestination || ''].join(':') : '';
     if (signature !== policySignature) { policySignature=signature;
       window.dispatchEvent(new CustomEvent('ftt:follow-policy-changed')); }
@@ -19,13 +19,13 @@
   function activityPolicy(tool) {
     const run=active, state=run?.state;
     if (!run || run.permittedState !== state || state?.destination !== tool ||
-        state.mode !== C.MODES.LOCKED || !C.fresh(state, Date.now() + (run.serverOffset || 0)) ||
+        state.mode !== C.MODES.LOCKED || !C.fresh(state, nowOf(run)) ||
         root.firebase?.auth?.().currentUser?.uid !== run.uid ||
         sessionStorage.getItem('b3Games_studentId') !== run.studentId ||
         sessionStorage.getItem('b3Games_studentClass') !== run.classId) return null;
     const decision=C.decide(state,{studentAuthorized:true,workspaceId:run.workspaceId,
       classId:run.classId,studentId:run.studentId,allowedTools:{[tool]:true},
-      currentUrl:location.href,now:Date.now() + (run.serverOffset || 0)});
+      currentUrl:location.href,now:nowOf(run)});
     if(decision.reason !== 'teacher-locked')return null;
     return {destination:tool, subdestination:state.subdestination || '', revision:state.revision};
   }
@@ -33,13 +33,13 @@
   async function allowsLockedActivity(tool) {
     const run = active, state = run?.state;
     if (!run || !state || state.destination !== tool || !Object.prototype.hasOwnProperty.call(C.DESTINATIONS, tool) ||
-        !C.fresh(state, Date.now() + (run.serverOffset || 0)) ||
+        !C.fresh(state, nowOf(run)) ||
         ![C.MODES.FREE, C.MODES.LOCKED].includes(state.mode)) return false;
     if (!(await permitted(run, tool)) || active !== run || run.state !== state ||
-        !C.fresh(state, Date.now() + (run.serverOffset || 0))) return false;
+        !C.fresh(state, nowOf(run))) return false;
     const decision = C.decide(state, {studentAuthorized:true,workspaceId:run.workspaceId,
       classId:run.classId,studentId:run.studentId,allowedTools:{[tool]:true},
-      currentUrl:location.href,currentSection:currentSection(tool),now:Date.now() + (run.serverOffset || 0)});
+      currentUrl:location.href,currentSection:currentSection(tool),now:nowOf(run)});
     if (decision.action !== 'stay') return false;
     // The current selected activity remains available through reloads until
     // Unlock, a new destination, revoked permission, or session expiry.
@@ -60,13 +60,57 @@
     banner.dataset.locked = locked ? 'true' : 'false';
   }
 
+  // ---- A drop must not lift a Follow me lock, and a failed listener must come back by itself -------------------------------------
+  // While the connection is down (or the live listener has failed) the teacher's last broadcast cannot be refreshed, so its
+  // 90-second heartbeat would run out and the lock would lift quietly. Instead the clock is held at the moment the problem began
+  // (for at most 10 minutes, and the teacher's own lease still ends it). The moment the connection or the listener works again the
+  // current broadcast arrives and decides: a teacher who stopped meanwhile releases the boy at once.
+  const HOLD_MS = 10 * 60 * 1000;
+  const retryMs = () => Number(root.B3FollowRetryMs) || 3000;
+  function nowOf(run) {
+    const t = Date.now() + (run.serverOffset || 0);
+    return run.holdSince && Date.now() - run.holdSince < HOLD_MS ? run.holdNow : t;
+  }
+  function setHold(run, reason, on) {
+    run.holdReasons = run.holdReasons || {};
+    const was = Object.values(run.holdReasons).some(Boolean);
+    run.holdReasons[reason] = !!on;
+    const now = Object.values(run.holdReasons).some(Boolean);
+    if (now && !was) { run.holdSince = Date.now(); run.holdNow = Date.now() + (run.serverOffset || 0); }
+    if (!now && was) { run.holdSince = 0; run.holdNow = 0; void evaluate(); }
+  }
+  function scheduleReattach(run) {
+    if (run.reattachTimer) return;
+    run.reattachTimer = setTimeout(() => {
+      run.reattachTimer = null;
+      if (active !== run) return;
+      try { run.ref.off('value', run.handler); } catch (_) { /* already detached */ }
+      attach(run);
+    }, retryMs());
+  }
+  function scheduleRecheck(run) {
+    if (run.recheckTimer) return;
+    run.recheckTimer = setTimeout(() => { run.recheckTimer = null; if (active === run) void evaluate(); }, retryMs());
+  }
+  function attach(run) {
+    run.ref.on('value', run.handler, e => {
+      if (active !== run) return;
+      console.warn('Follow Teacher unavailable; trying again', e);
+      setHold(run, 'listener', true);
+      scheduleReattach(run);
+    });
+  }
+
   function stop() {
     generation++;
     if (active) {
       active.ref.off('value', active.handler);
       clearInterval(active.timer);
       clearTimeout(active.redirectTimer);
+      clearTimeout(active.reattachTimer);
+      clearTimeout(active.recheckTimer);
       if (active.offsetRef) active.offsetRef.off('value', active.offsetHandler);
+      if (active.connRef) active.connRef.off('value', active.connHandler);
       active = null;
     }
     notice(''); policyChanged(null);
@@ -111,7 +155,7 @@
     try {
       const state = run.state;
       policyChanged(run);
-      if (!state || !C.fresh(state, Date.now() + (run.serverOffset || 0)) ||
+      if (!state || !C.fresh(state, nowOf(run)) ||
           state.mode === C.MODES.INDEPENDENT) {
         notice('');
         clearTimeout(run.redirectTimer);
@@ -132,7 +176,7 @@
         studentAuthorized: true, workspaceId: run.workspaceId,
         classId: run.classId, studentId: run.studentId,
         currentUrl: location.href, currentSection:currentSection(state.destination), allowedTools: {[state.destination]: true},
-        lastAppliedKey, now: Date.now() + (run.serverOffset || 0)
+        lastAppliedKey, now: nowOf(run)
       });
       if (decision.action === 'none') { notice(''); clearTimeout(run.redirectTimer); return; }
       if (decision.action === 'stay') {
@@ -149,10 +193,10 @@
         notice('Your teacher is bringing the class to ' + C.DESTINATIONS[state.destination].label + '. Save your work now.', decision.mode === C.MODES.LOCKED);
         run.redirectTimer = setTimeout(async () => {
           run.redirectTimer = null;
-          if (active !== run || !C.fresh(run.state, Date.now() + (run.serverOffset || 0)) ||
+          if (active !== run || !C.fresh(run.state, nowOf(run)) ||
               run.state.revision !== state.revision) return;
           if (!(await permitted(run, state.destination)) || active !== run ||
-              run.state !== state || !C.fresh(state, Date.now() + (run.serverOffset || 0))) {notice(''); return;}
+              run.state !== state || !C.fresh(state, nowOf(run))) {notice(''); return;}
           // Chazara's recording panel persists through upload and point-save.
           // Never tear down an active recording or pending save. Other activities
           // can use data-ftt-unsaved="true" or veto the event below.
@@ -182,11 +226,17 @@
         }, 3500);
       }
     } catch (e) {
-      // A lost Firebase/auth connection never grants permission or a redirect.
-      console.warn('Follow Teacher could not check student access', e);
-      if (run) run.permittedState=null;
-      notice('');
-      if (run) clearTimeout(run.redirectTimer);
+      // A lost Firebase/auth connection never grants permission or starts a redirect (a redirect that is waiting still re-checks
+      // permission before it goes). It also must not LIFT a lock the boy was already verified for: what was true stays true, and the
+      // check is tried again in a few seconds.
+      console.warn('Follow Teacher could not check student access; trying again', e);
+      if (run && active === run) {
+        // A new heartbeat of the SAME command (same revision, destination, mode and section) keeps the permission that was already verified.
+        const now = run.state, before = run.permittedState;
+        if (now && before && before !== now && before.revision === now.revision && before.destination === now.destination &&
+            before.mode === now.mode && (before.subdestination || '') === (now.subdestination || '')) run.permittedState = now;
+        scheduleRecheck(run);
+      }
     } finally {
       checking = false;
       if (rerunRequested) {
@@ -220,21 +270,30 @@
     };
     run.offsetRef.on('value', run.offsetHandler);
     const serial = ++generation;
+    run.connRef = db.ref('.info/connected');
+    run.connHandler = snap => setHold(run, 'offline', snap.val() === false && !!run.state);
+    run.connRef.on('value', run.connHandler);
     run.handler = snapshot => {
       if (active !== run || serial !== generation) return;
+      setHold(run, 'listener', false);   // the live listener works (again)
       run.state = snapshot.val();
       clearTimeout(run.redirectTimer); run.redirectTimer=null;
       policyChanged(run);
       if (!run.state || run.state.mode === C.MODES.INDEPENDENT) notice('');
       void evaluate();
     };
-    ref.on('value', run.handler, e => {
-      if (active === run) { notice(''); console.warn('Follow Teacher unavailable', e); }
-    });
+    attach(run);
     run.timer = setInterval(() => {
       if (auth.currentUser?.uid !== user.uid ||
           sessionStorage.getItem('b3Games_studentId') !== studentId ||
           sessionStorage.getItem('b3Games_studentClass') !== classId) {stop(); return;}
+      // Fallback: read the broadcast again every 15 seconds in case the live listener is silent (it only acts if something changed).
+      run.ref.once('value').then(snap => {
+        if (active !== run || serial !== generation) return;
+        if (JSON.stringify(snap.val()) !== JSON.stringify(run.state)) run.handler(snap);
+        else if (run.holdReasons?.listener) setHold(run, 'listener', false);
+      }, () => { /* still cannot read: the next round tries again */ });
+      if (run.holdReasons?.listener) scheduleReattach(run);
       void evaluate();
     }, 15000);
   }

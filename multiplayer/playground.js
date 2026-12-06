@@ -112,6 +112,22 @@
   var raf = 0, lastT = 0, canvas = null, ctx = null, ground = null, camX = 0, camY = 0, scale = 30, dpr = 1, cw = 0, ch = 0;
   var lastWrite = 0, lastHeartbeat = 0, lastFix = 0, lastResultDraw = 0, resultKey = '';
 
+  // ---------- one boy, one tab ----------
+  // The database rules key a boy's node by his student id, so two tabs of the same boy share one node. Every write carries this tab's
+  // id (`tab`), a second tab refuses to start while another tab of his is live, and a tab only ever removes a node that is still its own.
+  var TAB = (function () {
+    var t = '';
+    try { t = sessionStorage.getItem('pgTabId') || ''; if (!t) { t = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('pgTabId', t); } }
+    catch (e) { t = Math.random().toString(36).slice(2, 10); }
+    return t;
+  })();
+  var duplicateTab = false;
+  // Who he is, on every write: a write that re-creates a node the server removed (a drop) must never leave it nameless.
+  function ident(extra) { var o = { n: me.name, a: me.av, tab: TAB }; if (extra) for (var k in extra) o[k] = extra[k]; return o; }
+  function removeIfMine(ref) {
+    if (!ref) return Promise.resolve();
+    return ref.transaction(function (cur) { return cur && cur.tab && cur.tab !== TAB ? undefined : null; }).catch(function () {});
+  }
   function now() { return Date.now() + offset; }
   function text(tag, cls, value) { var n = document.createElement(tag); if (cls) n.className = cls; if (value != null) n.textContent = value; return n; }
   function notice(msg, bad) { var n = $('pgMessage'); n.className = 'notice' + (bad ? ' error' : ''); n.textContent = msg; n.hidden = !msg; }
@@ -161,9 +177,9 @@
     show('pgLocked', locked);
     if (locked) {
       leaveRoom(true);
-      if (myHub) myHub.remove().catch(function () {});
+      if (myHub) removeIfMine(myHub);
       show('pgLobby', false); show('pgRoom', false); show('pgGame', false);
-    } else if (was && hubRef) { publishHub(); if (!roomRef) show('pgLobby', true); }
+    } else if (was && hubRef) { publishHub(); if (!roomRef && !duplicateTab) show('pgLobby', true); }
   }
   function watchLock() {
     var ref = db.ref('multiplayerCenter/workspaces/' + classInfo.workspaceId + '/classes/' + classInfo.classId + '/gamesLocked');
@@ -179,12 +195,24 @@
     hubRef.child('state').once('value').then(function (s) {
       if (!s.exists()) return hubRef.set({ host: me.id, state: 'lobby', createdAt: TS() }).catch(function () {});
     }).catch(function () {}).then(function () {
-      myHub = hubRef.child('players/' + me.id);
-      myHub.onDisconnect().remove();
-      publishHub();
-      hubTimer = setInterval(publishHub, 10000);
-      hubRef.child('players').on('value', function (s) { hubPlayers = s.val() || {}; drawLobby(); if (roomRef) drawRoom(); });
-      if (!locked) show('pgLobby', true);
+      var mine = hubRef.child('players/' + me.id);
+      return mine.once('value').catch(function () { return null; }).then(function (s) {
+        var v = s && s.val();
+        // Another tab of his is already live here: this tab stays out, so closing it can never remove the first one.
+        if (v && v.tab && v.tab !== TAB && now() - (v.ts || 0) < 25000) {
+          duplicateTab = true;
+          notice('The Playground is already open in another tab on this computer. Use that tab, or close it and reload this one.', true);
+          show('pgLobby', false);
+          return;
+        }
+        myHub = mine;
+        myHub.onDisconnect().remove();
+        publishHub();
+        hubTimer = setInterval(publishHub, 10000);
+        hubRef.child('players').on('value', function (ps) { hubPlayers = ps.val() || {}; drawLobby(); if (roomRef) drawRoom(); });
+        watchConnection();
+        if (!locked) show('pgLobby', true);
+      });
     });
     document.querySelectorAll('.pg-mode').forEach(function (b) {
       b.addEventListener('click', function () { pickMode(b.getAttribute('data-mode')); });
@@ -194,7 +222,28 @@
     $('pgStart').addEventListener('click', hostStart);
     $('pgLeave').addEventListener('click', function () { leaveRoom(false); });
     bindInput();
-    window.addEventListener('pagehide', function () { leaveRoom(true); if (myHub) myHub.remove(); });
+    window.addEventListener('pagehide', function () { leaveRoom(true); if (myHub) removeIfMine(myHub); });
+  }
+  // After a drop the server runs (and forgets) the "remove me" instructions, and may already have removed his nodes.
+  // Every time the connection comes back: arm them again and write his nodes again, with his name, so "player left" works again.
+  function ownState() {
+    var o = ident({ ts: TS() });
+    if (L && L.round) {
+      o.r = L.round; o.x = r2(L.x); o.y = r2(L.y); o.d = r2(L.d); o.v = L.v; o.it = L.it ? 1 : 0; o.ia = L.ia; o.ms = Math.round(L.ms); o.tm = L.tm;
+      if (L.over) { o.fin = 1; o.pt = playMs(L.overAt || now()); }
+    }
+    return o;
+  }
+  function rearm() {
+    if (locked || duplicateTab) return;
+    if (myHub) { myHub.onDisconnect().remove(); publishHub(); }
+    if (ownRef) { ownRef.onDisconnect().remove(); ownRef.update(ownState()).catch(function () {}); }
+  }
+  var connectionWatched = false;
+  function watchConnection() {
+    if (connectionWatched) return; connectionWatched = true;
+    var first = true;
+    db.ref('.info/connected').on('value', function (s) { if (!s.val()) return; if (first) { first = false; return; } rearm(); });
   }
   function pickMode(m) {
     pickedMode = m;
@@ -206,7 +255,7 @@
     if (roomRef && M && roomMode && ownerOfRoom()) {
       gm = { c: roomCode, m: roomMode, s: S === 'lobby' ? 'lobby' : 'playing', k: countPlayers(), i: invited };
     }
-    myHub.set({ n: me.name, a: me.av, ts: TS(), rm: roomCode || '', gm: gm }).catch(function () {});
+    myHub.set({ n: me.name, a: me.av, tab: TAB, ts: TS(), rm: roomCode || '', gm: gm }).catch(function () {});
   }
   function ownerOfRoom() { return roomRef && hostId === me.id; }
   function countPlayers() { var n = 0; P.forEach(function (p) { if (active(p)) n++; }); return n; }
@@ -240,7 +289,7 @@
   // ---------- rooms ----------
   function randomCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
   function createRoom() {
-    if (locked) return;
+    if (locked || duplicateTab) return;
     $('pgCreate').disabled = true;
     var mode = pickedMode, code = randomCode(), ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
@@ -251,7 +300,7 @@
       .then(function () { $('pgCreate').disabled = false; });
   }
   function joinRoom(mode, code) {
-    if (locked) return;
+    if (locked || duplicateTab) return;
     var ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
       var v = s.val();
@@ -267,8 +316,8 @@
     clearTimeout(lateJoinTimer); lateJoinTimer = null;
     ownRef = roomRef.child('players/' + me.id);
     ownRef.onDisconnect().remove();
-    clearInterval(roomTimer); roomTimer = setInterval(function () { if (ownRef) ownRef.update({ ts: TS() }).catch(function () {}); }, 5000);
-    ownRef.set({ n: me.name, a: me.av, ts: TS(), r: 0 }).catch(function () { notice('Could not join the game.', true); });
+    clearInterval(roomTimer); roomTimer = setInterval(function () { if (ownRef) ownRef.update(ident({ ts: TS() })).catch(function () {}); }, 5000);
+    ownRef.set(ident({ ts: TS(), r: 0 })).catch(function () { notice('Could not join the game.', true); });
     listen(roomRef.child('host'), 'value', function (s) { hostId = s.val() || hostId; drawRoom(); });
     listen(roomRef.child('state'), 'value', function (s) {
       var was = S; S = s.val() || '';
@@ -281,6 +330,8 @@
     listen(roomRef.child('players'), 'child_changed', upsert);
     listen(roomRef.child('players'), 'child_removed', function (s) {
       var p = P.get(s.key); P.delete(s.key);
+      // His own node vanished while he is still here (the server removed it during a drop): put it back, with his name.
+      if (s.key === me.id && ownRef) { try { ownRef.onDisconnect().remove(); ownRef.update(ownState()).catch(function () {}); } catch (e) {} }
       if (p && L && L.round && s.key !== me.id) toast((p.n || 'A player') + ' left the game');
       drawRoom(); if (L && L.over) drawResult();
     });
@@ -331,7 +382,7 @@
     var wasHost = hostId === me.id, ref = roomRef, own = ownRef;
     stopLoop(); L = null; clearInterval(roomTimer); roomTimer = null;
     try { own.onDisconnect().cancel(); } catch (e) {}
-    own.remove().catch(function () {});
+    removeIfMine(own);
     if (wasHost && (S === 'lobby' || countPlayers() <= 1)) ref.remove().catch(function () {});
     roomRef = ownRef = null; roomCode = roomMode = ''; P = new Map(); S = ''; M = {}; invited = {}; hostId = '';
     show('pgRoom', false); show('pgGame', false);
@@ -408,7 +459,7 @@
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
       it: !!IT_MODES[roomMode] && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });
-    ownRef.update({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() });
+    ownRef.update(ident({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() }));
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
     $('pgResult').replaceChildren(); resultKey = '';
     $('pgHudMode').textContent = MODES[roomMode].icon + ' ' + MODES[roomMode].name;
@@ -516,9 +567,9 @@
     var changed = moving || L.v !== L.wv;
     if ((changed && t - lastWrite > 140) || (!moving && L.wv && t - lastWrite > 140)) {
       lastWrite = t; L.wv = L.v;
-      ownRef.update({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v });
+      ownRef.update(ident({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v }));
     }
-    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; ownRef.update({ ts: TS(), ms: Math.round(L.ms) }); }
+    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; ownRef.update(ident({ ts: TS(), ms: Math.round(L.ms) })); }
   }
   function isHost() { return !!roomRef && hostId === me.id; }
 
@@ -582,7 +633,7 @@
   function playMs(t) { return Math.max(1000, Math.round(Math.min(t, L.startedAt + L.roundMs) - L.from0)); }
   function finishRound(t) {
     L.over = true; L.overAt = t; L.v = 0;
-    ownRef.update({ ms: Math.round(L.ms), pt: playMs(t), fin: 1, v: 0, ts: TS() });
+    ownRef.update(ident({ ms: Math.round(L.ms), pt: playMs(t), fin: 1, v: 0, ts: TS() }));
     drawResult();
     setTimeout(function () { if (L && L.over) drawResult(); }, 1800);
   }

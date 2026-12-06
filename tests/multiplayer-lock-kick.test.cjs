@@ -23,7 +23,7 @@ test('Playground loads the gate and leaves the room when the site / class lock s
   assert.match(html, /game-gate\.js\?v=[^"]+" data-game-id="multiplayer-center"/);
   assert.match(js, /addEventListener\('b3gate:state'/);
   assert.match(js, /locked = \(teacherLocked \|\| gateLocked\) && !me\.teacher/);
-  assert.match(js, /if \(myHub\) myHub\.remove\(\)/);
+  assert.match(js, /if \(myHub\) removeIfMine\(myHub\)/);
 });
 
 test('card games leave the room (server "leave" is still allowed while locked) when the lock starts', () => {

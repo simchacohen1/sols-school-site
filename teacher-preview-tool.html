@@ -83,6 +83,10 @@
     "name-picker":["Name Picker","name-picker/index.html"],
     "chavrusa":["Chavrusa of the Day","chavrusa/index.html"],
     "student-report":["Student Report","student-report/index.html"],
+    "mishnayos-practice":["Mishnayos Practice","mishnayos/teacher.html"],
+    "class-activities":["Class Activities","class-activities/teacher.html"],
+    // The live arcade needs the teacher's own class sign-in, so the preview shows a read-only summary of its settings.
+    "multiplayer-center":["Multiplayer Center",null],
     "manage-class":["Class Details",null]
   };
   const status = document.getElementById("status");
@@ -118,6 +122,17 @@
       url.pathname.startsWith(folder) &&
       /\.html?$/.test(url.pathname) &&
       !url.pathname.slice(folder.length).includes("/");
+  }
+  // The live arcade needs the teacher's own class sign-in, and its settings are readable only by that class's own teacher,
+  // so the owner's preview shows what is known (the arcade is on for this class) and says where the teacher changes things.
+  function showArcadeSummary(teacher, cls) {
+    const box = (tag, text) => { const el = document.createElement(tag); el.textContent = text; return el; };
+    status.replaceChildren(
+      box("h2", "Multiplayer arcade (read-only)"),
+      box("p", "Teacher: " + teacher.name + " · Class: " + (cls.name || classId)),
+      box("p", "✅ The Multiplayer arcade is turned on for this class."),
+      box("p", "Inside the arcade this teacher can turn single games on or off for the class, lock all games, change game points and link classes. Those settings are private to the teacher's own sign-in, so they are not shown in this preview."));
+    status.style.display = "block"; viewer.style.display = "none";
   }
   async function openToolPage(path) {
     const selected = new URL(path, root);
@@ -204,7 +219,15 @@
       const snap = await db.ref("b3Games/workspaces/" + (api.workspaceId || "b3-2026") + "/classes/" + classId).once("value");
       const cls = snap.val();
       if (!cls || cls.active === false) throw new Error("The class is not active.");
-      const permitted = ["manage-class","student-report"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
+      // Multiplayer Center follows the same rule the real arcade and Teacher Home use: ET/WT have it unless the owner
+      // turned it off in site settings, every other class needs the Multiplayer grant in Class Access.
+      let arcadeOn = cls.toolGrants?.["multiplayer-center"] === true;
+      if (toolId === "multiplayer-center" && ["et", "wt"].includes(classId)) {
+        const site = (await db.ref("b3Games/siteSettings").once("value")).val() || {};
+        arcadeOn = site.games?.["multiplayer-center"] !== false && site.classGames?.[classId]?.["multiplayer-center"] !== false;
+      }
+      const permitted = ["manage-class","student-report","class-activities"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
+        (toolId === "multiplayer-center" && arcadeOn) ||
         (toolId === "daily-points" && cls.toolGrants?.["student-rewards"] === true);
       if (!permitted) throw new Error("This tool is not enabled for the selected teacher's class.");
       window.__B3_PREVIEW_CONTEXT = Object.freeze({
@@ -224,6 +247,8 @@
         grants.textContent = "Enabled tools: " + (Object.entries(cls.toolGrants || {}).filter(([,on]) => on === true).map(([id]) => TOOLS[id]?.[0] || id).join(", ") || "None");
         status.replaceChildren(heading,summary,students,ul,grants);
         status.style.display = "block";viewer.style.display = "none";
+      } else if (toolId === "multiplayer-center") {
+        showArcadeSummary(teacher, cls);
       } else openToolPage(currentTool[1]);
     } catch (error) {
       message(error.message || "The teacher preview couldn't be verified.");

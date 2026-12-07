@@ -8,6 +8,8 @@ test('Oct 25–31 coloring pictures fill, save, switch, reopen and stay responsi
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    (window as any).__b3NoFirebaseRecover = true; // this test runs the page without Firebase on purpose
+
     sessionStorage.setItem('b3Games_studentId', 'synthetic-sefer-week-20261025');
     sessionStorage.setItem('b3Games_studentClass', 'et');
     for (const card of [502, 503]) {
@@ -30,7 +32,7 @@ test('Oct 25–31 coloring pictures fill, save, switch, reopen and stay responsi
   });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'www.gstatic.com' || url.pathname.endsWith('/firebase-config.js') ||
+    if (url.hostname === 'www.gstatic.com' || url.pathname.includes('/vendor/firebase/') || url.pathname.endsWith('/firebase-config.js') ||
         url.pathname.endsWith('/gallery-share.js') || url.pathname.includes('/word-bank/') ||
         url.pathname.includes('/class-pointer-prototype/')) {
       await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });

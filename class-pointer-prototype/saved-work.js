@@ -14,6 +14,7 @@
   const params=new URL(location.href).searchParams;
   const teacherPage=params.get('dashboard')==='teacher'&&!!window.ClassPointerDashboard;
   const SDK='https://www.gstatic.com/firebasejs/12.15.0/firebase-';
+  const LOCAL_SDK=new URL('../vendor/firebase/12.15.0/firebase-',scriptUrl).href; // our own identical copy, used when gstatic.com cannot be reached
   const OFFLINE='Could not reach Fun Torah. Check the internet and try again.';
   const SIGN_IN='To save your work, sign in on the Fun Torah home page first. Then come back and try again.';
   const NO_FOLDERS={folders:{},saveTarget:null};
@@ -23,13 +24,14 @@
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(Core.plain(OFFLINE));
     document.head.appendChild(script);
   });
+  const loadFb=file=>load(SDK+file).catch(()=>load(LOCAL_SDK+file));
   let firebaseReady=null;
   // Activity pages only load the parts of Firebase they need, so fetch the rest the first time someone saves.
   function ensureFirebase(){
     return firebaseReady||(firebaseReady=(async()=>{
       if(window.B3GameGateAuthReady)await window.B3GameGateAuthReady;
-      if(!window.firebase)await load(SDK+'app-compat.js');
-      for(const part of ['auth','database','storage'])if(!firebase[part])await load(SDK+part+'-compat.js');
+      if(!window.firebase)await loadFb('app-compat.js');
+      for(const part of ['auth','database','storage'])if(!firebase[part])await loadFb(part+'-compat.js');
       if(!window.B3_FIREBASE_CONFIG)await load(new URL('../firebase-config.js',scriptUrl).href);
       if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     })().catch(error=>{firebaseReady=null;throw error}));

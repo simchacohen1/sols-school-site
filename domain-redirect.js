@@ -38,3 +38,17 @@
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();
+
+/*
+ * Firebase safety net: if a page's Firebase scripts are still missing after loading (even after the fallback to our own
+ * copy), it reloads by itself once or twice, then shows a "Try again" bar. See firebase-recover.js. Failures are harmless.
+ */
+(function () {
+  try {
+    if (window.top !== window.self || window.__b3FirebaseRecoverStarted) return;
+    var s = document.createElement("script");
+    s.src = "/firebase-recover.js?v=20261207-1";
+    s.async = true;
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();

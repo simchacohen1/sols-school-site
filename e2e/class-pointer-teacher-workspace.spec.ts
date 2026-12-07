@@ -21,6 +21,7 @@ async function wire(context: BrowserContext, opts: { student?: any; session?: an
     const url = new URL(route.request().url());
     if (url.origin === BASE) {
       const p = decodeURIComponent(url.pathname);
+      if (p.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: '' });
       if (p === '/activity-test.html') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main>Synthetic activity</main><script defer src="/class-pointer-prototype/activity-share.js"></script></body></html>' });
       if (STUB_EMPTY.some(n => p.endsWith('/' + n)) && !(opts.realSession && p.endsWith('/dashboard-session.js'))) return route.fulfill({ contentType: 'text/javascript', body: '' });
       const file = path.join(ROOT, p);

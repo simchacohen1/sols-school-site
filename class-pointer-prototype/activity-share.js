@@ -41,6 +41,8 @@
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=reject;
     document.head.appendChild(script);
   });
+  // Firebase's own copy first; if gstatic.com cannot be reached, our own identical copy.
+  const loadFb=(file)=>load('https://www.gstatic.com/firebasejs/12.15.0/'+file).catch(()=>load(new URL('vendor/firebase/12.15.0/'+file,root).href));
   // Connection settings for the PeerJS server (our own server when healthy, else the free public one). Never blocks for long:
   // if the settings file cannot load or the check hangs, the page carries on with the default settings.
   const peerOptions=async(teacherSide)=>{
@@ -166,9 +168,9 @@
     // so the tab could never start. It loads Firebase's sign-in part itself and waits for the saved sign-in below.
     let ownSignIn=false;
     if(!window.firebase?.database){
-      if(!window.firebase)await load('https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js');
-      await load('https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js');
-      if(persistentShareWindow&&!window.firebase.auth){await load('https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js');ownSignIn=true}
+      if(!window.firebase)await loadFb('firebase-app-compat.js');
+      await loadFb('firebase-database-compat.js');
+      if(persistentShareWindow&&!window.firebase.auth){await loadFb('firebase-auth-compat.js');ownSignIn=true}
     }
     if(!window.B3_FIREBASE_CONFIG)await load(new URL('firebase-config.js',root).href);
     if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);

@@ -12,7 +12,7 @@ async function setup(page:any){
     const path=new URL(route.request().url()).pathname.slice(1);
     if(path==='firebase-config.js')return route.fulfill({contentType:'application/javascript',body:`window.B3_FIREBASE_CONFIG={apiKey:'synthetic-test-key',projectId:'pointer-synthetic',authDomain:'pointer-auth.test',databaseURL:'https://pointer-synthetic.firebaseio.com'};window.B3_APP_CONTEXT={workspaceId:'synthetic'};`});
     const allowed=['class-pointer-prototype/dashboard.html','class-pointer-prototype/dashboard.js','class-pointer-prototype/dashboard-core.js','class-pointer-prototype/classroom.css','guest-mode.js','site-settings.js','student-class.js'];
-    if(!allowed.includes(path))return route.abort();
+    if(!allowed.includes(path)&&!path.startsWith("vendor/firebase/12.15.0/")&&path!=="firebase-recover.js")return route.abort();
     return route.fulfill({contentType:path.endsWith('.html')?'text/html':path.endsWith('.css')?'text/css':'application/javascript',body:read(path)});
   });
   return errors;

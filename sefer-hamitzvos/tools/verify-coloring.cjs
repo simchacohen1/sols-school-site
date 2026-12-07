@@ -4,7 +4,7 @@
 // FTT_CANVAS_MODULE=/tmp/sefer-canvas/node_modules/@napi-rs/canvas node sefer-hamitzvos/tools/verify-coloring.cjs
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict');
 const {Image,createCanvas}=require(process.env.FTT_CANVAS_MODULE||'@napi-rs/canvas');
-const root=path.resolve(__dirname,'..'),repo=path.dirname(root),src=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const root=path.resolve(__dirname,'..'),repo=path.dirname(root),src=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<script>(?![^<]*document\.write)([\s\S]*?)<\/script>/)[1];
 const originalSrc=Object.getOwnPropertyDescriptor(Image.prototype,'src');
 class Picture extends Image{set src(value){this.requestedSrc=value;try{originalSrc.set.call(this,fs.readFileSync(path.resolve(root,String(value).split('?')[0])))}catch(e){this.onerror?.(e)}}get src(){return this.requestedSrc}}
 function fixture(local=new Map(),remote=new Map()){

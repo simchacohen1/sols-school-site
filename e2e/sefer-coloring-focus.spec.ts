@@ -18,6 +18,8 @@ test('Sefer pictures keep correctly aligned fill after rapid date navigation (sy
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(() => {
+    (window as any).__b3NoFirebaseRecover = true; // this test runs the page without Firebase on purpose
+
     sessionStorage.setItem('b3Games_studentId', 'synthetic-sefer-playwright');
     sessionStorage.setItem('b3Games_studentClass', 'et');
     (window as any).B3SiteSettings = {

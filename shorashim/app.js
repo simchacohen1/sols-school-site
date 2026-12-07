@@ -8,9 +8,12 @@ const ILLUSTRATIONS = window.FTT_BUILTIN_PICTURES.ILLUSTRATIONS;
 
 /* ===== Firebase classroom connection; firebase-config.js selects the environment. ===== */
 const FIREBASE_CONFIG = window.B3_FIREBASE_CONFIG;
-if(FIREBASE_CONFIG && !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-const cloudDb = firebase.database();
-const cloudStorage = firebase.storage();
+// If Firebase's scripts did not load (and our own copy did not either), do not crash half way: a crash here left every
+// later "let" (such as db) unset and produced "Cannot access 'db' before initialization". firebase-recover.js reloads the page.
+const FIREBASE_READY = !!(window.firebase && firebase.apps && firebase.database && firebase.storage);
+if(FIREBASE_READY && FIREBASE_CONFIG && !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+const cloudDb = FIREBASE_READY ? firebase.database() : null;
+const cloudStorage = FIREBASE_READY ? firebase.storage() : null;
 const SHORASHIM_BASE_ROOT = 'posukPractice/shorashimLearning';
 // B3's own classes (et/wt) keep the original shared lists at the base root.
 // Every other class gets its own separate lists, students and leaderboards

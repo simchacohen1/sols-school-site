@@ -8,6 +8,8 @@ const shots = process.env.FTT_SHOTS || '';
 async function openSefer(page: Page) {
   const root = process.cwd();
   await page.addInitScript(() => {
+    (window as any).__b3NoFirebaseRecover = true; // this test runs the page without Firebase on purpose
+
     sessionStorage.setItem('b3Games_studentId', 'synthetic-sefer-objects');
     sessionStorage.setItem('b3Games_studentClass', 'et');
     (window as any).B3SiteSettings = {

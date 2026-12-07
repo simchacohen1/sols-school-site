@@ -1179,16 +1179,19 @@ if (!CLASS_SPACE) {
     // ET/WT) ?class= in the link they get the class chosen in the top class bar, their only
     // class, or a pick-one screen, and the page reopens on that class.
     const teacher = !!(user && authorized && access && access.role !== 'admin' && !acting);
+    // A teacher (or the owner in Teacher view) who teaches B3 ET / B3 WT uses the shared B3 quiz for
+    // that class: the database rules already allow it. Only a teacher WITHOUT that class is sent elsewhere.
+    const b3Teacher = !!(teacher && ['et', 'wt'].includes(WQ_CLASS) && (access.classIds || []).includes(WQ_CLASS));
     if (!owner) {
       lockErrorB3.textContent = !user || acting ? 'Sign in with your teacher Google account.'
         : !authorized ? 'This Google account is not a Fun Torah Tools teacher.' : 'Choose your class…';
     }
-    if (teacher) {
+    if (teacher && !b3Teacher) {
       if (wqTeacherPicking) return;
       wqTeacherPicking = true;
       const get = path => db.ref(path).once('value').then(x => x.val());
       const base = 'b3Games/workspaces/b3-2026/classes/';
-      const ids = (access.classIds || []).filter(id => /^[A-Za-z0-9_-]{1,100}$/.test(id) && !['*', 'et', 'wt'].includes(id));
+      const ids = (access.classIds || []).filter(id => /^[A-Za-z0-9_-]{1,100}$/.test(id) && id !== '*');
       if (!ids.length) { lockErrorB3.textContent = 'No class is assigned to your teacher account. Ask the admin.'; return; }
       Promise.all(ids.map(id => get(base + id + '/name').catch(() => null))).then(list => {
         const names = {}; ids.forEach((id, i) => { names[id] = list[i] || id; });
@@ -1206,7 +1209,7 @@ if (!CLASS_SPACE) {
         .catch(err => { lockErrorB3.textContent = (err && err.message) || 'Could not load classes.'; });
       return;
     }
-    if (owner) {
+    if (owner || b3Teacher) {
       document.getElementById('lockOverlay').style.display = 'none';
       document.getElementById('mainContent').classList.remove('hidden');
       window.weeklyQuizOwnerUnlocked = true;

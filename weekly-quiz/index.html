@@ -650,17 +650,50 @@ async function classOfLaunch(id){
   return '';
 }
 const notAssigned=e=>!!e&&e.status===403&&/not assigned/i.test(e.message||'');
+// ---- Teacher preview: the teacher's own classes (never a fixed ET/WT) ----
+let previewClassIds=[];
+const validClassId=c=>typeof c==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(c)&&c!=='*';
+const quizRootFor=c=>validClassId(c)&&!['et','wt'].includes(c)?'b3Quiz/classes/'+c:'b3Quiz';
+function setPreviewClass(c){myClassId=c;QROOT=quizRootFor(c);}
+// The owner has B3 ET and WT; every other teacher has only the classes assigned to their account.
+function teacherPreviewClassIds(access){
+  const own=((access&&access.classIds)||[]).filter(validClassId);
+  const list=access&&access.role==='admin'?['et','wt',...own]:own;
+  return list.filter((c,i)=>list.indexOf(c)===i);
+}
+// Which of the teacher's classes was this quiz given to? '' when none of them has it.
+async function classOfForcedLaunch(id,ids){
+  for(const c of ids){
+    try{const s=await db.ref(quizRootFor(c)+'/launches/'+id+'/classId').once('value');if(s.exists())return c;}catch(e){/* not readable in that class */}
+  }
+  return '';
+}
+// Class names (e.g. "B5 ET Morning") for the preview bar and labels.
+async function loadPreviewClassNames(ids){
+  await Promise.all(ids.filter(c=>!['et','wt'].includes(c)).map(async c=>{
+    try{const n=(await db.ref('b3Games/workspaces/b3-2026/classes/'+c+'/name').once('value')).val();if(n)CLASS_ROSTERS[c]={label:String(n),students:[]};}catch(e){/* keep the id as the label */}
+  }));
+  renderPreviewBar();
+}
 async function restoreLogin(){
 const account=await window.B3TeacherAccountReady;
 if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
   // Teacher preview shows the REAL assigned quiz (the ?launch= link, or the
   // class's active quiz) read-only. It never shows sample questions and never saves answers.
   teacherPreview=true;
+  // The class is the teacher's own: the ?class= in the link, else the class the ?launch= quiz was
+  // given to, else their first class. Never a hard-coded B3 ET/WT.
   const params=new URLSearchParams(location.search),wanted=String(params.get('class')||'').trim();
-  myClassId=CLASS_ROSTERS[wanted]?wanted:'et';myStudentId='teacher_preview';myName='Teacher preview';
-  QROOT='b3Quiz';
+  const isAdmin=account.access&&account.access.role==='admin';
+  previewClassIds=teacherPreviewClassIds(account.access);
+  let cid=validClassId(wanted)&&(isAdmin||previewClassIds.includes(wanted))?wanted:'';
+  if(!cid&&forcedLaunchId)cid=await classOfForcedLaunch(forcedLaunchId,previewClassIds);
+  if(!cid)cid=previewClassIds[0]||'et';
+  if(!previewClassIds.includes(cid))previewClassIds.unshift(cid);
+  setPreviewClass(cid);myStudentId='teacher_preview';myName='Teacher preview';
   document.getElementById('studentNameLabel').textContent='Teacher preview (answers are not saved)';
-  renderPreviewBar();applyMasterBlocked();listenForLaunches();renderPastQuizzes();return;
+  renderPreviewBar();applyMasterBlocked();listenForLaunches();renderPastQuizzes();
+  loadPreviewClassNames(previewClassIds);return;
 }
   const id=sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId');
   const name=sessionStorage.getItem('b3Games_studentName')||sessionStorage.getItem('posukPractice_studentName');
@@ -880,7 +913,7 @@ function renderPreviewBar(){
   const bar=document.getElementById('previewBar');if(!bar||!teacherPreview)return;
   const link=c=>{const p=new URLSearchParams(location.search);p.set('class',c);p.delete('launch');return '?'+p.toString();};
   bar.innerHTML='<b>Teacher preview</b> — this is exactly what '+esc(classLabel(myClassId))+' students see. Answers are not saved.'+
-    ['et','wt'].filter(c=>c!==myClassId).map(c=>'<a href="'+esc(link(c))+'">Preview '+esc(classLabel(c))+'</a>').join('');
+    previewClassIds.filter(c=>c!==myClassId).map(c=>'<a href="'+esc(link(c))+'">Preview '+esc(classLabel(c))+'</a>').join('');
   bar.classList.remove('hidden');
 }
 

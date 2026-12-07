@@ -37,7 +37,7 @@
       {id:"daily-checklist",title:"Daily Checklist",icon:"☑️",href:"daily-checklist/index.html",teacherHref:"daily-checklist/teacher.html"},
       {id:"tag",title:"Tag Game",icon:"🏃",href:"class-gallery/index.html",studentHome:false}]},
     {id:"challenge",icon:"🏆",title:"Challenge Playground",subtitle:"Quiz yourself or play a game",extra:"",tiles:[
-      {id:"weekly-quiz",title:"Quiz Center & Practice",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
+      {id:"weekly-quiz",title:"Quiz Center",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
       {id:"game-show",title:"Game Show",icon:"🏆",href:"game-show/player.html",teacherHref:"game-show/teacher.html"},
       {id:"multiplayer-center",title:"Multiplayer Center",icon:"🎲",href:"multiplayer/index.html"}]}
   ];

@@ -42,7 +42,8 @@ test('teachers and boys see "Quiz Center" on the pages, tabs, menus, reports and
   assert.match(read('weekly-quiz/index.html'), /<h1>Quiz Center<\/h1>/);
   assert.match(read('weekly-quiz/teacher.html'), /<h1>Quiz Center<\/h1>/);
   assert.match(read('scripts/page-identity-table.md'), /weekly-quiz\/index\.html` \| Quiz Center · SOLS/);
-  assert.match(read('shared/home-tool-registry.js'), /title:"Quiz Center & Practice"/);
+  assert.match(read('shared/home-tool-registry.js'), /id:"weekly-quiz",title:"Quiz Center",icon:"📝"/);
+  assert.doesNotMatch(read('shared/home-tool-registry.js'), /Quiz Center &/); // tile is just "Quiz Center", no "& Practice"
   assert.match(read('student-report/index.html'), /Quiz Center<\/div>|📝 Quiz Center/);
   assert.match(read('student-report/quiz-export.js'), /Quiz Center Report/);
   assert.match(read('school-usage-report/core.js'), /label: 'Quiz Center'/);

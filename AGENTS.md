@@ -18,6 +18,16 @@ Applies to all AI sessions working in this repository.
 - Inside school hours, finish the work, test it on staging and have the PR ready, then **wait until school is over and go ahead** (still only with the owner's OK where the rules above require it). Every merge to `main` triggers live deploys, so a merge counts as a live change.
 - Applies to every session and assistant, including scripts and scheduled tasks.
 
+## No heavy local work during school hours
+
+The owner teaches from the same computer the sessions run on, so heavy local work slows his lesson.
+
+- During school hours, New York time (Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm), sessions on his computer must **not** run heavy local work:
+  no `npm install` / `npm ci`, no full test suites, no builds, no emulators (Firebase emulators included), and no browser (Playwright) runs.
+- Light work is fine in school hours: reading and editing files, `git`, a single small unit test file, `gh`, and lint on the files you changed.
+- Do the heavy work after school (or on Sunday), and have the PR ready and waiting. Check the time with PowerShell `Get-Date` (plain `date` in Git Bash is UTC).
+- Applies to every session and assistant, including scripts and scheduled tasks.
+
 ## Live Cloud Functions: deployed only from main, only by the workflow
 
 - Live Cloud Functions (project `b3-games`) are deployed **only from `main`**, never from a branch, a worktree or a preview.

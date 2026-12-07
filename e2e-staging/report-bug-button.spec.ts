@@ -181,3 +181,29 @@ test('a teacher\'s own report goes straight to the owner, and a teacher of anoth
   await expect(stranger.locator('button.row', { hasText: 'Test Student A' })).toHaveCount(0);
   await shot(stranger, 'teacher-of-another-class-sees-none-of-them');
 });
+
+test('a boy who presses the button twice in a row is told "We already got your report, thank you." (one every 2 minutes)', async ({ browser }) => {
+  const boy = await newPage(browser);
+  await signInStudentToClass(boy, students.find(s => s.name === 'Test Student A1')!);
+  const send = async (reason: string) => {
+    await bugButton(boy).click();
+    const dialog = boy.locator('#b3-report-bug-dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: reason }).click();
+    await expect(dialog).toContainText(/Your report went to your teacher|We already got your report/, { timeout: 60000 });
+    const text = await dialog.innerText();
+    await shot(boy, 'student-sent-' + reason.toLowerCase().replace(/\W+/g, '-'));
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+    return text;
+  };
+  await send('Stuck'); // may itself be refused when the earlier tests reported less than 2 minutes ago; either way a report exists
+  const second = await send("Didn't work");
+  expect(second).toContain('We already got your report, thank you.');
+  const teacher = await newPage(browser);
+  await signInAdult(teacher, teacherAccount!);
+  await openInbox(teacher);
+  // Nothing extra was saved: the second press never reached the inbox.
+  const rows = await teacher.locator('button.row', { hasText: 'Test Student A1' }).count();
+  expect(rows).toBeLessThanOrEqual(3);
+});

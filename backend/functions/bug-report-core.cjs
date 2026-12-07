@@ -19,7 +19,7 @@ const ROOT='b3BugReports';
 const ID=/^[-A-Za-z0-9_]{1,64}$/;
 const REASONS=['didnt-work','stuck','looks-wrong'];
 const STATUSES=['pending_teacher','forwarded','dismissed','resolved'];
-const LIMITS={shotChars:420000,audioChars:650000,clicks:40,errors:20,requests:20,perHourSigned:12,perHourVisitor:40,list:300,perClassList:100};
+const LIMITS={shotChars:420000,audioChars:650000,clicks:40,errors:20,requests:20,perHourSigned:12,perHourStudent:3,studentGapMs:120000,perHourVisitor:40,list:300,perClassList:100};
 const SHOT=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 const AUDIO=/^data:audio\/(?:webm|ogg|mp4|mpeg|wav|x-m4a|aac)(?:;codecs=[A-Za-z0-9.,=-]{1,30})?;base64,[A-Za-z0-9+/]+=*$/;
 const fail=(message,code=403)=>Object.assign(new Error(message),{code});
@@ -103,12 +103,19 @@ async function submit({body,identity,store,ownerEmail,now,newId}){
   const report=cleanReport(body&&body.report);
   const shot=cleanShot(body&&body.screenshot);
   const audio=who.kind==='visitor'?'':cleanAudio(body&&body.audio); // a signed-out visitor cannot attach a voice note
-  // A small limit per person per hour, so one stuck button or a script cannot fill the database.
-  const hour=Math.floor(now()/3600000);
-  const limitPath=who.kind==='visitor'?`${ROOT}/limits/visitor/${hour}`:`${ROOT}/limits/uid/${identity.uid}/${hour}`;
-  const cap=who.kind==='visitor'?LIMITS.perHourVisitor:LIMITS.perHourSigned;
+  // Limits, so one stuck button, a boy testing the button, or a script cannot fill the inbox.
+  //  - a boy: one report every 2 minutes and at most 3 an hour (counted by his student id, so a second device does not help);
+  //  - a signed-in adult: 12 an hour; a signed-out visitor: 40 an hour.
+  const nowMs=now(),hour=Math.floor(nowMs/3600000);
+  const studentKey=who.kind==='student'&&who.studentId?who.studentId:'';
+  if(studentKey){
+    const gapOk=store.claimGap?await store.claimGap(`${ROOT}/limits/lastStudent/${studentKey}`,nowMs,LIMITS.studentGapMs):true;
+    if(!gapOk)throw Object.assign(fail('We already got your report, thank you.',429),{already:true});
+  }
+  const limitPath=who.kind==='visitor'?`${ROOT}/limits/visitor/${hour}`:studentKey?`${ROOT}/limits/student/${studentKey}/${hour}`:`${ROOT}/limits/uid/${identity.uid}/${hour}`;
+  const cap=who.kind==='visitor'?LIMITS.perHourVisitor:studentKey?LIMITS.perHourStudent:LIMITS.perHourSigned;
   const allowed=await store.increment(limitPath,cap);
-  if(!allowed)throw fail('You have sent a lot of reports. Please wait a little before sending another.',429);
+  if(!allowed)throw Object.assign(fail(studentKey?'We already got your reports, thank you. Please try again later.':'You have sent a lot of reports. Please wait a little before sending another.',429),{already:!!studentKey});
 
   let status='forwarded',classId='',studentId='',studentName='',className='',sendTo=[];
   const record={source:who.kind==='student'?'student':(who.kind==='visitor'?'visitor':'adult'),role:who.kind};

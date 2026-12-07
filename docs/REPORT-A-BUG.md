@@ -16,7 +16,7 @@ Never captured: password fields or any field named like a password/passcode/PIN/
 - Loaded on every page by `domain-redirect.js` (the same way as the Chanukah theme), so no page needs an edit.
 - Saved by the Cloud Function `bugReport` (`backend/functions/bug-report.js`, checks in `bug-report-core.cjs`) under `b3BugReports/` in the Realtime Database. Only that function writes there. The root rule already keeps browsers out, so **no database or storage rules change**.
 - A student's report goes to their teacher first (`pending_teacher`). The teacher opens **Bug reports** (teacher home, or `bug-reports/index.html`), sees a list and can **Forward to the owner** or **Dismiss**. A teacher's, principal's or signed-out visitor's report goes straight to the owner. The owner (a site admin) has one inbox with every report and can resolve, dismiss or reopen.
-- A teacher only reaches reports of students of classes assigned to them. Limits: 12 reports per signed-in person per hour, 40 per hour for signed-out visitors.
+- A teacher only reaches reports of students of classes assigned to them. Limits: a boy can send one report every 2 minutes and at most 3 an hour (counted by his student id, so a second device does not help); he is told "We already got your report, thank you." and nothing more is saved. Other signed-in people: 12 an hour. Signed-out visitors: 40 an hour. (Chosen from the first day's 91 reports: one boy sent 7 in 2.5 minutes, and 14 of 31 boys sent 3 or more.)
 
 ## Deploying
 The live function is deployed from `main` by the existing Action (`deploy-functions-from-main.yml`), never by hand. Staging copy: `backend/functions-staging`.

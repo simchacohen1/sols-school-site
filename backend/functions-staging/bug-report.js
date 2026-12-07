@@ -20,6 +20,11 @@ function makeStore(){
     increment:async(path,cap)=>{
       const result=await db.ref(path).transaction(current=>(Number(current)||0)>=cap?undefined:(Number(current)||0)+1);
       return result.committed;
+    },
+    // One report per person every `gapMs`: stores `nowMs` and returns true, or false when the last one is too recent.
+    claimGap:async(path,nowMs,gapMs)=>{
+      const result=await db.ref(path).transaction(current=>{const last=Number(current)||0;return last&&nowMs-last<gapMs&&nowMs>=last?undefined:nowMs});
+      return result.committed;
     }
   };
 }
@@ -42,6 +47,6 @@ exports.bugReport=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInstan
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('bugReport',error);
-    return res.status(code).json({error:code===500?'The report could not be saved.':error.message});
+    return res.status(code).json({error:code===500?'The report could not be saved.':error.message,...(error.already?{already:true}:{})});
   }
 });

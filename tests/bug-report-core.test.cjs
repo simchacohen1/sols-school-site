@@ -42,9 +42,11 @@ function makeDb(extra = {}) {
       Object.keys(data).filter(k => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).slice(-max).forEach(k => { out[k.slice(p.length + 1)] = data[k]; });
       return out;
     },
-    increment: async (p, cap) => { const c = Number(data[p]) || 0; if (c >= cap) return false; data[p] = c + 1; return true; }
+    increment: async (p, cap) => { const c = Number(data[p]) || 0; if (c >= cap) return false; data[p] = c + 1; return true; },
+    // Same rule as the live store: one use per `gapMs`.
+    claimGap: async (p, nowMs, gapMs) => { const last = Number(data[p]) || 0; if (last && nowMs - last < gapMs && nowMs >= last) return false; data[p] = nowMs; return true; }
   };
-  return { data, store, now: () => (clock += 1000), newId: () => 'id' + (++n) };
+  return { data, store, now: () => (clock += 1000), advance: ms => { clock += ms; }, newId: () => 'id' + (++n) };
 }
 const student = (id, classId) => ({ uid: 'u-' + id, b3StudentRole: 'student', b3StudentId: id, b3ClassId: classId });
 const teacher = uid => ({ uid, email: uid + '@x.test', name: 'T ' + uid, firebase: { sign_in_provider: 'google.com' } });
@@ -124,14 +126,47 @@ test('what is saved is cleaned: no query strings, no tokens, no bad pictures, ca
   await assert.rejects(run(db, student('s1', 'ALEF'), body({ audio: 'data:video/mp4;base64,AAAA' })), /voice note/);
 });
 
-test('reports are limited per person per hour', async () => {
+test('a boy: one report every 2 minutes, at most 3 an hour; visitors keep 40 an hour; adults 12 an hour', async () => {
   const db = makeDb();
-  for (let i = 0; i < core.LIMITS.perHourSigned; i += 1) await run(db, student('s1', 'ALEF'), body());
-  await assert.rejects(run(db, student('s1', 'ALEF'), body()), e => e.code === 429);
-  await run(db, student('s2', 'BEIS'), body()); // somebody else is not affected
+  assert.equal(core.LIMITS.studentGapMs, 120000);
+  assert.equal(core.LIMITS.perHourStudent, 3);
+  assert.equal(core.LIMITS.perHourVisitor, 40);
+  const first = await run(db, student('s1', 'ALEF'), body());
+  assert.equal(first.ok, true);
+  // pressing again right away: friendly answer, nothing saved
+  const before = Object.keys(db.data).filter(k => k.startsWith(`${ROOT}/reports/`)).length;
+  await assert.rejects(run(db, student('s1', 'ALEF'), body()), e => e.code === 429 && e.already === true && e.message === 'We already got your report, thank you.');
+  db.advance(60000); // one minute later: still too soon
+  await assert.rejects(run(db, student('s1', 'ALEF'), body()), e => e.code === 429 && e.already === true);
+  assert.equal(Object.keys(db.data).filter(k => k.startsWith(`${ROOT}/reports/`)).length, before);
+  // somebody else is not affected, and a second device of the same boy does not get around it
+  await run(db, student('s2', 'BEIS'), body());
+  await assert.rejects(run(db, { ...student('s1', 'ALEF'), uid: 'another-device-uid' }, body()), e => e.code === 429);
+  db.advance(121000); await run(db, student('s1', 'ALEF'), body()); // 2 minutes later: allowed (2nd)
+  db.advance(121000); await run(db, student('s1', 'ALEF'), body()); // allowed (3rd)
+  db.advance(121000); // a 4th within the same hour is refused even though the 2 minutes passed
+  await assert.rejects(run(db, student('s1', 'ALEF'), body()), e => e.code === 429 && e.already === true);
+  db.advance(3600000); await run(db, student('s1', 'ALEF'), body()); // a new hour: fine again
+  // signed-out visitors keep 40 an hour, with no 2-minute wait
   const v = makeDb();
   for (let i = 0; i < core.LIMITS.perHourVisitor; i += 1) await run(v, null, body());
   await assert.rejects(run(v, null, body()), e => e.code === 429);
+  // a teacher keeps 12 an hour, with no 2-minute wait
+  const t = makeDb();
+  for (let i = 0; i < core.LIMITS.perHourSigned; i += 1) await run(t, teacher('tAlef'), body());
+  await assert.rejects(run(t, teacher('tAlef'), body()), e => e.code === 429);
+});
+
+test('the Report a bug box shows a refused-too-soon answer as a thank-you, not a red error', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'report-bug.js'), 'utf8');
+  assert.match(src, /data\.already/);
+  assert.match(src, /already \? \(res\.data\.error/);
+  for (const f of ['bug-report.js']) {
+    for (const dir of ['functions', 'functions-staging']) {
+      assert.match(fs.readFileSync(path.join(__dirname, '..', 'backend', dir, f), 'utf8'), /already:true/);
+      assert.match(fs.readFileSync(path.join(__dirname, '..', 'backend', dir, f), 'utf8'), /claimGap/);
+    }
+  }
 });
 
 test('a teacher sees only the reports of students of their own classes, and can forward or dismiss them once', async () => {

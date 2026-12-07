@@ -244,9 +244,11 @@
     evaluate();
     if (wired) return;   // a retry must not stack a second set of timers and listeners
     wired = true;
-    setInterval(refreshLocks, 15000);
+    setInterval(function () { if (document.visibilityState !== 'hidden') refreshLocks(); }, 5000);   // a visible tab reads every 5 s on top of the live stream
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshLocks(); });
     window.addEventListener('focus', refreshLocks);
+    // Back / Forward can show this page again from the browser's back/forward cache exactly as it was left: read the locks again at once.
+    window.addEventListener('pageshow', function (e) { if (e && e.persisted) { refreshLocks(); evaluate(); } });
     window.addEventListener('online', refreshLocks);
   }
   // The check used to give up for good if it failed to start (a sign-in that was slow to come back, a dropped connection while the

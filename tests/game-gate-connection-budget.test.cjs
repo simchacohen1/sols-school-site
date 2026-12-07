@@ -23,7 +23,7 @@ test('a failed access check retries within seconds and the access decision is un
   assert.match(src,/FAILED_CHECK_RETRY_MS = 4000/);
   assert.match(src,/setTimeout\(checkNow, FAILED_CHECK_RETRY_MS\)/);
   // Still fail-closed when settings were never read.
-  assert.match(src,/if \(lastSettings && studentActive\) decide\(lastSettings\);\n\s+else \{/);
+  assert.match(src,/if \(lastSettings && studentActive && !recheckPending\) decide\(lastSettings\);\n\s+else \{/);
 });
 test('the page opens at most three database streams (settings + two class fields)',()=>{
   assert.equal((src.match(/new EventSource\(/g)||[]).length,2,'one settings stream and one per class field');

@@ -49,7 +49,9 @@
   } catch (error) {}
   window.B3_WORKSPACE_ID = WORKSPACE_ID;
   var TIME_ZONE = "America/New_York";
-  var POLL_INTERVAL_MS = 30000;
+  var POLL_INTERVAL_MS = 10000;   // a visible tab looks again every 10 s (the live stream is the fast path); hidden tabs wait for the tab to return
+  var STREAM_SILENT_MS = 45000;   // no message or keep-alive for this long: the settings stream is replaced
+  var recheckPending = false;     // set when the page is shown again from the back/forward cache, until a fresh read answers
   // Bound slow Firebase reads while preserving the fail-closed decision.
   var FETCH_TIMEOUT_MS = 15000;
   var FIRST_LOAD_FAILSAFE_MS = 5500;
@@ -805,12 +807,14 @@
       // When teacher auth finishes during a student-first check, ignore that
       // stale decision; the queued pass will load the teacher's class record.
       if(refreshRequested && gameId==="class-gallery")return;
+      recheckPending = false;
       decide(settings || {});
     }).catch(function (err) {
       console.warn("B3 game gate could not refresh settings:", err);
       // If we have already successfully read settings, keep the last known
       // decision instead of suddenly changing access on a brief network error.
-      if (lastSettings && studentActive) decide(lastSettings);
+      // (Not right after Back/Forward: then the last known answer is the stale page's, so the cover stays and it retries.)
+      if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access
         // controls. Show a useful message and retry automatically.
@@ -855,28 +859,34 @@
   });
   if (!isGuestPreview()) watchTeacherAccess();
   checkNow();
-  setInterval(checkNow, POLL_INTERVAL_MS);
+  setInterval(function () { if (document.visibilityState !== "hidden") checkNow(); }, POLL_INTERVAL_MS);
   // While a lock cover is showing, look again every few seconds (the live stream is the fast path; this is the safety net), so an
   // unlock reaches a tab even when its stream was dropped, and a tab that was in the background shows the open page without a reload.
   setInterval(function () { if (gateLocked && document.visibilityState !== "hidden") checkNow(); }, 5000);
   window.addEventListener("online", checkNow);
   // Live push: the settings are watched with a Firebase streaming read, so a lock or unlock a teacher presses reaches a
   // student who is already inside a tool within seconds (the 30 second poll above stays as the backup).
-  var settingsLive = { open: function () {}, close: function () {} };
+  var settingsLive = { open: function () {}, close: function () {}, lastSeenAt: 0, isOpen: function () { return false; } };
   (function watchSettingsLive(){
     if (typeof EventSource !== "function" || isGuestPreview()) return;
     var first = true, timer = null, source = null;
+    settingsLive.isOpen = function () { return !!source; };
     settingsLive.open = function () {
       if (source) return;
       first = true;
+      settingsLive.lastSeenAt = Date.now();
       try {
         source = new EventSource(databaseUrl() + "/" + SETTINGS_PATH + ".json");
         var onChange = function(){
+          settingsLive.lastSeenAt = Date.now();
           if (first) { first = false; return; }          // the first message is just the current state
           clearTimeout(timer); timer = setTimeout(checkNow, 250);
         };
         source.addEventListener("put", onChange);
         source.addEventListener("patch", onChange);
+        // Firebase sends a keep-alive about every 30 s. A stream that has gone silent (a sleeping laptop, a dropped Wi-Fi that
+        // the browser never noticed) is replaced by the watchdog below instead of staying "open" and deaf for minutes.
+        source.addEventListener("keep-alive", function () { settingsLive.lastSeenAt = Date.now(); });
         var opened = source;
         source.onerror = function () {
           // The browser reconnects by itself unless the server ended the stream for good; then open a fresh one.
@@ -895,6 +905,30 @@
     else { settingsLive.close(); closeClassWatch(); }
   });
   window.addEventListener("focus", checkNow);
+  // Back / Forward: the browser may show this page again from its back/forward cache exactly as it was left (an old UNLOCKED
+  // page), with no script run at all. So the moment it is shown again it is covered "Checking access…" and nothing can be used
+  // until a fresh read of the settings says it is open; if that read fails the cover stays and it retries (never the stale answer).
+  function recheckAfterShow(event) {
+    var restored = !!(event && event.persisted);
+    try { var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; if (nav && nav.type === "back_forward") restored = true; } catch (e) {}
+    if (!restored || isGuestPreview() || storedTeacherBypass()) return;
+    recheckPending = true;
+    requestInFlight = false; refreshRequested = false;           // a read that was in flight when the page was frozen never finishes
+    showClosed("Checking access…", "One moment while we check that this activity is open for your class.", gateLocked);
+    settingsLive.close(); closeClassWatch();
+    if (document.visibilityState !== "hidden") settingsLive.open();
+    checkNow();
+  }
+  window.addEventListener("pageshow", recheckAfterShow);
+  // Leaving the page: drop the live streams (an open stream also keeps a page out of the back/forward cache).
+  window.addEventListener("pagehide", function () { settingsLive.close(); closeClassWatch(); });
+  // Watchdog: a visible tab whose settings stream went quiet is reopened and re-read, so a lock reaches it within seconds.
+  setInterval(function () {
+    if (document.visibilityState === "hidden" || isGuestPreview()) return;
+    if (!settingsLive.isOpen() || Date.now() - settingsLive.lastSeenAt > STREAM_SILENT_MS) {
+      settingsLive.close(); settingsLive.open(); checkNow();
+    }
+  }, 10000);
   window.addEventListener("ftt:follow-policy-changed", checkNow);
 
   // ---- "← Fun Torah Tools" home button -------------------------------------------

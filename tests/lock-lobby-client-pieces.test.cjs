@@ -11,7 +11,7 @@ test('student-lock.js re-attaches a failed live read, re-reads every 15 s and ke
   const src = read('student-lock.js');
   assert.match(src, /CACHE_MS = 90 \* 1000/, 'a locked picture must not live for half an hour');
   assert.match(src, /setTimeout\(function \(\) \{ attachLive\(cid\); \}, 3000\)/, 'a failed read is attached again');
-  assert.match(src, /setInterval\(refreshLocks, 15000\)/);
+  assert.match(src, /setInterval\(function \(\) \{ if \(document\.visibilityState !== 'hidden'\) refreshLocks\(\); \}, 5000\)/);
   assert.match(src, /addEventListener\('visibilitychange'/);
 });
 
@@ -51,6 +51,6 @@ test('every page that loads the lock files uses the new version, so the fix reac
   const files = execSync('git ls-files "*.html"', { encoding: 'utf8' }).split('\n').filter(f => f && !f.startsWith('preview-pointer-repair/') && !f.startsWith('backup-before'));
   for (const f of files) {
     const html = read(f);
-    for (const m of html.matchAll(/(game-gate|student-lock)\.js\?v=([A-Za-z0-9._-]+)/g)) assert.equal(m[2], m[1] === 'student-lock' ? '20261206-lockretry1' : '20261205-usage2', `${f}: ${m[0]}`);
+    for (const m of html.matchAll(/(game-gate|student-lock)\.js\?v=([A-Za-z0-9._-]+)/g)) assert.equal(m[2], m[1] === 'student-lock' ? '20261207-backlock1' : '20261207-backlock1', `${f}: ${m[0]}`);
   }
 });

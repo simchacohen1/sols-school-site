@@ -1294,12 +1294,14 @@ const chayusStore={
 async function chayusMeter(req,res,body,action){
   const practice=await requirePracticeStudent(req,'chayus-meter');
   if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+  // A boy with no Student Rewards row is NOT refused: his Chayus time still saves (the teacher sees it), and the points
+  // wait until a row exists (see chayus-points-core.cjs, noRewardRow). Refusing him lost his whole day of time.
   const rewardStudentId=await chayusRewardStudentId(practice.studentId);
-  if(!rewardStudentId)return res.status(404).json({error:'Could not match this student to Student Rewards.'});
+  const noRewardRow=!rewardStudentId;
   // Quick off-switch: set studentRewards/settings/chayusPointsEnabled to false in the database to stop all Chayus points.
   const enabled=(await rtdb.ref(`${SR_ROOT}/settings/chayusPointsEnabled`).get()).val()!==false;
   const result=await chayusPoints.report({
-    enabled,store:chayusStore,studentId:practice.studentId,
+    enabled,noRewardRow,store:chayusStore,studentId:practice.studentId,
     reportedSeconds:action==='chayus-report'?body.countedSeconds:null,
     award:({requestId,level,name,day})=>awardMilestoneImmediately({
       requestId,rewardStudentId,studentId:practice.studentId,source:chayusPoints.SOURCE,amount:1,
@@ -1343,8 +1345,16 @@ async function resolveRewardStudentId(posukStudentId){
 
   const allowed = await rtdb.ref(`posukPractice/allowedStudents/${posukStudentId}`).get();
   const practiceStudent = await rtdb.ref(`posukPractice/students/${posukStudentId}`).get();
-  const wanted = normalizeName(allowed.val()?.name || practiceStudent.val()?.name || posukStudentId);
+  // Boys imported later have no Posuk Practice name rows, only a profile name: use it, but only when exactly one
+  // Student Rewards row has that name (never guess between two boys).
+  const oldName = allowed.val()?.name || practiceStudent.val()?.name;
+  const profileName = oldName ? "" : ((await rtdb.ref(`b3Games/students/${posukStudentId}/profile/name`).get()).val() || "");
+  const wanted = normalizeName(oldName || profileName || posukStudentId);
   if(!wanted) return null;
+  if(profileName){
+    const same = Object.keys(rewardStudents).filter(k => normalizeName(rewardStudents[k]?.name)===wanted || normalizeName(rewardStudents[k]?.displayName)===wanted);
+    return same.length===1 ? same[0] : null;
+  }
   const all = await rtdb.ref(`${SR_ROOT}/students`).get();
   let match = null;
   all.forEach(child => {

@@ -58,6 +58,7 @@
 .chayus-level-next{margin:0;font-size:14px;font-weight:750;color:#516686}
 .chayus-save-warn{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fff1f0;border:2px solid #d93025;color:#9a1c12;font-size:14px;font-weight:800}
 .chayus-save-warn[hidden]{display:none}
+.chayus-save-warn.chayus-save-note{background:#eef7ee;border-color:#2e7d32;color:#1b5e20;font-weight:700}
 .chayus-signin-btn{display:block;margin-top:8px;padding:10px 16px;border:0;border-radius:10px;background:#d93025;color:#fff;font-size:15px;font-weight:900;cursor:pointer}
 .chayus-signin-btn:disabled{opacity:.6;cursor:default}
 .chayus-celebrate{position:relative;margin:12px 0 0;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#fff3c4,#ffe0a3);color:#5c3b00;font-size:21px;font-weight:950;text-align:center;overflow:hidden;animation:chayusCelebrate .6s ease}
@@ -195,7 +196,13 @@
     saveWarn.append(text, go);
     saveWarn.hidden = false;
   }
-  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.replaceChildren(); }
+  // The time is saved, but this boy has no Student Rewards row yet, so his points cannot be added. Calm note, not a warning.
+  function showPointsNote() {
+    saveWarn.classList.add('chayus-save-note');
+    saveWarn.textContent = '✅ Your Chayus time is saved and your teacher can see it. Your points are not set up yet, so ask your teacher.';
+    saveWarn.hidden = false;
+  }
+  function clearSaveProblem() { saveWarn.hidden = true; saveWarn.classList.remove('chayus-save-note'); saveWarn.replaceChildren(); }
   async function reportNow(force) {
     if (!points || reporting || !meter) return;
     const seconds = meter.live().countedSeconds;
@@ -209,6 +216,7 @@
         lastReported = seconds; server = result;
         if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
         if (result.awardError) showSaveProblem({ error: result.awardError });
+        else if (result.pointsNotSetUp) showPointsNote();
       } else if (result && (result.signedOut || result.needsSignIn)) {
         signedOut = true; showSignInProblem();
       } else {
@@ -223,6 +231,7 @@
       signedOut = false; clearSaveProblem();
       server = result;
       if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
+      if (result.pointsNotSetUp) showPointsNote();
     } else if (result && (result.signedOut || result.needsSignIn)) { signedOut = true; showSignInProblem(); }
     else showSaveProblem(result);
     paintLevel();

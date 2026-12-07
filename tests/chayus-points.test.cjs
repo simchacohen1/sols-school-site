@@ -205,3 +205,42 @@ test('both server copies read the off-switch setting before doing anything', () 
     assert.match(src, /\)\.val\(\)!==false/);
   }
 });
+
+test('a boy with no Student Rewards row still has his Chayus time saved; the points wait and are paid once a row exists', async () => {
+  const store = memoryStore();
+  const t0 = Date.UTC(2026, 11, 7, 15, 0, 0);
+  let paid = [];
+  // 1) no row: the time is saved, nothing is refused, nothing is paid, awardedLevel does not move
+  const a = await core.report({ store, award: async () => { throw new Error('must not be called without a row'); }, studentId: 'student_x', reportedSeconds: 70, nowMs: t0, noRewardRow: true });
+  assert.equal(a.ok, true);
+  assert.equal(a.pointsNotSetUp, true);
+  assert.equal(a.awardError, undefined);
+  assert.equal(a.countedSeconds, 70);
+  assert.equal(a.level >= 1, true);
+  assert.equal(a.points, 0);
+  const saved = Object.values(store.data)[0];
+  assert.equal(saved.countedSeconds, 70);
+  assert.equal(saved.awardedLevel, 0);
+  // 2) later the boy has a row: the level reached is paid then (the same day)
+  const b = await core.report({ store, award: awarder(paid), studentId: 'student_x', reportedSeconds: 70, nowMs: t0 + 30000 });
+  assert.equal(b.ok, true);
+  assert.equal(b.pointsNotSetUp, undefined);
+  assert.equal(b.points >= 1, true);
+  assert.equal(paid.length >= 1, true);
+});
+
+test('the live and staging Chayus handlers never refuse a boy with no Student Rewards row, and the name match is by unique profile name only', () => {
+  for (const dir of ['functions', 'functions-staging']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'backend', dir, 'student-rewards-auto-award.js'), 'utf8');
+    const meter = src.slice(src.indexOf('async function chayusMeter('), src.indexOf('async function shorashimWordPoints('));
+    assert.match(meter, /const noRewardRow=!rewardStudentId;/);
+    assert.match(meter, /noRewardRow,store:chayusStore/);
+    assert.doesNotMatch(meter, /Could not match this student to Student Rewards/);
+    assert.match(src, /b3Games\/students\/\$\{posukStudentId\}\/profile\/name/);
+    assert.match(src, /same\.length===1 \? same\[0\] : null/);
+    assert.equal(fs.readFileSync(path.join(__dirname, '..', 'backend', dir, 'chayus-points-core.cjs'), 'utf8').includes('pointsNotSetUp'), true);
+  }
+  const panel = fs.readFileSync(path.join(__dirname, '..', 'chayus-meter', 'panel.js'), 'utf8');
+  assert.match(panel, /result\.pointsNotSetUp\) showPointsNote\(\)/);
+  assert.match(panel, /Your Chayus time is saved and your teacher can see it/);
+});

@@ -50,7 +50,9 @@ function allowedGain(record, nowMs) {
 //   store.get(path)     -> value
 //   award({requestId, level, name, day}) -> {ok, newlyAwarded?, amount?}   (pays 1 point, idempotent by requestId)
 // reportedSeconds === null only reads today's state.
-async function report({ store, award, studentId, reportedSeconds = null, nowMs = Date.now(), enabled = true }) {
+// noRewardRow: this boy has no Student Rewards row yet. His time is still saved (nothing is lost, and nothing is
+// refused); the points wait: awardedLevel does not move, so the levels are paid as soon as a row exists.
+async function report({ store, award, studentId, reportedSeconds = null, nowMs = Date.now(), enabled = true, noRewardRow = false }) {
   if (!studentId) return { ok: false, status: 400, error: 'Missing student.' };
   const day = nyDay(nowMs);
   // The owner's off-switch (studentRewards/settings/chayusPointsEnabled = false): nothing is recorded or paid.
@@ -83,7 +85,7 @@ async function report({ store, award, studentId, reportedSeconds = null, nowMs =
   let awardedLevel = Math.min(MAX_LEVEL, Math.max(0, Math.floor(Number(record.awardedLevel) || 0)));
   const newlyAwarded = [];
   let awardError = null;
-  if (reporting) {
+  if (reporting && !noRewardRow) {
     for (let n = awardedLevel + 1; n <= level && n <= MAX_LEVEL; n++) {
       const result = await award({ requestId: requestIdFor(studentId, day, n), level: n, name: LEVEL_NAMES[n - 1], day });
       if (!result || !result.ok) { awardError = (result && result.error) || 'Could not add the Chayus point.'; break; }
@@ -96,7 +98,8 @@ async function report({ store, award, studentId, reportedSeconds = null, nowMs =
   return {
     ok: true, day, countedSeconds, level, points: awardedLevel,
     maxPoints: MAX_POINTS_PER_DAY, newlyAwarded, acceptedGainSeconds: Math.round(accepted * 10) / 10,
-    ...(awardError ? { awardError } : {})
+    ...(awardError ? { awardError } : {}),
+    ...(noRewardRow ? { pointsNotSetUp: true } : {})
   };
 }
 

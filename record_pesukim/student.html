@@ -1645,7 +1645,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
-<script src="../shared/open-for-sending-ui.js?v=20261129-ofs"></script>
+<script src="../shared/open-for-sending-ui.js?v=20261207-ctl"></script>
 
 <script>
 /* =========================================================
@@ -7316,7 +7316,7 @@ async function refreshOpenForSending(force, tries){
 function initOpenForSending(){
   if(ofs || !window.B3OpenForSending || !document.getElementById('ofsPanelHost')) return;
   const common = { getItems: ofsPosukItems, observe: [document.getElementById('pkPosuk')], scopeLabel: () => 'this perek', panelHost: document.getElementById('ofsPanelHost') };
-  const classId = (new URLSearchParams(location.search).get('class') || '');
+  const classId = B3OpenForSending.pageClassId();   // the class in the class tag (it moves the page with ?class=)
   if(!teacherPreview){
     ofs = B3OpenForSending.create(Object.assign({ mode:'student' }, common));
     refreshOpenForSending(true);
@@ -7325,7 +7325,15 @@ function initOpenForSending(){
     return;
   }
   // A signed-in teacher looking at the page with a class chosen: Student view with "Choose what's open".
-  if(!/^[A-Za-z0-9_-]{1,100}$/.test(classId) || !window.B3SiteSettings || (window.B3Guest && B3Guest.isGuest())) return;
+  if(!window.B3SiteSettings || (window.B3Guest && B3Guest.isGuest())) return;
+  if(!classId){
+    const hint = document.createElement('div');
+    hint.setAttribute('data-ofs-noclass', '');
+    hint.style.cssText = 'margin:8px 0;padding:8px 12px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;font-weight:800;color:#78350f';
+    hint.textContent = 'Pick a class in the class tag at the top to see the 🔓/🔒 buttons that open pesukim for recordings.';
+    document.getElementById('app').prepend(hint);
+    return;
+  }
   const bar = document.createElement('div');
   bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-family:inherit;font-weight:800';
   bar.innerHTML = '<span>View:</span><span style="padding:8px 14px;border-radius:12px;background:#0f172a;color:#fff">Student view</span>'

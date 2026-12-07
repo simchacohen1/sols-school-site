@@ -9,6 +9,11 @@
      chosen boys (one server call per boy). Changes are shown at once (optimistic) and re-read from the server afterwards.
    - It never redraws the host page. It only adds classes and a small badge to the host's elements and keeps its own panel.
 
+   - Teacher side, always on (no mode to find): every item also carries two small controls. A lock/unlock button opens or
+     closes that one item for the class in the page's class tag, and "Open up to here" opens every item from the first one
+     shown up to this one. Boys (mode 'student') never get these controls. Option controlStyle: 'compact' (icons, for small
+     grid cells, the default) or 'wide' (icons plus words, for list rows). Option controls:false turns them off.
+
    WHAT THE HOST PAGE MUST SUPPLY (a few lines)
      const ofs = B3OpenForSending.create({
        mode: 'student' | 'teacher',
@@ -128,6 +133,25 @@
     return { ops: opens.concat(ops) };
   }
 
+  // "Open up to here": every item from the first one shown up to and including `rule`, in display order. [] if `rule` is not shown.
+  function leavesUpTo(list, rule) {
+    const i = list.indexOf(rule);
+    return i < 0 ? [] : list.slice(0, i + 1);
+  }
+
+  // The class a teacher page is on: the class named in the link (the class tag moves the page with ?class=), otherwise the class
+  // the tag itself reports on <html data-b3-class>. '' when there is none, or when the tag says "all classes".
+  function pageClassId(win) {
+    const w = win || root, ok = /^[A-Za-z0-9_-]{1,100}$/;
+    try {
+      const fromLink = new URLSearchParams(w.location.search).get('class') || '';
+      if (ok.test(fromLink)) return fromLink;
+      const fromTag = w.document.documentElement.getAttribute('data-b3-class') || '';
+      if (ok.test(fromTag) && fromTag !== 'all') return fromTag;
+    } catch (_e) { /* no page */ }
+    return '';
+  }
+
   // Apply one op to a local view (optimistic update).
   function applyOp(view, op) {
     if (op.op === 'openAll') view.all = true;
@@ -162,6 +186,11 @@
 
   /* ---------- browser UI ---------- */
   const CSS = '.ofs-item{position:relative}'
+    + '.ofs-ctl{display:flex;gap:3px;justify-content:center;align-items:center;margin-top:3px;direction:ltr;font-family:inherit;font-style:normal}'
+    + '.ofs-ctl>span{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:22px;height:24px;padding:0 2px;border-radius:8px;border:1.5px solid #64748b;background:#fff;color:#0f172a;font-size:13px;font-weight:800;line-height:1;cursor:pointer;user-select:none;box-sizing:border-box}'
+    + '.ofs-ctl>span:hover{background:#f1f5f9}.ofs-ctl>span:focus-visible{outline:3px solid #2563eb;outline-offset:1px}'
+    + '.ofs-ctl>span[data-ofs-act="upto"]{border-color:#16a34a;color:#14532d}'
+    + '.ofs-ctl.wide{margin:0 0 0 auto;justify-content:flex-end;flex-wrap:wrap}.ofs-ctl.wide>span{height:34px;padding:0 10px;font-size:14px;white-space:nowrap}'
     + '.ofs-item.ofs-open{background:#dcfce7!important;border-color:#16a34a!important;color:#14532d!important}'
     + '.ofs-item.ofs-locked{background:#e5e7eb!important;border-color:#9ca3af!important;color:#4b5563!important}'
     + '.ofs-item[aria-pressed="true"]{box-shadow:0 0 0 3px #1e293b}'
@@ -189,6 +218,8 @@
       busy: false, queue: Promise.resolve(), msg: '', err: false, loadError: ''
     };
     const items = () => (typeof opts.getItems === 'function' ? opts.getItems() : opts.getItems || []).filter(i => i && i.el && i.rule);
+    const inline = teacher && opts.controls !== false;      // the per-item lock/unlock and "Open up to here" controls
+    const wide = opts.controlStyle === 'wide';
     const universe = () => (opts.universe ? opts.universe() : items().map(i => i.rule));
     const cls = String(opts.className || opts.classId || '').toUpperCase();
     if (!doc.getElementById('ofsStyle')) { const st = doc.createElement('style'); st.id = 'ofsStyle'; st.textContent = CSS; doc.head.appendChild(st); }
@@ -223,7 +254,25 @@
         el.classList.toggle('ofs-range-in', !!inRange);
         el.classList.toggle('ofs-range-start', !!(S.range && S.range.step === 'last' && S.range.start === it.rule));
         let b = el.querySelector(':scope > .ofs-badge');
-        if (!have) { if (b) b.remove(); return; }
+        let c = el.querySelector(':scope > .ofs-ctl');
+        if (!have) { if (b) b.remove(); if (c) c.remove(); return; }
+        if (inline) {
+          if (b) b.remove();
+          if (!c) {
+            c = doc.createElement('span'); c.className = 'ofs-ctl' + (wide ? ' wide' : ''); c.setAttribute('data-ofs-ctl', '');
+            c.innerHTML = '<span role="button" tabindex="0" data-ofs-act="toggle"></span><span role="button" tabindex="0" data-ofs-act="upto"></span>';
+            el.appendChild(c);
+          }
+          const t = c.firstChild, u = c.lastChild;
+          t.textContent = (open ? '\uD83D\uDD13' : '\uD83D\uDD12') + (wide ? (open ? ' Open' : ' Locked') : '');
+          t.setAttribute('aria-label', open ? 'Open for recordings. Tap to close it.' : 'Locked. Tap to open it for recordings.');
+          t.title = open ? 'Open for recordings. Tap to close it.' : 'Locked. Tap to open it for recordings.';
+          u.textContent = wide ? '\u2912 Open up to here' : '\u2912';
+          u.setAttribute('aria-label', 'Open up to here: opens everything from the first one shown up to this one.');
+          u.title = 'Open up to here: opens everything from the first one shown up to this one.';
+          el.setAttribute('data-ofs', open ? 'open' : 'locked');
+          return;
+        }
         if (!b) { b = doc.createElement('i'); b.className = 'ofs-badge'; b.setAttribute('aria-hidden', 'true'); el.appendChild(b); }
         b.textContent = open ? '✓' : '🔒';
         const label = open ? 'Open for sending' : 'Practice only';
@@ -263,6 +312,7 @@
       if (!teacher) { panel.innerHTML = legend; return; }
       let html = '<div class="ofs-row">' + legend + '<button type="button" data-ofs-choose class="' + (S.choosing ? 'on' : '') + '">'
         + (S.choosing ? '✅ Choosing what’s open (tap to finish)' : '✏️ Choose what’s open') + '</button></div>';
+      if (inline && !S.choosing) html += '<div class="ofs-hint" style="color:#475569">Class ' + esc(cls) + ': tap the lock on any one to open or close it for recordings. The \u2912 button opens everything up to it.</div>';
       if (S.loadError) html += '<div class="ofs-msg err">' + esc(S.loadError) + '</div>';
       if (S.choosing) {
         const busy = S.busy ? ' disabled' : '';
@@ -374,20 +424,50 @@
       const open = viewFor(item.rule);
       setLeaves([item.rule], !open, open ? 'Locked' : 'Opened');
     }
+    function controlAct(item, act, again) {
+      // A tap while the last change is still saving waits its turn (it is never dropped).
+      if (S.busy && !again) { setMsg('Saving… one moment.'); S.queue.then(() => controlAct(item, act, true)); return; }
+      if (S.who !== 'class') { S.who = 'class'; renderPanel(); }
+      if (act === 'upto') {
+        const leaves = leavesUpTo(items().map(i => i.rule), item.rule);
+        setLeaves(leaves, true, 'Opened up to here (' + leaves.length + ')');
+      } else {
+        const open = viewFor(item.rule);
+        setLeaves([item.rule], !open, open ? 'Locked' : 'Opened');
+      }
+    }
+    function onControl(ev) {
+      if (!inline) return false;
+      const t = ev.target && ev.target.closest && ev.target.closest('[data-ofs-act]');
+      if (!t) return false;
+      const hit = items().find(i => i.el.contains(t));
+      if (!hit) return false;
+      ev.preventDefault(); ev.stopPropagation(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      controlAct(hit, t.getAttribute('data-ofs-act'));
+      return true;
+    }
+    function onKeyCapture(ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const t = ev.target && ev.target.closest && ev.target.closest('[data-ofs-act]');
+      if (!t || !inline) return;
+      ev.preventDefault(); ev.stopPropagation(); t.click();
+    }
     function onClickCapture(ev) {
-      if (!S.choosing || !teacher) return;
+      if (!teacher) return;
+      if (onControl(ev)) return;
+      if (!S.choosing) return;
       if (panel.contains(ev.target)) return;
       const hit = items().find(i => i.el === ev.target || i.el.contains(ev.target));
       if (!hit) return;
       ev.preventDefault(); ev.stopPropagation(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
       handleTap(hit);
     }
-    if (teacher) doc.addEventListener('click', onClickCapture, true);
+    if (teacher) { doc.addEventListener('click', onClickCapture, true); doc.addEventListener('keydown', onKeyCapture, true); }
 
     panel.addEventListener('click', ev => {
       const t = ev.target.closest && ev.target.closest('button');
       if (!t) return;
-      if (t.hasAttribute('data-ofs-choose')) { S.choosing = !S.choosing; S.range = null; if (S.choosing) ensureRoster(); renderPanel(); paint(); return; }
+      if (t.hasAttribute('data-ofs-choose')) { S.choosing = !S.choosing; S.range = null; if (S.choosing) ensureRoster(); else S.who = 'class'; renderPanel(); paint(); return; }
       if (t.dataset.ofsAll) return bulk(t.dataset.ofsAll === 'open');
       if (t.dataset.ofsShown) { const open = t.dataset.ofsShown === 'open'; return setLeaves(items().map(i => i.rule), open, (open ? 'Opened ' : 'Locked ') + scopeWord()); }
       if (t.hasAttribute('data-ofs-range')) { S.range = { step: 'first' }; renderPanel(); paint(); return; }
@@ -408,9 +488,9 @@
       paint, refresh,
       setChoosing(on) { S.choosing = !!on; renderPanel(); paint(); },
       isChoosing: () => S.choosing,
-      destroy() { if (observer) observer.disconnect(); doc.removeEventListener('click', onClickCapture, true); panel.remove(); }
+      destroy() { if (observer) observer.disconnect(); doc.removeEventListener('click', onClickCapture, true); doc.removeEventListener('keydown', onKeyCapture, true); panel.remove(); }
     };
   }
 
-  return { create, teacherCall, loadRoster, covers, isLeafOpen, groupRules, expand, computeOps, applyOp, normView };
+  return { create, teacherCall, loadRoster, pageClassId, leavesUpTo, covers, isLeafOpen, groupRules, expand, computeOps, applyOp, normView };
 });

@@ -147,7 +147,7 @@ button:disabled{opacity:.55;cursor:wait}
   <div class="stats" id="summary"></div>
   <div id="classView" class="card">
    <div class="tablebox"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
-   <div class="legend"><span class="dot dg"></span>active in last 3 days <span class="dot dy" style="margin-left:12px"></span>4–7 days <span class="dot dr" style="margin-left:12px"></span>more than a week <span class="dot dn" style="margin-left:12px"></span>never. Click a student's name for the full report. Period applies to Posuk Practice, Chazara, Shorashim and Weekly Quiz; the other tools show overall progress.</div>
+   <div class="legend"><span class="dot dg"></span>active in last 3 days <span class="dot dy" style="margin-left:12px"></span>4–7 days <span class="dot dr" style="margin-left:12px"></span>more than a week <span class="dot dn" style="margin-left:12px"></span>never. Click a student's name for the full report. Period applies to Posuk Practice, Chazara, Shorashim and Quiz Center; the other tools show overall progress.</div>
   </div>
   <div id="report" class="card"></div>
  </div>
@@ -236,7 +236,7 @@ function sumYiddish(d){
  if(!vals.length&&!d.lastActive)return null;
  return {learned:vals.filter(x=>(+x.credits||0)>=2).length,practicing:vals.filter(x=>(+x.credits||0)<2).length,last:num(d.lastActive)||0};
 }
-/* Weekly Quiz: every quiz assigned to the student (built in quiz-history.js).
+/* Quiz Center: every quiz assigned to the student (built in quiz-history.js).
    Unfinished or never-started quizzes never count as zero in the average. */
 function sumQuiz(hist){
  const q=hist.summary;if(!q.assigned&&!hist.unavailable.length)return null;
@@ -334,7 +334,7 @@ function summarize(s,d){
 /* ---------- Class table ---------- */
 const COLS=[
  ['name','Student'],['last','Last active'],['posuk','📜 Posuk Practice'],['chazara','🔁 Chazara'],['shorashim','🌳 Shorashim'],
- ['rashi','אב Rashi Letters'],['gematria','🔢 Gematria'],['yiddish','Yiddish'],['halacha','📔 Halacha'],['quiz','📝 Weekly Quiz'],['rewards','🌟 Points']
+ ['rashi','אב Rashi Letters'],['gematria','🔢 Gematria'],['yiddish','Yiddish'],['halacha','📔 Halacha'],['quiz','📝 Quiz Center'],['rewards','🌟 Points']
 ];
 function sortVal(s,k){const t=s.t;switch(k){
  case'name':return s.name.toLowerCase();case'last':return s.last||0;
@@ -376,7 +376,7 @@ function drawTable(){
  $('summary').innerHTML=
   '<div class="stat"><div class="v">'+active+' / '+rows.length+'</div><div class="l">Active in the last 7 days</div></div>'+
   '<div class="stat"><div class="v">'+chz+'</div><div class="l">Chazaras '+esc(pl)+'</div></div>'+
-  '<div class="stat"><div class="v">'+(qa.length?Math.round(qa.reduce((a,b)=>a+b,0)/qa.length)+'%':'—')+'</div><div class="l">Class Weekly Quiz average, completed quizzes ('+esc(pl)+')</div></div>'+
+  '<div class="stat"><div class="v">'+(qa.length?Math.round(qa.reduce((a,b)=>a+b,0)/qa.length)+'%':'—')+'</div><div class="l">Class Quiz Center average, completed quizzes ('+esc(pl)+')</div></div>'+
   '<div class="stat"><div class="v" style="font-size:16px">'+(quiet.length?quiet.slice(0,6).map(s=>esc(s.name.split(' ')[0])).join(', ')+(quiet.length>6?' +'+(quiet.length-6):''):'Everyone ✓')+'</div><div class="l">Not active this week</div></div>';
  if(openId)openReport(openId,true);
 }
@@ -390,11 +390,11 @@ function attention(s){
  if(t.chazara&&t.chazara.due)a.push('Chazara: '+t.chazara.due+(t.chazara.due===1?' posuk':' pesukim')+' not reviewed in 2+ weeks.');
  if(t.rashi&&t.rashi.weak.length)a.push('Rashi Letters: mixing up <span class="he">'+esc(t.rashi.weak.join(' '))+'</span>.');
  if(t.gematria&&t.gematria.tricky.length&&t.gematria.acc!==null&&t.gematria.acc<80)a.push('Gematria: often misses <span class="he">'+esc(t.gematria.tricky.join(' '))+'</span>.');
- if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg<70)a.push('Weekly Quiz average (completed quizzes) is '+t.quiz.avg+'%.');
- if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Weekly Quiz: '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg<70)a.push('Quiz Center average (completed quizzes) is '+t.quiz.avg+'%.');
+ if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Quiz Center: '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
  if(t.posuk&&t.posuk.mastered)g.push(t.posuk.mastered+(t.posuk.mastered===1?' posuk':' pesukim')+' read at 100% (older results).');
  if(t.chazara&&t.chazara.atGoal)g.push(t.chazara.atGoal+(t.chazara.atGoal===1?' posuk':' pesukim')+' reached the chazara goal ('+t.chazara.goal+'×).');
- if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Weekly Quiz average: '+t.quiz.avg+'%.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Quiz Center average: '+t.quiz.avg+'%.');
  if(t.shorashim&&t.shorashim.cards>=10)g.push(t.shorashim.cards+' Shorashim cards learned.');
  if(t.rashi&&t.rashi.acc!==null&&t.rashi.acc>=85)g.push('Rashi Letters accuracy '+t.rashi.acc+'%.');
  if(t.yiddish&&t.yiddish.learned>=10)g.push(t.yiddish.learned+' Yiddish words learned.');
@@ -430,7 +430,7 @@ function openReport(id,silent){
  if(d.chayusOn||t.chayus)h+=chayusBox(d,t.chayus,pl);
  if(d.yiddishOk)h+=box('Yiddish',t.yiddish,t.yiddish?'<ul>'+li('<b>'+t.yiddish.learned+'</b> words learned')+li(t.yiddish.practicing+' words still practicing')+'</ul>':'');
  h+=box('📔 Halacha',t.halacha,t.halacha?'<ul>'+li('<b>'+t.halacha.done+'</b> of '+t.halacha.of+' scrapbook sections done')+'</ul>':'');
- h+=box('📝 Weekly Quiz',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+' assigned quizzes completed')+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'');
+ h+=box('📝 Quiz Center',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+' assigned quizzes completed')+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'');
  if(d.rewardsOk)h+=box('🌟 Student Rewards',s.rew,s.rew?'<ul>'+li('Current points: <b>'+s.rew.balance+'</b>')+'</ul>':'');
  h+='</div>';
  h+=quizSection(s,pl);
@@ -490,7 +490,7 @@ function quizSection(s,pl){
  let h='<div class="qsec"><div class="qhead"><h3>📝 All Quizzes<small>'+esc(pl)+'</small></h3><div class="qactions noprint">'+(days?'<button class="btn light" id="qAllTime">Show all time</button>':'')+'<button class="btn light" id="quizPrintBtn">🖨 Print Quizzes</button><button class="btn blue" id="quizPdfBtn">⬇ Download Quiz PDF</button></div></div>';
  h+='<div class="qchips"><span class="qchip"><b>'+q.assigned+'</b>assigned</span><span class="qchip"><b>'+q.completed+'</b>completed</span><span class="qchip"><b>'+q.inProgress+'</b>in progress</span><span class="qchip"><b>'+q.notStarted+'</b>not started</span>'+
   '<span class="qchip"><b class="'+tone(q.avg)+'">'+(q.avg===null?'—':q.avg+'%')+'</b>average of completed quizzes</span><span class="qchip"><b>'+q.pointsEarned+' / '+q.pointsPossible+'</b>points on completed quizzes</span></div>';
- if(!hist.quizzes.length&&!hist.unavailable.length)h+='<div class="empty">No Weekly Quizzes were given to him '+esc(pl)+'.</div>';
+ if(!hist.quizzes.length&&!hist.unavailable.length)h+='<div class="empty">No Quizzes were given to him '+esc(pl)+'.</div>';
  else{
   h+='<div class="tablebox"><table><thead><tr><th>Quiz</th><th>Date</th><th>Status</th><th>Points</th><th>Percent</th><th>Tried / given</th><th></th></tr></thead><tbody>';
   hist.quizzes.forEach(z=>{
@@ -505,7 +505,7 @@ function quizSection(s,pl){
   hist.unavailable.forEach(u=>{h+='<tr><td><b>Quiz record no longer available</b><span class="note">He has saved answers, but the quiz itself was removed, so the score cannot be worked out.</span></td><td>'+esc(qday(u.date))+'</td><td><span class="pill n">Data unavailable</span></td><td>—</td><td>—</td><td>—</td><td></td></tr>'});
   h+='</tbody></table></div>';
  }
- h+='<div class="note" style="margin-top:8px">Points = questions answered correctly (1 point per question). The average counts only completed quizzes; unfinished and not-started quizzes are not counted as zero. When a quiz was retaken, the newest completed attempt counts, as in the Weekly Quiz Results screen.</div>';
+ h+='<div class="note" style="margin-top:8px">Points = questions answered correctly (1 point per question). The average counts only completed quizzes; unfinished and not-started quizzes are not counted as zero. When a quiz was retaken, the newest completed attempt counts, as in the Quiz Center Results screen.</div>';
  h+='<h3 style="font-size:15px;margin:18px 0 6px">🎯 Practice quizzes <small style="font-weight:400;color:#64748b;font-size:12px">he chose these himself; not assigned and not in the average</small></h3>';
  if(x.loading||!('practice' in x))h+='<div class="empty">Loading practice quizzes…</div>';
  else if(!practice)h+='<div class="empty">Practice quiz history could not be loaded.</div>';

@@ -18,7 +18,7 @@
     { id: 'daily', label: 'Daily Points', icon: '✅', page: 'student-rewards/teacher.html?tab=Daily%20Points' },
     { id: 'prize', label: 'Prize Store', icon: '🎁', page: 'student-rewards/teacher.html?tab=Rewards' },
     { id: 'points', label: 'Teacher Points', icon: '🌟', page: 'student-rewards/teacher.html?tab=Points%20Dashboard' },
-    { id: 'quiz', label: 'Weekly Quiz', icon: '📝', page: 'weekly-quiz/teacher.html' }
+    { id: 'quiz', label: 'Quiz Center', icon: '📝', page: 'weekly-quiz/teacher.html' }
   ];
   var TOOL_BY_ID = {};
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });
@@ -210,14 +210,14 @@
       a ? Math.round(c / a * 100) + '% over ' + a + ' answers (all time)' : '—', 'Latest practice', { key: 'progress' })];
   }
 
-  /* ---- Weekly Quiz: one row per quiz attempt that was started (B3QuizHistory.buildHistory) ---- */
+  /* ---- Quiz Center: one row per quiz attempt that was started (B3QuizHistory.buildHistory) ---- */
   function quizRows(who, hist) {
     var out = [];
     ((hist && hist.quizzes) || []).forEach(function (z) {
       (z.attempts || []).forEach(function (a, i) {
         if (a.status === 'not_started') return;
         var done = a.status === 'completed';
-        out.push(mk(who, 'quiz', num(a.date) || num(z.lastDate) || num(z.date) || 0, z.title || 'Weekly Quiz',
+        out.push(mk(who, 'quiz', num(a.date) || num(z.lastDate) || num(z.date) || 0, z.title || 'Quiz Center',
           done ? a.correct + ' / ' + a.total + ' (' + a.pct + '%)' : (a.answered || 0) + ' of ' + a.total + ' answered',
           done ? 'Completed' : 'In progress', { key: z.key + '/' + i, score: done && isFinite(Number(a.pct)) ? Number(a.pct) : null }));
       });

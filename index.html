@@ -1580,7 +1580,7 @@ document.addEventListener("DOMContentLoaded",function(){
     "rashi-letters/teacher.html":"Teachers see each student's Rashi letters progress.",
     "gematria/teacher.html":"Teachers see each student's gematria practice.",
     "daily-checklist/teacher.html":"Teachers see each student's daily checklist answers and can edit the items.",
-    "weekly-quiz/teacher.html":"Teachers build and release the weekly quiz.",
+    "weekly-quiz/teacher.html":"Teachers build and release quizzes in Quiz Center.",
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
@@ -1604,7 +1604,7 @@ document.addEventListener("DOMContentLoaded",function(){
     });
     updateGameGroupVisibility();
     // Tools without a guest preview: show a friendly "Sign in to unlock" instead.
-    const NO_GUEST_PREVIEW={"halacha":"Halacha lessons and the work students hand in are for signed-in students.","weekly-quiz":"The weekly quiz and practice quizzes are for signed-in students.","game-show":"The live Game Show is played by signed-in students during class."};
+    const NO_GUEST_PREVIEW={"halacha":"Halacha lessons and the work students hand in are for signed-in students.","weekly-quiz":"Quiz Center and practice quizzes are for signed-in students.","game-show":"The live Game Show is played by signed-in students during class."};
     gameDefinitions.forEach(game=>{
       const why=NO_GUEST_PREVIEW[game.id];
       if(!why||game.element.dataset.guestWired)return;
@@ -1641,7 +1641,7 @@ document.addEventListener("DOMContentLoaded",function(){
       {selector:'[data-game-group="learn"]',title:"Learn & Practice",text:"Daily practice: record pesukim, keep a chazara chart, and learn shorashim."},
       {selector:'[data-game-group="more-learning"]',title:"More Learning",text:"Rashi letters, Yiddish stories and words, Halacha, and Gematria."},
       {selector:'[data-game-group="class"]',title:"My Class",text:"The Class Gallery shows the class's work, and Student Rewards shows points earned. In Guest Mode these show sample students."},
-      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"The weekly quiz, practice quizzes, and the live Game Show."},
+      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"Quiz Center, practice quizzes, and the live Game Show."},
       {selector:'#teacherToolsSection',title:"Teacher Tools",text:"What teachers use: a live class pointer, dashboards, a name picker, and more. Guests can look, but these open only for signed-in teachers."}
     ]);
   }
@@ -2028,7 +2028,7 @@ document.addEventListener("DOMContentLoaded",function(){
       }
       setLoginMsg("Signing in…");await enterStudent(entry);setLoginMsg("");
       // A student who opened a direct activity link (e.g. a teacher-assigned
-      // Weekly Quiz) before signing in goes straight back to it.
+      // Quiz Center) before signing in goes straight back to it.
       let returnTo="";try{returnTo=sessionStorage.getItem("b3StudentReturnTo")||"";sessionStorage.removeItem("b3StudentReturnTo");}catch(e){}
       if(returnTo&&/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/.test(returnTo)){location.replace(new URL(returnTo,location.href).href);return;}
     }catch(e){console.error(e);setLoginMsg(e&&e.message?e.message:"Could not check your login. Try again.");}

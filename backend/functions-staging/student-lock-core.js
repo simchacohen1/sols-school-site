@@ -45,7 +45,7 @@
     { id: 'gematria', label: 'Gematria', icon: '🔢', group: 'learning' },
     { id: 'halacha', label: 'Halacha', icon: '📚', group: 'learning' },
     { id: 'sefer-hamitzvos', label: 'Sefer HaMitzvos', icon: '📕', group: 'learning' },
-    { id: 'weekly-quiz', label: 'Weekly Quiz', icon: '📝', group: 'learning' },
+    { id: 'weekly-quiz', label: 'Quiz Center', icon: '📝', group: 'learning' },
     { id: 'word-bank', label: 'Word Bank', icon: '🔤', group: 'learning' },
     { id: 'homework', label: 'Homework', icon: '🎒', group: 'learning' },
     { id: 'chayus-meter', label: 'Chayus Meter', icon: '🔥', group: 'learning' },

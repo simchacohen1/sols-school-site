@@ -25,7 +25,7 @@
     'sefer-hamitzvos': Object.freeze({label: 'Sefer HaMitzvos', path: '/sefer-hamitzvos/'}),
     yiddish: Object.freeze({label: 'Yiddish', path: '/yiddish/'}),
     gematria: Object.freeze({label: 'Gematria', path: '/gematria/'}),
-    'weekly-quiz': Object.freeze({label: 'Weekly Quiz', path: '/weekly-quiz/'}),
+    'weekly-quiz': Object.freeze({label: 'Quiz Center', path: '/weekly-quiz/'}),
     'game-show': Object.freeze({label: 'Game Show', path: '/game-show/player.html'}),
     'student-rewards': Object.freeze({label: 'Student Rewards', path: '/student-rewards/student.html'}),
     'class-gallery': Object.freeze({label: 'Class Gallery', path: '/class-gallery/'}),

@@ -13,7 +13,7 @@
     rashiLetters: { name: 'Rashi Letters', icon: '🔤', url: '../rashi-letters/student.html' },
     chazara: { name: 'Chazara', icon: '🔁', url: '../chazara/index.html' },
     shorashim: { name: 'Shorashim', icon: '🌱', url: '../shorashim/index.html' },
-    weeklyQuiz: { name: 'Weekly Quiz', icon: '❓', url: '../weekly-quiz/index.html' },
+    weeklyQuiz: { name: 'Quiz Center', icon: '❓', url: '../weekly-quiz/index.html' },
     workbook: { name: 'Workbook page', icon: '📒', url: '' },
     other: { name: 'Other', icon: '⭐', url: '' }
   };
@@ -75,7 +75,7 @@
     if (item.type === 'other' && item.note) return t + ': ' + item.note;
     return t;
   }
-  var SUBJECTS = { posuk: 'Chumash', chazara: 'Chumash', rashiLetters: 'Chumash', mishnayos: 'Mishnayos', shorashim: 'Shorashim', weeklyQuiz: 'Weekly Quiz' };
+  var SUBJECTS = { posuk: 'Chumash', chazara: 'Chumash', rashiLetters: 'Chumash', mishnayos: 'Mishnayos', shorashim: 'Shorashim', weeklyQuiz: 'Quiz Center' };
   // Name, subject and instructions filled in from the chosen activities and parts. The teacher's note is added to the instructions.
   function autoText(list, note) {
     list = list || [];
@@ -307,12 +307,12 @@
           if (loaders.weeklyQuiz) loaders.weeklyQuiz().then(function (all) {
             if (!quizBox.isConnected) return;
             quizzes = all || [];
-            if (!quizzes.length) { quizBox.replaceChildren(el('small', 'No quizzes were found. Boys will open the Weekly Quiz and do the current one.', 'muted')); return; }
+            if (!quizzes.length) { quizBox.replaceChildren(el('small', 'No quizzes were found. Boys will open the Quiz Center and do the current one.', 'muted')); return; }
             quizSel.replaceChildren(); quizzes.forEach(function (q) { var o = el('option', q.title || q.id); o.value = q.id; quizSel.append(o); });
             if (d.quizId && quizzes.some(function (q) { return q.id === d.quizId; })) quizSel.value = d.quizId;
             quizBox.replaceChildren(field('Which quiz', quizSel));
-          }).catch(function () { quizBox.replaceChildren(el('small', 'Quizzes could not load. Boys will open the Weekly Quiz and do the current one.', 'muted')); });
-          else quizBox.replaceChildren(el('small', 'Boys will open the Weekly Quiz and do the current one.', 'muted'));
+          }).catch(function () { quizBox.replaceChildren(el('small', 'Quizzes could not load. Boys will open the Quiz Center and do the current one.', 'muted')); });
+          else quizBox.replaceChildren(el('small', 'Boys will open the Quiz Center and do the current one.', 'muted'));
           read = function () {
             if (!quizzes || !quizzes.length || !quizSel.value) return {};
             var q = quizzes.find(function (x) { return x.id === quizSel.value; });

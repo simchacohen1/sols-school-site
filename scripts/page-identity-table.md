@@ -69,9 +69,9 @@
 | `sync-to-nigri/weekly-marks.html` | Weekly Marks · SOLS | `nigri.svg` |
 | `weekly-quiz/B3SchoolMarksBridge.html` | School Marks · SOLS | `quiz-teacher.svg` |
 | `weekly-quiz/chossid-lamdan.html` | Weekly Marks · SOLS | `quiz-teacher.svg` |
-| `weekly-quiz/index.html` | Weekly Quiz · SOLS | `quiz.svg` |
+| `weekly-quiz/index.html` | Quiz Center · SOLS | `quiz.svg` |
 | `weekly-quiz/practice.html` | Practice Quiz · SOLS | `quiz.svg` |
-| `weekly-quiz/teacher.html` | Quiz Teacher · SOLS | `quiz-teacher.svg` |
+| `weekly-quiz/teacher.html` | Quiz Center Teacher · SOLS | `quiz-teacher.svg` |
 | `word-bank/index.html` | Word Bank · SOLS | `wordbank.svg` |
 | `word-bank/teacher.html` | Word Bank Teacher · SOLS | `wordbank-teacher.svg` |
 | `work-timer/index.html` | Work Timer · SOLS | `timer.svg` |

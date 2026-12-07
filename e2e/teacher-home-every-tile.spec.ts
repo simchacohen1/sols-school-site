@@ -12,7 +12,7 @@ let env: Awaited<ReturnType<typeof initializeTestEnvironment>>;
 let server: http.Server;
 let origin: string;
 
-const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
+const BAD = /not authorized|owner account|from your teacher|open (this tool|weekly quiz|quiz center) from your|failed to fetch|could not open|not valid|not enabled|not assigned|choose an assigned|sign in again|only the owner|owner only|this class link/i;
 // Student Rewards needs the live studentRewardsTeacher function (not in the emulator); Davening has no per-class page yet (issue 410).
 const NOT_TESTABLE_HERE = /Student Rewards|Daily Points|Davening/;
 

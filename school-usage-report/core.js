@@ -14,7 +14,7 @@
   var TOOLS = [
     { id: 'posuk', label: 'Posuk Practice', kind: 'pct' },
     { id: 'chidon', label: 'Chidon', kind: 'pct' },
-    { id: 'quiz', label: 'Weekly Quiz', kind: 'pct' },
+    { id: 'quiz', label: 'Quiz Center', kind: 'pct' },
     { id: 'rashi', label: 'Rashi Letters', kind: 'pct' },
     { id: 'shorashim', label: 'Shorashim (cards learned)', kind: 'count' },
     { id: 'chazara', label: 'Chazara', kind: 'count' },

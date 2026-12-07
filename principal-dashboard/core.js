@@ -13,10 +13,10 @@
   var DAY = 86400000;
   var obj = function (v) { return v && typeof v === 'object' ? v : {}; };
 
-  /* Teacher actions. 'pointer' (Class Pointer lesson started), 'activities' (teacher opened Class Activities), 'quiz' (Weekly Quiz given). */
+  /* Teacher actions. 'pointer' (Class Pointer lesson started), 'activities' (teacher opened Class Activities), 'quiz' (Quiz Center given). */
   var TEACHER_TOOLS = [
     { id: 'pointer', label: 'Class Pointer' },
-    { id: 'quiz', label: 'Weekly Quiz' },
+    { id: 'quiz', label: 'Quiz Center' },
     { id: 'activities', label: 'Class Activities' }
   ];
   /* Student side (what the boys do themselves). 'games' comes from the usage log; the rest from the boys' own records. */
@@ -24,7 +24,7 @@
     { id: 'shorashim', label: 'Shorashim', kind: 'count', unit: 'cards learned' },
     { id: 'posuk', label: 'Posuk Practice', kind: 'pct' },
     { id: 'chidon', label: 'Chidon', kind: 'pct' },
-    { id: 'quiz', label: 'Weekly Quiz', kind: 'pct' },
+    { id: 'quiz', label: 'Quiz Center', kind: 'pct' },
     { id: 'rashi', label: 'Rashi Letters', kind: 'pct' },
     { id: 'chazara', label: 'Chazara', kind: 'count', unit: 'times' },
     { id: 'games', label: 'Games', kind: 'count', unit: 'times' }
@@ -42,7 +42,7 @@
     { id: 'trend', title: 'Weekly trend', on: true },
     { id: 'tools', title: 'Most-used tools', on: false },
     { id: 'pointer', title: 'Class Pointer lessons', on: false },
-    { id: 'quiz', title: 'Weekly Quiz and Nigri', on: false },
+    { id: 'quiz', title: 'Quiz Center and Nigri', on: false },
     { id: 'newTools', title: 'New this period', on: false }
   ];
   var CARD_IDS = CARDS.map(function (c) { return c.id; });
@@ -119,7 +119,7 @@
   function isTeacherToolEvent(tool) { return tool === 'pointer' || tool === 'activities'; }
   var inRange = function (t, from, to) { return t >= from && t <= to; };
 
-  /* Boys who took part (did something themselves) in the range: games / Class Activities opens by a boy, or a finished Weekly Quiz. */
+  /* Boys who took part (did something themselves) in the range: games / Class Activities opens by a boy, or a finished Quiz Center. */
   function joinedBoys(data, from, to, classId) {
     var set = {};
     (data.events || []).forEach(function (e) { if (e.studentEvent && e.by && (!classId || e.classId === classId) && inRange(e.when, from, to)) set[e.classId + ':' + e.by] = 1; });
@@ -168,7 +168,7 @@
 
     /* Most-used tools, this period vs the one before. Class Pointer / Activities / games come from the usage log only. */
     var toolRows = [
-      { id: 'pointer', label: 'Class Pointer', log: true }, { id: 'quiz', label: 'Weekly Quiz', log: false }, { id: 'activities', label: 'Class Activities', log: true }, { id: 'games', label: 'Games', log: true }
+      { id: 'pointer', label: 'Class Pointer', log: true }, { id: 'quiz', label: 'Quiz Center', log: false }, { id: 'activities', label: 'Class Activities', log: true }, { id: 'games', label: 'Games', log: true }
     ].map(function (t) {
       var c = 0, p = 0;
       if (t.id === 'games') {
@@ -200,7 +200,7 @@
       .concat(per.filter(function (t) { return t.last && !t.active; }).map(function (t) { return { id: t.id, name: t.name, last: t.last, daysSince: Math.floor(((now == null ? Date.now() : now) - t.last) / DAY) }; }))
       .sort(function (a, b) { return (a.last || 0) - (b.last || 0) || a.name.localeCompare(b.name); });
 
-    /* Class Pointer per teacher and Weekly Quiz per teacher */
+    /* Class Pointer per teacher and Quiz Center per teacher */
     var pointer = per.map(function (t) { return { id: t.id, name: t.name, lessons: covered ? (t.tools.pointer || 0) : null }; }).sort(function (a, b) { return (b.lessons || 0) - (a.lessons || 0) || a.name.localeCompare(b.name); });
     var quizByTeacher = per.map(function (t) {
       var qs = acts.filter(function (a) { return a.teacherId === t.id && a.tool === 'quiz' && inRange(a.when, range.from, range.to); }).map(function (a) { return a.quizId; });

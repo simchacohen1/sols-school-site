@@ -84,8 +84,8 @@ test('progress: averages, trend, strengths, weak spots and falling-behind flags 
   assert.equal(c1.tools.quiz.avg, 63);
   assert.equal(c1.tools.quiz.trend, 'improving');
   const a = c1.students.find(s => s.id === 'a'), b = c1.students.find(s => s.id === 'b');
-  assert.deepEqual(a.strengths, ['Weekly Quiz 95%']);
-  assert.deepEqual(b.weak, ['Weekly Quiz 30%']);
+  assert.deepEqual(a.strengths, ['Quiz Center 95%']);
+  assert.deepEqual(b.weak, ['Quiz Center 30%']);
   assert.deepEqual(b.flags, ['Low scores']);
   assert.equal(c1.students[0].id, 'b', 'flagged boys come first');
   assert.equal(p.grades.length, 1);
@@ -105,7 +105,7 @@ test('student detail lists tools used, activity count and last active ever', () 
   const d = C.studentDetail({ rows, students, range: C.periodRange('week', NOW) });
   const a = d.find(s => s.id === 'a');
   assert.equal(a.activities, 1);
-  assert.deepEqual(a.toolNames, ['Weekly Quiz']);
+  assert.deepEqual(a.toolNames, ['Quiz Center']);
   assert.equal(a.lastActive, day(1));
   assert.equal(d.find(s => s.id === 'b').lastActive, 0);
 });

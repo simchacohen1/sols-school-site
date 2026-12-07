@@ -37,7 +37,7 @@
       {id:"daily-checklist",title:"Daily Checklist",icon:"☑️",href:"daily-checklist/index.html",teacherHref:"daily-checklist/teacher.html"},
       {id:"tag",title:"Tag Game",icon:"🏃",href:"class-gallery/index.html",studentHome:false}]},
     {id:"challenge",icon:"🏆",title:"Challenge Playground",subtitle:"Quiz yourself or play a game",extra:"",tiles:[
-      {id:"weekly-quiz",title:"Weekly Quiz & Practice",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
+      {id:"weekly-quiz",title:"Quiz Center & Practice",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
       {id:"game-show",title:"Game Show",icon:"🏆",href:"game-show/player.html",teacherHref:"game-show/teacher.html"},
       {id:"multiplayer-center",title:"Multiplayer Center",icon:"🎲",href:"multiplayer/index.html"}]}
   ];
@@ -62,7 +62,7 @@
     {id:"checklist-dash",icon:"☑️",title:"Daily Checklist — Teacher View",href:"daily-checklist/teacher.html",audiences:["admin"]},
     {id:"gematria-dash",icon:"🔢",title:"Gematria — Teacher Dashboard",href:"gematria/teacher.html",audiences:["admin"]},
     {id:"rewards-dash",icon:"🏅",title:"Student Rewards — Teacher",href:"student-rewards/teacher.html",audiences:["admin"]},
-    {id:"quiz-dash",icon:"📝",title:"Weekly Quiz — Teacher",href:"weekly-quiz/teacher.html",audiences:["admin"]},
+    {id:"quiz-dash",icon:"📝",title:"Quiz Center — Teacher",href:"weekly-quiz/teacher.html",audiences:["admin"]},
     {id:"halacha-lesson",icon:"📔",title:"Halacha — Teacher Lesson",href:"halacha/index.html?teacher=1&v=20261007-teacher-sync",audiences:["admin"]},
     {id:"halacha-work",icon:"🗂️",title:"Halacha — Student Work",href:"halacha/teacher.html",audiences:["admin"]},
     {id:"chavrusa",icon:"👥",title:"Chavrusa of the Day",href:"chavrusa/index.html",grant:"chavrusa",audiences:["admin","teacher"]},

@@ -128,8 +128,8 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.locator('#classPinInput').fill('pilot-4101');
   await page.locator('#studentSignInBtn').click();
   await expect(page.locator('#studentNameLabel')).toHaveText('Ari Example');
-  await expect(page.getByRole('link', { name: /Weekly Quiz/i })).toBeVisible();
-  await page.getByRole('link', { name: /Weekly Quiz/i }).click();
+  await expect(page.getByRole('link', { name: /Quiz Center/i })).toBeVisible();
+  await page.getByRole('link', { name: /Quiz Center/i }).click();
   await expect(page.locator('#quizTitle')).toHaveText('Fictional Pilot Quiz',{timeout:15000});
   await expect(page.getByText('Which choice is correct?')).toBeVisible();
   const ariId=Object.entries(enrolled).find(([,row]:[string,any])=>row.name==='Ari Example')?.[0];

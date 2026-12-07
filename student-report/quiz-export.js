@@ -79,7 +79,7 @@
       ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('PDF canvas is unavailable.');
       ctx.scale(1.5,1.5);ctx.fillStyle='white';ctx.fillRect(0,0,W,H);
       ctx.fillStyle='#172033';ctx.fillRect(0,0,W,12);
-      line('Fun Torah Tools  |  Weekly Quiz Report',M,33,20,true,'#1e3a5f');
+      line('Fun Torah Tools  |  Quiz Center Report',M,33,20,true,'#1e3a5f');
       line(name, M,70,32,true,'#172033');
       line(className+'   |   '+period+'   |   '+new Date().toLocaleDateString(),M,112,18,false,'#64748b');
       rule(152);y=172;

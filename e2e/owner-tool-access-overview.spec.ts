@@ -73,7 +73,7 @@ test('owner can filter and export the read-only overview', async ({ page }) => {
   const ari = table.getByRole('row').filter({ hasText: 'Ari, Fictional' });
   await expect(ari).toContainText('Room Alpha, Room Beta, Room Retired');
   const headers = await table.getByRole('columnheader').allTextContents();
-  for (const [tool, mark] of [['Weekly Quiz', '✓'], ['Halacha', '✓'], ['Yiddish', ''], ['Gematria', '']]) {
+  for (const [tool, mark] of [['Quiz Center', '✓'], ['Halacha', '✓'], ['Yiddish', ''], ['Gematria', '']]) {
     await expect(ari.getByRole('cell').nth(headers.indexOf(tool) - 1)).toHaveText(mark);
   }
 
@@ -95,7 +95,7 @@ test('owner can filter and export the read-only overview', async ({ page }) => {
   const csv = await fs.readFile((await download.path())!, 'utf8');
   expect(csv.split('\r\n')).toEqual([
     '\uFEFF' + headers.join(','),
-    ['"Ari, Fictional"', 'Fictional North', '"Room Alpha, Room Beta, Room Retired"', ...headers.slice(3).map(tool => ['Weekly Quiz', 'Halacha'].includes(tool) ? '✓' : '')].join(','),
+    ['"Ari, Fictional"', 'Fictional North', '"Room Alpha, Room Beta, Room Retired"', ...headers.slice(3).map(tool => ['Quiz Center', 'Halacha'].includes(tool) ? '✓' : '')].join(','),
     ''
   ]);
 

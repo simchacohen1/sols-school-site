@@ -375,7 +375,7 @@ async function raceQuestions(){
       {prompt:'Where was Avraham sitting?',big:'',choices:['At the tent entrance','By the river','On a mountain'],answer:'At the tent entrance',explain:'The answer is: At the tent entrance'}
     ];
   }
-  if(!GENERATE_URL)throw new Error('Weekly Quiz generation is not enabled on staging.');
+  if(!GENERATE_URL)throw new Error('Quiz Center generation is not enabled on staging.');
   const body={sourceText:sourceText(),references:selectedSefariaRefs(),quizType,difficulty,choiceCount:3,count:questionCount,mixedCounts:quizType==='mixed'?mixedCounts(questionCount):{shorashim:0,translation:0,comprehension:0}};
   const r=await B3PaidApi.fetch(GENERATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
@@ -397,7 +397,7 @@ async function startFriendsRace(){
   const centerPath=await B3Race.classCenterRoomsPath(db,actor.participantId);
   if(race)race.leave();
   race=B3Race.create({container:box,db,roomsPath:path,centerPath,studentId:actor.participantId,studentName:actor.participantName||studentName||actor.participantId,role:actor.role,
-    gameKey:'weekly-quiz',gameName:'Weekly Quiz Race',gameUrl:'../weekly-quiz/practice.html',centerUrl:'../multiplayer/index.html',onRoomCreated:B3Race.saveHostRoomCode,
+    gameKey:'weekly-quiz',gameName:'Quiz Center Race',gameUrl:'../weekly-quiz/practice.html',centerUrl:'../multiplayer/index.html',onRoomCreated:B3Race.saveHostRoomCode,
     makeQuestions:raceQuestions,
     roomInfo:()=>({label:typeLabel(quizType)+' • '+difficultyLabel(difficulty)+' • '+selected.size+' posuk'+(selected.size===1?'':'im')}),
     onExit:closeRace});

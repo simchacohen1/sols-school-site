@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SOLS Tools">
-<meta property="og:title" content="Weekly Quiz | SOLS Tools">
+<meta property="og:title" content="Quiz Center | SOLS Tools">
 <meta property="og:description" content="Learning games and practice tools">
 <meta property="og:url" content="https://sols.tools/weekly-quiz/">
 <meta property="og:image" content="https://sols.tools/sols-share-image.png">
@@ -16,7 +16,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Shluchim Online School emblem">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Weekly Quiz | SOLS Tools">
+<meta name="twitter:title" content="Quiz Center | SOLS Tools">
 <meta name="twitter:description" content="Learning games and practice tools">
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
@@ -30,13 +30,13 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Weekly Quiz | SOLS Tools</title>
+<title>Quiz Center | SOLS Tools</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="../firebase-config.js?v=20261029-staging-config"></script>
 <style>
-  /* ===== B3 Weekly Quiz — Student (2026-10 redesign) ===== */
+  /* ===== Quiz Center — Student (2026-10 redesign) ===== */
   :root{
     --ink:#1b2b3a; --muted:#5f7184; --line:#dbe4ee; --line2:#c6d4e2;
     --bg:#f3f7fb; --card:#fff; --soft:#f1f5f9;
@@ -197,7 +197,7 @@
     <div class="brand">
       <div class="brand-mark">B3</div>
       <div>
-        <h1>Weekly Quiz</h1>
+        <h1>Quiz Center</h1>
         <div class="subtitle">Shoroshim • Translation • Comprehension</div>
       </div>
     </div>
@@ -205,7 +205,7 @@
   </div>
 </header>
 <div class="wrap">
-  <div id="masterBlocked" class="card blocked hidden">The weekly quiz is turned off right now. Please wait for your teacher.</div>
+  <div id="masterBlocked" class="card blocked hidden">Quiz Center is turned off right now. Please wait for your teacher.</div>
   <div id="quizAuthLoading" class="card" style="text-align:center" role="status" aria-live="polite">⏳ Checking your sign-in…</div>
 
   <div id="loginCard" class="card hidden" style="text-align:center">
@@ -337,7 +337,7 @@ function waitForStudentAuth(){
   const auth=firebase.auth();if(auth.currentUser)return Promise.resolve(auth.currentUser);
   return new Promise(resolve=>{let stop=()=>{};stop=auth.onAuthStateChanged(user=>{stop();resolve(user);},()=>{stop();resolve(null);});});
 }
-// ---- Weekly Quiz data access ----
+// ---- Quiz Center data access ----
 // Students load quizzes, answers, history and reviews only through the secure
 // weeklyQuizStudent Cloud Function. They still listen directly to the small
 // settings pointers (QROOT/settings/activeLaunchByClass, studentActiveLaunch and
@@ -398,7 +398,7 @@ async function directStudentQuiz(action,payload={}){
     return out;
   }
   // Teacher preview has no assignment list; loadAssignments then opens the class pointer directly.
-  if(action==='assignments')throw quizError(400,'Unknown Weekly Quiz action.');
+  if(action==='assignments')throw quizError(400,'Unknown Quiz Center action.');
   const launchId=String(payload.launchId||'');
   if(!/^[A-Za-z0-9_-]{1,100}$/.test(launchId))throw quizError(400,'This quiz link is not valid. Ask your teacher for a new link.');
   const launch=await dbGet(root+'/launches/'+launchId);
@@ -434,7 +434,7 @@ async function directStudentQuiz(action,payload={}){
     const result=await ref.transaction(current=>current===null?record:undefined);
     return {ok:true,completion:result.committed?result.snapshot.val():(await ref.once('value')).val(),alreadyCompleted:!result.committed};
   }
-  throw quizError(400,'Unknown Weekly Quiz action.');
+  throw quizError(400,'Unknown Quiz Center action.');
 }
 const CLASS_ROSTERS={
   et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','berel_raichik','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
@@ -572,7 +572,7 @@ function applyMasterBlocked(){
 
 // The weekly quiz has its own access flow. A B3 Games site/class lock must NOT
 // block a direct quiz link. The only B3 setting honored here is the explicit
-// per-tool Weekly Quiz switch, if Rabbi Cohen turns that specific tool off.
+// per-tool Quiz Center switch, if Rabbi Cohen turns that specific tool off.
 db.ref('b3Games/siteSettings/games/weekly-quiz').on('value',snap=>{
   masterBlocked=snap.val()===false;
   applyMasterBlocked();
@@ -873,7 +873,7 @@ function renderAssigned(){
     const kind=l.retakeOf?'Retake':(l.deliveryType==='live'?'Class test':(l.deliveryType==='makeup'?'Make-up test':'Assigned quiz'));
     const current=id===activeLaunchId;
     const label=current?(done?'Showing':'Open now'):(done?'Review':'Open quiz');
-    return '<div class="assigned-row'+(current?' current':'')+'" data-launch="'+esc(id)+'" data-status="'+(done?'completed':(answered?'in-progress':'not-started'))+'"><div><div class="assigned-title">'+esc(snap.title||'Weekly Quiz')+'</div><div class="assigned-meta">'+esc(kind)+' • '+esc(classLabel(l.classId))+' • '+n+' question'+(n===1?'':'s')+' • '+esc(status)+'</div></div><button class="'+(current?'secondary':'primary')+'" '+(current?'disabled':'')+' onclick="openAssignedQuiz(\''+esc(id)+'\')">'+esc(label)+'</button></div>';
+    return '<div class="assigned-row'+(current?' current':'')+'" data-launch="'+esc(id)+'" data-status="'+(done?'completed':(answered?'in-progress':'not-started'))+'"><div><div class="assigned-title">'+esc(snap.title||'Quiz Center')+'</div><div class="assigned-meta">'+esc(kind)+' • '+esc(classLabel(l.classId))+' • '+n+' question'+(n===1?'':'s')+' • '+esc(status)+'</div></div><button class="'+(current?'secondary':'primary')+'" '+(current?'disabled':'')+' onclick="openAssignedQuiz(\''+esc(id)+'\')">'+esc(label)+'</button></div>';
   }).join('');
 }
 function renderPreviewBar(){
@@ -1093,7 +1093,7 @@ function render(){
   }
   document.getElementById('quizCard').classList.remove('hidden');
   const q=questions[displayedQuestion],snap=launchData.quizSnapshot||{};
-  document.getElementById('quizTitle').textContent=snap.title||'B3 Weekly Quiz';
+  document.getElementById('quizTitle').textContent=snap.title||'Quiz Center';
   const retake=launchData.retakeOf?' • Retake '+(launchData.attemptNumber||2):'';
   document.getElementById('launchMeta').textContent=classLabel(launchData.classId)+retake;
   document.getElementById('qmeta').textContent='Question '+(displayedQuestion+1)+' of '+questions.length;
@@ -1302,7 +1302,7 @@ function renderPastQuizzes(){
   if(!rows.length&&historyState==='error'){box.innerHTML='<div class="past-meta">Could not load your past quizzes. <button class="secondary" onclick="historyState=\'loading\';renderPastQuizzes();listenForHistory()">Try again</button></div>';return;}
   if(!rows.length){box.innerHTML='<div class="past-meta">No completed quizzes yet.</div>';return;}
   box.innerHTML=rows.map(({id,launch,comp})=>{
-    const snap=launch.quizSnapshot||{},title=snap.title||'Weekly Quiz',retake=launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'',date=fmtDate(comp.completedAt||launch.createdAt),released=launch.showScore===true;
+    const snap=launch.quizSnapshot||{},title=snap.title||'Quiz Center',retake=launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'',date=fmtDate(comp.completedAt||launch.createdAt),released=launch.showScore===true;
     let scoreText='Score not released yet';
     if(released&&Number.isFinite(Number(comp.total))&&Number(comp.total)>0)scoreText=WQTypes.fmtPoints(comp.correct||0)+' / '+Number(comp.total)+' — '+Number(comp.pct||0)+'%';
     return '<div class="past-row"><div><div class="past-title">'+esc(title)+'</div><div class="past-meta">'+esc(date)+esc(retake)+'</div><span class="score-pill '+(released?'':'hidden-score')+'">'+esc(scoreText)+'</span></div><button class="secondary" onclick="openPastQuiz(\''+esc(id)+'\')">Review</button></div>';
@@ -1318,7 +1318,7 @@ async function openPastQuiz(launchId){
     if(!launch)throw new Error('This quiz review is not available.');
     const snap=launch.quizSnapshot||{},questions=asArray(snap.questions);try{if(window.WQHeb)WQHeb.addPairs(questions.flatMap(x=>asArray(x&&x.speech)));}catch(e){}
     const responses=result.responses||{},completion=result.completion||{},score=scoreFromResponses(questions,responses),released=launch.showScore===true;
-    document.getElementById('reviewTitle').textContent=snap.title||'Weekly Quiz';
+    document.getElementById('reviewTitle').textContent=snap.title||'Quiz Center';
     document.getElementById('reviewMeta').textContent=fmtDate(completion.completedAt||launch.createdAt)+(launch.retakeOf?' • Retake '+(launch.attemptNumber||2):'');
     const scoreEl=document.getElementById('reviewScore'),notice=document.getElementById('reviewNotice');
     if(released){scoreEl.textContent=WQTypes.fmtPoints(score.correct)+' / '+score.total+' — '+score.pct+'%';scoreEl.classList.remove('hidden');notice.textContent='This review is read-only. Green answers were correct; red answers were incorrect.';notice.className='status good';}

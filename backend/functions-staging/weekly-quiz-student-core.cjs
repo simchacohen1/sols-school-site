@@ -94,9 +94,9 @@ async function authorizeStudent({decoded,get,requestedClassId}){
   if(!enrolled||profile?.active===false||!cls||cls.active===false||!member||member.active===false)
     fail(403,'Student access to this class is no longer active.');
   if(!['et','wt'].includes(classId)&&cls.toolGrants?.['weekly-quiz']!==true)
-    fail(403,'Weekly Quiz is not available for this class.');
+    fail(403,'Quiz Center is not available for this class.');
   if(cls.members?.[studentId]?.toolAccess?.['weekly-quiz']===false)
-    fail(403,'Weekly Quiz is turned off for this student.');
+    fail(403,'Quiz Center is turned off for this student.');
   return {studentId,classId,name:String(profile.name||member.name||'Student'),root:rootFor(classId)};
 }
 
@@ -286,7 +286,7 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     }
     return {ok:true,completion:launch.showScore===true||settingsOf(launch).showCorrect==='end'?result:{completedAt:result.completedAt}};
   }
-  fail(400,'Unknown Weekly Quiz action.');
+  fail(400,'Unknown Quiz Center action.');
 }
 
 module.exports={weeklyQuizStudentAction,settingsOf,timeIsUp,assignedTo,safeLaunch,safeResponses,safeCompletion,authorizeStudent,completedRecord,rootFor};

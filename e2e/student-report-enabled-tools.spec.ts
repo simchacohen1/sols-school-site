@@ -70,7 +70,7 @@ test('class with tool grants: only granted tools get a column and count toward "
 
 test('ET (legacy class): columns follow the site settings', async ({ page }) => {
   const errors = await openReport(page, 'et');
-  expect(await headers(page)).toEqual(['Student', 'Last active', '📜 Posuk Practice', '🔁 Chazara', '🌳 Shorashim', 'אב Rashi Letters', '📝 Weekly Quiz']);
+  expect(await headers(page)).toEqual(['Student', 'Last active', '📜 Posuk Practice', '🔁 Chazara', '🌳 Shorashim', 'אב Rashi Letters', '📝 Quiz Center']);
   await expect(page.locator('#rows tr').first()).toContainText('3 of 5 tools used');
   expect(errors).toEqual([]);
 });

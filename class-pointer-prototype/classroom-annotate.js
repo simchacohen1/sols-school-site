@@ -261,8 +261,16 @@
   // What am I teaching from: a new whiteboard, a PDF, a webpage or my screen (and, while a screen is shared, what students see of it).
   function slidesItems(){
     const api=pdfApi(),items=lessonItems().map((item,i)=>i===0&&item.heading?{heading:'Teach from'}:item);
-    if(isBoard()&&api?.newSlides)items.splice(1,0,{icon:'🆕',label:'New slides',title:'Start a new, blank whiteboard for the class. This one is saved in My files first.',onClick:()=>void api.newSlides()});
-    return items;
+    // Add slide / Duplicate slide / View slides (the overview: drag to reorder, duplicate, delete) come first, on a whiteboard.
+    const nav=isBoard()?api?.pageNav?.():null,mine=[];
+    if(nav&&nav.kind==='board'){
+      mine.push({heading:'This whiteboard'},
+        {icon:'➕',label:'Add slide',title:'Add a blank slide after this one',disabled:nav.count>=nav.max,onClick:()=>void api.addPage?.(false)},
+        {icon:'⧉',label:'Duplicate slide',title:'Copy this slide, with everything on it, right after it',disabled:nav.count>=nav.max,onClick:()=>void api.duplicateCurrentPage?.()},
+        {icon:'🗂️',label:'View slides',title:'Small pictures of every slide: drag to put them in a different order, duplicate or delete a slide',onClick:()=>api.openSlidesOverview?.()});
+    }
+    if(isBoard()&&api?.newSlides)mine.push({icon:'🆕',label:'New slides',title:'Start a new, blank whiteboard for the class. This one is saved in My files first.',onClick:()=>void api.newSlides()});
+    return [...mine,...items];
   }
   function clearItems(){
     const board=isBoard();
@@ -330,11 +338,6 @@
         {icon:'▦',label:'Templates',title:'Start from one of your whiteboard templates',onClick:()=>window.FTTSavedWork?.open?.({templates:true})});
     }
     if(board){
-      const nav=api?.pageNav?.();
-      if(nav&&nav.kind==='board'){
-        out.push({icon:'➕',label:'Add page',title:'Add a blank page after this one',hidden:nav.count>=nav.max,onClick:()=>void api.addPage?.(false)},
-          {icon:'🗂️',label:'All pages',title:'Small pictures of every page: jump to, copy, delete or move a page',onClick:()=>api.togglePagesPanel?.()});
-      }
       if(api?.pagesInfo?.())out.push({icon:'⬇️',label:'Export PDF',title:'Every page as a PDF (the print window opens: choose Save as PDF)',onClick:()=>void exportPdf()});
       const copy=navBtn('Copy a picture');
       if(copy&&!copy.hidden)out.push({icon:'📄',label:'Copy board',title:copy.title,onClick:()=>copy.click()});

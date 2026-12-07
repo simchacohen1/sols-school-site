@@ -161,7 +161,7 @@ test('the one slim bottom bar: page box, zoom, Send has a chooser, red Stop shar
   const more=annotate.slice(annotate.indexOf('function moreItems(){'),annotate.indexOf('// The class buttons'));
   assert.match(pages,/id:'page-prev'/);assert.match(pages,/id:'page-next'/);assert.match(pages,/fa-pagebox/);
   assert.match(more,/label:'Templates'[^\n]*open\?\.\(\{templates:true\}\)/);
-  assert.match(more,/label:'Add page'/);assert.match(more,/label:'All pages'/);
+  assert.doesNotMatch(more,/label:'Add page'/,'Add slide and View slides moved to the Slides menu');
   assert.match(more,/label:'Save'[^\n]*saveCurrent\?\.\(\)/);
   assert.match(more,/label:'My files'[^\n]*FTTSavedWork\?\.open\?\.\(\)/);
   assert.match(more,/clearItems\(\)/);

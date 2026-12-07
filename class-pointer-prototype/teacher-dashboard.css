@@ -303,6 +303,13 @@ body.teacher-view.cp-is-live .cp-topbar-back{display:none}
 .board-pages-label{min-width:92px;text-align:center;white-space:nowrap}
 .board-pages-panel{display:flex;gap:10px;max-width:min(92vw,720px);overflow-x:auto;padding:10px;background:#101827f0;border-radius:14px;box-shadow:0 10px 30px #0006}
 .board-pages-panel[hidden]{display:none}
+/* View slides: a dialog in the middle of the window (opened only on request). Long decks scroll inside the grid, never the page. */
+.board-pages-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;flex-direction:column;gap:10px;width:min(860px,calc(100vw - 340px));max-width:none;max-height:min(86vh,640px);overflow:hidden;color:#fff;font:600 15px system-ui}
+.board-slides-head{display:flex;align-items:center;gap:10px}
+.board-slides-title{flex:1;font:800 18px system-ui}
+.board-slides-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;overflow-y:auto;min-height:0;padding:2px}
+.board-slides-grid .board-page-card{cursor:grab}
+.board-slides-grid .board-page-open img{width:100%}
 .board-page-card{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid transparent;border-radius:10px;background:#1b2740}
 .board-page-card.current{border-color:#60a5fa}
 .board-page-open{position:relative;display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:6px;overflow:hidden}

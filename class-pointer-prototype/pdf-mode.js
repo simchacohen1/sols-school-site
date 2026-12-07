@@ -2261,14 +2261,14 @@
     return[wbAt,wbPages?.map(p=>p.id).join(','),boardPictures.length,strokes.length,last?.id,last?.points?.length,boardSize?.h].join('|');
   }
   function buildPagesBar(){
-    pagesBar=el('div',null,'board-pages-bar');pagesBar.dataset.stageUi='true';pagesBar.setAttribute('role','toolbar');pagesBar.setAttribute('aria-label','Whiteboard pages');
-    pagesPanel=el('div',null,'board-pages-panel');pagesPanel.hidden=true;
-    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','wheel','keydown','keyup'])pagesBar.addEventListener(type,event=>event.stopPropagation());
+    pagesBar=el('div',null,'board-pages-bar');pagesBar.dataset.stageUi='true';pagesBar.setAttribute('role','toolbar');pagesBar.setAttribute('aria-label','Whiteboard slides');
+    pagesPanel=el('div',null,'board-pages-panel');pagesPanel.hidden=true;pagesPanel.dataset.stageUi='true';
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','click','dblclick','wheel','keydown','keyup']){pagesBar.addEventListener(type,event=>event.stopPropagation());pagesPanel.addEventListener(type,event=>event.stopPropagation())}
     stage.appendChild(pagesBar);
   }
   function renderPages(force){
     if(!isTeacher)return;
-    if(!pagesInfo()){if(pagesBar)pagesBar.hidden=true;clearInterval(pagesTimer);pagesTimer=0;return}
+    if(!pagesInfo()){if(pagesBar)pagesBar.hidden=true;if(pagesPanel)pagesPanel.hidden=true;clearInterval(pagesTimer);pagesTimer=0;return}
     if(!pagesBar)buildPagesBar();
     pagesBar.hidden=false;
     if(!pagesTimer)pagesTimer=setInterval(()=>renderPages(false),1500);
@@ -2285,27 +2285,40 @@
       btn('＋ New page','Add a blank page after this one',()=>void addPage(false),'pdf-btn',busy||n>=Pages.MAX_PAGES),
       btn(pagesPanelOpen?'▾ Pages':'▴ Pages','Show small pictures of every page, to jump to, copy, delete or move a page',()=>{pagesPanelOpen=!pagesPanelOpen;renderPages(true)},'pdf-btn'),
       btn('🆕 New Slides','Start a new, blank whiteboard for the class. This one is saved in My files first.',()=>void newSlides(),'pdf-btn board-new-slides',busy));
-    pagesBar.replaceChildren(row,pagesPanel);
+    // The overview is a dialog in the window's middle, so it lives on the page body (the stage would clip it).
+    pagesBar.replaceChildren(row);
+    const host=document.body||pagesBar;
+    if(pagesPanel.parentNode!==host)host.appendChild(pagesPanel);
     pagesPanel.hidden=!pagesPanelOpen;
+    pagesBar.className='board-pages-bar'+(pagesPanelOpen?' slides-open':'');
     if(!pagesPanelOpen)return;
     pagesPanel.replaceChildren();
+    // View slides: a dialog over the board (it only opens when asked, ✕ or Esc closes it). Drag a slide to a new place,
+    // or use the arrows; Duplicate slide and Delete slide work on one slide; Add slide puts a blank one after the open one.
+    const head=el('div',null,'board-slides-head');
+    head.append(el('span',null,'board-slides-title','Slides ('+n+')'),
+      btn('＋ Add slide','Add a blank slide after the one that is open',()=>void addPage(false),'pdf-btn board-slides-add',busy||n>=Pages.MAX_PAGES),
+      btn('✕ Close','Close',()=>{pagesPanelOpen=false;renderPages(true)},'pdf-btn board-slides-close'));
+    const grid=el('div',null,'board-slides-grid');
+    pagesPanel.setAttribute('role','dialog');pagesPanel.setAttribute('aria-label','All slides');
+    pagesPanel.append(head,grid);
     wbPages.forEach((page,i)=>{
       const card=el('div',null,'board-page-card'+(i===wbAt?' current':''));card.draggable=!busy;
-      const img=el('img');img.alt='Page '+(i+1);img.draggable=false;
+      const img=el('img');img.alt='Slide '+(i+1);img.draggable=false;
       try{img.src=pageCanvas(page,160,i===wbAt).toDataURL('image/jpeg',0.7)}catch(_){}
-      const open=el('button',null,'board-page-open');open.type='button';open.title='Go to page '+(i+1);open.disabled=busy;open.append(img,el('span',null,'board-page-num',String(i+1)));
-      open.addEventListener('click',()=>void showPage(i));
+      const open=el('button',null,'board-page-open');open.type='button';open.title='Go to slide '+(i+1);open.disabled=busy;open.append(img,el('span',null,'board-page-num',String(i+1)));
+      open.addEventListener('click',()=>{pagesPanelOpen=false;void showPage(i);renderPages(true)});
       const tools=el('div',null,'board-page-tools');
       const small=(text,title,onClick,disabled)=>{const b=el('button',null,'board-page-tool',text);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.disabled=!!disabled||busy;b.addEventListener('click',onClick);return b};
       tools.append(
-        small('◀','Move this page earlier',()=>void movePage(page.id,i-1),i===0),
-        small('▶','Move this page later',()=>void movePage(page.id,i+1),i===n-1),
-        small('⧉','Copy this page',()=>{void showPage(i).then(()=>addPage(true))},n>=Pages.MAX_PAGES),
-        small('🗑','Delete this page',()=>void deletePage(page.id),n<=1));
+        small('◀','Move this slide earlier',()=>void movePage(page.id,i-1),i===0),
+        small('▶','Move this slide later',()=>void movePage(page.id,i+1),i===n-1),
+        small('⧉','Duplicate slide',()=>{void showPage(i).then(()=>addPage(true))},n>=Pages.MAX_PAGES),
+        small('🗑','Delete slide',()=>void deletePage(page.id),n<=1));
       card.addEventListener('dragstart',event=>{event.dataTransfer.setData('text/plain',page.id);event.dataTransfer.effectAllowed='move'});
       card.addEventListener('dragover',event=>{event.preventDefault();event.dataTransfer.dropEffect='move'});
       card.addEventListener('drop',event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain');if(id&&id!==page.id)void movePage(id,i)});
-      card.append(open,tools);pagesPanel.append(card);
+      card.append(open,tools);grid.append(card);
     });
   }
   function syncPagesBar(){renderPages(false)}
@@ -2643,6 +2656,9 @@
     pageNav:()=>{const board=pagesInfo();if(board)return{kind:'board',count:board.count,current:board.current,max:Pages?Pages.MAX_PAGES:board.count};return lay&&!webMode&&!scroller.hidden?{kind:'pdf',count:lay.count,current:currentPage(),max:lay.count}:null},
     deleteCurrentPage:()=>wbPages&&wbPages[wbAt]?deletePage(wbPages[wbAt].id):Promise.resolve(false),
     togglePagesPanel:()=>{if(!pagesInfo())return false;pagesPanelOpen=!pagesPanelOpen;renderPages(true);return pagesPanelOpen},
+    // Slides menu: View slides opens the overview (never toggles it shut), Duplicate slide copies the open slide.
+    openSlidesOverview:()=>{if(!pagesInfo())return false;pagesPanelOpen=true;renderPages(true);return true},
+    duplicateCurrentPage:()=>addPage(true),
     pagesPanelOpen:()=>!!pagesPanelOpen,
     presentationStream:()=>boardPresentation
   };

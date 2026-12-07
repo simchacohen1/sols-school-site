@@ -82,6 +82,7 @@ const EXEMPT_PAGES = {
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
   "school-usage-report/index.html": "school usage report (owner and principal sign-in)",
   "bug-reports/index.html": "bug report inbox (teacher and owner sign-in)",
+  "whats-new/index.html": "what's new for teachers (teacher, principal and owner sign-in)",
   "student-report/index.html": "teacher report (teacher sign-in)",
   "student-rewards/teacher.html": "teacher",
   "teacher-home.html": "teacher home",

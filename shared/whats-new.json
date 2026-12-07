@@ -1,0 +1,59 @@
+{
+  "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
+  "weeks": [
+    {
+      "id": "2026-12-01",
+      "label": "Dec 1–7",
+      "groups": [
+        {
+          "title": "For every class",
+          "icon": "🕎",
+          "items": [
+            "Chanukah theme this week.",
+            "New “Report a bug” button on every page: one tap, it takes a screenshot, and boys’ reports go to their teacher first.",
+            "One class choice for the whole site."
+          ]
+        },
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Much more stable: boys reconnect by themselves after a Wi-Fi drop.",
+            "If the teacher’s internet drops or the laptop sleeps, boys see “Waiting for your teacher…” instead of being sent out.",
+            "Lock and Follow me reach every boy reliably.",
+            "Share My Screen no longer gets stuck."
+          ]
+        },
+        {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "Weekly Quiz is now called Quiz Center.",
+            "New Quiz control page with one big live grid.",
+            "Finish quiz can be tried again safely.",
+            "Send marks to Nigri works for every grade (B2–B8)."
+          ]
+        },
+        {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Dreidel turn timer, up to 12 players in Dreidel Battle, and boys can join late.",
+            "Games no longer freeze when a boy leaves.",
+            "The Chidon lock can’t be skipped.",
+            "Prize Store: Cancel now gives the points back."
+          ]
+        },
+        {
+          "title": "Teachers & principals",
+          "icon": "👨‍🏫",
+          "items": [
+            "Class Dashboard: send WhatsApp messages to selected parents, with saved templates.",
+            "Principal Center: new dashboard, usage report and whole-school export.",
+            "Fairer Chayus Meter counting."
+          ]
+        }
+      ]
+    }
+  ]
+}

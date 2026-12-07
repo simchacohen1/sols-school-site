@@ -82,6 +82,9 @@ a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bf
 .teacher-tools-container{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .teacher-tools-section{max-width:1130px}
 .weekly-note{max-width:760px;margin:0 auto 12px;padding:12px 16px;border-radius:18px;background:#fff7e0;border:2px solid #f59e0b;box-shadow:0 4px 12px rgba(0,0,0,.08);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center;color:#78350f}
+.wn-row{margin:6px 0 0}.wn-link{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;font-size:14px;text-decoration:none}
+.wn-link:hover,.wn-link:focus-visible{background:#fde68a;outline:3px solid #fcd34d}
+.wn-dot{width:10px;height:10px;border-radius:50%;background:#dc2626;display:inline-block}.wn-dot.hidden{display:none}
 .weekly-note.hidden{display:none}.weekly-note b{font-family:'Fredoka',sans-serif;font-size:18px}
 .weekly-note button{border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;background:#1f2937;color:#fff}.weekly-note button.quiet{background:transparent;color:#78350f;text-decoration:underline;padding:10px 8px}
 </style>
@@ -93,6 +96,7 @@ a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bf
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="student-tool-controls.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
+<script src="shared/whats-new-core.js?v=20261207-wn"></script>
 </head><body>
 <button id="signOut" class="signout-pill hidden">Sign out</button>
 <h1 id="homeTitle">Fun Torah Tools</h1>
@@ -101,7 +105,7 @@ a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bf
 <div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
 <div id="weeklyMarksNote" class="weekly-note hidden" role="status"></div>
 <div id="gate" class="gate">Checking your teacher account…</div>
-<div id="app" class="hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
+<div id="app" class="hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><p class="wn-row"><a id="whatsNewLink" class="wn-link" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a></p><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
 <script>
 (function(){
 const api=window.B3SiteSettings,WS=api.workspaceId||"b3-2026";
@@ -311,4 +315,14 @@ api.onAuthStateChanged((user,authorized,access)=>{
  return done;
 });
 })();
+</script>
+<script>
+/* "What's new" dot: shown until this teacher opens the What's new page. Not shown while the owner previews another teacher. */
+(function(){try{
+ if(new URLSearchParams(location.search).get('previewTeacher'))return;
+ fetch('shared/whats-new.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(data=>{
+  const W=window.B3WhatsNew,dot=document.getElementById('whatsNewDot');
+  if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
+ }).catch(()=>{});
+}catch(e){}})();
 </script><script src="prize-alerts.js?v=20261130-perf1" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script><script src="back-nav.js" data-mode="inline" data-href="index.html" data-label="← Fun Torah Tools"></script></body></html>

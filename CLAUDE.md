@@ -49,6 +49,10 @@ window size (laptop, small laptop, Chromebook). Fix collisions with layout, not 
 - `e2e/no-overlap-every-page.spec.ts` loads every teacher and student page at three window sizes and fails on any
   overlap. It must pass before you call a change ready. Deliberate layering is marked `data-overlap-ok="why"`.
 
+## What's new for teachers
+Every PR that changes something teachers or boys will notice adds one plain-English line to `shared/whats-new.json` under
+the current week (Sunday–Saturday). Internal/tech-only PRs add nothing. Full rule in [AGENTS.md](AGENTS.md).
+
 ## Avoid page scrolling (design rule)
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things on
 top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside

@@ -147,6 +147,13 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
   Chromebook size and fails if any visible elements overlap. It must pass before a PR is ready. A deliberate layering
   (rare) is marked `data-overlap-ok="why"` on the element; never silence the check any other way.
 
+## What's new for teachers (one plain-English line per visible change)
+
+- Teachers see a "What's new" page (`whats-new/index.html`, linked from Teacher Home with a dot until it is opened). All of its text lives in one file: `shared/whats-new.json`, grouped by week, newest week first.
+- **Every PR that changes something teachers or boys will notice adds one plain-English line to `shared/whats-new.json`**, under the current week (Sunday–Saturday, New York time), in the group it belongs to (add a new week at the top when the week has changed). Write it for a teacher: short, no technical words (no "Firebase", "API", "deploy", "cache", "bug fix in ...").
+- Internal or tech-only PRs (tests, docs, tooling, refactors, rules nobody sees) add nothing.
+- `tests/whats-new.test.cjs` checks the file's shape, newest-first order and plain wording, so keep the existing format.
+
 ## Avoid page scrolling (design rule)
 
 Avoid page scrolling. Every page should fit on one screen at 1366x768 where possible: put the most important things

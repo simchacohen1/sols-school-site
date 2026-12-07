@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/teacher.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="What's new | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/whats-new/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What's new | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What's new | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937;display:flex;flex-direction:column}
+header{background:#172033;color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;flex:0 0 auto}
+h1{margin:0;font-size:21px}.sub{color:#b9c6da;font-size:13px;margin-top:3px}
+header a{color:#fff;font-weight:700;text-decoration:none;background:#334155;border-radius:999px;padding:8px 14px}
+header a:hover,header a:focus-visible{background:#475569;outline:3px solid #93c5fd}
+.gate{text-align:center;padding:40px 20px;font-size:17px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;margin:16px}
+main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px;max-width:1240px;width:100%;margin:0 auto}
+.week{background:#fff;border:1px solid #e2e8f0;border-radius:14px;flex:0 0 auto}
+.week.latest{border:2px solid #f59e0b;flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.week h2{margin:0;padding:10px 14px;font-size:18px;color:#0f3b5f}
+.week h2 .tag{font-size:12px;font-weight:700;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;padding:0 14px 14px;overflow:auto;min-height:0}
+.group{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px}
+.group h3{margin:0 0 6px;font-size:15px;color:#1f2a44}
+.group ul{margin:0;padding-left:18px;font-size:14px;line-height:1.4;color:#334155}
+.group li{margin:0 0 5px}
+details.week>summary{cursor:pointer;list-style:none;padding:10px 14px;font-weight:700;font-size:16px;color:#0f3b5f}
+details.week>summary::-webkit-details-marker{display:none}
+details.week>summary::before{content:"▸ ";color:#64748b}
+details.week[open]>summary::before{content:"▾ "}
+details.week>summary:focus-visible{outline:3px solid #2563eb;outline-offset:-3px;border-radius:12px}
+.older{flex:0 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.older .groups{overflow:visible}
+</style>
+</head><body>
+<header><div><h1>✨ What's new</h1><div class="sub">Changes you may notice, in plain words, newest week first.</div></div><a id="back" href="../teacher-home.html">← Teacher Home</a></header>
+<div id="gate" class="gate">Checking your account…</div>
+<main id="app" style="display:none"></main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script src="../shared/whats-new-core.js?v=20261207-wn"></script>
+<script>
+(function(){
+'use strict';
+const api=window.B3SiteSettings,$=id=>document.getElementById(id),W=window.B3WhatsNew;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function groupsHtml(w){
+  return '<div class="groups">'+w.groups.map(g=>'<section class="group"><h3>'+(g.icon?'<span aria-hidden="true">'+esc(g.icon)+'</span> ':'')+esc(g.title)+'</h3><ul>'+(g.items||[]).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></section>').join('')+'</div>';
+}
+function draw(data){
+  const ws=W.weeks(data);
+  if(!ws.length){$('app').innerHTML='<div class="gate">Nothing to show yet.</div>';return}
+  // The latest week is open; older weeks are collapsed so the page fits one screen.
+  $('app').innerHTML='<section class="week latest" id="latestWeek"><h2>Week of '+esc(ws[0].label)+'<span class="tag">Latest</span></h2>'+groupsHtml(ws[0])+'</section>'
+    +(ws.length>1?'<div class="older" id="olderWeeks">'+ws.slice(1).map(w=>'<details class="week"><summary>Week of '+esc(w.label)+'</summary>'+groupsHtml(w)+'</details>').join('')+'</div>':'');
+  W.markSeen(data);
+}
+async function show(){
+  $('gate').style.display='none';$('app').style.display='';
+  try{
+    const res=await fetch('../shared/whats-new.json',{cache:'no-cache'});
+    if(!res.ok)throw new Error('load');
+    draw(await res.json());
+  }catch(e){$('app').innerHTML='<div class="gate">Could not load what’s new. Please refresh the page.</div>'}
+}
+function signIn(msg){
+  $('app').style.display='none';$('gate').style.display='';
+  $('gate').innerHTML=esc(msg)+'<br><button id="login" type="button" style="margin-top:14px;border:0;border-radius:11px;padding:12px 18px;background:#2563eb;color:#fff;font:inherit;font-weight:800;cursor:pointer">Sign in with Google</button>';
+  $('login').onclick=()=>{try{api.signInWithGoogle()}catch(e){}};
+}
+/* Teachers, principals and the owner only. Boys have no teacher account, so they only ever see the sign-in box. */
+if(!api||!api.onAuthStateChanged){$('gate').textContent='Sign-in could not start. Please refresh the page.'}
+else api.onAuthStateChanged((user,authorized,access)=>{
+  const a=access||{authorized};
+  if(a.actingAsStudent){$('app').style.display='none';$('gate').style.display='';$('gate').textContent='This page is for teachers.';return}
+  if(a.authorized)show();
+  else signIn(user?'This page is for teachers and principals. This Google account is not a teacher account.':'Sign in with your teacher Google account to see what’s new.');
+});
+})();
+</script>
+</body></html>

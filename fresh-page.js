@@ -5,24 +5,33 @@
    compares the versioned script and style addresses (the "?v=" parts) with the ones this page is running.
    If they differ it reloads. It never reloads while a microphone is on (the Chayus Meter): it shows a button instead.
    It sends nothing about the student: one plain request for the same page address. */
+/* Why this compares as a set: other scripts add their own versioned scripts to the running page after it loads (the
+   Report a bug button, the Chanukah backdrop, the teacher controls, the lock check). A freshly downloaded copy of the
+   HTML never has those, so comparing the two lists whole always said "different" and the page reloaded, then showed the
+   "new version" bar forever. Only an address that the NEW HTML has and this page is not running means a real update. */
+function freshPageIsOutdated(running, published) {
+  const have = new Set(running);
+  return published.some(url => !have.has(url));
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { freshPageIsOutdated };
 (function () {
   'use strict';
+  if (typeof window === 'undefined') return;
   if (window.__freshPageStarted) return;
   window.__freshPageStarted = true;
   const EVERY_MS = 5 * 60 * 1000;
   const KEY = 'freshPageReloadedFor';
-  const signatureOf = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]'))
+  const versionedUrls = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]'))
     .map(el => el.getAttribute('src') || el.getAttribute('href'))
-    .filter(url => /[?&]v=/.test(url) && !/^https?:/i.test(url))
-    .sort().join('\n');
-  const mine = signatureOf(document);
+    .filter(url => /[?&]v=/.test(url) && !/^https?:/i.test(url));
+  const mine = versionedUrls(document);
   let checking = false;
 
   function busy() { try { return typeof window.__chayusMicOn === 'function' && window.__chayusMicOn(); } catch (_) { return false; } }
   function banner() {
     if (document.getElementById('freshPageBanner')) return;
     const bar = document.createElement('div');
-    bar.id = 'freshPageBanner'; bar.setAttribute('role', 'status');
+    bar.id = 'freshPageBanner'; bar.setAttribute('role', 'status'); bar.setAttribute('data-bug-avoid', '1'); // the Report a bug button keeps clear of this bar
     bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px;background:#0b5cad;color:#fff;font:700 15px Arial,sans-serif';
     const text = document.createElement('span'); text.textContent = 'A new version of this page is ready.';
     const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Update now';
@@ -36,8 +45,9 @@
     try {
       const response = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) return;
-      const fresh = signatureOf(new DOMParser().parseFromString(await response.text(), 'text/html'));
-      if (!fresh || fresh === mine) return;
+      const published = versionedUrls(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      if (!freshPageIsOutdated(mine, published)) return;
+      const fresh = published.sort().join('\n');
       if (busy()) { banner(); return; }
       let already = null;
       try { already = sessionStorage.getItem(KEY); } catch (_) { /* optional */ }

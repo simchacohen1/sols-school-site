@@ -220,6 +220,7 @@
     if (!node || node === doc.documentElement || node === doc.body || inside(node)) return false;
     var tag = node.tagName;
     if (tag === 'CANVAS' || tag === 'IFRAME') return false; // drawing surfaces, like the site's overlap rule
+    if (node.hasAttribute && node.hasAttribute('data-bug-avoid')) return true; // a whole bar (like the new-version bar) to keep clear of
     if (node.matches && node.matches(CONTROL)) return true;
     if (tag === 'svg' || (node.ownerSVGElement && !node.closest('svg').hasAttribute('data-bug-ignore'))) {
       var s = tag === 'svg' ? node : node.closest('svg'), r = s.getBoundingClientRect();

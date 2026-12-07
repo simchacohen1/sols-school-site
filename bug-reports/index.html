@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Bug reports | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/bug-reports/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bug reports | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bug reports | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937;display:flex;flex-direction:column}
+header{background:#172033;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;flex:0 0 auto}
+body.embed header{display:none}
+h1{margin:0;font-size:21px}.sub{color:#b9c6da;font-size:13px;margin-top:3px}
+button{font:inherit}
+.btn{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
+.btn.go{background:#166534}.btn.warn{background:#b45309}.btn.light{background:#fff;color:#1f2937;border:1px solid #cbd5e1}
+.btn[disabled]{opacity:.5;cursor:default}
+.gate{text-align:center;padding:50px 20px;font-size:17px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;margin:16px}
+main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:10px 14px 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;flex:0 0 auto;align-items:center}
+.tabs button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#172033;color:#fff;border-color:#172033}
+.tabs .sp{flex:1}
+.status{color:#64748b;font-size:13px}
+.split{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(260px,38%) 1fr;gap:10px}
+.box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:auto;min-height:0}
+.list button.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eef2f7;background:#fff;padding:9px 12px;cursor:pointer}
+.list button.row:hover,.list button.row:focus-visible{background:#f0f9ff;outline:none}
+.list button.row[aria-current=true]{background:#e0f2fe}
+.row b{display:block;font-size:14px}.row small{display:block;color:#64748b;font-size:12px;margin-top:2px}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;background:#e2e8f0;color:#334155;margin-right:4px}
+.pill.y{background:#fef3c7;color:#92400e}.pill.g{background:#dcfce7;color:#166534}.pill.r{background:#fee2e2;color:#991b1b}.pill.b{background:#dbeafe;color:#1e40af}
+.empty{padding:30px 16px;color:#64748b;text-align:center}
+.detail{padding:12px 14px}
+.detail h2{margin:0 0 4px;font-size:17px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:6px 0 10px}
+.facts dt{color:#64748b}.facts dd{margin:0;word-break:break-word}
+.shot{max-width:100%;max-height:46vh;border:1px solid #cbd5e1;border-radius:8px;display:block;margin:6px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+details{margin:6px 0}summary{cursor:pointer;font-weight:700;color:#2563eb}
+ul.log{margin:6px 0 0;padding-left:18px;font-size:12px;color:#334155}
+.err{color:#b91c1c}
+@media(max-width:760px){.split{grid-template-columns:1fr;grid-template-rows:40% 1fr}}
+</style>
+</head><body>
+<header><div><h1>🐞 Bug reports</h1><div class="sub" id="who">Reports sent with the Report a bug button.</div></div></header>
+<div id="gate" class="gate">Checking your account…</div>
+<main id="app" style="display:none">
+ <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
+ <div class="split">
+  <div class="box list" id="list" aria-label="Reports"></div>
+  <div class="box" id="detail" aria-live="polite"><div class="empty">Pick a report to see the screenshot and what happened.</div></div>
+ </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script>
+(function(){
+'use strict';
+const URL_='https://us-central1-b3-games.cloudfunctions.net/bugReport';
+const api=window.B3SiteSettings,$=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+if(params.get('embed')==='1')document.body.classList.add('embed');
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const REASON={'didnt-work':"Didn't work",stuck:'Stuck','looks-wrong':'Looks wrong'};
+const STATUS={pending_teacher:['Waiting for teacher','y'],forwarded:['Sent to owner','b'],dismissed:['Dismissed','r'],resolved:['Resolved','g']};
+let user=null,role='',counts={},reports=[],filter='',openId='';
+
+async function call(body){
+  const u=firebase.auth().currentUser;
+  if(!u)throw new Error('Sign in first.');
+  const res=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await u.getIdToken()},body:JSON.stringify(body),cache:'no-store'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||'Could not load the reports.');
+  return data;
+}
+function when(ms){const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function who(r){
+  if(r.source==='student')return esc(r.studentName||'A student')+(r.className?' · '+esc(r.className):'');
+  if(r.source==='visitor')return 'Not signed in';
+  return esc(r.name||r.email||'A teacher')+(r.role&&r.role!=='teacher'?' ('+esc(r.role)+')':'');
+}
+function drawTabs(){
+  const owner=role==='owner'||role==='admin';
+  const defs=owner?[['','All'],['forwarded','Sent to owner'],['pending_teacher','Waiting for teacher'],['resolved','Resolved'],['dismissed','Dismissed']]:[['pending_teacher','Waiting for me'],['forwarded','Sent to owner'],['dismissed','Dismissed'],['','All']];
+  $('tabs').innerHTML=defs.map(([k,l])=>{
+    const n=k?counts[k]||0:Object.values(counts).reduce((a,b)=>a+b,0);
+    return '<button type="button" data-k="'+k+'" aria-pressed="'+(filter===k)+'">'+esc(l)+' ('+n+')</button>';
+  }).join('')+'<span class="sp"></span><button type="button" class="btn light" id="reload">↻ Reload</button><span class="status" id="status"></span>';
+  $('tabs').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{filter=b.dataset.k;draw()});
+  $('reload').onclick=load;
+}
+function draw(){
+  drawTabs();
+  const rows=reports.filter(r=>!filter||r.status===filter);
+  $('list').innerHTML=rows.length?rows.map(r=>{
+    const st=STATUS[r.status]||[r.status,''];
+    return '<button type="button" class="row" data-id="'+esc(r.id)+'" aria-current="'+(r.id===openId)+'"><b>'+who(r)+'</b><small><span class="pill '+st[1]+'">'+esc(st[0])+'</span>'+esc(REASON[r.reason]||'No reason')+' · '+esc(when(r.at))+'</small><small>'+esc(r.page&&r.page.path||'')+(r.errors?' · '+r.errors+' error'+(r.errors>1?'s':''):'')+'</small></button>';
+  }).join(''):'<div class="empty">'+(filter==='pending_teacher'?'Nothing is waiting for you.':'No reports here.')+'</div>';
+  $('list').querySelectorAll('button.row').forEach(b=>b.onclick=()=>openReport(b.dataset.id));
+}
+async function openReport(id){
+  openId=id;draw();
+  const box=$('detail');box.innerHTML='<div class="empty">Opening…</div>';
+  try{
+    const d=await call({action:'get',id});
+    const r=d.report,st=STATUS[r.status]||[r.status,''];
+    const owner=role==='owner'||role==='admin';
+    const acts=[];
+    if(!owner&&r.status==='pending_teacher')acts.push('<button class="btn go" data-a="forward" type="button">Forward to the owner</button>','<button class="btn warn" data-a="dismiss" type="button">Dismiss</button>');
+    if(owner){
+      if(r.status!=='resolved')acts.push('<button class="btn go" data-a="resolve" type="button">Mark resolved</button>');
+      if(r.status!=='dismissed')acts.push('<button class="btn warn" data-a="dismiss" type="button">Dismiss</button>');
+      if(r.status==='dismissed'||r.status==='resolved')acts.push('<button class="btn light" data-a="reopen" type="button">Reopen</button>');
+      if(r.status==='pending_teacher')acts.push('<button class="btn light" data-a="forward" type="button">Take it from the teacher</button>');
+    }
+    box.innerHTML='<div class="detail"><h2>'+who(r)+'</h2><span class="pill '+st[1]+'">'+esc(st[0])+'</span><span class="pill">'+esc(REASON[r.reason]||'No reason given')+'</span>'
+      +'<dl class="facts"><dt>When</dt><dd>'+esc(when(r.at))+'</dd><dt>Page</dt><dd>'+esc(r.page&&r.page.path||'')+' <small>'+esc(r.page&&r.page.title||'')+'</small></dd>'
+      +(r.classId?'<dt>Class</dt><dd>'+esc(r.className||r.classId)+'</dd>':'')+(r.email?'<dt>Email</dt><dd>'+esc(r.email)+'</dd>':'')
+      +'<dt>Screen</dt><dd>'+esc(r.viewport&&r.viewport.w+' × '+r.viewport.h)+'</dd><dt>Browser</dt><dd>'+esc(r.ua||'')+'</dd></dl>'
+      +(d.screenshot?'<img class="shot" alt="Screenshot of the page when the report was sent" src="'+esc(d.screenshot)+'">':'<p class="err">No screenshot could be taken on this page.</p>')
+      +(d.audio?'<p><b>Voice note</b><br><audio controls src="'+esc(d.audio)+'"></audio></p>':'')
+      +'<div class="actions">'+acts.join('')+'</div>'
+      +'<details open><summary>Last taps and clicks ('+(r.clicks||[]).length+')</summary><ul class="log">'+(r.clicks||[]).slice().reverse().map(c=>'<li>'+esc(c.t)+'s ago: '+esc(c.what)+'</li>').join('')+'</ul></details>'
+      +'<details><summary>Browser errors ('+(r.errors||[]).length+')</summary><ul class="log">'+(r.errors||[]).map(e=>'<li>'+esc(e.t)+'s ago: '+esc(e.msg)+' '+esc(e.src)+(e.line?':'+e.line:'')+'</li>').join('')+'</ul></details>'
+      +'<details><summary>Failed requests ('+(r.requests||[]).length+')</summary><ul class="log">'+(r.requests||[]).map(q=>'<li>'+esc(q.t)+'s ago: '+esc(q.method)+' '+esc(q.url)+' → '+(q.status||'no answer')+' ('+q.ms+' ms)</li>').join('')+'</ul></details></div>';
+    box.querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{
+      box.querySelectorAll('button[data-a]').forEach(x=>x.disabled=true);
+      try{await call({action:b.dataset.a,id:r.id});await load();await openReport(r.id)}
+      catch(e){box.querySelector('.actions').insertAdjacentHTML('afterend','<p class="err">'+esc(e.message)+'</p>');box.querySelectorAll('button[data-a]').forEach(x=>x.disabled=false)}
+    });
+  }catch(e){box.innerHTML='<div class="empty err">'+esc(e.message)+'</div>'}
+}
+async function load(){
+  const s=$('status');if(s)s.textContent='Loading…';
+  try{
+    const d=await call({action:'list'});
+    role=d.role;counts=d.counts||{};reports=d.reports||[];
+    if(filter===null||filter===undefined)filter='';
+    $('who').textContent=(role==='teacher'?'Reports from your students. Forward the real problems to the owner.':'Every report, from every class.');
+    draw();
+  }catch(e){const s2=$('status');if(s2){s2.textContent=e.message;s2.className='status err'}else{$('gate').style.display='';$('app').style.display='none';$('gate').textContent=e.message}}
+}
+async function start(u){
+  user=u;
+  if(!u){
+    $('app').style.display='none';$('gate').style.display='';
+    $('gate').innerHTML='Sign in with your Google account to see bug reports.<br><button class="btn" id="login" style="margin-top:14px" type="button">Sign in with Google</button>';
+    $('login').onclick=()=>{if(api&&api.signInWithGoogle)api.signInWithGoogle();else firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())};return;
+  }
+  try{
+    const d=await call({action:'list'});
+    role=d.role;
+    filter=(role==='teacher')?'pending_teacher':'';
+    $('gate').style.display='none';$('app').style.display='';
+    await load();
+  }catch(e){$('app').style.display='none';$('gate').style.display='';$('gate').textContent=e.message||'Could not open bug reports.'}
+}
+/* The server decides who may read reports (a teacher of the class, or the owner); this page only asks. */
+if(window.firebase&&firebase.auth){if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);firebase.auth().onAuthStateChanged(start)}
+else $('gate').textContent='Sign-in could not start. Please refresh the page.';
+})();
+</script>
+</body></html>

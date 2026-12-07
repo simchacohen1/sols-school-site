@@ -22,3 +22,4 @@ exports.teacherStudentIndexOnTeacher = require('./teacher-student-index').teache
 exports.teacherStudentIndexOnMember = require('./teacher-student-index').teacherStudentIndexOnMember;
 exports.classActivities = require('./class-activities').classActivities;
 exports.classActivityServe = require('./class-activities').classActivityServe;
+exports.bugReport = require('./bug-report').bugReport;

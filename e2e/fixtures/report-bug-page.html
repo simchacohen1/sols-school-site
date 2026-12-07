@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Report bug fixture | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/e2e/fixtures/report-bug-page.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Report bug fixture | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script><meta charset="utf-8"><title>Report bug fixture | SOLS Tools</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#fef9c3}
+h1{margin:12px 16px;font-size:22px}
+.card{margin:8px 16px;padding:12px;background:#bae6fd;border-radius:10px;width:420px}
+#bar{position:fixed;left:0;bottom:0;width:260px;height:56px;background:#1e293b;color:#fff;display:flex;gap:8px;align-items:center;padding:0 10px}
+#bar button{padding:8px 12px}
+.long{height:1400px}
+</style></head><body>
+<h1>Fixture page</h1>
+<div class="card"><p>Pick an answer and press Go.</p>
+ <label>Answer <input id="answer" name="answer" type="text" value="the typed answer"></label><br><br>
+ <label>Password <input id="pw" type="password" value="s3cretPW"></label><br><br>
+ <label>Student passcode <input id="pc" name="student-passcode" type="text" value="PASSCODE-9876"></label><br><br>
+ <div data-private style="background:#fff;padding:6px">Secret panel: TOPSECRET-TEXT</div><br>
+ <button id="go" type="button">Go</button> <button id="boom" type="button">Break</button> <button id="net" type="button">Call server</button>
+</div>
+<canvas id="cv" width="200" height="80" style="margin:8px 16px;display:block"></canvas>
+<div id="bar"><button type="button">Teacher tool</button><button type="button">Share screen</button></div>
+<div class="long"></div>
+<script>
+var c=document.getElementById('cv').getContext('2d');c.fillStyle='#ef4444';c.fillRect(0,0,100,80);c.fillStyle='#22c55e';c.fillRect(100,0,100,80);
+document.getElementById('boom').onclick=function(){setTimeout(function(){throw new Error('Fixture exploded')},0)};
+document.getElementById('net').onclick=function(){fetch('/missing-endpoint.json?token=SHOULD-NOT-LEAK').catch(function(){})};
+</script>
+</body></html>

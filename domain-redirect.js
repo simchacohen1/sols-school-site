@@ -24,3 +24,17 @@
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();
+
+/*
+ * "Report a bug" button: one shared file, loaded from here so no page needs its own edit (see report-bug.js).
+ * It is quiet until tapped, skips frames, Guest Mode and any page that sets <html data-no-report-bug>. Failures are harmless.
+ */
+(function () {
+  try {
+    if (window.top !== window.self || window.B3ReportBug || window.B3ReportBugStarted) return;
+    var s = document.createElement("script");
+    s.src = "/report-bug.js?v=20261206-1";
+    s.async = true;
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();

@@ -54,7 +54,8 @@
           "items": [
             "Class Dashboard: send WhatsApp messages to selected parents, with saved templates.",
             "Principal Center: new dashboard, usage report and whole-school export.",
-            "Fairer Chayus Meter counting."
+            "Fairer Chayus Meter counting.",
+            "Chayus Meter: a slow connection no longer shows the scary “not being saved” warning; it quietly tries again and saves."
           ]
         }
       ]

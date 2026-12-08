@@ -10,7 +10,10 @@ exports.studentRewardsTeacher=onRequest({region:'us-central1',cors:['https://sim
  try{
   const token=String(req.headers.authorization||'').replace(/^Bearer /,'');
   if(!token)return res.status(401).json({error:'Teacher sign-in required.'});
-  const identity=await admin.auth().verifyIdToken(token,true),db=admin.database();
+  // A missing, malformed, expired or revoked token is the caller's problem (401), not a server fault (500).
+  let identity;
+  try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
+  const db=admin.database();
   const store={
    get:async path=>(await db.ref(path).once('value')).val(),
    update:updates=>db.ref().update(updates),

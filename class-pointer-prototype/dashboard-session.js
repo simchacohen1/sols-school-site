@@ -152,6 +152,7 @@
     if(event?.persisted||!activeRef)return;
     stopHeartbeat();
     try{activeRef.child(OFFLINE).onDisconnect().cancel().catch(()=>{})}catch{}
+    try{void window.B3UsageLog?.finish()}catch{}
     try{activeRef.remove().catch(()=>{})}catch{}
     try{activePolicyRef?.remove().catch(()=>{})}catch{}
   });
@@ -342,7 +343,9 @@
     guardSingleLesson(context,ref);
     startHeartbeat(context,ref);
     // Usage log: who started a lesson, when, in which class. Best effort and silent: it never delays or blocks the lesson.
-    try{window.B3UsageLog?.record({tool:'class-pointer',classId,by:context.user.uid,session:room.slice(-12),workspaceId:ws})}catch{}
+    try{window.B3UsageLog?.record({tool:'class-pointer',classId,by:context.user.uid,session:room.slice(-12),workspaceId:ws});
+      // Lesson summary (length, boys joined, features used): collected while the lesson runs, sent once when it ends (usage-log.js).
+      window.B3UsageLog?.begin({classId,by:context.user.uid,session:room.slice(-12),workspaceId:ws})}catch{}
     void clearAbandoned(context,room);
   },async requestScreenSharing(){
     const ref=activeRef;if(!ref)throw Error('Open a classroom before sending students.');
@@ -396,6 +399,7 @@
     await writeSession(ref,async()=>{
       await ref.child('studentScreenSharing').set(enabled===true);
       sharingOn=enabled===true;
+      if(enabled===true)try{window.B3UsageLog?.mark('sc')}catch{}
       if(enabled!==true)window.ClassPointerActivityShares?.closeAll();
     });
   },async end(){
@@ -410,6 +414,7 @@
       // Drain writes already sent; queued changes are invalidated by revision.
       // The final removal must happen after them so no child can resurrect a room.
       await sessionWrites.catch(()=>{});
+      try{void window.B3UsageLog?.finish()}catch{}
       await Promise.all([ref.remove(),policyRef?.remove()]);
       await disarmOffline(ref);
       if(restoreTimer)clearTimeout(restoreTimer);

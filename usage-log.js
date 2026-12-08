@@ -11,7 +11,9 @@
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this), function (root) {
   'use strict';
 
-  var TOOLS = ['class-pointer', 'class-activities', 'game'];
+  var TOOLS = ['class-pointer', 'class-pointer-end', 'class-activities', 'game'];
+  /* What a lesson can have used (codes saved in the lesson's end record, field f). Must match school-usage-report/core.js. */
+  var FEATURES = ['wb', 'sl', 'sc', 'sp', 'po', 'gr', 'lk'];
   /* Student tools that count as "games" for the report (data-game-id of the page). Everything else a student opens is
      counted by Activity History or is not a game. */
   var GAME_IDS = ['game-show', 'multiplayer-center', 'kodesh-construct', 'gematria'];
@@ -29,6 +31,14 @@
     if (o.tool === 'game') {
       if (!validId(o.game) || String(o.game).length > 40) return null;
       ev.game = o.game;
+    }
+    if (o.tool === 'class-pointer-end') {
+      /* The summary of ONE lesson, saved when it ends: s = lesson id (same as its start record), st = start time (ms),
+         n = how many different boys joined (a number only, never who), f = features used (codes only). */
+      if (o.session == null || !(Number(o.start) > 0)) return null;
+      ev.st = Math.round(Number(o.start));
+      ev.n = Math.max(0, Math.min(999, Math.round(Number(o.joined) || 0)));
+      ev.f = (Array.isArray(o.features) ? o.features : []).filter(function (c, i, a) { return FEATURES.indexOf(c) !== -1 && a.indexOf(c) === i; }).join(',');
     }
     if (o.session != null) {
       if (!validId(String(o.session)) || String(o.session).length > 24) return null;
@@ -89,5 +99,27 @@
     } catch (e) { return Promise.resolve(false); }
   }
 
-  return { record: record, buildEvent: buildEvent, isGame: isGame, GAME_IDS: GAME_IDS, TOOLS: TOOLS, validId: validId };
+  /* One lesson's summary, collected while it runs and sent once when it ends. Everything is best effort and in memory only.
+     begin({classId, by, session, workspaceId}) at the start, mark('po') the first time a feature is used, join(id) for each boy who
+     connects (only the COUNT is saved), finish() when the lesson ends (also safe to call twice: only the first sends). */
+  var lesson = null;
+  function begin(o) {
+    try {
+      if (!o || !validId(o.classId) || !validId(o.by) || o.session == null) { lesson = null; return; }
+      lesson = { o: o, start: Date.now(), features: {}, boys: {}, sent: false };
+    } catch (e) { lesson = null; }
+  }
+  function mark(code) { try { if (lesson && FEATURES.indexOf(code) !== -1) lesson.features[code] = 1; } catch (e) { /* ignore */ } }
+  function join(id) { try { if (lesson && id != null && String(id)) lesson.boys[String(id)] = 1; } catch (e) { /* ignore */ } }
+  function summary() { return lesson ? { start: lesson.start, joined: Object.keys(lesson.boys).length, features: FEATURES.filter(function (c) { return lesson.features[c]; }) } : null; }
+  function finish() {
+    try {
+      var l = lesson; if (!l || l.sent) return Promise.resolve(false);
+      l.sent = true; lesson = null;
+      return record({ tool: 'class-pointer-end', classId: l.o.classId, by: l.o.by, session: l.o.session, workspaceId: l.o.workspaceId, ns: l.o.ns, start: l.start,
+        joined: Object.keys(l.boys).length, features: FEATURES.filter(function (c) { return l.features[c]; }) });
+    } catch (e) { return Promise.resolve(false); }
+  }
+
+  return { begin: begin, mark: mark, join: join, finish: finish, summary: summary, FEATURES: FEATURES, record: record, buildEvent: buildEvent, isGame: isGame, GAME_IDS: GAME_IDS, TOOLS: TOOLS, validId: validId };
 });

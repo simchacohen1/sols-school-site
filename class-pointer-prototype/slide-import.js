@@ -194,6 +194,7 @@
     say('Adding the pages to the whiteboard…');
     const result=await pdf.addImportedPages(pages);
     if(!result||!result.added)throw Object.assign(new Error('The slides could not be added. Please try again.'),{friendly:true});
+    try{window.B3UsageLog?.mark('sl')}catch{}
     const notes=[];
     if(deck.slides.length>use.length||deck.tooMany)notes.push('Only the first '+use.length+' of '+(deck.tooMany||deck.slides.length)+' slides fit on a whiteboard (the most is 20 pages).');
     for(const key in deck.skipped)notes.push(deck.skipped[key]+' '+key+(deck.skipped[key]===1?'':'s')+' left out.');

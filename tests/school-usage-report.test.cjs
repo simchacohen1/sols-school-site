@@ -160,3 +160,57 @@ test('usage tab counts the three tools per class and per teacher; games make a b
   assert.equal(detail.find(s => s.id === 'a').tools.games, 1);
   assert.equal(detail.find(s => s.id === 'b').activities, 0, 'a Class Activities open is not a boy activity');
 });
+
+/* ---- Today period, hidden test classes, Class Pointer lesson details, per-game breakdown ---- */
+test('periods: Today is just the one day', () => {
+  assert.deepEqual(C.periodRange('today', NOW), { from: '2026-12-02', to: '2026-12-02' });
+});
+test('test classes and teachers are recognised (Testing, TEST-ALEF, YGoodman) but real names like Contest are not', () => {
+  ['Testing', 'TEST-ALEF', 'Principal Test Class', 'YGoodman', 'ygoodman class'].forEach(n => assert.ok(C.isTestClass({ name: n }), n));
+  assert.ok(C.isTestClass({ id: 'TEST-BEIS', name: 'B3 ET' }));
+  ['B3 ET', 'B5 ET Morning', 'Contest Winners', 'Attestation'].forEach(n => assert.ok(!C.isTestClass({ name: n }), n));
+  assert.ok(C.isTestTeacher({ name: 'Y Goodman', id: 'ygoodman' }) && C.isTestTeacher({ name: 'Test Teacher' }) && !C.isTestTeacher({ name: 'Rabbi Cohen' }));
+});
+test('the report page filters test classes and teachers on load, and offers Today and the Class Pointer tab', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /data-p="today"/);
+  assert.match(html, /data-t="pointer"/);
+  assert.match(html, /filter\(t=>!U\.isTestTeacher\(t\)\)/);
+  assert.match(html, /!U\.isTestClass\(\{id,name:all\[id\]\.name\}\)/);
+});
+const T0 = new Date('2026-12-02T10:00:00').getTime();
+test('a lesson end record gives the lesson its length, boys joined and features; a lesson without one shows no detail', () => {
+  const rows = C.usageLogRows({ classId: 'c1', className: 'B3 ET', studentIds: [], events: {
+    a: { tool: 'class-pointer', by: 'tUid', at: T0, s: 'L1' },
+    b: { tool: 'class-pointer-end', by: 'tUid', at: T0 + 41 * 60000, s: 'L1', st: T0, n: 17, f: 'wb,po,lk,bogus' },
+    c: { tool: 'class-pointer', by: 'tUid', at: T0 + 3600000, s: 'L2' } } });
+  const list = C.lessonList({ rows: C.prepare(rows), classes: [{ id: 'c1', name: 'B3 ET', teacherNames: ['Rabbi Cohen'] }], range: { from: '2026-12-02', to: '2026-12-02' } });
+  assert.equal(list.length, 2, 'the end record is not a second lesson');
+  const l2 = list[0], l1 = list[1];
+  assert.deepEqual([l1.teacher, l1.className, l1.minutes, l1.joined, l1.detailed], ['Rabbi Cohen', 'B3 ET', 41, 17, true]);
+  assert.deepEqual(l1.features, ['Whiteboard', 'Poll', 'Lock'], 'unknown feature codes are dropped');
+  assert.deepEqual([l2.minutes, l2.joined, l2.features, l2.detailed], [null, null, null, false]);
+  assert.equal(C.usage({ rows: C.prepare(rows), classes: [{ id: 'c1', name: 'B3 ET', schoolId: 's' }], students: [], teachers: [], range: { from: '2026-12-02', to: '2026-12-02' } }).toolTotals.find(t => t.id === 'pointer').count, 2);
+});
+test('a lesson whose start record is missing but whose end record exists still counts, using the saved start time', () => {
+  const rows = C.usageLogRows({ classId: 'c1', className: 'x', studentIds: [], events: { b: { tool: 'class-pointer-end', by: 't', at: T0 + 30 * 60000, s: 'L9', st: T0, n: 5, f: '' } } });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].when, T0);
+  assert.equal(rows[0].lesson.minutes, 30);
+  assert.deepEqual(rows[0].lesson.features, []);
+});
+test('game breakdown: each game, how many times, how many boys and which classes; only boys of the class; period respected', () => {
+  const mk = (cid, cname, ids, ev) => C.usageLogRows({ classId: cid, className: cname, studentIds: ids, events: ev });
+  const rows = C.prepare([].concat(
+    mk('c1', 'B3 ET', ['a', 'b'], { 1: { tool: 'game', by: 'a', at: T0, game: 'gematria' }, 2: { tool: 'game', by: 'b', at: T0 + 1, game: 'gematria' }, 3: { tool: 'game', by: 'a', at: T0 + 2, game: 'game-show' }, 4: { tool: 'game', by: 'zzz', at: T0 + 3, game: 'gematria' } }),
+    mk('c2', 'B4 WT', ['c'], { 1: { tool: 'game', by: 'c', at: T0, game: 'gematria' }, 2: { tool: 'game', by: 'c', at: T0 - 9 * 86400000, game: 'gematria' } })));
+  const g = C.gameBreakdown({ rows, range: { from: '2026-12-02', to: '2026-12-02' } });
+  assert.deepEqual(g.map(x => [x.label, x.plays, x.boys]), [['Gematria', 3, 3], ['Game Show', 1, 1]]);
+  assert.deepEqual(g[0].classes, [{ name: 'B3 ET', count: 2 }, { name: 'B4 WT', count: 1 }]);
+});
+test('lessons and games CSV has the requested columns', () => {
+  const csv = C.lessonsCsv([{ teacher: 'Rabbi Cohen', className: 'B3 ET', when: T0, minutes: 41, joined: 17, features: ['Poll'] }], [{ label: 'Gematria', plays: 3, boys: 2, classes: [{ name: 'B3 ET', count: 3 }] }]);
+  assert.match(csv, /Teacher,Class,Date,Start time,Length \(minutes\),Boys joined,Whiteboard,Slides,Student Screens,Spotlight,Poll,Groups,Lock/);
+  assert.match(csv, /Rabbi Cohen,B3 ET,2026-12-02,10:00,41,17,,,,,Yes,,/);
+  assert.match(csv, /Gematria,3,2,B3 ET \(3\)/);
+});

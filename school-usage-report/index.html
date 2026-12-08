@@ -80,6 +80,12 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 .spark{display:inline-flex;gap:2px;align-items:flex-end;height:18px;vertical-align:middle;margin-left:6px}
 .spark i{display:block;width:6px;background:#93c5fd;border-radius:2px 2px 0 0}
 .flagrow td{background:#fff7ed}
+.ptwrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
+.ptbox{max-height:calc(100vh - 330px);min-height:140px;overflow:auto}
+.ptbox thead th{position:sticky;top:0;z-index:1}
+.ptwrap .sec{margin:0 0 6px}
+.gm{padding:8px 11px;border-bottom:1px solid #eef2f7;font-size:13px}.gm b{font-size:14px}
+@media(max-width:900px){.ptwrap{grid-template-columns:1fr}}
 @media(max-width:700px){.wrap{padding:0 10px 30px}header{padding:14px 12px}}
 </style>
 </head><body>
@@ -91,7 +97,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
   <label id="schoolWrap" style="display:none">School<br><select id="fSchool"></select></label>
   <div><div class="note" style="margin:0 0 3px;font-weight:700">Period</div>
    <div class="periods" id="periods" role="group" aria-label="Period">
-    <button type="button" data-p="week">This week</button><button type="button" data-p="lastweek">Last week</button><button type="button" data-p="month">This month</button><button type="button" data-p="custom">Custom dates</button>
+    <button type="button" data-p="today">Today</button><button type="button" data-p="week">This week</button><button type="button" data-p="lastweek">Last week</button><button type="button" data-p="month">This month</button><button type="button" data-p="custom">Custom dates</button>
    </div></div>
   <label>From<br><input type="date" id="fFrom"></label>
   <label>To<br><input type="date" id="fTo"></label>
@@ -102,6 +108,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
   <button type="button" role="tab" data-t="usage" aria-selected="true">1 · Usage</button>
   <button type="button" role="tab" data-t="progress" aria-selected="false">2 · Progress</button>
   <button type="button" role="tab" data-t="students" aria-selected="false">3 · Student detail</button>
+  <button type="button" role="tab" data-t="pointer" aria-selected="false">4 · Class Pointer &amp; games</button>
  </div>
  <div id="panel"></div>
 </div>
@@ -124,7 +131,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261203-usage"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261203-usage"></script>
+<script src="core.js?v=20261208-lessons"></script>
 <script>
 (function(){
 'use strict';
@@ -231,12 +238,12 @@ async function loadSchool(schoolId){
  const notes=[];$('status').textContent='Loading classes…';
  const all=await classRecords();
  /* Which classes belong to this school: the classes of its teachers (the owner's list), or the principal's own supervised classes. */
- const mine=teacherCatalog.filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
+ const mine=teacherCatalog.filter(t=>!U.isTestTeacher(t)).filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
  const classTeachers={};mine.forEach(t=>t.classIds.forEach(cid=>{(classTeachers[cid]=classTeachers[cid]||[]).push(t)}));
  let ids;
  if(isOwner)ids=Object.keys(classTeachers);
  else ids=(access.classIds||[]).filter(id=>id&&id!=='*');
- const classes=ids.filter(id=>all[id]&&all[id].active!==false).map(id=>{
+ const classes=ids.filter(id=>all[id]&&all[id].active!==false&&!U.isTestClass({id,name:all[id].name})).map(id=>{
   const rec=all[id],ts=classTeachers[id]||[],sid=ts[0]&&ts[0].schoolId||schoolId,sname=(schools[sid]||{}).name||'No school set';
   const c={id,name:String(rec.name||id.toUpperCase()),members:obj(rec.members),toolGrants:obj(rec.toolGrants),rec:{id,toolGrants:obj(rec.toolGrants),members:obj(rec.members)},grade:rec.grade,schoolId:sid,schoolName:sname,teacherNames:ts.map(t=>t.name)};
   c.grade=U.gradeOf({grade:rec.grade,name:c.name});
@@ -267,7 +274,7 @@ async function loadSchool(schoolId){
 const fmtN=n=>(Math.round(n*10)/10).toLocaleString();
 const fmtD=t=>t?new Date(t).toLocaleDateString():'Never';
 const range=()=>{const r=U.periodRange(period,Date.now(),{from:$('fFrom').value,to:$('fTo').value});return r};
-const rangeLabel=()=>{const r=range();return ({week:'this week',lastweek:'last week',month:'this month',custom:'the chosen dates'}[period])+' ('+(r.from||'start')+' to '+(r.to||'today')+')'};
+const rangeLabel=()=>{const r=range();return ({today:'today',week:'this week',lastweek:'last week',month:'this month',custom:'the chosen dates'}[period])+' ('+(r.from||'start')+' to '+(r.to||'today')+')'};
 function setPeriod(p){
  period=p;
  if(p!=='custom'){const r=U.periodRange(p);$('fFrom').value=r.from;$('fTo').value=r.to}
@@ -333,9 +340,20 @@ function studentsView(){
  cache.csv=()=>U.studentsCsv(list);cache.name='students';
  return h;
 }
+function pointerView(){
+ const r=range(),lessons=U.lessonList({rows:loaded.rows,classes:loaded.classes,range:r}),games=U.gameBreakdown({rows:loaded.rows,range:r});
+ const fmtDay=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})},fmtTime=t=>{const d=new Date(t);return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
+ let h='<div class="toolbar"><div class="note" style="margin:0">Class Pointer lessons and games '+esc(rangeLabel())+'. A “—” means that detail was not recorded for that lesson (it was taught before recording started, or the lesson was closed without ending).</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div><div class="ptwrap">';
+ h+='<div><h2 class="sec">Class Pointer lessons <small>'+lessons.length+' in this period</small></h2><div class="card tablebox ptbox"><table><thead><tr><th>Teacher</th><th>Class</th><th>Date</th><th>Start</th><th class="n">Length</th><th class="n">Boys</th><th>Features used</th></tr></thead><tbody>'
+  +(lessons.map(l=>'<tr><td>'+esc(l.teacher||'—')+'</td><td><b>'+esc(l.className)+'</b></td><td>'+esc(fmtDay(l.when))+'</td><td>'+esc(fmtTime(l.when))+'</td><td class="n">'+(l.minutes==null?'—':l.minutes+' min')+'</td><td class="n">'+(l.joined==null?'—':l.joined)+'</td><td>'+(l.features===null?'—':l.features.length?l.features.map(f=>'<span class="pill b">'+esc(f)+'</span>').join(' '):'<span class="pill">None</span>')+'</td></tr>').join('')||'<tr><td colspan="7">No Class Pointer lessons in this period.</td></tr>')+'</tbody></table></div></div>';
+ h+='<div><h2 class="sec">Games played <small>who opened each game</small></h2><div class="card ptbox">'
+  +(games.map(g=>'<div class="gm"><b>'+esc(g.label)+'</b> · '+g.plays+' time'+(g.plays===1?'':'s')+' · '+g.boys+' boy'+(g.boys===1?'':'s')+'<br><span style="color:#64748b">'+g.classes.map(c=>esc(c.name)+' ('+c.count+')').join(', ')+'</span></div>').join('')||'<div class="gm">No games played in this period.</div>')+'</div></div></div>';
+ cache.csv=()=>U.lessonsCsv(lessons,games);cache.name='class-pointer-and-games';
+ return h;
+}
 function draw(){
  if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';return}
- $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():studentsView();
+ $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
  const dl=$('dl');
  if(dl)dl.onclick=()=>{
   const blob=new Blob([cache.csv()],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');

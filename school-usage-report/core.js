@@ -50,11 +50,35 @@
   var avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };
   var round = function (n) { return n === null || n === undefined ? null : Math.round(n); };
 
+  /* ---------- Test classes and test teachers (hidden from every tab) ----------
+     "test" must start a word ("Testing", "TEST-ALEF", "Principal Test Class"), so "Contest" never counts (same rule as
+     test-login-link.js). YGoodman is the owner's own practice account. */
+  var TEST_WORD = /\btest/i, TEST_NAMES = /ygoodman/i;
+  function looksTest(text) { var t = String(text == null ? '' : text); return TEST_WORD.test(t) || TEST_NAMES.test(t); }
+  function isTestClass(c) { c = obj(c); return looksTest(c.id) || looksTest(c.name) || looksTest(c.className); }
+  function isTestTeacher(t) { t = obj(t); return looksTest(t.name) || looksTest(t.id); }
+
+  /* What a Class Pointer lesson used. Code = what usage-log.js saves in the lesson's end record (field f, comma separated). */
+  var LESSON_FEATURES = [
+    { code: 'wb', label: 'Whiteboard' },
+    { code: 'sl', label: 'Slides' },
+    { code: 'sc', label: 'Student Screens' },
+    { code: 'sp', label: 'Spotlight' },
+    { code: 'po', label: 'Poll' },
+    { code: 'gr', label: 'Groups' },
+    { code: 'lk', label: 'Lock' }
+  ];
+  var FEATURE_BY_CODE = {};
+  LESSON_FEATURES.forEach(function (f) { FEATURE_BY_CODE[f.code] = f; });
+  var GAME_LABELS = { 'game-show': 'Game Show', 'multiplayer-center': 'Multiplayer Center', 'kodesh-construct': 'Kodesh Construct', 'gematria': 'Gematria' };
+  var gameLabel = function (id) { return GAME_LABELS[id] || String(id || 'Unknown game'); };
+
   /* ---------- Periods (weeks run Sunday to Saturday, like Activity History) ---------- */
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function periodRange(kind, now, custom) {
     var d = new Date(now || Date.now()); d.setHours(12, 0, 0, 0);
     var add = function (n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; };
+    if (kind === 'today') return { from: ymd(d), to: ymd(d) };
     if (kind === 'lastweek') return { from: ymd(add(-d.getDay() - 7)), to: ymd(add(-d.getDay() - 1)) };
     if (kind === 'month') return { from: ymd(new Date(d.getFullYear(), d.getMonth(), 1, 12)), to: ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)) };
     if (kind === 'custom') return { from: (custom && custom.from) || '', to: (custom && custom.to) || '' };
@@ -83,21 +107,70 @@
      (sessionRows) are used only for the time before this class's first logged lesson, so a lesson is never counted twice.
      A game counts for a boy only when the log's student id is a member of the class. */
   function usageLogRows(o) {
-    var events = o.events, studentIds = {}, sessionRows = o.sessionRows || [], out = [];
+    var events = o.events, studentIds = {}, sessionRows = o.sessionRows || [], out = [], ends = {}, started = {};
     (o.studentIds || []).forEach(function (id) { studentIds[id] = 1; });
-    Object.keys(obj(events)).forEach(function (k) {
+    var keys = Object.keys(obj(events));
+    /* The end record of a lesson (tool class-pointer-end: who, when it ended, s = lesson id, st = start, n = boys joined,
+       f = features used) belongs to the start record with the same s. */
+    keys.forEach(function (k) {
+      var e = obj(events[k]), at = Number(e.at);
+      if (e.tool === 'class-pointer-end' && at > 0 && e.s) ends[e.s] = { at: at, st: Number(e.st) > 0 ? Number(e.st) : 0, n: typeof e.n === 'number' ? e.n : null, f: String(e.f == null ? '' : e.f), by: e.by };
+    });
+    var codes = function (f) { return f.split(',').filter(function (c) { return FEATURE_BY_CODE[c]; }); };
+    var lessonOf = function (by, start, s) {
+      var en = s ? ends[s] : null;
+      if (en) started[s] = 1;
+      return { by: by || '', start: start, minutes: en && en.at >= start ? Math.max(1, Math.round((en.at - start) / 60000)) : null,
+        joined: en ? en.n : null, features: en ? codes(en.f) : null, ended: !!en };
+    };
+    keys.forEach(function (k) {
       var e = obj(events[k]), at = Number(e.at);
       if (!(at > 0) || !e.tool) return;
       var tool = e.tool === 'class-pointer' ? 'pointer' : e.tool === 'class-activities' ? 'activities' : e.tool === 'game' ? 'games' : '';
       if (!tool) return;
       if (tool === 'games' && !studentIds[e.by]) return;
-      out.push({ id: 'usage:' + o.classId + ':' + k, sid: tool === 'games' ? e.by : '', student: '', classId: o.classId, className: o.className, tool: tool, when: at,
-        what: tool === 'pointer' ? 'Class Pointer lesson' : tool === 'activities' ? 'Class Activities opened' : 'Game opened' + (e.game ? ': ' + e.game : ''), result: '', status: '' });
+      var row = { id: 'usage:' + o.classId + ':' + k, sid: tool === 'games' ? e.by : '', student: '', classId: o.classId, className: o.className, tool: tool, when: at,
+        what: tool === 'pointer' ? 'Class Pointer lesson' : tool === 'activities' ? 'Class Activities opened' : 'Game opened' + (e.game ? ': ' + e.game : ''), result: '', status: '' };
+      if (tool === 'games') row.game = String(e.game || '');
+      if (tool === 'pointer') row.lesson = lessonOf(e.by, at, e.s);
+      out.push(row);
+    });
+    /* A lesson whose start record was never saved but whose end record was: still a lesson. */
+    Object.keys(ends).forEach(function (s) {
+      if (started[s]) return;
+      var en = ends[s], start = en.st || en.at;
+      out.push({ id: 'usage:' + o.classId + ':end:' + s, sid: '', student: '', classId: o.classId, className: o.className, tool: 'pointer', when: start, what: 'Class Pointer lesson', result: '', status: '',
+        lesson: { by: en.by || '', start: start, minutes: en.at >= start ? Math.max(1, Math.round((en.at - start) / 60000)) : null, joined: en.n, features: codes(en.f), ended: true } });
     });
     var firstPointer = 0;
     out.forEach(function (r) { if (r.tool === 'pointer' && (!firstPointer || r.when < firstPointer)) firstPointer = r.when; });
     var kept = sessionRows.filter(function (r) { return !firstPointer || r.when < firstPointer; });
     return kept.concat(out);
+  }
+
+  /* ---------- Class Pointer lessons and games tab ----------
+     input: { rows (prepared), classes:[{id,name,teacherNames}], range } */
+  function lessonList(input) {
+    var b = bounds(input.range), classMap = {};
+    (input.classes || []).forEach(function (c) { classMap[c.id] = c; });
+    return inRange(input.rows, b).filter(function (r) { return r.tool === 'pointer' && classMap[r.classId]; }).map(function (r) {
+      var c = classMap[r.classId], l = r.lesson || {};
+      return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), when: r.when, minutes: l.minutes == null ? null : l.minutes,
+        joined: l.joined == null ? null : l.joined, features: l.features ? l.features.map(function (code) { return FEATURE_BY_CODE[code].label; }) : null, detailed: !!l.ended };
+    }).sort(function (a, b2) { return b2.when - a.when; });
+  }
+  function gameBreakdown(input) {
+    var b = bounds(input.range), games = {};
+    inRange(input.rows, b).filter(function (r) { return r.tool === 'games'; }).forEach(function (r) {
+      var id = r.game || 'unknown', g = games[id] || (games[id] = { id: id, label: gameLabel(id), plays: 0, boys: {}, classes: {} });
+      g.plays++; if (r.sid) g.boys[r.sid] = 1;
+      g.classes[r.className] = (g.classes[r.className] || 0) + 1;
+    });
+    return Object.keys(games).map(function (id) {
+      var g = games[id];
+      return { id: id, label: g.label, plays: g.plays, boys: Object.keys(g.boys).length,
+        classes: Object.keys(g.classes).map(function (n) { return { name: n, count: g.classes[n] }; }).sort(function (a, b2) { return b2.count - a.count || a.name.localeCompare(b2.name); }) };
+    }).sort(function (a, b2) { return b2.plays - a.plays || a.label.localeCompare(b2.label); });
   }
 
   /* Adds the derived Chidon rows (the Questions part of a Posuk Practice try) and gives every row a numeric score or null. */
@@ -283,6 +356,18 @@
     u.teachers.forEach(function (t) { lines.push([t.schoolName, t.name, t.classNames.join('; '), t.total].concat(TOOLS.map(function (x) { return t.tools[x.id] || 0; }))); });
     return toCsv(h, lines);
   }
+  function lessonsCsv(list, games) {
+    var h = ['Teacher', 'Class', 'Date', 'Start time', 'Length (minutes)', 'Boys joined'].concat(LESSON_FEATURES.map(function (f) { return f.label; }));
+    var pad = function (n) { return ('0' + n).slice(-2); };
+    var lines = list.map(function (l) {
+      var d = new Date(l.when);
+      return [l.teacher, l.className, ymd(d), pad(d.getHours()) + ':' + pad(d.getMinutes()), l.minutes == null ? '' : l.minutes, l.joined == null ? '' : l.joined]
+        .concat(LESSON_FEATURES.map(function (f) { return l.features && l.features.indexOf(f.label) !== -1 ? 'Yes' : ''; }));
+    });
+    lines.push([]); lines.push(['Games']); lines.push(['Game', 'Times played', 'Boys', 'Classes (times)']);
+    (games || []).forEach(function (g) { lines.push([g.label, g.plays, g.boys, g.classes.map(function (c) { return c.name + ' (' + c.count + ')'; }).join('; ')]); });
+    return toCsv(h, lines);
+  }
   function progressCsv(p) {
     var h = ['School', 'Grade', 'Class', 'Boy', 'Enough data', 'Overall %'].concat([].concat.apply([], SCORED.map(function (id) { return [toolLabel(id) + ' %', toolLabel(id) + ' tries']; })), ['Shorashim cards learned', 'Strengths', 'Weak spots', 'Flags', 'Last active']);
     var lines = [];
@@ -301,5 +386,5 @@
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
-    toCsv: toCsv, usageCsv: usageCsv, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
+    toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

@@ -1426,6 +1426,7 @@
   // Every student gets the board they now belong to (a group's, or their own again), and the gallery is redrawn.
   function applyGroups(){
     saveGroups();
+    if(gstate.groups.length)try{window.B3UsageLog?.mark('gr')}catch{}
     const live=new Set(gstate.groups.map(g=>'group:'+g.id));
     for(const key of Array.from(boards.keys()))if(key.startsWith('group:')&&!live.has(key))boards.delete(key);
     for(const key of Array.from(blocked))if(key.startsWith('group:')&&!live.has(key))blocked.delete(key);
@@ -2588,6 +2589,7 @@
       const ok=await window.ClassPointerPdf.openSnapshot(c.toDataURL('image/jpeg',0.92),c.width,c.height,{name:'Whiteboard',label:'whiteboard',kind:'whiteboard',
         status:'Whiteboard open. Only you can see it until you press Show to students.'});
       if(!ok)return;
+      try{window.B3UsageLog?.mark('wb')}catch{}
       const tool=$('teacherTool'),color=$('teacherColor');
       if(tool.value!=='pen'){tool.value='pen';tool.dispatchEvent(new Event('change',{bubbles:true}))}
       if(color.value==='#ffcc00'){color.value='#1f2937';color.dispatchEvent(new Event('change',{bubbles:true}))}

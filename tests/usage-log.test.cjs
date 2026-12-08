@@ -62,7 +62,7 @@ test('hooks: gate, Class Pointer start and teacher Class Activities all use the 
   assert.match(gate, /usage-log\.js\?v=20261203-usage1/);
   assert.match(gate, /setTimeout\(function \(\) \{\s*Promise\.resolve\(\)/, 'deferred, never on the open path');
   assert.match(read('class-pointer-prototype/dashboard-session.js'), /try\{window\.B3UsageLog\?\.record\(\{tool:'class-pointer'/);
-  assert.match(read('class-pointer-prototype/classroom.html'), /usage-log\.js\?v=20261203-usage1/);
+  assert.match(read('class-pointer-prototype/classroom.html'), /usage-log\.js\?v=20261208-lessonend/);
   const t = read('class-activities/teacher.html');
   assert.match(t, /usage-log\.js/); assert.match(t, /tool: 'class-activities'/);
 });
@@ -78,4 +78,39 @@ test('the same b3UsageLog rules block is in the live, hardened and staging rules
   const ev = rules.b3UsageLog.$workspaceId.$classId.$eventId;
   assert.match(ev['.write'], /!data\.exists\(\)/, 'append only');
   assert.equal(ev.$other['.validate'], false, 'no other fields');
+});
+
+test('lesson summary: buildEvent keeps only s, st, n and feature codes, never who joined', () => {
+  const e = U.buildEvent({ tool: 'class-pointer-end', classId: 'alpha', by: 'uid1', session: 'abc', start: 1700000000000, joined: 12, features: ['po', 'wb', 'po', 'bogus'], name: 'Moshe' });
+  assert.deepEqual(Object.keys(e).sort(), ['at', 'by', 'f', 'n', 's', 'st', 'tool']);
+  assert.equal(e.f, 'po,wb'); assert.equal(e.n, 12);
+  assert.equal(U.buildEvent({ tool: 'class-pointer-end', classId: 'alpha', by: 'uid1', start: 1 }), null, 'needs the lesson id');
+  assert.equal(U.buildEvent({ tool: 'class-pointer-end', classId: 'alpha', by: 'uid1', session: 'a' }), null, 'needs the start');
+});
+test('lesson summary: begin/mark/join/finish sends one end record with the count and features, and only once', async () => {
+  const calls = [];
+  fakeEnv(async (url, opts) => { calls.push(JSON.parse(opts.body)); return { ok: true }; });
+  const L = fresh();
+  L.begin({ classId: 'alpha', by: 'uid1', session: 'room1' });
+  L.mark('po'); L.mark('sc'); L.mark('nope'); L.join('s1'); L.join('s1'); L.join('s2');
+  assert.deepEqual(L.summary().features, ['sc', 'po']); assert.equal(L.summary().joined, 2);
+  assert.equal(await L.finish(), true);
+  assert.equal(await L.finish(), false);
+  assert.equal(calls.length, 1);
+  assert.deepEqual([calls[0].tool, calls[0].n, calls[0].f, calls[0].s], ['class-pointer-end', 2, 'sc,po', 'room1']);
+  assert.ok(!JSON.stringify(calls[0]).includes('s1'), 'no student ids are saved');
+});
+test('lesson summary: marking or joining with no lesson running does nothing and never throws', async () => {
+  fakeEnv(async () => ({ ok: true })); const L = fresh();
+  L.mark('po'); L.join('x'); assert.equal(L.summary(), null); assert.equal(await L.finish(), false);
+});
+test('Class Pointer hooks the summary: start, joins, features and end', () => {
+  const d = (f) => read('class-pointer-prototype/' + f);
+  assert.match(d('dashboard-session.js'), /B3UsageLog\?\.begin\(/);
+  assert.match(d('dashboard-session.js'), /B3UsageLog\?\.finish\(\)/);
+  assert.match(d('dashboard-session.js'), /mark\('sc'\)/);
+  assert.match(d('classroom.js'), /mark\('sp'\)/);
+  assert.equal((d('classroom.js').match(/B3UsageLog\?\.join\(/g) || []).length, 2);
+  assert.match(d('student-boards.js'), /mark\('wb'\)/); assert.match(d('student-boards.js'), /mark\('gr'\)/);
+  assert.match(d('slide-import.js'), /mark\('sl'\)/); assert.match(d('poll.js'), /mark\('po'\)/);
 });

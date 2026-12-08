@@ -135,7 +135,7 @@
       let next;try{next=C.create(selected,q.value,fields.map(f=>f.value).filter(a=>a.trim()),crypto.randomUUID(),Number(timerSelect.value))}catch(e){error.textContent=e.message;return}
       const sendingEpoch=epoch;sendButton.disabled=true;try{roster=await (window.ClassPointerDashboard?.students?.()||Promise.resolve([]))}catch{error.textContent='Could not load the class roster. Please try again.';sendButton.disabled=false;return}
       if(!authorized||sendingEpoch!==epoch||!B.started?.()){error.textContent='The classroom has ended or your sign-in changed.';sendButton.disabled=false;return}
-      stopTimers();poll=next;poll.names=Object.create(null);if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}broadcast();teacherResults();
+      stopTimers();try{window.B3UsageLog?.mark('po')}catch{}poll=next;poll.names=Object.create(null);if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}broadcast();teacherResults();
     });dialog.append(q,types,custom,timerLabel,error,sendButton,button('Cancel',close));show();
   }
   // Shown while an answer is still unconfirmed for 5+ seconds: plain words and a button, never a silent failure.

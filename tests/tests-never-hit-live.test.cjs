@@ -26,8 +26,8 @@ test('no test file names the live project unless it was reviewed',()=>{
  const bad=files.map(rel).filter(f=>LIVE.test(fs.readFileSync(path.join(ROOT,f),'utf8'))&&!(f in REVIEWED_LIVE_MENTIONS));
  assert.deepEqual(bad,[],'These tests name the live b3-games project. Use staging, or intercept the request and add the file to REVIEWED_LIVE_MENTIONS with a reason: '+bad.join(', '));
 });
-// Browser tests in tests/ not yet converted. Shrink this list, never grow it.
-const BROWSER_TESTS_NOT_YET_BLOCKING=['tests/approval-queue-browser.test.cjs','tests/class-pointer-share-window-browser.test.cjs','tests/firebase-bandwidth.test.cjs','tests/halacha-studio.browser.cjs','tests/student-lock-browser.test.cjs','tests/student-lock-retry-browser.test.cjs','tests/yiddish-unlock-save-browser.test.cjs'];
+// Browser tests in tests/ not yet converted. Empty now: keep it empty (new browser tests must call blockLiveNetwork).
+const BROWSER_TESTS_NOT_YET_BLOCKING=[];
 test('every browser test in tests/ blocks live network (blockLiveNetwork) or is on the shrinking to-do list',()=>{
  const browser=files.map(rel).filter(f=>f.startsWith('tests/')&&!f.startsWith('tests/helpers/')&&f!=='tests/tests-never-hit-live.test.cjs'&&/chromium\.launch|require\(['"](@playwright\/test|playwright)['"]\)/.test(fs.readFileSync(path.join(ROOT,f),'utf8')));
  const bad=browser.filter(f=>!/blockLiveNetwork\(/.test(fs.readFileSync(path.join(ROOT,f),'utf8'))&&!BROWSER_TESTS_NOT_YET_BLOCKING.includes(f));

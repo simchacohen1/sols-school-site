@@ -4,6 +4,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('@playwright/test');
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 const {makeService,defaults}=require('../backend/functions/yiddish-service/core.cjs');
 const ROOT=path.join(__dirname,'..');
 
@@ -25,7 +26,7 @@ function pageHtml(){
  return `<!doctype html><html><head><meta charset="utf-8"></head><body>${body}${stub}<script src="/yiddish/content.js"></script><script src="/yiddish/teacher.js"></script></body></html>`;
 }
 async function openTeacher(browser,svc,opts={}){
- const page=await browser.newPage();
+ const page=await browser.newPage(); await blockLiveNetwork(page);
  await page.exposeFunction('__service',async(action,data)=>{
   if(opts.delay)await new Promise(r=>setTimeout(r,opts.delay));
   try{return {ok:true,body:await svc.service({...data,action})}}catch(e){return {ok:false,status:e.code||500,error:e.message,details:e.details}}

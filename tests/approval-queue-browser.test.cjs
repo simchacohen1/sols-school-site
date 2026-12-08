@@ -3,6 +3,7 @@
 // them automatically, and does not load historical dashboard data.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 let chromium;try{({chromium}=require('playwright'))}catch{({chromium}=require('@playwright/test'))}
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 
 const ROOT=path.resolve(__dirname,'..');
 const tree={b3Games:{workspaces:{'b3-2026':{classes:{
@@ -28,7 +29,7 @@ test('Chazara teacher default view: Approve All present, Posuk milestones automa
   let browser;const approvals=[];
   try{
   browser=await chromium.launch({executablePath:fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined}).catch(()=>chromium.launch());
-  const page=await browser.newPage();
+  const page=await browser.newPage(); await blockLiveNetwork(page);
   // Later routes win in Playwright, so register the catch-all first.
   await page.route(/gstatic\.com\/firebasejs\//,r=>r.fulfill({contentType:'text/javascript',body:''}));
   await page.route(/gstatic\.com\/firebasejs\/.*app-compat/,r=>r.fulfill({contentType:'text/javascript',body:FIREBASE_STUB}));

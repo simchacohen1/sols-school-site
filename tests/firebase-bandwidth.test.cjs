@@ -4,6 +4,7 @@
 // and always closes its browser so a launch failure fails fast instead of hanging.
 const test=require('node:test'),assert=require('node:assert/strict');
 let chromium;try{({chromium}=require('playwright'))}catch{try{({chromium}=require('@playwright/test'))}catch{}}
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 
 // Needs Playwright installed (npm ci). Without it (for example a fresh worktree) skip
 // with a clear reason instead of crashing, so a missing install is not mistaken for a bandwidth problem.
@@ -11,7 +12,7 @@ test('Firebase Realtime Database Bandwidth Test',{timeout:60000,skip:chromium?fa
   let browser,totalBytesReceived=0;
   try{
     browser=await chromium.launch();
-    const page=await browser.newPage();
+    const page=await browser.newPage(); await blockLiveNetwork(page);
     // Track incoming WebSocket frames from Firebase
     page.on('websocket',ws=>{
       ws.on('framereceived',frame=>{

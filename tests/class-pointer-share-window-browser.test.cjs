@@ -16,6 +16,7 @@ const TYPES={'.html':'text/html','.js':'application/javascript','.css':'text/css
 
 let chromium=null;
 try{chromium=require('playwright').chromium}catch{}
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 
 // Stand-ins for the parts that need a real network, installed before the page's own scripts run.
 const stubs=({wasSharing,ownFirebase,lessonNeverLoads,recordFrames})=>`
@@ -53,7 +54,7 @@ const stubs=({wasSharing,ownFirebase,lessonNeverLoads,recordFrames})=>`
 async function open(t,{wasSharing=false,ownFirebase=false,lessonNeverLoads=false,recordFrames=false}={}){
   const browser=await chromium.launch();
   t.after(()=>browser.close());
-  const context=await browser.newContext();
+  const context=await browser.newContext(); await blockLiveNetwork(context);
   const requested=[];
   await context.addInitScript(stubs({wasSharing,ownFirebase,lessonNeverLoads,recordFrames}));
   await context.route('**/*',route=>{

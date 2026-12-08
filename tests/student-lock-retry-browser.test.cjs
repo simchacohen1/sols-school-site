@@ -10,6 +10,7 @@ const ROOT = path.join(__dirname, '..');
 const ORIGIN = 'https://lock.test';
 let chromium = null;
 try { chromium = require('playwright').chromium; } catch { /* not installed */ }
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 const skip = chromium ? false : 'Playwright is not installed';
 
 const PAGE = '<!doctype html><title>Gematria</title><body><main id="app">GEMATRIA ACTIVITY</main>' +
@@ -33,7 +34,7 @@ const stubs = failReads => `(() => {
 
 async function open(t, failReads) {
   const browser = await chromium.launch(); t.after(() => browser.close());
-  const context = await browser.newContext();
+  const context = await browser.newContext(); await blockLiveNetwork(context);
   await context.addInitScript(stubs(failReads));
   await context.route('**/*', route => {
     const u = new URL(route.request().url());

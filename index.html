@@ -2820,7 +2820,7 @@ document.addEventListener("DOMContentLoaded",function(){
     const id=String(e.data.classId||"");
     if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
     if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
-    homeClassId=id;if(window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
+    homeClassId=id;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
     el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
     const select=el("homeClassSelect");
     if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}

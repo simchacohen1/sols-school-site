@@ -448,8 +448,9 @@
       count.textContent = ids.length ? on + ' of ' + ids.length + ' have their meter on and listening' : 'No students in this class yet';
     }
 
-    async function select(classId) {
-      try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ }
+    async function select(classId, fromUser) {
+      // Only the teacher picking a class here changes the shared class; opening the page never does.
+      if (fromUser) { try { if (window.B3ClassGate && window.B3ClassGate.getSite() !== classId) window.B3ClassGate.setSite(classId); } catch (_) { /* optional */ } }
       if (pubRef) { try { await pubRef.onDisconnect().cancel(); await pubRef.remove(); } catch (_) { /* ignore */ } }
       if (liveOff) { liveOff(); liveOff = null; }
       pubRef = db.ref(playerPath(classId, page.kind));
@@ -460,7 +461,7 @@
       liveOff = () => lref.off('value', cb);
       publishNow();
     }
-    sel.onchange = () => select(sel.value);
+    sel.onchange = () => select(sel.value, true);
     share.onchange = () => {
       if (share.checked) { publishNow(); }
       else if (pubRef) { pubRef.remove().catch(() => {}); note.textContent = 'Not sharing: students see "waiting for your teacher".'; }

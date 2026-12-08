@@ -15,6 +15,13 @@
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
           ]
+        },
+        {
+          "title": "For every class",
+          "icon": "🏫",
+          "items": [
+            "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it."
+          ]
         }
       ]
     },

@@ -4,7 +4,9 @@
  *   B3ClassGate.choose({ids, names, requested, reload})
  * after sign-in and waits for the answer before loading anything.
  *  - A class named in the link (?class=, e.g. from a Teacher Center card) is an
- *    explicit choice, so it is accepted without asking.
+ *    explicit choice for THAT PAGE, so it is accepted without asking. It never
+ *    changes the shared class (a stale or hard-coded ?class=et link must not
+ *    move the teacher off the class they chose).
  *  - Otherwise a full-screen box covers the page and everything behind it is
  *    inert (cannot be clicked or tabbed to) until the teacher confirms.
  *  - The class is chosen ONCE for the whole teacher site (Teacher Home, or the
@@ -196,10 +198,10 @@
     api.allowAll = !!opts.allowAll;
     var p = plan(ids, requested, readSite(), opts.allowAll, readLast());
     if (p.mode !== 'choose' && p.mode !== 'none') {
-      // A class named in the link is the teacher's choice for the whole site.
-      // A saved or only class is used as it is.
-      if (p.mode === 'explicit') setSite(p.id);
-      else if (!readSite()) setSite(p.id);
+      // A class named in the link opens THIS page on that class only. It never changes the
+      // shared class: only the teacher switching classes (class button, a picker, the confirm
+      // screen) does. A saved class is used as it is; the first-ever class is saved once.
+      if (p.mode !== 'explicit' && !readSite()) setSite(p.id);
       api.effective = p.id;
       if (opts.reload) {
         var cur = new URL(root.location.href);
@@ -297,11 +299,9 @@
   function requireInUrl(get, access, workspace, allowAll) {
     var q = (new URLSearchParams(root.location.search).get('class') || '').trim();
     if (q) {
-      // A class named in the link is the teacher's class for the whole site (only if it is theirs).
+      // A class named in the link is this page's class only (if it is theirs). It never writes the shared class.
       var mine = access && (access.role === 'admin' || (access.classIds || []).indexOf(q) >= 0);
-      // (A one-class page that was sent here because the choice is "All classes" keeps that choice.)
-      var kept = readSite() === ALL && !allowAll && q === readLast();
-      if (mine && !kept && (SAFE.test(q) || (allowAll && q === ALL))) { setSite(q); api.effective = q; }
+      if (mine && (SAFE.test(q) || (allowAll && q === ALL))) api.effective = q;
       return Promise.resolve(q);
     }
     var base = 'b3Games/workspaces/' + (workspace || 'b3-2026') + '/classes';

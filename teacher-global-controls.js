@@ -170,7 +170,9 @@
     var linked = new URLSearchParams(location.search).get('class') || '';
     var saved = g ? g.getSite() : '';
     if (g && g.effective) {
-      // This page uses the class gate: show the site-wide class (or what the page fell back to).
+      // This page uses the class gate: a page opened by link shows the link's class (it is not the shared class),
+      // otherwise the site-wide class (or what the page fell back to).
+      if (!window.__b3ClassLive && classIsValid(linked)) return linked;
       if (classIsValid(saved)) return saved;
       if (saved === 'all' && g.allowAll) return 'all';
       return g.effective;
@@ -212,13 +214,9 @@
     var now = siteClass();
     if (now && now !== loadedClass) goToClass(now); else syncClassButton();
   }
-  // A class named in the page link (?class=) is the teacher's class for the whole site.
-  function adoptLinkClass() {
-    var g = gateApi();
-    var linked = new URLSearchParams(location.search).get('class') || '';
-    // (Where the choice is "All classes", a link to the latest single class is just that page's fallback.)
-    if (g && classIsValid(linked) && g.getSite() !== linked && !(g.getSite() === 'all' && linked === g.getLast())) g.setSite(linked);
-  }
+  // A class named in the page link (?class=) is this page's class only. Loading a page never
+  // changes the shared class: only switchClass() (the class button) or a picker the teacher uses does.
+  function adoptLinkClass() { /* intentionally does not write the shared class */ }
   // Each class has its own colour so the teacher always sees at a glance which class every page is on.
   var TONES = {et: '#1d4ed8', wt: '#15803d', all: '#334155'};
   var OTHER_TONES = ['#7e22ce', '#c2410c', '#0f766e', '#be185d', '#a16207'];

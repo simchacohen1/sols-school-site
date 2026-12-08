@@ -269,8 +269,8 @@ async function cpLoadTaught(db,ws,w,tries){
  }catch(e){}
 }
 // When this page is shown inside the owner home bar, tell it which class is showing (it names it in its title).
-function cpTellHost(){
-  try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
+function cpTellHost(userPicked){
+  try{if(window.parent!==window)window.parent.postMessage({type:"b3-class-access-class",user:userPicked===true,classId:cpClass,className:(CP_CLASSES.find(c=>c.id===cpClass)||{}).name||cpClass},location.origin)}catch(e){}
 }
 function cpBindClassTabs(panel){
  panel.querySelectorAll("[data-cp-school]").forEach(b=>b.onclick=()=>{
@@ -280,7 +280,7 @@ function cpBindClassTabs(panel){
  panel.querySelectorAll("[data-cp-class]").forEach(b=>b.onclick=()=>{
    cpClass=b.dataset.cpClass;cpMsg="";
    try{localStorage.setItem("b3ControlClass",cpClass)}catch(e){}try{if(window.self===window.top&&window.B3ClassGate)window.B3ClassGate.setSite(cpClass)}catch(e){}
-   cpTellHost();
+   cpTellHost(true);
    renderOwnerControl();
  });
 }

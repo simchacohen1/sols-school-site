@@ -16,7 +16,7 @@
     card.id = "chanukahThemeCard";
     card.setAttribute("data-view", "schools");
     card.innerHTML =
-      '<div class="card-head"><h2>&#x1F54E; Chanukah theme</h2></div>' +
+      '<div class="card-head"><h2>Chanukah theme</h2></div>' +
       '<p class="hint">A faint blue and gold backdrop (dreidels, menorahs, sufganiyot, oil jugs, gelt) behind every page, and a small menorah on the home page. ' +
       'It never shows in Class Pointer lessons, the whiteboard, quizzes or recording pages.</p>' +
       '<p id="chanukahThemeNow" style="font-weight:700"></p>' +

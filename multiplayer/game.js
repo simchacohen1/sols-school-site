@@ -13,7 +13,7 @@
     dominoes: { name: 'Dominoes', icon: '🁣', minPlayers: 2 },
     'go-fish': { name: 'Go Fish', icon: '🐟', minPlayers: 2 },
     'uno-style': { name: 'Uno-style Cards', icon: '🃏', minPlayers: 2 },
-    'dreidel-classic': { name: 'Dreidel Classic', icon: '🕎', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
+    'dreidel-classic': { name: 'Dreidel Classic', icon: '🪙', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-battle': { name: 'Dreidel Battle', icon: '⚔️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-target': { name: 'Dreidel Target', icon: '🎯', minPlayers: 2, maxPlayers: 6, computerOpponent: true },
     'dreidel-longest': { name: 'Longest Spin', icon: '⏱️', minPlayers: 2, maxPlayers: 6, computerOpponent: true },

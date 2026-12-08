@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { openHomeSignedOut, watchForProblems } from './helpers';
+import { explainSignInMessage } from './sign-in-message';
 
 // Signs in as a FICTIONAL TEST STUDENT in the separate "Testing" class
 // (never a real boy) and opens any tools the teacher has left open for that class,
@@ -46,6 +47,12 @@ async function signIn(page: Page) {
   await games.waitFor({ state: 'visible', timeout: 60_000 }).catch(() => {});
   await page.waitForFunction(() => !/Checking|Opening/.test(document.getElementById('loginMsg')?.textContent || ''), null, { timeout: 30_000 }).catch(() => {});
   await wipePasscodeBox(page);
+  // If the tool map did not open, say WHY in plain words when the site told us (see sign-in-message.ts).
+  if (!(await games.isVisible())) {
+    const message = (await page.locator('#loginMsg').textContent().catch(() => '')) || '';
+    const reason = explainSignInMessage(message);
+    if (reason) throw new Error(reason);
+  }
   // On failure the screenshot shows the sign-in message under the button.
   await expect(games, 'the tool map should open after sign-in').toBeVisible({ timeout: 1_000 });
 }

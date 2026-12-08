@@ -44,6 +44,9 @@ What a test-student run changes on the live site: only the sign-in check itself,
 
 Passcode safety (this repository is public, so run reports can be downloaded by anyone signed in to GitHub): the passcode is put in the box and the button pressed in one step, the box is emptied before any check can fail, step-by-step traces are off for this test, and the password box only ever shows dots in screenshots. A deliberate failing run was searched for the passcode: none of the report, screenshot, video or page-text files contained it. GitHub also hides secret values in its logs.
 
+### If the test student line is red and the page says "Choose an active class and sign in again"
+The report now says this in plain words: the test student signed in with the right name and passcode but has **no active class**. Real students are not affected. Fix (owner): Admin (in the Teacher Home sidebar) → Owner Admin → Schools → the school that holds the **Testing** class → Classes → **Testing** → Students → choose "Monitor Testbot" → **Add to class**; also check the Testing class is switched on. Then run the monitor once. If "Monitor Testbot" is not in that list, the account is missing or in another school: use Students in the same school (or the "Classes & Students" page) to put them in the school and class, and make sure the passcode still matches the `FTT_TEST_STUDENT_PASSCODE` secret. A red line that says the name or passcode was not accepted means the secrets and the account no longer match.
+
 ## When something fails
 1. The run turns red on the Actions tab, and GitHub emails the repository owner.
 2. An issue named **"Live site check failed"** (label `site-monitor`, assigned to the owner so GitHub notifies him) is opened, or a comment is added if one is already open. It lists which check failed and the error in plain text.

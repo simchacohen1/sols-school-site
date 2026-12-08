@@ -73,7 +73,7 @@ test('owner can filter and export the read-only overview', async ({ page }) => {
   const ari = table.getByRole('row').filter({ hasText: 'Ari, Fictional' });
   await expect(ari).toContainText('Room Alpha, Room Beta, Room Retired');
   const headers = await table.getByRole('columnheader').allTextContents();
-  for (const [tool, mark] of [['Quiz Center', '✓'], ['Halacha', '✓'], ['Yiddish', ''], ['Gematria', '']]) {
+  for (const [tool, mark] of [['Quiz Center', '◐ 1/2'], ['Halacha', '◐ 1/2'], ['Yiddish', ''], ['Gematria', '']]) { // Ari has two active classes, each tool is in only one: partial, not a tick
     await expect(ari.getByRole('cell').nth(headers.indexOf(tool) - 1)).toHaveText(mark);
   }
 
@@ -86,7 +86,7 @@ test('owner can filter and export the read-only overview', async ({ page }) => {
   await expect(table.getByRole('rowheader')).toHaveText(['Bina Fictional']);
   await page.getByRole('combobox', { name: 'Filter by school' }).selectOption('north');
   await page.getByRole('combobox', { name: 'Filter by class' }).selectOption('alpha');
-  await expect(ari.getByRole('cell').nth(headers.indexOf('Halacha') - 1)).toHaveText('✓');
+  await expect(ari.getByRole('cell').nth(headers.indexOf('Halacha') - 1)).toHaveText('◐ 1/2');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download CSV' }).click();
@@ -95,7 +95,7 @@ test('owner can filter and export the read-only overview', async ({ page }) => {
   const csv = await fs.readFile((await download.path())!, 'utf8');
   expect(csv.split('\r\n')).toEqual([
     '\uFEFF' + headers.join(','),
-    ['"Ari, Fictional"', 'Fictional North', '"Room Alpha, Room Beta, Room Retired"', ...headers.slice(3).map(tool => ['Quiz Center', 'Halacha'].includes(tool) ? '✓' : '')].join(','),
+    ['"Ari, Fictional"', 'Fictional North', '"Room Alpha, Room Beta, Room Retired"', ...headers.slice(3).map(tool => ['Quiz Center', 'Halacha'].includes(tool) ? 'Partial (1 of 2)' : '')].join(','),
     ''
   ]);
 

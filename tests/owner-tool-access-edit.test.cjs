@@ -55,3 +55,22 @@ test('several tools can be ticked (or all at once) and are confirmed with the to
   assert.match(block, /apply\(\[\.\.\.toolAccessSelected\],pickedTools\(\),true\)/);
   assert.match(block, /tools\.length\+" tools"/);
 });
+
+// Regression: Rabbi Prus showed every tool ticked, yet Teacher Home (which reads each class's own toolGrants) showed different tiles per class.
+test('a tick means EVERY active class has the tool; some classes only shows Partial and clicking it gives the tool to all', () => {
+  assert.doesNotMatch(html, /activeClasses\.some\(cls=>cls\.toolGrants/, 'a single class must not tick the whole teacher');
+  assert.match(html, /n===activeClasses\.length\?"✓":"Partial \("\+n\+" of "\+activeClasses\.length\+"\)"/);
+  assert.match(html, /aria-pressed="'\+\(mark==="✓"\?"true":mark\?"mixed":"false"\)/);
+  // Click on a non-ticked (partial) cell gives; the plan skips classes that already have it.
+  assert.match(block, /cell\.getAttribute\("aria-pressed"\)!=="true"/);
+  assert.match(block, /if\(now===give\)continue;/);
+});
+
+test('the overview logic gives the same answer Teacher Home would per class (simulated)', () => {
+  const state = (classes, tool) => { const n = classes.filter(c => c.toolGrants?.[tool] === true).length; return !n ? '' : n === classes.length ? '✓' : 'Partial (' + n + ' of ' + classes.length + ')'; };
+  const all = { toolGrants: { 'class-pointer': true } };
+  const none = { toolGrants: {} };
+  assert.equal(state([all, all, all], 'class-pointer'), '✓');
+  assert.equal(state([all, none, none], 'class-pointer'), 'Partial (1 of 3)');
+  assert.equal(state([none, none], 'class-pointer'), '');
+});

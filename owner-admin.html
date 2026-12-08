@@ -299,7 +299,7 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 
 <section class="card hidden" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
 <div class="card-head"><h2 id="toolAccessHeading">Tool access overview</h2></div>
-<p class="hint" id="toolAccessHelp">A checkmark shows that a tool is granted in at least one of the teacher’s active classes. Click a cell, or tick teachers and use the bar above, to give or remove a tool: tools are granted per class, so a change applies to ALL of that teacher’s active classes (and to anyone who shares those classes). You confirm first and can undo right after. Download CSV exports the rows shown here.</p>
+<p class="hint" id="toolAccessHelp">A checkmark shows that a tool is granted in ALL of the teacher’s active classes; “◐ 1/3” means only some classes have it (Teacher Home shows each class separately), so click it to give the tool to all of them. Click a cell, or tick teachers and use the bar above, to give or remove a tool: tools are granted per class, so a change applies to ALL of that teacher’s active classes (and to anyone who shares those classes). You confirm first and can undo right after. Download CSV exports the rows shown here.</p>
 <div class="formrow">
   <input type="search" id="toolAccessSearch" aria-label="Search teachers" placeholder="Search teachers">
   <select id="toolAccessSchool" aria-label="Filter by school"><option value="">All schools</option></select>
@@ -1469,7 +1469,8 @@ function renderToolAccessOverview(){
   if(classFilter&&!ids.includes(classFilter))return [];
   if(search&&![name,teacher.email||"",school,...classes].some(value=>String(value).toLowerCase().includes(search)))return [];
   const activeClasses=teacher.active===false?[]:ids.map(id=>classData[id]).filter(cls=>cls.active!==false);
-  const tools=PLATFORM_TOOLS.map(([id])=>activeClasses.some(cls=>cls.toolGrants?.[id]===true)?"✓":"");
+  // ✓ only when EVERY active class has the tool. Some but not all is "Partial (n of m)", because Teacher Home reads each class on its own.
+  const tools=PLATFORM_TOOLS.map(([id])=>{const n=activeClasses.filter(cls=>cls.toolGrants?.[id]===true).length;return !n?"":n===activeClasses.length?"✓":"Partial ("+n+" of "+activeClasses.length+")"});
   return [{id:idOf.get(teacher),row:[name,school,classes.join(", "),...tools]}];
  }).sort((a,b)=>byName(a.row[0],b.row[0])||byName(a.row[1],b.row[1]));
  toolAccessRows=entries.map(e=>e.row);toolAccessIds=entries.map(e=>e.id);
@@ -1478,7 +1479,7 @@ function renderToolAccessOverview(){
  q("toolAccessRows").innerHTML=toolAccessRows.map(([name,school,classes,...tools],i)=>{
   const id=toolAccessIds[i];
   return '<tr'+(toolAccessSelected.has(id)?' class="selected"':'')+'><th scope="row"><label><input type="checkbox" data-pick="'+safe(id)+'" aria-label="Select '+safe(name)+'"'+(toolAccessSelected.has(id)?' checked':'')+'>'+safe(name)+'</label></th><td>'+safe(school)+'</td><td>'+safe(classes||"—")+'</td>'+
-   tools.map((mark,t)=>'<td><button type="button" class="tool-cell" data-teacher="'+safe(id)+'" data-tool="'+safe(PLATFORM_TOOLS[t][0])+'" aria-pressed="'+(mark?"true":"false")+'" aria-label="'+(mark?"Remove ":"Give ")+safe(PLATFORM_TOOLS[t][1])+(mark?" from ":" to ")+safe(name)+'">'+mark+'</button></td>').join("")+'</tr>';
+   tools.map((mark,t)=>'<td><button type="button" class="tool-cell" data-teacher="'+safe(id)+'" data-tool="'+safe(PLATFORM_TOOLS[t][0])+'" aria-pressed="'+(mark==="✓"?"true":mark?"mixed":"false")+'" aria-label="'+(mark==="✓"?"Remove ":"Give ")+safe(PLATFORM_TOOLS[t][1])+(mark==="✓"?" from ":" to ")+safe(name)+(mark&&mark!=="✓"?" ("+safe(mark.toLowerCase())+": click to give it to all their classes)":"")+'"'+(mark&&mark!=="✓"?' title="'+safe(mark)+'"':"")+'>'+(mark==="✓"?mark:mark?"◐ "+safe(mark.replace(/^Partial \((\d+) of (\d+)\)$/,"$1/$2")):"")+'</button></td>').join("")+'</tr>';
  }).join("");
  updateToolAccessBulk();
  const count=toolAccessRows.length;

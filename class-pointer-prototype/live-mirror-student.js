@@ -75,7 +75,86 @@
     try{bytes+=(event.type===2||(event.type===3&&event.data&&event.data.source===9))?JSON.stringify(event).length:80}catch{}
     schedule();
   }
+  // ---- Pointer and open dropdowns (small separate messages, not part of the rrweb picture) ----
+  // rrweb cannot draw a native <select> popup or a date/color picker, and its own cursor sat a little off. So the boy's page
+  // sends where his pointer is as a FRACTION of his browser window (x / innerWidth, y / innerHeight). The teacher draws it over
+  // the same fraction of the replayed window, so it lines up at every tile size, after scrolling, and under any top bar or banner.
+  const MENU_MAX_OPTIONS=80,PICKERS=['date','color','time','month','week','datetime-local'];
+  let ptrAt=0,menuEl=null,menuHi=-1,menuOpen=false,listening=false;
+  const sendNow=m=>{try{if(level!=='off'&&send)send(m)}catch{}};
+  const frac=(v,total)=>total>0?Math.round(Math.max(-1,Math.min(2,v/total))*10000)/10000:0;
+  // Moves are throttled, but the LAST move is always sent after a short wait, so the teacher's dot never stops short of where
+  // the boy's pointer really rests.
+  let ptrTrail=0,ptrLast=null;
+  function pointer(event,kind){
+    const now=Date.now(),gap=level==='full'?40:200;
+    const msg={type:'mirror-ptr',x:frac(event.clientX,window.innerWidth),y:frac(event.clientY,window.innerHeight),d:kind};
+    if(kind===0&&now-ptrAt<gap){
+      ptrLast=msg;
+      if(!ptrTrail)ptrTrail=setTimeout(()=>{ptrTrail=0;if(ptrLast){const m=ptrLast;ptrLast=null;ptrAt=Date.now();sendNow(m)}},gap);
+      return;
+    }
+    ptrLast=null;ptrAt=now;
+    sendNow(msg);
+  }
+  function rectOf(el){
+    const r=el.getBoundingClientRect();
+    return{x:frac(r.left,window.innerWidth),y:frac(r.top,window.innerHeight),w:frac(r.width,window.innerWidth),h:frac(r.height,window.innerHeight)};
+  }
+  const hidden=el=>{try{return !el||sensitive(el)||!!(el.closest&&el.closest(BLOCK))}catch{return true}};
+  function selectOf(t){return t&&t.nodeType===1&&t.tagName==='SELECT'&&!t.multiple&&!(t.size>1)?t:null}
+  function pickerOf(t){return t&&t.nodeType===1&&t.tagName==='INPUT'&&PICKERS.includes(String(t.type).toLowerCase())?t:null}
+  function menuMessage(el,open){
+    if(hidden(el))return null;
+    if(selectOf(el)){
+      const options=Array.from(el.options).slice(0,MENU_MAX_OPTIONS).map(o=>({t:String(o.text||o.label||'').slice(0,80),d:o.disabled?1:0}));
+      menuHi=Math.max(0,Math.min(options.length-1,menuHi>=0?menuHi:el.selectedIndex));
+      return{type:'mirror-menu',kind:'select',open,...rectOf(el),options,hi:menuHi,sel:el.selectedIndex};
+    }
+    return{type:'mirror-menu',kind:'picker',ptype:String(el.type).toLowerCase(),open,...rectOf(el),value:String(el.value||'').slice(0,40)};
+  }
+  function menuUpdate(el,open){
+    menuEl=open?el:null;menuOpen=open;
+    if(!open)menuHi=-1;
+    const m=menuMessage(el,open);if(m)sendNow(m);
+  }
+  function onDown(e){
+    pointer(e,1);
+    const t=e.target,sel=selectOf(t)||pickerOf(t);
+    if(sel){
+      if(menuEl===sel&&menuOpen)menuUpdate(sel,false);
+      else{menuHi=selectOf(sel)?sel.selectedIndex:-1;menuUpdate(sel,true)}
+    }else if(menuOpen&&menuEl){menuUpdate(menuEl,false)}
+  }
+  function onKey(e){
+    const t=e.target,sel=selectOf(t)||pickerOf(t);if(!sel)return;
+    const k=e.key;
+    if(selectOf(sel)){
+      const n=sel.options.length;
+      if(!menuOpen&&(k==='F4'||(e.altKey&&(k==='ArrowDown'||k==='ArrowUp'))||k===' ')){menuHi=sel.selectedIndex;menuUpdate(sel,true);return}
+      if(menuOpen){
+        let i=menuHi<0?sel.selectedIndex:menuHi;
+        const step=d=>{let j=i;do{j+=d}while(j>=0&&j<n&&sel.options[j].disabled);if(j>=0&&j<n)i=j};
+        if(k==='ArrowDown')step(1);else if(k==='ArrowUp')step(-1);else if(k==='Home')i=0;else if(k==='End')i=n-1;else if(k==='PageDown')i=Math.min(n-1,i+10);else if(k==='PageUp')i=Math.max(0,i-10);
+        else if(k==='Enter'||k==='Escape'||k==='Tab'){menuUpdate(sel,false);return}
+        else return;
+        menuHi=i;menuUpdate(sel,true);
+      }
+    }else if(!menuOpen&&(k==='Enter'||k===' '||(e.altKey&&k==='ArrowDown'))){menuUpdate(sel,true)}
+    else if(menuOpen&&(k==='Enter'||k==='Escape'||k==='Tab'))menuUpdate(sel,false);
+  }
+  function onFocus(e){const t=e.target,el=selectOf(t)||pickerOf(t);if(el&&!hidden(el)){menuHi=selectOf(el)?el.selectedIndex:-1;menuEl=el;menuOpen=false;const m=menuMessage(el,false);if(m)sendNow(m)}}
+  function onChange(e){const t=e.target,el=selectOf(t)||pickerOf(t);if(el){menuHi=-1;menuUpdate(el,false)}}
+  function onBlur(e){const el=selectOf(e.target)||pickerOf(e.target);if(el&&menuOpen)menuUpdate(el,false)}
+  const L={pointermove:e=>pointer(e,0),pointerdown:onDown,pointerup:e=>pointer(e,2),keydown:onKey,focusin:onFocus,focusout:onBlur,change:onChange,input:onChange};
+  function listen(on){
+    if(on===listening)return;listening=on;
+    const f=window[on?'addEventListener':'removeEventListener'];
+    if(typeof f==='function')for(const k of Object.keys(L))f.call(window,k,L[k],true);
+    if(!on){menuEl=null;menuOpen=false;menuHi=-1}
+  }
   function startRecording(){
+    listen(true);
     if(stopFn||!window.rrweb||!window.rrweb.record)return;
     buf=[];bytes=0;
     stopFn=window.rrweb.record({
@@ -91,6 +170,7 @@
   }
   function stopRecording(){
     try{if(stopFn)stopFn()}catch{}
+    listen(false);
     stopFn=null;buf=[];bytes=0;clearTimeout(timer);timer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}

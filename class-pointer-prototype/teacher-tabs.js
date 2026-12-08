@@ -1,0 +1,161 @@
+'use strict';
+/* Two teacher tabs at once. Before this, opening Class Pointer for the same class in a second tab started a SECOND lesson, which
+   took over the first one (the first tab ended and the boys moved). Now only ONE tab owns the lesson (the boys' connection, the
+   screen sharing, the lesson record). Any further tab for the same class on the same computer becomes a "companion": it does not
+   start a lesson, it talks to the owner tab over a same-computer BroadcastChannel and shows Student Screens (and the boys' list):
+   - the owner tells it who is connected (roster) and passes on each boy's Live Screens data;
+   - what the companion sends to a boy (Live Screens on/off, Student Screens mode, pause) goes through the owner, which only
+     passes on a short list of message types;
+   - the few class-record changes Student Screens makes (allow/deny sharing) are done by the owner.
+   Nothing leaves this computer and nothing is stored. A boy's own video screen share still shows only in the owner tab. */
+(function(){
+  if(window.ClassPointerTeacherTabs)return;
+  const params=new URL(location.href).searchParams;
+  const classId=params.get('class')||'',ws=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||'';
+  const NAME='cp-teacher-tabs:'+ws+':'+classId;
+  const tab='t'+Math.random().toString(36).slice(2,10);
+  const HB_MS=5000,GONE_MS=15000,WANT_FRESH_MS=12000,PROBE_MS=700;
+  // What a companion may make the owner send to a boy, and which dashboard calls it may make the owner do.
+  const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-stop'||type==='board-share-stop'||/^board-[a-z-]{1,30}$/.test(type));
+  const DASH_OK=['setStudentScreenSharing','requestScreenSharing','requestStudentDestination','setShareMayBeLeftOn','updateActivityPermissions'];
+  const RELAY_UP=type=>typeof type==='string'&&(/^mirror-(data|ptr|menu)$/.test(type)||/^board-[a-z-]{1,30}$/.test(type));
+  let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='';
+  const companions=new Map(); // owner side: companion tab -> last heartbeat
+  const levels=new Map();     // owner side: boy id -> {level,at} asked for by a companion
+  const proxies=new Map();    // companion side: boy id -> stand-in for his connection
+  const waiting=[];           // probe resolvers
+  const B=()=>window.ClassPointerBridge;
+  function post(m){try{if(chan)chan.postMessage({...m,from:tab})}catch{}}
+  function open(){
+    if(chan||typeof BroadcastChannel!=='function'||!classId)return !!chan;
+    try{chan=new BroadcastChannel(NAME);chan.onmessage=event=>{const m=event.data;if(m&&typeof m==='object'&&m.from!==tab&&typeof m.t==='string')onMessage(m)}}catch{chan=null}
+    return !!chan;
+  }
+  const isOwner=()=>{const b=B();return !companion&&!!b&&b.started()===true};
+
+  // ---------- both sides ----------
+  function onMessage(m){
+    if(m.t==='probe'){if(isOwner())post({t:'owner',to:m.from});return}
+    if(m.t==='owner'&&m.to===tab){owner=m.from;for(const r of waiting.splice(0))r(true);return}
+    if(isOwner())return onOwner(m);
+    if(companion)return onCompanion(m);
+  }
+
+  // ---------- owner side ----------
+  function onOwner(m){
+    const b=B();
+    if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());if(m.t==='attach')pushRoster(true);return}
+    if(m.t==='detach'){companions.delete(m.from);if(!companions.size)levels.clear();return}
+    if(!companions.has(m.from))return;
+    if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
+      const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
+      if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',at:Date.now()});
+      b.send(entry.connection,m.msg);return;
+    }
+    if(m.t==='dash'&&DASH_OK.includes(m.fn)&&Array.isArray(m.args)){
+      const d=window.ClassPointerDashboard;
+      try{const r=d&&typeof d[m.fn]==='function'?d[m.fn](...m.args):null;if(r&&typeof r.catch==='function')r.catch(()=>{})}catch{}
+    }
+  }
+  function find(id){
+    const b=B();if(!b)return null;
+    return (b.presence&&b.presence().get(id))||b.members().get(id)||null;
+  }
+  function snapshot(){
+    const b=B(),out=[];if(!b)return out;
+    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0})};
+    for(const m of b.members().values())add(m,false);
+    if(b.presence)for(const m of b.presence().values())add(m,true);
+    return out.slice(0,200);
+  }
+  function pushRoster(now){
+    if(!companions.size)return;
+    if(now){clearTimeout(rosterTimer);rosterTimer=0;post({t:'roster',list:snapshot()});return}
+    if(rosterTimer)return;
+    rosterTimer=setTimeout(()=>{rosterTimer=0;if(companions.size)post({t:'roster',list:snapshot()})},150);
+  }
+  // A boy's Live Screens data and whiteboard messages, passed on to the companions. Untouched.
+  function fromStudent(member,message){
+    if(!companions.size||!member||!message||!RELAY_UP(message.type))return;
+    post({t:'from',id:member.id,msg:message});
+  }
+  // What the companion has asked for a boy, if it asked recently: the owner's own Live Screens ask must not switch it off.
+  function companionWant(id){
+    const x=levels.get(id);
+    return x&&x.level!=='off'&&Date.now()-x.at<WANT_FRESH_MS?x.level:'';
+  }
+  function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
+  if(typeof setInterval==='function')setInterval(()=>{
+    const now=Date.now();
+    for(const [k,at] of companions)if(now-at>GONE_MS)companions.delete(k);
+    if(!companions.size&&levels.size)levels.clear();
+  },HB_MS);
+
+  // ---------- companion side ----------
+  function proxyFor(row){
+    let p=proxies.get(row.id);
+    if(!p){
+      const id=row.id;
+      p={id,admitted:true,proxy:true,connection:{open:true,peer:id,close(){},send(msg){if(msg&&SEND_OK(msg.type))post({t:'send',id,msg})}}};
+      proxies.set(id,p);
+    }
+    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:0});
+    return p;
+  }
+  function applyRoster(list){
+    const b=B();if(!b||!b.presence)return;
+    const map=b.presence(),seen=new Set();
+    for(const row of Array.isArray(list)?list:[]){
+      if(!row||typeof row.id!=='string')continue;
+      seen.add(row.id);
+      const known=proxies.has(row.id),p=proxyFor(row);
+      if(!known){map.set(p.id,p);try{window.ClassPointerBoards?.studentJoined(p)}catch{}}
+    }
+    for(const [id,p] of Array.from(proxies)){
+      if(seen.has(id))continue;
+      proxies.delete(id);map.delete(id);
+      try{window.ClassPointerBoards?.studentLeft(p)}catch{}
+    }
+    document.dispatchEvent(new CustomEvent('classpointer:roster'));
+  }
+  function onCompanion(m){
+    if(m.t==='roster'){applyRoster(m.list);return}
+    if(m.t==='from'){
+      const p=proxies.get(m.id);if(!p||!m.msg||typeof m.msg!=='object'||!RELAY_UP(m.msg.type))return;
+      if(/^mirror-/.test(m.msg.type))window.ClassPointerLiveMirror?.fromStudent(p,m.msg);
+      else window.ClassPointerBoards?.fromStudent(p,m.msg);
+      return;
+    }
+    if(m.t==='owner-gone')ownerGone();
+  }
+  function ownerGone(){
+    clearInterval(hb);hb=0;
+    applyRoster([]);
+    const b=B();if(b)b.status('The tab that was teaching has closed. Reload this tab to start the lesson here.');
+  }
+  // Is another tab of this teacher already running the lesson for this class? Asked once, quickly.
+  function probe(){
+    if(!open())return Promise.resolve(false);
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>{const i=waiting.indexOf(done);if(i>=0)waiting.splice(i,1);resolve(false)},PROBE_MS);
+      const done=v=>{clearTimeout(timer);resolve(v)};
+      waiting.push(done);post({t:'probe'});
+    });
+  }
+  function becomeCompanion(){
+    if(companion||!open())return;
+    companion=true;
+    // The few class-record changes Student Screens makes are done by the owner tab (this tab has no lesson record of its own).
+    const d=window.ClassPointerDashboard;
+    if(d)for(const fn of DASH_OK)if(typeof d[fn]==='function')d[fn]=(...args)=>{post({t:'dash',fn,args});return Promise.resolve()};
+    post({t:'attach'});
+    hb=setInterval(()=>post({t:'hb'}),HB_MS);
+    const b=B();if(b)b.status('Student Screens window: connected to your lesson in your other tab. Teach and share there; watch your students here.');
+    document.dispatchEvent(new Event('classpointer:companion'));
+  }
+  function leave(){if(leftIt)return;leftIt=true;clearInterval(hb);hb=0;if(companion)post({t:'detach'})}
+  window.addEventListener('pagehide',leave);
+  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,companionWant,ownerEnded,channelName:NAME,
+    state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
+  open();
+})();

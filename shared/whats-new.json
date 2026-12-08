@@ -9,6 +9,9 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
+            "Student Screens: a boy’s tile now stays put when he changes page or his connection blips. It keeps his last picture with a small “Reconnecting…” note instead of disappearing.",
+            "Student Screens large view: a boy’s open dropdown menu now shows, and his mouse pointer and clicks line up exactly with where he is clicking.",
+            "You can now open Class Pointer in a second tab: one tab teaches and shares, the other watches Student Screens. Opening the second tab no longer ends the first or drops the boys.",
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
             "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
           ]

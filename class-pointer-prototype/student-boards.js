@@ -1727,8 +1727,12 @@
   const unitIdOf=m=>mode==='boards'&&groupIdOf(m)?'g:'+groupIdOf(m):m.id;
   function repOf(id){
     if(typeof id==='string'&&id.startsWith('g:')){const gid=id.slice(2);return admitted().find(m=>groupIdOf(m)===gid)||null}
-    return admitted().find(m=>m.id===id)||null;
+    return admitted().find(m=>m.id===id)||heldRep(id);
   }
+  // A boy whose connection blipped or who changed page keeps his tile (and last picture) for a while: see syncTiles.
+  const HOLD_MS=180000;
+  const heldKeyOf=m=>m?(m.studentId||String(m.name||'').toLowerCase()):'';
+  function heldRep(id){const t=mode==='screens'?tiles.get(id):null;return t&&t.heldAt&&t.unit?t.unit.rep:null}
   // What the teacher's page may pass on from a member of a group: it is checked against the board it is now on, marked with
   // the member's code, and a member can only change their own lines. Anything else is dropped (null).
   function groupOp(set,op,code){
@@ -1828,12 +1832,13 @@
     frame=0;
     if(!view.hidden)for(const id of dirtySet){
       const m=repOf(id);if(!m)continue;
-      const disabled=excluded(m,mode),paused=isBlocked(m)||disabled,screens=mode==='screens',tile=tiles.get(id),live=screens?streamOf(m):null,mirrorOn=screens&&!paused&&!live&&canMirror(m),LM=window.ClassPointerLiveMirror;
+      const disabled=excluded(m,mode),paused=isBlocked(m)||disabled,screens=mode==='screens',tile=tiles.get(id),live=screens?streamOf(m):null,LM=window.ClassPointerLiveMirror,holding=!!(tile&&tile.heldAt),mirrorOn=screens&&!paused&&!live&&(canMirror(m)||(holding&&!!LM&&LM.ready(m)));
       if(tile&&!grid.hidden){
         tile.node.classList.toggle('blocked',paused);tile.node.classList.toggle('screen',screens);
         tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
-        tile.note.textContent=disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live&&mirrorOn?(LM&&LM.ready(m)?'':'Connecting to their page…'):screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
-        tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;tile.mirror.hidden=!mirrorOn||id===focusId;
+        tile.tag.hidden=!holding;
+        tile.note.textContent=holding&&mirrorOn?'':holding?'🔄 Reconnecting…':disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live&&mirrorOn?(LM&&LM.ready(m)?'':'Connecting to their page…'):screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
+        tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;tile.mirror.hidden=!mirrorOn||id===focusId;tile.node.classList.toggle('held',holding);
         if(LM){if(mirrorOn&&id!==focusId)LM.attach(m,tile.mirror,false);else LM.detach(m,tile.mirror)}
         tile.stopX.hidden=!screens||paused||(!live&&!stoppedOf(m));
         renderAsk(tile.ask,m,screens&&!paused&&!live);
@@ -1857,8 +1862,9 @@
 
   // ---------- Grid: one tile per student, as large as the lesson area allows ----------
   function makeTile(unit){
-    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),mirror=el('div','board-mirror'),note=el('span','board-note'),label=el('span','board-name',unit.name);
-    const tile={node,canvas:c,video:v,mirror,note,block:null,label,unit};mirror.hidden=true;
+    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),mirror=el('div','board-mirror'),note=el('span','board-note'),label=el('span','board-name',unit.name),tag=el('span','board-held-tag','🔄 Reconnecting…');
+    const tile={node,canvas:c,video:v,mirror,note,tag,block:null,label,unit,heldAt:0,heldKey:heldKeyOf(unit.rep),gone:false};mirror.hidden=true;tag.hidden=true;
+    tag.setAttribute('data-overlap-ok','small status tag over the held last picture, in the tile corner');
     node.tabIndex=0;node.setAttribute('role','button');node.title='Open '+unit.name+'’s tile large';
     v.muted=true;v.autoplay=true;v.playsInline=true;v.hidden=true;
     const block=button('🚫 Pause','Pause '+unit.name,event=>{event.stopPropagation();toggleBlock(tile.unit.rep)},'board-block');
@@ -1869,7 +1875,7 @@
     // 📣 Ask to share: the boy's Share My Screen button stays hidden until the teacher asks this boy (see askedShare).
     const ask=button('📣 Ask to share','Ask '+unit.name+' to share his screen',event=>{event.stopPropagation();toggleAsk(tile.unit.rep)},'board-ask');
     tile.ask=ask;ask.hidden=true;
-    node.append(c,v,mirror,note,label,stopX,block,ask);
+    node.append(c,v,mirror,note,tag,label,stopX,block,ask);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
     node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
     return tile;
@@ -1927,20 +1933,35 @@
     // therefore fills the available gallery; tiles shrink as more join.
     const people=mode==='screens'?present.filter(m=>!excluded(m,'screens')):present.filter(m=>!excluded(m,'boards'));
     const list=unitsOf(people);
-    const ids=new Set(list.map(u=>u.id));
-    for(const [id,tile] of tiles)if(!ids.has(id)){tile.video.srcObject=null;tile.node.remove();tiles.delete(id)}
+    const ids=new Set(list.map(u=>u.id)),now=Date.now();
+    // A boy who reconnected (his connection id changed) takes over the tile that was held for him, with its last picture.
+    if(mode==='screens')for(const unit of list){
+      if(tiles.has(unit.id))continue;
+      const key=heldKeyOf(unit.rep);
+      for(const [oldId,old] of tiles)if(old.heldAt&&!ids.has(oldId)&&old.heldKey===key){
+        tiles.delete(oldId);tiles.set(unit.id,old);old.heldAt=0;if(focusId===oldId)focusId=unit.id;dirty(unit.id);break;
+      }
+    }
+    // A tile is never removed just because a boy's connection dropped (page change, wifi blip, heartbeat timeout): it keeps
+    // his last picture, labelled "reconnecting", for HOLD_MS. A boy the teacher removed, or who is not selected, loses his tile at once.
+    const held=new Set();
+    for(const [id,tile] of tiles)if(!ids.has(id)){
+      const rep=tile.unit&&tile.unit.rep,keep=mode==='screens'&&!!rep&&!tile.gone&&!excluded(rep,'screens')&&(!tile.heldAt||now-tile.heldAt<HOLD_MS);
+      if(keep){if(!tile.heldAt){tile.heldAt=now;dirty(id)}held.add(id);continue}
+      tile.video.srcObject=null;tile.node.remove();tiles.delete(id);
+    }
     for(const unit of list){
       let tile=tiles.get(unit.id);
       if(!tile){tile=makeTile(unit);grid.appendChild(tile.node);tiles.set(unit.id,tile);dirty(unit.id)}
-      tile.unit=unit;
+      tile.unit=unit;tile.heldKey=heldKeyOf(unit.rep);tile.gone=false;if(tile.heldAt){tile.heldAt=0;dirty(unit.id)}
       const wantLabel=tileLabel(unit);
       if(tile.label.textContent!==wantLabel){tile.label.textContent=wantLabel;tile.node.title='Open '+unit.name+'’s tile large';dirty(unit.id)}
     }
-    const paused=list.filter(u=>isBlocked(u.rep)).length,grouped=list.some(u=>u.group);
-    count.textContent=list.length?list.length+(grouped?(list.length===1?' board':' boards'):list.length===1?(mode==='screens'?' screen':' whiteboard'):(mode==='screens'?' screens':' whiteboards'))+(paused?' · '+paused+' paused':''):'';
+    const paused=list.filter(u=>isBlocked(u.rep)).length,grouped=list.some(u=>u.group),total=list.length+held.size;
+    count.textContent=total?total+(grouped?(total===1?' board':' boards'):total===1?(mode==='screens'?' screen':' whiteboard'):(mode==='screens'?' screens':' whiteboards'))+(paused?' · '+paused+' paused':'')+(held.size?' · '+held.size+' reconnecting':''):'';
     empty.textContent=mode==='screens'?'Waiting for students to share their screens…':'Waiting for students to join their whiteboards…';
-    if(focusId&&!ids.has(focusId)){setFocus(null);return}
-    grid.hidden=!!focusId||!list.length;empty.hidden=!!focusId||!!list.length;
+    if(focusId&&!ids.has(focusId)&&!held.has(focusId)){setFocus(null);return}
+    grid.hidden=!!focusId||!total;empty.hidden=!!focusId||!!total;
     renderWaiting();
     layoutGrid();
   }
@@ -2353,7 +2374,9 @@
     const chosen=new Set(admitted().filter(m=>m.presence)),now=Date.now();let any=false;
     for(const p of B.presence().values()){
       if(!p.connection||!p.connection.open)continue;
-      const want=chosen.has(p)?wantedMirror(p):'off';
+      let want=chosen.has(p)?wantedMirror(p):'off';
+      // A second teacher tab (Student Screens window) may be the one watching: its ask must not be switched off by this tab.
+      const cw=window.ClassPointerTeacherTabs?.companionWant?.(p.id);if(cw&&(want==='off'||cw==='full'))want=cw;
       if(want!=='off')any=true;
       if(want==='off'&&!p.mirrorLevel)continue;
       if(p.mirrorLevel===want&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
@@ -2540,7 +2563,7 @@
       call.answer();return true;
     },
     studentJoined(m){window.ClassPointerScreenMarks?.resend(m);clearDrafts(boardFor(m));renderPermissions();if(on){sendMode(m);syncTiles()}},
-    studentLeft(m){closeScreen(m);clearDrafts(boards.get(boardKeyOf(m)));if(on)syncTiles()},
+    studentLeft(m,removed){closeScreen(m);clearDrafts(boards.get(boardKeyOf(m)));if(removed)for(const t of tiles.values())if(t.heldKey&&t.heldKey===heldKeyOf(m))t.gone=true;if(on)syncTiles()},
     endClass(){
       if(Groups){gstate=Groups.empty();saveGroups()}
       window.ClassPointerScreenMarks?.reset();drawer?.cancel();for(const m of B.members().values())closeScreen(m);

@@ -13,6 +13,7 @@
     if(window.rrweb&&window.rrweb.Replayer)return Promise.resolve();
     if(libPromise)return libPromise;
     libPromise=new Promise((resolve,reject)=>{
+      const css=document.createElement('style');css.textContent='.lm-root .replayer-mouse,.lm-root .replayer-mouse-tail{display:none!important}';document.head.appendChild(css);
       const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('vendor/rrweb.min.css',here).href;document.head.appendChild(link);
       const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js',here).href;s.onload=resolve;s.onerror=()=>{libPromise=null;reject(new Error('rrweb'))};document.head.appendChild(s);
     });
@@ -41,10 +42,90 @@
     if(!Array.isArray(list)||list.length>MAX_EVENTS)return [];
     return list.filter(e=>e&&typeof e==='object'&&Number.isInteger(e.type)&&e.type>=0&&e.type<=6&&Number.isFinite(e.timestamp));
   }
+  // ---- The boy's pointer and his open dropdown / date / color picker, drawn over his replay ----
+  // Positions arrive as fractions of HIS browser window and are drawn at the same fraction of the replayed window
+  // (s.w x s.h, scaled and centred exactly like the picture), so they line up at any tile size, after scrolling, and under any banner.
+  const MENU_ROWS=12,MENU_STALE_MS=60000;
+  const num=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):0;
+  function layerOf(s){
+    if(!s.host)return null;
+    if(!s.layer){
+      const l=document.createElement('div');l.className='lm-layer';l.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:3';
+      l.setAttribute('data-overlap-ok','pointer and open dropdown drawn over the boy\'s mirrored page');
+      const dot=document.createElement('div');dot.className='lm-ptr';dot.style.cssText='position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #fff;background:#e11d48cc;box-shadow:0 0 0 1px #0006;display:none';
+      const menu=document.createElement('div');menu.className='lm-menu';menu.style.cssText='position:absolute;display:none;background:#fff;color:#111;border:1px solid #767676;box-shadow:0 2px 8px #0005;font-family:system-ui,sans-serif;overflow:hidden;box-sizing:border-box';
+      l.appendChild(menu);l.appendChild(dot);s.layer=l;s.dot=dot;s.menu=menu;
+    }
+    if((s.layer.parentNode||s.layer.parent)!==s.host)s.host.appendChild(s.layer);
+    return s.layer;
+  }
+  // Where the replayed window sits inside the tile (same maths as fit()).
+  function frameOf(s){
+    if(!s.host||!s.w||!s.h)return null;
+    const hw=s.host.clientWidth,hh=s.host.clientHeight;if(!hw||!hh)return null;
+    const scale=Math.min(hw/s.w,hh/s.h);
+    return{scale,ox:Math.round((hw-s.w*scale)/2),oy:Math.round((hh-s.h*scale)/2),w:s.w*scale,h:s.h*scale};
+  }
+  function drawOverlay(s){
+    if(!s.layer)return;
+    const f=frameOf(s);
+    if(!f||!s.shown){s.dot.style.display='none';s.menu.style.display='none';return}
+    const p=s.ptr;
+    if(p&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1){
+      s.dot.style.display='block';s.dot.style.left=(f.ox+p.x*f.w)+'px';s.dot.style.top=(f.oy+p.y*f.h)+'px';
+      const k=Math.max(.6,Math.min(1.4,f.scale+.35));s.dot.style.transform='scale('+(p.down?k*1.5:k)+')';
+    }else s.dot.style.display='none';
+    const m=s.menuState;
+    if(!m||!m.open||Date.now()-m.at>MENU_STALE_MS){s.menu.style.display='none';return}
+    const x=f.ox+m.x*f.w,y=f.oy+m.y*f.h,w=Math.max(m.w*f.w,40*f.scale),h=m.h*f.h,fs=Math.max(7,14*f.scale),row=Math.max(9,fs*1.5);
+    const menu=s.menu,sel=m.kind==='select',rh=sel?row:row*1.4;
+    menu.replaceChildren();menu.style.fontSize=fs+'px';
+    let rows;
+    if(sel){
+      const n=m.options.length,hi=m.hi,start=Math.max(0,Math.min(n-MENU_ROWS,hi-Math.floor(MENU_ROWS/2))),end=Math.min(n,start+MENU_ROWS);
+      rows=[];for(let i=start;i<end;i++)rows.push({text:m.options[i].t,hi:i===hi,dis:!!m.options[i].d});
+    }else{
+      const label=m.ptype==='color'?m.value:(m.ptype==='date'?'📅 ':m.ptype==='time'?'🕒 ':'')+(m.value||'—');
+      rows=[{text:label,swatch:m.ptype==='color'?m.value:''}];
+    }
+    for(const r of rows){
+      const d=document.createElement('div');d.textContent=r.text||' ';
+      d.style.cssText='height:'+rh+'px;line-height:'+rh+'px;padding:0 '+Math.round(6*f.scale+2)+'px;white-space:nowrap;'+(r.hi?'background:#1a73e8;color:#fff;':'')+(r.dis?'color:#9a9a9a;':'');
+      if(r.swatch)d.style.borderLeft=Math.round(10*f.scale+4)+'px solid '+(/^#[0-9a-f]{3,8}$/i.test(r.swatch)?r.swatch:'#000');
+      menu.appendChild(d);
+    }
+    // Under the field; above it when there is no room below (like the real popup).
+    const total=rows.length*rh,hostH=s.host.clientHeight;let top=y+h;if(top+total>hostH&&y-total>=0)top=y-total;
+    menu.style.left=Math.round(x)+'px';menu.style.top=Math.round(top)+'px';// At least as wide as the field, and as wide as its longest option (up to the edge of the tile): no option is cut short.
+    menu.style.minWidth=Math.round(w)+'px';menu.style.width='max-content';menu.style.maxWidth=Math.max(Math.round(w),Math.floor(s.host.clientWidth-x))+'px';menu.style.display='block';
+  }
+  function cleanMenu(m){
+    const out={kind:m.kind==='select'?'select':m.kind==='picker'?'picker':'',open:m.open===true,at:Date.now(),x:num(m.x,-1,2),y:num(m.y,-1,2),w:num(m.w,0,2),h:num(m.h,0,2)};
+    if(!out.kind)return null;
+    if(out.kind==='select'){
+      if(!Array.isArray(m.options)||m.options.length>200)return null;
+      out.options=m.options.map(o=>({t:String(o&&o.t||'').slice(0,80),d:o&&o.d?1:0}));
+      if(!out.options.length)return null;
+      out.hi=Math.max(0,Math.min(out.options.length-1,Number.isInteger(m.hi)?m.hi:0));
+    }else{out.ptype=String(m.ptype||'').slice(0,20);out.value=String(m.value||'').slice(0,40)}
+    return out;
+  }
+  function overlayFromStudent(m,message){
+    const s=sessionOf(m,true);
+    if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.ptr=null;s.menuState=null}
+    if(message.type==='mirror-ptr'){
+      const down=message.d===1?true:message.d===2?false:!!(s.ptr&&s.ptr.down);
+      s.ptr={x:num(message.x,-1,2),y:num(message.y,-1,2),down};
+    }else s.menuState=cleanMenu(message);
+    layerOf(s);drawOverlay(s);
+  }
   function fromStudent(m,message){
+    if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
     if(!message||message.type!=='mirror-data'||!m)return;
     const s=sessionOf(m,true);s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
-    if(s.connId!==m.id){s.connId=m.id;reset(s)}
+    // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
+    // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
+    if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true}
     // Messages are unpacked one after the other, so events can never be applied out of order.
     s.chain=(s.chain||Promise.resolve()).then(async()=>{
       let events;
@@ -64,7 +145,8 @@
   }
   function reset(s){
     if(s.root){s.root.remove()}
-    s.root=null;s.replayer=null;s.pending=[];s.shown=false;
+    s.root=null;s.replayer=null;s.pending=[];s.shown=false;s.awaitFull=false;
+    if(s.layer){s.layer.remove();s.layer=null;s.dot=null;s.menu=null}s.ptr=null;s.menuState=null;
   }
   function schedule(s){
     if(s.timer)return;
@@ -75,6 +157,11 @@
     if(!window.rrweb||!window.rrweb.Replayer){loadLib().then(()=>flush(s)).catch(()=>{});return}
     const list=s.pending;s.pending=[];
     const at=lastFull(list);
+    if(s.awaitFull){
+      // New connection: events that belong to the old page's picture are useless; wait for the new page's full picture.
+      if(at<0){s.pending=list.length&&list[list.length-1].type===4?list.slice(-1):[];return}
+      s.awaitFull=false;
+    }
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
       else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}}}
@@ -102,6 +189,7 @@
     const scale=Math.min(hw/s.w,hh/s.h),wrapper=s.replayer.wrapper;if(!wrapper)return;
     wrapper.style.transformOrigin='top left';
     wrapper.style.transform='translate('+Math.round((hw-s.w*scale)/2)+'px,'+Math.round((hh-s.h*scale)/2)+'px) scale('+scale+')';
+    drawOverlay(s);
   }
   // Put this boy's mirror inside `host` (a tile, or the large view). big=true: smooth.
   function attach(m,host,big){
@@ -113,6 +201,7 @@
       if(s.ro){s.ro.disconnect();s.ro=null}
       if(typeof ResizeObserver==='function'){s.ro=new ResizeObserver(()=>fit(s));s.ro.observe(host)}
       if(s.root){host.appendChild(s.root);fit(s)}
+      if(s.layer)host.appendChild(s.layer);
     }
     if(s.pending.length)schedule(s);
     return s.shown;

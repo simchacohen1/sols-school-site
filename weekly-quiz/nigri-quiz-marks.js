@@ -171,20 +171,26 @@
     return { toSend, already, notDone, changed, unlisted };
   }
 
+  // Typed (free text) answers the teacher has not marked yet, in the quiz that is out. While any are left, nothing goes to Nigri.
+  const unmarkedLeft = () => (liveLaunch ? WQMarks.pendingCount(liveQuestions().length, liveResponses || {}) : 0);
+  const unmarkedMsg = n => 'Nothing was sent. ' + WQMarks.pendingText(n) + '. Click a cell marked … in the grid, mark each typed answer, then send the marks.';
   const btn = () => byId('nigriMarksBtn');
   function refreshButton() {
     const b = btn(); if (!b) return;
     const out = !!liveLaunch;
     const p = out ? plan() : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] };
-    b.disabled = !out || sending;
+    const left = unmarkedLeft();
+    b.disabled = !out || sending || left > 0;
     b.textContent = !out ? 'Send marks to Nigri' : (p.toSend.length ? 'Send marks to Nigri (' + p.toSend.length + ')' : 'Send marks to Nigri');
-    b.title = !out ? '' : (p.toSend.length ? 'Sends the marks so far of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every boy with a mark has already been sent.' : 'No boy has answered yet.'));
+    b.title = !out ? '' : left ? WQMarks.pendingText(left) + ': mark them first.' : (p.toSend.length ? 'Sends the marks so far of ' + p.toSend.length + ' boy' + (p.toSend.length === 1 ? '' : 's') + ' who have not been sent yet.' : (p.already.length ? 'Every boy with a mark has already been sent.' : 'No boy has answered yet.'));
   }
   let sending = false;
 
   async function sendQuizMarksToNigri() {
     if (!activeLaunchId || !liveLaunch || sending) return;
     const status = byId('nigriMarksStatus'), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
+    const left = unmarkedLeft();
+    if (left > 0) { const m = unmarkedMsg(left); say(m, 'err'); alert(m); return; }
     const p = plan();
     if (!p.toSend.length && p.unlisted.length) { const m = 'Nothing was sent. Not on the Nigri list for this class: ' + p.unlisted.map(x => x.name).join(', ') + '. To fix it: ask the owner to add them to the Nigri list.'; say(m, 'err'); alert(m); return; }
     if (!p.toSend.length) { alert(p.already.length ? 'Every boy with a mark has already been sent to Nigri.' : 'No boy has answered yet, so there is no mark to send.'); return; }

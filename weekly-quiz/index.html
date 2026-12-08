@@ -183,10 +183,10 @@
   }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
-<script src="question-types.js?v=20261128-types"></script>
+<script src="question-types.js?v=20261207-freetext"></script>
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
 <script src="hebrew-speech.js?v=20261129-heb2"></script>
-<script src="question-ui.js?v=20261129-audio2"></script>
+<script src="question-ui.js?v=20261207-freetext"></script>
 <script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261207-backlock1" data-feature="weekly-quiz"></script>
 </head>
@@ -422,6 +422,7 @@ async function directStudentQuiz(action,payload={}){
     if(await dbGet(root+'/completions/'+launchId+'/'+sid))throw quizError(409,'This quiz has already been completed.');
     const correct=graded.correct;
     const answer={type:WQTypes.typeOf(question),answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,points:graded.points,originalPoints:graded.points,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
+    if(graded.pending===true)answer.pending=true;   // a typed answer waits for the teacher's mark
     const result=await db.ref(root+'/responses/'+launchId+'/'+sid+'/'+qi).transaction(current=>current===null?answer:undefined);
     if(!result.committed)throw quizError(409,'An answer is already saved for this question.');
     return {ok:true};
@@ -1027,6 +1028,7 @@ function draftFromResponse(view,resp){
     case 'checkbox':return {sel:(a.choiceIndexes||[]).map(Number)};
     case 'highlight':return {words:(a.words||[]).map(Number)};
     case 'gap':return {gaps:(a.gaps||[]).map(String)};
+    case 'freetext':return {text:String(a.text||'')};
     case 'sorter':return {order:(a.order||[]).map(Number)};
     case 'categorizer':return {assign:(a.assign||[]).map(Number),selected:-1};
     default:return {choice:a.choiceIndex!==undefined?Number(a.choiceIndex):null};
@@ -1239,7 +1241,10 @@ function renderAnswer(q,resp,st){
   if(resp&&!st.reveal){
     status.classList.remove('hidden');
     const wait=S.pacing==='teacher'?'Waiting for your teacher':'',edit=canChange?' (you can still change your answer)':'';
-    if(S.showCorrect==='now'&&kindNow){
+    if(kindNow==='pending'){
+      status.classList.add('good');
+      status.textContent=(flash?'✓ Sent — ':'✓ Sent — ')+'your teacher will mark this one'+(wait?' · '+wait:'')+edit;
+    }else if(S.showCorrect==='now'&&kindNow){
       status.classList.add(kindNow==='correct'?'good':(kindNow==='partial'?'part':'bad'));
       status.textContent=(flash?'✓ Sent — ':'')+(kindNow==='correct'?'✓ Right!':kindNow==='partial'?'◐ Partly right':'✗ Not right')+(wait?' · '+wait:'')+edit;
     }else{
@@ -1250,8 +1255,8 @@ function renderAnswer(q,resp,st){
   if(st.reveal){
     status.classList.remove('hidden');status.classList.remove('good','bad','part');
     const kind=resp?WQTypes.status(resp):'none';
-    status.classList.add(kind==='correct'?'good':(kind==='partial'?'part':'bad'));
-    status.textContent=kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
+    status.classList.add(kind==='correct'||kind==='pending'?'good':(kind==='partial'?'part':'bad'));
+    status.textContent=kind==='pending'?'Your answer is waiting for your teacher to mark it.':kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
   }
 }
 
@@ -1261,7 +1266,7 @@ function renderNav(mode,questions){
   questions.forEach((q,i)=>{
     const st=studentEffectiveQuestionState(i,mode),resp=responseFor(i),b=document.createElement('button');
     b.textContent=i+1;if(i===displayedQuestion)b.classList.add('active');if(resp)b.classList.add('answered');
-    if(resp&&quizSettings().showCorrect==='now'&&resp.correct!==undefined){b.classList.remove('answered');b.classList.add(WQTypes.status(resp)==='incorrect'?'wrong':'right');}
+    if(resp&&quizSettings().showCorrect==='now'&&resp.correct!==undefined&&resp.pending!==true){b.classList.remove('answered');b.classList.add(WQTypes.status(resp)==='incorrect'?'wrong':'right');}
     b.disabled=!st.open&&!resp&&!st.reveal;
     b.onclick=()=>{stopSpeaking();displayedQuestion=i;render();};nav.appendChild(b);
   });
@@ -1276,7 +1281,7 @@ async function submitAnswer(){
   if(teacherPreview){
     const g=WQTypes.grade(rawQuestions()[displayedQuestion],answer,{seed:launchData.id||''});
     if(!g.valid){s.textContent=g.error;s.className='status bad';return;}
-    myResponses[displayedQuestion]={type:q.type,answer:g.answer,choiceIndex:simple?answer.choiceIndex:-1,points:g.points,correct:g.correct};render();return;
+    myResponses[displayedQuestion]={type:q.type,answer:g.answer,choiceIndex:simple?answer.choiceIndex:-1,points:g.points,correct:g.correct,...(g.pending===true?{pending:true}:{})};render();return;
   }
   // Never permit another submission for a finished attempt.
   submitting=true;updateSubmit();
@@ -1361,8 +1366,8 @@ async function openPastQuiz(launchId){
     const texts=views.map((v,i)=>{const r=responses[i]||responses[String(i)]||null;return{r,chosen:r?(WQTypes.answerText(v,WQTypes.answerOf(r))||'No answer'):'No answer',correct:released&&hasKey(v)?WQTypes.keyText(v):''};});
     document.getElementById('reviewQuestions').innerHTML=views.map((v,i)=>{
       const {r,chosen,correct}=texts[i],kind=released?WQTypes.status(r):'';
-      const cls=released&&r?(kind==='correct'?' correct':kind==='partial'?' partial':' incorrect'):'';
-      const result=released?(r?(kind==='correct'?'✓ Correct':kind==='partial'?'◐ Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(r))+' of 1 point':'✗ Incorrect'):'No answer'):'';
+      const cls=released&&r?(kind==='correct'?' correct':kind==='partial'?' partial':kind==='pending'?'':' incorrect'):'';
+      const result=released?(r?(kind==='pending'?'⏳ Waiting for your teacher to mark this answer':kind==='correct'?'✓ Correct':kind==='partial'?'◐ Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(r))+' of 1 point':'✗ Incorrect'):'No answer'):'';
       return '<div class="review-question'+cls+'"><div class="review-q"><span id="rq_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(WQTypes.questionLine(v)||'')+'" data-target="rq_'+i+'">🔊</button></div><div class="review-answer"><b>Your answer:</b> <span id="ra_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(chosen||'')+'" data-target="ra_'+i+'">🔊</button></div>'+(released?'<div class="review-answer"><b>Correct answer:</b> <span id="rc_'+i+'"></span> <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(correct)+'" data-target="rc_'+i+'">🔊</button></div><div class="review-result '+(kind==='correct'?'good':kind==='partial'?'part':'bad')+'">'+esc(result)+'</div>'+(v.explanation?'<div class="review-answer"><b>Explanation:</b> '+esc(v.explanation)+' <button type="button" class="listen-btn review-listen" data-speak="'+encodeURIComponent(v.explanation)+'" data-target="">🔊</button></div>':''):'')+'</div>';
     }).join('');
     views.forEach((v,i)=>{renderAudioAwareText(document.getElementById('rq_'+i),WQTypes.questionLine(v)||'',(i+1)+'. ');renderAudioAwareText(document.getElementById('ra_'+i),texts[i].chosen||'');const ce=document.getElementById('rc_'+i);if(ce)renderAudioAwareText(ce,texts[i].correct);});

@@ -50,7 +50,7 @@ function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host =
     },
     document, location: { hostname: host }, activeLaunchId: 'L1', liveLaunch: Object.assign({ classId, quizSnapshot: { title: 'Quiz', skillType: skill } }, liveExtra),
     completions: { L1: Object.fromEntries(boys.map(b => [b.id, true])) }, liveResponses: answered,
-    liveQuestions: () => [1, 2], WQMarks: { markOf: () => ({ answered: 2, pct: 50, pending: 0, total: 2 }) },
+    liveQuestions: () => [1, 2], WQMarks: { markOf: () => ({ answered: 2, pct: 50, pending: 0, total: 2 }), pendingCount: require('../weekly-quiz/live-marks.js').pendingCount, pendingText: require('../weekly-quiz/live-marks.js').pendingText },
     rosterRowsForLaunch: () => boys, classLabel: label, QROOT: 'q', TS: () => 0,
     byId: id => (id === 'nigriMarksStatus' ? status : { disabled: false, textContent: '', title: '', hidden: false }),
     db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async u => { updates.push(u); } }) },

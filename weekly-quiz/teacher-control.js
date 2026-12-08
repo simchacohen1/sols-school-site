@@ -322,8 +322,10 @@ function renderLiveGrid(force) {
   table.innerHTML = html;
   let totalAnswered = 0, totalCorrect = 0; Object.values(liveResponses).forEach(sr => Object.values(sr || {}).forEach(r => { if (r) { totalAnswered++; totalCorrect += WQTypes.pointsOf(r); } }));
   const finished = students.filter(s => completions[activeLaunchId] && completions[activeLaunchId][s.id]).length;
+  const toMark = WQMarks.pendingCount(qs.length, liveResponses);
   const tile = (label, value) => '<div class="summary"><div>' + label + '</div><b>' + value + '</b></div>';
-  byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect));
+  byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect))
+    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Open a typed answer (a cell marked ...) and mark it. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
 }
 
 // A boy's name opens a small menu: move him to a question (Move him) or give him a retake.

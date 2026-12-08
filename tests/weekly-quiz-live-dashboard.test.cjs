@@ -88,7 +88,7 @@ function pageWith() {
     isHiddenStudent: () => false, studentAssignmentQueue: {}, completions: {}, allLaunches: {}, allResponses: {}, activeLaunchByClass: {},
     liveClassId: 'et', activeLaunchId: 'L1', liveLaunch: null, liveResponses: {}, currentQ: 0, nigriMarkSent: () => null,
     WQTypes: { fmtPoints: n => String(n), pointsOf: r => Number(r.points) || 0 },
-    WQMarks: { isPending: r => !!r.pending, markOf: (n, resp) => { let pts = 0, ans = 0; Object.values(resp || {}).forEach(r => { ans++; pts += Number(r.points) || 0; }); return { points: pts, answered: ans, pending: 0, total: n, pct: n ? Math.round(pts / n * 100) : 0 }; } },
+    WQMarks: { pendingCount: require('../weekly-quiz/live-marks.js').pendingCount, pendingText: require('../weekly-quiz/live-marks.js').pendingText, isPending: r => !!r.pending, markOf: (n, resp) => { let pts = 0, ans = 0; Object.values(resp || {}).forEach(r => { ans++; pts += Number(r.points) || 0; }); return { points: pts, answered: ans, pending: 0, total: n, pct: n ? Math.round(pts / n * 100) : 0 }; } },
     document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {} },
   };
   ctx.roster = { a: { name: 'Arik' }, b: { name: 'Moshe' } };

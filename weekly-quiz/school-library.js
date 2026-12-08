@@ -96,6 +96,7 @@
     var title = q.title || 'Untitled';
     var actions = [
       h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + title, onclick: function () { give(id); } }),
+      h('button', { type: 'button', class: 'secondary quiz-view-btn', text: 'View', 'aria-label': 'View: ' + title, title: 'Look through every question without changing anything.', onclick: function () { if (window.openQuizView) window.openQuizView(id, 'library'); } }),
       h('button', { type: 'button', class: 'secondary', text: 'Copy to my quizzes', 'aria-label': 'Copy to my quizzes: ' + title, onclick: function () { copyToMine(id); } })
     ];
     if (isAdmin()) {
@@ -224,5 +225,5 @@
     catch (e) { console.error(e); note('Could not update the library version.', 'error'); }
   }
 
-  window.WQLibrary = { ensure: ensure, render: render, hideFilters: hideFilters, count: count, addMine: addMine, updateFromMine: updateFromMine, missingCount: missingCount, isAdmin: isAdmin, _items: function () { return items; } };
+  window.WQLibrary = { ensure: ensure, render: render, hideFilters: hideFilters, count: count, addMine: addMine, give: give, copyToMine: copyToMine, updateFromMine: updateFromMine, missingCount: missingCount, isAdmin: isAdmin, _items: function () { return items; } };
 })();

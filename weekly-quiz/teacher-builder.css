@@ -172,3 +172,17 @@ ol.qd-list li::before{content:counter(qd) ". ";font-weight:700;color:var(--muted
 .lib-field{display:grid;gap:4px;margin:10px 0;font-weight:600}
 .lib-field input{padding:9px 10px;border:1px solid var(--line,#dbe4ee);border-radius:8px;font:inherit;font-weight:400}
 .lib-dialog-actions{display:flex;gap:10px;margin-top:12px}
+
+/* View a quiz (read only) */
+.qv-box{width:min(780px,94vw);max-height:calc(100vh - 32px);display:flex;flex-direction:column;padding:16px 20px}
+.qv-head h2{margin:0 0 2px;font-size:20px}
+.qv-body{overflow:auto;flex:1 1 auto;min-height:0;margin-top:8px;display:grid;gap:8px;align-content:start}
+.qv-q{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.qv-qhead{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:16px}
+.qv-qtext{font-weight:700;flex:1 1 200px}
+.qv-detail{margin-top:4px}
+.qv-detail .qd-list{max-width:none;margin:0 0 4px}
+.qv-detail .qd-list li{font-size:15px;padding:5px 10px}
+.qv-detail .qd-text{font-size:20px;line-height:1.6;text-align:start;margin:2px 0}
+.qv-detail .qd-cats{max-width:none}
+.qv-box .modal-actions{margin-top:10px;flex:0 0 auto}

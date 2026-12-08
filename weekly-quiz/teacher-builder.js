@@ -81,6 +81,7 @@ function renderQuizList() {
         quizMissingAnswers(q) ? h('span', { class: 'chip lib-warn', title: 'Open it and fill in the missing answers before giving it.', text: '⚠ ' + quizMissingAnswers(q) + ' need' + (quizMissingAnswers(q) === 1 ? 's' : '') + ' an answer' }) : null),
       h('div', { class: 'quiz-item-actions' },
         h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + (q.title || 'Untitled'), onclick: () => giveQuizToClass(id) }),
+        h('button', { type: 'button', class: 'secondary quiz-view-btn', text: 'View', 'aria-label': 'View: ' + (q.title || 'Untitled'), title: 'Look through every question without changing anything.', onclick: () => openQuizView(id, 'mine') }),
         h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + (q.title || 'Untitled'), onclick: () => loadQuizEditor(id) }),
         h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) }),
         window.WQLibrary ? h('button', { type: 'button', class: 'link-btn', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
@@ -88,6 +89,40 @@ function renderQuizList() {
     box.appendChild(card);
   });
 }
+/* =====================  VIEW a quiz (read only)  =====================
+ * Opens every question of a quiz as the teacher sees it (with the answer key). Nothing here changes the quiz.
+ * Give to class / Edit / Add to library are right inside, so a teacher can look first and then act. */
+function closeQuizView() { const m = byId('quizViewModal'); if (m) m.classList.add('hidden'); }
+function openQuizView(id, source) {
+  const lib = source === 'library', libItems = lib && window.WQLibrary && window.WQLibrary._items ? window.WQLibrary._items() : {};
+  const q = lib ? libItems[id] : quizzes[id], modal = byId('quizViewModal'); if (!q || !modal) return;
+  const qs = asArray(q.questions), title = q.title || 'Untitled';
+  byId('quizViewTitle').textContent = title;
+  byId('quizViewMeta').textContent = skillLabel(q.skillType || 'comprehension') + ' • ' + qs.length + ' question' + (qs.length === 1 ? '' : 's') + (lib ? ' • School Library' : '') + ' • read only';
+  const body = byId('quizViewBody'); body.innerHTML = '';
+  if (!qs.length) body.appendChild(h('div', { class: 'empty', text: 'This quiz has no questions yet.' }));
+  qs.forEach((x, i) => {
+    const t = WQT.typeOf(x), head = String(x.q || '').trim() || typeLabel(t);
+    const card = h('div', { class: 'qv-q' },
+      h('div', { class: 'qv-qhead' }, h('b', { text: (i + 1) + '.' }), h('span', { class: 'chip', text: typeLabel(t) }), h('span', { class: 'qv-qtext', dir: 'auto', text: head })),
+      h('div', { class: 'qv-detail', html: questionDetailHtml(x, '') }));
+    body.appendChild(card);
+  });
+  const act = byId('quizViewActions'); act.innerHTML = '';
+  const go = fn => () => { closeQuizView(); fn(); };
+  if (lib) {
+    act.appendChild(h('button', { type: 'button', class: 'primary', text: 'Give to class', onclick: go(() => window.WQLibrary.give(id)) }));
+    act.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Copy to my quizzes', onclick: go(() => window.WQLibrary.copyToMine(id)) }));
+  } else {
+    act.appendChild(h('button', { type: 'button', class: 'primary', text: 'Give to class', onclick: go(() => giveQuizToClass(id)) }));
+    act.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Edit', onclick: go(() => loadQuizEditor(id)) }));
+    if (window.WQLibrary) act.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Add to library', title: 'Share this quiz with every teacher at the school.', onclick: go(() => window.WQLibrary.addMine(id)) }));
+  }
+  act.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Close', onclick: closeQuizView }));
+  modal.classList.remove('hidden');
+  const first = act.querySelector('button'); if (first) first.focus();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = byId('quizViewModal'); if (m && !m.classList.contains('hidden')) closeQuizView(); } });
 function applyQuizFilters() { renderQuizList(); }
 function filterQuizList() { renderQuizList(); }
 // Questions with no saved answer (flagged by an import) must be completed before a quiz can be given.
@@ -346,7 +381,7 @@ function editorRowEl(r, i, quizSkill) {
       h('button', { type: 'button', class: 'danger', style: 'padding:5px 9px', text: 'Remove', onclick: () => removeEditorRow(i) })));
   const row = h('div', { class: 'editor-row type-' + t, 'data-row': i }, head, h('div', { class: 'ed-hint type-hint', text: WQT.HINTS[t] }));
   const body = h('div', { class: 'ed-body' });
-  ({ mc: editMc, checkbox: editCheckbox, truefalse: editTf, highlight: editHighlight, gap: editGap, sorter: editSorter, categorizer: editCategorizer })[t](r, body, i);
+  ({ mc: editMc, checkbox: editCheckbox, truefalse: editTf, highlight: editHighlight, gap: editGap, sorter: editSorter, categorizer: editCategorizer, freetext: editFreetext })[t](r, body, i);
   row.appendChild(body);
   row.appendChild(h('details', { class: 'ed-more', open: !!(r.hint || r.explanation || r.points) },
     h('summary', { text: 'Hint, explanation & points (optional)' }),
@@ -447,6 +482,13 @@ function editGap(r, body) {
   body.appendChild(h('div', { class: 'tf-pick' }, h('span', { class: 'ed-label', text: 'Students:' }),
     [['typed', 'type the word'], ['dropdown', 'pick from a drop-down']].map(([v, lab]) => h('label', { class: 'ed-radio' + (r.gapMode === v ? ' correct' : '') }, h('input', { type: 'radio', name: gapGroup, checked: r.gapMode === v, onchange: () => { r.gapMode = v; renderEditorRows(); } }), ' ' + lab))));
   body.appendChild(bank); drawPreview();
+}
+// ----- free text
+function editFreetext(r, body) {
+  body.appendChild(questionField(r, 'A question students answer in their own words, for example “Why did Avraham run to greet the guests?”', 'Question'));
+  body.appendChild(h('div', { class: 'ed-hint', text: 'Students type their answer (no microphone). You mark each answer right or wrong, or give points, on the marking screen. The quiz cannot be sent to Nigri until every typed answer is marked.' }));
+  body.appendChild(h('div', { class: 'ed-field' }, fieldLabel('Model answer', '(optional, only you see it while marking)'),
+    h('textarea', { dir: 'auto', rows: 2, placeholder: 'What a good answer says…', value: r.modelAnswer || '', oninput: e => { r.modelAnswer = e.target.value; } })));
 }
 // ----- sorter
 function editSorter(r, body) {
@@ -861,8 +903,9 @@ function renderQuizPreview() {
   if (!previewChecked) status.textContent = 'Answer it like a student, then click Check Answer.';
   else {
     const p = previewGrade.points;
-    if (p >= 1) status.classList.add('good'); else if (p <= 0) status.classList.add('bad');
-    status.textContent = p >= 1 ? 'Correct!' : (p > 0 ? 'Partly correct — ' + WQT.fmtPoints(p) + ' of 1 point.' : 'Not correct.') + (p >= 1 ? '' : ' Correct answer: ' + WQT.keyText(view));
+    if (previewGrade.pending) { status.classList.add('good'); status.textContent = 'Sent. In a real quiz this answer waits for you to mark it.' + (WQT.keyText(view) ? ' Model answer: ' + WQT.keyText(view) : ''); }
+    else if (p >= 1) status.classList.add('good'); else if (p <= 0) status.classList.add('bad');
+    if (!previewGrade.pending) status.textContent = p >= 1 ? 'Correct!' : (p > 0 ? 'Partly correct — ' + WQT.fmtPoints(p) + ' of 1 point.' : 'Not correct.') + (p >= 1 ? '' : ' Correct answer: ' + WQT.keyText(view));
   }
   byId('previewCheckBtn').disabled = previewChecked || !previewAnswer;
   const nav = byId('previewNav'); nav.innerHTML = '';
@@ -906,6 +949,7 @@ function questionDetailHtml(q, launchId) {
   }
   if (t === 'highlight') return '<div class="qd-text" dir="rtl">' + v.words.map((w, i) => '<span class="qd-word' + (v.correctWords.includes(i) ? ' qd-key' : '') + '">' + esc(w) + '</span>').join(' ') + '</div>';
   if (t === 'gap') { const parts = WQT.gapParts(v.text); return '<div class="qd-text" dir="auto">' + parts.map((p, k) => esc(p) + (k < v.answers.length ? '<span class="qd-gap">' + esc(v.answers[k].join(' / ')) + '</span>' : '')).join('') + '</div>' + (v.gapMode === 'dropdown' ? '<div class="small">Drop-down: ' + esc(v.options.join(' · ')) + '</div>' : '<div class="small">Students type the word.</div>'); }
+  if (t === 'freetext') return '<div class="small">Students type their own answer. You mark each one.</div>' + (v.modelAnswer ? '<div class="qd-text" dir="auto"><b>Model answer:</b> ' + esc(v.modelAnswer) + '</div>' : '');
   if (t === 'sorter') return '<ol class="qd-list">' + v.solution.map(k => '<li class="qd-key">' + esc(v.items[k]) + '</li>').join('') + '</ol><div class="small">Students see these mixed up and drag them into order.</div>';
   if (t === 'categorizer') return '<div class="qd-cats">' + v.categories.map((c, ci) => '<div class="qd-cat"><b>' + esc(c) + '</b><ul>' + v.items.map((it, k) => v.solution[k] === ci ? '<li>' + esc(it.t) + '</li>' : '').join('') + '</ul></div>').join('') + '</div>';
   return '';

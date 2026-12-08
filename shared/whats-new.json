@@ -31,7 +31,9 @@
             "Weekly Quiz is now called Quiz Center.",
             "New Quiz control page with one big live grid.",
             "Finish quiz can be tried again safely.",
-            "Send marks to Nigri works for every grade (B2–B8)."
+            "Send marks to Nigri works for every grade (B2–B8).",
+            "New “Free text” question: boys type their own answer and you mark it right, wrong, or give points. Marks can’t go to Nigri until every typed answer is marked.",
+            "New View button on each quiz: look through the whole quiz first, then give it to your class, edit it, or add it to the library."
           ]
         },
         {

@@ -230,6 +230,7 @@
       '<label>Description<textarea id="nigriDescription" rows="2"></textarea></label>' +
       '<label style="margin-top:8px">Comment on each child (optional)<input id="nigriComment" type="text" placeholder="Leave blank for no comment"></label>' +
       '<div class="ng-note">A boy with a completed quiz defaults to <b>Present</b>. A boy with no completed attempt syncs as <b>0%</b>, and his Nigri comment gets a direct link to take the quiz; his attendance stays <b>Review / leave unchanged</b> unless you pick one.</div>' +
+      '<div class="ng-note" id="nigriUnmarked" hidden role="status"></div>' +
       '<div style="overflow:auto"><table><thead><tr><th>Student</th><th>Final mark</th><th>Used attempt</th><th>Nigri attendance</th></tr></thead><tbody id="nigriStudents"></tbody></table></div>' +
       '<div class="modal-actions" style="justify-content:flex-start"><button type="button" class="good" id="nigriSyncBtn" style="font-size:17px;padding:12px 20px">Save to Nigri</button></div>' +
       '<div id="nigriStatus" class="small" style="margin-top:8px"></div>' +
@@ -278,9 +279,26 @@
       body.appendChild(tr);
     });
     modal.classList.remove('hidden');
+    showUnmarkedNote();
+  }
+
+  // Typed (free text) answers not marked yet, in the attempts that would be sent. While any are left, nothing goes to Nigri.
+  function unmarkedForSync() {
+    let n = 0;
+    [...document.querySelectorAll('#nigriStudents tr')].forEach((tr) => {
+      const lid = tr.dataset.lid, sid = tr.dataset.sid; if (!lid || !allLaunches[lid]) return;
+      n += WQMarks.pendingCount(questionsOf(allLaunches[lid]).length, { [sid]: ((allResponses[lid] || {})[sid]) || {} });
+    });
+    return n;
+  }
+  function showUnmarkedNote() {
+    const n = unmarkedForSync(), note = $('nigriUnmarked');
+    if (note) { note.hidden = !n; note.textContent = n ? '✎ ' + WQMarks.pendingText(n) + '. Mark them in Results (click a cell marked …), then send. Nothing can be sent to Nigri until they are marked.' : ''; }
+    $('nigriSyncBtn').disabled = n > 0;
   }
 
   async function syncNigri() {
+    { const left = unmarkedForSync(); if (left > 0) { $('nigriStatus').className = 'err'; $('nigriStatus').textContent = 'Nothing was sent. ' + WQMarks.pendingText(left) + '. Mark them first.'; return; } }
     const students = [...document.querySelectorAll('#nigriStudents tr')].map((tr) => {
       const sid = tr.dataset.sid, missing = tr.dataset.missing === '1';
       return { id: sid, nigriName: NIGRI_NAMES[sid] || displayName(sid), mark: missing ? 0 : Number(tr.dataset.mark), missing,

@@ -15,6 +15,7 @@
  *   gap         {type, q, text with ___ blanks, gapMode 'typed'|'dropdown', options[], answers[[accepted,...],...]}
  *   sorter      {type, q, items[] written in the CORRECT order}
  *   categorizer {type, q, categories[2-4], items[{t, c}]}              c = category position
+ *   freetext    {type, q, modelAnswer? (teacher-only help for marking)}  the boy TYPES his answer; the teacher marks it
  *
  * What a student is sent (publicQuestion) has no answer key until the teacher reveals
  * the answer or releases the score. Sorter / categorizer items are shuffled by a stable
@@ -27,10 +28,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var TYPE_IDS = ['mc', 'checkbox', 'truefalse', 'highlight', 'gap', 'sorter', 'categorizer'];
+  var TYPE_IDS = ['mc', 'checkbox', 'truefalse', 'highlight', 'gap', 'sorter', 'categorizer', 'freetext'];
   var LABELS = {
     mc: 'Multiple choice', checkbox: 'Checkboxes', truefalse: 'True / False', highlight: 'Highlight text',
-    gap: 'Fill in the gap', sorter: 'Sorter', categorizer: 'Categorizer'
+    gap: 'Fill in the gap', sorter: 'Sorter', categorizer: 'Categorizer', freetext: 'Free text'
   };
   var HINTS = {
     mc: 'Pick one answer.',
@@ -39,12 +40,13 @@
     highlight: 'Tap the correct words in a pasuk.',
     gap: 'Type or choose the missing word.',
     sorter: 'Drag the items into the right order.',
-    categorizer: 'Drag each item into its group.'
+    categorizer: 'Drag each item into its group.',
+    freetext: 'Type your answer. Your teacher marks it.'
   };
-  var ICONS = { mc: '◉', checkbox: '☑', truefalse: '✓✗', highlight: '🖍', gap: '▭', sorter: '⇅', categorizer: '▦' };
+  var ICONS = { mc: '◉', checkbox: '☑', truefalse: '✓✗', highlight: '🖍', gap: '▭', sorter: '⇅', categorizer: '▦', freetext: '✎' };
   // Types that give partial credit (multiple choice and true/false are all-or-nothing).
-  var PARTIAL = { checkbox: true, highlight: true, gap: true, sorter: true, categorizer: true };
-  var LIMITS = { mcMax: 4, checkboxMax: 6, sorterMax: 8, categorizerItemsMax: 10, categoriesMax: 4, gapsMax: 8, wordsMax: 120 };
+  var PARTIAL = { checkbox: true, highlight: true, gap: true, sorter: true, categorizer: true, freetext: true };
+  var LIMITS = { mcMax: 4, checkboxMax: 6, sorterMax: 8, categorizerItemsMax: 10, categoriesMax: 4, gapsMax: 8, wordsMax: 120, freetextMax: 1000, modelAnswerMax: 600 };
 
   function arr(v) {
     if (!v) return [];
@@ -159,6 +161,10 @@
         v.options = po.map(function (k) { return opt[k]; });
       }
       if (reveal) v.answers = arr(q.answers).map(function (a) { return arr(a).map(str); });
+    } else if (t === 'freetext') {
+      v.maxLength = LIMITS.freetextMax;
+      // The teacher's own model answer is only for marking help; a boy never gets it before the answer is revealed.
+      if (reveal && q.modelAnswer) v.modelAnswer = str(q.modelAnswer);
     } else if (t === 'sorter') {
       var items = arr(q.items).map(str), p = permutation(items.length, seed, true);
       v.items = p.map(function (k) { return items[k]; });
@@ -231,6 +237,13 @@
       }
       return finish(t, { gaps: clean }, ok / nGaps);
     }
+    if (t === 'freetext') {
+      // A typed answer has no key: it is saved WAITING for the teacher (pending) and counts 0 until the teacher marks it.
+      var typed = str(answer.text).replace(/\r\n?/g, '\n').trim();
+      if (!typed) return bad('Type your answer first.');
+      if (typed.length > LIMITS.freetextMax) return bad('That answer is too long (most ' + LIMITS.freetextMax + ' letters).');
+      return { valid: true, answer: { text: typed }, fraction: 0, points: 0, correct: false, pending: true };
+    }
     if (t === 'sorter') {
       n = arr(q.items).length;
       var order = arr(answer.order);
@@ -267,8 +280,9 @@
     if (isInt(Number(r.choiceIndex)) && Number(r.choiceIndex) >= 0) return { choiceIndex: Number(r.choiceIndex) };
     return null;
   }
-  function status(r) { // 'correct' | 'partial' | 'incorrect' | 'none'
+  function status(r) { // 'correct' | 'partial' | 'incorrect' | 'pending' (typed, waiting for the teacher) | 'none'
     if (!r) return 'none';
+    if (r.pending === true) return 'pending';
     var p = pointsOf(r);
     return p >= 1 ? 'correct' : (p > 0 ? 'partial' : 'incorrect');
   }
@@ -285,6 +299,7 @@
     if (t === 'gap') return arr(v.answers).map(function (a) { a = arr(a); return a.length > 1 ? a[0] + ' (or ' + a.slice(1).join(' / ') + ')' : str(a[0]); }).join(' · ');
     if (t === 'sorter') return arr(v.solution).map(function (k) { return v.items[k]; }).join(' → ');
     if (t === 'categorizer') return groupText(v, arr(v.solution));
+    if (t === 'freetext') return str(v.modelAnswer);
     return '';
   }
   function groupText(v, assign) {
@@ -302,6 +317,7 @@
     if (t === 'gap') return arr(ans.gaps).join(' · ');
     if (t === 'sorter') return arr(ans.order).map(function (k) { return v.items[k]; }).join(' → ');
     if (t === 'categorizer') return groupText(v, arr(ans.assign));
+    if (t === 'freetext') return str(ans.text);
     return '';
   }
   // The question's text for a one-line summary (e.g. a sentence with its blanks).
@@ -331,7 +347,7 @@
       type: type || 'mc', q: '', skillType: skillType || 'general',
       choices: type === 'checkbox' ? ['', '', '', ''] : ['', '', ''], correctIndex: 0, correctIndexes: [],
       text: '', correctWords: [], markup: '', gapMode: 'typed', options: ['', ''],
-      hint: '', explanation: '', points: '',
+      hint: '', explanation: '', points: '', modelAnswer: '',
       categories: ['', ''], items: type === 'categorizer' ? [{ t: '', c: 0 }, { t: '', c: 0 }, { t: '', c: 1 }, { t: '', c: 1 }] : ['', '', '']
     };
   }
@@ -351,6 +367,7 @@
       row.options = arr(q.options).map(str).filter(function (o) { return !accepted[norm(o)]; });
       if (!row.options.length) row.options = ['', ''];
     }
+    else if (t === 'freetext') row.modelAnswer = str(q.modelAnswer);
     else if (t === 'sorter') row.items = arr(q.items).map(str);
     else if (t === 'categorizer') { row.categories = arr(q.categories).map(str); row.items = arr(q.items).map(function (x) { return { t: str(x && x.t), c: Number(x && x.c) || 0 }; }); }
     return row;
@@ -415,6 +432,10 @@
         need(opts.length >= 2, 'Add at least one wrong word for the drop-down.');
         q.options = opts.slice(0, 12);
       }
+    } else if (t === 'freetext') {
+      need(q.q, 'Write the question students will answer in their own words.');
+      var model = str(row.modelAnswer).trim();
+      if (model) q.modelAnswer = model.slice(0, LIMITS.modelAnswerMax);
     } else if (t === 'sorter') {
       var si = arr(row.items).map(function (s) { return str(s).trim(); }).filter(Boolean);
       need(q.q, 'Write the instruction (for example "Put these in order").');
@@ -483,7 +504,8 @@
     highlight: ['highlight', 'highlighttext', 'tap', 'taptheword', 'select', 'pasuk', 'posuk'],
     gap: ['gap', 'fillinthegap', 'fillintheblank', 'fillinblank', 'fillin', 'fillgap', 'blank', 'blanks', 'cloze', 'missingword'],
     sorter: ['sorter', 'sort', 'order', 'ordering', 'sequence', 'sequencing', 'arrange', 'reorder'],
-    categorizer: ['categorizer', 'categorize', 'categorise', 'categories', 'category', 'group', 'grouping', 'match', 'sortintogroups']
+    categorizer: ['categorizer', 'categorize', 'categorise', 'categories', 'category', 'group', 'grouping', 'match', 'sortintogroups'],
+    freetext: ['freetext', 'free', 'written', 'writtenanswer', 'openended', 'open', 'essay', 'shortanswer', 'typed', 'typedanswer']
   };
   function typeFromWord(w) {
     var k = str(w).toLowerCase().replace(/[^a-z]/g, '');
@@ -609,6 +631,10 @@
         }
         var wordBank = choices.length ? choices : splitList(extra);
         if (wordBank.length) { row.gapMode = 'dropdown'; row.options = wordBank; }
+      } else if (type === 'freetext') {
+        if (!question && text) row.q = text;
+        row.modelAnswer = correct;   // optional: the teacher's own model answer, only for marking help
+        if (!row.q) { problems.push({ row: rowNo, message: 'No question.' }); return; }
       } else if (type === 'sorter') {
         row.items = choices.slice(0, LIMITS.sorterMax + 2);
       } else if (type === 'categorizer') {
@@ -646,7 +672,8 @@
     ['Fill in the gap', 'Choose the missing word.', 'tent', 'house', 'cave', '', '', '', 'tent', 'Avraham sat at the opening of the ___.', '', '', '', ''],
     ['Fill in the gap', 'Fill in both gaps.', '', '', '', '', '', '', 'tent; heat', 'Avraham sat at the opening of the ___ in the ___ of the day.', '', 'Two words, one for each gap.', '', '2'],
     ['Sorter', 'Put these in the order they happened.', 'Avraham saw three men', 'He ran to greet them', 'He brought them water', 'They ate under the tree', '', '', '', '', '', 'List them in the CORRECT order; students see them mixed up.', '', ''],
-    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals', '', '', '']
+    ['Categorizer', 'Sort each item into the right group.', 'Water', 'Bread', 'Camel', 'Lion', '', '', '1; 1; 2; 2', '', 'Food and drink; Animals', '', '', ''],
+    ['Free text', 'Why did Avraham run to greet the guests?', '', '', '', '', '', '', 'He loved doing chesed for guests.', '', '', 'Think about hachnasas orchim.', '', '']
   ];
   function sampleRows() { return SAMPLE_ROWS.map(function (r) { return r.slice(); }); }
   function sampleCSV() { return toCSV(SAMPLE_ROWS); }
@@ -657,6 +684,7 @@
     ['True/False', 'Write the statement in Question, and True or False in Correct answer.'],
     ['Highlight', 'Put the pasuk in Text, and the word(s) students must tap in Correct answer (separate several with ";").'],
     ['Fill in the gap', 'Put the sentence in Text with ___ for each gap, and the answers in Correct answer separated by ";" (one per gap; use "|" for another accepted answer). Fill Choice A–F too and students pick from a drop-down.'],
+    ['Free text', 'Write the question in Question. Students type their own answer and you mark it. Correct answer is optional: your model answer, only shown to you while marking.'],
     ['Sorter', 'List the items in Choice A–F in the CORRECT order. Students see them mixed up and drag them into order.'],
     ['Categorizer', 'Put the group names in Extra separated by ";". List the items in Choice A–F. In Correct answer give each item’s group number, in the same order — for example 1; 1; 2; 2.']
   ];

@@ -159,6 +159,7 @@ function safeResponses(launch,responses,{completed=false}={}){
     const row={choiceIndex:Number(response.choiceIndex),submittedAt:response.submittedAt||null};
     if(response.type)row.type=String(response.type);
     if(response.answer&&typeof response.answer==='object')row.answer=response.answer;
+    if(response.pending===true)row.pending=true;
     if(launch.showScore===true||state.reveal===true||settings.showCorrect==='now'||(settings.showCorrect==='end'&&completed)){row.correct=response.correct===true;if(response.points!=null)row.points=Number(response.points);}
     safe[index]=row;
   }
@@ -260,6 +261,8 @@ async function weeklyQuizStudentAction({decoded,get,set,tx,body={},now=Date.now(
     const finished=await get(`${student.root}/completions/${launchId}/${student.studentId}`);
     if(finished)fail(409,'This quiz has already been completed.');
     const answer={type:qType,answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,originalCorrect:graded.correct,originalPoints:graded.points,correct:graded.correct,points:graded.points,adjusted:false,name:student.name,submittedAt:now};
+    // A typed (free text) answer waits for the teacher: it counts 0 until marked, and the teacher's mark clears this flag.
+    if(graded.pending===true)answer.pending=true;
     const mayChange=settingsOf(launch).changeAnswers!=='no';
     let changed=false;
     // Self-paced timer: the first answer also starts his clock if he never looked first.

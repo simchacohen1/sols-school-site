@@ -119,3 +119,6 @@ table.wq-grid{width:100%;border-collapse:separate;border-spacing:3px 2px;font-si
   .wq-bar{position:sticky;bottom:0;z-index:10;box-shadow:0 -4px 14px rgba(20,40,80,.12)}
   .wq-bar-buttons{margin-left:0}
 }
+
+.wq-bar .summary.summary-mark{background:#fff6e0;border:1px solid #f0d58a;color:#6b4b00}
+.wq-bar .summary.summary-mark div{display:inline}

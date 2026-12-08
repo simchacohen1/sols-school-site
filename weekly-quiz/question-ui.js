@@ -60,6 +60,10 @@
     '.wq-gap.ok{border-color:var(--good,#1f8a52);background:var(--good-bg,#e5f5ec)}',
     '.wq-gap.no{border-color:var(--bad,#c9434b);background:var(--bad-bg,#fbe8e9)}',
     '.wq-gapkey{font-size:15px;color:#17683d;font-weight:700}',
+    '.wq-free{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:20px;line-height:1.4;min-height:130px;max-height:34vh;resize:vertical;border:2px solid var(--line2,#c6d4e2);border-radius:14px;padding:12px 14px;background:#fff}',
+    '.wq-free:focus{outline:3px solid rgba(37,99,168,.3);border-color:var(--blue,#2563a8)}',
+    '.wq-free:disabled{background:#f4f7fb;color:inherit;opacity:1}',
+    '.wq-freecount{text-align:right;font-size:13px;color:#5b6b7b;margin-top:4px}',
     '.wq-sort{list-style:none;margin:0;padding:0;display:grid;gap:10px}',
     '.wq-row{display:flex;align-items:center;gap:10px;border:2px solid var(--line2,#c6d4e2);border-radius:14px;background:#fff;padding:10px 12px;font-size:20px;font-weight:600}',
     '.wq-row.dragging{border-color:var(--blue,#2563a8);box-shadow:0 6px 18px rgba(37,99,168,.25);background:var(--light,#e8f1fb)}',
@@ -102,6 +106,7 @@
       case 'checkbox': return { sel: [] };
       case 'highlight': return { words: [] };
       case 'gap': return { gaps: Array.apply(null, Array(v.gapCount || 0)).map(function () { return ''; }) };
+      case 'freetext': return { text: '' };
       case 'sorter': return { order: arr(v.items).map(function (_, i) { return i; }) };
       case 'categorizer': return { assign: arr(v.items).map(function () { return -1; }), selected: -1 };
       default: return { choice: null };
@@ -126,6 +131,7 @@
       if (t === 'checkbox') return draft.sel.length > 0;
       if (t === 'highlight') return draft.words.length > 0;
       if (t === 'gap') return draft.gaps.length === (view.gapCount || 0) && draft.gaps.every(function (g) { return String(g).trim(); });
+      if (t === 'freetext') return String(draft.text).trim().length > 0;
       if (t === 'sorter') return true;
       return draft.assign.every(function (a) { return a >= 0; });
     }
@@ -136,6 +142,7 @@
       if (t === 'checkbox') return { choiceIndexes: s(draft.sel) };
       if (t === 'highlight') return { words: s(draft.words) };
       if (t === 'gap') return { gaps: draft.gaps.map(String) };
+      if (t === 'freetext') return { text: String(draft.text) };
       if (t === 'sorter') return { order: draft.order.slice() };
       return { assign: draft.assign.slice() };
     }
@@ -242,6 +249,20 @@
       keyBox();
     }
 
+    /* ----- free text: the boy TYPES his answer (keyboard only, no microphone); his teacher marks it ----- */
+    function drawFreetext() {
+      hint();
+      var max = Number(view.maxLength) || 1000, shown = locked ? String(ans && ans.text || '') : String(draft.text || '');
+      var box = el('textarea', 'wq-free'); box.rows = 5; box.maxLength = max; box.dir = 'auto'; box.value = shown;
+      box.placeholder = 'Type your answer here'; box.setAttribute('aria-label', 'Your answer');
+      box.setAttribute('autocomplete', 'off'); box.spellcheck = true;
+      box.disabled = locked || reveal;
+      var count = el('div', 'wq-freecount', shown.length + ' / ' + max);
+      box.addEventListener('input', function () { draft.text = box.value; count.textContent = box.value.length + ' / ' + max; emit(); });
+      rootEl.appendChild(box); if (!locked && !reveal) rootEl.appendChild(count);
+      if (reveal && view.modelAnswer) { var kb = el('div', 'wq-gapkey'); kb.dir = 'auto'; text(kb, view.modelAnswer, 'Model answer: '); rootEl.appendChild(kb); }
+    }
+
     /* ----- sorter ----- */
     function drawSorter() {
       hint();
@@ -340,6 +361,7 @@
       else if (t === 'gap') drawGap();
       else if (t === 'sorter') drawSorter();
       else if (t === 'categorizer') drawCategorizer();
+      else if (t === 'freetext') drawFreetext();
       if (t === 'checkbox' || t === 'highlight') keyBox();
       extras();
     }

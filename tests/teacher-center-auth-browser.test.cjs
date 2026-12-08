@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 let chromium;try{({chromium}=require('playwright'))}catch{({chromium}=require('@playwright/test'))}
+const {blockLiveNetwork}=require('./helpers/block-live-network.cjs');
 const ROOT=path.resolve(__dirname,'..');
 const tree={b3Games:{admins:{},workspaces:{'b3-2026':{teachers:{
   owner:{active:true,classIds:{'*':true}},
@@ -29,7 +30,7 @@ const USER_STUB=`(()=>{
 })();`;
 function server(){return new Promise(resolve=>{const instance=http.createServer((req,res)=>{const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname),file=path.resolve(ROOT,'.'+pathname);if(!file.startsWith(ROOT)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8'});fs.createReadStream(file).pipe(res)}).listen(0,'127.0.0.1',()=>resolve(instance))})}
 async function signInRun(browser,port,settingsSource){
- const page=await browser.newPage();
+ const page=await browser.newPage();await blockLiveNetwork(page);
  await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
  await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));
  await page.route(/site-settings\.js/,route=>route.fulfill({contentType:'text/javascript',body:settingsSource}));
@@ -47,7 +48,7 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   browser=await chromium.launch().catch(()=>chromium.launch());
   const results={};
   for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35&classes=1',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
-   const page=await browser.newPage();
+   const page=await browser.newPage();await blockLiveNetwork(page);
    await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
    await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));
    const start=Date.now();
@@ -67,10 +68,12 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   }
   {
    const currentSettings=fs.readFileSync(path.join(ROOT,'site-settings.js'),'utf8');
-   const baseSettings=currentSettings
-    .replace(/  \/\/ Popup completion and Firebase's auth-state callback can request the same\n  \/\/ authorization check at the same time\. Share only in-flight work for this\n  \/\/ UID; once it settles, the next auth event performs fresh permission reads\.\n  const accessChecksInFlight = new Map\(\);\n\n/, '')
-    .replace('function readUserAccessFromFirebase(user)', 'function readUserAccess(user)')
-    .replace(/  function readUserAccess\(user\) \{\n    const uid = user && String\(user\.uid \|\| ""\);[\s\S]*?\n  \}\n\n  function isAuthorizedUser/, '  function isAuthorizedUser');
+   // The old (pre-dedup) version of site-settings.js, cut out by markers (not exact text) so unrelated edits to the file cannot
+   // silently break this test: drop the in-flight map and the readUserAccess wrapper, keep the plain Firebase read as readUserAccess.
+   const cut=(src,from,to)=>{const i=src.indexOf(from),j=src.indexOf(to,i);if(i<0||j<0)throw Error('site-settings.js changed: cannot find '+(i<0?from:to));return src.slice(0,i)+src.slice(j)};
+   let baseSettings=cut(currentSettings,'  // Popup completion and Firebase','  function isBootstrapAdmin');
+   baseSettings=cut(baseSettings,'  function readUserAccess(user) {','  function isAuthorizedUser').replace('function readUserAccessFromFirebase(user)','function readUserAccess(user)');
+   assert.ok(!/accessChecksInFlight|readUserAccessFromFirebase/.test(baseSettings),'baseline still has the new dedup code');
    const currentRuns=[],baseRuns=[];
    for(let i=0;i<3;i++){currentRuns.push(await signInRun(browser,port,currentSettings));baseRuns.push(await signInRun(browser,port,baseSettings));}
    const median=rows=>rows.map(x=>x.elapsedMs).sort((a,b)=>a-b)[Math.floor(rows.length/2)];

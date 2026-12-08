@@ -12,22 +12,25 @@ const R = regWin.B3HomeToolRegistry;
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('items: base tools first, admin-only registry tools added, no duplicates, no teacher tools', () => {
-  const list = S.items(R, 'kita_a');
-  const ids = list.map(i => i.id);
+const ADMIN_ONLY = ['owner-admin', 'tool-access', 'class-access', 'student-tools', 'class-activities', 'school-usage-report', 'bug-reports'];
+test('items: ONLY the real admin tools, in order, no duplicates (regression: teacher tools must never come back)', () => {
+  const ids = S.items(R, 'kita_a').map(i => i.id);
+  assert.deepEqual(ids, ADMIN_ONLY);
   assert.equal(new Set(ids).size, ids.length);
-  S.BASE_ITEMS.forEach(b => assert.ok(ids.includes(b.id)));
-  assert.ok(ids.includes('quiz-dash'));
-  assert.ok(!ids.includes('homework'), 'tools teachers also have stay on Teacher Home');
-  assert.ok(!ids.includes('act-as-student'));
-  list.forEach(i => assert.ok(i.href && i.title));
+  S.items(R, 'kita_a').forEach(i => assert.ok(i.href && i.title));
 });
-test('items: class is carried into tool links', () => {
-  const q = S.items(R, 'kita_a').find(i => i.id === 'quiz-dash');
-  assert.match(q.href, /kita_a/);
+test('items: no registry teacher tool is listed (Daily Points, Game Show, Teacher Dashboards, Quiz Center, Halacha, Class Dashboard, Davening ...)', () => {
+  const ids = new Set(S.items(R, 'kita_a').map(i => i.id));
+  const titles = S.items(R, 'kita_a').map(i => i.title).join('|');
+  for (const t of R.teacherTools) {
+    if (!ADMIN_ONLY.includes(t.id)) assert.ok(!ids.has(t.id), t.id + ' is a teacher tool and belongs on Teacher Home only');
+  }
+  for (const id of ['quiz-dash', 'daily-points-dashboard', 'game-show-host', 'class-dashboard', 'halacha-lesson', 'davening-et', 'posuk-dash']) assert.ok(!ids.has(id), id);
+  assert.doesNotMatch(titles, /Teacher Dashboard|Quiz Center|Halacha|Daily Points|Game Show|Class Dashboard|Davening/);
 });
-test('items: works with no registry', () => {
-  assert.deepEqual(S.items(null, '').map(i => i.id), S.BASE_ITEMS.map(i => i.id));
+test('items: same list with or without a registry or class', () => {
+  assert.deepEqual(S.items(null, '').map(i => i.id), ADMIN_ONLY);
+  assert.deepEqual(S.items(R, 'x').map(i => i.id), ADMIN_ONLY);
 });
 test('mount does nothing for anyone but the verified owner', () => {
   let touched = false;
@@ -63,7 +66,7 @@ test('home page always sends only the verified owner to Teacher Home (one home p
 
 test('every sidebar link points at a real page in the site (no "Page not found")', () => {
   const list = S.items(R, 'kita_a').concat(S.items(R, ''));
-  assert.ok(list.length >= 15);
+  assert.equal(list.length, 14, 'only the 7 admin tools (listed for both calls)');
   list.forEach(i => {
     const file = i.href.split(/[?#]/)[0];
     assert.ok(!file.startsWith('/') && !/^https?:/.test(file), i.id + ' must be a site-relative path');
@@ -116,7 +119,7 @@ function mountOwner(extra) {
 }
 const rowText = made => made.filter(e => e.tag === 'button').map(b => b.textContent || (b.children.map(c => c.textContent).join(' '))).filter(Boolean);
 
-test('sidebar: "Teacher Home" first, then an "Admin" section that holds View as teacher and the owner tools', () => {
+test('sidebar: "Teacher Home" first, then an "Admin" section with View as teacher and the real admin tools only', () => {
   const { made } = mountOwner();
   const nav = made.find(e => e.attrs['aria-label'] === 'Teacher Home and Admin');
   assert.ok(nav, 'the sidebar is one menu for the one home page');
@@ -126,25 +129,22 @@ test('sidebar: "Teacher Home" first, then an "Admin" section that holds View as 
   assert.equal(kids[1].tag, 'h2');
   assert.equal(kids[1].textContent, 'Admin', 'the section is called Admin');
   assert.ok(kids[2].dataset.b3ViewAs, 'View as teacher is the first row of the Admin section');
-  assert.ok(kids.slice(3).some(k => /Owner Admin/.test(k.title || '')), 'the owner tools follow');
-  const moreBtn = kids.find(k => k.id === 'b3AdminMoreBtn');
-  const moreBox = kids.find(k => k.id === 'b3AdminMore');
-  assert.ok(moreBtn && moreBox, 'the long list of other admin tools folds into "More admin tools" so the sidebar fits one screen');
-  assert.equal(moreBox.hidden, true, 'folded at first');
-  assert.ok(moreBox.children.length >= 8, 'the registry tools live inside the fold');
-  assert.ok(!kids.some(k => /Daily Points|Game Show/.test(k.title || '')), 'they are not in the main list');
+  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Student tool access', 'Class Activities', 'School usage report', 'Bug reports']);
+  assert.equal(kids.length, 10, 'Teacher Home, heading, View as teacher and the 7 admin tools: nothing else');
+  assert.ok(!made.some(e => e.id === 'b3AdminMore' || e.id === 'b3AdminMoreBtn'), 'no "More admin tools" fold');
+  assert.ok(!made.some(e => /Fewer admin tools|More admin tools/.test(e.textContent || '') || /More admin tools/.test(e.title || '')), 'no Fewer/More admin tools text');
+  assert.ok(!made.some(e => /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.textContent || '') || /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.title || '')), 'no teacher tools in the sidebar');
   assert.ok(!made.some(e => /Switch to Teacher view|Set up Teacher view|Owner view/.test(e.textContent || '')), 'no owner/teacher switch');
 });
 
 test('sidebar: ?adminPanel=<id> opens that Admin tool at once (old Owner Admin and Admin addresses land here)', () => {
   const { made } = mountOwner({ openPanel: 'tool-access', openPanelHash: '' });
   const frame = made.find(e => e.tag === 'iframe');
-  assert.match(frame.src, /^owner-admin\.html\?embedded=1#tool-access-overview\//);
-  const folded = mountOwner({ openPanel: 'quiz-dash' });
-  assert.match(folded.made.find(e => e.tag === 'iframe').src, /quiz/i, 'a tool inside the fold opens too');
-  assert.equal(folded.made.find(e => e.id === 'b3AdminMore').hidden, false, 'and the fold opens so the selected row is visible');
+  assert.ok(frame.src.startsWith('owner-admin.html?embedded=1#tool-access-overview/'), frame.src);
   const none = mountOwner({ openPanel: 'not-a-tool' });
   assert.equal(none.made.find(e => e.tag === 'iframe').src, undefined, 'an unknown id opens nothing');
+  const teacherTool = mountOwner({ openPanel: 'quiz-dash' });
+  assert.equal(teacherTool.made.find(e => e.tag === 'iframe').src, undefined, 'a teacher tool id is no longer a sidebar panel');
 });
 
 test('sidebar: every Admin panel id the old pages redirect to exists', () => {
@@ -161,4 +161,28 @@ test('no page offers a Teacher view / Owner view switch any more', () => {
   for (const f of ['index.html', 'teacher-home.html', 'admin.html', 'owner-admin.html', 'site-settings.js', 'owner-sidebar.js']) {
     assert.doesNotMatch(read(f), /Switch to Teacher view|Set up Teacher view|Back to owner view|toTeacherView\(|\bmountSwitch\(/, f);
   }
+});
+
+test('teacher tools stay as tiles on Teacher Home for the same audience every teacher uses (the page still renders them from the registry)', () => {
+  const th = read('teacher-home.html');
+  assert.ok(th.includes('R.renderTeacherTools({audience:"teacher"'));
+  const teacherIds = R.teacherTools.filter(t => t.audiences.includes('teacher')).map(t => t.id);
+  assert.ok(teacherIds.includes('homework') && teacherIds.includes('davening'));
+  assert.ok(!read('owner-sidebar.js').includes('teacherTools'), 'the sidebar never reads the teacher tool list');
+});
+
+test('owner Teacher Home tiles: the admin-only teacher tools show as tiles for the owner only, never for other teachers or in a teacher preview', () => {
+  const base = { audience: 'teacher', classId: 'kita_a', isOn: () => true, isOwner: false, preview: false, previewHref: () => '#' };
+  const wanted = ['student-rewards/teacher.html', 'game-show/teacher.html', 'weekly-quiz/teacher.html', 'halacha/teacher.html', 'class-dashboard/index.html', 'chazara/teacher.html', 'davening_student_app_et/index.html', 'davening_student_app_wt/index.html', 'gematria/teacher.html'];
+  const plain = R.renderTeacherTools(base);
+  const owner = R.renderTeacherTools(Object.assign({}, base, { isOwner: true, ownerAdminTools: true }));
+  const previewing = R.renderTeacherTools(Object.assign({}, base, { isOwner: false, ownerAdminTools: true, preview: true }));
+  for (const href of wanted) {
+    assert.ok(owner.includes('href="' + href), 'owner tile: ' + href);
+    assert.ok(!plain.includes('href="' + href), 'a regular teacher has no tile: ' + href);
+    assert.ok(!previewing.includes('href="' + href), 'a teacher preview has no tile: ' + href);
+  }
+  for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
+  const th = read('teacher-home.html');
+  assert.ok(th.includes('ownerAdminTools:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user))'));
 });

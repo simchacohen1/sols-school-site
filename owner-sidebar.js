@@ -1,7 +1,9 @@
 /* Owner-only sidebar for Teacher Home: "Teacher Home" plus an "Admin" section.
  *
  * The owner lands on their own Teacher Home after signing in. This sidebar holds
- * every admin tool. A tool opens in a panel on the same page (same tab, same
+ * ONLY real admin tools (BASE_ITEMS below, plus View as teacher). Teacher tools (Daily Points,
+ * Game Show, the Teacher Dashboard pages, Quiz Center, Halacha, Class Dashboard, Davening
+ * Players ...) are never listed here: they stay on Teacher Home as tiles, as for any teacher. A tool opens in a panel on the same page (same tab, same
  * Google sign-in), so the owner never leaves teacher view and never signs in a
  * second time. "Teacher Home" in the sidebar closes the panel.
  *
@@ -29,21 +31,9 @@
     { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' }
   ];
 
-  // The admin-only tools from the shared registry (the same list the old owner home used).
-  function registryItems(R, classId) {
-    if (!R || !Array.isArray(R.teacherTools)) return [];
-    return R.teacherTools
-      .filter(t => t.audiences && t.audiences.indexOf('admin') >= 0 && t.audiences.indexOf('teacher') < 0 && !t.special && t.href)
-      .map(t => ({
-        id: t.id, icon: t.icon || '•', title: t.title, newTab: !!t.newTab,
-        href: classId && R.withClass ? R.withClass(t.href, classId) : t.href
-      }));
-  }
-
-  function items(R, classId) {
-    const seen = new Set(), out = [];
-    BASE_ITEMS.concat(registryItems(R, classId)).forEach(item => { if (!seen.has(item.id)) { seen.add(item.id); out.push(item); } });
-    return out;
+  // The sidebar is exactly BASE_ITEMS. The shared registry is deliberately NOT used: its admin-only entries are teacher tools.
+  function items() {
+    return BASE_ITEMS.slice();
   }
 
   function viewAsHref(t) {
@@ -169,38 +159,13 @@
       v.dataset.b3ViewAs = '1';
     }
     const rows = {};
-    // The core owner tools stay in view; the long list of the other admin-only tools folds into "More admin tools",
-    // so the whole sidebar fits one screen at 1366x768 without scrolling.
-    const baseIds = new Set(BASE_ITEMS.map(b => b.id));
-    const more = doc.createElement('div');
-    more.id = 'b3AdminMore';
-    more.hidden = true;
-    let moreBtn = null, moreIc = null, moreLb = null;
-    function setMore(open) {
-      more.hidden = !open;
-      if (moreBtn) { moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); moreLb.textContent = open ? 'Fewer admin tools' : 'More admin tools'; moreIc.textContent = open ? '▴' : '▾'; }
-    }
-    const list = items(opts.registry, opts.classId);
-    list.forEach((item, idx) => {
-      if (idx === BASE_ITEMS.length && !moreBtn && list.slice(idx).some(i => !baseIds.has(i.id))) {
-        moreBtn = add('', () => setMore(more.hidden), scroll, false);
-        moreBtn.id = 'b3AdminMoreBtn';
-        moreBtn.dataset.b3Ic = '1';
-        moreBtn.title = 'More admin tools';
-        moreBtn.setAttribute('aria-controls', 'b3AdminMore');
-        moreIc = doc.createElement('span'); moreIc.className = 'b3-ic'; moreIc.setAttribute('aria-hidden', 'true');
-        moreLb = doc.createElement('span'); moreLb.className = 'b3-lb';
-        moreBtn.append(moreIc, moreLb);
-        scroll.appendChild(more);
-        setMore(false);
-      }
+    items().forEach(item => {
       const row = add(item.icon + ' ' + item.title, btn => {
-        if (item.newTab) { root.open(item.href, '_blank', 'noopener'); return; }
         frame.src = item.href;
         pane.classList.add('open');
         select(btn);
-      }, idx >= BASE_ITEMS.length && moreBtn ? more : scroll);
-      // The registry's own icon is the icon part (so every row lines up and the icons-only view shows it), the title is the label.
+      }, scroll);
+      // The icon is its own part (so every row lines up and the icons-only view shows it), the title is the label.
       row.textContent = '';
       row.dataset.b3Ic = '1';
       row.title = item.title;
@@ -218,9 +183,8 @@
     select(homeBtn);
     // A deep link (?adminPanel=<id>) opens that Admin tool at once, e.g. when an old Owner Admin address is opened.
     // Only tools that stay inside this page (not new-tab ones) can be opened this way.
-    const wanted = opts && opts.openPanel && rows[opts.openPanel] ? items(opts.registry, opts.classId).find(i => i.id === opts.openPanel) : null;
-    if (wanted && !wanted.newTab) {
-      if (!baseIds.has(wanted.id)) setMore(true);
+    const wanted = opts && opts.openPanel && rows[opts.openPanel] ? items().find(i => i.id === opts.openPanel) : null;
+    if (wanted) {
       frame.src = wanted.href + (opts.openPanelHash || '');
       pane.classList.add('open');
       select(rows[wanted.id]);
@@ -242,7 +206,7 @@
     if (doc.body) doc.body.classList.remove('b3-owner-sidebar');
   }
 
-  const api = { items, registryItems, mount, unmount, viewAsHref, BASE_ITEMS };
+  const api = { items, mount, unmount, viewAsHref, BASE_ITEMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B3OwnerSidebar = api;
 })(typeof window === 'undefined' ? globalThis : window);

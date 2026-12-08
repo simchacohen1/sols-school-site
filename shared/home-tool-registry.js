@@ -107,7 +107,9 @@
   function renderTeacherTools(opts){
     var teacher=opts.audience==="teacher";
     return teacherTools.filter(function(t){
-      if(t.audiences.indexOf(opts.audience)<0)return false;
+      // The verified owner also gets the admin-only tools (dashboards, Game Show, Quiz Center ...) as tiles on Teacher Home.
+      var ownerExtra=teacher&&opts.ownerAdminTools&&!opts.preview&&t.audiences.indexOf("admin")>=0&&!t.special;
+      if(t.audiences.indexOf(opts.audience)<0&&!ownerExtra)return false;
       if(teacher){
         if(t.grant&&!opts.isOn(t.grant))return false;
         if(t.ownerOnly&&!opts.isOwner)return false; // owner-only tools stay in the owner's Teacher view, never for other teachers

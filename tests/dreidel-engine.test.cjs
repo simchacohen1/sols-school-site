@@ -194,9 +194,9 @@ test('the same seed always produces the same round (server and browser agree)', 
 });
 
 test('teacher switches: all on, all off, exact list; unknown games refused', () => {
-  assert.equal(switches.ALL_GAME_KEYS.length, 28);
+  assert.equal(switches.ALL_GAME_KEYS.length, 29);
   assert.deepEqual(switches.fromRequest({ mode: 'all-on' }), {});
-  assert.equal(Object.keys(switches.fromRequest({ mode: 'all-off' })).length, 28);
+  assert.equal(Object.keys(switches.fromRequest({ mode: 'all-off' })).length, 29);
   assert.deepEqual(switches.fromRequest({ disabled: { 'dreidel-battle': true, tag: true, 'dreidel-gelt': false } }), { 'dreidel-battle': true, tag: true });
   assert.throws(() => switches.fromRequest({ disabled: { 'not-a-game': true } }));
   assert.throws(() => switches.fromRequest({}));

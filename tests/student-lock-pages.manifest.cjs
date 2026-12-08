@@ -25,6 +25,7 @@ const STUDENT_PAGES = {
   "index.html": "home",
   "mishnayos/student.html": "mishnayos-practice",
   "multiplayer/game.html": "multiplayer-center",
+  "multiplayer/ice.html": "multiplayer-center",
   "multiplayer/index.html": "multiplayer-center",
   "multiplayer/playground.html": "multiplayer-center",
   "rashi-letters/student.html": "rashi-letters",

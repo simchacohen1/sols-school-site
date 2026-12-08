@@ -20,6 +20,7 @@
     { key: "uno-style", name: "Uno-style Cards", icon: "UNO", description: "Match colors and numbers with simple action cards.", url: "game.html?game=uno-style", mode: "start" },
     { key: "tag", name: "Regular Tag", icon: "🏷️", description: "Run around the playground. Tag a classmate and they are IT!", url: "playground.html?game=tag", mode: "start" },
     { key: "manhunt", name: "Manhunt", icon: "🔍", description: "Seekers hunt, hiders hide behind the slide, trees and bushes.", url: "playground.html?game=manhunt", mode: "start" },
+    { key: "dreidel-ice", name: "Dreidel on Ice", icon: "❄️", description: "Hold to charge, let go to spin, tap to stay on the ice. Slide off or stop spinning and you are out. Last one spinning wins! Up to 12 players.", url: "ice.html?game=dreidel-ice", mode: "start" },
     { key: "dreidel-classic", name: "Dreidel Classic", icon: "🕎", description: "Ante up, spin well, and win the pot: נ ג ה ש. A good spin controls the letter.", url: "game.html?game=dreidel-classic", mode: "start" },
     { key: "dreidel-battle", name: "Dreidel Battle", icon: "⚔️", description: "Aim, hold and let go to send your dreidel into the arena. Last one still spinning wins.", url: "game.html?game=dreidel-battle", mode: "start" },
     { key: "dreidel-target", name: "Dreidel Target", icon: "🎯", description: "Aim and land your spinning dreidel close to the bullseye.", url: "game.html?game=dreidel-target", mode: "start" },
@@ -335,7 +336,7 @@
     "memory-match": "cards", set: "cards", dominoes: "cards", "go-fish": "cards", "uno-style": "cards",
     bingo: "challenges", "math-race": "challenges",
     tag: "playground", manhunt: "playground",
-    "dreidel-classic": "dreidel", "dreidel-battle": "dreidel", "dreidel-target": "dreidel", "dreidel-longest": "dreidel",
+    "dreidel-ice": "dreidel", "dreidel-classic": "dreidel", "dreidel-battle": "dreidel", "dreidel-target": "dreidel", "dreidel-longest": "dreidel",
     "dreidel-bowling": "dreidel", "dreidel-gelt": "dreidel", "dreidel-letter": "dreidel", "dreidel-distance": "dreidel", "dreidel-championship": "dreidel"
   };
   var gameIllustration = window.FTT_GAME_ART.illustration;

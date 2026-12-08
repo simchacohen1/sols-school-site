@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/arcade.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Dreidel on Ice | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/multiplayer/ice.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Dreidel on Ice | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2a55">
+<title>Dreidel on Ice | SOLS Tools</title>
+<link rel="stylesheet" href="center.css">
+<link rel="stylesheet" href="ice.css?v=ice-20261207-1">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-functions-compat.js"></script><script>window.firebase&&firebase.functions||document.write('<script src="../vendor/firebase/12.15.0/firebase-functions-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../game-gate.js?v=20261207-backlock1" data-game-id="multiplayer-center"></script>
+<script src="../student-class.js"></script>
+<script src="identity.js?v=siteclass-20261203"></script>
+<script defer src="ice-rules.js?v=ice-20261207-1"></script>
+<script defer src="ice.js?v=ice-20261207-1"></script>
+<script defer src="../student-lock.js?v=20261207-backlock1" data-feature="multiplayer-center"></script>
+</head>
+<body class="ic-body">
+<main id="icMain">
+  <header class="ic-top"><a class="ic-home" data-b3-home href="../index.html">🎲 Fun Torah Tools</a><a id="icBack" href="index.html">← Back to Multiplayer Arcade</a></header>
+  <h1 id="icTitle">❄️ Dreidel on Ice</h1>
+  <section id="icMessage" class="notice" role="status" aria-live="polite">Checking your Fun Torah Tools sign-in…</section>
+
+  <section id="icLobby" class="ic-panel" hidden aria-label="Dreidel on Ice lobby">
+    <div class="ic-intro">
+      <div class="ic-intro-art" aria-hidden="true"><svg class="ic-menorah" viewBox="0 0 32 32" width="64" height="64" focusable="false"><path d="M16 30V9M9 30h14M16 15.9L2.5 22M16 15.9L29.5 22M16 17.5L6.1 22M16 17.5L25.9 22M16 19.2L9.7 22M16 19.2L22.3 22M16 20.8L13.3 22M16 20.8L18.7 22" stroke="#f2b705" stroke-width="1.6" stroke-linecap="round" fill="none"/><rect x="1.8" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="2.5" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="28.8" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="29.5" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="5.4" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="6.1" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="25.2" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="25.9" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="9.0" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="9.7" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="21.6" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="22.3" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="12.6" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="13.3" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="18.0" y="17" width="1.4" height="4" fill="#fff7e0"/><ellipse cx="18.7" cy="15.6" rx="1.1" ry="1.8" fill="#ffb300"/><rect x="15.3" y="4" width="1.4" height="5" fill="#fff7e0"/><ellipse cx="16" cy="2.6" rx="1.1" ry="1.8" fill="#ffb300"/></svg></div>
+      <div>
+        <h2>How to play</h2>
+        <ol class="ic-rules">
+          <li><b>Hold</b> to charge, <b>let go</b> to spin. A stronger spin lasts longer, but it slides faster toward the edge.</li>
+          <li>While you spin, <b>tap</b> to nudge your dreidel back toward the middle. Each nudge slows your spin a little.</li>
+          <li>Slide off the ice or stop spinning and you are out. <b>Last one spinning wins!</b></li>
+        </ol>
+      </div>
+    </div>
+    <div class="ic-actions"><button type="button" id="icCreate" class="btn ic-big">Start a new game</button></div>
+    <div class="ic-cols">
+      <div>
+        <h3 class="ic-sub">Join classmates</h3>
+        <p id="icRoomsEmpty" class="muted">No open games right now. Start one and invite your classmates! Up to 12 can play.</p>
+        <div id="icRooms" class="ic-rooms"></div>
+      </div>
+      <div>
+        <h3 class="ic-sub">Classmates online</h3>
+        <div id="icOnline" class="ic-online"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="icRoom" class="ic-panel" hidden aria-label="Game room">
+    <h2 id="icRoomTitle">Game room</h2>
+    <p id="icRoomHint" class="muted"></p>
+    <div id="icRoster" class="ic-roster" aria-label="Players in this game"></div>
+    <div id="icInvitePanel" hidden>
+      <h3 class="ic-sub">Invite classmates</h3>
+      <div id="icInviteList" class="ic-online"></div>
+    </div>
+    <div class="ic-actions">
+      <button type="button" id="icStart" class="btn ic-big" hidden>Start!</button>
+      <button type="button" id="icLeave" class="quiet">Leave game</button>
+    </div>
+  </section>
+
+  <section id="icGame" class="ic-game" hidden aria-label="Ice rink">
+    <div class="ic-statusrow">
+      <div id="icStatus" class="ic-status" role="status" aria-live="polite"></div>
+      <button type="button" id="icAgain" class="btn ic-again" hidden>Play again</button>
+      <button type="button" id="icLeave2" class="quiet ic-leave2">Leave game</button>
+    </div>
+    <div class="ic-playrow">
+      <div class="ic-rink" id="icRink"><canvas id="icCanvas" tabindex="0" aria-label="Ice rink. Hold the mouse, a finger or the space bar to charge, let go to spin, then tap to nudge your dreidel toward the middle."></canvas></div>
+      <aside class="ic-side" aria-label="Who is still in">
+        <h2 id="icListTitle">Still on the ice</h2>
+        <ul id="icList" class="ic-list"></ul>
+        <p id="icWatching" class="ic-watching"></p>
+      </aside>
+    </div>
+    <div class="ic-meters">
+      <div class="ic-meter"><span>Power</span><div class="ic-bar"><i id="icPower"></i></div></div>
+      <div class="ic-meter"><span>Spin</span><div class="ic-bar ic-spinbar"><i id="icSpin"></i></div></div>
+      <p id="icHelp" class="ic-help">Hold the mouse, a finger or the space bar to charge. Let go to spin.</p>
+    </div>
+  </section>
+
+  <section id="icLocked" class="ic-locked" hidden>
+    <div class="ic-lock-icon">🔒</div><h2>Games are locked right now</h2>
+    <p>The Multiplayer Arcade is locked (by your teacher, your class schedule or the site lock). You have left your game. Games will be available again when it is unlocked.</p>
+    <a class="btn" href="index.html">Back to the Arcade</a>
+  </section>
+</main>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261207-live1"></script>
+</body>
+</html>

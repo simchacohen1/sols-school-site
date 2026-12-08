@@ -1,0 +1,69 @@
+/* Dreidel on Ice: Chanukah look (ice, snow, blue and white). The game screen is one screen with no page scrolling:
+   only the player list scrolls inside its own box. Nothing floats over anything: every message has its own row. */
+.ic-body{background:linear-gradient(#0b2a55,#14478f 38%,#cfe6fb 100%);background-attachment:fixed;color:#10294f}
+.ic-body #icMain{max-width:1280px;margin:0 auto;padding:6px 14px 10px}
+.ic-top{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff;font-size:15px}
+.ic-top a{color:#dff0ff;font-weight:700}
+.ic-top .ic-home{color:#fff;text-decoration:none}
+.ic-body h1{margin:2px 0 4px;font-size:24px;color:#fff;text-shadow:0 2px 0 #0b2a5588}
+.ic-body .notice{margin:4px 0;padding:6px 12px;font-size:14px}
+.ic-panel{background:#fff;border:2px solid #b9d7f5;border-radius:20px;padding:14px 18px;margin:8px 0;box-shadow:0 8px 22px #04163a40}
+.ic-panel h2{margin:2px 0 8px;font-size:20px}
+.ic-intro{display:flex;gap:16px;align-items:center}
+.ic-intro-art{font-size:64px;line-height:1}
+.ic-rules{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px;line-height:1.35}
+.ic-sub{margin:10px 0 6px;font-size:15px}
+.ic-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+.ic-big{font-size:18px;padding:11px 26px;border-radius:16px}
+.ic-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ic-rooms,.ic-online,.ic-roster{display:flex;flex-wrap:wrap;gap:8px}
+.ic-room{display:flex;align-items:center;gap:10px;padding:9px 12px;border:2px solid #b9d7f5;border-radius:14px;background:#f4f9ff}
+.ic-room.invited{border-color:#f5b301;background:#fff8e1}
+.ic-room b{display:block}.ic-room small{color:#4b6a90}
+.ic-person{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:999px;background:#eaf3ff;border:1px solid #b9d7f5;font-size:14px}
+.ic-person.me{background:#dcefff;border-color:#4a90d9}
+.ic-person.host{border-color:#f5b301}
+.ic-person button{font:inherit;font-size:13px;padding:3px 10px;border-radius:999px;border:0;background:#1d5fbf;color:#fff;cursor:pointer}
+.ic-person button:disabled{background:#8da3bd;cursor:default}
+.ic-dot{width:16px;height:16px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #0003;flex:none}
+
+/* ---- the game screen: a fixed grid that always fits the window height ---- */
+.ic-game{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;height:calc(100vh - 190px);min-height:360px}
+/* In a game the title and the sign-in line give their room to the rink (the status row says everything); the bottom stays free for the floating Report a bug button. */
+.ic-ingame #icTitle,.ic-ingame #icMessage{display:none}
+.ic-ingame #icMain{padding-bottom:54px}
+.ic-statusrow{display:flex;align-items:center;gap:10px;min-height:44px}
+.ic-status{flex:1;min-width:0;background:#fff;border:2px solid #b9d7f5;border-radius:14px;padding:7px 14px;font-weight:800;font-size:17px;line-height:1.25}
+.ic-status.win{background:#fff4c2;border-color:#f5b301}
+.ic-status.out{background:#eaf0f8;border-color:#9fb4cc}
+.ic-again{white-space:nowrap}
+.ic-leave2{white-space:nowrap;background:#fff;border:2px solid #b9d7f5;border-radius:12px;padding:8px 14px;cursor:pointer;font:inherit}
+.ic-playrow{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;min-height:0}
+.ic-rink{position:relative;min-height:0;border-radius:22px;overflow:hidden;border:3px solid #fff;box-shadow:0 8px 24px #04163a55;background:#0a2d5e}
+#icCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:pointer}
+.ic-side{display:flex;flex-direction:column;min-height:0;background:#fff;border:2px solid #b9d7f5;border-radius:18px;padding:10px 12px}
+.ic-side h2{margin:0 0 6px;font-size:16px}
+.ic-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:0;display:grid;gap:4px;align-content:start}
+.ic-list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:7px;padding:4px 8px;border-radius:10px;background:#eef6ff;font-size:14px}
+.ic-list li.me{background:#dcefff;font-weight:800}
+.ic-list li.out{background:#f1f3f6;color:#6b7c93}
+.ic-list li.out .ic-dot{opacity:.4}
+.ic-list li.win{background:#fff4c2;border:2px solid #f5b301}
+.ic-list .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic-list .st{font-size:12px;white-space:nowrap;color:#3d5f8c}
+.ic-list li.out .st{color:#8a98ab}
+.ic-watching{margin:6px 0 0;font-size:12px;color:#4b6a90;min-height:16px}
+.ic-meters{display:grid;grid-template-columns:200px 200px minmax(0,1fr);gap:14px;align-items:center;min-height:34px}
+.ic-meter{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:#fff}
+.ic-bar{flex:1;height:16px;border-radius:999px;background:#ffffff40;border:2px solid #fff;overflow:hidden}
+.ic-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fd1ff,#fff)}
+.ic-spinbar i{background:linear-gradient(90deg,#ffd166,#fff3c4)}
+.ic-help{margin:0;font-size:13px;color:#fff;text-shadow:0 1px 3px #04163a}
+.ic-locked{text-align:center;padding:32px 20px;background:#fef2f2;border:2px solid #fca5a5;border-radius:16px;margin:16px 0}
+.ic-lock-icon{font-size:48px}
+@media(max-width:900px){
+  .ic-playrow{grid-template-columns:minmax(0,1fr) 190px}
+  .ic-meters{grid-template-columns:1fr 1fr}.ic-help{grid-column:1/-1}
+  .ic-cols{grid-template-columns:1fr}
+}
+.ic-game[hidden],.ic-panel[hidden],.ic-locked[hidden],.ic-again[hidden],#icInvitePanel[hidden]{display:none!important}

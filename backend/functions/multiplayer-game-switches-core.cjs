@@ -6,7 +6,7 @@ const dreidel = require('./dreidel-engine.js');
 
 const RACE_KEYS = ['shorashim', 'yiddish', 'gematria', 'weekly-quiz', 'rashi-letters'];
 const ARCADE_KEYS = ['connect-four', 'tic-tac-toe', 'memory-match', 'checkers', 'reversi', 'bingo', 'math-race', 'set', 'ludo', 'dominoes', 'go-fish', 'uno-style'];
-const PLAYGROUND_KEYS = ['tag', 'manhunt'];
+const PLAYGROUND_KEYS = ['tag', 'manhunt', 'dreidel-ice'];
 const ALL_GAME_KEYS = Object.freeze([...RACE_KEYS, ...ARCADE_KEYS, ...dreidel.MODE_KEYS, ...PLAYGROUND_KEYS]);
 const KNOWN = new Set(ALL_GAME_KEYS);
 

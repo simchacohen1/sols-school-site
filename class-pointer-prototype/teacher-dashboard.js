@@ -333,6 +333,8 @@ function init(){
    if(link){const weak=el('span','cp-weak cp-weak-'+link);weak.setAttribute('role','img');
     weak.setAttribute('aria-label',link==='lost'?row.name+': no signal, probably reconnecting':row.name+': weak connection');
     weak.title=link==='lost'?'No signal from '+row.name+' for a while. Their connection may have dropped.':row.name+' has a weak connection. Their picture may be slow.';nameCell.append(weak)}
+   // This boy's page could not load some Class Pointer tools even after retrying (for example polls): name him so the teacher is not left guessing.
+   if(m?.scriptsFailed?.length){const poll=m.scriptsFailed.some(n=>/^poll/.test(n)),bad=el('span','cp-script-fail',poll?'⚠ can’t get polls':'⚠ some tools missing');bad.style.cssText='flex-shrink:0;font-size:12px;font-weight:700;color:#8a2119;background:#fff2ef;border:1px solid #e4a69e;border-radius:6px;padding:0 5px;white-space:nowrap';bad.title=row.name+'’s page could not load: '+m.scriptsFailed.join(', ')+'. Ask '+row.name+' to refresh the page.';bad.setAttribute('role','img');bad.setAttribute('aria-label',bad.title);nameCell.append(bad)}
    // Connected from another Fun Torah Tools page: joined, working in that activity.
    if(m?.presence){const where=el('span','cp-where',m.activity?'in '+m.activity:'in an activity');where.style.cssText=WHERE;where.title=row.name+' is connected from '+(m.activity||'another activity');nameCell.append(where);dot.setAttribute('aria-label','Joined from '+(m.activity||'another activity'))}
    const wasRemoved=!m&&!!row.id&&(R()?.removedIds?.()||[]).includes(row.id);

@@ -21,7 +21,9 @@
             "Much more stable: boys reconnect by themselves after a Wi-Fi drop.",
             "If the teacher’s internet drops or the laptop sleeps, boys see “Waiting for your teacher…” instead of being sent out.",
             "Lock and Follow me reach every boy reliably.",
-            "Share My Screen no longer gets stuck."
+            "Share My Screen no longer gets stuck.",
+            "Class poll: every boy who answers now shows next to his own name in the list, even if his page reloaded, so the list always matches the totals.",
+            "If a boy’s page cannot load the poll, it now tries again by itself, and you see “can’t get polls” next to his name if it still cannot."
           ]
         },
         {

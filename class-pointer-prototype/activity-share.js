@@ -41,6 +41,28 @@
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=reject;
     document.head.appendChild(script);
   });
+  // <script-retry>
+  // Class Pointer's own scripts (polls, whiteboard, tools) are tried up to 3 times with a short wait, like the Firebase fallback. If one still
+  // cannot load it is remembered in classPointerScriptFailures, and the page tells the teacher (see reportScriptFailures) so he knows which boy
+  // cannot get polls. A failed script never stops the rest of the page.
+  const classPointerScriptFailures=[];
+  const loadRetry=async(url,waits=[1000,2500])=>{
+    for(let attempt=0;;attempt++){
+      try{return await load(attempt?url+(url.includes('?')?'&':'?')+'retry='+attempt:url)}
+      catch(error){
+        if(attempt>=waits.length){
+          const name=(String(url).split('?')[0].split('/').pop()||'').toLowerCase();
+          if(/^[a-z0-9.-]+\.js$/.test(name)&&!classPointerScriptFailures.includes(name))classPointerScriptFailures.push(name);
+          throw error;
+        }
+        await new Promise(r=>setTimeout(r,waits[attempt]));
+      }
+    }
+  };
+  // </script-retry>
+  // Tells the teacher which of Class Pointer's scripts could not load on this page. Called after loading and again each time the class connection
+  // is admitted (a reconnect is a new connection), so the teacher always has the current answer.
+  const reportScriptFailures=()=>{try{if(classPointerScriptFailures.length)window.ClassPointerBridge?.sendTeacher?.({type:'scripts-failed',scripts:classPointerScriptFailures.slice(0,8)})}catch{}};
   // Firebase's own copy first; if gstatic.com cannot be reached, our own identical copy.
   const loadFb=(file)=>load('https://www.gstatic.com/firebasejs/12.15.0/'+file).catch(()=>load(new URL('vendor/firebase/12.15.0/'+file,root).href));
   // Connection settings for the PeerJS server (our own server when healthy, else the free public one). Never blocks for long:
@@ -229,19 +251,17 @@
       },status:()=>{},callTeacher:null};
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
-    await load(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261207-live4',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261207-live4',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
-    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
-    // Save and My files for the student's own whiteboard.
-    await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
+    reportScriptFailures();
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------
     // His class list is NOT changed: this page only listens to the lesson list of every class he is an active member
@@ -1178,7 +1198,7 @@
     async function liveMirror(level,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await load(new URL('class-pointer-prototype/live-mirror-student.js?v=20261207-live1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261207-live1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
         const alive=()=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>1000000)};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);
@@ -1242,7 +1262,7 @@
       if(removedRoom()===room||(presenceConn&&presenceConn.peer===room))return;
       stopPresence(true);
       try{
-        if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
+        if(!window.Peer)await loadRetry(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
         const peerOpts=await peerOptions(session.peerSide);const own=new Peer('class-pointer-student-'+crypto.randomUUID(),peerOpts);
         if(typeof own.on!=='function'||typeof own.connect!=='function'){try{own.destroy?.()}catch{}return}
         presencePeer=own;
@@ -1271,7 +1291,7 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1623,7 +1643,7 @@
       const usable=()=>active?.roomId===lesson.roomId&&captured.active&&(!resume||stream===captured);
       const ticket=await issueTicket(lesson);
       if(!usable())throw Error('The lesson ended or sharing permission changed.');
-      if(!window.Peer)await load(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
+      if(!window.Peer)await loadRetry(new URL('class-pointer-prototype/vendor/peerjs-1.5.5.min.js',root).href);
       const peerOpts=await peerOptions(lesson?.peerSide);const connection=new Peer('class-pointer-activity-'+crypto.randomUUID(),peerOpts);
       peer=connection;
       await new Promise((resolve,reject)=>{

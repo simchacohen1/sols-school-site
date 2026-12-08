@@ -65,7 +65,15 @@
   });
   function endPoll(){if(!poll?.open)return;poll.open=false;clearTimeout(pollTimer);pollTimer=null;broadcast();if(dialog.open&&B.isTeacher)teacherResults()}
   function connections(){return [...(B.members?.().values()||[]),...(B.presence?.().values()||[])].filter(m=>m.admitted)}
-  const identity=m=>m.studentId||m.id;
+  // One stable key per boy, never the connection id: connections change on every reconnect, refresh or extra tab (Live Screens), which used to orphan
+  // an answer (counted in the totals, but no longer matching any name in the list). Order: verified student id, else the roster boy with the same
+  // (unique) name, else the lower-cased name. The classroom already treats same-name joins as the same boy.
+  const norm=s=>String(s||'').trim().toLocaleLowerCase();
+  function identity(m){
+    if(m.studentId)return m.studentId;
+    const n=norm(m.name),same=n?roster.filter(s=>norm(s.name)===n):[];
+    return same.length===1?same[0].id:n?'name:'+n:m.id;
+  }
   function send(m){if(poll)B.send(m.connection,C.view(poll,identity(m)))}
   function broadcast(){connections().forEach(send)}
   // Thumbs polls (exactly 👍 then 👎) get a clearer green-Yes / red-No look. Same data, same behaviour.
@@ -90,8 +98,12 @@
     dialog.replaceChildren(el('h2','📊 Live poll'));if(poll.question)dialog.append(el('p',poll.question));
     if(poll.open&&poll.endsAt!=null){const t=el('p');t.className='cp-poll-timer';t.setAttribute('role','timer');const draw=()=>{t.textContent='⏱ Closes automatically in '+mmss(C.remaining(poll)??0)};draw();dialog.append(t);tickTimer=setInterval(()=>{if(!dialog.open||!poll?.open){clearInterval(tickTimer);tickTimer=null;return}draw()},1000)}
     else if(poll.open)dialog.append(el('p','No timer: stays open until you end it.'));
-    const people=new Map(roster.map(s=>[s.id,s.name]));connections().forEach(m=>people.set(identity(m),m.name));
-    const answered=[],waiting=[];people.forEach((name,id)=>{const choice=poll.votes[id];(choice==null?waiting:answered).push(name+(choice==null?'':' — '+poll.answers[choice]))});
+    const people=new Map(roster.map(s=>[s.id,s.name]));connections().forEach(m=>{const id=identity(m);if(!people.has(id))people.set(id,m.name)});   // the roster spelling wins
+    // Boys whose page could not load the poll scripts even after retrying: they will never see this poll, so say so instead of leaving them "waiting".
+    const blocked=new Set(connections().filter(m=>m.scriptsFailed?.some(n=>/^poll/.test(n))).map(identity));
+    // An answer whose boy is no longer connected or on the roster still shows, under the name saved with it, so the list always adds up to the counts.
+    Object.keys(poll.votes).forEach(id=>{if(!people.has(id))people.set(id,poll.names?.[id]||'Student (disconnected)')});
+    const answered=[],waiting=[];people.forEach((name,id)=>{const choice=poll.votes[id];(choice==null?waiting:answered).push(name+(choice==null?(blocked.has(id)?' (can’t get polls)':''):' — '+poll.answers[choice]))});
     dialog.classList.toggle('cp-poll-wide',isThumbs(poll));
     if(isThumbs(poll)){
       const layout=el('div');layout.className='cp-poll-split';
@@ -99,7 +111,7 @@
       const side=el('div');side.className='cp-poll-roster';side.append(el('h3','Students ('+answered.length+' of '+people.size+' answered)'));
       const list=el('ul');
       [...people].sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).forEach(([id,name])=>{
-        const choice=poll.votes[id],li=el('li'),badge=el('span',choice===0?'👍 Yes':choice===1?'👎 No':'⏳ waiting');
+        const choice=poll.votes[id],li=el('li'),badge=el('span',choice===0?'👍 Yes':choice===1?'👎 No':blocked.has(id)?'⚠ can’t get polls':'⏳ waiting');
         badge.className='cp-vote '+(choice===0?'cp-up':choice===1?'cp-down':'cp-wait');
         li.append(el('span',name),badge);list.append(li);
       });
@@ -123,7 +135,7 @@
       let next;try{next=C.create(selected,q.value,fields.map(f=>f.value).filter(a=>a.trim()),crypto.randomUUID(),Number(timerSelect.value))}catch(e){error.textContent=e.message;return}
       const sendingEpoch=epoch;sendButton.disabled=true;try{roster=await (window.ClassPointerDashboard?.students?.()||Promise.resolve([]))}catch{error.textContent='Could not load the class roster. Please try again.';sendButton.disabled=false;return}
       if(!authorized||sendingEpoch!==epoch||!B.started?.()){error.textContent='The classroom has ended or your sign-in changed.';sendButton.disabled=false;return}
-      stopTimers();poll=next;if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}broadcast();teacherResults();
+      stopTimers();poll=next;poll.names=Object.create(null);if(poll.seconds){poll.endsAt=Date.now()+poll.seconds*1000;pollTimer=setTimeout(endPoll,poll.seconds*1000)}broadcast();teacherResults();
     });dialog.append(q,types,custom,timerLabel,error,sendButton,button('Cancel',close));show();
   }
   // Shown while an answer is still unconfirmed for 5+ seconds: plain words and a button, never a silent failure.
@@ -169,7 +181,7 @@
   }
   window.ClassPointerPoll={
     open(){if(!B.isTeacher)return;if(poll){teacherResults();show()}else compose()},
-    fromStudent(member,message){if(!B.isTeacher||!authorized||!member.admitted||!poll||message.id!==poll.id||!connections().includes(member))return;if(C.vote(poll,identity(member),message.choice)){if(poll.show)broadcast();else send(member);if(dialog.open)teacherResults()}else send(member)},
+    fromStudent(member,message){if(!B.isTeacher||!authorized||!member.admitted||!poll||message.id!==poll.id||!connections().includes(member))return;if(C.vote(poll,identity(member),message.choice)){(poll.names||(poll.names=Object.create(null)))[identity(member)]=member.name;if(poll.show)broadcast();else send(member);if(dialog.open)teacherResults()}else send(member)},
     fromTeacher(message){if(B.isTeacher||message?.type!=='poll-state')return false;
       if(typeof message.id!=='string'||typeof message.question!=='string'||message.question.length>240||!Array.isArray(message.answers)||message.answers.length<2||message.answers.length>4||message.answers.some(a=>typeof a!=='string'||!a||a.length>80)||typeof message.open!=='boolean'||typeof message.show!=='boolean'||(message.secondsLeft!=null&&(!Number.isInteger(message.secondsLeft)||message.secondsLeft<0||message.secondsLeft>3600))||(message.choice!==null&&(!Number.isInteger(message.choice)||message.choice<0||message.choice>=message.answers.length))||message.show&&(!Array.isArray(message.counts)||message.counts.length!==message.answers.length||message.counts.some(n=>!Number.isInteger(n)||n<0)))return true;
       if(poll?.id!==message.id)expanded=false;

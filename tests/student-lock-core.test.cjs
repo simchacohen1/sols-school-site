@@ -149,3 +149,27 @@ test('open rules are checked', () => {
   assert.throws(() => core.normalizeOpenRules([{ days: ['mon'], start: '09:00', end: '09:00' }]), /differ/);
   assert.deepEqual(core.normalizeOpenRules([{ days: ['mon', 'mon', 'x'], start: '09:00', end: '10:00' }]), { r1: { days: ['mon'], start: '09:00', end: '10:00' } });
 });
+
+// ---- Davening lock enforcement (a hand lock inside the open window must take boys off the page) ----
+test('Davening WT: a hand lock saved inside the 12:20-1:10 window locks it at once, even with no override written', () => {
+  const at = ny(12, 40);
+  const locks = core.withDefaults({ features: { 'chayus-meter': { locked: true, at } } }, 'wt');
+  assert.equal(state(locks, 'chayus-meter', ny(12, 30)).locked, false, 'a lock saved later does not reach back before it was saved');
+  assert.equal(state(locks, 'chayus-meter', ny(12, 40)).locked, true, 'locked the moment it was saved');
+  assert.equal(state(locks, 'chayus-meter', ny(13, 0)).locked, true, 'stays locked to the end of the window');
+  assert.equal(state(locks, 'chayus-meter', ny(13, 10)).locked, true, 'and after it');
+  const early = core.withDefaults({ features: { 'chayus-meter': { locked: true, at: ny(9, 0) } } }, 'wt');
+  assert.equal(state(early, 'chayus-meter', ny(12, 30)).locked, false, 'a lock from before the window still lets the daily window open (existing rule)');
+  const next = core.withDefaults({ features: { 'chayus-meter': { locked: true, at: ny(12, 40) } } }, 'wt');
+  assert.equal(state(next, 'chayus-meter', ny(12, 30, 1)).locked, false, "yesterday's lock does not shut tomorrow's window");
+});
+
+test('Davening ET and WT pages and Chayus Meter are gated by the chayus-meter lock and re-check often', () => {
+  const fs = require('node:fs');
+  for (const page of ['davening_student_app_et/index.html', 'davening_student_app_wt/index.html', 'chayus-meter/index.html']) {
+    assert.match(fs.readFileSync(page, 'utf8'), /student-lock\.js[^"]*"[^>]*data-feature="chayus-meter"/, page + ' uses the chayus-meter lock');
+  }
+  const lock = fs.readFileSync('student-lock.js', 'utf8');
+  assert.match(lock, /setInterval\(function \(\) \{ if \(document\.visibilityState !== 'hidden'\) refreshLocks\(\); \}, (5|10)000\)/, 'visible tab re-reads the locks every few seconds');
+  assert.ok(core.FEATURES.some(f => f.id === 'chayus-meter'), 'the key the teacher panel writes exists');
+});

@@ -139,8 +139,16 @@
     var sched = locks && locks.openSchedules && locks.openSchedules[feature.id];
     if (!sched || sched.off === true) return null;
     var parts = nyParts(now), until = null;
-    rulesOf(sched).forEach(function (r) { if (ruleCovers(r, parts)) { var e = ruleEnds(r, parts, now); if (until === null || e > until) until = e; } });
-    return until === null ? null : { until: until };
+    var since = null;
+    rulesOf(sched).forEach(function (r) {
+      if (ruleCovers(r, parts)) {
+        var e = ruleEnds(r, parts, now); if (until === null || e > until) until = e;
+        // When this window began (ms): a hand lock saved after that is the teacher locking it NOW, inside the window.
+        var st = minutesOf(r.start), back = parts.minutes >= st ? parts.minutes - st : parts.minutes + 1440 - st, began = now - (now % 60000) - back * 60000;
+        if (since === null || began < since) since = began;
+      }
+    });
+    return until === null ? null : { until: until, since: since };
   }
   // Rules a teacher saves for a tool's open window (same shape as a lock rule, without targets).
   function normalizeOpenRules(input) {
@@ -173,6 +181,10 @@
     var ov = overrideFor(locks, feature, now);
     if (ov) return { locked: ov.state === 'locked', kind: ov.state === 'locked' ? 'override-locked' : 'override-open', until: Number(ov.until), byName: ov.byName || '', label: ov.label || '' };
     var win = openWindow(locks, feature, now);
+    // A teacher who locks the tool by hand while its window is open takes the boys off it, with or without the extra "locked" override
+    // the server writes: the hand lock's own time stamp (saved after the window began) is enough, so it can never be ignored.
+    var hand = locks && locks.features && locks.features[feature.id];
+    if (win && hand && hand.locked === true && Number(hand.at) >= win.since && Number(hand.at) <= now + 60000) return { locked: true, kind: 'manual' };
     if (win) return { locked: false, kind: 'scheduled-open', until: win.until };
     if (locks && locks.features && locks.features[feature.id] && locks.features[feature.id].locked === true) return { locked: true, kind: 'manual' };
     var parts = nyParts(now), schedules = (locks && locks.schedules) || {}, hits = [];

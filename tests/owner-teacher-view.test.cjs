@@ -127,33 +127,15 @@ test('site-settings: the owner keeps full owner access by default, with no extra
   assert.deepEqual(t.scripts, []);
 });
 
-test('site-settings: in Teacher view the owner is a teacher of their own classes only', async () => {
-  const t = settings({ [INVITE_PATH]: invite() }, owner, { mode: 'teacher' });
-  const access = plain(await t.window.readAccessForTest(owner));
-  assert.equal(access.role, 'teacher');
-  assert.deepEqual(access.classIds, ['kita_a', 'kita_b']);
-  assert.equal(access.ownerTeacherView, true);
-  assert.deepEqual(t.reads, [INVITE_PATH]);
-});
-
-test('site-settings: Teacher view cannot change global settings (it is narrower, never wider)', async () => {
-  const t = settings({ [INVITE_PATH]: invite() }, owner, { mode: 'teacher' });
-  await assert.rejects(t.window.B3SiteSettings.updateGameEnabled('yiddish', false), /administrator/);
-  assert.equal(t.writes.length, 0);
-});
-
-test('site-settings: Teacher view with no classes, or no invitation, is the normal owner view', async () => {
-  for (const data of [{}, { [INVITE_PATH]: invite({ classIds: {} }) }, { [INVITE_PATH]: invite({ active: false }) }]) {
+// One home page (no owner/teacher switching): an old "Teacher view" flag in the browser is ignored and cleared.
+test('site-settings: an old Teacher view flag never narrows the owner; the owner always has full access', async () => {
+  for (const data of [{ [INVITE_PATH]: invite() }, {}, { [INVITE_PATH]: invite({ classIds: {} }) }, { [INVITE_PATH]: invite({ active: false }) }]) {
     const t = settings(data, owner, { mode: 'teacher' });
     assert.deepEqual(plain(await t.window.readAccessForTest(owner)), FULL);
+    assert.deepEqual(t.reads, [], 'the owner invitation is not even read');
+    assert.deepEqual(t.scripts, [], 'the Teacher view file is not fetched');
+    assert.equal(t.window.localStorage.getItem('b3OwnerViewMode'), null, 'the old flag is cleared');
   }
-});
-
-test('site-settings: the Teacher view file is fetched only when needed, and a failed load keeps owner access', async () => {
-  const loaded = settings({ [INVITE_PATH]: invite() }, owner, { mode: 'teacher', withView: false, scriptFails: true });
-  assert.deepEqual(plain(await loaded.window.readAccessForTest(owner)), FULL);
-  assert.equal(loaded.scripts.length, 1);
-  assert.match(loaded.scripts[0], /owner-teacher-view\.js/);
 });
 
 test('site-settings: other teachers are untouched, even with the Teacher view flag in their browser', async () => {
@@ -182,14 +164,12 @@ test('site-settings: an account that is not a teacher stays denied, flag or not'
 
 // ---- wiring, and what this change must not touch ---------------------------------
 
-test('Owner Admin has the switch and uses the shared logic', () => {
+test('Owner Admin has no Teacher view switch and, opened on its own, goes to the one home page', () => {
   const html = fs.readFileSync(path.join(ROOT, 'owner-admin.html'), 'utf8');
-  assert.match(html, /<script src="owner-teacher-view\.js\?v=[^"]+"><\/script>/);
-  assert.match(html, /id="teacherViewGo"[^>]*disabled/, 'the switch starts disabled until classes are known');
-  assert.match(html, /B3OwnerTeacherView\.teachingClassIds\(teacherData\[key\(OWNER\)\]\)/);
-  assert.match(html, /B3OwnerTeacherView\.toTeacherView\(\)/);
-  assert.match(html, /function isOwner\(user\)\{return user\?\.emailVerified===true&&String\(user\.email\|\|""\)\.toLowerCase\(\)===OWNER;/);
-  assert.match(html, /auth\.onAuthStateChanged\(async user=>\{\s*if\(isOwner\(user\)\)/);
+  assert.doesNotMatch(html, /teacherViewGo|teacherViewBar|toTeacherView|Switch to Teacher view/);
+  assert.ok(html.includes("window.self===window.top&&new URLSearchParams(location.search).get('embedded')!=='1'"));
+  assert.ok(html.includes("location.replace('teacher-home.html?adminPanel='"));
+  assert.ok(html.includes("function isOwner(user){return user?.emailVerified===true&&String(user.email||\"\").toLowerCase()===OWNER;"));
 });
 
 test('Homework teacher page narrows classes and messages only in Teacher view', () => {
@@ -255,13 +235,13 @@ test('switch: never shown to another account, inside a frame, or while already i
   assert.deepEqual(reads, [], 'and nothing is read for them');
 });
 
-test('switch: wired into the owner home page (site-settings) and the Admin page, owner only', () => {
+test('no switch is mounted anywhere: not on the owner home page, not on the Admin page, no banner', () => {
   const site = fs.readFileSync(path.join(ROOT, 'site-settings.js'), 'utf8');
-  assert.match(site, /const offerSwitch = !acting && window\.top === window && isBootstrapAdmin\(user\) && access && access\.role === "admin" && isOwnerHomePage\(\);/);
-  assert.match(site, /showOwnerTeacherView\(access, user\);/);
+  assert.doesNotMatch(site, /bmountSwitch|bmountBanner|offerSwitch|toTeacherView/);
+  assert.ok(site.includes('return Promise.resolve({ authorized:true, role:"admin", classIds:["*"] });'));
   const admin = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
-  assert.match(admin, /<script src="owner-teacher-view\.js\?v=[^"]+"><\/script>/);
-  assert.match(admin, /if\(owner&&window\.B3OwnerTeacherView\)B3OwnerTeacherView\.mountSwitch\(/);
+  assert.doesNotMatch(admin, /bmountSwitch/);
+  assert.ok(admin.includes('location.replace("teacher-home.html?adminPanel="'));
 });
 
 test('Tool access overview: the Name column stays fixed when the table scrolls sideways', () => {

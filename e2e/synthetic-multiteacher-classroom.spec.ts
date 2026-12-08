@@ -52,7 +52,8 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   const ownerContext=await browser.newContext();
   const ownerPage=await ownerContext.newPage();
   await configureBrowser(ownerPage,pageErrors,failedFirebase,'owner');
-  await ownerPage.goto(`${origin}/owner-admin.html`);
+  // embedded=1: opened on its own, Owner Admin sends the owner to Teacher Home (one home page); this test drives the page itself.
+  await ownerPage.goto(`${origin}/owner-admin.html?embedded=1`);
   await ownerPage.getByRole('button',{name:'Sign in with Google'}).click();
   await expect(ownerPage.locator('#ownerArea')).toBeVisible();
   // Every class and teacher belongs to a school (#631, #666).

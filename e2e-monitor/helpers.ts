@@ -26,7 +26,8 @@ export const SITE_NAME = /Fun Torah Tools|Shluchim Online School/i;
 
 export const TEACHER_PAGES: { path: string; signInText: RegExp }[] = [
   { path: 'teacher-home.html', signInText: /Checking your teacher account|Sign in with Google|Teacher .* sign in/i },
-  { path: 'owner-admin.html', signInText: /Owner access/i },
+  // Opened on its own, Owner Admin now sends the visitor to Teacher Home (one home page), which shows the sign-in screen.
+  { path: 'owner-admin.html', signInText: /Owner access|Checking your teacher account|Sign in with Google|Teacher .* sign in/i },
 ];
 
 /**

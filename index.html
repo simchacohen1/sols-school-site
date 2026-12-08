@@ -2605,7 +2605,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   el("switchStudentBtn").addEventListener("click",switchStudent);
   el("adminAccessButton").addEventListener("click",()=>{
-    window.location.href=isAuthorizedTeacher?"admin.html":"teacher-home.html?signin=1";
+    window.location.href=isAuthorizedTeacher?(isAuthorizedAdmin?"teacher-home.html":"admin.html"):"teacher-home.html?signin=1";
   });
 
   // Teacher Sign In card: Google sign-in right on the front page, then straight to teacher home
@@ -2861,11 +2861,11 @@ document.addEventListener("DOMContentLoaded",function(){
     if(isAuthorizedTeacher&&isGuest())window.B3Guest.stop();
     try{if(authorized)sessionStorage.setItem("b3TeacherBypass","1");else sessionStorage.removeItem("b3TeacherBypass");}catch(e){}
     testLinkAuthKnown=true;
-    // The owner goes straight to their own Teacher Home once per tab (plain home page only).
+    // One home page: the owner always goes to their own Teacher Home (plain home page only; replace, so Back does not loop).
     try{
       const owner=isAuthorizedAdmin&&user&&user.emailVerified===true&&String(user.email||"").toLowerCase()==="simcha5770@gmail.com";
-      if(owner&&!location.search&&!location.hash&&!sessionStorage.getItem("b3OwnerLanded")&&!sessionStorage.getItem("b3ActingAsStudent")){
-        sessionStorage.setItem("b3OwnerLanded","1");window.location.href="teacher-home.html";return;
+      if(owner&&!location.search&&!location.hash&&!sessionStorage.getItem("b3ActingAsStudent")){
+        window.location.replace("teacher-home.html");return;
       }
     }catch(e){}
     // Finish a Teacher Sign In card login that came back through a redirect.

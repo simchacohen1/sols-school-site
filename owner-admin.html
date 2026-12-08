@@ -169,7 +169,6 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 <header><div><h1>Fun Torah Tools — Owner Admin</h1><div class="sub">Platform-wide management</div></div><a class="back" href="index.html">← Back to B3</a></header>
 <div id="gate" class="gate"><h2>Owner access</h2><p id="gateMsg">Checking your signed-in Google account…</p><button id="signIn" class="hidden" type="button">Sign in with Google</button></div>
 <div id="ownerArea" class="hidden">
-<div id="teacherViewBar" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 24px 0;padding:14px 18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px"><span id="teacherViewInfo" style="flex:1 1 320px;font-size:16px"></span><button id="teacherViewGo" type="button" disabled style="border:0;border-radius:10px;padding:12px 18px;background:#2563eb;color:#fff;font-weight:900;font-size:16px;cursor:pointer">&#x1F468;&#x200D;&#x1F3EB; Switch to Teacher view</button></div>
 <div class="oa-layout">
 <div class="oa-sidebar"><nav id="oaNav" aria-label="Owner Admin"></nav></div>
 <div class="oa-main"><main>
@@ -340,6 +339,13 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 
 <script>
 (function(){
+// One home page: Owner Admin opened on its own goes to Teacher Home, where it opens inside the Admin section.
+// (Inside Teacher Home's panel it is embedded=1 and nothing changes.)
+if(window.self===window.top&&new URLSearchParams(location.search).get('embedded')!=='1'){
+ const h=location.hash.replace(/^#/,''),panel=/^tool-access-overview/.test(h)?'tool-access':'owner-admin';
+ location.replace('teacher-home.html?adminPanel='+panel+(panel==='owner-admin'&&h?'&adminHash='+encodeURIComponent(h):''));
+ return;
+}
 const OWNER="simcha5770@gmail.com",WS=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||"b3-2026";
 if(new URLSearchParams(location.search).get('embedded')==='1'){
  document.querySelector('header').style.display='none';
@@ -435,18 +441,6 @@ async function load(){
  try{await loadStudentData();}catch(error){console.warn("The student directory is not readable by this account.",error);studentRecords={};rosterData=B3StudentScope.rosterStudents(classData);}
  applyNav();
 }
-// Owner as a teacher (#726): the owner's own classes come from an ordinary teacher
-// invitation for the owner's email. Teacher view only narrows what this browser shows.
-function renderTeacherViewBar(){
- const mine=B3OwnerTeacherView.teachingClassIds(teacherData[key(OWNER)]),names=mine.map(id=>classData[id]?.name||id);
- q("teacherViewInfo").textContent=mine.length
-  ?"You also teach: "+names.join(", ")+". Teacher view shows only these classes. You stay signed in, and can come back here any time."
-  :"Do you teach classes too? Open your school, add your own email ("+OWNER+") as a teacher, and assign your classes. Then you can switch to Teacher view here without signing out.";
- q("teacherViewGo").disabled=!mine.length;q("teacherViewGo").style.opacity=mine.length?"1":".5";
-}
-q("teacherViewGo").onclick=()=>B3OwnerTeacherView.toTeacherView();
-// Being in Owner Admin means owner mode (not when shown inside another page).
-if(window.self===window.top)B3OwnerTeacherView.setMode("owner");
 q("addTeacher").onclick=async()=>{const email=q("teacherEmail").value.trim().toLowerCase(),name=q("teacherName").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){q("status").textContent="Enter a valid teacher email.";return;}const ref=db.ref("b3Games/workspaces/"+WS+"/teacherInvites/"+key(email)),existing=(await ref.once("value")).val();if(existing){q("status").textContent=schoolData[existing.schoolId]&&existing.schoolId!==nav.school?"That teacher is already in "+schoolData[existing.schoolId].name+".":"Teacher already exists.";return;}const schoolId=nav.school;if(!schoolData[schoolId]){q("status").textContent="Choose the teacher's school.";return;}await ref.set({email:email,name:name||email,role:"teacher",active:false,updatedAt:firebase.database.ServerValue.TIMESTAMP,schoolId:schoolId});q("teacherEmail").value="";q("teacherName").value="";q("status").textContent="Teacher added. They can sign in once you give them a class.";await load()};
 q("addPrincipal").onclick=async()=>{
  const email=q("principalEmail").value.trim().toLowerCase(),name=q("principalName").value.trim();
@@ -1632,7 +1626,6 @@ function render(){
  const view=currentView();
  document.querySelectorAll("[data-view]").forEach(el=>el.classList.toggle("hidden",el.dataset.view!==view));
  renderNav(view);
- renderTeacherViewBar();
  if(view==="tool-access-overview"){renderToolAccessOverview();return;}
  renderSchools();renderClassSchoolMove();renderOrphanStudents();
  if(!nav.school)return;

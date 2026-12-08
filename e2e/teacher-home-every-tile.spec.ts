@@ -28,7 +28,7 @@ test('non-owner teacher opens every tile on the teacher home', async ({ page, br
   const ownerContext = await browser.newContext();
   const ownerPage = await ownerContext.newPage();
   await configureBrowser(ownerPage, errors, failed, 'owner');
-  await ownerPage.goto(`${origin}/owner-admin.html`);
+  await ownerPage.goto(`${origin}/owner-admin.html?embedded=1`); // embedded=1: opened on its own, Owner Admin goes to Teacher Home
   await ownerPage.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(ownerPage.locator('#ownerArea')).toBeVisible();
   // Every class and teacher belongs to a school (#631, #666).

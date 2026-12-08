@@ -269,7 +269,7 @@ async function render(user,access){
  }).join("")||(ownerHome?'<div class="gate">You have no classes of your own yet. Use the admin tools on the left, or assign classes to your own email in Owner Admin.</div>':'<div class="gate">No classes are assigned to this teacher yet.</div>');
  if(!previewActive&&window.B3StudentToolControls)window.B3StudentToolControls.bind(q("classes"));
  setupTopBar(ids,snaps,access);
- if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||'',listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)});
+ if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||'',openPanel:new URLSearchParams(location.search).get('adminPanel')||'',openPanelHash:(new URLSearchParams(location.search).get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1'),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)});
  weeklyMarksReminder(user,ids,snaps).catch(()=>{});
  finishPreview(user);
 }

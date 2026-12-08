@@ -31,7 +31,8 @@ for (const role of ['admin', 'teacher']) {
       } else return route.abort();
       await route.fulfill({ contentType: 'text/html', body: html });
     });
-    await page.goto('https://teacher-center.test/admin.html');
+    // keepStandalone=1: the owner opening this page normally is sent to Teacher Home (one home page); this test checks the page itself.
+    await page.goto('https://teacher-center.test/admin.html?keepStandalone=1');
     const content = page.frameLocator('#adminFrame');
     await expect(page.getByRole('button', { name: /Class Access/ })).toBeVisible();
     await page.getByRole('button', { name: /Students.*Roster/ }).click();

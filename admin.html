@@ -32,7 +32,7 @@
    <body>, and as a grid item it used to take the narrow menu column and squeeze the page into a strip. */
 body{display:flex;flex-direction:column;height:100vh}
 .shell{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--b3-aw,230px) minmax(0,1fr)}
-/* Bottom room: the owner's floating "Switch to Teacher view" button is fixed at the bottom-left, so the menu keeps its own space above it. */
+/* Bottom room: floating controls sit at the bottom-left, so the menu keeps its own space above them. */
 aside{position:relative;background:#172033;color:#fff;padding:24px 0 0;min-height:0;display:flex;flex-direction:column;overflow:visible}aside.b3-collapsed{padding-top:16px}aside.b3-collapsed .aside-scroll{padding:0 6px 12px}aside.b3-collapsed .nav-btn,aside.b3-collapsed .back{padding-left:0;padding-right:0;text-align:center}
 .aside-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px 12px}
 aside::after{content:"";flex:none;height:68px}
@@ -628,8 +628,13 @@ function applyRoleView(){
     const w=frame.contentWindow,d=frame.contentDocument;
     const access=w?.B3SiteSettings?.getCurrentAccess?.()||{};
     const owner=access.role==="admin";
-    // Owner as a teacher (#726): offer the switch into Teacher view here too. Owner email only.
-    if(owner&&window.B3OwnerTeacherView)B3OwnerTeacherView.mountSwitch(w.firebase.database(),w.B3SiteSettings.workspaceId||"b3-2026",w.firebase.auth().currentUser);
+    // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
+    // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)
+    if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"&&adminParams.get("keepStandalone")!=="1"){
+      const adminPanelFor={access:"class-access",students:"student-tools",activities:"class-activities",administration:"owner-admin"};
+      location.replace("teacher-home.html?adminPanel="+(adminPanelFor[currentTab]||"class-access")+(requestedClassId?"&class="+encodeURIComponent(requestedClassId):""));
+      return;
+    }
     document.getElementById('viewAsTeacher').style.display=owner?'':'none';
     document.getElementById('activitiesNav').style.display=owner?'':'none';
     document.getElementById('administrationNav').style.display=owner?'':'none';

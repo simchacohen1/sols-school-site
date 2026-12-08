@@ -70,6 +70,11 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
 
+### Browser tests go to GitHub Actions
+Do not run staging browser tests locally. Trigger the workflow "Staging browser tests" and wait for it:
+`gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="x.spec.ts" -f preview_url=<your preview address>`,
+then `gh run watch`. Full steps in [AGENTS.md](AGENTS.md). Local Playwright is only for quick debugging, still through the lock below.
+
 ### Playwright run rules (every session, every assistant)
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.

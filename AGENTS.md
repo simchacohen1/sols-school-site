@@ -110,7 +110,28 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
 - Run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
+### Browser tests run on GitHub Actions, not on the owner's computer
+
+Sessions trigger the workflow **"Staging browser tests"** and wait for its result, instead of running staging browser
+tests locally. Runs are parallel, so sessions never queue on one machine, and the school-hours rule below does not apply
+to them (GitHub's machines, fictional staging accounts only).
+1. Merge current `origin/main` into your branch, push it, and deploy your own preview
+   (`scripts/deploy-staging-preview.ps1`). Note the preview address it prints.
+2. `gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="a.spec.ts b.spec.ts" -f preview_url=<preview address> [-f browsers=chromium,firefox,webkit] [-f pr_number=<n>]`
+3. `gh run list --workflow staging-browser-tests.yml --branch <branch> --limit 1`, then `gh run watch <id>`.
+   The run posts a pass/fail comment with links on the branch's open PR and uploads the screenshots and the
+   Playwright report as artifacts (`gh run download <id>`; send the key screenshots to the owner).
+- It uses only the existing `FTT_STAGING_CREDENTIALS_JSON` secret (never printed), refuses anything but a
+  `fun-torah-tools-staging` address, and creates and deletes its own temporary class `TEST-CI-<run>` for each run,
+  so many runs can overlap. A spec that skips (no data, no address) counts as NOT VERIFIED, not passed.
+- The workflow never deploys. Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
+  get them from the run automatically. A spec that needs other data than the default boys (`test_student_alef`,
+  `test_student_alef2`) or other env settings must set them up itself or be run locally.
+- Alternative: put the lines `staging-preview: <address>`, `staging-specs: a.spec.ts` (and optionally `staging-browsers:`) in your PR description and add the label `staging-browser-tests` (remove and re-add it to run again).
+- Local Playwright is only for quick debugging of one spec, and it still goes through the lock below.
+
 ### Playwright run rules (every session, every assistant)
+- These rules apply to local Playwright runs (quick debugging).
 - Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Git Bash's plain `date` shows UTC, not

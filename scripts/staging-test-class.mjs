@@ -21,12 +21,14 @@ const PROTECTED = new Set(['TEST-ALEF', 'TEST-BEIS', 'ET', 'WT']);
 if (DB !== 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com' || /b3-games/.test(DB)) throw new Error('staging only');
 
 const fail = (m) => { console.error('ERROR: ' + m); process.exit(1); };
-const token = () => process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+// In GitHub Actions there is no gcloud: FTT_STAGING_ID_TOKEN is the fictional staging owner's Firebase ID token.
+const AUTHQ = process.env.FTT_STAGING_ID_TOKEN ? 'auth' : 'access_token';
+const token = () => process.env.FTT_STAGING_ID_TOKEN || process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
 let TOKEN;
-const url = (p, q = '') => `${DB}/${p.split('/').filter(Boolean).map(encodeURIComponent).join('/')}.json?access_token=${encodeURIComponent(TOKEN)}${q}`;
+const url = (p, q = '') => `${DB}/${p.split('/').filter(Boolean).map(encodeURIComponent).join('/')}.json?${AUTHQ}=${encodeURIComponent(TOKEN)}${q}`;
 const read = async (p, q) => { const r = await fetch(url(p, q)); if (!r.ok) throw new Error(`GET ${p} ${r.status}`); return r.json(); };
 const multi = async (updates) => {
-  const r = await fetch(`${DB}/.json?access_token=${encodeURIComponent(TOKEN)}`, { method: 'PATCH', body: JSON.stringify(updates) });
+  const r = await fetch(`${DB}/.json?${AUTHQ}=${encodeURIComponent(TOKEN)}`, { method: 'PATCH', body: JSON.stringify(updates) });
   if (!r.ok) throw new Error(`PATCH ${r.status} ${await r.text()}`);
 };
 

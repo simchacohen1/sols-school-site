@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: [
     ['line'],
     ['json', { outputFile: 'staging-results/results.json' }],
+    // The "Staging browser tests" workflow uploads this report (no traces or videos, so no typed passcodes).
+    ...(process.env.FTT_CI_HTML ? [['html', { outputFolder: 'staging-results/report', open: 'never' }] as ['html', { outputFolder: string; open: 'never' }]] : []),
   ],
   outputDir: 'staging-results/evidence',
   use: {
@@ -38,5 +40,8 @@ export default defineConfig({
         },
       },
     },
+    // Firefox and WebKit run only when asked for (--project=firefox / --project=webkit).
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
 });

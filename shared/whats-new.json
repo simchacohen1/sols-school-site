@@ -2,6 +2,20 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-08",
+      "label": "Dec 8–14",
+      "groups": [
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
+            "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-01",
       "label": "Dec 1–7",
       "groups": [

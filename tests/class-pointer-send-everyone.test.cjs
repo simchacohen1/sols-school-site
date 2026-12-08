@@ -142,7 +142,7 @@ test('screen and whiteboard checkboxes are independent; rechecking restores rout
   assert.equal(s.destination,null);
   await s.emit({[room]:session},{});
   assert.equal(s.destination,null,'screen requests stay in the learning activity');
-  assert.equal(s.holder.style.display,'flex','rechecking exposes the small Share My Screen button');
+  assert.equal(s.holder.style.display,'none','Student Screens alone no longer shows the button: it waits for the teacher Ask to share (see class-pointer-ask-to-share-tabs.test.cjs)');
   assert.equal(s.overlay,undefined,'no second consent dialog is created');
   assert.equal(s.holder.children[0].textContent,'🖥 Share My Screen');
   assert.equal(s.holder.children[0].disabled,undefined,'capture remains student-controlled');

@@ -383,6 +383,8 @@ function receiveStudent(connection){
       if(presence.get(member.id)!==member)return;
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
+      // Which sols.tools tab this boy is looking at (Student Screens shows that tab on his tile): visible and focused = looking now.
+      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;return}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.

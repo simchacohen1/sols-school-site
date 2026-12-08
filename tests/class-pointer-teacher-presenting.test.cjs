@@ -10,7 +10,7 @@ test('student page: presentation hides the share button, blocks opening a share,
   assert.match(s,/lessonActive=false;setPresenting\(false\)/);
   assert.equal((s.match(/setPresenting\(false\)/g)||[]).length,2);
   // The idle button STAYS VISIBLE while the teacher presents (live report 3 Dec: boys could not find it at all); it is greyed and says why.
-  assert.match(s,/const offered=\(active&&permissionReady\)\|\|s\?\.open,held=!!offered&&!s\?\.open&&\(lessonOnAir\|\|boardShown\);\s*holder\.style\.display=offered\?'flex':'none';\s*if\(held\|\|busy\|\|btn\.disabled\)btn\.disabled=held\|\|busy;/);
+  assert.match(s,/const offered=\(active&&permissionReady&&askedToShare\)\|\|s\?\.open,held=!!offered&&!s\?\.open&&\(lessonOnAir\|\|boardShown\);\s*holder\.style\.display=offered\?'flex':'none';\s*if\(held\|\|busy\|\|btn\.disabled\)btn\.disabled=held\|\|busy;/);
   assert.match(s,/Your teacher is showing the lesson right now\. You can share your screen as soon as they stop\./);
   // a running share's Stop button is still put away while the presentation is on
   assert.match(s,/holder\.style\.display=lessonOnAir\?'none':'flex'/);

@@ -63,6 +63,12 @@ body.boards-on #studentDock{display:none!important}
 .board-tile.screen .board-note{color:#cbd5e1}
 .board-block{position:absolute;top:6px;right:6px;width:auto;height:32px;min-height:0;padding:0 12px;border-radius:16px;font-weight:700;white-space:nowrap;background:#ffffffe6;border:1px solid #cfd9ea;font-size:15px;line-height:1;cursor:pointer;opacity:.85}
 .board-block:hover:enabled{opacity:1;background:#fff}
+/* Ask to share sits bottom-right; the name (bottom-left) gives it room so the two never overlap. */
+.board-ask{position:absolute;right:6px;bottom:6px;width:auto;height:28px;min-height:0;padding:0 10px;border-radius:14px;font-weight:700;white-space:nowrap;background:#ffffffe6;border:1px solid #cfd9ea;font-size:13px;line-height:1;cursor:pointer;opacity:.9}
+.board-ask:hover{opacity:1;background:#fff}
+.board-ask.asked{background:#dbeafe;border-color:#2563eb}
+.board-ask[hidden]{display:none}
+.board-tile.screen .board-name{max-width:calc(100% - 146px)}
 .board-tile.blocked{border-color:#d97706;background:#fff7ed}
 .board-tile.blocked canvas{opacity:.15}
 .board-tile.blocked .board-block{opacity:1;background:#fff;border-color:#d97706}

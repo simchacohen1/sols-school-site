@@ -125,7 +125,7 @@ async function studentPage({db,clock,hub,id,page='/shorashim/index.html'}){
     once(event,fn){if(event==='open')Promise.resolve().then(fn)}
     connect(room){
       const handlers={},conn={peer:room,open:false,on:(event,fn)=>{(handlers[event]??=[]).push(fn)},
-        send:message=>{if(message?.type==='join'){hub.add(hub.presence,id,conn);Promise.resolve().then(()=>{for(const fn of handlers.data||[])fn({type:'present'})})}},
+        send:message=>{if(message?.type==='join'){hub.add(hub.presence,id,conn);Promise.resolve().then(()=>{for(const fn of handlers.data||[]){fn({type:'present'});fn({type:'share-ask',on:true})}})}},
         close:()=>{if(conn.closed)return;conn.closed=true;conn.open=false;hub.drop(hub.presence,id,conn)}};
       Promise.resolve().then(()=>{if(conn.closed)return;conn.open=true;for(const fn of handlers.open||[])fn()});
       return conn;
@@ -404,7 +404,9 @@ test('a student whose lesson listener is cancelled listens again instead of losi
   assert.equal(c.db.listenerCount(SESSIONS),0);
   await c.clock.advance(11000);
   assert.equal(c.db.listenerCount(SESSIONS),1,'listening again');
-  assert.equal(boy.buttonVisible(),true);
+  // The button itself now also needs the teacher's Ask to share (sent over the lesson connection, which this simulation does not
+  // re-open after the cancel). What must hold here is that the boy's page is listening again and can offer sharing as soon as he is asked.
+  assert.equal(boy.buttonVisible(),false,'not asked after the cancel: no button without an ask');
 });
 
 test('static: no teacher code deletes the lesson on disconnect; hardened rules accept the offline time',()=>{

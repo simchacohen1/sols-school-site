@@ -501,6 +501,14 @@ test('pasting outside the whiteboard does not add pictures', async ({ browser })
 });
 
 // ---- Student starts sharing once the teacher has enabled screen sharing (no separate request) ----
+// The teacher asked this boy to share (Student Screens > Ask to share): only then does he see the button. The page loads its sharing
+// script a moment after it opens, so the ask is repeated (like the teacher's page repeats it) until the page has taken it.
+async function askToShare(page: Page) {
+  await expect.poll(async () => {
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('classpointer:share-ask', { detail: { on: true } })));
+    return page.locator('#fttActivityScreenShare').isVisible();
+  }, { timeout: 15000 }).toBe(true);
+}
 async function studentActivity(browser: any, issue: (body: any) => { status: number; body: any }) {
   const room = 'class-pointer-' + '1234abcd-1234-4abc-8abc-1234567890ab';
   const session = { roomId: room, createdAt: Date.now(), teacherUid: 'synthetic-teacher', studentScreenSharing: true };
@@ -514,6 +522,8 @@ async function studentActivity(browser: any, issue: (body: any) => { status: num
   });
   const page = await context.newPage();
   await page.goto(BASE + '/activity-test.html');
+  // The teacher asked this boy to share (Student Screens > Ask to share): only then does he see the button.
+  await askToShare(page);
   return { context, page, calls };
 }
 
@@ -674,6 +684,7 @@ test('the Share button disappears for a student as soon as the teacher turns him
   });
   const page = await context.newPage();
   await page.goto(BASE + '/activity-test.html');
+  await askToShare(page);
   const share = page.locator('#fttActivityScreenShare button', { hasText: 'Share My Screen' });
   await expect(share).toBeVisible({ timeout: 15000 });
   denied = true;

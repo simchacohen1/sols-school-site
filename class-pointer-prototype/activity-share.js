@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261207-live1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261208-ask4',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -257,7 +257,7 @@
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261207-live4',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261208-ask4',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
@@ -344,6 +344,16 @@
         if(typeof MutationObserver==='function'){const sync=()=>{room.style.display=holder.style.display==='none'?'none':'block'};new MutationObserver(sync).observe(holder,{attributes:true,attributeFilter:['style']})}
       }catch{}
     }
+    // The Share My Screen button stays hidden until the teacher asks THIS boy to share (Student Screens > Ask to share). Student Screens
+    // already shows his sols.tools page without sharing. The teacher's page repeats the ask every 5 s (so a reconnect gets it); it also ends when the lesson connection closes.
+    let askedToShare=false;
+    function setAsked(on){
+      on=on===true;
+      if(askedToShare===on)return;askedToShare=on;
+      try{showLinked()}catch{}
+    }
+    // Same switch for pages that do not hold a lesson connection (and for tests): a page script can show or hide the button.
+    document.addEventListener?.('classpointer:share-ask',event=>setAsked(event?.detail?.on===true));
     let boardShown=false;   // this student's own whiteboard is on display (student-boards.js tells us)
     let lessonOnAir=false,sharePaused=false;   // teacher presenting (own tab) / told to pause by the own tab (sharing tab)
     let active=null,peer=null,call=null,stream=null,busy=false,latestSession=null,permission={},permissionKey='',permissionRequest=0,permissionReady=false;
@@ -459,12 +469,12 @@
       // A sharing tab that is open keeps its Stop / Cancel button here whatever else happens.
       // The button is on the screen whenever the teacher has allowed sharing. While the teacher is showing the lesson (it always comes
       // first) or the boy's own whiteboard is open it cannot be used yet: it stays visible but greyed, and says why, instead of vanishing.
-      const offered=(active&&permissionReady)||s?.open,held=!!offered&&!s?.open&&(lessonOnAir||boardShown);
+      const offered=(active&&permissionReady&&askedToShare)||s?.open,held=!!offered&&!s?.open&&(lessonOnAir||boardShown);
       holder.style.display=offered?'flex':'none';
       if(held||busy||btn.disabled)btn.disabled=held||busy;
       if(held)label.textContent=lessonOnAir?'Your teacher is showing the lesson right now. You can share your screen as soon as they stop.':'Close your whiteboard to share your screen.';
       // Sharing is on but this boy's own permission is not confirmed yet: the button stays, greyed, instead of vanishing.
-      const checking=!offered&&!active&&permissionPending&&latestSession?.studentScreenSharing===true;
+      const checking=!offered&&!active&&askedToShare&&permissionPending&&latestSession?.studentScreenSharing===true;
       btn.style.opacity=checking?'.55':'';
       if(checking){holder.style.display='flex';label.textContent='Checking with your teacher. One moment…'}
     }
@@ -1204,12 +1214,22 @@
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);
       }catch{}
     }
+    // Which of his sols.tools tabs the boy is looking at: the teacher's Student Screens shows that tab on his tile (and "2 tabs open").
+    function sendTabState(){
+      if(persistentShareWindow||!admitted||!presenceConn?.open)return;
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus()})}catch{}
+    }
+    if(!persistentShareWindow){
+      document.addEventListener?.('visibilitychange',()=>sendTabState());
+      window.addEventListener?.('focus',()=>sendTabState());window.addEventListener?.('blur',()=>sendTabState());
+    }
     function stopPresence(keepPollVote){
       if(!keepPollVote)connectingSince=0;
       window.ClassPointerPoll?.reset(keepPollVote?{keepVote:true}:undefined);
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
       try{window.ClassPointerLiveMirrorStudent?.off()}catch{}
+      if(!keepPollVote)setAsked(false);   // a short drop (retry) keeps the ask; the teacher's page repeats it and says off if he was un-asked meanwhile
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
       const old=presencePeer;presencePeer=null;try{old?.destroy()}catch{}
       stopHeartbeat();
@@ -1291,7 +1311,7 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1309,7 +1329,9 @@
           if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           // Live Screens: the teacher has the Student Screens grid open and asks this page to stream its own changes (light, full or off).
-          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn);return}
+          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn);sendTabState();return}
+          // Ask to share: the teacher asked this boy to share his screen, so his Share My Screen button is shown (see setAsked).
+          if(message.type==='share-ask'){if(admitted&&!persistentShareWindow)setAsked(message.on===true);return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
           if(['elsewhere','replaced','full'].includes(message.type)){classLink('bad',message.type==='full'?'Can’t connect – the class is full right now. Trying again soon.':'Can’t connect – you are already connected to this class in another window or tab.');stopPresence();schedulePresence(60000);return}

@@ -218,7 +218,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261201-stop1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261207-live1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -235,7 +235,7 @@
     await load(new URL('class-pointer-prototype/poll.js?v=20261203-tap1',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await load(new URL('class-pointer-prototype/student-boards.js?v=20261202-light1',root).href).catch(()=>{});
+    await load(new URL('class-pointer-prototype/student-boards.js?v=20261207-live4',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await load(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await load(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
@@ -1174,11 +1174,22 @@
       if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
+    // Live Screens (see live-mirror-student.js). Never on the sharing window, the classroom page or the teacher's own presentation view.
+    async function liveMirror(level,conn){
+      if(persistentShareWindow||presentationView||!conn)return;
+      try{
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await load(new URL('class-pointer-prototype/live-mirror-student.js?v=20261207-live1',root).href)}
+        const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
+        const alive=()=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>1000000)};
+        await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);
+      }catch{}
+    }
     function stopPresence(keepPollVote){
       if(!keepPollVote)connectingSince=0;
       window.ClassPointerPoll?.reset(keepPollVote?{keepVote:true}:undefined);
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
+      try{window.ClassPointerLiveMirrorStudent?.off()}catch{}
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
       const old=presencePeer;presencePeer=null;try{old?.destroy()}catch{}
       stopHeartbeat();
@@ -1277,6 +1288,8 @@
           // The teacher's Student Screens grid asks this student's picture to be light, full or paused.
           if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
+          // Live Screens: the teacher has the Student Screens grid open and asks this page to stream its own changes (light, full or off).
+          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn);return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}
           // Already connected in the lesson or another window, or the lesson ended: check again later.
           if(['elsewhere','replaced','full'].includes(message.type)){classLink('bad',message.type==='full'?'Can’t connect – the class is full right now. Trying again soon.':'Can’t connect – you are already connected to this class in another window or tab.');stopPresence();schedulePresence(60000);return}

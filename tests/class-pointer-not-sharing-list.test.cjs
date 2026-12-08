@@ -73,29 +73,28 @@ async function fixture(roster){
 }
 const roster=[{id:'arik',name:'Arik'},{id:'dovid',name:'Dovid'},{id:'moshe',name:'Moshe'}];
 
-test('lists every boy on the roster who is not sharing, and says who is not even connected',async()=>{
+test('Live Screens: lists every boy on the roster who is not connected yet',async()=>{
   const f=await fixture(roster);
-  await wait(()=>f.panel.hidden===false&&f.chips().length===3,'waiting list did not appear');
-  assert.match(f.text(),/3 not sharing yet/);
-  assert.match(f.text(),/0 of 3 sharing/);
-  assert.deepEqual(f.chips(),['Arik','Dovid','Moshe (not connected)']);
+  await wait(()=>f.panel.hidden===false&&f.chips().length===1,'waiting list did not appear');
+  assert.match(f.text(),/1 not connected yet/);
+  assert.match(f.text(),/2 of 3 connected/);
+  assert.deepEqual(f.chips(),['Moshe (not connected)']);
 });
 
-test('updates by itself when a boy starts and when he stops sharing',async()=>{
+test('updates by itself when a boy connects and when he leaves',async()=>{
   const f=await fixture(roster);
-  await wait(()=>f.chips().length===3,'initial list');
-  f.members.get('m1').screenStream={id:'s1'};
-  await wait(()=>f.chips().length===2,'list did not shrink when Arik started sharing');
-  assert.match(f.text(),/2 not sharing yet/);assert.match(f.text(),/1 of 3 sharing/);
-  assert.ok(!f.chips().includes('Arik'));
-  f.members.get('m1').screenStream=null;
-  await wait(()=>f.chips().length===3,'list did not grow when Arik stopped');
+  await wait(()=>f.chips().length===1,'initial list');
+  f.members.set('m3',{id:'m3',name:'Moshe',studentId:'moshe',admitted:true,peerId:'p3'});
+  await wait(()=>f.chips().length===0,'list did not shrink when Moshe connected');
+  assert.match(f.text(),/Everyone is connected/);assert.match(f.text(),/3 of 3 connected/);
+  f.members.delete('m3');
+  await wait(()=>f.chips().length===1,'list did not grow when Moshe left');
 });
 
-test('says everyone is sharing when nobody is left',async()=>{
+test('a boy sharing his whole screen is still just connected (Share My Screen stays optional)',async()=>{
   const f=await fixture([{id:'arik',name:'Arik'},{id:'dovid',name:'Dovid'}]);
-  await wait(()=>f.chips().length===2,'initial list');
-  f.members.get('m1').screenStream={id:'s1'};f.members.get('m2').screenStream={id:'s2'};
-  await wait(()=>/Everyone is sharing/.test(f.text()),'did not show the all-sharing message');
-  assert.match(f.text(),/2 of 2 sharing/);assert.equal(f.chips().length,0);
+  await wait(()=>/Everyone is connected/.test(f.text()),'did not show the all-connected message');
+  f.members.get('m1').screenStream={id:'s1'};
+  await new Promise(resolve=>setTimeout(resolve,900));
+  assert.match(f.text(),/2 of 2 connected/);assert.equal(f.chips().length,0);
 });

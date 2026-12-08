@@ -12,7 +12,7 @@
     const items=[
       ['teach','✏️','My Whiteboard','Teach from your whiteboard, a PDF, a webpage or your screen. Students see it only when you press Show to students.'],
       ['whiteboards','🎨','Student Whiteboards','Opens a private whiteboard on every student’s computer. Click My Whiteboard to bring them back.'],
-      ['screens','🖥️','Student Screens','Asks every student to share their screen with you. Click My Whiteboard to bring them back.']
+      ['screens','🖥️','Student Screens','Live Screens: see every boy’s sols.tools page live, with no clicks from the boys. Click My Whiteboard to go back.']
     ];
     const buttons=new Map();
     for(const [id,icon,name,help] of items){

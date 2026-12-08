@@ -192,3 +192,10 @@ body.boards-on #studentDock{display:none!important}
 .board-stop-x{position:absolute;top:6px;left:6px;z-index:3;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:#dc2626;color:#fff;font-size:17px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 1px 4px #0006}
 .board-stop-x:hover{background:#b91c1c}
 .board-stop-x[hidden]{display:none}
+
+/* Live Screens: a boy's sols.tools page, mirrored inside his tile (or the large view). */
+.board-mirror{position:absolute;inset:0;overflow:hidden;background:#fff;pointer-events:none}
+.board-mirror[hidden]{display:none}
+.board-mirror-large{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:#fff;border-radius:6px}
+.board-mirror-large[hidden]{display:none}
+.board-tile .board-mirror .replayer-wrapper,.board-mirror-large .replayer-wrapper{position:absolute;left:0;top:0}

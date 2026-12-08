@@ -267,7 +267,8 @@ test('paste Ctrl+V to everyone and edit Hebrew text independently per student', 
 test('screen exclusions close active video, preserve classmates, and remain independent of boards', async ({ page }) => {
   await openBoard(page, true);
   await page.locator('#studentBoards').click();
-  await expect(page.locator('.board-tile')).toHaveCount(0);
+  // Live Screens: every connected boy gets a tile (his sols.tools page), with or without a Share My Screen video.
+  await expect(page.locator('.board-tile')).toHaveCount(2);
   await page.evaluate(() => {
     const events: Record<string, Function> = {};
     const call = {
@@ -283,12 +284,11 @@ test('screen exclusions close active video, preserve classmates, and remain inde
     events.stream(stream);
   });
   expect(await page.evaluate(() => (window as any).__accepted)).toBe(true);
-  await expect(page.locator('.board-tile')).toHaveCount(1);
+  await expect(page.locator('.board-tile')).toHaveCount(2);
   await expect.poll(() => page.locator('.board-tile video').evaluateAll((videos: HTMLVideoElement[]) => videos.filter(v => v.srcObject).length)).toBe(1);
   const initial=await page.locator('.board-tile').first().boundingBox();
-  // The "not sharing yet" line sits above the tiles (it no longer covers them), so one tile is slightly shorter.
-  expect(initial!.width).toBeGreaterThan(640);
-  expect(initial!.height).toBeGreaterThan(360);
+  expect(initial!.width).toBeGreaterThan(250);
+  expect(initial!.height).toBeGreaterThan(140);
   await page.getByLabel('Screen sharing for Ari', {exact:true}).first().uncheck();
   expect(await page.evaluate(() => (window as any).__closed)).toBe(true);
   await expect(page.getByLabel('Screen sharing for Levi', {exact:true}).first()).toBeChecked();
@@ -355,7 +355,10 @@ test('gallery sizes one live screen large and shrinks automatically as streams j
     (window as any).ClassPointerActivityShares={streamFor:(id:string)=>(window as any).__screenStreams.get(id)||null};
   });
   await page.locator('#studentBoards').click();
-  await expect(page.locator('.board-tile')).toHaveCount(0);
+  // Live Screens: both connected boys have a tile from the start; a Share My Screen stream only adds a video to it.
+  await expect(page.locator('.board-tile')).toHaveCount(2);
+  const liveVideos=()=>page.locator('.board-tile video').evaluateAll((vs:HTMLVideoElement[])=>vs.filter(v=>v.srcObject).length);
+  await expect.poll(liveVideos).toBe(0);
   const join=async(id:string)=>await page.evaluate(key=>{
     const canvas=document.createElement('canvas');canvas.width=480;canvas.height=270;
     const stream=canvas.captureStream(2);
@@ -363,21 +366,21 @@ test('gallery sizes one live screen large and shrinks automatically as streams j
     document.dispatchEvent(new Event('classpointer:activity-screens'));
   },id);
   await join('a');
-  await expect(page.locator('.board-tile')).toHaveCount(1);
-  const big=await page.locator('.board-tile').first().boundingBox();
-  // The "not sharing yet" line sits above the tiles (it no longer covers them), so one tile is slightly shorter.
-  expect(big!.width).toBeGreaterThan(640);
+  await expect(page.locator('.board-tile')).toHaveCount(2);
+  await expect.poll(liveVideos).toBe(1);
   await join('b');
   await expect(page.locator('.board-tile')).toHaveCount(2);
+  await expect.poll(liveVideos).toBe(2);
   const small=await page.locator('.board-tile').first().boundingBox();
-  expect(small!.width).toBeLessThan(big!.width);
   expect(small!.width).toBeGreaterThan(250);
   await page.evaluate(()=>{
     for(const stream of (window as any).__screenStreams.values())stream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());
     (window as any).__screenStreams.clear();
     document.dispatchEvent(new Event('classpointer:activity-screens'));
   });
-  await expect(page.locator('.board-tile')).toHaveCount(0);
+  // The shares ended: the tiles stay (the boys are still connected) but no video is attached.
+  await expect(page.locator('.board-tile')).toHaveCount(2);
+  await expect.poll(liveVideos).toBe(0);
 });
 
 
@@ -403,7 +406,7 @@ test('teacher can cycle My screen, Student screens and Student whiteboards repea
   const teach=page.getByRole('button',{name:'My Whiteboard',exact:true});
   await screens.click();
   await expect(page.locator('#boardsView')).toBeVisible();
-  await expect(page.locator('.board-tile')).toHaveCount(1);
+  await expect(page.locator('.board-tile')).toHaveCount(2);
   for(let cycle=0;cycle<3;cycle++){
     await boards.click();
     await expect(page.locator('.board-tile')).toHaveCount(2);
@@ -415,10 +418,10 @@ test('teacher can cycle My screen, Student screens and Student whiteboards repea
     await screens.click();
     await expect(page.locator('#boardsView')).toBeVisible();
     await expect(screens).toHaveAttribute('aria-selected','true');
-    await expect(page.locator('.board-tile')).toHaveCount(1);
+    await expect(page.locator('.board-tile')).toHaveCount(2);
     // Tile creation precedes the animation frame that reattaches its video.
     // Verify the actual MediaStream, not merely that a tile was created.
-    await expect.poll(()=>page.locator('.board-tile video').evaluate((v:HTMLVideoElement)=>v.srcObject===(window as any).__persistentStudentStream)).toBe(true);
+    await expect.poll(()=>page.locator('.board-tile video').evaluateAll((vs:HTMLVideoElement[])=>vs.some(v=>v.srcObject===(window as any).__persistentStudentStream))).toBe(true);
     await expect.poll(()=>page.evaluate(()=>(window as any).__destinationCalls.filter((mode:string)=>mode==='screens').length)).toBe(cycle+2);
   }
   expect(await page.evaluate(()=>(window as any).__sharingFlags)).not.toContain(false);

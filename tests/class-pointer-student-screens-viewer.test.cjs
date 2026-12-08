@@ -99,7 +99,7 @@ async function viewerFixture(){
 
 test('gallery tile shows a Shorashim screen, not "Waiting", once the boy shares',async()=>{
   const f=await viewerFixture();
-  assert.equal(f.tile,undefined,'no tiny waiting tiles before a student shares');
+  assert.ok(f.tile,'Live Screens: every connected boy has a tile, even before he shares his whole screen');
   await f.startSharing();
   await wait(()=>f.tileVideo.srcObject===f.shared,'gallery tile did not receive the Shorashim screen');
   assert.equal(f.tileVideo.hidden,false);
@@ -137,9 +137,10 @@ test('the large viewer picks up a screen that starts while it is already open, a
   await new Promise(resolve=>setTimeout(resolve,60));
   assert.equal(f.focusPane.hidden,false,'the large view survives the new call');
   assert.equal(f.video.srcObject,f.shared);
-  // The student stops on purpose (his own page reports it): the tile goes away at once.
+  // The student stops on purpose (his own page reports it): his video goes away at once.
   f.window.ClassPointerActivityShares.studentStopped('arik');
-  await wait(()=>f.tile?.removed===true&&f.video.srcObject===null,'stopped share removes its gallery tile');
+  // Live Screens: he is still connected, so his tile stays (it falls back to mirroring his page); only the video goes away.
+  await wait(()=>f.video.srcObject===null,'stopped share releases the large video');
 });
 
 test('Back to gallery returns to every student and keeps the screen live',async()=>{

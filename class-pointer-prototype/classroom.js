@@ -384,6 +384,8 @@ function receiveStudent(connection){
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
+      // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
+      if(message.type==='mirror-data'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;

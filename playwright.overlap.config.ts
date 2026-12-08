@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 //   npx playwright test --config playwright.overlap.config.ts
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /no-overlap-every-page\.spec\.ts/,
+  testMatch: /(no-overlap-every-page|live-screens-note-no-overlap)\.spec\.ts/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

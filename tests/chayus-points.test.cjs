@@ -229,6 +229,23 @@ test('a boy with no Student Rewards row still has his Chayus time saved; the poi
   assert.equal(paid.length >= 1, true);
 });
 
+test('a boy with no Student Rewards row never gets a row created: only his Chayus day record is written, and no point is paid', async () => {
+  const store = memoryStore();
+  await core.report({ store, award: async () => { throw new Error('no points without a row'); }, studentId: 'student_y', reportedSeconds: 40, nowMs: Date.UTC(2026, 11, 7, 15, 0, 0), noRewardRow: true });
+  const written = Object.keys(store.data);
+  assert.equal(written.length, 1);
+  assert.match(written[0], /^studentRewards\/chayusDaily\/student_y\/2026-12-07$/);
+  assert.equal(written.some(p => /studentRewards\/(students|enrollments|classes)/.test(p)), false);
+  // The handler itself has no code that creates or edits a Student Rewards row.
+  for (const dir of ['functions', 'functions-staging']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'backend', dir, 'student-rewards-auto-award.js'), 'utf8');
+    const meter = src.slice(src.indexOf('async function chayusMeter('), src.indexOf('async function shorashimWordPoints('));
+    assert.doesNotMatch(meter, /\/students\/\$\{|\.set\(|\.update\(|\.transaction\(|\.push\(/);
+    const resolver = src.slice(src.indexOf('async function resolveRewardStudentId('), src.indexOf('// Chumash Chidon: a saved attempt'));
+    assert.doesNotMatch(resolver, /\.set\(|\.update\(|\.transaction\(|\.push\(/);
+  }
+});
+
 test('the live and staging Chayus handlers never refuse a boy with no Student Rewards row, and the name match is by unique profile name only', () => {
   for (const dir of ['functions', 'functions-staging']) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'backend', dir, 'student-rewards-auto-award.js'), 'utf8');

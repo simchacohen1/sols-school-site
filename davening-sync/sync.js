@@ -62,6 +62,15 @@
     return Number.isInteger(n) && n >= 0 && n < tracks.length ? n : -1;
   }
 
+  // The place ("We are up to") a student's page shows. It follows the teacher's last published track even when the
+  // teacher is paused or briefly offline (the old code kept the previous place then, so boys disagreed). -1 = no place yet.
+  function placeToShow(state, tracks) { return resolveTrack(state, tracks); }
+
+  // Re-read the teacher's player straight from the server on any of these: tab back in view, page restored from the
+  // back/forward cache, network back, window focus, the database connection (re)opening, and a steady 10 s safety net.
+  const RESYNC_EVENTS = ['visibilitychange', 'pageshow', 'online', 'focus'];
+  const RESYNC_EVERY_MS = 10 * 1000;
+
   // Decide what a student's page should do next. Pure: returns actions, the page performs them.
   function planFollow(state, ctx) {
     const c = ctx || {};
@@ -142,7 +151,7 @@
     return { state: st, note };
   }
 
-  const pure = { micWatch, cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, makeLiveStatus, describeLive, shareNotice,
+  const pure = { micWatch, cleanKind, playerPath, livePath, makePlayerState, expectedPosition, isStale, resolveTrack, planFollow, placeToShow, RESYNC_EVENTS, RESYNC_EVERY_MS, makeLiveStatus, describeLive, shareNotice,
     STALE_PLAYER_MS, STALE_LIVE_MS, HEARTBEAT_MS };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; }
   if (typeof document === 'undefined') return;
@@ -265,8 +274,10 @@
 
     function follow() {
       silence();
-      const t = page.getIndex();
-      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: t, currentTime: 0, duration: 0 });
+      // The place always follows the teacher's last published track, even while he is paused or offline.
+      const place = placeToShow(state, tracks);
+      if (place >= 0 && place !== page.getIndex()) { page.load(place, false); silence(); }
+      const plan = planFollow(state, { serverNow: now(), tracks, currentTrack: page.getIndex(), currentTime: 0, duration: 0 });
       if (plan.idle) {
         say(state ? 'Your teacher is not connected right now.' : 'Waiting for your teacher to start davening…');
         return;
@@ -277,9 +288,30 @@
       say(plan.playing ? 'Your teacher is davening ' + tracks[plan.track].name + ' (listen on Zoom)' : 'Paused by your teacher · ' + tracks[plan.track].name);
     }
 
+    // Live listener that never stays dead: if the database cancels it (sign-in token expired, permission dropped) it is attached again.
     const ref = db.ref(playerPath(who.classId, page.kind));
-    ref.on('value', snap => { state = snap.val(); follow(); }, () => say('Cannot reach your teacher’s player right now.'));
+    let listening = false, retryTimer = null;
+    const onValue = snap => { state = snap.val(); follow(); };
+    function refreshToken() { try { const u = root.firebase.auth().currentUser; return u ? u.getIdToken(true) : Promise.resolve(); } catch (_) { return Promise.resolve(); } }
+    function attach() {
+      if (listening) return;
+      listening = true;
+      ref.on('value', onValue, () => {
+        listening = false; say('Cannot reach your teacher’s player right now. Trying again…');
+        clearTimeout(retryTimer); retryTimer = setTimeout(() => { refreshToken().then(attach, attach); }, 3000);
+      });
+    }
+    // Ask the server for the current place right now (not a cached one) and apply it.
+    function resync() {
+      try { db.goOnline(); } catch (_) { /* optional */ }
+      attach();
+      ref.once('value').then(snap => { state = snap.val(); follow(); }, () => {});
+    }
+    attach();
+    try { db.ref('.info/connected').on('value', s => { if (s.val() === true) resync(); }); } catch (_) { /* optional */ }
+    RESYNC_EVENTS.forEach(ev => (ev === 'visibilitychange' ? document : root).addEventListener(ev, () => { if (!document.hidden) resync(); }));
     setInterval(follow, 2000);
+    setInterval(() => { if (!document.hidden) resync(); }, RESYNC_EVERY_MS);
     // A student can never drive the player: block the keys and the position slider even if a control is revealed.
     document.addEventListener('keydown', e => { if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); }, true);
     const seek = $('seek'); if (seek) seek.disabled = true;
@@ -379,7 +411,8 @@
     function classLabel() { const c = classes.find(x => x.id === sel.value); return c ? c.name : sel.value; }
 
     ['play', 'pause', 'seeked', 'ratechange', 'loadedmetadata', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, schedule));
-    setInterval(() => { if (share.checked && !audio.paused) publishNow(); }, HEARTBEAT_MS);
+    // Heartbeat also while paused: boys must still see the place (and that the teacher is connected) after a long pause.
+    setInterval(() => { if (share.checked) publishNow(); }, HEARTBEAT_MS);
 
     async function loadRoster(classId) {
       roster = {};

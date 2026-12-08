@@ -127,7 +127,7 @@ test('the teacher label for a boy who is not reporting says it may not be reachi
 test('both Davening pages load the version with the notice', () => {
   ['davening_student_app_et', 'davening_student_app_wt'].forEach(dir => {
     const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
-    assert.match(html, /davening-sync\/sync\.js\?v=20261204-micnote/);
+    assert.match(html, /davening-sync\/sync\.js\?v=20261208-placesync/);
   });
 });
 
@@ -194,4 +194,36 @@ test('teacher note: a boy whose mic hears no voice, or hardly any, is flagged; a
   // a long gap (tab asleep) cannot add more than one tick of time
   const r = S.micWatch({ onMs: 0, voiceMs: 0, last: 0 }, on, 3600000);
   assert.equal(r.state.onMs, 10000);
+});
+
+// ---- "We are up to" must be the same on every boy's screen (regression: boys kept an older place) ----
+test('the place follows the teacher even when his state is old (paused or briefly offline)', () => {
+  const old = { track: 2, file: 'audio/03.mp3', playing: false, pos: 5, rate: 1, updatedAt: 1000 };
+  assert.equal(S.isStale(old.updatedAt, 500000, S.STALE_PLAYER_MS), true);
+  assert.equal(S.placeToShow(old, tracks), 2);
+  assert.equal(S.placeToShow(null, tracks), -1);
+  assert.equal(S.placeToShow({ track: 99, file: 'nope.mp3' }, tracks), -1);
+});
+
+test('the boy re-reads the place from the server on tab return, page restore, network back, focus and reconnect', () => {
+  ['visibilitychange', 'pageshow', 'online', 'focus'].forEach(ev => assert.ok(S.RESYNC_EVENTS.includes(ev), ev));
+  assert.ok(S.RESYNC_EVERY_MS <= 10000);
+  const src = fs.readFileSync(path.join(root, 'davening-sync/sync.js'), 'utf8');
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('function shareLive'));
+  assert.match(student, /once\('value'\)/, 'a fresh server read on resync');
+  assert.match(student, /\.info\/connected/, 'resync when the connection reopens');
+  assert.match(student, /RESYNC_EVENTS\.forEach/);
+  assert.match(student, /goOnline/);
+});
+
+test('a cancelled live listener is attached again, never left dead', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync/sync.js'), 'utf8');
+  const student = src.slice(src.indexOf('function startStudent'), src.indexOf('function shareLive'));
+  assert.match(student, /listening = false;[\s\S]*setTimeout\(\(\) => \{ refreshToken\(\)\.then\(attach, attach\)/);
+});
+
+test('the teacher keeps publishing while paused, so a long pause never makes the place go stale', () => {
+  const src = fs.readFileSync(path.join(root, 'davening-sync/sync.js'), 'utf8');
+  assert.match(src, /setInterval\(\(\) => \{ if \(share\.checked\) publishNow\(\); \}, HEARTBEAT_MS\)/);
+  assert.doesNotMatch(src, /share\.checked && !audio\.paused\) publishNow/);
 });

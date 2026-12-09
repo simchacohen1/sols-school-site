@@ -57,7 +57,7 @@
     else d.textContent = ICONS[id] || '🎮';
     return d;
   }
-  function sectionOf(item) { return item.group !== 'game' ? 'tool' : policy.groupOf(item.id, groups, SCHOOL ? null : access.group); }
+  function sectionOf(item) { return (item.group !== 'game' && !item.category) ? 'tool' : policy.groupOf(item.id, groups, SCHOOL ? null : access.group); }
 
   var renderQueued = false;
   function renderRows() {

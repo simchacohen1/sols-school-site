@@ -1,0 +1,155 @@
+'use strict';
+// Every student tool starts CLOSED (arcade-open-policy.js), including the pages that used to skip the shared gate:
+// Chayus Meter, Davening, Homework, Chavrusa of the Day, Word Bank, Work Timer, the Yiddish story pages, Chossid Lamdan and every
+// Class Pointer student window. Homework links stay open only while that homework is really assigned to the boy.
+const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
+const policy = require('../arcade-open-policy.js');
+const manifest = require('./student-lock-pages.manifest.cjs');
+
+const NEW_TOOLS = ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities'];
+const WS = '/b3Games/workspaces/b3-2026/classes/c1';
+
+function gate({ tool, search = '', pathname = '/', data = {}, homework = null, pin = '1234' }) {
+  const storage = new Map(Object.entries({ b3Games_studentId: 'child', b3Games_studentClass: 'c1', b3Games_classPin: pin }));
+  const noop = () => {};
+  const element = () => ({ style: {}, dataset: {}, parentNode: { removeChild: noop }, appendChild: noop, setAttribute: noop, contains: () => false, querySelector: () => ({ textContent: '', style: {} }), remove: noop, set innerHTML(v) { this.html = v; } });
+  const document = { currentScript: { src: 'https://example.test/game-gate.js', getAttribute: k => k === 'data-game-id' ? tool : null }, head: element(), documentElement: element(), body: element(), scripts: [], readyState: 'complete', createElement: element, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: noop };
+  const firebase = { auth: () => ({ currentUser: { getIdToken: async () => 'synthetic-id-token' } }) };
+  const readRest = url => {
+    const path = new URL(url).pathname.replace(/\.json$/, '');
+    if (Object.prototype.hasOwnProperty.call(data, path + '.json')) return data[path + '.json'];
+    const parent = Object.keys(data).map(k => k.replace(/\.json$/, '')).filter(k => path.startsWith(k + '/')).sort((a, b) => b.length - a.length)[0];
+    if (!parent) return data[path] ?? null;
+    return path.slice(parent.length + 1).split('/').reduce((v, k) => v && v[k], data[parent + '.json']);
+  };
+  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, addEventListener: noop };
+  if (homework) win.HomeworkCommon = { call: async body => { homework.calls.push(body); return homework.reply; } };
+  const ctx = { document, window: win, firebase, location: { search, pathname }, sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, URL, URLSearchParams, AbortController, Intl, Date, console, setTimeout: () => 1, clearTimeout: noop, setInterval: noop, fetch: async url => ({ ok: true, json: async () => readRest(url) }) };
+  let source = fs.readFileSync('game-gate.js', 'utf8').replace(/\r\n/g, '\n');
+  source = source.replace(/  (?:if \(!isGuestPreview\(\)\) )?watchTeacherAccess\(\);\s*checkNow\(\);/, `  window.testGate={resolveStudentClass,decide:s=>{teacherCheckPending=false;decide(s);},overlay:()=>overlay,ready:markAuthReady};`);
+  vm.runInNewContext(source, ctx);
+  ctx.window.testGate.ready();
+  return ctx.window.testGate;
+}
+// A class with NO tool grant for the new pages (they have no class tool switch), and the arcade record as given.
+function world(itemAccess) {
+  return {
+    '/b3Games/students/child/profile.json': { name: 'Child', active: true },
+    '/b3Games/students/child/memberships.json': { a: { workspaceId: 'b3-2026', classId: 'c1', active: true } },
+    [WS + '.json']: { active: true, members: { child: { active: true } }, toolGrants: { 'multiplayer-center': true } },
+    '/multiplayerCenter/workspaces/b3-2026/classes/c1.json': itemAccess ? { itemAccess } : {}
+  };
+}
+const nowPlus = ms => Date.now() + ms;
+
+test('the new tools are in the catalog, closed by default, and feed the teacher checklist and settings page', () => {
+  for (const id of NEW_TOOLS) {
+    const item = policy.ITEMS.find(i => i.id === id);
+    assert.ok(item && item.group === 'tool' && !item.exempt, id + ' must be a normal student tool item');
+    assert.equal(policy.evaluate({}, id, Date.now()).open, false, id + ' starts closed');
+    assert.equal(policy.evaluate({ itemAccess: { openUntil: { [id]: nowPlus(60000) } } }, id, Date.now()).open, true);
+    assert.equal(policy.evaluate({ itemAccess: { defaultOn: { [id]: true } } }, id, Date.now()).open, true);
+    assert.equal(policy.isArcadeOnly(id), true);
+  }
+  // The checklist (multiplayer/center.js) and the settings page (games-tools-settings.js) build their rows from policy.ITEMS.
+  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /policy\.ITEMS\.filter\(function \(item\) \{ return item\.group === "tool"/);
+  assert.match(fs.readFileSync('games-tools-settings.js', 'utf8'), /policy\.ITEMS\.filter/);
+});
+test('backend copies of the policy stay equal', () => {
+  const a = fs.readFileSync('arcade-open-policy.js', 'utf8');
+  assert.equal(fs.readFileSync('backend/functions/arcade-open-policy.cjs', 'utf8'), a);
+  assert.equal(fs.readFileSync('backend/functions-staging/arcade-open-policy.cjs', 'utf8'), a);
+});
+test('no student page skips the gate: every student page loads game-gate.js with an id from the policy (home page excepted)', () => {
+  const missing = [];
+  for (const page of Object.keys(manifest.STUDENT_PAGES)) {
+    if (page === 'index.html') continue; // the sign-in home page: it only holds the tiles
+    if (page === 'class-pointer-prototype/classroom.html') continue; // the teacher's lesson page (students are held by the lock there and follow through the other Class Pointer pages)
+    if (page === 'class-pointer-prototype/student-share-window.html') continue; // the share pop-up exists only inside a live lesson (which already opens Class Pointer) and must show only its Resume button
+    const html = fs.readFileSync(page, 'utf8');
+    const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
+    if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id))) missing.push(page + ' -> ' + (id || 'no gate'));
+  }
+  assert.deepEqual(missing, []);
+});
+test('each newly covered page names its own item and loads the gate before the lock', () => {
+  const want = { 'chayus-meter/index.html': 'chayus-meter', 'davening_student_app_et/index.html': 'davening', 'davening_student_app_wt/index.html': 'davening', 'assignment-center/index.html': 'homework', 'assignment-center/student.html': 'homework', 'chavrusa/index.html': 'chavrusa', 'word-bank/index.html': 'word-bank', 'work-timer/index.html': 'work-timer', 'work_timer_v4/index.html': 'work-timer', 'yiddish/story.html': 'yiddish', 'yiddish/story2/index.html': 'yiddish', 'chossid-lamdan.html': 'weekly-quiz', 'weekly-quiz/chossid-lamdan.html': 'weekly-quiz', 'class-pointer-prototype/index.html': 'class-pointer', 'class-pointer-prototype/my-files.html': 'class-pointer', 'class-activities/index.html': 'class-activities', 'class-activities/view.html': 'class-activities' };
+  for (const [page, id] of Object.entries(want)) {
+    const html = fs.readFileSync(page, 'utf8');
+    assert.ok(new RegExp('game-gate\\.js[^>]*data-game-id="' + id + '"').test(html), page);
+    assert.ok(html.indexOf('game-gate.js') < html.indexOf('student-lock.js'), page + ' loads the gate before the lock');
+  }
+});
+for (const tool of NEW_TOOLS) {
+  test(tool + ': a boy sees it closed until the teacher opens it, with no class tool grant needed', async () => {
+    let g = gate({ tool, data: world(null) });
+    await g.resolveStudentClass(); g.decide({});
+    assert.ok(g.overlay(), 'closed by default');
+    g = gate({ tool, data: world({ openUntil: { [tool]: nowPlus(3600000) } }) });
+    await g.resolveStudentClass(); g.decide({});
+    assert.equal(g.overlay(), null, 'open once the teacher opens it');
+    g = gate({ tool, data: world({ defaultOn: { [tool]: true }, closedUntil: { [tool]: nowPlus(1800000) } }) });
+    await g.resolveStudentClass(); g.decide({});
+    assert.ok(g.overlay(), 'closed again when the teacher closes it');
+  });
+}
+const assignment = (status, items) => ({ ok: true, assignments: [{ id: 'hw1', status, items }] });
+const posukItem = [{ id: 'it1', type: 'posuk' }];
+async function homeworkCase({ reply, search = '?hw=hw1&hwItem=it1', pathname = '/record_pesukim/student.html', itemAccess = null, pin }) {
+  const homework = { calls: [], reply };
+  const data = world(itemAccess);
+  data[WS + '.json'].toolGrants['posuk-practice-scroll'] = true;
+  const g = gate({ tool: 'posuk-practice-scroll', search, pathname, data, homework, pin });
+  await g.resolveStudentClass(); g.decide({});
+  return { open: g.overlay() === null, homework };
+}
+test('homework link stays open while that homework is assigned, in progress or sent back', async () => {
+  for (const status of ['assigned', 'in_progress', 'returned']) {
+    const r = await homeworkCase({ reply: assignment(status, posukItem) });
+    assert.equal(r.open, true, status);
+    assert.equal(r.homework.calls[0].action, 'studentList');
+  }
+});
+test('homework link is closed once the homework is finished, removed, wrong, forged or unverifiable', async () => {
+  assert.equal((await homeworkCase({ reply: assignment('approved', posukItem) })).open, false, 'completed');
+  assert.equal((await homeworkCase({ reply: assignment('submitted', posukItem) })).open, false, 'handed in');
+  assert.equal((await homeworkCase({ reply: { ok: true, assignments: [] } })).open, false, 'no longer assigned to him');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', posukItem), search: '?hw=other&hwItem=it1' })).open, false, 'another assignment id');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', posukItem), search: '?hw=hw1&hwItem=nope' })).open, false, 'item not on the homework');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', posukItem), pathname: '/chazara/index.html' })).open, false, 'item belongs to another page');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', [{ id: 'it1', type: 'workbook' }]) })).open, false, 'item type with no page');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', posukItem), pin: '' })).open, false, 'no sign-in pin');
+  assert.equal((await homeworkCase({ reply: undefined })).open, false, 'portal gave no answer');
+  assert.equal((await homeworkCase({ reply: assignment('assigned', posukItem), search: '' })).open, false, 'no homework link at all');
+});
+test('a teacher opening the tool still opens it with no homework link', async () => {
+  const r = await homeworkCase({ reply: undefined, search: '', itemAccess: { openUntil: { 'posuk-practice-scroll': nowPlus(60000) } } });
+  assert.equal(r.open, true);
+});
+
+// Class Pointer opens by itself while the teacher has a live lesson for the class, closes when it ends; everything else stays closed.
+async function pointerCase(sessions, tool = 'class-pointer') {
+  const data = world(null);
+  data[WS + '.json'].toolGrants['class-pointer'] = true;
+  data[WS + '.json'].toolGrants['chavrusa'] = true;
+  if (sessions !== undefined) data[WS + '/classPointerSessions.json'] = sessions;
+  const g = gate({ tool, data });
+  await g.resolveStudentClass(); g.decide({});
+  return g.overlay() === null;
+}
+const lesson = (over = {}) => ({ room1: { roomId: 'room1', teacherUid: 't', createdAt: Date.now() - 60000, lastSeenAt: Date.now() - 5000, ...over } });
+test('Class Pointer is closed with no lesson, and opens by itself while a lesson is live', async () => {
+  assert.equal(await pointerCase(undefined), false, 'no lesson');
+  assert.equal(await pointerCase({}), false, 'empty');
+  assert.equal(await pointerCase(lesson()), true, 'live lesson');
+});
+test('Class Pointer closes when the lesson has ended, died or is not a real lesson row', async () => {
+  assert.equal(await pointerCase(lesson({ lastSeenAt: Date.now() - 200000 })), false, 'no heartbeat for 3+ minutes');
+  assert.equal(await pointerCase(lesson({ teacherOfflineAt: Date.now() - 130000 })), false, 'teacher offline 2+ minutes');
+  assert.equal(await pointerCase(lesson({ createdAt: Date.now() - 15000000 })), false, 'older than 4 hours');
+  assert.equal(await pointerCase(lesson({ roomId: 'other' })), false, 'row not matching its key');
+});
+test('a live Class Pointer lesson opens nothing else', async () => {
+  assert.equal(await pointerCase(lesson(), 'chavrusa'), false);
+  assert.equal(await pointerCase(lesson(), 'word-bank'), false);
+});

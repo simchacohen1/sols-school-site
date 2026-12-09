@@ -58,12 +58,12 @@ test('policy: closed by default, timer opens then expires, closed-today beats de
   assert.equal(policy.evaluate({ itemAccess: { defaultOn: { 'not-a-game': true } } }, 'not-a-game', NOW).open, false, 'unknown item');
 });
 
-test('policy: gamesLocked closes games only, class-activities is exempt, any-game check', () => {
+test('policy: gamesLocked closes games only, Class Activities is a tool (closed by default), any-game check', () => {
   const state = { gamesLocked: true, itemAccess: { defaultOn: { checkers: true, halacha: true } } };
   assert.equal(policy.evaluate(state, 'checkers', NOW).reason, 'locked');
   assert.equal(policy.evaluate(state, 'halacha', NOW).open, true, 'tools are not games');
-  assert.equal(policy.evaluate(state, 'class-activities', NOW).open, true);
-  assert.equal(policy.evaluate({}, 'class-activities', NOW).reason, 'exempt');
+  assert.equal(policy.evaluate(state, 'class-activities', NOW).open, false);
+  assert.equal(policy.evaluate({}, 'class-activities', NOW).reason, 'default-off');
   assert.equal(policy.anyGameOpen({}, NOW), false);
   assert.equal(policy.anyGameOpen({ itemAccess: { defaultOn: { halacha: true } } }, NOW), false, 'a tool is not a game');
   assert.equal(policy.anyGameOpen({ itemAccess: { openUntil: { bingo: NOW + 1000 } } }, NOW), true);
@@ -78,7 +78,7 @@ test('policy: write helpers (open, close, open only selected, defaults, presets)
   assert.equal(open['itemAccess/closedUntil/checkers'], null);
   assert.equal(open.gamesLocked, false, 'opening a game clears the old lock');
   assert.equal(open['itemAccess/openUntil/halacha'], NOW + 600000);
-  assert.equal(open['itemAccess/openUntil/class-activities'], undefined, 'exempt items are never written');
+  assert.equal(open['itemAccess/openUntil/class-activities'], NOW + 600000, 'Class Activities opens like any other tool');
   assert.equal(policy.openWrites(['bingo'], NOW, 0)['itemAccess/openUntil/bingo'], day, 'no timer: until end of day');
   assert.equal(policy.openWrites(['bingo'], NOW, 100000)['itemAccess/openUntil/bingo'], day, 'never beyond the end of the day');
   assert.equal(policy.openWrites(['halacha'], NOW, 10).gamesLocked, undefined, 'opening a tool leaves the games lock');
@@ -88,7 +88,7 @@ test('policy: write helpers (open, close, open only selected, defaults, presets)
   assert.equal(only['itemAccess/openUntil/bingo'], NOW + 600000);
   assert.equal(only['itemAccess/closedUntil/checkers'], day);
   assert.equal(only['itemAccess/closedUntil/bingo'], null);
-  assert.equal(only['itemAccess/closedUntil/class-activities'], undefined);
+  assert.equal(only['itemAccess/closedUntil/class-activities'], day, 'Class Activities is closed like every other tool that is not picked');
   assert.deepEqual(policy.defaultWrites('bingo', true), { 'itemAccess/defaultOn/bingo': true });
   assert.deepEqual(policy.defaultWrites('bingo', false), { 'itemAccess/defaultOn/bingo': null });
   assert.deepEqual(policy.defaultWrites('nope', true), {});

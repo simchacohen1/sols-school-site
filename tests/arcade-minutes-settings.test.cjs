@@ -79,7 +79,7 @@ test('settings writes: class and school paths, bad values refused', () => {
   for (const bad of [601, 1.5, '10', -1]) assert.deepEqual(policy.settingWrites('dailyMinutes', 'tag', bad), {});
   assert.deepEqual(policy.settingWrites('group', 'tag', 'banana'), {});
   assert.deepEqual(policy.settingWrites('nope', 'tag', 1), {});
-  assert.deepEqual(policy.settingWrites('defaultOn', 'class-activities', true), {});
+  assert.deepEqual(policy.settingWrites('defaultOn', 'made-up', true), {});
   assert.deepEqual(policy.schoolSettingWrites('defaultOn', 'tag', true), { 'schoolDefaults/defaultOn/tag': true });
   assert.deepEqual(policy.schoolSettingWrites('dailyMinutes', 'tag', 10), { 'schoolDefaults/dailyMinutes/tag': 10 });
   assert.deepEqual(policy.schoolSettingWrites('group', 'tag', 'learning'), { 'gameGroups/tag': 'learning' });

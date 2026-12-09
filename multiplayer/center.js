@@ -135,9 +135,9 @@
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         if (pageMode) wrap.className = "bp-cols";
-        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt; }) }];
+        var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) }];
         policy.GROUPS.forEach(function (g) {
-          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
+          sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
         sections.forEach(function (sec) {
           var box = document.createElement("section");

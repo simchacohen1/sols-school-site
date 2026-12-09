@@ -104,5 +104,5 @@ const QUIZ_FEATURES = {
   "record_pesukim/student.html": "chumash-quiz",
   "record-mishnayos/student.html": "record-mishnayos-quiz"
 };
-const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll" };
+const GATE_IS_TOOL_GRANT = { "record-mishnayos/student.html": "posuk-practice-scroll", "davening_student_app_et/index.html": "davening", "davening_student_app_wt/index.html": "davening" };
 module.exports = { STUDENT_PAGES, EXEMPT_PAGES, IGNORED_DIRS, QUIZ_FEATURES, GATE_IS_TOOL_GRANT };

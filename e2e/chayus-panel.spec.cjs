@@ -19,6 +19,9 @@ test.setTimeout(120000);
 
 test.beforeAll(async () => {
   server = http.createServer((req, res) => {
+    // These pages now sit behind the closed-by-default access gate, which needs a signed-in boy. This test is about the meter panel, not access
+    // (access has its own tests), so the page is served without the gate script.
+    if (new URL(req.url, 'http://x').pathname.endsWith('/game-gate.js')) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(''); }
     const file = path.normalize(path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });

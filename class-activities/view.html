@@ -60,6 +60,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../game-gate.js?v=20261207-backlock1" data-game-id="class-activities" data-back-href="index.html"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
 <script src="common.js?v=20261203-activities5"></script>
+<script src="progress.js?v=20261208-progress1"></script>
 <script>
 (function () {
   'use strict';
@@ -68,7 +69,12 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var $ = function (id) { return document.getElementById(id); };
   var teacherClass = params.get('class') || '';
   function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
-  $('back').addEventListener('click', function () { location.href = teacherClass ? 'teacher.html' : 'index.html'; });
+  var progress = null; // the save channel for the open activity (see progress.js)
+  $('back').addEventListener('click', function () {
+    var go = function () { location.href = teacherClass ? 'teacher.html' : 'index.html'; };
+    // Write the boy's last change before leaving, but never keep him waiting more than a moment.
+    if (progress) Promise.race([progress.flush(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go); else go();
+  });
   if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
   var id = params.get('id') || '';
   if (!core.validId(id)) { message('This activity could not be opened. Please go back and choose it again.'); return; }
@@ -82,6 +88,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     function close(text) {
       if (closed) return; closed = true;
       clearTimeout(timer);
+      if (progress) { progress.detach(); progress = null; }
       if (frame.parentNode) frame.parentNode.removeChild(frame);
       frame.removeAttribute('src');
       message(text);
@@ -105,6 +112,32 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     window.addEventListener('focus', check);
   }
 
+  // Save progress: the activity asks for its saved state and sends changes; this page keeps them under this boy, class and
+  // activity (database node classActivityProgress). A teacher's preview never loads or saves anything.
+  function attachProgress(frame) {
+    var P = window.ClassActivitiesProgress;
+    if (!P) return null;
+    var ws = window.B3_WORKSPACE_ID || 'b3-2026';
+    var where = null;
+    function ref() {
+      if (where) return where;
+      where = api.waitForUser().then(function (user) {
+        return user ? user.getIdTokenResult() : null;
+      }).then(function (t) {
+        var c = t && t.claims || {};
+        if (c.b3StudentRole !== 'student' || !c.b3ClassId || !c.b3StudentId) return null;
+        return firebase.database().ref('classActivityProgress/' + ws + '/' + c.b3ClassId + '/' + id + '/' + c.b3StudentId);
+      });
+      return where;
+    }
+    return P.attach({
+      frame: frame, win: window, readOnly: !!teacherClass,
+      warn: function (t) { try { console.warn(t); } catch (e) { /* no console */ } },
+      load: function () { return ref().then(function (r) { return r ? r.once('value') : null; }).then(function (s) { var v = s && s.val(); return v && typeof v.state === 'string' ? v.state : null; }); },
+      save: function (json, size) { return ref().then(function (r) { return r ? r.set({ state: json, size: size, at: firebase.database.ServerValue.TIMESTAMP }) : null; }); }
+    });
+  }
+
   var body = { action: 'open', id: id };
   if (teacherClass) body.classId = teacherClass; // a teacher's preview names the class; a student's class comes from the sign-in
   api.call(body).then(function (data) {
@@ -125,6 +158,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     frame.src = u.href;
     $('msg').hidden = true;
     $('stage').appendChild(frame);
+    progress = attachProgress(frame);
     watchOpen(frame);
   }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });
 })();

@@ -10,13 +10,16 @@
 //     may frame it) and re-checks shown / off switch on every load.
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
 const crypto=require('node:crypto');
-const {authorize,validId}=require('./teacher-student-files-core.cjs');
+const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {featureLockedForClass}=require('./student-locks-core.cjs');
 const {allowsTool}=require('./multiplayer-lock-policy.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
 const ROOT='teacherAddons/';
+// Each boy's saved progress inside an activity: classActivityProgress/<workspace>/<class>/<activity>/<student> = {state:'<json text>',size,at}.
+// The boy's own page reads and writes his one node (database rules, separate HIGH RISK change); everything else here uses the admin SDK.
+const PROGRESS=`classActivityProgress/${WS}/`;
 const FEATURE='class-activities';
 const MAX_MB=25;
 const MAX_BYTES=MAX_MB*1024*1024;
@@ -108,7 +111,7 @@ async function pruneTokens({store,now}){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" is the open viewer asking every few seconds whether it must close; it is not logged (too many).
   if(log&&action!=='check')log({action,uid:identity&&identity.uid});
@@ -211,8 +214,10 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     };
     for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
     for(const c of oldClasses)if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    // Replacing the file keeps every boy's saved progress unless the teacher chose "Reset progress".
+    if(existing&&body.resetProgress===true)for(const c of new Set([...oldClasses,...classIds]))updates[`${PROGRESS}${c}/${id}`]=null;
     await store.update(updates);
-    return{id,version,size,replaced:!!existing};
+    return{id,version,size,replaced:!!existing,progressReset:!!existing&&body.resetProgress===true};
   }
 
   // update / delete: one existing activity
@@ -222,10 +227,29 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(!record||!await canManage({get,identity,record,ownerEmail,stagingPassword}))throw fail('You can only change your own activities.',404);
   if(action==='delete'){
     const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null};
-    for(const c of Object.keys(record.profile.classIds||{}))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null}
     await store.update(updates);
     await bucket.file(`classActivities/${id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
     return{deleted:true};
+  }
+  // Saved progress: who has some (progress), and reset one boy or the whole class for this activity (resetProgress).
+  if(action==='progress'||action==='resetProgress'){
+    const classId=body?.classId;
+    if(!record.profile.classIds||record.profile.classIds[classId]!==true)throw fail('That activity is not in this class.',400);
+    await authorize({get,identity,classId,ownerEmail,stagingPassword});
+    const node=`${PROGRESS}${classId}/${id}`;
+    if(action==='progress'){
+      const saved=await get(node)||{};
+      const names=new Map((await roster({get,classId})).map(r=>[r.id,r.name]));
+      const rows=Object.keys(saved).filter(validId).map(studentId=>({studentId,name:names.get(studentId)||studentId,savedAt:Number(saved[studentId]&&saved[studentId].at)||0,size:Number(saved[studentId]&&saved[studentId].size)||0}));
+      rows.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+      return{students:rows,roster:[...names].map(([studentId,name])=>({studentId,name}))};
+    }
+    const studentId=body?.studentId;
+    if(studentId===undefined||studentId===null||studentId===''){await store.update({[node]:null});return{reset:true,scope:'class'}}
+    if(!validId(studentId))throw fail('Choose a valid student.',400);
+    await store.update({[`${node}/${studentId}`]:null});
+    return{reset:true,scope:'student',studentId};
   }
   // update: any of name, hidden, classIds
   const updates={},profile={...record.profile},state={...record.state};

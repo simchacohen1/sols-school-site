@@ -50,6 +50,13 @@ button.b[disabled]{opacity:.5;cursor:default}
 .tag.hid{background:#eceff3;color:#4a5563}
 .tag.off{background:#fdecea;color:var(--red)}
 .rename{display:flex;gap:8px;margin-bottom:8px}
+details.how{margin:0 0 6px}
+details.how summary{cursor:pointer;font-weight:800}
+details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;overflow:auto;white-space:pre-wrap;margin:8px 0}
+.reset{margin:8px 0;padding:10px 12px;border:1px solid #d6e0ea;border-radius:10px;background:#f8fafc}
+.reset .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.reset select{font:15px system-ui;padding:7px;border:1px solid #b9c7d6;border-radius:8px;max-width:100%}
+.keepnote{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:0}
 </style>
 <script src="../site-class.js?v=20261203"></script></head>
 <body>
@@ -72,6 +79,20 @@ button.b[disabled]{opacity:.5;cursor:default}
     </section>
     <section class="panel">
       <h2>Your activities</h2>
+      <details class="how" id="how">
+        <summary>How to make an activity save progress</summary>
+        <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it. Copy the text below and give it to ChatGPT together with your activity. Activities that do not do this work exactly as before.</p>
+        <pre id="howText">Make my HTML activity save each student's progress. The activity runs inside an iframe, so use only window.postMessage (no network, no localStorage). Use exactly these messages:
+
+1. When the page has loaded, tell the parent page: window.parent.postMessage({ type: "sols-ready" }, "*");
+2. Listen for the saved progress: window.addEventListener("message", function (e) { if (e.data && e.data.type === "sols-load") { restore(e.data.state); } });
+   e.data.state is the saved progress, or null if the student has none yet. Do not save anything until "sols-load" has arrived.
+3. Whenever the student's progress changes, save it: window.parent.postMessage({ type: "sols-save", state: myProgress }, "*");
+   myProgress is a plain object or array (text, numbers, true/false only), at most 100 KB as JSON.
+
+Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.</pre>
+        <button class="b alt" id="copyHow" type="button">Copy this text</button>
+      </details>
       <p class="note" id="none" hidden>You have not uploaded any activities yet.</p>
       <div id="list"></div>
     </section>
@@ -91,7 +112,7 @@ button.b[disabled]{opacity:.5;cursor:default}
   try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
-  var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '';
+  var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '', replacingReset = false;
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
@@ -147,13 +168,62 @@ button.b[disabled]{opacity:.5;cursor:default}
       button('Open', '', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + '&class=' + encodeURIComponent((a.classIds || [])[0] || ''); });
       button(a.hidden ? 'Show to students' : 'Hide from students', 'alt', function () { act({ action: 'update', id: a.id, hidden: !a.hidden }); });
       button('Rename', 'alt', function () { rename.hidden = !rename.hidden; if (!rename.hidden) inp.focus(); });
-      button('Replace file', 'alt', function () { replacing = a.id; $('replaceFile').value = ''; $('replaceFile').click(); });
+      var resetOnReplace = el('input', { type: 'checkbox', 'aria-label': 'Reset progress when replacing' });
+      button('Replace file', 'alt', function () { replacing = a.id; replacingReset = resetOnReplace.checked; $('replaceFile').value = ''; $('replaceFile').click(); });
+      var keepLab = el('label', { 'class': 'keepnote' }); keepLab.appendChild(resetOnReplace); keepLab.appendChild(document.createTextNode('Reset progress'));
+      btns.appendChild(keepLab);
+      var panel = el('div', { 'class': 'reset', hidden: '' });
+      button('Saved progress', 'alt', function () { panel.hidden = !panel.hidden; if (!panel.hidden) showProgress(a, panel); });
       button('Delete', 'danger', function () {
-        if (confirm('Delete "' + a.name + '" for good? Students will no longer see it and it cannot be brought back.')) act({ action: 'delete', id: a.id });
+        if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress in it is deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
       });
-      body.appendChild(btns); row.appendChild(body); list.appendChild(row);
+      body.appendChild(btns); body.appendChild(panel); row.appendChild(body); list.appendChild(row);
     });
   }
+
+  // Saved progress for one activity: pick a class, see who has some, reset one boy or the whole class.
+  function showProgress(a, panel) {
+    panel.textContent = '';
+    var pick = el('select', { 'aria-label': 'Class' });
+    (a.classIds || []).forEach(function (c) { pick.appendChild(el('option', { value: c }, className(c))); });
+    var out = el('div');
+    panel.appendChild(el('div', { 'class': 'meta' }, "Each boy's saved place in this activity. Resetting lets him start again."));
+    panel.appendChild(pick); panel.appendChild(out);
+    function fail(e) { alert(e.message || 'That did not work.'); }
+    function refresh() {
+      out.textContent = 'Loading…';
+      api.call({ action: 'progress', id: a.id, classId: pick.value }).then(function (d) {
+        out.textContent = '';
+        var rows = d.students || [];
+        if (!rows.length) { out.appendChild(el('p', { 'class': 'note' }, 'No boy in this class has saved progress here yet.')); return; }
+        rows.forEach(function (r) {
+          var line = el('div', { 'class': 'who' });
+          line.appendChild(el('span', {}, r.name + (r.savedAt ? ' · saved ' + new Date(r.savedAt).toLocaleString() : '')));
+          var b = el('button', { 'class': 'b danger', type: 'button' }, 'Reset ' + r.name);
+          b.addEventListener('click', function () {
+            if (!confirm('Reset ' + r.name + "'s saved progress in \"" + a.name + '"? He will start again.')) return;
+            api.call({ action: 'resetProgress', id: a.id, classId: pick.value, studentId: r.studentId }).then(refresh).catch(fail);
+          });
+          line.appendChild(b); out.appendChild(line);
+        });
+        var all = el('button', { 'class': 'b danger', type: 'button' }, 'Reset the whole class');
+        all.addEventListener('click', function () {
+          if (!confirm("Reset every boy's saved progress in \"" + a.name + '" for ' + className(pick.value) + '? They will all start again.')) return;
+          api.call({ action: 'resetProgress', id: a.id, classId: pick.value }).then(refresh).catch(fail);
+        });
+        out.appendChild(all);
+      }).catch(function (e) { out.textContent = e.message || 'Could not load.'; });
+    }
+    pick.addEventListener('change', refresh);
+    refresh();
+  }
+
+  document.getElementById('copyHow').addEventListener('click', function () {
+    var text = document.getElementById('howText').textContent, btn = this;
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy this text'; }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { alert('Select the text and copy it.'); });
+    else alert('Select the text and copy it.');
+  });
 
   function readHtml(file) {
     return new Promise(function (resolve, reject) {
@@ -187,7 +257,9 @@ button.b[disabled]{opacity:.5;cursor:default}
     var a = activities.filter(function (x) { return x.id === replacing; })[0];
     if (!a) return;
     readHtml(rf.files[0]).then(function (html) {
-      return api.call({ action: 'upload', id: a.id, name: a.name, classIds: a.classIds, html: html });
+      var req = { action: 'upload', id: a.id, name: a.name, classIds: a.classIds, html: html };
+      if (replacingReset) req.resetProgress = true; // otherwise every boy keeps his saved progress
+      return api.call(req);
     }).then(load).catch(function (e) { alert(e.message || 'The new file could not be uploaded.'); });
   });
 

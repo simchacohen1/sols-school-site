@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Sample activity that saves progress | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/e2e-staging/fixtures/class-activity-progress.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sample activity that saves progress | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<meta charset="utf-8"><title>Sample activity that saves progress | SOLS Tools</title></head>
+<body style="font-family:sans-serif;padding:20px">
+<h1 id="title">Progress sample</h1>
+<button id="count" type="button" style="font-size:22px;padding:10px 20px">Clicks: 0</button>
+<p id="status">starting</p>
+<script>
+// The save channel, exactly as the teacher page tells teachers to ask for it:
+//   sols-ready -> parent, sols-load <- parent, sols-save -> parent.
+var n = 0, loaded = false, btn = document.getElementById('count'), statusEl = document.getElementById('status');
+function show() { btn.textContent = 'Clicks: ' + n; }
+window.addEventListener('message', function (e) {
+  if (!e.data || e.data.type !== 'sols-load') return;
+  loaded = true;
+  n = e.data.state && typeof e.data.state.clicks === 'number' ? e.data.state.clicks : 0;
+  statusEl.textContent = e.data.state ? 'restored' : 'fresh';
+  show();
+});
+btn.onclick = function () {
+  n++; show();
+  if (loaded) window.parent.postMessage({ type: 'sols-save', state: { clicks: n } }, '*');
+};
+window.parent.postMessage({ type: 'sols-ready' }, '*');
+</script>
+</body></html>

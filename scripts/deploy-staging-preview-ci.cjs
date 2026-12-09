@@ -25,8 +25,11 @@ const channel = branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+
 if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(channel)) fail(`channel name '${channel}' is not allowed`);
 if (['live', 'main', 'master', 'staging'].includes(channel)) fail(`'${channel}' is not allowed: previews never use the main staging address`);
 
-run('git', ['fetch', '--quiet', 'origin', 'main']);
-if (run('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD']).status !== 0) fail('this branch is behind origin/main. Merge the current origin/main into it first, so staging matches live plus the new change.');
+// In the workflow, MAIN_SHA is the main commit this run merged in (main may move while the run is going, which is fine).
+// Without it, compare with the latest origin/main.
+let mainRef = process.env.MAIN_SHA || '';
+if (!/^[0-9a-f]{7,40}$/.test(mainRef)) { mainRef = 'origin/main'; run('git', ['fetch', '--quiet', 'origin', 'main']); }
+if (run('git', ['merge-base', '--is-ancestor', mainRef, 'HEAD']).status !== 0) fail('this branch is behind origin/main. Merge the current origin/main into it first, so staging matches live plus the new change.');
 
 (async () => {
   const r = await fetch(`https://${PROJECT}.web.app/staging/firebase-config.generated.js`);

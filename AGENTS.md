@@ -115,7 +115,9 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
 Sessions trigger the workflow **"Staging browser tests"** and wait for its result, instead of running staging browser
 tests locally. Runs are parallel, so sessions never queue on one machine, and the school-hours rule below does not apply
 to them (GitHub's machines, fictional staging accounts only).
-1. Merge current `origin/main` into your branch and push it (the run refuses a branch that is behind `main`).
+1. Push your branch. You do not need to merge `main` first: the run tests (and deploys the preview from) a copy of
+   your branch merged with the latest `main`, and says which main commit it used. If your branch conflicts with
+   `main` the run stops with a clear message: merge `origin/main` into the branch yourself, keeping both sides.
 2. `gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="a.spec.ts b.spec.ts" [-f browsers=chromium,firefox,webkit] [-f students=2..6] [-f pr_number=<n>] [-f preview_url=<existing preview address>]`
    The run deploys the pushed branch to its own preview channel first (leave `preview_url` blank), then tests it.
 3. `gh run list --workflow staging-browser-tests.yml --branch <branch> --limit 1`, then `gh run watch <id>`.

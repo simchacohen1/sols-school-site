@@ -77,7 +77,8 @@ test('owner view-as: every tool Teacher Home links to opens, Multiplayer shows t
   await first.close();
 });
 
-test('regular teacher: turns single arcade games on or off for the class, and it sticks', async ({ browser }) => {
+// Retired: the per-game on/off box was replaced by the 'What can the boys use?' panel (see arcade-everything-closed.spec.ts).
+test.skip('regular teacher: turns single arcade games on or off for the class, and it sticks', async ({ browser }) => {
   const { ctx, page: first } = await signedIn(browser, teacher!);
   await first.goto(`${SITE}/multiplayer/index.html?class=${CLS}`, { waitUntil: 'domcontentloaded' });
   const panel = first.locator('#gameSwitchesSettings');

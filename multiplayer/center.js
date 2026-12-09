@@ -52,20 +52,16 @@
       var allIds = policy.ITEMS.filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
       var ticked = {};
       var tab = "open";
-      var lockSection = document.createElement("div");
-      lockSection.id = "gameLockSection";
-      lockSection.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;margin:4px 0 10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc";
+      // One clear button at the top opens the lock panel "What can the boys use?" (the only open/close control). Settings has its own button.
+      var topBar = document.createElement("div");
+      topBar.id = "mcTopBar";
       var lockStatus = document.createElement("strong");
       lockStatus.id = "gameLockStatus";
       lockStatus.setAttribute("aria-live", "polite");
-      lockStatus.style.cssText = "font-size:15px;margin-right:4px";
-      var buttons = document.createElement("span");
-      buttons.style.cssText = "display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center";
       var timerOptions = [["0", "Rest of today"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"]];
       var makeTimer = function (id) {
         var select = document.createElement("select");
         select.id = id; select.setAttribute("aria-label", "How long to open for");
-        select.style.cssText = "font-size:14px;padding:6px 8px;border-radius:10px;border:1px solid #94a3b8";
         timerOptions.forEach(function (o) { var opt = document.createElement("option"); opt.value = o[0]; opt.textContent = o[1]; select.appendChild(opt); });
         return select;
       };
@@ -77,30 +73,29 @@
           lockStatus.textContent = "Could not change what is open. " + ((err && err.code === "PERMISSION_DENIED") ? "This class is not set up for it yet." : (err && err.message || ""));
         });
       };
-      var makeButton = function (id, text, bg, onClick, into) {
-        var button = document.createElement("button");
-        button.id = id; button.type = "button"; button.className = "btn"; button.textContent = text;
-        button.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:" + bg + ";color:#fff";
-        button.addEventListener("click", onClick);
-        (into || buttons).appendChild(button);
-        return button;
-      };
       var settingsUrl = "../games-tools-settings.html?class=" + encodeURIComponent(cid) + "&workspace=" + encodeURIComponent(wid);
-      var topTimer = makeTimer("itemTimerTop");
-      makeButton("gameOpenBtn", "▶ Open all", "#16803c", function () { send(policy.openWrites(allIds, Date.now(), Number(topTimer.value))); });
-      buttons.appendChild(topTimer);
-      policy.GROUPS.forEach(function (g) {
-        makeButton("gameOpenGroup-" + g.id, "▶ Open all " + g.name, g.id === "learning" ? "#0f766e" : "#b45309", function () { send(policy.openWrites(policy.idsInGroup(g.id, groupMap, (state.itemAccess || {}).group), Date.now(), Number(topTimer.value))); });
-      });
-      makeButton("gameChooseBtn", "☑ Choose what to open…", "#1d4ed8", function () { openChooser(); });
-      makeButton("gameCloseBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); });
-      var topSettings = document.createElement("a");
-      topSettings.id = "gameSettingsLink"; topSettings.href = settingsUrl; topSettings.textContent = "⚙ Games & tools settings"; topSettings.className = "btn";
-      topSettings.style.cssText = "font-size:14px;padding:7px 14px;border-radius:18px;background:#0f766e;color:#fff;text-decoration:none";
-      buttons.appendChild(topSettings);
-      lockSection.append(lockStatus, buttons);
-      var gamesSection = document.querySelector("section[aria-labelledby='gamesHeading']");
-      if (gamesSection) gamesSection.insertBefore(lockSection, gamesSection.firstChild);
+      var boysBtn = document.createElement("button");
+      boysBtn.id = "whatBoysBtn"; boysBtn.type = "button"; boysBtn.className = "btn"; boysBtn.textContent = "\uD83D\uDD12 What can the boys use?";
+      boysBtn.addEventListener("click", function () { openChooser(); });
+      var settingsBtn = document.createElement("button");
+      settingsBtn.id = "mcSettingsBtn"; settingsBtn.type = "button"; settingsBtn.className = "btn"; settingsBtn.textContent = "\u2699 Settings";
+      topBar.append(boysBtn, lockStatus, settingsBtn);
+      var headerEl = document.querySelector("main > header");
+      if (headerEl) headerEl.after(topBar); else document.querySelector("main").prepend(topBar);
+      // Settings: a side panel holding Game points and Linked classes.
+      var settingsDialog = document.createElement("dialog");
+      settingsDialog.id = "mcSettings";
+      var sHead = document.createElement("div"); sHead.className = "mc-settings-head";
+      var sTitle = document.createElement("strong"); sTitle.textContent = "\u2699 Settings";
+      var sClose = document.createElement("button"); sClose.type = "button"; sClose.id = "mcSettingsClose"; sClose.className = "btn"; sClose.textContent = "\u2715"; sClose.setAttribute("aria-label", "Close settings");
+      sClose.addEventListener("click", function () { settingsDialog.close(); });
+      sHead.append(sTitle, sClose);
+      var sBody = document.createElement("div"); sBody.className = "mc-settings-body";
+      ["gamePointsSettings", "linkedClassesSettings"].forEach(function (nid) { var node = document.getElementById(nid); if (node) sBody.appendChild(node); });
+      settingsDialog.append(sHead, sBody);
+      document.body.appendChild(settingsDialog);
+      settingsBtn.addEventListener("click", function () { if (typeof settingsDialog.showModal === "function") { if (!settingsDialog.open) settingsDialog.showModal(); } else settingsDialog.setAttribute("open", ""); });
+      settingsDialog.addEventListener("click", function (e) { if (e.target === settingsDialog) settingsDialog.close(); });
 
       // The chooser: a checklist of every student tool and every game, plus the per-item defaults.
       var dialog = document.createElement("dialog");
@@ -109,7 +104,16 @@
       var chooserBody = document.createElement("div");
       chooserBody.style.cssText = "display:flex;flex-direction:column;max-height:92vh";
       dialog.appendChild(chooserBody);
-      document.body.appendChild(dialog);
+      // ?view=panel: the same panel as a full page (sections side by side), no pop-up. Both read the same live data, so they stay in sync.
+      var pageMode = new URLSearchParams(location.search).get("view") === "panel";
+      var panelShown = function () { return pageMode || dialog.open; };
+      if (pageMode) {
+        var pageEl = document.createElement("div");
+        pageEl.id = "panelPage";
+        pageEl.appendChild(chooserBody);
+        document.body.appendChild(pageEl);
+        document.documentElement.classList.add("boys-panel-page");
+      } else document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
       var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
       var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery"];
@@ -130,6 +134,7 @@
       var groupBlocks = function (render, groupButton) {
         var wrap = document.createElement("div");
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
+        if (pageMode) wrap.className = "bp-cols";
         var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt; }) }];
         policy.GROUPS.forEach(function (g) {
           sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
@@ -163,11 +168,18 @@
         var embedded = document.documentElement.classList.contains("boys-panel-embed");
         if (embedded) { title.textContent = ""; title.setAttribute("aria-hidden", "true"); title.style.padding = "0"; }
         head.appendChild(title);
+        if (pageMode) {
+          title.style.paddingLeft = "0"; title.style.textAlign = "left";
+          var back = document.createElement("a");
+          back.id = "panelBackLink"; back.href = "../teacher-home.html?class=" + encodeURIComponent(cid); back.textContent = "\u2190 Back to teacher home";
+          back.style.cssText = "font-size:15px;font-weight:700;color:#1d4ed8";
+          head.appendChild(back);
+        }
         var closeX = document.createElement("button");
         closeX.type = "button"; closeX.textContent = "✕"; closeX.id = "chooserCloseBtn"; closeX.setAttribute("aria-label", "Close");
         closeX.className = "btn"; closeX.style.cssText = "padding:6px 12px;border-radius:50%;font-size:18px;background:#e2e8f0;color:#0f172a";
         closeX.addEventListener("click", function () { dialog.close(); });
-        head.appendChild(closeX);
+        if (!pageMode) head.appendChild(closeX);
         var note = document.createElement("p");
         note.id = "chooserNote";
         note.style.cssText = "margin:0;padding:0 16px;font-size:13px;color:#b91c1c";
@@ -219,6 +231,7 @@
       };
       var openChooser = function () {
         drawChooser();
+        if (pageMode) return;
         if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); } else dialog.setAttribute("open", "");
       };
 
@@ -236,13 +249,13 @@
       };
       lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
-        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
         return function () { ref.off("value", cb); };
       });
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
-        gref.on("value", function (snap) { groupMap = snap.val() || {}; if (dialog.open) drawChooser(); }, function () {});
-        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (dialog.open) drawChooser(); }, function () {});
+        gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
+        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
       })();
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
@@ -251,7 +264,7 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
-      }
+      } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay
       var attachLockListener = function () {
@@ -327,87 +340,53 @@
     });
   }
 
-  // ── Teacher: turn each game on or off for the class ─────────────────────────────────────────────────────
-  function setupSwitchesEditor() {
-    var section = document.getElementById("gameSwitchesSettings"), list = document.getElementById("gameSwitchesList"), status = document.getElementById("gameSwitchesStatus");
-    if (!section || !list) return;
-    section.hidden = false;
-    function draw() {
-      list.replaceChildren();
-      CATEGORIES.filter(function (c) { return c.key !== "all"; }).forEach(function (category) {
-        var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key; });
-        var group = make("div", "switch-group"), grid = make("div", "switch-list");
-        group.appendChild(make("h3", "", category.icon + " " + category.label));
-        games.forEach(function (game) {
-          var label = make("label", "switch" + (disabledGames[game.key] ? " off" : "")), box = document.createElement("input");
-          box.type = "checkbox"; box.checked = !disabledGames[game.key]; box.setAttribute("data-game", game.key);
-          box.setAttribute("aria-label", game.name + " is " + (box.checked ? "on" : "off"));
-          box.addEventListener("change", function () { save(game.key, box.checked); });
-          label.append(box, make("span", "", game.icon + " " + game.name + (box.checked ? "" : " (off)")));
-          grid.appendChild(label);
-        });
-        group.appendChild(grid); list.appendChild(group);
-      });
-    }
-    function save(key, on) {
-      var next = Object.assign({}, disabledGames);
-      if (on) delete next[key]; else next[key] = true;
-      send({ disabled: next });
-    }
-    function send(payload) {
-      status.textContent = "Saving…";
-      Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = true; });
-      arcadeCall(Object.assign({ action: "set-game-switches" }, payload))
-        .then(function (data) { disabledGames = data.disabled || {}; status.textContent = Object.keys(disabledGames).length ? Object.keys(disabledGames).length + " game(s) are off for your boys." : "All games are on."; })
-        .catch(function (error) { status.textContent = "Could not save. " + (error && error.message || "Try again."); })
-        .finally(function () { Array.prototype.forEach.call(section.querySelectorAll("input,button"), function (n) { n.disabled = false; }); draw(); drawCategoryHome(); });
-    }
-    document.getElementById("switchAllOn").addEventListener("click", function () { send({ mode: "all-on" }); });
-    document.getElementById("switchAllOff").addEventListener("click", function () { send({ mode: "all-off" }); });
-    redrawSwitches = draw; draw();
-  }
   var redrawSwitches = function () {};
-  // Everyone reads the class's switches live, so a game a teacher turns off disappears from the boys' list at once.
-  function watchSwitches() {
-    var path = "multiplayerCenter/workspaces/" + classInfo.workspaceId + "/classes/" + classInfo.classId + "/disabledGames";
-    switchesRef = db.ref(path);
-    switchesListener = switchesRef.on("value", function (snap) {
-      var raw = snap.val() || {}, next = {};
-      Object.keys(raw).forEach(function (key) { if (raw[key] === true && gameFor(key)) next[key] = true; });
-      var same = JSON.stringify(next) === JSON.stringify(disabledGames);
-      disabledGames = next;
-      if (same && categoriesEl.childNodes.length) return;
-      drawCategoryHome(); redrawSwitches(); fillOnlineGames();
-      if (window.__lastRooms) renderRooms(window.__lastRooms);
-    }, function () {});
-  }
 
   // ── Teacher: link classes so their boys share one game lobby ───────────────
   function setupLinkEditor() {
     var section = document.getElementById("linkedClassesSettings"), form = document.getElementById("linkedClassesForm");
     var list = document.getElementById("linkedClassesList"), status = document.getElementById("linkedClassesStatus");
+    var search = document.getElementById("linkedClassSearch"), results = document.getElementById("linkedClassResults");
     if (!section || !form) return;
     section.hidden = false;
-    function draw(data) {
-      Array.prototype.slice.call(list.querySelectorAll("label")).forEach(function (n) { n.remove(); });
-      var linked = {}; (data.linked || []).forEach(function (row) { linked[row.id] = true; });
-      (data.classes || []).forEach(function (row) {
-        var label = document.createElement("label"), box = document.createElement("input");
-        box.type = "checkbox"; box.value = row.id; box.checked = !!linked[row.id] || row.id === classInfo.classId;
-        if (row.id === classInfo.classId) box.disabled = true;
-        label.style.cssText = "display:block;margin:6px 0";
-        label.append(box, document.createTextNode(" " + row.name + (row.id === classInfo.classId ? " (this class)" : "")));
-        list.appendChild(label);
+    var all = [], picked = {};
+    function nameOf(id) { var row = all.filter(function (r) { return r.id === id; })[0]; return row ? row.name : id; }
+    function drawChips() {
+      list.replaceChildren();
+      Object.keys(picked).forEach(function (id) {
+        var chip = make("span", "chip"); chip.setAttribute("data-chip", id);
+        chip.appendChild(document.createTextNode(nameOf(id) + (id === classInfo.classId ? " (this class)" : "")));
+        if (id !== classInfo.classId) {
+          var x = make("button", "chip-x", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Remove " + nameOf(id));
+          x.addEventListener("click", function () { delete picked[id]; drawChips(); drawResults(); });
+          chip.appendChild(x);
+        }
+        list.appendChild(chip);
       });
+    }
+    function drawResults() {
+      results.replaceChildren();
+      var q = (search.value || "").trim().toLowerCase();
+      all.filter(function (r) { return !picked[r.id] && (!q || (r.name + " " + r.id).toLowerCase().indexOf(q) > -1); }).slice(0, 8).forEach(function (r) {
+        var b = make("button", "result", "+ " + r.name); b.type = "button"; b.setAttribute("data-add-class", r.id);
+        b.addEventListener("click", function () { picked[r.id] = true; search.value = ""; drawChips(); drawResults(); });
+        results.appendChild(b);
+      });
+    }
+    function draw(data) {
+      all = data.classes || [];
+      picked = {}; (data.linked || []).forEach(function (row) { picked[row.id] = true; }); picked[classInfo.classId] = true;
+      drawChips(); drawResults();
       status.textContent = data.isLinked
         ? "These classes share one game lobby: " + (data.linked || []).map(function (r) { return r.name || r.id; }).join(", ") + "."
-        : (data.classes || []).length > 1 ? "This class has its own lobby. Tick another class to share one lobby." : "You have no other class to link with.";
+        : all.length > 1 ? "This class has its own lobby. Search and add another class to share one lobby." : "You have no other class to link with.";
     }
+    search.addEventListener("input", drawResults);
     arcadeCall({ action: "get-lobby-link" }).then(draw)
       .catch(function () { status.textContent = "Could not load linked classes. Check your teacher access and try again."; });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var ids = Array.prototype.slice.call(list.querySelectorAll("input:checked")).map(function (b) { return b.value; });
+      var ids = Object.keys(picked);
       var submit = form.querySelector("button[type=submit]");
       submit.disabled = true; status.textContent = "Saving linked classes…";
       arcadeCall({ action: "set-lobby-link", classIds: ids })
@@ -533,7 +512,7 @@
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
-  var gameVisible = function (game) { return isTeacherView() || (!disabledGames[game.key] && itemIsOpen(game.key)); };
+  var gameVisible = function (game) { return isTeacherView() || itemIsOpen(game.key); };
   // Keep every game visible at its full app-tile size from the first render.
   var readyToPlay = false, gamesAreLocked = false, panelLocked = false;
   function applyLockToButtons() {
@@ -768,7 +747,6 @@
         readyToPlay = true;
         drawCategoryHome();
         setupGameLock();
-        watchSwitches();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
           var applyPanelLock = function () {
@@ -779,7 +757,7 @@
           window.B3StudentLock.onChange(applyPanelLock); applyPanelLock();
         }
         if (typeof firebase.functions === "function") {
-          if (classInfo.role === "teacher") { setupSwitchesEditor(); setupPointsEditor(); setupLinkEditor(); } else setupOnline();
+          if (classInfo.role === "teacher") { setupPointsEditor(); setupLinkEditor(); } else setupOnline();
         }
         loadRooms();
         clearInterval(roomsPollTimer);

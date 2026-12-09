@@ -102,9 +102,11 @@ test('2. switching something on in the pop-up changes the status at once; the po
   await lock(teacher).click();
   await panel(teacher).locator('[data-switch]').first().waitFor({ timeout: 45000 });
   await teacher.keyboard.press('Escape');
-  // Close it all again from the Multiplayer Center's own (unchanged) panel.
+  // Close it all again from the Multiplayer Center's own top button (the same panel).
   await go(teacher, '/multiplayer/index.html');
-  await teacher.locator('#gameCloseBtn').click();
+  await teacher.locator('#whatBoysBtn').click();
+  for (const sid of ['tool', 'learning', 'recess']) await teacher.locator('#chooserCloseGroup-' + sid).click();
+  await teacher.locator('#chooserCloseBtn').click();
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
   await expect(teacher.locator('#gameLockStatus')).toContainText(/closed/i);
   await shot(teacher, 'multiplayer-center-panel-still-there');

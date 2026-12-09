@@ -68,12 +68,17 @@ async function assignTeacherToBeis(on: boolean) {
 
 async function openTeacherArcade(page: Page) {
   await page.goto(`${SITE}/multiplayer/index.html?class=TEST-ALEF`, { waitUntil: 'domcontentloaded' });
+  // Linked classes live in the Settings side panel (search + chips).
+  await page.locator('#mcSettingsBtn').click({ timeout: 60000 });
   await expect(page.locator('#linkedClassesSettings')).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('#linkedClassesList input[value="TEST-BEIS"]')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('[data-add-class="TEST-BEIS"], [data-chip="TEST-BEIS"]').first()).toBeVisible({ timeout: 30000 });
 }
 async function saveLinks(page: Page, linkBeis: boolean) {
-  const box = page.locator('#linkedClassesList input[value="TEST-BEIS"]');
-  if ((await box.isChecked()) !== linkBeis) await box.setChecked(linkBeis);
+  const chip = page.locator('#linkedClassesList [data-chip="TEST-BEIS"]');
+  const linked = (await chip.count()) > 0;
+  if (linked !== linkBeis) {
+    if (linkBeis) await page.locator('[data-add-class="TEST-BEIS"]').click(); else await chip.locator('.chip-x').click();
+  }
   await page.locator('#linkedClassesForm button[type=submit]').click();
   await expect(page.locator('#linkedClassesStatus')).toContainText('Saved', { timeout: 30000 });
 }

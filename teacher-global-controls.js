@@ -524,7 +524,7 @@
     modal.addEventListener('click',function(e){if(e.target===modal)closePanel();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)closePanel();});
     popout.addEventListener('click',function(){
-      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):activePanel==='boys'?classUrl('multiplayer/index.html',currentClass()):classUrl('admin.html',currentClass(),{tab:'access'});
+      var url=activePanel==='follow'?classUrl('follow-teacher/teacher.html',currentClass()):activePanel==='boys'?classUrl('multiplayer/index.html',currentClass(),{view:'panel'}):classUrl('admin.html',currentClass(),{tab:'access'});
       openWindow(url,'_blank',true);
     });
   }

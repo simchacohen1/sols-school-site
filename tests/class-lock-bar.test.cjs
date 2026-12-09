@@ -46,5 +46,5 @@ test('the 🔒 What can the boys use? panel shows the class lock bar above its i
 });
 test('the items below are untouched: the chooser still builds the same list and buttons', () => {
   const c = fs.readFileSync('multiplayer/center.js', 'utf8');
-  for (const id of ['gameOpenBtn', 'gameCloseBtn', 'gameChooseBtn', 'chooserNote']) assert.ok(c.includes(id), id);
+  for (const id of ['whatBoysBtn', 'chooserOpenGroup-', 'chooserCloseGroup-', 'chooserNote']) assert.ok(c.includes(id), id);
 });

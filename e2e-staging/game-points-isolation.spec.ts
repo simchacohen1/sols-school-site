@@ -95,6 +95,7 @@ test('teacher sees that game points are Game Center points', async ({ browser })
   const page = await ctx.newPage();
   await signInAdult(page, teacherAccount!, SITE);
   await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+  await page.locator('#mcSettingsBtn').click({ timeout: 60000 });
   await expect(page.locator('#gamePointsSettings')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#gamePointsSettings')).toContainText('Game Center points');
   await expect(page.locator('#gamePointsSettings')).not.toContainText('pay Student Rewards');

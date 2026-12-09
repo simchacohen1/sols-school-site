@@ -169,7 +169,7 @@ test('student gate: closed unless open, friendly message, homework stays reachab
 
 test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item defaults', () => {
   const center = read('multiplayer/center.js');
-  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'data-switch', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'chooserSettingsLink', 'gameSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
+  for (const id of ['whatBoysBtn', 'data-switch', 'itemChooser', 'itemTimerDlg', 'chooserSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
   assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
   for (const fn of ['openWrites', 'closeWrites']) assert.ok(center.includes('policy.' + fn), fn);
   assert.match(center, /games-tools-settings\.html/);
@@ -179,7 +179,7 @@ test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item
 
 test('boys only see games that are open in the hub', () => {
   const center = read('multiplayer/center.js');
-  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| \(!disabledGames\[game\.key\] && itemIsOpen\(game\.key\)\); \}/);
+  assert.match(center, /gameVisible = function \(game\) \{ return isTeacherView\(\) \|\| itemIsOpen\(game\.key\); \}/);
 });
 
 test('the older Locks-panel unlock and the Multiplayer Center lock paths are still wired (both sides kept)', () => {
@@ -233,9 +233,9 @@ test('Open all Learning Games opens only the learning games and leaves everythin
 
 test('teacher panel and Admin wiring for categories', () => {
   const center = read('multiplayer/center.js');
-  assert.ok(center.includes('"gameOpenGroup-"') && center.includes('"chooserOpenGroup-"'));
+  assert.ok(center.includes('"chooserOpenGroup-"'));
   assert.match(center, /policy\.GROUPS\.forEach/);
-  assert.match(center, /policy\.idsInGroup\(g\.id, groupMap, /);
+  assert.match(center, /policy\.groupOf\(item\.id, groupMap, /);
   assert.match(center, /"\/gameGroups"/);
   const admin = read('admin.html'), mod = read('admin-game-groups.js');
   assert.ok(admin.includes('admin-game-groups.js') && admin.includes('arcade-open-policy.js') && admin.includes('B3AdminGameGroups.mount'));

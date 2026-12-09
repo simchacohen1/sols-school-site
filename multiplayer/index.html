@@ -26,7 +26,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f0f5ff">
 <title>Arcade | SOLS Tools</title>
-<link rel="stylesheet" href="center.css?v=dreidel-20261202-1">
+<link rel="stylesheet" href="center.css?v=lockbtn-20261209c">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -43,7 +43,7 @@
 <script src="../b3-race.js"></script>
 <script src="art.js?v=dreidel-20261202-1"></script>
 <script src="../class-lock-bar-core.js?v=20261209-lockbar"></script><script src="../class-lock-bar.js?v=20261209-lockbar"></script>
-<script defer src="center.js?v=lockbar-20261209"></script>
+<script defer src="center.js?v=lockbtn-20261209"></script>
 <script defer src="../student-lock.js?v=20261207-backlock1" data-feature="multiplayer-center"></script>
 </head>
 <body>
@@ -64,13 +64,6 @@
     <label class="online-game-pick">Game to play <select id="onlineGame"></select></label>
     <ul id="onlineRows" class="online-rows"></ul>
   </section>
-  <section id="gameSwitchesSettings" class="class-leaderboard game-coin-settings game-switches" aria-labelledby="gameSwitchesHeading" hidden>
-    <h2 id="gameSwitchesHeading">🎛️ Turn games on or off for this class</h2>
-    <p>A game that is off disappears from your boys' game list (you still see it here). A game already under way is left alone. Each change is saved right away.</p>
-    <div class="switch-actions"><button class="btn" type="button" id="switchAllOn">All on</button><button class="btn" type="button" id="switchAllOff">All off</button></div>
-    <div id="gameSwitchesList"></div>
-    <p id="gameSwitchesStatus" role="status" aria-live="polite"></p>
-  </section>
   <section id="gamePointsSettings" class="class-leaderboard game-coin-settings" aria-labelledby="gamePointsSettingsHeading" hidden>
     <h2 id="gamePointsSettingsHeading">⚙️ Game points for this class</h2>
     <p>Games pay Game Center points (kept separate from Student Rewards and the Prize Store). Choose how many, and the most one boy can earn from games in a day (0 turns game points off). Computer games use the multiplier.</p>
@@ -88,7 +81,9 @@
     <h2 id="linkedClassesHeading">🔗 Link classes into one game lobby</h2>
     <p>Linked classes share one game lobby, so their boys can play Tag, Manhunt and the other multiplayer games together. Locks, game points and access still follow each boy's own class.</p>
     <form id="linkedClassesForm">
-      <fieldset id="linkedClassesList" class="linked-classes-list"><legend>Classes in this lobby</legend></fieldset>
+      <label class="class-search">Add a class <input id="linkedClassSearch" type="search" placeholder="Search classes…" autocomplete="off"></label>
+      <div id="linkedClassResults" class="class-results"></div>
+      <div id="linkedClassesList" class="chips" aria-label="Classes in this lobby"></div>
       <button class="btn" type="submit">Save linked classes</button>
     </form>
     <p id="linkedClassesStatus" role="status" aria-live="polite"></p>

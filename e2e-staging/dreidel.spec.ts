@@ -223,7 +223,8 @@ async function joinFromInvite(page: Page, hostName: string, title: string, butto
 }
 
 // ── 1. The teacher's on/off panel ──────────────────────────────────────────────────────────────────────────
-test('teacher turns games on and off; a game that is off disappears for the boys at once', async () => {
+// Retired: the per-game on/off box was replaced by the 'What can the boys use?' panel (see arcade-everything-closed.spec.ts).
+test.skip('teacher turns games on and off; a game that is off disappears for the boys at once', async () => {
   await openCenter(s1, alef[0].name); await openCenter(s2, alef[1].name);
   await center(teacher);
   await expect(teacher.locator('#gameSwitchesSettings')).toBeVisible({ timeout: 45000 });

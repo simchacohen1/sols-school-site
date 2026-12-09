@@ -68,7 +68,7 @@ test('the pop-up closes when the panel inside reports it closed, and never leave
 
 test('Multiplayer Center keeps its own panel (Choose what to open, Open all, Close all) untouched', () => {
   const c = read('multiplayer/center.js');
-  for (const id of ['gameChooseBtn', 'gameOpenBtn', 'gameCloseBtn', 'data-switch', 'What can the boys use?']) assert.ok(c.includes(id), id);
+  for (const id of ['whatBoysBtn', 'data-switch', 'What can the boys use?']) assert.ok(c.includes(id), id);
 });
 
 test('the bar sits on the Class Pointer top bar and every teacher page through the one shared script', () => {

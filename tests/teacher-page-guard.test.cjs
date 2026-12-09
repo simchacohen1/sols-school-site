@@ -46,3 +46,51 @@ test('a student tab (sessionStorage marker) is denied before any server answer',
   assert.match(g,/b3Games_studentId/);
   assert.ok(g.includes("if (studentTab()) { finish('deny'); return; }"));
 });
+
+test('Firebase-direct mode: owner, active admin or active teacher in; students, strangers and signed-out out',()=>{
+  const {decideFirebase:d}=require('../teacher-page-guard.js');
+  const owner=['simcha','5770'].join('')+'@gmail.com';
+  assert.equal(d({uid:'o'},{email:owner,email_verified:true},null,null),'allow');
+  assert.equal(d({uid:'o'},{email:owner,email_verified:false},null,null),'deny');            // unverified address is not the owner
+  assert.equal(d({uid:'a'},{},{active:true},null),'allow');
+  assert.equal(d({uid:'a'},{},{active:false},null),'deny');
+  assert.equal(d({uid:'t'},{},null,{active:true,classIds:{x:true}}),'allow');
+  assert.equal(d({uid:'t'},{},null,{active:false}),'deny');
+  assert.equal(d({uid:'s'},{b3StudentId:'s1',b3ClassId:'c'},null,{active:true}),'deny');   // a student token never passes
+  assert.equal(d({uid:'x'},{},null,null),'deny');
+  assert.equal(d(null,null,null,null,{signedOutShow:true}),'signin');
+  assert.equal(d(null,null,null,null),'deny');
+  assert.equal(d({uid:'t'},{},null,{active:true},{studentTab:true}),'deny');
+});
+
+// Every teacher page. 'settings' pages wait for B3SiteSettings; 'firebase' pages (no B3SiteSettings) check their own token and records.
+const GUARDED={
+  settings:['admin.html','teacher-home.html','teacher-preview-tool.html','teacher-student-split.html','chayus-meter/teacher.html','chazara/teacher.html','class-activities/teacher.html','daily-checklist/teacher.html','follow-teacher/teacher.html','game-show/teacher.html','gematria/teacher.html','halacha/teacher.html','mishnayos/teacher.html','rashi-letters/teacher.html','record-mishnayos/teacher.html','record_pesukim/teacher.html','shorashim/teacher.html','weekly-quiz/teacher.html','word-bank/teacher.html','yiddish/teacher.html'],
+  firebase:['student-rewards/teacher.html','class-dashboard/index.html','assignment-center/teacher.html'],
+};
+test('every teacher page carries the guard, first in <head>, in the right mode',()=>{
+  for(const [mode,pages] of Object.entries(GUARDED))for(const p of pages){
+    const html=read(p);
+    const head=html.slice(html.search(/<head[^>]*>/));
+    assert.match(head.slice(0,300).replace(/^<head[^>]*>/,''),/^\s*<script src="(\.\.\/)?teacher-page-guard\.js/,p+' guard must be the first script');
+    assert.equal(/data-mode="firebase"/.test(head.slice(0,400)),mode==='firebase',p);
+    if(mode==='settings')assert.match(html,/site-settings\.js|teacher-global-bootstrap\.js/,p+' needs B3SiteSettings for the guard');
+  }
+});
+test('no teacher page is left without a guard or a server-checked gate (new teacher*.html must be added to the list)',()=>{
+  const listed=new Set([].concat(...Object.values(GUARDED)));
+  const known=new Set(['chayus-meter/teacher-preview.html']);   // fictional sample data only
+  const found=[];
+  (function walk(dir){for(const e of fs.readdirSync(path.join(__dirname,'..',dir),{withFileTypes:true})){
+    if(e.name.startsWith('.')||['node_modules','staging-build','preview-pointer-repair','tests','e2e','e2e-staging','vendor','docs'].includes(e.name)||e.name.startsWith('backup-'))continue;
+    const rel=dir?dir+'/'+e.name:e.name;
+    if(e.isDirectory())walk(rel);else if(/(^|\/)teacher[^/]*\.html$/.test(rel))found.push(rel);}})('');
+  for(const f of found)assert.ok(listed.has(f)||known.has(f),f+' is a teacher page without the teacher guard');
+});
+
+test('owner-admin.html is owner-only: it shows its area only to the verified owner (own check, no guard)',()=>{
+  const html=read('owner-admin.html');
+  const flat=html.replace(/\s+/g,' ');
+  assert.ok(flat.includes('if(isOwner(user)){ q("gate").classList.add("hidden"); q("ownerArea").classList.remove("hidden")'));
+  assert.doesNotMatch(html,/teacher-page-guard/);
+});

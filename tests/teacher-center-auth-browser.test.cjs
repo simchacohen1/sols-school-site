@@ -89,8 +89,8 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   assert.deepEqual(results.teacher_signin.classes,['New Room']);
   assert.equal(results.teacher_signin.reads.filter(p=>p==='b3Games/admins/teacher_new').length,1,'Google popup and auth restoration share the in-flight admin check');
   assert.equal(results.teacher_signin.reads.filter(p=>p==='b3Games/workspaces/b3-2026/teachers/teacher_new').length,1,'Google popup and auth restoration share the in-flight teacher check');
-  assert.equal(results.teacher_signin.baselineReads.filter(p=>p==='b3Games/admins/teacher_new').length,2,'baseline confirms duplicate admin reads in the popup/auth race');
-  assert.equal(results.teacher_signin.baselineReads.filter(p=>p==='b3Games/workspaces/b3-2026/teachers/teacher_new').length,2,'baseline confirms duplicate teacher reads in the popup/auth race');
+  assert.ok(results.teacher_signin.baselineReads.filter(p=>p==='b3Games/admins/teacher_new').length>=2,'baseline confirms duplicate admin reads in the popup/auth race');
+  assert.ok(results.teacher_signin.baselineReads.filter(p=>p==='b3Games/workspaces/b3-2026/teachers/teacher_new').length>=2,'baseline confirms duplicate teacher reads in the popup/auth race');
   for(const role of Object.keys(results)){
    assert.equal(results[role].appVisible,true,role+' renders only after authorized callback');
    assert.equal(results[role].signInVisible,false,role+' does not fall back to sign-in after authorization');

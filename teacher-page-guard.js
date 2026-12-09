@@ -20,7 +20,22 @@
     if (authorized === true && access && (access.role === 'admin' || access.role === 'teacher')) return 'allow';
     return 'deny';
   }
-  if (typeof module === 'object' && module.exports) module.exports = { decide: decide };
+  // Firebase-direct mode (data-mode="firebase") for pages that do not load B3SiteSettings. The answer comes from the
+  // signed-in account's own token and the same database records B3SiteSettings reads (readable by any signed-in user):
+  // allow the owner (verified email), an active admin record, or an active teacher record of the workspace.
+  var OWNER_EMAIL = 'simcha5770@gmail.com';   // same constant as site-settings.js (BOOTSTRAP_ADMIN_EMAIL)
+  function decideFirebase(user, claims, adminRecord, teacherRecord, opts) {
+    opts = opts || {};
+    if (opts.studentTab) return 'deny';
+    if (!user) return opts.signedOutShow ? 'signin' : 'deny';
+    claims = claims || {};
+    if (claims.b3StudentId || claims.b3ClassId) return 'deny';                      // a student's sign-in token
+    if (claims.email_verified === true && String(claims.email || '').toLowerCase() === OWNER_EMAIL) return 'allow';
+    if (adminRecord && adminRecord.active !== false) return 'allow';
+    if (teacherRecord && teacherRecord.active === true) return 'allow';
+    return 'deny';
+  }
+  if (typeof module === 'object' && module.exports) module.exports = { decide: decide, decideFirebase: decideFirebase };
   if (!root.document || !root.location) return;
   var script = root.document.currentScript;
   var when = script && script.getAttribute('data-when');
@@ -59,7 +74,29 @@
     root.document.dispatchEvent(new Event('b3-teacher-guard-' + result));
   }
   var wired = false;
+  var firebaseMode = script && script.getAttribute('data-mode') === 'firebase';
+  function wireFirebase() {
+    if (wired) return true;
+    var fb = root.firebase;
+    if (!fb || !fb.apps || !fb.apps.length || typeof fb.auth !== 'function' || typeof fb.database !== 'function') return false;
+    wired = true;
+    var ws = (root.B3_APP_CONTEXT && root.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
+    fb.auth().onAuthStateChanged(function (user) {
+      var opts = { studentTab: studentTab(), signedOutShow: signedOutShow };
+      if (!user || opts.studentTab) { var r0 = decideFirebase(user, null, null, null, opts); if (r0 === 'deny') finish('deny'); else if (!done) finish(r0); return; }
+      Promise.all([
+        user.getIdTokenResult().then(function (t) { return t.claims; }),
+        fb.database().ref('b3Games/admins/' + user.uid).once('value').then(function (x) { return x.val(); }, function () { return null; }),
+        fb.database().ref('b3Games/workspaces/' + ws + '/teachers/' + user.uid).once('value').then(function (x) { return x.val(); }, function () { return null; })
+      ]).then(function (v) {
+        var result = decideFirebase(user, v[0], v[1], v[2], opts);
+        if (result === 'deny') finish('deny'); else finish(result);
+      }, function () { finish('deny'); });
+    });
+    return true;
+  }
   function wire() {
+    if (firebaseMode) return wireFirebase();
     if (wired) return true;
     var api = root.B3SiteSettings;
     if (!api || typeof api.onAuthStateChanged !== 'function') return false;

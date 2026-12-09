@@ -44,3 +44,31 @@ test('a real teacher still opens the Class Pointer teacher page', async ({ page 
   expect(new URL(page.url()).pathname).toContain('classroom.html');
   await page.screenshot({ path: path.join(SHOTS, '2-teacher-still-gets-class-pointer.png') });
 });
+
+// Follow-up (same day): every other teacher page carries the same guard.
+const ALL_TEACHER_PAGES = ['admin.html', 'teacher-home.html', 'teacher-preview-tool.html', 'teacher-student-split.html', 'chayus-meter/teacher.html', 'chazara/teacher.html', 'class-activities/teacher.html', 'daily-checklist/teacher.html', 'follow-teacher/teacher.html', 'game-show/teacher.html', 'gematria/teacher.html', 'halacha/teacher.html', 'mishnayos/teacher.html', 'rashi-letters/teacher.html', 'record-mishnayos/teacher.html', 'record_pesukim/teacher.html', 'shorashim/teacher.html', 'weekly-quiz/teacher.html', 'word-bank/teacher.html', 'yiddish/teacher.html', 'student-rewards/teacher.html', 'class-dashboard/index.html', 'assignment-center/teacher.html'];
+
+test('a signed-in student is sent home from every other teacher page', async ({ page }) => {
+  test.setTimeout(8 * 60 * 1000);
+  await signInStudent(page, student!, SITE);
+  const stayed: string[] = [];
+  for (const p of ALL_TEACHER_PAGES) {
+    await page.goto(`${SITE}/${p}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    const home = await expect.poll(() => new URL(page.url()).pathname, { timeout: 30000 }).toMatch(/^\/(index\.html)?$/).then(() => true, () => false);
+    if (!home) stayed.push(p);
+  }
+  expect(stayed, 'student was NOT sent home from these teacher pages').toEqual([]);
+});
+
+test('a real teacher/owner still opens the other teacher pages', async ({ page }) => {
+  test.setTimeout(8 * 60 * 1000);
+  await signInAdult(page, teacher!, SITE);
+  const bounced: string[] = [];
+  for (const p of ALL_TEACHER_PAGES) {
+    await page.goto(`${SITE}/${p}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForTimeout(6000);   // the guard decides within a few seconds; a wrong denial redirects to the home page
+    if (new URL(page.url()).pathname.replace(/\/index\.html$/, '/') === '/') bounced.push(p);
+    if (p === 'teacher-home.html' || p === 'student-rewards/teacher.html') await page.screenshot({ path: path.join(SHOTS, '3-teacher-still-opens-' + p.replace(/[^a-z]+/gi, '-') + '.png') });
+  }
+  expect(bounced, 'teacher was wrongly sent home from these pages').toEqual([]);
+});

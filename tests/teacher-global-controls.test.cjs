@@ -23,11 +23,11 @@ test('toolbar only initializes for verified teachers and never in embedded stude
   assert.match(s, /all\[id\]\.active !== false/);
 });
 
-test('class selection reuses existing controls; the lock button opens the one Class Access panel', () => {
+test('class selection reuses existing controls; Class Access stays reachable from the boys panel header', () => {
   const s = read('teacher-global-controls.js');
   assert.match(s, /b3ControlClass/);
   assert.match(s, /homeClassBar/);
-  assert.match(s, /classUrl\('admin\.html', id, \{tab:'access',embed:'1'\}\)/, 'the lock button opens Class Access');
+  assert.match(s, /classUrl\('admin\.html', id, \{tab:'access',embed:'1'\}\)/, 'Class Access is still reachable (header button in the boys panel)');
   assert.doesNotMatch(s, /class-locks|studentLocks|updateClassMode|\.ref\(\)\.update\(/, 'the bar has no second lock panel and writes no locks itself');
 });
 
@@ -54,7 +54,7 @@ test('loader reaches normal Firebase pages and standalone teacher pages', () => 
 test('a button press is never silent: with no class chosen it asks which class (issue 769)', () => {
   const s = read('teacher-global-controls.js');
   // All three buttons, on tool pages and on the owner home bar, go through act().
-  assert.match(s, /lock\.addEventListener\('click', function\(\)\{ act\('access'\); \}\)/);
+  assert.match(s, /lock\.addEventListener\('click', function\(\)\{ act\('boys'\); \}\)/);
   assert.match(s, /follow\.addEventListener\('click', function\(\)\{ act\('follow'\); \}\)/);
   assert.match(s, /pointer\.addEventListener\('click', function\(\)\{ act\('pointer'\); \}\)/);
   assert.match(s, /homeFollow\.addEventListener\('click',function\(\)\{act\('follow'\);\}\)/);
@@ -72,7 +72,7 @@ test('a button press is never silent: with no class chosen it asks which class (
 });
 
 test('pages fetch the fixed toolbar, not a cached older copy', () => {
-  const version = /teacher-global-controls\.js\?v=20261205-follow/;
+  const version = /teacher-global-controls\.js\?v=20261209-boys-panel/;
   assert.match(read('gallery-share.js'), version);
   assert.match(read('teacher-global-bootstrap.js'), version);
   assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261110-buttons1/);

@@ -26,7 +26,7 @@
       // The shared config loads Gallery Share, which in turn loads the toolbar.
       await add(new URL('firebase-config.js',base).href);
     } else if (!window.__fttTeacherToolbarLoading) {
-      await add(new URL('teacher-global-controls.js?v=20261205-follow',base).href);
+      await add(new URL('teacher-global-controls.js?v=20261209-boys-panel',base).href);
     }
   }
   start().catch(function(error){console.warn('Teacher quick controls unavailable:',error);});

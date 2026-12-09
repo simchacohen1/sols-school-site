@@ -345,6 +345,8 @@
     out.push({heading:'Clear'},...clearItems());
     return out;
   }
+  // The Lock button opens the "What can the boys use?" pop-up (the quick bar's own button, hidden on this page). Its status ("3 open" / "All closed") comes from there.
+  function boysNote(open){const t=document.getElementById?.('fttBoysStatus')?.textContent||'';return t?open+t+')':''}
   // The class buttons: on the top bar normally, on the bottom bar in full screen (the top bar is hidden there).
   function classSpecs(){
     const groups=window.ClassPointerBoards?.groups,zones=window.ClassPointerZoneTools,panel=panelApi(),full=expanded();
@@ -355,7 +357,7 @@
       {id:'groups',icon:'\u{1F9D1}\u200D\u{1F91D}\u200D\u{1F9D1}',label:'Groups',title:'Put the students in small groups. Each group shares one board',pressed:!!groups?.active?.(),items:groupItems},
       {id:'zones',icon:'▦',label:'Zones',title:'Give each student their own box on the whiteboard',hidden:!zones?.available?.(),pressed:!!zones?.active?.(),items:()=>zones?.items?.()||[]},
       {id:'slides',icon:'🎞️',label:'Slides',title:'What you are teaching from: a whiteboard, PDF, webpage or your screen',items:slidesItems},
-      {id:'lock',icon:'🔒',label:'Lock',title:'Class Access: choose what this class can open',hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
+      {id:'lock',icon:'🔒',label:'Lock',title:'What can the boys use? Open or close tools and games'+boysNote(' ('),hidden:!document.getElementById?.('fttTeacherQuickLock'),onClick:()=>document.getElementById('fttTeacherQuickLock')?.click()},
       {id:'fullscreen',icon:full?'⤢':'⛶',label:full?'Exit full screen':'Full screen',title:'Show the lesson across the whole screen',last:true,onClick:()=>$(full?'exitFullScreenLesson':'fullScreenLesson')?.click()}
     ];
   }
@@ -421,6 +423,13 @@
       const ico=b.querySelector('.cp-ico'),lbl=b.querySelector('.cp-lbl');
       if(ico&&ico.textContent!==spec.icon)ico.textContent=spec.icon;if(lbl&&lbl.textContent!==spec.label)lbl.textContent=spec.label;
       b.hidden=!!spec.hidden;b.setAttribute('aria-pressed',String(!!spec.pressed));
+      if(spec.id==='lock'){
+        // The small status beside the label ("3 open" / "All closed"); the hover text says the same.
+        let pill=b.querySelector('.cp-boys-pill');
+        if(!pill){pill=document.createElement('span');pill.className='cp-boys-pill';b.append(pill)}
+        const note=boysNote('');if(pill.textContent!==note.replace(/[()]/g,''))pill.textContent=note.replace(/[()]/g,'');
+        pill.hidden=!pill.textContent;if(b.title!==spec.title)b.title=spec.title;
+      }
     }
   }
   // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.

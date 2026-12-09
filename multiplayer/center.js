@@ -146,7 +146,7 @@
           head.appendChild(b);
         });
         var settingsA = document.createElement("a");
-        settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; settingsA.textContent = "⚙ Games & tools settings"; settingsA.className = "btn";
+        settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (document.documentElement.classList.contains("boys-panel-embed")) settingsA.target = "_top"; settingsA.textContent = "⚙ Games & tools settings"; settingsA.className = "btn";
         settingsA.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:#0f766e;color:#fff;text-decoration:none";
         head.appendChild(settingsA);
         var closeX = document.createElement("button");
@@ -231,6 +231,12 @@
       })();
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
+      // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
+      if (new URLSearchParams(location.search).get("embed") === "boys-panel") {
+        document.documentElement.classList.add("boys-panel-embed");
+        dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
+        openChooser();
+      }
     } else {
       // Student: watch lock state and show/hide overlay
       var attachLockListener = function () {

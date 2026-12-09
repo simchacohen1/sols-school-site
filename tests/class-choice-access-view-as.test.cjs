@@ -84,6 +84,6 @@ test('teacher buttons move to the shared class when it changes, so Class Pointer
   const fn = js.match(/function onClassChanged\(e\) \{[\s\S]*?\n  \}/)[0];
   assert.match(fn, /if \(id && id !== 'all' && ID\.test\(id\)\) selected = id;/);
   assert.ok(fn.indexOf("selected = id") < fn.indexOf('e.detail.remote'), 'applies to this tab\'s own and to other tabs\' changes');
-  assert.match(read('teacher-global-bootstrap.js'), /teacher-global-controls\.js\?v=20261205-follow/, 'new script version so browsers fetch it');
+  assert.match(read('teacher-global-bootstrap.js'), /teacher-global-controls\.js\?v=20261209-boys-panel/, 'new script version so browsers fetch it');
   assert.match(js, /function openPointer\(\) \{\s*var id = currentClass\(\);/, 'the Class Pointer button opens the class the buttons are on');
 });

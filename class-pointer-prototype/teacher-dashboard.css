@@ -436,3 +436,7 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 body.teacher-view .cp-topbar .pointer-class-picker{flex:0 0 auto}
 body.teacher-view .cp-topbar .pointer-class-picker select{background:var(--ftt-class-colour,#2a3a5c);color:#fff;font-weight:800;font-size:15px;min-width:84px;max-width:118px;text-overflow:ellipsis;box-shadow:0 0 0 2px #ffffff55}
 html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select{box-shadow:0 0 0 3px #facc15}
+/* The status beside the Lock button ("3 open" / "All closed"). Hidden when the bar is tight so it never crowds the other buttons. */
+.cp-topbar .cp-boys-pill{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffffff26;font:800 11px Arial,sans-serif;white-space:nowrap}
+.cp-topbar .cp-boys-pill[hidden]{display:none}
+@media(max-width:1499px){.cp-topbar .cp-boys-pill{display:none}}

@@ -127,7 +127,7 @@ test('the teacher label for a boy who is not reporting says it may not be reachi
 test('both Davening pages load the version with the notice', () => {
   ['davening_student_app_et', 'davening_student_app_wt'].forEach(dir => {
     const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
-    assert.match(html, /davening-sync\/sync\.js\?v=20261208-placesync/);
+    assert.match(html, /davening-sync\/sync\.js\?v=20261209-fastshare/);
   });
 });
 
@@ -226,4 +226,19 @@ test('the teacher keeps publishing while paused, so a long pause never makes the
   const src = fs.readFileSync(path.join(root, 'davening-sync/sync.js'), 'utf8');
   assert.match(src, /setInterval\(\(\) => \{ if \(share\.checked\) publishNow\(\); \}, HEARTBEAT_MS\)/);
   assert.doesNotMatch(src, /share\.checked && !audio\.paused\) publishNow/);
+});
+
+test('teacher page starts sharing from the shared class at once and never waits for the big class list (live bug 2026-12-09)', () => {
+  assert.equal(S.startClassId('b8_wt_morning', 'wt', null), 'b8_wt_morning');          // owner: shared class
+  assert.equal(S.startClassId('', 'wt', null), 'wt');                                   // owner, nothing shared: this page's class
+  assert.equal(S.startClassId('other', 'wt', ['b7_wt', 'wt']), 'wt');                   // teacher may not use the shared class
+  assert.equal(S.startClassId('b7_wt', 'wt', ['b7_wt']), 'b7_wt');
+  assert.equal(S.startClassId('', 'wt', ['b7_wt']), 'b7_wt');                           // first of his own classes
+  assert.equal(S.startClassId('bad id!', 'et', null), 'et');
+  const src = fs.readFileSync(path.join(root, 'davening-sync', 'sync.js'), 'utf8');
+  const teacher = src.slice(src.indexOf('async function startTeacher'));
+  assert.ok(teacher.indexOf('await select(sel.value)') > 0 && teacher.indexOf('retryList();') > teacher.indexOf('await select(sel.value)'), 'select first, class list after');
+  assert.ok(!/await \(await db\.ref\(base\)\.once|=\s*\(await db\.ref\(base\)\.once\('value'\)\)\.val\(\) \|\| \{\};\s*\n\s*classes\s*=/.test(teacher.slice(0, teacher.indexOf('await select(sel.value)'))) || teacher.includes('async function loadClassList'), 'full tree read lives in loadClassList');
+  assert.ok(/NOT sharing with/.test(teacher), 'a failed share is shown loudly');
+  assert.ok(/timer = setTimeout\(publishNow, 3000\)/.test(teacher), 'a failed share is retried');
 });

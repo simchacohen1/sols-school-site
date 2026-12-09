@@ -236,12 +236,84 @@
     markFirstDecision();
     reveal();
     removeOverlay();
+    updateTimeTag();
     recordUsage();
+  }
+
+  // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.
+  // It reads the same state the gate already keeps live (the teacher's +5 minutes reaches it within a moment). The corner box has
+  // its own reserved spot (bottom right) and the warning closes by itself after a few seconds, or with its ✕.
+  var timeCorner = null, timeRoom = null, timeTagEl = null, timeWarnEl = null, timeTagTimer = null, timeWarned = false, timeWarnTimer = null, arcadeCountedAt = 0;
+  function removeTimeTag() {
+    if (timeTagTimer) { clearInterval(timeTagTimer); timeTagTimer = null; }
+    clearTimeout(timeWarnTimer);
+    if (timeCorner && timeCorner.parentNode) timeCorner.parentNode.removeChild(timeCorner);
+    if (timeRoom && timeRoom.parentNode) timeRoom.parentNode.removeChild(timeRoom);
+    timeCorner = timeRoom = timeTagEl = timeWarnEl = null;
+  }
+  function timeLeftText(left) {
+    if (left >= 300) return Math.ceil(left / 60) + " min left today";
+    var s = Math.ceil(left), m = Math.floor(s / 60);
+    return m + ":" + String(s % 60).padStart(2, "0") + " left today";
+  }
+  function updateTimeTag() {
+    var key = "";
+    try { key = itemKey(); } catch (e) { key = ""; }
+    if (!key || !studentActive || isGuestPreview() || !window.B3ArcadeOpen || !arcadeState || arcadeState.unreadable || !window.B3ArcadeOpen.isGame(key) || overlay) { removeTimeTag(); return; }
+    var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now());
+    if (left === null) { removeTimeTag(); return; }
+    // Between the 5-second counting steps, show the seconds that have really passed while he plays.
+    if (Date.now() - arcadeCountedAt < 6000) left -= Math.min(4, (Date.now() - arcadeCountedAt) / 1000);
+    left = Math.max(0, left);
+    if (!timeCorner) {
+      timeCorner = document.createElement("div");
+      timeCorner.id = "b3-time-corner";
+      timeCorner.setAttribute("data-overlap-ok", "small corner time tag with its own reserved spot");
+      // A strip along the bottom edge, left of the "Share My Screen" pill (bottom right) and right of the back button (bottom left), with a
+      // spacer under the page so the page's own content stays clear of it.
+      timeCorner.style.cssText = "position:fixed;right:190px;bottom:6px;z-index:2147483000;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;font-family:Arial,sans-serif;pointer-events:none;max-width:max(220px,calc(100vw - 400px))";
+      timeRoom = document.createElement("div");
+      timeRoom.id = "b3-time-room"; timeRoom.setAttribute("aria-hidden", "true"); timeRoom.style.cssText = "height:48px;pointer-events:none";
+      (document.body || document.documentElement).appendChild(timeRoom);
+      timeTagEl = document.createElement("div");
+      timeTagEl.id = "b3-time-left";
+      timeTagEl.setAttribute("role", "status");
+      timeTagEl.style.cssText = "background:#fff7ed;color:#9a3412;border:2px solid #fdba74;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.15)";
+      timeCorner.appendChild(timeTagEl);
+      (document.body || document.documentElement).appendChild(timeCorner);
+      timeTagTimer = setInterval(updateTimeTag, 1000);
+    }
+    timeTagEl.textContent = "⏱ " + timeLeftText(left);
+    timeTagEl.style.background = left <= 60 ? "#fee2e2" : "#fff7ed";
+    if (left > 60) timeWarned = false;   // more time was given: warn again when it runs low
+    else if (left > 0 && !timeWarned) {
+      timeWarned = true;
+      var item = window.B3ArcadeOpen.ITEMS.filter(function (i) { return i.id === key; })[0];
+      showTimeWarning("1 minute left of " + (item ? item.name : "this game") + " today");
+    }
+  }
+  function showTimeWarning(text) {
+    if (!timeCorner) return;
+    if (timeWarnEl && timeWarnEl.parentNode) timeWarnEl.parentNode.removeChild(timeWarnEl);
+    timeWarnEl = document.createElement("div");
+    timeWarnEl.id = "b3-time-warning";
+    timeWarnEl.setAttribute("role", "alert");
+    timeWarnEl.style.cssText = "pointer-events:auto;display:flex;align-items:center;gap:8px;background:#fef3c7;color:#78350f;border:2px solid #f59e0b;border-radius:14px;padding:8px 10px 8px 14px;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.2)";
+    var msg = document.createElement("span"); msg.textContent = "⏳ " + text;
+    var x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Close");
+    x.style.cssText = "border:0;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:800";
+    var el = timeWarnEl;
+    x.addEventListener("click", function () { if (el.parentNode) el.parentNode.removeChild(el); });
+    el.append(msg, x);
+    timeCorner.insertBefore(el, timeTagEl);
+    clearTimeout(timeWarnTimer);
+    timeWarnTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 9000);
   }
 
   var lastClosed = null;
   function showClosed(title, message, isLock) {
     lastClosed = { title: title, message: message, isLock: isLock };
+    removeTimeTag();
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
     document.querySelectorAll("audio,video").forEach(function(media){
@@ -627,7 +699,8 @@
       if (!window.B3ArcadeOpen.limitMinutes(arcadeState, key)) return;
       var v = arcadeLastVerdict;
       if (!v || !v.open || document.visibilityState !== "visible" || Date.now() - arcadeLastActive > 60000) return;
-      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5;
+      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5; arcadeCountedAt = Date.now();
+      updateTimeTag();
       if (arcadePending >= 15) flush();
       var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], Date.now());
       if (left !== null && left <= 0) { flush(); if (lastSettings) decide(lastSettings); }

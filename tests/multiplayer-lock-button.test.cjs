@@ -24,7 +24,7 @@ test('linked classes use a search box and chips', () => {
 test('the Separate window button opens the full-page panel, which reads the same live data', () => {
   assert.match(bar, /classUrl\('multiplayer\/index\.html',currentClass\(\),\{view:'panel'\}\)/);
   assert.match(c, /get\("view"\) === "panel"/); assert.match(c, /boys-panel-page/);
-  assert.match(css, /\.boys-panel-page \.bp-cols\{[^}]*minmax\(0,1fr\) minmax\(0,1fr\) minmax\(0,2fr\)/);
+  assert.match(css, /\.boys-panel-page \.bp-cols\{[^}]*minmax\(0,1\.7fr\) minmax\(0,1fr\) minmax\(0,2fr\)/);
   assert.match(c, /panelShown\(\)/);
 });
 test("the boys' view is unchanged: they only see what is open", () => {

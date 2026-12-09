@@ -121,11 +121,11 @@ test('1. everything is closed by default: hub empty, game and tool pages show "c
   await shot(s2, 'boy-tool-page-closed');
 });
 
-test('2. homework link stays reachable while everything is closed', async () => {
+test('2. a homework link to homework that was never assigned stays closed (assigned homework links are covered by the unit tests)', async () => {
   await s2.goto(`${SITE}/halacha/index.html?class=${CLASS}&hw=hw1&hwItem=halacha`, { waitUntil: 'domcontentloaded' });
   await s2.waitForTimeout(4000);
-  await expect(s2.getByText(/closed right now/i)).toHaveCount(0);
-  await shot(s2, 'boy-homework-link-reachable');
+  await expect(s2.getByText(/closed right now/i)).toHaveCount(1);
+  await shot(s2, 'boy-unassigned-homework-link-closed');
 });
 
 test('3. teacher panel: everything closed, category buttons, one screen at 1366x768', async () => {

@@ -507,8 +507,15 @@
   // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
   var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
   var itemIsOpen = function (key) { return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(itemState, key, sessionId, itemUsage[key] || 0, Date.now()).open); };
+  // "⏱ 12 min left today": shown on a boy's game card when the game has a daily limit (the teacher's +5 minutes counts too).
+  var timeLeftLabel = function (game) {
+    if (isTeacherView() || !window.B3ArcadeOpen || !itemStateLoaded) return "";
+    var left = window.B3ArcadeOpen.timeLeftSeconds(itemState, game.key, sessionId, itemUsage[game.key] || 0, Date.now());
+    if (left === null || left <= 0) return "";
+    return "⏱ " + Math.max(1, Math.ceil(left / 60)) + " min left today";
+  };
   var redrawForItemState = function () {
-    var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key; }).join(",");
+    var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key + "|" + timeLeftLabel(game); }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
   };
@@ -530,6 +537,8 @@
     picture.appendChild(gameIllustration(game));
     var details = make("span", "game-details");
     details.append(make("span", "game-name", game.name), make("span", "game-description", game.description));
+    var timeLeft = timeLeftLabel(game);
+    if (timeLeft) details.appendChild(make("span", "game-time-left", timeLeft));
     var footer = make("span", "game-launch-footer");
     footer.append(make("span", "game-type", CATEGORIES.find(function (c) { return c.key === category; }).label), make("span", "game-play-label", "Play  ›"));
     button.append(picture, details, footer);

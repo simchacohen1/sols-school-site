@@ -153,10 +153,12 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 .boys-panel-page body{padding:0;background:#fff}
 .boys-panel-page #panelPage{display:flex}
 .boys-panel-page #panelPage>div{flex:1;display:flex;flex-direction:column;min-width:0;max-height:none!important}
-.boys-panel-page .bp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start;padding:8px 12px 2px}
+.boys-panel-page .bp-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start;padding:8px 12px 2px}
 .boys-panel-page .bp-cols .bp-sec{margin:0}
 .boys-panel-page .bp-cols .bp-sec>h3{font-size:17px;padding:5px 10px}
 .boys-panel-page .bp-cols .bp-grid{grid-template-columns:minmax(0,1fr);gap:4px;padding:6px}
+/* Student tools is the longest list: two columns, so all three sections fit one screen at 1366x768 without scrolling. */
+.boys-panel-page .bp-cols .bp-sec:nth-child(1) .bp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .boys-panel-page .bp-cols .bp-sec:nth-child(3) .bp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .boys-panel-page .bp-cols .bp-item{padding:3px 8px;gap:6px;font-size:13px;border-radius:10px}
 .boys-panel-page .bp-cols .bp-item .bp-ic{width:26px;font-size:20px}
@@ -164,3 +166,6 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 .boys-panel-page .bp-cols .bp-item .bp-sw{min-width:60px;font-size:12px;padding:3px 8px}
 .boys-panel-page .bp-foot{padding:6px 16px}
 @media(max-width:1000px){.boys-panel-page .bp-cols{grid-template-columns:1fr}}
+
+/* A boy's game card: how much of today's allowance is left (only when the game has a daily limit) */
+.game-time-left{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13px;font-weight:800;line-height:1.3}

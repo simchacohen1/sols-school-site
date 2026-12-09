@@ -51,7 +51,7 @@ test('closing an activity pauses its media without freezing the independent teac
  const code=gate.slice(gate.indexOf('  function showClosed('),gate.indexOf('  function showClosed(')+gate.slice(gate.indexOf('  function showClosed(')).indexOf('    markFirstDecision();'))+'}';
  const paused=[];
  const media=(id,lesson)=>({closest:selector=>selector==='#fttTeacherLessonOverlay'&&lesson,pause:()=>paused.push(id)});
- const context=vm.createContext({document:{querySelectorAll:()=>[media('activity-video',false),media('teacher-video',true),media('activity-audio',false)]}});
+ const context=vm.createContext({removeTimeTag:()=>{},document:{querySelectorAll:()=>[media('activity-video',false),media('teacher-video',true),media('activity-audio',false)]}});
  vm.runInContext(code,context);context.showClosed('locked','locked');
  assert.deepEqual(paused,['activity-video','activity-audio']);
 });

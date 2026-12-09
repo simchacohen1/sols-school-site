@@ -82,7 +82,7 @@ test('1. the lock button and "All closed" are on the teacher pages, and the page
     const before = teacher.url();
     await lock(teacher).click();
     await expect(teacher.locator('#fttTeacherQuickModal')).toBeVisible();
-    await expect(panel(teacher).getByText('What can the boys use?')).toBeVisible({ timeout: 45000 });
+    await expect(panel(teacher).locator('#chooserTab-open')).toBeVisible({ timeout: 45000 });
     await shot(teacher, name + '-popup-open');
     expect(teacher.url(), 'the page did not navigate').toBe(before);
     await panel(teacher).locator('#chooserCloseBtn').click();
@@ -119,7 +119,7 @@ test('3. Class Pointer top bar has the button and status', async () => {
   await expect(ptrLock.locator('.cp-boys-pill')).toHaveText(/All closed|\d+ open/);
   await shot(teacher, 'class-pointer-top-bar');
   await ptrLock.click();
-  await expect(panel(teacher).getByText('What can the boys use?')).toBeVisible({ timeout: 45000 });
+  await expect(panel(teacher).locator('#chooserTab-open')).toBeVisible({ timeout: 45000 });
   await expect(teacher).toHaveURL(/class-pointer-prototype\/classroom\.html/);
   await shot(teacher, 'class-pointer-popup');
 });
@@ -131,6 +131,56 @@ test('4. Teacher Home (owner) has the button on its top bar, with the status', a
   await expect(owner.locator('#fttHomeBoysStatus')).toHaveText(/open|All closed/, { timeout: 30000 });
   await shot(owner, 'owner-home-bar');
   await owner.locator('#fttHomeBoysBtn').click();
-  await expect(panel(owner).getByText('What can the boys use?')).toBeVisible({ timeout: 45000 });
+  await expect(panel(owner).locator('#chooserTab-open')).toBeVisible({ timeout: 45000 });
   await shot(owner, 'owner-home-popup');
+});
+
+test('5. every item has an Open/Closed switch; Close selected, Open selected, Close all and Close all Learning / Recess work; one header', async () => {
+  await go(teacher, '/teacher-home.html');
+  await lock(teacher).click();
+  const f = panel(teacher);
+  await expect(f.locator('#chooserTab-open')).toBeVisible({ timeout: 45000 });
+  // Header shown once: the window's own title, nothing repeated inside the panel.
+  await expect(teacher.locator('#fttTeacherQuickModal')).toContainText('What can the boys use?');
+  await expect(f.getByText('What can the boys use?', { exact: true })).toHaveCount(0);
+  const sw = (id: string) => f.locator(`[data-switch="${id}"]`);
+  const first = (await f.locator('input[data-item]').first().getAttribute('data-item'))!;
+  const second = (await f.locator('input[data-item]').nth(1).getAttribute('data-item'))!;
+  await expect(sw(first)).toHaveAttribute('aria-checked', 'false');
+  await expect(sw(first)).toHaveText('Closed');
+  await shot(teacher, 'switches-all-closed');
+  // Tap a switch: it opens at once (green), the panel stays, the status counts it.
+  await sw(first).click();
+  await expect(sw(first)).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
+  await expect(sw(first)).toHaveText('Open');
+  await expect(teacher.locator('#fttBoysStatus')).toHaveText('1 open', { timeout: 30000 });
+  await shot(teacher, 'one-switch-open-saved-at-once');
+  await sw(first).click();
+  await expect(sw(first)).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
+  await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
+  // Open selected opens only the ticked; Close selected closes only the ticked.
+  await f.locator(`input[data-item="${first}"]`).check(); await f.locator(`input[data-item="${second}"]`).check();
+  await f.locator('#itemOpenSelectedBtn').click();
+  await expect(teacher.locator('#fttTeacherQuickModal')).toBeHidden({ timeout: 30000 });
+  await expect(teacher.locator('#fttBoysStatus')).toHaveText('2 open', { timeout: 30000 });
+  await lock(teacher).click();
+  await expect(sw(second)).toHaveAttribute('aria-checked', 'true', { timeout: 45000 });
+  await f.locator(`input[data-item="${first}"]`).check(); await f.locator(`input[data-item="${second}"]`).uncheck();
+  await f.locator('#itemCloseSelectedBtn').click();
+  await expect(sw(first)).toHaveAttribute('aria-checked', 'false', { timeout: 30000 });
+  await expect(sw(second)).toHaveAttribute('aria-checked', 'true');
+  await shot(teacher, 'close-selected-only-the-ticked');
+  // Close all Learning / Recess sit beside Open all; Close all closes everything.
+  await expect(f.locator('#chooserCloseGroup-learning')).toBeVisible();
+  await expect(f.locator('#chooserCloseGroup-recess')).toBeVisible();
+  await f.locator('#itemCloseAllDlgBtn').click();
+  await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
+  await expect(f.locator('[data-switch][aria-checked="true"]')).toHaveCount(0);
+  await f.locator('#chooserOpenGroup-recess').click();
+  await expect(teacher.locator('#fttTeacherQuickModal')).toBeHidden({ timeout: 30000 });
+  await expect(teacher.locator('#fttBoysStatus')).not.toHaveText('All closed', { timeout: 30000 });
+  await lock(teacher).click();
+  await f.locator('#chooserCloseGroup-recess').click();
+  await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
+  await shot(teacher, 'close-all-recess');
 });

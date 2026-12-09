@@ -140,6 +140,8 @@
         head.style.cssText = "display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #e2e8f0";
         var title = document.createElement("strong");
         title.textContent = "What can the boys use?"; title.style.cssText = "flex:1;font-size:17px";
+        // Inside the teacher bar's pop-up the window's own title already says this: show it only once.
+        if (document.documentElement.classList.contains("boys-panel-embed")) { title.textContent = ""; title.setAttribute("aria-hidden", "true"); }
         head.appendChild(title);
         [["open", "Open now"]].forEach(function (t) {
           var b = document.createElement("button"); b.type = "button"; b.id = "chooserTab-" + t[0]; b.textContent = t[1];
@@ -162,7 +164,7 @@
         var list, foot = document.createElement("div");
         foot.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #e2e8f0";
         if (tab === "open") {
-          note.textContent = "Tick what you want open, then press Open selected. Everything you do not tick stays closed. Homework and activities you assign stay reachable.";
+          note.textContent = "Tap a switch to open or close one item right away. Or tick several, then press Open selected or Close selected. Homework and activities you assign stay reachable.";
           var timer = makeTimer("itemTimerDlg");
           list = groupBlocks(function (item) {
             var label = document.createElement("label");
@@ -170,9 +172,19 @@
             var box = document.createElement("input");
             box.type = "checkbox"; box.setAttribute("data-item", item.id); box.checked = ticked[item.id] === true;
             box.addEventListener("change", function () { ticked[item.id] = box.checked; });
-            var dot = document.createElement("span");
-            dot.textContent = itemOpen(item.id) ? "🟢" : "⚪"; dot.setAttribute("aria-label", itemOpen(item.id) ? "open now" : "closed now");
-            label.append(box, dot, document.createTextNode(item.name));
+            var isOpen = itemOpen(item.id);
+            var sw = document.createElement("button");
+            sw.type = "button"; sw.className = "btn"; sw.setAttribute("data-switch", item.id);
+            sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", isOpen ? "true" : "false"); sw.setAttribute("aria-label", item.name + (isOpen ? ": open, tap to close" : ": closed, tap to open"));
+            sw.textContent = isOpen ? "Open" : "Closed";
+            sw.style.cssText = "margin-left:auto;min-width:64px;font-size:13px;padding:3px 10px;border-radius:14px;font-weight:700;color:#fff;background:" + (isOpen ? "#16803c" : "#94a3b8");
+            sw.addEventListener("click", function (e) {
+              e.preventDefault(); e.stopPropagation();
+              if (isOpen) send(policy.closeWrites([item.id], Date.now()));
+              else send(policy.openWrites([item.id], Date.now(), Number(timer.value)));
+            });
+            label.style.justifyContent = "flex-start";
+            label.append(box, document.createTextNode(item.name), sw);
             return label;
           }, function (sec) {
             var b = document.createElement("button");
@@ -180,7 +192,15 @@
             b.textContent = "▶ Open all " + sec.name;
             b.style.cssText = "font-size:13px;padding:4px 12px;border-radius:14px;color:#fff;background:" + (sec.sid === "learning" ? "#0f766e" : "#b45309");
             b.addEventListener("click", function () { send(policy.openWrites(sec.items.map(function (item) { return item.id; }), Date.now(), Number(timer.value)), function () { dialog.close(); }); });
-            return b;
+            var c = document.createElement("button");
+            c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.className = "btn";
+            c.textContent = "⏹ Close all " + sec.name;
+            c.style.cssText = "font-size:13px;padding:4px 12px;border-radius:14px;color:#fff;background:#dc2626";
+            c.addEventListener("click", function () { send(policy.closeWrites(sec.items.map(function (item) { return item.id; }), Date.now())); });
+            var pair = document.createElement("span");
+            pair.style.cssText = "display:inline-flex;gap:6px;flex-wrap:wrap";
+            pair.append(b, c);
+            return pair;
           });
           var setAll = function (on) { allIds.forEach(function (id) { ticked[id] = on; }); drawChooser(); };
           makeButton("itemUsePresetBtn", "Use my last selection", "#475569", function () {
@@ -191,10 +211,16 @@
           makeButton("itemTickAllBtn", "Tick all", "#475569", function () { setAll(true); }, foot);
           makeButton("itemTickNoneBtn", "Tick none", "#475569", function () { setAll(false); }, foot);
           foot.appendChild(timer);
+          makeButton("itemCloseSelectedBtn", "⏹ Close selected", "#b45309", function () {
+            var ids = allIds.filter(function (id) { return ticked[id] === true; });
+            if (!ids.length) { note.textContent = "Tick at least one item first."; return; }
+            send(policy.closeWrites(ids, Date.now()));
+          }, foot);
+          makeButton("itemCloseAllDlgBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); }, foot);
           makeButton("itemOpenSelectedBtn", "▶ Open selected", "#16803c", function () {
             var ids = allIds.filter(function (id) { return ticked[id] === true; });
             if (!ids.length) { note.textContent = "Tick at least one item first, or use Close all."; return; }
-            var values = policy.openOnlyWrites(ids, Date.now(), Number(timer.value));
+            var values = policy.openWrites(ids, Date.now(), Number(timer.value));
             var preset = policy.presetWrites(ids);
             Object.keys(preset).forEach(function (key) { values[key] = preset[key]; });
             send(values, function () { dialog.close(); });

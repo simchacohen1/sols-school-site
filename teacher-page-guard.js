@@ -75,6 +75,7 @@
   }
   var wired = false;
   var firebaseMode = script && script.getAttribute('data-mode') === 'firebase';
+  var frameId = script && script.getAttribute('data-frame') || '';
   function wireFirebase() {
     if (wired) return true;
     var fb = root.firebase;
@@ -99,6 +100,10 @@
     if (firebaseMode) return wireFirebase();
     if (wired) return true;
     var api = root.B3SiteSettings;
+    // admin.html keeps B3SiteSettings in its content frame (data-frame="adminFrame"), not in its own window.
+    if ((!api || typeof api.onAuthStateChanged !== 'function') && frameId) {
+      try { var fr = root.document.getElementById(frameId); api = fr && fr.contentWindow && fr.contentWindow.B3SiteSettings; } catch (_) { api = null; }
+    }
     if (!api || typeof api.onAuthStateChanged !== 'function') return false;
     wired = true;
     // Every change of who is signed in is checked, so a student signing in later (or another tab swapping

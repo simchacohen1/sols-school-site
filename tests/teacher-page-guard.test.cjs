@@ -94,3 +94,53 @@ test('owner-admin.html is owner-only: it shows its area only to the verified own
   assert.ok(flat.includes('if(isOwner(user)){ q("gate").classList.add("hidden"); q("ownerArea").classList.remove("hidden")'));
   assert.doesNotMatch(html,/teacher-page-guard/);
 });
+
+// Regression (live bug 2026-12-09): admin.html has no B3SiteSettings of its own (it lives in its content frame), so the
+// guard never got an answer, failed closed after ~20 s and sent the owner home -> Teacher Home inside Teacher Home.
+const fs2 = require('node:fs'), path2 = require('node:path'), vm2 = require('node:vm');
+function runGuard(frameApi, attrs) {
+  const timers = []; let replaced = '', cls = new Set();
+  const frame = frameApi === undefined ? null : { contentWindow: { B3SiteSettings: frameApi } };
+  const style = { };
+  const doc = {
+    currentScript: { getAttribute: k => attrs[k] || null, src: 'http://x/teacher-page-guard.js' },
+    documentElement: { classList: { add: c => cls.add(c), remove: c => cls.delete(c) } },
+    head: { appendChild() {} }, createElement: () => style, getElementById: id => (id === 'adminFrame' ? frame : null), dispatchEvent() {}
+  };
+  const win = { document: doc, location: { href: 'http://x/admin.html', replace: u => { replaced = u; } }, sessionStorage: { getItem: () => null }, stop() {}, setInterval: f => { timers.push(f); return timers.length; }, clearInterval() {}, Event: function () {} };
+  win.window = win;
+  const src = fs2.readFileSync(path2.join(__dirname, '..', 'teacher-page-guard.js'), 'utf8');
+  vm2.runInNewContext(src.replace(/\}\)\(typeof window[\s\S]*$/, '})(win);'), { win, URL, module: undefined, Event: win.Event });
+  return { tick: () => timers.forEach(f => f()), replaced: () => replaced, pending: () => cls.has('b3-teacher-pending') };
+}
+test('admin.html: the guard finds B3SiteSettings in the content frame and lets the owner in (no redirect home)', () => {
+  const api = { onAuthStateChanged: cb => cb({ uid: 'o' }, true, { role: 'admin' }) };
+  const g = runGuard(api, { 'data-signed-out': 'show', 'data-home': 'index.html', 'data-frame': 'adminFrame' });
+  g.tick();
+  assert.equal(g.replaced(), ''); assert.equal(g.pending(), false);
+});
+test('admin.html: a student answer through the frame is still sent home', () => {
+  const api = { onAuthStateChanged: cb => cb({ uid: 's' }, false, { role: '' }) };
+  const g = runGuard(api, { 'data-signed-out': 'show', 'data-home': 'index.html', 'data-frame': 'adminFrame' });
+  g.tick();
+  assert.match(g.replaced(), /index\.html$/);
+});
+test('without the frame hook the old page never got an answer (why the owner was sent home)', () => {
+  const g = runGuard(undefined, { 'data-signed-out': 'show', 'data-home': 'index.html' });
+  for (let i = 0; i < 205; i++) g.tick();
+  assert.match(g.replaced(), /index\.html$/);
+});
+test('every guarded page can reach an answer: B3SiteSettings, Firebase mode, or a named content frame', () => {
+  const walk = d => fs2.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (/^(node_modules|\.git|preview-pointer-repair|backup-|\.claude)/.test(e.name) ? [] : walk(path2.join(d, e.name))) : e.name.endsWith('.html') ? [path2.join(d, e.name)] : []);
+  const bad = [];
+  for (const f of walk(path2.join(__dirname, '..'))) {
+    const t = fs2.readFileSync(f, 'utf8'); const m = t.match(/<script src="[^"]*teacher-page-guard\.js[^>]*>/); if (!m) continue;
+    const ok = /site-settings\.js/.test(t) || /data-mode="firebase"/.test(m[0]) || /data-frame="/.test(m[0]);
+    if (!ok) bad.push(path2.relative(path2.join(__dirname, '..'), f));
+  }
+  assert.deepEqual(bad, []);
+});
+test('admin.html names its content frame for the guard, and the frame is B3SiteSettings\' home', () => {
+  const h = fs2.readFileSync(path2.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(h, /teacher-page-guard\.js[^>]*data-frame="adminFrame"/); assert.match(h, /id="adminFrame"/);
+});

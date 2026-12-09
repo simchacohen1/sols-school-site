@@ -36,58 +36,64 @@
 <script src="arcade-open-policy.js?v=20261209-minutes"></script>
 <script src="multiplayer/identity.js?v=siteclass-20261203"></script>
 <style>
-  :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--teal:#0f766e;--blue:#1d4ed8}
+  :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5fb;--teal:#0f766e;--blue:#1d4ed8}
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
   body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
-  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
-  header h1{font-size:18px;margin:0;flex:1 1 auto}
-  header a,header button,.bar button{font:inherit;font-size:14px;padding:6px 12px;border-radius:16px;border:0;background:var(--blue);color:#fff;cursor:pointer;text-decoration:none}
-  header .grey,.bar .grey{background:#64748b}
-  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px}
-  .bar input[type=search],.bar select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #94a3b8;border-radius:10px;background:#fff}
-  .bar label{font-size:14px;display:flex;align-items:center;gap:4px}
-  #status{margin-left:auto;font-size:14px;color:var(--mut)}
-  main{flex:1 1 auto;min-height:0;display:flex;gap:10px;padding:0 14px 10px}
-  .tablebox{flex:1 1 auto;min-width:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
-  table{border-collapse:collapse;width:100%;font-size:14px}
-  th{position:sticky;top:0;background:#e2e8f0;text-align:left;padding:6px 8px;z-index:1;white-space:nowrap}
-  td{padding:3px 8px;border-top:1px solid #e2e8f0;white-space:nowrap}
-  tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--teal)}
-  td select,td input{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
-  td input[type=number]{width:84px}
-  .pill{font-size:12px;padding:1px 8px;border-radius:10px;background:#e2e8f0;color:#334155}
-  .side{flex:0 0 330px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;min-height:0}
-  .side h2{font-size:15px;margin:0;padding:8px 10px;border-bottom:1px solid #e2e8f0}
-  .side .list{overflow:auto;flex:1 1 auto;min-height:0;padding:4px 10px}
-  .boy{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:14px}
-  .boy .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .boy button{font:inherit;font-size:12px;padding:3px 8px;border-radius:12px;border:0;background:var(--teal);color:#fff;cursor:pointer}
-  .boy button.grey{background:#64748b}
-  .over{color:#b91c1c;font-weight:600}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{font-size:20px;margin:0;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0f1f4a}
+  header #back{font-size:14px;padding:5px 12px;border-radius:16px;background:#64748b;color:#fff;text-decoration:none}
+  .search{flex:0 1 260px;display:flex;align-items:center;gap:8px;border:2px solid #cbd5e1;border-radius:22px;padding:6px 14px;background:#fff}
+  .search input{border:0;outline:0;font:inherit;font-size:16px;flex:1;min-width:0;background:transparent}
+  #resetAll{white-space:nowrap;font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--blue);text-decoration:underline;cursor:pointer;padding:4px 6px}
+  #status{font-size:13px;color:var(--mut);padding:2px 16px;min-height:18px}
+  main{flex:1 1 auto;min-height:0;display:flex;gap:12px;padding:0 16px 12px}
+  .secs{flex:1 1 auto;min-width:0;overflow:auto;padding-right:2px}
+  .sec{border-radius:16px;margin:0 0 12px;overflow:hidden;border:1px solid #dbe4f0}
+  .sec>h2{margin:0;padding:7px 14px;color:#fff;font-size:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px;padding:8px;background:#f8fafd}
+  .card{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d4deec;border-radius:14px;padding:8px 10px;box-shadow:0 1px 2px #0001}
+  .card.mine{border-left:5px solid var(--teal)}
+  .card .ic{width:44px;text-align:center;font-size:30px;flex:none}.card .ic img{display:block;margin:auto}
+  .card .nm{font-weight:800;font-size:15px;width:84px;flex:none;line-height:1.15}
+  .card .ctl{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+  .line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#334155}
+  .seg{display:inline-flex;border-radius:12px;overflow:hidden;background:#94a3b8}
+  .seg button{border:0;font:inherit;font-size:12px;font-weight:800;padding:3px 11px;background:transparent;color:#fff;cursor:pointer}
+  .seg button[aria-pressed="true"][data-val="open"]{background:#16a34a}
+  .seg button[aria-pressed="true"][data-val="closed"]{background:#64748b}
+  .limit input{width:58px;font:inherit;font-size:13px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;text-align:center}
+  .card select{font:inherit;font-size:12px;padding:2px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff;max-width:120px}
+  .boysbtn{font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:12px;border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8;cursor:pointer;margin-left:auto}
+  .boysbtn.on{background:#1d4ed8;color:#fff}
+  .side{flex:0 0 300px;display:flex;flex-direction:column;background:#fff;border:1px solid #dbe4f0;border-radius:16px;min-height:0;overflow:hidden}
+  .side h2{font-size:20px;margin:0;padding:7px 14px;color:#fff;background:#2f80ed}
+  .picked{display:flex;align-items:center;gap:10px;margin:8px;padding:8px 12px;border-radius:12px;background:#dbeafe;font-weight:800;font-size:18px}
+  .picked .ic img{display:block}
+  .side .list{overflow:auto;flex:1 1 auto;min-height:0;padding:2px 8px}
+  .boy{display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border:1px solid #dbe4f0;border-radius:12px;background:#f8fafd;font-size:14px}
+  .boy .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:15px}.boy span:nth-child(2){white-space:nowrap;font-size:13px}
+  .boy button{white-space:nowrap;font:inherit;font-size:12px;font-weight:800;padding:3px 8px;border-radius:12px;border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8;cursor:pointer}
+  .boy button:disabled{opacity:.45;cursor:default}
+  .boy button.grey{background:#e2e8f0;border-color:#cbd5e1;color:#334155}
+  .over{color:#b91c1c;font-weight:800}
   .hint{font-size:12px;color:var(--mut);padding:6px 10px}
-  body.embedded header{display:none}
+  body.embedded header{padding:6px 12px}
+  body.school .side{display:none}
 </style>
 </head>
 <body>
 <header>
-  <a id="back" class="grey" href="teacher-home.html">← Back</a>
+  <a id="back" href="teacher-home.html">← Back</a>
   <h1 id="title">Games &amp; tools settings</h1>
-  <button id="resetAll" type="button" class="grey">Reset this class to the school defaults</button>
+  <label class="search"><span aria-hidden="true">🔍</span><input id="fSearch" type="search" placeholder="Search games and tools" aria-label="Search games and tools"></label>
+  <button id="resetAll" type="button">Reset to school defaults</button>
 </header>
-<div class="bar">
-  <input id="fSearch" type="search" placeholder="Search…" aria-label="Search">
-  <select id="fType" aria-label="Type"><option value="">All types</option><option value="game">Games</option><option value="tool">Tools</option></select>
-  <select id="fGroup" aria-label="Category"><option value="">All categories</option><option value="learning">Learning Games</option><option value="recess">Recess Games</option></select>
-  <select id="fDefault" aria-label="Starts the day"><option value="">Open or closed</option><option value="open">Open by default</option><option value="closed">Closed by default</option></select>
-  <label><input id="fLimit" type="checkbox"> Has a daily limit</label>
-  <label><input id="fMine" type="checkbox"> Changed for this class</label>
-  <span id="status" role="status" aria-live="polite"></span>
-</div>
+<div id="status" role="status" aria-live="polite"></div>
 <main>
-  <div class="tablebox"><table id="grid"><thead><tr><th>Name</th><th>Type</th><th>Category</th><th>Starts each day</th><th>Daily minutes</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-  <aside class="side" id="side"><h2 id="sideTitle">Boys today</h2><div class="list" id="boys"></div><div class="hint" id="sideHint">Pick a game with “Boys” to see each boy’s minutes used today and give one boy extra minutes for today only.</div></aside>
+  <div class="secs" id="rows"></div>
+  <aside class="side" id="side"><h2 id="sideTitle">Boys today</h2><div id="picked"></div><div class="list" id="boys"></div><div class="hint" id="sideHint">Pick a game with “Boys” to see each boy’s minutes used today and give one boy extra minutes for today only.</div></aside>
 </main>
-<script src="games-tools-settings.js?v=20261209-minutes"></script>
+<script src="games-tools-settings.js?v=20261209-mockup"></script>
 </body>
 </html>

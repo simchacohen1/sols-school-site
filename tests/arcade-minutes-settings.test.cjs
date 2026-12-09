@@ -87,13 +87,16 @@ test('settings writes: class and school paths, bad values refused', () => {
 
 test('the settings page, Admin, Student Screens, hub and gate are wired for minutes and settings', () => {
   const page = read('games-tools-settings.html'), js = read('games-tools-settings.js');
-  for (const id of ['fSearch', 'fType', 'fGroup', 'fDefault', 'fLimit', 'resetAll', 'rows', 'boys']) assert.ok(page.includes('id="' + id + '"'), id);
+  for (const id of ['fSearch', 'resetAll', 'rows', 'boys', 'picked']) assert.ok(page.includes('id="' + id + '"'), id);
   assert.match(js, /policy\.settingWrites\('dailyMinutes'/);
   assert.match(js, /policy\.extraWrites/);
   assert.match(js, /policy\.resetWrites/);
   assert.match(js, /scope'\) === 'school'/);
   assert.match(page, /body\{[^}]*overflow:hidden/); // the page itself never scrolls
-  assert.match(page, /\.tablebox\{[^}]*overflow:auto/); // only the table scrolls, in its own box
+  assert.match(page, /\.secs\{[^}]*overflow:auto/); // only the sections scroll, in their own box
+  assert.ok(page.includes('Reset to school defaults') && page.includes('Boys today'));
+  for (const t of ['Student tools', 'Learning games', 'Recess games']) assert.ok(js.includes(t), t);
+  assert.ok(js.includes('Every morning: ') && js.includes('Daily limit: ') && js.includes("'+5 min'") && js.includes('assets/item-icons/'));
   const gate = read('game-gate.js');
   for (const t of ['evaluateFor', 'startArcadeClock', "You've used your ", '/gameTime/', 'schoolDefaults']) assert.ok(gate.includes(t), t);
   // the generic "Games are locked right now" title must not replace the specific "You've used your N minutes" one

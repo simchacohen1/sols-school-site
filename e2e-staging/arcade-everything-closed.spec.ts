@@ -206,7 +206,7 @@ test('7. the panel shows the real state of each item and links to the settings p
 });
 
 const settingsUrl = () => `${SITE}/games-tools-settings.html?class=${CLASS}`;
-const row = (page: Page, id: string) => page.locator(`tr[data-item-row="${id}"]`);
+const row = (page: Page, id: string) => page.locator(`[data-item-row="${id}"]`);
 
 test('8. settings page: one screen at 1366x768, filters, per-item open by default, daily minutes', async () => {
   await teacher.goto(settingsUrl(), { waitUntil: 'domcontentloaded' });
@@ -214,17 +214,19 @@ test('8. settings page: one screen at 1366x768, filters, per-item open by defaul
   const noPageScroll = await teacher.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
   expect(noPageScroll, 'the settings page must not scroll at 1366x768').toBe(true);
   await shot(teacher, 'teacher-settings-page-1366x768');
-  // filters
-  await teacher.locator('#fType').selectOption('tool');
-  await expect(row(teacher, 'tag')).toHaveCount(0);
-  await expect(row(teacher, 'chazara')).toBeVisible();
-  await teacher.locator('#fType').selectOption('');
-  await teacher.locator('#fGroup').selectOption('learning');
+  await teacher.locator('.sec').first().waitFor();
+  // the three coloured sections and the search box
+  await expect(teacher.locator('.sec > h2')).toHaveText(['Student tools', 'Learning games', 'Recess games']);
+  await expect(teacher.locator('.sec:has(h2:text-is("Student tools")) [data-item-row="chazara"]')).toBeVisible();
+  await expect(teacher.locator('.sec:has(h2:text-is("Learning games")) [data-item-row="shorashim"]')).toBeVisible();
+  await expect(teacher.locator('.sec:has(h2:text-is("Recess games")) [data-item-row="tag"]')).toBeVisible();
+  await teacher.locator('#fSearch').fill('shorashim');
   await expect(row(teacher, 'shorashim')).toBeVisible();
   await expect(row(teacher, 'tag')).toHaveCount(0);
-  await teacher.locator('#fGroup').selectOption('');
+  await teacher.locator('#fSearch').fill('');
+  await expect(row(teacher, 'tag')).toBeVisible();
   // chazara: open by default for this class -> a boy can use it with nothing else opened
-  await row(teacher, 'chazara').locator('select[data-setting="defaultOn"]').selectOption('open');
+  await row(teacher, 'chazara').locator('[data-setting="defaultOn"] button[data-val="open"]').click();
   await expect(row(teacher, 'chazara')).toHaveClass(/mine/, { timeout: 20000 });
   await s2.goto(`${SITE}/chazara/index.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await s2.waitForTimeout(4000);
@@ -243,7 +245,7 @@ test('9. Admin: the owner sets school defaults (category, default, minutes); the
   const schoolFrameUrl = (f: any) => f.url().includes('games-tools-settings.html') && f.url().includes('scope=school');
   await expect.poll(() => owner.frames().some(schoolFrameUrl), { timeout: 90000 }).toBe(true);
   const school = owner.frames().find(schoolFrameUrl)!;
-  const select = school.locator('tr[data-item-row="checkers"] select[data-setting="group"]');
+  const select = school.locator('[data-item-row="checkers"] select[data-setting="group"]');
   await expect(select).toBeVisible({ timeout: 60000 });
   await expect(select).toHaveValue('');
   await shot(owner, 'owner-admin-school-defaults');
@@ -308,7 +310,7 @@ test('12. the teacher sees minutes used and gives one boy extra minutes; it open
   await expect(teacher.locator('#boys .boy .over').first()).toBeVisible({ timeout: 30000 });
   await shot(teacher, 'teacher-boys-minutes-used-today-tag');
   const usedBoy = teacher.locator('#boys .boy', { has: teacher.locator('.over') }).first();
-  await usedBoy.getByRole('button', { name: '+5' }).click();
+  await usedBoy.getByRole('button', { name: '+5 min' }).click();
   await expect(teacher.locator('#boys .boy .over')).toHaveCount(0, { timeout: 20000 });
   void boy;
   const tagUrl = `${SITE}/multiplayer/playground.html?game=tag&classId=${CLASS}&class=${CLASS}`;

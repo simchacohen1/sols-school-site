@@ -38,16 +38,8 @@
 
   function passesFilters(item) {
     var q = $('fSearch').value.trim().toLowerCase();
-    if (q && item.name.toLowerCase().indexOf(q) < 0 && item.id.indexOf(q) < 0) return false;
-    var t = $('fType').value; if (t && item.group !== t) return false;
-    var g = $('fGroup').value; if (g && (item.group !== 'game' || policy.groupOf(item.id, groups, SCHOOL ? null : access.group) !== g)) return false;
-    var d = $('fDefault').value;
-    if (d) { var open = SCHOOL ? own(school.defaultOn, item.id) === true : effectiveOpen(item.id); if ((d === 'open') !== open) return false; }
-    if ($('fLimit').checked && !policy.limitMinutes(policyState(), item.id) && !(SCHOOL && wholeSchoolLimit(item.id))) return false;
-    if ($('fMine').checked && !SCHOOL && !hasOwn(item.id)) return false;
-    return true;
+    return !q || item.name.toLowerCase().indexOf(q) >= 0 || item.id.indexOf(q) >= 0;
   }
-  function wholeSchoolLimit(id) { return Number(own(school.dailyMinutes, id)) > 0; }
 
   function select(options, value, onChange, label) {
     var s = el('select'); s.setAttribute('aria-label', label);
@@ -56,6 +48,17 @@
     return s;
   }
 
+  var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery'];
+  var ICONS = { 'chazara': '🔁', 'class-gallery': '🖼️', 'class-pointer': '👆', 'daily-checklist': '✅', 'halacha': '📔', 'mishnayos-practice': '📚', 'posuk-practice-scroll': '📖', 'sefer-hamitzvos': '⚖️', 'student-rewards': '🏆', 'class-activities': '🎯', 'game-show': '🎤', 'shorashim': '🌱', 'yiddish': '🔤', 'gematria': '🔢', 'weekly-quiz': '📝', 'rashi-letters': 'אב', 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍' };
+  var SECTIONS = [['tool', 'Student tools', '#2f80ed'], ['learning', 'Learning games', '#8b5cf6'], ['recess', 'Recess games', '#22a447']];
+  function icon(id) {
+    var d = el('span', null, 'ic');
+    if (IMG.indexOf(id) >= 0) { var im = el('img'); im.src = 'assets/item-icons/' + id + '.webp'; im.alt = ''; im.width = 40; im.height = 40; d.appendChild(im); }
+    else d.textContent = ICONS[id] || '🎮';
+    return d;
+  }
+  function sectionOf(item) { return item.group !== 'game' ? 'tool' : policy.groupOf(item.id, groups, SCHOOL ? null : access.group); }
+
   var renderQueued = false;
   function renderRows() {
     var rows = $('rows');
@@ -63,74 +66,84 @@
     renderQueued = false;
     rows.replaceChildren();
     var shown = 0;
-    items.forEach(function (item) {
-      if (!passesFilters(item)) return;
-      shown++;
-      var id = item.id, isGame = item.group === 'game';
-      var tr = el('tr'); if (!SCHOOL && hasOwn(id)) tr.className = 'mine';
-      tr.setAttribute('data-item-row', id);
-      tr.appendChild(el('td', item.name));
-      var type = el('td'); type.appendChild(el('span', isGame ? 'Game' : 'Tool', 'pill')); tr.appendChild(type);
-
-      var catTd = el('td');
-      if (isGame) {
-        var suggested = policy.groupOf(id, null, null), schoolCat = policy.groupOf(id, groups, null);
-        var cur = SCHOOL ? (own(groups, id) || '') : (own(access.group, id) || '');
-        var firstLabel = SCHOOL ? 'Suggested (' + (suggested === 'learning' ? 'Learning' : 'Recess') + ')' : 'School default (' + (schoolCat === 'learning' ? 'Learning' : 'Recess') + ')';
-        var cs = select([['', firstLabel], ['learning', 'Learning Games'], ['recess', 'Recess Games']], cur, function (v) {
-          write(SCHOOL ? policy.schoolSettingWrites('group', id, v || null) : policy.settingWrites('group', id, v || null));
-        }, 'Category for ' + item.name);
-        cs.setAttribute('data-setting', 'group');
-        catTd.appendChild(cs);
-      } else catTd.appendChild(el('span', '–', 'pill'));
-      tr.appendChild(catTd);
-
-      var defTd = el('td'), schoolOn = own(school.defaultOn, id) === true;
-      var curDef = SCHOOL ? (schoolOn ? 'open' : '') : (own(access.defaultOn, id) === undefined ? '' : own(access.defaultOn, id) ? 'open' : 'closed');
-      var ds = SCHOOL
-        ? select([['', 'Closed'], ['open', 'Open']], curDef, function (v) { write(policy.schoolSettingWrites('defaultOn', id, v === 'open' ? true : null)); }, 'Starts each day: ' + item.name)
-        : select([['', 'School default (' + (schoolOn ? 'Open' : 'Closed') + ')'], ['open', 'Open'], ['closed', 'Closed']], curDef, function (v) { write(policy.settingWrites('defaultOn', id, v === '' ? null : v === 'open')); }, 'Starts each day: ' + item.name);
-      ds.setAttribute('data-setting', 'defaultOn');
-      defTd.appendChild(ds); tr.appendChild(defTd);
-
-      var minTd = el('td');
-      if (isGame) {
-        var input = el('input'); input.type = 'number'; input.min = '0'; input.max = '600'; input.step = '1'; input.setAttribute('data-setting', 'dailyMinutes');
-        input.setAttribute('aria-label', 'Daily minutes for ' + item.name);
-        var schoolMin = Number(own(school.dailyMinutes, id)) > 0 ? Number(own(school.dailyMinutes, id)) : 0;
-        var curMin = SCHOOL ? own(school.dailyMinutes, id) : own(access.dailyMinutes, id);
-        input.value = curMin === undefined || curMin === null ? '' : String(curMin);
-        input.placeholder = SCHOOL ? 'no limit' : (schoolMin ? 'school: ' + schoolMin : 'no limit');
-        input.addEventListener('change', function () {
-          var n = parseMinutes(input.value);
-          if (n === undefined) { say('Daily minutes must be a whole number from 0 to 600 (blank = use the default).'); renderRows(); return; }
-          if (SCHOOL && n === 0) n = null;
-          write(SCHOOL ? policy.schoolSettingWrites('dailyMinutes', id, n) : policy.settingWrites('dailyMinutes', id, n));
-        });
-        minTd.appendChild(input); minTd.appendChild(document.createTextNode(' min'));
-      } else minTd.appendChild(el('span', '–', 'pill'));
-      tr.appendChild(minTd);
-
-      var act = el('td');
-      if (isGame && !SCHOOL) {
-        var b = el('button', 'Boys'); b.type = 'button'; b.setAttribute('data-boys', id); b.style.cssText = 'font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:0;background:#0f766e;color:#fff;cursor:pointer';
-        b.addEventListener('click', function () { picked = id; renderBoys(); });
-        act.appendChild(b);
-      }
-      tr.appendChild(act);
-      rows.appendChild(tr);
+    SECTIONS.forEach(function (sec) {
+      var list = items.filter(function (i) { return sectionOf(i) === sec[0] && passesFilters(i); });
+      if (!list.length) return;
+      var box = el('section', null, 'sec'), h = el('h2', sec[1]); h.style.background = sec[2]; box.appendChild(h);
+      var grid = el('div', null, 'grid');
+      list.forEach(function (item) { shown++; grid.appendChild(card(item)); });
+      box.appendChild(grid); rows.appendChild(box);
     });
-    if (!shown) { var tr0 = el('tr'), td0 = el('td', 'Nothing matches these filters.'); td0.colSpan = 6; tr0.appendChild(td0); rows.appendChild(tr0); }
+    if (!shown) rows.appendChild(el('div', 'Nothing matches your search.', 'hint'));
+  }
+
+  function card(item) {
+    var id = item.id, isGame = item.group === 'game';
+    var c = el('div', null, 'card' + (!SCHOOL && hasOwn(id) ? ' mine' : '')); c.setAttribute('data-item-row', id);
+    c.appendChild(icon(id)); c.appendChild(el('div', item.name, 'nm'));
+    var ctl = el('div', null, 'ctl');
+
+    // Every morning: Open / Closed
+    var open = SCHOOL ? own(school.defaultOn, id) === true : effectiveOpen(id);
+    var l1 = el('div', null, 'line'); l1.appendChild(document.createTextNode('Every morning: '));
+    var seg = el('span', null, 'seg'); seg.setAttribute('data-setting', 'defaultOn'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Every morning: ' + item.name);
+    [['open', 'Open'], ['closed', 'Closed']].forEach(function (o) {
+      var b = el('button', o[1]); b.type = 'button'; b.setAttribute('data-val', o[0]); b.setAttribute('aria-pressed', String((o[0] === 'open') === open));
+      b.addEventListener('click', function () {
+        var wantOpen = o[0] === 'open';
+        if (SCHOOL) write(policy.schoolSettingWrites('defaultOn', id, wantOpen ? true : null));
+        else write(policy.settingWrites('defaultOn', id, wantOpen));
+      });
+      seg.appendChild(b);
+    });
+    l1.appendChild(seg); ctl.appendChild(l1);
+
+    // Daily limit (games only; empty = no limit)
+    if (isGame) {
+      var l2 = el('div', null, 'line limit'); l2.appendChild(document.createTextNode('Daily limit: '));
+      var input = el('input'); input.type = 'number'; input.min = '0'; input.max = '600'; input.step = '1'; input.setAttribute('data-setting', 'dailyMinutes');
+      input.setAttribute('aria-label', 'Daily minutes for ' + item.name);
+      var schoolMin = Number(own(school.dailyMinutes, id)) > 0 ? Number(own(school.dailyMinutes, id)) : 0;
+      var curMin = SCHOOL ? own(school.dailyMinutes, id) : own(access.dailyMinutes, id);
+      input.value = curMin === undefined || curMin === null ? '' : String(curMin);
+      input.placeholder = SCHOOL ? 'none' : (schoolMin ? String(schoolMin) : 'none');
+      input.addEventListener('change', function () {
+        var n = parseMinutes(input.value);
+        if (n === undefined) { say('Daily minutes must be a whole number from 0 to 600 (blank = use the default).'); renderRows(); return; }
+        if (SCHOOL && n === 0) n = null;
+        write(SCHOOL ? policy.schoolSettingWrites('dailyMinutes', id, n) : policy.settingWrites('dailyMinutes', id, n));
+      });
+      l2.appendChild(input); l2.appendChild(document.createTextNode(' min'));
+      // category (kept from the old table: games can move between Learning and Recess)
+      var suggested = policy.groupOf(id, null, null), schoolCat = policy.groupOf(id, groups, null);
+      var cur = SCHOOL ? (own(groups, id) || '') : (own(access.group, id) || '');
+      var firstLabel = SCHOOL ? 'Suggested (' + (suggested === 'learning' ? 'Learning' : 'Recess') + ')' : 'School default (' + (schoolCat === 'learning' ? 'Learning' : 'Recess') + ')';
+      var cs = select([['', firstLabel], ['learning', 'Learning Games'], ['recess', 'Recess Games']], cur, function (v) {
+        write(SCHOOL ? policy.schoolSettingWrites('group', id, v || null) : policy.settingWrites('group', id, v || null));
+      }, 'Category for ' + item.name);
+      cs.setAttribute('data-setting', 'group');
+      l2.appendChild(cs);
+      ctl.appendChild(l2);
+    }
+    c.appendChild(ctl);
+
+    if (isGame && !SCHOOL) {
+      var bb = el('button', 'Boys', 'boysbtn' + (picked === id ? ' on' : '')); bb.type = 'button'; bb.setAttribute('data-boys', id);
+      bb.addEventListener('click', function () { picked = id; renderRows(); renderBoys(); });
+      c.appendChild(bb);
+    }
+    return c;
   }
 
   // The boys panel: minutes used today for the picked game, and extra minutes for one boy (today only).
   function renderBoys() {
     if (SCHOOL) { $('side').style.display = 'none'; return; }
-    var list = $('boys'); list.replaceChildren();
+    var list = $('boys'); list.replaceChildren(); $('picked').replaceChildren();
     if (!picked) { $('sideTitle').textContent = 'Boys today'; return; }
-    $('sideTitle').textContent = 'Boys today · ' + NAME[picked];
+    $('sideTitle').textContent = 'Boys today';
+    var pk = el('div', null, 'picked'); pk.appendChild(icon(picked)); pk.appendChild(el('span', NAME[picked])); $('picked').appendChild(pk);
     var now = Date.now(), day = policy.dayKey(now), state = policyState(), limit = policy.limitMinutes(state, picked);
-    $('sideHint').textContent = limit ? 'Daily allowance: ' + limit + ' min. “+5” gives that boy 5 more minutes for today only.' : 'No daily limit set for this game, so extra minutes do nothing yet. Set daily minutes in the table.';
+    $('sideHint').textContent = limit ? 'Daily allowance: ' + limit + ' min. “+5 min” gives that boy 5 more minutes for today only.' : 'No daily limit set for this game, so extra minutes do nothing yet. Set a daily limit on its card.';
     var ids = Object.keys(members).filter(function (sid) { return members[sid] && members[sid].active !== false; })
       .sort(function (a, b) { return String(members[a].name || a).localeCompare(String(members[b].name || b)); });
     if (!ids.length) list.appendChild(el('div', 'No boys found in this class.', 'hint'));
@@ -146,14 +159,14 @@
         b.addEventListener('click', function () { write(policy.extraWrites(sid, picked, extra + add, Date.now()), (members[sid].name || sid) + ': +' + add + ' min of ' + NAME[picked] + ' today.'); });
         row.appendChild(b);
       };
-      plus('+5', 5); plus('+10', 10);
+      plus('+5 min', 5);
       if (extra) { var c = el('button', '✕', 'grey'); c.type = 'button'; c.title = 'Remove the extra minutes'; c.addEventListener('click', function () { write(policy.extraWrites(sid, picked, 0, Date.now()), 'Extra minutes removed.'); }); row.appendChild(c); }
       list.appendChild(row);
     });
   }
 
   function renderAll() { renderRows(); renderBoys(); }
-  ['fSearch', 'fType', 'fGroup', 'fDefault', 'fLimit', 'fMine'].forEach(function (id) { $(id).addEventListener(id === 'fSearch' ? 'input' : 'change', renderRows); });
+  $('fSearch').addEventListener('input', renderRows);
   document.addEventListener('focusout', function () { if (renderQueued) setTimeout(renderRows, 0); });
 
   function start(user) {
@@ -161,7 +174,7 @@
     var afterIdentity = function () {
       if (SCHOOL) {
         $('title').textContent = 'School-wide defaults (owner)';
-        $('resetAll').style.display = 'none'; $('back').style.display = 'none'; $('fMine').parentNode.style.display = 'none';
+        $('resetAll').style.display = 'none'; $('back').style.display = 'none'; document.body.classList.add('school');
         $('side').style.display = 'none';
       } else {
         $('title').textContent = 'Games & tools settings · ' + (className || cid);

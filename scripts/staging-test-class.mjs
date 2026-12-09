@@ -87,7 +87,8 @@ async function create(o) {
     siteEnabled: true,
     access: { mode: 'open' },
     schoolId: (alef && alef.schoolId) || 'test_school',
-    toolGrants: (alef && alef.toolGrants) || {},
+    // Class Activities is granted to every temporary class (TEST-ALEF does not have it), so its browser tests can open an activity.
+    toolGrants: { ...((alef && alef.toolGrants) || {}), 'class-activities': true },
     teacherIds,
     members,
     tempTestClass: true,

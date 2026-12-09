@@ -82,7 +82,7 @@ test('open gives a short pass; serve checks it, hidden and the off switch every 
   const fresh=async()=>{const o=await run(c,student('s1','c1'),{action:'open',id:up.id});return /t=(.+)$/.exec(o.url)[1]};
   const serveFresh=async()=>core.serve({id:up.id,token:await fresh(),store:db.store,bucket,now:c.now});
   assert.equal((await serve()).status,200);assert.equal((await serve()).status,404,'the same address cannot be used twice');
-  const again=await serveFresh();assert.equal(again.status,200);assert.equal(again.html.toString(),HTML);
+  const again=await serveFresh();assert.equal(again.status,200);assert.equal(again.html.toString().replace(/<script data-b3-mirror="1">[\s\S]*?<\/script><script data-b3-mirror="2">[\s\S]*?<\/script>/,''),HTML,'only the Student Screens recorder is added');
   await run(c,teacher('t1'),{action:'update',id:up.id,hidden:true});
   await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/hidden/);
   const beforeHide=await fresh2();

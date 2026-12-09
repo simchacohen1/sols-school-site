@@ -13,6 +13,7 @@ const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {featureLockedForClass}=require('./student-locks-core.cjs');
 const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+const mirror=require('./class-activities-mirror.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -302,7 +303,8 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   // Use it up. Only one request can win this.
   const taken=await store.take(`${ROOT}tokens/${token}`);
   if(!taken||taken.id!==id)return{status:404};
-  return{status:200,html:data};
+  // Student Screens: the page records itself when the boy's page asks (see class-activities-mirror.cjs). Nothing else about the page changes.
+  return{status:200,html:mirror.inject(data)};
 }
 
 module.exports={handle,serve,pageHeaders,checkHtml,cleanText,validAddonId,MAX_BYTES,MAX_PER_CLASS,TOKEN_SECONDS,FEATURE,ADDON_ID};

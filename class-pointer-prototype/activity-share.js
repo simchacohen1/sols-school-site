@@ -1208,7 +1208,7 @@
     async function liveMirror(level,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261208-menu2',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261208-tiles2',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
         const alive=()=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>1000000)};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);

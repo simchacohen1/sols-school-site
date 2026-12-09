@@ -38,9 +38,22 @@
     return null;
   }
   // Only plain rrweb event objects are accepted (a boy's computer is never trusted to send anything else).
+  // A Class Activity runs in a sandboxed frame, and the recorded frame element still says so. A replay frame with that sandbox
+  // (no same-origin) cannot be filled in, so the tile would show an empty box. In the replay the frame holds only a static copy of
+  // the boy's page (no scripts run in a replay), so it is given the one permission a replay needs and nothing else.
+  function openFrames(node,depth){
+    if(!node||typeof node!=='object'||depth>400)return;
+    if(Array.isArray(node)){for(const x of node)openFrames(x,depth+1);return}
+    if(node.tagName==='iframe'&&node.attributes&&typeof node.attributes==='object'&&node.attributes.sandbox!==undefined)node.attributes.sandbox='allow-same-origin';
+    if(Array.isArray(node.childNodes))for(const c of node.childNodes)openFrames(c,depth+1);
+    if(node.node)openFrames(node.node,depth+1);
+    if(node.data&&typeof node.data==='object'){openFrames(node.data.node,depth+1);if(Array.isArray(node.data.adds))for(const a of node.data.adds)openFrames(a&&a.node,depth+1)}
+  }
   function clean(list){
     if(!Array.isArray(list)||list.length>MAX_EVENTS)return [];
-    return list.filter(e=>e&&typeof e==='object'&&Number.isInteger(e.type)&&e.type>=0&&e.type<=6&&Number.isFinite(e.timestamp));
+    const out=list.filter(e=>e&&typeof e==='object'&&Number.isInteger(e.type)&&e.type>=0&&e.type<=6&&Number.isFinite(e.timestamp));
+    for(const e of out)if(e.type===2||e.type===3)openFrames(e,0);
+    return out;
   }
   // ---- The boy's pointer and his open dropdown / date / color picker, drawn over his replay ----
   // Positions arrive as fractions of HIS browser window and are drawn at the same fraction of the replayed window

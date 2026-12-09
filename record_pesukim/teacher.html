@@ -580,6 +580,147 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
 @media(max-width:900px){body.reports-focused .report-filters.report-compact-filters{flex-wrap:wrap}.report-advanced-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-skill-tabs{overflow-x:auto}body.reports-focused #reportSummary>.attempt{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.report-skill-tab{padding:9px;font-size:.83rem}.report-advanced-grid{grid-template-columns:1fr}}
 
+
+/* ===== Posuk teacher page redesign (docs/design-guide.md): light page, blue top bar, tabs, coloured sections. One screen at 1366x768. ===== */
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;background:#f1f5fb;color:#0f172a;font-family:system-ui,"Segoe UI",Arial,sans-serif;min-height:0}
+body>.wrap{flex:1 1 auto;min-height:0;width:100%;max-width:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gate{color:#E9E4D4}
+#dashboard{flex:1 1 auto;min-height:0;height:100%}
+.pp-app{display:flex;flex-direction:column;height:100%;min-height:0}
+.pp-top{flex:0 0 auto;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;min-width:0;margin:0;text-align:left;padding:6px 18px;background:linear-gradient(90deg,#173f94,#2563c9);color:#fff;border-bottom:1px solid #123a80}
+.pp-brand{white-space:nowrap;flex:0 0 auto;display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;padding-right:16px;border-right:1px solid rgba(255,255,255,.4)}
+.pp-brand-ico{font-size:26px}
+.pp-top h1{margin:0;white-space:nowrap;font-family:inherit;font-size:26px;font-weight:800;color:#fff;letter-spacing:-.01em}
+.pp-view{margin-left:6px;font-weight:800;font-size:13px}
+.pp-view span,.pp-view a{padding:5px 12px;border-radius:12px;text-decoration:none}
+.pp-view .pp-view-on{background:rgba(255,255,255,.22);color:#fff}
+.pp-view a{background:#fff;color:#1d4ed8}
+.pp-pickers{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:nowrap;min-width:0}
+.pp-pick{min-width:0;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#0f172a;border-radius:12px;padding:3px 8px 3px 10px;box-shadow:0 1px 2px #0003}
+.pp-pick select{font:inherit;font-size:17px;font-weight:800;color:#0f1f4a;border:0;background:transparent;padding:6px 2px;max-width:230px;min-width:0;text-overflow:ellipsis;cursor:pointer}
+.pp-pick select:disabled{opacity:1;cursor:default}
+#dashboard .layout{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:0;align-items:stretch;flex-wrap:nowrap}
+#dashboard .students-panel{display:none}
+#dashboard .main-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;color:#0f172a}
+#dashboard .main-panel h2{font-family:inherit}
+#dashboard .tab-bar{order:1;flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:6px 16px;background:#fff;border-bottom:1px solid #cbd5e1}
+#dashboard .who-recorded{order:2;flex:0 0 auto;margin:0;padding:6px 16px;border-radius:0;border:0;border-bottom:1px solid #dbe4f0;background:#f8fafd;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;max-height:92px;overflow:auto}
+#dashboard #mainContent{order:3;flex:1 1 auto;min-height:0;overflow:auto;margin:10px 16px 12px;padding:14px 18px;background:#fff;border:1px solid #dbe4f0;border-radius:16px}
+body.pp-report #dashboard #mainContent{background:transparent;border:0;padding:0;margin:8px 16px 10px;border-radius:0}
+.who-recorded .wr-head{margin:0;color:#0f172a;gap:8px 12px}
+.who-recorded .wr-head b{font-size:15px}
+.who-recorded .wr-head span{color:#475569;font-size:13px}
+.who-recorded .wr-chips{gap:6px}
+.who-recorded .wr-chip{padding:4px 11px;font-size:13px}
+.who-recorded .wr-switch button{border-color:#cbd5e1;color:#1d4ed8;padding:3px 10px;font-size:13px}
+.who-recorded .wr-switch button[aria-pressed=true]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.who-recorded .wr-head .wr-total{margin-left:0}
+.who-recorded .wr-pick{margin:0;width:100%;font-size:13px}
+.who-recorded .wr-empty{color:#475569}
+#dashboard .tab-btn{display:inline-flex;align-items:center;gap:7px;border:2px solid transparent;border-radius:14px;background:transparent;color:#0f1f4a;font-family:inherit;font-weight:800;font-size:16px;padding:7px 10px;margin:0;cursor:pointer;box-shadow:none;white-space:nowrap}
+#dashboard .tab-btn:hover{background:#eaf1fc;color:#1d4ed8}
+#dashboard .tab-btn.active{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8;box-shadow:0 2px 0 #93c5fd}
+#dashboard .tab-btn .tb-ico{font-size:19px;line-height:1}
+#dashboard .tab-btn.tab-small{font-size:14px;padding:5px 8px;color:#1d4ed8;font-weight:700}
+#dashboard .tab-btn.tab-small.active{background:#dbeafe}
+#dashboard .tab-btn[hidden]{display:none}
+#dashboard .tab-spacer{flex:1 1 20px}
+#dashboard .tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin:-8px 0 0 -2px;border-radius:999px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;line-height:1}
+#dashboard .tab-count:empty{display:none}
+
+/* ---- Class Report ---- */
+.cr{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0}
+.cr-sec{background:#fff;border:1px solid #dbe4f0;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.cr-sec>h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:7px 14px;color:#fff;font-size:20px;font-weight:800;font-family:inherit}
+.cr-sec>h2 .cr-h-ico{font-size:22px}
+.cr-blue>h2{background:#2f80ed}.cr-purple>h2{background:#8b5cf6}.cr-red>h2{background:#dc2626}.cr-amber>h2{background:#d97706}.cr-green>h2{background:#16a34a}
+.cr-top{display:grid;grid-template-columns:minmax(190px,.9fr) repeat(4,minmax(0,1fr));gap:10px;align-items:stretch;flex:0 0 auto}
+.cr-title{background:#fff;border:1px solid #dbe4f0;border-radius:16px;padding:6px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.cr-title b{font-size:22px;color:#0f1f4a;font-weight:800}
+.cr-title span{font-size:15px;color:#475569;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
+.cr-title .cr-btn.secondary{padding:0 8px;font-size:15px;border-radius:10px}
+.cr-title select{font:inherit;font-weight:800;color:#1d4ed8;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:2px 6px;cursor:pointer}
+.cr-stat{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:16px;border:1px solid;min-width:0}
+.cr-stat .cr-ico{font-size:30px;line-height:1;flex:0 0 auto}
+.cr-stat b{display:block;font-size:28px;font-weight:800;line-height:1.05;white-space:nowrap}
+.cr-stat b small{font-size:20px;font-weight:700}
+.cr-stat span{display:block;font-size:15px;font-weight:700;color:#334155}
+.cr-stat i{display:block;font-style:normal;font-size:12px;font-weight:700;color:#475569}
+.cr-stat.green{background:#dcfce7;border-color:#86efac}.cr-stat.green b{color:#15803d}
+.cr-stat.blue{background:#dbeafe;border-color:#93c5fd}.cr-stat.blue b{color:#1d4ed8}
+.cr-stat.purple{background:#ede9fe;border-color:#c4b5fd}.cr-stat.purple b{color:#6d28d9}
+.cr-stat.amber{background:#ffedd5;border-color:#fdba74}.cr-stat.amber b{color:#c2410c}
+.cr-stat.amber.zero{background:#dcfce7;border-color:#86efac}.cr-stat.amber.zero b{color:#15803d}
+.cr-mid{flex:1 1 0;min-height:230px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px}
+.cr-mid>.cr-sec{min-height:0}
+.cr-find{margin-left:auto;display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #cbd5e1;border-radius:16px;padding:2px 10px;color:#0f172a}
+.cr-find input{font:inherit;font-size:15px;font-weight:600;border:0;outline:0;background:transparent;width:170px;color:#0f172a}
+.cr-tbl{flex:1 1 auto;min-height:0;overflow:auto;background:#f8fafd;padding:0 8px 8px}
+.cr-tbl table{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:15px}
+.cr-tbl th{position:sticky;top:0;z-index:1;background:#f8fafd;text-align:left;padding:7px 8px;font-size:14px;font-weight:800;color:#0f1f4a;white-space:nowrap}
+.cr-tbl th button{font:inherit;font-weight:800;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.cr-tbl th.num,.cr-tbl td.num{text-align:center}
+.cr-tbl td{background:#fff;padding:3px 8px;border-top:1px solid #d4deec;border-bottom:1px solid #d4deec;vertical-align:middle}
+.cr-tbl td:first-child{border-left:1px solid #d4deec;border-radius:12px 0 0 12px;width:26px;padding-right:0}
+.cr-tbl td:last-child{border-right:1px solid #d4deec;border-radius:0 12px 12px 0;width:44px}
+.cr-tbl tr.cr-row{cursor:pointer}
+.cr-tbl tr.cr-row:hover td{background:#f1f6fe}
+.cr-tbl tr.cr-row.sel td{background:#eaf1fc;border-color:#93c5fd}
+.cr-name{font-weight:800;font-size:16px}
+.cr-wait{display:inline-block;margin-left:6px;padding:0 7px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:800;border:1px solid #fcd34d}
+.cr-sub{display:block;font-size:13px;color:#475569;font-weight:600}
+.cr-dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:middle}
+.cr-dot.ok{background:#16a34a}.cr-dot.few{background:#f59e0b}.cr-dot.over{background:#dc2626}
+.cr-pill{display:inline-block;padding:3px 12px;border-radius:14px;font-size:14px;font-weight:800;white-space:nowrap;border:1px solid}
+.cr-pill.ok{background:#dcfce7;color:#166534;border-color:#86efac}
+.cr-pill.few{background:#ffedd5;color:#9a3412;border-color:#fdba74}
+.cr-pill.over{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+.cr-go{font:inherit;font-size:20px;font-weight:800;line-height:1;width:34px;height:30px;border-radius:10px;border:1px solid #94a3b8;background:#fff;color:#0f172a;cursor:pointer}
+.cr-go:hover{background:#dbeafe;border-color:#1d4ed8}
+.cr-detail .cr-d-body{padding:10px 12px;background:#fff;overflow:auto;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;gap:8px}
+.cr-banner{border-radius:12px;padding:6px 10px;font-size:15px;font-weight:800;border:1px solid}
+.cr-banner.over{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.cr-banner.few{background:#ffedd5;border-color:#fdba74;color:#9a3412}
+.cr-banner.ok{background:#dcfce7;border-color:#86efac;color:#14532d}
+.cr-facts{border:1px solid #d4deec;border-radius:12px;padding:2px 12px}
+.cr-facts div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:15px;color:#334155}
+.cr-facts div:last-child{border-bottom:0}
+.cr-facts b{color:#0f172a;text-align:right}
+.cr-btn{font:inherit;font-size:16px;font-weight:800;border-radius:14px;padding:7px 14px;cursor:pointer;border:2px solid #93c5fd;background:#dbeafe;color:#1d4ed8;text-align:center}
+.cr-btn:hover{background:#bfdbfe}
+.cr-btn.secondary{background:#fff;border-color:#cbd5e1;font-size:14px;padding:5px 12px}
+.cr-need{flex:0 0 auto}
+.cr-need .cr-n-list{padding:4px 8px;background:#f8fafd;max-height:96px;overflow:auto}
+.cr-need table{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:15px}
+.cr-need td{background:#fff;padding:6px 8px;border-top:1px solid #d4deec;border-bottom:1px solid #d4deec}
+.cr-need td:first-child{border-left:1px solid #d4deec;border-radius:12px 0 0 12px;width:26px}
+.cr-need td:last-child{border-right:1px solid #d4deec;border-radius:0 12px 12px 0;width:44px}
+.cr-need tr.cr-nrow{cursor:pointer}
+.cr-need tr.cr-nrow:hover td{background:#f1f6fe}
+.cr-empty{padding:12px 14px;color:#475569;font-weight:700;font-size:15px}
+.cr-sec>h2 .cr-h-sp{flex:1}
+.cr-morebtn{font:inherit;font-size:14px;font-weight:800;color:#1d4ed8;background:#fff;border:2px solid #cbd5e1;border-radius:16px;padding:2px 14px;cursor:pointer}
+.cr-morebtn:hover{background:#dbeafe}
+.cr-more-body{padding:10px 14px;background:#fff;border-top:1px solid #dbe4f0}
+.cr-more-body[hidden]{display:none}
+@media(max-height:820px){
+.pp-top{padding:3px 18px}.pp-brand{display:none}.pp-top h1{font-size:22px}.pp-pick select{font-size:16px;padding:3px 2px}
+#dashboard .tab-bar{padding:3px 16px;gap:2px}#dashboard .tab-btn{font-size:15px;padding:4px 9px}#dashboard .tab-btn .tb-ico{font-size:17px}
+#dashboard .who-recorded{padding:4px 16px}
+body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
+.cr{gap:8px}.cr-top{gap:8px}
+.cr-title{padding:4px 12px}.cr-title b{font-size:18px}
+.cr-stat{padding:3px 12px}.cr-stat .cr-ico{font-size:24px}.cr-stat b{font-size:22px}.cr-stat b small{font-size:16px}.cr-stat span{font-size:14px}.cr-stat i{display:none}
+.cr-sec>h2{padding:4px 12px;font-size:17px}.cr-sec>h2 .cr-h-ico{font-size:18px}.cr-find{padding:0 10px}.cr-find input{font-size:14px}
+.cr-mid{min-height:150px;gap:10px}
+.cr-tbl th{padding:4px 8px}.cr-tbl td{padding:2px 8px}.cr-name{font-size:15px}.cr-go{height:26px}
+.cr-need .cr-n-list{max-height:84px;padding:2px 8px}.cr-need td{padding:2px 8px}
+.cr-detail .cr-d-body{gap:6px;padding:8px 10px}.cr-banner{order:-2;padding:4px 10px;font-size:14px}.cr-d-body .cr-btn{order:-1;padding:5px 12px;font-size:15px}.cr-d-body .cr-btn.secondary{padding:3px 10px;font-size:13px}.cr-facts div{padding:2px 0;font-size:14px}
+}
+@media(max-width:1100px){.cr-top{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-title{grid-column:1/-1}.cr-mid{grid-template-columns:minmax(0,1fr);min-height:0;flex:0 0 auto}.cr-mid>.cr-sec{max-height:340px}}
+@media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
+@media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
 </style>
 </head>
 <body>
@@ -593,15 +734,17 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
   </div>
 
   <div id="dashboard" style="display:none;">
-    <header>
-      <h1>📖 Posuk Practice — Teacher</h1>
-      <div id="viewSwitch" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;font-weight:800;font-family:'Quicksand',sans-serif">
-        <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
-        <a id="studentViewLink" href="student.html" title="See the grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+   <div class="pp-app">
+    <header class="pp-top">
+      <div class="pp-brand" aria-hidden="true"><span class="pp-brand-ico">📖</span><span>SOLS Tools</span></div>
+      <h1>Posuk Practice — Teacher</h1>
+      <div id="viewSwitch" class="pp-view" style="display:none;gap:6px;align-items:center;flex-wrap:wrap">
+        <a id="studentViewLink" href="student.html" title="See the grid the boys see and choose what is open for sending">Student view</a>
       </div>
-      <label style="display:inline-flex;gap:8px;align-items:center;margin-top:2px;font-weight:700;">Sefer:
-        <select id="teacherSeferSelect" style="padding:6px 10px;border-radius:8px;border:2px solid var(--ink-soft);font-family:'Quicksand',sans-serif;"></select>
-      </label>
+      <div class="pp-pickers">
+        <label class="pp-pick" title="Class"><span class="pp-pick-ico" aria-hidden="true">👥</span><select id="classPickSelect" aria-label="Class"></select></label>
+        <label class="pp-pick" title="Sefer"><span class="pp-pick-ico" aria-hidden="true">📖</span><select id="teacherSeferSelect" aria-label="Sefer"></select></label>
+      </div>
     </header>
 
     <div class="layout">
@@ -622,19 +765,21 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
       <div class="main-panel">
         <div id="whoRecordedStrip" class="who-recorded" aria-label="Who recorded"></div>
         <div class="tab-bar">
-          <button class="tab-btn" id="gradeTabBtn">🎙️ Marking<span class="tab-count" id="gradeTabCount"></span></button>
-          <button class="tab-btn active" id="overviewTabBtn">🏠 Overview<span class="tab-count" id="overviewDisputeCount"></span></button>
-          <button class="tab-btn" id="studentTabBtn" hidden>👤 Student</button>
-          <button class="tab-btn" id="rosterTabBtn">📋 Roster</button>
-          <button class="tab-btn" id="summaryTabBtn">📊 By Posuk</button>
-          <button class="tab-btn" id="reportsTabBtn">🧾 Reports</button>
-          <button class="tab-btn" id="chazaraRecordingsTabBtn">🎧 Chazara</button>
-          <button class="tab-btn" id="translationsTabBtn">🎙️ Translations</button>
-          <button class="tab-btn tab-right" id="accessTabBtn">🔑 Access</button>
+          <button class="tab-btn active" id="overviewTabBtn"><span class="tb-ico" aria-hidden="true">📊</span>Class Report<span class="tab-count" id="overviewDisputeCount"></span></button>
+          <button class="tab-btn" id="gradeTabBtn"><span class="tb-ico" aria-hidden="true">🎙️</span>Marking<span class="tab-count" id="gradeTabCount"></span></button>
+          <button class="tab-btn" id="rosterTabBtn"><span class="tb-ico" aria-hidden="true">👤</span>Roster</button>
+          <button class="tab-btn" id="summaryTabBtn"><span class="tb-ico" aria-hidden="true">📖</span>By Posuk</button>
+          <button class="tab-btn" id="chazaraRecordingsTabBtn"><span class="tb-ico" aria-hidden="true">🔁</span>Chazara</button>
+          <button class="tab-btn" id="translationsTabBtn"><span class="tb-ico" aria-hidden="true">🌐</span>Translations</button>
+          <span class="tab-spacer"></span>
+          <button class="tab-btn tab-small" id="studentTabBtn" hidden>👤 Student</button>
+          <button class="tab-btn tab-small" id="reportsTabBtn">🧾 Reports</button>
+          <button class="tab-btn tab-small" id="accessTabBtn">🔑 Access</button>
         </div>
         <div id="mainContent"><div class="loading">Loading…</div></div>
       </div>
     </div>
+   </div>
   </div>
 </div>
 
@@ -924,13 +1069,15 @@ async function handleTeacherAuth(user,authorized,access){
   if(allowed){
     allAttemptsCache=null;allReviewsCache=null;
     if(requestedTeacherClass){document.getElementById('studentViewLink').href='student.html?class='+encodeURIComponent(requestedTeacherClass);document.getElementById('viewSwitch').style.display='flex';}
+    setupClassPicker();
     await loadStudents();
     const linkQ=new URLSearchParams(location.search), linkStudent=linkQ.get('student')||'', linkPosuk=linkQ.get('posuk')||'';
     if(linkStudent&&studentsMap[linkStudent]&&/^[A-Za-z0-9_-]{1,100}$/.test(linkStudent)){
       // A link from the Weekly marks breakdown: open that boy at that posuk (its Chidon / comprehension tab).
       openStudentAt(linkStudent, /^[A-Za-z0-9_-]{1,100}$/.test(linkPosuk)?linkPosuk:null, linkQ.get('tab')==='comprehension'?'comprehension':null);
     }
-    else if(linkQ.get('review')!=='disputes') setTab('grade');
+    else if(linkQ.get('review')!=='disputes') await openStartTab();
+    else { crState.openMore = true; setTab('overview'); }   // a link to the disputes: the Class Report with "More" opened
   }
 }
 
@@ -1221,6 +1368,8 @@ Object.entries(TAB_BUTTONS).forEach(([tab, btnId]) => {
 let currentTeacherTab = 'overview';
 function markTab(tab){
   currentTeacherTab = tab;
+  document.body.classList.toggle('pp-report', tab === 'overview');
+  document.getElementById('mainContent').onclick = null;   // the Class Report sets its own click handling
   Object.entries(TAB_BUTTONS).forEach(([t, btnId]) => document.getElementById(btnId).classList.toggle('active', t === tab));
   // The Student tab only matters once a boy is picked (from the left list); until then it is just clutter.
   document.getElementById('studentTabBtn').hidden = !(tab === 'student' || activeStudentId);
@@ -1331,13 +1480,219 @@ function openStudentAt(sid, posukKey, tab){
   selectStudent(sid, studentsMap[sid], rowEl || document.createElement('div'), posukKey || null);
 }
 
-/* ---------- Overview (default landing tab) ----------
-   One screen answering: what needs my ruling, who isn't practicing,
-   who is struggling, and what just happened. Everything is clickable
-   and jumps straight to the student / posuk. */
+/* ---------- Class Report (landing tab) ----------
+   The numbers come from the boys' recordings (posukPractice/submissions) for the chosen class: who recorded, how long since the last
+   recording, the 0-10 grade the teacher gave. Click a boy for his details on the right; the details button goes to his recordings in Marking. */
+const CR_FEW_DAYS = 3, CR_OVERDUE_DAYS = 6;
+const crState = { period:'week', sel:'', q:'', sort:'status', subs:null, openMore:false };
+function crStatusOf(days){ return days === null || days >= CR_OVERDUE_DAYS ? 'over' : days >= CR_FEW_DAYS ? 'few' : 'ok'; }
+function crPillText(r){
+  if(r.status === 'over') return r.days === null ? 'Never recorded' : 'Overdue (' + CR_OVERDUE_DAYS + '+ days)';
+  return r.status === 'few' ? 'Few days (' + CR_FEW_DAYS + '–' + (CR_OVERDUE_DAYS - 1) + ')' : '✓ Up to date';
+}
+function crDateText(ts){ return ts ? new Date(Number(ts)).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) : '—'; }
+function crRefText(s){
+  if(!s) return '—';
+  const a = Number(s.startPosuk), b = Number(s.endPosuk || a);
+  return (s.sefer ? s.sefer + ' ' : 'Perek ') + Number(s.perek) + ':' + a + (b > a ? '–' + b : '');
+}
+function crPeriodWord(){ return { week:'this week', month:'this month', all:'overall' }[crState.period] || 'this week'; }
+function crRows(){
+  const r = window.RashiHistoryCore.range(crState.period, Date.now());
+  return Object.keys(studentsMap).map(sid => {
+    const items = Object.values((crState.subs && crState.subs[sid]) || {}).filter(s => s && s.id && s.status !== 'deleted');
+    let last = null;
+    items.forEach(s => { if(!last || (Number(s.submittedAt) || 0) > (Number(last.submittedAt) || 0)) last = s; });
+    const lastTs = last ? (Number(last.submittedAt) || null) : null, days = daysSince(lastTs);
+    const grades = items.map(gradeScoreOf).filter(v => v !== null);
+    return {
+      sid, name:studentsMap[sid], total:items.length, last, lastTs, days, status:crStatusOf(days), grades,
+      inPeriod:items.filter(s => { const t = Number(s.submittedAt) || 0; return t >= r[0] && t < r[1]; }).length,
+      avg:grades.length ? grades.reduce((x, y) => x + y, 0) / grades.length : null,
+      pending:items.filter(s => B3PosukGradingQueue.isPending(s)).length
+    };
+  });
+}
+function crSorted(rows){
+  const rank = { over:0, few:1, ok:2 };
+  return rows.slice().sort(crState.sort === 'name'
+    ? (a, b) => a.name.localeCompare(b.name)
+    : (a, b) => rank[a.status] - rank[b.status] || (b.days === null ? 1e9 : b.days) - (a.days === null ? 1e9 : a.days) || a.name.localeCompare(b.name));
+}
+function crPaintStats(rows){
+  const recorded = rows.filter(r => r.inPeriod > 0).length, need = rows.filter(r => r.status === 'over').length;
+  const grades = [].concat(...rows.map(r => r.grades)), avg = grades.length ? grades.reduce((x, y) => x + y, 0) / grades.length : null;
+  const waiting = rows.reduce((n, r) => n + r.pending, 0);
+  document.getElementById('crStats').innerHTML =
+    `<div class="cr-stat green"><span class="cr-ico" aria-hidden="true">✅</span><div><b>${recorded}<small> of ${rows.length}</small></b><span>Recorded ${crPeriodWord()}</span></div></div>
+     <div class="cr-stat blue"><span class="cr-ico" aria-hidden="true">📊</span><div><b>${rows.reduce((n, r) => n + r.total, 0)}</b><span>Recordings total</span>${waiting ? `<i>${waiting} waiting to mark</i>` : ''}</div></div>
+     <div class="cr-stat purple"><span class="cr-ico" aria-hidden="true">🏅</span><div><b>${avg === null ? '—' : avg.toFixed(1)}</b><span>Average grade</span>${avg === null ? '<i>nothing graded yet</i>' : '<i>out of 10</i>'}</div></div>
+     <div class="cr-stat amber${need ? '' : ' zero'}"><span class="cr-ico" aria-hidden="true">${need ? '❗' : '👍'}</span><div><b>${need}</b><span>Needs attention</span></div></div>`;
+}
+function crPaintTable(rows){
+  const q = crState.q.trim().toLowerCase(), list = crSorted(rows).filter(r => !q || r.name.toLowerCase().includes(q));
+  const th = document.getElementById('crThPeriod'); if(th) th.textContent = { week:'This week', month:'This month', all:'Overall' }[crState.period];
+  document.getElementById('crTbody').innerHTML = list.length ? list.map(r =>
+    `<tr class="cr-row${r.sid === crState.sel ? ' sel' : ''}" data-sid="${escapeHtml(r.sid)}"><td><span class="cr-dot ${r.status}" aria-hidden="true"></span></td>
+      <td><span class="cr-name">${escapeHtml(r.name)}</span>${r.pending ? `<span class="cr-wait" title="Waiting to mark">⏳ ${r.pending}</span>` : ''}</td>
+      <td><span class="cr-pill ${r.status}">${crPillText(r)}</span></td>
+      <td>${r.lastTs ? escapeHtml(crDateText(r.lastTs)) + `<span class="cr-sub">${escapeHtml(crRefText(r.last))}</span>` : '<span class="cr-sub">No recording yet</span>'}</td>
+      <td class="num">${r.inPeriod}</td><td class="num">${r.avg === null ? '—' : r.avg.toFixed(1)}</td>
+      <td><button type="button" class="cr-go" data-go="${escapeHtml(r.sid)}" aria-label="Show details for ${escapeHtml(r.name)}">›</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="cr-empty">No boy matches that search.</td></tr>';
+}
+function crPaintNeed(rows){
+  const need = crSorted(rows).filter(r => r.status === 'over');
+  document.getElementById('crNeedTitle').textContent = 'Needs Attention (' + need.length + ')';
+  document.getElementById('crNeedBody').innerHTML = need.length
+    ? '<table><tbody>' + need.map(r => `<tr class="cr-nrow" data-sid="${escapeHtml(r.sid)}"><td><span class="cr-dot over" aria-hidden="true"></span></td>
+        <td><span class="cr-name">${escapeHtml(r.name)}</span></td><td><span class="cr-pill over">${crPillText(r)}</span></td>
+        <td>${r.lastTs ? 'Last recording: <b>' + escapeHtml(crDateText(r.lastTs)) + '</b> · ' + escapeHtml(crRefText(r.last)) : 'No recording yet'}</td>
+        <td><button type="button" class="cr-go" data-go="${escapeHtml(r.sid)}" aria-label="Show details for ${escapeHtml(r.name)}">›</button></td></tr>`).join('') + '</tbody></table>'
+    : `<div class="cr-empty">✅ Everyone has recorded in the last ${CR_OVERDUE_DAYS} days.</div>`;
+}
+function crPaintDetail(rows){
+  const r = rows.find(x => x.sid === crState.sel) || crSorted(rows)[0];
+  const sec = document.getElementById('crDetail');
+  if(!r){ sec.className = 'cr-sec cr-detail cr-blue'; sec.innerHTML = '<h2><span class="cr-h-ico" aria-hidden="true">👤</span>Details</h2><div class="cr-d-body"><div class="cr-empty">Pick a boy to see his details.</div></div>'; return; }
+  crState.sel = r.sid;
+  const banner = r.status === 'ok' ? '✓ Up to date' : r.days === null ? 'Overdue — no recording yet'
+    : (r.status === 'over' ? 'Overdue — ' : '') + 'no recording for <b>' + r.days + (r.days === 1 ? ' day' : ' days') + '</b>';
+  sec.className = 'cr-sec cr-detail ' + (r.status === 'over' ? 'cr-red' : r.status === 'few' ? 'cr-amber' : 'cr-green');
+  sec.innerHTML = `<h2><span class="cr-h-ico" aria-hidden="true">👤</span>${escapeHtml(r.name)} — Details</h2><div class="cr-d-body">
+    <div class="cr-banner ${r.status}">${r.status === 'ok' ? banner : (r.status === 'over' ? '❗ ' : '⏳ ') + banner}</div>
+    <div class="cr-facts">
+      <div>Last recording:<b>${escapeHtml(crDateText(r.lastTs))}</b></div>
+      <div>Last posuk:<b>${escapeHtml(crRefText(r.last))}</b></div>
+      <div>Average grade:<b>${r.avg === null ? 'Not graded yet' : r.avg.toFixed(1) + ' / 10'}</b></div>
+      <div>Recordings ${crPeriodWord()}:<b>${r.inPeriod}</b></div>
+      <div>Waiting to mark:<b>${r.pending}</b></div>
+    </div>
+    <button type="button" class="cr-btn" id="crViewRecs">▶ View this boy’s recordings</button>
+    <button type="button" class="cr-btn secondary" id="crViewProgress">📈 Open his progress by posuk</button></div>`;
+  document.getElementById('crViewRecs').onclick = () => {
+    gradeView.sid = r.sid; gradeView.backTo = '';
+    applyPickFilter(); if(whoRecorded) whoRecorded.redraw();
+    setTab('grade');
+  };
+  document.getElementById('crViewProgress').onclick = () => openStudentAt(r.sid, null, 'readtranslate');
+}
+function crPaintAll(){
+  const rows = crRows();
+  crPaintStats(rows); crPaintTable(rows); crPaintNeed(rows); crPaintDetail(rows);
+}
+function crSelect(sid, scroll){
+  crState.sel = sid;
+  const rows = crRows();
+  crPaintTable(rows); crPaintDetail(rows);
+  if(scroll){ const tr = document.querySelector('#crTbody tr[data-sid="' + sid + '"]'); if(tr) tr.scrollIntoView({ block:'nearest' }); }
+}
+function renderClassReport(){
+  const mainEl = document.getElementById('mainContent');
+  mainEl.innerHTML = `<div class="cr">
+    <div class="cr-top">
+      <div class="cr-title"><b>Class Overview</b><span>
+        <select id="crPeriod" aria-label="Period"><option value="week">This week</option><option value="month">This month</option><option value="all">All time</option></select>
+        <button type="button" class="cr-btn secondary" id="crRefresh" title="Load the latest recordings">↻</button></span></div>
+      <div class="cr-top-stats" id="crStats" style="display:contents"></div>
+    </div>
+    <div class="cr-mid">
+      <section class="cr-sec cr-blue"><h2><span class="cr-h-ico" aria-hidden="true">👥</span>Students
+        <label class="cr-find"><span aria-hidden="true">🔎</span><input id="crFind" type="search" placeholder="Find a boy…" aria-label="Find a boy"></label></h2>
+        <div class="cr-tbl"><table><thead><tr><th></th><th><button type="button" data-sort="name" title="Sort A–Z">Boy</button></th>
+          <th><button type="button" data-sort="status" title="Sort by recording status">Recording status ▾</button></th><th>Last recording</th>
+          <th class="num" id="crThPeriod">This week</th><th class="num">Average</th><th></th></tr></thead><tbody id="crTbody"></tbody></table></div></section>
+      <section class="cr-sec cr-detail cr-blue" id="crDetail"></section>
+    </div>
+    <section class="cr-sec cr-purple cr-need"><h2><span class="cr-h-ico" aria-hidden="true">🎖️</span><span id="crNeedTitle">Needs Attention</span><span class="cr-h-sp"></span>
+      <button type="button" class="cr-morebtn" id="crMoreBtn" aria-expanded="false" aria-controls="crMoreBody" title="Disputes waiting, boys who need support, latest results">More ▸</button></h2>
+      <div class="cr-n-list" id="crNeedBody"></div><div class="cr-more-body" id="crMoreBody" hidden></div></section>
+  </div>`;
+  const periodEl = document.getElementById('crPeriod'); periodEl.value = crState.period;
+  periodEl.onchange = () => { crState.period = periodEl.value; crPaintAll(); };
+  const findEl = document.getElementById('crFind'); findEl.value = crState.q;
+  findEl.oninput = () => { crState.q = findEl.value; crPaintTable(crRows()); };
+  document.getElementById('crRefresh').onclick = () => loadOverview();
+  mainEl.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { crState.sort = b.dataset.sort; crPaintTable(crRows()); });
+  mainEl.onclick = e => {
+    const go = e.target.closest('[data-go]'), row = e.target.closest('tr[data-sid]');
+    if(go) crSelect(go.dataset.go, true); else if(row) crSelect(row.dataset.sid, true);
+  };
+  const moreBtn = document.getElementById('crMoreBtn'), moreBody = document.getElementById('crMoreBody');
+  const showMore = on => {
+    moreBody.hidden = !on; moreBtn.setAttribute('aria-expanded', String(on)); moreBtn.textContent = on ? 'Less ▾' : 'More ▸';
+    if(on && !moreBody.dataset.loaded){ moreBody.dataset.loaded = '1'; loadOverviewDetails(moreBody); }
+    if(on) moreBody.scrollIntoView({ block:'nearest' });
+  };
+  moreBtn.onclick = () => showMore(moreBody.hidden);
+  if(crState.openMore){ crState.openMore = false; showMore(true); }
+  crPaintAll();
+}
 async function loadOverview(){
   const mainEl = document.getElementById('mainContent');
-  mainEl.innerHTML = '<div class="loading">Loading class overview…</div>';
+  mainEl.onclick = null;
+  mainEl.innerHTML = '<div class="loading">Loading the class report…</div>';
+  const ids = Object.keys(studentsMap);
+  if(!ids.length){ mainEl.innerHTML = '<div class="empty-msg">No approved students yet — add some under 🔑 Access.</div>'; return; }
+  try{ crState.subs = (await scopedStudentData(B3PosukGradingQueue.submissionsPath, ids)).val() || {}; }
+  catch(err){ console.error(err); mainEl.innerHTML = '<div class="empty-msg">Could not load the class report.</div>'; return; }
+  if(currentTeacherTab !== 'overview') return;   // the teacher moved to another tab while it loaded
+  renderClassReport();
+}
+/* The Marking tab's red number, and where the page opens: on Marking when recordings are waiting, otherwise on the Class Report. */
+async function refreshWaitingBadge(){
+  const scope = await markingScopeClassIds();
+  const roster = (await scopedRosterSnapshot(scope)).val() || {};
+  const all = (await scopedStudentData(B3PosukGradingQueue.submissionsPath, Object.keys(roster))).val() || {};
+  let n = 0;
+  Object.values(all).forEach(subs => Object.values(subs || {}).forEach(s => { if(s && B3PosukGradingQueue.isPending(s)) n++; }));
+  const el = document.getElementById('gradeTabCount'); if(el) el.textContent = n ? String(n) : '';
+  return n;
+}
+async function openStartTab(){
+  if(markingViewRequested){ setTab('grade'); return; }
+  let waiting = 1;   // if the count cannot be read, open Marking as before (it shows its own error)
+  try{ waiting = await refreshWaitingBadge(); }catch(err){ console.warn('Could not count the waiting recordings', err); }
+  setTab(waiting > 0 ? 'grade' : 'overview');
+}
+/* Class picker in the top bar: the same classes as the class button on the teacher bar; choosing one reopens the page on it. */
+async function setupClassPicker(){
+  const sel = document.getElementById('classPickSelect');
+  if(!sel) return;
+  const safe = id => id !== '*' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
+  const base = 'b3Games/workspaces/' + teacherWorkspace + '/classes', rows = {};
+  try{
+    if(teacherAccess.role === 'admin'){
+      const reg = (await db.ref(base).once('value')).val() || {};
+      Object.keys(reg).forEach(id => { if(safe(id) && reg[id] && reg[id].active !== false) rows[id] = reg[id]; });
+    }else{
+      await Promise.all((teacherAccess.classIds || []).filter(safe).map(async id => {
+        const r = (await db.ref(base + '/' + id).once('value')).val();
+        if(r && r.active !== false && r.toolGrants && r.toolGrants['posuk-practice-scroll'] === true) rows[id] = r;
+      }));
+    }
+  }catch(err){ console.warn('Could not list the classes', err); }
+  if(requestedTeacherClass && !rows[requestedTeacherClass]) rows[requestedTeacherClass] = {};
+  const label = id => window.B3ClassGate && B3ClassGate.label ? B3ClassGate.label(id, rows[id] && rows[id].name) : (rows[id] && rows[id].name) || id;
+  const ids = Object.keys(rows).sort((a, b) => label(a).localeCompare(label(b)));
+  sel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(label(id))}</option>`).join('');
+  sel.value = requestedTeacherClass;
+  sel.disabled = ids.length < 2;
+  sel.onchange = async () => {
+    const id = sel.value;
+    if(!safe(id) || id === requestedTeacherClass) return;
+    try{ await flushGradeSaves(); }catch(_e){}   // never lose a tap when the class changes
+    try{ B3ClassGate.setSite(id); }catch(_e){}
+    const url = new URL(location.href); url.search = ''; url.searchParams.set('class', id);
+    location.assign(url.href);
+  };
+}
+
+/* ---------- More (under the Class Report) ----------
+   What needs my ruling (disputes), who isn't practicing, who is struggling, and what just happened.
+   Everything is clickable and jumps straight to the student / posuk. Loaded only when "More" is opened. */
+async function loadOverviewDetails(mainEl){
+  mainEl.innerHTML = '<div class="loading">Loading…</div>';
   try{
     const all = await loadAllAttempts();
     const ids = Object.keys(studentsMap);

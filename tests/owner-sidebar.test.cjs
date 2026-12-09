@@ -129,7 +129,7 @@ test('sidebar: "Teacher Home" first, then an "Admin" section with View as teache
   assert.equal(kids[1].tag, 'h2');
   assert.equal(kids[1].textContent, 'Admin', 'the section is called Admin');
   assert.ok(kids[2].dataset.b3ViewAs, 'View as teacher is the first row of the Admin section');
-  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Student tool access', 'Class Activities', 'School usage report', 'Bug reports']);
+  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'School usage report', 'Bug reports']);
   assert.equal(kids.length, 10, 'Teacher Home, heading, View as teacher and the 7 admin tools: nothing else');
   assert.ok(!made.some(e => e.id === 'b3AdminMore' || e.id === 'b3AdminMoreBtn'), 'no "More admin tools" fold');
   assert.ok(!made.some(e => /Fewer admin tools|More admin tools/.test(e.textContent || '') || /More admin tools/.test(e.title || '')), 'no Fewer/More admin tools text');

@@ -46,7 +46,7 @@
   // the owner's read-only teacher preview. elId/cls/newTab are rendering details.
   var teacherTools=[
     {id:"act-as-student",special:true,icon:"👀",title:"Sign in as a Student",audiences:["admin","teacher"],noPreview:true},
-    {id:"manage-class",icon:"🎛️",title:"Student tool access",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
+    {id:"manage-class",icon:"🎛️",title:"Students & passcodes",teacherTitle:"Manage Class",href:"admin.html?tab=students",audiences:["admin","teacher"],previewTool:"manage-class"},
     {id:"homework",elId:"homeworkCenterCard",icon:"📚",title:"Homework & Assignments",href:"assignment-center/teacher.html",grant:"homework",audiences:["admin","teacher"]},
     {id:"daily-points-dashboard",icon:"✓",title:"Daily Points",href:"student-rewards/teacher.html",audiences:["admin"]},
     {id:"class-activities",icon:"🧩",title:"Class Activities",href:"class-activities/teacher.html",audiences:["admin","teacher"],noPreview:true},

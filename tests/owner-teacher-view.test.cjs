@@ -244,13 +244,6 @@ test('no switch is mounted anywhere: not on the owner home page, not on the Admi
   assert.ok(admin.includes('location.replace("teacher-home.html?adminPanel="'));
 });
 
-test('Tool access overview: the Name column stays fixed when the table scrolls sideways', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'owner-admin.html'), 'utf8');
-  assert.match(html, /\.access-overview-table thead th:first-child,\.access-overview-table tbody th\{position:sticky;left:0;/);
-  assert.match(html, /\.access-overview-table tbody th\{z-index:2;background:#fff;/, 'name cells have their own background');
-  assert.match(html, /\.access-overview-table thead th:first-child\{z-index:3\}/, 'the header corner stays above the scrolling cells');
-});
-
 test('the owner\'s own classes combine the teacher invitation and the teacher record', async () => {
   const REC = 'b3Games/workspaces/b3-2026/teachers/owner-uid/classIds';
   const both = fakeDb({ [INVITE_PATH]: invite({ classIds: { kita_a: true } }), [REC]: { kita_b: true, '*': true, off: false } });

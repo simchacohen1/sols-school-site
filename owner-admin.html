@@ -103,36 +103,91 @@ small.warn{display:block;color:#b45309;margin-top:4px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:#172033;color:#fff;padding:14px 22px;border-radius:12px;font-weight:700;font-size:17px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;z-index:50}
 .schoolpick{flex:0 1 260px!important;width:auto!important;padding:8px 10px!important;font-size:15px!important}.entry .rowbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.syncs{display:inline-flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}.card .syncs input{width:22px;height:22px;padding:0;accent-color:#16a34a}.noschool{color:#b45309!important;font-weight:700}.studentrow .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.classtick{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0;font-weight:600;cursor:pointer}.card .classtick input{width:20px;height:20px;padding:0;accent-color:#16a34a}.studentrow small.warn{display:block;color:#b45309;margin-top:4px}
 main:has([data-view="tool-access-overview"]:not(.hidden)){max-width:1400px}
-.access-overview-scroll{max-height:60vh;overflow:auto;border:1px solid #e2e8f0;border-radius:10px}
-.access-overview-table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
-.access-overview-table th,.access-overview-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
-.access-overview-table thead th{position:sticky;top:0;background:#f1f5f9;white-space:nowrap;z-index:1}
-.access-overview-table tbody th,.access-overview-table tbody td:nth-child(2),.access-overview-table tbody td:nth-child(3){min-width:130px}
-.access-overview-table td:nth-child(n+4){text-align:center;color:#166534;font-weight:800}
-.access-overview-table tbody tr:nth-child(even){background:#f8fafc}
-/* The Name column stays in view when the table is scrolled sideways. Its cells need their own background so the columns under them do not show through. */
-.access-overview-table thead th:first-child,.access-overview-table tbody th{position:sticky;left:0;box-shadow:1px 0 0 #cbd5e1}
-.access-overview-table thead th:first-child{z-index:3}
-.access-overview-table tbody th{z-index:2;background:#fff;text-align:left}
-.access-overview-table tbody tr:nth-child(even) th{background:#f8fafc}
-/* Editing: a checkbox at the start of the name, a bulk bar, clickable tool cells and an Undo bar. */
-.access-overview-table tbody th label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700}
-.access-overview-table tbody th input[type=checkbox]{width:18px;height:18px;flex:0 0 auto}
-.access-overview-table .tool-cell{width:100%;min-width:34px;min-height:30px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
-.access-overview-table .tool-cell:hover{background:#dbeafe}
-.access-overview-table .tool-cell:focus-visible{outline:3px solid #2563eb;outline-offset:-2px}
-.access-overview-table tbody tr.selected td,.access-overview-table tbody tr.selected th{background:#eff6ff}
-.access-overview-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc}
-.access-overview-bulk button,.access-overview-undo button{padding:8px 12px;border-radius:9px;border:1px solid #94a3b8;background:#fff;font:inherit;font-weight:700;cursor:pointer}
-.access-overview-bulk button.give{background:#166534;border-color:#166534;color:#fff}
-.access-overview-bulk button.take{background:#b91c1c;border-color:#b91c1c;color:#fff}
-.access-overview-tools{flex:1 1 100%;margin:0;padding:6px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
-.access-overview-tools legend{font-weight:700;padding:0 4px}
-.access-overview-tools label{display:inline-flex;align-items:center;gap:5px;margin:3px 14px 3px 0;cursor:pointer}
-.access-overview-tools label.all{font-weight:700}
-.access-overview-bulk button:disabled{opacity:.45;cursor:not-allowed}
-.access-overview-undo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #86efac;color:#14532d;font-weight:700}
-.access-overview-undo[hidden],.access-overview-bulk[hidden]{display:none}
+/* Tool access: two tabs (By teacher / By tool). One screen: the lists scroll inside their own boxes, the page does not. */
+.oa-main:has([data-view="tool-access-overview"]:not(.hidden)){padding:10px 14px}
+main:has([data-view="tool-access-overview"]:not(.hidden)) .crumbs{display:none}
+#toolAccessCard{margin-bottom:0}
+#toolAccessCard{display:flex;flex-direction:column;height:calc(100vh - 66px);min-height:420px;overflow:hidden;padding:14px 18px}
+#toolAccessCard [hidden]{display:none!important}
+.ta-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ta-top h2{margin:0;font-size:22px}
+.ta-tabs{display:flex;gap:6px}
+.card .ta-tabs button{background:#fff;color:#172033;border:2px solid #cbd5e1;padding:8px 18px;font-size:16px}
+.card .ta-tabs button[aria-selected="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
+.ta-msg{display:flex;align-items:center;gap:10px;flex:1 1 200px;min-width:0;min-height:38px;font-weight:800;color:#14532d}
+.ta-msg.on{background:#ecfdf5;border:1px solid #86efac;border-radius:10px;padding:2px 6px 2px 12px}
+.ta-msg.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.ta-msg span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .ta-msg button,.card .ta-top .ta-csv{padding:7px 14px;font-size:15px;background:#fff;color:#172033;border:1px solid #94a3b8}
+#toolAccessCard .hint{margin:6px 0 8px}
+.ta-pane{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:14px;flex:1 1 auto;min-height:0}
+.ta-side,.ta-main{display:flex;flex-direction:column;min-height:0;min-width:0}
+.ta-filters{display:flex;gap:8px;margin-bottom:8px}
+.ta-filters input,.ta-filters select{padding:9px 10px;font-size:15px;min-width:0}
+.ta-filters input{flex:1 1 120px}.ta-filters select{flex:0 1 130px;width:auto}
+.ta-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.ta-count{margin:6px 2px 0;font-size:13px;color:#64748b;font-weight:700}
+.card .ta-item{display:block;width:100%;text-align:left;background:#fff;color:#172033;border:0;border-bottom:1px solid #e2e8f0;border-radius:0;padding:9px 12px;font-size:16px;font-weight:800}
+.card .ta-item small{display:block;font-weight:600;color:#64748b;font-size:13px;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .ta-item:hover{background:#f1f5f9}
+.card .ta-item[aria-current="true"]{background:#dbeafe;box-shadow:inset 4px 0 0 #2563eb}
+.ta-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.ta-head h3{margin:0;font-size:20px}
+.ta-head small{flex:1 1 200px;color:#64748b;font-size:14px;min-width:0}
+.ta-bulk{display:flex;gap:8px;margin-left:auto}
+.card .ta-bulk button{padding:8px 14px;font-size:15px}
+.card .ta-bulk .give{background:#166534}.card .ta-bulk .take{background:#b91c1c}
+.ta-group{margin:0 0 6px}
+.ta-group h4{margin:8px 0 6px;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+.ta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.ta-cell{border:2px solid #e2e8f0;border-radius:14px;background:#f8fafc;min-width:0}
+.ta-cell:hover{background:#f1f5f9}
+.ta-cell.on{background:#dcfce7;border-color:#22c55e;color:#14532d}
+.ta-cell.mixed{background:#fffbeb;border-color:#f59e0b}
+.card .ta-sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:12px;padding:9px 12px;font-size:16px;font-weight:800}
+.card .ta-sw:hover{background:transparent}
+.card .ta-sw:disabled{opacity:.5;cursor:not-allowed}
+.ta-sw .nm{flex:1 1 auto;min-width:0;line-height:1.2}
+.ta-sw .nm small{display:block;font-size:12px;font-weight:800;color:#b45309}
+.ta-sw .knob{flex:none;position:relative;width:52px;height:30px;border-radius:999px;background:#94a3b8;transition:background .15s}
+.ta-sw .knob::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.ta-sw[aria-checked="true"] .knob{background:#16a34a}
+.ta-sw[aria-checked="true"] .knob::after{left:25px}
+.ta-sw[aria-checked="mixed"] .knob{background:#f59e0b}
+.ta-sw[aria-checked="mixed"] .knob::after{left:14px}
+.ta-cls-row{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px 8px}
+.card .ta-cls{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-size:12px;font-weight:800;max-width:100%}
+.card .ta-cls:hover{background:#f1f5f9}
+.card .ta-cls::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#94a3b8}
+.card .ta-cls[aria-checked="true"]{background:#bbf7d0;border-color:#22c55e;color:#14532d}
+.card .ta-cls[aria-checked="true"]::before{background:#16a34a}
+.card .ta-cls:focus-visible{outline:3px solid #2563eb;outline-offset:1px}
+.ta-classes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 6px;font-size:13px;font-weight:700;color:#64748b}
+.ta-classes b{padding:2px 10px;border-radius:999px;background:#e0e7ff;color:#1e3a8a}
+.ta-classes b.off{background:#e2e8f0;color:#64748b;text-decoration:line-through}
+.ta-diff{margin:0 0 6px;padding:6px 10px;border-radius:10px;font-size:14px;font-weight:700;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+.ta-diff.differs{background:#fffbeb;color:#92400e;border-color:#f59e0b}
+.ta-sw:focus-visible,.ta-item:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.ta-pad{padding:8px 12px 12px}
+.ta-bulkpane{grid-template-rows:minmax(0,1fr) auto}
+.ta-bulkcol{min-height:0}
+.ta-coltitle{margin:0 0 6px;font-size:16px}
+.ta-selbar{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;font-weight:700;color:#64748b}
+.card .ta-selbar button{padding:5px 12px;font-size:14px;background:#fff;color:#172033;border:1px solid #94a3b8}
+.ta-selbar span{margin-left:auto}
+.ta-check{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;font-weight:800;font-size:16px;line-height:1.2}
+.ta-check:hover{background:#f1f5f9}
+.ta-check.sel{background:#dbeafe}
+.card .ta-check input{width:22px;height:22px;padding:0;margin:0;flex:none;accent-color:#2563eb;cursor:pointer}
+.ta-check small{display:block;font-weight:600;color:#64748b;font-size:13px}
+.ta-bulkpane .ta-group h4{margin-top:6px}
+.ta-bulkpane .ta-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0}
+.ta-bulkpane .ta-grid .ta-check{border:0;border-bottom:1px solid #e2e8f0}
+.ta-bulkbar{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc}
+.ta-bulkbar span{flex:1 1 auto;min-width:0;font-weight:800;color:#334155}
+.card .ta-bulkbar button{padding:10px 22px;font-size:17px}
+.card .ta-bulkbar .give{background:#166534}.card .ta-bulkbar .take{background:#b91c1c}
+.ta-empty{padding:18px;color:#64748b;font-weight:700}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 .rbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:10px 0;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc}
@@ -297,33 +352,64 @@ main:has([data-view="roster"]:not(.hidden)){max-width:1180px}
 <div id="nigriImportHost"></div>
 </section>
 
-<section class="card hidden" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
-<div class="card-head"><h2 id="toolAccessHeading">Tool access overview</h2></div>
-<p class="hint" id="toolAccessHelp">A checkmark shows that a tool is granted in ALL of the teacher’s active classes; “◐ 1/3” means only some classes have it (Teacher Home shows each class separately), so click it to give the tool to all of them. Click a cell, or tick teachers and use the bar above, to give or remove a tool: tools are granted per class, so a change applies to ALL of that teacher’s active classes (and to anyone who shares those classes). You confirm first and can undo right after. Download CSV exports the rows shown here.</p>
-<div class="formrow">
-  <input type="search" id="toolAccessSearch" aria-label="Search teachers" placeholder="Search teachers">
-  <select id="toolAccessSchool" aria-label="Filter by school"><option value="">All schools</option></select>
-  <select id="toolAccessClass" aria-label="Filter by class"><option value="">All classes</option></select>
-  <button id="toolAccessDownload" type="button" disabled>Download CSV</button>
+<section class="card hidden" id="toolAccessCard" data-view="tool-access-overview" aria-labelledby="toolAccessHeading">
+<div class="ta-top">
+  <h2 id="toolAccessHeading">Tool access</h2>
+  <div class="ta-tabs" role="tablist" aria-label="View tool access">
+    <button type="button" role="tab" id="taTabTeacher" aria-selected="true" aria-controls="taPaneTeacher">By teacher</button>
+    <button type="button" role="tab" id="taTabTool" aria-selected="false" aria-controls="taPaneTool">By tool</button>
+    <button type="button" role="tab" id="taTabBulk" aria-selected="false" aria-controls="taPaneBulk">Bulk</button>
+  </div>
+  <div class="ta-msg" id="toolAccessUndoBar" role="status" aria-live="polite"><span id="toolAccessUndoText"></span><button type="button" id="toolAccessUndo" hidden>Undo</button></div>
+  <button id="toolAccessDownload" class="ta-csv" type="button" disabled>Download CSV</button>
 </div>
-<div class="access-overview-bulk" id="toolAccessBulk">
-  <button type="button" id="toolAccessSelectAll">Select all teachers</button>
-  <button type="button" id="toolAccessClearSel">Clear selection</button>
-  <span id="toolAccessSelCount" role="status">0 selected</span>
-  <fieldset class="access-overview-tools" id="toolAccessTools"><legend>Tools to change</legend>
-   <label class="all"><input type="checkbox" id="toolAccessToolsAll"> Select all tools</label>
-   <span id="toolAccessToolList"></span>
-  </fieldset>
-  <button type="button" id="toolAccessGive" class="give" disabled>Give to selected</button>
-  <button type="button" id="toolAccessRemove" class="take" disabled>Remove from selected</button>
+<p class="hint" id="toolAccessHelp">Tools are granted per class, so a switch applies to all of that teacher’s active classes.</p>
+<div class="ta-pane" id="taPaneTeacher" role="tabpanel" aria-labelledby="taTabTeacher">
+  <div class="ta-side">
+    <div class="ta-filters">
+      <input type="search" id="toolAccessSearch" aria-label="Search teachers" placeholder="Search teachers">
+      <select id="toolAccessSchool" aria-label="Filter by school"><option value="">All schools</option></select>
+    </div>
+    <div class="ta-scroll" id="taTeacherList" role="list"></div>
+    <div class="ta-count" id="toolAccessCount" role="status"></div>
+  </div>
+  <div class="ta-main"><div class="ta-scroll ta-pad" id="taTeacherDetail"></div></div>
 </div>
-<div class="access-overview-undo" id="toolAccessUndoBar" role="status" hidden><span id="toolAccessUndoText"></span><button type="button" id="toolAccessUndo">Undo</button></div>
-<p class="hint" id="toolAccessCount" role="status"></p>
-<div class="access-overview-scroll" tabindex="0" role="region" aria-labelledby="toolAccessHeading">
-  <table class="access-overview-table" aria-labelledby="toolAccessHeading" aria-describedby="toolAccessHelp">
-    <thead><tr id="toolAccessHeaders"></tr></thead>
-    <tbody id="toolAccessRows"></tbody>
-  </table>
+<div class="ta-pane" id="taPaneTool" role="tabpanel" aria-labelledby="taTabTool" hidden>
+  <div class="ta-side">
+    <div class="ta-filters"><input type="search" id="taToolSearch" aria-label="Search tools" placeholder="Search tools"></div>
+    <div class="ta-scroll" id="taToolList" role="list"></div>
+  </div>
+  <div class="ta-main">
+    <div class="ta-head" id="taToolHead"></div>
+    <div class="ta-filters">
+      <input type="search" id="taToolTeacherSearch" aria-label="Search teachers for this tool" placeholder="Search teachers">
+      <select id="taToolSchool" aria-label="Filter teachers by school"><option value="">All schools</option></select>
+    </div>
+    <div class="ta-scroll ta-pad" id="taToolTeachers"></div>
+  </div>
+</div>
+<div class="ta-pane ta-bulkpane" id="taPaneBulk" role="tabpanel" aria-labelledby="taTabBulk" hidden>
+  <div class="ta-side ta-bulkcol">
+    <h3 class="ta-coltitle">1. Teachers</h3>
+    <div class="ta-filters">
+      <input type="search" id="taBulkSearch" aria-label="Search teachers to change" placeholder="Search teachers">
+      <select id="taBulkSchool" aria-label="Filter teachers to change by school"><option value="">All schools</option></select>
+    </div>
+    <div class="ta-selbar"><button type="button" id="taBulkTeachersAll">Select all</button><button type="button" id="taBulkTeachersNone">Clear</button><span id="taBulkTeacherCount" role="status"></span></div>
+    <div class="ta-scroll" id="taBulkTeachers"></div>
+  </div>
+  <div class="ta-main ta-bulkcol">
+    <h3 class="ta-coltitle">2. Tools</h3>
+    <div class="ta-filters"><input type="search" id="taBulkToolSearch" aria-label="Search tools to change" placeholder="Search tools"></div>
+    <div class="ta-selbar"><button type="button" id="taBulkToolsAll">Select all</button><button type="button" id="taBulkToolsNone">Clear</button><span id="taBulkToolCount" role="status"></span></div>
+    <div class="ta-scroll ta-pad" id="taBulkTools"></div>
+  </div>
+  <div class="ta-bulkbar">
+    <span id="taBulkSummary" role="status"></span>
+    <button type="button" class="give" id="taBulkOn" disabled>Turn on</button>
+    <button type="button" class="take" id="taBulkOff" disabled>Turn off</button>
+  </div>
 </div>
 </section>
 
@@ -1439,64 +1525,147 @@ async function pasteApply(){
  await load();
 }
 
-// ---- Tool access overview -------------------------------------------------
+// ---- Tool access (By teacher / By tool) -------------------------------------
 const TOOL_ACCESS_PATH="tool-access-overview/";
 const toolAccessHeaders=["Name","School","Classes",...PLATFORM_TOOLS.map(([,name])=>name)];
-let toolAccessRows=[];
-let toolAccessIds=[];                  // the teacher id of each row above (same order)
-const toolAccessSelected=new Set();    // teachers ticked in the table
-let toolAccessLastChange=null;         // {text, items:[{classId,tool,prev}]} for Undo
-q("toolAccessHeaders").innerHTML=toolAccessHeaders.map(name=>'<th scope="col">'+safe(name)+'</th>').join("");
+let toolAccessRows=[];                 // the rows the CSV exports (the teachers listed on the open tab)
+const toolAccess={tab:"teacher",teacher:"",tool:"",bulkTeachers:new Set(),bulkTools:new Set()};
+let toolAccessLastChange=null;         // {items:[{classId,tool,prev}]} for Undo
+let toolAccessMsgTimer=0;
+// Three plain groups for the switches. A tool that is not listed here falls into Class tools, so a new tool always shows up.
+const TOOL_ACCESS_GROUPS=[
+ ["Learning tools",["sefer-hamitzvos","halacha","yiddish","posuk-practice-scroll","rashi-letters","gematria","shorashim","chazara","davening","weekly-quiz"]],
+ ["Games",["game-show","multiplayer-center","tag"]],
+ ["Class tools",[]]
+];
+const toolAccessGroupOf=id=>(TOOL_ACCESS_GROUPS.find(g=>g[1].includes(id))||TOOL_ACCESS_GROUPS[2])[0];
+const toolAccessToolsSorted=()=>PLATFORM_TOOLS.map(([id,name])=>[id,name]).sort((a,b)=>byName(a[1],b[1]));
 
 function setOverviewOptions(select,label,options){
  const selected=select.value;
  select.replaceChildren(new Option(label,""),...options.sort((a,b)=>byName(a[1],b[1])).map(([id,name])=>new Option(name,id)));
  if(options.some(([id])=>id===selected))select.value=selected;
 }
+// Every non-principal teacher with what the switches need: active classes, and which tools those classes grant.
+function toolAccessTeachers(schoolFilter,search){
+ const assigned=t=>Object.keys(t.classIds||{}).filter(id=>t.classIds[id]===true&&Object.hasOwn(classData,id)&&classData[id]);
+ const idOf=new Map(Object.entries(teacherData).map(([id,t])=>[t,id]));
+ return Object.values(teacherData).filter(t=>t&&!B3PrincipalScope.principal(t)&&(!schoolFilter||t.schoolId===schoolFilter)).flatMap(t=>{
+  const name=t.name||t.email||"Teacher",school=schoolData[t.schoolId]?.name||"No school";
+  const ids=assigned(t),classes=ids.map(bulkClassName).sort(byName);
+  if(search&&![name,t.email||"",school,...classes].some(v=>String(v).toLowerCase().includes(search)))return [];
+  const active=t.active===false?[]:ids.filter(id=>classData[id].active!==false);
+  return [{id:idOf.get(t),name,school,classes,active,retired:ids.filter(id=>!active.includes(id)).map(bulkClassName).sort(byName)}];
+ }).sort((a,b)=>byName(a.name,b.name)||byName(a.school,b.school));
+}
+// "on" when at least one active class grants the tool; n of "of" says how many of the active classes do.
+const toolAccessStateOf=(teacher,tool)=>{const n=teacher.active.filter(c=>classData[c].toolGrants?.[tool]===true).length;return {on:n>0,all:n>0&&n===teacher.active.length,mixed:n>0&&n<teacher.active.length,n,of:teacher.active.length}};
+// CSV marks: ✓ only when EVERY active class has the tool, "Partial (n of m)" when only some do (Teacher Home reads each class on its own).
+const toolAccessRow=t=>[t.name,t.school,t.classes.join(", "),...PLATFORM_TOOLS.map(([id])=>{const st=toolAccessStateOf(t,id);return !st.on?"":st.all?"✓":"Partial ("+st.n+" of "+st.of+")"})];
+// One tile: the main switch (all of the teacher's active classes) and, when asked, a small switch for each class.
+// aria-checked "mixed" = some of the active classes have the tool and some do not; a click then gives it to all of them.
+function toolAccessSwitch(teacher,toolId,text,label,withClasses){
+ const st=toolAccessStateOf(teacher,toolId),none=!teacher.active.length;
+ const state=st.all?"true":st.mixed?"mixed":"false";
+ const note=none?'<small>No active classes</small>':st.mixed?'<small>Classes differ: on in '+st.n+' of '+st.of+'</small>':"";
+ const chips=withClasses&&teacher.active.length>1?'<div class="ta-cls-row">'+teacher.active.map(c=>{const on=classData[c].toolGrants?.[toolId]===true;return '<button type="button" class="ta-cls" role="switch" aria-checked="'+on+'" data-teacher="'+safe(teacher.id)+'" data-tool="'+safe(toolId)+'" data-class="'+safe(c)+'" aria-label="'+safe(text+" in "+bulkClassName(c)+" for "+teacher.name)+'">'+safe(bulkClassName(c))+'</button>'}).join("")+'</div>':"";
+ return '<div class="ta-cell '+(st.all?"on":st.mixed?"mixed":"")+'"><button type="button" class="ta-sw" role="switch" aria-checked="'+state+'" data-teacher="'+safe(teacher.id)+'" data-tool="'+safe(toolId)+'"'+(none?' disabled':'')+' aria-label="'+safe(label)+'"><span class="nm">'+safe(text)+note+'</span><span class="knob" aria-hidden="true"></span></button>'+chips+'</div>';
+}
+// Redrawing must not jump the lists back to the top or drop the keyboard focus.
+function toolAccessKeepScroll(ids,fn){
+ const saved=ids.map(id=>[id,q(id).scrollTop]),a=document.activeElement,d=a&&a.dataset?a.dataset:{};
+ const sel=d.bulkTeacher?'[data-bulk-teacher="'+CSS.escape(d.bulkTeacher)+'"]':d.bulkTool?'[data-bulk-tool="'+CSS.escape(d.bulkTool)+'"]':d.teacher&&d.tool?'[data-teacher="'+CSS.escape(d.teacher)+'"][data-tool="'+CSS.escape(d.tool)+'"]'+(d.class?'[data-class="'+CSS.escape(d.class)+'"]':':not([data-class])'):d.pickTeacher?'[data-pick-teacher="'+CSS.escape(d.pickTeacher)+'"]':d.pickTool?'[data-pick-tool="'+CSS.escape(d.pickTool)+'"]':"";
+ fn();
+ for(const [id,top] of saved)q(id).scrollTop=top;
+ const el=sel&&document.querySelector(sel);if(el&&el!==document.activeElement)el.focus({preventScroll:true});
+}
+// The card fills the window below whatever sits above it (for example the staging banner), so the page itself never scrolls.
+// 56px stay free at the bottom for the round "Report a bug" pill, so it never sits on the card.
+function fitToolAccessCard(){const c=q("toolAccessCard");if(!c||c.classList.contains("hidden"))return;c.style.height=Math.max(420,window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-56)+"px"}
+window.addEventListener("resize",fitToolAccessCard);
+if(window.ResizeObserver)new ResizeObserver(fitToolAccessCard).observe(document.body);   // a banner added above later (staging) moves the card down: fit again
 function renderToolAccessOverview(){
  if(!isOwner(auth.currentUser))return;
- setOverviewOptions(q("toolAccessSchool"),"All schools",Object.entries(schoolData).map(([id,school])=>[id,school.name]));
- const schoolFilter=q("toolAccessSchool").value,search=q("toolAccessSearch").value.trim().toLowerCase();
- const teachers=Object.values(teacherData).filter(t=>t&&!B3PrincipalScope.principal(t)&&(!schoolFilter||t.schoolId===schoolFilter));
- const assignedClasses=teacher=>Object.keys(teacher.classIds||{}).filter(id=>teacher.classIds[id]===true&&Object.hasOwn(classData,id)&&classData[id]);
- const classOptions=new Set(teachers.flatMap(assignedClasses));
- setOverviewOptions(q("toolAccessClass"),"All classes",[...classOptions].map(id=>[id,bulkClassName(id)]));
- const classFilter=q("toolAccessClass").value;
- const idOf=new Map(Object.entries(teacherData).map(([id,t])=>[t,id]));
- const entries=teachers.flatMap(teacher=>{
-  const name=teacher.name||teacher.email||"Teacher",school=schoolData[teacher.schoolId]?.name||"No school";
-  const ids=assignedClasses(teacher),classes=ids.map(bulkClassName).sort(byName);
-  if(classFilter&&!ids.includes(classFilter))return [];
-  if(search&&![name,teacher.email||"",school,...classes].some(value=>String(value).toLowerCase().includes(search)))return [];
-  const activeClasses=teacher.active===false?[]:ids.map(id=>classData[id]).filter(cls=>cls.active!==false);
-  // ✓ only when EVERY active class has the tool. Some but not all is "Partial (n of m)", because Teacher Home reads each class on its own.
-  const tools=PLATFORM_TOOLS.map(([id])=>{const n=activeClasses.filter(cls=>cls.toolGrants?.[id]===true).length;return !n?"":n===activeClasses.length?"✓":"Partial ("+n+" of "+activeClasses.length+")"});
-  return [{id:idOf.get(teacher),row:[name,school,classes.join(", "),...tools]}];
- }).sort((a,b)=>byName(a.row[0],b.row[0])||byName(a.row[1],b.row[1]));
- toolAccessRows=entries.map(e=>e.row);toolAccessIds=entries.map(e=>e.id);
- // Only teachers that are still shown stay ticked.
- for(const id of [...toolAccessSelected])if(!toolAccessIds.includes(id))toolAccessSelected.delete(id);
- q("toolAccessRows").innerHTML=toolAccessRows.map(([name,school,classes,...tools],i)=>{
-  const id=toolAccessIds[i];
-  return '<tr'+(toolAccessSelected.has(id)?' class="selected"':'')+'><th scope="row"><label><input type="checkbox" data-pick="'+safe(id)+'" aria-label="Select '+safe(name)+'"'+(toolAccessSelected.has(id)?' checked':'')+'>'+safe(name)+'</label></th><td>'+safe(school)+'</td><td>'+safe(classes||"—")+'</td>'+
-   tools.map((mark,t)=>'<td><button type="button" class="tool-cell" data-teacher="'+safe(id)+'" data-tool="'+safe(PLATFORM_TOOLS[t][0])+'" aria-pressed="'+(mark==="✓"?"true":mark?"mixed":"false")+'" aria-label="'+(mark==="✓"?"Remove ":"Give ")+safe(PLATFORM_TOOLS[t][1])+(mark==="✓"?" from ":" to ")+safe(name)+(mark&&mark!=="✓"?" ("+safe(mark.toLowerCase())+": click to give it to all their classes)":"")+'"'+(mark&&mark!=="✓"?' title="'+safe(mark)+'"':"")+'>'+(mark==="✓"?mark:mark?"◐ "+safe(mark.replace(/^Partial \((\d+) of (\d+)\)$/,"$1/$2")):"")+'</button></td>').join("")+'</tr>';
- }).join("");
- updateToolAccessBulk();
- const count=toolAccessRows.length;
- q("toolAccessCount").textContent=count?count+(count===1?" teacher":" teachers"):"No teachers match.";
- q("toolAccessDownload").disabled=!count;
+ fitToolAccessCard();
+ const tab=toolAccess.tab;
+ q("taTabTeacher").setAttribute("aria-selected",String(tab==="teacher"));q("taTabTool").setAttribute("aria-selected",String(tab==="tool"));q("taTabBulk").setAttribute("aria-selected",String(tab==="bulk"));
+ q("taPaneTeacher").hidden=tab!=="teacher";q("taPaneTool").hidden=tab!=="tool";q("taPaneBulk").hidden=tab!=="bulk";
+ const schools=Object.entries(schoolData).map(([id,school])=>[id,school.name]);
+ setOverviewOptions(q("toolAccessSchool"),"All schools",schools.slice());
+ setOverviewOptions(q("taToolSchool"),"All schools",schools.slice());
+ setOverviewOptions(q("taBulkSchool"),"All schools",schools.slice());
+ toolAccessKeepScroll(["taTeacherList","taTeacherDetail","taToolList","taToolTeachers","taBulkTeachers","taBulkTools"],()=>{tab==="teacher"?renderToolAccessByTeacher():tab==="tool"?renderToolAccessByTool():renderToolAccessBulk()});
+ q("toolAccessDownload").disabled=!toolAccessRows.length;
 }
-// ---- Editing the overview (owner only) ----
+function renderToolAccessByTeacher(){
+ const teachers=toolAccessTeachers(q("toolAccessSchool").value,q("toolAccessSearch").value.trim().toLowerCase());
+ toolAccessRows=teachers.map(toolAccessRow);
+ if(!teachers.some(t=>t.id===toolAccess.teacher))toolAccess.teacher=teachers[0]?teachers[0].id:"";
+ q("taTeacherList").innerHTML=teachers.map(t=>'<button type="button" class="ta-item" data-pick-teacher="'+safe(t.id)+'"'+(t.id===toolAccess.teacher?' aria-current="true"':'')+'>'+safe(t.name)+'<small>'+safe(t.school)+' · '+(t.active.length===1?"1 class":t.active.length+" classes")+'</small></button>').join("")||'<div class="ta-empty">No teachers match.</div>';
+ q("toolAccessCount").textContent=teachers.length?teachers.length+(teachers.length===1?" teacher":" teachers"):"";
+ const t=teachers.find(x=>x.id===toolAccess.teacher),box=q("taTeacherDetail");
+ if(!t){box.innerHTML='<div class="ta-empty">No teacher to show.</div>';return}
+ const all=toolAccessToolsSorted();
+ const diffs=t.active.length>1?all.filter(([id])=>toolAccessStateOf(t,id).mixed).map(x=>x[1]):[];
+ const classRow='<div class="ta-classes" aria-label="Classes">Classes: '+(t.classes.length?t.classes.map(c=>'<b>'+safe(c)+'</b>').join(""):"none")+(t.retired.length?' <span>Not active: '+t.retired.map(c=>'<b class="off">'+safe(c)+'</b>').join(" ")+'</span>':"")+'</div>';
+ const banner=t.active.length>1?(diffs.length?'<div class="ta-diff differs" role="status">⚠ His classes differ in '+diffs.length+(diffs.length===1?" tool":" tools")+': '+safe(diffs.join(", "))+'. The small class switches show which class has what.</div>':'<div class="ta-diff" role="status">✓ All his classes have the same tools.</div>'):"";
+ box.innerHTML='<div class="ta-head"><h3>'+safe(t.name)+'</h3><small>'+safe(t.school)+' · switch a tool for all his classes, or use the small class switches for one class</small></div>'+classRow+banner+
+  TOOL_ACCESS_GROUPS.map(([title])=>{
+   const items=all.filter(([id])=>toolAccessGroupOf(id)===title);if(!items.length)return "";
+   return '<div class="ta-group"><h4>'+safe(title)+'</h4><div class="ta-grid">'+items.map(([id,name])=>toolAccessSwitch(t,id,name,name+" for "+t.name,true)).join("")+'</div></div>';
+  }).join("");
+}
+function renderToolAccessBulk(){
+ const teachers=toolAccessTeachers(q("taBulkSchool").value,q("taBulkSearch").value.trim().toLowerCase());
+ toolAccessRows=teachers.map(toolAccessRow);
+ // Ticks stay when the lists are filtered; a teacher or tool that no longer exists is dropped.
+ const everyone=new Set(toolAccessTeachers("","").map(t=>t.id));
+ for(const id of [...toolAccess.bulkTeachers])if(!everyone.has(id))toolAccess.bulkTeachers.delete(id);
+ q("taBulkTeachers").innerHTML=teachers.map(t=>'<label class="ta-check'+(toolAccess.bulkTeachers.has(t.id)?' sel':'')+'"><input type="checkbox" data-bulk-teacher="'+safe(t.id)+'"'+(toolAccess.bulkTeachers.has(t.id)?' checked':'')+' aria-label="'+safe(t.name)+'"><span>'+safe(t.name)+'<small>'+safe(t.school)+' · '+(t.active.length===1?"1 class":t.active.length?t.active.length+" classes":"no active classes")+'</small></span></label>').join("")||'<div class="ta-empty">No teachers match.</div>';
+ const search=q("taBulkToolSearch").value.trim().toLowerCase();
+ const all=toolAccessToolsSorted().filter(([,name])=>!search||name.toLowerCase().includes(search));
+ q("taBulkTools").innerHTML=TOOL_ACCESS_GROUPS.map(([title])=>{
+  const items=all.filter(([id])=>toolAccessGroupOf(id)===title);if(!items.length)return "";
+  return '<div class="ta-group"><h4>'+safe(title)+'</h4><div class="ta-grid">'+items.map(([id,name])=>'<label class="ta-check'+(toolAccess.bulkTools.has(id)?' sel':'')+'"><input type="checkbox" data-bulk-tool="'+safe(id)+'"'+(toolAccess.bulkTools.has(id)?' checked':'')+' aria-label="'+safe(name)+'"><span>'+safe(name)+'</span></label>').join("")+'</div></div>';
+ }).join("")||'<div class="ta-empty">No tools match.</div>';
+ const nt=toolAccess.bulkTeachers.size,nl=toolAccess.bulkTools.size;
+ q("taBulkTeacherCount").textContent=nt+(nt===1?" teacher":" teachers")+" ticked";
+ q("taBulkToolCount").textContent=nl+(nl===1?" tool":" tools")+" ticked";
+ q("taBulkSummary").textContent=nt&&nl?nl+(nl===1?" tool":" tools")+" for "+nt+(nt===1?" teacher":" teachers"):"Tick teachers and tools, then press Turn on or Turn off.";
+ q("taBulkOn").disabled=q("taBulkOff").disabled=!(nt&&nl);
+}
+function renderToolAccessByTool(){
+ const search=q("taToolSearch").value.trim().toLowerCase();
+ const tools=toolAccessToolsSorted().filter(([,name])=>!search||name.toLowerCase().includes(search));
+ if(!tools.some(([id])=>id===toolAccess.tool))toolAccess.tool=tools[0]?tools[0][0]:"";
+ q("taToolList").innerHTML=tools.map(([id,name])=>'<button type="button" class="ta-item" data-pick-tool="'+safe(id)+'"'+(id===toolAccess.tool?' aria-current="true"':'')+'>'+safe(name)+'<small>'+safe(toolAccessGroupOf(id))+'</small></button>').join("")||'<div class="ta-empty">No tools match.</div>';
+ const teachers=toolAccessTeachers(q("taToolSchool").value,q("taToolTeacherSearch").value.trim().toLowerCase());
+ toolAccessRows=teachers.map(toolAccessRow);
+ const tool=PLATFORM_TOOLS.find(([id])=>id===toolAccess.tool),head=q("taToolHead");
+ if(!tool){head.innerHTML="";q("taToolTeachers").innerHTML='<div class="ta-empty">No tool to show.</div>';return}
+ const onCount=teachers.filter(t=>toolAccessStateOf(t,tool[0]).on).length;
+ head.innerHTML='<h3>'+safe(tool[1])+'</h3><small>On for '+onCount+' of '+teachers.length+(teachers.length===1?" teacher":" teachers")+'</small><div class="ta-bulk"><button type="button" class="give" id="taGiveAll"'+(teachers.length?'':' disabled')+'>Give to all</button><button type="button" class="take" id="taRemoveAll"'+(teachers.length?'':' disabled')+'>Remove from all</button></div>';
+ q("taToolTeachers").innerHTML=teachers.length?'<div class="ta-grid">'+teachers.map(t=>toolAccessSwitch(t,tool[0],t.name,tool[1]+" for "+t.name)).join("")+'</div>':'<div class="ta-empty">No teachers match.</div>';
+}
+// ---- Editing (owner only) ----
 // A tool is granted per class (classes/<id>/toolGrants/<tool>). Giving it to a teacher grants it in ALL of that teacher's active
-// classes; removing it takes it from all of them. A class shared with other teachers changes for them too, so the confirm says so.
+// classes; removing it takes it from all of them. A class shared with other teachers changes for them too.
+// One switch saves at once (with Undo). "Give to all" / "Remove from all" ask to confirm first.
 (function(){
  const toolName=id=>(PLATFORM_TOOLS.find(t=>t[0]===id)||[id,id])[1];
  const teacherName=id=>{const t=teacherData[id]||{};return t.name||t.email||"Teacher"};
  const activeClassIds=id=>{const t=teacherData[id];if(!t||t.active===false)return [];return Object.keys(t.classIds||{}).filter(c=>t.classIds[c]===true&&classData[c]&&classData[c].active!==false)};
+ function say(text,opts){
+  opts=opts||{};clearTimeout(toolAccessMsgTimer);
+  const bar=q("toolAccessUndoBar");
+  q("toolAccessUndoText").textContent=text;bar.classList.toggle("on",!!text);bar.classList.toggle("err",!!opts.error);
+  q("toolAccessUndo").hidden=!opts.undo;
+  if(text)toolAccessMsgTimer=setTimeout(()=>{say("");toolAccessLastChange=null},opts.error?8000:10000);
+ }
  // What would change for these teachers: only the classes whose value is not already the wanted one.
- function plan(teacherIds,tool,give){
+ function plan(teacherIds,tool,give,onlyClasses){
   const items=[],seen=new Set(),sharedWith=new Set(),teachersChanged=new Set();
-  for(const id of teacherIds)for(const c of activeClassIds(id)){
+  for(const id of teacherIds)for(const c of activeClassIds(id).filter(x=>!onlyClasses||onlyClasses.includes(x))){
    if(seen.has(c))continue;seen.add(c);
    const now=classData[c].toolGrants?.[tool]===true;
    if(now===give)continue;
@@ -1506,74 +1675,76 @@ function renderToolAccessOverview(){
   }
   return {items,sharedWith:[...sharedWith],teachersChanged:[...teachersChanged]};
  }
- function describe(p,tool,give,teacherIds){
+ function describe(p,tool,give,teacherIds,bulk){
   const word=give?"Give":"Remove",prep=give?"to":"from",tools=[].concat(tool);
   if(!p.items.length)return null;
-  const who=teacherIds.length===1?teacherName(teacherIds[0]):p.teachersChanged.length+" teacher"+(p.teachersChanged.length===1?"":"s");
+  const who=bulk?teacherIds.length+(teacherIds.length===1?" teacher":" teachers"):teacherIds.length===1?teacherName(teacherIds[0]):"all "+teacherIds.length+" teachers listed";
   const what=tools.length===1?toolName(tools[0]):tools.length+" tools";
-  let text=word+" "+what+" "+prep+" "+who+"?"+(tools.length>1?"\n\n"+tools.map(toolName).join(", ")+".":"")+"\n\nThis makes "+p.items.length+" change"+(p.items.length===1?"":"s")+" in "+new Set(p.items.map(i=>i.classId)).size+" class"+(new Set(p.items.map(i=>i.classId)).size===1?"":"es")+": "+[...new Set(p.items.map(i=>bulkClassName(i.classId)))].join(", ")+".";
-  if(p.sharedWith.length)text+="\n\nThose classes are also used by "+p.sharedWith.length+" other teacher"+(p.sharedWith.length===1?"":"s")+" ("+p.sharedWith.map(teacherName).join(", ")+"), who "+(give?"get":"lose")+" it too.";
+  const classNames=[...new Set(p.items.map(i=>bulkClassName(i.classId)))],shown=classNames.slice(0,6).join(", ")+(classNames.length>6?" and "+(classNames.length-6)+" more":"");
+  let text=word+" "+what+" "+prep+" "+who+"?\n\nThis makes "+p.items.length+" change"+(p.items.length===1?"":"s")+" in "+classNames.length+" class"+(classNames.length===1?"":"es")+": "+shown+".";
+  if(p.sharedWith.length)text+="\n\nThose classes are also used by "+p.sharedWith.length+" other teacher"+(p.sharedWith.length===1?"":"s")+" ("+p.sharedWith.slice(0,6).map(teacherName).join(", ")+(p.sharedWith.length>6?" and "+(p.sharedWith.length-6)+" more":"")+"), who "+(give?"get":"lose")+" it too.";
   return text;
  }
- async function apply(teacherIds,tool,give){
-  if(!isOwner(auth.currentUser)){q("status").textContent="Only the owner can change tool access.";return}
+ async function apply(teacherIds,tool,give,opts){
+  opts=opts||{};
+  if(!isOwner(auth.currentUser)){say("Only the owner can change tool access.",{error:true});return}
   const tools=[].concat(tool);if(!tools.length||!teacherIds.length)return;
-  const parts=tools.map(t=>plan(teacherIds,t,give));
+  const parts=tools.map(t=>plan(teacherIds,t,give,opts.classIds));
   const p={items:parts.flatMap(x=>x.items),sharedWith:[...new Set(parts.flatMap(x=>x.sharedWith))],teachersChanged:[...new Set(parts.flatMap(x=>x.teachersChanged))]};
-  const message=describe(p,tools,give,teacherIds);
-  if(!message){q("status").textContent=(tools.length===1?toolName(tools[0]):"These tools")+" "+(tools.length===1?"is":"are")+" already "+(give?"given":"removed")+" for "+(teacherIds.length===1?teacherName(teacherIds[0]):"the selected teachers")+".";return}
-  if(!confirm(message))return;
+  const message=describe(p,tools,give,teacherIds,opts.bulk);
+  if(!message){say((tools.length===1?toolName(tools[0]):"These tools")+" "+(tools.length===1?"is":"are")+" already "+(give?"given":"removed")+".");return}
+  if(opts.confirm&&!confirm(message))return;
   const updates={};
   for(const i of p.items)updates["b3Games/workspaces/"+WS+"/classes/"+i.classId+"/toolGrants/"+i.tool]=i.next;
-  try{await db.ref().update(updates)}catch(error){console.error(error);q("status").textContent="Could not save. Nothing was changed.";return}
+  try{await db.ref().update(updates)}catch(error){console.error(error);say("Could not save. Nothing was changed.",{error:true});return}
   for(const i of p.items){classData[i.classId].toolGrants=Object.assign({},classData[i.classId].toolGrants,{[i.tool]:i.next})}
-  toolAccessLastChange={text:(give?"Gave ":"Removed ")+(tools.length===1?toolName(tools[0]):tools.length+" tools")+(give?" to ":" from ")+(teacherIds.length===1?teacherName(teacherIds[0]):p.teachersChanged.length+" teachers")+" ("+p.items.length+" change"+(p.items.length===1?"":"s")+").",items:p.items};
-  q("status").textContent="Saved ✓";
+  toolAccessLastChange={items:p.items};
+  say("Saved ✓ "+(give?"Gave ":"Removed ")+(tools.length===1?toolName(tools[0]):tools.length+" tools")+(give?" to ":" from ")+(opts.classIds&&opts.classIds.length===1?bulkClassName(opts.classIds[0])+" ("+teacherName(teacherIds[0])+")":teacherIds.length===1?teacherName(teacherIds[0]):p.teachersChanged.length+" teachers")+".",{undo:true});
   renderToolAccessOverview();
  }
  async function undo(){
   const last=toolAccessLastChange;if(!last||!isOwner(auth.currentUser))return;
   const updates={};
   for(const i of last.items)updates["b3Games/workspaces/"+WS+"/classes/"+i.classId+"/toolGrants/"+i.tool]=i.prev;   // null removes a value that did not exist before
-  try{await db.ref().update(updates)}catch(error){console.error(error);q("status").textContent="Could not undo. Nothing was changed.";return}
+  try{await db.ref().update(updates)}catch(error){console.error(error);say("Could not undo. Nothing was changed.",{error:true});return}
   for(const i of last.items){const g=Object.assign({},classData[i.classId].toolGrants);if(i.prev===null)delete g[i.tool];else g[i.tool]=i.prev;classData[i.classId].toolGrants=g}
-  toolAccessLastChange=null;q("status").textContent="Undone ✓";
+  toolAccessLastChange=null;say("Undone ✓");
   renderToolAccessOverview();
  }
- const pickedTools=()=>[...document.querySelectorAll("#toolAccessToolList [data-tool-pick]:checked")].map(b=>b.dataset.toolPick);
- window.updateToolAccessBulk=function(){
-  const n=toolAccessSelected.size,list=q("toolAccessToolList");
-  if(!list.children.length)list.innerHTML=PLATFORM_TOOLS.map(([id,name])=>'<label><input type="checkbox" data-tool-pick="'+safe(id)+'"> '+safe(name)+'</label>').join("");
-  const picked=pickedTools(),total=PLATFORM_TOOLS.length,all=q("toolAccessToolsAll");
-  all.checked=picked.length===total;all.indeterminate=picked.length>0&&picked.length<total;
-  const tool=picked.length;
-  q("toolAccessSelCount").textContent=n+(n===1?" teacher selected":" teachers selected");
-  q("toolAccessGive").disabled=!(n&&tool);q("toolAccessRemove").disabled=!(n&&tool);
-  q("toolAccessClearSel").disabled=!n;
-  const bar=q("toolAccessUndoBar");bar.hidden=!toolAccessLastChange;if(toolAccessLastChange)q("toolAccessUndoText").textContent=toolAccessLastChange.text;
- };
- q("toolAccessSelectAll").onclick=()=>{toolAccessIds.forEach(id=>toolAccessSelected.add(id));renderToolAccessOverview()};
- q("toolAccessClearSel").onclick=()=>{toolAccessSelected.clear();renderToolAccessOverview()};
- q("toolAccessTools").addEventListener("change",e=>{
-  if(e.target.id==="toolAccessToolsAll")document.querySelectorAll("#toolAccessToolList [data-tool-pick]").forEach(b=>{b.checked=e.target.checked});
-  updateToolAccessBulk();
- });
- q("toolAccessGive").onclick=()=>apply([...toolAccessSelected],pickedTools(),true);
- q("toolAccessRemove").onclick=()=>apply([...toolAccessSelected],pickedTools(),false);
  q("toolAccessUndo").onclick=undo;
- q("toolAccessRows").addEventListener("change",e=>{
-  const box=e.target.closest("[data-pick]");if(!box)return;
-  if(box.checked)toolAccessSelected.add(box.dataset.pick);else toolAccessSelected.delete(box.dataset.pick);
-  renderToolAccessOverview();
+ q("taTabTeacher").onclick=()=>{toolAccess.tab="teacher";renderToolAccessOverview()};
+ q("taTabTool").onclick=()=>{toolAccess.tab="tool";renderToolAccessOverview()};
+ q("taTabBulk").onclick=()=>{toolAccess.tab="bulk";renderToolAccessOverview()};
+ const bulkVisibleTeachers=()=>toolAccessTeachers(q("taBulkSchool").value,q("taBulkSearch").value.trim().toLowerCase()).map(t=>t.id);
+ const bulkVisibleTools=()=>{const sr=q("taBulkToolSearch").value.trim().toLowerCase();return toolAccessToolsSorted().filter(([,n])=>!sr||n.toLowerCase().includes(sr)).map(x=>x[0])};
+ q("taBulkTeachersAll").onclick=()=>{bulkVisibleTeachers().forEach(id=>toolAccess.bulkTeachers.add(id));renderToolAccessOverview()};
+ q("taBulkTeachersNone").onclick=()=>{toolAccess.bulkTeachers.clear();renderToolAccessOverview()};
+ q("taBulkToolsAll").onclick=()=>{bulkVisibleTools().forEach(id=>toolAccess.bulkTools.add(id));renderToolAccessOverview()};
+ q("taBulkToolsNone").onclick=()=>{toolAccess.bulkTools.clear();renderToolAccessOverview()};
+ q("taPaneBulk").addEventListener("change",e=>{
+  const t=e.target.closest("[data-bulk-teacher]"),l=e.target.closest("[data-bulk-tool]");
+  if(t)(t.checked?toolAccess.bulkTeachers.add(t.dataset.bulkTeacher):toolAccess.bulkTeachers.delete(t.dataset.bulkTeacher));
+  if(l)(l.checked?toolAccess.bulkTools.add(l.dataset.bulkTool):toolAccess.bulkTools.delete(l.dataset.bulkTool));
+  if(t||l)renderToolAccessOverview();
  });
- q("toolAccessRows").addEventListener("click",e=>{
-  const cell=e.target.closest(".tool-cell");if(!cell)return;
-  apply([cell.dataset.teacher],[cell.dataset.tool],cell.getAttribute("aria-pressed")!=="true");
+ // Turn on / Turn off: always confirmed first ("Give 3 tools to 5 teachers?"), then one save with Saved + Undo.
+ const bulkApply=give=>apply([...toolAccess.bulkTeachers],[...toolAccess.bulkTools],give,{confirm:true,bulk:true});
+ q("taBulkOn").onclick=()=>bulkApply(true);
+ q("taBulkOff").onclick=()=>bulkApply(false);
+ q("taPaneTeacher").addEventListener("click",e=>{
+  const pick=e.target.closest("[data-pick-teacher]");if(pick){toolAccess.teacher=pick.dataset.pickTeacher;renderToolAccessOverview();return}
+  const cls=e.target.closest(".ta-cls");if(cls){apply([cls.dataset.teacher],[cls.dataset.tool],cls.getAttribute("aria-checked")!=="true",{classIds:[cls.dataset.class]});return}
+  const sw=e.target.closest(".ta-sw");if(sw)apply([sw.dataset.teacher],[sw.dataset.tool],sw.getAttribute("aria-checked")!=="true");
+ });
+ q("taPaneTool").addEventListener("click",e=>{
+  const pick=e.target.closest("[data-pick-tool]");if(pick){toolAccess.tool=pick.dataset.pickTool;renderToolAccessOverview();return}
+  const sw=e.target.closest(".ta-sw");if(sw){apply([sw.dataset.teacher],[sw.dataset.tool],sw.getAttribute("aria-checked")!=="true");return}
+  const all=e.target.closest("#taGiveAll,#taRemoveAll");
+  if(all&&toolAccess.tool){const ids=toolAccessTeachers(q("taToolSchool").value,q("taToolTeacherSearch").value.trim().toLowerCase()).map(t=>t.id);apply(ids,[toolAccess.tool],all.id==="taGiveAll",{confirm:true})}
  });
 })();
-q("toolAccessSearch").addEventListener("input",renderToolAccessOverview);
-q("toolAccessSchool").addEventListener("change",renderToolAccessOverview);
-q("toolAccessClass").addEventListener("change",renderToolAccessOverview);
+for(const id of ["toolAccessSearch","taToolSearch","taToolTeacherSearch","taBulkSearch","taBulkToolSearch"])q(id).addEventListener("input",renderToolAccessOverview);
+for(const id of ["toolAccessSchool","taToolSchool","taBulkSchool"])q(id).addEventListener("change",renderToolAccessOverview);
 q("toolAccessDownload").onclick=()=>{
  if(!isOwner(auth.currentUser)||!toolAccessRows.length)return;
  // Keep spreadsheet apps from evaluating a roster value as a formula.
@@ -1734,9 +1905,7 @@ auth.onAuthStateChanged(async user=>{
  }
  q("ownerArea").classList.add("hidden");
  toolAccessRows=[];
- q("toolAccessRows").replaceChildren();
- q("toolAccessSchool").options.length=1;
- q("toolAccessClass").options.length=1;
+ q("taTeacherList").replaceChildren();q("taTeacherDetail").replaceChildren();q("taToolList").replaceChildren();q("taToolTeachers").replaceChildren();q("taToolHead").replaceChildren();q("taBulkTeachers").replaceChildren();q("taBulkTools").replaceChildren();toolAccess.bulkTeachers.clear();toolAccess.bulkTools.clear();
  q("toolAccessCount").textContent="";
  q("toolAccessDownload").disabled=true;
  q("gate").classList.remove("hidden");

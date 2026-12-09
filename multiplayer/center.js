@@ -44,7 +44,7 @@
 
     if (isTeacher) {
       // EVERYTHING is CLOSED by default every day (every student tool and every game). The teacher ticks what he wants, presses
-      // Open selected (optionally for 10 / 20 / 30 minutes), or uses Open all / Close all. The rule lives in arcade-open-policy.js
+      // Open all (optionally for 10 / 20 / 30 minutes), or uses Open all / Close all. The rule lives in arcade-open-policy.js
       // (shared with the student gate and the server). Per-item "open by default for my class" is on the Defaults tab.
       var policy = window.B3ArcadeOpen;
       var classPath = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
@@ -111,127 +111,114 @@
       dialog.appendChild(chooserBody);
       document.body.appendChild(dialog);
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
+      var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
+      var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery"];
+      var itemIcon = function (item) { return ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
+      var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" };
+      var styleEl = document.createElement("style");
+      styleEl.textContent = ".bp-sec{border-radius:16px;margin:0 0 12px;overflow:hidden;border:1px solid #dbe4f0}"
+        + ".bp-sec>h3{margin:0;padding:8px 14px;color:#fff;font-size:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}"
+        + ".bp-sec>h3 .bp-btns{margin-left:auto;display:inline-flex;gap:8px}"
+        + ".bp-sec>h3 button{background:#fff;color:#1d4ed8;border:2px solid #cbd5e1;border-radius:16px;font-weight:800;font-size:14px;padding:4px 14px;cursor:pointer}"
+        + ".bp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:8px;background:#f1f5fb}"
+        + ".bp-item{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d4deec;border-radius:14px;padding:8px 10px;font-weight:800;font-size:16px;box-shadow:0 1px 2px #0001}"
+        + ".bp-item .bp-ic{width:34px;text-align:center;font-size:26px;flex:none}.bp-item .bp-nm{flex:1;min-width:0}"
+        + ".bp-item .bp-sw{min-width:72px;border:0;border-radius:16px;color:#fff;font-weight:800;font-size:14px;padding:5px 12px;cursor:pointer}"
+        + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
+        + ".bp-foot select{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}";
+      document.head.appendChild(styleEl);
       var groupBlocks = function (render, groupButton) {
         var wrap = document.createElement("div");
-        wrap.style.cssText = "overflow:auto;padding:10px 16px;flex:1 1 auto;min-height:0";
+        wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt; }) }];
         policy.GROUPS.forEach(function (g) {
           sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return item.group === "game" && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
         sections.forEach(function (sec) {
+          var box = document.createElement("section");
+          box.className = "bp-sec";
           var heading = document.createElement("h3");
           heading.setAttribute("data-section", sec.sid);
-          heading.style.cssText = "margin:8px 0 4px;font-size:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap";
-          heading.appendChild(document.createTextNode(sec.name + " (" + sec.items.length + ")"));
-          var extra = sec.sid !== "tool" && groupButton ? groupButton(sec) : null;
+          heading.style.background = sectionColors[sec.sid] || "#475569";
+          heading.appendChild(document.createTextNode(sec.name));
+          var extra = groupButton ? groupButton(sec) : null;
           if (extra) heading.appendChild(extra);
           var grid = document.createElement("div");
-          grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px";
+          grid.className = "bp-grid";
           sec.items.forEach(function (item) { grid.appendChild(render(item)); });
-          wrap.append(heading, grid);
+          box.append(heading, grid);
+          wrap.appendChild(box);
         });
         return wrap;
       };
-      // Whole-class lock (state + Unlock now / Lock now / Follow the schedule) above the items; one element, re-attached on every redraw.
+      // Whole-class lock banner (state + Unlock class for N min / Lock / Follow the schedule); one element, re-attached on every redraw.
       var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
       var drawChooser = function () {
         chooserBody.replaceChildren();
         var head = document.createElement("div");
-        head.style.cssText = "display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #e2e8f0";
+        head.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 16px 6px";
         var title = document.createElement("strong");
-        title.textContent = "What can the boys use?"; title.style.cssText = "flex:1;font-size:17px";
+        title.textContent = "What can the boys use?"; title.style.cssText = "flex:1;font-size:26px;text-align:center;padding-left:40px";
         // Inside the teacher bar's pop-up the window's own title already says this: show it only once.
-        if (document.documentElement.classList.contains("boys-panel-embed")) { title.textContent = ""; title.setAttribute("aria-hidden", "true"); }
+        var embedded = document.documentElement.classList.contains("boys-panel-embed");
+        if (embedded) { title.textContent = ""; title.setAttribute("aria-hidden", "true"); title.style.padding = "0"; }
         head.appendChild(title);
-        [["open", "Open now"]].forEach(function (t) {
-          var b = document.createElement("button"); b.type = "button"; b.id = "chooserTab-" + t[0]; b.textContent = t[1];
-          b.className = "btn"; b.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:" + (tab === t[0] ? "#1d4ed8" : "#64748b") + ";color:#fff";
-          b.addEventListener("click", function () { tab = t[0]; drawChooser(); });
-          head.appendChild(b);
-        });
-        var settingsA = document.createElement("a");
-        settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (document.documentElement.classList.contains("boys-panel-embed")) settingsA.target = "_top"; settingsA.textContent = "⚙ Games & tools settings"; settingsA.className = "btn";
-        settingsA.style.cssText = "padding:6px 12px;border-radius:16px;font-size:14px;background:#0f766e;color:#fff;text-decoration:none";
-        head.appendChild(settingsA);
         var closeX = document.createElement("button");
         closeX.type = "button"; closeX.textContent = "✕"; closeX.id = "chooserCloseBtn"; closeX.setAttribute("aria-label", "Close");
-        closeX.className = "btn"; closeX.style.cssText = "padding:6px 10px;border-radius:16px;font-size:14px;background:#e2e8f0;color:#0f172a";
+        closeX.className = "btn"; closeX.style.cssText = "padding:6px 12px;border-radius:50%;font-size:18px;background:#e2e8f0;color:#0f172a";
         closeX.addEventListener("click", function () { dialog.close(); });
         head.appendChild(closeX);
         var note = document.createElement("p");
         note.id = "chooserNote";
-        note.style.cssText = "margin:0;padding:8px 16px 0;font-size:13px;color:#475569";
-        var list, foot = document.createElement("div");
-        foot.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid #e2e8f0";
-        if (tab === "open") {
-          note.textContent = "Tap a switch to open or close one item right away. Or tick several, then press Open selected or Close selected. Homework and activities you assign stay reachable.";
-          var timer = makeTimer("itemTimerDlg");
-          list = groupBlocks(function (item) {
-            var label = document.createElement("label");
-            label.style.cssText = "display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer";
-            var box = document.createElement("input");
-            box.type = "checkbox"; box.setAttribute("data-item", item.id); box.checked = ticked[item.id] === true;
-            box.addEventListener("change", function () { ticked[item.id] = box.checked; });
-            var isOpen = itemOpen(item.id);
-            var sw = document.createElement("button");
-            sw.type = "button"; sw.className = "btn"; sw.setAttribute("data-switch", item.id);
-            sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", isOpen ? "true" : "false"); sw.setAttribute("aria-label", item.name + (isOpen ? ": open, tap to close" : ": closed, tap to open"));
-            sw.textContent = isOpen ? "Open" : "Closed";
-            sw.style.cssText = "margin-left:auto;min-width:64px;font-size:13px;padding:3px 10px;border-radius:14px;font-weight:700;color:#fff;background:" + (isOpen ? "#16803c" : "#94a3b8");
-            sw.addEventListener("click", function (e) {
-              e.preventDefault(); e.stopPropagation();
-              if (isOpen) send(policy.closeWrites([item.id], Date.now()));
-              else send(policy.openWrites([item.id], Date.now(), Number(timer.value)));
-            });
-            label.style.justifyContent = "flex-start";
-            label.append(box, document.createTextNode(item.name), sw);
-            return label;
-          }, function (sec) {
-            var b = document.createElement("button");
-            b.type = "button"; b.id = "chooserOpenGroup-" + sec.sid; b.className = "btn";
-            b.textContent = "▶ Open all " + sec.name;
-            b.style.cssText = "font-size:13px;padding:4px 12px;border-radius:14px;color:#fff;background:" + (sec.sid === "learning" ? "#0f766e" : "#b45309");
-            b.addEventListener("click", function () { send(policy.openWrites(sec.items.map(function (item) { return item.id; }), Date.now(), Number(timer.value)), function () { dialog.close(); }); });
-            var c = document.createElement("button");
-            c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.className = "btn";
-            c.textContent = "⏹ Close all " + sec.name;
-            c.style.cssText = "font-size:13px;padding:4px 12px;border-radius:14px;color:#fff;background:#dc2626";
-            c.addEventListener("click", function () { send(policy.closeWrites(sec.items.map(function (item) { return item.id; }), Date.now())); });
-            var pair = document.createElement("span");
-            pair.style.cssText = "display:inline-flex;gap:6px;flex-wrap:wrap";
-            pair.append(b, c);
-            return pair;
+        note.style.cssText = "margin:0;padding:0 16px;font-size:13px;color:#b91c1c";
+        var timer = makeTimer("itemTimerDlg");
+        var list = groupBlocks(function (item) {
+          var isOpen = itemOpen(item.id);
+          var card = document.createElement("div");
+          card.className = "bp-item"; card.setAttribute("data-item", item.id);
+          var ic = document.createElement("span"); ic.className = "bp-ic"; ic.setAttribute("aria-hidden", "true");
+          if (IMG.indexOf(item.id) > -1) { var im = document.createElement("img"); im.src = "../assets/item-icons/" + item.id + ".webp"; im.alt = ""; im.width = 34; im.height = 34; im.loading = "lazy"; ic.appendChild(im); } else ic.textContent = itemIcon(item);
+          var nm = document.createElement("span"); nm.className = "bp-nm"; nm.textContent = item.name;
+          var sw = document.createElement("button");
+          sw.type = "button"; sw.className = "bp-sw"; sw.setAttribute("data-switch", item.id);
+          sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", isOpen ? "true" : "false"); sw.setAttribute("aria-label", item.name + (isOpen ? ": open, tap to close" : ": closed, tap to open"));
+          sw.textContent = isOpen ? "Open" : "Closed";
+          sw.style.background = isOpen ? "#16a34a" : "#8b95a5";
+          sw.addEventListener("click", function () {
+            note.textContent = "";
+            if (isOpen) send(policy.closeWrites([item.id], Date.now()));
+            else send(policy.openWrites([item.id], Date.now(), Number(timer.value)));
           });
-          var setAll = function (on) { allIds.forEach(function (id) { ticked[id] = on; }); drawChooser(); };
-          makeButton("itemUsePresetBtn", "Use my last selection", "#475569", function () {
-            ticked = {};
-            allIds.forEach(function (id) { if (state.itemAccess && state.itemAccess.preset && state.itemAccess.preset[id] === true) ticked[id] = true; });
-            drawChooser();
-          }, foot);
-          makeButton("itemTickAllBtn", "Tick all", "#475569", function () { setAll(true); }, foot);
-          makeButton("itemTickNoneBtn", "Tick none", "#475569", function () { setAll(false); }, foot);
-          foot.appendChild(timer);
-          makeButton("itemCloseSelectedBtn", "⏹ Close selected", "#b45309", function () {
-            var ids = allIds.filter(function (id) { return ticked[id] === true; });
-            if (!ids.length) { note.textContent = "Tick at least one item first."; return; }
-            send(policy.closeWrites(ids, Date.now()));
-          }, foot);
-          makeButton("itemCloseAllDlgBtn", "⏹ Close all", "#dc2626", function () { send(policy.closeWrites(allIds, Date.now())); }, foot);
-          makeButton("itemOpenSelectedBtn", "▶ Open selected", "#16803c", function () {
-            var ids = allIds.filter(function (id) { return ticked[id] === true; });
-            if (!ids.length) { note.textContent = "Tick at least one item first, or use Close all."; return; }
-            var values = policy.openWrites(ids, Date.now(), Number(timer.value));
-            var preset = policy.presetWrites(ids);
-            Object.keys(preset).forEach(function (key) { values[key] = preset[key]; });
-            send(values, function () { dialog.close(); });
-          }, foot);
-        }
-        if (lockBar) chooserBody.append(head, lockBar, note, list, foot); else chooserBody.append(head, note, list, foot);
+          card.append(ic, nm, sw);
+          return card;
+        }, function (sec) {
+          var ids = sec.items.map(function (item) { return item.id; });
+          var pair = document.createElement("span");
+          pair.className = "bp-btns";
+          var o = document.createElement("button");
+          o.type = "button"; o.id = "chooserOpenGroup-" + sec.sid; o.textContent = "Open all"; o.setAttribute("aria-label", "Open all " + sec.name);
+          o.addEventListener("click", function () { send(policy.openWrites(ids, Date.now(), Number(timer.value))); });
+          var c = document.createElement("button");
+          c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
+          c.addEventListener("click", function () { send(policy.closeWrites(ids, Date.now())); });
+          pair.append(o, c);
+          return pair;
+        });
+        var foot = document.createElement("div");
+        foot.className = "bp-foot";
+        var lab = document.createElement("label");
+        lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
+        foot.append(lab, timer);
+        var settingsA = document.createElement("a");
+        settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
+        settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:17px";
+        foot.appendChild(settingsA);
+        // In the teacher bar's pop-up the window already has the title and the one close button: no second header row.
+        var top = embedded ? [] : [head];
+        chooserBody.append.apply(chooserBody, top.concat(lockBar ? [lockBar] : [], [note, list, foot]));
       };
       var openChooser = function () {
-        ticked = {};
-        allIds.forEach(function (id) { if (itemOpen(id)) ticked[id] = true; });
-        tab = "open"; drawChooser();
+        drawChooser();
         if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); } else dialog.setAttribute("open", "");
       };
 

@@ -43,28 +43,27 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
       await api.updateClassLockWindows(cls, windows);
       await api.updateClassMode(cls, 'auto');
     }, CLASS);
-    await expect(page.locator('#classLockState')).toContainText('Locked by the schedule until', { timeout: 45000 });
-    await expect(page.locator('#chooserTab-open')).toBeVisible();   // the items part is still there
+    await expect(page.locator('#classLockState')).toContainText('Class is locked', { timeout: 45000 });
+    await expect(page.locator('[data-switch]').first()).toBeVisible();   // the items part is still there
     await shot(page, 'panel-top-scheduled-lock-with-end-time');
 
     await page.locator('#classLockMinutes').selectOption('30');
     await page.locator('#classLockUnlock').click();
-    await expect(page.locator('#classLockState')).toContainText('Open until', { timeout: 30000 });
+    await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
     const timed = await readWt(page);
     expect(Number(timed.openUntil) - Date.now()).toBeGreaterThan(25 * 60000);
     expect(Number(timed.openUntil) - Date.now()).toBeLessThan(31 * 60000);
     await shot(page, 'unlocked-30-minutes');
 
-    await page.locator('#classLockFollow').click();
-    await expect(page.locator('#classLockState')).toContainText('Locked by the schedule', { timeout: 30000 });
-
+    // Open now: the banner offers Lock class now.
     await page.locator('#classLockNow').click();
-    await expect(page.locator('#classLockState')).toContainText('Locked (locked by a teacher)', { timeout: 30000 });
+    await expect(page.locator('#classLockState')).toContainText('Class is locked', { timeout: 30000 });
+    await expect(page.locator('#classLockSub')).toContainText('locked by a teacher');
     expect((await readWt(page)).mode).toBe('locked');
-    await shot(page, 'lock-now');
+    await shot(page, 'lock-class-now');
 
     await page.locator('#classLockFollow').click();
-    await expect(page.locator('#classLockState')).toContainText('Locked by the schedule', { timeout: 30000 });
+    await expect(page.locator('#classLockState')).toContainText('Class is locked', { timeout: 30000 });
     // The bar does not cover the items.
     const barBox = await bar.boundingBox(), noteBox = await page.locator('#chooserNote').boundingBox();
     expect(barBox && noteBox && noteBox.y >= barBox.y + barBox.height - 1).toBeTruthy();

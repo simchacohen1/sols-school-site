@@ -167,11 +167,11 @@ test('student gate: closed unless open, friendly message, homework stays reachab
   assert.match(gate, /"hwItem"/);
 });
 
-test('teacher panel: checklist, Open selected, Open all, Close all, timers, last selection, per-item defaults', () => {
+test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item defaults', () => {
   const center = read('multiplayer/center.js');
-  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'itemOpenSelectedBtn', 'itemUsePresetBtn', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'chooserSettingsLink', 'gameSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
+  for (const id of ['gameOpenBtn', 'gameChooseBtn', 'gameCloseBtn', 'data-switch', 'itemChooser', 'itemTimerTop', 'itemTimerDlg', 'chooserSettingsLink', 'gameSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
   assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
-  for (const fn of ['openWrites', 'closeWrites', 'presetWrites']) assert.ok(center.includes('policy.' + fn), fn);
+  for (const fn of ['openWrites', 'closeWrites']) assert.ok(center.includes('policy.' + fn), fn);
   assert.match(center, /games-tools-settings\.html/);
   const html = read('multiplayer/index.html');
   assert.ok(html.indexOf('arcade-open-policy.js') > 0 && html.indexOf('arcade-open-policy.js') < html.indexOf('center.js'));

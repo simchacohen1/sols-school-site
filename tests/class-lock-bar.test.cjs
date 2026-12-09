@@ -39,7 +39,7 @@ test('single items kept open during the lock are listed, expired ones are not', 
 test('the 🔒 What can the boys use? panel shows the class lock bar above its items, for B3 ET/WT only', () => {
   const c = fs.readFileSync('multiplayer/center.js', 'utf8'), h = fs.readFileSync('multiplayer/index.html', 'utf8'), b = fs.readFileSync('class-lock-bar.js', 'utf8');
   assert.match(h, /class-lock-bar-core\.js/); assert.match(h, /class-lock-bar\.js/);
-  assert.match(c, /B3ClassLockBar/); assert.match(c, /chooserBody\.append\(head, lockBar, note/);
+  assert.match(c, /B3ClassLockBar/); assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\]/);
   for (const id of ['classLockState', 'classLockUnlock', 'classLockMinutes', 'classLockNow', 'classLockFollow']) assert.ok(b.includes(id), id);
   for (const fn of ['updateClassTimedOpen', 'updateClassMode']) assert.ok(b.includes(fn), fn);
   assert.match(b, /\['et', 'wt'\]/);

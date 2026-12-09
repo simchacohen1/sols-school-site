@@ -560,7 +560,9 @@ async function startClass(){
   try{
     // Wait for Firebase to delete the old room before creating another one.
     await endPromise;
-    if(window.ClassPointerDashboard)await window.ClassPointerDashboard.ready;
+    // The lesson host only opens for a server-checked teacher: no dashboard session, or one that is not a teacher of this class, means no lesson.
+    if(!window.ClassPointerDashboard||window.B3TeacherGuard?.state==='denied')throw Error('Only this class’s teacher can start the lesson. Sign in with your teacher account.');
+    await window.ClassPointerDashboard.ready;
   }catch(error){
     openingClass=false;startButton.disabled=false;startButton.hidden=false;
     startButton.textContent='↻ Retry opening classroom';fail(error.message);return;

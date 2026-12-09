@@ -73,5 +73,5 @@ test('live database rules only let a student write their own Chazara records',()
     const w=rules[k]['$studentId']['.write'];
     assert.equal(w,'auth != null && auth.token.b3StudentId == $studentId');
   }
-  assert.equal(rules['.read'],true,'reads unchanged');
+  assert.equal(rules['.read'],'auth != null','reads are signed-in only since the 2026-12-08 deploy (#1264)');
 });

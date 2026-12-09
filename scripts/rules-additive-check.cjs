@@ -59,6 +59,19 @@ const ALLOWED_NEW = [
   // Usage log (PENDING OWNER REVIEW, HIGH RISK rules): who/when/which class for Class Pointer lessons, Class Activities opens and games.
   // New private top-level node, append only, read by the owner, principals and the class's own teachers. Nothing existing changes.
   ['b3UsageLog'],
+  // 2026-12-08 (owner deployed, rules #1264 + #1255 + #1253 + Class Activities progress): these nodes are LIVE now. Listed so this check keeps passing against main's file.
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess'],
+  ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'gameTime'],
+  ['posukPractice', 'shorashimLearning', 'settings'],
+  ['posukPractice', 'shorashimLearning', 'classes'],
+  ['b3UsageLog', '$workspaceId', '$classId', '$eventId', 'st'],
+  ['b3UsageLog', '$workspaceId', '$classId', '$eventId', 'n'],
+  ['b3UsageLog', '$workspaceId', '$classId', '$eventId', 'f'],
+  // Class Activities saved progress (PENDING OWNER REVIEW, HIGH RISK rules): one record per boy per activity (classActivityProgress/<ws>/<class>/<activity>/<student>).
+  // A boy reads and writes only his own record while an active member of that class (no deletes, 100 KB cap, fixed fields). Teachers and admins have no browser access; the server clears it.
+  ['classActivityProgress'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';
@@ -81,6 +94,21 @@ const APPROVED_CHANGES = [
   // #889 (PENDING OWNER REVIEW): Chazara event writes. The open "$section" write rule (anyone could write any student's
   // Chazara data) is replaced by two explicit nodes that only the signed-in student can write for their own id.
   ...['students', 'events'].map(k => [['posukPractice', 'chazara', k], { $studentId: { '.write': CHAZARA_STUDENT_WRITE } }]),
+  // 2026-12-08 (owner deployed, #1264): anonymous reads become signed-in only. Exact value only.
+  [['b3Games', 'admins', '.read'], 'auth != null'],
+  [['b3Games', 'teachers', '.read'], 'auth != null'],
+  [['b3Games', 'workspaces', '.read'], 'auth != null'],
+  [['posukPractice', 'students', '.read'], 'auth != null'],
+  [['posukPractice', 'settings', '.read'], 'auth != null'],
+  [['posukPractice', 'allowedStudents', '.read'], 'auth != null'],
+  [['posukPractice', 'translationChunks', '.read'], 'auth != null'],
+  [['posukPractice', 'generatedQuestions', '.read'], 'auth != null'],
+  [['posukPractice', 'classroomTranslations', '.read'], 'auth != null'],
+  [['posukPractice', 'shorashimLearning', '.read'], 'auth != null'],
+  [['posukPractice', 'chazara', '.read'], 'auth != null'],
+  // 2026-12-08 (owner deployed, #1253): the usage log accepts a lesson-end record. Exact expressions only.
+  [['b3UsageLog', '$workspaceId', '$classId', '$eventId', '.write'], "auth != null && !data.exists() && newData.exists() && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || (auth.uid == newData.child('by').val() && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-pointer-end' || newData.child('tool').val() == 'class-activities')) || (auth.token.b3StudentId != null && auth.token.b3StudentId == newData.child('by').val() && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && (newData.child('tool').val() == 'game' || newData.child('tool').val() == 'class-activities')))"],
+  [['b3UsageLog', '$workspaceId', '$classId', '$eventId', '.validate'], "newData.hasChildren(['tool', 'by', 'at']) && newData.child('tool').isString() && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-pointer-end' || newData.child('tool').val() == 'class-activities' || newData.child('tool').val() == 'game') && newData.child('by').isString() && newData.child('by').val().length > 0 && newData.child('by').val().length <= 128 && newData.child('at').val() == now"],
 ];
 // Approved removals, each allowed only while its replacement is present in the candidate.
 const APPROVED_REMOVALS = [

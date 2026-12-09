@@ -19,7 +19,7 @@
     {
       "path": "/b3Games/admins",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/b3Games/admins",
@@ -89,7 +89,7 @@
     {
       "path": "/b3Games/teachers",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/b3Games/teachers",
@@ -164,7 +164,7 @@
     {
       "path": "/b3Games/workspaces",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/b3Private/classPointerSharePermissions/$workspaceId/$classId/$roomId",
@@ -464,7 +464,7 @@
     {
       "path": "/b3UsageLog/$workspaceId/$classId/$eventId",
       "permission": ".write",
-      "expression": "auth != null && !data.exists() && newData.exists() && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || (auth.uid == newData.child('by').val() && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-activities')) || (auth.token.b3StudentId != null && auth.token.b3StudentId == newData.child('by').val() && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && (newData.child('tool').val() == 'game' || newData.child('tool').val() == 'class-activities')))"
+      "expression": "auth != null && !data.exists() && newData.exists() && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || (auth.uid == newData.child('by').val() && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true && (newData.child('tool').val() == 'class-pointer' || newData.child('tool').val() == 'class-pointer-end' || newData.child('tool').val() == 'class-activities')) || (auth.token.b3StudentId != null && auth.token.b3StudentId == newData.child('by').val() && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && (newData.child('tool').val() == 'game' || newData.child('tool').val() == 'class-activities')))"
     },
     {
       "path": "/b3UsageLog/$workspaceId/$classId",
@@ -475,6 +475,16 @@
       "path": "/b3UsageLog/$workspaceId",
       "permission": ".read",
       "expression": "auth != null && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/accountType').val() == 'principal')"
+    },
+    {
+      "path": "/classActivityProgress/$workspaceId/$classId/$activityId/$studentId",
+      "permission": ".read",
+      "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true"
+    },
+    {
+      "path": "/classActivityProgress/$workspaceId/$classId/$activityId/$studentId",
+      "permission": ".write",
+      "expression": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true && newData.exists()"
     },
     {
       "path": "/classGallery",
@@ -517,6 +527,16 @@
       "expression": "(auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true)"
     },
     {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/classes/$classId/gameTime/$day/$student/$item",
+      "permission": ".write",
+      "expression": "((auth != null && auth.token.b3StudentId == $student && auth.token.b3ClassId == $classId && newData.exists() && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $student).exists() && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $student + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $student + '/toolAccess/multiplayer-center').val() != false) || (auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true))"
+    },
+    {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/classes/$classId/itemAccess",
+      "permission": ".write",
+      "expression": "(auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true)"
+    },
+    {
       "path": "/multiplayerCenter/workspaces/$workspaceId/classes/$classId/rashiRooms/$roomId/players/$studentId",
       "permission": ".write",
       "expression": "((auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId).exists() && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/toolAccess/multiplayer-center').val() != false) && root.child('multiplayerCenter/workspaces/' + $workspaceId + '/classes/' + $classId + '/rashiRooms/' + $roomId + '/classId').val() == $classId) || (auth != null && auth.uid != null && $studentId == 'teacher_' + auth.uid && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true && root.child('multiplayerCenter/workspaces/' + $workspaceId + '/classes/' + $classId + '/rashiRooms/' + $roomId + '/classId').val() == $classId)"
@@ -545,6 +565,16 @@
       "path": "/multiplayerCenter/workspaces/$workspaceId/classes/$classId",
       "permission": ".read",
       "expression": "((auth != null && auth.token.b3StudentId != null && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId).exists() && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/toolAccess/multiplayer-center').val() != false) || (auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && ((root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'teacher' && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) || (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/active').val() != false && (root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/toolGrants/multiplayer-center').val() == true || (($classId == 'et' || $classId == 'wt') && root.child('b3Games/siteSettings/games/multiplayer-center').val() != false && root.child('b3Games/siteSettings/classGames/' + $classId + '/multiplayer-center').val() != false)) && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/teacherIds/' + auth.uid).val() == true))"
+    },
+    {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/gameGroups",
+      "permission": ".read",
+      "expression": "auth != null && auth.uid != null && (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true || (auth.token.b3StudentId != null && auth.token.b3ClassId != null))"
+    },
+    {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/gameGroups",
+      "permission": ".write",
+      "expression": "auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false"
     },
     {
       "path": "/multiplayerCenter/workspaces/$workspaceId/lobbies/$lobbyId/games/$gameKey/rooms/$roomId/players/$studentId",
@@ -592,6 +622,16 @@
       "expression": "auth != null && (auth.token.b3ClassId == $classId || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true)"
     },
     {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/schoolDefaults",
+      "permission": ".read",
+      "expression": "auth != null && auth.uid != null && (root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true || (auth.token.b3StudentId != null && auth.token.b3ClassId != null))"
+    },
+    {
+      "path": "/multiplayerCenter/workspaces/$workspaceId/schoolDefaults",
+      "permission": ".write",
+      "expression": "auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false"
+    },
+    {
       "path": "/posukPractice/allowedStudents/$studentId",
       "permission": ".write",
       "expression": "(auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (auth != null && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false)"
@@ -599,7 +639,7 @@
     {
       "path": "/posukPractice/allowedStudents",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/attempts/$studentId",
@@ -629,12 +669,12 @@
     {
       "path": "/posukPractice/chazara",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/classroomTranslations",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/classroomTranslations",
@@ -644,7 +684,7 @@
     {
       "path": "/posukPractice/generatedQuestions",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/generatedQuestions",
@@ -779,12 +819,22 @@
     {
       "path": "/posukPractice/settings",
       "permission": ".read",
+      "expression": "auth != null"
+    },
+    {
+      "path": "/posukPractice/shorashimLearning/classes/$classId/settings/studentSiteOpen",
+      "permission": ".read",
+      "expression": true
+    },
+    {
+      "path": "/posukPractice/shorashimLearning/settings/studentSiteOpen",
+      "permission": ".read",
       "expression": true
     },
     {
       "path": "/posukPractice/shorashimLearning",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/shorashimLearning",
@@ -799,7 +849,7 @@
     {
       "path": "/posukPractice/students",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/submissions/$studentId",
@@ -829,7 +879,7 @@
     {
       "path": "/posukPractice/translationChunks",
       "permission": ".read",
-      "expression": true
+      "expression": "auth != null"
     },
     {
       "path": "/posukPractice/translationChunks",

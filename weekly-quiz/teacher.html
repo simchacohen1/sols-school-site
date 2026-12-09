@@ -1252,15 +1252,21 @@ if(CLASS_SPACE){
     if(wtBtn)wtBtn.style.display='none';
   };
   applyClassLabel(WQ_CLASS);
-  db.ref('b3Games/workspaces/b3-2026/classes/'+WQ_CLASS).on('value',snap=>{
-    const cls=snap.val()||{},members=cls.members||{};
-    const ids=Object.keys(members).filter(id=>members[id]&&members[id].active!==false);
-    CLASS_ROSTERS[WQ_CLASS]={label:cls.name||WQ_CLASS,students:ids};
-    roster={};ids.forEach(id=>{roster[id]={name:members[id].name||id};});
-    markTestOnlyClass(WQ_CLASS,ids.map(id=>({id,name:roster[id].name})));
-    applyClassLabel(cls.name||WQ_CLASS);
-    renderLiveGrid();renderResults();populateProgressStudents();
-  });
+  // The class record is private to signed-in teachers, so this listener starts only after sign-in
+  // (started earlier it is refused and never retried, which left the roster and Results empty).
+  let classListenerStarted=false;
+  function startClassListener(){
+    if(classListenerStarted)return;classListenerStarted=true;
+    db.ref('b3Games/workspaces/b3-2026/classes/'+WQ_CLASS).on('value',snap=>{
+      const cls=snap.val()||{},members=cls.members||{};
+      const ids=Object.keys(members).filter(id=>members[id]&&members[id].active!==false);
+      CLASS_ROSTERS[WQ_CLASS]={label:cls.name||WQ_CLASS,students:ids};
+      roster={};ids.forEach(id=>{roster[id]={name:members[id].name||id};});
+      markTestOnlyClass(WQ_CLASS,ids.map(id=>({id,name:roster[id].name})));
+      applyClassLabel(cls.name||WQ_CLASS);
+      renderLiveGrid();renderResults();populateProgressStudents();
+    });
+  }
   const lockError=document.getElementById('lockError');
   lockError.textContent='Checking your teacher account…';
   document.getElementById('lockGoogle').onclick=()=>window.B3SiteSettings.signInWithGoogle().catch(err=>{lockError.textContent=(err&&err.message)||'Google sign-in did not complete.';});
@@ -1271,6 +1277,7 @@ if(CLASS_SPACE){
     if(!admin&&!((access&&access.classIds)||[]).includes(WQ_CLASS)){lockError.textContent='This class is not assigned to your teacher account.';return;}
     const cls=(await db.ref('b3Games/workspaces/b3-2026/classes/'+WQ_CLASS).once('value')).val();
     if(!cls||cls.active===false||(!admin&&!(cls.toolGrants&&cls.toolGrants['weekly-quiz']===true))){lockError.textContent='Quiz Center is not turned on for this class. Ask the admin.';return;}
+    startClassListener();
     document.getElementById('lockGoogle').style.display='none';
     document.getElementById('lockOverlay').style.display='none';
     document.getElementById('mainContent').classList.remove('hidden');

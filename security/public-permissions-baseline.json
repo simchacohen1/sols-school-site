@@ -18,19 +18,7 @@
       "permission": ".read"
     },
     {
-      "path": "/b3Games/admins",
-      "permission": ".read"
-    },
-    {
-      "path": "/b3Games/teachers",
-      "permission": ".read"
-    },
-    {
       "path": "/b3Games/siteSettings",
-      "permission": ".read"
-    },
-    {
-      "path": "/b3Games/workspaces",
       "permission": ".read"
     },
     {
@@ -54,40 +42,12 @@
       "permission": ".write"
     },
     {
-      "path": "/posukPractice/allowedStudents",
-      "permission": ".read"
-    },
-    {
       "path": "/posukPractice/attempts/$studentId",
       "permission": ".write"
     },
     {
-      "path": "/posukPractice/chazara/$section/$studentId",
-      "permission": ".write"
-    },
-    {
-      "path": "/posukPractice/chazara",
-      "permission": ".read"
-    },
-    {
-      "path": "/posukPractice/classroomTranslations",
-      "permission": ".read"
-    },
-    {
-      "path": "/posukPractice/generatedQuestions",
-      "permission": ".read"
-    },
-    {
       "path": "/posukPractice/settings/$other",
       "permission": ".write"
-    },
-    {
-      "path": "/posukPractice/settings",
-      "permission": ".read"
-    },
-    {
-      "path": "/posukPractice/shorashimLearning",
-      "permission": ".read"
     },
     {
       "path": "/posukPractice/shorashimLearning",
@@ -96,14 +56,6 @@
     {
       "path": "/posukPractice/students/$studentId",
       "permission": ".write"
-    },
-    {
-      "path": "/posukPractice/students",
-      "permission": ".read"
-    },
-    {
-      "path": "/posukPractice/translationChunks",
-      "permission": ".read"
     },
     {
       "path": "/questionSets",
@@ -144,6 +96,14 @@
     {
       "path": "/tentTrailTrivia",
       "permission": ".write"
+    },
+    {
+      "path": "/posukPractice/shorashimLearning/settings/studentSiteOpen",
+      "permission": ".read"
+    },
+    {
+      "path": "/posukPractice/shorashimLearning/classes/$classId/settings/studentSiteOpen",
+      "permission": ".read"
     }
   ]
 }

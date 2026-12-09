@@ -132,6 +132,8 @@
         });
         return wrap;
       };
+      // Whole-class lock (state + Unlock now / Lock now / Follow the schedule) above the items; one element, re-attached on every redraw.
+      var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
       var drawChooser = function () {
         chooserBody.replaceChildren();
         var head = document.createElement("div");
@@ -198,7 +200,7 @@
             send(values, function () { dialog.close(); });
           }, foot);
         }
-        chooserBody.append(head, note, list, foot);
+        if (lockBar) chooserBody.append(head, lockBar, note, list, foot); else chooserBody.append(head, note, list, foot);
       };
       var openChooser = function () {
         ticked = {};

@@ -71,6 +71,15 @@
     return Core.fromRashi(data.sections || {}, window.B3RashiLetterMarks);
   }
 
+  // Rashi grades are fetched only when the class has a usable Rashi tile. A class without Rashi enabled gets a 403 from the
+  // server for this call (harmless, but it showed up as a failed request in boys' bug reports).
+  async function addRashi() {
+    if (!tileUsable('rashi')) { state.rashiSkipped = true; return; }
+    state.rashiSkipped = false;
+    var r = await rashiItems().catch(function (e) { console.warn('Rashi grades unavailable', e); return []; });
+    state.items = state.items.filter(function (i) { return i.kind !== 'rashi'; }).concat(r);
+  }
+
   /* ---------- only for tools this class can open ---------- */
   // A tool the teacher turned off for the class has a hidden or closed tile: no badge and no pop-up for it.
   function tileUsable(kind) {
@@ -275,14 +284,16 @@
       if (state.studentId !== claims.b3StudentId) { state.studentId = claims.b3StudentId; state.store = {}; state.items = []; }
       var seen = await loadSeen(); state.store = seen.store; state.since = seen.since;
       startRedoWatch();
-      var got = await Promise.all([postukItems().catch(function (e) { console.warn('Posuk grades unavailable', e); return []; }),
-        rashiItems().catch(function (e) { console.warn('Rashi grades unavailable', e); return []; })]);
-      state.items = got[0].concat(got[1]);
+      state.items = await postukItems().catch(function (e) { console.warn('Posuk grades unavailable', e); return []; });
       state.lastRun = Date.now();
       await homeReady();
+      await addRashi();   // only asks the server when this class really has a usable Rashi tile (no pointless 403 for other classes)
       var plan = currentPlan();
       paintBadges(); paintBanner();
-      setTimeout(function () { paintBadges(); paintBanner(); }, 2500);   // tiles can still change once class settings finish loading
+      setTimeout(async function () {   // tiles can still change once class settings finish loading
+        try { if (state.rashiSkipped) await addRashi(); } catch (e) {}
+        paintBadges(); paintBanner();
+      }, 2500);
       window.dispatchEvent(new CustomEvent('b3-grade-alerts', { detail: { badge: plan.badge.length, popup: plan.popup.length } }));
       if (plan.popup.length) showPopup(plan.popup, true);
     } catch (e) { console.warn('Grade alerts unavailable', e); }

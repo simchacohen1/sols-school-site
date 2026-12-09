@@ -162,6 +162,39 @@
       button.style.visibility = '';
     }
   }
+  // <send-core>
+  // A weak connection used to end in one try and the browser's own words ("The operation was aborted due to timeout", "Failed to fetch").
+  // Now: a request that never got an answer is tried again (a request that got no answer at all never reached the server, so it cannot be
+  // sent twice), and every failure ends in plain words that say what to do next. The picture stays in the box, so Send can be tapped again.
+  const RETRY_WAITS = [1500, 4000];
+  const NO_CONNECTION_MESSAGE = 'Your picture did not go through. The connection is weak or off. Check your internet, then tap Send again. Your picture is still here.';
+  const TOO_SLOW_MESSAGE = 'This is taking too long. Check your internet, then tap Send again.';
+  async function sendWithRetry(doFetch, wait, onRetry) {
+    const pause = wait || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    for (let attempt = 0; ; attempt++) {
+      const last = attempt >= RETRY_WAITS.length;
+      try {
+        const response = await doFetch();
+        if (response.status < 500 || last) return response;
+      } catch (error) {
+        // Only "never got an answer" is retried. A timeout may have been saved by the server already, so it is not sent again by itself.
+        const neverArrived = error && error.name === 'TypeError';
+        if (last || !neverArrived) throw error;
+      }
+      if (onRetry) onRetry(attempt + 1);
+      await pause(RETRY_WAITS[attempt]);
+    }
+  }
+  function failureMessage(error) {
+    if (error && error.httpStatus) {
+      if (error.httpStatus === 429) return 'Please wait a few seconds, then tap Send again. If your picture already went through, your Rebbi will see it.';
+      if (error.httpStatus >= 500) return 'The school server is busy right now. Wait a moment, then tap Send again. Your picture is still here.';
+      return error.message || 'Your picture could not be sent. Please tap Send again.';
+    }
+    if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) return TOO_SLOW_MESSAGE;
+    return NO_CONNECTION_MESSAGE;
+  }
+  // </send-core>
   async function submit() {
     if (busy || !image || !dialog) return;
     const cred = credentials();
@@ -174,18 +207,19 @@
     send.disabled = close.disabled = true;
     setStatus('Sending your picture…');
     try {
-      const response = await fetch(endpoint, {
+      const payload = JSON.stringify({...cred,title,description:dialog.querySelector('textarea').value,source,image});
+      const response = await sendWithRetry(() => fetch(endpoint, {
         method:'POST', headers:{'Content-Type':'application/json'},
         signal:AbortSignal.timeout(30000),
-        body:JSON.stringify({...cred,title,description:dialog.querySelector('textarea').value,source,image})
-      });
+        body:payload
+      }), undefined, attempt => setStatus('Connection is slow. Trying again (' + (attempt + 1) + ' of ' + (RETRY_WAITS.length + 1) + ')…'));
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) throw Error(result.error || 'Could not send your picture.');
+      if (!response.ok || !result.ok) throw Object.assign(Error(result.error || ''), {httpStatus:response.status});
       image = null;
       setStatus('✓ Sent! Your Rebbi will review this picture before it appears in the gallery.');
       close.textContent = 'Done';
     } catch (error) {
-      setStatus(error.message || 'Could not send your picture. Please try again.', true);
+      setStatus(failureMessage(error), true);
       send.disabled = false;
     } finally { busy = false; close.disabled = false; }
   }

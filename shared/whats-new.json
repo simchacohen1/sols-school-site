@@ -21,7 +21,11 @@
           "icon": "🏫",
           "items": [
             "Posuk Practice, Pesukim & Students tab: the page now says you can choose any sefer, Bereishis through Devarim, when you open pesukim for your class.",
-            "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it."
+            "Your class now stays put: opening a page, Davening or an old link no longer switches you to another class. Only you switching classes changes it.",
+            "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
+            "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
+            "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
+            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did."
           ]
         }
       ]

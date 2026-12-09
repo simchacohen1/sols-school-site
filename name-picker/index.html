@@ -283,7 +283,7 @@
   #winnerOverlayHint{color:var(--muted);font-size:15px;}
   @keyframes winnerPop{from{transform:scale(.3);opacity:0;}to{transform:scale(1);opacity:1;}}
   @media (prefers-reduced-motion: reduce){#winnerOverlayName{animation:none;}}
-  #displayFairnessNote{color:var(--muted);font-size:13px;margin-top:14px;}
+  #displayFairnessNote{color:var(--muted);font-size:13px;margin-top:14px;min-height:18px;}
   #resetCycleBtn{margin-top:10px;font-size:12px;padding:5px 10px;}
 
   #confettiCanvas{
@@ -427,7 +427,7 @@
 
     <button id="spinBtn" class="cta big">Spin</button>
     <div id="winnerBanner" hidden></div>
-    <div id="displayFairnessNote"></div>
+    <div id="displayFairnessNote" role="status" aria-live="polite"></div>
     <button id="resetCycleBtn" class="ghost" hidden>Reset this round</button>
   </section>
 
@@ -586,6 +586,22 @@ function getHistoryEntry(purposeId, names) {
   if (!state.history[purposeId][key]) state.history[purposeId][key] = { picked: [] };
   return state.history[purposeId][key];
 }
+
+// <picker-messages>
+// What the Display tab says under the wheel. A teacher once pressed Open Display / Reset this round and "nothing happened": the
+// roster was empty, or every boy had already had a turn, and the page just stayed quiet. Now each case says so in plain words.
+function displayNoteText(info) {
+  // info: { total, selectable, picked, noRepeat, justReset }
+  if (info.total === 0) return 'There are no names in this list yet. Pick another class or Quick list in Setup, or ask the owner to add the boys to this class.';
+  if (info.selectable === 0) return 'Every name in this list is switched off, so there is nobody to pick. Switch some back on in Setup.';
+  if (!info.noRepeat) return '';
+  const remaining = info.selectable - info.picked;
+  if (info.justReset === 'nothing') return 'Nothing to reset yet: nobody has been picked this round. ' + info.selectable + ' of ' + info.selectable + ' still need a turn.';
+  if (info.justReset === 'reset') return 'Round reset. ' + info.selectable + ' of ' + info.selectable + ' still need a turn.';
+  if (remaining <= 0) return 'Everyone has had a turn this round. The next spin starts a new round.';
+  return remaining + ' of ' + info.selectable + ' still need a turn';
+}
+// </picker-messages>
 
 function fairnessStatus(purpose, names) {
   if (!purpose.noRepeat) return null;
@@ -1277,7 +1293,7 @@ function pickedSetFor(purpose, names) {
   return new Set(purpose.noRepeat ? entry.picked : []);
 }
 
-function renderDisplay() {
+function renderDisplay(justReset) {
   const purpose = getPurpose(state.activePurposeId);
   const names = getActiveNames();
   const theme = currentTheme();
@@ -1297,10 +1313,15 @@ function renderDisplay() {
     renderCards(cardsWrap, names, picked);
   }
 
-  const status = fairnessStatus(purpose, names);
-  displayFairnessNote.textContent = status ? `${status.remaining} of ${status.total} still need a turn` : '';
+  setDisplayNote(purpose, names, justReset);
   spinBtn.disabled = getSelectableNames(names).length === 0;
   resetCycleBtn.hidden = !purpose.noRepeat;
+}
+function setDisplayNote(purpose, names, justReset) {
+  const selectable = getSelectableNames(names);
+  const entry = getHistoryEntry(purpose.id, names);
+  const picked = selectable.filter(n => entry.picked.includes(n)).length;
+  displayFairnessNote.textContent = displayNoteText({ total: names.length, selectable: selectable.length, picked, noRepeat: !!purpose.noRepeat, justReset });
 }
 
 let spinning = false;
@@ -1350,8 +1371,7 @@ function finishSpin(purpose, entry, winner, names) {
   } else {
     renderCards(cardsWrap, names, picked);
   }
-  const status = fairnessStatus(purpose, names);
-  displayFairnessNote.textContent = status ? `${status.remaining} of ${status.total} still need a turn` : '';
+  setDisplayNote(purpose, names);
   spinBtn.disabled = false;
   spinning = false;
   renderStats();
@@ -1362,9 +1382,10 @@ resetCycleBtn.addEventListener('click', () => {
   const purpose = getPurpose(state.activePurposeId);
   const names = getActiveNames();
   const entry = getHistoryEntry(purpose.id, names);
+  const hadPicks = entry.picked.length > 0;
   entry.picked = [];
   persist('history');
-  renderDisplay();
+  renderDisplay(hadPicks ? 'reset' : 'nothing');
   renderFairnessStatus();
 });
 

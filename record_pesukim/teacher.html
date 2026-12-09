@@ -3114,7 +3114,7 @@ async function loadClassPesukimTab(classId){
     const describe=l=>l?formatPracticeWindow(l):'No pesukim open yet — students see nothing to practice.';
     mainEl.innerHTML=`<h2>📖 Pesukim for ${escapeHtml(className)}</h2>
       <div style="margin-bottom:26px;padding:16px;border-radius:12px;background:#fff;border:2px solid var(--gold);">
-        <div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">Choose the pesukim (from Sefer Bereishis) your students may practice. Only this class is affected.</div>
+        <div style="font-size:0.84rem;color:var(--ink-soft);margin-bottom:10px;">Choose the pesukim your students may practice: pick a Sefer (Bereishis through Devarim), then a Perek and Posuk, for both the start and the end. Only this class is affected.</div>
         <div style="display:grid;gap:10px;">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><strong style="min-width:58px;">From</strong>
             <select id="classStartPerek" style="${selectStyle}"><option value="">Choose Perek</option></select>

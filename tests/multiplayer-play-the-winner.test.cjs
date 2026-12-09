@@ -62,6 +62,7 @@ function fictionalClass() {
   seed.b3Games.students.chana = { memberships: { testSchool_grade4: { workspaceId: 'testSchool', classId: 'grade4', active: true } } };
   seed.b3Games.workspaces.testSchool.teachers.teacher1 = { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' };
   seed.studentRewards = { students: { r_avi: { id: 'r_avi', b3StudentId: 'avi', name: 'Avi', classId: 'b3_grade3', rewardBalance: 18, active: true } } };
+  seed.multiplayerCenter = { workspaces: { testSchool: { classes: { grade3: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } }, grade4: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } } } } } };
   return seed;
 }
 

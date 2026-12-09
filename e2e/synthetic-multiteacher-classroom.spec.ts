@@ -84,6 +84,10 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
     await expect.poll(async()=> (await readFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}/toolGrants`))?.[tool]).toBe(true);
     await expect(ownerPage.locator('#status')).toContainText('Saved');
   }
+  // Everything starts closed each day (arcade-open-policy.js): this journey is about enrolling and quizzes, so the class opens these tools by default.
+  // The class's arcade record is only readable by boys of a class granted multiplayer-center (rules), so that grant is part of the fixture.
+  await writeFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}/toolGrants/multiplayer-center`, true);
+  await writeFixture(`multiplayerCenter/workspaces/${WORKSPACE}/classes/${CLASS_ID}/itemAccess/defaultOn`, {'weekly-quiz':true,'rashi-letters':true,'posuk-practice-scroll':true,chazara:true,shorashim:true});
   await ownerContext.close();
   await configureBrowser(page, pageErrors, failedFirebase);
   const teacherClassReads: string[] = [];

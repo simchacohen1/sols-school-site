@@ -37,7 +37,9 @@ async function seed() {
     });
     await writeFixture(`b3Private/passcodes/${id}`, { passcode, chosenPinVersion: 1, updatedAt: now });
   }
-  await writeFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}`, { name: 'Pilot Room Alpha', active: true, toolGrants: { 'weekly-quiz': true }, members });
+  await writeFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}`, { name: 'Pilot Room Alpha', active: true, toolGrants: { 'weekly-quiz': true, 'multiplayer-center': true }, members });
+  // Everything starts closed each day (arcade-open-policy.js): this spec is about quizzes, so the class opens Weekly Quiz by default.
+  await writeFixture(`multiplayerCenter/workspaces/${WORKSPACE}/classes/${CLASS_ID}/itemAccess/defaultOn`, { 'weekly-quiz': true });
   // Three different class quizzes, already ended. Ari scored 0 on each.
   for (const [i, name] of ['A', 'B', 'C'].entries()) {
     const id = `${now - 3000 + i}_${CLASS_ID}_quiz_${name.toLowerCase()}`;

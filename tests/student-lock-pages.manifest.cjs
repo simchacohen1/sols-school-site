@@ -55,6 +55,7 @@ const EXEMPT_PAGES = {
   "addon-view.html": "add-on viewer prototype (step 2, staging only, not linked from any tile); Class Activities uses class-activities/view.html with the lock",
   "404.html": "error page",
   "admin.html": "teacher/admin",
+  "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",

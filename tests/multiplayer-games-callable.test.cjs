@@ -62,6 +62,7 @@ function fictionalClass() {
   seed.b3Games.students.chana = { memberships: { testSchool_grade4: { workspaceId: 'testSchool', classId: 'grade4', active: true } } };
   seed.b3Games.workspaces.testSchool.teachers.teacher1 = { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' };
   seed.studentRewards = { students: { r_avi: { id: 'r_avi', b3StudentId: 'avi', name: 'Avi', classId: 'b3_grade3', rewardBalance: 18, active: true } } };
+  seed.multiplayerCenter = { workspaces: { testSchool: { classes: { grade3: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } }, grade4: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } } } } } };
   return seed;
 }
 
@@ -187,4 +188,28 @@ test('callable quick play joins two fictional classmates to one room and shared 
   assert.ok(balanceAfter <= 5, 'computer games pay half: at most 5 here');
   for (let i = 0; i < 3; i += 1) await request('avi', { action: 'settle', gameKey: 'tic-tac-toe', roomCode: computerRoom.roomCode });
   assert.equal(database.read('b3Private/multiplayerGames/gameCenter/students/avi/balance'), balanceAfter, 'repeated settlement requests must not duplicate the reward');
+});
+
+test('callable: a student create/join for a CLOSED game is refused while another, open game still works', async () => {
+  const data = fictionalClass();
+  data.multiplayerCenter.workspaces.testSchool.classes.grade3 = { itemAccess: { defaultOn: { 'tic-tac-toe': true } } };
+  const database = makeDatabase(data);
+  class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
+  const originalLoad = Module._load;
+  Module._load = function (request, parent, isMain) {
+    if (request === 'firebase-admin') return { apps: [], initializeApp() { this.apps.push({}); }, database: () => database };
+    if (request === 'firebase-functions/v2/https') return { onCall: (_options, handler) => handler, HttpsError };
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  let action;
+  try {
+    delete require.cache[require.resolve('../backend/functions/multiplayer-games.js')];
+    action = require('../backend/functions/multiplayer-games.js').multiplayerGameAction;
+  } finally { Module._load = originalLoad; }
+  const asAvi = body => action({ auth: { uid: 'auth_avi', token: { b3StudentId: 'avi', b3StudentName: 'Avi', b3ClassId: 'grade3' } }, data: { workspaceId: 'testSchool', classId: 'grade3', ...body } });
+  const open = await asAvi({ action: 'create', gameKey: 'tic-tac-toe' });
+  assert.ok(open.roomCode, 'the open game can be created');
+  await assert.rejects(asAvi({ action: 'create', gameKey: 'checkers' }), /not opened this game yet/);
+  await assert.rejects(asAvi({ action: 'join', gameKey: 'checkers', roomCode: open.roomCode }), /not opened this game yet/);
+  await assert.rejects(asAvi({ action: 'create', gameKey: 'no-such-game' }), error => !/not opened/.test(error.message), 'an unknown key is still refused, by the normal check');
 });

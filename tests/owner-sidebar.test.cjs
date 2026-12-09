@@ -12,7 +12,7 @@ const R = regWin.B3HomeToolRegistry;
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-const ADMIN_ONLY = ['owner-admin', 'tool-access', 'class-access', 'student-tools', 'class-activities', 'school-usage-report', 'bug-reports'];
+const ADMIN_ONLY = ['owner-admin', 'tool-access', 'class-access', 'student-tools', 'class-activities', 'games-defaults', 'school-usage-report', 'bug-reports'];
 test('items: ONLY the real admin tools, in order, no duplicates (regression: teacher tools must never come back)', () => {
   const ids = S.items(R, 'kita_a').map(i => i.id);
   assert.deepEqual(ids, ADMIN_ONLY);
@@ -66,7 +66,7 @@ test('home page always sends only the verified owner to Teacher Home (one home p
 
 test('every sidebar link points at a real page in the site (no "Page not found")', () => {
   const list = S.items(R, 'kita_a').concat(S.items(R, ''));
-  assert.equal(list.length, 14, 'only the 7 admin tools (listed for both calls)');
+  assert.equal(list.length, 16, 'only the 8 admin tools (listed for both calls)');
   list.forEach(i => {
     const file = i.href.split(/[?#]/)[0];
     assert.ok(!file.startsWith('/') && !/^https?:/.test(file), i.id + ' must be a site-relative path');
@@ -129,8 +129,8 @@ test('sidebar: "Teacher Home" first, then an "Admin" section with View as teache
   assert.equal(kids[1].tag, 'h2');
   assert.equal(kids[1].textContent, 'Admin', 'the section is called Admin');
   assert.ok(kids[2].dataset.b3ViewAs, 'View as teacher is the first row of the Admin section');
-  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'School usage report', 'Bug reports']);
-  assert.equal(kids.length, 10, 'Teacher Home, heading, View as teacher and the 7 admin tools: nothing else');
+  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports']);
+  assert.equal(kids.length, 11, 'Teacher Home, heading, View as teacher and the 8 admin tools: nothing else');
   assert.ok(!made.some(e => e.id === 'b3AdminMore' || e.id === 'b3AdminMoreBtn'), 'no "More admin tools" fold');
   assert.ok(!made.some(e => /Fewer admin tools|More admin tools/.test(e.textContent || '') || /More admin tools/.test(e.title || '')), 'no Fewer/More admin tools text');
   assert.ok(!made.some(e => /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.textContent || '') || /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.title || '')), 'no teacher tools in the sidebar');

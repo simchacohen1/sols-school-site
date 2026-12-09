@@ -1873,10 +1873,13 @@
     // ✕: stop just this boy's screen share (his computer is told to stop, so he does not call back).
     const stopX=button('✕','Stop '+unit.name+'’s sharing',event=>{event.stopPropagation();stopMemberShare(tile.unit.rep)},'board-stop-x');
     stopX.setAttribute('aria-label','Stop '+unit.name+'’s screen sharing');tile.stopX=stopX;
+    // ⏱ extra game minutes for this one boy, today only (extra-minutes.js).
+    const extra=button("⏱","Give "+unit.name+" extra game minutes today",event=>{event.stopPropagation();window.FTTExtraMinutes?.open(extra,{studentId:tile.unit.rep.studentId||tile.unit.rep.id,name:tile.unit.name})},"board-extra");
+    extra.setAttribute("aria-label","Extra game minutes for "+unit.name);extra.hidden=!window.FTTExtraMinutes||!!unit.group;tile.extra=extra;
     // 📣 Ask to share: the boy's Share My Screen button stays hidden until the teacher asks this boy (see askedShare).
     const ask=button('📣 Ask to share','Ask '+unit.name+' to share his screen',event=>{event.stopPropagation();toggleAsk(tile.unit.rep)},'board-ask');
     tile.ask=ask;ask.hidden=true;
-    node.append(c,v,mirror,note,tag,label,stopX,block,ask);
+    node.append(c,v,mirror,note,tag,label,stopX,block,ask,extra);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
     node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
     return tile;

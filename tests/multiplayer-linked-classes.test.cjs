@@ -62,6 +62,7 @@ function fictionalClass() {
   seed.b3Games.students.chana = { memberships: { testSchool_grade4: { workspaceId: 'testSchool', classId: 'grade4', active: true } } };
   seed.b3Games.workspaces.testSchool.teachers.teacher1 = { active: true, role: 'teacher', classIds: { grade3: true }, displayName: 'Teacher One' };
   seed.studentRewards = { students: { r_avi: { id: 'r_avi', b3StudentId: 'avi', name: 'Avi', classId: 'b3_grade3', rewardBalance: 18, active: true } } };
+  seed.multiplayerCenter = { workspaces: { testSchool: { classes: { grade3: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } }, grade4: { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } } } } } };
   return seed;
 }
 
@@ -92,6 +93,7 @@ function load(database) {
 function seed() {
   const data = fictionalClass();
   const ws = data.b3Games.workspaces.testSchool;
+  data.multiplayerCenter.workspaces.testSchool.classes.grade5 = { itemAccess: { defaultOn: require('./arcade-all-open.cjs') } };
   ws.classes.grade5 = { active: true, toolGrants: { 'multiplayer-center': true }, members: { dov: { name: 'Dov', active: true } }, teacherIds: { teacher1: true } };
   data.b3Games.students.dov = { memberships: { testSchool_grade5: { workspaceId: 'testSchool', classId: 'grade5', active: true } } };
   ws.classes.grade4.teacherIds = { teacher1: true };

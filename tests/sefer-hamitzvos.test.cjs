@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function gate(data={},stored={},tool="yiddish"){
  const elements=new Map(),storage=new Map(Object.entries({b3Games_studentId:'child',b3Games_studentClass:'new_class',...stored}));
- function element(){return {style:{},dataset:{},parentNode:{removeChild(){}},appendChild(){},setAttribute(){},contains(){return false},querySelector(){return {textContent:''}},remove(){},set innerHTML(v){this.html=v}}}
+ function element(){return {style:{},dataset:{},parentNode:{removeChild(){}},appendChild(){},setAttribute(){},contains(){return false},querySelector(){return {textContent:'',style:{}}},remove(){},set innerHTML(v){this.html=v}}}
  const document={currentScript:{src:'https://example.test/game-gate.js',getAttribute:k=>k==='data-game-id'?tool:null},head:element(),documentElement:element(),body:element(),scripts:[],readyState:'complete',createElement:element,getElementById:id=>elements.get(id),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}};
- const ctx={document,window:{B3StudentTools:require('../backend/functions/student-tool-policy.js'),addEventListener(){}},location:{search:''},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},URL,URLSearchParams,Intl,Date,console,AbortController,setTimeout:()=>1,clearTimeout(){},setInterval(){},fetch:async url=>({ok:true,json:async()=>data[new URL(url).pathname]??null})};
+ const ctx={document,window:{B3StudentTools:require('../backend/functions/student-tool-policy.js'),B3ArcadeOpen:require('../arcade-open-policy.js'),addEventListener(){}},location:{search:''},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},URL,URLSearchParams,Intl,Date,console,AbortController,setTimeout:()=>1,clearTimeout(){},setInterval(){},fetch:async url=>({ok:true,json:async()=>data[new URL(url).pathname]??null})};
  let source=fs.readFileSync('game-gate.js','utf8').replace(/\r\n/g,'\n');source=source.replace(/  (?:if \(!isGuestPreview\(\)\) )?watchTeacherAccess\(\);\s*checkNow\(\);/,`  markAuthReady(); window.testGate={resolveStudentClass,decide,state:()=>({studentClassId,studentActive}),overlay:()=>overlay,setTeacher:v=>verifiedTeacherAccess=v};`);
  vm.runInNewContext(source,ctx);return ctx.window.testGate;
 }
@@ -17,7 +17,9 @@ function records(classId='new_class') {const cls={active:true,members:{child:{ac
  ['/b3Games/workspaces/b3-2026/classes/'+classId+'/name.json']:'Synthetic Class',
  ['/b3Games/workspaces/b3-2026/classes/'+classId+'/siteEnabled.json']:true,
  ['/b3Games/workspaces/b3-2026/classes/'+classId+'/access.json']:null,
- ['/b3Games/workspaces/b3-2026/classes/'+classId+'/toolGrants.json']:{[tool]:true}
+ ['/b3Games/workspaces/b3-2026/classes/'+classId+'/toolGrants.json']:{[tool]:true},
+ // Everything starts closed each day (arcade-open-policy.js): these tests are about grants and locks, so the class opens every item by default.
+ ['/multiplayerCenter/workspaces/b3-2026/classes/'+classId+'/itemAccess.json']:{defaultOn:Object.fromEntries(require('../arcade-open-policy.js').ITEMS.map(i=>[i.id,true]))}
 };}
 test('Sefer HaMitzvos direct links enforce and refresh class grants, individual restrictions and emergency locks',async()=>{
  const data=records(),cls=data['/b3Games/workspaces/b3-2026/classes/new_class.json'],classPath='/b3Games/workspaces/b3-2026/classes/new_class',g=gate(data,{},tool);

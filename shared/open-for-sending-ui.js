@@ -215,7 +215,8 @@
       data: null,                         // teacher mode: { class: view, boys: {id: view} }
       choosing: false, who: 'class', boys: [], picked: {}, rosterLoaded: false,
       range: null,                        // null | {step:'first'|'last'|'ready', start, leaves}
-      busy: false, queue: Promise.resolve(), msg: '', err: false, loadError: ''
+      busy: false, queue: Promise.resolve(), msg: '', err: false, loadError: '',
+      shown: 0                            // goes up each time a change is shown before the server has it
     };
     const items = () => (typeof opts.getItems === 'function' ? opts.getItems() : opts.getItems || []).filter(i => i && i.el && i.rule);
     const inline = teacher && opts.controls !== false;      // the per-item lock/unlock and "Open up to here" controls
@@ -341,8 +342,12 @@
     /* teacher actions */
     async function refresh() {
       if (!teacher) return;
+      // A read that started before a newer change was shown would put the old state back over it (Rashi 3 and 4 snapping
+      // back to locked). Such a read is thrown away: the newer change re-reads by itself when its save is done.
+      const shownAtStart = S.shown;
       try {
         const out = await opts.call('submissionOpenRead', {});
+        if (shownAtStart !== S.shown) return;
         S.data = { class: normView(out), boys: {} };
         Object.keys(out.students || {}).forEach(id => { S.data.boys[id] = normView(out.students[id]); });
         S.loadError = '';
@@ -379,14 +384,15 @@
         p.ops.forEach(op => applyOp(v, op));
         if (p.ops.some(op => op.op === 'closeAll') && !p.t.id) S.data.boys = {};
       });
+      S.shown += 1;
       paint();
       S.busy = true; renderPanel(); setMsg('Saving…');
       S.queue = S.queue.then(async () => {
         try {
           for (const p of plans) for (const op of p.ops) await opts.call('submissionOpenChange', Object.assign({}, op, p.t.id ? { studentId: p.t.id } : {}));
-          S.busy = false; await refresh(); setMsg(label + ' ✓');
+          await refresh(); S.busy = false; renderPanel(); setMsg(label + ' ✓');
         } catch (err) {
-          S.busy = false; await refresh(); setMsg((err && err.message) || 'Could not save. Try again.', true);
+          await refresh(); S.busy = false; renderPanel(); setMsg((err && err.message) || 'Could not save. Try again.', true);
         }
       });
       return S.queue;

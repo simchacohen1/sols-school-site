@@ -30,7 +30,8 @@
             "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report.",
             "Posuk Practice teacher page is tidier: one class picker (the class bar at the top), and Marking shows Waiting to mark and Earlier recordings side by side as cards.",
             "Posuk Practice, By Posuk: small tiles so a whole perek fits, greener the more boys recorded a pasuk, and tapping a tile shows the pasuk, each boy's grade and ▶ to hear him, in a side panel.",
-            "Posuk Practice Translations: record your translation once and it is used in all your classes. ✓ Recorded shows with ▶ to listen, and Which classes lets you turn it off for a class."
+            "Posuk Practice Translations: record your translation once and it is used in all your classes. ✓ Recorded shows with ▶ to listen, and Which classes lets you turn it off for a class.",
+            "Fixed: in Rashi Letters (and Posuk and Mishnayos Practice), quick taps on the lock buttons no longer close the wrong items. Locking Rashi 3 now leaves Rashi 4 open."
           ]
         },
         {

@@ -19,9 +19,11 @@ test.setTimeout(240000);
 test.use({ viewport: { width: 1366, height: 768 } });
 
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-let CLS = '';
-test.beforeAll(() => { CLS = helper('create', '--name', 'rashi-unlock', '--teacher', teacher.uid).split(/\s+/).pop()!; });
-test.afterAll(() => { if (CLS) { try { helper('delete', CLS); } catch { console.error('Could not delete the temporary class ' + CLS); } } });
+// In CI the workflow's own temporary class (FTT_UNLOCK_CLASS) is used: no gcloud / Google sign-in needed, and the workflow deletes it.
+const CI_CLASS = process.env.FTT_UNLOCK_CLASS || '';
+let CLS = CI_CLASS;
+test.beforeAll(() => { if (!CI_CLASS) CLS = helper('create', '--name', 'rashi-unlock', '--teacher', teacher.uid).split(/\s+/).pop()!; });
+test.afterAll(() => { if (CLS && !CI_CLASS) { try { helper('delete', CLS); } catch { console.error('Could not delete the temporary class ' + CLS); } } });
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };

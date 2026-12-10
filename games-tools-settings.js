@@ -48,7 +48,7 @@
     return s;
   }
 
-  var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery'];
+  var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery', 'chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities'];
   var ICONS = { 'chazara': '🔁', 'class-gallery': '🖼️', 'class-pointer': '👆', 'daily-checklist': '✅', 'halacha': '📔', 'mishnayos-practice': '📚', 'posuk-practice-scroll': '📖', 'sefer-hamitzvos': '⚖️', 'student-rewards': '🏆', 'class-activities': '🎯', 'game-show': '🎤', 'shorashim': '🌱', 'yiddish': '🔤', 'gematria': '🔢', 'weekly-quiz': '📝', 'rashi-letters': 'אב', 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍' };
   var SECTIONS = [['tool', 'Student tools', '#2f80ed'], ['learning', 'Learning games', '#8b5cf6'], ['recess', 'Recess games', '#22a447']];
   function icon(id) {

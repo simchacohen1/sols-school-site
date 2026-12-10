@@ -40,7 +40,7 @@
     { id: 'posuk-practice-scroll', name: 'Chumash and Mishnayos practice', group: 'tool' },
     { id: 'sefer-hamitzvos', name: 'Sefer HaMitzvos', group: 'tool' },
     { id: 'student-rewards', name: 'Student Rewards', group: 'tool' },
-    { id: 'class-activities', name: 'Class Activities', group: 'tool', arcadeOnly: true, category: 'learning' },
+    { id: 'class-activities', name: 'Class Activities', group: 'tool', arcadeOnly: true },
     // The rest of the student pages. arcadeOnly = closed by default like every other item, but the page has no class tool switch of
     // its own (or the server already checks it), so the gate adds NO extra "tool grant" check: only the teacher's open/closed matters.
     { id: 'chayus-meter', name: 'Chayus Meter', group: 'tool', arcadeOnly: true },

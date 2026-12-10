@@ -15,7 +15,9 @@
   // Every tool and game with its open/closed answer, for the read-only view in a teacher preview ("View as teacher").
   function describe(policy, state, now) {
     return ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) {
-      return { id: item.id, name: item.name || item.id, open: !!policy.evaluate(state || {}, item.id, now || Date.now()).open };
+      var tool = item.group !== 'game' && !item.category;
+      var section = tool ? 'tool' : policy.groupOf(item.id, (state || {}).groups || {}, ((state || {}).itemAccess || {}).group);
+      return { id: item.id, name: item.name || item.id, section: section, open: !!policy.evaluate(state || {}, item.id, now || Date.now()).open };
     });
   }
   // Listens to the class's lock state (the same three places the Multiplayer Center panel reads) and calls cb(summary).
@@ -31,6 +33,7 @@
     }
     listen(classPath + '/gamesLocked', function (v) { state.gamesLocked = v; });
     listen(classPath + '/itemAccess', function (v) { state.itemAccess = v; });
+    listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
     timer = setInterval(emit, 15000); // a timed opening ends by itself
     return function () { refs.forEach(function (stop) { stop(); }); clearInterval(timer); };

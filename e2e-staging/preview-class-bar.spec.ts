@@ -46,7 +46,18 @@ test('View as teacher: class bar and lock panel show the previewed teacher\'s cl
   await expect(modal).toContainText(/Beis/i);
   await expect(modal).not.toContainText(/B3 WT|B3 ET/i);
   await expect(modal.locator('iframe:visible')).toHaveCount(0);   // no editable panel
-  await expect(modal.locator('li[data-open]').first()).toBeVisible({ timeout: 20000 });
+  await expect(modal.locator('.bpv-item[data-open]').first()).toBeVisible({ timeout: 30000 });
+  // Looks like the real panel: coloured sections, icons, Open/Closed badges that cannot be pressed, and a read-only note.
+  await expect(modal.locator('.bpv-sec > h3')).toHaveText(['Student tools', 'Learning Games', 'Recess Games']);
+  await expect(modal.locator('.bpv-sec:has(h3[data-section="tool"]) [data-item="class-activities"]')).toHaveCount(1);
+  await expect(modal.locator('.bpv-sec:has(h3[data-section="learning"]) [data-item="class-activities"]')).toHaveCount(0);
+  for (const id of ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities']) {
+    await expect(modal.locator(`[data-item="${id}"] img`)).toHaveCount(1);
+  }
+  expect(await modal.locator('img').evaluateAll((imgs: HTMLImageElement[]) => imgs.every(i => i.naturalWidth > 0))).toBe(true);
+  await expect(modal.locator('.bpv-sw').first()).toBeDisabled();
+  expect(await modal.locator('.bpv-sw:not([disabled])').count()).toBe(0);
+  await expect(modal.locator('.bpv-note')).toContainText('Read-only preview');
   await page.screenshot({ path: path.join(SHOTS, '2-preview-lock-panel-read-only.png') });
 
   // The owner's own shared class is untouched.

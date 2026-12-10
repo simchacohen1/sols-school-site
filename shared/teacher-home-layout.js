@@ -52,7 +52,7 @@
     { id: 'reports', title: 'Reports' }
   ];
   // Sidebar items (not tiles). The first four are pinned on top by default; the rest fold under "More".
-  var SIDE = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'act-as-student', 'send-share', 'student-report', 'vocab-progress', 'bug-reports', 'nigri-sync'];
+  var SIDE = ['manage-class', 'homework', 'approvals', 'follow-teacher', 'act-as-student', 'student-report', 'bug-reports', 'nigri-sync'];
   var DEFAULT_PINNED = ['manage-class', 'homework', 'approvals', 'follow-teacher'];
   var COLORS = ['blue', 'green', 'rose', 'amber', 'violet', 'teal', 'orange', 'slate'];
   var DEFAULT_COLOR = { live: 'blue', learning: 'green', 'class': 'rose', reports: 'amber' };

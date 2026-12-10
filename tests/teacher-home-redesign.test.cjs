@@ -19,7 +19,7 @@ test('redesign: every tile the page can offer is known to the layout (so it can 
   for (const k of keys) assert.ok(known.has(k), 'layout knows tile ' + k);
   const m = html.match(/const TEACHER_TILES=\[([^\]]*)\]/)[1].match(/'([^']+)'/g).map(x => x.slice(1, -1));
   for (const k of m) assert.ok(known.has(k), 'layout knows tile ' + k);
-  for (const id of ['homework', 'follow-teacher', 'manage-class', 'bug-reports', 'student-report', 'vocab-progress', 'approvals', 'act-as-student', 'send-share']) {
+  for (const id of ['homework', 'follow-teacher', 'manage-class', 'bug-reports', 'student-report', 'approvals', 'act-as-student']) {
     assert.ok(L.SIDE.includes(id), 'sidebar knows ' + id);
     assert.ok(html.includes("'" + id + "'"), 'page offers ' + id);
   }

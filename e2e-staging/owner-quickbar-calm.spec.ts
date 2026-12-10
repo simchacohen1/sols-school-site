@@ -100,7 +100,7 @@ test('regular teacher: Teacher Home and quick bar stay still', async ({ browser 
     // Other teachers never get the owner's Sync to Nigri card here.
     await expect(page.locator('#thMoreBtn')).toBeVisible({ timeout: 30000 });
     await page.locator('#thMoreBtn').click();
-    await expect(page.locator('#thSide [data-side="vocab-progress"]')).toBeVisible();   // More is open, so the owner-only item really is missing
+    await expect(page.locator('#thSide [data-side="student-report"]')).toBeVisible();   // More is open, so the owner-only item really is missing
     await expect(page.locator('#thSide [data-side="nigri-sync"]')).toHaveCount(0);
   } finally { await ctx.close(); }
 });

@@ -50,7 +50,7 @@
   <div class="th-actions" id="thActions">
    <a class="th-btn" id="whatsNewLink" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a>
    <a class="th-btn" id="thLock" href="admin.html?tab=access"><span aria-hidden="true">🔒</span> Lock</a>
-   <a class="th-btn" id="thScreens" href="class-pointer-prototype/classroom.html?dashboard=teacher"><span aria-hidden="true">🖥️</span> Student Screens</a>
+   <a class="th-btn" id="thScreens" href="class-pointer-prototype/classroom.html?dashboard=teacher&view=screens"><span aria-hidden="true">🖥️</span> Student Screens</a>
    <button class="th-btn" id="signOut" type="button"><span aria-hidden="true">⎋</span> Sign out</button>
   </div>
  </header>
@@ -119,9 +119,7 @@ function classCatalog(id,row,siteSettings,user){
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:R.withClass('assignment-center/teacher.html',id),attrs:{id:'homeworkCenterCard'}};
  side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals,attrs:{'data-prize-badge-host':''}};
  if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
- if(!previewActive&&isOn('class-pointer'))side['send-share']={title:'Send Everyone to Share Screen',icon:'📤',href:R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&sendEveryoneShare=1',id)};
  side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
- side['vocab-progress']={title:'Vocabulary Progress',icon:'📖',href:R.withClass('word-bank/teacher.html',id)};
  if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
  if(owner)side['nigri-sync']={title:'Sync to Nigri',icon:'🔄',href:R.withClass('sync-to-nigri/index.html',id)};
  return {tiles,side};
@@ -276,7 +274,7 @@ async function render(user,access){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
    home.setClass({tiles:{},sideItems:{},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
-   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher';
+   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';
    return;
   }
   const row=cur?cur.row:{},id=cur?cur.id:'';
@@ -284,7 +282,7 @@ async function render(user,access){
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
   first=false;
   const lock=q('thLock'),screens=q('thScreens');
-  lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher',id);
+  lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);
   lock.onclick=ownerHome?(e=>{if(home.openAdmin('class-access'))e.preventDefault();}):null;
   weeklyMarksReminder(user,ids,snaps).catch(()=>{});
  };

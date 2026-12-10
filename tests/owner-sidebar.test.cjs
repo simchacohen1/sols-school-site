@@ -181,10 +181,13 @@ test('owner Teacher Home tiles: the admin-only teacher tools show as tiles for t
   const previewing = R.renderTeacherTools(Object.assign({}, base, { isOwner: false, ownerAdminTools: true, preview: true }));
   for (const href of wanted) {
     assert.ok(owner.includes('href="' + href), 'owner tile: ' + href);
+    // A regular teacher's Davening Player tile opens the same ET/WT page by class, so for those two pages check the owner-only tiles by title.
+    if (/^davening_student_app_(et|wt)\//.test(href)) continue;
     assert.ok(!plain.includes('href="' + href), 'a regular teacher has no tile: ' + href);
     assert.ok(!previewing.includes('href="' + href), 'a teacher preview has no tile: ' + href);
   }
-  for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
+  for (const title of ['Davening Player — ET', 'Davening Player — WT']) { assert.ok(owner.includes(title), 'owner tile: ' + title); assert.ok(!plain.includes(title) && !previewing.includes(title), 'no owner-only tile for teachers: ' + title); }
+  for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href && !t.classHref) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
   const th = read('teacher-home.html');
   assert.ok(th.includes("!(owner&&t.audiences.includes('admin'))") && th.includes('function isOwnerUser(user){return !previewActive&&'), 'admin-only tiles only for the verified owner, never in a preview');
 });

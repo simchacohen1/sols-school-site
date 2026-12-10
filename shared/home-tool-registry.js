@@ -73,7 +73,7 @@
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},
     {id:"vocab-progress",icon:"📚",title:"Vocabulary Progress",href:"word-bank/teacher.html",audiences:["teacher"],noPreview:false},
     {id:"nigri-sync",elId:"nigriSyncCard",idLast:true,cls:" nigri-hidden",icon:"🔄",title:"Sync to Nigri",href:"sync-to-nigri/index.html",audiences:["admin","teacher"],ownerOnly:true},
-    {id:"davening",icon:"📖",title:"Davening Player",href:"davening_student_app/index.html",grant:"davening",audiences:["teacher"]},
+    {id:"davening",icon:"📖",title:"Davening Player",href:"davening_student_app_et/index.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"},grant:"davening",audiences:["teacher"]},
     {id:"davening-et",icon:"📖",iconLabel:"Siddur",title:"Davening Player — ET",href:"davening_student_app_et/index.html",audiences:["admin"]},
     {id:"davening-wt",icon:"📖",iconLabel:"Siddur",title:"Davening Player — WT",href:"davening_student_app_wt/index.html",audiences:["admin"]}
   ];
@@ -84,6 +84,13 @@
       :'<img class="yiddish-icon tool-icon" src="'+esc(t.icon)+'" alt="">';
     if(t.iconKind==="rashi")return '<span class="card-icon rashi-icon" lang="he" dir="rtl">'+esc(t.icon)+'</span>';
     return '<span class="card-icon"'+(t.iconLabel?' role="img" aria-label="'+esc(t.iconLabel)+'"':'')+'>'+esc(t.icon)+'</span>';
+  }
+  // Eastern or Western time class: same rule as the student home (index.html).
+  function classKind(classId,className){return classId==="wt"||(classId!=="et"&&/WT/i.test(String(className||"")))?"wt":"et";}
+  // The page a teacher tile opens for ONE class. Tiles with classHref (Davening) open the ET or WT page.
+  function teacherTileHref(t,classId,className){
+    var base=(t.classHref&&t.classHref[classKind(classId,className)])||t.teacherHref||t.href;
+    return withClass(base,classId);
   }
   function withClass(href,classId){return classId?href+(href.indexOf("?")>=0?"&":"?")+"class="+encodeURIComponent(classId):href;}
   // Tile grid. opts.audience "student" (index.html) or "teacher" (teacher-home).
@@ -122,7 +129,7 @@
         ?'<button type="button" class="teacher-tool-card act-as-student" data-act-as-student><span class="card-icon" aria-hidden="true">'+t.icon+'</span><span class="card-title">'+title+'</span></button>'
         :'<button type="button" id="actAsStudentCard" class="teacher-tool-card" style="cursor:pointer;font:inherit;border:1px solid #bbf7d0;background:#f0fdf4"><span class="card-icon">'+t.icon+'</span><span class="card-title" style="color:#166534">'+title+'</span></button>';
       var href=t.href;
-      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):withClass(href,opts.classId);
+      if(teacher)href=opts.preview&&t.previewTool?opts.previewHref(t.previewTool):teacherTileHref(t,opts.classId,opts.className);
       return '<a class="teacher-tool-card'+(t.cls||"")+'"'+(t.elId&&!t.idLast?' id="'+t.elId+'"':'')+' href="'+esc(href)+'"'+(t.elId&&t.idLast?' id="'+t.elId+'"':'')+(t.newTab?' target="_blank" rel="noopener"':'')+'>'+iconHtml(t,"tool")+'<span class="card-title">'+title+'</span></a>';
     }).join("\n");
   }
@@ -134,5 +141,5 @@
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
-  root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,esc:esc});
+  root.B3HomeToolRegistry=Object.freeze({groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
 })(typeof window!=="undefined"?window:globalThis);

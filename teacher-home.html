@@ -111,7 +111,7 @@ function classCatalog(id,row,siteSettings,user){
   if(t.grant&&!isOn(t.grant))return;
   if(previewActive&&t.noPreview)return;
   if(!t.audiences.includes('teacher')&&!(owner&&t.audiences.includes('admin')))return;
-  tiles[key]={title:TITLE[key]||(t.teacherTitle||t.title).replace(/ — Teacher Lesson$/,' lesson'),icon:t.icon,iconKind:t.iconKind,href:R.withClass(t.href,id)};
+  tiles[key]={title:TITLE[key]||(t.teacherTitle||t.title).replace(/ — Teacher Lesson$/,' lesson'),icon:t.icon,iconKind:t.iconKind,href:R.teacherTileHref(t,id,row.name)};
  });
  const side={};
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};

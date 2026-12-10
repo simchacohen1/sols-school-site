@@ -23,7 +23,11 @@
             "Student Screens large view: a boy’s open dropdown menu now shows, and his mouse pointer and clicks line up exactly with where he is clicking.",
             "You can now open Class Pointer in a second tab: one tab teaches and shares, the other watches Student Screens. Opening the second tab no longer ends the first or drops the boys.",
             "Student Screens shows each boy’s sols.tools page without him sharing. His Share My Screen button now appears only when you press “Ask to share” on his tile.",
-            "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”."
+            "If a boy has two sols.tools tabs open, his tile shows the tab he is looking at and says “2 tabs open”.",
+            "Student Screens: a boy with two tabs now always has just one tile, and his tile no longer stays blank. The “Ask to share” button no longer covers the extra-minutes button.",
+            "Pages boys leave open all day now check for a new version every 2 minutes, so everyone ends up on the same page.",
+            "Student Screens: a boy's tile now switches to the page he just opened within seconds, and canvas games show their picture instead of a black box.",
+            "When you press Ask to share, the boy now sees a clear box on whatever page he is on, with a Share my screen button. It also works from a Student Screens window."
           ]
         },
         {

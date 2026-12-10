@@ -16,7 +16,7 @@
   const tab='t'+Math.random().toString(36).slice(2,10);
   const HB_MS=5000,GONE_MS=15000,WANT_FRESH_MS=12000,PROBE_MS=700;
   // What a companion may make the owner send to a boy, and which dashboard calls it may make the owner do.
-  const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-stop'||type==='board-share-stop'||/^board-[a-z-]{1,30}$/.test(type));
+  const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-ask'||type==='share-stop'||type==='board-share-stop'||/^board-[a-z-]{1,30}$/.test(type));
   const DASH_OK=['setStudentScreenSharing','requestScreenSharing','requestStudentDestination','setShareMayBeLeftOn','updateActivityPermissions'];
   const RELAY_UP=type=>typeof type==='string'&&(/^mirror-(data|ptr|menu)$/.test(type)||/^board-[a-z-]{1,30}$/.test(type));
   let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='';

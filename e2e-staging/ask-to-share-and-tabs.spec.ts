@@ -16,20 +16,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const BOYS_FILE = path.join('staging-results', 'askshare-boys.local.json');
-const boys: { id: string; name: string; passcode: string }[] = fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
+// On GitHub Actions the run makes the boys and their temporary class (FTT_ASKSHARE_BOYS); locally they come from staging-test-boys.mjs.
+const CI_BOYS = process.env.FTT_ASKSHARE_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_ASKSHARE_BOYS, 'utf8')) : null;
+const boys: { id: string; name: string; passcode: string }[] = CI_BOYS ? CI_BOYS.boys : fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
 test.skip(!SITE || !teacher?.uid || boys.length < 2, 'Needs FTT_ASKSHARE_PREVIEW, the staging credentials file and 2 fictional boys.');
 test.setTimeout(600000);
 test.use({ actionTimeout: 60000 });
 
-let CLASS = '';
+let CLASS = CI_BOYS?.classId || '';
+if (CLASS && (!/^TEST-[A-Z0-9-]+$/.test(CLASS) || ['TEST-ALEF', 'TEST-BEIS'].includes(CLASS))) throw new Error('Use the temporary class only.');
+const OWN_CLASS = !CI_BOYS;
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
-test.beforeAll(() => { CLASS = helper('create', '--name', 'ask-share', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
+test.beforeAll(() => { if (!OWN_CLASS) return; CLASS = helper('create', '--name', 'ask-share', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
-  if (CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
+  if (CLASS && OWN_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
 
 const shareBtnShown = (p: Page) => p.evaluate(() => { const h = document.getElementById('fttActivityScreenShare'); return !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().width > 0; });
@@ -93,11 +97,27 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   await shot(asked, 'asked-boy-sees-Share-My-Screen');
   await shot(other, 'other-boy-still-no-button');
 
+  // A clear prompt, not just a small corner button: "Your teacher asked you to share your screen" with a Share button, within seconds.
+  const dialog = (p: Page) => p.locator('#fttAskShareDialog:visible');
+  await expect(dialog(asked), 'the asked boy sees a clear prompt').toContainText('Your teacher asked you to share your screen', { timeout: 20000 });
+  await expect(dialog(asked).getByRole('button', { name: /Share my screen/i }), 'the prompt has a Share button').toBeVisible();
+  expect(await dialog(other).count(), 'the other boy is not prompted').toBe(0);
+  await shot(asked, 'asked-boy-sees-clear-prompt-with-Share-button');
+  // He reloads the page (a reconnect): the teacher's page repeats the ask, so the prompt comes back by itself.
+  await asked.reload();
+  await expect(dialog(asked), 'after a reload the prompt comes back').toContainText('Your teacher asked you to share your screen', { timeout: 40000 });
+  await shot(asked, 'after-reload-prompt-is-back');
+  // "Not now" closes it; the small corner button stays.
+  await dialog(asked).getByRole('button', { name: /Not now/i }).click();
+  await expect(dialog(asked)).toHaveCount(0);
+  expect(await shareBtnShown(asked), 'the corner Share button is still there after Not now').toBe(true);
+
   // Stop asking: the button goes away again.
   await askBtn.click();
   await expect(askBtn).toHaveText(/Ask to share/);
   await expect.poll(() => shareBtnShown(asked), { timeout: 40000 }).toBe(false);
   await shot(asked, 'after-Stop-asking-button-hidden-again');
+  expect(await dialog(asked).count(), 'the prompt is gone after Stop asking').toBe(0);
 
   // Two tabs: boy A opens a second sols.tools tab on a different page.
   const a2 = await newPage(ctxA);
@@ -106,6 +126,8 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   const mark = (p: Page, text: string, color: string) => p.evaluate(({ text, color }) => { const d = document.createElement('div'); d.id = 'tabMark'; d.textContent = text; d.style.cssText = 'position:fixed;left:30%;top:40%;font:700 40px sans-serif;background:' + color + ';padding:10px;z-index:5'; document.body.appendChild(d); }, { text, color });
   await mark(a2, 'TAB-TWO-GALLERY', '#c8f7c5');
   await mark(a1, 'TAB-ONE-HOME', '#ffeb3b');
+  // A canvas game on tab 1 (drawn before the teacher's tile starts): its picture must reach the tile, not a black box.
+  await a1.evaluate(() => { const c = document.createElement('canvas'); c.id = 'gameCanvas'; c.width = 300; c.height = 200; c.style.cssText = 'position:fixed;right:20px;top:120px;width:300px;height:200px;z-index:4'; document.body.appendChild(c); const x = c.getContext('2d'); let n = 0; setInterval(() => { n++; x.fillStyle = n % 2 ? '#d32f2f' : '#1976d2'; x.fillRect(0, 0, 300, 200); x.fillStyle = '#fff'; x.fillRect(20 + (n % 10) * 20, 80, 40, 12); }, 200); });
   const marks = () => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile .board-mirror iframe')).map(f => { try { return (f as HTMLIFrameElement).contentDocument?.body.innerText || ''; } catch { return ''; } }).join('|'));
   const tabsLabel = () => t.locator('.board-tile .board-name').allTextContents();
 
@@ -118,6 +140,7 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   console.log('A1', await a1.evaluate(() => [document.visibilityState, document.hasFocus(), JSON.stringify((window as any).ClassPointerLiveMirrorStudent?.state?.())].join(' ')), 'A2', await a2.evaluate(() => [document.visibilityState, document.hasFocus(), JSON.stringify((window as any).ClassPointerLiveMirrorStudent?.state?.())].join(' ')));
   await expect.poll(marks, { timeout: 40000 }).toMatch(/TAB-ONE-HOME/);
   expect(await marks()).not.toMatch(/TAB-TWO-GALLERY/);
+  await expect.poll(() => t.evaluate(() => Array.from(document.querySelectorAll('.board-tile .board-mirror iframe')).some(f => { try { return Array.from((f as HTMLIFrameElement).contentDocument!.querySelectorAll('canvas')).some(c => /data:image/.test((c as HTMLElement).style.backgroundImage)); } catch { return false; } })), { timeout: 40000, message: 'the canvas game shows on his tile' }).toBe(true);
   await shot(t, 'two-tabs-tile-shows-tab-he-is-looking-at-TAB-ONE');
 
   // He switches to tab 2 (gallery): the same tile switches to tab 2.
@@ -127,6 +150,20 @@ test('Share My Screen is hidden until asked; one tile per boy follows his focuse
   expect(await t.locator('.board-tile').count(), 'still one tile per boy after the switch').toBe(2);
   expect((await tabsLabel()).some(x => /2 tabs open/.test(x))).toBe(true);
   await shot(t, 'he-switched-tabs-tile-now-shows-TAB-TWO');
+  // 2026-12-09 regressions: no second "Reconnecting" tile for the tab he left, the picture is not blank, and the tile buttons never overlap.
+  await t.waitForTimeout(4000);
+  expect(await t.locator('.board-tile').count(), 'no extra tile for the tab he left').toBe(2);
+  expect(await t.locator('.board-tile .board-held-tag:visible').count(), 'no "Reconnecting" tile').toBe(0);
+  expect(await marks(), 'his tile is not blank').toMatch(/TAB-TWO-GALLERY/);
+  const overlaps = await t.evaluate(() => Array.from(document.querySelectorAll('.board-tile')).map(tile => {
+    const boxes = ['.board-ask', '.board-extra', '.board-block', '.board-stop-x'].map(sel => tile.querySelector(sel) as HTMLElement | null).filter(el => el && !el.hidden && el.getClientRects().length).map(el => el!.getBoundingClientRect());
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const x = boxes[i], y = boxes[j];
+      if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) return true;
+    }
+    return false;
+  }));
+  expect(overlaps.some(Boolean), 'Ask to share and the other tile buttons do not overlap').toBe(false);
 
   // Closing tab 2 drops the note and keeps one tile each.
   await a2.close();

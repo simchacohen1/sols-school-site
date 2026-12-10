@@ -39,8 +39,8 @@ test('when the teacher asks, the page records with private things masked and sho
   assert.equal(o.maskInputOptions.text,true,'every text field goes through the private-field check');
   assert.match(o.blockSelector,/#passcodeInput/);assert.match(o.blockSelector,/#classPinInput/);assert.match(o.blockSelector,/#loginCard/);
   assert.equal(o.recordCrossOriginIframes,false,'only sols.tools content, never other sites');
-  assert.equal(o.recordCanvas,true,'canvas games are mirrored too');
-  assert.ok(o.sampling.canvas<=2,'small tiles: few canvas pictures per second');
+  assert.equal(o.recordCanvas,false,'canvases are sent as small pictures instead (picsOnce), not by the heavy canvas recording');
+  assert.match(read('class-pointer-prototype/live-mirror-student.js'),/PIC_MS=\{light:600,full:160\}/,'small tiles: about 2 canvas pictures a second');
   const note=s.body.children.find(n=>n.id==='cpMirrorNote');
   assert.ok(note&&/Your teacher can see your sols.tools screen/.test(note.textContent),'the boy sees the small note');
   await s.api.ask('off');
@@ -52,7 +52,7 @@ test('when the teacher asks, the page records with private things masked and sho
 test('changing light to full restarts the recorder with smoother canvas sampling',async()=>{
   const s=studentContext();
   await s.api.ask('light',()=>{});await s.api.ask('full',()=>{});
-  assert.equal(s.records.length,2);assert.ok(s.records[1].sampling.canvas>s.records[0].sampling.canvas);
+  assert.equal(s.records.length,2);
   await s.api.ask('off');
 });
 
@@ -83,7 +83,7 @@ test('events are sent in batches over the lesson connection, compressed when lar
   await s.api.ask('full',m=>sent.push(m));
   const emit=s.records[0].emit;
   emit({type:4,timestamp:1,data:{}});emit({type:2,timestamp:2,data:{node:'x'.repeat(5000)}});
-  await sleep(250);
+  await sleep(700);
   assert.ok(sent.length>=1);assert.equal(sent[0].type,'mirror-data');
   assert.equal(sent[0].c,1,'a large first picture is compressed');
   await s.api.ask('off');
@@ -363,4 +363,129 @@ test('wiring: pointer and menu messages are routed to the replay module; rrweb c
   assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu'/);
   assert.match(read('class-pointer-prototype/live-mirror-teacher.js'),/replayer-mouse[^']*display:none/);
   assert.doesNotMatch(read('class-pointer-prototype/live-mirror-student.js'),/fetch\(|localStorage|sessionStorage|indexedDB/);
+});
+
+// ---------- 2026-12-09 class bugs: one tile per boy, no blank tile, buttons never overlap ----------
+test('teacher: a boy with two tabs - only the tab his tile follows feeds the replay (the other tab cannot wipe the picture)', async () => {
+  const t = teacherContext(), tab1 = { id: 'presence:t1', studentId: 'arik', connection: { open: true } }, tab2 = { id: 'presence:t2', studentId: 'arik', connection: { open: true } }, host = t.host();
+  t.api.setRep(tab1); t.api.attach(tab1, host, false);
+  t.api.fromStudent(tab1, msg(FULL)); await sleep(1000);
+  assert.equal(t.api.ready(tab1), true);
+  // A late message from his other tab arrives: it must be ignored, not flip the session to that tab and wait for a full picture.
+  t.api.fromStudent(tab2, msg([{ type: 3, timestamp: 9, data: { source: 1 } }])); await sleep(600);
+  t.api.fromStudent(tab1, msg([{ type: 3, timestamp: 10, data: { source: 2 } }])); await sleep(1000);
+  assert.equal(t.created.length, 1, 'no new replay was started');
+  assert.ok(t.created[0].events.some(e => e.type === 3 && e.data.source === 2), 'tab 1 changes still reach his tile');
+  assert.ok(!t.created[0].events.some(e => e.data && e.data.source === 1), 'tab 2 events were not mixed in');
+  // His tile now follows tab 2: tab 2 is heard (after its full picture), tab 1 is not.
+  t.api.setRep(tab2);
+  t.api.fromStudent(tab2, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 20 })))); await sleep(1000);
+  assert.equal(t.created.length, 2, 'the tab he moved to builds the picture');
+  assert.equal(t.api.ready(tab2), true);
+});
+
+test('teacher: a tab that reconnected (old connection closed) is heard at once even before the tile follows it', async () => {
+  const t = teacherContext(), old = { id: 'presence:o', studentId: 'arik', connection: { open: true } }, host = t.host();
+  t.api.setRep(old); t.api.attach(old, host, false);
+  t.api.fromStudent(old, msg(FULL)); await sleep(1000);
+  old.connection.open = false;
+  const fresh = { id: 'presence:n', studentId: 'arik', connection: { open: true } };
+  t.api.fromStudent(fresh, msg(FULL.map(e => ({ ...e, timestamp: e.timestamp + 30 })))); await sleep(1000);
+  assert.equal(t.created.length, 2, 'the new connection\'s first full picture was not thrown away');
+});
+
+test('wiring: one tile per boy - his tile moves to the tab he looks at, and a held tile is never kept next to his live one', () => {
+  const sb = read('class-pointer-prototype/student-boards.js');
+  assert.match(sb, /if\(!ids\.has\(oldId\)&&old\.heldKey===key&&!old\.gone\)\{/, 'takeover does not wait for the old tile to be held first');
+  assert.doesNotMatch(sb, /old\.heldAt&&!ids\.has\(oldId\)&&old\.heldKey===key/, 'the held-only takeover (which left a blank second tile) is gone');
+  assert.match(sb, /liveKeys=new Set\(list\.map\(u=>heldKeyOf\(u\.rep\)\)\)/, 'live boys are known before tiles are held');
+  assert.match(sb, /!liveKeys\.has\(tile\.heldKey\)/, 'a boy with a live tile never also keeps a held "Reconnecting" tile');
+  assert.match(sb, /ClassPointerLiveMirror\.setRep\(unit\.rep\)/, 'the mirror only listens to the tab the tile follows');
+});
+
+test('layout: Ask to share sits left of the round extra-minutes button, never over it', () => {
+  const css = read('class-pointer-prototype/student-boards.css');
+  const px = (sel, prop) => { const rule = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').find(r => r.trim().startsWith(sel + '{')) || ''; return Number((rule.match(new RegExp(prop + ':([0-9]+)px')) || [])[1]); };
+  const extraRight = px('.board-extra', 'right'), extraWidth = px('.board-extra', 'width'), askRight = px('.board-ask', 'right');
+  assert.ok(askRight >= extraRight + extraWidth + 4, 'the Ask button\'s right edge is clear of the ⏱ button (' + askRight + ' vs ' + (extraRight + extraWidth) + ')');
+  const nameMax = Number(/\.board-tile\.screen \.board-name\{max-width:calc\(100% - (\d+)px\)\}/.exec(css)[1]);
+  assert.ok(nameMax >= 182, 'the name leaves room for both buttons');
+});
+
+// ---------- 2026-12-09: canvas games (black box on tiles) ----------
+test('canvas pictures: the boy page sends a small picture of each visible canvas, only when it changed', async () => {
+  const custom = [], canvases = [];
+  const mkCanvas = (w, h, tag) => ({ width: w, height: h, tag, closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h }) });
+  canvases.push(mkCanvas(800, 600, 'game'), mkCanvas(20, 20, 'tiny'));
+  let shade = 'a';
+  const tmp = { width: 0, height: 0, getContext: () => ({ clearRect() {}, drawImage() {} }), toDataURL: () => 'data:image/webp;base64,' + shade };
+  const body = fakeEl('body');
+  const rrweb = { record: Object.assign(() => () => {}, { addCustomEvent: (tag, payload) => custom.push({ tag, payload }) }) };
+  const window = { rrweb, innerWidth: 1000, innerHeight: 700, addEventListener() {} };
+  window.parent = window;
+  const document = { currentScript: { src: 'https://sols.tools/class-pointer-prototype/live-mirror-student.js' }, body, documentElement: body, querySelectorAll: () => canvases, createElement: tag => (tag === 'canvas' ? tmp : fakeEl(tag)) };
+  const ctx = { window, document, URL, JSON, Blob, Response, CompressionStream, setTimeout, clearTimeout, setInterval, clearInterval, console, Promise, Uint8Array, Math, Array };
+  vm.createContext(ctx); vm.runInContext(read('class-pointer-prototype/live-mirror-student.js'), ctx);
+  const api = window.ClassPointerLiveMirrorStudent;
+  await api.ask('light', () => {});
+  await sleep(1000);
+  assert.equal(custom.length >= 1, true, 'a canvas picture was sent');
+  assert.equal(custom[0].tag, 'b3-canvas');
+  assert.equal(custom[0].payload.pics.length, 1, 'the tiny canvas is skipped');
+  assert.equal(custom[0].payload.pics[0].i, 0);
+  assert.ok(custom[0].payload.pics[0].w <= 360, 'small tiles get a small picture');
+  const n = custom.length; await sleep(1500);
+  assert.equal(custom.length, n, 'unchanged canvas: nothing more is sent');
+  shade = 'b'; await sleep(1500);
+  assert.ok(custom.length > n, 'changed canvas: a new picture is sent');
+  await api.ask('off');
+  const m = custom.length; shade = 'c'; await sleep(1200);
+  assert.equal(custom.length, m, 'off: nothing is sent');
+});
+
+test('canvas pictures: the teacher paints them behind the replayed canvas, keeps them after a rebuild, and rejects anything odd', async () => {
+  const t = teacherContext(), m = { id: 'presence:a', studentId: 'arik' }, host = t.host();
+  t.api.setRep(m); t.api.attach(m, host, false);
+  t.api.fromStudent(m, msg(FULL)); await sleep(1000);
+  const canvas = { style: {} };
+  t.created[0].iframe = { contentDocument: { querySelectorAll: sel => (sel === 'canvas' ? [canvas] : []) } };
+  const pic = i => ({ type: 5, timestamp: 20, data: { tag: 'b3-canvas', payload: { fr: 0, pics: [{ i, w: 10, h: 10, u: 'data:image/webp;base64,AAAA' }] } } });
+  // The replayer's own custom-event hook is what the page uses; call it the way rrweb does.
+  t.created[0].handlers['custom-event'](pic(0)); 
+  assert.match(canvas.style.backgroundImage, /data:image\/webp;base64,AAAA/);
+  const slots = [0, 1, 2, 3, 4, 5].map(() => ({ style: {} })), bad = slots[5]; t.created[0].iframe.contentDocument.querySelectorAll = () => slots;
+  t.created[0].handlers['custom-event']({ type: 5, data: { tag: 'b3-canvas', payload: { fr: 0, pics: [{ i: 5, u: 'javascript:alert(1)' }, { i: 5, u: 'data:text/html;base64,AAAA' }] } } });
+  assert.equal(bad.style.backgroundImage, undefined, 'only webp/png pictures are accepted');
+});
+
+test('canvas pictures: the frame (Class Activity) copy sends them too and the cloud-function copies are identical', () => {
+  const fr = read('class-pointer-prototype/live-mirror-frame.js');
+  assert.match(fr, /addCustomEvent\('b3-canvas'/);
+  assert.match(fr, /if\(stopFn\)picsStart\(\)/);
+  for (const dir of ['functions', 'functions-staging']) assert.equal(read('backend/' + dir + '/mirror-frame/live-mirror-frame.js'), fr);
+  const block = src => (src.match(/\/\/ ---- Canvas pictures\.[\s\S]*?function picsStop\(\)[^\n]*\n/) || [''])[0];
+  assert.ok(block(fr).length > 500);
+  assert.equal(block(fr), block(read('class-pointer-prototype/live-mirror-student.js')), 'same picture code in both pages');
+});
+
+test('the tile follows the page he just opened, not the page he left that is still lingering', () => {
+  const src = read('class-pointer-prototype/student-boards.js');
+  const body = (src.match(/const STALE_PING_MS=\d+;[\s\S]*?\n  function repOrder\(a,b\)\{[\s\S]*?\n  \}/) || [''])[0];
+  assert.ok(body, 'repOrder found');
+  const repOrder = vm.runInNewContext('(()=>{' + body + ';return repOrder})()', { Date, Number });
+  const now = Date.now();
+  // The page he left: connected 5 minutes ago, looked at 1 minute ago, no ping for 20 s. The new page: just connected, visible but not yet "focused".
+  const old = { id: 'old', activity: '', lookAt: now - 60000, connectedAt: now - 300000, lastPing: now - 20000 };
+  const fresh = { id: 'new', activity: '', lookAt: 1, connectedAt: now - 2000, lastPing: now - 1000 };
+  assert.equal([old, fresh].sort(repOrder)[0].id, 'new', 'a page that stopped pinging comes last');
+  // Even if the old one still pings (a real second tab), a page opened after he last looked at the old one wins.
+  const still = { ...old, lastPing: now - 1000 };
+  assert.equal([still, fresh].sort(repOrder)[0].id, 'new', 'the page opened after his last look at the old one wins');
+  // He goes back to the first tab: it reports focus now, so it wins again.
+  const back = { ...still, lookAt: now };
+  assert.equal([back, fresh].sort(repOrder)[0].id, 'old', 'a tab he just focused wins');
+  // A hidden page never wins over a visible one.
+  const hidden = { id: 'hid', activity: '', lookAt: 0, connectedAt: now, lastPing: now };
+  assert.equal([hidden, still].sort(repOrder)[0].id, 'old');
+  assert.match(src, /\.sort\(repOrder\)/, 'admitted() uses it');
 });

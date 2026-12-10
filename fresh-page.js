@@ -19,7 +19,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
   if (typeof window === 'undefined') return;
   if (window.__freshPageStarted) return;
   window.__freshPageStarted = true;
-  const EVERY_MS = 5 * 60 * 1000;
+  const EVERY_MS = 2 * 60 * 1000;      // a tab left open all day is at most this far behind
+  const BUSY_RETRY_MS = 20 * 1000;
   const KEY = 'freshPageReloadedFor';
   const versionedUrls = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]'))
     .map(el => el.getAttribute('src') || el.getAttribute('href'))
@@ -48,7 +49,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
       const published = versionedUrls(new DOMParser().parseFromString(await response.text(), 'text/html'));
       if (!freshPageIsOutdated(mine, published)) return;
       const fresh = published.sort().join('\n');
-      if (busy()) { banner(); return; }
+      if (busy()) { banner(); setTimeout(check, BUSY_RETRY_MS); return; } // mic on: wait, then update as soon as it is off (not after another 5 minutes)
       let already = null;
       try { already = sessionStorage.getItem(KEY); } catch (_) { /* optional */ }
       if (already === fresh) { banner(); return; } // reloaded once and still different: do not loop
@@ -59,4 +60,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
   setTimeout(check, 1500);
   setInterval(check, EVERY_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  if (window.addEventListener) window.addEventListener('pageshow', () => check());
+  if (window.addEventListener) window.addEventListener('online', () => check());
+  if (window.addEventListener) window.addEventListener('focus', () => check());
 })();

@@ -66,7 +66,7 @@ test('the frame records nothing until its page asks, only listens to its own par
   assert.equal(o.maskInputFn('abc',{nodeType:1,type:'password'}),'•••');assert.equal(o.maskInputFn('abc',{nodeType:1,type:'text',id:'answer',getAttribute:()=>null}),'abc');
   f.ask({type:'b3-mirror-ask',level:'light'});assert.equal(f.records.length,1,'asking again does not start a second recorder');
   f.ask({type:'b3-mirror-ask',level:'light',restart:true});assert.equal(f.records.length,2,'restart gives a fresh full picture');assert.equal(f.stops.length,1);
-  f.ask({type:'b3-mirror-ask',level:'full'});assert.equal(f.records.length,3);assert.equal(f.records[2].sampling.canvas,8);
+  f.ask({type:'b3-mirror-ask',level:'full'});assert.equal(f.records.length,3);
   f.ask({type:'b3-mirror-ask',level:'off'});assert.equal(f.stops.length,3);
 });
 test('a page that is not in a frame never records',()=>{
@@ -107,14 +107,14 @@ test('the boy\'s page is not changed for an in-frame page whose parent is not th
 });
 
 test('wiring: the Class Activities page, and My files (worksheets, PDFs, whiteboard files), run the mirror; a fresh version is requested',()=>{
-  assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261208-tiles4/);
+  assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261209-askdlg1/);
   assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261208-tiles2/);
   assert.match(read('class-pointer-prototype/my-files.html'),/<script defer src="activity-share\.js\?v=[^"]+"><\/script>/,'My files joins the lesson so its tile shows');
   assert.match(read('class-pointer-prototype/student-view.html'),/activity-share\.js/);
 });
 test('wiring: canvas pages (whiteboards, PDF pages drawn to canvas) are recorded as pictures; lesson webpage frames are same-origin',()=>{
   const src=read('class-pointer-prototype/live-mirror-student.js');
-  assert.match(src,/recordCanvas:true/);assert.match(src,/canvas:CANVAS_FPS\[level\]/);
+  assert.match(src,/recordCanvas:false/);assert.match(src,/addCustomEvent\('b3-canvas'/);
   assert.match(read('class-pointer-prototype/pdf-mode.js'),/setAttribute\('sandbox','allow-same-origin'\)/,'same-origin frames are recorded by rrweb directly');
 });
 

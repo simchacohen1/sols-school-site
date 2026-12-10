@@ -347,9 +347,42 @@
     // The Share My Screen button stays hidden until the teacher asks THIS boy to share (Student Screens > Ask to share). Student Screens
     // already shows his sols.tools page without sharing. The teacher's page repeats the ask every 5 s (so a reconnect gets it); it also ends when the lesson connection closes.
     let askedToShare=false;
+    // A clear prompt (not only the small corner button) so a boy who is asked cannot miss it, on whatever sols.tools page he is on.
+    // It is a real dialog: it needs an answer. It says why when he cannot share yet, and is never empty while sharing is still being checked.
+    let askDismissed=false,askBox=null,askBtn=null,askNote=null;
+    function renderAskPrompt(){
+      if(persistentShareWindow||typeof document.createElement!=='function'||typeof document.body?.appendChild!=='function')return;
+      const s=holderState,busyNow=!!stream||s?.sharing===true||s?.open===true;
+      if(!askedToShare||askDismissed||busyNow){if(askBox)askBox.style.display='none';return}
+      if(!askBox){
+        askBox=document.createElement('div');askBox.id='fttAskShareDialog';askBox.setAttribute('role','alertdialog');askBox.setAttribute('aria-label','Your teacher asked you to share your screen');
+        askBox.setAttribute('data-overlap-ok','teacher asked this boy to share: a dialog that needs an answer');
+        askBox.style.cssText='position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483641;display:none;flex-direction:column;gap:10px;align-items:center;max-width:min(420px,92vw);padding:18px 22px;border-radius:16px;background:#fff;color:#14284b;border:2px solid #1d4ed8;box-shadow:0 10px 40px #0005;font:700 17px system-ui,sans-serif;text-align:center';
+        const head=document.createElement('div');head.textContent='Your teacher asked you to share your screen';
+        askNote=document.createElement('div');askNote.style.cssText='font:600 14px system-ui,sans-serif;color:#334b78';
+        const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;justify-content:center';
+        askBtn=document.createElement('button');askBtn.type='button';askBtn.textContent='🖥 Share my screen';
+        askBtn.style.cssText='background:#1d4ed8;color:#fff;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;font:800 16px system-ui,sans-serif';
+        const notNow=document.createElement('button');notNow.type='button';notNow.textContent='Not now';
+        notNow.style.cssText='background:#fff;color:#1d4ed8;border:1px solid #1d4ed8;border-radius:999px;padding:10px 16px;cursor:pointer;font:700 15px system-ui,sans-serif';
+        askBtn.addEventListener('click',()=>{if(askBtn.disabled)return;askBox.style.display='none';btn.click()});
+        notNow.addEventListener('click',()=>{askDismissed=true;askBox.style.display='none'});
+        row.append(askBtn,notNow);askBox.append(head,askNote,row);document.body.appendChild(askBox);
+      }
+      const held=lessonOnAir||boardShown,ready=!!(active&&permissionReady)&&!held;
+      askBtn.disabled=!ready;askBtn.style.opacity=ready?'':'.55';
+      askNote.textContent=held?(lessonOnAir?'Your teacher is showing the lesson right now. You can share as soon as they stop.':'Close your whiteboard first, then share your screen.')
+        :ready?'Click Share, then choose Entire Screen.'
+        :permission?.screenSharingDenied===true?'Sharing is not turned on for you. Tell your teacher.'
+        :'Getting ready… one moment.';
+      askBox.style.display='flex';
+    }
     function setAsked(on){
       on=on===true;
       if(askedToShare===on)return;askedToShare=on;
+      if(!on)askDismissed=false;   // a new ask from the teacher shows the prompt again
+      // The ask can arrive before this page has confirmed his permission (or after a failed check): check again now instead of waiting for a timer.
+      if(on&&!permissionReady&&latestSession){try{void watchPermission(latestSession,true)}catch{}}
       try{showLinked()}catch{}
     }
     // Same switch for pages that do not hold a lesson connection (and for tests): a page script can show or hide the button.
@@ -459,6 +492,7 @@
     function tellTeacherStopped(){if(admitted&&presenceConn?.open){try{presenceConn.send({type:'board-screen',sharing:false,from:'share-tab'})}catch{}}}
     function showLinked(){
       if(persistentShareWindow)return;
+      try{renderAskPrompt()}catch{}
       const s=holderState;
       fallback.hidden=true;
       // No sharing tab could be opened, so this page is sharing by itself: keep its Stop button and its status line.

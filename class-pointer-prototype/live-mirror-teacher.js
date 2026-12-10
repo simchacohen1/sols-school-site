@@ -123,8 +123,13 @@
     }else{out.ptype=String(m.ptype||'').slice(0,20);out.value=String(m.value||'').slice(0,40)}
     return out;
   }
+  // A boy with two sols.tools tabs: only the tab his tile follows is asked to stream, so only its messages are used. A late message
+  // from his other tab would otherwise flip this session back and forth and throw away the picture (a blank tile that never fills).
+  function setRep(m){sessionOf(m,true).rep=m}
+  // (only while that tab's connection is still open: a tab that reconnected has a new id and must be heard at once)
+  const foreign=(s,m)=>!!s.rep&&s.rep.id!==m.id&&!!s.rep.connection&&s.rep.connection.open===true;
   function overlayFromStudent(m,message){
-    const s=sessionOf(m,true);
+    const s=sessionOf(m,true);if(foreign(s,m))return;
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.ptr=null;s.menuState=null}
     if(message.type==='mirror-ptr'){
       const down=message.d===1?true:message.d===2?false:!!(s.ptr&&s.ptr.down);
@@ -135,10 +140,10 @@
   function fromStudent(m,message){
     if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
+    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
     // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
     // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
-    if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true}
+    if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.pics=null}
     // Messages are unpacked one after the other, so events can never be applied out of order.
     s.chain=(s.chain||Promise.resolve()).then(async()=>{
       let events;
@@ -151,6 +156,36 @@
       }
       schedule(s);
     });
+  }
+  // ---- Canvas pictures sent by the boy's page (see picsOnce in live-mirror-student.js): painted behind the replayed canvases (same order). ----
+  function onCustom(s,ev){
+    const d=ev&&ev.data;if(!d||d.tag!=='b3-canvas'||!d.payload||!Array.isArray(d.payload.pics))return;
+    const fr=d.payload.fr===1?1:0;s.pics=s.pics||{0:{},1:{}};
+    for(const p of d.payload.pics.slice(0,12)){
+      if(!p||!Number.isInteger(p.i)||p.i<0||p.i>50||typeof p.u!=='string'||p.u.length>400000||!(p.u.startsWith('data:image/webp;base64,')||p.u.startsWith('data:image/png;base64,')))continue;
+      s.pics[fr][p.i]=p.u;
+    }
+    applyPics(s);
+  }
+  function canvasesOf(s,fr){
+    const doc=s.replayer&&s.replayer.iframe&&s.replayer.iframe.contentDocument;if(!doc)return [];
+    if(fr===0)return Array.from(doc.querySelectorAll('canvas'));
+    const out=[];
+    for(const f of Array.from(doc.querySelectorAll('iframe')))try{const d=f.contentDocument;if(d)out.push(...Array.from(d.querySelectorAll('canvas')))}catch{}
+    return out;
+  }
+  function applyPics(s){
+    if(!s.pics)return;
+    try{
+      for(const fr of [0,1]){
+        const list=canvasesOf(s,fr),pics=s.pics[fr];
+        for(const i of Object.keys(pics)){
+          const c=list[Number(i)];if(!c||!c.style)continue;
+          if(c.__b3pic===pics[i]&&c.style.backgroundImage)continue;
+          c.__b3pic=pics[i];c.style.backgroundImage='url("'+pics[i]+'")';c.style.backgroundSize='100% 100%';c.style.backgroundRepeat='no-repeat';
+        }
+      }
+    }catch{}
   }
   function lastFull(list){
     for(let i=list.length-1;i>=0;i--)if(list[i].type===2)return i>0&&list[i-1].type===4?i-1:i;
@@ -177,7 +212,7 @@
     }
     try{
       if(at>=0){rebuild(s,list.slice(at))}   // a fresh full picture: start the replay over from it (also drops old history)
-      else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}}}
+      else if(s.replayer){{const now=Math.max(Date.now(),s.lastStamp||0);s.lastStamp=now;for(const e of list){e.timestamp=now;s.replayer.addEvent(e);s.stat.added++}applyPics(s)}}
       else s.pending=list.slice(-MAX_PENDING);  // no full picture yet
     }catch(err){s.stat.err=String(err&&err.message||err);reset(s)}
   }
@@ -189,12 +224,13 @@
     // Every event is re-stamped with this computer's own clock when it arrives, so the replayer plays it right away and a
     // clock difference between the two computers can never delay anything.
     const base=Date.now();replayer.startLive(base);
+    replayer.on('custom-event',ev=>{if(s.replayer===replayer)onCustom(s,ev)});
     replayer.on('resize',size=>{if(s.replayer===replayer&&size&&size.width&&size.height){s.w=size.width;s.h=size.height;fit(s)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=s.root;
     s.root=root;s.replayer=replayer;
     // Show the new picture, then remove the old one, so the tile never flashes empty.
-    setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);if(old)old.remove();document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
+    setTimeout(()=>{if(s.root===root){root.style.visibility='visible';s.shown=true;fit(s);applyPics(s);if(old)old.remove();document.dispatchEvent(new Event('classpointer:mirror-ready'))}else root.remove()},120);
   }
   function fit(s){
     if(!s.replayer||!s.host||!s.w||!s.h)return;
@@ -229,5 +265,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

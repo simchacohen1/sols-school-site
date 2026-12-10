@@ -67,3 +67,10 @@ test('real script: a genuinely new version reloads once', async () => {
   const out = await runPage(['../a.js?v=1'], ['../a.js?v=2']);
   assert.deepStrictEqual([out.reloads, out.banners], [1, 0]);
 });
+
+test('a tab left open all day checks often, and a boy whose mic was on updates as soon as it is off', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'fresh-page.js'), 'utf8');
+  assert.match(src, /const EVERY_MS = 2 \* 60 \* 1000/);
+  assert.match(src, /setTimeout\(check, BUSY_RETRY_MS\)/);
+  for (const ev of ['pageshow', 'online', 'focus']) assert.ok(src.includes("addEventListener('" + ev + "'"), ev);
+});

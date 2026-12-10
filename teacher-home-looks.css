@@ -1,0 +1,124 @@
+/* Teacher "Look" picker. Colours only: layout, sizes and spacing never change between looks.
+   html[data-th-colors] = bright (the default, no overrides) | soft | calm | dark
+   html[data-th-icons]  = playful | clean  (the icon files switch in shared/teacher-home-look.js) */
+
+/* ---- the 🎨 Look popover (all looks) ---- */
+.th-look-pop{position:fixed;top:60px;right:14px;z-index:9000;width:min(330px,94vw);background:#fff;color:#1f2a44;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 14px 40px rgba(10,20,50,.35);padding:12px 14px 14px;font:700 14px 'Nunito',system-ui,sans-serif}
+.th-look-pop[hidden]{display:none}
+.th-look-grp+.th-look-grp{margin-top:10px}
+.th-look-h{font:800 12px 'Nunito',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#475569;margin-bottom:6px}
+.th-look-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.th-look-opt{display:flex;align-items:center;gap:8px;border:2px solid #cbd5e1;background:#f8fafc;color:#1f2a44;border-radius:12px;padding:7px 9px;font:800 14px 'Nunito',sans-serif;cursor:pointer;text-align:left}
+.th-look-opt:hover{background:#eef4ff}
+.th-look-opt[aria-checked=true]{border-color:#1d6fd6;background:#e6f0ff;box-shadow:inset 0 0 0 1px #1d6fd6}
+.th-look-opt:focus-visible{outline:3px solid #1d6fd6;outline-offset:2px}
+.th-look-sw{flex:none;width:22px;height:22px;border-radius:7px;border:1px solid rgba(0,0,0,.25)}
+.th-look-colors-bright .th-look-sw{background:linear-gradient(135deg,#1d8bf2 0 50%,#f5b800 50%)}
+.th-look-colors-soft .th-look-sw{background:linear-gradient(135deg,#bcd6f2 0 50%,#f6d9c4 50%)}
+.th-look-colors-calm .th-look-sw{background:linear-gradient(#fff 0 70%,#2f6db5 70%)}
+.th-look-colors-dark .th-look-sw{background:linear-gradient(135deg,#161d2e 0 60%,#8ec1ff 60%)}
+.th-look-icons-playful .th-look-sw{background:#fde68a;border-radius:50%}
+.th-look-icons-clean .th-look-sw{background:#fff;border:3px solid #1f4f7a;border-radius:6px}
+.th-look-icons-bold .th-look-sw{background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:7px}
+[aria-label=Icons].th-look-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+[aria-label=Icons] .th-look-opt{padding:7px 6px;gap:6px;font-size:13px}[aria-label=Icons] .th-look-sw{width:16px;height:16px}
+
+/* ---- SOFT: pastel ---- */
+html[data-th-colors=soft] body.th{background:#fbf8f4}
+html[data-th-colors=soft] .th-top{background:linear-gradient(100deg,#456a9f,#5679b2);border-bottom-color:#f1cf7a}
+html[data-th-colors=soft] .th-side{background:linear-gradient(180deg,#4d73a8,#5679b2 70%,#4d73a8);border-right-color:#3f6195}
+html[data-th-colors=soft] .th-sec{border-color:rgba(0,0,0,.04);box-shadow:0 2px 8px rgba(70,100,150,.08)}
+html[data-th-colors=soft] .th-sec.c-blue{--bg1:#f2f8ff;--bg2:#dcebfa;--ink:#2a5d9c}
+html[data-th-colors=soft] .th-sec.c-green{--bg1:#f2faee;--bg2:#dff1d6;--ink:#2f6b40}
+html[data-th-colors=soft] .th-sec.c-rose{--bg1:#fff3f3;--bg2:#fadede;--ink:#a23a40}
+html[data-th-colors=soft] .th-sec.c-amber{--bg1:#fffaea;--bg2:#faeec6;--ink:#8f5a14}
+html[data-th-colors=soft] .th-sec.c-violet{--bg1:#f7f3ff;--bg2:#e8defa;--ink:#5f45a0}
+html[data-th-colors=soft] .th-sec.c-teal{--bg1:#eefaf8;--bg2:#d3f0ec;--ink:#276a66}
+html[data-th-colors=soft] .th-sec.c-orange{--bg1:#fff6ec;--bg2:#fbe3c8;--ink:#9a521c}
+html[data-th-colors=soft] .th-sec.c-slate{--bg1:#f4f6fa;--bg2:#e1e6ef;--ink:#46536d}
+html[data-th-colors=soft] .th-strip{background:linear-gradient(90deg,#fff8de,#fdf0c0);border-color:#f0dc9c}
+
+/* ---- CALM: white sections, a thin coloured line under each header ---- */
+html[data-th-colors=calm] body.th{background:#f5f6f8}
+html[data-th-colors=calm] .th-top{background:#1f3a5f;border-bottom:1px solid #162b48}
+html[data-th-colors=calm] .th-side{background:#1f3a5f;border-right-color:#162b48}
+html[data-th-colors=calm] .th-sec{--bg1:#fff;--bg2:#fff;background:#fff;border:1px solid #e3e7ee;box-shadow:none}
+html[data-th-colors=calm] .th-sec.c-blue{--ink:#1d5fae}
+html[data-th-colors=calm] .th-sec.c-green{--ink:#237a3b}
+html[data-th-colors=calm] .th-sec.c-rose{--ink:#b03a40}
+html[data-th-colors=calm] .th-sec.c-amber{--ink:#9a5d0a}
+html[data-th-colors=calm] .th-sec.c-violet{--ink:#6a45b8}
+html[data-th-colors=calm] .th-sec.c-teal{--ink:#0f7a74}
+html[data-th-colors=calm] .th-sec.c-orange{--ink:#b25312}
+html[data-th-colors=calm] .th-sec.c-slate{--ink:#44536f}
+html[data-th-colors=calm] .th-sec-head{background:linear-gradient(var(--ink),var(--ink)) left bottom/100% 2px no-repeat}
+html[data-th-colors=calm] .th-sec .th-tile{background:#fff;border:1px solid #e3e7ee;box-shadow:0 1px 3px rgba(30,45,70,.08)}
+html[data-th-colors=calm] a.th-tile:hover,html[data-th-colors=calm] button.th-tile:hover{box-shadow:0 4px 10px rgba(30,45,70,.14)}
+html[data-th-colors=calm] .th-strip{background:#fff;border:1px solid #e3e7ee;color:#3a3a3a}
+html[data-th-colors=calm] .th-strip .th-strip-sub,html[data-th-colors=calm] .th-strip .quiet{color:#5b5446}
+
+/* ---- DARK ---- */
+html[data-th-colors=dark]{color-scheme:dark}
+html[data-th-colors=dark] body.th{background:#0e1422;color:#e6ecf8}
+html[data-th-colors=dark] .th-top{background:linear-gradient(100deg,#0a0f1c,#111a2e 60%,#16213a);border-bottom-color:#c99a1a}
+html[data-th-colors=dark] .th-side{background:linear-gradient(180deg,#0a101d,#0f192c 70%,#0a101d);border-right-color:#05080f}
+html[data-th-colors=dark] .th-classpick{background:#1b2740;color:#e6ecf8}
+html[data-th-colors=dark] .th-classpick select{background:#1b2740;color:#e6ecf8}
+html[data-th-colors=dark] .th-sec{--bg1:#18213a;--bg2:#18213a;background:#18213a;border:1px solid #2a3858;box-shadow:none}
+html[data-th-colors=dark] .th-sec.c-blue{--ink:#8ec1ff}
+html[data-th-colors=dark] .th-sec.c-green{--ink:#8fe0a4}
+html[data-th-colors=dark] .th-sec.c-rose{--ink:#ffa3a8}
+html[data-th-colors=dark] .th-sec.c-amber{--ink:#ffd36b}
+html[data-th-colors=dark] .th-sec.c-violet{--ink:#c9b2ff}
+html[data-th-colors=dark] .th-sec.c-teal{--ink:#7fe3da}
+html[data-th-colors=dark] .th-sec.c-orange{--ink:#ffb27a}
+html[data-th-colors=dark] .th-sec.c-slate{--ink:#bccae6}
+html[data-th-colors=dark] .th-sec .th-tile{background:#222e4a;border:1px solid #34456b;box-shadow:0 2px 6px rgba(0,0,0,.35);color:#e6ecf8}
+html[data-th-colors=dark] a.th-tile:hover,html[data-th-colors=dark] button.th-tile:hover{box-shadow:0 6px 14px rgba(0,0,0,.5);background:#27355a}
+html[data-th-colors=dark] .th-name{color:#eef3ff}
+html[data-th-colors=dark] .th-tile.editing{border-color:#5c8fd6}
+html[data-th-colors=dark] .th-tile-tools button,html[data-th-colors=dark] .th-sec-tools button,html[data-th-colors=dark] .th-handle{background:#2b3a5c;border-color:#475a85;color:#dbe6ff}
+html[data-th-colors=dark] .th-sec-title-in{background:#101828;color:var(--ink)}
+html[data-th-colors=dark] .th-empty-sec{background:rgba(255,255,255,.05);color:var(--ink);border-color:rgba(255,255,255,.25)}
+html[data-th-colors=dark] .th-strip{background:linear-gradient(90deg,#3b2f0e,#4a3a10 60%,#3b2f0e);border-color:#6d5518;color:#ffe9a8}
+html[data-th-colors=dark] .th-strip .th-strip-sub,html[data-th-colors=dark] .th-strip .quiet{color:#f1d98a}
+html[data-th-colors=dark] .th-editbar{background:#14213a;border-color:#4b78b8;color:#cfe2ff}
+html[data-th-colors=dark] .th-editbar .grow,html[data-th-colors=dark] .th-savestate{color:#a9c4ee}
+html[data-th-colors=dark] .th-editbar button.alt,html[data-th-colors=dark] .th-editbar button.warn{background:#1b2a47;color:#dbe8ff;border-color:#4b78b8}
+html[data-th-colors=dark] .th-drawer{background:#111a2d;border-left-color:#3d6aaa}
+html[data-th-colors=dark] .th-drawer h2{color:#b9d4ff}html[data-th-colors=dark] .th-drawer p{color:#a8b6d2}
+html[data-th-colors=dark] .th-chip{background:#1b2740;border-color:#34456b;color:#e6ecf8}
+html[data-th-colors=dark] .th-pane,html[data-th-colors=dark] .th-pane iframe{background:#0e1422}
+html[data-th-colors=dark] .th-principal,html[data-th-colors=dark] .th-ov-card,html[data-th-colors=dark] .gate{background:#18213a;color:#dbe6ff;border-color:#2a3858}
+html[data-th-colors=dark] .th-ov-chip{background:#222e4a;border-color:#34456b;color:#e6ecf8}
+html[data-th-colors=dark] .th-principal .teacher-bar strong,html[data-th-colors=dark] .gate h2{color:#eef3ff}
+/* Clean icons have dark-navy outlines: on dark tiles they sit on a light plate so they stay readable */
+html[data-th-colors=dark][data-th-icons=clean] .th-ic.photo{background:#f3efe6;border-radius:18%;padding:6%;box-sizing:border-box}
+html[data-th-colors=dark][data-th-icons=clean] .th-tile .th-ic.photo img{filter:none}
+
+/* ---- the 🔒 panel (admin.html Class Access). Only the page chrome and the two Class Access panels are themed; the other admin tabs keep their own light pages. ---- */
+html[data-th-colors=soft] body:not(.th){background:#fbf8f4}
+html[data-th-colors=soft] body:not(.th) aside{background:#4d73a8}
+html[data-th-colors=soft] .ta-panel{background:#fbf8f4}
+html[data-th-colors=calm] body:not(.th) aside{background:#1f3a5f}
+html[data-th-colors=calm] .ta-panel{background:#f5f6f8}
+html[data-th-colors=calm] .ta-card{border:1px solid #e3e7ee;box-shadow:none}
+html[data-th-colors=calm] .ta-card h2{padding-bottom:6px;background:linear-gradient(#2f6db5,#2f6db5) left bottom/100% 2px no-repeat}
+html[data-th-colors=dark] body:not(.th){background:#0e1422}
+html[data-th-colors=dark] body:not(.th) aside{background:#0a101d}
+html[data-th-colors=dark] body:not(.th) .topbar{background:#111a2d;border-bottom-color:#2a3858}
+html[data-th-colors=dark] body:not(.th) .topbar h1{color:#eef3ff}
+html[data-th-colors=dark] body:not(.th) .topbar p,html[data-th-colors=dark] .ta-hint{color:#a8b6d2}
+html[data-th-colors=dark] body:not(.th) .nav-btn:hover{background:#18243d}
+html[data-th-colors=dark] body:not(.th) .nav-btn.active{background:#e6ecf8;color:#0a101d}
+html[data-th-colors=dark] .ta-panel{background:#0e1422;color:#e6ecf8}
+html[data-th-colors=dark] .ta-card,html[data-th-colors=dark] .cp-games,html[data-th-colors=dark] .cp-os{background:#18213a;border-color:#2a3858;color:#e6ecf8;box-shadow:none}
+html[data-th-colors=dark] .ta-card h2,html[data-th-colors=dark] .cp-name,html[data-th-colors=dark] .cp-games-head,html[data-th-colors=dark] .cp-timed-label{color:#eef3ff}
+html[data-th-colors=dark] .cp-games-head,html[data-th-colors=dark] .cp-bulk,html[data-th-colors=dark] .cp-row{border-color:#2a3858}
+html[data-th-colors=dark] .cp-games-head span,html[data-th-colors=dark] .cp-os small{color:#a8b6d2}
+html[data-th-colors=dark] .cp-row.cp-sub{background:#1d2845}
+html[data-th-colors=dark] .cp-switch button,html[data-th-colors=dark] .cp-modes button,html[data-th-colors=dark] .cp-bigswitch button{background:#1d2845;border-color:#3a4a72;color:#dbe6ff}
+html[data-th-colors=dark] .cp-switch button.on,html[data-th-colors=dark] .cp-modes button.on{background:#dbe6ff;border-color:#dbe6ff;color:#0a101d}
+html[data-th-colors=dark] .cp-bigswitch button.open.on,html[data-th-colors=dark] .cp-bigswitch button.lock.on{color:#fff}
+html[data-th-colors=dark] .ta-open,html[data-th-colors=dark] .cp-status.open,html[data-th-colors=dark] .cp-toggle.open,html[data-th-colors=dark] .cp-bulk .all-open{background:#14442a;color:#bdf2cf}
+html[data-th-colors=dark] .ta-locked,html[data-th-colors=dark] .cp-status.locked,html[data-th-colors=dark] .cp-toggle.closed,html[data-th-colors=dark] .cp-bulk .all-closed{background:#5a1d1d;color:#ffd0d0}

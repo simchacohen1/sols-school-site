@@ -35,7 +35,7 @@
   }
   var PHOTO_IDS = ['class-pointer', 'game-show', 'name-picker', 'chavrusa', 'posuk-practice-scroll', 'record-mishnayos', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'chayus-meter', 'davening', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-activities', 'class-gallery', 'multiplayer-center', 'class-dashboard', 'activity-history'];
   function iconNode(t, id) {
-    if (id && PHOTO_IDS.indexOf(id) >= 0) { var ps = h('span', { class: 'th-ic photo', 'aria-hidden': 'true' }); ps.appendChild(h('img', { src: 'assets/teacher-icons/' + id + '.webp', alt: '', width: '256', height: '256', decoding: 'async' })); return ps; }
+    if (id && PHOTO_IDS.indexOf(id) >= 0) { var ps = h('span', { class: 'th-ic photo', 'aria-hidden': 'true' }); ps.appendChild(h('img', { src: (window.B3TeacherHomeLook ? window.B3TeacherHomeLook.iconSrc(id) : 'assets/teacher-icons/' + id + '.webp'), 'data-th-icon': id, alt: '', width: '256', height: '256', decoding: 'async' })); return ps; }
     var d = drawn(id, 'th-ic', null); if (d) return d;
     if (t.iconKind === 'img') { var s = h('span', { class: 'th-ic', 'aria-hidden': 'true' }); s.appendChild(h('img', { src: t.icon, alt: '', loading: 'lazy' })); return s; }
     if (t.iconKind === 'rashi') return h('span', { class: 'th-ic rashi', lang: 'he', 'aria-hidden': 'true', text: t.icon });

@@ -395,8 +395,6 @@
   .perek-section.expanded .perek-header .arrow{ transform: rotate(90deg); }
   .perek-body{ display:none; padding-bottom:12px; }
   .perek-section.expanded .perek-body{ display:block; }
-  .class-posuk-detail-inline{ margin-top:14px; }
-  .class-posuk-detail-inline:empty{ margin-top:0; }
   .not-done-list{ font-size:0.85rem; color: var(--ink-soft); line-height:1.5; }
 
   /* =========================================================
@@ -719,6 +717,64 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
 .cr-detail .cr-d-body{gap:6px;padding:8px 10px}.cr-banner{order:-2;padding:4px 10px;font-size:14px}.cr-d-body .cr-btn{order:-1;padding:5px 12px;font-size:15px}.cr-d-body .cr-btn.secondary{padding:3px 10px;font-size:13px}.cr-facts div{padding:2px 0;font-size:14px}
 }
 @media(max-width:1100px){.cr-top{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-title{grid-column:1/-1}.cr-mid{grid-template-columns:minmax(0,1fr);min-height:0;flex:0 0 auto}.cr-mid>.cr-sec{max-height:340px}}
+/* ---- Translations: the posuk as large as the boys see it, its buttons right next to it ---- */
+.tr-head{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 8px}
+.tr-head h2{margin:0;font-size:20px;color:#0f1f4a}
+.tr-perek{font:inherit;font-weight:800;padding:6px 10px;border-radius:10px;border:2px solid #cbd5e1;background:#fff}
+.tr-note{font-size:13px;font-weight:600;color:#475569}
+.tr-line{display:flex;flex-wrap:nowrap;align-items:center;gap:14px;direction:rtl}   /* never wraps: the buttons stay right beside the posuk */
+.tr-row{background:#fff;border:1px solid #dbe4f0;border-radius:12px;padding:6px 12px;margin-bottom:6px}
+.tr-num{flex:0 0 auto;min-width:26px;text-align:center;font-weight:800;color:#64748b;direction:ltr}
+.tr-text{flex:0 1 auto;min-width:0;font-family:"Noto Serif Hebrew",serif;font-size:2rem;font-weight:700;line-height:1.6;color:#0f172a}
+.tr-controls{flex:0 0 auto;max-width:330px;direction:ltr;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tr-controls .btn.small{padding:5px 12px;font-size:.85rem}
+.tr-done{font-weight:800;color:#15803d;white-space:nowrap}
+.tr-live{font-weight:700;color:#b00020}
+.tr-msg{font-size:.85rem;color:#475569}
+.tr-msg:empty{display:none}
+.tr-controls .tr-which{background:#fff;color:#1d4ed8;border:1px solid #cbd5e1;box-shadow:none;font-size:.78rem}
+.tr-classes{margin-top:6px;direction:ltr;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:14px;font-weight:700;color:#0f172a;background:#f8fafd;border:1px solid #dbe4f0;border-radius:10px;padding:6px 10px}
+.tr-classes-h{color:#475569}
+.tr-classes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+@media(max-width:700px){.tr-text{font-size:1.7rem}}
+/* ---- By Posuk: header on top, small pasuk tiles (a whole perek without scrolling) on the left, the tapped pasuk in a side panel ---- */
+body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
+.bp{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;height:100%;min-height:0}
+.bp-head{flex:0 0 auto;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.bp-head h2{margin:0;font-family:inherit;font-size:20px;font-weight:800;color:#0f1f4a}
+.bp-body{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+.bp-grid{min-height:0;overflow:auto;padding:2px 5px 5px}
+.bp-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:13px;color:#475569;font-weight:600;margin:0 0 2px}
+.bp-key{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.bp-sw{display:inline-block;width:16px;height:16px;border-radius:4px;box-sizing:border-box}
+.bp-sw-none{background:#fff;border:2px dashed #94a3b8}
+.bp-legend a{color:#1d4ed8;font-weight:800}
+.bp .perek-header{margin:4px 0}
+.bp .perek-body{padding-bottom:6px}
+.bp .posuk-grid{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:5px}
+.bp .posuk-tile{aspect-ratio:auto;height:54px;border-radius:9px;padding:2px;font-family:inherit;box-sizing:border-box}
+.bp .posuk-tile .tile-num{font-size:1.1rem}
+.bp .posuk-tile .tile-score{font-size:.74rem;font-weight:800;margin-top:2px;opacity:1}
+.bp .posuk-tile.tile-none{background:#fff;border:2px dashed #94a3b8;color:#64748b}
+.bp .posuk-tile.selected{outline:3px solid #1d4ed8;outline-offset:1px}
+.bp-panel{min-height:0;overflow:auto;background:#fff;border:1px solid #dbe4f0;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.bp-panel>*{flex:0 0 auto}
+.bp-panel-empty{color:#475569;font-weight:700;font-size:15px;padding:6px 2px}
+.bp-p-ref{font-size:13px;font-weight:800;color:#475569}
+.bp-p-text{font-family:'Frank Ruhl Libre','Noto Serif Hebrew',serif;font-size:1.55rem;line-height:1.55;text-align:right;background:#f8fafd;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;color:#0f172a}
+.bp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.bp-row{display:flex;align-items:center;gap:8px;padding:3px 6px 3px 10px;border:1px solid #e2e8f0;border-radius:10px;min-height:34px;box-sizing:border-box}
+.bp-name{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bp-row .grade-pill{flex:0 0 auto}
+.bp-sp{flex:1 1 auto}
+.bp-play{flex:0 0 auto;width:34px;height:28px;border-radius:9px;border:1px solid #93c5fd;background:#dbeafe;color:#1d4ed8;font-size:14px;font-weight:800;cursor:pointer;padding:0}
+.bp-play:hover{background:#bfdbfe}
+.bp-play.playing{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.bp-norec{flex:0 0 auto;width:34px;text-align:center;color:#94a3b8}
+.bp-nd-title{font-size:13px;font-weight:800;color:#475569;margin-top:2px}
+.bp-chips{display:flex;flex-wrap:wrap;gap:5px}
+.bp-chip{background:#f1f5f9;border:1px solid #cbd5e1;color:#64748b;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+@media(max-width:900px){.bp-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,45%)}}
 /* The shared "Teacher version / Student version" bar keeps its look; on this page it sits right under the class bar, with no empty strip above it. */
 #b3ToolVersions{margin-top:0!important}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
@@ -1366,6 +1422,7 @@ function markTab(tab){
   currentTeacherTab = tab;
   document.body.classList.toggle('pp-report', tab === 'overview');
   document.body.classList.toggle('pp-grade', tab === 'grade');
+  document.body.classList.toggle('pp-bp', tab === 'summary');   // By Posuk: fixed frame, tiles left, side panel right
   document.getElementById('mainContent').onclick = null;   // the Class Report sets its own click handling
   Object.entries(TAB_BUTTONS).forEach(([t, btnId]) => document.getElementById(btnId).classList.toggle('active', t === tab));
   // The Student tab only matters once a boy is picked (from the left list); until then it is just clutter.
@@ -3496,16 +3553,19 @@ async function loadClassPesukimTab(classId){
 }
 
 
-/* ---------- Translation recordings (teacher voice, one per posuk, per class) ----------
-   Stored at posukPractice/translationAudio/<classId>/<sefer>_<perek>_<posuk> so every
-   student in that class hears the same one. Audio is a small data: URL (<~90s, low bitrate). */
+/* ---------- Translation recordings (teacher voice, one per posuk) ----------
+   Stored at posukPractice/translationAudio/<classId>/<sefer>_<perek>_<posuk>, which every boy in that class hears.
+   The teacher records ONCE: the same recording is saved to every one of his classes, and a small "Which classes" choice
+   takes it off (or puts it back) for one class. Recordings made before this keep working: they are simply the classes
+   that already have one. Audio is a small data: URL (<~90s, low bitrate). No new database rules are needed. */
 const TR_MAX_SECONDS = 90;
+const TR_PATH = 'posukPractice/translationAudio/';
 const trKey = (sefer, perek, posuk) => sefer + '_' + perek + '_' + posuk;
 async function fetchPerekHebrew(sefer, perek){
   try{
     const res = await fetch('https://www.sefaria.org/api/texts/' + sefariaBook(sefer) + '.' + perek + '?context=0&pad=0');
     const data = await res.json();
-    return (data.he || []).map(t => String(Array.isArray(t) ? t.join(' ') : t || '').replace(/<[^>]*>/g, '').replace(/&[a-z]+;/gi, ' ').replace(/[\u0591-\u05AF]/g, '').trim());
+    return (data.he || []).map(t => String(Array.isArray(t) ? t.join(' ') : t || '').replace(/<[^>]*>/g, '').replace(/&[a-z]+;/gi, ' ').replace(/[֑-֯]/g, '').trim());
   }catch(_e){ return []; }
 }
 function blobToDataUrl(blob){
@@ -3516,15 +3576,41 @@ function trStopActive(){
   if(!trActive) return;
   try{ clearTimeout(trActive.timer); if(trActive.recorder.state !== 'inactive') trActive.recorder.stop(); }catch(_e){}
 }
+let trClasses = [];   // [{ id, name }] the teacher's classes; the class the page was opened from comes first
+
+// Which classes get the teacher's recordings: all of his classes (the class this page was opened from first).
+function trOrderClasses(currentId, mine){
+  const ids = [];
+  [currentId].concat(mine || []).forEach(id => { if(id && id !== '*' && /^[A-Za-z0-9_-]{1,100}$/.test(id) && !ids.includes(id)) ids.push(id); });
+  return ids;
+}
+// Where a new or re-made recording is saved: the classes that have it now (one turned off stays off), else all his classes.
+function trSaveTargets(have, allIds){
+  const kept = allIds.filter(id => have.has(id));
+  return kept.length ? kept : allIds.slice();
+}
+async function trLoadClasses(currentId){
+  let mine = [];
+  try{ mine = await myMarkingClassIds(); }catch(err){ console.warn('Could not list your classes', err); }
+  const ids = trOrderClasses(currentId, mine);
+  return Promise.all(ids.map(async id => {
+    let name = id;
+    try{ name = (await db.ref('b3Games/workspaces/' + teacherWorkspace + '/classes/' + id + '/name').once('value')).val() || id; }catch(_e){}
+    return { id, name: String(name) };
+  }));
+}
 
 async function loadTranslationsTab(){
   const mainEl = document.getElementById('mainContent');
   const classId = requestedTeacherClass;
   if(!classId){ mainEl.innerHTML = '<div class="empty-msg">Open this tool from a class first.</div>'; return; }
-  const selectStyle = "padding:8px 10px;border-radius:8px;border:2px solid var(--ink-soft);font-family:'Quicksand',sans-serif;";
-  mainEl.innerHTML = '<h2>🎙️ Translation recordings</h2>' +
-    '<p style="color:var(--ink-soft);margin-top:-4px;">Record your own translation of a posuk. Students in this class who get stuck can tap “Need help? Hear it”. Posukim without a recording show no button.</p>' +
-    '<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="trPerek" style="' + selectStyle + '"></select></div>' +
+  mainEl.innerHTML = '<div class="loading">Loading…</div>';
+  trClasses = await trLoadClasses(classId);
+  if(currentTeacherTab !== 'translations') return;
+  const many = trClasses.length > 1;
+  mainEl.innerHTML = '<div class="tr-head"><h2>🎙️ Translation recordings</h2><select id="trPerek" class="tr-perek" aria-label="Perek"></select>' +
+    '<span class="tr-note">' + (many ? 'Record once: it is used in all your classes (' + trClasses.length + '). ' : '') +
+    'Boys who get stuck can tap “Need help? Hear it”.</span></div>' +
     '<div id="trList"><div class="empty-msg">Choose a perek.</div></div>';
   const perekSel = document.getElementById('trPerek');
   fillChumashPerekOptions(perekSel);
@@ -3542,35 +3628,56 @@ async function renderTranslationList(classId, perekValue){
     fetchPerekHebrew(pk.sefer, pk.perek)
   ]);
   if(document.getElementById('trPerek').value !== perekValue) return;
-  const saved = {};
-  await Promise.all(Array.from({ length: Math.max(0, range.max - range.min + 1) }, (_, i) => range.min + i).map(n => {
+  // Which classes have a recording for each posuk. Only the small "updatedAt" is read here; the sound loads on ▶.
+  const nums = Array.from({ length: Math.max(0, range.max - range.min + 1) }, (_, i) => range.min + i);
+  const have = {};
+  await Promise.all(nums.flatMap(n => {
     const key = trKey(pk.sefer, pk.perek, n);
-    return db.ref('posukPractice/translationAudio/' + classId + '/' + key).once('value').then(sn => { if(sn.exists()) saved[key] = sn.val(); }).catch(err => console.error(err));
+    have[key] = new Set();
+    return trClasses.map(c => db.ref(TR_PATH + c.id + '/' + key + '/updatedAt').once('value')
+      .then(sn => { if(sn.exists()) have[key].add(c.id); }).catch(err => console.warn('translation lookup', c.id, err)));
   }));
   if(document.getElementById('trPerek').value !== perekValue) return;
   listEl.innerHTML = '';
-  for(let n = range.min; n <= range.max; n++){
+  for(const n of nums){
     const key = trKey(pk.sefer, pk.perek, n);
     const row = document.createElement('div');
     row.className = 'tr-row';
     row.dataset.posuk = String(n);
-    row.style.cssText = 'background:#fff;border:2px solid #eadfc2;border-radius:12px;padding:10px 12px;margin-bottom:8px;';
-    const text = heb[n - 1] || '';
-    row.innerHTML = '<div style="display:flex;gap:10px;align-items:baseline;"><strong>' + n + '</strong><span dir="rtl" lang="he" style="font-size:1.15rem;flex:1;">' + escapeHtml(text) + '</span></div>' +
-      '<div class="tr-controls" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>';
+    row.innerHTML = '<div class="tr-line"><span class="tr-num">' + n + '</span><span class="tr-text" dir="rtl" lang="he">' + escapeHtml(heb[n - 1] || '') + '</span>' +
+      '<div class="tr-controls"></div></div><audio data-role="audio" preload="none" hidden></audio>';
     listEl.appendChild(row);
-    renderTranslationControls(row, classId, key, saved[key] || null);
+    renderTranslationControls(row, key, have[key], null);
   }
 }
 
-function renderTranslationControls(row, classId, key, rec){
+/* One posuk's buttons. have = Set of class ids that have this recording; audio = its data: URL once known. */
+function renderTranslationControls(row, key, have, audio){
   const box = row.querySelector('.tr-controls');
+  const player = row.querySelector('audio');
   box.innerHTML = '';
+  const oldPanel = row.querySelector('.tr-classes');
+  if(oldPanel) oldPanel.remove();
   const msg = document.createElement('span');
   msg.className = 'tr-msg';
-  msg.style.cssText = 'font-size:.85rem;color:var(--ink-soft);';
-  const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn small ' + (cls || ''); b.textContent = label; b.onclick = fn; box.appendChild(b); return b; };
-  const ref = db.ref('posukPractice/translationAudio/' + classId + '/' + key);
+  const mk = (label, cls, role, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small ' + (cls || ''); b.textContent = label; b.dataset.role = role; b.onclick = fn; box.appendChild(b); return b; };
+  const allIds = trClasses.map(c => c.id);
+  const ref = id => db.ref(TR_PATH + id + '/' + key);
+  if(audio && player.getAttribute('src') !== audio) player.src = audio;
+
+  async function loadAudio(){
+    if(audio) return audio;
+    for(const id of allIds.filter(i => have.has(i))){
+      try{ const v = (await ref(id).once('value')).val(); if(v && v.audio){ audio = v.audio; player.src = audio; return audio; } }catch(_e){}
+    }
+    return null;
+  }
+  // Save to several classes; says which ones failed. Returns the classes it was saved in.
+  async function writeTo(ids, value){
+    const ok = [];
+    await Promise.all(ids.map(id => (value ? ref(id).set(value) : ref(id).remove()).then(() => ok.push(id)).catch(err => console.error('translation save', id, err))));
+    return ok;
+  }
 
   async function startRecording(){
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){ msg.textContent = 'Recording is not supported in this browser.'; return; }
@@ -3586,40 +3693,86 @@ function renderTranslationControls(row, classId, key, rec){
       stream.getTracks().forEach(t => t.stop());
       clearTimeout(trActive && trActive.timer);
       trActive = null;
-      box.innerHTML = '<span style="font-size:.85rem;">Saving…</span>';
+      box.innerHTML = '<span class="tr-msg">Saving…</span>';
       try{
         const blob = new Blob(chunks, { type: (recorder.mimeType || type || 'audio/webm').split(';')[0] });
-        const audio = await blobToDataUrl(blob);
-        if(audio.length >= 890000) throw new Error('too long');
-        const next = { audio, mime: blob.type, updatedAt: firebase.database.ServerValue.TIMESTAMP };
-        await ref.set(next);
-        renderTranslationControls(row, classId, key, next);
+        const data = await blobToDataUrl(blob);
+        if(data.length >= 890000) throw new Error('too long');
+        const targets = trSaveTargets(have, allIds);
+        const saved = await writeTo(targets, { audio: data, mime: blob.type, updatedAt: firebase.database.ServerValue.TIMESTAMP });
+        if(!saved.length) throw new Error('not saved');
+        saved.forEach(id => have.add(id));
+        renderTranslationControls(row, key, have, data);
+        if(saved.length < targets.length) row.querySelector('.tr-msg').textContent = 'Saved in ' + saved.length + ' of ' + targets.length + ' classes.';
       }catch(err){
         console.error(err);
-        renderTranslationControls(row, classId, key, rec);
+        renderTranslationControls(row, key, have, audio);
         row.querySelector('.tr-msg').textContent = err.message === 'too long' ? 'That recording is too long — keep it under ~90 seconds.' : 'Could not save. Please try again.';
       }
     };
     recorder.start();
     trActive = { recorder, stream, posuk: key, timer: setTimeout(() => { try{ recorder.stop(); }catch(_e){} }, TR_MAX_SECONDS * 1000) };
     box.innerHTML = '';
-    const stop = mk('⏹ Stop & save', 'gold', () => { try{ recorder.stop(); }catch(_e){} });
-    stop.dataset.role = 'stop';
-    const live = document.createElement('span'); live.textContent = '🔴 Recording…'; live.style.cssText = 'font-weight:700;color:#b00020;'; box.appendChild(live);
+    mk('⏹ Stop & save', 'gold', 'stop', () => { try{ recorder.stop(); }catch(_e){} });
+    const live = document.createElement('span'); live.className = 'tr-live'; live.textContent = '🔴 Recording…'; box.appendChild(live);
   }
 
-  if(rec && rec.audio){
-    const player = document.createElement('audio');
-    player.controls = true; player.src = rec.audio; player.style.height = '34px';
-    box.appendChild(player);
-    mk('🎙️ Re-record', '', startRecording).dataset.role = 'rerecord';
-    mk('🗑️ Delete', '', async () => {
-      if(!confirm('Delete this translation recording?')) return;
-      try{ await ref.remove(); renderTranslationControls(row, classId, key, null); }
-      catch(err){ console.error(err); msg.textContent = 'Could not delete. Please try again.'; }
-    }).dataset.role = 'delete';
+  if(have.size){
+    const done = document.createElement('span');
+    done.className = 'tr-done';
+    done.textContent = '✓ Recorded';
+    box.appendChild(done);
+    const play = mk('▶', 'tr-play', 'play', async () => {
+      if(!player.paused){ player.pause(); return; }
+      const src = await loadAudio();
+      if(!src){ msg.textContent = 'Could not load the recording.'; return; }
+      try{ await player.play(); }catch(err){ console.warn(err); msg.textContent = 'Could not play the recording.'; }
+    });
+    play.setAttribute('aria-label', 'Play your recording');
+    player.onplay = () => { play.textContent = '⏸'; play.setAttribute('aria-label', 'Pause'); };
+    player.onpause = player.onended = () => { play.textContent = '▶'; play.setAttribute('aria-label', 'Play your recording'); };
+    mk('🎙️ Re-record', '', 'rerecord', startRecording);
+    mk('🗑️ Delete', '', 'delete', async () => {
+      const ids = allIds.filter(id => have.has(id));
+      if(!confirm(ids.length > 1 ? 'Delete this translation recording from all ' + ids.length + ' classes?' : 'Delete this translation recording?')) return;
+      player.pause();
+      const gone = await writeTo(ids, null);
+      gone.forEach(id => have.delete(id));
+      renderTranslationControls(row, key, have, have.size ? audio : null);
+      if(gone.length < ids.length) row.querySelector('.tr-msg').textContent = 'Could not delete it everywhere. Please try again.';
+    });
+    if(allIds.length > 1){
+      const which = mk('Which classes' + (have.size < allIds.length ? ' (' + have.size + '/' + allIds.length + ')' : ''), 'tr-which', 'classes', () => {
+        const open = row.querySelector('.tr-classes');
+        if(open){ open.remove(); which.setAttribute('aria-expanded', 'false'); return; }
+        which.setAttribute('aria-expanded', 'true');
+        const panel = document.createElement('div');
+        panel.className = 'tr-classes';
+        panel.innerHTML = '<span class="tr-classes-h">Used in:</span>' + trClasses.map(c =>
+          '<label><input type="checkbox" data-class="' + escapeHtml(c.id) + '"' + (have.has(c.id) ? ' checked' : '') + '> ' + escapeHtml(c.name) + '</label>').join('');
+        panel.querySelectorAll('input').forEach(box2 => box2.onchange = async () => {
+          const id = box2.dataset.class;
+          box2.disabled = true;
+          if(box2.checked){
+            const src = await loadAudio();
+            const ok = src ? await writeTo([id], { audio: src, mime: (src.match(/^data:([^;,]+)/) || [])[1] || 'audio/webm', updatedAt: firebase.database.ServerValue.TIMESTAMP }) : [];
+            if(ok.length) have.add(id); else box2.checked = false;
+          }else{
+            if(have.size === 1 && !confirm('This is the last class with this recording. Take it off and delete it?')){ box2.checked = true; box2.disabled = false; return; }
+            const ok = await writeTo([id], null);
+            if(ok.length) have.delete(id); else box2.checked = true;
+          }
+          box2.disabled = false;
+          if(!have.size){ renderTranslationControls(row, key, have, null); return; }
+          which.textContent = 'Which classes' + (have.size < allIds.length ? ' (' + have.size + '/' + allIds.length + ')' : '');
+        });
+        row.appendChild(panel);
+      });
+      which.setAttribute('aria-expanded', 'false');
+    }
   }else{
-    mk('🎙️ Record translation', 'gold', startRecording).dataset.role = 'record';
+    player.removeAttribute('src');
+    mk('🎙️ Record', 'gold', 'record', startRecording);
   }
   box.appendChild(msg);
 }
@@ -3867,6 +4020,7 @@ function fillChumashPerekOptions(perekSel){
   // only that sefer's perakim. Option values look like "Shemos|3".
   const seferSel = document.createElement('select');
   seferSel.style.cssText = perekSel.style.cssText;
+  seferSel.className = perekSel.className;   // looks like its Perek menu
   seferSel.setAttribute('aria-label', 'Sefer');
   SEFER_ORDER.forEach(sefer => {
     const o = document.createElement('option');
@@ -4800,13 +4954,26 @@ async function loadClassSummary(){
       return;
     }
 
-    let html = '<h2>Class results by posuk</h2>';
-    html += `<div class="mini-tabs" style="margin-bottom:6px;">
-      <button class="mini-tab-btn ${classActiveSkill==='readtranslate'?'active':''}" id="classReadTranslateBtn">📖🌐 Read &amp; Translate</button>
-      <button class="mini-tab-btn ${classActiveSkill==='comprehension'?'active':''}" id="classComprehensionBtn">🧠 Comprehension (Chumash חידון)</button>
+    // By Posuk: a fixed frame. The header never scrolls; the perek tiles scroll in their own box on the left and the
+    // tapped pasuk opens in a side panel on the right (not below the tiles).
+    mainEl.scrollTop = 0;
+    if(document.scrollingElement) document.scrollingElement.scrollTop = 0;   // never leave the page itself scrolled (cut-off top)
+    let html = `<div class="bp" id="byPosuk">
+      <div class="bp-head">
+        <h2>Class results by posuk</h2>
+        <div class="mini-tabs">
+          <button class="mini-tab-btn ${classActiveSkill==='readtranslate'?'active':''}" id="classReadTranslateBtn">📖🌐 Read &amp; Translate</button>
+          <button class="mini-tab-btn ${classActiveSkill==='comprehension'?'active':''}" id="classComprehensionBtn">🧠 Comprehension (Chumash חידון)</button>
+        </div>
+      </div>
+      <div class="bp-body">
+        <div class="bp-grid" id="classPosukGridWrap"></div>
+        <aside class="bp-panel" id="classPosukPanel" aria-live="polite"><div class="bp-panel-empty">Tap a pasuk to see who recorded it.</div></aside>
+      </div>
     </div>`;
-    html += `<div id="classPosukGridWrap"></div>`;
     mainEl.innerHTML = html;
+    classPosukSubs = null;
+    loadClassPosukSubs();
 
     document.getElementById('classComprehensionBtn').onclick = () => { classActiveSkill = 'comprehension'; renderClassPosukGrid(lastAttemptsVal); };
     document.getElementById('classReadTranslateBtn').onclick = () => { classActiveSkill = 'readtranslate'; renderClassPosukGrid(lastAttemptsVal); };
@@ -4820,6 +4987,23 @@ async function loadClassSummary(){
 
 let classPosukData = {}; // posukKey -> { doneList, notDoneList, posukText } for the currently active skill
 let selectedClassPosukKey = null;
+let classPosukSubs = null; // studentId -> submissions (the one-recording way), so the side panel can play each boy's recording
+
+/* The recordings the boys sent for marking. Loaded once per visit to the tab; the side panel uses them for its ▶ buttons. */
+async function loadClassPosukSubs(){
+  try{ classPosukSubs = (await scopedStudentData(B3PosukGradingQueue.submissionsPath, Object.keys(studentsMap))).val() || {}; }
+  catch(err){ console.warn('Recordings for the By Posuk panel could not be loaded', err); classPosukSubs = {}; }
+  if(selectedClassPosukKey && classPosukData[selectedClassPosukKey]) renderClassPosukDetail(selectedClassPosukKey);
+}
+
+/* Tile colour = how many boys recorded the pasuk, not how well. Everyone: full green. Fewer: paler green (the fewer,
+   the paler). Nobody: white with dashes (the tile-none class). Returns null for "nobody". */
+function classTileShade(done, total){
+  if(!done || !total) return null;
+  if(done >= total) return { cls: 'tile-all', bg: 'hsl(142, 64%, 36%)', fg: '#fff' };
+  const light = Math.round(92 - (done / total) * 34);   // 1 of many ≈ 90% light, almost everyone ≈ 60%
+  return { cls: 'tile-some', bg: `hsl(142, 58%, ${light}%)`, fg: light < 66 ? '#0b3d1c' : '#14532d' };
+}
 
 /* Returns { tier, label } for a given attempt record + active skill, or
    null if that skill wasn't attempted on this record. Reading is a 0-100
@@ -4878,10 +5062,13 @@ async function renderClassPosukGrid(val){
   if(expandedPerekNum === undefined) expandedPerekNum = latestPerek;
 
   const toggle = document.createElement('div');
-  toggle.className = 'muted';
-  toggle.style.margin = '4px 0 6px';
-  toggle.innerHTML = `Each tile shows how many students did that posuk; its color is how most of them scored. Tap a tile to see who did / didn't.
-    <a href="#" id="classShowAllToggle" style="margin-left:6px;color:var(--rimon);font-weight:700;">${classShowAllPerakim ? 'Show only perakim with activity' : 'Show all perakim'}</a>`;
+  toggle.className = 'bp-legend';
+  toggle.innerHTML = `<span>Each tile shows how many boys recorded that pasuk (5/6).</span>
+    <span class="bp-key"><i class="bp-sw" style="background:hsl(142, 64%, 36%)"></i>all boys</span>
+    <span class="bp-key"><i class="bp-sw" style="background:hsl(142, 58%, 78%)"></i>fewer = paler</span>
+    <span class="bp-key"><i class="bp-sw bp-sw-none"></i>none yet</span>
+    <span>Tap a tile for details.</span>
+    <a href="#" id="classShowAllToggle">${classShowAllPerakim ? 'Show only perakim with activity' : 'Show all perakim'}</a>`;
   wrap.appendChild(toggle);
   toggle.querySelector('#classShowAllToggle').onclick = (e) => { e.preventDefault(); classShowAllPerakim = !classShowAllPerakim; renderClassPosukGrid(val); };
 
@@ -4949,21 +5136,24 @@ async function renderClassPosukGrid(val){
 
         if(doneList.length) perekStarted++;
 
-        // A tile never fails on a record the picker accepted: no tier, no vote.
-        const tiers = doneList.map(d => classActiveSkill === 'readtranslate' ? d.cell.tier : (skillInfo(d.latest, classActiveSkill) || {}).tier).filter(Boolean);
-        const overallTier = majorityTier(tiers);
+        classPosukData[posukKey] = { doneList, notDoneList, posukText, perekNum, posukNum };
 
-        classPosukData[posukKey] = { doneList, notDoneList, posukText };
-
-        const tile = document.createElement('div');
-        tile.className = 'posuk-tile ' + (overallTier !== null ? 'tile-' + overallTier : 'tile-none') + (posukKey === selectedClassPosukKey ? ' selected' : '');
+        // The colour says how many boys recorded it (not their scores).
+        const shade = classTileShade(doneList.length, totalStudents);
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'posuk-tile ' + (shade ? shade.cls : 'tile-none') + (posukKey === selectedClassPosukKey ? ' selected' : '');
+        if(shade){ tile.style.background = shade.bg; tile.style.color = shade.fg; }
+        tile.dataset.posuk = posukKey;
+        tile.dataset.done = String(doneList.length);
+        tile.title = `Pasuk ${posukNum}: ${doneList.length} of ${totalStudents} boys recorded it`;
         tile.innerHTML = `<span class="tile-num">${hebrewNumeral(posukNum)}</span><span class="tile-score">${doneList.length}/${totalStudents}</span>`;
         tile.onclick = () => {
-          const prevSelected = grid.querySelector('.posuk-tile.selected');
+          const prevSelected = wrap.querySelector('.posuk-tile.selected');
           if(prevSelected) prevSelected.classList.remove('selected');
           tile.classList.add('selected');
           selectedClassPosukKey = posukKey;
-          renderClassPosukDetail(posukKey, body);
+          renderClassPosukDetail(posukKey);
         };
         grid.appendChild(tile);
       }
@@ -4986,107 +5176,119 @@ async function renderClassPosukGrid(val){
 
     header.querySelector('#classPerekSummary' + perekNum).textContent = `${perekStarted}/${perekTotal} pesukim started`;
     body.appendChild(grid);
-    body.appendChild(Object.assign(document.createElement('div'), { className: 'class-posuk-detail-inline' }));
     section.appendChild(header);
     section.appendChild(body);
     wrap.appendChild(section);
-
-    if(isExpanded && selectedClassPosukKey && classPosukData[selectedClassPosukKey]){
-      renderClassPosukDetail(selectedClassPosukKey, body);
-    }
   }
+  if(selectedClassPosukKey && classPosukData[selectedClassPosukKey]) renderClassPosukDetail(selectedClassPosukKey);
+  else renderClassPosukDetail(null);
 }
 
-function renderClassPosukDetail(posukKey, bodyEl){
-  const detailEl = bodyEl.querySelector('.class-posuk-detail-inline');
-  if(!detailEl) return;
-  const data = classPosukData[posukKey];
-  if(!data) return;
+/* The side panel for one pasuk: its text on top (large), then one short row per boy who recorded it: name, his grade
+   right next to it, and ▶ to play his recording. Boys who have not recorded it yet are grey chips at the bottom. */
+function renderClassPosukDetail(posukKey){
+  const panel = document.getElementById('classPosukPanel');
+  if(!panel) return;
+  const data = posukKey && classPosukData[posukKey];
+  if(!data){ panel.innerHTML = '<div class="bp-panel-empty">Tap a pasuk to see who recorded it.</div>'; return; }
   const total = Object.keys(studentsMap).length;
-  const doneCount = data.doneList.length;
-  const notDoneCount = total - doneCount;
-  const refLabel = formatRefLabel(posukKey);
-  const isRT = classActiveSkill === 'readtranslate', isTranslate = false;
-  const skillLabel = isRT ? '📖🌐 Read & Translate' : '🧠 Comprehension (Chumash חידון)';
-  // Translation doesn't have one single audio clip per attempt (it's one
-  // clip per chunk piece), so it needs its own rendering branch below
-  // rather than the single-audioField pattern reading/comprehension share.
-  const audioField = classActiveSkill === 'reading' ? 'hebrewAudioURL' : 'comprehensionAudioURL';
-  const durKey = classActiveSkill === 'reading' ? 'heb' : 'comp';
+  const isRT = classActiveSkill === 'readtranslate';
+  const pct = v => typeof v === 'number' ? Math.round(v) + '%' : '—';
+  const rows = [...data.doneList].sort((a, b) => a.name.localeCompare(b.name)).map(entry => {
+    let badge;
+    if(isRT){
+      const c = entry.cell;
+      badge = c.review ? gradeBadge(c.review)
+        : '<span class="grade-pill">' + [typeof c.read === 'number' ? 'R ' + pct(c.read) : '', typeof c.translate === 'number' ? 'T ' + pct(c.translate) : ''].filter(Boolean).join(' · ') + '</span>';
+    }else{
+      const info = skillInfo(entry.latest, classActiveSkill);
+      badge = '<span class="grade-pill">' + (info ? escapeHtml(info.label) : '—') + '</span>';
+    }
+    const has = classPosukRecording(entry.studentId, posukKey, entry.latest).length > 0;
+    return `<li class="bp-row" data-sid="${escapeHtml(entry.studentId)}"><span class="bp-name">${escapeHtml(entry.name)}</span>${badge}<span class="bp-sp"></span>` +
+      (has ? `<button type="button" class="bp-play" data-bpplay="${escapeHtml(entry.studentId)}" aria-label="Play ${escapeHtml(entry.name)}'s recording" title="Play his recording">▶</button>`
+           : `<span class="bp-norec" title="No recording saved">–</span>`) + '</li>';
+  }).join('');
+  const notDone = [...data.notDoneList].sort().map(n => `<span class="bp-chip">${escapeHtml(n)}</span>`).join('');
+  panel.innerHTML = `<div class="bp-p-ref">${escapeHtml(formatRefLabel(posukKey))} · ${data.doneList.length} of ${total} recorded</div>
+    <div class="bp-p-text" dir="rtl" lang="he">${data.posukText ? escapeHtml(stripTags(data.posukText)) : '<span class="bp-p-loading">…</span>'}</div>
+    ${rows ? `<ul class="bp-list">${rows}</ul>` : '<div class="bp-panel-empty">No one has recorded this pasuk yet.</div>'}
+    ${notDone ? `<div class="bp-nd-title">Not yet recorded</div><div class="bp-chips">${notDone}</div>` : ''}`;
+  panel.scrollTop = 0;
+  if(!data.posukText) classPosukText(data.perekNum, data.posukNum).then(text => {
+    if(selectedClassPosukKey !== posukKey) return;
+    const el = panel.querySelector('.bp-p-text');
+    if(el) el.textContent = text || '';
+  });
+  panel.onclick = e => {
+    const btn = e.target.closest('[data-bpplay]');
+    if(btn) classPosukPlay(btn, posukKey);
+  };
+}
+function stripTags(html){ return String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim(); }
 
-  let html = `<div class="posuk-group">
-    <h3>${refLabel} — ${skillLabel}</h3>
-    ${data.posukText ? `<div class="posuk-hebrew">${data.posukText}</div>` : ''}
-    <div class="summary-meta" style="margin-bottom:10px;">${doneCount} of ${total} student${total===1?'':'s'} recorded this posuk${notDoneCount > 0 ? ' · ' + notDoneCount + ' not yet' : ''}</div>`;
+/* The pasuk's words when no boy's record has them: from Sefaria, once per perek. */
+const classPerekTextCache = {};
+async function classPosukText(perekNum, posukNum){
+  const cid = chapterId(teacherSefer, perekNum);
+  try{
+    if(!classPerekTextCache[cid]) classPerekTextCache[cid] = fetch('https://www.sefaria.org/api/texts/' + sefariaBook(teacherSefer) + '.' + perekNum + '?context=0&pad=0').then(r => r.json()).then(d => d.he || []);
+    const he = await classPerekTextCache[cid];
+    return stripTags(he[posukNum - 1] || '');
+  }catch(err){ delete classPerekTextCache[cid]; return ''; }
+}
 
-  if(doneCount === 0){
-    html += `<div class="empty-msg">No one has recorded this posuk yet.</div>`;
-  }else if(isRT){
-    // One line per student: the teacher's grade first, then the older reading and translation scores side by side.
-    [...data.doneList].sort((a,b) => a.name.localeCompare(b.name)).forEach(entry => {
-      const c = entry.cell, pct = v => typeof v === 'number' ? Math.round(v) + '%' : '—';
-      let line = '<div class="top-line"><strong>' + entry.name + '</strong><span>' + (c.review ? gradeBadge(c.review) + ' ' : '');
-      if(typeof c.read === 'number' || typeof c.translate === 'number') line += 'older: ' + scoreBadge('reading', 'Reading ' + pct(c.read), c.read) + ' ' + scoreBadge('translation', 'Translation ' + pct(c.translate), c.translate);
-      line += '</span></div>';
-      html += '<div class="attempt-row">' + line + '</div>';
-    });
-  }else if(isTranslate){
-    [...data.doneList].sort((a,b) => a.name.localeCompare(b.name)).forEach(entry => {
-      const a = entry.latest;
-      const dateStr = new Date(a.timestamp).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
-      const info = skillInfo(a, 'translate');
-      let lines = `<div class="top-line"><strong>${entry.name}</strong><span class="summary-meta">${dateStr}</span></div>`;
-      lines += `<div class="top-line"><span>${skillLabel} — <span class="score-pill">${info ? info.label : '—'}</span></span></div>`;
-      translationChunkValues(a.translationChunkResults).forEach(c => {
-        let chunkHtml = '<span class="comp-badge">' + (c.verdict === 'correct' ? '✅' : '💡') + '</span>' +
-          '<span dir="rtl" style="font-family:\'Noto Serif Hebrew\',serif;">' + c.chunkHebrew + '</span>';
-        if(c.audioURL||c.audioStoragePath) chunkHtml += B3PrivateMedia.audioMarkup(c.audioStoragePath,c.audioURL);
-        if(c.transcript) chunkHtml += '<span style="width:100%;font-style:italic;color:var(--ink-soft);font-size:0.8rem;">"' + c.transcript + '"</span>';
-        lines += `<div class="comp-result ${c.verdict === 'correct' ? 'correct' : 'incorrect'}" style="margin-top:4px;">${chunkHtml}</div>`;
-      });
-      html += `<div class="attempt-row">${lines}</div>`;
-    });
-  }else{
-    [...data.doneList].sort((a,b) => a.name.localeCompare(b.name)).forEach(entry => {
-      const a = entry.latest;
-      const dateStr = new Date(a.timestamp).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
-      let lines = `<div class="top-line"><strong>${entry.name}</strong><span class="summary-meta">${dateStr}</span></div>`;
-      if(a[audioField]||a[pathField]){
-        const info = skillInfo(a, classActiveSkill);
-        lines += `<div class="top-line">
-          <span>${skillLabel} — <span class="score-pill">${info ? info.label : '—'}</span> <span class="dur" id="dur_${entry.studentId}_${durKey}">⏱ …</span></span>
-          ${B3PrivateMedia.audioMarkup(a[pathField],a[audioField])}
-        </div>`;
-        if(classActiveSkill === 'comprehension' && a.comprehensionFeedback){
-          lines += `<div class="summary-meta" style="margin-top:2px;">${a.comprehensionFeedback}</div>`;
-        }
-      }
-      html += `<div class="attempt-row">${lines}</div>`;
-    });
+/* A boy's recording of this pasuk, as a list of storage paths / urls played one after another. The recording he sent for
+   marking comes first (newest that covers the pasuk; a recording sent in parts plays all its parts); otherwise the
+   recording saved on his practice attempt. */
+function classPosukRecording(sid, posukKey, latest){
+  const parsed = parsePosukKey(posukKey);
+  const covers = s => submissionPosukKeys(s).includes(posukKey) ||
+    (parsed.perek && parsed.posuk && Number(s.perek) === parsed.perek && Number(s.startPosuk) <= parsed.posuk && parsed.posuk <= Number(s.endPosuk || s.startPosuk));
+  const subs = Object.values((classPosukSubs || {})[sid] || {}).filter(s => s && s.id && s.status !== 'deleted' && covers(s))
+    .sort((a, b) => (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0));
+  for(const s of subs){
+    if(Array.isArray(s.partAudio) && s.partAudio.length) { const parts = s.partAudio.filter(p => p && p.path).map(p => ({ path: p.path })); if(parts.length) return parts; }
+    if(s.audioStoragePath) return [{ path: s.audioStoragePath }];
   }
-
-  if(data.notDoneList.length > 0){
-    html += `<div class="section-title" style="margin:14px 0 6px;font-size:0.95rem;">Not Yet Recorded</div>
-      <div class="not-done-list">${[...data.notDoneList].sort().join(', ')}</div>`;
+  const a = latest || {};
+  if(classActiveSkill === 'comprehension'){
+    if(a.comprehensionAudioStoragePath || a.comprehensionAudioURL) return [{ path: a.comprehensionAudioStoragePath || '', url: a.comprehensionAudioURL || '' }];
+    return [];
   }
-  html += `</div>`;
-  detailEl.innerHTML = html;
+  if(a.hebrewAudioStoragePath || a.hebrewAudioURL) return [{ path: a.hebrewAudioStoragePath || '', url: a.hebrewAudioURL || '' }];
+  return [];
+}
 
-  // Recording lengths aren't stored — fetch them lazily from the audio
-  // files themselves only for the posuk currently being viewed. Translation
-  // has no single audioField (each chunk piece has its own clip already
-  // playable via its own <audio> tag), so this lookup doesn't apply there.
-  if(!isTranslate){
-    data.doneList.forEach(entry => {
-      const a = entry.latest;
-      if(a[audioField]){
-        getAudioDuration(a[audioField]).then(d => {
-          const el = document.getElementById(`dur_${entry.studentId}_${durKey}`);
-          if(el) el.textContent = d ? '⏱ ' + formatDuration(d) : '';
-        });
-      }
+/* ▶ plays the boy's recording (all parts in a row); tapping again stops it. A real <audio> element is used, so the
+   "one recording at a time" rule keeps working. */
+async function classPosukPlay(btn, posukKey){
+  const row = btn.closest('.bp-row');
+  let audio = row.querySelector('audio');
+  if(audio && !audio.paused){ audio.pause(); return; }
+  if(!audio){
+    const sid = btn.dataset.bpplay;
+    const entry = (classPosukData[posukKey] || { doneList: [] }).doneList.find(d => d.studentId === sid);
+    const parts = classPosukRecording(sid, posukKey, entry && entry.latest);
+    if(!parts.length) return;
+    audio = document.createElement('audio');
+    audio.preload = 'none';
+    audio.hidden = true;
+    row.appendChild(audio);
+    let i = 0;
+    const load = async n => { const p = parts[n]; await B3PrivateMedia.setSource(audio, p.path || '', p.url || ''); };
+    audio.addEventListener('play', () => { btn.textContent = '⏸'; btn.classList.add('playing'); });
+    audio.addEventListener('pause', () => { btn.textContent = '▶'; btn.classList.remove('playing'); });
+    audio.addEventListener('ended', async () => {
+      if(i + 1 < parts.length){ i++; await load(i); audio.play().catch(() => {}); }
+      else { i = 0; btn.textContent = '▶'; btn.classList.remove('playing'); if(parts.length > 1) load(0); }
     });
+    btn.disabled = true;
+    try{ await load(0); }
+    catch(err){ btn.disabled = false; btn.title = 'Recording unavailable: ' + err.message; btn.textContent = '⚠'; audio.remove(); return; }
+    btn.disabled = false;
   }
+  audio.play().catch(err => { btn.title = 'Could not play: ' + err.message; });
 }
 </script>
 <style>

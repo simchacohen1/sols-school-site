@@ -54,7 +54,7 @@ test.describe.serial('posuk translation recording', () => {
     await signInAdult(page, adult('teacher.alef@funtorahtools-staging.test'), SITE);
     await page.goto(SITE + '/record_pesukim/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#translationsTabBtn')).toBeVisible({ timeout: 60000 });
-    await expect(page.locator('#mainContent')).toContainText(/Recordings to mark|No recordings|Nothing/i, { timeout: 60000 });
+    await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });   // opens on Marking or the Class Report
     await page.locator('#translationsTabBtn').click();
     await page.locator('#trPerek').selectOption('Bereishis|1');
     const row1 = page.locator('.tr-row[data-posuk="1"]');
@@ -68,7 +68,7 @@ test.describe.serial('posuk translation recording', () => {
     await expect(row1.locator('button[data-role="stop"]')).toBeVisible();
     await page.waitForTimeout(2500);
     await row1.locator('button[data-role="stop"]').click();
-    await expect(row1.locator('audio')).toBeVisible({ timeout: 20000 });
+    await expect(row1.locator('.tr-done')).toBeVisible({ timeout: 20000 });
     expect(await row1.locator('audio').getAttribute('src')).toMatch(/^data:audio\//);
     await expect(row1.locator('button[data-role="rerecord"]')).toBeVisible();
     await expect(row1.locator('button[data-role="delete"]')).toBeVisible();
@@ -81,14 +81,14 @@ test.describe.serial('posuk translation recording', () => {
     await row1.locator('button[data-role="rerecord"]').click();
     await page.waitForTimeout(1500);
     await row1.locator('button[data-role="stop"]').click();
-    await expect(row1.locator('audio')).toBeVisible({ timeout: 20000 });
+    await expect(row1.locator('.tr-done')).toBeVisible({ timeout: 20000 });
     expect(await row1.locator('audio').getAttribute('src')).not.toBe(before);
     // survives a reload (really persisted)
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#mainContent')).toContainText(/Recordings to mark/i, { timeout: 60000 });
+    await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });
     await page.locator('#translationsTabBtn').click();
     await page.locator('#trPerek').selectOption('Bereishis|1');
-    await expect(page.locator('.tr-row[data-posuk="1"] audio')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.tr-row[data-posuk="1"] button[data-role="play"]')).toBeVisible({ timeout: 30000 });
     // teacher Beis (other class) cannot write or read TEST-ALEF's recording
     const other = await (await browser.newContext()).newPage();
     await signInAdult(other, adult('teacher.beis@funtorahtools-staging.test'), SITE);
@@ -148,7 +148,7 @@ test.describe.serial('posuk translation recording', () => {
     await signInAdult(page, adult('teacher.alef@funtorahtools-staging.test'), SITE);
     await page.goto(SITE + '/record_pesukim/teacher.html?class=TEST-ALEF', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#translationsTabBtn')).toBeVisible({ timeout: 60000 });
-    await expect(page.locator('#mainContent')).toContainText(/Recordings to mark|No recordings|Nothing/i, { timeout: 60000 });
+    await expect(page.locator('#gradeList, .cr')).toBeVisible({ timeout: 90000 });   // opens on Marking or the Class Report
     await page.locator('#translationsTabBtn').click();
     await page.locator('#trPerek').selectOption('Bereishis|1');
     const row1 = page.locator('.tr-row[data-posuk="1"]');

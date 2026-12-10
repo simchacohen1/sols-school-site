@@ -175,7 +175,6 @@ function init(){
   }
   topMenu.replaceChildren(
    menuItem('Help','help',()=>guideBtn.click()),
-   menuItem('Class Activities','worksheet',()=>{window.open('../class-activities/teacher.html','_blank','noopener')}),
    menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
    menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));
  }

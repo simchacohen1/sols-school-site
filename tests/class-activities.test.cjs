@@ -173,7 +173,7 @@ test('the pages: the viewer frame is sandboxed without same-origin/top-navigatio
   assert.match(read('shared/home-tool-registry.js'),/id:"class-activities"/);
 });
 
-test('the upload page can be reached by clicking: Teacher Tools card, owner sidebar, Class Pointer menu, Teacher Home tile for every teacher',()=>{
+test('the upload page can be reached by clicking: Teacher Tools card, owner sidebar, Teacher Home tile for every teacher',()=>{
   const R={};require('../shared/home-tool-registry.js');const reg=globalThis.B3HomeToolRegistry;
   const card=reg.teacherTools.find(t=>t.id==='class-activities');
   assert.ok(card,'Teacher Tools card');
@@ -184,7 +184,7 @@ test('the upload page can be reached by clicking: Teacher Tools card, owner side
   assert.match(html,/href="class-activities\/teacher\.html\?class=X1"/);
   const sidebar=require('../owner-sidebar.js');
   assert.ok(sidebar.items(reg,'').some(i=>i.title==='Class Activities'&&i.href==='class-activities/teacher.html'),'owner sidebar item');
-  assert.match(read('class-pointer-prototype/teacher-dashboard.js'),/menuItem\('Class Activities'[^\n]*class-activities\/teacher\.html/);
+  assert.doesNotMatch(read('class-pointer-prototype/teacher-dashboard.js'),/menuItem\('Class Activities'/,'one Class Activities entry on the Class Pointer dashboard: the Teacher Tools card, not a second one in its menu');
   assert.match(read('teacher-home.html'),/isOn=tool=>tool==="class-activities"\|\|on\.has\(tool\)/);
 });
 

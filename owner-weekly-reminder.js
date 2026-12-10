@@ -7,6 +7,8 @@
   function nyDate() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()); }
   function lastWeekStart(iso) { var p = iso.split('-').map(Number), t = new Date(Date.UTC(p[0], p[1] - 1, p[2])); t.setUTCDate(t.getUTCDate() - t.getUTCDay() - 7); return t.toISOString().slice(0, 10); }
   function run(user) {
+    // Never inside an Admin panel (Students & passcodes, Games & tools defaults load index.html?adminPage=1 in a frame): the reminder lives on Teacher Home / the front page only.
+    if (/[?&]adminPage=1/.test(location.search) || window.self !== window.top) return;
     if (!user || user.emailVerified !== true || String(user.email || '').toLowerCase() !== OWNER || document.getElementById('ownerWeeklyNote')) return;
     var today = nyDate(), week = lastWeekStart(today), laterKey = 'b3-weekly-marks-later-' + today, doneKey = 'b3-weekly-marks-done-' + week;
     try { if (localStorage.getItem(laterKey) === '1' || localStorage.getItem(doneKey) === '1') return; } catch (e) {}

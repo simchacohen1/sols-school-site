@@ -1692,9 +1692,11 @@
     try { home = new URL(SITE_BASE); } catch (e) { return false; }
     return Array.prototype.some.call(document.querySelectorAll("a[href]"), function (a) {
       let u;
+      if (a.id === "b3BackHome") return false; // our own fallback button never counts as the page's own link
       try { u = new URL(a.getAttribute("href"), location.href); } catch (e) { return false; }
       if (u.origin !== home.origin) return false;
-      if (u.pathname !== home.pathname && u.pathname !== home.pathname + "index.html") return false;
+      // One back link per page: a link to the home page OR to Teacher Home (the shared back button / the page's own) is enough.
+      if (u.pathname !== home.pathname && u.pathname !== home.pathname + "index.html" && u.pathname !== home.pathname + "teacher-home.html") return false;
       return a.getClientRects().length > 0; // visible on the page
     });
   }
@@ -1714,6 +1716,9 @@
     row.style.cssText = "padding:14px;text-align:left";
     row.appendChild(link);
     document.body.appendChild(row);
+    // The page's own back link may only appear after sign-in (it starts hidden): once it shows, drop this fallback so the
+    // page never has two back links.
+    [1500, 4000, 9000].forEach(function (ms) { setTimeout(function () { if (row.parentNode && pageHasHomeLink()) row.remove(); }, ms); });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showBackToHome, { once: true });

@@ -74,11 +74,21 @@ async function visit(ctx: BrowserContext, who: string, rel: string) {
         if (l.length > 1) labels[l] = (labels[l] || 0) + 1;
       });
       const dup = Object.entries(labels).filter(([, n]) => n > 1).map(([l, n]) => `${l} x${n}`);
+      // Where each repeated label really is, so a hidden or off-screen copy is not mistaken for a visible duplicate.
+      const dupDetail: any[] = [];
+      document.querySelectorAll('button, a[href], [role=button], summary').forEach(e => {
+        if (!vis(e)) return;
+        const l = ((e as HTMLElement).innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+        if (!(labels[l] > 1) || !/Fun Torah|Teacher Center|Teacher Home|Class Activities|Back|←/i.test(l)) return;
+        const r = (e as HTMLElement).getBoundingClientRect(); const cs = getComputedStyle(e as HTMLElement);
+        let hiddenAncestor = ''; for (let p: Element | null = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) { hiddenAncestor = p.id || p.className || p.tagName; break; } }
+        dupDetail.push({ l, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), opacity: cs.opacity, hiddenAncestor, id: e.id, parent: ((e.parentElement && (e.parentElement.id || e.parentElement.className)) || '').toString().slice(0, 40) });
+      });
       return {
         title: document.title, textLength: text.length, textStart: text.slice(0, 160),
         scrollsPx: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
         errorText: (text.match(/(something went wrong|unexpected error|is not defined|cannot read|undefined|NaN|permission[_ ]denied|failed to load|could not load|not available)[^.]{0,80}/ig) || []).slice(0, 4),
-        duplicateLabels: dup.slice(0, 12), iframes: document.querySelectorAll('iframe').length,
+        duplicateLabels: dup.slice(0, 12), dupDetail, iframes: document.querySelectorAll('iframe').length,
       };
     }));
     await page.screenshot({ path: path.join(SHOTS, `${who}-${rel.replace(/[^a-z0-9]+/gi, '_').slice(0, 70)}.png`) }).catch(() => undefined);

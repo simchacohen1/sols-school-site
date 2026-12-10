@@ -264,6 +264,8 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
+        // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
+        requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
       } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay

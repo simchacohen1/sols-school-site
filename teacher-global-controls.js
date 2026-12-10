@@ -301,13 +301,20 @@
     Object.keys(options || {}).forEach(function(key) { url.searchParams.set(key, options[key]); });
     return url.href;
   }
+  var boysSpin = null, boysSpinTimer = 0;
+  function setBoysLoading(on) {
+    clearTimeout(boysSpinTimer);
+    if (boysSpin) boysSpin.hidden = !on;
+    if (boysFrame) boysFrame.style.opacity = on ? '0' : '';
+    if (on) boysSpinTimer = setTimeout(function() { setBoysLoading(false); }, 12000);   // never stuck on the spinner
+  }
   function applySource(frame, src) {
     if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
   }
   function closePanel() {
     if (!modal) return;
     modal.hidden = true;
-    if (activePanel === 'boys' && boysFrame) boysFrame.removeAttribute('src');   // reopening shows a fresh panel
+    if (activePanel === 'boys' && boysFrame) { boysFrame.removeAttribute('src'); setBoysLoading(false); }   // reopening shows a fresh panel
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
@@ -349,8 +356,11 @@
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
     boysFrame.hidden = which !== 'boys';
+    if (which !== 'boys') setBoysLoading(false);
     if (which === 'boys') {
-      applySource(boysFrame, classUrl('multiplayer/index.html', id, {embed:'boys-panel'}));   // the one open/close panel, same as Multiplayer Center
+      var boysSrc = classUrl('multiplayer/index.html', id, {embed:'boys-panel'});
+      if (boysFrame.getAttribute('src') !== boysSrc) setBoysLoading(true);   // hidden behind a spinner until the panel says it is drawn
+      applySource(boysFrame, boysSrc);   // the one open/close panel, same as Multiplayer Center
     } else if (which === 'access') {
       applySource(accessFrame, classUrl('admin.html', id, {tab:'access',embed:'1'}));   // the one Class Access panel
     } else {
@@ -525,11 +535,14 @@
     var dismiss = el('button','ftt-quick-close','✕ Close'); dismiss.type = 'button';
     actions.append(popout,dismiss);head.append(modalTitle,actions);
     window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-closed' && boysFrame && e.source===boysFrame.contentWindow && activePanel==='boys') closePanel(); });
+    boysSpin = el('div','ftt-quick-spin','Loading…'); boysSpin.hidden = true; boysSpin.setAttribute('role','status');
+    boysSpin.style.cssText = 'padding:40px 16px;text-align:center;font-weight:800;font-size:18px;color:#475569';
+    window.addEventListener('message',function(e){ if (e.origin===location.origin && e.data && e.data.type==='ftt-boys-panel-ready' && boysFrame && e.source===boysFrame.contentWindow) setBoysLoading(false); });
     accessFrame = el('iframe');accessFrame.title = 'Class Access';accessFrame.hidden = true;
     followFrame = el('iframe');followFrame.title = 'Follow the Teacher controls';followFrame.hidden = true;
     boysFrame = el('iframe');boysFrame.title = 'What can the boys use?';boysFrame.hidden = true;
     chooser = el('div','ftt-quick-choose'); chooser.hidden = true;
-    card.append(head,chooser,boysFrame,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
+    card.append(head,chooser,boysSpin,boysFrame,accessFrame,followFrame);modal.appendChild(card);document.body.appendChild(modal);
     dismiss.addEventListener('click',closePanel);
     modal.addEventListener('click',function(e){if(e.target===modal)closePanel();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.hidden)closePanel();});
@@ -752,7 +765,7 @@
     // The open/closed rule and the status counter for the "What can the boys use?" button.
     [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
-      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261209-boys-panel2',base).href;document.head.appendChild(ls);
+      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261209-boys-panel3',base).href;document.head.appendChild(ls);
     });
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {

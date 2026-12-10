@@ -183,3 +183,25 @@ test('5. panel matches the mockup: banner, three sections, icon + name + toggle,
   await expect(teacher.locator('#fttBoysStatus')).toHaveText('All closed', { timeout: 30000 });
   await shot(teacher, 'all-closed-again');
 });
+
+test('6. the pop-up never flashes the old arcade page: while the panel loads it shows a spinner, then the panel', async () => {
+  await go(teacher, '/halacha/index.html');
+  // Sample the pop-up every 40 ms from the click: whenever the frame is visible, the panel must already be drawn (never "Checking your sign-in").
+  await teacher.evaluate(() => {
+    (window as any).__flash = [];
+    const t = setInterval(() => {
+      const fr = document.querySelector('iframe[title="What can the boys use?"]') as HTMLIFrameElement | null;
+      if (!fr || fr.hidden || getComputedStyle(fr).opacity === '0') return;
+      let txt = '', drawn = false;
+      try { const d = fr.contentDocument!; txt = d.body ? d.body.innerText : ''; drawn = !!d.querySelector('.bp-sec'); } catch (e) { return; }
+      if (!drawn || /Checking your sign-in|No games are on right now/i.test(txt)) (window as any).__flash.push(txt.slice(0, 80) || '(blank)');
+    }, 40);
+    (window as any).__flashStop = () => clearInterval(t);
+  });
+  await lock(teacher).click();
+  await expect(panel(teacher).locator('[data-switch]').first()).toBeVisible({ timeout: 45000 });
+  await teacher.waitForTimeout(500);
+  const flashes = await teacher.evaluate(() => { (window as any).__flashStop(); return (window as any).__flash as string[]; });
+  expect(flashes, 'the old arcade page must never be visible in the pop-up').toEqual([]);
+  await shot(teacher, 'popup-opens-straight-to-panel');
+});

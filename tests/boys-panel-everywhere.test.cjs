@@ -97,3 +97,13 @@ test('the owner home bar shows one lock: the old Class Access lock gives way to 
 test('the Class Pointer status pill leaves the top bar alone on laptop-size windows (the bar must never overflow)', () => {
   assert.match(read('class-pointer-prototype/teacher-dashboard.css'), /@media\(max-width:1499px\)\{\.cp-topbar \.cp-boys-pill\{display:none\}\}/);
 });
+
+test('the pop-up hides the panel frame behind a spinner until the panel says it is drawn (no flash of the old arcade page)', () => {
+  const g = read('teacher-global-controls.js'), c = read('multiplayer/center.js');
+  assert.match(c, /type: "ftt-boys-panel-ready"/);
+  assert.match(g, /ftt-boys-panel-ready/);
+  assert.match(g, /function setBoysLoading\(on\)/);
+  assert.match(g, /boysFrame\.style\.opacity = on \? '0' : ''/);
+  assert.match(g, /setBoysLoading\(true\)/);
+  assert.match(g, /12000/, 'never stuck on the spinner');
+});

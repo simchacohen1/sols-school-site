@@ -126,8 +126,7 @@ html.panelmode .workspace{height:100vh!important}
   <nav>
     <button class="nav-btn active" data-tab="access" id="classAccessNav">🔐 Class Access<small>Lock / unlock · schedules · exceptions</small></button>
     <button class="nav-btn" data-tab="students">👥 Students &amp; passcodes<small>Roster · passcodes · each student's access</small></button>
-    <button class="nav-btn" data-tab="activities" id="activitiesNav" style="display:none">🎮 Activities<small>Show / hide games for everyone</small></button>
-    <button class="nav-btn" data-tab="administration" id="administrationNav" style="display:none">⚙️ Administration<small>Teachers · classes · permitted tools</small></button>
+    <!-- One entry per page: the owner-only pages (Games & tools defaults, Owner Admin) are rows of the owner sidebar on Teacher Home, not tabs here. -->
   </nav>
   <button id="viewAsTeacher" class="nav-btn" type="button" style="display:none;margin-top:18px">👀 View as Teacher<small>Preview another teacher's account</small></button>
   <button id="teacherCenterSignOut" class="nav-btn" type="button" style="display:none">Sign out</button>
@@ -632,13 +631,11 @@ function applyRoleView(){
     // One home page: the owner opening this page on its own is sent to Teacher Home, where the same tool opens
     // inside the Admin section. (Inside Teacher Home's own panel, and for every other teacher, nothing changes.)
     if(owner&&window.self===window.top&&!embedMode&&adminParams.get("panel")!=="1"&&adminParams.get("keepStandalone")!=="1"){
-      const adminPanelFor={access:"class-access",students:"student-tools",activities:"class-activities",administration:"owner-admin"};
+      const adminPanelFor={access:"class-access",students:"student-tools",activities:"games-defaults",administration:"owner-admin"};
       location.replace("teacher-home.html?adminPanel="+(adminPanelFor[currentTab]||"class-access")+(requestedClassId?"&class="+encodeURIComponent(requestedClassId):""));
       return;
     }
     document.getElementById('viewAsTeacher').style.display=owner?'':'none';
-    document.getElementById('activitiesNav').style.display=owner?'':'none';
-    document.getElementById('administrationNav').style.display=owner?'':'none';
     document.getElementById('teacherCenterSignOut').style.display=access.authorized?'':'none';
     const teacherPanel=document.getElementById("teacherAccessPanel");
     // Auth resolves asynchronously inside the embedded page. If this page was

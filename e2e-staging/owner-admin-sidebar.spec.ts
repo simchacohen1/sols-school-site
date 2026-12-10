@@ -19,7 +19,6 @@ test.setTimeout(5 * 60 * 1000);
 // Sidebar title -> the page its panel must hold.
 const ITEMS: { title: string; url: RegExp; panel?: string }[] = [
   { title: 'Owner Admin', url: /owner-admin\.html/ },
-  { title: 'Tool access overview', url: /owner-admin\.html/ },
   { title: 'Class Access', url: /admin\.html\?tab=access/, panel: '#ownerControlPanel' },
   { title: 'Students & passcodes', url: /admin\.html\?tab=students/ },
   { title: 'Class Activities', url: /class-activities\/teacher\.html/ },

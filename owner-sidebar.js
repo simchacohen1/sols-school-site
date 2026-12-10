@@ -23,7 +23,6 @@
   const BASE_ITEMS = [
     // embedded=1 hides Owner Admin's own header (and its "Back to B3" link): this panel already has the sidebar.
     { id: 'owner-admin', icon: '🛠️', title: 'Owner Admin', href: 'owner-admin.html?embedded=1' },
-    { id: 'tool-access', icon: '🧮', title: 'Tool access overview', href: 'owner-admin.html?embedded=1#tool-access-overview/' },
     { id: 'class-access', icon: '🔐', title: 'Class Access', href: 'admin.html?tab=access&panel=1' },
     { id: 'student-tools', icon: '🎛️', title: 'Students & passcodes', href: 'admin.html?tab=students&panel=1' },
     { id: 'class-activities', icon: '🧩', title: 'Class Activities', href: 'class-activities/teacher.html' },
@@ -32,6 +31,10 @@
     { id: 'school-usage-report', icon: '📊', title: 'School usage report', href: 'school-usage-report/index.html?embed=1' },
     { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' }
   ];
+
+  // One entry per page: "Tool access overview" is a section INSIDE Owner Admin (its own menu has the button), so it has no
+  // sidebar row of its own. An old address (?adminPanel=tool-access) opens Owner Admin on that section.
+  const ALIASES = { 'tool-access': { id: 'owner-admin', hash: '#tool-access-overview/' } };
 
   // The sidebar is exactly BASE_ITEMS. The shared registry is deliberately NOT used: its admin-only entries are teacher tools.
   function items() {
@@ -185,9 +188,11 @@
     select(homeBtn);
     // A deep link (?adminPanel=<id>) opens that Admin tool at once, e.g. when an old Owner Admin address is opened.
     // Only tools that stay inside this page (not new-tab ones) can be opened this way.
-    const wanted = opts && opts.openPanel && rows[opts.openPanel] ? items().find(i => i.id === opts.openPanel) : null;
+    const alias = opts && opts.openPanel ? ALIASES[opts.openPanel] : null;
+    const wantedId = alias ? alias.id : (opts && opts.openPanel);
+    const wanted = wantedId && rows[wantedId] ? items().find(i => i.id === wantedId) : null;
     if (wanted) {
-      frame.src = wanted.href + (opts.openPanelHash || '');
+      frame.src = wanted.href + (opts.openPanelHash || (alias ? alias.hash : ''));
       pane.classList.add('open');
       select(rows[wanted.id]);
     }

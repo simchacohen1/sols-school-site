@@ -12,7 +12,7 @@ const R = regWin.B3HomeToolRegistry;
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-const ADMIN_ONLY = ['owner-admin', 'tool-access', 'class-access', 'student-tools', 'class-activities', 'games-defaults', 'school-usage-report', 'bug-reports'];
+const ADMIN_ONLY = ['owner-admin', 'class-access', 'student-tools', 'class-activities', 'games-defaults', 'school-usage-report', 'bug-reports'];
 test('items: ONLY the real admin tools, in order, no duplicates (regression: teacher tools must never come back)', () => {
   const ids = S.items(R, 'kita_a').map(i => i.id);
   assert.deepEqual(ids, ADMIN_ONLY);
@@ -66,7 +66,7 @@ test('home page always sends only the verified owner to Teacher Home (one home p
 
 test('every sidebar link points at a real page in the site (no "Page not found")', () => {
   const list = S.items(R, 'kita_a').concat(S.items(R, ''));
-  assert.equal(list.length, 16, 'only the 8 admin tools (listed for both calls)');
+  assert.equal(list.length, 14, 'only the 7 admin tools (listed for both calls)');
   list.forEach(i => {
     const file = i.href.split(/[?#]/)[0];
     assert.ok(!file.startsWith('/') && !/^https?:/.test(file), i.id + ' must be a site-relative path');
@@ -129,8 +129,8 @@ test('sidebar: "Teacher Home" first, then an "Admin" section with View as teache
   assert.equal(kids[1].tag, 'h2');
   assert.equal(kids[1].textContent, 'Admin', 'the section is called Admin');
   assert.ok(kids[2].dataset.b3ViewAs, 'View as teacher is the first row of the Admin section');
-  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports']);
-  assert.equal(kids.length, 11, 'Teacher Home, heading, View as teacher and the 8 admin tools: nothing else');
+  assert.deepEqual(kids.slice(3).map(k => k.title), ['Owner Admin', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports']);
+  assert.equal(kids.length, 10, 'Teacher Home, heading, View as teacher and the 7 admin tools: nothing else');
   assert.ok(!made.some(e => e.id === 'b3AdminMore' || e.id === 'b3AdminMoreBtn'), 'no "More admin tools" fold');
   assert.ok(!made.some(e => /Fewer admin tools|More admin tools/.test(e.textContent || '') || /More admin tools/.test(e.title || '')), 'no Fewer/More admin tools text');
   assert.ok(!made.some(e => /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.textContent || '') || /Daily Points|Game Show|Teacher Dashboard|Quiz Center|Halacha|Class Dashboard|Davening/.test(e.title || '')), 'no teacher tools in the sidebar');
@@ -149,8 +149,9 @@ test('sidebar: ?adminPanel=<id> opens that Admin tool at once (old Owner Admin a
 
 test('sidebar: every Admin panel id the old pages redirect to exists', () => {
   const ids = S.items(R, 'kita_a').map(i => i.id);
-  for (const id of ['owner-admin', 'tool-access', 'class-access', 'student-tools', 'class-activities']) assert.ok(ids.includes(id), id);
-  assert.ok(read('admin.html').includes('{access:"class-access",students:"student-tools",activities:"class-activities",administration:"owner-admin"}'));
+  for (const id of ['owner-admin', 'class-access', 'student-tools', 'class-activities', 'games-defaults']) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes('tool-access'), 'Tool access overview is a section inside Owner Admin, not a second row');
+  assert.ok(read('admin.html').includes('{access:"class-access",students:"student-tools",activities:"games-defaults",administration:"owner-admin"}'), 'admin.html?tab=activities goes to Games & tools defaults, not Class Activities');
 });
 
 test('Teacher Home passes the deep link to the sidebar', () => {
@@ -185,4 +186,18 @@ test('owner Teacher Home tiles: the admin-only teacher tools show as tiles for t
   for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
   const th = read('teacher-home.html');
   assert.ok(th.includes('ownerAdminTools:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user))'));
+});
+
+// Regression (stability check, 2026-12-09): the sidebar listed "Owner Admin" and "Tool access overview", which opened the same page.
+test('one entry per page: no two sidebar rows open the same page, and Admin has no tab that repeats a sidebar row', () => {
+  const rows = S.items(R, '');
+  assert.equal(rows.filter(i => /owner-admin\.html/.test(i.href)).length, 1, 'owner-admin.html is opened by exactly one row');
+  assert.equal(new Set(rows.map(i => i.href)).size, rows.length, 'no two rows share an address');
+  const admin = read('admin.html');
+  assert.doesNotMatch(admin, /id="activitiesNav"|id="administrationNav"/, 'Admin own menu no longer repeats Games & tools defaults / Owner Admin');
+  assert.match(admin, /data-tab="access"/); assert.match(admin, /data-tab="students"/);
+});
+test('an old ?adminPanel=tool-access address opens Owner Admin on its Tool access overview section', () => {
+  const { made } = mountOwner({ openPanel: 'tool-access', openPanelHash: '' });
+  assert.equal(made.find(e => e.tag === 'iframe').src, 'owner-admin.html?embedded=1#tool-access-overview/');
 });

@@ -115,7 +115,7 @@ test('owner: every teacher page and every Admin sidebar item', async ({ browser 
   await signInAdult(p, owner!, SITE); await p.waitForTimeout(3000);
   await p.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(6000);
   // Each Admin sidebar item must show ITS OWN page (heading/text it is named for), never Teacher Home inside itself and never a second sidebar.
-  const ADMIN = ['Owner Admin', 'Tool access overview', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports'].map(title => ({ title }));
+  const ADMIN = ['Owner Admin', 'Class Access', 'Students & passcodes', 'Class Activities', 'Games & tools defaults', 'School usage report', 'Bug reports'].map(title => ({ title }));
   const navSel = 'nav[aria-label="Teacher Home and Admin"]';
   const failures: string[] = [];
   const navLabels = await p.locator(`${navSel} button, ${navSel} a`).evaluateAll(els => els.map(e => ((e as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim()));

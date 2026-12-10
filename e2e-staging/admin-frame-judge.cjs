@@ -4,7 +4,6 @@
 // frame = { path, text, nestedTeacherHome, frames: [frame...] } as read from the content iframe; sidebars = visible "Teacher Home and Admin" navs in the whole tree.
 const EXPECT = {
   'Owner Admin': { path: '/owner-admin.html', own: /Schools|Export Everything|Chanukah theme/i },
-  'Tool access overview': { path: '/owner-admin.html', own: /Tool access/i },
   'Class Access': { path: '/admin.html', own: /Opens by itself on a schedule|Open \w+ now|Lock \w+ now|All school classes/i },
   'Students & passcodes': { path: '/admin.html', own: /Class management|Add Student|Passcode/i },
   'Class Activities': { path: '/class-activities/teacher.html', own: /Class Activities/i },

@@ -42,21 +42,12 @@ for (const role of ['admin', 'teacher']) {
     await expect(content.getByRole('button', { name: 'Add teacher', exact: true })).toHaveCount(0);
     await expect(content.getByRole('button', { name: 'Add class', exact: true })).toHaveCount(0);
     if (role === 'admin') {
-      await page.getByRole('button', { name: /Activities.*Show/ }).click();
-      await expect(content.getByText('Active & Inactive Activities', { exact: true })).toBeVisible();
-      await expect(content.getByText('Test Student', { exact: true })).toBeHidden();
+      // One entry per page: Games & tools defaults and Owner Admin are rows of the owner sidebar, not tabs of this menu.
+      await expect(page.getByRole('button', { name: /Activities.*Show/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Administration.*Teachers/ })).toHaveCount(0);
       await page.getByRole('button', { name: /Class Access/ }).click();
       await expect(content.getByText('Recess schedule controls')).toBeVisible();
       await expect(content.getByText('Test Student', { exact: true })).toBeHidden();
-      await page.getByRole('button', { name: /Administration.*Teachers/ }).click();
-      const administration = page.frameLocator('#administrationFrame');
-      // Owner Admin is drill-down: it opens on the school list, and the
-      // Teachers and Classes sections stay hidden until a school is opened.
-      await expect(administration.getByRole('heading', { name: /Schools$/ })).toBeVisible();
-      await expect(administration.locator('#addSchool')).toBeVisible();
-      await expect(administration.locator('[data-view="teachers"]')).toBeHidden();
-      await expect(administration.locator('[data-view="classes"]')).toBeHidden();
-      await expect(page.locator('#adminFrame')).toBeHidden();
       await page.getByRole('button', { name: /View as Teacher/ }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     } else {

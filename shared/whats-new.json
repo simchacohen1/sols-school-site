@@ -6,6 +6,13 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Class Activities",
+          "icon": "🧩",
+          "items": [
+            "Class Activities has a new look: folders on the left, a picture on each activity, a Shown/Hidden switch and a ⋯ menu. Archive hides without deleting."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [

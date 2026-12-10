@@ -26,8 +26,69 @@
 <title>Class Activities (teacher) | SOLS Tools</title>
 <link rel="stylesheet" href="style.css?v=20261203-activities1">
 <style>
-.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
-.panel h2{margin:0 0 10px;font-size:19px}
+/* Teacher Class Activities: top bar, Folders column, grid of picture cards. One screen at 1366x768; only the card grid and the folder list scroll, inside their own boxes. */
+:root{--blue:#1f7be0;--blue2:#2f9bf0;--soft:#e8f2fc;--card:#fff;--shadow:0 6px 18px rgba(23,59,98,.12)}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden;background:linear-gradient(180deg,#f2f8fe,#e6f0fa)}
+.top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;min-height:64px;background:linear-gradient(90deg,#1c6fcf,#2f9bf0);color:#fff;box-shadow:0 2px 10px rgba(23,59,98,.25)}
+.top a#home{min-height:36px;padding:0 12px;font-size:14px}
+.top h1{flex:none;font-size:24px;letter-spacing:.2px;overflow:visible}
+.top .grow{flex:1 1 0;min-width:0}
+.top select,.top input[type=search]{height:40px;border:0;border-radius:12px;padding:0 12px;font:700 15px system-ui;color:var(--navy);background:#fff;box-shadow:inset 0 0 0 1px rgba(23,59,98,.12)}
+.top input[type=search]{width:230px;max-width:100%;font-weight:500}
+.top select{max-width:100%;min-width:0;text-overflow:ellipsis}
+.seg{display:inline-flex;background:rgba(255,255,255,.95);border-radius:999px;padding:3px;gap:2px}
+.seg button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--navy);font:700 14px system-ui;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+button.up{min-height:42px;padding:0 18px;border:2px solid #fff;border-radius:14px;background:linear-gradient(180deg,#2c8ff0,#1767c4);color:#fff;font:800 16px system-ui;cursor:pointer;white-space:nowrap}
+#app{flex:1;min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr);gap:14px;padding:14px 16px}
+.side{display:flex;flex-direction:column;min-height:0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:10px}
+.side h2{margin:4px 8px 6px;font-size:19px;flex:none}
+.flist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.fbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 10px;border:2px solid transparent;border-radius:12px;background:transparent;color:var(--ink);font:700 15px system-ui;text-align:left;cursor:pointer}
+.fbtn .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbtn .ct{color:var(--muted);font-weight:600}
+.fbtn:hover{background:#f0f6fc}
+.fbtn[aria-current=true]{background:#dcecfb;border-color:#9ccaf3}
+.fbtn.drop{border-color:var(--blue);background:#d4e9fc;box-shadow:0 0 0 3px rgba(31,123,224,.25)}
+.newf{flex:none;margin-top:8px;min-height:42px;border:2px solid #b9d6f2;border-radius:12px;background:#eef6fd;color:var(--blue);font:800 15px system-ui;cursor:pointer}
+.mainc{display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px}
+.banner{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 16px;border-radius:18px;background:linear-gradient(90deg,#fdf1cf,#fff7e0);border:1px solid #f1dc9d}
+.banner .bi{width:48px;height:48px;display:flex;align-items:center;justify-content:center;font-size:34px;flex:none}
+.banner h2{margin:0;font-size:28px;color:#10274a;flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.banner .sp{flex:1;min-width:0}
+#status{min-height:1.2em;font-weight:700;font-size:14px;color:var(--green);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:36%}
+#status.bad{color:var(--red)}
+.bbtn{min-height:34px;padding:0 12px;border:1px solid #d8c27a;border-radius:10px;background:#fffdf5;color:#5a4a10;font:700 13px system-ui;cursor:pointer;white-space:nowrap}
+#msg{flex:none}
+#list{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:16px;align-content:start;padding:6px 4px 12px}
+.row{display:flex;flex-direction:column;background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;border:1px solid #dbe8f5}
+.row.dragging{opacity:.45}
+.row .pv{position:relative;height:138px;background:linear-gradient(135deg,#dbeafe,#ede9fe);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.row .pv img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.row .pv .ic{font-size:54px}
+.row .cb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.row .nm{font-weight:800;font-size:18px;color:#10274a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .meta{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .off{font-size:12px;font-weight:800;color:var(--red)}
+.row .acts{display:flex;align-items:center;gap:8px}
+.sw{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 6px;border:0;border-radius:999px;background:var(--green);color:#fff;font:800 14px system-ui;cursor:pointer}
+.sw::before{content:"";width:22px;height:22px;border-radius:50%;background:#fff;flex:none}
+.sw.hid{background:#c7ced6;color:#3a4654;flex-direction:row-reverse;padding:0 6px 0 12px}
+.open{flex:1;min-height:36px;border:0;border-radius:10px;background:var(--blue);color:#fff;font:800 15px system-ui;cursor:pointer}
+.dots{width:40px;min-height:36px;border:1px solid #b9c7d6;border-radius:10px;background:#fff;color:var(--navy);font:900 18px system-ui;cursor:pointer;line-height:1}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:34px 10px;font-size:16px}
+#menu{position:fixed;z-index:50;min-width:200px;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;border:1px solid #d9e4ee}
+#menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 15px system-ui;text-align:left;cursor:pointer}
+#menu button:hover,#menu button:focus-visible{background:#eaf3fc;outline:none}
+#menu button.danger{color:var(--red)}
+.dlgback{position:fixed;inset:0;z-index:60;background:rgba(16,39,74,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+.dlg{width:min(560px,100%);max-height:calc(100vh - 28px);display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.dlg>header{flex:none;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e3ebf3}
+.dlg>header h2{margin:0;flex:1;font-size:21px}
+.dlg .x{min-height:36px;width:36px;border:0;border-radius:10px;background:#eef2f6;font:800 18px system-ui;cursor:pointer}
+.dlg .body{flex:1;min-height:0;overflow:auto;padding:14px 18px}
+.dlg footer{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #e3ebf3}
 label{display:block;font-weight:700;margin:10px 0 4px}
 input[type=text]{width:100%;font:16px system-ui;padding:9px 10px;border:1px solid #b9c7d6;border-radius:8px}
 input[type=file]{font:15px system-ui;max-width:100%}
@@ -40,32 +101,62 @@ button.b[disabled]{opacity:.5;cursor:default}
 .warn{background:#fff8e6;border:1px solid #f0c27b;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
 .err{color:var(--red);font-weight:700;min-height:1.3em;margin:8px 0 0}
 .ok{color:var(--green);font-weight:700}
-.row{display:grid;grid-template-columns:48px 1fr;gap:10px;padding:12px 0;border-top:1px solid #eef2f6}
-.row:first-of-type{border-top:0}
-.row .ic{font-size:34px;text-align:center}
-.row .nm{font-weight:800;font-size:17px;overflow-wrap:anywhere}
-.row .meta{color:var(--muted);font-size:13px;margin:2px 0 8px}
-.row .btns{display:flex;flex-wrap:wrap;gap:8px}
-.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:800;background:#e5f7ec;color:#14703d;margin-left:6px}
-.tag.hid{background:#eceff3;color:#4a5563}
-.tag.off{background:#fdecea;color:var(--red)}
 .rename{display:flex;gap:8px;margin-bottom:8px}
-details.how{margin:0 0 6px}
+details.how{margin:10px 0 0}
 details.how summary{cursor:pointer;font-weight:800}
 details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;overflow:auto;white-space:pre-wrap;margin:8px 0}
-.reset{margin:8px 0;padding:10px 12px;border:1px solid #d6e0ea;border-radius:10px;background:#f8fafc}
 .reset .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
-.reset select{font:15px system-ui;padding:7px;border:1px solid #b9c7d6;border-radius:8px;max-width:100%}
-.keepnote{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:0}
+.reset select,.dlg select{font:15px system-ui;padding:7px;border:1px solid #b9c7d6;border-radius:8px;max-width:100%}
+.reset .meta{color:var(--muted);font-size:13px;margin-bottom:8px}
+.keepnote{display:flex;align-items:center;gap:6px;font-weight:600;margin:10px 0}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick button{min-height:42px;border:2px solid #d3e2f1;border-radius:12px;background:#f7fafd;font:700 15px system-ui;text-align:left;padding:0 12px;cursor:pointer}
+.pick button[aria-current=true]{border-color:var(--blue);background:#dcecfb}
+@media (max-width:860px){
+  body{display:block;height:auto;overflow:auto}
+  #app{display:flex;flex-direction:column;min-width:0}
+  .side,.mainc{min-width:0;width:100%}
+  .banner{flex-wrap:wrap}.banner h2{max-width:100%}#status{max-width:100%}
+  .side{flex:none}.flist{flex-direction:row;overflow-x:auto;overflow-y:hidden}.fbtn{width:auto;flex:none}
+  #list{overflow:visible;flex:none}
+}
 </style>
 <script src="../site-class.js?v=20261203"></script></head>
 <body>
-<header class="top"><a href="../teacher-home.html" id="home">← Teacher Home</a><h1>🧩 Class Activities</h1></header>
-<main>
-  <p class="msg" id="msg">Loading…</p>
-  <div id="app" hidden>
-    <section class="panel">
-      <h2>Upload an activity</h2>
+<header class="top">
+  <a href="../teacher-home.html" id="home">← Teacher Home</a>
+  <h1>Class Activities</h1>
+  <select id="classPick" aria-label="Class"></select>
+  <input type="search" id="q" placeholder="Search activities" aria-label="Search activities" autocomplete="off">
+  <span class="seg" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="shown" aria-pressed="false">Shown</button><button type="button" data-f="hidden" aria-pressed="false">Hidden</button></span>
+  <span class="grow"></span>
+  <button class="up" id="openUpload" type="button">＋ Upload activity</button>
+</header>
+<p class="msg" id="msg">Loading…</p>
+<div id="app" hidden>
+  <aside class="side" aria-label="Folders">
+    <h2>📁 Folders</h2>
+    <div class="flist" id="folders"></div>
+    <button class="newf" id="newFolder" type="button">＋ New folder</button>
+  </aside>
+  <section class="mainc">
+    <div class="banner">
+      <div class="bi" id="bannerIcon" aria-hidden="true">📁</div>
+      <h2 id="bannerName">All activities</h2>
+      <span class="sp"></span>
+      <span id="status" role="status"></span>
+      <button class="bbtn" id="renameFolder" type="button" hidden>Rename folder</button>
+      <button class="bbtn" id="deleteFolder" type="button" hidden>Delete folder</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</div>
+
+<!-- Upload pop-up (kept: title, file, classes, the "how to save progress" text). -->
+<div class="dlgback" id="uploadDlg" hidden data-overlap-ok="pop-up over the page">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="upTitle">
+    <header><h2 id="upTitle">Upload an activity</h2><button class="x" type="button" id="closeUpload" aria-label="Close">✕</button></header>
+    <div class="body">
       <p class="note" style="margin:0 0 6px">One self-contained <b>.html</b> file (everything inside the file: no outside links needed), up to 25 MB.</p>
       <div class="warn">The activity runs in a locked box. It cannot use the internet, load other websites, see students' accounts or marks, or send anyone away from this site. A page that needs outside links, fonts or libraries will not work; save it as a single file first.</div>
       <label for="title">Title</label>
@@ -74,11 +165,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
       <input type="file" id="file" accept=".html,.htm,text/html">
       <label>Which classes see it</label>
       <div class="classes" id="classes"></div>
-      <p style="margin:14px 0 0"><button class="b" id="upload" type="button">Upload</button></p>
       <p class="err" id="uploadErr" role="alert"></p>
-    </section>
-    <section class="panel">
-      <h2>Your activities</h2>
       <details class="how" id="how">
         <summary>How to make an activity save progress</summary>
         <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it. Copy the text below and give it to ChatGPT together with your activity. Activities that do not do this work exactly as before.</p>
@@ -93,11 +180,13 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
 Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.</pre>
         <button class="b alt" id="copyHow" type="button">Copy this text</button>
       </details>
-      <p class="note" id="none" hidden>You have not uploaded any activities yet.</p>
-      <div id="list"></div>
-    </section>
+    </div>
+    <footer><button class="b alt" type="button" id="cancelUpload">Cancel</button><button class="b" id="upload" type="button">Upload</button></footer>
   </div>
-</main>
+</div>
+<div id="menu" role="menu" hidden data-overlap-ok="pop-up menu next to its button"></div>
+<div class="dlgback" id="dlg" hidden data-overlap-ok="pop-up over the page"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><header><h2 id="dlgTitle"></h2><button class="x" type="button" id="dlgX" aria-label="Close">✕</button></header><div class="body" id="dlgBody"></div><footer id="dlgFoot"></footer></div></div>
+
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -105,6 +194,7 @@ Write a restore(state) function that puts the student back where they were, and 
 <script src="../site-settings.js?v=20261206-keep-class-names"></script>
 <script src="common.js?v=20261203-activities5"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
+<script src="teacher-preview.js?v=20261210-activities-redesign"></script>
 <script>
 (function () {
   'use strict';
@@ -112,24 +202,60 @@ Write a restore(state) function that puts the student back where they were, and 
   try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
-  var classes = [], activities = [], maxBytes = 25 * 1024 * 1024, replacing = '', replacingReset = false;
+  var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  var view = { folder: 'all', q: '', state: 'all', cls: '' };
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
-  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function folderById(id) { for (var i = 0; i < folders.length; i++) if (folders[i].id === id) return folders[i]; return null; }
+  function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; clearTimeout(say.t); if (text) say.t = setTimeout(function () { s.textContent = ''; }, 5000); }
+  function fail(e) { alert((e && e.message) || 'That did not work. Please try again.'); }
+
+  // A menorah with straight arms (no curves), used as the picture on a Chanukah folder.
+  function menorah() {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 64 56'); svg.setAttribute('width', '48'); svg.setAttribute('height', '42'); svg.setAttribute('aria-hidden', 'true');
+    function shape(tag, attrs) { var n = document.createElementNS(ns, tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); }); svg.appendChild(n); }
+    shape('rect', { x: 8, y: 46, width: 48, height: 5, rx: 2, fill: '#d99a1e' });
+    shape('rect', { x: 29, y: 38, width: 6, height: 9, fill: '#d99a1e' });
+    shape('rect', { x: 6, y: 38, width: 52, height: 4, rx: 2, fill: '#e9b53a' });
+    for (var i = 0; i < 9; i++) {
+      var x = 8 + i * 6, top = i === 4 ? 8 : 18;
+      shape('rect', { x: x - 1, y: top, width: 2.6, height: 40 - top, fill: '#e9b53a' });
+      shape('path', { d: 'M' + x + ' ' + (top - 8) + ' q3 4 0 8 q-3 -4 0 -8z', fill: '#f97316' });
+    }
+    return svg;
+  }
 
   function load() {
     return api.call({ action: 'mine' }).then(function (d) {
-      classes = d.classes || []; activities = d.activities || []; maxBytes = d.maxBytes || maxBytes;
+      classes = d.classes || []; activities = d.activities || []; folders = d.folders || []; maxBytes = d.maxBytes || maxBytes;
       $('msg').hidden = true; $('app').hidden = false;
+      var pick = $('classPick'), keep = view.cls;
+      pick.textContent = '';
+      pick.appendChild(el('option', { value: '' }, 'All my classes'));
+      classes.forEach(function (c) { pick.appendChild(el('option', { value: c.id }, c.name)); });
+      if (keep === '' && load.first) {
+        // The page opens on the class named in the address (?class=...) or else the site's chosen class, if it is one of this teacher's.
+        var want = ''; try { want = new URLSearchParams(location.search).get('class') || ''; } catch (e) { /* no address parameter */ }
+        if (!classes.some(function (c) { return c.id === want; })) want = (window.B3SiteClass && B3SiteClass.get()) || '';
+        if (classes.some(function (c) { return c.id === want; })) keep = want;
+      }
+      load.first = false;
+      view.cls = classes.some(function (c) { return c.id === keep; }) ? keep : '';
+      pick.value = view.cls;
       var box = $('classes'); box.textContent = '';
+      var pre = view.cls || (window.B3SiteClass && B3SiteClass.get()) || '';
       classes.forEach(function (c) {
-        var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if (window.B3SiteClass && B3SiteClass.get() === c.id) cb.checked = true; lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
+        var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if (pre === c.id) cb.checked = true; lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
       });
+      if (view.folder !== 'all' && view.folder !== 'unsorted' && view.folder !== 'archive' && !folderById(view.folder)) view.folder = 'all';
       render();
       logOpen();
     }).catch(function (e) { $('msg').textContent = e.message || 'Could not load.'; $('msg').hidden = false; });
   }
+  load.first = true;
 
   // Usage log: one "opened Class Activities" record per class this teacher has, once per page visit. Best effort and silent.
   var visit = Math.random().toString(36).slice(2, 12), logged = false;
@@ -142,61 +268,213 @@ Write a restore(state) function that puts the student back where they were, and 
     } catch (e) { /* never affects the page */ }
   }
 
-  function act(body, doneText) {
-    return api.call(body).then(function () { return load(); }).catch(function (e) { alert(e.message || 'That did not work. Please try again.'); });
+  function act(body) { return api.call(body).then(function () { return load(); }).catch(fail); }
+
+  // ---- which activities are in which place ----
+  function inClass(a) { return !view.cls || (a.classIds || []).indexOf(view.cls) >= 0; }
+  function inFolder(a, f) {
+    if (f === 'archive') return a.archived === true;
+    if (a.archived) return false;
+    if (f === 'all') return true;
+    if (f === 'unsorted') return !a.folder || !folderById(a.folder);
+    return a.folder === f;
+  }
+  function count(f) { return activities.filter(function (a) { return inClass(a) && inFolder(a, f); }).length; }
+
+  function renderFolders() {
+    var box = $('folders'); box.textContent = '';
+    function item(id, icon, name, extra) {
+      var b = el('button', { 'class': 'fbtn', type: 'button', 'data-folder': id });
+      if (view.folder === id) b.setAttribute('aria-current', 'true');
+      b.appendChild(el('span', { 'aria-hidden': 'true' }, icon));
+      b.appendChild(el('span', { 'class': 'fn' }, name));
+      b.appendChild(el('span', { 'class': 'ct' }, '(' + count(id) + ')'));
+      b.addEventListener('click', function () { view.folder = id; render(); });
+      if (id !== 'all') {
+        b.addEventListener('dragover', function (e) { e.preventDefault(); b.classList.add('drop'); });
+        b.addEventListener('dragleave', function () { b.classList.remove('drop'); });
+        b.addEventListener('drop', function (e) {
+          e.preventDefault(); b.classList.remove('drop');
+          var aid = e.dataTransfer.getData('text/plain'), a = activities.filter(function (x) { return x.id === aid; })[0];
+          if (!a) return;
+          moveTo(a, id);
+        });
+      }
+      box.appendChild(b);
+    }
+    item('all', '📂', 'All activities');
+    folders.forEach(function (f) { item(f.id, '📁', f.name); });
+    item('unsorted', '📁', 'Unsorted');
+    item('archive', '🗄️', 'Archive');
   }
 
-  function render() {
-    var list = $('list'); list.textContent = '';
-    $('none').hidden = activities.length > 0;
-    activities.forEach(function (a) {
-      var row = el('div', { 'class': 'row', 'data-id': a.id });
-      row.appendChild(el('div', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
-      var body = el('div');
-      var nm = el('div', { 'class': 'nm' }, a.name);
-      nm.appendChild(el('span', { 'class': 'tag' + (a.hidden ? ' hid' : '') }, a.hidden ? 'Hidden' : 'Shown'));
-      if (a.disabled) nm.appendChild(el('span', { 'class': 'tag off' }, 'Switched off by an administrator'));
-      body.appendChild(nm);
-      body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(', ') + ' · ' + mb(a.size || 0) + ' · version ' + (a.version || 1)));
-      var rename = el('div', { 'class': 'rename', hidden: '' });
-      var inp = el('input', { type: 'text', maxlength: '60', 'aria-label': 'New title' }); inp.value = a.name;
-      var save = el('button', { 'class': 'b', type: 'button' }, 'Save name');
-      save.addEventListener('click', function () { act({ action: 'update', id: a.id, name: inp.value }); });
-      rename.appendChild(inp); rename.appendChild(save); body.appendChild(rename);
-      var btns = el('div', { 'class': 'btns' });
-      function button(text, cls, fn) { var b = el('button', { 'class': 'b ' + (cls || ''), type: 'button' }, text); b.addEventListener('click', fn); btns.appendChild(b); return b; }
-      button('Open', '', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + '&class=' + encodeURIComponent((a.classIds || [])[0] || ''); });
-      button(a.hidden ? 'Show to students' : 'Hide from students', 'alt', function () { act({ action: 'update', id: a.id, hidden: !a.hidden }); });
-      button('Rename', 'alt', function () { rename.hidden = !rename.hidden; if (!rename.hidden) inp.focus(); });
-      var resetOnReplace = el('input', { type: 'checkbox', 'aria-label': 'Reset progress when replacing' });
-      button('Replace file', 'alt', function () { replacing = a.id; replacingReset = resetOnReplace.checked; $('replaceFile').value = ''; $('replaceFile').click(); });
-      var keepLab = el('label', { 'class': 'keepnote' }); keepLab.appendChild(resetOnReplace); keepLab.appendChild(document.createTextNode('Reset progress'));
-      btns.appendChild(keepLab);
-      var panel = el('div', { 'class': 'reset', hidden: '' });
-      button('Saved progress', 'alt', function () { panel.hidden = !panel.hidden; if (!panel.hidden) showProgress(a, panel); });
-      button('Delete', 'danger', function () {
-        if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress in it is deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
-      });
-      body.appendChild(btns); body.appendChild(panel); row.appendChild(body); list.appendChild(row);
+  function moveTo(a, id) {
+    if (id === 'all') return;
+    var body = { action: 'update', id: a.id };
+    if (id === 'archive') body.archived = true;
+    else { body.folder = id === 'unsorted' ? '' : id; if (a.archived) body.archived = false; }
+    api.call(body).then(function () { say('Moved "' + a.name + '"'); return load(); }).catch(fail);
+  }
+
+  function renderBanner() {
+    var f = folderById(view.folder), name = f ? f.name : view.folder === 'unsorted' ? 'Unsorted' : view.folder === 'archive' ? 'Archive' : 'All activities';
+    $('bannerName').textContent = name;
+    var icon = $('bannerIcon'); icon.textContent = '';
+    if (/chanu?kah|hanu?kah|menorah/i.test(name)) icon.appendChild(menorah()); else icon.textContent = view.folder === 'archive' ? '🗄️' : view.folder === 'all' ? '📂' : '📁';
+    $('renameFolder').hidden = $('deleteFolder').hidden = !f;
+  }
+
+  function visible() {
+    var q = view.q.trim().toLowerCase();
+    return activities.filter(function (a) {
+      if (!inClass(a) || !inFolder(a, view.folder)) return false;
+      if (view.state === 'shown' && a.hidden) return false;
+      if (view.state === 'hidden' && !a.hidden) return false;
+      if (q && (a.name || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
     });
   }
 
+  function render() {
+    renderFolders(); renderBanner();
+    var list = $('list'); list.textContent = '';
+    var rows = visible();
+    if (!rows.length) list.appendChild(el('p', { 'class': 'empty', id: 'none' }, activities.length ? (view.folder === 'archive' ? 'Nothing is archived.' : 'No activities match here.') : 'You have not uploaded any activities yet. Press "Upload activity" to add one.'));
+    rows.forEach(function (a) {
+      var row = el('div', { 'class': 'row', 'data-id': a.id, draggable: 'true' });
+      row.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
+      row.addEventListener('dragend', function () { row.classList.remove('dragging'); });
+      var pv = el('div', { 'class': 'pv' });
+      if (a.preview) { var img = el('img', { src: a.preview, alt: '', draggable: 'false' }); pv.appendChild(img); }
+      else pv.appendChild(el('div', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
+      row.appendChild(pv);
+      var body = el('div', { 'class': 'cb' });
+      body.appendChild(el('div', { 'class': 'nm', title: a.name }, a.name));
+      body.appendChild(el('div', { 'class': 'meta' }, (a.classIds || []).map(className).join(' · ') + ' · ' + mb(a.size || 0) + ' · version ' + (a.version || 1)));
+      if (a.disabled) body.appendChild(el('div', { 'class': 'off' }, 'Switched off by an administrator'));
+      var acts = el('div', { 'class': 'acts' });
+      var sw = el('button', { 'class': 'sw' + (a.hidden ? ' hid' : ''), type: 'button', 'aria-label': a.hidden ? 'Show to students' : 'Hide from students', 'aria-pressed': a.hidden ? 'false' : 'true' }, a.hidden ? 'Hidden' : 'Shown');
+      sw.addEventListener('click', function () { act({ action: 'update', id: a.id, hidden: !a.hidden }); });
+      var open = el('button', { 'class': 'open', type: 'button' }, 'Open');
+      open.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + '&class=' + encodeURIComponent((view.cls && (a.classIds || []).indexOf(view.cls) >= 0 ? view.cls : (a.classIds || [])[0]) || ''); });
+      var dots = el('button', { 'class': 'dots', type: 'button', 'aria-label': 'More actions', 'aria-haspopup': 'menu' }, '⋯');
+      dots.addEventListener('click', function (e) { e.stopPropagation(); showMenu(a, dots); });
+      acts.appendChild(sw); acts.appendChild(open); acts.appendChild(dots);
+      body.appendChild(acts); row.appendChild(body); list.appendChild(row);
+    });
+  }
+
+  // ---- the ⋯ menu ----
+  var menu = $('menu');
+  function closeMenu() { menu.hidden = true; menu.textContent = ''; }
+  function showMenu(a, anchor) {
+    if (!menu.hidden && menu.getAttribute('data-for') === a.id) { closeMenu(); return; }
+    menu.textContent = ''; menu.setAttribute('data-for', a.id);
+    function item(icon, text, fn, cls) {
+      var b = el('button', { type: 'button', role: 'menuitem', 'class': cls || '' }); b.appendChild(el('span', { 'aria-hidden': 'true' }, icon)); b.appendChild(document.createTextNode(text));
+      b.addEventListener('click', function () { closeMenu(); fn(); }); menu.appendChild(b);
+    }
+    item('✏️', 'Rename', function () { renameDialog(a); });
+    item('🔄', 'Replace file', function () { replaceDialog(a); });
+    item('📁', 'Move to folder', function () { moveDialog(a); });
+    item('👥', 'Which classes', function () { classesDialog(a); });
+    item('📊', 'Saved progress', function () { progressDialog(a, false); });
+    item('♻️', 'Reset progress', function () { progressDialog(a, true); });
+    if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });
+    else item('🗄️', 'Archive', function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); });
+    item('🗑️', 'Delete', function () {
+      if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress in it is deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
+    }, 'danger');
+    menu.hidden = false;
+    var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)), top = r.bottom + 4;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    menu.style.left = left + 'px'; menu.style.top = top + 'px';
+    var first = menu.querySelector('button'); if (first) first.focus();
+  }
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (!menu.hidden) closeMenu(); else if (!$('dlg').hidden) closeDlg(); else if (!$('uploadDlg').hidden) closeUpload(); }
+  });
+  $('list').addEventListener('scroll', closeMenu);
+
+  // ---- generic pop-up ----
+  function closeDlg() { $('dlg').hidden = true; $('dlgBody').textContent = ''; $('dlgFoot').textContent = ''; }
+  function dialog(title, bodyNode, buttons) {
+    $('dlgTitle').textContent = title; var body = $('dlgBody'), foot = $('dlgFoot'); body.textContent = ''; foot.textContent = '';
+    body.appendChild(bodyNode);
+    (buttons || []).forEach(function (b) { foot.appendChild(b); });
+    $('dlg').hidden = false;
+    var f = body.querySelector('input,select,button'); if (f) f.focus();
+  }
+  $('dlgX').addEventListener('click', closeDlg);
+  $('dlg').addEventListener('mousedown', function (e) { if (e.target === $('dlg')) closeDlg(); });
+  function btn(text, cls, fn) { var b = el('button', { 'class': 'b ' + (cls || ''), type: 'button' }, text); b.addEventListener('click', fn); return b; }
+
+  function renameDialog(a) {
+    var wrap = el('div', { 'class': 'rename' });
+    var inp = el('input', { type: 'text', maxlength: '60', 'aria-label': 'New title' }); inp.value = a.name;
+    var save = btn('Save name', '', function () { closeDlg(); act({ action: 'update', id: a.id, name: inp.value }); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') save.click(); });
+    wrap.appendChild(inp); wrap.appendChild(save);
+    dialog('Rename', wrap, []);
+  }
+
+  function replaceDialog(a) {
+    replacing = a.id;
+    var wrap = el('div');
+    wrap.appendChild(el('p', { 'class': 'note' }, 'Choose the new .html file. The title, classes and Shown/Hidden stay the same and the version goes up.'));
+    var lab = el('label', { 'class': 'keepnote' });
+    var reset = el('input', { type: 'checkbox', 'aria-label': 'Reset progress when replacing', id: 'resetOnReplace' });
+    lab.appendChild(reset); lab.appendChild(document.createTextNode("Also reset every boy's saved progress (otherwise each keeps his place)"));
+    wrap.appendChild(lab);
+    $('replaceFile').value = '';
+    dialog('Replace file: ' + a.name, wrap, [btn('Cancel', 'alt', closeDlg), btn('Choose file…', '', function () { $('replaceFile').click(); })]);
+  }
+
+  function moveDialog(a) {
+    var wrap = el('div', { 'class': 'pick' });
+    function opt(id, label) {
+      var cur = id === 'archive' ? a.archived === true : (!a.archived && (id === 'unsorted' ? (!a.folder || !folderById(a.folder)) : a.folder === id));
+      var b = el('button', { type: 'button' }, label); if (cur) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function () { closeDlg(); moveTo(a, id); });
+      wrap.appendChild(b);
+    }
+    folders.forEach(function (f) { opt(f.id, '📁 ' + f.name); });
+    opt('unsorted', '📁 Unsorted'); opt('archive', '🗄️ Archive');
+    dialog('Move "' + a.name + '" to a folder', wrap, [btn('Cancel', 'alt', closeDlg)]);
+  }
+
+  function classesDialog(a) {
+    var wrap = el('div'); var box = el('div', { 'class': 'classes', id: 'classesFor' });
+    classes.forEach(function (c) {
+      var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if ((a.classIds || []).indexOf(c.id) >= 0) cb.checked = true;
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
+    });
+    wrap.appendChild(el('p', { 'class': 'note' }, 'Choose the classes that can use this activity.'));
+    wrap.appendChild(box);
+    dialog('Which classes: ' + a.name, wrap, [btn('Cancel', 'alt', closeDlg), btn('Save', '', function () {
+      var ids = checked(box); if (!ids.length) { alert('Choose at least one class.'); return; }
+      closeDlg(); act({ action: 'update', id: a.id, classIds: ids });
+    })]);
+  }
+
   // Saved progress for one activity: pick a class, see who has some, reset one boy or the whole class.
-  function showProgress(a, panel) {
-    panel.textContent = '';
+  // wholeOnly = the "Reset progress" menu entry: just the class and the whole-class reset.
+  function progressDialog(a, wholeOnly) {
+    var panel = el('div', { 'class': 'reset' });
     var pick = el('select', { 'aria-label': 'Class' });
     (a.classIds || []).forEach(function (c) { pick.appendChild(el('option', { value: c }, className(c))); });
     var out = el('div');
-    panel.appendChild(el('div', { 'class': 'meta' }, "Each boy's saved place in this activity. Resetting lets him start again."));
+    panel.appendChild(el('div', { 'class': 'meta' }, wholeOnly ? 'Resetting lets every boy in the class start this activity again.' : "Each boy's saved place in this activity. Resetting lets him start again."));
     panel.appendChild(pick); panel.appendChild(out);
-    function fail(e) { alert(e.message || 'That did not work.'); }
     function refresh() {
       out.textContent = 'Loading…';
       api.call({ action: 'progress', id: a.id, classId: pick.value }).then(function (d) {
         out.textContent = '';
         var rows = d.students || [];
         if (!rows.length) { out.appendChild(el('p', { 'class': 'note' }, 'No boy in this class has saved progress here yet.')); return; }
-        rows.forEach(function (r) {
+        if (!wholeOnly) rows.forEach(function (r) {
           var line = el('div', { 'class': 'who' });
           line.appendChild(el('span', {}, r.name + (r.savedAt ? ' · saved ' + new Date(r.savedAt).toLocaleString() : '')));
           var b = el('button', { 'class': 'b danger', type: 'button' }, 'Reset ' + r.name);
@@ -206,6 +484,7 @@ Write a restore(state) function that puts the student back where they were, and 
           });
           line.appendChild(b); out.appendChild(line);
         });
+        else out.appendChild(el('p', { 'class': 'note' }, rows.length + ' boy' + (rows.length === 1 ? ' has' : 's have') + ' saved progress here.'));
         var all = el('button', { 'class': 'b danger', type: 'button' }, 'Reset the whole class');
         all.addEventListener('click', function () {
           if (!confirm("Reset every boy's saved progress in \"" + a.name + '" for ' + className(pick.value) + '? They will all start again.')) return;
@@ -215,8 +494,53 @@ Write a restore(state) function that puts the student back where they were, and 
       }).catch(function (e) { out.textContent = e.message || 'Could not load.'; });
     }
     pick.addEventListener('change', refresh);
+    dialog((wholeOnly ? 'Reset progress: ' : 'Saved progress: ') + a.name, panel, [btn('Close', 'alt', closeDlg)]);
     refresh();
   }
+
+  // ---- folders ----
+  $('newFolder').addEventListener('click', function () {
+    var wrap = el('div', { 'class': 'rename' }), inp = el('input', { type: 'text', maxlength: '40', 'aria-label': 'Folder name', placeholder: 'For example: Chanukah' });
+    var make = btn('Create folder', '', function () {
+      var name = inp.value.trim(); if (!name) return;
+      api.call({ action: 'folderSave', name: name }).then(function (d) { closeDlg(); view.folder = d.id; return load(); }).catch(fail);
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') make.click(); });
+    wrap.appendChild(inp); wrap.appendChild(make);
+    dialog('New folder', wrap, []);
+  });
+  $('renameFolder').addEventListener('click', function () {
+    var f = folderById(view.folder); if (!f) return;
+    var wrap = el('div', { 'class': 'rename' }), inp = el('input', { type: 'text', maxlength: '40', 'aria-label': 'Folder name' }); inp.value = f.name;
+    var save = btn('Save name', '', function () { var n = inp.value.trim(); if (!n) return; api.call({ action: 'folderSave', id: f.id, name: n }).then(function () { closeDlg(); return load(); }).catch(fail); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') save.click(); });
+    wrap.appendChild(inp); wrap.appendChild(save);
+    dialog('Rename folder', wrap, []);
+  });
+  $('deleteFolder').addEventListener('click', function () {
+    var f = folderById(view.folder); if (!f) return;
+    if (!confirm('Delete the folder "' + f.name + '"? Its activities are not deleted; they move to Unsorted.')) return;
+    api.call({ action: 'folderDelete', id: f.id }).then(function () { view.folder = 'all'; return load(); }).catch(fail);
+  });
+
+  // ---- top bar ----
+  $('classPick').addEventListener('change', function () { view.cls = this.value; render(); });
+  $('q').addEventListener('input', function () { view.q = this.value; render(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+    b.addEventListener('click', function () {
+      view.state = b.getAttribute('data-f');
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      render();
+    });
+  });
+
+  // ---- upload pop-up ----
+  function openUpload() { $('uploadErr').textContent = ''; $('uploadDlg').hidden = false; $('title').focus(); }
+  function closeUpload() { $('uploadDlg').hidden = true; }
+  $('openUpload').addEventListener('click', openUpload);
+  $('closeUpload').addEventListener('click', closeUpload);
+  $('cancelUpload').addEventListener('click', closeUpload);
+  $('uploadDlg').addEventListener('mousedown', function (e) { if (e.target === $('uploadDlg')) closeUpload(); });
 
   document.getElementById('copyHow').addEventListener('click', function () {
     var text = document.getElementById('howText').textContent, btn = this;
@@ -234,18 +558,32 @@ Write a restore(state) function that puts the student back where they were, and 
     });
   }
 
+  // The picture on the card: the teacher's own browser draws the file once in a hidden locked box and sends a small image.
+  // If that is not possible the card just shows its icon. Never blocks or fails an upload.
+  function makePicture(id, html) {
+    if (!window.ActivityPreview) return Promise.resolve();
+    say('Making the picture…');
+    return window.ActivityPreview.capture(html).then(function (image) {
+      if (!image) return null;
+      return api.call({ action: 'preview', id: id, image: image }).then(function () { return load(); });
+    }).catch(function () { /* the card keeps its icon */ }).then(function () { if ($('status').textContent === 'Making the picture…') say(''); });
+  }
+
   $('upload').addEventListener('click', function () {
     var err = $('uploadErr'); err.className = 'err'; err.textContent = '';
-    var title = $('title').value.trim(), ids = checked($('classes')), btn = $('upload');
+    var title = $('title').value.trim(), ids = checked($('classes')), btn = $('upload'), sent = '';
     if (!title) { err.textContent = 'Give the activity a title.'; return; }
     if (!ids.length) { err.textContent = 'Choose at least one class.'; return; }
     readHtml($('file').files[0]).then(function (html) {
-      btn.disabled = true; err.textContent = 'Uploading…';
+      sent = html; btn.disabled = true; err.textContent = 'Uploading…';
       return api.call({ action: 'upload', name: title, classIds: ids, html: html });
-    }).then(function () {
+    }).then(function (d) {
       err.className = 'err ok'; err.textContent = 'Uploaded. Students in the chosen classes can see it now.';
+      if (view.cls && ids.indexOf(view.cls) < 0) { view.cls = ''; $('classPick').value = ''; }
+      if (view.folder === 'archive') view.folder = 'all';
       $('title').value = ''; $('file').value = '';
-      return load();
+      setTimeout(closeUpload, 2500);
+      return load().then(function () { return makePicture(d.id, sent); });
     }).catch(function (e) { err.className = 'err'; err.textContent = e.message || 'The upload did not work.'; })
       .then(function () { btn.disabled = false; });
   });
@@ -255,12 +593,16 @@ Write a restore(state) function that puts the student back where they were, and 
   document.body.appendChild(rf);
   rf.addEventListener('change', function () {
     var a = activities.filter(function (x) { return x.id === replacing; })[0];
-    if (!a) return;
+    if (!a || !rf.files[0]) return;
+    var resetBox = document.getElementById('resetOnReplace'), reset = !!(resetBox && resetBox.checked), sent = '';
+    closeDlg(); say('Replacing the file…');
     readHtml(rf.files[0]).then(function (html) {
+      sent = html;
       var req = { action: 'upload', id: a.id, name: a.name, classIds: a.classIds, html: html };
-      if (replacingReset) req.resetProgress = true; // otherwise every boy keeps his saved progress
+      if (reset) req.resetProgress = true; // otherwise every boy keeps his saved progress
       return api.call(req);
-    }).then(load).catch(function (e) { alert(e.message || 'The new file could not be uploaded.'); });
+    }).then(function () { say('File replaced.'); return load().then(function () { return makePicture(a.id, sent); }); })
+      .catch(function (e) { say('', false); fail(e); });
   });
 
   load();

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { menuAction, openUpload } from './class-activities-ui';
 
 // Class Activities at phone width and half-screen width: nothing may overflow sideways, buttons stay reachable.
 // Same environment variables as class-activities.spec.ts. Uses the session's own temporary class.
@@ -22,8 +23,12 @@ test.skip(!SITE || !CLASS || !student || !teacherAccount, 'NOT VERIFIED: set FTT
 test.setTimeout(4 * 60 * 1000);
 
 const noSideScroll = async (page: Page, what: string) => {
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(over, what + ' must not scroll sideways').toBeLessThanOrEqual(1);
+  const info = await page.evaluate(() => ({
+    over: document.documentElement.scrollWidth - window.innerWidth,
+    // Which elements reach past the right edge (so a failure names the culprit).
+    wide: Array.from(document.querySelectorAll('body *')).filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 1; }).slice(0, 6).map(e => e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 40) + ' right=' + Math.round(e.getBoundingClientRect().right) + ' pos=' + getComputedStyle(e).position),
+  }));
+  expect(info.over, what + ' must not scroll sideways: ' + JSON.stringify(info.wide)).toBeLessThanOrEqual(1);
 };
 const call = (page: Page, body: Record<string, unknown>) => page.evaluate(async b => {
   const token = await (window as any).firebase.auth().currentUser.getIdToken();
@@ -53,11 +58,17 @@ test('teacher and student pages fit phone and half-screen widths', async ({ brow
       await t.setViewportSize({ width: size.width, height: size.height });
       await s.setViewportSize({ width: size.width, height: size.height });
 
+      // No ?class= here: that would also make the site's own top bar show this long test class name, which is wider than a phone.
       await t.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+      await expect(t.locator('#classPick')).toBeVisible({ timeout: 45000 });
+      await t.locator('#classPick').selectOption(CLASS);
       await expect(t.locator('#list .row').first()).toBeVisible({ timeout: 45000 });
       await noSideScroll(t, 'teacher page at ' + size.name);
       await t.screenshot({ path: path.join(SHOTS, `teacher-${size.name}.png`), fullPage: true });
-      for (const label of ['Open', 'Hide from students', 'Rename', 'Replace file', 'Delete']) await expect(t.getByRole('button', { name: label }).first()).toBeVisible();
+      for (const label of ['Open', 'Hide from students', 'More actions']) await expect(t.getByRole('button', { name: label }).first()).toBeVisible();
+      await t.getByRole('button', { name: 'More actions' }).first().click();
+      for (const label of ['Rename', 'Replace file', 'Move to folder', 'Which classes', 'Saved progress', 'Reset progress', 'Archive', 'Delete']) await expect(t.getByRole('menuitem', { name: label })).toBeVisible();
+      await t.keyboard.press('Escape');
 
       await s.goto(SITE + '/class-activities/index.html', { waitUntil: 'domcontentloaded' });
       await expect(s.locator('#cards .card').first()).toBeVisible({ timeout: 45000 });

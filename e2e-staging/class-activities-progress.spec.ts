@@ -2,6 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { menuAction, openUpload } from './class-activities-ui';
 
 // Class Activities saved progress: a sample activity counts clicks, saves through the sols-ready / sols-load / sols-save
 // messages, and comes back after a refresh. Teacher resets one boy / the class; replace keeps progress unless "Reset progress";
@@ -103,12 +104,13 @@ async function clickTimes(page: Page, times: number) {
 }
 const teacherRow = () => teacher.locator('#list .row', { hasText: TITLE });
 async function teacherPage() {
-  await teacher.goto(SITE + '/class-activities/teacher.html', { waitUntil: 'domcontentloaded' });
+  await teacher.goto(SITE + '/class-activities/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('#app')).toBeVisible({ timeout: 45000 });
 }
 
 test('teacher page shows the how-to note with the exact message format', async () => {
   await teacherPage();
+  await openUpload(teacher);
   await teacher.locator('#how summary').click();
   const text = await teacher.locator('#howText').innerText();
   for (const m of ['{ type: "sols-ready" }', 'type === "sols-load"', '{ type: "sols-save", state: myProgress }', '100 KB']) expect(text).toContain(m);
@@ -117,6 +119,7 @@ test('teacher page shows the how-to note with the exact message format', async (
 
 test('teacher uploads the sample activity for the temporary class', async () => {
   await teacherPage();
+  await openUpload(teacher);
   await teacher.locator('#title').fill(TITLE);
   await teacher.locator('#file').setInputFiles(FIXTURE);
   await teacher.locator('#classes label', { hasText: CLASS_LABEL }).locator('input').check();
@@ -171,8 +174,8 @@ test('a save over 100 KB is refused with a console warning and the old progress 
 
 test('teacher sees who saved progress and resets one boy; the other keeps his', async () => {
   await teacherPage();
-  await teacherRow().getByRole('button', { name: 'Saved progress' }).click();
-  const panel = teacherRow().locator('.reset');
+  await menuAction(teacher, teacherRow(), 'Saved progress');
+  const panel = teacher.locator('.reset');
   await expect(panel.locator('.who')).toHaveCount(2, { timeout: 30000 });
   await shot(teacher, 'teacher-saved-progress-list');
   await panel.locator('.who').first().getByRole('button', { name: /^Reset / }).click();
@@ -191,13 +194,13 @@ test('replacing the file keeps progress; "Reset progress" clears the whole class
   const before = await stored(remaining, activityId);
   await teacherPage();
   // Replace without the tick: progress stays.
-  await teacherRow().getByRole('button', { name: 'Replace file' }).click();
+  await menuAction(teacher, teacherRow(), 'Replace file');
   await teacher.locator('#replaceFile').setInputFiles(FIXTURE);
   await expect(teacherRow()).toContainText('version 2', { timeout: 45000 });
   expect(await stored(remaining, activityId)).toEqual(before);
   // Replace with "Reset progress" ticked: everyone starts again.
-  await teacherRow().getByLabel('Reset progress when replacing').check();
-  await teacherRow().getByRole('button', { name: 'Replace file' }).click();
+  await menuAction(teacher, teacherRow(), 'Replace file');
+  await teacher.getByLabel('Reset progress when replacing').check();
   await teacher.locator('#replaceFile').setInputFiles(FIXTURE);
   await expect(teacherRow()).toContainText('version 3', { timeout: 45000 });
   await expect.poll(() => stored(remaining, activityId), { timeout: 20000 }).toBeNull();
@@ -209,15 +212,15 @@ test('whole-class reset, then deleting the activity deletes every boy\'s progres
   await clickTimes(boy1, 2);
   await expect.poll(() => stored(boy1, activityId), { timeout: 20000 }).toEqual({ clicks: 2 });
   await teacherPage();
-  await teacherRow().getByRole('button', { name: 'Saved progress' }).click();
-  await teacherRow().locator('.reset').getByRole('button', { name: 'Reset the whole class' }).click();
+  await menuAction(teacher, teacherRow(), 'Saved progress');
+  await teacher.locator('.reset').getByRole('button', { name: 'Reset the whole class' }).click();
   await expect.poll(() => stored(boy1, activityId), { timeout: 20000 }).toBeNull();
   // Save again, then delete the activity: the progress goes with it.
   await openActivity(boy1);
   await clickTimes(boy1, 1);
   await expect.poll(() => stored(boy1, activityId), { timeout: 20000 }).toEqual({ clicks: 1 });
   await teacherPage();
-  await teacherRow().getByRole('button', { name: 'Delete' }).click();
+  await menuAction(teacher, teacherRow(), 'Delete');
   await expect(teacherRow()).toHaveCount(0, { timeout: 30000 });
   await expect.poll(() => stored(boy1, activityId), { timeout: 20000 }).toBeNull();
   activityId = '';

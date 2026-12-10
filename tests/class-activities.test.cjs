@@ -252,3 +252,79 @@ test('check: an open copy must close when hidden, deleted, switched off, locked,
   assert.deepEqual(await chk(),{open:false},'deleted');
   const logs=[];await run({...c,log:e=>logs.push(e)},student('s1','c1'),{action:'check',id:up.id});assert.equal(logs.length,0,'checks are not logged');
 });
+
+// ---- Redesign: folders, archive, preview picture (all written by the server only; no database rule involved) ----
+const PIC='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+test('folders: create, rename, move an activity in, delete the folder (activity survives, back in Unsorted)',async()=>{
+  const db=makeDb(seed()),bucket=makeBucket(),c=ctx(db,bucket);
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Quiz',classIds:['c1'],html:HTML});
+  const f=await run(c,teacher('t1'),{action:'folderSave',name:' Chanukah <i>'});
+  assert.match(f.id,core.FOLDER_ID);assert.equal(f.name,'Chanukah i');
+  await assert.rejects(run(c,teacher('t1'),{action:'folderSave',name:'chanukah i'}),/already have a folder/);
+  await run(c,teacher('t1'),{action:'folderSave',id:f.id,name:'Chanukah'});
+  await run(c,teacher('t1'),{action:'update',id:up.id,folder:f.id});
+  let mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.folders[0].name,'Chanukah');assert.equal(mine.activities[0].folder,f.id);
+  // another teacher can neither use nor see it
+  await assert.rejects(run(c,teacher('t2'),{action:'update',id:up.id,folder:f.id}),/only change your own/);
+  await assert.rejects(run(c,teacher('t1'),{action:'update',id:up.id,folder:'fd_doesnotexist1'}),/does not exist/);
+  assert.deepEqual((await run(c,teacher('t2'),{action:'mine'})).folders,[]);
+  await run(c,teacher('t1'),{action:'folderDelete',id:f.id});
+  mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.folders.length,0);assert.equal(mine.activities.length,1,'deleting a folder never deletes an activity');assert.equal(mine.activities[0].folder,'');
+  await assert.rejects(run(c,student('s1','c1'),{action:'folderSave',name:'x'}),/Only a teacher/);
+});
+
+test('archive hides from students without deleting; saved progress stays; restoring brings it back as hidden',async()=>{
+  const db=makeDb(seed()),bucket=makeBucket(),c=ctx(db,bucket);
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Old',classIds:['c1'],html:HTML});
+  await db.store.set(`classActivityProgress/b3-2026/c1/${up.id}/s1`,{state:'{"a":1}',size:7,at:5});
+  await run(c,teacher('t1'),{action:'update',id:up.id,archived:true});
+  assert.equal((await run(c,student('s1','c1'),{action:'list'})).activities.length,0);
+  await assert.rejects(run(c,student('s1','c1'),{action:'open',id:up.id}),/hidden/);
+  let mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.activities[0].archived,true);assert.equal(mine.activities[0].hidden,true);
+  assert.ok(bucket.files.has(`classActivities/${up.id}.html`),'file kept');
+  assert.ok(await db.store.get(`classActivityProgress/b3-2026/c1/${up.id}/s1`),'progress kept');
+  // replacing the file keeps it archived
+  await run(c,teacher('t1'),{action:'upload',id:up.id,name:'Old',classIds:['c1'],html:HTML});
+  assert.equal((await run(c,teacher('t1'),{action:'mine'})).activities[0].archived,true);
+  await run(c,teacher('t1'),{action:'update',id:up.id,archived:false});
+  mine=await run(c,teacher('t1'),{action:'mine'});
+  assert.equal(mine.activities[0].archived,false);assert.equal(mine.activities[0].hidden,true,'restored, still hidden until the teacher shows it');
+  await run(c,teacher('t1'),{action:'update',id:up.id,hidden:false});
+  assert.equal((await run(c,student('s1','c1'),{action:'list'})).activities.length,1);
+});
+
+test('preview picture: saved for the owner, cleared when the file is replaced, rejected if not a small image, removed on delete',async()=>{
+  const db=makeDb(seed()),bucket=makeBucket(),c=ctx(db,bucket);
+  const up=await run(c,teacher('t1'),{action:'upload',name:'Pic',classIds:['c1'],html:HTML});
+  await run(c,teacher('t1'),{action:'preview',id:up.id,image:PIC});
+  assert.equal((await run(c,teacher('t1'),{action:'mine'})).activities[0].preview,PIC);
+  assert.equal((await run(c,student('s1','c1'),{action:'list'})).activities[0].preview,undefined,'students never get it');
+  await assert.rejects(run(c,teacher('t2'),{action:'preview',id:up.id,image:PIC}),/only change your own/);
+  await assert.rejects(run(c,teacher('t1'),{action:'preview',id:up.id,image:'data:text/html;base64,AAAA'}),/not usable/);
+  await assert.rejects(run(c,teacher('t1'),{action:'preview',id:up.id,image:'data:image/jpeg;base64,'+'A'.repeat(90000)}),/not usable/);
+  await run(c,teacher('t1'),{action:'upload',id:up.id,name:'Pic',classIds:['c1'],html:HTML});
+  assert.equal((await run(c,teacher('t1'),{action:'mine'})).activities[0].preview,undefined,'old picture is gone after a replace');
+  await run(c,teacher('t1'),{action:'preview',id:up.id,image:PIC});
+  await run(c,teacher('t1'),{action:'delete',id:up.id});
+  assert.equal(await db.store.get('teacherAddons/preview/'+up.id),null);
+});
+
+test('moving to a folder or archiving does not move the activity up the students\' list',async()=>{
+  const db=makeDb(seed()),bucket=makeBucket();let t=1_000_000_000_000;const c=ctx(db,bucket,{now:()=>t});
+  const up=await run(c,teacher('t1'),{action:'upload',name:'A',classIds:['c1'],html:HTML});
+  const f=await run(c,teacher('t1'),{action:'folderSave',name:'F'});
+  t+=5000;await run(c,teacher('t1'),{action:'update',id:up.id,folder:f.id});
+  assert.equal((await run(c,student('s1','c1'),{action:'list'})).activities[0].updatedAt,1_000_000_000_000);
+});
+
+test('the redesigned teacher page keeps every old feature and the picture maker is sandboxed',()=>{
+  const page=read('class-activities/teacher.html'),pv=read('class-activities/teacher-preview.js');
+  for(const word of ['Rename','Replace file','Move to folder','Which classes','Saved progress','Reset progress','Archive','Delete','Upload activity','New folder','Unsorted','Hide from students','Show to students','Reset the whole class','How to make an activity save progress'])assert.ok(page.includes(word),'missing '+word);
+  for(const id of ['title','file','classes','upload','uploadErr','list','replaceFile'])assert.ok(page.includes(`id="${id}"`)||page.includes(`id: '${id}'`),'missing #'+id);
+  assert.match(page,/draggable/);assert.match(page,/class="seg"/);
+  assert.match(pv,/sandbox', 'allow-scripts'\)/,'the picture maker runs in a locked box');
+  assert.ok(!/allow-same-origin/.test(pv));
+});

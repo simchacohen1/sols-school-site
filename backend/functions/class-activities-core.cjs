@@ -18,6 +18,13 @@ const mirror=require('./class-activities-mirror.cjs');
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
 const ROOT='teacherAddons/';
+// A teacher's own folders for sorting their activities: teacherAddons/folders/<teacher uid>/<folder id> = {name,at}. An activity's folder is state.folder.
+// A small picture of each activity (taken by the teacher's browser when it is uploaded or replaced): teacherAddons/preview/<id> = image data URL.
+// All written here with the admin SDK, so no database rule is involved.
+const FOLDERS=ROOT+'folders/',PREVIEWS=ROOT+'preview/';
+const MAX_FOLDERS=30,MAX_PREVIEW_CHARS=80000;
+const FOLDER_ID=/^fd_[a-z0-9]{8,24}$/;
+const PREVIEW_URL=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 // Each boy's saved progress inside an activity: classActivityProgress/<workspace>/<class>/<activity>/<student> = {state:'<json text>',size,at}.
 // The boy's own page reads and writes his one node (database rules, separate HIGH RISK change); everything else here uses the admin SDK.
 const PROGRESS=`classActivityProgress/${WS}/`;
@@ -82,7 +89,7 @@ async function loadRecord({get,id}){
   return{id,profile,state,disabled:off===true,owner};
 }
 const publicRow=(r,teacher)=>({id:r.id,name:r.profile.name,icon:r.profile.icon||'🧩',version:r.profile.version||1,updatedAt:r.profile.updatedAt||0,
-  ...(teacher?{hidden:r.state.hidden===true,disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
+  ...(teacher?{hidden:r.state.hidden===true,archived:r.state.archived===true,folder:typeof r.state.folder==='string'?r.state.folder:'',disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
 
 // Can this teacher / admin / owner manage this activity? (its owner, an admin, or the site owner)
 async function canManage({get,identity,record,ownerEmail,stagingPassword}){
@@ -112,7 +119,7 @@ async function pruneTokens({store,now}){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" is the open viewer asking every few seconds whether it must close; it is not logged (too many).
   if(log&&action!=='check')log({action,uid:identity&&identity.uid});
@@ -166,8 +173,10 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // This teacher's activities, plus the classes they may use. (An admin/owner without a teacher record sees the two original classes.)
     const mineIds=Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).filter(validAddonId);
     const rows=[];
-    for(const id of mineIds){const r=await loadRecord({get,id});if(r)rows.push(publicRow(r,true))}
+    for(const id of mineIds){const r=await loadRecord({get,id});if(r){const row=publicRow(r,true);const pic=await get(PREVIEWS+id);if(typeof pic==='string'&&PREVIEW_URL.test(pic))row.preview=pic;rows.push(row)}}
     rows.sort((a,b)=>b.updatedAt-a.updatedAt);
+    const folderNodes=await get(FOLDERS+identity.uid)||{};
+    const folders=Object.keys(folderNodes).filter(k=>FOLDER_ID.test(k)&&folderNodes[k]&&typeof folderNodes[k].name==='string').map(k=>({id:k,name:folderNodes[k].name,at:Number(folderNodes[k].at)||0})).sort((a,b)=>a.at-b.at);
     const teacher=await get(`${base}teachers/${identity.uid}`);
     let classIds=Object.keys(teacher&&teacher.classIds||{}).filter(k=>teacher.classIds[k]===true&&validId(k));
     if(!classIds.length)classIds=['et','wt'];
@@ -177,7 +186,38 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       const name=await get(`${base}classes/${id}/name`);
       classes.push({id,name:cleanText(name,60)||id});
     }
-    return{activities:rows,classes,maxBytes:MAX_BYTES};
+    return{activities:rows,classes,folders,maxBytes:MAX_BYTES};
+  }
+
+  // Folders belong to the teacher who made them (an admin working here gets their own).
+  if(action==='folderSave'||action==='folderDelete'){
+    await requireTeacher({get,identity,ownerEmail,stagingPassword});
+    const mine=await get(FOLDERS+identity.uid)||{};
+    if(action==='folderSave'){
+      const name=cleanText(body?.name,40);
+      if(!name)throw fail('Give the folder a name.',400);
+      let fid=body?.id;
+      if(fid!==undefined&&fid!==null&&fid!==''){
+        if(!FOLDER_ID.test(fid)||!mine[fid])throw fail('That folder does not exist.',404);
+        await store.update({[`${FOLDERS}${identity.uid}/${fid}/name`]:name});
+        return{id:fid,name};
+      }
+      if(Object.keys(mine).length>=MAX_FOLDERS)throw fail('You already have '+MAX_FOLDERS+' folders.',409);
+      if(Object.values(mine).some(f=>f&&String(f.name).toLowerCase()===name.toLowerCase()))throw fail('You already have a folder with that name.',409);
+      do{fid='fd_'+newAddonId(random).slice(3,19)}while(mine[fid]);
+      await store.update({[`${FOLDERS}${identity.uid}/${fid}`]:{name,at:now()}});
+      return{id:fid,name};
+    }
+    const fid=body?.id;
+    if(!FOLDER_ID.test(fid)||!mine[fid])throw fail('That folder does not exist.',404);
+    // Deleting a folder never deletes an activity: its activities go back to Unsorted.
+    const updates={[`${FOLDERS}${identity.uid}/${fid}`]:null};
+    for(const aid of Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).filter(validAddonId)){
+      const st=await get(`${ROOT}state/${aid}`);
+      if(st&&st.folder===fid)updates[`${ROOT}state/${aid}/folder`]=null;
+    }
+    await store.update(updates);
+    return{deleted:true};
   }
 
   if(action==='upload'){
@@ -211,10 +251,12 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       [`${ROOT}owners/${id}`]:ownerUid,
       [`${ROOT}byOwner/${ownerUid}/${id}`]:true,
       [`${ROOT}profile/${id}`]:{name,icon,classIds:Object.fromEntries(classIds.map(c=>[c,true])),version,createdAt:existing?existing.profile.createdAt||stamp:stamp,updatedAt:stamp},
-      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,uploadedAt:stamp,uploadedBy:identity.uid}
+      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,uploadedAt:stamp,uploadedBy:identity.uid,...(existing&&existing.state.archived===true?{archived:true}:{}),...(existing&&typeof existing.state.folder==='string'&&existing.state.folder?{folder:existing.state.folder}:{})}
     };
     for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
     for(const c of oldClasses)if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
+    // A replaced file gets a new picture (the teacher's browser sends it next); the old one would be wrong.
+    if(existing)updates[PREVIEWS+id]=null;
     // Replacing the file keeps every boy's saved progress unless the teacher chose "Reset progress".
     if(existing&&body.resetProgress===true)for(const c of new Set([...oldClasses,...classIds]))updates[`${PROGRESS}${c}/${id}`]=null;
     await store.update(updates);
@@ -227,11 +269,17 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   const record=await loadRecord({get,id});
   if(!record||!await canManage({get,identity,record,ownerEmail,stagingPassword}))throw fail('You can only change your own activities.',404);
   if(action==='delete'){
-    const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null};
+    const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null,[PREVIEWS+id]:null};
     for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null}
     await store.update(updates);
     await bucket.file(`classActivities/${id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
     return{deleted:true};
+  }
+  if(action==='preview'){
+    const image=body?.image;
+    if(typeof image!=='string'||image.length>MAX_PREVIEW_CHARS||!PREVIEW_URL.test(image))throw fail('That picture is not usable.',400);
+    await store.update({[PREVIEWS+id]:image});
+    return{saved:true};
   }
   // Saved progress: who has some (progress), and reset one boy or the whole class for this activity (resetProgress).
   if(action==='progress'||action==='resetProgress'){
@@ -255,7 +303,13 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   // update: any of name, hidden, classIds
   const updates={},profile={...record.profile},state={...record.state};
   if(body.name!==undefined){const name=cleanText(body.name,60);if(!name)throw fail('Give the activity a title.',400);profile.name=name}
-  if(body.hidden!==undefined){if(typeof body.hidden!=='boolean')throw fail('Choose show or hide.',400);state.hidden=body.hidden}
+  if(body.hidden!==undefined){if(typeof body.hidden!=='boolean')throw fail('Choose show or hide.',400);state.hidden=body.hidden;if(body.hidden===false)delete state.archived}
+  // Archive hides it from students and tucks it into the Archive folder without deleting anything (saved progress stays).
+  if(body.archived!==undefined){if(typeof body.archived!=='boolean')throw fail('Choose archive or restore.',400);if(body.archived){state.archived=true;state.hidden=true}else delete state.archived}
+  if(body.folder!==undefined){
+    if(body.folder===''||body.folder===null)delete state.folder;
+    else{if(!FOLDER_ID.test(body.folder)||!await get(`${FOLDERS}${identity.uid}/${body.folder}`))throw fail('That folder does not exist.',404);state.folder=body.folder}
+  }
   if(body.classIds!==undefined){
     const classIds=[...new Set(Array.isArray(body.classIds)?body.classIds:[])];
     if(!classIds.length||classIds.length>MAX_CLASSES)throw fail('Choose at least one of your classes.',400);
@@ -265,7 +319,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
     profile.classIds=Object.fromEntries(classIds.map(c=>[c,true]));
   }
-  profile.updatedAt=now();
+  // Sorting into a folder or archiving is not a change to the activity itself, so it does not move it up the students' list.
+  if(body.name!==undefined||body.classIds!==undefined||(body.hidden!==undefined&&body.archived===undefined))profile.updatedAt=now();
   updates[`${ROOT}profile/${id}`]=profile;updates[`${ROOT}state/${id}`]=state;
   await store.update(updates);
   return{updated:true};
@@ -307,4 +362,4 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   return{status:200,html:mirror.inject(data)};
 }
 
-module.exports={handle,serve,pageHeaders,checkHtml,cleanText,validAddonId,MAX_BYTES,MAX_PER_CLASS,TOKEN_SECONDS,FEATURE,ADDON_ID};
+module.exports={FOLDER_ID,MAX_FOLDERS,handle,serve,pageHeaders,checkHtml,cleanText,validAddonId,MAX_BYTES,MAX_PER_CLASS,TOKEN_SECONDS,FEATURE,ADDON_ID};

@@ -55,9 +55,11 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await signInAdult(page, principal!, SITE);
     await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#principalTiles')).toBeVisible({ timeout: 60000 });
-    await expect(page.locator('#homeTitle')).toHaveText('Principal Center');
+    await expect(page.locator('#thHomeBox')).toBeHidden();   // the class tiles and class sidebar are not part of Principal Home
+    await expect(page.locator('#thSide')).toBeHidden();
     for (const id of ['#phStudentReport', '#phUsage', '#phExport']) await expect(page.locator(id)).toBeVisible();
-    await expect(page.locator('#classes .class-card')).toHaveCount(0);
+    await expect(page.locator('.th-sec')).toHaveCount(0);
+    await expect(page.locator('a.th-tile')).toHaveCount(0);
     await page.screenshot({ path: path.join(SHOTS, '1-principal-home-three-tiles-no-class-cards.png') });
 
     // --- A real principal: usage report shows one school, no picker ---

@@ -411,6 +411,14 @@
   var strip = null;
   function placeInStrip() {
     if (!bar || bar.classList.contains('docked')) return;
+    // A page can reserve its own spot for the buttons (Teacher Home puts them in its top bar): no strip then.
+    var host = document.getElementById('fttQuickHost');
+    if (host) {
+      bar.classList.add('inhost');
+      if (bar.parentNode !== host) host.appendChild(bar);
+      if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
+      return;
+    }
     if (!strip) { strip = el('div'); strip.id = 'fttTeacherQuickStrip'; }
     if (bar.parentNode !== strip) strip.appendChild(bar);
     if (strip.parentNode !== document.body || document.body.firstChild !== strip) document.body.insertBefore(strip, document.body.firstChild);
@@ -440,6 +448,8 @@
       '@media print{#fttTeacherQuickStrip{display:none!important}}',
       '#fttTeacherQuickBar{position:static;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbe3ef;padding:5px 8px 5px 10px;border-radius:999px;box-shadow:0 2px 8px #0f172a1f;font:700 14px Arial,sans-serif;color:#1e293b;max-width:100%}',
       '#fttTeacherQuickBar[hidden],#fttTeacherQuickModal[hidden]{display:none!important}',
+      '#fttTeacherQuickBar.inhost{position:static;background:transparent;border:0;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
+      '#fttQuickHost #fttTeacherClassBtn{display:none}',
       '#fttTeacherQuickBar.docked{position:static;background:transparent;border:0;box-shadow:none;padding:0;gap:6px;max-width:none;flex:none}',
       '#fttTeacherQuickBar.docked{gap:4px}#fttTeacherQuickBar.docked button{width:30px;height:30px;font-size:16px}',
       'body.teacher-view.ftt-quick-docked .cp-topbar.cp-topbar{gap:4px}body.ftt-quick-docked .cp-topbar .cp-topbar-btn,body.ftt-quick-docked .cp-topbar .cp-share-state{padding-left:10px;padding-right:10px}',

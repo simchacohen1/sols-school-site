@@ -131,6 +131,11 @@ function summarize(code, cleaned) {
     teacherUids.push((await signIn(key, acct)).localId);
   }
 
+  // Spec markers: "ci:owner-teaches" makes the owner a teacher of the run's class (so the owner's Teacher Home shows
+  // class tiles); a spec reading FTT_<X>_CLASS2 also gets a second temporary class (CLASS_ID + "-2"), deleted at the end.
+  const specText = SPECS.map(s => fs.readFileSync(path.join('e2e-staging', path.basename(s)), 'utf8')).join(String.fromCharCode(10));
+  if (/ci:owner-teaches/.test(specText)) teacherUids.push(ownerAuth.localId);
+  const NEEDS_CLASS2 = /process[.]env[.]FTT_[A-Z0-9_]+_CLASS2([^A-Z0-9_]|$)/.test(specText) && !MANY;
   let created;
   if (MANY) {
     // Fresh boys; the teacher is the fictional TEST-ALEF teacher.
@@ -146,6 +151,10 @@ function summarize(code, cleaned) {
     created = classHelper(['create', '--name', NAME, ...STUDENTS.flatMap(s => ['--student', s]), ...teacherUids.flatMap(t => ['--teacher', t])], ownerAuth.idToken);
   }
   if (!created.ok) fail('could not create the temporary test class: ' + created.out.trim().slice(0, 300));
+  if (NEEDS_CLASS2) {
+    const c2 = classHelper(['create', '--name', NAME + '-2', ...STUDENTS.slice(0, 1).flatMap(s => ['--student', s]), ...teacherUids.flatMap(t => ['--teacher', t])], ownerAuth.idToken);
+    if (!c2.ok) { classHelper(['delete', CLASS_ID], ownerAuth.idToken); fail('could not create the second temporary class: ' + c2.out.trim().slice(0, 300)); }
+  }
   console.log('Temporary test class: ' + CLASS_ID + ' (' + COUNT + ' boys)');
 
   // Every spec names its own FTT_<X>_PREVIEW / _SITE / _CLASS / _SHOTS variables; set them all from this run.
@@ -154,11 +163,19 @@ function summarize(code, cleaned) {
   for (const m of text.matchAll(/process\.env\.(FTT_[A-Z0-9_]+)/g)) {
     const v = m[1];
     if (/_PREVIEW$/.test(v) || (/_SITE$/.test(v) && v !== 'FTT_STAGING_SITE')) env[v] = SITE;
+    else if (/_CLASS2$/.test(v)) env[v] = CLASS_ID + '-2';
     else if (/_CLASS$/.test(v)) env[v] = CLASS_ID;
     else if (MANY && /_BOYS(_FILE)?$/.test(v)) env[v] = path.resolve(BOYS_FILE);
     else if (/_SHOTS$/.test(v)) env[v] = path.join(SHOTS, v.replace(/^FTT_|_SHOTS$/g, '').toLowerCase());
   }
   delete env.FTT_PW_LOCK_HELD;
+  // A spec that seeds staging data directly (process.env.ACCESS_TOKEN) gets a short-lived token for the staging
+  // Realtime Database only (the same one the helpers use), never the key file. Specs that do not read it never see one.
+  if (/process[.]env[.]ACCESS_TOKEN([^A-Z0-9_]|$)/.test(specText)) {
+    const t = spawnSync(process.execPath, ['scripts/staging-admin-token.cjs'], { env: process.env, encoding: 'utf8' });
+    if (t.status === 0 && t.stdout.trim()) { console.log('::add-mask::' + t.stdout.trim()); env.ACCESS_TOKEN = t.stdout.trim(); }
+    else console.log('::warning title=No staging database token::' + (t.stderr || '').trim().slice(0, 200));
+  }
   // The browser tests never get the CI account's key, only the helpers above do.
   delete env.GOOGLE_APPLICATION_CREDENTIALS; delete env.GOOGLE_GHA_CREDS_PATH; delete env.CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE;
 
@@ -169,6 +186,7 @@ function summarize(code, cleaned) {
     code = r.status === null ? 1 : r.status;
   } finally {
     // Always clean up, also when the run failed.
+    if (NEEDS_CLASS2) classHelper(['delete', CLASS_ID + '-2'], ownerAuth.idToken);
     const del = MANY ? boysHelper(['delete', CLASS_ID]) : classHelper(['delete', CLASS_ID], ownerAuth.idToken);
     fs.rmSync(BOYS_FILE, { force: true }); // holds the temporary boys' passcodes: never uploaded
     console.log(del.ok ? 'Temporary test class deleted.' : '::warning title=Temp class not deleted::' + CLASS_ID + ' ' + del.out.trim().slice(0, 200));

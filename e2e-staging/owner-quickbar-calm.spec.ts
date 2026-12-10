@@ -5,6 +5,8 @@ import { loadCredentials, signInAdult } from './staging-common';
 
 // The floating teacher quick bar (class dropdown, lock, footprints, pointer) must never redraw itself nonstop,
 // and no page may reload or redirect in a loop (owner view, owner Teacher view, regular teacher).
+// Teacher Home has no floating quick bar any more (it has its own top bar); the check there is that its class switcher and
+// sidebar never redraw nonstop and the page never navigates in a loop.
 //   FTT_QB_PREVIEW = staging preview address; FTT_QB_CLASS = temp class the owner teaches
 const SITE = String(process.env.FTT_QB_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_QB_PREVIEW must be a fun-torah-tools-staging address.');
@@ -57,9 +59,14 @@ test('owner view: home page and quick bar stay still', async ({ browser }) => {
       await page.screenshot({ path: path.join(SHOTS, '1-owner-view-' + (u === '/' ? 'root' : 'index') + '.png') });
       calm(r, 'owner ' + u);
     }
-    // The owner's Teacher Home (per-class Teacher Tools) includes Sync to Nigri.
+    // The owner's Teacher Home (sidebar, under More) includes Sync to Nigri.
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#classes a[href*="sync-to-nigri/"]').first()).toBeVisible({ timeout: 30000 });
+    await page.waitForSelector('[data-admin]', { timeout: 45000 });
+    // The class part of the sidebar (and its More list) exists only when the owner teaches a class; the CI owner may have none.
+    if (await page.locator('#homeClassPick option').count() === 0) return;
+    await expect(page.locator('#thMoreBtn')).toBeVisible({ timeout: 30000 });
+    await page.locator('#thMoreBtn').click();
+    await expect(page.locator('#thSide a[data-side="nigri-sync"][href*="sync-to-nigri/"]')).toBeVisible({ timeout: 30000 });
     await page.screenshot({ path: path.join(SHOTS, '1b-owner-teacher-home-has-sync-to-nigri.png') });
   } finally { await ctx.close(); }
 });
@@ -87,7 +94,13 @@ test('regular teacher: Teacher Home and quick bar stay still', async ({ browser 
     const r = await watch(page, SITE + '/teacher-home.html');
     await page.screenshot({ path: path.join(SHOTS, '3-teacher-home.png') });
     calm(r, 'teacher /teacher-home.html');
+    // A teacher with several classes picks one once ("Which class?") before the sidebar is shown.
+    const sel = page.getByLabel('Choose a class');
+    if (await sel.isVisible().catch(() => false)) { await sel.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     // Other teachers never get the owner's Sync to Nigri card here.
-    await expect(page.locator('#classes a[href*="sync-to-nigri/"]')).toHaveCount(0);
+    await expect(page.locator('#thMoreBtn')).toBeVisible({ timeout: 30000 });
+    await page.locator('#thMoreBtn').click();
+    await expect(page.locator('#thSide [data-side="vocab-progress"]')).toBeVisible();   // More is open, so the owner-only item really is missing
+    await expect(page.locator('#thSide [data-side="nigri-sync"]')).toHaveCount(0);
   } finally { await ctx.close(); }
 });

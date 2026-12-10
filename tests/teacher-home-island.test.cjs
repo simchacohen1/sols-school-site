@@ -30,7 +30,9 @@ test('owner-only Teacher Tools never reach a teacher; grants still gate shared o
  assert.ok(R.renderTeacherTools({audience:'admin'}).includes('sync-to-nigri'));
 });
 test('owner-only items are not on the teacher home',()=>{
- assert.ok(!/sync-to-nigri|owner-admin\.html|comment-log|class-dashboard/.test(html.replace(/location\.replace\("index\.html"\)/,'').replace(/sync-to-nigri\/weekly-marks\.html/,'')));  // the weekly-marks reminder link is the one allowed Nigri link
+ assert.ok(!/owner-admin\.html|comment-log/.test(html));
+ assert.ok(html.includes("if(owner)side['nigri-sync']"),'Sync to Nigri only behind the owner check');
+ assert.ok(html.includes("!(owner&&t.audiences.includes('admin'))"),'admin-only tiles (Class Dashboard, Davening ET/WT) only behind the owner check');
  assert.ok(!/sync-to-nigri|comment-log/.test(R.renderTeacherTools({audience:'teacher',classId:'x',isOn:()=>true})));
 });
 test('a new class record has no tool grants',()=>{
@@ -49,5 +51,6 @@ test('Sync to Nigri stays in the owner\'s Teacher view and is never shown to oth
   assert.ok(!other.includes('sync-to-nigri/'), 'other teachers never get it');
   assert.ok(!none.includes('sync-to-nigri/'));
   assert.ok(R.renderTeacherTools({ audience: 'admin' }).includes('sync-to-nigri/index.html'), 'owner view unchanged');
-  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'teacher-home.html'), 'utf8'), /isOwner:!previewActive&&!!\(window\.B3OwnerTeacherView&&B3OwnerTeacherView\.isOwnerUser\(user\)\)/);
+  const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'teacher-home.html'), 'utf8');
+  assert.ok(page.includes("if(owner)side['nigri-sync']") && page.includes('function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}'));
 });

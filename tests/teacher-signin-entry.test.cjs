@@ -11,7 +11,7 @@ test('direct Admin entry offers Google sign-in without class reads or retry loop
  await nodes.taSignIn.onclick();assert.equal(signIns,1);assert.match(nodes.taSignInStatus.textContent,/choose your teacher account/);
 });
 test('homepage Admin entry routes signed-out visitors directly to teacher sign-in',()=>{
- const html=fs.readFileSync('index.html','utf8');assert.ok(html.includes('window.location.href=isAuthorizedTeacher?(isAuthorizedAdmin?"teacher-home.html":"admin.html"):"teacher-home.html?signin=1"'),'teachers go to Admin, the owner to Teacher Home, signed-out visitors to sign-in');
+ const html=fs.readFileSync('index.html','utf8');assert.ok(html.includes('window.location.href=isAuthorizedTeacher?"teacher-home.html":"teacher-home.html?signin=1"'),'the Teacher Tools button leads every signed-in teacher and the owner to Teacher Home, signed-out visitors to sign-in');
 });
 test('remembered teacher login restored after the first empty check never shows Google sign-in',async()=>{
  const html=fs.readFileSync('admin.html','utf8'),start=html.indexOf('function taEsc('),end=html.indexOf('// ---- Owner Control page',start);

@@ -176,7 +176,7 @@ function report(rows: Row[], name: string) {
 
 // Pages a teacher works from every day: the sweep must find the buttons on these,
 // so it can never pass by finding no buttons anywhere.
-const MUST_SHOW = (process.env.QUICKBAR_MUST_SHOW || 'teacher-home.html,all-pages.html').split(',').filter(Boolean);
+const MUST_SHOW = (process.env.QUICKBAR_MUST_SHOW || 'all-pages.html').split(',').filter(Boolean);
 
 // Class Pointer only opens from its dashboard link, which always names the class.
 // Class Gallery is a 3D page: without its 3D library (blocked here, like all outside scripts)
@@ -184,6 +184,8 @@ const MUST_SHOW = (process.env.QUICKBAR_MUST_SHOW || 'teacher-home.html,all-page
 const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
 // The Class Pointer classroom has its own labeled top bar (Lock opens Class Access); the site-wide icon-only quick bar is hidden there.
 const OWN_BUTTONS = new Set(['class-pointer-prototype/classroom.html']);
+// Teacher Home (redesign) has its own top bar with Lock and Student Screens, and does not load the floating quick bar at all.
+const OWN_TOP_BAR = new Set(['teacher-home.html']);
 const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
 
 test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons work on every page that shows them', () => {
@@ -193,6 +195,7 @@ test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons
       test.setTimeout(60_000);
       test.skip(NOT_TESTABLE_HERE.has(rel) && !BASELINE, 'Needs the outside 3D library');
       test.skip(OWN_BUTTONS.has(rel) && !BASELINE, 'The classroom has its own labeled Lock button instead of the quick bar');
+      test.skip(OWN_TOP_BAR.has(rel) && !BASELINE, 'removed by the Teacher Home redesign: Teacher Home has its own top bar (Lock, Student Screens) instead of the floating quick bar');
       await wire(context, 'teacher');
       const page = await context.newPage();
       if (process.env.QUICKBAR_DEBUG) { page.on('console', m => console.log('[console]', m.text().slice(0, 300))); page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300))); }

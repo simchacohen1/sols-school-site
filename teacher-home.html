@@ -27,195 +27,198 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="home-island.css?v=20261102-teacher-match">
-<style>
-/* Only what the owner's homepage does not already have. Everything else comes from home-island.css. */
-#app{max-width:1190px;margin:auto}
-.teacher-bar{max-width:520px;margin:6px auto 8px;padding:10px 22px;border-radius:28px;background:#fff;border:2px solid #fde68a;box-shadow:0 6px 18px rgba(234,179,8,.15);text-align:center}
-.teacher-bar strong{font-family:'Fredoka',sans-serif;font-size:18px;color:#1f2a44}
-.teacher-bar .sub{color:#92400e;font-weight:700;font-size:14px;margin-top:3px}
-.teacher-bar p{margin:6px 0 0;font-size:14px;color:#475569}
-.school-usage-btn{display:inline-block;margin-top:4px;padding:10px 20px;border-radius:999px;background:#2563eb;color:#fff;font:700 16px 'Fredoka',sans-serif;text-decoration:none;box-shadow:0 4px 12px rgba(37,99,235,.3)}
-.school-usage-btn:hover,.school-usage-btn:focus-visible{background:#1d4ed8;outline:3px solid #bfdbfe}
-.ph-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:900px;margin:12px auto}
-.ph-tile{display:flex;flex-direction:column;gap:6px;padding:20px;border-radius:20px;background:#fff;border:3px solid #2563eb;color:#1e293b;text-decoration:none;box-shadow:0 6px 16px rgba(37,99,235,.18);text-align:center}
-.ph-tile b{font:700 20px 'Fredoka',sans-serif}.ph-tile span.ph-icon{font-size:38px}.ph-tile small{color:#64748b;font-size:14px}
-a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bfdbfe}
-.ph-tile.off{border-color:#cbd5e1;box-shadow:none;opacity:.75}
-.ph-more{text-align:center;margin:8px 0}
-.gate{max-width:520px;margin:24px auto;padding:26px;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.10);color:#475569}
-.gate h2{margin:0 0 8px;color:#26364a}
-.sign{border:0;border-radius:11px;padding:12px 18px;background:#2563eb;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}.sign:disabled{opacity:.6;cursor:wait}
-.signout-pill{position:fixed;top:12px;right:12px;z-index:9999;border:0;border-radius:999px;padding:10px 16px;background:#1f2937;color:#fff;font:inherit;font-weight:bold;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.15)}
-/* The fixed lock/follow/pointer pill (teacher-global-controls.js) sits at the top centre; keep the page content clear of it. */
-#homeTitle{padding-top:62px;margin-top:0}
-.home-topbar{max-width:760px;margin:0 auto 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
-.home-topbar.hidden{display:none}
-.home-topbar label{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:#1f2937;background:#fff;border-radius:999px;padding:5px 6px 5px 14px;box-shadow:0 4px 12px rgba(0,0,0,.10)}
-.home-topbar select{border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;font:inherit;font-weight:800;background:#f8fafc;color:#1f2937;max-width:200px}
-.home-topbar button{border:0;border-radius:999px;padding:10px 16px;background:#1f2937;color:#fff;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12)}
-.home-topbar button:focus-visible,.home-topbar select:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
-.approvals-modal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
-.approvals-modal.hidden{display:none}
-.approvals-card{width:min(460px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
-.approvals-card h2{margin:0 0 4px;color:#26364a}.approvals-card p{margin:0 0 12px;color:#64748b;font-size:14px}
-.approvals-card a{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin:8px 0;text-decoration:none;color:#1f2937;font-weight:800}
-.approvals-card button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#26364a;color:#fff;font:inherit;font-weight:800;cursor:pointer}
-#teacherPreviewBanner{position:sticky;top:0;z-index:50;margin:-12px -12px 14px;padding:12px 16px;background:#0f766e;color:#fff;font-weight:700;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#teacherPreviewBanner a{margin-left:auto;background:#fff;color:#0f766e;text-decoration:none;font-weight:800;border-radius:999px;padding:7px 14px}
-@media(max-width:620px){.signout-pill{top:58px}#homeTitle{padding-top:104px}}
-.class-card{margin:0 0 34px}
-.class-card h2{font-family:'Fredoka',sans-serif;font-size:30px;color:#0f3b5f;text-align:center;margin:8px 0 0}
-.island-intro h3{font-family:'Fredoka',sans-serif;font-size:40px;color:#0f3b5f;font-weight:700;margin:0}
-@media(max-width:600px){.island-intro h3{font-size:28px}}
-.empty{color:#64748b;padding:15px 0;text-align:center}
-.teacher-tools-section h3{font-family:'Fredoka',sans-serif;font-size:26px;color:#9a3412;margin:0 0 6px}
-.teacher-tool-card{cursor:pointer;font:inherit;color:inherit}
-.teacher-tool-card.act-as-student{border:2px solid #bbf7d0;background:#f0fdf4;box-shadow:0 4px 0 #bbf7d0}
-.teacher-tool-card.act-as-student .card-title{color:#166534}
-.island-map>.game-group[data-game-group="learn"]{--c:#f59e0b;--soft:#fef3c7;--deep:#78350f}
-.island-map>.game-group[data-game-group="roots"]{--c:#22c55e;--soft:#dcfce7;--deep:#14532d}
-.island-map>.game-group[data-game-group="skills"]{--c:#ec4899;--soft:#fce7f3;--deep:#831843}
-.island-map>.game-group[data-game-group="more-learning"]{--c:#6366f1;--soft:#e0e7ff;--deep:#312e81}
-.island-map>.game-group[data-game-group="class"]{--c:#f97316;--soft:#ffedd5;--deep:#7c2d12}
-.island-map>.game-group[data-game-group="challenge"]{--c:#0ea5e9;--soft:#e0f2fe;--deep:#0c4a6e}
-.island-place[data-game-group]{grid-column:auto!important}
-.teacher-tools-container{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.teacher-tools-section{max-width:1130px}
-.weekly-note{max-width:760px;margin:0 auto 12px;padding:12px 16px;border-radius:18px;background:#fff7e0;border:2px solid #f59e0b;box-shadow:0 4px 12px rgba(0,0,0,.08);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center;color:#78350f}
-.wn-row{margin:6px 0 0}.wn-link{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;font-size:14px;text-decoration:none}
-.wn-link:hover,.wn-link:focus-visible{background:#fde68a;outline:3px solid #fcd34d}
-.wn-dot{width:10px;height:10px;border-radius:50%;background:#dc2626;display:inline-block}.wn-dot.hidden{display:none}
-.weekly-note.hidden{display:none}.weekly-note b{font-family:'Fredoka',sans-serif;font-size:18px}
-.weekly-note button{border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;background:#1f2937;color:#fff}.weekly-note button.quiet{background:transparent;color:#78350f;text-decoration:underline;padding:10px 8px}
-</style>
+<link rel="stylesheet" href="teacher-home.css?v=20261208-redesign">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261206-keep-class-names"></script>
 <script src="school-scope.js?v=20261107"></script>
-<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261206-pd8"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="resizable-sidebar.js?v=20261203-resize"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
+<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261206-pd8"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
+<script src="shared/teacher-home-icons.js?v=20261208-icons"></script><script src="shared/teacher-home-layout.js?v=20261208-redesign"></script>
+<script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
+<script src="teacher-home-ui.js?v=20261208-redesign"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
-<script src="student-tool-controls.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
 <script src="shared/whats-new-core.js?v=20261207-wn"></script>
-<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#app:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body>
-<button id="signOut" class="signout-pill hidden">Sign out</button>
-<h1 id="homeTitle">Fun Torah Tools</h1>
-<div id="homeSubtitle" class="subtitle">Learning games and practice tools</div>
-<div id="homeTopBar" class="home-topbar hidden"><label for="homeClassPick">Class <select id="homeClassPick" aria-label="Choose class"></select></label><button type="button" id="homeApprovalsBtn" data-prize-badge-host>🔔 Approvals</button><button type="button" id="homeTeacherToolsBtn">👨‍🏫 Teacher Tools</button></div>
-<div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
-<div id="weeklyMarksNote" class="weekly-note hidden" role="status"></div>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#thShell:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body class="th">
 <div id="gate" class="gate"><span class="b3-spinner" role="status" aria-label="Loading"></span></div>
-<div id="app" class="hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><p class="wn-row"><a id="whatsNewLink" class="wn-link" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a></p><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
+<div id="thShell" class="th-shell hidden">
+ <header class="th-top">
+  <a class="th-brand" href="teacher-home.html" aria-label="SOLS Tools, Teacher Home">
+   <span><b>SOLS Tools</b><small>Shluchim Online School</small></span>
+  </a>
+  <div class="th-mid"><label class="th-classpick" for="homeClassPick"><span aria-hidden="true">👥</span><select id="homeClassPick" aria-label="Choose class"></select></label><div id="fttQuickHost" class="th-quick" aria-label="Quick class controls"></div></div>
+  <div class="th-actions" id="thActions">
+   <a class="th-btn" id="whatsNewLink" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a>
+   <a class="th-btn" id="thLock" href="admin.html?tab=access"><span aria-hidden="true">🔒</span> Lock</a>
+   <a class="th-btn" id="thScreens" href="class-pointer-prototype/classroom.html?dashboard=teacher"><span aria-hidden="true">🖥️</span> Student Screens</a>
+   <button class="th-btn" id="signOut" type="button"><span aria-hidden="true">⎋</span> Sign out</button>
+  </div>
+ </header>
+ <div class="th-body" id="thBody">
+  <nav class="th-side" id="thSide" aria-label="Teacher Home menu"></nav>
+  <main class="th-main" id="thMain">
+   <div id="weeklyMarksNote" class="th-strip hidden" role="status"></div>
+   <div id="thEditBar" class="th-editbar hidden"></div>
+   <div id="app" class="th-principal hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><div id="principalSummary"></div></div></div>
+   <div id="thHomeBox" class="th-home"><div id="thHomeInner" class="th-home-inner"></div></div>
+  </main>
+  <div class="th-pane" id="thPane"><iframe id="thPaneFrame" title="Admin tool"></iframe></div>
+  <aside class="th-drawer hidden" id="thDrawer" aria-label="All tools"></aside>
+ </div>
+</div>
+<div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
 <script>
 (function(){
 const api=window.B3SiteSettings,WS=api.workspaceId||"b3-2026";
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database(),q=id=>document.getElementById(id);
-const R=window.B3HomeToolRegistry;
-// Everything below comes from shared/home-tool-registry.js, the same source index.html uses.
+const R=window.B3HomeToolRegistry,L=window.B3TeacherHomeLayout;
+// Tool names and links come from shared/home-tool-registry.js, the same source index.html uses.
 const TOOLS={};
 R.groups.forEach(g=>g.tiles.forEach(t=>{if(!t.companion&&!TOOLS[t.id])TOOLS[t.id]=[t.title,t.teacherHref||t.href];}));
 R.teacherTools.forEach(t=>{if(t.grant&&t.audiences.includes('teacher')&&!TOOLS[t.grant])TOOLS[t.grant]=[t.title,t.href];});
 TOOLS['class-gallery']=TOOLS['class-gallery']||TOOLS.gallery;
 function esc(s){const d=document.createElement("div");d.textContent=String(s||"");return d.innerHTML}
 const previewParams=new URLSearchParams(location.search),previewTeacherId=previewParams.get('previewTeacher');
-let renderGeneration=0,previewActive=false,ownerHome=false;
+let renderGeneration=0,previewActive=false,ownerHome=false,ui=null,store=null,uiUid='',homeState=null;
 function previewHref(tool,classId){const p=new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher',class:classId,tool});return 'teacher-preview-tool.html?'+p.toString();}
 function showTeacherSignIn(message){
- q('app').classList.add('hidden');q('gate').classList.remove('hidden');
- q('classes').replaceChildren();q('principalSummary').replaceChildren();
- q('signOut').classList.add('hidden');
+ q('thShell').classList.add('hidden');q('gate').classList.remove('hidden');
+ q('principalSummary').replaceChildren();
  q('gate').innerHTML='<h2>Teacher &amp; administrator sign in</h2><p id="teacherSignInStatus" role="status"></p><button type="button" class="sign" id="login">Sign in with Google</button>';
  q('teacherSignInStatus').textContent=message||'Use your authorized teacher or administrator Google account.';
  q('login').onclick=async()=>{q('login').disabled=true;q('teacherSignInStatus').textContent='Signing in…';try{await api.signInWithGoogle();}catch(error){showTeacherSignIn(error.message||'Could not sign in. Please try again.');}};
 }
-function setupTopBar(ids,snaps,access){
- const bar=q('homeTopBar'),pick=q('homeClassPick'),rows=ids.map((id,i)=>({id,row:snaps[i].val()||{},ok:snaps[i].exists()&&(snaps[i].val()||{}).active!==false})).filter(x=>x.ok);
+function showGate(text){q('thShell').classList.add('hidden');q('gate').classList.remove('hidden');q('gate').textContent=text;}
+
+/* ---------- what a class has: the tiles and sidebar tools for ONE class ---------- */
+const TITLE={'class-pointer':'Class Pointer','chavrusa':'Chavrusa of the Day','posuk-practice-scroll':'Posuk Practice','record-mishnayos':'Mishnayos','weekly-quiz':'Quiz Center','davening':'Davening Player','chayus-meter':'Chayus Meter'};
+const TEACHER_TILES=['class-pointer','chavrusa','name-picker','davening','activity-history','class-dashboard','davening-et','davening-wt','halacha-lesson'];
+function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}
+function classCatalog(id,row,siteSettings,user){
+ const grants=row.toolGrants||{},enabled=Object.entries(grants).filter(x=>x[1]===true&&TOOLS[x[0]]);
+ if(["et","wt"].includes(id)&&siteSettings.games?.["multiplayer-center"]!==false&&siteSettings.classGames?.[id]?.["multiplayer-center"]!==false&&!enabled.some(x=>x[0]==="multiplayer-center"))enabled.push(["multiplayer-center",true]);
+ if(grants["student-rewards"]===true&&!enabled.some(([tool])=>tool==="daily-points"))enabled.push(["daily-points",true]);
+ const on=new Set(enabled.map(x=>x[0])),isOn=tool=>tool==="class-activities"||on.has(tool),owner=isOwnerUser(user);
+ const tiles={};
+ R.groups.forEach(g=>g.tiles.forEach(t=>{
+  if(!isOn(t.id))return;
+  const key=t.key||t.id;
+  tiles[key]={title:TITLE[key]||t.title,icon:t.icon,iconKind:t.iconKind,href:previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)};
+ }));
+ TEACHER_TILES.forEach(key=>{
+  const t=R.teacherTools.find(x=>x.id===key);if(!t)return;
+  if(t.grant&&!isOn(t.grant))return;
+  if(previewActive&&t.noPreview)return;
+  if(!t.audiences.includes('teacher')&&!(owner&&t.audiences.includes('admin')))return;
+  tiles[key]={title:TITLE[key]||(t.teacherTitle||t.title).replace(/ — Teacher Lesson$/,' lesson'),icon:t.icon,iconKind:t.iconKind,href:R.withClass(t.href,id)};
+ });
+ const side={};
+ side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
+ if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
+ if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:R.withClass('assignment-center/teacher.html',id),attrs:{id:'homeworkCenterCard'}};
+ side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals,attrs:{'data-prize-badge-host':''}};
+ if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
+ if(!previewActive&&isOn('class-pointer'))side['send-share']={title:'Send Everyone to Share Screen',icon:'📤',href:R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&sendEveryoneShare=1',id)};
+ side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
+ side['vocab-progress']={title:'Vocabulary Progress',icon:'📖',href:R.withClass('word-bank/teacher.html',id)};
+ if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
+ if(owner)side['nigri-sync']={title:'Sync to Nigri',icon:'🔄',href:R.withClass('sync-to-nigri/index.html',id)};
+ return {tiles,side};
+}
+
+/* ---------- class choice (top bar) ---------- */
+function openApprovals(){
+ const cur=homeState&&homeState.current();if(!cur)return;
+ const grants=cur.row.toolGrants||{};
+ const links=R.approvalLinks.filter(l=>grants[l.grant]===true);
+ q('approvalsSub').textContent='Review queues for '+(cur.row.name||cur.id)+'.';
+ q('approvalsList').innerHTML=links.length?links.map(l=>'<a href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'"><span aria-hidden="true">'+l.icon+'</span>'+esc(l.title)+'</a>').join(''):'<p>No review queues are enabled for this class.</p>';
+ q('approvalsModal').classList.remove('hidden');
+}
+q('approvalsClose').onclick=()=>q('approvalsModal').classList.add('hidden');
+q('approvalsModal').onclick=e=>{if(e.target===q('approvalsModal'))q('approvalsModal').classList.add('hidden');};
+function setupTopBar(ids,snaps,user,siteSettings,onClass){
+ if(window.__thPrincipalHome){q('homeClassPick').replaceChildren();return}
+ const pick=q('homeClassPick'),rows=ids.map((id,i)=>({id,row:snaps[i].val()||{},ok:snaps[i].exists()&&(snaps[i].val()||{}).active!==false})).filter(x=>x.ok);
  const G=window.B3ClassGate,lab=x=>G?G.label(x.id,x.row.name):(x.row.name||x.id);
- bar.classList[rows.length?'remove':'add']('hidden');
- // One class choice for the whole teacher site (saved for this account). Teacher Home follows it live.
  window.__b3ClassLive=!previewActive;
- // Every class goes into the dropdown; for the owner the class gate trims it to the classes they teach and adds "All school classes".
- const pickRows=rows;
- pick.innerHTML='<option value="all">All classes</option>'+pickRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(lab(x))+'</option>').join('');
- const cards=document.querySelectorAll?[...document.querySelectorAll('#classes .class-card')]:[];
- const apply=()=>cards.forEach((c,i)=>{const id=rows[i]?.id;if(c.style)c.style.display=pick.value==='all'||id===pick.value?'':'none';});
- const show=id=>{pick.value=pickRows.some(x=>x.id===id)?id:'all';apply();};
- pick.onchange=()=>{if(G&&!previewActive)G.setSite(pick.value);apply();};
+ pick.innerHTML=(rows.length>1?'<option value="all">All classes</option>':'')+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(lab(x))+'</option>').join('');
+ const current=()=>pick.value==='all'?null:(rows.find(x=>x.id===pick.value)||rows[0]);
+ homeState={current,rows};
+ const show=id=>{pick.value=(id==='all'&&rows.length>1)?'all':rows.some(x=>x.id===id)?id:(rows[0]&&rows[0].id)||'';onClass(current(),true);};
+ const openOne=id=>{pick.value=id;pick.onchange();};
+ homeState.openOne=openOne;
+ pick.onchange=()=>{if(G&&!previewActive)G.setSite(pick.value);onClass(current(),false);};
+ if(!rows.length){onClass(null,true);return;}
  if(!previewActive&&G){
-  // Follow a change made with the class button at the top, without reloading.
-  if(!window.__b3HomeClassWatch){window.__b3HomeClassWatch=true;window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(id&&pick.value!==id)show(id);});}
+  if(!window.__b3HomeClassWatch){window.__b3HomeClassWatch=true;window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(id&&pick.value!==id&&((id==='all'&&homeState.rows.length>1)||homeState.rows.some(x=>x.id===id)))show(id);});}
   const names={};rows.forEach(x=>{names[x.id]=x.row.name});
   show(G.getSite());
   // First time (no saved class): ask once. A single class is simply used.
-  G.choose({ids:rows.map(x=>x.id),names,requested:'-',allowAll:true}).then(id=>show(id)).catch(()=>{});
- }else show(rows.length===1?rows[0].id:'all');
- const current=()=>rows.find(x=>x.id===pick.value)||rows[0];
- q('homeTeacherToolsBtn').onclick=()=>{const idx=rows.indexOf(current());const sec=cards[idx]?.querySelector('.teacher-tools-section');if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'});};
- q('homeApprovalsBtn').onclick=()=>{
-  const cur=current();if(!cur)return;
-  const grants=cur.row.toolGrants||{};
-  const links=R.approvalLinks.filter(l=>grants[l.grant]===true);
-  q('approvalsSub').textContent='Review queues for '+(cur.row.name||cur.id)+'.';
-  q('approvalsList').innerHTML=links.length?links.map(l=>'<a href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'"><span aria-hidden="true">'+l.icon+'</span>'+esc(l.title)+'</a>').join(''):'<p>No review queues are enabled for this class.</p>';
-  q('approvalsModal').classList.remove('hidden');
- };
- q('approvalsClose').onclick=()=>q('approvalsModal').classList.add('hidden');
- q('approvalsModal').onclick=e=>{if(e.target===q('approvalsModal'))q('approvalsModal').classList.add('hidden');};
+  G.choose({ids:rows.map(x=>x.id),names,requested:'-',allowAll:rows.length>1}).then(id=>show(id)).catch(()=>{});
+ }else{const want=previewActive?previewParams.get('class'):'';show(want&&rows.some(x=>x.id===want)?want:rows.length===1?rows[0].id:'');}
 }
 // Weekly marks reminder (New York time): from Sunday, last week's marks are ready to send, and the reminder stays until all three
-// (Posuk Practice, Chidon, Rashi) are sent. "Not now" hides it for today; "Done for this week" hides it for that week (for a week
-// where some mark had nothing to send). It is only a reminder: one button opens Sync to Nigri → Weekly marks on last week,
-// and nothing is sent until a teacher presses Send there.
+// (Posuk Practice, Chidon, Rashi) are sent. "Not now" hides it for today; "Done for this week" hides it for that week. It is only a
+// reminder: Open goes to Sync to Nigri > Weekly marks on last week, and nothing is sent until a teacher presses Send there.
 function nyToday(){const d=new Date();return{day:new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(d),date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d)};}
 function lastWeekStart(iso){const p=iso.split('-').map(Number),t=new Date(Date.UTC(p[0],p[1]-1,p[2]));t.setUTCDate(t.getUTCDate()-t.getUTCDay()-7);return t.toISOString().slice(0,10);}
+let weeklyToken=0;
 async function weeklyMarksReminder(user,ids,snaps){
- const box=q('weeklyMarksNote');box.classList.add('hidden');box.textContent='';
+ const token=++weeklyToken,box=q('weeklyMarksNote');box.classList.add('hidden');box.textContent='';
  if(previewActive)return;
  const today=nyToday(),week=lastWeekStart(today.date);
  const stagingOff=!!(window.B3_STAGING_FEATURES&&window.B3_STAGING_FEATURES.nigriSync===false);
- // The real rosters cover B3 ET and B3 WT only. On staging (Nigri sending is off) any class may try the dialog.
  const cls=ids.filter((id,i)=>(stagingOff||id==='et'||id==='wt')&&snaps[i]&&snaps[i].exists()&&(snaps[i].val()||{}).active!==false);
  if(!cls.length)return;
  const laterKey='b3-weekly-marks-later-'+today.date,doneKey='b3-weekly-marks-done-'+week;
  try{if(localStorage.getItem(laterKey)==='1'||localStorage.getItem(doneKey)==='1')return;}catch(e){}
  if(!stagingOff){try{const r=await window.B3SchoolScope.checkNigri({db,user,workspaceId:WS});if(!(r&&r.allowed))return;}catch(e){return;}}
  const pick=q('homeClassPick'),chosen=cls.includes(pick.value)?pick.value:cls[0];
- if(!window.__b3WeeklyPickWatch){window.__b3WeeklyPickWatch=true;pick.addEventListener('change',()=>weeklyMarksReminder(user,ids,snaps).catch(()=>{}));}
  let sent=0;
  try{const v=(await db.ref('b3Quiz/weeklyPracticeNigri/'+chosen+'/'+week).once('value')).val()||{};sent=Object.values(v).filter(r=>r&&r.state==='sent').length;}catch(e){}
- if(sent>=3)return;
- box.innerHTML='<b>📤 Weekly marks ready to send</b><span>'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent. The rest are ready to review.':'Last week&#39;s Posuk Practice, Chidon and Rashi marks are ready to review.')+'</span><button type="button" id="weeklyMarksOpen">Open weekly marks</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
- box.classList.remove('hidden');
+ if(token!==weeklyToken||sent>=3)return;
+ box.innerHTML='<span class="th-strip-ic" aria-hidden="true">'+((window.B3TeacherHomeIcons&&B3TeacherHomeIcons.markup('strip-marks'))||'📣')+'</span><b>Weekly marks ready to send</b><span class="th-strip-sub">'+(sent?'Last week&#39;s marks: '+sent+' of 3 sent.':'Posuk Practice, Chidon and Rashi.')+'</span><button type="button" class="th-open" id="weeklyMarksOpen">Open →</button><button type="button" class="quiet" id="weeklyMarksLater">Not now</button><button type="button" class="quiet" id="weeklyMarksDone">Done for this week</button>';
+ box.classList.remove('hidden');ui&&ui.fit();
  q('weeklyMarksOpen').onclick=()=>{location.href='sync-to-nigri/weekly-marks.html?class='+encodeURIComponent(chosen)+'&weeklyMarks=last';};
- const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');};
+ const hide=key=>{try{localStorage.setItem(key,'1');}catch(e){}box.classList.add('hidden');ui&&ui.fit();};
  q('weeklyMarksLater').onclick=()=>hide(laterKey);q('weeklyMarksDone').onclick=()=>hide(doneKey);
 }
-// "Viewing as <teacher> — Back to owner": a bar at the very top of the page (in the page flow, so nothing sits on top of it).
 function showPreviewBanner(name){
  let bar=q('teacherPreviewBanner');
- if(!bar){bar=document.createElement('div');bar.id='teacherPreviewBanner';bar.setAttribute('role','status');document.body.insertBefore(bar,document.body.firstChild);}
+ if(!bar){bar=document.createElement('div');bar.id='teacherPreviewBanner';bar.setAttribute('role','status');q('thMain').insertBefore(bar,q('thMain').firstChild);}
  bar.replaceChildren();
  const text=document.createElement('span');text.append('Viewing as ');const who=document.createElement('b');who.textContent=name;text.append(who,' (read-only) — ');
  const back=document.createElement('a');back.id='exitTeacherPreview';back.href='teacher-home.html';back.textContent='Back to owner';
  bar.append(text,back);
 }
+function ensureUi(user,canEdit){
+ const key=(user&&user.uid)||'';
+ if(ui&&uiUid===key)return ui;
+ if(ui)ui.destroy();
+ uiUid=key;
+ /* Saved layouts need the database rules (separate HIGH RISK PR #1276, live Friday). Until then the live site shows Edit home as "coming soon"; staging and previews keep it on. Delete this flag when the rules are live. */
+ const customizeSoon=/(^|\.)sols\.tools$|(^|\.)b3-games\.(web\.app|firebaseapp\.com)$/i.test(location.hostname);
+ store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit&&!customizeSoon?key:'',storage:window.localStorage,layoutLib:L});
+ ui=B3TeacherHomeUI.create({side:q('thSide'),customizeSoon,home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
+  save:layout=>canEdit?store.save(layout):Promise.resolve('device')});
+ return ui;
+}
 async function render(user,access){
  const generation=++renderGeneration;
- ownerHome=false;
- if(window.B3OwnerSidebar)B3OwnerSidebar.unmount();
+ ownerHome=false;previewActive=false;
  if(previewTeacherId){
-   q('signOut').classList.add('hidden');
-   if(!access?.authorized||access.role!=='admin'){q('app').classList.add('hidden');q('gate').classList.remove('hidden');q('gate').textContent='Only the owner can preview another teacher.';return;}
+   if(!access?.authorized||access.role!=='admin'){showGate('Only the owner can preview another teacher.');return;}
    try{
      const choices=await B3TeacherPreview.list(db,WS,access,user?.uid);
      if(generation!==renderGeneration)return;
      const teacher=choices.find(t=>t.id===previewTeacherId&&t.type===(previewParams.get('previewType')||'teacher'));
      if(!teacher)throw new Error('This teacher is no longer active or available.');
      previewActive=true;user={email:teacher.name};access={authorized:true,role:'teacher',accountType:teacher.accountType==='principal'?'principal':'teacher',supervisedTeachers:teacher.supervisedTeachers||{},classIds:teacher.classIds};
-   }catch(error){q('app').classList.add('hidden');q('gate').classList.remove('hidden');q('gate').textContent=error.message;return;}
+   }catch(error){showGate(error.message);return;}
  }
- if(access?.actingAsStudent){q("app").classList.add("hidden");q("gate").classList.remove("hidden");q("gate").textContent="You are viewing Fun Torah Tools as "+access.actingAsStudent.name+". Press “Exit student view” at the bottom to return to your teacher account.";return}
+ if(access?.actingAsStudent){showGate("You are viewing Fun Torah Tools as "+access.actingAsStudent.name+". Press “Exit student view” at the bottom to return to your teacher account.");return}
  if(!access?.authorized){showTeacherSignIn(user?'This Google account is not assigned as a Fun Torah Tools teacher. Choose your authorized account.':'');return}
  if(access.role==="admin"){
    if(previewParams.get('manageStudentTools')==='1'){
@@ -223,8 +226,7 @@ async function render(user,access){
      if(generation!==renderGeneration)return;
      access={...access,classIds:Object.keys(allClasses).filter(id=>allClasses[id]&&allClasses[id].active!==false)};
    }else if(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user)){
-     // The owner's own Teacher Home: their own classes, plus the admin sidebar.
-     // Access stays full owner access; this only decides which classes are drawn.
+     // The owner's own Teacher Home: their own classes, plus the Admin section in the sidebar.
      const ownClassIds=await B3OwnerTeacherView.readOwnClasses(db,WS,user);
      if(generation!==renderGeneration)return;
      ownerHome=true;
@@ -232,9 +234,8 @@ async function render(user,access){
    }else{location.replace("index.html");return}
  }
  const principal=access.accountType==="principal";
- q("homeTitle").textContent=principal?"Principal Center":"Fun Torah Tools";
- q("homeSubtitle").textContent=principal?"Teachers, supervised classes and learning tools":"Your classes and teaching tools";
  const supervised=principal?Object.values(access.supervisedTeachers||{}):[];
+ window.__thPrincipalHome=principal&&previewParams.get('classes')!=='1';
  const showClasses=previewParams.get('classes')==='1',principalHome=principal&&!showClasses,pvq=previewActive?'?'+new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher'}).toString():'';
  const firstClass=(access.classIds||[])[0]||'';
  const tiles=principalHome?'<div class="ph-tiles" id="principalTiles">'
@@ -243,46 +244,60 @@ async function render(user,access){
   +(previewActive?'<span class="ph-tile off" id="phExport" aria-disabled="true"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>Read-only view: downloads are off here</small></span>':'<a class="ph-tile" id="phExport" href="student-report/index.html?schoolExport=1"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>One ZIP: every class CSV, quiz PDFs and a combined CSV</small></a>')
   +'</div>':'';
  q("principalSummary").innerHTML=principal?(principalHome?'':'<p><a class="school-usage-btn" href="school-usage-report/index.html'+pvq+'"><span aria-hidden="true">📊</span> School usage report</a></p>')+tiles+'<p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p>'+(principalHome?'<p class="ph-more"><a id="phClassTools" href="teacher-home.html?'+(previewActive?new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher',classes:'1'}).toString():'classes=1')+'">Open a class teacher tools</a></p>':'<p class="ph-more"><a href="teacher-home.html'+pvq+'">← Back to Principal Home</a></p>')+'<p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p>':"";
- q("gate").classList.add("hidden");q("app").classList.remove("hidden");q("signOut").classList.remove("hidden");q("who").textContent=user?.email||"Teacher";
- if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
+ q("gate").classList.add("hidden");q("thShell").classList.remove("hidden");
+ q("signOut").classList.toggle("hidden",previewActive);
+ q("who").textContent=user?.email||"Teacher";
+ q('fttQuickHost').classList.toggle('hidden',previewActive||principalHome);q('thLock').classList.toggle('hidden',previewActive||principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
+ q('app').classList.toggle('hidden',!principal&&!access.claimPending);
+ if(access.claimPending&&!principal){q('principalSummary').innerHTML='<p>Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.</p>';}
+ else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
  const pdEl=q("principalDashboard");
  if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
+ const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
  if(principalHome){
   if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
-  q("classes").replaceChildren();q("homeTopBar").classList.add("hidden");
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
+  q('homeClassPick').replaceChildren();  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
+  document.querySelector('.th-mid').classList.add('hidden');q('weeklyMarksNote').classList.add('hidden');
   finishPreview(user);return;
  }
+ q('thHomeBox').classList.remove('hidden');q('thSide').classList.remove('hidden');q('thBody').style.gridTemplateColumns='';document.querySelector('.th-mid').classList.remove('hidden');
  const ids=access.classIds||[],snaps=await Promise.all(ids.map(id=>db.ref("b3Games/workspaces/"+WS+"/classes/"+id).once("value"))),siteSettings=access.role!=="admin"&&ids.some(id=>id==="et"||id==="wt")?(await db.ref("b3Games/siteSettings").once("value")).val()||{}:{};
  if(generation!==renderGeneration)return;
- q("classes").innerHTML=snaps.map((s,i)=>{
- const id=ids[i],row=s.val()||{};
- if(!s.exists()||row.active===false)return "";
- const grants=row.toolGrants||{},enabled=Object.entries(grants).filter(x=>x[1]===true&&TOOLS[x[0]]);
- if(["et","wt"].includes(id)&&siteSettings.games?.["multiplayer-center"]!==false&&siteSettings.classGames?.[id]?.["multiplayer-center"]!==false&&!enabled.some(x=>x[0]==="multiplayer-center"))enabled.push(["multiplayer-center",true]);
- if(grants["student-rewards"]===true&&!enabled.some(([tool])=>tool==="daily-points"))enabled.push(["daily-points",true]);
- const cls=encodeURIComponent(id),on=new Set(enabled.map(x=>x[0])),isOn=tool=>tool==="class-activities"||on.has(tool);
- const places=R.renderMap({audience:"teacher",isOn,hrefFor:t=>previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)});
- const teacherCards=R.renderTeacherTools({audience:"teacher",classId:id,isOn,isOwner:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user)),ownerAdminTools:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user)),preview:previewActive,previewHref:tool=>previewHref(tool,id)});
- const teacherBox='<div class="teacher-tools-section"><h3>👨‍🏫 Teacher Tools</h3><p class="teacher-tools-subtitle">For you and this class</p><div class="teacher-tools-container">'+teacherCards+'</div></div>';
- return '<section class="class-card"><h2>'+esc(window.B3ClassGate?window.B3ClassGate.label(id,row.name):(row.name||id))+'</h2>'+(principal?'<p class="sub">Teacher: '+(supervised.filter(t=>t.classIds?.[id]===true).map(t=>esc(t.name)).join(", ")||"Assigned teacher")+'</p>':"")+' <div class="island-intro"><div><h3>Welcome to Learning Island!</h3><p>Choose a place to explore.</p></div></div><div class="game-container island-map" aria-label="Learning Island destinations">'+(places||'<div class="empty">No tools have been enabled for this class yet.</div>')+'</div>'+teacherBox+(!previewActive&&window.B3StudentToolControls?window.B3StudentToolControls.render(id,row,TOOLS,access.role==='admin'&&['et','wt'].includes(id)):'')+'</section>';
- }).join("")||(ownerHome?'<div class="gate">You have no classes of your own yet. Use the admin tools on the left, or assign classes to your own email in Owner Admin.</div>':'<div class="gate">No classes are assigned to this teacher yet.</div>');
- if(!previewActive&&window.B3StudentToolControls)window.B3StudentToolControls.bind(q("classes"));
- setupTopBar(ids,snaps,access);
- if(ownerHome&&window.B3OwnerSidebar)B3OwnerSidebar.mount({user,registry:R,classId:new URLSearchParams(location.search).get('class')||ids[0]||'',openPanel:new URLSearchParams(location.search).get('adminPanel')||'',openPanelHash:(new URLSearchParams(location.search).get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1'),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)});
- weeklyMarksReminder(user,ids,snaps).catch(()=>{});
+ const canEdit=!previewActive&&!!user?.uid;
+ const home=ensureUi(user,canEdit);
+ const layout=canEdit?await store.load():null;
+ if(generation!==renderGeneration)return;
+ const dl=new URLSearchParams(location.search),deepLink={panel:dl.get('adminPanel')||'',hash:(dl.get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1')};
+ let first=true;
+ const G0={label:(id,n)=>(window.B3ClassGate?window.B3ClassGate.label(id,n):(n||id))};
+ const onClass=(cur,initial)=>{
+  if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
+   // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
+   home.setClass({tiles:{},sideItems:{},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
+   home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
+   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher';
+   return;
+  }
+  const row=cur?cur.row:{},id=cur?cur.id:'';
+  const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
+  home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
+  first=false;
+  const lock=q('thLock'),screens=q('thScreens');
+  lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher',id);
+  lock.onclick=ownerHome?(e=>{if(home.openAdmin('class-access'))e.preventDefault();}):null;
+  weeklyMarksReminder(user,ids,snaps).catch(()=>{});
+ };
+ setupTopBar(ids,snaps,user,siteSettings,onClass);
  finishPreview(user);
 }
 function finishPreview(user){
  if(previewActive){
-   q('signOut').classList.add('hidden');
    q('who').textContent='Viewing as '+user.email;
-   const welcome=q('who').parentElement;
-   welcome.querySelector('.sub').textContent='Explore the teacher’s assigned classes and tools in read-only view. You remain signed in as the owner.';
+   q('who').parentElement.querySelector('.sub').textContent='Explore the teacher’s assigned classes and tools in read-only view. You remain signed in as the owner.';
    showPreviewBanner(user.email);
  }
 }
-q("classes").onclick=e=>{if(e.target.closest&&e.target.closest("[data-act-as-student]"))api.openActAsStudentPicker();};
 q("signOut").onclick=()=>api.signOut().then(()=>location.reload());
 let principalAccessRef=null,principalAccessHandler=null;
 function stopPrincipalAccessWatch(){
@@ -299,10 +314,8 @@ function watchPrincipalAccess(user,access){
  };
  const failed=()=>{
   if(principalAccessRef!==ref)return;
-  q("classes").replaceChildren();q("principalSummary").replaceChildren();
-  q("signOut").classList.add("hidden");
-  q("app").classList.add("hidden");q("gate").classList.remove("hidden");
-  q("gate").textContent="Supervised class access could not be refreshed. Sign in again to continue.";
+  q("principalSummary").replaceChildren();
+  showGate("Supervised class access could not be refreshed. Sign in again to continue.");
  };
  principalAccessRef=ref;principalAccessHandler=handle;
  ref.on("value",handle,failed);
@@ -325,4 +338,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
   if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
  }).catch(()=>{});
 }catch(e){}})();
-</script><script src="prize-alerts.js?v=20261130-perf1" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script><script src="back-nav.js" data-mode="inline" data-href="index.html" data-label="← Fun Torah Tools"></script></body></html>
+</script><script src="prize-alerts.js?v=20261130-perf1" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script></body></html>

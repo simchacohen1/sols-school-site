@@ -61,9 +61,19 @@ test('non-owner teacher opens every tile on the teacher home', async ({ page, br
   await page.context().route('**/firebase-functions-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha'],{timeout:60000});
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/],{timeout:60000});
+  await expect(page.locator('.th-sec').first()).toBeVisible({timeout:60000});
 
-  const tiles = await page.evaluate(() => [...document.querySelectorAll('#classes .class-card > .island-map a, #classes .teacher-tools-section a')].map(a => ({ name: (a.textContent || '').trim(), href: (a as HTMLAnchorElement).getAttribute('href') || '' })));
+  // Some tools are off the home screen by default (they wait in the All tools drawer of edit mode): put them all on the screen so every tile is opened.
+  await page.click('#thEditBtn');
+  await page.click('#thAllTools');
+  for (let i = 0; i < 40 && await page.locator('#thDrawer [data-add]').count(); i++) await page.locator('#thDrawer [data-add]').first().click();
+  await page.click('#thDone');
+  // The sidebar tools that are links (Manage Class, Homework, ...) count as tiles too: open More so all of them are on the page.
+  if (await page.locator('#thMoreBtn[aria-expanded="false"]').count()) await page.click('#thMoreBtn');
+
+  // Bug Reports is a site-wide page, not a class page, so it does not carry a class.
+  const tiles = (await page.evaluate(() => [...document.querySelectorAll('.th-sec a.th-tile, #thSide a.th-nav[href]')].map(a => ({ name: (a.textContent || '').trim(), href: (a as HTMLAnchorElement).getAttribute('href') || '' })))).filter(t => !/^bug-reports\//.test(t.href));
   expect(tiles.length).toBeGreaterThan(10);
   const results: any[] = [];
   for (const t of tiles) {

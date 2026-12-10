@@ -6,6 +6,13 @@
       "label": "Dec 8–14",
       "groups": [
         {
+          "title": "Teacher Home",
+          "icon": "🏠",
+          "items": [
+            "Teacher Home has a fresh new look, with big picture tiles for every tool. Customizing it (rename sections, drag tools around, hide ones you do not use) is coming soon."
+          ]
+        },
+        {
           "title": "Class Activities",
           "icon": "🧩",
           "items": [

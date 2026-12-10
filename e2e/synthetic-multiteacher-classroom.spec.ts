@@ -98,16 +98,16 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
 
   const teacherUid=await page.evaluate(()=>window.firebase.auth().currentUser.uid);
   const claimedTeacher=await readFixture(`b3Games/workspaces/${WORKSPACE}/teachers/${teacherUid}`);
   expect(claimedTeacher?.classIds).toEqual({ [CLASS_ID]: true });
   expect(teacherClassReads.some(url => url.includes('/classes/et/') || url.includes('/classes/wt/'))).toBe(false);
-  await expect(page.locator('#classes .class-card h2')).not.toContainText('Synthetic ET preservation check');
-  await expect(page.locator('#classes .class-card h2')).not.toContainText('Synthetic WT preservation check');
+  await expect(page.locator('#homeClassPick')).not.toContainText('Synthetic ET preservation check');
+  await expect(page.locator('#homeClassPick')).not.toContainText('Synthetic WT preservation check');
 
-  await page.getByRole('link', { name: 'Manage Class' }).click();
+  await page.locator('#thSide a[data-side="manage-class"]').click();
   const adminFrame = page.frameLocator('#adminFrame');
   await expect(adminFrame.locator('#manageClassSelect')).toBeVisible();
   await adminFrame.locator('#showAddStudentButton').click();
@@ -320,7 +320,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await configureBrowser(posukTeacherPage,pageErrors,failedFirebase);
   await posukTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await posukTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();
-  await expect(posukTeacherPage.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(posukTeacherPage.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
   const posukTeacherReads:string[]=[];
   posukTeacherPage.on('request',request=>{ if(request.url().startsWith(`http://127.0.0.1:${DB_PORT}/`))posukTeacherReads.push(request.url()); });
   await posukTeacherPage.goto(`${origin}/record_pesukim/teacher.html?class=${CLASS_ID}`);
@@ -435,7 +435,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await configureBrowser(chazaraTeacherPage,pageErrors,failedFirebase);
   await chazaraTeacherPage.goto(`${origin}/teacher-home.html?signin=1`);
   await chazaraTeacherPage.getByRole('button',{name:'Sign in with Google'}).click();
-  await expect(chazaraTeacherPage.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha']);
+  await expect(chazaraTeacherPage.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/]);
   const chazaraTeacherReads:string[]=[];
   chazaraTeacherPage.on('request',request=>{
     if(request.url().startsWith(`http://127.0.0.1:${DB_PORT}/`))chazaraTeacherReads.push(request.url());

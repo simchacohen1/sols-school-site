@@ -33,15 +33,25 @@ async function patch(values: Record<string, unknown>) {
   const r = await fetch(`${DB}/.json?access_token=${encodeURIComponent(token)}`, { method: 'PATCH', body: JSON.stringify(values) });
   if (!r.ok) throw new Error('seed failed ' + r.status);
 }
+const INVITE_ROOT = INVITE.replace(/\/classIds\/.*$/, '');
+let madeInvite = false;
+async function read(p: string) {
+  const token = process.env.ACCESS_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+  const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token)}`);
+  return r.ok ? r.json() : null;
+}
 test.beforeAll(async () => {
+  // The report lists teachers from their invitation records; if the fictional Alef teacher has none here, make a minimal one (removed again at the end).
+  const inv: any = await read(INVITE_ROOT);
   const v: Record<string, unknown> = { [INVITE]: true };
+  if (!inv || !inv.name) { madeInvite = true; v[INVITE_ROOT + '/name'] = 'Test Teacher Alef'; v[INVITE_ROOT + '/schoolId'] = 'test_school'; }
   keys.forEach((k, i) => {
     const when = Date.now() - (i % 3) * 86400000 - Math.floor(i / 3) * 3600000;
     v[attemptPath(k)] = { timestamp: when, hebrewScore: 70 + i * 3, translationScore: 80, comprehensionScore: 60 + i * 4 };
   });
   await patch(v);
 });
-test.afterAll(async () => { await patch(Object.fromEntries([[INVITE, null], ...keys.map(k => [attemptPath(k), null])])); });
+test.afterAll(async () => { await patch(Object.fromEntries([[madeInvite ? INVITE_ROOT : INVITE, null], ...keys.map(k => [attemptPath(k), null])])); });
 
 const open = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'domcontentloaded' }); };
 
@@ -52,12 +62,12 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
   page.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(page, owner!, SITE);
-    // Reached from the owner sidebar on Teacher Home.
+    // Reached from the Admin section of the owner's sidebar on Teacher Home.
     await open(page, `${SITE}/teacher-home.html`);
-    const link = page.locator('#b3OwnerSidebar button', { hasText: 'School usage report' });
+    const link = page.locator('#thSide [data-admin="school-usage-report"]');
     await expect(link).toBeVisible({ timeout: 60000 });
     await link.click();
-    const frame = page.frameLocator('#b3OwnerPane iframe');
+    const frame = page.frameLocator('#thPaneFrame');
     await expect(frame.locator('#app')).toBeVisible({ timeout: 90000 });
     await expect(frame.locator('#fSchool option')).not.toHaveCount(0);
     await expect(frame.locator('#panel .card').first()).toBeVisible({ timeout: 120000 });
@@ -111,7 +121,7 @@ test('principal sees only his own school; teacher is refused', async ({ browser 
   try {
     await signInAdult(page, principal!, SITE);
     await open(page, `${SITE}/teacher-home.html`);
-    await expect(page.locator('a.school-usage-btn')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('#phUsage')).toBeVisible({ timeout: 60000 });   // Principal Home tile
     await page.screenshot({ path: path.join(SHOTS, '5-principal-home-has-link.png') });
     await open(page, `${SITE}/school-usage-report/index.html`);
     await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });

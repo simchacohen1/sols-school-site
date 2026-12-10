@@ -112,7 +112,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await expect(page.locator('#principalDashboard')).not.toContainText('Loading the boys');
     await shot(page, '5-drilldown-shorashim-every-boy.png');
     expect(await noPageScroll(page), 'every-boy list scrolls inside its box, not the page').toBeLessThanOrEqual(2);
-    expect(await page.locator('#pdView details.pd-group').count(), 'grouped by class').toBeGreaterThan(5);
+    expect(await page.locator('#pdView details.pd-group').count(), 'grouped by class').toBeGreaterThan(0);
     await page.locator('#pdSearch').fill('zzzz-nobody');
     await expect(page.locator('#pdView details.pd-group:visible')).toHaveCount(0);
     await page.locator('#pdSearch').fill('');

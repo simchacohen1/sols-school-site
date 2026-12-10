@@ -61,9 +61,10 @@ test('non-owner teacher opens Shorashim without a second sign-in', async ({ page
   await page.context().route('**/firebase-functions-compat.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(`${origin}/teacher-home.html?signin=1`);
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#classes .class-card h2')).toHaveText(['Pilot Room Alpha'],{timeout:60000});
+  await expect(page.locator('#homeClassPick option')).toHaveText([/Pilot Room Alpha/],{timeout:60000});
+  await expect(page.locator('a.th-tile[data-tool="shorashim"]')).toBeVisible({timeout:60000});
 
-  const href = await page.evaluate(() => (document.querySelector('#classes a[data-game-id="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
+  const href = await page.evaluate(() => (document.querySelector('a.th-tile[data-tool="shorashim"]') as HTMLAnchorElement | null)?.getAttribute('href') || '');
   expect(href, 'Shorashim tile carries the class').toContain(`class=${CLASS_ID}`);
   expect(href, 'no stale cache label').not.toContain('20260917');
   // Open it the way a real click does: same browser, already signed in as the teacher.

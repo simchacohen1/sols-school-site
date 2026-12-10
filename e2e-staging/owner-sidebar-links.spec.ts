@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
-// Every item in the owner's Teacher Home sidebar must open a REAL, non-blank page, with nothing
+// Every Admin item in the owner's Teacher Home sidebar must open a REAL, non-blank page in the in-page pane, and every class tool link must resolve, with nothing
 // sitting on top of the page title. Staging preview channel + fictional owner + own temporary class.
 //   FTT_OWNERLINKS_PREVIEW = the preview address, FTT_OWNERLINKS_CLASS = the temporary class id (TEST-...),
 //   FTT_STAGING_CREDENTIALS_FILE = the ignored credentials file.
@@ -38,21 +38,22 @@ test.afterAll(async () => {
 test('every sidebar item opens a real, non-blank page with nothing over the title', async () => {
   test.setTimeout(600000);
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 45000 });
-  await expect(page.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
-  const tools = page.locator('#b3OwnerSidebar .b3-sb-scroll button:not([data-b3-view-as])');
-  const labels = (await tools.evaluateAll(els => els.map(e => ((e.querySelector('.b3-lb') || e).textContent || '').trim()))).filter(t => !/^Teacher Home$/.test(t));
-  expect(labels.length).toBeGreaterThanOrEqual(15);
+  await expect(page.locator('#thSide')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#homeClassPick option')).toHaveCount(1, { timeout: 30000 });
+  await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
+  const tools = page.locator('#thSide [data-admin]');
+  const labels = (await tools.evaluateAll(els => els.map(e => (e.textContent || '').trim())));
+  expect(labels.length).toBeGreaterThanOrEqual(6);
   const problems: string[] = [];
   let n = 0;
   for (const label of labels) {
     n += 1;
-    const button = tools.filter({ has: page.locator('.b3-lb', { hasText: label }) }).first();
+    const button = tools.filter({ hasText: label }).first();
     const popup = page.waitForEvent('popup', { timeout: 1500 }).catch(() => null);
     await button.click();
     const opened = await popup;
     if (opened) { await opened.close(); continue; } // tools that open in their own tab are not panel tools
-    const handle = await page.locator('#b3OwnerPane iframe').elementHandle();
+    const handle = await page.locator('#thPaneFrame').elementHandle();
     const frame = await handle!.contentFrame();
     let report = { text: '', title: '', url: '', overlap: '' };
     for (let i = 0; i < 30; i++) {
@@ -80,6 +81,16 @@ test('every sidebar item opens a real, non-blank page with nothing over the titl
     if (report.overlap) problems.push(label + ': OVERLAP ' + report.overlap);
     // Still on Teacher Home: the panel never navigates the whole tab away.
     expect(page.url()).toMatch(/teacher-home\.html/);
+  }
+  // The class tool links (Manage Class, Homework, ... under More) are normal links: each must resolve to a real page.
+  await page.locator('#thHomeBtn').click();
+  if (await page.locator('#thMoreBtn[aria-expanded="false"]').count()) await page.locator('#thMoreBtn').click();
+  const hrefs = await page.locator('#thSide a.th-nav[href]').evaluateAll(els => els.map(e => [(e.textContent || '').trim(), (e as HTMLAnchorElement).href]));
+  expect(hrefs.length).toBeGreaterThanOrEqual(4);
+  for (const [label, href] of hrefs) {
+    if (!href.startsWith(SITE)) continue;
+    const res = await page.request.get(href);
+    if (res.status() >= 400) problems.push(label + ': HTTP ' + res.status() + ' (' + href.replace(SITE, '') + ')');
   }
   expect(problems, 'sidebar panel problems').toEqual([]);
 });

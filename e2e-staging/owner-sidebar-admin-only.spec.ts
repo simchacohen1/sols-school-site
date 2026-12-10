@@ -44,34 +44,33 @@ test.afterAll(async () => {
 test('sidebar lists only the real admin tools, no Fewer/More fold, no teacher tools', async () => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
-  const labels = await page.evaluate(() => Array.from(document.querySelectorAll('#b3OwnerSidebar .b3-sb-scroll > button')).map(e => (e.textContent || '').trim()));
+  await expect(page.locator('#thSide')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
+  const labels = await page.evaluate(() => Array.from(document.querySelectorAll('#thSide .th-nav-home, #thSide [data-b3-view-as], #thSide [data-admin]')).map(e => (e.textContent || '').trim()));
   expect(labels.length).toBe(2 + ADMIN_TOOLS.length); // Teacher Home, View as teacher + 7 admin tools
   expect(labels[0]).toMatch(/Teacher Home/);
   expect(labels[1]).toMatch(/View as teacher/);
   ADMIN_TOOLS.forEach((t, i) => expect(labels[2 + i]).toContain(t));
-  expect((await page.locator('#b3OwnerSidebar').innerText())).not.toMatch(TEACHER_TOOLS);
+  expect((await page.locator('#thSide .th-nav-home, #thSide [data-b3-view-as], #thSide [data-admin]').allInnerTexts()).join(' ')).not.toMatch(TEACHER_TOOLS);
   await expect(page.locator('#b3AdminMore, #b3AdminMoreBtn')).toHaveCount(0);
-  await page.waitForTimeout(4000); // the floating Report a bug pill moves itself clear of the sidebar
+  await page.waitForTimeout(1500); // the floating Report a bug pill moves itself clear of the sidebar
   await shot(page, 'sidebar-only-admin-tools-1366x768');
 });
 
 test('teacher tools are tiles on Teacher Home, like for any teacher', async () => {
-  const tiles = await page.locator('#classes').innerText();
+  const tiles = await page.locator('#thHomeInner').innerText();
   expect(tiles).toMatch(/Homework|Name Picker|Chavrusa|Class Activities/);
   // The admin-only teacher tools the owner used from the sidebar are tiles now (the owner only).
-  for (const t of ['Daily Points', 'Game Show', 'Quiz Center', 'Class Dashboard', 'Halacha', 'Davening Player', 'Gematria', 'Chazara']) expect(tiles, t).toContain(t);
-  await page.locator('.teacher-tools-section').first().scrollIntoViewIfNeeded();
+  for (const t of ['Student Rewards', 'Game Show', 'Quiz Center', 'Class Dashboard', 'Halacha', 'Davening Player', 'Gematria', 'Chazara']) expect(tiles, t).toContain(t);
   await page.waitForTimeout(800);
   await shot(page, 'teacher-tools-are-tiles-on-teacher-home');
 });
 
 test('one screen at 1366x768: no page scroll, sidebar needs no scrolling, nothing overlaps the page', async () => {
   const m = await page.evaluate(() => {
-    const sb = document.querySelector('#b3OwnerSidebar') as HTMLElement;
-    const sc = document.querySelector('#b3OwnerSidebar .b3-sb-scroll') as HTMLElement;
-    const app = document.getElementById('app') as HTMLElement;
+    const sb = document.getElementById('thSide') as HTMLElement;
+    const sc = document.querySelector('#thSide .th-side-scroll, #thSide') as HTMLElement;
+    const app = document.getElementById('thHomeBox') as HTMLElement;
     const a = sb.getBoundingClientRect(), b = app.getBoundingClientRect();
     return {
       pageOverflow: document.documentElement.scrollHeight - window.innerHeight,
@@ -86,18 +85,18 @@ test('one screen at 1366x768: no page scroll, sidebar needs no scrolling, nothin
 
 test('each admin tool still opens in the panel', async () => {
   for (const t of ['Class Access', 'Class Activities', 'School usage report', 'Bug reports', 'Owner Admin']) {
-    await page.locator('#b3OwnerSidebar button', { hasText: t }).first().click();
-    await expect(page.locator('#b3OwnerPane')).toHaveClass(/open/);
-    await expect(page.locator('#b3OwnerSidebar button.on')).toContainText(t);
+    await page.locator('#thSide [data-admin]', { hasText: t }).first().click();
+    await expect(page.locator('#thBody')).toHaveClass(/pane-open/);
+    await expect(page.locator('#thSide [data-admin].on')).toContainText(t);
     await page.waitForTimeout(3000);
     await shot(page, 'opens-' + t.toLowerCase().replace(/[^a-z]+/g, '-'));
   }
-  await page.locator('#b3OwnerSidebar button', { hasText: 'Teacher Home' }).click();
-  await expect(page.locator('#b3OwnerPane')).not.toHaveClass(/open/);
+  await page.locator('#thHomeBtn').click();
+  await expect(page.locator('#thBody')).not.toHaveClass(/pane-open/);
 });
 
 test('a removed teacher-tool panel id opens nothing', async () => {
   await page.goto(SITE + '/teacher-home.html?adminPanel=quiz-dash', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  await expect(page.locator('#b3OwnerPane')).not.toHaveClass(/open/);
+  await expect(page.locator('#thSide')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#thBody')).not.toHaveClass(/pane-open/);
 });

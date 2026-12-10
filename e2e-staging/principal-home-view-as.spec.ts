@@ -42,7 +42,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     const btn = page.locator('#phUsage');
     await expect(btn).toBeVisible({ timeout: 60000 });
     await expect(btn).toContainText('School usage report');
-    await expect(page.locator('#homeTitle')).toHaveText('Principal Center');
+    await expect(page.locator('#thHomeBox')).toBeHidden();   // Principal Home, not the class tiles
     await page.screenshot({ path: path.join(SHOTS, '1-principal-own-home-has-button.png') });
     for (const s of sizes) {
       await page.setViewportSize(s);
@@ -71,7 +71,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     expect(pHref, 'principal is in the view-as list').toContain('#principal');
     await op.goto(`${SITE}/${pHref}`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
-    await expect(op.locator('#homeTitle')).toHaveText('Principal Center');
+    await expect(op.locator('#thHomeBox')).toBeHidden();   // Principal Home, not the class tiles
     await expect(op.locator('#phUsage')).toBeVisible();
     await op.screenshot({ path: path.join(SHOTS, '3-owner-view-as-principal-has-button.png') });
 
@@ -81,7 +81,7 @@ test('principal home has the button; view-as shows the same; a teacher has none'
     await op.goto(`${SITE}/${tHref}`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await expect(op.locator('#phUsage')).toHaveCount(0);
-    await expect(op.locator('#homeTitle')).toHaveText('Fun Torah Tools');
+    await expect(op.locator('.th-sec').first()).toBeVisible({ timeout: 60000 });   // an ordinary teacher home with class tiles
     await op.screenshot({ path: path.join(SHOTS, '4-owner-view-as-teacher-no-button.png') });
     await octx.close();
   } finally {

@@ -43,10 +43,11 @@ test.afterAll(async () => {
 test('owner signs in on the home page and lands on Teacher Home with the sidebar', async () => {
   await ownerPage.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await ownerPage.waitForURL(/teacher-home\.html/, { timeout: 45000 });
-  await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  await expect(ownerPage.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
+  await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
+  await expect(ownerPage.locator('#homeClassPick option'), 'only the owner\'s own class').toHaveCount(1, { timeout: 30000 });
+  await expect(ownerPage.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
   await shot(ownerPage, 'owner-lands-on-teacher-home-with-sidebar');
-  const items = await ownerPage.locator('#b3OwnerSidebar button').allInnerTexts();
+  const items = await ownerPage.locator('#thSide .th-nav, #thSide .th-nav-home').allInnerTexts();
   expect(items.some(t => /Owner Admin/.test(t))).toBe(true);
   expect(items.some(t => /Students & passcodes/.test(t))).toBe(true);
   expect(items.some(t => /Teacher Home/.test(t))).toBe(true);
@@ -56,7 +57,7 @@ test('one home page: the front page always returns the owner to Teacher Home (no
   for (let i = 0; i < 2; i += 1) {
     await ownerPage.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     await ownerPage.waitForURL(/teacher-home.html/, { timeout: 45000 });
-    await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
+    await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
   }
   await shot(ownerPage, 'front-page-always-returns-to-teacher-home');
 });
@@ -64,9 +65,9 @@ test('one home page: the front page always returns the owner to Teacher Home (no
 test('Admin is a section of the sidebar: Teacher Home first, then the Admin heading with the owner tools', async () => {
   await ownerPage.setViewportSize({ width: 1366, height: 768 });
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  await expect(ownerPage.locator('#b3AdminHeading')).toHaveText('Admin');
-  const order = await ownerPage.evaluate(() => Array.from(document.querySelectorAll('#b3OwnerSidebar .b3-sb-scroll > *')).slice(0, 4).map(e => (e.textContent || '').trim()));
+  await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
+  await expect(ownerPage.locator('#thAdminHeading')).toHaveText('Admin');
+  const order = await ownerPage.evaluate(() => Array.from(document.querySelectorAll('#thSide .th-side-scroll > *')).slice(0, 4).map(e => (e.textContent || '').trim()));
   expect(order[0]).toMatch(/Teacher Home/);
   expect(order[1]).toBe('Admin');
   expect(order[2]).toMatch(/View as teacher/);
@@ -84,7 +85,7 @@ test('no owner/teacher switch anywhere: no Switch to Teacher view button, no ban
   }
   expect(await ownerPage.evaluate(() => localStorage.getItem('b3OwnerViewMode'))).toBeNull();
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
+  await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
   await shot(ownerPage, 'old-teacher-view-flag-ignored-no-switch-button');
 });
 
@@ -92,9 +93,10 @@ test('old Owner Admin and Admin addresses land on Teacher Home with the tool ope
   for (const [url, label] of [['/owner-admin.html', 'Owner Admin'], ['/owner-admin.html#tool-access-overview/', 'Tool access overview'], ['/admin.html?tab=access', 'Class Access'], ['/admin.html?tab=students', 'Students & passcodes']] as const) {
     await ownerPage.goto(SITE + url, { waitUntil: 'domcontentloaded' });
     await ownerPage.waitForURL(/teacher-home.html/, { timeout: 45000 });
-    await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-    await expect(ownerPage.locator('#b3OwnerPane')).toHaveClass(/open/, { timeout: 30000 });
-    await expect(ownerPage.locator('#b3OwnerSidebar button.on')).toContainText(label);
+    await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
+    await expect(ownerPage.locator('#thBody')).toHaveClass(/pane-open/, { timeout: 30000 });
+    await expect(ownerPage.locator('#thPane')).toBeVisible();
+    await expect(ownerPage.locator('#thSide [data-admin].on')).toContainText(label);
     await ownerPage.waitForTimeout(3000);
     await shot(ownerPage, 'old-address-opens-in-admin-section-' + label.toLowerCase().replace(/[^a-z]+/g, '-'));
   }
@@ -103,36 +105,38 @@ test('old Owner Admin and Admin addresses land on Teacher Home with the tool ope
 test('one screen: Teacher Home fits 1366x768 with no page scrolling, and the Admin panel too', async () => {
   await ownerPage.setViewportSize({ width: 1366, height: 768 });
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(ownerPage.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
+  await expect(ownerPage.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
   await ownerPage.waitForTimeout(2500);
   const metrics = await ownerPage.evaluate(() => {
-    const sb = document.querySelector('#b3OwnerSidebar .b3-sb-scroll') as HTMLElement;
-    const app = document.getElementById('app') as HTMLElement;
+    const box = document.getElementById('thHomeBox') as HTMLElement;
+    const body = document.getElementById('thBody') as HTMLElement;
     return { h: document.documentElement.scrollHeight, bodyH: document.body.scrollHeight, w: document.documentElement.scrollWidth, ih: innerHeight, iw: innerWidth,
-      sbScroll: sb.scrollHeight - sb.clientHeight, appBox: app.getBoundingClientRect().bottom };
+      homeScroll: box.scrollHeight - box.clientHeight, appBox: body.getBoundingClientRect().bottom };
   });
   await shot(ownerPage, 'teacher-home-1366x768');
   expect(metrics.w).toBeLessThanOrEqual(metrics.iw + 1);
   expect(metrics.h, 'the page itself does not scroll').toBeLessThanOrEqual(metrics.ih + 1);
   expect(metrics.bodyH).toBeLessThanOrEqual(metrics.ih + 1);
-  expect(metrics.sbScroll, 'the sidebar fits without scrolling').toBeLessThanOrEqual(1);
+  expect(metrics.homeScroll, 'the tiles fit their box without scrolling').toBeLessThanOrEqual(1);
   expect(metrics.appBox).toBeLessThanOrEqual(metrics.ih + 1);
-  // Only the class area scrolls, inside its own box. The owner pane never scrolls the page either.
-  await ownerPage.locator('#b3OwnerSidebar button', { hasText: 'Owner Admin' }).first().click();
+  // Only the sidebar list may scroll, inside its own box. The Admin pane never scrolls the page either.
+  await ownerPage.locator('#thSide [data-admin="owner-admin"]').click();
   await ownerPage.waitForTimeout(4000);
-  const pane = await ownerPage.evaluate(() => { const r = document.getElementById('b3OwnerPane')!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, ih: innerHeight }; });
-  expect(pane.top).toBe(0);
-  expect(pane.bottom).toBeLessThanOrEqual(pane.ih);
+  const pane = await ownerPage.evaluate(() => { const r = document.getElementById('thPane')!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, ih: innerHeight, docH: document.documentElement.scrollHeight }; });
+  expect(pane.top).toBeGreaterThanOrEqual(0);
+  expect(pane.bottom).toBeLessThanOrEqual(pane.ih + 1);
+  expect(pane.docH, 'the page does not scroll with the pane open').toBeLessThanOrEqual(pane.ih + 1);
   await shot(ownerPage, 'admin-panel-1366x768');
 });
 
 test('sidebar tools open in a panel on the same page and Teacher Home closes it', async () => {
   await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-  for (const label of ['Owner Admin', 'Students & passcodes', 'Class Access']) {
-    await ownerPage.locator('#b3OwnerSidebar button', { hasText: label }).first().click();
-    await expect(ownerPage.locator('#b3OwnerPane')).toHaveClass(/open/);
-    const frame = ownerPage.frameLocator('#b3OwnerPane iframe');
+  await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
+  for (const [id, label] of [['owner-admin', 'Owner Admin'], ['student-tools', 'Students & passcodes'], ['class-access', 'Class Access']]) {
+    await ownerPage.locator('#thSide [data-admin="' + id + '"]').click();
+    await expect(ownerPage.locator('#thBody')).toHaveClass(/pane-open/);
+    await expect(ownerPage.locator('#thMain')).toBeHidden();
+    const frame = ownerPage.frameLocator('#thPaneFrame');
     await expect(frame.locator('body')).toBeVisible({ timeout: 30000 });
     await ownerPage.waitForTimeout(4000);
     expect(ownerPage.url()).toMatch(/teacher-home\.html/);
@@ -141,8 +145,9 @@ test('sidebar tools open in a panel on the same page and Teacher Home closes it'
     const text = await frame.locator('body').innerText();
     expect(text).not.toMatch(/Sign in with Google/i);
   }
-  await ownerPage.locator('#b3OwnerSidebar button', { hasText: 'Teacher Home' }).click();
-  await expect(ownerPage.locator('#b3OwnerPane')).not.toHaveClass(/open/);
+  await ownerPage.locator('#thHomeBtn').click();
+  await expect(ownerPage.locator('#thBody')).not.toHaveClass(/pane-open/);
+  await expect(ownerPage.locator('#thMain')).toBeVisible();
   await shot(ownerPage, 'teacher-home-button-closes-panel');
 });
 
@@ -150,12 +155,12 @@ for (const size of [{ w: 1366, h: 768 }, { w: 1024, h: 600 }, { w: 700, h: 800 }
   test(`nothing overlaps the sidebar at ${size.w}x${size.h}`, async () => {
     await ownerPage.setViewportSize({ width: size.w, height: size.h });
     await ownerPage.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await expect(ownerPage.locator('#b3OwnerSidebar')).toBeVisible({ timeout: 30000 });
-    await expect(ownerPage.locator('#classes .class-card')).toHaveCount(1, { timeout: 30000 });
+    await expect(ownerPage.locator('#thSide')).toBeVisible({ timeout: 30000 });
+    await expect(ownerPage.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
     const clash = await ownerPage.evaluate(() => {
-      const sb = document.getElementById('b3OwnerSidebar')!.getBoundingClientRect();
+      const sb = document.getElementById('thSide')!.getBoundingClientRect();
       const hits: string[] = [];
-      document.querySelectorAll<HTMLElement>('h1, #homeTopBar, #app, .class-card, #signOut, .teacher-bar').forEach(el => {
+      document.querySelectorAll<HTMLElement>('#thMain, #thHomeBox, .th-sec, #signOut, .th-top').forEach(el => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
         if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') return;
@@ -179,20 +184,23 @@ test('the principal keeps the Principal Home with no sidebar and no Admin sectio
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(8000);
     await expect(page.locator('#b3OwnerSidebar')).toHaveCount(0);
-    await expect(page.locator('#b3AdminHeading')).toHaveCount(0);
+    await expect(page.locator('[data-admin]')).toHaveCount(0);
+    await expect(page.locator('#thAdminHeading')).toHaveCount(0);
     await shot(page, 'principal-unchanged-no-admin-section');
   } finally { await context.close(); }
 });
 
-test('a regular teacher sees no sidebar and keeps their own Teacher Home', async ({ browser }) => {
+test('a regular teacher gets the class sidebar but no Admin section, and keeps their own Teacher Home', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await context.newPage();
   try {
     await signInAdult(page, teacher!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#classes .class-card').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('#thSide')).toBeVisible();
     await expect(page.locator('#b3OwnerSidebar')).toHaveCount(0);
-    await expect(page.locator('#b3AdminHeading')).toHaveCount(0);
+    await expect(page.locator('[data-admin]')).toHaveCount(0);
+    await expect(page.locator('#thAdminHeading')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.classList.contains('b3-owner-sidebar'))).toBe(false);
     await shot(page, 'regular-teacher-has-no-sidebar');
   } finally { await context.close(); }

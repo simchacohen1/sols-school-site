@@ -1,0 +1,239 @@
+/* Teacher Home (redesign): top bar, sidebar, weekly strip, colourful sections of tiles, edit mode.
+   Layout rule: nothing overlaps. The page is a grid (top bar / sidebar + main / optional drawer); every control has its own space. */
+:root{--th-navy:#0b2a5b;--th-navy2:#123a77;--th-blue:#1d8bf2;--th-s:1}
+*{box-sizing:border-box}
+html,body{height:100%}
+body.th{margin:0;padding:0;background:#fdf6ee;color:#1f2a44;font-family:'Nunito',system-ui,sans-serif;text-align:left;overflow:hidden}
+.hidden{display:none!important}
+body.th{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+/* The staging test-site notice (staging only) takes its own row on top; the shell fills what is left, so nothing scrolls. */
+body.th>.b3-staging-notice{flex:none;margin:4px auto;padding:3px 12px;width:min(1050px,96%)}
+.th-shell{display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;min-height:0;width:100%}
+.th-shell.hidden{display:none!important}
+
+/* ---- top bar ---- */
+.th-top{display:flex;align-items:center;gap:14px;padding:0 16px 0 8px;min-height:62px;background:linear-gradient(100deg,#0a2650 0%,#123a77 60%,#1a4a93 100%);color:#fff;border-bottom:3px solid #f5b800}
+.th-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;flex:0 0 auto}
+.th-brand svg{width:46px;height:42px;flex:none}
+.th-brand b{display:block;font:700 22px/1 'Fredoka',sans-serif;letter-spacing:.2px}
+.th-brand small{display:block;font:600 11px/1.2 'Nunito',sans-serif;color:#cfe0ff;margin-top:2px}
+.th-mid{flex:1 1 0;display:flex;justify-content:center;min-width:0}
+.th-classpick{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#0b2a5b;border-radius:14px;padding:6px 12px;font:800 18px 'Fredoka',sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.2);max-width:100%}
+.th-classpick select{border:0;background:transparent;color:inherit;font:inherit;max-width:240px;cursor:pointer;min-width:0}
+.th-classpick select:focus-visible{outline:3px solid #60a5fa;border-radius:8px}
+.th-actions{display:flex;gap:8px;flex:0 0 auto}
+.th-btn{display:inline-flex;align-items:center;gap:7px;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;padding:8px 14px;font:700 15px 'Nunito',sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.th-btn:hover{background:rgba(255,255,255,.2)}
+.th-btn:focus-visible{outline:3px solid #fcd34d;outline-offset:2px}
+.th-btn[disabled]{opacity:.5;cursor:default}
+
+/* ---- body: sidebar | main (| drawer) ---- */
+.th-body{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0}
+.th-body.drawer-open{grid-template-columns:230px minmax(0,1fr) 270px}
+.th-side{background:linear-gradient(180deg,#0b2a5b,#0e3470 70%,#0b2a5b);color:#fff;display:flex;flex-direction:column;min-height:0;border-right:1px solid #07203f}
+.th-side-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 10px}
+.th-side-foot{flex:none;padding:10px;border-top:1px solid rgba(255,255,255,.18)}
+.th-nav-home{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;background:#1d8bf2;color:#fff;padding:11px 12px;font:800 17px 'Fredoka',sans-serif;cursor:pointer;margin-bottom:8px;text-align:left}
+.th-nav-home.off{background:transparent;color:#e6efff}
+.th-nav-home:hover{filter:brightness(1.1)}
+.th-nav-h{margin:12px 6px 4px;font:800 11px 'Nunito',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#9db8e6;display:flex;align-items:center;gap:8px}
+.th-nav-h::after{content:'';flex:1;border-top:1px solid rgba(255,255,255,.25)}
+.th-nav-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid rgba(255,255,255,.1)}
+.th-nav-row:last-child{border-bottom:0}
+.th-nav{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#fff;padding:9px 8px;font:700 15px/1.15 'Nunito',sans-serif;cursor:pointer;text-decoration:none;text-align:left;border-radius:10px}
+.th-nav:hover{background:rgba(255,255,255,.1)}
+.th-nav.on{background:rgba(29,139,242,.35)}
+.th-nav:focus-visible,.th-pin:focus-visible,.th-nav-home:focus-visible{outline:3px solid #fcd34d;outline-offset:-2px}
+.th-nav .th-ni{font-size:22px;line-height:1;flex:none;width:28px;text-align:center}
+.th-pin{flex:none;border:1px solid rgba(255,255,255,.4);background:transparent;color:#cfe0ff;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px}
+.th-pin.on{background:#f5b800;color:#3b2a00;border-color:#f5b800}
+.th-more{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:#cfe0ff;padding:9px 8px;font:800 14px 'Nunito',sans-serif;cursor:pointer;border-radius:10px;text-align:left}
+.th-more:hover{background:rgba(255,255,255,.1)}
+.th-edit-btn{width:100%;justify-content:center}
+
+/* ---- main ---- */
+.th-main{min-width:0;min-height:0;display:flex;flex-direction:column;padding:12px 16px 12px;gap:10px;overflow:hidden}
+.th-strip{display:flex;align-items:center;gap:12px;padding:6px 14px;border-radius:999px;background:linear-gradient(90deg,#fff3c8,#fde9a6 60%,#fbe08a);border:1px solid #f1d27a;color:#4a2f00;flex:none}
+.th-strip .th-strip-ic{font-size:26px;line-height:1}
+.th-strip b{font:700 21px 'Fredoka',sans-serif;white-space:nowrap}
+.th-strip .th-strip-sub{font-size:13px;font-weight:700;color:#7a5200;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-strip button{white-space:nowrap;flex:none;border:0;cursor:pointer;font:800 15px 'Nunito',sans-serif;border-radius:999px;padding:8px 14px}
+.th-strip .th-open{background:linear-gradient(180deg,#ff8a3d,#f4600c);color:#fff;font-size:17px;padding:8px 18px;box-shadow:0 2px 6px rgba(200,80,0,.35)}
+.th-strip .quiet{background:transparent;color:#7a5200;text-decoration:underline;padding:8px 6px}
+.th-editbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 12px;border-radius:14px;background:#eef6ff;border:2px dashed #7db4f5;color:#12407a;font-weight:800;flex:none}
+.th-editbar .grow{flex:1 1 auto;min-width:120px;font-size:14px;font-weight:700;color:#2d5a94}
+.th-editbar button{border:0;border-radius:10px;padding:8px 12px;font:800 14px 'Nunito',sans-serif;cursor:pointer;background:#1d6fd6;color:#fff}
+.th-editbar button.alt{background:#fff;color:#12407a;border:2px solid #7db4f5}
+.th-editbar button.warn{background:#fff;color:#b91c1c;border:2px solid #f3a5a5}
+.th-editbar button.warn.sure{background:#b91c1c;color:#fff}
+.th-editbar button:focus-visible{outline:3px solid #fcd34d;outline-offset:2px}
+.th-savestate{font-size:13px;font-weight:700;color:#2d5a94}
+.th-home{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto}
+.th-home-inner{display:flex;flex-direction:column;gap:calc(var(--th-s)*12px)}
+.th-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:calc(var(--th-s)*12px);flex:none}
+.th-empty{padding:30px;text-align:center;color:#64748b;font-weight:700}
+
+body.th.editing .th-strip{display:none}
+/* ---- sections ---- */
+.th-sec{--bg1:#e6f2ff;--bg2:#cfe6fb;--ink:#1d4ed8;border-radius:22px;padding:calc(var(--th-s)*8px) calc(var(--th-s)*12px) calc(var(--th-s)*12px);background:linear-gradient(180deg,var(--bg1),var(--bg2));border:1px solid rgba(0,0,0,.06);box-shadow:0 3px 10px rgba(30,60,110,.1);min-width:0;display:flex;flex-direction:column;gap:calc(var(--th-s)*6px)}
+.th-sec.c-blue{--bg1:#eaf4ff;--bg2:#cfe5fb;--ink:#1456b8}
+.th-sec.c-green{--bg1:#eaf8e4;--bg2:#cfeec2;--ink:#17692f}
+.th-sec.c-rose{--bg1:#ffeaea;--bg2:#fbcfcf;--ink:#b4232a}
+.th-sec.c-amber{--bg1:#fff6dc;--bg2:#fbe3a4;--ink:#a35a00}
+.th-sec.c-violet{--bg1:#f1eaff;--bg2:#dccffb;--ink:#5b35b0}
+.th-sec.c-teal{--bg1:#e1f7f5;--bg2:#b9ebe6;--ink:#0b6b66}
+.th-sec.c-orange{--bg1:#fff0e0;--bg2:#fbd5ab;--ink:#a8480a}
+.th-sec.c-slate{--bg1:#eef1f6;--bg2:#d5dce8;--ink:#33415c}
+.th-sec-head{display:flex;align-items:center;gap:8px;min-height:calc(var(--th-s)*30px)}
+.th-sec-ic{font-size:calc(var(--th-s)*24px);line-height:1}
+.th-sec-title{margin:0;font:700 calc(var(--th-s)*25px)/1.1 'Fredoka',sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.th-sec-title-in{font:700 18px 'Fredoka',sans-serif;color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:3px 8px;background:#fff;min-width:0;flex:1 1 120px;max-width:260px}
+.th-sec-tools{margin-left:auto;display:flex;gap:4px;flex:none}
+.th-sec-tools button,.th-handle{border:1px solid rgba(0,0,0,.2);background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px;color:#334155;padding:0}
+.th-handle{cursor:grab}
+.th-sec-tools button:hover{background:#eef6ff}
+.th-sec-tools button.del:hover{background:#fee2e2}
+.th-sec-tools button:focus-visible,.th-handle:focus-visible{outline:3px solid #1d6fd6}
+.th-grid{display:grid;grid-template-columns:repeat(var(--per,4),minmax(0,1fr));gap:calc(var(--th-s)*10px);flex:1 1 auto;align-content:start}
+.th-sec.drop-ok{outline:3px dashed var(--ink);outline-offset:-3px}
+.th-sec.dragging{opacity:.5}
+.th-empty-sec{grid-column:1/-1;padding:10px;text-align:center;color:var(--ink);font-weight:700;font-size:13px;border:2px dashed rgba(0,0,0,.2);border-radius:14px;background:rgba(255,255,255,.5)}
+
+/* ---- tiles ---- */
+.th-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--th-s)*4px);min-width:0;min-height:calc(var(--th-s)*96px);padding:calc(var(--th-s)*8px) calc(var(--th-s)*4px);background:linear-gradient(180deg,#fff,#f3f8ff);border:1px solid #fff;border-radius:calc(var(--th-s)*18px);box-shadow:0 4px 9px rgba(30,60,110,.16),inset 0 -2px 0 rgba(30,60,110,.06);color:#1f2a44;text-decoration:none;text-align:center;cursor:pointer;font:inherit;transition:transform .12s,box-shadow .12s}
+a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px 14px rgba(30,60,110,.22)}
+.th-tile:focus-visible{outline:3px solid #1d6fd6;outline-offset:2px}
+.th-ic{font-size:calc(var(--th-s)*44px);line-height:1;display:block}
+.th-ic img{width:calc(var(--th-s)*48px);height:calc(var(--th-s)*48px);object-fit:contain;display:block}
+.th-ic.rashi{font-family:"Noto Rashi Hebrew",serif;font-size:calc(var(--th-s)*38px);font-weight:600;direction:rtl}
+.th-name{font:800 calc(var(--th-s)*16px)/1.1 'Nunito',sans-serif;color:#17243f;overflow-wrap:anywhere;max-width:100%}
+.th-tile.editing{cursor:grab;border:2px dashed #7db4f5}
+.th-tile.dragging{opacity:.4}
+.th-tile.drop-before{box-shadow:-6px 0 0 #1d6fd6,0 4px 9px rgba(30,60,110,.16)}
+.th-tile-tools{display:flex;gap:4px;margin-top:2px}
+.th-tile-tools button{border:1px solid #cbd5e1;background:#fff;border-radius:7px;min-width:26px;height:26px;font-size:13px;cursor:pointer;color:#334155;padding:0 4px}
+.th-tile-tools button:hover{background:#eef6ff}
+.th-tile-tools button.x:hover{background:#fee2e2}
+.th-tile-tools button:focus-visible{outline:3px solid #1d6fd6}
+
+/* ---- All tools drawer (own column, never on top of the tiles) ---- */
+.th-drawer{background:#fff;border-left:3px solid #7db4f5;display:flex;flex-direction:column;min-height:0;padding:12px}
+.th-drawer h2{margin:0 0 4px;font:700 22px 'Fredoka',sans-serif;color:#12407a}
+.th-drawer p{margin:0 0 8px;font-size:13px;font-weight:700;color:#475569}
+.th-drawer-list{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.th-chip{display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;background:#f8fbff;border-radius:12px;padding:6px 8px;cursor:grab}
+.th-chip .th-ic{font-size:26px}.th-chip .th-ic img{width:30px;height:30px}.th-chip .th-ic.rashi{font-size:24px}
+.th-chip span.nm{flex:1 1 auto;min-width:0;font-weight:800;font-size:14px;line-height:1.15}
+.th-chip button{border:0;background:#1d6fd6;color:#fff;border-radius:8px;padding:6px 10px;font:800 13px 'Nunito',sans-serif;cursor:pointer}
+.th-drawer.drop-ok{outline:3px dashed #1d6fd6;outline-offset:-6px}
+
+/* ---- admin pane (owner): replaces the main area, never sits on it ---- */
+.th-pane{min-width:0;min-height:0;background:#fff;display:none}
+.th-pane iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+.th-body.pane-open .th-main{display:none}
+.th-body.pane-open .th-pane{display:block}
+
+/* ---- dialogs ---- */
+.approvals-modal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.approvals-modal.hidden{display:none}
+.approvals-card{width:min(460px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.approvals-card h2{margin:0 0 4px;color:#26364a}.approvals-card p{margin:0 0 12px;color:#64748b;font-size:14px}
+.approvals-card a{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin:8px 0;text-decoration:none;color:#1f2937;font-weight:800}
+.approvals-card button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#26364a;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#b3ViewAsDialog{border:0;border-radius:14px;padding:20px 22px;max-width:min(440px,92vw);width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);font:600 15px/1.4 system-ui,sans-serif;color:#0f172a}
+#b3ViewAsDialog::backdrop{background:rgba(15,23,42,.55)}
+#b3ViewAsDialog h2{margin:0 0 6px;font-size:20px}#b3ViewAsDialog p{margin:0 0 12px;color:#475569;font-weight:500}
+#b3ViewAsList{display:grid;gap:8px;max-height:50vh;overflow:auto;margin-bottom:14px}
+#b3ViewAsList button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;padding:11px 14px;font:inherit;cursor:pointer;color:#0f172a}
+#b3ViewAsList button:hover{background:#e0f2fe;border-color:#38bdf8}#b3ViewAsList span{color:#64748b;font-size:13px;font-weight:500}
+#b3ViewAsClose{border:0;border-radius:10px;background:#1f2937;color:#fff;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+
+/* ---- sign-in gate, principal summary, preview banner ---- */
+.gate{max-width:520px;margin:48px auto;padding:26px;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.10);color:#475569;text-align:left}
+.gate h2{margin:0 0 8px;color:#26364a}
+.sign{border:0;border-radius:11px;padding:12px 18px;background:#2563eb;color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}.sign:disabled{opacity:.6;cursor:wait}
+.th-principal{flex:none;overflow:auto;max-height:60vh;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 3px 10px rgba(30,60,110,.1);text-align:center}
+.th-principal .teacher-bar strong{font-family:'Fredoka',sans-serif;font-size:18px;color:#1f2a44}
+.th-principal .sub{color:#92400e;font-weight:700;font-size:14px;margin:3px 0}
+.school-usage-btn{display:inline-block;margin-top:4px;padding:10px 20px;border-radius:999px;background:#2563eb;color:#fff;font:700 16px 'Fredoka',sans-serif;text-decoration:none}
+.ph-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:900px;margin:12px auto}
+.ph-tile{display:flex;flex-direction:column;gap:6px;padding:20px;border-radius:20px;background:#fff;border:3px solid #2563eb;color:#1e293b;text-decoration:none;box-shadow:0 6px 16px rgba(37,99,235,.18);text-align:center}
+.ph-tile b{font:700 20px 'Fredoka',sans-serif}.ph-tile span.ph-icon{font-size:38px}.ph-tile small{color:#64748b;font-size:14px}
+.ph-tile.off{border-color:#cbd5e1;box-shadow:none;opacity:.75}
+.ph-more{text-align:center;margin:8px 0}
+#teacherPreviewBanner{flex:none;padding:8px 16px;background:#0f766e;color:#fff;font-weight:700;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#teacherPreviewBanner a{margin-left:auto;background:#fff;color:#0f766e;text-decoration:none;font-weight:800;border-radius:999px;padding:6px 14px}
+.wn-dot{width:10px;height:10px;border-radius:50%;background:#dc2626;display:inline-block}.wn-dot.hidden{display:none}
+
+/* ---- smaller screens: sidebar becomes a slim icon column, then a row ---- */
+@media(max-width:1100px){.th-body{grid-template-columns:200px minmax(0,1fr)}.th-body.drawer-open{grid-template-columns:200px minmax(0,1fr) 240px}.th-btn{padding:7px 10px;font-size:14px}}
+@media(max-width:760px){
+ body.th{overflow:auto}
+ .th-shell{display:block;height:auto}
+ .th-top{flex-wrap:wrap;padding:8px}
+ .th-mid{order:3;flex:1 1 100%}
+ .th-body,.th-body.drawer-open{display:block}
+ .th-side{border-right:0}.th-side-scroll{overflow:visible}
+ .th-main{overflow:visible;padding:10px}
+ .th-home{overflow:visible}
+ .th-row{grid-template-columns:1fr}.th-row>.th-sec{grid-column:1/-1!important}
+ .th-drawer{border-left:0;border-top:3px solid #7db4f5}
+ .th-pane{height:80vh}
+}
+
+/* Illustrated icons (shared/teacher-home-icons.js) */
+.th-ic.drawn svg{width:calc(var(--th-s)*50px);height:calc(var(--th-s)*50px);display:block}
+.th-nav .th-ni.drawn{width:30px;height:30px;flex:none;display:block}.th-nav .th-ni.drawn svg{width:30px;height:30px;display:block}
+.th-chip .th-ic.drawn svg{width:30px;height:30px}
+.th-sec-ic.drawn{display:block;width:calc(var(--th-s)*30px);height:calc(var(--th-s)*30px);flex:none}.th-sec-ic.drawn svg{width:100%;height:100%;display:block}
+.th-strip .th-strip-ic svg{width:30px;height:30px;display:block}
+
+/* Quick class controls (Lock panel, Follow the Teacher, Class Pointer): they live in the top bar, in their own space. */
+.th-mid{align-items:center;gap:10px}
+.th-quick{display:flex;align-items:center;flex:none}
+.th-quick.hidden{display:none}
+.th-top:has(#fttTeacherQuickLock:not([hidden])) #thLock{display:none}
+
+/* "All classes": one card per class; the card list scrolls inside the home box if there are many classes. */
+.th-home:has(.th-ov){overflow:auto}
+.th-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start}
+.th-ov-card{background:#fff;border:1px solid #dbe3ef;border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px #0f172a12;min-width:0}
+.th-ov-head{display:block;margin-bottom:8px}.th-ov-head .th-ov-open{margin-top:6px}
+.th-ov-head b{display:block;font-size:16px;color:#0a2650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-ov-open,.th-ov-more{flex:none;white-space:nowrap;border:1px solid #bcd0ee;background:#eef4ff;color:#12407f;border-radius:999px;padding:4px 12px;font:700 13px Arial,sans-serif;cursor:pointer}
+.th-ov-chips{display:flex;flex-wrap:wrap;gap:6px}
+.th-ov-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e1e8f3;border-radius:10px;padding:4px 8px;font:700 13px Arial,sans-serif;color:#1e293b;text-decoration:none;background:#f8fafc;max-width:100%}
+.th-ov-chip:hover,.th-ov-chip:focus-visible{background:#eaf2ff;border-color:#9db9e6;outline:none}
+.th-ov-chip .th-ic{font-size:18px;flex:none;width:22px;height:22px;overflow:hidden}.th-ov-chip .th-ic.drawn svg,.th-ov-chip .th-ic img,.th-ov-chip svg{width:22px;height:22px;display:block}.th-ov-chip .th-ic.rashi{font-size:16px}
+.th-ov-chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-ov-none{color:#64748b;font:13px Arial,sans-serif}
+
+/* ---- Mockup feel: big colourful icons, equal soft-gradient tiles, bold section headers, slim strip ---- */
+.th-grid{grid-template-columns:repeat(auto-fill,calc(var(--th-s)*118px));justify-content:start;gap:calc(var(--th-s)*10px)}
+.th-sec .th-tile{width:calc(var(--th-s)*118px);min-height:calc(var(--th-s)*112px);gap:calc(var(--th-s)*3px);background:linear-gradient(180deg,#fff 0%,color-mix(in srgb,var(--bg2) 55%,#fff) 100%);border:1px solid rgba(255,255,255,.9);border-radius:calc(var(--th-s)*20px);box-shadow:0 4px 10px rgba(30,60,110,.15),inset 0 -2px 0 rgba(30,60,110,.05)}
+.th-sec .th-ic.drawn svg{width:calc(var(--th-s)*52px);height:calc(var(--th-s)*52px);filter:drop-shadow(0 2px 1px rgba(30,40,80,.22))}
+.th-sec .th-name{font:800 calc(var(--th-s)*17px)/1.05 'Nunito',sans-serif;letter-spacing:.1px}
+.th-sec-title{font:700 calc(var(--th-s)*30px)/1.05 'Fredoka',sans-serif}
+.th-sec-ic.drawn{width:calc(var(--th-s)*36px);height:calc(var(--th-s)*36px)}
+.th-sec-head{min-height:calc(var(--th-s)*38px)}
+.th-strip{padding:2px 12px;gap:10px;min-height:0}
+.th-strip b{font:700 18px 'Fredoka',sans-serif}
+.th-strip .th-strip-ic svg{width:24px;height:24px}
+.th-strip button{padding:4px 12px;font-size:14px}
+.th-strip .th-open{font-size:15px;padding:4px 14px}
+.th-strip .quiet{padding:4px 4px}
+
+/* Edit-mode buttons stay inside their own tile (never touch the next tile's buttons) */
+.th-tile-tools{width:100%;max-width:100%;gap:2px;box-sizing:border-box}
+.th-tile-tools button{flex:1 1 0;min-width:0;padding:0;height:calc(var(--th-s)*24px);min-height:16px;font-size:calc(var(--th-s)*13px)}
+
+/* Owner's illustrated icon set (assets/teacher-icons/*.webp), big on the tiles */
+.th-grid{grid-template-columns:repeat(auto-fill,minmax(calc(var(--th-s)*118px),1fr))}
+.th-tile .th-ic.photo{width:calc(var(--th-s)*72px);height:calc(var(--th-s)*72px);display:block;flex:none}
+.th-tile .th-ic.photo img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 2px rgba(30,40,80,.22))}
+.th-chip .th-ic.photo{width:32px;height:32px}.th-chip .th-ic.photo img{width:100%;height:100%;object-fit:contain}
+.th-ov-chip .th-ic.photo{width:22px;height:22px}.th-ov-chip .th-ic.photo img{width:22px;height:22px;object-fit:contain}
+.th-sec .th-tile{width:auto;min-height:calc(var(--th-s)*128px)}
+/* one row per section, tiles stretch to fill it (min 4 columns so a small section is not huge) */
+.th-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
+.th-tile .th-name{hyphens:none;overflow-wrap:normal;word-break:normal}

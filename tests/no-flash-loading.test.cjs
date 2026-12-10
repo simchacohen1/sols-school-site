@@ -97,7 +97,8 @@ test('Teacher Home: its gate is a spinner (no "Checking your teacher account"), 
   const html = read('teacher-home.html');
   assert.match(html, /<div id="gate" class="gate"><span class="b3-spinner"/);
   assert.doesNotMatch(html, /Checking your teacher account/);
-  assert.match(html, /data-hold="page" data-until='#app:not\(\.hidden\), #gate:not\(:has\(\.b3-spinner\)\)'/);
+  // The redesigned Teacher Home shows its shell (#thShell) once the account answer is in; #app is only the principal/pending view.
+  assert.match(html, /data-hold="page" data-until='#thShell:not\(\.hidden\), #gate:not\(:has\(\.b3-spinner\)\)'/);
 });
 
 test('Admin panels and Owner Admin: spinners instead of "Checking your sign-in…" / "Loading your classes…" / owner account wording', () => {

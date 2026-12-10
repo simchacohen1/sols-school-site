@@ -516,6 +516,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="teacherToolsSection" class="teacher-tools-section hidden">
     <h2>👨‍🏫 Teacher Tools</h2>
     <p class="teacher-tools-subtitle">Always available to you, regardless of student toggle state.</p>
+    <div id="teacherHomeLinkBox" class="hidden" style="text-align:center"><p class="teacher-tools-subtitle">Everything for teaching is now on Teacher Home.</p><a id="teacherHomeLink" href="teacher-home.html" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#1d6fd6;color:#fff;font:700 17px Fredoka,Arial,sans-serif;text-decoration:none">Open Teacher Home →</a></div>
     <div class="teacher-tools-container" id="teacherToolsContainer"></div>
     <script>document.getElementById("teacherToolsContainer").innerHTML=B3HomeToolRegistry.renderTeacherTools({audience:"admin"});</script>
   </div>
@@ -1631,7 +1632,9 @@ document.addEventListener("DOMContentLoaded",function(){
     // Teacher Tools: shown as a preview only. Anything with student data or
     // student/passcode management is hidden completely.
     el("teacherToolsSection").classList.remove("hidden");
+    el("teacherHomeLinkBox").classList.add("hidden");el("teacherToolsContainer").classList.remove("hidden");
     const sub=document.querySelector("#teacherToolsSection .teacher-tools-subtitle");
+    sub.classList.remove("hidden");
     if(sub)sub.textContent="Preview only: these tools are for signed-in teachers.";
     document.querySelectorAll("#teacherToolsSection .teacher-tool-card").forEach(card=>{
       const base=(card.getAttribute("href")||"").split("?")[0];
@@ -1697,7 +1700,11 @@ document.addEventListener("DOMContentLoaded",function(){
       el("lockedCard").classList.add("hidden");
       el("gamesArea").classList.remove("hidden");
       el("specialAccessNote")?.classList.add("hidden");
+      // A signed-in teacher no longer gets a second copy of the Teacher Tools here: one link to Teacher Home instead.
       el("teacherToolsSection").classList.remove("hidden");
+      el("teacherHomeLinkBox").classList.remove("hidden");
+      el("teacherToolsContainer").classList.add("hidden");
+      document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
@@ -2623,7 +2630,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   el("switchStudentBtn").addEventListener("click",switchStudent);
   el("adminAccessButton").addEventListener("click",()=>{
-    window.location.href=isAuthorizedTeacher?(isAuthorizedAdmin?"teacher-home.html":"admin.html"):"teacher-home.html?signin=1";
+    window.location.href=isAuthorizedTeacher?"teacher-home.html":"teacher-home.html?signin=1";
   });
 
   // Teacher Sign In card: Google sign-in right on the front page, then straight to teacher home

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
-// Class Activities must be reachable by clicking: Teacher Home tile + Teacher Tools card, the owner sidebar,
+// Class Activities must be reachable by clicking: the Teacher Home tile (owner too; it is a tile, not an Admin item),
 // the Class Pointer Menu, and the student home tile. Fictional staging accounts and the session's OWN temporary class only.
 //   FTT_ACTIVITIES_PREVIEW, FTT_ACTIVITIES_CLASS (temporary class with the Class Activities grant), FTT_STAGING_CREDENTIALS_FILE.
 const SITE = String(process.env.FTT_ACTIVITIES_PREVIEW || '').replace(/\/$/, '');
@@ -23,7 +23,7 @@ const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHO
 // A teacher with several classes picks one once ("Which class?"); every teacher page then uses it.
 const pickClassIfAsked = async (page: Page) => {
   const sel = page.getByLabel('Choose a class');
-  const ready = page.locator('.class-card, #upload, #cpTopMenuBtn').first();
+  const ready = page.locator('.th-sec, #upload, #cpTopMenuBtn').first();
   await sel.or(ready).first().waitFor({ timeout: 45000 });
   if (await sel.isVisible()) {
     await sel.selectOption(CLASS);
@@ -36,34 +36,27 @@ const onUploadPage = async (page: Page) => {
   await expect(page.locator('#upload')).toBeVisible({ timeout: 45000 });
 };
 
-test('teacher: the Teacher Home tile (in every class) and the Teacher Tools card open the upload page', async ({ browser }) => {
+test('teacher: the Teacher Home tile (in every class) opens the upload page', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   try {
     await signInAdult(page, teacherAccount!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
     await pickClassIfAsked(page);
-    await expect(page.locator('.class-card:visible').first()).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
     // The tile must be there in EVERY class the teacher has, whether or not that class has the tool switched on.
     const values = await page.locator('#homeClassPick option').evaluateAll(o => o.map(x => (x as HTMLOptionElement).value).filter(v => v !== 'all'));
     expect(values.length).toBeGreaterThan(0);
     for (const v of values) {
       await page.locator('#homeClassPick').selectOption(v);
-      await expect(page.locator('.class-card:visible a.game-card[data-game-id="class-activities"]'), 'tile in class ' + v).toBeVisible();
+      await expect(page.locator('a.th-tile[data-tool="class-activities"]'), 'tile in class ' + v).toBeVisible();
     }
     await page.locator('#homeClassPick').selectOption(CLASS);
     await shot(page, '01-teacher-home-class-activities-tile');
-    await page.locator('.class-card:visible a.game-card[data-game-id="class-activities"]').click();
+    await page.locator('a.th-tile[data-tool="class-activities"]').click();
     await pickClassIfAsked(page);
     await onUploadPage(page);
     await shot(page, '02-teacher-tile-opens-upload-page');
-    await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    const toolCard = page.locator('.class-card:visible .teacher-tools-container a.teacher-tool-card', { hasText: 'Class Activities' });
-    await expect(toolCard).toBeVisible({ timeout: 45000 });
-    await toolCard.scrollIntoViewIfNeeded();
-    await shot(page, '03-teacher-tools-menu-class-activities-card');
-    await toolCard.click();
-    await onUploadPage(page);
   } finally { await ctx.close(); }
 });
 
@@ -87,20 +80,24 @@ test('teacher: the Class Pointer Menu has Class Activities and opens the upload 
   } finally { await ctx.close(); }
 });
 
-test('owner: the sidebar on Teacher Home has Class Activities', async ({ browser }) => {
+test('owner: Class Activities is a Teacher Home tile (not an Admin sidebar item) and opens the upload page', async ({ browser }) => {
   test.skip(!ownerAccount, 'NOT VERIFIED: no fictional owner account in the credentials file');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   try {
     await signInAdult(page, ownerAccount!, SITE);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-    const btn = page.locator('#b3OwnerSidebar button', { hasText: 'Class Activities' });
-    await expect(btn).toBeVisible({ timeout: 45000 });
-    await shot(page, '06-owner-sidebar-class-activities');
-    await btn.click();
-    const frame = page.frameLocator('#b3OwnerPane iframe');
-    await expect(frame.locator('#upload')).toBeVisible({ timeout: 45000 });
-    await shot(page, '07-owner-sidebar-opens-upload-page');
+    await expect(page.locator('[data-admin]').first()).toBeVisible({ timeout: 60000 });
+    expect(await page.locator('[data-admin="class-activities"]').count(), 'Class Activities is a tile only, not an Admin item').toBe(0);
+    // The owner account may have no class of its own on staging; the tile is checked when the temporary class is available to it.
+    test.skip(!(await page.locator('#homeClassPick option[value="' + CLASS + '"]').count()), 'NOT VERIFIED: the owner account has no access to the temporary class');
+    await page.locator('#homeClassPick').selectOption(CLASS);
+    const tile = page.locator('a.th-tile[data-tool="class-activities"]');
+    await expect(tile).toBeVisible({ timeout: 45000 });
+    await shot(page, '06-owner-home-class-activities-tile');
+    await tile.click();
+    await onUploadPage(page);
+    await shot(page, '07-owner-tile-opens-upload-page');
   } finally { await ctx.close(); }
 });
 

@@ -53,14 +53,15 @@ test('Teacher Home: owner stays (no bounce to index) and the sidebar is wired in
   const t = read('teacher-home.html');
   assert.match(t, /owner-sidebar\.js/);
   assert.match(t, /isOwnerUser\(user\)/);
-  assert.match(t, /B3OwnerSidebar\.mount/);
+  assert.match(t, /B3OwnerSidebar\.items\(\)/, 'the Admin section of the new Teacher Home reads the owner sidebar items');
+  assert.match(t, /adminCfg=ownerHome\?/, 'Admin section only for the verified owner');
   assert.match(t, /else\{location\.replace\("index\.html"\);return\}/, 'non-owner admins still go home');
 });
 test('home page always sends only the verified owner to Teacher Home (one home page, no once-per-tab)', () => {
   const i = read('index.html');
   assert.doesNotMatch(i, /b3OwnerLanded/);
   assert.ok(i.includes('window.location.replace("teacher-home.html");return;'));
-  assert.ok(i.includes('isAuthorizedAdmin?"teacher-home.html":"admin.html"'), 'the owner never gets the separate Admin page from the front page');
+  assert.ok(i.includes('window.location.href=isAuthorizedTeacher?"teacher-home.html":"teacher-home.html?signin=1"'), 'the owner never gets the separate Admin page from the front page (the Teacher Tools button leads to Teacher Home)');
   assert.match(i, /emailVerified===true&&String\(user\.email\|\|""\)\.toLowerCase\(\)==="simcha5770@gmail\.com"/);
 });
 
@@ -87,7 +88,7 @@ test('View as teacher: the picker link opens the read-only teacher view, and the
 });
 
 test('resizable sidebars: every sidebar page loads the shared script; storage failures never throw', () => {
-  ['teacher-home.html', 'owner-admin.html', 'admin.html', 'student-rewards/teacher.html'].forEach(f => assert.match(read(f), /resizable-sidebar\.js/, f));
+  ['owner-admin.html', 'admin.html', 'student-rewards/teacher.html'].forEach(f => assert.match(read(f), /resizable-sidebar\.js/, f));
   const mod = require(path.join(ROOT, 'resizable-sidebar.js'));
   assert.deepStrictEqual(mod.read('nothing-saved'), {});
   assert.doesNotThrow(() => mod.write('x', { w: 300, c: true }));
@@ -155,7 +156,7 @@ test('sidebar: every Admin panel id the old pages redirect to exists', () => {
 });
 
 test('Teacher Home passes the deep link to the sidebar', () => {
-  assert.ok(read('teacher-home.html').includes("openPanel:new URLSearchParams(location.search).get('adminPanel')||''"));
+  assert.ok(read('teacher-home.html').includes("panel:dl.get('adminPanel')||''"));
 });
 
 test('no page offers a Teacher view / Owner view switch any more', () => {
@@ -166,7 +167,7 @@ test('no page offers a Teacher view / Owner view switch any more', () => {
 
 test('teacher tools stay as tiles on Teacher Home for the same audience every teacher uses (the page still renders them from the registry)', () => {
   const th = read('teacher-home.html');
-  assert.ok(th.includes('R.renderTeacherTools({audience:"teacher"'));
+  assert.ok(th.includes('R.teacherTools.find(x=>x.id===key)') && th.includes('classCatalog'), 'the new Teacher Home still reads the teacher tools from the registry');
   const teacherIds = R.teacherTools.filter(t => t.audiences.includes('teacher')).map(t => t.id);
   assert.ok(teacherIds.includes('homework') && teacherIds.includes('davening'));
   assert.ok(!read('owner-sidebar.js').includes('teacherTools'), 'the sidebar never reads the teacher tool list');
@@ -185,7 +186,7 @@ test('owner Teacher Home tiles: the admin-only teacher tools show as tiles for t
   }
   for (const t of R.teacherTools) if (t.audiences.includes('teacher') && t.href) assert.ok(plain.includes('href="' + t.href.split('?')[0]) || t.grant || t.ownerOnly, t.id + ' keeps its teacher tile');
   const th = read('teacher-home.html');
-  assert.ok(th.includes('ownerAdminTools:!previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user))'));
+  assert.ok(th.includes("!(owner&&t.audiences.includes('admin'))") && th.includes('function isOwnerUser(user){return !previewActive&&'), 'admin-only tiles only for the verified owner, never in a preview');
 });
 
 // Regression (stability check, 2026-12-09): the sidebar listed "Owner Admin" and "Tool access overview", which opened the same page.

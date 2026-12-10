@@ -25,6 +25,7 @@
 
 <script>document.documentElement.classList.add("b3-home-auth-pending");</script>
 
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SOLS Tools | Shluchim Online School</title>
@@ -466,11 +467,11 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Class Pointer and whiteboard</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite">⏳ Checking your sign-in…</div>
+  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
@@ -1383,10 +1384,10 @@ document.addEventListener("DOMContentLoaded",function(){
   function slugify(name){return String(name||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"");}
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
-  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("Checking your sign-in. This can take a few seconds.");}
+  function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
-    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";if(el("loginMsg").textContent.startsWith("Checking your sign-in"))setLoginMsg("");
+    el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
     document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");

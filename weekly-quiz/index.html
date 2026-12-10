@@ -189,7 +189,7 @@
 <script src="question-ui.js?v=20261207-freetext"></script>
 <script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261022-pointer2"></script>
 <script defer src="../student-lock.js?v=20261209-lesson1" data-feature="weekly-quiz"></script>
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#quizAuthLoading.hidden'></script></head>
 <body>
 <header>
   <div class="header-inner">
@@ -206,7 +206,7 @@
 </header>
 <div class="wrap">
   <div id="masterBlocked" class="card blocked hidden">Quiz Center is turned off right now. Please wait for your teacher.</div>
-  <div id="quizAuthLoading" class="card" style="text-align:center" role="status" aria-live="polite">⏳ Checking your sign-in…</div>
+  <div id="quizAuthLoading" class="card" style="text-align:center" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner" role="status" aria-label="Loading"></span></div>
 
   <div id="loginCard" class="card hidden" style="text-align:center">
     <div class="state-ico">👋</div>

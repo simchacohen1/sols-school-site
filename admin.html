@@ -116,7 +116,7 @@ html.panelmode .workspace{height:100vh!important}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
 <script src="student-lock-core.js?v=20261130-openwin"></script>
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <div class="shell">
 <aside>
@@ -208,13 +208,13 @@ function watchTeacherAuth(w){
 async function renderTeacherAccess(msg){
   const panel=document.getElementById("teacherAccessPanel");
   const w=frame.contentWindow,db=w?.firebase?.database?.(),access=w?.B3SiteSettings?.getCurrentAccess?.()||{},ws=w?.B3SiteSettings?.workspaceId||"b3-2026";
-  if(!db||!w?.B3SiteSettings){panel.innerHTML='<div class="ta-wrap"><div class="ta-card">Loading teacher sign-in…</div></div>';setTimeout(()=>{if(currentTab==="access"&&!isOwnerNow())renderTeacherAccess()},900);return}
+  if(!db||!w?.B3SiteSettings){panel.innerHTML='<div class="ta-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';setTimeout(()=>{if(currentTab==="access"&&!isOwnerNow())renderTeacherAccess()},900);return}
   if(!access.authorized){
     const auth=typeof w.firebase?.auth==="function"?w.firebase.auth():null;
     // Do not offer Google sign-in yet. This tab's own login may be empty while the
     // remembered teacher login is still being restored; B3SiteSettings reports back
     // only once that restore has either worked or failed (or the wait times out).
-    panel.innerHTML='<div class="ta-wrap"><div class="ta-card">Checking your sign-in…</div></div>';
+    panel.innerHTML='<div class="ta-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';
     if(auth?.authStateReady)await auth.authStateReady();
     await waitForTeacherAuth(w);
     watchTeacherAuth(w);
@@ -375,7 +375,7 @@ function startOwnerControl(){
 function renderOwnerControl(){
   if(cpClass!==cpHostedClass){cpHostedClass=cpClass;cpTellHost();}
   const panel=document.getElementById("ownerControlPanel"),api=cpApi();
-  if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">Loading your classes…</div></div>';return}
+  if(!cpSettings||!api){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">'+(typeof B3Loading!=='undefined'?B3Loading.spinnerHTML():'')+'</div></div>';return}
   if(!CP_CLASSES.length){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">No active classes yet. Add one in Administration.</div></div>';return}
   if(!["et","wt"].includes(cpClass))return renderOwnerPlatformClass(panel);
   const s=cpSettings,cls=cpClass,info=api.describeClassAccess(s,cls),access=s.classAccess?.[cls]||{mode:"auto"};

@@ -447,7 +447,7 @@
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
-</head>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
   <div class="lock-box">
@@ -1183,7 +1183,7 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized) => { paidSignInButto
 let wqTeacherPicking = false;
 if (!CLASS_SPACE) {
   const lockErrorB3 = document.getElementById('lockError');
-  lockErrorB3.textContent = 'Checking your sign-in…';
+  lockErrorB3.textContent = '';
   document.getElementById('lockGoogle').onclick = () => window.B3SiteSettings.signInWithGoogle()
     .catch(err => { lockErrorB3.textContent = (err && err.message) || 'Google sign-in did not complete.'; });
   window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => {
@@ -1268,7 +1268,7 @@ if(CLASS_SPACE){
     });
   }
   const lockError=document.getElementById('lockError');
-  lockError.textContent='Checking your teacher account…';
+  lockError.textContent='';
   document.getElementById('lockGoogle').onclick=()=>window.B3SiteSettings.signInWithGoogle().catch(err=>{lockError.textContent=(err&&err.message)||'Google sign-in did not complete.';});
   window.B3SiteSettings.onAuthStateChanged(async(user,authorized,access)=>{
     window.wqAccess=access||null;

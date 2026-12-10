@@ -97,14 +97,14 @@ a.ph-tile:hover,a.ph-tile:focus-visible{background:#eff6ff;outline:3px solid #bf
 <script src="student-tool-controls.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
 <script src="shared/whats-new-core.js?v=20261207-wn"></script>
-</head><body>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#app:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body>
 <button id="signOut" class="signout-pill hidden">Sign out</button>
 <h1 id="homeTitle">Fun Torah Tools</h1>
 <div id="homeSubtitle" class="subtitle">Learning games and practice tools</div>
 <div id="homeTopBar" class="home-topbar hidden"><label for="homeClassPick">Class <select id="homeClassPick" aria-label="Choose class"></select></label><button type="button" id="homeApprovalsBtn" data-prize-badge-host>🔔 Approvals</button><button type="button" id="homeTeacherToolsBtn">👨‍🏫 Teacher Tools</button></div>
 <div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
 <div id="weeklyMarksNote" class="weekly-note hidden" role="status"></div>
-<div id="gate" class="gate">Checking your teacher account…</div>
+<div id="gate" class="gate"><span class="b3-spinner" role="status" aria-label="Loading"></span></div>
 <div id="app" class="hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><p class="wn-row"><a id="whatsNewLink" class="wn-link" href="whats-new/index.html"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a></p><div id="principalSummary"></div></div><div id="classes" class="classes"></div></div>
 <script>
 (function(){

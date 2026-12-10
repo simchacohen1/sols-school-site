@@ -392,7 +392,7 @@
   /* Keep anything marked "hidden" hidden, even buttons with class="btn" */
   [hidden] { display: none !important; }
 </style>
-<script src="../site-class.js?v=20261203"></script></head>
+<script src="../site-class.js?v=20261203"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body class="play-mode">
 
 <div class="lock-overlay" id="lockOverlay">
@@ -752,7 +752,7 @@ if (CLASS_SPACE) {
   document.getElementById('lockPassword').style.display = 'none';
   document.getElementById('lockUnlock').style.display = 'none';
   const lockError = document.getElementById('lockError');
-  lockError.textContent = 'Checking your teacher account…';
+  lockError.textContent = '';
   document.getElementById('lockGoogle').onclick = () => window.B3SiteSettings.signInWithGoogle().catch(err => { lockError.textContent = (err && err.message) || 'Google sign-in did not complete.'; });
   window.B3SiteSettings.onAuthStateChanged(async (user, authorized, access) => {
     if (!user || !authorized) {

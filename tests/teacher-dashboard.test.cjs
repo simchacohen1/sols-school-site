@@ -27,7 +27,7 @@ test('teacher entry waits for auth before showing Google sign-in to signed-out v
  const x=dashboard({});
  // The actual page initially displays a neutral loading gate, not a login form.
  assert.equal(x.nodes.gate,undefined);
- assert.match(fs.readFileSync('teacher-home.html','utf8'),/id="gate" class="gate">Checking your teacher account/);
+ assert.match(fs.readFileSync('teacher-home.html','utf8'),/id="gate" class="gate"><span class="b3-spinner"/);
  await x.run({authorized:false,role:'',classIds:[]});
  assert.match(x.nodes.gate.innerHTML,/Sign in with Google/);
  assert.equal(x.reads.length,0);

@@ -158,7 +158,15 @@
       };
       // Whole-class lock banner (state + Unlock class for N min / Lock / Follow the schedule); one element, re-attached on every redraw.
       var lockBar = window.B3ClassLockBarUI ? window.B3ClassLockBarUI.create(cid) : null;
+      // The panel (and the lock status) show nothing until all three places have answered once, so it never shows everything
+      // "Closed" for a moment before the real answers arrive (no-flash rule). A failed read counts as answered.
+      var panelAnswered = {};
+      var panelDataReady = function () { return !!(panelAnswered.gamesLocked && panelAnswered.itemAccess && panelAnswered.school); };
       var drawChooser = function () {
+        if (!panelDataReady()) {
+          var wait = document.createElement("div"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
+          chooserBody.replaceChildren(wait); return;
+        }
         chooserBody.replaceChildren();
         var head = document.createElement("div");
         head.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 16px 6px";
@@ -237,6 +245,7 @@
 
       var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
+        if (!panelDataReady()) { lockStatus.textContent = ""; return; }
         var openIds = allIds.filter(itemOpen), soonest = 0;
         openIds.forEach(function (id) { var r = policy.evaluate(state, id, Date.now()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
         var text = "🔴 Everything is closed. Boys see “closed right now”.";
@@ -247,16 +256,25 @@
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
       };
+      var panelAnswer = function (leaf) {
+        if (panelAnswered[leaf]) return; panelAnswered[leaf] = true;
+        if (panelDataReady()) {
+          applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel");
+          // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
+          if (document.documentElement.classList.contains("boys-panel-embed")) requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
+        }
+      };
       lockListener = ["gamesLocked", "itemAccess"].map(function (leaf) {
         var ref = db.ref(classPath + "/" + leaf);
-        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
+        var cb = ref.on("value", function (snap) { state[leaf] = snap.val(); panelAnswer(leaf); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer(leaf); });
         return function () { ref.off("value", cb); };
       });
       (function () {
         var gref = db.ref("multiplayerCenter/workspaces/" + wid + "/gameGroups");
         gref.on("value", function (snap) { groupMap = snap.val() || {}; if (panelShown()) drawChooser(); }, function () {});
-        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () {});
+        db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { state.school = snap.val() || {}; panelAnswer("school"); applyTeacherLockUI(); if (panelShown()) drawChooser(); }, function () { panelAnswer("school"); });
       })();
+      setTimeout(function () { ["gamesLocked", "itemAccess", "school"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
@@ -264,8 +282,7 @@
         document.documentElement.classList.add("boys-panel-embed");
         dialog.addEventListener("close", function () { try { parent.postMessage({ type: "ftt-boys-panel-closed" }, location.origin); } catch (e) {} });
         openChooser();
-        // Tell the pop-up this panel is drawn, so it can drop its spinner (no flash of the old arcade page).
-        requestAnimationFrame(function () { try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {} });
+        // The "ready" message to the pop-up (so it drops its spinner) is sent from panelAnswer() once the real panel is drawn.
       } else if (pageMode) openChooser();
     } else {
       // Student: watch lock state and show/hide overlay
@@ -300,10 +317,14 @@
       attachLockListener();
       // Boys see only the games that are open right now. The teacher's Open / Close reaches them live; a timer ends by the clock.
       var studentBase = "multiplayerCenter/workspaces/" + wid + "/classes/" + cid;
+      // Nothing is decided until all three answers are in (a failed read counts as answered), so a half-loaded state never shows
+      // "No games are on right now" or a wrong list first (no-flash rule).
+      var itemAnswered = {};
+      var answerItem = function (leaf) { itemAnswered[leaf] = true; if (itemAnswered.gamesLocked && itemAnswered.itemAccess && itemAnswered.school) itemStateLoaded = true; redrawForItemState(); };
       ["gamesLocked", "itemAccess"].forEach(function (leaf) {
-        db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); itemStateLoaded = true; redrawForItemState(); }, function () { itemStateLoaded = true; redrawForItemState(); });
+        db.ref(studentBase + "/" + leaf).on("value", function (snap) { itemState[leaf] = snap.val(); answerItem(leaf); }, function () { answerItem(leaf); });
       });
-      db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; redrawForItemState(); }, function () {});
+      db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; answerItem("school"); }, function () { answerItem("school"); });
       (function watchUsage() {
         var day = window.B3ArcadeOpen.dayKey(Date.now());
         db.ref(studentBase + "/gameTime/" + day + "/" + sessionId).on("value", function (snap) { itemUsage = snap.val() || {}; redrawForItemState(); }, function () {});
@@ -516,7 +537,13 @@
     if (left === null || left <= 0) return "";
     return "⏱ " + Math.max(1, Math.ceil(left / 60)) + " min left today";
   };
+  // The games list is not drawn until the page knows who this is and which games are open (no-flash rule): until then one small
+  // spinner. markCatalogReady() draws the real list once; every error path calls it too, so the real message shows.
+  var catalogReady = false;
+  function markCatalogReady() { if (catalogReady) return; catalogReady = true; drawCategoryHome(); if (window.B3Loading) B3Loading.release("page"); }
+  function maybeCatalogReady() { if (!catalogReady && readyToPlay && (isTeacherView() || itemStateLoaded)) markCatalogReady(); }
   var redrawForItemState = function () {
+    if (!catalogReady) { maybeCatalogReady(); return; }
     var keys = GAMES.filter(function (game) { return itemIsOpen(game.key); }).map(function (game) { return game.key + "|" + timeLeftLabel(game); }).join(",");
     if (keys === lastOpenKeys && categoriesEl.childNodes.length) return;
     lastOpenKeys = keys; drawCategoryHome(); if (window.__lastRooms) renderRooms(window.__lastRooms);
@@ -552,6 +579,12 @@
     return card;
   }
   function drawCategoryHome() {
+    if (!catalogReady) {
+      document.getElementById("gamesHeading").textContent = "";
+      categoriesEl.replaceChildren(); categoriesEl.className = "category-shelf";
+      var wait = make("div", "catalog-loading"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
+      categoriesEl.appendChild(wait); gameResultsSummary.textContent = ""; return;
+    }
     var shown = GAMES.filter(gameVisible);
     document.getElementById("gamesHeading").textContent = shown.length ? "All " + shown.length + " games, ready to play" : "No games are on right now";
     categoriesEl.replaceChildren();
@@ -710,6 +743,7 @@
   }
   function start() {
     drawCategoryHome();
+    setTimeout(markCatalogReady, 9000);   // never leave the spinner for ever if a request hangs
     try {
       sessionId = String(sessionStorage.getItem("b3Games_studentId") || sessionStorage.getItem("posukPractice_studentId") || "").trim();
       sessionName = String(sessionStorage.getItem("b3Games_studentName") || sessionStorage.getItem("posukPractice_studentName") || "Student");
@@ -722,17 +756,17 @@
       link.addEventListener("click", function () {
         try { sessionStorage.setItem("b3StudentReturnTo", "multiplayer/index.html"); } catch (e) {}
       });
-      statusBox.appendChild(link); return;
+      statusBox.appendChild(link); markCatalogReady(); return;
     }
     try {
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
       db = firebase.database();
     } catch (e) {
-      statusBox.className = "notice error"; statusBox.textContent = "Could not connect to multiplayer right now. Try again in a moment."; return;
+      statusBox.className = "notice error"; statusBox.textContent = "Could not connect to multiplayer right now. Try again in a moment."; markCatalogReady(); return;
     }
     firebase.auth().onAuthStateChanged(async function (user) {
       if (!user) {
-        statusBox.className = "notice error"; statusBox.textContent = "Your saved sign-in has expired. Please sign in on Fun Torah Tools again."; return;
+        statusBox.className = "notice error"; statusBox.textContent = "Your saved sign-in has expired. Please sign in on Fun Torah Tools again."; markCatalogReady(); return;
       }
       try {
         var params = new URLSearchParams(location.search);
@@ -756,7 +790,7 @@
         statusBox.className = "notice good";
         statusBox.textContent = (classInfo.role === "teacher" ? "Playing as teacher " : "Signed in as ") + sessionName + " · " + classInfo.className + (classInfo.lobbyId ? ". Showing games shared with your linked classes." : ". Showing games for this class.");
         readyToPlay = true;
-        drawCategoryHome();
+        maybeCatalogReady();
         setupGameLock();
         // The teacher's Locks panel (Arcade switch, schedules, temporary locks) and the site lock: also grey out the games.
         if (window.B3StudentLock && classInfo.role !== "teacher") {
@@ -777,6 +811,7 @@
         console.warn("Multiplayer Center: class access check failed", e);
         statusBox.className = "notice error";
         statusBox.textContent = "A class sign-in is required to use the Multiplayer Center. Please sign in again or ask your teacher to check your class access.";
+        markCatalogReady();
       }
     });
   }

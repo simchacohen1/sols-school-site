@@ -24,7 +24,8 @@
           "icon": "📖",
           "items": [
             "Posuk Practice teacher page has a new look: a Class Report shows who recorded this week, total recordings, average grade and who needs attention.",
-            "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report."
+            "Posuk Practice: pick a boy in the Students table to see his last recording and grade. The page opens on Marking when recordings are waiting, otherwise on the Class Report.",
+            "Posuk Practice teacher page is tidier: one class picker (the class bar at the top), and Marking shows Waiting to mark and Earlier recordings side by side as cards."
           ]
         },
         {

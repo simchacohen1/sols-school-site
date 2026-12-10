@@ -59,7 +59,15 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   await expect(page.locator('.cr')).toBeVisible({ timeout: 60000 });
   // Top bar and tabs.
   await expect(page.locator('.pp-top h1')).toContainText('Posuk Practice — Teacher');
-  await expect(page.locator('#classPickSelect')).toHaveValue(CLS);
+  // Cleanup: ONE class picker (the class bar), no Student view button, the Teacher/Student version bar right under the class bar (no empty strip).
+  await expect(page.locator('#classPickSelect')).toHaveCount(0);
+  await expect(page.locator('#studentViewLink')).toHaveCount(0);
+  await expect(page.locator('.pp-top select')).toHaveCount(1);
+  await expect(page.locator('#fttTeacherClassBtn')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#b3ToolVersions')).toContainText('Teacher version');
+  await expect(page.locator('#b3ToolVersions')).toContainText('Student version');
+  const gap = await page.evaluate(() => { const v = document.getElementById('b3ToolVersions')!.getBoundingClientRect(); const s = document.getElementById('fttTeacherQuickStrip'); return v.top - (s ? s.getBoundingClientRect().bottom : 0); });
+  expect(gap, 'no empty strip between the class bar and the Teacher/Student version bar').toBeLessThanOrEqual(2);
   expect(await page.locator('#teacherSeferSelect option').count()).toBe(5);
   await expect(page.locator('.tab-bar .tab-btn:visible')).toContainText(['Class Report', 'Marking', 'Roster', 'By Posuk', 'Chazara', 'Translations', 'Reports', /Access|Pesukim & Students/]);
   // Class Report: four stat cards, the Students table with a details panel, Needs Attention, Who recorded chips.
@@ -126,6 +134,18 @@ test('every tab still opens, nothing overlaps at three window sizes, ?view=marki
       catch (e) { throw new Error(btn + ': ' + (await page.locator('#mainContent').innerText()).slice(0, 120) + ' | PAGE CONSOLE ERRORS: ' + consoleErrors.slice(-8).join(' || ')); }
     }
     expect(await noPageScroll(page), btn + ' must not scroll the page').toBe(true);
+    if (btn === '#gradeTabBtn') {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      // Marking: Waiting to mark and Earlier recordings are two Class Report cards side by side.
+      await expect(page.locator('#gradePanelWaiting.cr-sec > h2')).toContainText('Waiting to mark');
+      await expect(page.locator('#gradePanelEarlier.cr-sec > h2')).toContainText('Earlier recordings');
+      const [w, e] = await Promise.all(['#gradePanelWaiting', '#gradePanelEarlier'].map(s => page.locator(s).boundingBox()));
+      expect(Math.abs(w!.y - e!.y), 'the two Marking cards sit side by side').toBeLessThan(2);
+      const markOverlaps = await overlapsAtEverySize(page);
+      expect(markOverlaps, 'Marking overlaps:\n' + markOverlaps.join('\n')).toEqual([]);
+      await page.setViewportSize({ width: 1366, height: 768 });
+      expect(await noPageScroll(page), 'Marking fits 1366x768').toBe(true);
+    }
     if (['#gradeTabBtn', '#rosterTabBtn', '#summaryTabBtn'].includes(btn)) await shot(page, '0' + n++ + '-tab-' + btn.slice(1, -6));
   }
   // The Approval Center link opens Marking directly.

@@ -83,8 +83,21 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   page.on('console', m => { if (['error', 'warning'].includes(m.type())) logs.push(m.type() + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', e => logs.push('pageerror: ' + String(e).slice(0, 300)));
   await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
-  await page.locator('#b3OwnerSidebar button:has-text("View as teacher")').first().click({ timeout: 60000 });
-  await page.locator('#b3ViewAsList button', { hasText: /Test Teacher Alef/ }).first().click({ timeout: 60000 });
+  // The redesigned Teacher Home has its own owner sidebar, so open View as teacher the way its button does: the preview link for that teacher.
+  await page.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).B3SiteSettings, null, { timeout: 60000 });
+  let preview = { id: '', type: 'teacher' };
+  await expect(async () => {
+    preview = await page.evaluate(async (cls) => {
+      const api = (window as any).B3SiteSettings; const db = (window as any).firebase.database();
+      const access = (await api.getAccess?.()) ?? { authorized: true, role: 'admin' };
+      const list = await (window as any).B3TeacherPreview.list(db, api.workspaceId || 'b3-2026', access.authorized ? access : { authorized: true, role: 'admin' }, (window as any).firebase.auth().currentUser?.uid);
+      // The teacher who has this run's temporary class (an invite or a teacher entry, as the View as teacher list shows it).
+      const t = list.find((x: any) => (x.classIds || []).includes(cls)) || list.find((x: any) => /Test Teacher Alef/i.test(x.name || ''));
+      return t ? { id: String(t.id), type: String(t.type || 'teacher') } : { id: '', type: 'teacher' };
+    }, CLS);
+    expect(preview.id, 'the fictional Alef teacher must be listed for the owner').not.toBe('');
+  }).toPass({ timeout: 60000 });
+  await page.goto(SITE + '/teacher-home.html?previewTeacher=' + encodeURIComponent(preview.id) + '&previewType=' + encodeURIComponent(preview.type) + '&class=' + encodeURIComponent(CLS), { waitUntil: 'domcontentloaded' });
   const tile = page.locator(`a[href*="class=${CLS}"][href*="tool=posuk-practice-scroll"]`).first();
   await expect(tile).toBeVisible({ timeout: 60000 });
   await tile.click();
@@ -93,7 +106,8 @@ test('owner View as teacher: the Posuk Practice Scroll tile opens the teacher pa
   await expect(frame.locator('body')).toContainText('Posuk Practice — Teacher', { timeout: 60000 });
   // It is the teacher dashboard, never the boys' sign-in page.
   await expect(frame.locator('#enterBtn:visible, #classPinInput:visible, #studentNameInput:visible')).toHaveCount(0);
-  await expect(frame.locator('#studentViewLink')).toHaveAttribute('href', /^student\.html\?class=/);
+  // The blue bar has no Student view button any more (the shared Teacher version / Student version bar does that job).
+  await expect(frame.locator('#studentViewLink')).toHaveCount(0);
   await expect(async () => {
     await frame.locator('#accessTabBtn').click({ timeout: 10000 });
     await expect(frame.locator('#classStartPerek')).toBeVisible({ timeout: 6000 });

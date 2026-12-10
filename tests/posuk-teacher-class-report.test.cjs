@@ -69,7 +69,7 @@ test('period: this week counts from Sunday; all time counts everything', () => {
 
 test('page: tabs, picker, Class Report landing, Marking when recordings wait, every old tab and id still there', () => {
   for (const id of ['overviewTabBtn', 'gradeTabBtn', 'gradeTabCount', 'rosterTabBtn', 'summaryTabBtn', 'chazaraRecordingsTabBtn', 'translationsTabBtn',
-    'reportsTabBtn', 'accessTabBtn', 'studentTabBtn', 'classPickSelect', 'teacherSeferSelect', 'whoRecordedStrip', 'mainContent', 'studentList'])
+    'reportsTabBtn', 'accessTabBtn', 'studentTabBtn', 'teacherSeferSelect', 'whoRecordedStrip', 'mainContent', 'studentList'])
     assert.match(html, new RegExp('id="' + id + '"'), id);
   assert.match(html, /id="overviewTabBtn">[^\n]*Class Report/);
   const tabs = ['overviewTabBtn', 'gradeTabBtn', 'rosterTabBtn', 'summaryTabBtn', 'chazaraRecordingsTabBtn', 'translationsTabBtn'].map(id => html.indexOf('id="' + id + '"'));
@@ -88,16 +88,31 @@ test('page: one screen, the long lists scroll inside their own box', () => {
   assert.match(html, /\.cr-tbl\{[^}]*overflow:auto/);
 });
 
-test('class picker lists the teacher\'s own classes and reopens the page on the chosen one', () => {
-  const fn = html.slice(html.indexOf('async function setupClassPicker'), html.indexOf('</script>', html.indexOf('async function setupClassPicker')));
-  assert.match(fn, /teacherAccess\.classIds/);
-  assert.match(fn, /toolGrants[^\n]*posuk-practice-scroll/);
-  assert.match(fn, /B3ClassGate\.setSite\(id\)/);
-  assert.match(fn, /searchParams\.set\('class', id\)/);
+test('cleanup: one class picker (the class bar), no Student view button, no empty strip above the Teacher/Student version bar', () => {
+  // The class bar on the teacher strip is the only class picker; the page's own duplicate (it showed "B3 WT") is gone.
+  assert.doesNotMatch(html, /id="classPickSelect"/);
+  assert.doesNotMatch(html, /setupClassPicker/);
+  // The "Student view" button in the blue bar is gone (the shared "Student version" link does the same job).
+  assert.doesNotMatch(html, /id="studentViewLink"|id="viewSwitch"|>Student view</);
+  // The shared Teacher version / Student version bar stays, right under the class bar with no gap.
+  assert.match(html, /#b3ToolVersions\{margin-top:0!important\}/);
+  // The sefer picker stays in the blue bar.
+  assert.match(html, /<div class="pp-pickers">\s*<label class="pp-pick" title="Sefer">[^\n]*id="teacherSeferSelect"/);
+});
+
+test('Marking tab: Waiting to mark and Earlier recordings are Class Report cards side by side, each list scrolls in its own box', () => {
+  assert.match(html, /<section class="gp-section cr-sec cr-amber" id="gradePanelWaiting"><h2>[^\n]*Waiting to mark/);
+  assert.match(html, /<section class="gp-section cr-sec cr-blue earlier" id="gradePanelEarlier"><h2>[^\n]*Earlier recordings/);
+  assert.match(html, /document\.body\.classList\.toggle\('pp-grade', tab === 'grade'\)/);
+  assert.match(html, /body\.pp-grade #gradeList\{[^}]*display:grid; grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(html, /body\.pp-grade \.gp-body\{[^}]*overflow:auto/);
+  // every id the marking code and the tests use is still there
+  for (const id of ['gradeWaiting', 'gradeWaitingN', 'gradeStartBtn', 'gradeEarlier', 'gradeSearch', 'gradeNav', 'gradeList', 'gradeMarking'])
+    assert.match(html, new RegExp('id="' + id + '"'), id);
 });
 
 test('opening tab: Marking when recordings wait (and the badge shows the number), Class Report when none, Marking for the Approval Center link', async () => {
-  const a = html.indexOf('async function refreshWaitingBadge'), b = html.indexOf('/* Class picker in the top bar');
+  const a = html.indexOf('async function refreshWaitingBadge'), b = html.indexOf('/* ---------- More (under the Class Report)');
   assert.ok(a > 0 && b > a);
   async function run({ pending, linked, fail }) {
     const badge = { textContent: '' }, opened = [];

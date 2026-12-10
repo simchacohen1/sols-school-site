@@ -719,6 +719,8 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
 .cr-detail .cr-d-body{gap:6px;padding:8px 10px}.cr-banner{order:-2;padding:4px 10px;font-size:14px}.cr-d-body .cr-btn{order:-1;padding:5px 12px;font-size:15px}.cr-d-body .cr-btn.secondary{padding:3px 10px;font-size:13px}.cr-facts div{padding:2px 0;font-size:14px}
 }
 @media(max-width:1100px){.cr-top{grid-template-columns:repeat(2,minmax(0,1fr))}.cr-title{grid-column:1/-1}.cr-mid{grid-template-columns:minmax(0,1fr);min-height:0;flex:0 0 auto}.cr-mid>.cr-sec{max-height:340px}}
+/* The shared "Teacher version / Student version" bar keeps its look; on this page it sits right under the class bar, with no empty strip above it. */
+#b3ToolVersions{margin-top:0!important}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
 @media(max-width:700px){.pp-top h1{font-size:20px}.pp-brand{display:none}}
 </style>
@@ -738,11 +740,7 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
     <header class="pp-top">
       <div class="pp-brand" aria-hidden="true"><span class="pp-brand-ico">📖</span><span>SOLS Tools</span></div>
       <h1>Posuk Practice — Teacher</h1>
-      <div id="viewSwitch" class="pp-view" style="display:none;gap:6px;align-items:center;flex-wrap:wrap">
-        <a id="studentViewLink" href="student.html" title="See the grid the boys see and choose what is open for sending">Student view</a>
-      </div>
       <div class="pp-pickers">
-        <label class="pp-pick" title="Class"><span class="pp-pick-ico" aria-hidden="true">👥</span><select id="classPickSelect" aria-label="Class"></select></label>
         <label class="pp-pick" title="Sefer"><span class="pp-pick-ico" aria-hidden="true">📖</span><select id="teacherSeferSelect" aria-label="Sefer"></select></label>
       </div>
     </header>
@@ -1068,8 +1066,6 @@ async function handleTeacherAuth(user,authorized,access){
   document.getElementById('dashboard').style.display=allowed?'block':'none';
   if(allowed){
     allAttemptsCache=null;allReviewsCache=null;
-    if(requestedTeacherClass){document.getElementById('studentViewLink').href='student.html?class='+encodeURIComponent(requestedTeacherClass);document.getElementById('viewSwitch').style.display='flex';}
-    setupClassPicker();
     await loadStudents();
     const linkQ=new URLSearchParams(location.search), linkStudent=linkQ.get('student')||'', linkPosuk=linkQ.get('posuk')||'';
     if(linkStudent&&studentsMap[linkStudent]&&/^[A-Za-z0-9_-]{1,100}$/.test(linkStudent)){
@@ -1369,6 +1365,7 @@ let currentTeacherTab = 'overview';
 function markTab(tab){
   currentTeacherTab = tab;
   document.body.classList.toggle('pp-report', tab === 'overview');
+  document.body.classList.toggle('pp-grade', tab === 'grade');
   document.getElementById('mainContent').onclick = null;   // the Class Report sets its own click handling
   Object.entries(TAB_BUTTONS).forEach(([t, btnId]) => document.getElementById(btnId).classList.toggle('active', t === tab));
   // The Student tab only matters once a boy is picked (from the left list); until then it is just clutter.
@@ -1655,39 +1652,6 @@ async function openStartTab(){
   try{ waiting = await refreshWaitingBadge(); }catch(err){ console.warn('Could not count the waiting recordings', err); }
   setTab(waiting > 0 ? 'grade' : 'overview');
 }
-/* Class picker in the top bar: the same classes as the class button on the teacher bar; choosing one reopens the page on it. */
-async function setupClassPicker(){
-  const sel = document.getElementById('classPickSelect');
-  if(!sel) return;
-  const safe = id => id !== '*' && /^[A-Za-z0-9_-]{1,100}$/.test(id);
-  const base = 'b3Games/workspaces/' + teacherWorkspace + '/classes', rows = {};
-  try{
-    if(teacherAccess.role === 'admin'){
-      const reg = (await db.ref(base).once('value')).val() || {};
-      Object.keys(reg).forEach(id => { if(safe(id) && reg[id] && reg[id].active !== false) rows[id] = reg[id]; });
-    }else{
-      await Promise.all((teacherAccess.classIds || []).filter(safe).map(async id => {
-        const r = (await db.ref(base + '/' + id).once('value')).val();
-        if(r && r.active !== false && r.toolGrants && r.toolGrants['posuk-practice-scroll'] === true) rows[id] = r;
-      }));
-    }
-  }catch(err){ console.warn('Could not list the classes', err); }
-  if(requestedTeacherClass && !rows[requestedTeacherClass]) rows[requestedTeacherClass] = {};
-  const label = id => window.B3ClassGate && B3ClassGate.label ? B3ClassGate.label(id, rows[id] && rows[id].name) : (rows[id] && rows[id].name) || id;
-  const ids = Object.keys(rows).sort((a, b) => label(a).localeCompare(label(b)));
-  sel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(label(id))}</option>`).join('');
-  sel.value = requestedTeacherClass;
-  sel.disabled = ids.length < 2;
-  sel.onchange = async () => {
-    const id = sel.value;
-    if(!safe(id) || id === requestedTeacherClass) return;
-    try{ await flushGradeSaves(); }catch(_e){}   // never lose a tap when the class changes
-    try{ B3ClassGate.setSite(id); }catch(_e){}
-    const url = new URL(location.href); url.search = ''; url.searchParams.set('class', id);
-    location.assign(url.href);
-  };
-}
-
 /* ---------- More (under the Class Report) ----------
    What needs my ruling (disputes), who isn't practicing, who is struggling, and what just happened.
    Everything is clickable and jumps straight to the student / posuk. Loaded only when "More" is opened. */
@@ -5238,6 +5202,42 @@ function renderClassPosukDetail(posukKey, bodyEl){
   .er-bar button[aria-pressed=true]{ background:var(--navy); border-color:var(--navy); color:#fff; }
   .er-bar input{ font:inherit; padding:6px 11px; border-radius:10px; border:2px solid #d9cba6; min-width:150px; margin-left:auto; }
   .gp-opts{ margin:0 0 12px; }
+  /* Posuk teacher page cleanup: Marking in the Class Report card style (two cards side by side, each list scrolls in its own box). */
+  body.pp-grade #dashboard #mainContent{ background:transparent; border:0; padding:0; margin:8px 16px 10px; border-radius:0; display:flex; flex-direction:column; }
+  body.pp-grade #gradeNav{ flex:0 0 auto; margin:0 0 8px; padding:6px 12px; background:#fff; border:1px solid #dbe4f0; border-radius:16px; }
+  body.pp-grade #gradeNav .gm-scope{ margin:0; color:#475569; font-size:14px; }
+  body.pp-grade #gradeNav .gm-scope + .gm-scope{ margin-top:4px; }
+  body.pp-grade #gradeList{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+  body.pp-grade #gradeList[hidden]{ display:none; }
+  body.pp-grade #gradeMarking{ flex:1 1 auto; min-height:0; overflow:auto; background:#fff; border:1px solid #dbe4f0; border-radius:16px; padding:14px 18px; }
+  body.pp-grade #gradeMarking[hidden]{ display:none; }
+  body.pp-grade .gp-section.cr-sec{ margin:0; padding:0; border:1px solid #dbe4f0; border-radius:16px; background:#fff; }
+  body.pp-grade .gp-section.cr-sec>h2{ gap:8px 10px; margin:0; font-size:20px; font-family:inherit; color:#fff; }
+  body.pp-grade .gp-section.cr-sec>h2 .gp-n{ font-family:inherit; background:#fff; color:#b45309; font-size:14px; }
+  body.pp-grade .gp-section.cr-sec>h2 .gm-start{ margin-left:auto; font:inherit; font-size:15px; font-weight:800; padding:3px 14px; border-radius:14px; background:#fff; color:#b45309; border:2px solid #fff; box-shadow:none; }
+  body.pp-grade .gp-section.cr-sec>h2 .gm-start:disabled{ opacity:.7; cursor:default; }
+  body.pp-grade .gp-body{ flex:1 1 auto; min-height:0; overflow:auto; padding:8px 12px 10px; background:#f8fafd; }
+  body.pp-grade .gp-sub{ color:#475569; font-size:14px; margin:0 0 8px; }
+  body.pp-grade .wt-card{ border:1px solid #d4deec; border-radius:12px; padding:8px 12px; margin:0 0 6px; }
+  body.pp-grade .wt-card.is-open{ border-color:#93c5fd; background:#fff; }
+  body.pp-grade .wt-card.wt-done{ border-color:#86efac; background:#f0fdf4; }
+  body.pp-grade .wt-who{ color:#0f1f4a; font-size:16px; }
+  body.pp-grade .wt-actions{ margin-top:6px; gap:8px; }
+  body.pp-grade .wt-actions button{ font:800 15px system-ui,sans-serif; padding:6px 18px; min-height:36px; border-radius:14px; }
+  body.pp-grade .wt-play{ background:#1d4ed8; border-color:#1d4ed8; }
+  body.pp-grade .wt-grade{ background:#dbeafe; border:2px solid #93c5fd; color:#1d4ed8; }
+  body.pp-grade .er-bar{ margin:0 0 8px; gap:6px; }
+  body.pp-grade .er-bar button{ font-size:14px; padding:3px 12px; border:2px solid #cbd5e1; border-radius:16px; color:#1d4ed8; }
+  body.pp-grade .er-bar button[aria-pressed=true]{ background:#dbeafe; border-color:#1d4ed8; color:#1d4ed8; }
+  body.pp-grade .er-bar input{ font-size:14px; padding:3px 10px; border:2px solid #cbd5e1; border-radius:16px; min-width:130px; }
+  body.pp-grade .gm-day{ margin:0 0 8px; background:#fff; border:1px solid #d4deec; border-radius:12px; overflow:hidden; }
+  body.pp-grade .gm-day>summary{ padding:6px 12px; border-bottom:1px solid #e2e8f0; color:#0f1f4a; }
+  body.pp-grade .gm-row{ padding:6px 12px; }
+  body.pp-grade .gm-row:hover,body.pp-grade .gm-item.is-open>.gm-row{ background:#f1f6fe; }
+  body.pp-grade .gm-item:last-child{ border-bottom:0; }
+  body.pp-grade .gm-open{ padding:4px 12px 12px; }
+  @media(max-width:1000px){ body.pp-grade #gradeList{ grid-template-columns:minmax(0,1fr); } }
+  @media(max-height:820px){ body.pp-grade #dashboard #mainContent{ margin:6px 16px 8px; } body.pp-grade .gp-section.cr-sec>h2{ padding:4px 12px; font-size:17px; } body.pp-grade #gradeNav{ padding:3px 12px; margin-bottom:6px; } }
   .graded-row{ display:flex; flex-wrap:wrap; gap:6px 14px; padding:8px 0; border-bottom:1px solid #eee; font-size:.9rem; }
 </style>
 <script>
@@ -5657,11 +5657,11 @@ async function loadGradeTab(){
   const waitingTotal = gradeData.items.filter(s => B3PosukGradingQueue.isPending(s)).length;
   document.getElementById('gradeTabCount').textContent = waitingTotal ? String(waitingTotal) : '';
   mainEl.innerHTML = '<div id="gradeNav" class="gp-opts"></div><div id="gradeList">' +
-    '<section class="gp-section" id="gradePanelWaiting"><h2>⏳ Waiting to mark <span class="gp-n" id="gradeWaitingN"></span><button type="button" class="btn gold gm-start" id="gradeStartBtn" data-start="1">▶ Start marking</button></h2>' +
-      '<p class="gp-sub">Tap Play to listen, then Grade to give it 0–10. Start marking goes through them one after another.</p><div id="gradeWaiting"></div></section>' +
-    '<section class="gp-section earlier" id="gradePanelEarlier"><h2>🗂 Earlier</h2><p class="gp-sub">Recordings you already marked, newest first. Tap one to listen or change the grade.</p>' +
+    '<section class="gp-section cr-sec cr-amber" id="gradePanelWaiting"><h2><span class="cr-h-ico" aria-hidden="true">⏳</span>Waiting to mark <span class="gp-n" id="gradeWaitingN"></span><button type="button" class="btn gold gm-start" id="gradeStartBtn" data-start="1">▶ Start marking</button></h2>' +
+      '<div class="gp-body"><p class="gp-sub">Tap Play to listen, then Grade to give it 0–10. Start marking goes through them one after another.</p><div id="gradeWaiting"></div></div></section>' +
+    '<section class="gp-section cr-sec cr-blue earlier" id="gradePanelEarlier"><h2><span class="cr-h-ico" aria-hidden="true">🗂</span>Earlier recordings</h2><div class="gp-body"><p class="gp-sub">Recordings you already marked, newest first. Tap one to listen or change the grade.</p>' +
       '<div class="er-bar" role="group" aria-label="Show">' + [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['all', 'All']].map(([k, l]) => `<button type="button" data-range="${k}" aria-pressed="false">${l}</button>`).join('') +
-      '<input type="search" id="gradeSearch" placeholder="Search posuk…" aria-label="Search posuk"></div><div id="gradeEarlier"></div></section>' +
+      '<input type="search" id="gradeSearch" placeholder="Search posuk…" aria-label="Search posuk"></div><div id="gradeEarlier"></div></div></section>' +
     '</div><div id="gradeMarking" hidden></div>';
   const navEl = document.getElementById('gradeNav');
   navEl.innerHTML = gradeNavHtml();

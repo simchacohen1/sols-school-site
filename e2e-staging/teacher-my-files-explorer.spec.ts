@@ -150,12 +150,12 @@ test('seed a few hundred files for the fictional teacher', async ({ browser }) =
   expect(result.done).toBe(PDF_COUNT + result.boardCount);
 });
 
-test('start screen: six cards, the sixth is My files, and a Recent row shows the last 6 files as pictures', async ({ browser }) => {
+test('start screen: seven cards (Interactive added), the last is My files, and a Recent row shows the last 6 files as pictures', async ({ browser }) => {
   const page = await newPage(browser);
   await openTeacherClassroom(page);
   const tiles = page.locator('.cp-source-tile');
-  await expect(tiles).toHaveCount(6);
-  expect(await tiles.locator('.cp-source-name').allInnerTexts()).toEqual(['Share my screen', 'Whiteboard', 'PDF', 'Webpage', 'Fill-in worksheet', 'My files']);
+  await expect(tiles).toHaveCount(7);
+  expect(await tiles.locator('.cp-source-name').allInnerTexts()).toEqual(['Share my screen', 'Whiteboard', 'PDF', 'Webpage', 'Fill-in worksheet', 'Interactive', 'My files']);
   await expect(page.locator('.cp-recent-title')).toHaveText('Recent');
   const recent = page.locator('.cp-recent-card');
   await expect(recent).toHaveCount(6, { timeout: 60000 });

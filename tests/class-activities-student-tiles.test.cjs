@@ -107,7 +107,7 @@ test('the boy\'s page is not changed for an in-frame page whose parent is not th
 });
 
 test('wiring: the Class Activities page, and My files (worksheets, PDFs, whiteboard files), run the mirror; a fresh version is requested',()=>{
-  assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261209-askdlg1/);
+  assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261210-ia1/);
   assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261208-tiles2/);
   assert.match(read('class-pointer-prototype/my-files.html'),/<script defer src="activity-share\.js\?v=[^"]+"><\/script>/,'My files joins the lesson so its tile shows');
   assert.match(read('class-pointer-prototype/student-view.html'),/activity-share\.js/);

@@ -1,0 +1,150 @@
+'use strict';
+/* Class Pointer "Interactive": the rules that need no browser (also used by tests/class-pointer-interactive.test.cjs).
+
+   How it works, in one paragraph: the teacher opens an HTML activity. It runs ONLY on the teacher's computer, inside a frame
+   sandboxed with "allow-scripts" and nothing else, so it has no address of its own (an opaque origin): it cannot read the
+   teacher's sign-in, Firebase, storage, cookies or this page, cannot open windows or move the page, and its own security policy
+   allows no network requests. A small helper inside the frame records how the page looks (rrweb, not video) and the teacher's
+   page sends those changes to every boy in the lesson, who sees a still, script-free copy. The teacher can give control to ONE
+   boy: only then are that boy's taps (a position, nothing else) passed into the teacher's copy, and everyone sees the result. */
+(function(root){
+  const MAX_HTML_BYTES=5*1024*1024,MAX_NAME=100,MAX_EVENTS=4000,TAP_GAP_MS=120,TAPS_PER_10S=40;
+  // The frame may run its own scripts and load pictures, styles, fonts and script libraries over https, but it can never send
+  // anything anywhere (no fetch / XHR / WebSocket, no forms, no frames inside it, no <base> to move its links).
+  const CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:; style-src 'unsafe-inline' https: data:; img-src https: data: blob:; font-src https: data:; media-src https: data: blob:; connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'none'";
+  // The only permission the teacher's frame gets. Never add allow-same-origin (that would give it this site's sign-in),
+  // allow-top-navigation, allow-popups, allow-forms or allow-modals.
+  const SANDBOX='allow-scripts';
+
+  const cleanName=(value,max=MAX_NAME)=>String(value==null?'':value).replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
+  // "Lesson quiz.html" -> "Lesson quiz"
+  const nameFromFile=fileName=>cleanName(String(fileName||'').replace(/\.(x?html?)$/i,''))||'Interactive';
+  const isHtmlFile=file=>!!file&&(/^text\/html$|^application\/xhtml\+xml$/i.test(file.type||'')||/\.(x?html?)$/i.test(file.name||''));
+  const byteLength=text=>typeof TextEncoder==='function'?new TextEncoder().encode(text).length:Buffer.byteLength(text,'utf8');
+  function sizeProblem(text){
+    if(typeof text!=='string'||!text.trim())return 'This file is empty.';
+    if(byteLength(text)>MAX_HTML_BYTES)return 'This activity is too big. The biggest one you can use is 5 MB.';
+    if(!/<[a-z!]/i.test(text))return 'This does not look like a webpage (HTML) file.';
+    return '';
+  }
+  // Inline code must not be able to end its own <script> element early.
+  const inlineScript=code=>'<script>'+String(code).replace(/<\/(script)/gi,'<\\/$1').replace(/<!--/g,'<\\!--')+'</script>';
+  // The teacher's activity with the security policy and the helpers put FIRST in <head>, before anything of the activity runs.
+  function buildSrcdoc(html,{lib='',agent='',session=''}={}){
+    const policy='<meta http-equiv="Content-Security-Policy" content="'+CSP+'">';
+    const boot=inlineScript('window.__b3IaSession='+JSON.stringify(String(session).slice(0,80))+';');
+    const head='<meta charset="utf-8">'+policy+boot+(lib?inlineScript(lib):'')+(agent?inlineScript(agent):'');
+    let text=String(html||'');
+    // A Content-Security-Policy written by the activity itself can only make things stricter, so it may stay.
+    const headTag=/<head(\s[^>]*)?>/i.exec(text);
+    if(headTag)return text.slice(0,headTag.index+headTag[0].length)+head+text.slice(headTag.index+headTag[0].length);
+    const htmlTag=/<html(\s[^>]*)?>/i.exec(text);
+    if(htmlTag)return text.slice(0,htmlTag.index+htmlTag[0].length)+'<head>'+head+'</head>'+text.slice(htmlTag.index+htmlTag[0].length);
+    const doctype=/^\s*<!doctype[^>]*>/i.exec(text);
+    if(doctype)return doctype[0]+'<html><head>'+head+'</head><body>'+text.slice(doctype[0].length)+'</body></html>';
+    return '<!doctype html><html><head>'+head+'</head><body>'+text+'</body></html>';
+  }
+
+  // ---------- Who is in the lesson, and who may tap ----------
+  // One key per boy (by his verified student id, else by his name), however many tabs he has open.
+  function studentKey(member){
+    if(!member||typeof member!=='object')return '';
+    if(typeof member.studentId==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(member.studentId))return 'id:'+member.studentId;
+    const name=cleanName(member.name,60).toLowerCase();
+    return name?'name:'+name:'';
+  }
+  // The boys who are in the lesson right now, once each, by name: [{key,name}]. Only admitted boys with an open connection.
+  function roster(entries){
+    const seen=new Map();
+    for(const m of entries||[]){
+      if(!m||m.admitted!==true||!m.connection||m.connection.open!==true)continue;
+      const key=studentKey(m);if(!key||seen.has(key))continue;
+      seen.set(key,{key,name:cleanName(m.name,40)||'Student'});
+    }
+    return Array.from(seen.values()).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+  }
+  // Control can go only to a boy who is in the lesson now. '' = the teacher.
+  function giveControl(state,key,present){
+    if(!state||!state.active)return {...state,controller:''};
+    if(!key||!(present||[]).some(p=>p.key===key))return {...state,controller:''};
+    return {...state,controller:key};
+  }
+  // The boy holding control left the lesson: control goes back to the teacher at once.
+  function keepControl(state,present){
+    if(!state||!state.controller)return state;
+    return (present||[]).some(p=>p.key===state.controller)?state:{...state,controller:''};
+  }
+  // A tap is used only when Interactive is open, it belongs to this activity, it comes from the ONE boy holding control, and it
+  // is a position inside the picture. Nothing else a boy's computer sends is ever passed into the teacher's frame.
+  function cleanTap(state,member,message,now,rate){
+    if(!state||!state.active||!state.controller||!message||message.type!=='ia-tap')return null;
+    if(message.id!==state.id||studentKey(member)!==state.controller)return null;
+    const x=Number(message.x),y=Number(message.y);
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)return null;
+    if(rate){
+      if(now-(rate.last||0)<TAP_GAP_MS)return null;
+      rate.times=(rate.times||[]).filter(t=>now-t<10000);
+      if(rate.times.length>=TAPS_PER_10S)return null;
+      rate.times.push(now);rate.last=now;
+    }
+    return {x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000};
+  }
+  // Teacher -> boy: whether this boy may tap now (sent to every boy, so a boy whose turn ended knows at once).
+  const controlFor=(state,key)=>!!state&&!!state.active&&!!key&&state.controller===key;
+
+  // ---------- The picture stream (rrweb events) ----------
+  // Only plain rrweb event objects are accepted.
+  function cleanEvents(list){
+    if(!Array.isArray(list)||list.length>MAX_EVENTS)return [];
+    return list.filter(e=>e&&typeof e==='object'&&!Array.isArray(e)&&Number.isInteger(e.type)&&e.type>=0&&e.type<=6&&Number.isFinite(e.timestamp));
+  }
+  // Index of the newest full picture (with its Meta event just before it), or -1.
+  function lastFull(list){
+    for(let i=list.length-1;i>=0;i--)if(list[i]&&list[i].type===2)return i>0&&list[i-1]&&list[i-1].type===4?i-1:i;
+    return -1;
+  }
+  // What a boy who joins now needs: everything from the newest full picture on.
+  function historyAfter(history,added){
+    const all=history.concat(cleanEvents(added));
+    const at=lastFull(all);
+    return at>=0?all.slice(at):all.slice(-MAX_EVENTS);
+  }
+  // In the copy boys see, nothing may run: drop event-handler attributes and javascript: addresses (the replay frame also has no
+  // permission to run scripts; this is a second lock).
+  function scrubNode(node,depth){
+    if(!node||typeof node!=='object'||depth>500)return;
+    if(Array.isArray(node)){for(const x of node)scrubNode(x,depth+1);return}
+    if(node.attributes&&typeof node.attributes==='object'){
+      for(const name of Object.keys(node.attributes)){
+        const value=node.attributes[name];
+        if(/^on/i.test(name)||(/^(href|src|action|formaction|xlink:href|srcdoc)$/i.test(name)&&/^\s*(javascript|vbscript|data:text\/html)/i.test(String(value))))delete node.attributes[name];
+      }
+      if(/^(iframe|frame|object|embed)$/i.test(String(node.tagName||'')))node.attributes={};
+    }
+    if(Array.isArray(node.childNodes))for(const c of node.childNodes)scrubNode(c,depth+1);
+    if(node.node)scrubNode(node.node,depth+1);
+    if(node.data&&typeof node.data==='object'){
+      scrubNode(node.data.node,depth+1);
+      if(Array.isArray(node.data.adds))for(const a of node.data.adds)scrubNode(a&&a.node,depth+1);
+      if(Array.isArray(node.data.attributes))for(const a of node.data.attributes)if(a&&a.attributes&&typeof a.attributes==='object')for(const name of Object.keys(a.attributes)){
+        const value=a.attributes[name];
+        if(/^on/i.test(name)||(/^(href|src|action|formaction|xlink:href|srcdoc)$/i.test(name)&&/^\s*(javascript|vbscript|data:text\/html)/i.test(String(value))))delete a.attributes[name];
+      }
+    }
+  }
+  function scrubEvents(list){const out=cleanEvents(list);for(const e of out)scrubNode(e,0);return out}
+
+  // ---------- My files ----------
+  // A saved Interactive: {version:1,kind:'interactive',name,html}. Checked before it is opened.
+  function parseSaved(text){
+    let data;try{data=JSON.parse(text)}catch(_){return null}
+    if(!data||typeof data!=='object'||data.version!==1||data.kind!=='interactive'||typeof data.html!=='string')return null;
+    if(sizeProblem(data.html))return null;
+    return {name:cleanName(data.name)||'Interactive',html:data.html};
+  }
+  const savedFile=(name,html)=>JSON.stringify({version:1,kind:'interactive',name:cleanName(name)||'Interactive',html});
+
+  const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
+    studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
+})(typeof window==='undefined'?globalThis:window);

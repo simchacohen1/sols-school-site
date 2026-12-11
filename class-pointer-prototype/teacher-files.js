@@ -16,7 +16,8 @@
   const remember=(key,value)=>{try{store?.setItem('fttTeacherFiles:'+key,String(value))}catch(_){}};
   const recall=(key,fallback)=>{try{return store?.getItem('fttTeacherFiles:'+key)??fallback}catch(_){return fallback}};
   const errorText=error=>{try{return LIB()?.errorText&&(error?.code==='storage/unauthorized'||/Private PDF|reach this saved/.test(error?.message||''))?LIB().errorText(error):SWC.errorText(error,true)}catch(_){return error?.message||'Something went wrong. Try again.'}};
-  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',sent:'📤'};
+  const ICON={whiteboard:'📝',pdf:'📄',worksheet:'📋',interactive:'👆',sent:'📤'};
+  const IA=()=>window.ClassPointerInteractive;
 
   const style=h('style',null,`
 .tf-dialog{padding:0;border:1px solid #c9d4e4;border-radius:16px;box-shadow:0 15px 60px #10223a66;color:#172d49;background:#fff;font:16px system-ui,sans-serif;width:min(1280px,97vw);height:min(880px,94vh);max-width:none;max-height:none;overflow:hidden}
@@ -123,9 +124,11 @@
     if(prefsR.status==='rejected')warnings.push('Your folders could not be loaded, so every file shows outside folders for now.');
     prefs=Core.cleanPrefs(prefsR.status==='fulfilled'?prefsR.value:null);
     const boards=boardsR.status==='fulfilled'?boardsR.value.filter(file=>file.kind==='whiteboard'):[];
+    // Interactive HTML activities live in the same private folder as the whiteboards.
+    const interactives=boardsR.status==='fulfilled'?boardsR.value.filter(file=>file.kind==='interactive'):[];
     const pdfs=pdfsR.status==='fulfilled'?pdfsR.value:[];
     const sent=sentR.status==='fulfilled'?sentR.value:[];
-    data={boards,pdfs,sent,prefsOk:prefsR.status==='fulfilled'};
+    data={boards,pdfs,sent,interactives,prefsOk:prefsR.status==='fulfilled'};
     loadedAt=Date.now();
     setTimeout(()=>void renameOldBoards(),0);
     return data;
@@ -193,14 +196,15 @@
       let ok=false;
       if(item.source==='board'||item.source==='starter')ok=await SW().openBoardFile(item.file,sayUi);
       else if(item.source==='pdf')ok=await LIB().openById(item.id);
+      else if(item.source==='interactive'){if(!IA())throw Error('Interactive is not ready yet. Refresh the page and try again.');ok=await IA().openSaved(item.file)}
       else if(item.source==='sent'){
         const blob=await SW().worksheets.read(item.id);
         ok=!!await window.ClassPointerPdf.openFile(new File([blob],item.name+'.pdf',{type:'application/pdf'}));
       }
       if(ok){
         // The "Live: …" label on the lesson screen follows what was opened (a whiteboard names itself through its own button).
-        if(item.source!=='board'&&item.source!=='starter')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
-        if(item.source==='board'||item.source==='pdf'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
+        if(item.source!=='board'&&item.source!=='starter'&&item.source!=='interactive')document.dispatchEvent(new CustomEvent('pointer-file-opened',{detail:{kind:'pdf'}}));
+        if(item.source==='board'||item.source==='pdf'||item.source==='interactive'){prefs=Core.markOpened(prefs,item.key);void savePrefs()}
         say('');return true;
       }
       if(item.source==='board'||item.source==='starter'){if(!failed)say('')}
@@ -214,7 +218,7 @@
     const name=SWC.cleanName(next,100);
     if(!name||name===item.name)return;
     try{
-      if(item.source==='board')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
+      if(item.source==='board'||item.source==='interactive')await SW().store.rename(item.file,name);else await LIB().rename(item.id,name);
       await refresh(true);
     }catch(error){ui.fail(error)}
   }
@@ -222,7 +226,7 @@
     const sure=await SW().ask('Delete "'+item.name+'" from My files? You cannot get it back.','Delete',true);
     if(!sure)return;
     try{
-      if(item.source==='board'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
+      if(item.source==='board'||item.source==='interactive'){await SW().store.remove(item.file);try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'delete'}}))}catch(_){}}
       else await LIB().remove(item.id);
       await refresh(true);setStatus('Deleted "'+item.name+'".');
     }catch(error){ui.fail(error)}
@@ -260,7 +264,8 @@
     out.push({text:'Rename',fn:()=>renameItem(item)});
     out.push({text:'Move to folder…',fn:()=>moveItem(item)});
     if(item.source==='pdf')out.push({text:item.boxes?'Edit answer boxes…':'Add answer boxes…',fn:()=>editBoxes(item)});
-    out.push({text:'Send to class…',fn:()=>sendItem(item)});
+    // An Interactive is never sent: boys see it live while it is open, and tap it only when the teacher gives them a turn.
+    if(item.source!=='interactive')out.push({text:'Send to class…',fn:()=>sendItem(item)});
     out.push({text:item.starred?'Remove star':'Add star',fn:()=>{if(changePrefs(Core.setStar(prefs,item.key,!item.starred)))draw()}});
     if(item.source==='board')out.push({text:item.template?'Not a template':'Make template',fn:async()=>{try{await SW().store.setTemplate(item.file,!item.template);await refresh(true)}catch(error){ui.fail(error)}}});
     out.push({sep:true});
@@ -382,7 +387,7 @@
 
   function viewTitle(){
     const v=state.view;
-    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',templates:'Templates',sent:'Sent to this class'};
+    const names={all:'All files',recent:'Recent',starred:'Starred',whiteboard:'Whiteboards',pdf:'PDFs',worksheet:'Fill-in worksheets',interactive:'Interactive',templates:'Templates',sent:'Sent to this class'};
     if(v.type==='folder')return '📁 '+(prefs.folders.find(folder=>folder.id===v.id)?.name||'Folder');
     return names[v.type]||'All files';
   }
@@ -405,7 +410,7 @@
     els.nav.replaceChildren();
     els.nav.append(navItem('all','📂 All files',counts.all),navItem('recent','🕘 Recent',counts.recent),navItem('starred','⭐ Starred',counts.starred));
     els.nav.append(h('div','tf-nav-title','Types'));
-    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('templates','▦ Templates',counts.templates));
+    els.nav.append(navItem('whiteboard','📝 Whiteboards',counts.whiteboard),navItem('pdf','📄 PDFs',counts.pdf),navItem('worksheet','📋 Fill-in worksheets',counts.worksheet),navItem('interactive','👆 Interactive',counts.interactive),navItem('templates','▦ Templates',counts.templates));
     const head=h('div','tf-nav-title','My folders');els.nav.append(head);
     for(const folder of prefs.folders){
       const row=navItem('folder','📁 '+folder.name,counts.folders[folder.id]||0,folder.id);
@@ -645,8 +650,11 @@
   let uploading=false;
   async function addFiles(files,folderId){
     const pdfs=[...files].filter(file=>/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name));
-    const skipped=files.length-pdfs.length;
-    if(!pdfs.length){setStatus('Only PDF files can be added here.');return}
+    // HTML activities become Interactive files.
+    const htmls=[...files].filter(file=>window.ClassPointerInteractiveCore?.isHtmlFile(file)&&!pdfs.includes(file));
+    const skipped=files.length-pdfs.length-htmls.length;
+    if(!pdfs.length&&!htmls.length){setStatus('Only PDF or HTML (webpage) files can be added here.');return}
+    if(!pdfs.length){await addInteractives(htmls,folderId,skipped);return}
     if(uploading){setStatus('Please wait: another upload is still going.');return}
     uploading=true;els.upload.disabled=true;
     const placed=[];let failed=0;
@@ -661,6 +669,27 @@
       await refresh(true);
       setStatus((placed.length?'Added '+placed.length+' PDF'+(placed.length===1?'':'s')+' to My files.':'')+(failed?' '+failed+' could not be added.':'')+(skipped?' '+skipped+' file'+(skipped===1?' was':'s were')+' not a PDF.':''));
     }finally{uploading=false;els.upload.disabled=false}
+    if(htmls.length)await addInteractives(htmls,folderId,0);
+  }
+  async function addInteractives(files,folderId,skipped){
+    if(uploading){setStatus('Please wait: another upload is still going.');return}
+    if(!IA()?.keep){setStatus('Interactive is not ready yet. Refresh the page and try again.');return}
+    uploading=true;els.upload.disabled=true;
+    const placed=[];let failed=0;
+    try{
+      for(const file of files){
+        setStatus('Adding '+file.name+'…');
+        try{
+          const html=await file.text(),problem=window.ClassPointerInteractiveCore.sizeProblem(html);
+          if(problem)throw Error(problem);
+          const id=await IA().keep(window.ClassPointerInteractiveCore.nameFromFile(file.name),html,{strict:true});
+          if(id)placed.push(id);else failed+=1;
+        }catch(error){failed+=1;setStatus(file.name+': '+(error&&error.message||'could not be added'))}
+      }
+      if(folderId&&placed.length)changePrefs(Core.moveItems(prefs,placed.map(id=>'i-'+id),folderId));
+      await refresh(true);
+      setStatus((placed.length?'Added '+placed.length+' Interactive activit'+(placed.length===1?'y':'ies')+' to My files.':'')+(failed?' '+failed+' could not be added.':'')+(skipped?' '+skipped+' file'+(skipped===1?' was':'s were')+' not a PDF or HTML file.':''));
+    }finally{uploading=false;els.upload.disabled=false}
   }
   function dropOn(event,folderId){
     const key=event.dataTransfer?.getData('text/x-ftt-key');
@@ -674,7 +703,7 @@
     els.search=h('input','tf-search');els.search.type='search';els.search.placeholder='Search all my files';els.search.setAttribute('aria-label','Search my files');
     els.search.addEventListener('input',()=>{state.query=els.search.value;state.pages=1;state.selected.clear();state.anchor=null;if(state.query.trim()&&state.view.type!=='all'&&state.view.type!=='sent'){/* search inside the folder you are in */}draw()});
     els.upload=btn('⬆ Upload PDF',()=>els.picker.click(),'main');
-    els.picker=h('input');els.picker.type='file';els.picker.accept='application/pdf,.pdf';els.picker.multiple=true;els.picker.hidden=true;
+    els.picker=h('input');els.picker.type='file';els.picker.accept='application/pdf,.pdf,.html,.htm,text/html';els.picker.multiple=true;els.picker.hidden=true;
     els.picker.addEventListener('change',()=>{const files=[...els.picker.files];els.picker.value='';if(files.length)void addFiles(files,state.view.type==='folder'?state.view.id:'')});
     const closeBtn=btn('✕',()=>close());closeBtn.setAttribute('aria-label','Close My files');
     head.append(h('h2',null,'📂 My files'),els.search,els.upload,els.picker,h('span','tf-spacer'),closeBtn);

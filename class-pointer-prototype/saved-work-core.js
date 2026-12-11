@@ -116,7 +116,8 @@
   function fileMetadata(file){
     return{
       displayName:cleanName(file.name)||'My work',
-      kind:file.kind==='pdf'?'pdf':'whiteboard',
+      // 'interactive': a teacher's HTML activity for Class Pointer Interactive (a small JSON file, like a whiteboard).
+      kind:file.kind==='pdf'?'pdf':file.kind==='interactive'?'interactive':'whiteboard',
       folderId:validId(file.folderId)?file.folderId:'',
       ...(cleanName(file.subject,LIMITS.folderName)?{subject:cleanName(file.subject,LIMITS.folderName)}:{}),
       ...(file.template?{template:'1'}:{}),
@@ -140,10 +141,10 @@
     const parsed=parseObjectName(meta?.name);
     // The small file of a student's own settings (folders, stars) is not one of their files.
     if(!parsed||parsed.ext==='png'||parsed.id===PREFS_ID)return null;
-    const custom=meta.customMetadata||{},kind=parsed.ext==='pdf'?'pdf':'whiteboard';
+    const custom=meta.customMetadata||{},kind=parsed.ext==='pdf'?'pdf':parsed.ext==='json'&&custom.kind==='interactive'?'interactive':'whiteboard';
     return{
       id:parsed.id,ext:parsed.ext,kind,
-      name:cleanName(custom.displayName)||(kind==='pdf'?'PDF':'Whiteboard'),
+      name:cleanName(custom.displayName)||(kind==='pdf'?'PDF':kind==='interactive'?'Interactive':'Whiteboard'),
       folderId:validId(custom.folderId)?custom.folderId:null,
       subject:cleanName(custom.subject,LIMITS.folderName)||'', // a teacher's own subject folder (Chumash, Mishnayos...)
       template:custom.template==='1', // a template: opening it always gives a fresh copy

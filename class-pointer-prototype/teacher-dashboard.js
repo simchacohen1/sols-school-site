@@ -29,7 +29,8 @@ const P={
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
  back:'<path d="M15 6l-6 6 6 6"/>',
  worksheet:'<path d="M5 4h14v16H5z"/><path d="M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h3M14 15h3"/>',
- files:'<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 10h18"/>'
+ files:'<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 10h18"/>',
+ interactive:'<path d="M9 11V5a1.5 1.5 0 013 0v5"/><path d="M12 10V8.5a1.5 1.5 0 013 0V11"/><path d="M15 10.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-4.6-2.2L4 15.5a1.5 1.5 0 012.3-1.9L9 16"/>'
 };
 function icon(name,size=18,color='currentColor'){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -440,7 +441,7 @@ function init(){
 
  /* ---------- What is live right now ---------- */
  const stage=$('stage'),stopScreen=$('stopScreen');
- const LABELS={shareScreen:'Shared screen',openWhiteboard:'Whiteboard',openPdf:'PDF',openWebpage:'Webpage',openBrowserTab:'Still picture',pointerPdfLibrary:'PDF'};
+ const LABELS={shareScreen:'Shared screen',openWhiteboard:'Whiteboard',openPdf:'PDF',openWebpage:'Webpage',openBrowserTab:'Still picture',pointerPdfLibrary:'PDF',openInteractive:'Interactive'};
  let lastDoc='PDF';
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('button');if(!b)return;
@@ -449,6 +450,8 @@ function init(){
  },true);
  document.addEventListener('pointer-file-opened',e=>{if(e.detail?.kind==='pdf')lastDoc='PDF'});
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
+ // Interactive (interactive-mode.js): the teacher's live HTML activity.
+ function interactiveOn(){return !!window.ClassPointerInteractive?.active?.()}
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
  function boardOpen(){return docOpen()&&!!window.ClassPointerPdf?.isBoardOpen?.()}
  function boardShared(){return docOpen()&&!!window.ClassPointerPdf?.isBoardShared?.()}
@@ -464,6 +467,7 @@ function init(){
   }finally{closingBoard=false}
  }
  stopBtn.addEventListener('click',()=>{
+  if(interactiveOn()){window.ClassPointerInteractive.stop();return}
   if(boardOpen()){void closeBoard();return}
   if(docOpen())window.ClassPointerPdf?.close?.();
   if(sharingScreen())stopScreen.click();
@@ -479,7 +483,8 @@ function init(){
   ['openPdf','pdf','#15803D','PDF','Open one from your computer. It is saved in My files too'],
   ['openWebpage','web','#7C3AED','Webpage','Paste a link or open an HTML file'],
   ['pointerWorksheet','worksheet','#B45309','Fill-in worksheet','Answer boxes on a PDF, sent to every boy'],
-  ['pointerPdfLibrary','files','#0E7490','My files','Your whiteboards, PDFs and worksheets']
+  ['openInteractive','interactive','#BE185D','Interactive','An HTML activity. Give one boy a turn to tap'],
+  ['pointerPdfLibrary','files','#0E7490','My files','Your whiteboards, PDFs, worksheets and activities']
  ];
  const tileButtons=[];
  for(const [id,ic,color,name,desc] of tiles){
@@ -615,7 +620,7 @@ function init(){
  document.addEventListener('classpointer:board-share',()=>{syncShareBar();syncLive()});
  let wasLive=false;
  function syncLive(){
-  const isLive=docOpen()||sharingScreen();
+  const isLive=docOpen()||sharingScreen()||interactiveOn();
   // Leaving the whiteboard (or a PDF, webpage or screen share): the old "Whiteboard open for everyone…" line must go.
   if(wasLive&&!isLive){const line=$('connectionStatus');if(line)line.textContent='Nothing is shown to students right now. Pick what to teach from.'}
   const changed=wasLive!==isLive;wasLive=isLive;
@@ -626,9 +631,10 @@ function init(){
   pickerCard.hidden=isLive||boards||panel.hidden;
   liveWrap.hidden=!isLive;
   const isBoard=boardOpen(),isDoc=docOpen();
-  live.textContent=isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
-  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isBoard?'Close whiteboard':isDoc?'Close '+(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'Stop sharing my screen'));
-  stopBtn.title=isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':isDoc?'Close this and stop showing it to students':'Stop sharing your screen with the students';
+  const isIa=interactiveOn()&&!isDoc&&!sharingScreen();
+  live.textContent=isIa?'Live: Interactive':isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
+  stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isIa?'Stop interactive':isBoard?'Close whiteboard':isDoc?'Close '+(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'Stop sharing my screen'));
+  stopBtn.title=isIa?'Close the activity for everyone':isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':isDoc?'Close this and stop showing it to students':'Stop sharing your screen with the students';
   syncShareBar();
   syncHint();
   syncReminder(isLive&&((boardShared())||(!docOpen()&&sharingScreen())),!docOpen()&&sharingScreen());

@@ -66,6 +66,9 @@ test('no student page skips the gate: every student page loads game-gate.js with
     if (page === 'index.html') continue; // the sign-in home page: it only holds the tiles
     if (page === 'class-pointer-prototype/classroom.html') continue; // the teacher's lesson page (students are held by the lock there and follow through the other Class Pointer pages)
     if (page === 'class-pointer-prototype/student-share-window.html') continue; // the share pop-up exists only inside a live lesson (which already opens Class Pointer) and must show only its Resume button
+    // Teacher Labs: every lab tool is its own 🔒 item (lab-<id>, made by the teacher), so these pages have no one fixed item to gate.
+    // The server decides per tool and per boy (labs/view.html asks again every 5 seconds and closes the tool), see teacher-labs-core.cjs openNow.
+    if (page === 'labs/index.html' || page === 'labs/view.html') continue;
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
     if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id))) missing.push(page + ' -> ' + (id || 'no gate'));

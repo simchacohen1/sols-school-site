@@ -2987,4 +2987,5 @@ exports.mishnayosAnswerKey = mishnayosPractice.mishnayosAnswerKey;
 exports.regenerateMishnahQuestions = mishnayosPractice.regenerateMishnahQuestions;
 exports.classActivities=require('./class-activities').classActivities;
 exports.classActivityServe=require('./class-activities').classActivityServe;
+exports.teacherLabs=require('./teacher-labs').teacherLabs;
 exports.bugReport=require('./bug-report').bugReport;

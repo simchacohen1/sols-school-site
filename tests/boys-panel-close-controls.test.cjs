@@ -10,7 +10,7 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
 test('three coloured sections, each with its own Open all / Close all', () => {
-  assert.match(c, /sectionColors = \{ tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" \}/);
+  assert.match(c, /sectionColors = \{ tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447", lab: "#7c3aed" \}/);
   assert.match(c, /"chooserOpenGroup-" \+ sec\.sid/); assert.match(c, /"chooserCloseGroup-" \+ sec\.sid/);
   assert.match(c, /"Open all"/); assert.match(c, /"Close all"/);
   assert.match(c, /sid: "tool", name: "Student tools"/);

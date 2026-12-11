@@ -780,7 +780,7 @@
     studentActive=true;
     {
       try{
-        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261209-allitems",rootBase).href);
+        if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});

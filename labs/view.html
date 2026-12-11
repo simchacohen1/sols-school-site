@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Lab tool | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/labs/view.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lab tool | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Lab tool | SOLS Tools</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+body{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#2e1065;color:#fff;min-height:52px}
+.bar button{white-space:nowrap;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#2e1065;font:800 15px system-ui;cursor:pointer}
+.bar .name{font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bar .note{margin-left:auto;font-size:12px;color:#d6c8f5;white-space:nowrap}
+main{flex:1;min-height:0;position:relative}
+main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
+.bar .paused{flex:none;padding:6px 12px;border-radius:999px;background:#fef3c7;color:#78350f;font-size:14px;font-weight:700;white-space:nowrap}
+@media(max-width:620px){.bar .note{display:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button id="back" type="button">← Back</button>
+  <span id="icon" aria-hidden="true"></span>
+  <span class="name" id="title">Lab tool</span>
+  <span class="note" id="note">This tool runs in a locked box inside Shluchim Online School</span>
+  <span class="paused" id="paused" role="status" aria-live="polite" hidden>Saving paused, try again soon</span>
+</header>
+<main id="stage"><p class="msg" id="msg">Opening…</p></main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../guest-mode.js?v=20261011-guest"></script>
+<script src="../teacher-addons-core.js?v=20261118-step2"></script>
+<script src="labs-api.js?v=20261211-limits"></script>
+<script src="bridge.js?v=20261211-limits"></script>
+<script>
+(function () {
+  'use strict';
+  var core = window.B3TeacherAddons, api = window.B3Labs, Bridge = window.B3LabBridge;
+  var params = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var id = params.get('id') || '', lab = String(params.get('lab') || '').toLowerCase(), teacherClass = params.get('class') || '';
+  var WS = window.B3_WORKSPACE_ID || 'b3-2026';
+  var bridge = null;
+  function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
+  $('back').addEventListener('click', function () { location.href = api && api.LAB.test(lab) ? api.labUrl(lab) : '../index.html'; });
+  if (!core || !api || !Bridge) { message('This page could not start. Please go back and try again.'); return; }
+  if (!api.TOOL.test(id)) { message('This tool could not be opened. Please go back and choose it again.'); return; }
+
+  // Every few seconds (and when the tab is shown again) ask whether the tool must close: switched off, taken off the class,
+  // closed in the 🔒 panel, class or site locked. A definite "no" closes it; a lost connection only after several tries.
+  function watchOpen(frame) {
+    var lost = 0, timer = null, closed = false;
+    function close(text) {
+      if (closed) return; closed = true;
+      clearTimeout(timer);
+      if (bridge) { bridge.detach(); bridge = null; }
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      frame.removeAttribute('src');
+      message(text);
+    }
+    function check() {
+      if (closed) return;
+      clearTimeout(timer);
+      var body = { action: 'check', id: id };
+      if (teacherClass) body.classId = teacherClass;
+      api.call(body).then(function (d) { lost = 0; if (d && d.open === false) close('Your teacher closed this tool.'); })
+        .catch(function (e) {
+          if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { close('Your teacher closed this tool.'); return; }
+          lost += 1;
+          if (lost >= 5) close('This tool was closed because the connection was lost. Go back and open it again.');
+        }).then(function () { if (!closed) timer = setTimeout(check, 5000); });
+    }
+    timer = setTimeout(check, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  }
+
+  // "Saving paused, try again soon": a small tag in the top bar (its own space, never over the tool), gone after 4 seconds.
+  var pausedTimer = null;
+  function showPaused() {
+    var tag = $('paused');
+    tag.hidden = false; $('note').hidden = true;
+    clearTimeout(pausedTimer);
+    pausedTimer = setTimeout(function () { tag.hidden = true; $('note').hidden = false; }, 4000);
+  }
+  // The tool helper's requests. A boy's work is saved by the server (action save, which applies the save limits) and read under
+  // the database rules (labWork/<workspace>/<class>/<tool>/<boy>/<key>); a teacher trying the tool keeps his saves only in this page.
+  function makeOps(me) {
+    var claims = null, memory = {}, classes = null;
+    function student() {
+      if (claims) return Promise.resolve(claims);
+      return api.waitForUser().then(function (u) { return u ? u.getIdTokenResult() : null; }).then(function (t) {
+        var c = t && t.claims || {};
+        if (c.b3StudentRole !== 'student' || !c.b3ClassId || !c.b3StudentId) throw new Error('Sign in again, then open the tool again.');
+        claims = c; return c;
+      });
+    }
+    function ref(c, key) { return firebase.database().ref('labWork/' + WS + '/' + c.b3ClassId + '/' + id + '/' + c.b3StudentId + '/' + key); }
+    function myClasses() {
+      if (me.role !== 'teacher') return Promise.reject(new Error('Only a teacher can see the class list.'));
+      if (classes) return Promise.resolve(classes);
+      return api.call({ action: 'classList' }).then(function (d) { classes = d.classes || []; return classes; });
+    }
+    return {
+      me: function () { return { role: me.role, firstName: me.firstName || '', className: me.className || '', classId: me.classId || '', test: false }; },
+      save: function (key, json) {
+        if (me.role !== 'student') { memory[key] = json; return true; }
+        return api.call({ action: 'save', id: id, key: key, value: json }).then(function (d) {
+          if (d && d.saved === true) return true;
+          showPaused(); return false;
+        }, function (e) {
+          if (e && e.status === 429) { showPaused(); return false; }
+          throw e;
+        });
+      },
+      paused: function () { showPaused(); },
+      load: function (key) {
+        if (me.role !== 'student') return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
+        return student().then(function (c) { return ref(c, key).once('value'); }).then(function (s) { var v = s && s.val(); return v && typeof v.v === 'string' ? v.v : null; });
+      },
+      classList: myClasses,
+      allWork: function () {
+        return myClasses().then(function (list) {
+          var out = [];
+          return Promise.all(list.map(function (cls) {
+            var names = {};
+            (cls.students || []).forEach(function (s) { names[s.id] = s.name; });
+            return firebase.database().ref('labWork/' + WS + '/' + cls.id + '/' + id).once('value').then(function (snap) {
+              var boys = snap.val() || {};
+              Object.keys(boys).forEach(function (sid) {
+                Object.keys(boys[sid] || {}).forEach(function (key) {
+                  var row = boys[sid][key] || {};
+                  out.push({ classId: cls.id, className: cls.name, studentId: sid, name: names[sid] || sid, key: key, value: Bridge.parse(row.v), at: Number(row.at) || 0 });
+                });
+              });
+            }).catch(function () { /* this tool is not in that class, or no access: nothing to show */ });
+          })).then(function () { return out; });
+        });
+      }
+    };
+  }
+
+  var body = { action: 'open', id: id };
+  if (teacherClass) body.classId = teacherClass;
+  api.call(body).then(function (data) {
+    // The address must be the add-ons address, this tool, with the short pass; never anything else.
+    var u; try { u = new URL(data.url); } catch (e) { u = null; }
+    var okHost = u && core.ALLOWED_HOSTS.indexOf(u.origin) >= 0;
+    var okPath = u && u.pathname === '/a/' + id + '/' && /^[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$/.test(u.searchParams.get('t') || '') && !u.hash;
+    if (!okHost || !okPath) throw new Error('This tool could not be opened.');
+    $('title').textContent = core.cleanText(data.name, 60) || 'Lab tool';
+    $('icon').textContent = core.cleanText(data.icon, 16);
+    document.title = $('title').textContent + ' · SOLS Lab';
+    if (data.me && data.me.role === 'teacher') $('note').textContent = 'Teacher preview: nothing you save here is kept';
+    var frame = document.createElement('iframe');
+    // The sandbox is set first. No allow-same-origin, no allow-top-navigation, no allow-popups.
+    frame.setAttribute('sandbox', core.SANDBOX);
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.setAttribute('allow', '');
+    frame.setAttribute('title', $('title').textContent);
+    bridge = Bridge.attach({ frame: frame, win: window, ops: makeOps(data.me || { role: 'student' }) });
+    frame.src = u.href;
+    $('msg').hidden = true;
+    $('stage').appendChild(frame);
+    watchOpen(frame);
+  }).catch(function (e) { message(e.status === 401 ? 'Please sign in first, then open the tool again.' : (e.message || 'This tool could not be opened.')); });
+})();
+</script>
+<script defer src="../student-lock.js?v=20261209-lesson1" data-feature="class-activities"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
+</body>
+</html>

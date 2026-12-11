@@ -775,7 +775,7 @@
     // The open/closed rule and the status counter for the "What can the boys use?" button.
     [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
-      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261209-boys-panel3',base).href;document.head.appendChild(ls);
+      var ls=el('script');ls.src=new URL(pair[1]+'?v=20261211-labs',base).href;document.head.appendChild(ls);
     });
     // The shared class gate holds the site-wide class; load it where the page has not.
     if (!window.B3ClassGate && !Array.from(document.scripts).some(function(s){return /(?:^|\/)class-confirm-gate\.js(?:\?|$)/.test(s.src||'');})) {

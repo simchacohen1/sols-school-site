@@ -10,6 +10,9 @@ const STUDENT_PAGES = {
   "class-activities/index.html": "class-activities",
   "class-activities/view.html": "class-activities",
   "class-gallery/index.html": "class-gallery",
+  // Teacher Labs: a lab tool is teacher-made content like a Class Activity, so the Class Activities lock covers it too.
+  "labs/index.html": "class-activities",
+  "labs/view.html": "class-activities",
   "class-pointer-prototype/classroom.html": "class-pointer",
   "class-pointer-prototype/index.html": "class-pointer",
   "class-pointer-prototype/my-files.html": "class-pointer",
@@ -67,6 +70,8 @@ const EXEMPT_PAGES = {
   "class-pointer-prototype/dashboard.html": "teacher dashboard",
   "comment-log/b3-comment-log.html": "teacher tool",
   "class-activities/teacher.html": "teacher",
+  "labs/manage.html": "teacher (a builder teacher uploads his own lab tools)",
+  "labs/guide.html": "teacher guide (plain text, no student data)",
   "daily-checklist/teacher.html": "teacher",
   "follow-teacher/teacher.html": "teacher",
   "game-show/teacher.html": "teacher",

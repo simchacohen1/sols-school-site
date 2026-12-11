@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="My lab | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/labs/manage.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="My lab | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-home="../teacher-home.html"></script><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My lab | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261211-limits">
+</head>
+<body>
+<header class="top">
+  <a href="../teacher-home.html">← Teacher Home</a>
+  <h1>🧪 My lab</h1>
+  <span class="lab-name" id="labName" hidden></span>
+  <button type="button" id="copyLink" hidden>Copy link</button>
+  <a href="#" id="openLab" hidden>Open my lab</a>
+  <a href="guide.html">📘 Guide</a>
+</header>
+<main>
+  <p class="msg" id="msg">Loading…</p>
+  <div class="cols" id="app" hidden>
+    <section class="panel" aria-labelledby="formTitle">
+      <h2 id="formTitle">Upload a new tool</h2>
+      <p class="note" style="margin:0">Your tool's page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
+      <div class="row">
+        <div class="grow"><label class="f" for="name">Name</label><input type="text" id="name" maxlength="60" placeholder="For example: Parsha word match" style="width:100%"></div>
+        <div><label class="f" for="icon">Icon</label><input type="text" id="icon" maxlength="4" value="🧪" style="width:70px;text-align:center"></div>
+      </div>
+      <label class="f" for="files" id="filesLabel">Files</label>
+      <input type="file" id="files" multiple accept=".html,.htm,.js,.mjs,.css,.json,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.woff,.woff2,.ttf,.otf">
+      <div id="fileNote" class="note" style="margin:4px 0 0"></div>
+      <label class="f">Which of your classes see it</label>
+      <div class="classes" id="classes"></div>
+      <div class="warn" id="warn" hidden></div>
+      <p class="err" id="err" role="alert"></p>
+      <div class="row"><button class="b" id="save" type="button">Upload</button><button class="b alt" id="cancelEdit" type="button" hidden>Cancel</button><span id="status" role="status" class="ok"></span></div>
+    </section>
+    <section class="panel" aria-labelledby="toolsTitle">
+      <h2 id="toolsTitle">My tools <small id="count" class="note"></small></h2>
+      <div class="tools" id="tools"></div>
+    </section>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script src="labs-api.js?v=20261210-labs1"></script>
+<script src="bundle.js?v=20261210-labs1"></script>
+<script>
+(function () {
+  'use strict';
+  var api = window.B3Labs, el = api.el, B = window.B3LabBundle;
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { lab: '', tools: [], classes: [], maxBytes: 5 * 1024 * 1024, editing: null, bundled: null };
+  var helperText = null;
+  fetch('sols-lab.js', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { helperText = t; }).catch(function () {});
+
+  function note(text) { $('msg').textContent = text; $('msg').hidden = false; $('app').hidden = true; }
+  function fullLink() { return location.origin + '/labs/' + state.lab; }
+
+  function drawClasses(picked) {
+    $('classes').textContent = '';
+    state.classes.forEach(function (c) {
+      var box = el('input', { type: 'checkbox', value: c.id });
+      box.checked = !!(picked && picked.indexOf(c.id) >= 0);
+      var lab = el('label'); lab.appendChild(box); lab.appendChild(document.createTextNode(c.name));
+      $('classes').appendChild(lab);
+    });
+    if (!state.classes.length) $('classes').appendChild(el('span', { 'class': 'note' }, 'You have no classes yet.'));
+  }
+  function className(id) { var c = state.classes.filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; }
+
+  function drawTools() {
+    $('tools').textContent = '';
+    $('count').textContent = state.tools.length ? '(' + state.tools.length + ')' : '';
+    if (!state.tools.length) { $('tools').appendChild(el('p', { 'class': 'note' }, 'No tools yet. Upload your first one on the left.')); return; }
+    state.tools.forEach(function (t) {
+      var row = el('div', { 'class': 'tool', 'data-tool': t.id });
+      row.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, t.icon || '🧪'));
+      var text = el('span', { 'class': 'grow' });
+      text.appendChild(el('div', { 'class': 'nm' }, t.name));
+      text.appendChild(el('small', null, (t.classIds || []).map(className).join(', ') + ' · version ' + (t.version || 1) + (t.disabled ? ' · switched off by the office' : '')));
+      // Saves refused today by a limit, so he can fix his tool (see the guide: Saving limits).
+      if (t.limitToday && t.limitToday.n > 0) {
+        var why = [t.limitToday.often && 'saving more than once every 2 seconds', t.limitToday.daily && 'more than 500 saves in a day', t.limitToday.size && 'a save over 100 KB'].filter(Boolean).join(', ');
+        var warn = el('small', { 'class': 'limit', 'data-limit-today': String(t.limitToday.n) }, '⚠ Saving was paused ' + t.limitToday.n + (t.limitToday.n === 1 ? ' time' : ' times') + ' today' + (why ? ' (' + why + ')' : ''));
+        text.appendChild(warn);
+      }
+      row.appendChild(text);
+      var open = el('button', { 'class': 'b alt', type: 'button' }, 'Try it');
+      open.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(t.id) + '&lab=' + encodeURIComponent(state.lab) + ((t.classIds || [])[0] ? '&class=' + encodeURIComponent(t.classIds[0]) : ''); });
+      var edit = el('button', { 'class': 'b alt', type: 'button' }, 'Change or replace');
+      edit.addEventListener('click', function () { startEdit(t); });
+      var del = el('button', { 'class': 'b danger', type: 'button' }, 'Delete');
+      del.addEventListener('click', function () {
+        if (!confirm('Delete "' + t.name + '"? The boys will not see it any more. This cannot be undone.')) return;
+        del.disabled = true;
+        api.call({ action: 'delete', id: t.id }).then(function () { $('status').textContent = 'Deleted.'; return load(); }).catch(function (e) { del.disabled = false; alert(e.message || 'Could not delete.'); });
+      });
+      row.appendChild(open); row.appendChild(edit); row.appendChild(del);
+      $('tools').appendChild(row);
+    });
+  }
+
+  function resetForm() {
+    state.editing = null; state.bundled = null;
+    $('formTitle').textContent = 'Upload a new tool';
+    $('save').textContent = 'Upload';
+    $('cancelEdit').hidden = true;
+    $('name').value = ''; $('icon').value = '🧪'; $('files').value = '';
+    $('filesLabel').textContent = 'Files';
+    $('fileNote').textContent = ''; $('warn').hidden = true; $('err').textContent = '';
+    drawClasses(state.classes.length === 1 ? [state.classes[0].id] : []);
+  }
+  function startEdit(t) {
+    resetForm();
+    state.editing = t;
+    $('formTitle').textContent = 'Change "' + t.name + '"';
+    $('save').textContent = 'Save changes';
+    $('cancelEdit').hidden = false;
+    $('name').value = t.name; $('icon').value = t.icon || '🧪';
+    $('filesLabel').textContent = 'New files (only to replace the tool; leave empty to keep it)';
+    drawClasses(t.classIds || []);
+    $('name').focus();
+  }
+  $('cancelEdit').addEventListener('click', resetForm);
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onerror = function () { reject(new Error('Could not read ' + file.name + '.')); };
+      r.onload = function () { resolve(B.isTextName(file.name) ? { name: file.webkitRelativePath || file.name, text: r.result } : { name: file.webkitRelativePath || file.name, dataUrl: r.result }); };
+      if (B.isTextName(file.name)) r.readAsText(file); else r.readAsDataURL(file);
+    });
+  }
+  $('files').addEventListener('change', function () {
+    state.bundled = null; $('warn').hidden = true; $('err').textContent = ''; $('fileNote').textContent = '';
+    var files = Array.prototype.slice.call($('files').files || []);
+    if (!files.length) return;
+    var total = files.reduce(function (n, f) { return n + f.size; }, 0);
+    if (total > state.maxBytes * 1.4) { $('err').textContent = 'These files are too big together (more than 5 MB). Use smaller pictures.'; return; }
+    Promise.all(files.map(readFile)).then(function (list) {
+      var r = B.bundle(list, { helper: helperText });
+      state.bundled = r;
+      var kb = Math.ceil(new Blob([r.html]).size / 1024);
+      $('fileNote').textContent = 'Main page: ' + r.main + ' · ' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' joined into one page (' + kb + ' KB).';
+      var w = [];
+      if (r.missing.length) w.push('Not uploaded, so they will not work: ' + r.missing.join(', ') + '. Choose them too.');
+      if (r.outside.length) w.push('Your tool loads things from the internet, which the locked box blocks: ' + r.outside.slice(0, 5).join(', ') + '. Download them and upload them with your tool.');
+      if (w.length) { $('warn').textContent = w.join(' '); $('warn').hidden = false; }
+      if (!$('name').value.trim()) { var m = /<title>([^<]{1,60})<\/title>/i.exec(r.html); if (m) $('name').value = m[1].trim(); }
+    }).catch(function (e) { $('err').textContent = e.message || 'These files could not be read.'; });
+  });
+
+  $('save').addEventListener('click', function () {
+    $('err').textContent = ''; $('status').textContent = '';
+    var classIds = Array.prototype.slice.call(document.querySelectorAll('#classes input:checked')).map(function (b) { return b.value; });
+    var name = $('name').value.trim(), icon = $('icon').value.trim() || '🧪';
+    if (!name) { $('err').textContent = 'Give the tool a name.'; return; }
+    if (!classIds.length) { $('err').textContent = 'Tick at least one class.'; return; }
+    var body;
+    if (state.bundled) body = { action: 'upload', name: name, icon: icon, classIds: classIds, html: state.bundled.html };
+    else if (state.editing) body = { action: 'update', id: state.editing.id, name: name, icon: icon, classIds: classIds };
+    else { $('err').textContent = 'Choose your tool\'s files.'; return; }
+    if (state.editing && state.bundled) body.id = state.editing.id;
+    $('save').disabled = true; $('status').textContent = 'Saving…';
+    api.call(body).then(function () {
+      $('status').textContent = body.action === 'upload' ? (state.editing ? 'Replaced. The boys get the new version next time they open it.' : 'Uploaded. Open it for a class in 🔒 What can the boys use?') : 'Saved.';
+      resetForm();
+      return load();
+    }).catch(function (e) { $('status').textContent = ''; $('err').textContent = e.message || 'Could not save.'; })
+      .then(function () { $('save').disabled = false; });
+  });
+
+  $('copyLink').addEventListener('click', function () {
+    var done = function () { $('copyLink').textContent = 'Copied'; setTimeout(function () { $('copyLink').textContent = 'Copy link'; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(fullLink()).then(done, function () { prompt('Copy this link:', fullLink()); });
+    else prompt('Copy this link:', fullLink());
+  });
+
+  function load() {
+    return api.call({ action: 'mine' }).then(function (data) {
+      var first = !state.lab;
+      state.lab = data.lab; state.tools = data.tools || []; state.classes = data.classes || []; state.maxBytes = data.maxBytes || state.maxBytes;
+      $('labName').textContent = location.host + '/labs/' + data.lab; $('labName').hidden = false;
+      $('copyLink').hidden = false; $('openLab').hidden = false; $('openLab').href = api.labUrl(data.lab);
+      if (first) resetForm();
+      drawTools();
+      $('msg').hidden = true; $('app').hidden = false;
+    }).catch(function (e) { note(e.message || 'Your lab could not load.'); });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

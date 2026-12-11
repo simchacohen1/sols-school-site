@@ -117,8 +117,8 @@
       var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
       var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
       var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities"];
-      var itemIcon = function (item) { return ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
-      var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447" };
+      var itemIcon = function (item) { return item.lab ? (item.icon || "🧪") : ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
+      var sectionColors = { tool: "#2f80ed", learning: "#8b5cf6", recess: "#22a447", lab: "#7c3aed" };
       var styleEl = document.createElement("style");
       styleEl.textContent = ".bp-sec{border-radius:16px;margin:0 0 12px;overflow:hidden;border:1px solid #dbe4f0}"
         + ".bp-sec>h3{margin:0;padding:8px 14px;color:#fff;font-size:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}"
@@ -136,6 +136,8 @@
         wrap.style.cssText = "overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0";
         if (pageMode) wrap.className = "bp-cols";
         var sections = [{ sid: "tool", name: "Student tools", items: policy.ITEMS.filter(function (item) { return item.group === "tool" && !item.exempt && !item.category; }) }];
+        // Teacher Labs: this class's lab tools (each closed by default, its own switch). Loaded from the server below.
+        if (labItems.length) sections.push({ sid: "lab", name: "Lab tools", items: labItems });
         policy.GROUPS.forEach(function (g) {
           sections.push({ sid: g.id, name: g.name, items: policy.ITEMS.filter(function (item) { return (item.group === "game" || item.category) && policy.groupOf(item.id, groupMap, (state.itemAccess || {}).group) === g.id; }) });
         });
@@ -161,6 +163,22 @@
       // The panel (and the lock status) show nothing until all three places have answered once, so it never shows everything
       // "Closed" for a moment before the real answers arrive (no-flash rule). A failed read counts as answered.
       var panelAnswered = {};
+      // Teacher Labs tools given to this class (teacherLabs forClass; the server checks the teacher teaches this class).
+      var labItems = [];
+      (function loadLabTools() {
+        try {
+          var auth = window.firebase && firebase.auth && firebase.auth();
+          var user = auth && auth.currentUser;
+          if (!user) { if (auth) { var off = auth.onAuthStateChanged(function (u) { if (u) { off(); loadLabTools(); } }); } return; }
+          user.getIdToken().then(function (token) {
+            return fetch("https://us-central1-b3-games.cloudfunctions.net/teacherLabs", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "forClass", classId: cid }) });
+          }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || !Array.isArray(d.tools)) return;
+            labItems = d.tools.filter(function (t) { return policy.isLabItem && policy.isLabItem(t.item); }).map(function (t) { return { id: t.item, name: String(t.name || "Lab tool"), icon: String(t.icon || "🧪"), group: "tool", lab: true }; });
+            if (labItems.length && panelShown() && panelDataReady()) drawChooser();
+          }).catch(function () { /* no lab tools for this class */ });
+        } catch (e) { /* no lab tools */ }
+      })();
       var panelDataReady = function () { return !!(panelAnswered.gamesLocked && panelAnswered.itemAccess && panelAnswered.school); };
       var drawChooser = function () {
         if (!panelDataReady()) {

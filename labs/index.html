@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Lab | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/labs/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lab | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lab | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261211-limits">
+</head>
+<body>
+<header class="top"><a href="../index.html" id="home">← Home</a><h1 id="title">🧪 Lab</h1><span class="lab-name" id="labName" hidden></span><a href="manage.html" id="manage" hidden>⚙ Manage my lab</a></header>
+<main>
+  <p class="note" id="intro">Tools your teacher made for your class. Tap one to open it.</p>
+  <p class="msg" id="msg">Loading…</p>
+  <div class="cards" id="cards" hidden></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../site-settings.js?v=20261206-keep-class-names"></script>
+<script src="../student-class.js?v=20261007-tab-login"></script>
+<script src="../guest-mode.js?v=20261011-guest"></script>
+<script src="labs-api.js?v=20261210-labs1"></script>
+<script>
+(function () {
+  'use strict';
+  var api = window.B3Labs, el = api.el;
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var lab = String(params.get('lab') || '').toLowerCase();
+  function note(text) { $('msg').textContent = text; $('msg').hidden = false; $('cards').hidden = true; }
+  function load() {
+    if (!api.LAB.test(lab)) {
+      // No lab named: a builder goes to his own lab; anyone else is told where labs are.
+      api.call({ action: 'me' }).then(function (me) {
+        if (me.builder && me.builder.lab) { location.replace(api.labUrl(me.builder.lab)); return; }
+        note('Open a lab from your home page.');
+      }).catch(function () { note('Open a lab from your home page.'); });
+      return;
+    }
+    api.call({ action: 'lab', lab: lab }).then(function (data) {
+      $('labName').textContent = 'labs/' + data.lab; $('labName').hidden = false;
+      $('title').textContent = '🧪 ' + (data.teacher ? data.teacher + '’s lab' : 'Lab');
+      document.title = $('title').textContent.replace('🧪 ', '') + ' · SOLS';
+      if (data.role === 'teacher') {
+        $('home').href = '../teacher-home.html';
+        $('home').textContent = '← Teacher Home';
+        $('manage').hidden = !data.mine;
+        $('intro').textContent = data.mine ? 'Your tools. Boys see a tool only in the classes you chose, and only after you open it in 🔒 What can the boys use?' : 'Tools from this lab for your classes. Open them for the boys in 🔒 What can the boys use?';
+      }
+      var rows = data.tools || [];
+      if (!rows.length) { note(data.mine ? 'Your lab is empty. Press ⚙ Manage my lab to upload your first tool.' : 'There are no tools here yet.'); return; }
+      $('cards').textContent = '';
+      rows.forEach(function (t) {
+        var closed = data.role === 'student' && t.open !== true;
+        var card = el('button', { 'class': 'card' + (closed ? ' closed' : ''), type: 'button', 'data-tool': t.id });
+        card.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, t.icon || '🧪'));
+        card.appendChild(el('span', { 'class': 'nm' }, t.name));
+        if (closed) card.appendChild(el('span', { 'class': 'st' }, 'Closed right now'));
+        else if (t.disabled) card.appendChild(el('span', { 'class': 'st' }, 'Switched off by the office'));
+        if (closed) card.setAttribute('aria-disabled', 'true');
+        card.addEventListener('click', function () {
+          if (closed) return;
+          var q = '?id=' + encodeURIComponent(t.id) + '&lab=' + encodeURIComponent(data.lab);
+          if (data.role === 'teacher' && t.classIds && t.classIds.length) q += '&class=' + encodeURIComponent(t.classIds[0]);
+          location.href = 'view.html' + q;
+        });
+        $('cards').appendChild(card);
+      });
+      $('msg').hidden = true; $('cards').hidden = false;
+    }).catch(function (e) { note(e.status === 401 ? 'Please sign in first, then open this lab again.' : (e.message || 'This lab could not load.')); });
+  }
+  load();
+  // Boys: when the teacher opens or closes a tool, the cards update by themselves.
+  setInterval(function () { if (!document.hidden && api.LAB.test(lab)) api.call({ action: 'lab', lab: lab }).then(function (d) {
+    (d.tools || []).forEach(function (t) {
+      var card = document.querySelector('[data-tool="' + t.id + '"]');
+      if (card && d.role === 'student' && card.classList.contains('closed') === (t.open === true)) load();
+    });
+  }).catch(function () {}); }, 20000);
+})();
+</script>
+<script defer src="../student-lock.js?v=20261209-lesson1" data-feature="class-activities"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
+</body>
+</html>

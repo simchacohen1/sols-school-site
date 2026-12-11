@@ -37,6 +37,8 @@
 <script src="sync-to-nigri/nigri-name-match.js?v=20261206-ids"></script>
 <script src="sync-to-nigri/nigri-student-import-core.js?v=20261206-ids"></script>
 <script src="sync-to-nigri/nigri-student-import.js?v=20261206-ids"></script>
+<script src="labs/labs-api.js?v=20261210-labs1"></script>
+<script src="labs/labs-admin.js?v=20261210-labs1"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#1f2937;font-size:17px}
@@ -1829,10 +1831,12 @@ function renderTeachers(){
  const list=schoolTeachers();
  q("teachers").innerHTML=list.map(([id,v])=>{
   const ids=Object.keys(v.classIds||{}).filter(c=>v.classIds[c]===true);
-  return '<div class="entry"><div class="entry row"><span><b>'+safe(v.name||v.email)+'</b><small>'+safe(v.email)+'</small></span><span class="rowbtns">'+schoolPicker(id,v)+'<button class="danger" data-delete-teacher="'+safe(id)+'">Delete</button></span></div>'+
+  return '<div class="entry"><div class="entry row"><span><b>'+safe(v.name||v.email)+'</b><small>'+safe(v.email)+'</small></span><span class="rowbtns">'+schoolPicker(id,v)+'<span data-lab-slot="'+safe(id)+'"></span><button class="danger" data-delete-teacher="'+safe(id)+'">Delete</button></span></div>'+
    (ids.length?'<div class="chips">'+ids.map(c=>'<span class="chip">'+safe(classData[c]?.name||c)+' <button title="Unassign" data-unassign-teacher="'+safe(id)+'" data-unassign-class="'+safe(c)+'">✕</button></span>').join("")+'</div>':'<small>No classes yet. Open a class under Classes to assign this teacher.</small>')+'</div>';
  }).join("")||'<small>No teachers in this school yet.</small>';
  q("libraryTeacherSelect").innerHTML='<option value="">Choose teacher</option>'+list.map(([id,v])=>'<option value="'+safe(id)+'">'+safe(v.name||v.email)+'</option>').join("");q("libraryGrant").innerHTML="";
+ // Teacher Labs: the "Builder" switch on each teacher row (labs/labs-admin.js).
+ if(window.B3LabsAdmin)B3LabsAdmin.fill(q("teachers"),{uidFor:teacherUidFor,nameFor:id=>(teacherData[id]||{}).name||""});
 }
 function renderClasses(){
  // A class can have several teachers: list every teacher assigned to it.

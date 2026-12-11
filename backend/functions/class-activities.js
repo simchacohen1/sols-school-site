@@ -2,6 +2,7 @@
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const core=require('./class-activities-core.cjs');
+const labs=require('./teacher-labs-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
 // Class Activities (see class-activities-core.cjs). Two functions:
 //   classActivities     – the site's pages call it (signed in): list, open, upload, update, delete.
@@ -46,8 +47,10 @@ exports.classActivityServe=onRequest({region:'us-central1',maxInstances:20,memor
   const headers=core.pageHeaders(FRAME_ANCESTORS);
   try{
     if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
-    const match=/^\/a\/(ad_[a-z0-9]{8,40})\/?$/.exec(req.path||'');
-    const result=match?await core.serve({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET),fetchDest:String(req.headers['sec-fetch-dest']||'')}):{status:404};
+    // Teacher Labs tools (lb_...) are served here too, by their own checks (teacher-labs-core.cjs), with the same strict headers.
+    const match=/^\/a\/(ad_[a-z0-9]{8,40}|lb_[a-z0-9]{16})\/?$/.exec(req.path||'');
+    const serveOne=match&&match[1].startsWith('lb_')?labs.serve:core.serve;
+    const result=match?await serveOne({id:match[1],token:String(req.query?.t||''),store:store(),bucket:admin.storage().bucket(BUCKET),fetchDest:String(req.headers['sec-fetch-dest']||'')}):{status:404};
     for(const [k,v] of Object.entries(headers))res.set(k,v);
     if(result.status!==200){res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Not available</title><body style="font:18px system-ui;padding:2em">This activity is not available. Go back and open it again.</body>');return}
     return res.status(200).send(result.html);

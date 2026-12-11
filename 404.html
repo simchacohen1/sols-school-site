@@ -25,6 +25,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Not Found | SOLS Tools</title>
 <script src="/domain-redirect.js"></script>
+<script>
+// sols.tools/labs/<lab> (a builder teacher's lab) is one page for every lab: labs/?lab=<lab>.
+(function(){var m=/^\/labs\/([a-z0-9][a-z0-9-]{0,23})\/?$/i.exec(location.pathname);if(m)location.replace('/labs/?lab='+encodeURIComponent(m[1].toLowerCase()));})();
+</script>
 </head>
 <body>
 <h1>Page not found</h1>

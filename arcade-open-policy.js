@@ -92,7 +92,7 @@
   };
   // The category of a game: the class's own choice, else the school's (the owner's), else the suggested one.
   function groupOf(id, schoolGroups, classGroups) {
-    if (known(id) && BY_ID[id].category) return BY_ID[id].category;
+    if (known(id) && entry(id).category) return entry(id).category;
     var maps = [classGroups, schoolGroups];
     for (var i = 0; i < maps.length; i++) {
       var m = maps[i], v = m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(m, id) ? m[id] : null;
@@ -127,9 +127,16 @@
 
   function num(value) { value = Number(value); return isFinite(value) ? value : 0; }
   function own(map, id) { return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined; }
-  function known(id) { return Object.prototype.hasOwnProperty.call(BY_ID, id); }
-  function isArcadeOnly(id) { return known(id) && BY_ID[id].arcadeOnly === true; }
-  function isGame(id) { return known(id) && BY_ID[id].group === 'game'; }
+  // Teacher Labs: each tool a builder teacher uploads is its own student tool, closed by default like every other item.
+  // Its item id is "lab-" plus the tool's id without "lb_" (backend/functions/teacher-labs-core.cjs). They are not in ITEMS (each class has its own),
+  // so the 🔒 panel adds them for the class, and "Open selected" / "Open all" leave them as they are.
+  var LAB_ITEM = /^lab-[a-z0-9]{8,32}$/;
+  var LAB_ENTRY = { group: 'tool', arcadeOnly: true, lab: true };
+  function isLabItem(id) { return typeof id === 'string' && LAB_ITEM.test(id); }
+  function known(id) { return Object.prototype.hasOwnProperty.call(BY_ID, id) || isLabItem(id); }
+  function entry(id) { return Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : (isLabItem(id) ? LAB_ENTRY : null); }
+  function isArcadeOnly(id) { return known(id) && entry(id).arcadeOnly === true; }
+  function isGame(id) { return known(id) && entry(id).group === 'game'; }
 
   // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} } } (any part may be missing)
   function evaluate(state, id, now) {
@@ -137,7 +144,7 @@
     now = Number(now) || Date.now();
     id = String(id || '');
     if (!known(id)) return { open: false, reason: 'unknown', until: 0 };
-    if (BY_ID[id].exempt) return { open: true, reason: 'exempt', until: 0 };
+    if (entry(id).exempt) return { open: true, reason: 'exempt', until: 0 };
     if (state.gamesLocked === true && isGame(id)) return { open: false, reason: 'locked', until: 0 };
     var access = state.itemAccess || {};
     var openUntil = num(own(access.openUntil, id));
@@ -197,7 +204,7 @@
   function clean(ids) {
     var seen = {};
     return (Array.isArray(ids) ? ids : []).map(String).filter(function (id) {
-      if (!known(id) || BY_ID[id].exempt || seen[id]) return false;
+      if (!known(id) || entry(id).exempt || seen[id]) return false;
       seen[id] = true;
       return true;
     });
@@ -244,7 +251,7 @@
   function defaultWrites(id, on) {
     id = String(id || '');
     var w = {};
-    if (known(id) && !BY_ID[id].exempt) w['itemAccess/defaultOn/' + id] = on ? true : null;
+    if (known(id) && !entry(id).exempt) w['itemAccess/defaultOn/' + id] = on ? true : null;
     return w;
   }
 
@@ -269,7 +276,7 @@
   function settingWrites(kind, id, value) {
     id = String(id || '');
     var w = {};
-    if (!KINDS[kind] || !known(id) || BY_ID[id].exempt || !validValue(kind, value)) return w;
+    if (!KINDS[kind] || !known(id) || entry(id).exempt || !validValue(kind, value)) return w;
     if ((kind === 'dailyMinutes' || kind === 'group') && !isGame(id)) return w;
     w['itemAccess/' + kind + '/' + id] = value;
     // The teacher's newest choice wins: making an item open by default clears an earlier "Close all" of today.
@@ -280,7 +287,7 @@
   function schoolSettingWrites(kind, id, value) {
     id = String(id || '');
     var w = {};
-    if (!KINDS[kind] || !known(id) || BY_ID[id].exempt || !validValue(kind, value)) return w;
+    if (!KINDS[kind] || !known(id) || entry(id).exempt || !validValue(kind, value)) return w;
     if ((kind === 'dailyMinutes' || kind === 'group') && !isGame(id)) return w;
     w[kind === 'group' ? 'gameGroups/' + id : 'schoolDefaults/' + kind + '/' + id] = value;
     return w;
@@ -299,14 +306,14 @@
   function extraWrites(studentId, id, totalMinutes, now) {
     studentId = String(studentId || ''); id = String(id || '');
     var w = {};
-    if (!/^[A-Za-z0-9_-]{1,100}$/.test(studentId) || !isGame(id) || BY_ID[id].exempt) return w;
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(studentId) || !isGame(id) || entry(id).exempt) return w;
     var n = wholeMinutes(totalMinutes);
     w['itemAccess/extraMinutes/' + dayKey(now) + '/' + studentId + '/' + id] = n > 0 ? n : null;
     return w;
   }
 
   var api = {
-    ITEMS: ITEMS, GROUPS: GROUPS, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame, isArcadeOnly: isArcadeOnly,
+    ITEMS: ITEMS, GROUPS: GROUPS, isLabItem: isLabItem, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame, isArcadeOnly: isArcadeOnly,
     openWrites: openWrites, closeWrites: closeWrites, openOnlyWrites: openOnlyWrites, defaultWrites: defaultWrites,
     presetWrites: presetWrites, endOfNewYorkDay: endOfNewYorkDay,
     dayKey: dayKey, limitMinutes: limitMinutes, extraMinutes: extraMinutes, timeLeftSeconds: timeLeftSeconds, evaluateFor: evaluateFor,

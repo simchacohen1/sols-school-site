@@ -162,6 +162,18 @@ to them (GitHub's machines, fictional staging accounts only).
   or `pkill` by image name or a broad command-line match (all `chrome-headless-shell`, all
   `node` or all Playwright processes). If a leftover is not provably yours, leave it alone.
 
+### Background waits (every session, every assistant)
+Any background wait or "wait until staging is free" loop (a shell loop, `Monitor`, `ScheduleWakeup`, a script that polls
+the Playwright lock, a staging preview, a workflow run or a PR) must:
+1. Run from inside the repo folder (your own worktree), never from your home folder, a temp folder or another checkout.
+2. Fail loudly if its check gets no answer (a command errors, times out or prints nothing readable): stop with a clear
+   error and say so, never treat "no answer" as "still busy" and keep waiting.
+3. Give up after 20 minutes of waiting and tell the owner why (what it was waiting for, who or what held it, since when).
+   Never delete someone else's lock or cancel their run to get past the limit.
+4. Post a one-line status every 10 minutes while it waits (what it waits for, how long so far, when it gives up).
+The shared helper `scripts/pw-lock.cjs` already does all four (exit 3 = gave up, 4 = check got no answer, 5 = not
+run from inside the repo folder); use it for the Playwright lock instead of writing your own loop.
+
 ## Nothing may overlap (every page, every window size)
 
 - No text, button, link, banner, pop-up, badge or floating control may ever sit on top of other text or controls,

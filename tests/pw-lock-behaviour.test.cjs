@@ -126,3 +126,54 @@ test('every doc and wrapper names the same single lock, and nothing else writes 
   const scripts = fs.readdirSync(path.join(root, 'scripts')).filter(f => /\.(c?js|mjs|ps1|sh|cmd)$/.test(f) && f !== 'pw-lock.cjs');
   for (const file of scripts) assert.doesNotMatch(fs.readFileSync(path.join(root, 'scripts', file), 'utf8'), /run\.lock|playwright\.lock/, file);
 });
+
+// Wait-loop rules (AGENTS.md "Background waits"): inside the repo, fail loudly on no answer, give up at 20 min, status every 10 min.
+test('the wait limits default to giving up at 20 minutes with a status line every 10 minutes', () => {
+  const { MAX_WAIT_MS, STATUS_MS } = require(helper);
+  assert.equal(MAX_WAIT_MS, 20 * 60 * 1000);
+  assert.equal(STATUS_MS, 10 * 60 * 1000);
+});
+
+test('a waiter gives up (exit 3) and says why, posting status lines while it waits', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'playwright.lock'), 'busy-session ' + oldStamp(5));
+  const result = spawnSync(process.execPath, [helper, 'acquire', 'me'], { env: { ...env(dir), FTT_PW_MAX_WAIT_MS: '600', FTT_PW_STATUS_MS: '150' }, encoding: 'utf8' });
+  assert.equal(result.status, 3, result.stderr);
+  assert.match(result.stderr, /gave up after .*held by busy-session/);
+  assert.match(result.stderr, /pw-lock status: me still waiting/);
+  assert.match(fs.readFileSync(path.join(dir, 'playwright.lock'), 'utf8'), /^busy-session /, 'the other lock was left alone');
+});
+
+test('when the "is Playwright running?" check gets no answer it fails loudly (exit 4) instead of waiting forever', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'playwright.lock'), 'ghost ' + oldStamp(50));
+  const result = spawnSync(process.execPath, [helper, 'acquire', 'me'], { env: { ...env(dir), FTT_PW_ASSUME_CHECK_FAILS: '1' }, encoding: 'utf8', timeout: 20000 });
+  assert.equal(result.status, 4, result.stderr);
+  assert.match(result.stderr, /got no answer/);
+  assert.ok(fs.existsSync(path.join(dir, 'playwright.lock')), 'a lock is never stolen on a guess');
+});
+
+test('a young lock never needs the process check, so a broken check does not stop an ordinary wait', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'playwright.lock'), 'busy ' + oldStamp(5));
+  const result = spawnSync(process.execPath, [helper, 'acquire', 'me'], { env: { ...env(dir), FTT_PW_ASSUME_CHECK_FAILS: '1', FTT_PW_MAX_WAIT_MS: '300' }, encoding: 'utf8' });
+  assert.equal(result.status, 3, result.stderr);
+});
+
+test('the helper refuses to run from outside the repo folder (exit 5)', () => {
+  const dir = tmp();
+  const result = spawnSync(process.execPath, [helper, 'status'], { env: env(dir), cwd: os.tmpdir(), encoding: 'utf8' });
+  assert.equal(result.status, 5, result.stderr);
+  assert.match(result.stderr, /not inside the B3-games repo folder/);
+});
+
+test('AGENTS.md and CLAUDE.md carry the background-wait rule', () => {
+  const root = path.resolve(__dirname, '..');
+  for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(text, /Background waits/, file);
+    assert.match(text, /20 minutes/, file);
+    assert.match(text, /10 minutes/, file);
+    assert.match(text, /inside the repo folder/, file);
+  }
+});

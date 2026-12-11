@@ -265,6 +265,72 @@
     };
   }
 
+  /* ---------- Usage tab: cards, top numbers, tool ranking, one class's side panel ---------- */
+  /* Colour of a class card. green = at least half the boys active, yellow = some activity, red = nothing at all. */
+  var GREEN_SHARE = 0.5;
+  function classStatus(c) {
+    c = obj(c);
+    if (c.noActivity) return 'red';
+    if (c.total > 0 && c.active / c.total >= GREEN_SHARE) return 'green';
+    return 'yellow';
+  }
+  function allUsageClasses(u) {
+    return [].concat.apply([], (obj(u).schools || []).map(function (s) { return [].concat.apply([], s.grades.map(function (g) { return g.classes; })); }));
+  }
+  /* The four numbers at the top. */
+  function usageSummary(u) {
+    var list = allUsageClasses(u), boys = 0, total = 0, live = 0, red = 0;
+    list.forEach(function (c) { boys += c.active; total += c.total; if (!c.noActivity) live++; if (classStatus(c) === 'red') red++; });
+    var top = (obj(u).toolTotals || []).filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); })[0] || null;
+    return { boysActive: boys, boysTotal: total, classesActive: live, classesTotal: list.length, mostUsed: top, attention: red };
+  }
+  /* Tools ranked by use, with each one's share of all use. Unused tools are listed apart. */
+  function toolRanking(toolTotals) {
+    var list = (toolTotals || []).slice(), sum = 0;
+    list.forEach(function (t) { sum += t.count; });
+    var used = list.filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); })
+      .map(function (t, i) { return { id: t.id, label: t.label, count: t.count, rank: i + 1, pct: sum ? Math.round(t.count / sum * 100) : 0 }; });
+    return { used: used, unused: list.filter(function (t) { return t.count === 0; }).map(function (t) { return { id: t.id, label: t.label }; }), total: sum };
+  }
+  /* One class's side panel: tools with counts, and activity per day (per week when the period is longer than 31 days).
+     No student names: only counts. input: { rows (prepared), classId, range, now } */
+  function classDetail(input) {
+    var b = bounds(input.range), now = input.now || Date.now();
+    var rows = inRange(input.rows || [], b).filter(function (r) { return r.classId === input.classId; });
+    var tools = {}, last = 0, boys = {};
+    rows.forEach(function (r) {
+      tools[r.tool] = (tools[r.tool] || 0) + 1;
+      if (r.when > last) last = r.when;
+      if (isStudentTool(r.tool) && r.sid) boys[r.sid] = 1;
+    });
+    var toolList = Object.keys(tools).filter(function (id) { return TOOL_BY_ID[id]; }).map(function (id) { return { id: id, label: TOOL_BY_ID[id].label, count: tools[id] }; })
+      .sort(function (a, c) { return c.count - a.count || a.label.localeCompare(c.label); });
+    /* The days to draw: the chosen period, never past today; an open period starts at its first activity. */
+    var start = b.from || (rows.length ? Math.min.apply(null, rows.map(function (r) { return r.when; })) : now);
+    var endCap = new Date(now); endCap.setHours(23, 59, 59, 999);
+    var end = Math.min(b.to, endCap.getTime());
+    var d0 = new Date(start); d0.setHours(0, 0, 0, 0);
+    var days = [];
+    for (var d = new Date(d0.getTime()); d.getTime() <= end && days.length < 400; d.setDate(d.getDate() + 1)) {
+      var s = d.getTime(), e = new Date(s); e.setDate(e.getDate() + 1);
+      days.push({ start: s, end: e.getTime() - 1, date: ymd(d), weekday: d.getDay(), count: 0 });
+    }
+    if (!days.length) days.push({ start: d0.getTime(), end: d0.getTime() + DAY - 1, date: ymd(d0), weekday: d0.getDay(), count: 0 });
+    rows.forEach(function (r) { for (var i = 0; i < days.length; i++) { if (r.when >= days[i].start && r.when <= days[i].end) { days[i].count++; return; } } });
+    var byWeek = days.length > 31, buckets = days;
+    if (byWeek) {
+      var weeks = {};
+      buckets = [];
+      days.forEach(function (x) {
+        var w = new Date(x.start); w.setDate(w.getDate() - w.getDay());
+        var k = ymd(w);
+        if (!weeks[k]) { weeks[k] = { start: x.start, end: x.end, date: k, weekday: 0, count: 0, week: true }; buckets.push(weeks[k]); }
+        weeks[k].end = x.end; weeks[k].count += x.count;
+      });
+    }
+    return { classId: input.classId, tools: toolList, days: buckets, byWeek: byWeek, lastActive: last, activities: rows.length, boysActive: Object.keys(boys).length };
+  }
+
   /* ---------- Progress tab ----------
      input: { rows (prepared), classes, students:[{id,name,classId}], range, now } */
   function toolAverages(rows) {
@@ -385,6 +451,7 @@
   }
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
+    classStatus: classStatus, usageSummary: usageSummary, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
     toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

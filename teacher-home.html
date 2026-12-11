@@ -29,8 +29,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="teacher-home.css?v=20261210-approval-counts"><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261206-keep-class-names"></script>
-<script src="school-scope.js?v=20261107"></script>
-<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261206-pd8"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
+<script src="school-scope.js?v=20261211-ownername"></script>
+<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261210-rashi-approvals"></script>
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261210-rashi-approvals"></script>
 <script src="shared/teacher-home-icons.js?v=20261208-icons"></script><script src="shared/teacher-home-layout.js?v=20261208-redesign"></script>
@@ -252,7 +252,7 @@ async function render(user,access){
    }else{location.replace("index.html");return}
  }
  const principal=access.accountType==="principal";
- const supervised=principal?Object.values(access.supervisedTeachers||{}):[];
+ const supervised=principal?Object.entries(access.supervisedTeachers||{}).map(([id,t])=>({...t,name:window.B3SchoolScope&&B3SchoolScope.teacherDisplayName?B3SchoolScope.teacherDisplayName(id,t&&t.name):(t&&t.name)})):[];
  window.__thPrincipalHome=principal&&previewParams.get('classes')!=='1';
  const showClasses=previewParams.get('classes')==='1',principalHome=principal&&!showClasses,pvq=previewActive?'?'+new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher'}).toString():'';
  const firstClass=(access.classIds||[])[0]||'';

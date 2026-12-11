@@ -121,3 +121,15 @@ test('checkNigri: school with sync off is refused; signed-out is refused', async
   assert.equal((await S.checkNigri({ db, user: { uid: 'u1', email: 't@example.com', emailVerified: true } })).reason, 'school-off');
   assert.equal((await S.checkNigri({ db, user: null })).reason, 'signed-out');
 });
+
+test('teacher names: the owner\'s own "Me" invitation shows his real name; other teachers keep theirs', () => {
+  const S = require('../school-scope.js');
+  const ownerId = S.inviteKey(S.OWNER_EMAIL);
+  assert.equal(S.teacherDisplayName(ownerId, 'Me'), 'Rabbi Simcha Cohen');
+  assert.equal(S.teacherDisplayName('someone_else', ' me '), 'Rabbi Simcha Cohen', '"Me" is only ever the owner\'s label for himself');
+  assert.equal(S.teacherDisplayName(ownerId, ''), 'Rabbi Simcha Cohen');
+  assert.equal(S.teacherDisplayName(ownerId, S.OWNER_EMAIL), 'Rabbi Simcha Cohen');
+  assert.equal(S.teacherDisplayName(ownerId, 'Rabbi S. Cohen'), 'Rabbi S. Cohen', 'a real name the owner saved is kept');
+  assert.equal(S.teacherDisplayName('akiva_x', 'Rabbi Akiva Hall'), 'Rabbi Akiva Hall');
+  assert.equal(S.teacherDisplayName('t1', 'Mendel'), 'Mendel', 'names that only start with "Me" are untouched');
+});

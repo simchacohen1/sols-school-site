@@ -87,6 +87,87 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 .gm{padding:8px 11px;border-bottom:1px solid #eef2f7;font-size:13px}.gm b{font-size:14px}
 @media(max-width:900px){.ptwrap{grid-template-columns:1fr}}
 @media(max-width:700px){.wrap{padding:0 10px 30px}header{padding:14px 12px}}
+/* ----- Redesign: compact top, tabs row with the status beside it ----- */
+header{background:linear-gradient(90deg,#1d4ed8,#2563eb);padding:10px 22px}
+h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
+.wrap{margin:10px auto;padding:0 14px 10px}
+.bar{margin-bottom:6px;gap:8px}
+.bar label{font-size:11px}.bar select,.bar input{padding:5px 8px;margin-top:2px}
+.periods button{padding:6px 13px}
+.periods button[aria-pressed=true]{background:#2563eb;border-color:#2563eb}
+.tabrow{display:flex;align-items:flex-end;gap:12px;border-bottom:2px solid #e2e8f0;margin:2px 0 10px}
+.tabrow .tabs{border-bottom:0;margin:0;flex:none}
+.tabs button{padding:8px 14px}
+.tabrow .status{flex:1;min-width:0;margin:0 0 8px;font-size:12px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
+/* ----- Usage tab ----- */
+.kpis{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
+.kpi{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:clamp(6px,1vw,12px);padding:10px clamp(8px,1vw,14px);border-radius:16px;border:1px solid;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.kpi .ki{font-size:clamp(22px,2.4vw,32px);line-height:1;flex:none}
+.kpi small{display:block;font-size:13px;font-weight:700;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:clamp(18px,1.9vw,26px);line-height:1.1;overflow:hidden;overflow-wrap:anywhere}
+.kpi.k1{background:#eff6ff;border-color:#bfdbfe}.kpi.k1 b{color:#1e3a8a}
+.kpi.k2{background:#f0fdf4;border-color:#bbf7d0}.kpi.k2 b{color:#14532d}
+.kpi.k3{background:#f5f3ff;border-color:#ddd6fe}.kpi.k3 b{color:#5b21b6}
+.kpi.k4{background:#fef2f2;border-color:#fecaca}.kpi.k4 b{color:#b91c1c}
+.kpi.k4.ok{background:#f0fdf4;border-color:#bbf7d0}.kpi.k4.ok b{color:#166534}
+.dlb{flex:none;align-self:center;background:#fff;color:#1d4ed8;border:2px solid #2563eb;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.dlb:hover{background:#eff6ff}
+.uvmain{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,25vw,340px);gap:12px;min-height:220px}
+.uvgrid{overflow:auto;padding:10px;min-height:0}
+.uvside{overflow:auto;padding:12px 14px;min-height:0}
+.grow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.glabel{flex:none;width:clamp(96px,9vw,122px);overflow-wrap:anywhere;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#f8fafc;border-radius:12px}
+.glabel .gi{font-size:24px}
+.glabel b{display:block;font-size:16px}.glabel small{color:#64748b;font-size:12px}
+.gcards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
+.ccard{flex:1 1 150px;max-width:260px;min-width:0;text-align:left;border:1px solid;border-radius:12px;padding:7px 10px 8px;cursor:pointer;font:inherit;color:#1f2937;position:relative}
+.ccard .cn{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
+.ccard .ct{display:block;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccard .ca{display:block;font-size:13px;font-weight:700;margin:1px 0 4px}
+.ccard .cb{display:block;height:7px;border-radius:9px;background:rgba(148,163,184,.35);overflow:hidden}
+.ccard .cb i{display:block;height:100%;border-radius:9px}
+.ccard.green{background:#ecfdf3;border-color:#bbf7d0}.ccard.green .cb i{background:#16a34a}
+.ccard.yellow{background:#fefce8;border-color:#fde68a}.ccard.yellow .cb i{background:#eab308}
+.ccard.red{background:#fef2f2;border-color:#fecaca}.ccard.red .cb i{background:#dc2626}
+.ccard:hover{box-shadow:0 3px 10px rgba(15,23,42,.12)}
+.ccard[aria-pressed=true]{outline:3px solid #2563eb;outline-offset:-1px}
+.ccard .tick{position:absolute;top:6px;right:7px;width:16px;height:16px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;line-height:16px;text-align:center;display:none}
+.ccard[aria-pressed=true] .tick{display:block}
+.uvschool{font-size:15px;margin:2px 0 8px;color:#334155}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#475569;margin:4px 0 6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.uvside h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+.trow{display:grid;grid-template-columns:22px 26px minmax(0,1fr);gap:6px;align-items:center;padding:5px 0}
+.trow .rk{width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#475569;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.trow .rk.r1{background:#facc15;color:#713f12}.trow .rk.r2{background:#cbd5e1;color:#1f2937}.trow .rk.r3{background:#fdba74;color:#7c2d12}
+.trow .ti{font-size:19px;text-align:center}
+.trow .tl{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.trow .tl b{min-width:0;overflow-wrap:anywhere}.trow .tl span{color:#475569;white-space:nowrap}
+.trow .tt{display:block;height:7px;border-radius:9px;background:#e2e8f0;overflow:hidden;margin-top:3px}
+.trow .tt i{display:block;height:100%;background:#2563eb;border-radius:9px}
+.unused{font-size:12px;color:#64748b;margin-top:8px}
+.cphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cphead h3{flex:1;min-width:0;margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpx{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;font-size:16px;cursor:pointer;color:#334155}
+.cpx:hover{background:#f1f5f9}
+.cpstats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.cpstat{border-radius:12px;padding:7px 10px;background:#eff6ff;min-width:0}
+.cpstat.g{background:#f0fdf4}.cpstat.y{background:#fefce8}.cpstat.r{background:#fef2f2}
+.cpstat small{display:block;font-size:12px;color:#475569}.cpstat b{display:block;font-size:15px;overflow-wrap:anywhere}
+.cpsec{font-size:14px;margin:8px 0 4px;color:#1f2937}
+.cptool{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid #f1f5f9}
+.cptool span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dchart{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:4px}
+.dcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.dcol b{font-size:11px;color:#1f2937}
+.dcol .db{display:block;width:100%;max-width:30px;min-height:2px;background:#3b82f6;border-radius:4px 4px 0 0}
+.dcol.z .db{background:#e2e8f0}
+.dcol small{font-size:10px;color:#64748b;margin-top:2px;white-space:nowrap}
+.cplast{font-size:12px;color:#475569;margin-top:6px}
+@media(max-width:1200px){.glabel .gi{display:none}
+ .bar{gap:6px}.periods{gap:4px}.periods button{padding:5px 9px;font-size:14px}.bar input[type=date]{width:128px}#refresh{padding:6px 9px}#refresh .rl{display:none}}
+@media(max-height:760px){header{padding:6px 18px}header .sub{display:none}h1{font-size:18px}.tabs button{padding:6px 12px}.kpi{padding:6px 10px}}
+@media(max-width:860px){.uvmain{grid-template-columns:1fr}.kpis{flex-wrap:wrap}.kpi{flex:1 1 40%}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
 <header><div><h1>📊 School usage report</h1><div class="sub" id="who">Usage and progress for your school. Read only.</div></div></header>
@@ -101,14 +182,16 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
    </div></div>
   <label>From<br><input type="date" id="fFrom"></label>
   <label>To<br><input type="date" id="fTo"></label>
-  <button class="btn light" id="refresh" type="button">↻ Reload data</button>
+  <button class="btn light" id="refresh" type="button" title="Reload data" aria-label="Reload data">↻<span class="rl"> Reload data</span></button>
  </div>
- <div class="status" id="status" role="status"></div>
- <div class="tabs" role="tablist">
-  <button type="button" role="tab" data-t="usage" aria-selected="true">1 · Usage</button>
-  <button type="button" role="tab" data-t="progress" aria-selected="false">2 · Progress</button>
-  <button type="button" role="tab" data-t="students" aria-selected="false">3 · Student detail</button>
-  <button type="button" role="tab" data-t="pointer" aria-selected="false">4 · Class Pointer &amp; games</button>
+ <div class="tabrow">
+  <div class="tabs" role="tablist">
+   <button type="button" role="tab" data-t="usage" aria-selected="true">1 · Usage</button>
+   <button type="button" role="tab" data-t="progress" aria-selected="false">2 · Progress</button>
+   <button type="button" role="tab" data-t="students" aria-selected="false">3 · Student detail</button>
+   <button type="button" role="tab" data-t="pointer" aria-selected="false">4 · Class Pointer &amp; games</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
  </div>
  <div id="panel"></div>
 </div>
@@ -121,7 +204,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 <script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261206-keep-class-names"></script>
-<script src="../school-scope.js?v=20261203-usage"></script>
+<script src="../school-scope.js?v=20261211-ownername"></script>
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../weekly-quiz/question-types.js?v=20261207-freetext"></script>
@@ -131,7 +214,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;pad
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261203-usage"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261208-lessons"></script>
+<script src="core.js?v=20261211-redesign"></script>
 <script>
 (function(){
 'use strict';
@@ -151,20 +234,22 @@ let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
 let period='week',tab='usage',cache={};
 
 /* ---------- Who is this, and which school ---------- */
+/* "Me" in Owner Admin is the owner himself: show his name (B3 ET / B3 WT showed "Rabbi Akiva Hall, Me"). */
+const teacherName=(id,name)=>B3SchoolScope.teacherDisplayName(id,name);
 async function schoolsForPerson(){
  if(isOwner){
   const [sRaw,inv]=await Promise.all([get(WSP+'/schools'),get(WSP+'/teacherInvites')]);
   schools=B3SchoolScope.normalizeSchools(sRaw||{});
   const invites=obj(inv);
   teacherCatalog=Object.keys(invites).map(id=>({id,rec:invites[id]})).filter(x=>x.rec&&typeof x.rec==='object'&&x.rec.active!==false&&!(x.rec.accountType==='principal'||x.rec.role==='principal'))
-   .map(x=>({id:x.id,name:String(x.rec.name||x.rec.email||x.id),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
+   .map(x=>({id:x.id,name:teacherName(x.id,x.rec.name||x.rec.email),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
   return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
  }
  /* A principal (or the owner viewing as one) sees exactly one school: the principal's own. */
  const chk=preview?{schoolId:preview.schoolId,schoolName:preview.schoolId?String(obj(await get(WSP+'/schools/'+preview.schoolId)).name||''):''}:await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
  if(!chk.schoolId)return [];
  schools[chk.schoolId]={name:chk.schoolName||'My school'};
- teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:String(access.supervisedTeachers[id].name||id),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
+ teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
 async function classRecords(){
@@ -280,34 +365,73 @@ function setPeriod(p){
  if(p!=='custom'){const r=U.periodRange(p);$('fFrom').value=r.from;$('fTo').value=r.to}
  document.querySelectorAll('#periods button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p?'true':'false'));
 }
-function bars(items,max,warn){
- const m=max||Math.max(1,...items.map(i=>i.value));
- return items.map(i=>'<div class="brow"><span>'+esc(i.label)+'</span><span class="track"><span class="fill'+(warn&&warn(i)?' warn':'')+'" style="width:'+Math.round(Math.max(0,Math.min(1,i.value/m))*100)+'%"></span></span><span class="v">'+esc(i.text!==undefined?i.text:i.value)+'</span></div>').join('');
-}
+/* Icons for the tools list (pictures only; the names come from core.js). */
+const TOOL_ICON={posuk:'📜',chidon:'❓',quiz:'📝',rashi:'✒️',shorashim:'🌱',chazara:'🔁',chayus:'❤️',prize:'🎁',daily:'🏆',points:'⭐',pointer:'👆',activities:'✅',games:'🎮'};
+const GRADE_ICON=['📘','📗','📙','📕'];
+const periodWord=()=>({today:'today',week:'this week',lastweek:'last week',month:'this month',custom:'in these dates'}[period]);
+let selClass='';
 function usageView(){
  const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range()});
- const tools=U.TOOLS;
- let h='';
- const bad=[];
- if(u.noActivityClasses.length)bad.push('<b>Classes with no activity:</b> '+u.noActivityClasses.map(c=>esc(c.name)).join(', '));
- if(u.noActivityTeachers.length)bad.push('<b>Teachers with no activity in their classes:</b> '+u.noActivityTeachers.map(t=>esc(t.name)).join(', '));
- h+=bad.length?'<div class="alert"><b>Needs attention</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul></div>':'<div class="alert ok">Every class and teacher had some activity in '+esc(rangeLabel())+'.</div>';
- h+='<div class="toolbar"><div class="note">Activity '+esc(rangeLabel())+'. Student names are not shown on this tab. “Active” = a boy who did something himself in a tool; points a teacher posts do not count as a boy being active.</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
- const used=u.toolTotals.filter(t=>t.count>0).sort((a,b)=>b.count-a.count);
- h+='<div class="charts"><div class="card chart"><h3>Tools used (all classes)</h3>'+bars(u.toolTotals.slice().sort((a,b)=>b.count-a.count).map(t=>({label:t.label,value:t.count})),0,i=>i.value===0)+'<div class="note">Most used: '+(u.most.length?esc(u.most.map(t=>t.label+' ('+t.count+')').join(', ')):'none')+'.<br>'+(u.leastIsUnused?'Not used at all: ':'Least used: ')+esc(u.least.map(t=>t.label).join(', ')||'none')+'.</div></div>';
- const allClasses=[].concat.apply([],u.schools.map(s=>[].concat.apply([],s.grades.map(g=>g.classes))));
- h+='<div class="card chart"><h3>Active boys by class</h3>'+bars(allClasses.map(c=>({label:c.name,value:c.active,text:c.active+' / '+c.total})),0,i=>i.value===0).replace(/(width:)(\d+)%/g,'$1$2%')+'</div></div>';
+ const sum=U.usageSummary(u),all=U.allUsageClasses(u);
+ if(selClass&&!all.some(c=>c.id===selClass))selClass='';
+ const red=all.filter(c=>U.classStatus(c)==='red');
+ let h='<div class="uv"><div class="kpis">';
+ h+='<div class="kpi k1" id="kBoys" title="A boy is active when he did something himself in a tool. Points a teacher posts do not count."><span class="ki" aria-hidden="true">👥</span><div><small>Boys active '+esc(periodWord())+'</small><b>'+sum.boysActive+' / '+sum.boysTotal+'</b></div></div>';
+ h+='<div class="kpi k2" id="kClasses"><span class="ki" aria-hidden="true">🎓</span><div><small>Classes active</small><b>'+sum.classesActive+' / '+sum.classesTotal+'</b></div></div>';
+ h+='<div class="kpi k3" id="kMost"><span class="ki" aria-hidden="true">'+(sum.mostUsed?TOOL_ICON[sum.mostUsed.id]||'🧰':'🧰')+'</span><div><small>Most used</small><b title="'+esc(sum.mostUsed?sum.mostUsed.label+' ('+sum.mostUsed.count+')':'Nothing used yet')+'">'+esc(sum.mostUsed?sum.mostUsed.label:'Nothing yet')+'</b></div></div>';
+ h+='<div class="kpi k4'+(sum.attention?'':' ok')+'" id="kAttention" title="'+esc(red.length?'No activity: '+red.map(c=>c.name).join(', '):'Every class had some activity')+'"><span class="ki" aria-hidden="true">'+(sum.attention?'⚠️':'✅')+'</span><div><small>Need attention</small><b>'+sum.attention+' class'+(sum.attention===1?'':'es')+'</b></div></div>';
+ h+='<button type="button" class="dlb" id="dl" title="Opens in Excel">⬇ Download CSV</button></div>';
+ h+='<div class="uvmain" id="uvMain"><div class="card uvgrid" id="uvGrid">';
+ const many=u.schools.length>1;
  u.schools.forEach(s=>{
-  h+='<h2 class="sec">'+esc(s.name)+'</h2>';
-  s.grades.forEach(g=>{
-   h+='<div class="card tablebox" style="margin-bottom:12px"><table><thead><tr><th>'+esc(g.grade)+' · Class</th><th>Teacher</th><th class="n">Active / total</th><th class="n">Activities</th><th>Tools used</th></tr></thead><tbody>'+g.classes.map(c=>'<tr class="'+(c.noActivity?'none':'')+'"><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.teachers.join(', ')||'—')+'</td><td class="n">'+c.active+' / '+c.total+'</td><td class="n">'+c.activities+'</td><td>'+(c.noActivity?'<span class="pill r">No activity</span>':tools.filter(t=>c.tools[t.id]).map(t=>'<span class="pill b" title="'+esc(t.label)+'">'+esc(t.label)+' · '+c.tools[t.id]+'</span>').join(' '))+'</td></tr>').join('')+'</tbody></table></div>';
+  if(many)h+='<h2 class="uvschool">'+esc(s.name)+'</h2>';
+  s.grades.forEach((g,gi)=>{
+   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(c=>{
+    const st=U.classStatus(c),pct=c.total?Math.round(c.active/c.total*100):0,tn=c.teachers.join(', ')||'No teacher set';
+    return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===selClass)+'" title="'+esc(c.name+' · '+tn)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ct">'+esc(tn)+'</span><span class="ca">'+c.active+' / '+c.total+' active</span><span class="cb"><i style="width:'+pct+'%"></i></span></button>';
+   }).join('')+'</div></div>';
   });
  });
- h+='<h2 class="sec">Teachers <small>activity in the teacher’s own classes, by tool</small></h2><div class="card tablebox"><table><thead><tr><th>Teacher</th><th>Classes</th><th class="n">Total</th>'+tools.map(t=>'<th class="n">'+esc(t.label)+'</th>').join('')+'</tr></thead><tbody>'+(u.teachers.map(t=>'<tr class="'+(t.noActivity?'none':'')+'"><td><b>'+esc(t.name)+'</b>'+(t.noActivity?' <span class="pill r">No activity</span>':'')+'</td><td>'+esc(t.classNames.join(', '))+'</td><td class="n"><b>'+t.total+'</b></td>'+tools.map(x=>'<td class="n">'+(t.tools[x.id]||'·')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="9">No teachers.</td></tr>')+'</tbody></table></div>';
- h+='<div class="note">Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started; earlier use was not saved (earlier Class Pointer lessons show only while still saved). A teacher or boy opening Class Activities counts once for the class.</div>';
- cache.csv=()=>U.usageCsv(u);cache.name='usage';
+ h+='<div class="legend"><span><i style="background:#16a34a"></i>Most boys active (half or more)</span><span><i style="background:#eab308"></i>Some activity</span><span><i style="background:#dc2626"></i>No activity</span></div>';
+ if(u.noActivityTeachers.length)h+='<div class="note"><b>Teachers with no activity in their classes:</b> '+u.noActivityTeachers.map(t=>esc(t.name)).join(', ')+'</div>';
+ h+='<div class="note">Click a class to see its tools and day-by-day activity. Student names are not shown on this tab. Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started. A teacher or boy opening Class Activities counts once for the class.</div>';
+ h+='</div><aside class="card uvside" id="uvSide" aria-live="polite"></aside></div></div>';
+ cache.csv=()=>U.usageCsv(u);cache.name='usage';cache.u=u;
  return h;
 }
+function toolsSide(u){
+ const r=U.toolRanking(u.toolTotals),mx=Math.max(1,...r.used.map(t=>t.count));
+ let h='<h3><span aria-hidden="true">📊</span> Tools used '+esc(periodWord())+'</h3>';
+ h+=r.used.map(t=>'<div class="trow"><span class="rk'+(t.rank<=3?' r'+t.rank:'')+'">'+t.rank+'</span><span class="ti" aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span><div><div class="tl"><b>'+esc(t.label)+'</b><span>'+t.count.toLocaleString()+' ('+t.pct+'%)</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.count/mx*100))+'%"></i></span></div></div>').join('')||'<div class="note">No tools were used '+esc(periodWord())+'.</div>';
+ if(r.unused.length)h+='<div class="unused"><b>Not used:</b> '+r.unused.map(t=>esc(t.label)).join(', ')+'</div>';
+ return h;
+}
+function classSide(u,c){
+ const d=U.classDetail({rows:loaded.rows,classId:c.id,range:range(),now:Date.now()});
+ const st=U.classStatus(c),mx=Math.max(1,...d.days.map(x=>x.count)),short=d.days.length<=7;
+ const lbl=x=>{const t=new Date(x.start);return x.week?t.toLocaleDateString(undefined,{month:'short',day:'numeric'}):short?t.toLocaleDateString(undefined,{weekday:'short'}):String(t.getDate())};
+ let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="cpClose" aria-label="Close class details">✕</button></div>';
+ h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b></div><div class="cpstat '+st.charAt(0)+'"><small>Active boys</small><b>'+c.active+' / '+c.total+' active</b></div></div>';
+ h+='<h4 class="cpsec">Tools used '+esc(periodWord())+'</h4>'+(d.tools.map(t=>'<div class="cptool"><span><span aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span> '+esc(t.label)+'</span><b>'+t.count+'</b></div>').join('')||'<div class="note">No activity '+esc(periodWord())+'.</div>');
+ h+='<h4 class="cpsec">'+(d.byWeek?'Weekly':'Daily')+' activity '+esc(periodWord())+'</h4><div class="dchart" role="img" aria-label="'+esc((d.byWeek?'Weekly':'Daily')+' activity: '+d.days.map(x=>lbl(x)+' '+x.count).join(', '))+'">'+d.days.map(x=>'<div class="dcol'+(x.count?'':' z')+'" title="'+esc(x.date+': '+x.count)+'">'+(d.days.length<=16||x.count===mx?'<b>'+(x.count||'')+'</b>':'')+'<span class="db" style="height:'+Math.round(x.count/mx*88)+'%"></span><small>'+esc(d.days.length<=16||x.weekday===0||x.week?lbl(x):'')+'</small></div>').join('')+'</div>';
+ h+='<div class="cplast">'+(d.lastActive?'Last active: '+esc(new Date(d.lastActive).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'No activity '+esc(periodWord())+'.')+'</div>';
+ return h;
+}
+function drawSide(){
+ const side=$('uvSide');if(!side||!cache.u)return;
+ const c=selClass&&U.allUsageClasses(cache.u).find(x=>x.id===selClass);
+ side.innerHTML=c?classSide(cache.u,c):toolsSide(cache.u);
+ document.querySelectorAll('#uvGrid .ccard').forEach(b=>b.setAttribute('aria-pressed',b.dataset.class===selClass?'true':'false'));
+ const x=$('cpClose');if(x)x.onclick=()=>{const was=selClass;selClass='';drawSide();const b=document.querySelector('#uvGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
+}
+/* The Usage tab fits the window: only the class list and the side panel scroll inside their own boxes. */
+function fitUsage(){
+ const m=$('uvMain');if(!m)return;
+ if(innerWidth<=860){m.style.height='';return}
+ const top=m.getBoundingClientRect().top+scrollY;
+ m.style.height=Math.max(220,innerHeight-top-24)+'px';
+}
+addEventListener('resize',fitUsage);
 const trendHtml=(t,weeks)=>{
  const label={improving:'▲ improving',dropping:'▼ dropping',flat:'► flat',unknown:'· not enough weeks'}[t];
  const cls={improving:'up',dropping:'down',flat:'flat',unknown:'flat'}[t];
@@ -352,8 +476,13 @@ function pointerView(){
  return h;
 }
 function draw(){
- if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';return}
+ if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');$('status').title=$('status').textContent;return}
  $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
+ if(tab==='usage'){
+  drawSide();
+  $('uvGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;selClass=selClass===b.dataset.class?'':b.dataset.class;drawSide();const s=$('uvSide');if(s)s.scrollTop=0});
+  fitUsage();
+ }
  const dl=$('dl');
  if(dl)dl.onclick=()=>{
   const blob=new Blob([cache.csv()],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
@@ -361,6 +490,8 @@ function draw(){
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  };
  $('status').textContent=loaded.classes.length+' classes, '+loaded.students.length+' students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');
+ $('status').title=$('status').textContent;
+ if(tab==='usage')fitUsage();
 }
 document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('click',()=>{setPeriod(b.dataset.p);draw()}));
 ['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',()=>{setPeriod('custom');draw()}));

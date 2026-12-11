@@ -214,3 +214,59 @@ test('lessons and games CSV has the requested columns', () => {
   assert.match(csv, /Rabbi Cohen,B3 ET,2026-12-02,10:00,41,17,,,,,Yes,,/);
   assert.match(csv, /Gematria,3,2,B3 ET \(3\)/);
 });
+
+/* ---------- Redesigned Usage tab (cards, top numbers, tool ranking, class side panel) ---------- */
+test('class card colour: green = half or more boys active, yellow = some activity, red = none', () => {
+  assert.equal(C.classStatus({ total: 16, active: 8, noActivity: false }), 'green');
+  assert.equal(C.classStatus({ total: 16, active: 7, noActivity: false }), 'yellow');
+  assert.equal(C.classStatus({ total: 16, active: 0, noActivity: false }), 'yellow', 'only the teacher used something: some activity, not red');
+  assert.equal(C.classStatus({ total: 16, active: 0, noActivity: true }), 'red');
+  assert.equal(C.classStatus({ total: 0, active: 0, noActivity: false }), 'yellow');
+});
+test('top numbers: boys active, classes active, most used tool, classes needing attention', () => {
+  const rows = C.prepare([row('a', 'c1', 'games', day(1)), row('a', 'c1', 'games', day(1)), row('b', 'c1', 'quiz', day(1), { score: 90 })]);
+  const u = C.usage({ rows, classes, students, teachers, range: C.periodRange('week', NOW) });
+  const s = C.usageSummary(u);
+  assert.deepEqual([s.boysActive, s.boysTotal, s.classesActive, s.classesTotal, s.attention], [2, 3, 1, 2, 1]);
+  assert.equal(s.mostUsed.id, 'games');
+  const empty = C.usageSummary(C.usage({ rows: [], classes, students, teachers, range: C.periodRange('week', NOW) }));
+  assert.equal(empty.mostUsed, null);
+  assert.equal(empty.attention, 2);
+});
+test('tool ranking: most used first, with each share; unused tools listed apart', () => {
+  const r = C.toolRanking([{ id: 'quiz', label: 'Quiz Center', count: 1 }, { id: 'games', label: 'Games played', count: 3 }, { id: 'rashi', label: 'Rashi Letters', count: 0 }]);
+  assert.deepEqual(r.used.map(t => [t.id, t.rank, t.pct]), [['games', 1, 75], ['quiz', 2, 25]]);
+  assert.deepEqual(r.unused.map(t => t.id), ['rashi']);
+  assert.equal(r.total, 4);
+});
+test('class side panel: tools with counts and a day-by-day count, no names, never past today', () => {
+  const rows = C.prepare([row('a', 'c1', 'games', day(1)), row('b', 'c1', 'games', day(1)), row('a', 'c1', 'quiz', day(0), { score: 80 }), row('z', 'c2', 'games', day(0)), row('a', 'c1', 'pointer', day(2))]);
+  const d = C.classDetail({ rows, classId: 'c1', range: C.periodRange('week', NOW), now: NOW });
+  assert.deepEqual(d.tools.map(t => [t.id, t.count]), [['games', 2], ['pointer', 1], ['quiz', 1]]);
+  assert.equal(d.days.length, 4, 'Sunday to Wednesday (today), not the rest of the week');
+  assert.deepEqual(d.days.map(x => x.count), [0, 1, 2, 1]);
+  assert.equal(d.boysActive, 2);
+  assert.equal(d.activities, 4);
+  assert.ok(!JSON.stringify(d).includes('Aaron'), 'no boy names');
+  const year = C.classDetail({ rows, classId: 'c1', range: { from: '2026-01-01', to: '2026-12-31' }, now: NOW });
+  assert.ok(year.byWeek && year.days.length <= 53, 'a long period is drawn by week');
+  assert.equal(year.days.reduce((n, x) => n + x.count, 0), 4);
+});
+test('the Usage tab page: top cards, class cards, tools list and the class side panel without boy names', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  ['id="kBoys"', 'id="kClasses"', 'id="kMost"', 'id="kAttention"', 'id="uvGrid"', 'id="uvSide"', 'class="ccard ', 'id="cpClose"', 'id="dl"'].forEach(s => assert.ok(html.includes(s), s));
+  ['data-p="today"', 'data-p="week"', 'data-p="lastweek"', 'data-p="month"', 'data-p="custom"', 'id="fFrom"', 'id="fTo"', 'data-t="progress"', 'data-t="students"', 'data-t="pointer"'].forEach(s => assert.ok(html.includes(s), s));
+  const side = html.slice(html.indexOf('function classSide('), html.indexOf('function drawSide('));
+  assert.ok(side.length > 100);
+  assert.ok(!/students|\.name\b(?!\))|s\.name/.test(side.replace(/c\.name/g, '')), 'the class panel never reads boy names');
+});
+test('B3 ET / B3 WT teacher: the report shows the owner\'s name, not "Me", in both the owner and the principal view', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /const teacherName=\(id,name\)=>B3SchoolScope\.teacherDisplayName\(id,name\)/);
+  assert.match(html, /name:teacherName\(x\.id,x\.rec\.name\|\|x\.rec\.email\)/, 'owner view');
+  assert.match(html, /name:teacherName\(id,access\.supervisedTeachers\[id\]\.name\)/, 'principal view');
+});
+test('a school with no classes does not stay on "Loading classes…"', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /No classes found for this school\.<\/div>';\$\('status'\)\.textContent='0 classes, 0 students'/);
+});

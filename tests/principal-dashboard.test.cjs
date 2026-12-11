@@ -177,3 +177,16 @@ test('usage bars are plain thin progress bars, not pill/toggle-looking, and neve
   assert.match(js, /class="pd-track" aria-hidden="true"/);
   assert.doesNotMatch(js, /pd-track[^>]*(role="switch"|data-act=)/);
 });
+
+test('Principal Center shows the owner\'s real name, not "Me", in its teacher lists and the Supervised teachers line', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'principal-dashboard', 'dashboard.js'), 'utf8');
+  assert.match(js, /S\.teacherDisplayName\(id, name\)/);
+  assert.match(js, /name: teacherName\(id, t\.name\), classIds:/, 'teachers of the dashboard cards');
+  assert.match(js, /name: teacherName\(id, access\.supervisedTeachers\[id\]\.name\), n:/, 'teacher list');
+  const home = fs.readFileSync(path.join(__dirname, '..', 'teacher-home.html'), 'utf8');
+  assert.match(home, /B3SchoolScope\.teacherDisplayName\(id,t&&t\.name\)/, 'Supervised teachers line on Principal Home');
+  assert.match(home, /school-scope\.js\?v=20261211-ownername/, 'Teacher Home loads the school-scope.js that has the owner\'s name');
+  const S = require('../school-scope.js');
+  assert.equal(S.teacherDisplayName('x', 'Me'), S.OWNER_NAME);
+});

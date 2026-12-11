@@ -14,11 +14,21 @@
 (function (root) {
   'use strict';
   const OWNER_EMAIL = 'simcha5770@gmail.com';
+  /* The owner's name as teachers and principals should see it. His own teacher invitation is labelled "Me" in Owner Admin. */
+  const OWNER_NAME = 'Rabbi Simcha Cohen';
   const DEFAULT_SCHOOL = Object.freeze({ id: 'negri_shluchim', name: 'Negri Shluchim Online School', syncsToNigri: true });
   const ID_RE = /^[a-z0-9_]{1,60}$/;
 
   function inviteKey(email) {
     return String(email || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  }
+  /* Name to show for a teacher invitation. "Me" / "Myself" is the owner's own label for himself (only the owner adds teachers),
+     and the owner's own invitation with no name or just his email shows his name too. Every other name is shown as saved. */
+  function teacherDisplayName(id, name) {
+    const n = String(name == null ? '' : name).trim();
+    if (/^(me|myself)$/i.test(n)) return OWNER_NAME;
+    if (id === inviteKey(OWNER_EMAIL) && (!n || n.toLowerCase() === OWNER_EMAIL)) return OWNER_NAME;
+    return n || String(id || '');
   }
   function schoolKey(name) {
     return String(name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48);
@@ -144,7 +154,7 @@
   };
   function message(reason) { return MESSAGES[reason] || MESSAGES['no-invite']; }
 
-  const api = { OWNER_EMAIL, DEFAULT_SCHOOL, inviteKey, schoolKey, cleanName, normalizeSchools, newSchoolId, countBySchool, nigriAccess, planDefaultMove, planMoveTeacher, checkNigri, message };
+  const api = { OWNER_EMAIL, OWNER_NAME, teacherDisplayName, DEFAULT_SCHOOL, inviteKey, schoolKey, cleanName, normalizeSchools, newSchoolId, countBySchool, nigriAccess, planDefaultMove, planMoveTeacher, checkNigri, message };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.B3SchoolScope = api;
 })(typeof window === 'object' ? window : globalThis);

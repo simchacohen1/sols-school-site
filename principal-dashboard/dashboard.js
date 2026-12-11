@@ -9,6 +9,8 @@
   var BASE = (function () { try { var s = document.currentScript && document.currentScript.src; return s ? s.replace(/principal-dashboard\/dashboard\.js.*$/, '') : ''; } catch (e) { return ''; } })();
   var LEGACY = ['et', 'wt'];
   var obj = function (v) { return v && typeof v === 'object' ? v : {}; };
+  /* "Me" in Owner Admin is the owner himself: show his real name (school-scope.js). */
+  var teacherName = function (id, name) { var S = typeof window !== 'undefined' && window.B3SchoolScope; return S && S.teacherDisplayName ? S.teacherDisplayName(id, name) : String(name || id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
   var NOT_ENOUGH = 'Not enough data yet';
   var fmtDay = function (t) { return t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'never'; };
@@ -102,7 +104,7 @@
     function loadLight() {
       var cids = (access.classIds || []).filter(function (id) { return id && id !== '*'; });
       var teachers = Object.keys(obj(access.supervisedTeachers)).map(function (id) {
-        var t = access.supervisedTeachers[id]; return { id: id, name: String(t.name || id), classIds: Object.keys(obj(t.classIds)).filter(function (c) { return t.classIds[c] === true && cids.indexOf(c) !== -1; }) };
+        var t = access.supervisedTeachers[id]; return { id: id, name: teacherName(id, t.name), classIds: Object.keys(obj(t.classIds)).filter(function (c) { return t.classIds[c] === true && cids.indexOf(c) !== -1; }) };
       });
       var out = { classes: [], teachers: teachers, events: [], quizzes: [], completions: [], logSince: 0, notes: [] };
       var logUnreadable = false, queue = cids.slice(), done = 0;
@@ -372,7 +374,7 @@
         '</ul><div class="pd-controls"><button type="button" class="pd-btn dark" data-act="custdone">Done</button><button type="button" class="pd-btn" data-act="custreset">Back to the standard cards</button></div></aside>';
     }
     function teachersPanel() {
-      var list = Object.keys(obj(access.supervisedTeachers)).map(function (id) { return { id: id, name: String(access.supervisedTeachers[id].name || id), n: Object.keys(obj(access.supervisedTeachers[id].classIds)).length }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+      var list = Object.keys(obj(access.supervisedTeachers)).map(function (id) { return { id: id, name: teacherName(id, access.supervisedTeachers[id].name), n: Object.keys(obj(access.supervisedTeachers[id].classIds)).length }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
       return '<aside class="pd-side" id="pdTeachersPanel" role="dialog" aria-label="Teachers" data-overlap-ok="side panel opens over the page by design"><h3>Teachers (' + list.length + ')</h3><p class="pd-note" style="margin:0">The teachers you supervise. Click a name to see everything that teacher used.</p><ul class="pd-list">' + (list.length ? list.map(function (t) { return '<li><span>' + (data ? nameBtn('teacher', t.id, t.name) : esc(t.name)) + '</span><span class="pd-meta">' + t.n + ' class' + (t.n === 1 ? '' : 'es') + '</span></li>'; }).join('') : '<li>No teachers assigned.</li>') + '</ul><div class="pd-controls"><button type="button" class="pd-btn dark" data-act="custdone">Close</button></div></aside>';
     }
     var searchable = { teachersAll: 1, classesAll: 1, teachersByTool: 1, studentsByTool: 1, boySearch: 1, class: 1, fullTable: 1, newAll: 1 };

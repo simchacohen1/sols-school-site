@@ -78,6 +78,14 @@
             "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
             "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
           ]
+        },
+        {
+          "title": "School usage report",
+          "icon": "📊",
+          "items": [
+            "School usage report has a new look: big numbers on top, a green, yellow or red card per class, top tools on the right. Click a class for its day-by-day activity.",
+            "School usage report and Principal Center: B3 ET and B3 WT now show Rabbi Simcha Cohen and Rabbi Akiva Hall as teachers, instead of “Me”."
+          ]
         }
       ]
     },

@@ -216,10 +216,9 @@ function ensureUi(user,canEdit){
  if(ui&&uiUid===key)return ui;
  if(ui)ui.destroy();
  uiUid=key;
- /* Saved layouts need the database rules (separate HIGH RISK PR #1276, live Friday). Until then the live site shows Edit home as "coming soon"; staging and previews keep it on. Delete this flag when the rules are live. */
- const customizeSoon=/(^|\.)sols\.tools$|(^|\.)b3-games\.(web\.app|firebaseapp\.com)$/i.test(location.hostname);
- store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit&&!customizeSoon?key:'',storage:window.localStorage,layoutLib:L});
- ui=B3TeacherHomeUI.create({side:q('thSide'),customizeSoon,home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
+ /* Saved layouts: b3Games/workspaces/<ws>/teacherHomeLayout/<uid> (database rules from #1276, live in main). */
+ store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit?key:'',storage:window.localStorage,layoutLib:L});
+ ui=B3TeacherHomeUI.create({side:q('thSide'),home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
   save:layout=>canEdit?store.save(layout):Promise.resolve('device')});
  return ui;
 }

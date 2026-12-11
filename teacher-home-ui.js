@@ -121,8 +121,6 @@
         if (open) split.more.forEach(function (id) { scroll.appendChild(navRow(id, st.side[id], true)); });
       }
       if (st.canEdit) {
-        if (o.customizeSoon) { foot.appendChild(h('button', { class: 'th-btn th-edit-btn', type: 'button', id: 'thEditBtn', disabled: true, title: 'Customizing your home screen is coming soon', text: '✏️ Edit home · coming soon' })); }
-        else
         foot.appendChild(h('button', { class: 'th-btn th-edit-btn', type: 'button', id: 'thEditBtn', 'aria-pressed': st.edit ? 'true' : 'false', onclick: toggleEdit,
           text: st.edit ? '✔ Done editing' : '✏️ Edit home' }));
       }

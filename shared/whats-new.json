@@ -9,7 +9,8 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
-            "Teacher Home has a fresh new look, with big picture tiles for every tool. Customizing it (rename sections, drag tools around, hide ones you do not use) is coming soon.",
+            "Teacher Home has a fresh new look, with big picture tiles for every tool.",
+            "✏️ Edit home now works: move, hide and pin your tiles and rename sections. It is saved to your account, on any computer.",
             "Student Screens in the top bar now opens Class Pointer right on your students’ screens, with a green Send everyone to share screen button at the top.",
             "Vocabulary Progress is no longer in the Teacher Home menu (the Word Bank page and the saved words are untouched).",
             "The Davening Player tile on Teacher Home now opens the Davening page for your class (Eastern or Western time).",

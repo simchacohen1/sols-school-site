@@ -17,7 +17,6 @@ const REVIEWED_LIVE_MENTIONS={
  'tests/homework-assignment-center.test.cjs':'asserts a constant','tests/paid-api.test.cjs':'sample string',
  'tests/report-bug-client.test.cjs':'asserts a constant','tests/sols-auth-domain.test.cjs':'asserts source text',
  'tests/staging-class-pointer-test-data.test.cjs':'asserts live name is absent','tests/staging-paid-api-allowlist.test.cjs':'asserts live URL is refused',
- 'tests/teacher-home-customize-soon.test.cjs':'asserts source text and a hostname regex, no request',
  'e2e/class-pointer-student-select.spec.cjs':'intercepted by page.route','e2e/class-pointer-teacher-workspace.spec.ts':'intercepted by page.route',
  'e2e/class-pointer-zones-student-view.spec.cjs':'intercepted by page.route','e2e/pointer-join-ticket-two-browser.spec.cjs':'intercepted by page.route',
  'e2e/follow-teacher.spec.ts':'intercepted by page.route','e2e/helpers/synthetic-firebase.ts':'intercepts, aborts all else',

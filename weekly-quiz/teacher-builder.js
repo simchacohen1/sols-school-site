@@ -40,6 +40,12 @@ function quizTypeSummary(q) {
   const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
   return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
 }
+// A picture for each subject, from the site's own icons (shown on the quiz cards).
+const QUIZ_SUBJECT_ICON = { shorashim: 'shorashim', translation: 'posuk-practice-scroll', comprehension: 'chavrusa', mixed: 'posuk-practice-scroll', general: 'weekly-quiz' };
+function quizIconEl(skillType) {
+  const name = QUIZ_SUBJECT_ICON[skillType] || 'weekly-quiz';
+  return h('img', { class: 'quiz-item-ico subj-' + (QUIZ_SUBJECT_ICON[skillType] ? skillType : 'general'), src: '../assets/teacher-icons-bold/' + name + '.webp', alt: '', width: 72, height: 72, loading: 'lazy' });
+}
 function renderQuizList() {
   const box = byId('quizList'); if (!box) return;
   const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase();
@@ -72,7 +78,8 @@ function renderQuizList() {
   }
   rows.forEach(({ id, q }) => {
     const n = asArray(q.questions).length, types = quizTypeSummary(q);
-    const card = h('div', { class: 'quiz-item' + (id === currentQuizId ? ' active' : ''), 'data-quiz-id': id },
+    const card = h('div', { class: 'quiz-item has-ico subj-' + (QUIZ_SUBJECT_ICON[q.skillType] ? q.skillType : 'general') + (id === currentQuizId ? ' active' : ''), 'data-quiz-id': id },
+      quizIconEl(q.skillType),
       h('div', { class: 'quiz-item-title', text: q.title || 'Untitled' }),
       h('div', { class: 'quiz-item-meta' },
         h('span', { class: 'chip blue', text: skillLabel(q.skillType || 'comprehension') }),
@@ -83,8 +90,9 @@ function renderQuizList() {
         h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + (q.title || 'Untitled'), onclick: () => giveQuizToClass(id) }),
         h('button', { type: 'button', class: 'secondary quiz-view-btn', text: 'View', 'aria-label': 'View: ' + (q.title || 'Untitled'), title: 'Look through every question without changing anything.', onclick: () => openQuizView(id, 'mine') }),
         h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + (q.title || 'Untitled'), onclick: () => loadQuizEditor(id) }),
-        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) }),
-        window.WQLibrary ? h('button', { type: 'button', class: 'link-btn', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
+        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) })),
+      h('div', { class: 'quiz-item-links' },
+        window.WQLibrary ? h('button', { type: 'button', class: 'link-btn lib-add', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
         window.WQLibrary && q.copiedFromLibrary && window.WQLibrary.isAdmin() ? h('button', { type: 'button', class: 'link-btn', text: 'Update the library version', title: 'Replace the School Library questions with this edited copy.', onclick: () => window.WQLibrary.updateFromMine(id) }) : null));
     box.appendChild(card);
   });
@@ -993,7 +1001,9 @@ function responseText(q, r, launchId) {
       byId('currentQuizType').textContent = skillLabel(byId('editorSkillType').value);
       byId('currentQuizCount').textContent = n + ' question' + (n === 1 ? '' : 's');
     }
-    bar.classList.toggle('hidden', setupStep === 'library' || setupStep === 'generate' || setupStep === 'import');
+    bar.classList.toggle('hidden', setupStep === 'library' || setupStep === 'generate' || setupStep === 'import' || setupStep === 'assign');
+    // The Give step shows the same "Working on" facts in its own box, top right.
+    [['currentQuizName', 'giveQuizName'], ['currentQuizType', 'giveQuizType'], ['currentQuizCount', 'giveQuizCount']].forEach(([a, b]) => { const to = byId(b); if (to) to.textContent = byId(a).textContent; });
   };
   window.uiNewQuiz = function () { newQuizDraft(); showSetupStep('edit'); addEditorRow('mc'); setTimeout(() => { const t = byId('editorTitle'); if (t) t.focus(); }, 300); };
   window.uiSaveAndAssign = async function () {

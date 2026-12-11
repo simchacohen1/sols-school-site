@@ -447,6 +447,7 @@
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
+<link rel="stylesheet" href="teacher-redesign.css?v=20261210-qc1">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -586,6 +587,7 @@
     <a class="home-link" href="../" title="Back to Fun Torah Tools">← Fun Torah Tools</a>
     <div class="brand">
       <div class="brand-mark">B3</div>
+      <img class="brand-ico" src="../assets/teacher-icons-bold/weekly-quiz.webp" alt="" width="40" height="40">
       <div>
         <h1>Quiz Center</h1>
         <div class="subtitle">Teacher dashboard</div>
@@ -664,13 +666,17 @@
           <button class="secondary" onclick="prevQuestion()">&#8249; Previous</button>
           <button class="secondary" onclick="nextQuestion()">Next &#8250;</button>
         </div>
-        <div class="wq-qact">
-          <button class="secondary" id="openBtn" onclick="setCurrentOpen(true)">&#9654; Open this question</button>
-          <button class="secondary" id="lockBtn" onclick="setCurrentOpen(false)">&#128274; Lock this question</button>
-          <button class="secondary" id="revealBtn" onclick="toggleReveal()">Reveal answer</button>
+        <div class="wq-qpages">
+          <label class="wq-selq" title="Tick to pick several questions, then use Open selected / Lock selected / Reveal answer"><input type="checkbox" id="gridSelectBox" onchange="setGridSelect(this.checked)"> Select</label>
+          <div class="qstrip" id="questionStrip" role="group" aria-label="Pages of 10 questions" title="Show another page of 10 questions (green = some of them are open)"></div>
+          <span class="small wq-pagelabel" id="gridPageLabel"></span>
         </div>
         <div class="live-timer hidden" id="liveCountdown"></div>
-        <div class="qstrip" id="questionStrip" title="Look at another question (green = open to students, grey = locked)"></div>
+        <div class="wq-qact">
+          <button class="secondary" id="openBtn" onclick="setSelectedOpen(true)">&#9654; Open selected</button>
+          <button class="secondary" id="lockBtn" onclick="setSelectedOpen(false)">&#128274; Lock selected</button>
+          <button class="secondary" id="revealBtn" onclick="revealSelected()">Reveal answer</button>
+        </div>
         <div class="wq-sr">
           <span id="liveQnum">Question —</span>
           <div class="qtext" id="liveQtext" dir="auto">No quiz is out. Go to Home, pick a quiz and use “Give to class”.</div>
@@ -758,26 +764,29 @@
     <div class="setup-step" id="stepLibrary">
       <div class="home-grid">
         <section class="card home-create" aria-labelledby="homeCreateTitle">
-          <h2 id="homeCreateTitle">Create a quiz</h2>
-          <p class="home-sub">Pick one way to start. You can look everything over before it is saved.</p>
+          <div class="create-banner">
+            <span class="create-banner-ico" aria-hidden="true">&#128203;</span>
+            <div><h2 id="homeCreateTitle">Create a Quiz</h2>
+            <p class="home-sub">Pick one way to start. You can look everything over before it is saved.</p></div>
+          </div>
           <div class="create-cards">
-            <button type="button" class="create-card" id="createWrite" onclick="uiNewQuiz()">
-              <span class="create-ico" aria-hidden="true">✎</span>
+            <button type="button" class="create-card write" id="createWrite" onclick="uiNewQuiz()">
+              <span class="create-ico" aria-hidden="true">&#128221;</span>
               <span class="create-text"><span class="create-title">Write it myself</span><span class="create-desc">Type the questions in. Choose a question type for each one.</span></span>
             </button>
-            <button type="button" class="create-card" id="createImport" onclick="uiImportQuiz()">
-              <span class="create-ico" aria-hidden="true">⇪</span>
+            <button type="button" class="create-card import" id="createImport" onclick="uiImportQuiz()">
+              <span class="create-ico" aria-hidden="true">&#128202;</span>
               <span class="create-text"><span class="create-title">Import a file</span><span class="create-desc">CSV, Excel, or rows pasted from Google Sheets. Includes a sample file and a preview.</span></span>
             </button>
             <button type="button" class="create-card ai" id="createGenerate" onclick="uiGenerateQuiz()">
-              <span class="create-ico" aria-hidden="true">✨</span>
+              <span class="create-ico" aria-hidden="true">&#128187;&#10024;</span>
               <span class="create-text"><span class="create-title">Let the computer make it</span><span class="create-desc">Paste text or type a source like “Vayeira 18:1-5”, and get a draft to review.</span></span>
             </button>
           </div>
         </section>
         <section class="card home-quizzes" aria-labelledby="homeQuizzesTitle">
           <div class="home-quizzes-head">
-            <h2 id="homeQuizzesTitle">My quizzes</h2>
+            <h2 id="homeQuizzesTitle"><img class="home-quizzes-ico" src="../assets/item-icons/weekly-quiz.webp" alt="" width="44" height="44">My quizzes</h2>
             <input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()">
           </div>
           <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
@@ -941,27 +950,34 @@
     <!-- Step 3: give to students -->
     <div class="setup-step hidden" id="stepAssign">
       <div class="card launch-card">
-        <h2>Give this quiz to students</h2>
-        <div class="launch-intro">Pick the class and give the quiz. You get one link; students open it already signed in, so their answers go to the right student. The quiz also shows in their My Quizzes list.</div>
+        <div class="launch-head">
+          <img class="launch-ico" src="../assets/teacher-icons-bold/weekly-quiz.webp" alt="" width="64" height="64">
+          <div class="launch-head-text">
+            <h2>Give this quiz to students</h2>
+            <div class="launch-intro">Pick the class and the settings. Signed-in students see it right away; you also get a link to send.</div>
+          </div>
+          <div class="working-on" id="giveWorkingOn"><span class="working-on-label">Working on:</span> <b id="giveQuizName">—</b> <span class="chip blue" id="giveQuizType"></span> <span class="chip" id="giveQuizCount"></span></div>
+        </div>
 
-        <div class="launch-step">
-          <div class="step-title"><span class="step-number">1</span> Which class?</div>
-          <div id="giveClassPicker" class="class-picker" role="group" aria-label="Class"></div>
-          <details class="some-students" id="giveSomeWrap">
-            <summary>Only some students</summary>
-            <div class="small" style="margin:8px 0">Tick the students who should get it. If you tick nobody, the whole class gets it.</div>
-            <div class="controls" style="margin-bottom:6px"><button type="button" class="link-btn" onclick="giveTickAll(true)">Tick all</button><span class="muted">·</span><button type="button" class="link-btn" onclick="giveTickAll(false)">Clear</button></div>
+        <div class="launch-step launch-who">
+          <div class="step-title"><span class="step-number">1</span> Who should get it?</div>
+          <div class="who-row">
+            <div id="giveClassPicker" class="class-picker" role="group" aria-label="Class"></div>
+            <button type="button" class="class-choice some-btn" id="giveSomeBtn" aria-expanded="false" aria-controls="giveSomeWrap" onclick="toggleGiveSome()">&#128100; Only some students</button>
+          </div>
+          <div class="some-students hidden" id="giveSomeWrap">
+            <div class="some-students-head"><span class="small">Tick the students who should get it. If you tick nobody, the whole class gets it.</span>
+            <span class="controls"><button type="button" class="link-btn" onclick="giveTickAll(true)">Tick all</button><span class="muted">·</span><button type="button" class="link-btn" onclick="giveTickAll(false)">Clear</button></span></div>
             <div id="giveStudents" class="student-checklist"></div>
-          </details>
+          </div>
         </div>
 
-        <div class="launch-step">
-          <div class="step-title"><span class="step-number">2</span> Quiz settings</div>
+        <div class="launch-step launch-settings">
+          <div class="step-title"><span class="step-number">2</span> Quiz settings <span class="small step-note">You can change these while the quiz is live, in Quiz control.</span></div>
           <div id="giveSettings"></div>
-          <div class="small" style="margin-top:6px">You can change these while the quiz is live, in the control panel.</div>
         </div>
 
-        <button id="giveBtn" class="primary launch-main-button" onclick="giveQuiz()">Give quiz</button>
+        <button id="giveBtn" class="primary launch-main-button" onclick="giveQuiz()">&#9654; Give quiz to students</button>
         <div id="giveMsg" class="launch-success"></div>
         <div id="giveResult" class="give-result hidden">
           <div class="give-result-title">✅ The quiz is out. Send students this link:</div>
@@ -1072,7 +1088,8 @@ const firebaseConfig={
   messagingSenderId:"568530046190",
   appId:"1:568530046190:web:fd765fdd27e55a3c73f7ff"
 };
-firebase.initializeApp(firebaseConfig);const db=firebase.database();
+// site-settings.js may already have started Firebase (it races this script): start it only once, or the whole page stops.
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG||firebaseConfig);const db=firebase.database();
 
 const CLASS_ROSTERS={
   et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
@@ -2059,9 +2076,9 @@ populateProgressStudents();
 <div id="qResultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Question results"><div class="modal-box" id="qResultsBody"></div></div>
 <div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261207-freetext"></script>
+<script src="teacher-builder.js?v=20261210-qc1"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
-<script src="teacher-control.js?v=20261207-freetext"></script>
+<script src="teacher-control.js?v=20261210-qc1"></script>
 <script src="teacher-live.js?v=20261206-grid1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261206-ids"></script>
@@ -2069,7 +2086,7 @@ populateProgressStudents();
 <script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261207-freetext"></script>
 <script src="../record_pesukim/weekly-nigri-roster.js?v=20261206-b4split"></script>
 <script src="nigri-quiz-marks.js?v=20261207-freetext"></script>
-<script src="teacher-simple.js?v=20261128-home"></script>
+<script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>
 </html>
 

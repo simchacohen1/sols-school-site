@@ -375,6 +375,7 @@ test('the View window lists every question with its type and answer key', () => 
 test('script versions were bumped so browsers load the new files', () => {
   assert.match(teacher, /question-types\.js\?v=20261207-freetext/);
   assert.match(teacher, /live-marks\.js\?v=20261207-freetext/);
-  assert.match(teacher, /teacher-builder\.js\?v=20261207-freetext/);
+  // teacher-builder.js: the free-text build or any newer one (the Quiz Center redesign bumped it to 20261210-qc1)
+  const tb = teacher.match(/teacher-builder\.js\?v=(\d{8})-/); assert.ok(tb && Number(tb[1]) >= 20261207, 'teacher-builder.js version is the free-text build or newer');
   assert.match(read('weekly-quiz/index.html'), /question-ui\.js\?v=20261207-freetext/);
 });

@@ -76,6 +76,13 @@ async function renderGiveStep() {
   byId('giveResult').classList.add('hidden');
   const block = giveBlocker(); byId('giveMsg').textContent = block; byId('giveBtn').disabled = !!block;
 }
+// "Only some students": the third button beside the classes opens the tick list under them (ticking nobody = the whole class).
+function toggleGiveSome(force) {
+  const wrap = byId('giveSomeWrap'), btn = byId('giveSomeBtn'); if (!wrap) return;
+  const open = typeof force === 'boolean' ? force : wrap.classList.contains('hidden');
+  wrap.classList.toggle('hidden', !open);
+  if (btn) { btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('active', open); }
+}
 function giveTickAll(on) { document.querySelectorAll('#giveStudents input').forEach(x => { x.checked = !!on; }); }
 function newLaunchBase(snapshot, classId, quizId, extra) {
   const n = asArray(snapshot.questions).length, id = extra.id;
@@ -187,7 +194,7 @@ function renderLive() {
     all.innerHTML = questionOptions(qs.length, keepAll); one.innerHTML = questionOptions(qs.length, keepOne);
     who.innerHTML = rosterRowsForLaunch().map(x => '<option value="' + esc(x.id) + '"' + (x.id === keepWho ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
   }
-  if (!qs.length) { byId('liveQnum').textContent = 'Question —'; if (byId('liveQShort')) byId('liveQShort').textContent = 'Q — of —'; setLiveQState(null); byId('liveQtext').textContent = 'No quiz is out. Go to Home, pick a quiz and use “Give to class”.'; byId('liveQDetail').innerHTML = ''; byId('liveAnswer').textContent = ''; byId('questionStrip').innerHTML = ''; return; }
+  if (!qs.length) { byId('liveQnum').textContent = 'Question —'; if (byId('liveQShort')) byId('liveQShort').textContent = 'Q — of —'; setLiveQState(null); byId('liveQtext').textContent = 'No quiz is out. Go to Home, pick a quiz and use “Give to class”.'; byId('liveQDetail').innerHTML = ''; byId('liveAnswer').textContent = ''; renderGridPager(0); return; }
   currentQ = Math.max(0, Math.min(qs.length - 1, currentQ));
   const q = qs[currentQ], st = qState(currentQ), t = WQTypes.typeOf(q);
   byId('liveQnum').textContent = 'Question ' + (currentQ + 1) + ' of ' + qs.length + ' • ' + WQTypes.label(t); setLiveQState(st.open);
@@ -195,10 +202,41 @@ function renderLive() {
   byId('liveQtext').textContent = t === 'mc' || t === 'truefalse' || t === 'checkbox' ? (q.q || '') : WQTypes.questionLine(WQTypes.publicQuestion(q, { reveal: true, seed: activeLaunchId }));
   byId('liveQDetail').innerHTML = questionDetailHtml(q, activeLaunchId);
   byId('liveAnswer').textContent = 'Correct answer: ' + questionKeyText(q, activeLaunchId);
-  byId('revealBtn').textContent = st.reveal ? 'Hide answer' : 'Reveal answer';
   if (typeof renderLiveExtras === 'function') renderLiveExtras();
-  const strip = byId('questionStrip'); strip.innerHTML = '';
-  qs.forEach((_, i) => { const s = qState(i), b = document.createElement('button'); b.textContent = i + 1; b.title = 'Question ' + (i + 1) + (s.open ? ' (open)' : ' (locked)'); if (i === currentQ) b.classList.add('active'); if (s.open) b.classList.add('open'); if (s.reveal) b.classList.add('reveal'); b.onclick = () => goQuestion(i); strip.appendChild(b); }); const act = strip.querySelector('button.active'); if (act) strip.scrollLeft = Math.max(0, act.offsetLeft - strip.clientWidth / 2);
+  renderGridPager(qs.length);
+}
+/* ---- pages of 10 questions, and picking several questions at once (Open selected / Lock selected / Reveal answer) ----
+ * The grid shows the page that holds the current question. Previous / Next move one question; the page buttons jump to the
+ * first question of a page. With "Select questions" off, the buttons act on the current question, as before. */
+const GRID_PAGE = 10;
+let gridSelect = false, gridSelected = new Set();
+function gridPageOf(i) { return Math.floor(Math.max(0, i) / GRID_PAGE); }
+function gridPageRange(p, n) { const a = p * GRID_PAGE; return [a, Math.min(n, a + GRID_PAGE)]; }
+function gridPageName(p, n) { const r = gridPageRange(p, n); return r[1] - r[0] > 1 ? 'Q' + (r[0] + 1) + '\u2013Q' + r[1] : 'Q' + r[1]; }
+function goGridPage(p) { const n = liveQuestions().length; if (!n) return; goQuestion(Math.max(0, Math.min(Math.ceil(n / GRID_PAGE) - 1, p)) * GRID_PAGE); }
+function selectPageQuestions() { gridSelected.clear(); const r = gridPageRange(gridPageOf(currentQ), liveQuestions().length); for (let i = r[0]; i < r[1]; i++) gridSelected.add(i); }
+function setGridSelect(on) { gridSelect = !!on; gridSelected.clear(); if (gridSelect) selectPageQuestions(); renderLive(); renderLiveGrid(true); }
+function toggleGridQuestion(i) { if (!gridSelect) return; if (gridSelected.has(i)) gridSelected.delete(i); else gridSelected.add(i); renderLive(); renderLiveGrid(true); }
+// The questions the buttons act on: the ticked ones, or the current question when nothing is ticked.
+function selectedQuestions() { const n = liveQuestions().length; const list = gridSelect ? [...gridSelected].filter(i => i < n).sort((a, b) => a - b) : []; return list.length ? list : (n ? [Math.max(0, Math.min(n - 1, currentQ))] : []); }
+function renderGridPager(n) {
+  const strip = byId('questionStrip'); if (!strip) return; strip.innerHTML = '';
+  const pages = Math.ceil(n / GRID_PAGE), cur = gridPageOf(currentQ);
+  for (let p = 0; p < pages; p++) {
+    const r = gridPageRange(p, n); let open = 0; for (let i = r[0]; i < r[1]; i++) if (qState(i).open) open++;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = gridPageName(p, n);
+    b.title = 'Show questions ' + (r[0] + 1) + ' to ' + r[1] + ' (' + open + ' of ' + (r[1] - r[0]) + ' open)';
+    b.classList.toggle('active', p === cur); b.setAttribute('aria-pressed', p === cur ? 'true' : 'false');
+    b.classList.toggle('open', open > 0);
+    b.onclick = () => goGridPage(p); strip.appendChild(b);
+  }
+  const lab = byId('gridPageLabel'); if (lab) { const r = gridPageRange(cur, n); lab.textContent = n ? (r[1] - r[0] > 1 ? 'Q' + (r[0] + 1) + ' \u2013 Q' + r[1] : 'Q' + r[1]) + ' of ' + n : ''; }
+  const box = byId('gridSelectBox'); if (box) box.checked = gridSelect;
+  const sel = selectedQuestions(), many = gridSelect && gridSelected.size > 0, what = many ? 'selected' : (sel.length ? 'Q' + (sel[0] + 1) : '');
+  const ob = byId('openBtn'), lb = byId('lockBtn'), rb = byId('revealBtn');
+  if (ob) { ob.textContent = '\u25B6 Open ' + what; ob.title = many ? 'Open the ' + sel.length + ' ticked question' + (sel.length === 1 ? '' : 's') + ' to the boys' : 'Open the current question to the boys (tick "Select questions" to pick several)'; }
+  if (lb) { lb.textContent = '\uD83D\uDD12 Lock ' + what; lb.title = many ? 'Lock the ' + sel.length + ' ticked question' + (sel.length === 1 ? '' : 's') : 'Lock the current question (tick "Select questions" to pick several)'; }
+  if (rb) rb.textContent = sel.length && sel.every(i => qState(i).reveal) ? 'Hide answer' : 'Reveal answer';
 }
 function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); renderLiveGrid(); }
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
@@ -211,6 +249,19 @@ async function setCurrentOpen(open) {
   await launchRef().update(u);
 }
 async function toggleReveal() { if (activeLaunchId) await launchRef().child('questionStates/' + currentQ + '/reveal').set(!qState(currentQ).reveal); }
+// The strip's buttons: open, lock or reveal the ticked questions (or the current one when none are ticked).
+// (setCurrentOpen / toggleReveal stay for the Show on Zoom view, which always works on the question it shows.)
+async function setSelectedOpen(open) {
+  if (!activeLaunchId) return; const list = selectedQuestions(); if (!list.length) return;
+  if (!open && list.length > 1 && !confirm('Lock ' + list.length + ' questions? Students cannot answer them until you open them again.')) return;
+  const u = {}; list.forEach(i => { u['questionStates/' + i + '/open'] = !!open; if (open && !qState(i).open) u['questionStates/' + i + '/openedAt'] = TS(); });
+  await launchRef().update(u);
+}
+async function revealSelected() {
+  if (!activeLaunchId) return; const list = selectedQuestions(); if (!list.length) return;
+  const on = !list.every(i => qState(i).reveal), u = {}; list.forEach(i => { u['questionStates/' + i + '/reveal'] = on; });
+  await launchRef().update(u);
+}
 async function setAllOpen(open) {
   if (!activeLaunchId || !liveQuestions().length) return;
   if (!open && !confirm('Lock every question? Students cannot answer any question until you open them again.')) return;
@@ -304,8 +355,12 @@ function renderLiveGrid(force) {
   const stamp = byId('liveUpdated'); if (stamp) stamp.textContent = qs.length ? 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
   if (!qs.length) { table.innerHTML = '<tr><td>No quiz is out.</td></tr>'; byId('liveSummary').innerHTML = ''; return; }
   const cq = Math.max(0, Math.min(qs.length - 1, currentQ));
-  const headCell = i => '<th class="qhead' + (i === cq ? ' qcurrent' : '') + '" tabindex="0" role="button" title="See question ' + (i + 1) + ' and its results" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">Q' + (i + 1) + '</th>';
-  let html = '<thead><tr><th class="stcol">Student</th>' + qs.map((_, i) => headCell(i)).join('') + '<th class="scorecol">Score</th></tr></thead><tbody>';
+  // Only the page of 10 questions that holds the current question is drawn (Previous / Next and the page buttons move it).
+  const range = typeof gridPageRange === 'function' ? gridPageRange(gridPageOf(cq), qs.length) : [0, qs.length], cols = [];
+  for (let i = range[0]; i < range[1]; i++) cols.push(i);
+  const pick = i => (typeof gridSelect !== 'undefined' && gridSelect) ? '<input type="checkbox" class="qsel" aria-label="Select question ' + (i + 1) + '"' + (gridSelected.has(i) ? ' checked' : '') + ' onclick="event.stopPropagation();toggleGridQuestion(' + i + ')" onkeydown="event.stopPropagation()"> ' : '';
+  const headCell = i => '<th class="qhead' + (i === cq ? ' qcurrent' : '') + '" data-open="' + (qState(i).open ? '1' : '0') + '" tabindex="0" role="button" title="See question ' + (i + 1) + ' and its results' + (qState(i).open ? '' : ' (locked)') + '" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">' + pick(i) + 'Q' + (i + 1) + '</th>';
+  let html = '<thead><tr><th class="stcol">Student</th>' + cols.map(i => headCell(i)).join('') + '<th class="scorecol">Score</th></tr></thead><tbody>';
   let marksSent = 0;
   students.forEach(st => {
     const done = !!(completions[activeLaunchId] && completions[activeLaunchId][st.id]), mk = WQMarks.markOf(qs.length, (liveResponses || {})[st.id]);
@@ -315,10 +370,10 @@ function renderLiveGrid(force) {
     html += '<tr data-sid="' + esc(st.id) + '"><td class="stname" tabindex="0" role="button" data-sid="' + esc(st.id) + '" title="Move ' + esc(st.name) + ' to a question, or give him a retake" onclick="openBoyMenu(this.dataset.sid,this)" onkeydown="if(event.key===\'Enter\')openBoyMenu(this.dataset.sid,this)"><span class="pdot' + (here ? ' on' : '') + '" title="' + (here ? 'In the quiz right now' : 'Not in the quiz right now') + '" data-here="' + (here ? '1' : '0') + '"></span> <span class="stn">' + esc(st.name) + '</span>' + (done ? ' <span class="chip" title="Finished">done</span>' : '')
       + (sentMark ? ' <span class="chip nigri-sent" title="Mark ' + esc(sentMark.mark) + '% sent to Nigri">\u2713 Nigri</span>' : '')
       + (sentMark && typeof nigriMarkChange === 'function' && nigriMarkChange(st.id) ? ' <button type="button" class="chip nigri-changed" data-sid="' + esc(st.id) + '" onclick="event.stopPropagation();nigriMarkAcknowledge(this.dataset.sid)" title="Sent as ' + esc(sentMark.mark) + '%, now ' + esc(nigriMarkChange(st.id).now) + '%">mark changed since sending \u2014 update in Nigri?</button>' : '') + '</td>';
-    qs.forEach((q, i) => { html += liveAnswerCell(st.id, i, qs, cq); });
+    cols.forEach(i => { html += liveAnswerCell(st.id, i, qs, cq); });
     html += '<td class="live-mark" data-final="' + (final ? '1' : '0') + '" data-pending="' + mk.pending + '"><b>' + WQTypes.fmtPoints(mk.points) + '/' + qs.length + '</b> <span class="pct">(' + mk.pct + '%)</span>' + (mk.pending ? ' <span class="chip" title="Waiting for you to mark ' + mk.pending + ' answer' + (mk.pending === 1 ? '' : 's') + '">' + mk.pending + ' pending</span>' : '') + (final ? '' : ' <span class="small">so far</span>') + '</td></tr>';
   });
-  html += '</tbody><tfoot><tr><td class="stcol">Correct (out of ' + students.length + ')</td>' + qs.map((_, i) => '<td class="cor' + (i === cq ? ' qcur' : '') + '">' + students.filter(st => { const r = responseFor(st.id, i); return r && WQTypes.pointsOf(r) >= 1; }).length + '/' + students.length + '</td>').join('') + '<td></td></tr></tfoot>';
+  html += '</tbody><tfoot><tr><td class="stcol">Correct (out of ' + students.length + ')</td>' + cols.map(i => '<td class="cor' + (i === cq ? ' qcur' : '') + '">' + students.filter(st => { const r = responseFor(st.id, i); return r && WQTypes.pointsOf(r) >= 1; }).length + '/' + students.length + '</td>').join('') + '<td></td></tr></tfoot>';
   table.innerHTML = html;
   let totalAnswered = 0, totalCorrect = 0; Object.values(liveResponses).forEach(sr => Object.values(sr || {}).forEach(r => { if (r) { totalAnswered++; totalCorrect += WQTypes.pointsOf(r); } }));
   const finished = students.filter(s => completions[activeLaunchId] && completions[activeLaunchId][s.id]).length;

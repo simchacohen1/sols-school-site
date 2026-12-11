@@ -26,6 +26,13 @@
           ]
         },
         {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "Quiz Center has a new look: a picture on every quiz, one-screen Give quiz page, and Quiz control shows 10 questions at a time. Tick Select questions to open, lock or reveal several questions at once."
+          ]
+        },
+        {
           "title": "Class Activities",
           "icon": "🧩",
           "items": [

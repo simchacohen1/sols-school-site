@@ -80,6 +80,10 @@ const ALLOWED_NEW = [
   // Class Activities saved progress (PENDING OWNER REVIEW, HIGH RISK rules): one record per boy per activity (classActivityProgress/<ws>/<class>/<activity>/<student>).
   // A boy reads and writes only his own record while an active member of that class (no deletes, 100 KB cap, fixed fields). Teachers and admins have no browser access; the server clears it.
   ['classActivityProgress'],
+  // Teacher Labs saved work (PENDING OWNER REVIEW, HIGH RISK rules): labWork/<ws>/<class>/<tool>/<boy>/<key>. A boy reads and writes only his own
+  // records while an active member of the class, and only for a lab tool given to his class (teacherLabs/byClass); no deletes, 100 KB cap,
+  // fixed fields. A teacher of the class (and the owner / admins) reads the class's lab work; nobody else.
+  ['labWork'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

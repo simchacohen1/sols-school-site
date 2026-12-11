@@ -19,6 +19,7 @@ const FILE = path.join(__dirname, '..', 'firebase-rules.json');
 // Nodes that main's file has on purpose but that are NOT live yet (approved and waiting for a rules deploy). Each must really be
 // absent from live: when it goes live, this check fails until the entry is removed, so the list can never go stale.
 // teacherAddons went live with the hardened rules on 2026-12-10 (#1133), so nothing is pending now.
+// labWork (Teacher Labs saved work, #1319) went live on 2026-12-11 (deployed by the owner), so nothing is pending now.
 const PENDING_NOT_LIVE = [];
 
 function diff(a, b, p, out) {

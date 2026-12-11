@@ -139,6 +139,9 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .approvals-card{width:min(460px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
 .approvals-card h2{margin:0 0 4px;color:#26364a}.approvals-card p{margin:0 0 12px;color:#64748b;font-size:14px}
 .approvals-card a{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin:8px 0;text-decoration:none;color:#1f2937;font-weight:800}
+.approvals-card a .ap-icon{flex:0 0 1.6em;text-align:center}.approvals-card a .rashi-icon{font-family:'Noto Rashi Hebrew',serif;font-size:15px}
+.approvals-card a[data-loading]{color:#475569}
+.approvals-card a.is-empty{background:#f8fafc;color:#94a3b8;border-color:#e5e7eb;font-weight:700}.approvals-card a.is-empty .ap-icon{filter:grayscale(1);opacity:.6}
 .approvals-card button{margin-top:8px;border:0;border-radius:10px;padding:10px 14px;background:#26364a;color:#fff;font:inherit;font-weight:800;cursor:pointer}
 #b3ViewAsDialog{border:0;border-radius:14px;padding:20px 22px;max-width:min(440px,92vw);width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);font:600 15px/1.4 system-ui,sans-serif;color:#0f172a}
 #b3ViewAsDialog::backdrop{background:rgba(15,23,42,.55)}

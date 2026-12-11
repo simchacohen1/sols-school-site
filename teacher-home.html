@@ -27,11 +27,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="teacher-home.css?v=20261208-redesign"><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
+<link rel="stylesheet" href="teacher-home.css?v=20261210-approval-counts"><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261206-keep-class-names"></script>
 <script src="school-scope.js?v=20261107"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261206-pd8"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
-<script src="shared/home-tool-registry.js?v=20261203-activities-link"></script>
+<script src="shared/home-tool-registry.js?v=20261210-rashi-approvals"></script>
+<script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261210-rashi-approvals"></script>
 <script src="shared/teacher-home-icons.js?v=20261208-icons"></script><script src="shared/teacher-home-layout.js?v=20261208-redesign"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261210-look2"></script>
@@ -127,12 +128,30 @@ function classCatalog(id,row,siteSettings,user){
 }
 
 /* ---------- class choice (top bar) ---------- */
+// Each queue shows how many items wait for this class ("Posuk recordings · 3"); queues with nothing waiting are greyed out.
+// Counts come from shared/approval-counts.js. A count that cannot be loaded shows no number and is not greyed out.
+let approvalsGeneration=0;
 function openApprovals(){
  const cur=homeState&&homeState.current();if(!cur)return;
- const grants=cur.row.toolGrants||{};
+ const grants=cur.row.toolGrants||{},gen=++approvalsGeneration;
  const links=R.approvalLinks.filter(l=>grants[l.grant]===true);
+ const C=window.B3ApprovalCounts,user=firebase.auth().currentUser;
+ const counts=!previewActive&&C&&user&&links.length?C.load({grants,classId:cur.id,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,db,workspaceId:WS,getToken:()=>user.getIdToken()}):{};
  q('approvalsSub').textContent='Review queues for '+(cur.row.name||cur.id)+'.';
- q('approvalsList').innerHTML=links.length?links.map(l=>'<a href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'"><span aria-hidden="true">'+l.icon+'</span>'+esc(l.title)+'</a>').join(''):'<p>No review queues are enabled for this class.</p>';
+ const icon=l=>l.iconKind==='rashi'?'<span class="ap-icon rashi-icon" lang="he" dir="rtl" aria-hidden="true">'+esc(l.icon)+'</span>':'<span class="ap-icon" aria-hidden="true">'+l.icon+'</span>';
+ q('approvalsList').innerHTML=links.length?links.map(l=>'<a data-grant="'+esc(l.grant)+'"'+(counts[l.grant]?' data-loading="1"':'')+' href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'">'+icon(l)+'<span class="ap-title">'+esc(C&&counts[l.grant]?C.label(l.title,null,true):l.title)+'</span></a>').join(''):'<p>No review queues are enabled for this class.</p>';
+ links.forEach(l=>{
+  if(!counts[l.grant])return;
+  counts[l.grant].then(n=>{
+   if(gen!==approvalsGeneration)return;
+   const a=q('approvalsList').querySelector('a[data-grant="'+l.grant+'"]');if(!a)return;
+   a.removeAttribute('data-loading');
+   a.querySelector('.ap-title').textContent=C.label(l.title,n,false);
+   const empty=n===0;
+   a.classList.toggle('is-empty',empty);
+   a.title=n===null?'Could not check how many are waiting.':empty?'Nothing waiting right now.':n+' waiting for you.';
+  });
+ });
  q('approvalsModal').classList.remove('hidden');
 }
 q('approvalsClose').onclick=()=>q('approvalsModal').classList.add('hidden');
@@ -337,4 +356,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
   if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
  }).catch(()=>{});
 }catch(e){}})();
-</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261130-perf1" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script></body></html>
+</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261210-approvals" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script></body></html>

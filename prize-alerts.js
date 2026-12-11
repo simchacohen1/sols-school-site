@@ -33,10 +33,11 @@
   function paintBadges(count) {
     css();
     var links = document.querySelectorAll('a[href*="student-rewards/teacher.html"],[data-prize-badge-host]');
-    // The Prize Store page has its own count in its menu; the pop-up's Review button never gets one.
+    // The Prize Store page has its own count in its menu; the pop-up's Review button never gets one, and neither does the
+    // Teacher Home Approvals list, which shows its own "· n" count.
     var onStorePage = /student-rewards\/teacher\.html/.test(location.pathname);
     Array.prototype.forEach.call(links, function (a) {
-      if (a.closest('#b3PrizePop') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
+      if (a.closest('#b3PrizePop') || a.closest('#approvalsModal') || (onStorePage && !a.hasAttribute('data-prize-badge-host'))) return;
       var b = a.querySelector(':scope > .b3-prize-badge');
       if (!b) { b = document.createElement('span'); b.className = 'b3-prize-badge'; b.setAttribute('role', 'status'); a.appendChild(b); }
       // Write only when a value really changed: every write is a page change that wakes the observer below,

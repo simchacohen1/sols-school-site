@@ -32,7 +32,8 @@
             "Posuk Practice teacher page is tidier: one class picker (the class bar at the top), and Marking shows Waiting to mark and Earlier recordings side by side as cards.",
             "Posuk Practice, By Posuk: small tiles so a whole perek fits, greener the more boys recorded a pasuk, and tapping a tile shows the pasuk, each boy's grade and ▶ to hear him, in a side panel.",
             "Posuk Practice Translations: record your translation once and it is used in all your classes. ✓ Recorded shows with ▶ to listen, and Which classes lets you turn it off for a class.",
-            "Fixed: in Rashi Letters (and Posuk and Mishnayos Practice), quick taps on the lock buttons no longer close the wrong items. Locking Rashi 3 now leaves Rashi 4 open."
+            "Fixed: in Rashi Letters (and Posuk and Mishnayos Practice), quick taps on the lock buttons no longer close the wrong items. Locking Rashi 3 now leaves Rashi 4 open.",
+            "The Chazara tab in Posuk Practice now works for every teacher, showing your own boys’ recordings."
           ]
         },
         {
@@ -70,7 +71,8 @@
             "Home page: a boy who types a wrong name or passcode now sees “Name or passcode is wrong. Ask your teacher.”",
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
-            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did."
+            "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
+            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
           ]
         }
       ]

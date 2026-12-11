@@ -39,5 +39,8 @@ test('the real file parses and the pending list names only nodes that exist in i
   const rules = parse(fs.readFileSync(FILE, 'utf8'));
   for (const p of PENDING_NOT_LIVE) assert.ok(p.path[0] in rules, p.path.join('/') + ' is pending but not in firebase-rules.json');
   assert.ok('classActivityProgress' in rules, 'the deployed Class Activities progress node is saved in main');
-  assert.equal(rules.b3Games.teachers['.read'], 'auth != null', 'the deployed signed-in-only reads (#1264) are saved in main');
+  // Hardened rules (live 2026-12-10, #1133): no list read of teachers; each teacher reads only his own record (owner and admins all).
+  assert.equal(rules.b3Games.teachers['.read'], undefined, 'no list read of all teachers');
+  assert.ok(rules.b3Games.teachers.$uid['.read'].includes('auth.uid == $uid'), 'a teacher reads his own record');
+  assert.ok('teacherAddons' in rules, 'the deployed Teacher Add-ons node is saved in main');
 });

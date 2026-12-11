@@ -13,7 +13,9 @@ const {initializeTestEnvironment}=require('@firebase/rules-unit-testing');
 const {get,ref,set}=require('firebase/database');
 
 const projectId='demo-b3-live-rules';
-const rules=fs.readFileSync('firebase-rules.json','utf8');
+// Since 2026-12-10 firebase-rules.json is the hardened rules (PR #1133), which the hardened-* tests check. This test now keeps
+// guarding the earlier step it was written for, on the saved copy of the live rules from just before the switch.
+const rules=fs.readFileSync('security/live-rules-2026-12-08.json','utf8');
 const emulatorEnabled=process.env.B3_RUN_RTDB_EMULATOR_TESTS==='1';
 const emulatorPort=Number(process.env.FIREBASE_DATABASE_EMULATOR_PORT||19100);
 const testEmulator=emulatorEnabled?test:test.skip;

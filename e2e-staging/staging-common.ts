@@ -7,10 +7,13 @@ import fs from 'node:fs';
 
 const BASE_SITE = 'https://fun-torah-tools-staging.web.app';
 const requestedSite = (process.env.FTT_STAGING_SITE || BASE_SITE).replace(/\/$/, '');
-if (!/^https:\/\/(?:fun-torah-tools-staging\.web\.app|fun-torah-tools-staging--(?:homework-406-preview|pr-597-homework-notes)-[a-z0-9]+\.web\.app)$/.test(requestedSite)) {
-  throw new Error('FTT_STAGING_SITE must be the staging live site or the exact issue #406 preview channel.');
+// A session's own preview channel of the staging project (named claude-<branch>, see AGENTS.md) is also allowed: the whole suite
+// then runs against that build. The issue #406 homework previews keep their special handling below.
+const OWN_PREVIEW = /^https:\/\/fun-torah-tools-staging--claude-[a-z0-9-]+\.web\.app$/;
+if (!/^https:\/\/(?:fun-torah-tools-staging\.web\.app|fun-torah-tools-staging--(?:homework-406-preview|pr-597-homework-notes)-[a-z0-9]+\.web\.app)$/.test(requestedSite) && !OWN_PREVIEW.test(requestedSite)) {
+  throw new Error('FTT_STAGING_SITE must be the staging live site, your own claude-<branch> preview channel of it, or the exact issue #406 preview channel.');
 }
-const isHomeworkPreview = requestedSite !== BASE_SITE;
+const isHomeworkPreview = requestedSite !== BASE_SITE && !OWN_PREVIEW.test(requestedSite);
 export const SITE = isHomeworkPreview ? BASE_SITE : requestedSite;
 export const HOMEWORK_SITE = requestedSite;
 export const STAGING_PROJECT = 'fun-torah-tools-staging';
@@ -141,12 +144,23 @@ export async function stagingFunctionAvailable(name: string): Promise<boolean> {
   }
 }
 
-export async function signInStudent(page: Page, student: { name: string; passcode: string }, site = SITE) {
+// A fictional student can belong to more than one class; the sign-in then asks "Which class are you going to?".
+const CLASS_LABELS: Record<string, string> = { 'TEST-ALEF': 'Test Class Alef', 'TEST-BEIS': 'Test Class Beis', 'CUSTOM-PRINCIPAL': 'Principal Test Class' };
+export async function chooseClassIfAsked(page: Page, classId?: string) {
+  const label = CLASS_LABELS[classId || ''] || 'Test Class Alef';
+  const pick = page.getByRole('button', { name: label, exact: true });
+  const bar = page.locator('#studentBar:not(.hidden)');
+  await pick.or(bar).first().waitFor({ timeout: 45000 }).catch(() => undefined);
+  if (await pick.isVisible().catch(() => false)) await pick.click();
+}
+
+export async function signInStudent(page: Page, student: { name: string; passcode: string; classId?: string }, site = SITE) {
   await page.goto(site + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
   await page.locator('#studentNameInput').fill(student.name);
   await page.locator('#classPinInput').fill(student.passcode);
   await page.locator('#studentSignInBtn').click();
+  await chooseClassIfAsked(page, student.classId);
   // The server can take 10-15 s to wake up.
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }

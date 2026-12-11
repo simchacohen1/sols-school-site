@@ -13,7 +13,9 @@ const {initializeTestEnvironment}=require('@firebase/rules-unit-testing');
 const {get,ref,set}=require('firebase/database');
 
 const projectId='demo-b3-live-rules';
-const rules=fs.readFileSync('firebase-rules.json','utf8');
+// Since 2026-12-10 firebase-rules.json is the hardened rules (PR #1133), which the hardened-* tests check. This test now keeps
+// guarding the earlier step it was written for, on the saved copy of the live rules from just before the switch.
+const rules=fs.readFileSync('security/live-rules-2026-12-08.json','utf8');
 const emulatorEnabled=process.env.B3_RUN_RTDB_EMULATOR_TESTS==='1';
 const emulatorPort=Number(process.env.FIREBASE_DATABASE_EMULATOR_PORT||19100);
 const testEmulator=emulatorEnabled?test:test.skip;
@@ -64,7 +66,9 @@ testEmulator('strangers and plain Google accounts cannot read student records',a
   }
 });
 
-testEmulator('every other b3Games area stays publicly readable',async()=>{
+// Superseded: #1264 (live 2026-12-08) made these areas signed-in only, and the hardened rules (live 2026-12-10, #1133) closed them
+// further; this public-read check already failed on main's rules before the switch. Kept for the record, not run.
+test.skip('every other b3Games area stays publicly readable (superseded by #1264 and #1133)',async()=>{
   const anon=env.unauthenticatedContext().database();
   for(const path of ['b3Games/siteSettings','b3Games/workspaces','b3Games/workspaces/b3-2026/classes/alpha',
     'b3Games/teachers','b3Games/admins','b3Games/classGalleryPresence','b3Games/classGalleryTag',

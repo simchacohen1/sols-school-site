@@ -11,6 +11,9 @@ import { loadCredentials, signInAdult } from './staging-common';
 // Set FTT_CANCEL_PREVIEW to the preview address and FTT_STAGING_CREDENTIALS_FILE to the ignored credentials file.
 const SITE = String(process.env.FTT_CANCEL_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_CANCEL_PREVIEW must be a fun-torah-tools-staging address.');
+// The workflow sets FTT_CANCEL_CLASS to its own temporary class (everything open, deleted after the run). Without it the shared fixture class is used.
+const CLASS = process.env.FTT_CANCEL_CLASS || 'TEST-ALEF';
+const CLASS_LABEL = CLASS === 'TEST-ALEF' ? 'Test Class Alef' : 'Temp Test ' + CLASS.slice(5);
 const SHOTS = process.env.FTT_CANCEL_SHOTS || path.join('staging-results', 'prize-store-cancel-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
@@ -25,10 +28,30 @@ async function signIn(page: Page) {
   await page.locator('#studentNameInput').fill(student!.name);
   await page.locator('#classPinInput').fill(student!.passcode);
   await page.locator('#studentSignInBtn').click();
-  const pick = page.getByRole('button', { name: 'Test Class Alef' });
+  const pick = page.getByRole('button', { name: CLASS_LABEL, exact: true });
   await pick.or(page.locator('#studentBar:not(.hidden)')).first().waitFor({ timeout: 45000 });
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
+}
+
+// A fresh temporary class starts every boy at 0 points: a class teacher adds 60 first (the studentRewardsTeacher server function), as in a real class.
+async function addPoints(browser: import('@playwright/test').Browser) {
+  if (!teacherAccount) return;
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 } });
+  const page = await ctx.newPage();
+  page.on('dialog', d => { if (d.type() === 'prompt') d.accept(/Adjust/i.test(d.message()) ? '60' : 'Playwright proof').catch(() => undefined); else d.accept().catch(() => undefined); });
+  await signInAdult(page, teacherAccount, SITE);
+  await page.goto(`${SITE}/student-rewards/teacher.html?class=${CLASS}&tab=Students`, { waitUntil: 'domcontentloaded' });
+  await page.addStyleTag({ content: '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}' });
+  await page.locator('.points-student-card', { hasText: student!.name }).first().click({ timeout: 90000 });
+  const bal = async () => Number((await page.locator('#adjustPoints b').innerText()).replace(/[^0-9-]/g, ''));
+  await expect(page.locator('#adjustPoints')).toBeVisible({ timeout: 30000 });
+  const before = await bal();
+  if (before < 30) {
+    await page.locator('#adjustPoints').click();
+    await expect.poll(bal, { timeout: 60000 }).toBe(before + 60);
+  }
+  await ctx.close();
 }
 
 test.skip(!SITE || !student, 'NOT VERIFIED: set FTT_CANCEL_PREVIEW and the fictional staging credentials');
@@ -37,6 +60,7 @@ const balanceOf = async (page: Page) => Number(await page.locator('.prize-points
 
 test('a boy buys a prize and Cancel returns the points and removes the pending request', async ({ browser }) => {
   test.setTimeout(240000);
+  await addPoints(browser);
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const page = await ctx.newPage();
   const dialogs: string[] = [];
@@ -84,6 +108,7 @@ test('a teacher approves a prize and marks it Given (it used to fail as already 
   test.skip(!teacherAccount, 'NOT VERIFIED: no fictional TEST-ALEF teacher account');
   test.setTimeout(240000);
   const hide = '#fttTeacherLessonOverlay,#fttActivityScreenShare{display:none!important}';
+  await addPoints(browser);
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const spage = await sctx.newPage();
   spage.on('dialog', d => d.accept().catch(() => undefined));
@@ -99,7 +124,9 @@ test('a teacher approves a prize and marks it Given (it used to fail as already 
   const tpage = await tctx.newPage();
   tpage.on('dialog', d => d.accept().catch(() => undefined));
   await signInAdult(tpage, teacherAccount!, SITE);
-  await tpage.goto(SITE + '/student-rewards/teacher.html', { waitUntil: 'domcontentloaded' });
+  // Teacher pages ask 'Which class?' unless the link names one: name the class.
+  await tpage.goto(SITE + '/student-rewards/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
+  await tpage.addStyleTag({ content: hide });
   await tpage.getByText(/prize requests? waiting/i).first().click({ timeout: 60000 });
   const approve = tpage.locator('[data-approve-prize]').first();
   await expect(approve).toBeVisible({ timeout: 90000 });

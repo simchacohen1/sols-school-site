@@ -199,7 +199,7 @@ test('class folder rule: only the class teacher, admin or owner may write; shape
     assert.equal(rule.$other['.validate'],false);
     assert.ok(rule.saveTarget['.validate'].includes("child('folders').child(newData.val()).exists()"));
   }
-  assert.equal(classes('firebase-rules.json').pointerFileFolders['.read'],undefined,'no new read grant on the live file');
+  assert.ok(!/^true$/.test(String(classes('firebase-rules.json').pointerFileFolders['.read'])),'never a public read');
 });
 
 test('proposed Storage rules keep student files private to that student in that class, with type and size limits',()=>{

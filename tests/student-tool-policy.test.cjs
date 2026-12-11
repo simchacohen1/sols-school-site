@@ -36,7 +36,9 @@ test('teacher controls show granted student activities with current per-student 
 });
 test('class-wide teacher writes cannot override administrator tool grants',()=>{
  const rule=JSON.parse(fs.readFileSync('firebase-rules.json','utf8')).rules.b3Games.workspaces.$workspaceId.classes.$classId;
- assert.doesNotMatch(rule['.write'],/teachers/);assert.match(rule.access['.write'],/teachers/);assert.equal(rule.members,undefined);
+ assert.doesNotMatch(rule['.write'],/teachers/);assert.match(rule.access['.write'],/teachers/);
+ // Hardened rules (live 2026-12-10, #1133): members has a per-boy read; only the owner and admins write it.
+ assert.doesNotMatch(rule.members.$studentId['.write'],/teachers/);assert.equal(rule.toolGrants&&rule.toolGrants['.write'],undefined);
 });
 
 test('owner and teacher see the same granted tools for any class, including ET and WT',()=>{

@@ -18,9 +18,8 @@ const https = require('node:https');
 const FILE = path.join(__dirname, '..', 'firebase-rules.json');
 // Nodes that main's file has on purpose but that are NOT live yet (approved and waiting for a rules deploy). Each must really be
 // absent from live: when it goes live, this check fails until the entry is removed, so the list can never go stale.
-const PENDING_NOT_LIVE = [
-  { path: ['teacherAddons'], why: 'Teacher Add-ons step 1 rules, approved and not deployed yet (see scripts/rules-additive-check.cjs)' },
-];
+// teacherAddons went live with the hardened rules on 2026-12-10 (#1133), so nothing is pending now.
+const PENDING_NOT_LIVE = [];
 
 function diff(a, b, p, out) {
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ path: p, kind: 'CHANGED', live: a, main: b }); return out; }

@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import http from 'node:http';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { ref, set, get } from 'firebase/database';
+import { ref, set, get, update } from 'firebase/database';
+import * as teacherStudentIndex from '../backend/functions/teacher-student-index-core.cjs';
 import { PROJECT, WORKSPACE, CLASS_ID, DB_PORT, fictionalOwnerRules, serveSyntheticSite, closeSyntheticSite, configureBrowser } from './helpers/synthetic-firebase';
 
 // The ordinary cross-browser workflow does not run emulators. The migration
@@ -123,6 +124,16 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   }
   const enrolled=await readFixture(`b3Games/workspaces/${WORKSPACE}/classes/${CLASS_ID}/members`);
   expect(Object.values(enrolled || {}).map((row: any) => row.name).sort()).toEqual(syntheticStudents.map(row => row[0]).sort());
+  // On live, the teacherStudentIndexOn* Cloud Functions keep teacherStudentIndex/<teacher>/<boy> in step with class members; the hardened
+  // rules let a teacher read a boy's Posuk recordings only through it. This emulator runs no database triggers, so apply the same plan here.
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.database();
+    const store = { get: async (p: string) => (await get(ref(db, p))).val(), update: async (u: Record<string, unknown>) => update(ref(db), u) };
+    const { updates } = await (teacherStudentIndex as any).planFullIndex(store, WORKSPACE);
+    if (Object.keys(updates).length) await update(ref(db), updates);
+  });
+  const indexed = await readFixture(`b3Games/workspaces/${WORKSPACE}/teacherStudentIndex/${teacherUid}`);
+  expect(Object.keys(indexed || {}).sort(), 'the teacher is linked to every boy he enrolled').toEqual(Object.keys(enrolled || {}).sort());
 
   // Keep student authentication in a separate tab/profile, with no remembered teacher.
   const studentContext=await browser.newContext();

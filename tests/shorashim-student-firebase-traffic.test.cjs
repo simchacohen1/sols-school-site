@@ -17,7 +17,7 @@ function sourceOf(name){
 test('Match opens one pair-size listener and closes it on exit or restart',()=>{
   const listeners=new Map(),started=[],stopped=[],panel={innerHTML:''};
   const ctx={
-    cloudEnabled:true,cloudStudentId:'fictionalStudent',
+    cloudEnabled:true,cloudStudentId:'fictionalStudent',classSpaceId:'fictionalClass',
     CLOUD_ROOT:'shorashimLearning/classes/fictionalClass',
     matchLeaderboardRef:null,matchLeaderboardHandler:null,classMatchLeaderboard:{},
     activeScreenId:'gamesScreen',matchState:{pairCount:8},
@@ -29,7 +29,7 @@ test('Match opens one pair-size listener and closes it on exit or restart',()=>{
       off:(event,handler)=>{assert.equal(event,'value');assert.equal(listeners.get(path),handler);stopped.push(path);listeners.delete(path);}
     })}
   };
-  const f=vm.runInNewContext(sourceOf('stopMatchLeaderboard')+'\n'+sourceOf('startMatchLeaderboard')+'\n({startMatchLeaderboard,stopMatchLeaderboard})',ctx);
+  const f=vm.runInNewContext(sourceOf('matchBoardRoot')+'\n'+sourceOf('stopMatchLeaderboard')+'\n'+sourceOf('startMatchLeaderboard')+'\n({startMatchLeaderboard,stopMatchLeaderboard})',ctx);
   assert.equal(started.length,0,'no downloads before opening Match');
   f.startMatchLeaderboard(8);
   const p8='shorashimLearning/classes/fictionalClass/leaderboards/match/8';

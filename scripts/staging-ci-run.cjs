@@ -169,6 +169,9 @@ function summarize(code, cleaned) {
     else if (/_SHOTS$/.test(v)) env[v] = path.join(SHOTS, v.replace(/^FTT_|_SHOTS$/g, '').toLowerCase());
   }
   delete env.FTT_PW_LOCK_HELD;
+  // The fictional staging owner's ID token, for specs that need a second temporary class or a direct staging database write (no gcloud in CI).
+  console.log('::add-mask::' + ownerAuth.idToken);
+  env.FTT_STAGING_ID_TOKEN = ownerAuth.idToken;
   // A spec that seeds staging data directly (process.env.ACCESS_TOKEN) gets a short-lived token for the staging
   // Realtime Database only (the same one the helpers use), never the key file. Specs that do not read it never see one.
   if (/process[.]env[.]ACCESS_TOKEN([^A-Z0-9_]|$)/.test(specText)) {

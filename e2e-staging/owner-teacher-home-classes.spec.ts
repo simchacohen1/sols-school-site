@@ -21,8 +21,17 @@ test.setTimeout(3 * 60 * 1000);
 test('owner Teacher Home lists the classes the owner teaches', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
+  let ownerUid = '';
   try {
     await signInAdult(page, owner!, SITE);
+    await page.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+    // The class has to be one the owner teaches: the owner's own teacher record + the class teacher list (what "assign the class to my own email" writes).
+    ownerUid = await page.evaluate(async cls => {
+      const w = window as any, uid = w.firebase.auth().currentUser.uid, db = w.firebase.database(), ws = 'b3-2026';
+      await db.ref(`b3Games/workspaces/${ws}/teachers/${uid}/classIds/${cls}`).set(true);
+      await db.ref(`b3Games/workspaces/${ws}/classes/${cls}/teacherIds/${uid}`).set(true);
+      return uid;
+    }, CLASS);
     await page.goto(SITE + '/teacher-home.html', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#homeClassPick option, .th-sec, #thHomeInner .th-empty', { state: 'attached', timeout: 45000 });
     await expect(page.locator('body')).not.toContainText('no classes of your own');
@@ -31,6 +40,11 @@ test('owner Teacher Home lists the classes the owner teaches', async ({ browser 
     await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 30000 });
     await page.screenshot({ path: path.join(SHOTS, '1-owner-teacher-home-my-class.png') });
   } finally {
+    if (ownerUid) await page.evaluate(async ({ cls, uid }) => {
+      const db = (window as any).firebase.database(), ws = 'b3-2026';
+      await db.ref(`b3Games/workspaces/${ws}/teachers/${uid}/classIds/${cls}`).remove().catch(() => undefined);
+      await db.ref(`b3Games/workspaces/${ws}/classes/${cls}/teacherIds/${uid}`).remove().catch(() => undefined);
+    }, { cls: CLASS, uid: ownerUid }).catch(() => undefined);
     await ctx.close();
   }
 });

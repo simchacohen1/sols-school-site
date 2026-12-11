@@ -78,10 +78,10 @@ test('what is stored holds only name, text and time (never a boy, a parent or a 
 test('saved messages live on the teacher\'s own private record, so no rules change and no one else can read them', () => {
   assert.match(html, /studentRewards\/privateClassDashboardTemplates\/" \+ u\.uid/);
   const rules = JSON.parse(read('firebase-rules.json')).rules.studentRewards;
-  assert.match(rules['.read'], /auth\.token\.email == 'simcha5770@gmail\.com'/);
-  assert.match(rules['.write'], /auth\.token\.email == 'simcha5770@gmail\.com'/);
-  assert.ok(!/studentRewardsStudentId/.test(rules['.read']));
-  assert.equal(rules.privateClassDashboardTemplates, undefined, 'no child rule may open it up');
+  // Hardened rules (live 2026-12-10, #1133): the top of studentRewards is closed, so saved messages have their own owner-only rule
+  // (without it the owner's saved messages were refused).
+  assert.equal(rules['.read'], false);
+  for (const t of ['.read', '.write']) assert.equal(rules.privateClassDashboardTemplates[t], "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true", t + ' is owner only');
 });
 test('the box has a name field, Save, a saved list with Edit and Delete, and asks before deleting', () => {
   for (const id of ['tplName', 'tplSave', 'tplCancel', 'msgSavedList', 'msgSavedEmpty', 'tplNote']) assert.match(html, new RegExp('id="' + id + '"'), id);

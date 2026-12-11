@@ -70,3 +70,87 @@ Staging has only some Cloud Functions. These work only with the production funct
 3. Re-run the sweep on a preview channel with staging data reshaped like production, as student, teacher and owner.
 4. Follow `security/SECURITY-DEPLOYMENT-PROCEDURE.md` (backups, maintenance window, functions first, then site, then rules). Prefer `firebase.security-deploy.json` only if Storage rules are ready too; Storage hardened rules still lack the PDF Library rule, so for this change deploy Realtime Database rules only.
 5. Rollback: redeploy `firebase-rules.json` (the exact file production runs now). Keep a copy of the fetched production rules beside the backup.
+
+
+---
+
+## Update 2026-12-02 (night): second sweep. NOT deployed; hardened rules are still not safe to switch
+
+Run: all four roles on a staging preview, staging on the hardened rules, then the same sweep with staging on the live-based rules, and the denied paths compared. Live data prerequisites are done (readiness check: no blockers; index triggers deployed; all 252 teacher-student links present).
+
+### Found, and fixed in `firebase-rules.hardened.json` (inert until deployed; emulator tests added)
+| Who | What broke | Fix |
+|---|---|---|
+| Weekly Quiz teacher + boys | The ET/WT (top-level) `b3Quiz` nodes lost the list reads and launch-level deletes the teacher page uses, the boy's own personal quiz pointer, assignment and practice save; "Give quiz" failed (no `studentAssignments`). Per-class nodes lost owner/admin access | The whole `b3Quiz` subtree now equals the live rules exactly, so behaviour is identical to live |
+| Owner | Quiz history (`b3Quiz/classes/<id>/responses`) not readable | Covered by the b3Quiz parity above |
+| Owner Admin | Workspace `schools` list and `students` directory not readable/writable | Owner/admin read+write on those two nodes (new emulator test) |
+| Shorashim Match leaderboard (ET/WT boys) | Page listened to the whole shared leaderboard node, which hardened closes | Page change only (`shorashim/app.js`): boys read the class leaderboard path; existing bests copied across once. Works under both rule sets |
+
+Rashi Letters: no live page reads `rashiLetters/matchRooms` any more (only a stale snapshot folder does), so that old blocker no longer applies.
+
+### Still open (why it was not deployed)
+The sweep only loads pages. It does not exercise writes, and the production classes ET/WT use different paths from the staging test classes. A whole-tree comparison of live vs hardened (role by role) still shows hardened dropping access that live gives, for example:
+- Owner/admin **writes** on `b3Games/students/<id>` and `/memberships`, `b3Games/teachers`, `b3Games/admins`, `b3Games/workspaces/<ws>` (Owner Admin may rely on them; the sweep never tried).
+- Teacher/admin on the Multiplayer Center lobby/room paths (boys keep access).
+- Teacher writes on Posuk Practice and Rashi Letters settings (now owner/admin only).
+- Owner/admin reads on `posukPractice/submissions` and `reviews`.
+- Game Show teacher page for a teacher with no class (class-scoped question library).
+- Owner sign-in "mirror"/"migrate" writes (documented harmless).
+Each needs a browser test of the actual action (add student, add teacher, give quiz, answer, results, Game Show start, Multiplayer start) under the hardened rules on staging before switching.
+
+### Test status
+18-21 staging suite failures exist on current main with or without the hardened rules: stale expectations in the Multiplayer Center and Homework specs, and a staging fixture (the principal's staging record lists TEST-ALEF). Zero permission-denied errors appear in the suite. To be fixed separately.
+
+---
+
+## Update 2026-12-02 (after midnight): write actions tested under the hardened rules
+
+Staging was brought up to current main (merged into this branch) and ran the hardened rules during the tests. It was put back on the live-based rules afterwards.
+
+### Browser tests (real signed-in sessions, staging preview, hardened rules)
+| Flow | Result |
+|---|---|
+| Weekly Quiz, B3's own top-level class WT (`b3Quiz/...`, the ET/WT paths): owner gives a quiz, a boy in class WT opens it, answers 3 questions, finishes; owner sees the live grid and the 67% result; the boy reads his own assignment and saves a practice attempt, and cannot read other boys' assignments | **5/5 pass, 0 permission-denied** (`e2e-staging/weekly-quiz-legacy-class.spec.ts`; same 5/5 on the live-based rules) |
+| Weekly Quiz per class (`b3Quiz/classes/<id>`): teacher gives quiz, two boys answer, live marks, pending answer, finish | 4/6 pass, same 4/6 on the live-based rules; the failure is the page itself (below) |
+| Full staging suite | **21 failures under hardened, 25 under the live-based rules. Every hardened failure also fails on the live-based rules; the 4 extra live-based failures are the privacy tests (student/teacher cannot read another class, anonymous cannot read), which hardened passes. 0 permission-denied errors in both runs.** |
+
+Note: only the owner can open the top-level (ET/WT) Weekly Quiz teacher page; other teachers are sent to their own class page. That is why the ET/WT test signs in as the owner.
+
+### Rules compared path by path (same sign-in, live rules vs hardened, 110 probes)
+Run in the emulator with the paths the pages really write. Everything the pages use still works. What hardened refuses that live allows, and why it does not matter today:
+- Owner/admin write anywhere under `workspaces/<ws>` and read of all `posukPractice/submissions` and `reviews` as one node: no page does either (the pages read per student).
+- Teacher global Posuk limits and `rashiLetters/settings`: the Rashi "close practice" switch only exists for the owner in the page; a class teacher's per-class Posuk limit still works.
+- Teacher whole-student-record and memberships read: only backend code does this (with its own access).
+- **Delegated admins (accounts under `b3Games/admins` other than the owner) lose** `teacherInvites`, `workspaces/<ws>/teachers/<uid>/classIds`, `b3Games/teachers` and `siteSettings` writes. If such accounts exist, Owner Admin actions that add teachers would fail for them. Not checked on live (I may not read live data); owner to confirm there are none, or add those rules before switching.
+- Game Show: boys buzz through a server action, so the hardened refusal of direct score writes does not matter.
+
+### Found, not caused by the rules
+"End quiz" on the Weekly Quiz control panel throws after saving the ended quiz (`stopLaunch` reads `liveLaunch` after its own listener cleared it), so the class's active-quiz pointer is not removed. Same on the live-based rules and on main. Separate fix.
+
+## Rebuild 2026-12-08 (on today's live rules)
+
+The first hardened file was a stale copy of the rules and would have rolled back later live changes. It was rebuilt from a fresh read-only download of the live rules (`security/live-rules-2026-12-08.json`) plus the rules additions of the open PRs #1227, #1253, #1255 and #1266 and `teacherAddons`. `/shorashimPath` and `/shorashimPictures` are on the additive-check approved list.
+
+### What changes for people (plain words)
+- Signed-out visitors can read nothing private. Only two public reads remain: site settings and the Student Rewards "website enabled" switch.
+- Owner and admins keep full access, same as live (Student Rewards, usage log, meta, siteSettings, admins, teachers, classes, schools, students).
+- A teacher can read and write only his own classes' data and his own boys' Posuk Practice / Shorashim data.
+- A boy can read and write only his own data.
+- Lost by teachers: the global Posuk Practice switches and the Rashi toggle (except ET/WT teachers keep the practice limit), and anything about other teachers' classes.
+- Student Rewards direct browser writes are server-only (the owner/admin exception stays).
+
+### Delegated admins
+Live has exactly one record under `b3Games/admins`: the owner. Nobody else can lose access.
+
+### Re-sync after another rules PR goes live
+Download the live rules read-only, then `node scripts/hardened-rules-resync.cjs <live-now.json> --write`. It does a 3-way merge (base = the 2026-12-08 live snapshot). Conflicts keep the hardened side and exit 3. Then rerun the rules tests.
+
+### Tools
+`scripts/rules-role-matrix.cjs` compares live and hardened rules role by role in the emulator. `e2e-staging/hardened-rules-write-actions.spec.ts` runs real write probes as boy, teacher, owner and signed-out.
+
+## Re-sync 2026-12-09 (after #1264 and classActivityProgress went live) and browser proof
+- Re-synced on a fresh read-only download of the live rules. Live now carries: #1264 (anonymous reads closed to signed-in, arcade, usage log), classActivityProgress, and two public one-switch reads (`shorashimLearning/.../studentSiteOpen`). The hardened file keeps live's two switches public and keeps its own stricter closing of the other public reads.
+- Added the open-PR nodes that were missing: #1276 `teacherHomeLayout` (own uid only) and #1227 `shorashimPath/.../skips/$style`. Restored live's Multiplayer "teacher's own hand" read (the rebuild had dropped it).
+- Teachers keep the Posuk Practice / Rashi lock and "Open up to here" controls (#1231) for their own classes: roster, boy names, lock state and the per-class practice window writes (emulator tests). The Rashi global "close practice for students" switch is owner/admin only (the page shows it only to admins). The lock / open buttons themselves go through the server function, which the rules do not gate.
+- Staging browser proof (GitHub workflow, hardened rules on staging, then staging put back exactly as it was): `hardened-rules-write-actions.spec.ts` 111/111 probes as expected (boy, class teacher incl. lock-control reads, owner, signed-out). Same run: Quiz Center, Weekly Quiz marks, Shorashim, Chayus, Prize Store (boy buy + cancel), Multiplayer lock, Posuk one-recording send all pass.
+- 16 other spec results failed in that run. The same 16 fail identically on staging's normal rules (rerun without the swap), so the hardened rules did not cause them. Five specs fail only because the CI cannot create its own temp class (`gcloud auth application-default print-access-token` fails), which includes the Posuk and Rashi unlock-button page specs, so those two page flows were not browser-tested here; their reads and writes are covered by the emulator tests and the write-probe spec.

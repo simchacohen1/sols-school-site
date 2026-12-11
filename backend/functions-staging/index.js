@@ -23,3 +23,5 @@ exports.teacherStudentIndexOnMember = require('./teacher-student-index').teacher
 exports.classActivities = require('./class-activities').classActivities;
 exports.classActivityServe = require('./class-activities').classActivityServe;
 exports.bugReport = require('./bug-report').bugReport;
+exports.gameShowStudentQuestions = require('./game-show-student-questions').gameShowStudentQuestions;
+exports.gameShowStudentAction = require('./game-show-student-questions').gameShowStudentAction;

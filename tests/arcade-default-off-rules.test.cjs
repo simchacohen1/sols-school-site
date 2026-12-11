@@ -225,7 +225,10 @@ test('rules: gameTime is a sibling of itemAccess, readable through the class rea
   const gt = classNode.gameTime;
   assert.ok(gt, 'gameTime exists under the class');
   assert.equal(gt['.write'], undefined);
-  assert.equal(gt['.read'], undefined, 'inherits the class read (students of the class, class teachers, owner)');
+  // Since the hardened rules went live (#1133, 2026-12-10) a boy reads his own class's game time (like itemAccess) without the
+  // multiplayer-center grant; teachers and the owner still read it through the class read.
+  assert.equal(gt['.read'], classNode.itemAccess['.read'], 'boys of this class read it the same way as itemAccess');
+  assert.ok(gt['.read'].includes('auth.token.b3ClassId == $classId') && gt['.read'].includes("'/members/' + auth.token.b3StudentId + '/active').val() != false"), 'only active members of this class');
   const cr = classNode['.read'];
   assert.ok(cr.includes('auth.token.b3StudentId != null') && cr.includes('auth.token.b3ClassId == $classId'), 'class read: students of this class');
   assert.ok(cr.includes("'/role').val() == 'teacher'") && cr.includes("'/role').val() == 'owner'"), 'class read: teachers and owner');

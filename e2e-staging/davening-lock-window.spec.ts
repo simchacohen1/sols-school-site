@@ -18,9 +18,12 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 test.skip(!SITE || !boy || !teacherAccount, 'NOT VERIFIED: set FTT_DAVLOCK_PREVIEW and the fictional staging credentials');
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
-const token = () => execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+// CI: the workflow gives the fictional staging owner's ID token (FTT_STAGING_ID_TOKEN, sent as auth=); locally gcloud gives an access token.
+const ID_TOKEN = process.env.FTT_STAGING_ID_TOKEN || '';
+const token = () => ID_TOKEN || execSync('gcloud auth application-default print-access-token', { encoding: 'utf8' }).trim();
+const CI_CLASS = process.env.FTT_DAVLOCK_CLASS || ''; // the workflow's own temporary class, deleted by the workflow
 const rest = async (method: string, p: string, body?: unknown) => {
-  const r = await fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(token())}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch(`${DB}/${p}.json?${ID_TOKEN ? 'auth' : 'access_token'}=${encodeURIComponent(token())}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error(`${method} ${p} ${r.status}`);
 };
 let n = 0;
@@ -30,8 +33,11 @@ const hhmm = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Ameri
 test('Davening ET + WT: lock inside the open window takes boys off the page, unlock lets them back', async ({ browser }) => {
   test.setTimeout(10 * 60 * 1000);
   let CLASS = '';
-  try { tempClass('delete', 'TEST-DAVENING-LOCK'); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', 'davening-lock', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  if (CI_CLASS) CLASS = CI_CLASS;
+  else {
+    try { tempClass('delete', 'TEST-DAVENING-LOCK'); } catch (_) { /* nothing left over */ }
+    CLASS = tempClass('create', '--name', 'davening-lock', '--student', 'test_student_alef', '--teacher', teacherAccount.uid);
+  }
   const locksPath = `b3Games/workspaces/b3-2026/classes/${CLASS}/locks`;
   const teacherCtx = await browser.newContext({ viewport: { width: 1200, height: 860 } });
   const boyCtx = await browser.newContext({ viewport: { width: 1200, height: 860 } });
@@ -100,6 +106,6 @@ test('Davening ET + WT: lock inside the open window takes boys off the page, unl
     await shot(wt, 'B-wt-open-after-unlock');
   } finally {
     await teacherCtx.close().catch(() => undefined); await boyCtx.close().catch(() => undefined); await boyCtx2.close().catch(() => undefined);
-    try { tempClass('delete', CLASS || 'TEST-DAVENING-LOCK'); } catch (_) { /* already gone */ }
+    if (!CI_CLASS) try { tempClass('delete', CLASS || 'TEST-DAVENING-LOCK'); } catch (_) { /* already gone */ }
   }
 });

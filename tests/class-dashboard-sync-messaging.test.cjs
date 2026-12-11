@@ -128,9 +128,9 @@ test('no phone numbers or parent details are in the page or the messaging script
 test('the private record is readable only by the owner (students and other teachers cannot read it)', () => {
   const rules = JSON.parse(read('firebase-rules.json')).rules;
   const rewards = rules.studentRewards;
-  assert.match(rewards['.read'], /auth\.token\.email == 'simcha5770@gmail\.com'/);
-  assert.ok(!/studentRewardsStudentId/.test(rewards['.read']));
-  assert.equal(rewards.privateClassDashboard, undefined, 'no child rule may open it up');
+  // Hardened rules (live 2026-12-10, #1133): the top of studentRewards is closed; the private record has its own owner-only rule.
+  assert.equal(rewards['.read'], false);
+  for (const t of ['.read', '.write']) assert.equal(rewards.privateClassDashboard[t], "auth != null && auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true", t + ' is owner only');
 });
 
 /* ---------- The class tag itself follows a switch made in another tab ---------- */

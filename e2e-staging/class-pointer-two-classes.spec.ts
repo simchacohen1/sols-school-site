@@ -28,10 +28,13 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 const make = (name: string) => helper('create', '--name', name, '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!;
-test.beforeAll(() => { MORNING = make('twoclass-am'); AFTERNOON = make('twoclass-pm'); });
+// In CI the workflow's own temporary class (FTT_TWOCLASS_CLASS) is the morning class; only the second class is made here
+// (with the staging owner's ID token the workflow passes, no gcloud) and only that one is deleted here.
+const CI_CLASS = process.env.FTT_TWOCLASS_CLASS || '';
+test.beforeAll(() => { MORNING = CI_CLASS || make('twoclass-am'); AFTERNOON = make('twoclass-pm'); });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
-  for (const id of [MORNING, AFTERNOON]) if (id) { try { helper('delete', id); } catch { console.error('Could not delete the temporary class ' + id); } }
+  for (const id of [CI_CLASS ? '' : MORNING, AFTERNOON]) if (id) { try { helper('delete', id); } catch { console.error('Could not delete the temporary class ' + id); } }
 });
 
 const BASE = 'b3Games/workspaces/b3-2026/classes';

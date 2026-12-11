@@ -47,14 +47,21 @@ async function shot(page: Page, name: string) {
 async function recordAndSend(page: Page, posuk: number) {
   await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + posuk, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(6000);
-  // A recording of his that is still waiting for a teacher (left by an earlier run, saved under the boy not the class): delete it first.
-  const del = page.getByRole('button', { name: /Delete/ });
-  if (await del.count()) {
-    page.once('dialog', d => d.accept());
-    const gone = page.waitForResponse(r => /posuk-student-delete/.test(r.request().postData() || ''), { timeout: 30000 }).catch(() => null);
-    await del.first().click();
-    const r = await gone; console.log('STUDENTDELETE', r && r.status(), r && (await r.text().catch(() => '')).slice(0, 300));
-    await page.waitForTimeout(4000);
+  // A recording of his that is still waiting for a teacher (left by an earlier run, saved under the boy not the class) blocks a new one.
+  // The page's own Delete button posts to an empty address on the staging site (Posuk scoring is switched off there), so ask the staging
+  // function directly, as the page does, with the boy's own sign-in: one call per waiting recording, then reload the page.
+  const waiting = await page.locator('[data-delete-sub]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.deleteSub));
+  if (waiting.length) {
+    for (const id of waiting) {
+      const out = await page.evaluate(async ({ fn, id }) => {
+        const token = await (window as any).firebase.auth().currentUser.getIdToken();
+        const r = await fetch(fn + '/studentRewardsAutoAward', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'posuk-student-delete', submissionId: id }) });
+        return r.status + ' ' + (await r.text()).slice(0, 200);
+      }, { fn: STAGING_FN, id });
+      console.log('STUDENTDELETE', id, out);
+    }
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(6000);
   }
   await expect(page.locator('#combinedRecordBtn')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#combinedRecordBtn')).toBeEnabled({ timeout: 30000 });
@@ -89,6 +96,9 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await expect(tp.locator('#gradeTabBtn')).toBeVisible({ timeout: 60000 });
   const openRule = (op: string) => tp.evaluate(async ({ op, cls }) => { try { await (window as any).B3SiteSettings.manageClassAccessAction(cls, 'submissionOpenChange', { op, rule: 'p:Bereishis_1' }); return true; } catch (_e) { return false; } }, { op, cls: CLASS });
   expect(await openRule('open')).toBe(true);
+  // The class's practice window: the teacher's own write to his own class (a Posuk Practice teacher control the rules must keep allowing).
+  const windowSet = await tp.evaluate(async cls => { try { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 31 }); return true; } catch (e) { return String(e); } }, CLASS);
+  expect(windowSet).toBe(true);
 
   // ---- the boy records and sends posuk 6 (5 points), then waits on the home page
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
@@ -111,7 +121,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.locator('#gradeStartBtn').click();
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
-  await expect(tp.locator('.gm-mark-keys')).toContainText('R = also ask for a redo');
+  await expect(tp.locator('.gm-mark-keys')).toContainText('R = redo (press R, then a grade');
   await tp.keyboard.press('r');
   await expect(card.locator('[data-redo]')).toHaveClass(/on/);
   await shot(tp, 'redo-2-teacher-pressed-R-redo-on-before-the-grade');
@@ -125,7 +135,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await expect(sp.locator('#b3RedoToast')).toBeVisible({ timeout: 40000 });
   await expect(sp.locator('#b3RedoToast')).toContainText('Your teacher asked you to record');
   await shot(sp, 'redo-4-boy-online-notice-and-red-redo-badge');
-  await expect(tile.locator('.b3-grade-badge')).toHaveText('redo', { timeout: 40000 });
+  await expect(tile.locator('.b3-grade-badge')).toHaveText(/^redo( \d+)?$/, { timeout: 40000 });   // the badge counts his open redos ("redo 3")
 
   // ---- Messages: the redo message is in his thread with the teacher
   const thread = await tp.evaluate(async ({ fn, cls }) => {
@@ -138,14 +148,16 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   // ---- the teacher closes sending: the redo must still open the posuk for him (even though 10/10 would be locked a month)
   expect(await openRule('close')).toBe(true);
   await sp.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=1&posuk=' + POSUK, { waitUntil: 'domcontentloaded' });
-  await expect(sp.locator('#redoList .b3-redo-row').first()).toBeVisible({ timeout: 60000 });
-  await expect(sp.locator('#redoList .b3-redo-row .tag').first()).toHaveText('Redo');
+  // Only this posuk's row: the fixture boy can carry open redos from earlier runs. The "Your grades are in!" box may hide the row while it is up, so check it is in the list.
+  const thisRedo = sp.locator('#redoList .b3-redo-row').filter({ hasText: new RegExp('Posuk ' + POSUK + '(?!\\d)') });
+  await expect(thisRedo.first()).toBeAttached({ timeout: 60000 });
+  await expect(thisRedo.first().locator('.tag')).toHaveText('Redo');
   await expect(sp.locator('#combinedStateBox')).toContainText('asked you to record this again', { timeout: 30000 });
   await expect(sp.locator('#combinedRecordBtn')).toBeEnabled();
   await shot(sp, 'redo-5-boy-posuk-page-redo-at-top-and-posuk-open');
   const again = await recordAndSend(sp, POSUK);   // normal 5-point fee
   expect(again.submission.redoFrom).toBeTruthy();
-  await expect(sp.locator('#redoList .b3-redo-row')).toHaveCount(0, { timeout: 30000 });
+  await expect(thisRedo).toHaveCount(0, { timeout: 30000 });
   await shot(sp, 'redo-6-boy-resent-redo-cleared');
 
   // ---- teacher: "Redo requested" is gone; the new recording waits to be graded

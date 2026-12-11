@@ -56,6 +56,13 @@ const teacher = () => credentials!.adultAccounts.find(a => a.email === 'teacher.
 
 test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even closed), badge, message, resend clears it', async ({ browser }) => {
   test.setTimeout(300000);
+  // Leftovers of earlier runs sit under the boy (not the class) and make the send answer "already submitted": the owner clears them first.
+  const ownerAcct = credentials!.adultAccounts.find(a => a.role === 'owner')!;
+  const octx = await browser.newContext(); const op = await octx.newPage();
+  await signInAdult(op, ownerAcct, SITE);
+  await op.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+  await op.evaluate(async id => { const db = (window as any).firebase.database(); for (const p of ['recordings', 'recordingHistory', 'dailySubmissions']) await db.ref('rashiLetters/' + p + '/' + id).remove(); }, 'test_student_alef2');
+  await octx.close();
   const tctx = await browser.newContext(); const tp = await tctx.newPage();
   tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
   await relayFunctions(tp);

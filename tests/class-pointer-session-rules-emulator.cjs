@@ -35,8 +35,9 @@ test('Realtime Database enforces assigned teacher, class grant, and ET/WT isolat
         set(ref(db,'b3Games/students/student_b/profile'),{active:true})
       ]);
     });
-    const session={roomId:room,teacherUid:'teacher'};
-    const write=(uid,classId,token={})=>set(ref(env.authenticatedContext(uid,token).database(),sessionPath(classId)),session);
+    // Shape the Class Pointer page writes (the live rules since 2026-12-10, #1133, validate it): the writer's own uid and a start time.
+    const session=uid=>({roomId:room,teacherUid:uid,createdAt:Date.now()});
+    const write=(uid,classId,token={})=>set(ref(env.authenticatedContext(uid,token).database(),sessionPath(classId)),session(uid));
     await assertSucceeds(write('teacher-et','et'));
     await assertFails(write('teacher-et','wt'));
     await assertSucceeds(write('teacher-wt','wt'));

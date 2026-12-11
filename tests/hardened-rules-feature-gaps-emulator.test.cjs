@@ -227,3 +227,49 @@ testEmulator('Weekly Quiz class pointer: the class teacher sets it, the class st
   await denied(get(ref(env.unauthenticatedContext().database(), p('alpha'))));
   await ok(set(ref(owner(), p('alpha')), 'launch_2'));
 });
+
+// Found by the page sweep on 2026-12-02: these worked on the live rules and broke under the hardened ones.
+testEmulator('Weekly Quiz assignments ("Give quiz"): the class teacher and owner save them, the boy reads only his own, nobody else', async () => {
+  const p = id => `b3Quiz/classes/alpha/settings/studentAssignments/${id}`;
+  const row = { launchId: 'launch1', assignedAt: 1700000000000 };
+  await ok(set(ref(teacherAlpha(), p('synthetic_one')), row));
+  await ok(get(ref(teacherAlpha(), 'b3Quiz/classes/alpha/settings/studentAssignments')));
+  await ok(get(ref(studentAlpha(), p('synthetic_one'))));
+  await denied(get(ref(studentAlpha(), p('synthetic_two'))));
+  await denied(set(ref(studentAlpha(), p('synthetic_one')), row));
+  await denied(get(ref(studentBeta(), p('synthetic_one'))));
+  await denied(set(ref(teacherBeta(), p('synthetic_one')), row));
+  await denied(get(ref(teacherBeta(), p('synthetic_one'))));
+  await denied(get(ref(env.unauthenticatedContext().database(), p('synthetic_one'))));
+  await ok(set(ref(owner(), p('synthetic_two')), row));
+  await ok(get(ref(owner(), 'b3Quiz/classes/alpha/settings/studentAssignments')));
+});
+
+testEmulator('Weekly Quiz results: the class teacher, an admin and the owner read the class responses; boys and other classes cannot', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await set(ref(ctx.database(), 'b3Quiz/classes/alpha/responses/launch1/synthetic_one'), { score: 3 });
+    await set(ref(ctx.database(), 'b3Games/admins/admin_one'), { active: true });
+  });
+  const p = 'b3Quiz/classes/alpha/responses';
+  await ok(get(ref(teacherAlpha(), p)));
+  await ok(get(ref(owner(), p)));
+  await ok(get(ref(as('admin_one', { email: 'admin@example.test', email_verified: true }), p)));
+  await denied(get(ref(studentAlpha(), p)));
+  await denied(get(ref(teacherBeta(), p)));
+  await denied(get(ref(env.unauthenticatedContext().database(), p)));
+});
+
+testEmulator('Owner Admin: the owner and admins read and write the workspace schools list and student directory; teachers and boys cannot', async () => {
+  const admin = as('admin_one', { email: 'admin@example.test', email_verified: true });
+  await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), 'b3Games/admins/admin_one'), { active: true }); });
+  for (const node of ['schools', 'students']) {
+    const p = `${W}/${node}`;
+    await ok(set(ref(owner(), `${p}/x1`), { name: 'X' }));
+    await ok(get(ref(owner(), p)));
+    await ok(get(ref(admin, p)));
+    await denied(get(ref(teacherAlpha(), p)));
+    await denied(get(ref(studentAlpha(), p)));
+    await denied(set(ref(teacherAlpha(), `${p}/x2`), { name: 'Y' }));
+    await denied(get(ref(env.unauthenticatedContext().database(), p)));
+  }
+});

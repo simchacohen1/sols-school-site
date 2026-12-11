@@ -73,5 +73,10 @@ test('live database rules only let a student write their own Chazara records',()
     const w=rules[k]['$studentId']['.write'];
     assert.equal(w,'auth != null && auth.token.b3StudentId == $studentId');
   }
-  assert.equal(rules['.read'],'auth != null','reads are signed-in only since the 2026-12-08 deploy (#1264)');
+  // Hardened rules (live 2026-12-10, #1133): no blanket read; each boy's records are read by him, his own teachers, admins and the owner.
+  assert.equal(rules['.read'],undefined,'no blanket Chazara read');
+  for(const k of ['students','events']){
+    const r=rules[k]['$studentId']['.read'];
+    assert.ok(r.includes('auth.token.b3StudentId == $studentId')&&r.includes("teacherStudentIndex/' + auth.uid + '/' + $studentId"),'own boy or his own teachers');
+  }
 });

@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult, watchPage } from './staging-common';
 
-// Posuk Practice icon: the owner's Sefer Torah picture shows on the Teacher Home tile (default Playful icons) and in the
-// small tool-list icons (Games & tools), served byte-for-byte from the preview; the Clean set keeps its own picture.
+// Posuk Practice icon: the owner's Sefer Torah picture is a Bold-style icon and shows on the Teacher Home tile only
+// with the Bold icons; Playful (default) and the small tool-list icons (Games & tools) keep the original picture, and
+// Clean keeps its own. Every picture is checked byte-for-byte against the repo.
 // Staging preview + fictional teacher + the run's OWN temporary class only:
 //   FTT_POSUKICON_PREVIEW, FTT_POSUKICON_CLASS, FTT_POSUKICON_SHOTS, FTT_STAGING_CREDENTIALS_FILE.
 const SITE = String(process.env.FTT_POSUKICON_PREVIEW || '').replace(/\/$/, '');
@@ -27,7 +28,7 @@ const servedSha = async (page: Page, src: string) => {
   return sha(await r.body());
 };
 
-test('Posuk Practice shows the new Sefer Torah icon on Teacher Home and in Games & tools', async ({ browser }) => {
+test('Posuk Practice icon: original in Playful and Games & tools, Sefer Torah in Bold, Clean unchanged', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   const watch = await watchPage(page);
@@ -39,39 +40,42 @@ test('Posuk Practice shows the new Sefer Torah icon on Teacher Home and in Games
     await sel.or(ready).first().waitFor({ timeout: 45000 });
     if (await sel.isVisible()) { await sel.selectOption(CLASS); await page.getByRole('button', { name: 'Open this class' }).click(); }
     await expect(ready).toBeVisible({ timeout: 45000 });
-    await expect(page.locator('html')).toHaveAttribute('data-th-icons', 'playful');
 
     const img = page.locator('.th-sec img[data-th-icon="posuk-practice-scroll"]').first();
     await expect(img).toBeVisible({ timeout: 30000 });
-    await page.waitForFunction(() => { const i = document.querySelector('.th-sec img[data-th-icon="posuk-practice-scroll"]') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
-    const src = (await img.getAttribute('src'))!;
-    expect(src).toContain('assets/teacher-icons/posuk-practice-scroll.webp');
-    expect(await servedSha(page, src), 'Teacher Home serves the new picture').toBe(repoSha('assets/teacher-icons/posuk-practice-scroll.webp'));
-    await page.mouse.move(2, 2);
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: path.join(SHOTS, '01-teacher-home-new-posuk-icon.png') });
-    const box = (await img.boundingBox())!;
-    await page.screenshot({ path: path.join(SHOTS, '02-teacher-home-posuk-tile-closeup.png'), clip: { x: Math.max(0, box.x - 40), y: Math.max(0, box.y - 20), width: box.width + 80, height: box.height + 80 } });
+    const pickIcons = async (set: string) => {
+      if (await page.locator('html').getAttribute('data-th-icons') === set) return;
+      await page.click('#thLook');
+      await page.click(`#thLookPop [data-look-icons="${set}"]`);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('html')).toHaveAttribute('data-th-icons', set);
+    };
+    const checkSet = async (set: string, dir: string, shot: string, why: string) => {
+      await pickIcons(set);
+      await expect(img).toHaveAttribute('src', new RegExp(`assets/${dir}/posuk-practice-scroll\\.webp`));
+      await page.waitForFunction(() => { const i = document.querySelector('.th-sec img[data-th-icon="posuk-practice-scroll"]') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
+      expect(await servedSha(page, (await img.getAttribute('src'))!), why).toBe(repoSha(`assets/${dir}/posuk-practice-scroll.webp`));
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(800);
+      const box = (await img.boundingBox())!;
+      await page.screenshot({ path: path.join(SHOTS, shot), clip: { x: Math.max(0, box.x - 40), y: Math.max(0, box.y - 20), width: box.width + 80, height: box.height + 80 } });
+    };
+    await checkSet('playful', 'teacher-icons', '01-playful-original-posuk-icon.png', 'Playful serves its original picture');
+    await page.screenshot({ path: path.join(SHOTS, '00-teacher-home-playful.png') });
+    await checkSet('bold', 'teacher-icons-bold', '02-bold-sefer-torah-posuk-icon.png', 'Bold serves the Sefer Torah picture');
+    await page.screenshot({ path: path.join(SHOTS, '02b-teacher-home-bold.png') });
+    await checkSet('clean', 'teacher-icons-clean', '03-clean-posuk-icon.png', 'Clean set unchanged');
+    await pickIcons('playful');
 
-    // Clean icon set keeps its own Posuk Practice picture
-    await page.click('#thLook');
-    await page.click('#thLookPop [data-look-icons="clean"]');
-    await page.keyboard.press('Escape');
-    await expect(img).toHaveAttribute('src', /assets\/teacher-icons-clean\/posuk-practice-scroll\.webp/);
-    expect(await servedSha(page, (await img.getAttribute('src'))!), 'Clean set unchanged').toBe(repoSha('assets/teacher-icons-clean/posuk-practice-scroll.webp'));
-    await page.click('#thLook');
-    await page.click('#thLookPop [data-look-icons="playful"]');
-    await page.keyboard.press('Escape');
-
-    // Games & tools list uses the small copy of the same picture
+    // Games & tools list keeps the original small picture
     await page.goto(`${SITE}/games-tools-settings.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     const small = page.locator('img[src*="item-icons/posuk-practice-scroll.webp"]').first();
     await expect(small).toBeVisible({ timeout: 45000 });
     await page.waitForFunction(() => { const i = document.querySelector('img[src*="item-icons/posuk-practice-scroll.webp"]') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
-    expect(await servedSha(page, (await small.getAttribute('src'))!), 'Games & tools serves the new picture').toBe(repoSha('assets/item-icons/posuk-practice-scroll.webp'));
+    expect(await servedSha(page, (await small.getAttribute('src'))!), 'Games & tools serves the original picture').toBe(repoSha('assets/item-icons/posuk-practice-scroll.webp'));
     await small.scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(SHOTS, '03-games-tools-list-new-posuk-icon.png') });
+    await page.screenshot({ path: path.join(SHOTS, '04-games-tools-list-posuk-icon.png') });
 
     expect(watch.productionRequests, 'requests to production').toEqual([]);
   } finally {

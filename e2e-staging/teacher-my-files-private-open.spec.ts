@@ -82,18 +82,22 @@ async function openMyFiles(page: Page) {
   await expect(files(page).locator('.tf-status[role=status]')).toHaveText('', { timeout: 90000 });
 }
 async function expectPrivateAndShowCycle(teacher: Page, studentPage: Page, what: string, closeLabel: RegExp) {
-  await expect(teacher.locator('#cpBoardShare')).toContainText('Private — only you can see this', { timeout: 60000 });
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Show to students');
+  // The one share switch in the top bar: "🔒 Private · Show to students" / "🟢 Live · Stop sharing".
+  const share = teacher.locator('#cpBoardShare');
+  await expect(share).toContainText('Private', { timeout: 60000 });
+  await expect(share).toHaveAttribute('aria-pressed', 'false');
   await expect(teacher.locator('#cpStopBtn')).toContainText(closeLabel);
   await teacher.waitForTimeout(5000);
   expect(await lessonShownToStudent(studentPage), what + ': the student sees nothing while it is private').toEqual({ shown: false, hasVideo: false });
   await shot(studentPage, what + '-student-sees-nothing');
   await shot(teacher, what + '-teacher-private');
-  await teacher.locator('#cpBoardShareBtn').click();
-  await expect(teacher.locator('#cpBoardShareBtn')).toHaveText('Stop sharing');
+  await share.click();
+  await expect(share).toContainText('Stop sharing');
+  await expect(share).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await lessonShownToStudent(studentPage)).shown, { timeout: 60000 }).toBe(true);
   await shot(studentPage, what + '-student-sees-it-after-show-to-students');
-  await teacher.locator('#cpBoardShareBtn').click();
+  await share.click();
+  await expect(share).toContainText('Private');
   await expect.poll(async () => (await lessonShownToStudent(studentPage)).shown, { timeout: 60000 }).toBe(false);
   await teacher.locator('#cpStopBtn').click();
   await expect(teacher.locator('#cpSourcePicker')).toBeVisible({ timeout: 30000 });
@@ -126,14 +130,14 @@ test('files opened from My files and from Recent stay private until Show to stud
   const pdfCard = files(teacher).locator('.tf-card', { hasText: 'Private PDF test' });
   await expect(pdfCard).toHaveCount(1);
   await shot(teacher, 'my-files-before-opening-pdf');
-  await pdfCard.getByRole('button', { name: /^Open/ }).click();
+  await pdfCard.locator('.tf-thumb').click();
   await expect(files(teacher)).toBeHidden({ timeout: 60000 });
   await expectPrivateAndShowCycle(teacher, studentPage, 'pdf-from-my-files', /Close PDF/);
 
   // 2. Open the whiteboard from My files: private.
   await openMyFiles(teacher);
   await files(teacher).getByPlaceholder('Search all my files').fill('Private board test');
-  await files(teacher).locator('.tf-card', { hasText: 'Private board test' }).getByRole('button', { name: /^Open/ }).click();
+  await files(teacher).locator('.tf-card', { hasText: 'Private board test' }).locator('.tf-thumb').click();
   await expect(files(teacher)).toBeHidden({ timeout: 60000 });
   await expectPrivateAndShowCycle(teacher, studentPage, 'whiteboard-from-my-files', /Close whiteboard/);
 

@@ -70,9 +70,13 @@ const confirmBox = (page: Page) => page.locator('dialog[aria-label="Please confi
 
 // ---------- Seeding and cleaning (in the page, as the fictional teacher) ----------
 async function seed(page: Page) {
-  return page.evaluate(async ({ pdfCount, boardCount, tag }) => {
+  return page.evaluate(async ({ pdfCount, boardWanted, tag }) => {
     const w = window as any, fb = w.firebase;
     await w.ClassPointerDashboard.ready;
+    // A teacher may keep at most 200 saved whiteboards, and the shared fictional account holds others' boards too, so seed
+    // only what fits, keeping room for the boards the later tests (and other specs running at the same time) save.
+    const existing = (await w.FTTSavedWork.store.list()).filter((f: any) => f.kind === 'whiteboard').length;
+    const boardCount = Math.max(0, Math.min(boardWanted, 200 - existing - 15));
     const uid = fb.auth().currentUser.uid;
     const topics = ['Chumash', 'Mishnayos', 'Gemara', 'Navi', 'Halacha', 'Dikduk'];
     const parshas = ['Bereishis', 'Noach', 'Lech Lecha', 'Vayera', 'Chayei Sarah', 'Toldos', 'Vayetzei', 'Vayishlach'];
@@ -106,8 +110,8 @@ async function seed(page: Page) {
     let done = 0, failed = 0; const errors: string[] = [];
     const lanes = Array.from({ length: 8 }, async () => { while (jobs.length) { const job = jobs.shift()!; try { await job(); done += 1; } catch (e) { failed += 1; if (errors.length < 3) errors.push(String((e as any)?.message || e)); } } });
     await Promise.all(lanes);
-    return { done, failed, errors };
-  }, { pdfCount: PDF_COUNT, boardCount: BOARD_COUNT, tag: TAG });
+    return { done, failed, errors, boardCount, existing };
+  }, { pdfCount: PDF_COUNT, boardWanted: BOARD_COUNT, tag: TAG });
 }
 async function cleanup(page: Page) {
   return page.evaluate(async tag => {
@@ -140,8 +144,10 @@ test('seed a few hundred files for the fictional teacher', async ({ browser }) =
   console.log('cleaned earlier leftovers:', await cleanup(page));
   const result = await seed(page);
   console.log('seeded', JSON.stringify(result));
+  // The tests below look for boards up to number 004, so at least a few must fit.
+  expect(result.boardCount, 'the fictional teacher has ' + result.existing + ' saved whiteboards; too full to seed boards').toBeGreaterThanOrEqual(8);
   expect(result.failed).toBe(0);
-  expect(result.done).toBe(PDF_COUNT + BOARD_COUNT);
+  expect(result.done).toBe(PDF_COUNT + result.boardCount);
 });
 
 test('start screen: six cards, the sixth is My files, and a Recent row shows the last 6 files as pictures', async ({ browser }) => {
@@ -166,7 +172,7 @@ test('My files: folders on the left, thumbnails (first page of each PDF), counts
   const dialog = files(page);
   await expect(dialog.locator('.tf-nav-item[data-view=all] .tf-nav-count')).toHaveText(/^\d+$/);
   const total = Number(await dialog.locator('.tf-nav-item[data-view=all] .tf-nav-count').innerText());
-  expect(total).toBeGreaterThanOrEqual(PDF_COUNT + BOARD_COUNT);
+  expect(total).toBeGreaterThanOrEqual(PDF_COUNT + 8);
   for (const view of ['recent', 'starred', 'whiteboard', 'pdf', 'worksheet', 'templates', 'sent']) await expect(nav(page, view)).toBeVisible();
   await expect(dialog.getByRole('button', { name: /New folder/ })).toBeVisible();
   await expect(page.locator('dialog#pointerPdfLibraryDialog')).toHaveCount(0);
@@ -186,7 +192,7 @@ test('My files: folders on the left, thumbnails (first page of each PDF), counts
   await shot(page, 'all-files-grid-hundreds');
 });
 
-test('each file shows just Open and a ⋯ button; Rename, Move, Add answer boxes, Send to class, Delete are in the menu (also on right-click)', async ({ browser }) => {
+test('a file has no Open button (the card opens it) and a small ⋯ corner button; Rename, Move, Add answer boxes, Send to class, Delete are in the menu (also on right-click)', async ({ browser }) => {
   const page = await newPage(browser);
   await openTeacherClassroom(page);
   const dialog = await openMyFiles(page);
@@ -194,7 +200,7 @@ test('each file shows just Open and a ⋯ button; Rename, Move, Add answer boxes
   await find(page, 'Mishnayos 001');
   const card = cardOf(page, /Mishnayos .* 001 \[e2e\]/).first();
   await expect(card).toBeVisible({ timeout: 30000 });
-  expect((await card.getByRole('button').allInnerTexts()).map(text => text.trim())).toEqual(['Open', '⋯']);
+  expect((await card.getByRole('button').allInnerTexts()).map(text => text.trim())).toEqual(['⋯']);
   const menu = await menuOf(page, card);
   for (const item of ['Rename', 'Move to folder…', 'Send to class…', 'Delete']) await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /answer boxes/ })).toBeVisible();
@@ -307,7 +313,7 @@ test('opening a PDF from My files shows it as the lesson and never sends it to t
   const card = cardOf(page, /Navi .* 003 \[e2e\]/).first();
   await expect(card).toBeVisible();
   const sentBefore = await page.evaluate(async () => (await (window as any).FTTSavedWork.worksheets.list()).length);
-  await card.getByRole('button', { name: /^Open/ }).click();
+  await card.locator('.tf-thumb').click();
   await expect(files(page)).toBeHidden({ timeout: 60000 });
   await expect(page.locator('#stage.pdf-open')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('.pdf-save-btn')).toContainText('In my library', { timeout: 30000 });
@@ -327,7 +333,7 @@ test('opening a whiteboard from My files opens the whiteboard; one click on a Re
   await find(page, 'board 004');
   const card = cardOf(page, /board 004 \[e2e\]/).first();
   await expect(card).toBeVisible();
-  await card.getByRole('button', { name: /^Open/ }).click();
+  await card.locator('.tf-thumb').click();
   await expect(files(page)).toBeHidden({ timeout: 60000 });
   await expect(page.locator('#stage.pdf-open')).toBeVisible({ timeout: 60000 });
   await shot(page, 'whiteboard-opened-from-my-files');
@@ -425,7 +431,7 @@ test('Send to class puts a PDF in "Sent to this class"; Stop sharing there remov
   await nav(page, 'sent').click();
   await expect(dialog.locator('.tf-bar h3')).toContainText('Sent to this class');
   await expect(cardOf(page, name)).toHaveCount(1);
-  expect((await cardOf(page, name).getByRole('button').allInnerTexts()).map(t => t.trim())).toEqual(['Open', '⋯']);
+  expect((await cardOf(page, name).getByRole('button').allInnerTexts()).map(t => t.trim())).toEqual(['⋯']);
   await shot(page, 'sent-to-this-class-folder');
   const menu = await menuOf(page, cardOf(page, name));
   await expect(menu.getByRole('menuitem')).toHaveText(['Stop sharing']);
@@ -478,11 +484,11 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   expect(small).toBeLessThan(big);
   expect(small).toBeGreaterThanOrEqual(10.5);
   // Names wrap to two lines (not one cut-off line) even on the smallest cards, and the card shows the full name on hover.
-  const longCard = cardOf(page, /Mishnayos Chayei Sarah board \d+ \[e2e\]/).first();
+  const longCard = cardOf(page, /Chayei Sarah board \d+ \[e2e\]/).first();
   await expect(longCard).toBeVisible();
   const lines = await longCard.locator('.tf-name').evaluate(el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
   expect(lines).toBeGreaterThanOrEqual(2);
-  expect(await longCard.getAttribute('title')).toMatch(/^Mishnayos Chayei Sarah board \d+ \[e2e\]$/);
+  expect(await longCard.getAttribute('title')).toMatch(/Chayei Sarah board \d+ \[e2e\]$/);
   await shot(page, 'smallest-cards-names-wrap');
   // Info line: an icon, no type word, a short date ("Dec 1").
   const meta = (await dialog.locator('.tf-meta').first().innerText()).trim();
@@ -491,7 +497,7 @@ test('card names stay readable: scale with the card, wrap, full name on hover, w
   await expect(dialog.locator('.tf-meta .tf-kind').first()).toHaveAttribute('title', /Whiteboard|PDF|Worksheet/);
   // List view: the name column shows the whole name on one line.
   await dialog.getByRole('button', { name: /List/ }).click();
-  const name = dialog.locator('.tf-list .tf-name', { hasText: /Mishnayos Chayei Sarah board \d+ \[e2e\]/ }).first();
+  const name = dialog.locator('.tf-list .tf-name', { hasText: /Chayei Sarah board \d+ \[e2e\]/ }).first();
   await expect(name).toBeVisible();
   const clipped = await name.evaluate(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
   expect(clipped).toBe(false);

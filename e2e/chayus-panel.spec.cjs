@@ -121,15 +121,27 @@ for (const cls of ['et', 'wt']) {
       await fakePoints(page);
       await fakeMic(page, 'ok');
       await page.goto(`${origin}/davening_student_app_${cls}/index.html`);
+      // Taken just before the meter starts, on the page's own (installed) clock.
+      const startedAt = await page.evaluate(() => performance.now());
       await page.getByRole('button', { name: /Turn on My Chayus Meter/ }).click();
       await expect(page.locator('#chayusStatus')).toContainText('Microphone on');
       await page.evaluate(() => { window.__mic.level = 0.6; }); // a strong voice: used to count 2x
       for (let i = 0; i < 63; i++) { await page.clock.runFor(1000); await page.waitForTimeout(70); }
       await page.getByRole('button', { name: /Pause/ }).click(); // hands over the running total
+      // How long the meter really ran. page.clock.install() does not freeze the clock: it keeps running in real time and
+      // each runFor adds on top, so this is 63 s plus the real time the loop took (more on a slow or busy machine).
+      // The old fixed limit (62) failed on slower machines without any double counting.
+      const ranFor = (await page.evaluate(() => performance.now()) - startedAt) / 1000;
       const reports = await page.evaluate(() => window.__reports);
       expect(reports.length).toBeGreaterThan(0);
-      // about 60 s of meter time, minus the room-sound start-up and the breaths: well under the 126 s a 2x count would give
-      expect(Math.max(...reports)).toBeLessThanOrEqual(62);
+      const counted = Math.max(...reports);
+      test.info().annotations.push({ type: 'meter', description: `counted ${counted} s of ${ranFor.toFixed(1)} s` });
+      expect(ranFor).toBeGreaterThanOrEqual(63);
+      // A strong voice earns at most the time that really passed, minus the 3 s room-sound start-up (a 2x count would give
+      // about twice the time)...
+      expect(counted).toBeLessThanOrEqual(ranFor - 2);
+      // ...and it is still counted, give or take a few breaths.
+      expect(counted).toBeGreaterThanOrEqual(ranFor - 10);
       await expect(page.locator('#chayusLevelName')).not.toHaveText(/Level [2-9]/);
     });
 

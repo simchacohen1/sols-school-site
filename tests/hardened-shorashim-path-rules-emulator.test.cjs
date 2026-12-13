@@ -153,6 +153,11 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(db, node('alpha', 's_a', 'profile')), { level: 4, startBy: 'x'.repeat(20) }));
         await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ sp: 999 })));
         await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ pk: 2 })));
+        // Words I know (owner 2026-12-13): a word he says he knows is saved as learning with src 'picked', and he can take it off again
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'words/cv-l3-001')), word({ src: 'picked', right: {}, wrong: {}, sp: 0, lastAct: '' })));
+        await assertSucceeds(remove(ref(db, node('alpha', 's_a', 'words/cv-l3-001'))));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l3-002')), word({ src: 'known' })));
+        await assertFails(set(ref(student('s_b', 'alpha'), node('alpha', 's_a', 'words/cv-l3-003')), word({ src: 'picked' })));
         const note = { startLevel: 7, retakeAt: 1790000000500, updatedAt: 1790000000400 };
         await assertSucceeds(set(ref(teacher('t_alpha'), node('alpha', 's_a', 'teacher')), note));
         await assertSucceeds(set(ref(dbOf('p_one'), node('alpha', 's_a', 'teacher')), { startLevel: 8, updatedAt: 1790000000600 }));

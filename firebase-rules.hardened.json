@@ -1662,7 +1662,7 @@
                     ".validate": "newData.isString() && newData.val().length <= 30"
                   },
                   "src": {
-                    ".validate": "newData.isString() && (newData.val() == 'new' || newData.val() == 'migrated' || newData.val() == 'placed')"
+                    ".validate": "newData.isString() && (newData.val() == 'new' || newData.val() == 'migrated' || newData.val() == 'placed' || newData.val() == 'picked')"
                   },
                   "sp": {
                     ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"

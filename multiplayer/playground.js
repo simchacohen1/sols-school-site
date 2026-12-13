@@ -2,8 +2,10 @@
  *
  * No server is involved in play. Each player runs their own avatar and writes only their own small node under
  * multiplayerCenter/.../games/{tag|reverse|manhunt}/rooms/{code}/players/{id}; the host writes the room itself (start, roles).
- * Tags are decided by the player who gets tagged (their screen sees IT touch them), so nobody ever writes another
- * player's data. The lobby/online list lives in games/playground/rooms/hub/players/{id}.
+ * A tag is applied by the player who gets tagged, so nobody ever writes another player's data: either his own screen sees IT
+ * touch him, or IT's screen saw the touch and wrote a claim on IT's own node, which his screen accepts when he really was that
+ * close at that moment (see "fair tags"). Manhunt catches work the same way. The lobby/online list lives in
+ * games/playground/rooms/hub/players/{id}.
  */
 (function () {
   'use strict';
@@ -21,6 +23,17 @@
   var BASE_W = 54, BASE_H = 36;
   var W = BASE_W, H = BASE_H, SC = 1;   // the real size of the map for this round (see buildWorld)
   var PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, SIGHT = 8, CLOSE_SIGHT = 1.9;
+  // Network. While a boy moves he sends his spot every 60 ms (up to 4 players), 75 ms (up to 8) or 90 ms (9 to 12), plus at once
+  // when he starts, stops or turns sharply. Every other screen moves him on from his last spot by his speed and direction (at
+  // most PREDICT_S ahead), so he glides instead of jumping and is drawn where he really is now, not where he was a moment ago.
+  // On screen he never moves faster than his own speed plus DRAW_CATCHUP: after a turn that reaches this screen late (slow or
+  // uneven internet) he catches up in a short glide instead of hopping. (Measured on staging with a 300 ms + jitter connection:
+  // a longer look-ahead made hops worse; this limit cut them by about three-quarters without losing tags.)
+  var SEND_MIN_MS = 35, PREDICT_S = 0.25, DRAW_CATCHUP = 5.5;
+  function sendGapMs(n) { return n <= 4 ? 60 : n <= 8 ? 75 : 90; }
+  // Fair tags: the catcher's screen claims a tag when it sees contact; the tagged boy's screen takes it if, at that moment, he
+  // really was within CLAIM_DIST of the catcher (a little more when the claim arrives late), up to CLAIM_MAX.
+  var CLAIM_REPEAT_MS = 350, CLAIM_MAX_AGE_MS = 1500, CLAIM_DIST = 2.0, CLAIM_MAX = 2.5;
   var AV_KEY = 'classGalleryExplorerAvatarV1', VIEW_KEY = 'pgViewPrefV1';
   var AVATARS = {
     sprout: { body: 0x58b7a1, accent: 0x2f6d61, feature: 'antennae', eyes: 2, shape: 'round' },
@@ -111,6 +124,66 @@
   var view = '2d', viewPref = '', camYaw = 0, fpsAcc = 0, fpsN = 0, slowRuns = 0, noItSince = 0;
   var raf = 0, lastT = 0, canvas = null, ctx = null, ground = null, camX = 0, camY = 0, scale = 30, dpr = 1, cw = 0, ch = 0;
   var lastWrite = 0, lastHeartbeat = 0, lastFix = 0, lastResultDraw = 0, resultKey = '';
+
+  // ---------- test measurements (only with ?pgdebug=1 in the address; boys never see or use this) ----------
+  // pglag=<ms> makes this screen act like a boy on slow internet: every update he receives and every write he sends waits that long.
+  // NET keeps what the staging test reads: how old each update is when it arrives, where this boy really was, where he drew the
+  // others, and every "visible touch" (on the catcher's screen the catcher touches a boy who can be tagged) and whether it tagged him.
+  var DEBUG = params.get('pgdebug') === '1';
+  var SIM_LAG = DEBUG ? Math.max(0, Math.min(1500, Number(params.get('pglag')) || 0)) : 0;
+  // pgjitter=<ms> adds a random 0..ms on top, message by message, but keeps their order (like a real connection, where a late
+  // message holds up the ones behind it).
+  var SIM_JIT = DEBUG ? Math.max(0, Math.min(1500, Number(params.get('pgjitter')) || 0)) : 0;
+  var simAt = { inn: 0, out: 0 };
+  function simDelay(way) {
+    var t = performance.now(), d = Math.max(t + SIM_LAG + Math.random() * SIM_JIT, simAt[way]);
+    simAt[way] = d; return d - t;
+  }
+  var NET = { delays: [], own: [], drawn: [], touches: [], sends: 0, claimsSent: 0, claimsOk: 0, claimsNo: 0, lastSample: 0, open: {} };
+  // His connection: rtt = how long the database takes to confirm his writes (smoothed); pending = writes not confirmed yet.
+  var NQ = { seq: 0, rtt: 0, pending: {}, connected: true, q: '', badSince: 0, warnedRound: 0 };
+  function capPush(a, v, max) { a.push(v); if (a.length > max) a.splice(0, a.length - max); }
+  // Every write of his own node goes through here, so the pretend slow connection (test only) also slows what he sends.
+  // It also times each write until the database confirms it: that is his own connection, shown as the dot in the game.
+  function put(obj) {
+    if (!ownRef) return Promise.resolve();
+    var ref = ownRef, id = ++NQ.seq, t0 = performance.now();
+    NQ.pending[id] = t0;
+    var done = function () { delete NQ.pending[id]; };
+    var p = !SIM_LAG && !SIM_JIT ? ref.update(obj) : new Promise(function (res, rej) { setTimeout(function () { ref.update(obj).then(res, rej); }, simDelay('out')); });
+    return p.then(function (v) { done(); var ms = performance.now() - t0; NQ.rtt = NQ.rtt ? NQ.rtt * 0.8 + ms * 0.2 : ms; return v; }, function (e) { done(); throw e; });
+  }
+  function debugSample(t) {
+    if (!DEBUG || !L || !L.round || t - NET.lastSample < 90) return;
+    NET.lastSample = t;
+    capPush(NET.own, [Math.round(t), r2(L.x), r2(L.y)], 4000);
+    P.forEach(function (p) { if (inRound(p)) capPush(NET.drawn, [Math.round(t), p.id, r2(p.rx), r2(p.ry)], 40000); });
+    // Visible touches, judged on the catcher's own screen: Regular Tag (he is IT) and Manhunt (he is a seeker).
+    var chasing = L.phase === 'play' && !L.over && (L.mode === 'tag' ? L.it && t - L.ia >= HANDOFF.tag.safeMs : L.mode === 'manhunt' && L.tm === 's' && t >= L.stun);
+    P.forEach(function (p) {
+      var ep = NET.open[p.id];
+      var caught = L.mode === 'tag' ? p.it : p.tm === 's';
+      if (ep) {
+        if (caught && !ep.closed) { ep.ok = true; ep.ms = Math.round(t - ep.t0); delete NET.open[p.id]; return; }
+        if (t - ep.t0 > 1500) { ep.ok = false; ep.ms = 1500; ep.closed = true; }
+        if (ep.closed && (caught || dist(L.x, L.y, p.rx, p.ry) > TAG_DIST + 0.3)) delete NET.open[p.id];   // a new touch needs a new contact
+        return;
+      }
+      if (!chasing || !inRound(p) || caught) return;
+      if (L.mode === 'tag' && t - (p.lostAt || 0) < HANDOFF.tag.backMs) return;
+      if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) { ep = { id: p.id, t0: Math.round(t), ok: null, ms: 0, mode: L.mode }; NET.open[p.id] = ep; NET.touches.push(ep); }
+    });
+  }
+  if (DEBUG) {
+    window.__pgDebug = {
+      net: NET,
+      state: function () {
+        if (!L) return { inRound: false, room: !!roomRef, me: me.id };
+        var o = []; P.forEach(function (p) { if (inRound(p)) o.push({ id: p.id, n: p.n, x: r2(p.rx), y: r2(p.ry), it: !!p.it, tm: p.tm, ia: p.ia }); });
+        return { inRound: true, me: me.id, mode: L.mode, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
+      }
+    };
+  }
 
   // ---------- one boy, one tab ----------
   // The database rules key a boy's node by his student id, so two tabs of the same boy share one node. Every write carries this tab's
@@ -243,7 +316,26 @@
   function watchConnection() {
     if (connectionWatched) return; connectionWatched = true;
     var first = true;
-    db.ref('.info/connected').on('value', function (s) { if (!s.val()) return; if (first) { first = false; return; } rearm(); });
+    db.ref('.info/connected').on('value', function (s) { NQ.connected = !!s.val(); if (!s.val()) return; if (first) { first = false; return; } rearm(); });
+  }
+  // The dot in the game: green = good, yellow = slow, red = very slow, grey = offline. It measures HIS connection only (how long
+  // the database takes to confirm what his screen sends), so a boy on slow internet can see that the delay is on his side.
+  function drawNet(t) {
+    var chip = $('pgNet'); if (!chip) return;
+    var oldest = 0, pnow = performance.now();
+    for (var k in NQ.pending) oldest = Math.max(oldest, pnow - NQ.pending[k]);
+    var ms = Math.max(NQ.rtt, oldest);
+    var q = !NQ.connected ? 'off' : ms < 250 ? 'good' : ms < 600 ? 'slow' : 'bad';
+    if (q !== NQ.q) {
+      NQ.q = q; chip.setAttribute('data-q', q);
+      $('pgNetText').textContent = { good: 'Internet: good', slow: 'Internet: slow', bad: 'Internet: very slow', off: 'Internet: offline' }[q];
+      chip.title = q === 'good' ? 'Your internet connection is good.' : 'Your internet connection is ' + (q === 'off' ? 'offline' : 'slow') + ' right now, so the game may look jumpy on your screen.';
+    }
+    // Once a round, after a few seconds of very slow or no internet: tell him it is his connection.
+    if (q === 'bad' || q === 'off') {
+      if (!NQ.badSince) NQ.badSince = t;
+      if (t - NQ.badSince > 3000 && L && NQ.warnedRound !== L.round) { NQ.warnedRound = L.round; toast('Your internet is slow right now, so other players may jump around and tags can come late. It is your connection, not the game.'); }
+    } else NQ.badSince = 0;
   }
   function pickMode(m) {
     pickedMode = m;
@@ -325,7 +417,11 @@
       onState();
     });
     listen(roomRef.child('m'), 'value', function (s) { M = s.val() || {}; onState(); });
-    var upsert = function (s) { var p = s.val(); if (!p) return; ingest(s.key, p); };
+    var upsert = function (s) {
+      var p = s.val(); if (!p) return;
+      if (SIM_LAG || SIM_JIT) { var room = roomRef; setTimeout(function () { if (roomRef === room) ingest(s.key, p); }, simDelay('inn')); }
+      else ingest(s.key, p);
+    };
     listen(roomRef.child('players'), 'child_added', upsert);
     listen(roomRef.child('players'), 'child_changed', upsert);
     listen(roomRef.child('players'), 'child_removed', function (s) {
@@ -344,9 +440,15 @@
     p.n = v.n || 'Player'; p.a = v.a || 'sprout'; p.ts = v.ts || p.ts || 0;
     if (id === me.id) { drawRoom(); return; }
     var wasIt = p.it;
+    if (DEBUG && v.st && v.st !== p.dst && v.r && L && v.r === L.round) { p.dst = v.st; capPush(NET.delays, Math.round(now() - v.st), 5000); }   // new spots only, not heartbeats
+    if (wasIt && !v.it) p.lostAt = now();
     p.r = v.r || 0; p.x = Number(v.x) || 0; p.y = Number(v.y) || 0; p.d = Number(v.d) || 0; p.v = v.v ? 1 : 0;
     p.it = !!v.it; p.ia = v.ia || 0; p.from = v.from || ''; p.ms = v.ms || 0; p.tm = v.tm || ''; p.cg = v.cg || 0; p.by = v.by || ''; p.fin = !!v.fin; p.pt = v.pt || 0;
+    // his speed and direction, and when (server time) he sent this spot: older screens send none, and are then just smoothed as before
+    p.vx = Number(v.vx) || 0; p.vy = Number(v.vy) || 0; p.st = Number(v.st) || 0;
     if (L && p.r === L.round && L.round) {
+      var claim = v.cl && v.cl[me.id];
+      if (claim && claim.at && claim.at !== p.clAt) { p.clAt = claim.at; takeClaim(p, claim); }
       if (IT_MODES[roomMode] && p.it && !wasIt && p.from && !L.over) {
         var from = p.from && P.get(p.from);
         toast(roomMode === 'reverse' ? p.n + ' grabbed IT!' : (from && from.n || 'Someone') + ' tagged ' + p.n + '!');
@@ -457,9 +559,10 @@
     if (late) sp = spawnPoint(Math.floor(Math.random() * 12), 12);
     var tm = roomMode === 'manhunt' ? (M.seekers && M.seekers[me.id] ? 's' : 'h') : '';   // a boy who joins late hides
     L = { round: M.round, mode: roomMode, startedAt: M.startedAt, roundMs: M.roundMs || ROUND_MS, hideMs: M.hideMs || 0, x: sp.x, y: sp.y, d: Math.PI / 2, v: 0,
-      it: !!IT_MODES[roomMode] && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '' };
+      it: !!IT_MODES[roomMode] && M.it === me.id, ia: M.startedAt, ms: 0, from0: Math.max(now(), M.startedAt || 0), tm: tm, stun: 0, seq: M.itSeq || 0, over: false, overAt: 0, lastRelease: 0, lastShown: 0, wx: 0, wy: 0, phase: 'count', cgTime: 0, by: '',
+      vx: 0, vy: 0, wvx: 0, wvy: 0, hist: [], claimed: {} };
     P.forEach(function (p) { if (p.id !== me.id) { p.rx = p.x; p.ry = p.y; } });
-    ownRef.update(ident({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, ts: TS() }));
+    ownRef.update(ident({ r: L.round, x: r2(L.x), y: r2(L.y), d: r2(L.d), v: 0, it: L.it ? 1 : 0, ia: L.ia, ms: 0, tm: tm, cg: null, by: null, from: null, fin: null, cl: null, vx: 0, vy: 0, st: Math.round(now()), ts: TS() }));
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
     $('pgResult').replaceChildren(); resultKey = '';
     $('pgHudMode').textContent = MODES[roomMode].icon + ' ' + MODES[roomMode].name;
@@ -537,9 +640,22 @@
     var t = now();
     P.forEach(function (p) {
       if (p.id === me.id) return;
-      var k = 1 - Math.exp(-14 * dt); p.rx += (p.x - p.rx) * k; p.ry += (p.y - p.ry) * k;
-      if (Math.abs(p.x - p.rx) > 6 || Math.abs(p.y - p.ry) > 6) { p.rx = p.x; p.ry = p.y; }
+      // Where he is now: his last spot, moved on by his speed for as long as that spot has been on its way (at most PREDICT_S).
+      var tx = p.x, ty = p.y, moving = p.v && p.st && (p.vx || p.vy), ox = p.rx, oy = p.ry;
+      if (moving) {
+        var age = Math.min(PREDICT_S, Math.max(0, (t - p.st) / 1000)), q = resolve(p.x + p.vx * age, p.y + p.vy * age);
+        tx = q.x; ty = q.y;
+        p.rx += p.vx * dt; p.ry += p.vy * dt;   // keep gliding at his speed between updates ...
+      }
+      var k = 1 - Math.exp(-14 * dt); p.rx += (tx - p.rx) * k; p.ry += (ty - p.ry) * k;   // ... and ease out any difference
+      if (Math.abs(tx - p.rx) > 5 || Math.abs(ty - p.ry) > 5) { p.rx = tx; p.ry = ty; }   // far off (he was blocked, or a long drop): put him there at once
+      else if (p.st && dt > 0) {
+        // Never faster on screen than he can run, plus a little to catch up: after a turn he trails for a moment, he never hops.
+        var mx = p.rx - ox, my = p.ry - oy, d = Math.hypot(mx, my), cap = (Math.hypot(p.vx, p.vy) + DRAW_CATCHUP) * dt;
+        if (d > cap) { p.rx = ox + mx / d * cap; p.ry = oy + my / d * cap; }
+      }
     });
+    if (L.hist) { L.hist.push([t, L.x, L.y]); while (L.hist.length && t - L.hist[0][0] > 2500) L.hist.shift(); }
     var phase = phaseOf(t); L.phase = phase;
     if (phase === 'over' && !L.over) finishRound(t);
     if (!L.over && L.mode === 'manhunt' && phase === 'play' && hidersLeft() === 0) finishRound(t);
@@ -556,20 +672,28 @@
       if (view === '3d') { var cy3 = Math.cos(camYaw), sy3 = Math.sin(camYaw), wx = dx * cy3 - dy * sy3, wy = dx * sy3 + dy * cy3; dx = wx; dy = wy; }
       var sp = SPEED * (L.mode === 'reverse' ? (L.it ? 0.97 : 1) : (L.it || L.tm === 's') ? 1.04 : 1) * (inSand(L.x, L.y) ? 0.62 : 1);
       var r = resolve(L.x + dx * sp * dt, L.y + dy * sp * dt);
-      moving = Math.abs(r.x - L.x) + Math.abs(r.y - L.y) > 0.001; L.x = r.x; L.y = r.y; L.d = Math.atan2(dy, dx);
+      moving = Math.abs(r.x - L.x) + Math.abs(r.y - L.y) > 0.001;
+      if (dt > 0) { L.vx = (r.x - L.x) / dt; L.vy = (r.y - L.y) / dt; }   // his real speed, after sliding along anything in the way
+      L.x = r.x; L.y = r.y; L.d = Math.atan2(dy, dx);
     }
+    if (!moving) { L.vx = 0; L.vy = 0; }
     L.v = moving ? 1 : 0;
     // game rules
     if (phase === 'play') {
       if (IT_MODES[L.mode]) tagRules(t, dt); else manhuntRules(t);
+      sendClaims(t);
     }
-    // network
-    var changed = moving || L.v !== L.wv;
-    if ((changed && t - lastWrite > 140) || (!moving && L.wv && t - lastWrite > 140)) {
-      lastWrite = t; L.wv = L.v;
-      ownRef.update(ident({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v }));
+    // network: often while moving, at once when he starts, stops or turns (see sendGapMs)
+    var since = t - lastWrite, gap = sendGapMs(countPlayers());
+    var turned = moving && L.wv && Math.abs(L.vx - L.wvx) + Math.abs(L.vy - L.wvy) > 1.5;
+    var due = moving ? (since > gap || (!L.wv && since > SEND_MIN_MS) || (turned && since > Math.max(SEND_MIN_MS, gap / 2)))
+      : (L.wv && since > SEND_MIN_MS);
+    if (due) {
+      lastWrite = t; L.wv = L.v; L.wvx = L.vx; L.wvy = L.vy; NET.sends++;
+      put(ident({ x: r2(L.x), y: r2(L.y), d: r2(L.d), v: L.v, vx: r2(L.vx), vy: r2(L.vy), st: Math.round(t) })).catch(function () {});
     }
-    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; ownRef.update(ident({ ts: TS(), ms: Math.round(L.ms) })); }
+    if (t - lastHeartbeat > 4000) { lastHeartbeat = t; put(ident({ ts: TS(), ms: Math.round(L.ms) })).catch(function () {}); }
+    debugSample(t);
   }
   function isHost() { return !!roomRef && hostId === me.id; }
 
@@ -578,9 +702,10 @@
   // keeps it and the other gives it up the instant he sees that, so it always settles back to a single IT within a fraction of a second.
   function becomeIt(t, fromId) {
     L.it = true; L.ia = t;
+    if (fromId) NET.handoffs = (NET.handoffs || 0) + 1;
     var from = fromId && P.get(fromId);
     toast(fromId ? (L.mode === 'reverse' ? 'You grabbed IT from ' + (from ? from.n : 'IT') + '! You are safe for a moment.' : 'You were tagged by ' + (from ? from.n : 'IT') + ' — you are IT!') : 'You are IT!');
-    ownRef.update({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) });
+    put({ it: 1, ia: t, from: fromId || null, ms: Math.round(L.ms) }).catch(function () {});
   }
   function tagRules(t, dt) {
     var h = HANDOFF[L.mode];
@@ -589,7 +714,7 @@
       P.forEach(function (p) {
         if (!inRound(p) || !p.it) return;
         if (p.ia > L.ia || (p.ia === L.ia && p.id < me.id)) {
-          L.it = false; L.lastRelease = t; ownRef.update({ it: 0, ms: Math.round(L.ms), from: null });
+          L.it = false; L.lastRelease = t; put({ it: 0, ms: Math.round(L.ms), from: null }).catch(function () {});
           if (L.mode === 'reverse') toast(p.n + ' took IT from you!');
         }
       });
@@ -617,12 +742,58 @@
     if (L.tm !== 'h' || t < L.stun) return;
     P.forEach(function (p) {
       if (L.tm !== 'h' || !inRound(p) || p.tm !== 's') return;
-      if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) {
-        L.tm = 's'; L.stun = t + 1800; L.by = p.id;
-        toast(p.n + ' found you! You are a seeker now.');
-        ownRef.update({ tm: 's', cg: t, by: p.id });
-      }
+      if (dist(L.x, L.y, p.rx, p.ry) < TAG_DIST) caughtBy(p, t);
     });
+  }
+  function caughtBy(p, t) {
+    L.tm = 's'; L.stun = t + 1800; L.by = p.id;
+    toast(p.n + ' found you! You are a seeker now.');
+    put({ tm: 's', cg: t, by: p.id }).catch(function () {});
+  }
+
+  // ---------- fair tags: the catcher's screen claims, the caught boy's screen checks ----------
+  // Regular Tag (IT is the catcher) and Manhunt (seekers are the catchers): when the catcher's screen shows him touching a boy,
+  // it writes a claim on HIS OWN node: cl/<that boy> = { round, when, where the catcher was }. Nobody writes another boy's data.
+  // (Reverse Tag needs none: there the boy who grabs IT is the one moving in, and his own screen already decides.)
+  function sendClaims(t) {
+    var tag = L.mode === 'tag', hunt = L.mode === 'manhunt';
+    if (!(tag && L.it && t - L.ia >= HANDOFF.tag.safeMs) && !(hunt && L.tm === 's' && t >= L.stun)) return;
+    P.forEach(function (p) {
+      if (!inRound(p) || (tag ? p.it || t - (p.lostAt || 0) < HANDOFF.tag.backMs : p.tm !== 'h')) return;
+      if (dist(L.x, L.y, p.rx, p.ry) >= TAG_DIST || t - (L.claimed[p.id] || 0) < CLAIM_REPEAT_MS) return;
+      L.claimed[p.id] = t; NET.claimsSent++;
+      var u = {}; u['cl/' + p.id] = { r: L.round, at: Math.round(t), x: r2(L.x), y: r2(L.y) };
+      put(ident(u)).catch(function () {});   // with his name, like every write that could re-create his node
+    });
+  }
+  // How close he really was to the spot (x, y) at server time `at`, from his own last 2.5 s of movement. The window of
+  // +-250 ms covers the small difference between two computers' clocks.
+  function nearestAt(at, x, y) {
+    var h = L.hist || [], best = Infinity, closestT = Infinity, closestD = Infinity;
+    for (var i = 0; i < h.length; i++) {
+      var d = dist(h[i][1], h[i][2], x, y), dt = Math.abs(h[i][0] - at);
+      if (dt <= 250 && d < best) best = d;
+      if (dt < closestT) { closestT = dt; closestD = d; }
+    }
+    return best < Infinity ? best : closestD;
+  }
+  // A claim reached his screen: take it when he really was that close at that moment, and the usual safe / back-off times allow it.
+  function takeClaim(p, c) {
+    var t = now();
+    if (!L || L.over || L.phase !== 'play' || c.r !== L.round) return;
+    var age = t - c.at;
+    var allow = Math.min(CLAIM_MAX, CLAIM_DIST + SPEED * 0.25 * Math.max(0, age / 1000 - 0.15));   // a late claim gets a little more room
+    var d = nearestAt(c.at, c.x, c.y);
+    var fair = age <= CLAIM_MAX_AGE_MS && age > -500 && d <= allow && (d <= TAG_DIST || !sightBlocked(L.x, L.y, c.x, c.y));
+    if (L.mode === 'tag') {
+      if (L.it || !p.it || t - L.lastRelease <= HANDOFF.tag.backMs || t - p.ia < HANDOFF.tag.safeMs) return;
+      if (!fair) { NET.claimsNo++; return; }
+      NET.claimsOk++; becomeIt(t, p.id);
+    } else if (L.mode === 'manhunt') {
+      if (L.tm !== 'h' || p.tm !== 's' || t < L.stun) return;
+      if (!fair) { NET.claimsNo++; return; }
+      NET.claimsOk++; caughtBy(p, t);
+    }
   }
   function hidersLeft() {
     var n = L.tm === 'h' ? 1 : 0;
@@ -712,6 +883,7 @@
   }
   function hud(t) {
     if (t - lastHud < 150) return; lastHud = t;
+    drawNet(t);
     var left = L.over ? 0 : L.startedAt + L.roundMs - t;
     $('pgHudTime').textContent = fmt(left);
     var role = $('pgHudRole'), info = $('pgHudInfo'), cd = $('pgCountdown'), blind = $('pgBlind');

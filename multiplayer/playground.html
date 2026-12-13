@@ -26,7 +26,7 @@
 <meta name="theme-color" content="#d9f2c4">
 <title>Playground Games | SOLS Tools</title>
 <link rel="stylesheet" href="center.css">
-<link rel="stylesheet" href="playground.css?v=playground-20261201-tag3d">
+<link rel="stylesheet" href="playground.css?v=playground-20261211-tagsync">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -38,7 +38,7 @@
 <script src="../game-gate.js?v=20261209-timeleft3" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
-<script defer src="playground.js?v=playground-20261206-reconnect"></script>
+<script defer src="playground.js?v=playground-20261211-tagsync"></script>
 <script defer src="../student-lock.js?v=20261209-lesson1" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
@@ -92,6 +92,7 @@
       <span id="pgHudRole" class="pg-chip pg-role"></span>
       <span id="pgHudTime" class="pg-chip pg-time">3:00</span>
       <span id="pgHudInfo" class="pg-chip"></span>
+      <span id="pgNet" class="pg-chip pg-net" data-q="good" title="Your internet connection"><i aria-hidden="true"></i><span id="pgNetText">Internet: good</span></span>
     </div>
     <canvas id="pgCanvas" tabindex="0" aria-label="Playground. Move with the arrow keys or W A S D."></canvas>
     <div class="pg-viewbar">

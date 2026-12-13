@@ -20,9 +20,11 @@ function grab(name) {
 
 test('every write that can re-create his node carries his name, avatar and tab', () => {
   // No partial update of his own node may remain: each ownRef.update( / .set( goes through ident() or ownState().
-  const writes = js.match(/ownRef\.(update|set)\(/g) || [];
+  // put() (the in-game writes, timed for the connection dot) is a write of his own node too.
+  const writes = js.match(/(ownRef\.(update|set)|\bput)\(/g) || [];
   assert.ok(writes.length >= 8);
-  const bare = js.split('\n').filter(l => /ownRef\.(update|set)\(\{/.test(l));
+  assert.match(grab('put'), /var ref = ownRef/, 'put() writes only his own node');
+  const bare = js.split('\n').filter(l => /(ownRef\.(update|set)|\bput)\(\{/.test(l));
   // The only bare writes left are the small flag changes that never run on their own: tag hand-offs and caught flags.
   for (const l of bare) assert.match(l, /(it: 1, ia: t|it: 0, ms:|tm: 's', cg: t)/, 'unexpected partial write: ' + l.trim());
   assert.match(js, /ownRef\.update\(ident\(\{ ts: TS\(\) \}\)\)/, 'room heartbeat carries his name');

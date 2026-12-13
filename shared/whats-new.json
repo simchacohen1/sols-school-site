@@ -121,6 +121,13 @@
           ]
         },
         {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground Tag and Manhunt: other players move smoothly, a tag counts when the catcher touches you on his screen, and a small Internet dot shows each boy if his own connection is slow."
+          ]
+        },
+        {
           "title": "Yiddish Library",
           "icon": "📚",
           "items": [

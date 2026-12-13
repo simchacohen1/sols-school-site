@@ -5,7 +5,7 @@ import { ref, set } from 'firebase/database';
 import { PROJECT, WORKSPACE, CLASS_ID, DB_PORT, fictionalOwnerRules, serveSyntheticSite, closeSyntheticSite, configureBrowser } from './helpers/synthetic-firebase';
 
 // Everything starts closed: the student pages that used to skip the shared gate (Chayus Meter, Davening, Homework, Chavrusa of the
-// Day, Word Bank, Work Timer, the Yiddish story pages, Class Pointer windows) show "Closed right now" to a boy until his teacher
+// Day, Word Bank, the Yiddish story pages, Class Pointer windows) show "Closed right now" to a boy until his teacher
 // opens them, then open live, then close live again. Demo emulators only, fictional students.
 test.skip(!process.env.FIREBASE_AUTH_EMULATOR_HOST, 'Run with the demo Firebase Auth/Database/Functions emulators.');
 test.setTimeout(180_000);
@@ -20,8 +20,6 @@ const PAGES: Array<[string, string]> = [
   ['chavrusa/index.html', 'chavrusa'],
   ['assignment-center/student.html', 'homework'],
   ['word-bank/index.html', 'word-bank'],
-  ['work-timer/index.html', 'work-timer'],
-  ['work_timer_v4/index.html', 'work-timer'],
   ['yiddish/story.html', 'yiddish'],
   ['class-pointer-prototype/my-files.html', 'class-pointer']
 ];
@@ -80,7 +78,18 @@ test('a boy sees every remaining tool closed by default, and the teacher opening
   await writeFixture(`${ACCESS}/openUntil/word-bank`, null);
   await expect(closed(page)).toBeVisible({ timeout: 30000 });
 
-  // 4. A forged homework link does not open anything: this boy has no such homework.
+  // 4. Work Timer is teacher-only: a boy always sees "This is a teacher tool", even when the class record says it is open.
+  await writeFixture(`${ACCESS}/openUntil/work-timer`, Date.now() + 3600_000);
+  for (const path of ['work-timer/index.html', 'work_timer_v4/index.html']) {
+    await page.goto(`${origin}/${path}`);
+    await expect(closed(page), `${path} stays closed for a boy`).toBeVisible({ timeout: 20000 });
+    await expect(closed(page)).toContainText('This is a teacher tool');
+  }
+  await page.waitForTimeout(3000);
+  await expect(closed(page)).toContainText('This is a teacher tool');
+  await writeFixture(`${ACCESS}/openUntil/work-timer`, null);
+
+  // 5. A forged homework link does not open anything: this boy has no such homework.
   await page.goto(`${origin}/chazara/index.html?hw=forged&hwItem=forged`);
   await expect(closed(page)).toBeVisible({ timeout: 20000 });
   // Only the gate's own errors count here: these tool pages also load their own teacher-roster and Firebase code, which the synthetic site does not fully serve.

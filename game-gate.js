@@ -67,6 +67,8 @@
     authReadyResolve = null;
   }
 
+  // Pages only teachers may open (see decide). Must match the teacherOnly items in arcade-open-policy.js.
+  var TEACHER_ONLY_PAGES = { "work-timer": true };
   var scriptEl = document.currentScript;
   var gameId = scriptEl && (scriptEl.getAttribute("data-game-id") || scriptEl.getAttribute("data-b3-tool-id"));
   if (!gameId) {
@@ -673,8 +675,9 @@
     r.key = key;
     return r;
   }
-  // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank, Work Timer): only the teacher's open/closed counts.
-  function arcadeOnlyItem() { return !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
+  // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank): only the teacher's open/closed counts.
+  // A teacher-only page (Work Timer) needs no class tool switch either: a teacher always gets in.
+  function arcadeOnlyItem() { return TEACHER_ONLY_PAGES[gameId] === true || !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
   function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
   // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
   function startArcadeClock(classId) {
@@ -932,6 +935,11 @@
       if(teacherCheckPending)return;
       showClosed("Please sign in again", "Your student access or class membership could not be verified.");
       return;
+    }
+    // Teacher-only pages (Work Timer, the owner's own time tracker): a boy can never open them, whatever is open for his class,
+    // a lesson, homework or a temporary unlock. Kept here too, not only in arcade-open-policy.js, so a cached policy cannot open it.
+    if(TEACHER_ONLY_PAGES[gameId]===true||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isTeacherOnly&&window.B3ArcadeOpen.isTeacherOnly(gameId))){
+      showClosed("This is a teacher tool","Boys cannot open this page.");return;
     }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;

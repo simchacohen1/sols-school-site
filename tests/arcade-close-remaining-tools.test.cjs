@@ -6,7 +6,8 @@ const test = require('node:test'), assert = require('node:assert/strict'), vm = 
 const policy = require('../arcade-open-policy.js');
 const manifest = require('./student-lock-pages.manifest.cjs');
 
-const NEW_TOOLS = ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities'];
+// Work Timer is not here: it is teacher-only (see the Work Timer tests at the end), so a boy never gets in.
+const NEW_TOOLS = ['chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'class-activities'];
 const WS = '/b3Games/workspaces/b3-2026/classes/c1';
 
 function gate({ tool, search = '', pathname = '/', data = {}, homework = null, pin = '1234' }) {
@@ -71,7 +72,7 @@ test('no student page skips the gate: every student page loads game-gate.js with
     if (page === 'labs/index.html' || page === 'labs/view.html') continue;
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
-    if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id))) missing.push(page + ' -> ' + (id || 'no gate'));
+    if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id) && !policy.isTeacherOnly(id))) missing.push(page + ' -> ' + (id || 'no gate'));
   }
   assert.deepEqual(missing, []);
 });
@@ -155,4 +156,33 @@ test('Class Pointer closes when the lesson has ended, died or is not a real less
 test('a live Class Pointer lesson opens nothing else', async () => {
   assert.equal(await pointerCase(lesson(), 'chavrusa'), false);
   assert.equal(await pointerCase(lesson(), 'word-bank'), false);
+});
+
+// Work Timer: the owner's own client time tracker, NOT a student tool. It is in no teacher list and a boy can never open it.
+test('Work Timer is not in Student tools (or any list) and is always closed for boys, whatever the class record says', () => {
+  const status = require('../boys-panel-status.js');
+  assert.equal(policy.ITEMS.some(i => i.id === 'work-timer'), false, 'not in the 🔒 panel / settings / View as teacher lists');
+  assert.equal(policy.isKnown('work-timer'), true, 'still known, so even a cached gate keeps it closed');
+  assert.equal(policy.isTeacherOnly('work-timer'), true);
+  const now = Date.now();
+  for (const state of [{}, { itemAccess: { openUntil: { 'work-timer': nowPlus(3600000) } } }, { itemAccess: { defaultOn: { 'work-timer': true } } }, { school: { defaultOn: { 'work-timer': true } } }]) {
+    assert.deepEqual(policy.evaluate(state, 'work-timer', now), { open: false, reason: 'teacher-only', until: 0 });
+  }
+  assert.deepEqual(policy.openWrites(['work-timer'], now, 0), policy.openWrites([], now, 0), 'Open selected cannot open it');
+  assert.deepEqual(policy.defaultWrites('work-timer', true), {}, 'cannot be set to open by default');
+  assert.ok(!status.describe(policy, {}, now).some(i => i.id === 'work-timer'), 'not in View as teacher');
+  for (const file of ['backend/functions/arcade-open-policy.cjs', 'backend/functions-staging/arcade-open-policy.cjs']) {
+    assert.equal(require('../' + file).isTeacherOnly('work-timer'), true, file);
+  }
+});
+test('Work Timer: a boy sees "This is a teacher tool" even when the teacher opened it for the class', async () => {
+  for (const itemAccess of [null, { openUntil: { 'work-timer': nowPlus(3600000) } }, { defaultOn: { 'work-timer': true } }]) {
+    const g = gate({ tool: 'work-timer', data: world(itemAccess) });
+    await g.resolveStudentClass(); g.decide({});
+    assert.ok(g.overlay(), 'closed for a boy: ' + JSON.stringify(itemAccess));
+  }
+  const src = fs.readFileSync('game-gate.js', 'utf8');
+  assert.match(src, /TEACHER_ONLY_PAGES = \{ "work-timer": true \}/, 'the gate keeps its own copy, so a cached policy cannot open it');
+  assert.match(src, /showClosed\("This is a teacher tool"/);
+  assert.match(fs.readFileSync('work-timer/index.html', 'utf8'), /guest-mode\.js[^>]*data-guest="block"/, 'guests cannot open it either');
 });

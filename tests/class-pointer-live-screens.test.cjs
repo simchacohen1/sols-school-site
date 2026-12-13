@@ -164,7 +164,7 @@ test('wiring: the boy\'s page only follows mirror-ctl from his admitted lesson c
   assert.doesNotMatch(share,/rrweb/,'the library loads only from live-mirror-student.js, only when asked');
 });
 test('wiring: the teacher page routes mirror data from admitted presence connections and loads the replay module',()=>{
-  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'(\|\|message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu')?\)\{window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
+  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'(\|\|message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu')?\)\{(try\{window\.ClassPointerPresent\?\.relay\(member,message\)\}catch\{\})?window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
   assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=/);
 });
 test('wiring: the teacher grid asks for streaming only while Student Screens is open and showing, and shows a boy sharing video as video',()=>{

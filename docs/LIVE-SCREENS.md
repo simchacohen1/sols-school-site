@@ -33,3 +33,20 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 - Pages still on the old `activity-share.js` (version `20261020-pointer-lifecycle3`) do not mirror.
 - The teacher cannot yet point or draw on a mirrored page (that still works on a shared video screen).
 - Images the boy uploaded privately (blob/data) may not show; same-site images and canvases do.
+
+## Show to class (teacher shows one boy to every boy)
+- **📺 Show** on each boy's tile (Student Screens and Student Whiteboards, `student-boards.js`) shows that boy's live page large on every other boy's
+  page, with his name on top, until the teacher presses **Stop** (the tile button, or the bar at the top of Student Screens). Only one boy at a time;
+  showing another boy replaces the first. Only the teacher can start or stop it: a boy's page never sends the start or stop messages.
+- Boys get a small **✋ I want to show** button (its own strip along the bottom edge, `student-present.js`). It sends `present-request`; the teacher
+  approves or declines in the bar (`teacher-present.js`). The boy is told if it was declined.
+- It reuses the Live Screens stream. The presenter's page is asked to stream (`mirror-ctl`, light, full if opened large, even when the grid is closed).
+  The teacher's page does NOT decode his messages: `classroom.js` hands each `mirror-data/ptr/menu` message to `ClassPointerPresent.relay`, which
+  forwards the bytes untouched as `present-data/ptr/menu` (plus an `epoch`) over the lesson connections that already exist, never back to the
+  presenter. A boy whose connection is backed up is skipped and everybody gets a fresh full picture instead (a gap would corrupt a replay).
+  Each boy's page replays it with `live-mirror-teacher.js` at the light rate (about 3 updates a second), so watching is cheap.
+- A new full picture ("epoch") is asked for when somebody joins, the presenter opens another page, or a boy's page reports it has no picture yet
+  (`present-need`), at most every 4 seconds. Nothing is stored. The overlay and button are `.rr-block`, so they are never recorded into a Live Screens tile.
+- The presenter sees "You are showing the class" instead of his own page. If the teacher's page goes quiet for 20 seconds, the boys' overlay closes by itself.
+- Limit: only boys on a sols.tools page connected to the lesson (the "presence" connection) can be shown. A boy who is only sharing his whole screen
+  by video, or has the classroom page itself open, has no Show button.

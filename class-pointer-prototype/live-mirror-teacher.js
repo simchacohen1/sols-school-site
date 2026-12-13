@@ -220,7 +220,7 @@
     const root=document.createElement('div');root.className='lm-root';
     root.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:#fff;visibility:hidden';
     s.host.appendChild(root);
-    const replayer=new window.rrweb.Replayer([],{root,liveMode:true,mouseTail:false,showWarning:false,UNSAFE_replayCanvas:true,triggerFocus:false,speed:1});
+    const replayer=new window.rrweb.Replayer([],{root,liveMode:true,insertStyleRules:['.ftt-mirror-hide{display:none!important}'],mouseTail:false,showWarning:false,UNSAFE_replayCanvas:true,triggerFocus:false,speed:1});
     // Every event is re-stamped with this computer's own clock when it arrives, so the replayer plays it right away and a
     // clock difference between the two computers can never delay anything.
     const base=Date.now();replayer.startLive(base);

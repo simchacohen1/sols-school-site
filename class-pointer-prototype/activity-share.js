@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261210-screens3',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261213-presentown',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -259,7 +259,7 @@
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261212-own1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261210-screens3',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261213-presentown',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
@@ -1240,6 +1240,17 @@
       if(lessonId!==message.id||!lessonActive){closeLessonCall();lessonId=message.id;lessonActive=true;setPresenting(true);userClosed=false;idleDismissed=false;if(smallMode)applySmall(false);lessonRetries=0;cancelLater(lessonRetryTimer);lessonRetryTimer=null;lessonReceiveTimer=later(retryLesson,15000);lessonStatus.textContent='Connecting to your teacher…';lessonOverlay.style.display='flex';watchWaiting();reopen.style.display='none'}
       if(pendingLessonCall?.metadata?.presentationId===lessonId){const waiting=pendingLessonCall;pendingLessonCall=null;cancelLater(pendingLessonTimer);acceptLesson(waiting)}
     }
+    // Show to class (see student-present.js): the "I want to show" button, and the boy the teacher is showing, drawn large on this page.
+    // Never on the sharing window, the classroom page or the teacher's own presentation view.
+    async function presentStudent(message,conn){
+      if(persistentShareWindow||presentationView||!conn)return;
+      try{
+        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261213-hidepill1',root).href);
+        const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
+        const sendFn=m=>{if(presenceConn===conn&&conn.open){conn.send(m);return true}return false};
+        if(message)api.message(message,sendFn);else api.connect(sendFn);
+      }catch{}
+    }
     // Live Screens (see live-mirror-student.js). Never on the sharing window, the classroom page or the teacher's own presentation view.
     async function liveMirror(level,conn){
       if(persistentShareWindow||presentationView||!conn)return;
@@ -1266,6 +1277,7 @@
       window.ClassPointerBoards?.reset?.();
       clearLesson();cancelLater(presenceTimer);presenceTimer=null;
       try{window.ClassPointerLiveMirrorStudent?.off()}catch{}
+      try{window.ClassPointerPresentStudent?.disconnect()}catch{}
       if(!keepPollVote)setAsked(false);   // a short drop (retry) keeps the ask; the teacher's page repeats it and says off if he was un-asked meanwhile
       const conn=presenceConn;presenceConn=null;try{conn?.close()}catch{}
       const old=presencePeer;presencePeer=null;try{old?.destroy()}catch{}
@@ -1348,9 +1360,10 @@
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
+          if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}
           // Interactive: the teacher's live activity, shown full screen; only the boy given control can tap it (interactive-view.js).
           if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;

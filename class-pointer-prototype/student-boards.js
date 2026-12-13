@@ -1688,7 +1688,8 @@
   const grid=el('div','boards-grid'),empty=el('p','boards-empty','No students have joined yet. Their tiles appear here as they join.');
   // Screens mode: who is in the class but has not started sharing yet (live; see renderWaiting).
   const waiting=el('div','boards-waiting');waiting.hidden=true;waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');
-  view.append(sendRow,gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
+  const presentBar=window.ClassPointerPresent?.bar?.();
+  view.append(sendRow,...(presentBar?[presentBar]:[]),gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
 
   // Include students verified by the background activity connection without
   // sending them to a separate Pointer page. Choose one tab per student.
@@ -1855,6 +1856,7 @@
         if(LM){if(mirrorOn&&id!==focusId)LM.attach(m,tile.mirror,false);else LM.detach(m,tile.mirror)}
         tile.stopX.hidden=!screens||paused||(!live&&!stoppedOf(m));
         renderAsk(tile.ask,m,screens&&!paused&&!live);
+        renderShow(tile.show,m,!paused&&!tile.unit.group);
         setVideo(tile.video,screens&&!paused?live:null);
         if(!screens){const b=boardFor(m);paint(tile.canvas,b,null);tile.node.classList.toggle('drawing',!paused&&!!b.drafts.student)}else tile.node.classList.remove('drawing');
       }
@@ -1891,7 +1893,10 @@
     // 📣 Ask to share: the boy's Share My Screen button stays hidden until the teacher asks this boy (see askedShare).
     const ask=button('📣 Ask to share','Ask '+unit.name+' to share his screen',event=>{event.stopPropagation();toggleAsk(tile.unit.rep)},'board-ask');
     tile.ask=ask;ask.hidden=true;
-    node.append(c,v,mirror,note,tag,label,stopX,block,ask,extra);
+    // 📺 Show to class: this boy's live page / whiteboard is shown large on every boy's page until the teacher presses Stop (teacher-present.js).
+    const show=button('📺 Show','Show '+unit.name+' to the whole class',event=>{event.stopPropagation();const P=window.ClassPointerPresent,m=tile.unit.rep;if(!P)return;if(P.isPresenter(m))P.stop();else if(P.requestOf(m.studentId))P.approve(m.studentId);else P.start(m)},'board-show');
+    show.hidden=true;tile.show=show;
+    node.append(c,v,mirror,note,tag,label,stopX,block,ask,extra,show);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
     node.addEventListener('keydown',event=>{if(event.target===node&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setFocus(tile.unit.id)}});
     return tile;
@@ -2367,6 +2372,7 @@
   document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}syncQuality()});
   // A boy's page has just appeared in his tile: drop the 'Connecting to their page…' words.
   document.addEventListener('classpointer:mirror-ready',()=>{if(on)dirtyAll()});
+  window.ClassPointerPresent?.onChange(()=>{if(on)dirtyAll()});window.ClassPointerPresent?.render?.();
   toggle?.addEventListener('click',()=>setOn(!on));
   // ---------- Light grid: ask each student's computer to send less ----------
   // Student Screens grid: every screen light (about 480p, 3 pictures a second). The screen open large: full quality.
@@ -2384,6 +2390,8 @@
   // Live Screens: a boy's own page can be mirrored whenever it is connected to the lesson (a background connection, not video).
   const canMirror=m=>m.presence===true&&!!m.connection&&!!m.connection.open&&!!window.ClassPointerLiveMirror;
   function wantedMirror(m){
+    // The boy being shown to the class is always streamed (light, or full when opened large), whatever the teacher is looking at.
+    if(window.ClassPointerPresent?.isPresenter(m))return focusId&&(focusId===m.id||focusId===unitIdOf(m))?'full':'light';
     if(document.hidden||!on||suspended||view.hidden||mode!=='screens'||isBlocked(m)||excluded(m,'screens')||streamOf(m))return 'off';
     return focusId&&(focusId===m.id||focusId===unitIdOf(m))?'full':'light';
   }
@@ -2394,7 +2402,7 @@
     const chosen=new Set(admitted().filter(m=>m.presence)),now=Date.now();let any=false;
     for(const p of B.presence().values()){
       if(!p.connection||!p.connection.open)continue;
-      let want=chosen.has(p)?wantedMirror(p):'off';
+      let want=chosen.has(p)||window.ClassPointerPresent?.isPresenter(p)?wantedMirror(p):'off';
       // A second teacher tab (Student Screens window) may be the one watching: its ask must not be switched off by this tab.
       const cw=window.ClassPointerTeacherTabs?.companionWant?.(p.id);if(cw&&(want==='off'||cw==='full'))want=cw;
       if(want!=='off')any=true;
@@ -2410,6 +2418,14 @@
   // The ask is repeated every 5 seconds (like mirror-ctl) so it also reaches a boy who reconnects, and it fades on his page if it stops.
   const askedShare=new Set();
   const askKey=m=>personId(m)||m.studentId||m.id;
+  function renderShow(btn,m,allowed){
+    if(!btn)return;const P=window.ClassPointerPresent;
+    if(!P||!allowed||!P.canPresent(m)){btn.hidden=true;return}
+    btn.hidden=false;const on=P.isPresenter(m),asking=!on&&P.requestOf(m.studentId);
+    btn.textContent=on?'⏹ Stop':asking?'✋ Approve':'📺 Show';
+    btn.title=on?'Stop showing '+m.name+' to the class':asking?m.name+' wants to show the class. Approve':'Show '+m.name+' to the whole class';btn.setAttribute('aria-label',btn.title);
+    btn.classList.toggle('on',on);btn.classList.toggle('asking',!!asking);
+  }
   function renderAsk(btn,m,show){
     if(!btn)return;
     btn.hidden=!show;if(!show)return;

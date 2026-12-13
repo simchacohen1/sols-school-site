@@ -389,7 +389,8 @@ function receiveStudent(connection){
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
-      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
+      if(message.type==='present-request'||message.type==='present-cancel'||message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
+      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
       if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
@@ -461,7 +462,7 @@ function admitPresence(connection,verified,activity){
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
-  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);roster();
+  sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
 }
 function dropPresence(entry,notice){

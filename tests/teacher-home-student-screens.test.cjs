@@ -21,7 +21,7 @@ test('Class Pointer opens the Student Screens tab for view=screens, and that vie
   assert.match(cls, /\.cp-workspace-tab\[data-workspace=\\?"screens\\?"\]/);
   const sb = read('class-pointer-prototype/student-boards.js');
   assert.match(sb, /sendTop=button\('📣 Send everyone to share screen'/);
-  assert.match(sb, /view\.append\(sendRow,gridBar,/);
+  assert.match(sb, /view\.append\(sendRow,(?:\.\.\.\(presentBar\?\[presentBar\]:\[\]\),)?gridBar,/);   // Show to class bar (#1288) may sit just under the Send row
   assert.match(sb, /\.send-share-row.*simple teacher view|simple teacher view hides the first/);
   assert.match(sb, /sendRow\.hidden=mode!=='screens'/);
   assert.match(sb, /dockBoards,sendTop\]/);

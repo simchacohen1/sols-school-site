@@ -1,15 +1,17 @@
 const C=YIDDISH_CONTENT,$=id=>document.getElementById(id);let config,roster={},students={},user=null,dirty=false;
+// Story 2 (Living Dream): its open steps and each boy's Story 2 progress, from teacherLoad.
+let config2=null,students2={};const STORY2_WORDS=(window.YIDDISH_STORY_2_CONTENT&&window.YIDDISH_STORY_2_CONTENT.words)||[];
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
 async function call(action,data={}){return YiddishAPI.call(action,{...data,classId:new URLSearchParams(location.search).get('class')||'',idToken:await user.getIdToken()})}
 function notice(t){$('notice').textContent=t}
-async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;dirty=false;editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
+async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;config2=r.story2?.config||null;students2=r.story2?.students||{};dirty=false;editors();story2Editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
 function storySummary(data){
   const sd=data.storyDetective||{},g=Number(sd.lastGroup),sec=sd.sections?.[g];
   if(!Number.isInteger(g)||!sec||!sec.answers)return 'Not started';
   const pct=Math.round((Number(sec.firstTryCorrect||0)/Number(sec.answers||1))*100);
   return `S${g+1}: ${Number(sec.lastPosition||0)}/${Number(sec.lastTotal||0)||'?'} · ${pct}% first try`;
 }
-function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t)}
+function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Story 2','Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),story2Summary(id,data),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t)}
 function storyDetail(sd){
   const wrap=node('section','');wrap.className='story-teacher-detail';wrap.append(node('h3','Story Detective'));
   for(let g=0;g<4;g++){
@@ -126,3 +128,35 @@ $('dashboard').addEventListener('change',event=>{
 $('track').onchange=table;$('reload').onclick=async()=>{if(dirty&&!confirm('Reload and discard unsaved lesson edits?'))return;try{clearTimeout(autoTimer);pendingLesson=false;lessonBlocked=false;for(const k of Object.keys(pendingUnlocks))delete pendingUnlocks[k];await load()}catch(e){notice(e.message)}};$('signIn').onclick=()=>B3SiteSettings.signInWithGoogle().catch(e=>notice(e.message));$('signOut').onclick=()=>B3SiteSettings.signOut();
 C.paras.forEach((p,i)=>{if(!p.trim())return;const row=node('p',i+' · '+p);row.dir=i<2?'ltr':'rtl';row.style.fontSize='24px';$('transcript').append(row)});$('audio').src='audio.mp3';
 B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidden=!!user;$('dashboard').hidden=!user;if(user)try{await load()}catch(e){notice(e.message)}else{roster={};students={};$('roster').replaceChildren();$('detail').replaceChildren();notice('Sign in with your teacher Google account.')}});
+
+// ---- Story 2 (Living Dream) -------------------------------------------------
+// Steps are opened one track at a time with teacherSetUnlock (story: 2), like Story 1.
+function story1Finished(data){const ids=(config?.sections||[]).flatMap(s=>s.words||[]),w=data?.words||{};return ids.length>0&&ids.every(id=>Number(w[id]?.rounds)>=1)}
+function story2Summary(id,data){
+  if(!config2)return '—';
+  if(!story1Finished(data))return '🔒 Story 1 not finished';
+  const p=students2[id]?.words||{},learned=STORY2_WORDS.filter(w=>p[w.id]?.credits>=2).length,practicing=STORY2_WORDS.filter(w=>p[w.id]&&p[w.id].credits<2).length;
+  return learned||practicing?learned+' learned · '+practicing+' practicing':'Open, not started';
+}
+function story2Editors(){
+  const box=$('story2Settings');box.hidden=!config2;if(!config2)return;
+  const generic=isGeneric();$('s2wt').closest('label').hidden=generic;
+  $('s2et').closest('label').firstChild.textContent=generic?'Class Story 2 steps open ':'B3 ET Story 2 steps open ';
+  for(const sel of ['s2et','s2wt']){
+    const track=trackForSelect(sel.slice(2)),total=(config2.sections||[]).reduce((n,s)=>n+stepsIn(s),0);
+    $(sel).replaceChildren(...Array.from({length:total+1},(_,i)=>{const o=node('option',stepLabel(i));o.value=String(i);return o}));
+    $(sel).value=String(config2.unlockedSteps?.[track]||0);
+  }
+}
+async function saveStory2(sel){
+  const track=trackForSelect(sel.id.slice(2)),steps=Number(sel.value),before=config2.unlockedSteps?.[track]||0;
+  sel.disabled=true;notice('Saving Story 2 steps…');
+  try{
+    const r=await call('teacherSetUnlock',{story:2,track,steps,expectedSteps:before});config2=r.config;
+    notice('✓ Saved and confirmed by the server: Story 2, '+trackName(track)+': '+stepLabel(steps)+'.');
+  }catch(e){
+    if(e.status===409){try{const fresh=await call('teacherLoad');config2=fresh.story2?.config||config2}catch(_){}}
+    notice('Not saved: Story 2 steps: '+(e.message||'could not be saved.'));
+  }finally{sel.disabled=false;story2Editors();table()}
+}
+$('s2et').onchange=e=>void saveStory2(e.target);$('s2wt').onchange=e=>void saveStory2(e.target);

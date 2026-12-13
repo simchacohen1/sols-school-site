@@ -119,6 +119,13 @@
             "School usage report: new Teachers active number, click a top number to show just those classes, and tools are grouped into Teaching, Learning and Games & rewards.",
             "School usage report opens on Class Pointer: teachers who used it, lessons, and who taught each class. Boys active and games are on tab 2."
           ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Yiddish Story 2 (Living Dream) is here in 8 steps. Each step stays closed until you open it on the Yiddish teacher page, and a boy starts Story 2 after he finishes Story 1."
+          ]
         }
       ]
     },

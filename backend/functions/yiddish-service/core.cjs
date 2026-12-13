@@ -1,6 +1,8 @@
 'use strict';
 const crypto=require('node:crypto');
 const words=require('./words.json');
+// Story 2 (Living Dream): stages, words and known Story 1 words, built by scripts/yiddish-story2-build.cjs.
+const story2=require('./story2.json');const words2=story2.words;
 const studentTools=require('../student-tool-policy.js');
 const vm=require('node:vm'),fs=require('node:fs');
 const sandbox={window:{},Intl,Date,console};vm.runInNewContext(fs.readFileSync(__dirname+'/site-policy.js','utf8'),sandbox);const policy=sandbox.window.B3SiteSettings;
@@ -80,6 +82,24 @@ async function identity(body){
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 
+// ---- Story 2 (Living Dream) ----
+// Kept apart from Story 1: its own config and progress paths, so Story 1 records are never rewritten.
+// Its stages and words come from story2.json; the saved config only holds the open steps per track.
+const config2Path=c=>!c||legacy(c)?'yiddishPrivate/story2/config':'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story2/config';
+const student2Path=(c,id)=>legacy(c)?'yiddishPrivate/story2/students/'+id:'yiddishPrivate/classes/'+WORKSPACE+'/'+c+'/story2/students/'+id;
+const tracks2=c=>c&&!legacy(c)?{[c]:0}:{et:0,wt:0};
+function withStory2(saved,c){const t=tracks2(c),next={version:Number.isInteger(saved?.version)?saved.version:0,unlocked:{...t},unlockedSteps:{...t},sections:structuredClone(story2.sections)};for(const k of Object.keys(saved?.unlockedSteps||{}))if(Number.isInteger(saved.unlockedSteps[k])&&saved.unlockedSteps[k]>=0&&saved.unlockedSteps[k]<=story2.steps.length)next.unlockedSteps[k]=saved.unlockedSteps[k];for(const k of Object.keys(next.unlockedSteps))next.unlocked[k]=sectionsForSteps(next.sections,next.unlockedSteps[k]);return next}
+const cfg2=async c=>withStory2(await get(config2Path(c)),c);
+// Story 1 is finished once every Story 1 word has been through a completed practice round,
+// which happens when the boy has finished a practice round in every Story 1 step.
+function story1Done(c,progress){const ids=(c.sections||[]).flatMap(s=>s.words||[]);const p=progress||{};return ids.length>0&&ids.every(id=>Number(p[id]?.rounds)>=1)}
+// Practice round, Story Detective and answers, shared by both stories.
+async function practice(b,who,c,path,opts){
+ if(b.action==='start'){allowed(c,who,b.group);const shuffle=a=>a.map(v=>({v,n:crypto.randomInt(1000000)})).sort((a,b)=>a.n-b.n).map(x=>x.v);const secWords=c.sections[b.group].words;let selected=secWords,part=null;if(b.part!==undefined&&b.part!==null){part=Number(b.part);const parts=Math.max(1,Math.ceil(secWords.length/4));if(!Number.isInteger(part)||part<0||part>=parts)fail(400,'Choose a valid step.');const openSteps=c.unlockedSteps&&c.unlockedSteps[who.classId];const stepNo=c.sections.slice(0,b.group).reduce((n,s)=>n+Math.max(1,Math.ceil(s.words.length/4)),0)+part+1;if(Number.isInteger(openSteps)&&stepNo>openSteps)fail(403,'This step is not open yet.');const fresh=secWords.slice(part*4,part*4+4);const earlier=[...c.sections.slice(0,b.group).flatMap(s=>s.words),...secWords.slice(0,part*4)];const prog=(await get(path))?.words||{};const review=opts.review?opts.review({stepNo,earlier,prog,shuffle}):shuffle(earlier).sort((x,y)=>(prog[x]?.credits||0)-(prog[y]?.credits||0)).slice(0,4);selected=[...fresh,...review]}const yiOf=id=>opts.pool.find(w=>w.id===id)?.yi;const round={id:random(),group:b.group,part,version:c.version,index:0,started:now(),items:shuffle(selected).map(id=>({wordId:id,choices:shuffle([id,...shuffle(opts.pool.filter(w=>w.id!==id&&w.yi!==yiOf(id)).map(w=>w.id)).slice(0,3)])})),results:{},responses:{}};await store.tx(path,p=>{p=p||{};p.rounds=p.rounds||{};p.rounds[round.id]=round;p.round=round;const ids=Object.keys(p.rounds).sort((a,b)=>(p.rounds[b]?.started||0)-(p.rounds[a]?.started||0));for(const id of ids.slice(6))delete p.rounds[id];return p});return {round:publicRound(round)}}
+ if(b.action==='storyAnswer'){allowed(c,who,b.group);const sec=c.sections[b.group],paragraph=Number(b.paragraph),position=Number(b.position),total=Number(b.total),wrongCount=Number(b.wrongCount),requestId=String(b.requestId||'');if(!Number.isInteger(paragraph)||paragraph<sec.first||paragraph>sec.last||!Number.isInteger(position)||position<1||!Number.isInteger(total)||total<1||position>total||!Number.isInteger(wrongCount)||wrongCount<0||wrongCount>20||!/^[a-f0-9-]{20,64}$/.test(requestId))fail(400,'Invalid Story Detective result.');await store.tx(path,p=>{p=p||{};p.storyDetective=p.storyDetective||{sections:{},responses:{}};const sd=p.storyDetective;sd.sections=sd.sections||{};sd.responses=sd.responses||{};if(sd.responses[requestId])return p;const key=String(b.group),ss=sd.sections[key]||{answers:0,firstTryCorrect:0,misses:0,completedRounds:0,paragraphs:{}};ss.answers=Number(ss.answers||0)+1;ss.firstTryCorrect=Number(ss.firstTryCorrect||0)+(wrongCount===0?1:0);ss.misses=Number(ss.misses||0)+wrongCount;ss.lastPosition=position;ss.lastTotal=total;ss.lastParagraph=paragraph;ss.lastActive=now();if(position===total)ss.completedRounds=Number(ss.completedRounds||0)+1;ss.paragraphs=ss.paragraphs||{};const pk=String(paragraph),ps=ss.paragraphs[pk]||{answers:0,firstTryCorrect:0,misses:0};ps.answers=Number(ps.answers||0)+1;ps.firstTryCorrect=Number(ps.firstTryCorrect||0)+(wrongCount===0?1:0);ps.misses=Number(ps.misses||0)+wrongCount;ps.lastActive=now();ss.paragraphs[pk]=ps;sd.sections[key]=ss;sd.lastGroup=b.group;sd.lastActive=now();sd.responses[requestId]=now();const responseIds=Object.keys(sd.responses).sort((a,b)=>Number(sd.responses[b]||0)-Number(sd.responses[a]||0));for(const id of responseIds.slice(200))delete sd.responses[id];p.storyDetective=sd;p.lastActive=now();return p});return {ok:true}}
+ if(b.action==='answer'){let result,error;await store.tx(path,p=>{error=null;result=null;p=p||{};p.rounds=p.rounds||{};const r=(p.round&&p.round.id===b.roundId)?p.round:p.rounds[b.roundId];if(!r){error='This practice round could not be found. Press Practice this section to start again.';return p}if(r.responses?.[b.requestId]){result={...r.responses[b.requestId],progress:r.responses[b.requestId].progress||{}};return p}try{allowed(c,who,r.group)}catch(e){error=e.message;return p}if(r.version!==c.version){error='Your teacher changed this lesson. Start a new round.';return p}const q=r.items[r.index];if(!q||b.index!==r.index||!q.choices.includes(b.answer)||!/^[a-f0-9-]{20,64}$/.test(b.requestId||'')){error='This answer is no longer current.';return p}r.results=r.results||{};r.responses=r.responses||{};const correct=b.answer===q.wordId;r.results[q.wordId]=r.results[q.wordId]||{wrong:[],firstTry:true};const a=r.results[q.wordId];a.wrong=a.wrong||[];if(!correct){if(!a.wrong.includes(b.answer))a.wrong.push(b.answer);a.firstTry=false}else{r.index++;if(r.index===r.items.length){p.words=p.words||{};for(const item of r.items){const id=item.wordId,v=p.words[id]||{credits:0,rounds:0};v.rounds++;if(r.results[id]?.firstTry)v.credits=Math.min(2,v.credits+1);v.lastSeen=now();p.words[id]=v}p.lastActive=now()}}result={correct,firstTry:a.firstTry,round:publicRound(r),progress:p.words||{}};r.responses[b.requestId]=result;p.rounds[r.id]=r;if(p.round&&p.round.id===r.id)p.round=r;if(r.index===r.items.length){for(const id of Object.keys(p.rounds)){if(id!==r.id&&p.rounds[id]?.index===p.rounds[id]?.items?.length)delete p.rounds[id]}}return p});if(error)fail(409,error);return result}
+ fail(400,'Unknown action.');
+}
 function allowed(c,who,g){if(!Number.isInteger(g)||g<0||g>3||g>=c.unlocked[who.classId]||!c.sections[g].verified)fail(403,'This section is not open yet.')}
 return async function handle(b,ip='unknown'){
  if(!b||typeof b.action!=='string')fail(400,'Choose an action.');
@@ -89,7 +109,7 @@ return async function handle(b,ip='unknown'){
   if(b.action==='teacherLoad'){
    const [c,classRow]=await Promise.all([cfg(classId),get('b3Games/workspaces/'+WORKSPACE+'/classes/'+classId)]);
    const members=legacy(classId)&&access.owner?await get('posukPractice/allowedStudents'):classRow?.members;
-   const roster={},students={};
+   const roster={},students={},students2={};
    for(const [id,v] of Object.entries(members||{})){
     if(v.active===false)continue;
     const memberships=legacy(classId)?await get('b3Games/students/'+id+'/memberships'):null;
@@ -97,8 +117,9 @@ return async function handle(b,ip='unknown'){
     if(!studentClass)continue;
     roster[id]={name:v.name||id,classId:studentClass};
     students[id]=await get(studentPath(classId,id))||{};
+    students2[id]=await get(student2Path(classId,id))||{};
    }
-   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner};
+   return {config:c,roster,students,classId,storyGranted:await storyGranted(classId),storyTimes:await storyTimes(),owner:access.owner,story2:{config:await cfg2(classId),students:students2}};
   }
   if(b.action==='teacherSaveTimes'){
    if(!access.owner)fail(403,'Only the owner account can change the story times.');
@@ -140,6 +161,31 @@ return async function handle(b,ip='unknown'){
    });
    if(outcome)fail(outcome.code,outcome.message);
    return {config:await cfg(classId)};
+  }
+  if(b.action==='teacherSetUnlock'&&b.story===2){
+   // Opens Story 2 stages for one track. Only the open-step numbers are saved for Story 2;
+   // boys still see Story 2 only after they finish Story 1.
+   if(!await storyGranted(classId))fail(403,'The admin has not given this class a Yiddish story yet.');
+   const track=String(b.track||''),steps=b.steps,expected=b.expectedSteps;
+   if(!validKey(track))fail(400,'Choose a valid track.');
+   if(!legacy(classId)&&track!==classId)fail(400,'Settings must belong to the selected class.');
+   if(legacy(classId)&&!legacy(track))fail(400,'Choose ET or WT.');
+   if(!Number.isInteger(steps)||steps<0||steps>story2.steps.length)fail(400,'Choose a valid number of open steps.');
+   if(expected!==undefined&&expected!==null&&!Number.isInteger(expected))fail(400,'Choose a valid number of open steps.');
+   let outcome=null;
+   await store.tx(config2Path(classId),cur=>{
+    outcome=null;
+    const base=withStory2(cur,classId);
+    if(!Object.hasOwn(base.unlockedSteps,track)){outcome={code:400,message:'This track is not part of these lesson settings.'};return cur}
+    const current=base.unlockedSteps[track];
+    if(current===steps)return cur;
+    if(Number.isInteger(expected)&&current!==expected){outcome={code:409,message:'Changed in another session.',current};return cur}
+    return {version:base.version,unlockedSteps:{...base.unlockedSteps,[track]:steps}};
+   });
+   if(outcome)fail(outcome.code,outcome.message,outcome.current===undefined?undefined:{track,current:outcome.current});
+   const saved=await cfg2(classId);
+   if(saved.unlockedSteps[track]!==steps)fail(500,'Could not confirm the save. Please try again.');
+   return {config:saved,track,steps,story:2};
   }
   if(b.action==='teacherSetUnlock'){
    // Changes the open steps of exactly one track. It does not bump the lesson
@@ -196,10 +242,17 @@ return async function handle(b,ip='unknown'){
   fail(403,'Your class does not have a Yiddish story yet.');
  }
 
- if(b.action==='status'){const p=await get(path)||{};return {student:who,config:c,progress:p.words||{},round:publicRound(p.round),storyTimes:await storyTimes()}}
- if(b.action==='start'){allowed(c,who,b.group);const shuffle=a=>a.map(v=>({v,n:crypto.randomInt(1000000)})).sort((a,b)=>a.n-b.n).map(x=>x.v);const secWords=c.sections[b.group].words;let selected=secWords,part=null;if(b.part!==undefined&&b.part!==null){part=Number(b.part);const parts=Math.max(1,Math.ceil(secWords.length/4));if(!Number.isInteger(part)||part<0||part>=parts)fail(400,'Choose a valid step.');const openSteps=c.unlockedSteps&&c.unlockedSteps[who.classId];const stepNo=c.sections.slice(0,b.group).reduce((n,s)=>n+Math.max(1,Math.ceil(s.words.length/4)),0)+part+1;if(Number.isInteger(openSteps)&&stepNo>openSteps)fail(403,'This step is not open yet.');const fresh=secWords.slice(part*4,part*4+4);const earlier=[...c.sections.slice(0,b.group).flatMap(s=>s.words),...secWords.slice(0,part*4)];const prog=(await get(path))?.words||{};const review=shuffle(earlier).sort((x,y)=>(prog[x]?.credits||0)-(prog[y]?.credits||0)).slice(0,4);selected=[...fresh,...review]}const round={id:random(),group:b.group,part,version:c.version,index:0,started:now(),items:shuffle(selected).map(id=>({wordId:id,choices:shuffle([id,...shuffle(words.filter(w=>w.id!==id).map(w=>w.id)).slice(0,3)])})),results:{},responses:{}};await store.tx(path,p=>{p=p||{};p.rounds=p.rounds||{};p.rounds[round.id]=round;p.round=round;const ids=Object.keys(p.rounds).sort((a,b)=>(p.rounds[b]?.started||0)-(p.rounds[a]?.started||0));for(const id of ids.slice(6))delete p.rounds[id];return p});return {round:publicRound(round)}}
- if(b.action==='storyAnswer'){allowed(c,who,b.group);const sec=c.sections[b.group],paragraph=Number(b.paragraph),position=Number(b.position),total=Number(b.total),wrongCount=Number(b.wrongCount),requestId=String(b.requestId||'');if(!Number.isInteger(paragraph)||paragraph<sec.first||paragraph>sec.last||!Number.isInteger(position)||position<1||!Number.isInteger(total)||total<1||position>total||!Number.isInteger(wrongCount)||wrongCount<0||wrongCount>20||!/^[a-f0-9-]{20,64}$/.test(requestId))fail(400,'Invalid Story Detective result.');await store.tx(path,p=>{p=p||{};p.storyDetective=p.storyDetective||{sections:{},responses:{}};const sd=p.storyDetective;sd.sections=sd.sections||{};sd.responses=sd.responses||{};if(sd.responses[requestId])return p;const key=String(b.group),ss=sd.sections[key]||{answers:0,firstTryCorrect:0,misses:0,completedRounds:0,paragraphs:{}};ss.answers=Number(ss.answers||0)+1;ss.firstTryCorrect=Number(ss.firstTryCorrect||0)+(wrongCount===0?1:0);ss.misses=Number(ss.misses||0)+wrongCount;ss.lastPosition=position;ss.lastTotal=total;ss.lastParagraph=paragraph;ss.lastActive=now();if(position===total)ss.completedRounds=Number(ss.completedRounds||0)+1;ss.paragraphs=ss.paragraphs||{};const pk=String(paragraph),ps=ss.paragraphs[pk]||{answers:0,firstTryCorrect:0,misses:0};ps.answers=Number(ps.answers||0)+1;ps.firstTryCorrect=Number(ps.firstTryCorrect||0)+(wrongCount===0?1:0);ps.misses=Number(ps.misses||0)+wrongCount;ps.lastActive=now();ss.paragraphs[pk]=ps;sd.sections[key]=ss;sd.lastGroup=b.group;sd.lastActive=now();sd.responses[requestId]=now();const responseIds=Object.keys(sd.responses).sort((a,b)=>Number(sd.responses[b]||0)-Number(sd.responses[a]||0));for(const id of responseIds.slice(200))delete sd.responses[id];p.storyDetective=sd;p.lastActive=now();return p});return {ok:true}}
- if(b.action==='answer'){let result,error;await store.tx(path,p=>{error=null;result=null;p=p||{};p.rounds=p.rounds||{};const r=(p.round&&p.round.id===b.roundId)?p.round:p.rounds[b.roundId];if(!r){error='This practice round could not be found. Press Practice this section to start again.';return p}if(r.responses?.[b.requestId]){result={...r.responses[b.requestId],progress:r.responses[b.requestId].progress||{}};return p}try{allowed(c,who,r.group)}catch(e){error=e.message;return p}if(r.version!==c.version){error='Your teacher changed this lesson. Start a new round.';return p}const q=r.items[r.index];if(!q||b.index!==r.index||!q.choices.includes(b.answer)||!/^[a-f0-9-]{20,64}$/.test(b.requestId||'')){error='This answer is no longer current.';return p}r.results=r.results||{};r.responses=r.responses||{};const correct=b.answer===q.wordId;r.results[q.wordId]=r.results[q.wordId]||{wrong:[],firstTry:true};const a=r.results[q.wordId];a.wrong=a.wrong||[];if(!correct){if(!a.wrong.includes(b.answer))a.wrong.push(b.answer);a.firstTry=false}else{r.index++;if(r.index===r.items.length){p.words=p.words||{};for(const item of r.items){const id=item.wordId,v=p.words[id]||{credits:0,rounds:0};v.rounds++;if(r.results[id]?.firstTry)v.credits=Math.min(2,v.credits+1);v.lastSeen=now();p.words[id]=v}p.lastActive=now()}}result={correct,firstTry:a.firstTry,round:publicRound(r),progress:p.words||{}};r.responses[b.requestId]=result;p.rounds[r.id]=r;if(p.round&&p.round.id===r.id)p.round=r;if(r.index===r.items.length){for(const id of Object.keys(p.rounds)){if(id!==r.id&&p.rounds[id]?.index===p.rounds[id]?.items?.length)delete p.rounds[id]}}return p});if(error)fail(409,error);return result}
- fail(400,'Unknown action.');
+ if(b.story===2){
+  // Story 2 opens for a boy only after he has finished Story 1 (see story1Done).
+  const p1=await get(path)||{},done=story1Done(c,p1.words),c2=await cfg2(who.classId),path2=student2Path(who.classId,who.id);
+  if(b.action==='status'){const p2=done?(await get(path2)||{}):{};return {student:who,story:2,locked:!done,story1Done:done,config:c2,progress:p2.words||{},story1Progress:p1.words||{},round:done?publicRound(p2.round):null}}
+  if(!done)fail(403,'Finish Story 1 first. Then Story 2 opens.');
+  const p1w=p1.words||{};
+  // Review words: the Story 1 words that come up in this stage ("you know this"), then
+  // earlier Story 2 words, then other Story 1 words. Up to 4, like Story 1.
+  return practice(b,who,c2,path2,{pool:[...words2,...words],review:({stepNo,earlier,prog,shuffle})=>{const cred=x=>Number((prog[x]||p1w[x])?.credits||0);const out=[];const add=list=>{for(const x of list)if(out.length<4&&!out.includes(x))out.push(x)};add(shuffle(story2.known[stepNo-1]||[]));add(shuffle(earlier).sort((x,y)=>cred(x)-cred(y)));add(shuffle(c.sections.flatMap(s=>s.words)).sort((x,y)=>cred(x)-cred(y)));return out}});
+ }
+ if(b.action==='status'){const p=await get(path)||{};return {student:who,config:c,progress:p.words||{},round:publicRound(p.round),storyTimes:await storyTimes(),story1Done:story1Done(c,p.words)}}
+ return practice(b,who,c,path,{pool:words});
 }}
 module.exports={makeService,defaults,validateConfig,hash,publicRound,stepsOpen,sectionsForSteps};

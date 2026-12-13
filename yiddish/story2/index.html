@@ -31,7 +31,12 @@ h1{font-size:24px;margin:0 0 4px}.title-yi{display:block;font:bold 22px 'Times N
 audio{width:100%}.player{flex:1}
 button,select{font:600 16px Arial;padding:9px 12px;border:1px solid #bcc8d3;border-radius:8px;background:white;color:#143e69;cursor:pointer}button:hover{background:#e5eef7}button:disabled{opacity:.4;cursor:default}
 .bar{display:flex;align-items:center;gap:8px;padding:8px;flex-wrap:wrap}
-main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-columns:var(--pictureWidth,55%) 1fr;gap:12px;padding:12px}
+/* One screen at 1366x768: the page is a column (banner, header, step bar, reading area) and the reading area takes exactly
+   what is left, so nothing scrolls but the story text. The last row holds the "← Fun Torah Tools" pill on the right
+   (game-gate.js) and leaves its left side to the Report a bug button, so the two never meet. */
+@media(min-width:851px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}body>header,body>.lesson-bar,body>#b3HomeRow{flex:none;position:static}
+ #b3HomeRow{text-align:right!important;padding:4px 12px 8px!important}body:not(:has(> #b3HomeRow:not([style*="display: none"]))) main{padding-bottom:44px}}
+main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--pictureWidth,55%) 1fr;grid-template-rows:minmax(0,1fr);gap:12px;padding:12px 12px 4px}
 .card{background:#fffdf6;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0;box-shadow:0 3px 15px #0002}
 .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#e2dacb;padding:10px}
 .stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
@@ -51,6 +56,7 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
 .lesson-bar #lessonCount{font-size:14px;color:#614d19}
 .lesson-bar button{background:#143e69;color:white}.lesson-bar button:disabled{background:#dedede;color:#555}
 .lesson-end{color:#614d19;font-size:14px;font-weight:bold}
+.locked-note{margin:24px;padding:18px;background:#fff1c7;border-radius:10px;font:bold 20px Arial}
 .thumbs button{min-width:44px}.chosen{background:#ffe291!important}
 #notice{font-size:14px;color:#614d19}input[type=range]{width:110px}
 @media(max-width:850px){header{display:block}main{height:auto;display:block}.card{height:70vh;margin-bottom:12px}.player{margin-top:10px}h1{font-size:20px}
@@ -59,15 +65,15 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
 </style>
 <script src="../../guest-mode.js?v=20261011-guest"></script><script src="../../access-guard.js" data-b3-tool-id="yiddish"></script><script src="../../teacher-account.js?v=20261008"></script>
 <header><a class="back" href="../index.html">← Yiddish</a><div><h1 id="title">Story 2</h1><span id="titleYi" class="title-yi" lang="yi" hidden></span><small id="credit"></small></div><div class="player"><audio id="audio" controls preload="metadata"></audio><div class="bar"><label>Speed <select id="speed"><option>0.75</option><option selected>1</option><option>1.1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button id="rewind">Back 10 sec</button><button id="full">Full screen</button></div></div></header>
-<nav class="lesson-bar" aria-label="Story parts">
-  <label for="lessonSelect">Story part</label>
+<nav class="lesson-bar" aria-label="Story steps">
+  <label for="lessonSelect">Story step</label>
   <button type="button" id="lessonPrev" aria-label="Previous part">← Previous part</button>
   <select id="lessonSelect" aria-label="Choose story part"></select>
   <button type="button" id="lessonNext">Next part →</button>
   <span id="lessonCount" aria-live="polite"></span><span class="lesson-end" id="lessonEnd" role="status"></span>
 </nav>
 <main><section class="card pic-card" aria-label="Pictures"><div class="bar"><label>Picture width <input id="width" type="range" min="30" max="75" value="55"></label></div><div id="stage" class="stage"></div><div id="caption" class="caption"></div><div id="picNav" class="bar nav"><button id="prev">← Previous</button><strong id="count"></strong><button id="next">Next →</button></div><div id="thumbs" class="thumbs"></div><div class="hint" id="picHint">Pictures follow the audio. You can also use ← / → or click a paragraph.</div></section><section class="card" aria-label="Story text"><div class="bar textbar"><button id="smaller">A−</button><strong id="fontLabel">28 px</strong><button id="bigger">A+</button><button id="top">Text top</button><label><input type="checkbox" id="follow" checked> Follow the audio</label></div><div class="transcript" id="text"></div><div class="hint">Original wording preserved. Click a paragraph to highlight it<span id="seekHint" hidden> and play from there</span>. <span id="notice" role="status"></span></div></section></main>
-<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script>
+<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script><script src="words.js?v=20261211-1"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261213-story2-closed2"></script>
 <script>
 (() => {
   const S = window.YIDDISH_STORY_2 || {}, WT = window.YIDDISH_STORY_2_WORD_TIMES || null, $ = id => document.getElementById(id);
@@ -77,15 +83,18 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
   const picsByTime = pics.length > 0 && pics.every(p => Number.isFinite(p.at));
   pics.sort(picsByTime ? (a, b) => a.at - b.at : (a, b) => (a.para || 0) - (b.para || 0));
   const times = Object.entries(S.times || {}).map(([i, t]) => [Number(i), Number(t)]).filter(([i, t]) => Number.isInteger(i) && paras[i] != null && Number.isFinite(t)).sort((a, b) => a[1] - b[1]);
-  // Natural breaks in the existing recording, aligned to paragraph starts.
+  // The 8 steps of Story 2 (words.js, the same steps as the Yiddish page), aligned to paragraph starts.
   // No change to the original words, audio or word timings.
-  const lessonParagraphs = [0, 2, 7, 8, 15, 25, 37, 42].filter(i => paras[i] != null && (i === 0 || times.some(([p]) => p === i)));
+  const STEPS = window.YIDDISH_STORY_2_CONTENT && Array.isArray(window.YIDDISH_STORY_2_CONTENT.steps) ? window.YIDDISH_STORY_2_CONTENT.steps.map(s => s.first) : [0, 2, 7, 8, 15, 25, 37, 42];
+  const lessonParagraphs = STEPS.filter(i => paras[i] != null && (i === 0 || times.some(([p]) => p === i)));
   const lessons = lessonParagraphs.map((p,i) => ({
     first:p, last: i+1 < lessonParagraphs.length ? lessonParagraphs[i+1] : paras.length,
     start: Number(S.times?.[p] ?? 0),
     end: i+1 < lessonParagraphs.length ? Number(S.times?.[lessonParagraphs[i+1]]) : Infinity
   }));
   const KEY = 'yiddish-story2-reader-v2', audio = $('audio');
+  // Steps a signed-in boy may read (set from his Yiddish lesson below); everyone else sees all steps.
+  let openSteps = Infinity;
   let currentLesson = 0, changingLesson = false;
   let state = { font: 28, width: 55 }, pos = 0, activePara = -1, onWord = null;
   try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
@@ -135,7 +144,7 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
   /* Lesson navigation: show and play one part at a time. */
   function chooseLesson(index, play = false) {
     if (!lessons.length) return;
-    index = Math.max(0, Math.min(lessons.length - 1, index));
+    index = Math.max(0, Math.min(Math.min(lessons.length, openSteps) - 1, index));
     changingLesson = true;
     audio.pause();
     currentLesson = index;
@@ -151,8 +160,8 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
     if (first) setActive(lesson.first, false);
     $('lessonSelect').value = String(index);
     $('lessonPrev').disabled = index === 0;
-    $('lessonNext').disabled = index === lessons.length - 1;
-    $('lessonCount').textContent = 'Part ' + (index + 1) + ' of ' + lessons.length;
+    $('lessonNext').disabled = index >= Math.min(lessons.length, openSteps) - 1;
+    $('lessonCount').textContent = 'Step ' + (index + 1) + ' of ' + lessons.length;
     $('lessonEnd').textContent = '';
     if (audioReady) audio.currentTime = lesson.start;
     if (picsByTime && pics.length) {
@@ -167,7 +176,7 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
   lessons.forEach((part,i) => {
     const option = document.createElement('option');
     option.value = String(i);
-    option.textContent = 'Part ' + (i + 1);
+    option.textContent = 'Step ' + (i + 1);
     $('lessonSelect').append(option);
   });
   $('lessonSelect').onchange = e => chooseLesson(Number(e.target.value));
@@ -256,6 +265,28 @@ main{height:calc(100vh - 174px);min-height:450px;display:grid;grid-template-colu
   $('bigger').onclick = () => { state.font = Math.min(72, state.font + 2); settings(); };
   $('width').oninput = e => { state.width = +e.target.value; settings(); };
   $('top').onclick = () => { box.scrollTop = 0; };
-  settings(); renderPic(); chooseLesson(Number.isInteger(lastSaved) ? lastSaved : 0);
+  // ?part=N (from the Continue link on the Yiddish page) opens that step; otherwise the last one read.
+  const askedPart = Number(new URLSearchParams(location.search).get('part'));
+  const startPart = new URLSearchParams(location.search).has('part') && Number.isInteger(askedPart) ? askedPart : (Number.isInteger(lastSaved) ? lastSaved : 0);
+  settings(); renderPic(); chooseLesson(startPart);
+  // A signed-in boy reads Story 2 only after he finishes Story 1, and only the steps his teacher opened.
+  (async () => {
+    let session = null; try { session = sessionStorage.getItem('yiddishSession'); } catch (e) {}
+    if (!session || !window.YiddishAPI) return;
+    try {
+      const st = await window.YiddishAPI.call('status', {story:2});
+      if (st.noStory || st.locked || !st.config) {
+        audio.pause(); document.querySelector('main').hidden = true; document.querySelector('.lesson-bar').hidden = true;
+        const msg = document.createElement('p'); msg.className = 'locked-note'; msg.setAttribute('role', 'status');
+        msg.textContent = st.noStory ? 'Your teacher has not added a Yiddish story for your class yet.' : 'Story 2 opens when you finish Story 1. Keep going!';
+        const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '← Back to Yiddish';
+        msg.append(' ', back); document.querySelector('header').after(msg); return;
+      }
+      const n = Number(st.config.unlockedSteps && st.config.unlockedSteps[st.student.classId]);
+      openSteps = Number.isInteger(n) ? Math.max(1, n) : lessons.length;
+      Array.from($('lessonSelect').options).forEach((o, i) => { o.disabled = i >= openSteps; if (o.disabled) o.textContent = '🔒 Step ' + (i + 1); });
+      chooseLesson(Math.min(currentLesson, openSteps - 1));
+    } catch (e) { console.warn('Could not check Story 2 access:', e.message); }
+  })();
 })();
 </script></html>

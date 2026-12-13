@@ -1,11 +1,20 @@
 'use strict';
 const APP_BUILD='2026-10-12-word-blaster';
-window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
-const C=window.YIDDISH_CONTENT,$=id=>document.getElementById(id),API=YiddishAPI;
+window.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.className='app-build';b.textContent='build: '+APP_BUILD;b.style.cssText='text-align:right;font:11px monospace;color:#94a3a0;padding:2px 8px 40px';document.body.appendChild(b)});
+// Two stories, one at a time: Story 1 (the Wine Merchant), then Story 2 (Living Dream) once Story 1 is finished.
+// C, config and progress always belong to the story the boy is on now (`story`).
+const C1=window.YIDDISH_CONTENT,S2RAW=window.YIDDISH_STORY_2||{},C2=Object.assign({words:[],steps:[],known:[],sections:[]},window.YIDDISH_STORY_2_CONTENT||{},{paras:S2RAW.paras||[]}),$=id=>document.getElementById(id),API=YiddishAPI;
+const STORY_NAMES={1:'The Wine Merchant',2:S2RAW.title||'Living Dream'};
+let C=C1,story=1,story2Open=false,story1Finished=false,stories={1:null,2:null},progress1={},progress2={};
+// Practice calls for Story 2 carry story: 2; Story 1 calls are unchanged.
+const call=(action,data={})=>API.call(action,story===2?{...data,story:2}:data);
 window.addEventListener('ftt:before-follow-navigation',e=>{if(busy||pending)e.preventDefault();});
 let group=0,part=0,round=null,showAll=false,progress={},config=null,student=null,busy=false,pending=null,advanceTimer=null,blast=null,storyQuiz=null,sentenceGame=null,soundGame=null;
-const word=id=>C.words.find(w=>w.id===id),node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
+const WORDS=new Map([...C1.words,...C2.words].map(w=>[w.id,w])),word=id=>WORDS.get(id),node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const status=p=>!p?'New':p.credits>=2?'Learned':'Practicing';
+// A Story 1 word practiced again in Story 2 counts in both: show the better of the two records.
+function best(id){const a=progress1[id],b=progress2[id];if(!a)return b;if(!b)return a;return (b.credits||0)>(a.credits||0)?b:a}
+function setProgress(p){progress=p||{};if(story===2)progress2=progress;else progress1=progress;if(stories[story])stories[story].progress=progress}
 const STORY_SUMMARIES={
   2:'The story begins in Prague, where the great Rav Rabbi Yechezkel Landau lived.',
   3:'Reb Pesach was a good teacher, but his school did not pay him very much.',
@@ -59,7 +68,18 @@ const STEP_SIZE=4;
 function partCount(g){return Math.max(1,Math.ceil(config.sections[g].words.length/STEP_SIZE))}
 function newWords(g,p){return config.sections[g].words.slice(p*STEP_SIZE,p*STEP_SIZE+STEP_SIZE)}
 function earlierWords(g,p){return [...config.sections.slice(0,g).flatMap(s=>s.words),...config.sections[g].words.slice(0,p*STEP_SIZE)]}
-function reviewWords(g,p){return shuffleClient(earlierWords(g,p)).sort((a,b)=>(progress[a]?.credits||0)-(progress[b]?.credits||0)).slice(0,STEP_SIZE)}
+// Story 1 words that come up in this Story 2 step: shown as "✓ you know this", not taught again.
+function knownWords(g,p){return story===2?((C2.known||[])[stepNumber(g,p)-1]||[]).filter(id=>word(id)):[]}
+// Review words: known Story 1 words in this step first, then earlier words of this story,
+// then (in Story 2) other Story 1 words. The ones he knows least come first.
+function reviewWords(g,p){
+  const cred=x=>best(x)?.credits||0,out=[];
+  const add=list=>{for(const x of list)if(out.length<STEP_SIZE&&!out.includes(x)&&word(x))out.push(x)};
+  add(shuffleClient(knownWords(g,p)));
+  add(shuffleClient(earlierWords(g,p)).sort((a,b)=>cred(a)-cred(b)));
+  if(story===2)add(shuffleClient(stories[1]?stories[1].config.sections.flatMap(s=>s.words):C1.words.map(w=>w.id)).sort((a,b)=>cred(a)-cred(b)));
+  return out;
+}
 function lessonWords(g,p){return [...newWords(g,p),...reviewWords(g,p)]}
 function stepNumber(g,p){let n=0;for(let i=0;i<g;i++)n+=partCount(i);return n+p+1}
 // The teacher opens steps one at a time (config.unlockedSteps); older settings open whole sections.
@@ -68,22 +88,66 @@ function stepOpen(g,p){if(!open(g))return false;const n=config.unlockedSteps&&co
 let noStory=false;
 const NO_STORY_MESSAGE='Your teacher has not added a Yiddish story for your class yet.';
 function showNoStory(){noStory=true;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('login').hidden=true;block(NO_STORY_MESSAGE)}
+function openIn(c,g){return !!(c&&student&&g<c.unlocked[student.classId]&&c.sections[g]&&c.sections[g].verified)}
+// All my words: every open Story 1 word, and each Story 2 word once he has practiced it.
+function allMyWords(){
+  const c1=stories[1]?.config,s1=[];
+  if(c1)c1.sections.forEach((s,i)=>{if(openIn(c1,i))s1.push(...s.words)});
+  return {story1:[...new Set(s1)].filter(id=>word(id)),story2:C2.words.filter(w=>progress2[w.id]).map(w=>w.id)};
+}
+function clearActivities(){clearAdvance();showAll=false;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;['practice','blastgame','storyquiz','sentencegame','soundgame'].forEach(id=>{if($(id))$(id).hidden=true});if(typeof window.yiddishFriendsClose==='function')window.yiddishFriendsClose()}
+// Switch to a story: its words, settings and progress, at the furthest open step.
+function useStory(n){
+  const s=stories[n];if(!s)return;
+  story=n;C=n===2?C2:C1;config=s.config;progress=s.progress||{};
+  group=0;part=0;
+  for(let i=config.sections.length-1;i>=0&&!(group||part);i--)for(let pp=partCount(i)-1;pp>=0;pp--)if(stepOpen(i,pp)){group=i;part=pp;break}
+  if(s.round&&!s.round.finished&&open(s.round.group)){group=s.round.group;part=Number.isInteger(s.round.part)?s.round.part:0}
+}
+// One story at a time: "Story 1 ✓ → Story 2 · you're here". Story 2 stays locked until Story 1 is finished.
+function renderStoryPath(){
+  const box=$('storyPath');if(!box)return;box.replaceChildren();
+  const chip=(n)=>{
+    const here=story===n,done=n===1&&story1Finished,locked=n===2&&!story2Open;
+    const label=`${n===1?'📘':'📗'} Story ${n}: ${STORY_NAMES[n]}`+(here?' · you’re here':done?' ✓':locked?' 🔒':'');
+    const el=node(here||locked?'span':'button',label,'story-chip'+(here?' here':'')+(done?' done':'')+(locked?' locked':''));
+    if(here)el.setAttribute('aria-current','step');
+    if(locked)el.title='Opens when you finish Story 1';
+    if(!here&&!locked){el.type='button';el.title=n===1?'Go back and review Story 1':'Continue with Story 2';el.onclick=()=>{if(busy||pending)return;try{sessionStorage.setItem('yiddishStory',String(n))}catch(e){}clearActivities();useStory(n);$('words').hidden=false;$('toolbar').hidden=false;message(n===2?'Welcome back to Story 2!':'Reviewing Story 1. Your Story 2 is waiting.');render()}}
+    return el;
+  };
+  box.append(chip(1),node('span','→','story-arrow'),chip(2));
+  if(!story2Open)box.append(node('span','Finish every Story 1 step to open Story 2.','story-path-hint'));
+}
 function render(){
   if(!student||!config||noStory)return;
   if(!round&&!blast&&!storyQuiz&&!sentenceGame&&!soundGame&&!window.yiddishFriendsOpen){$('words').hidden=false;$('toolbar').hidden=false;}
   $('login').hidden=true;$('lesson').hidden=false;$('who').textContent=student.name+' · '+(/^(et|wt)$/.test(student.classId)?'B3 ':'')+student.classId.toUpperCase();
+  renderStoryPath();
   const ids=[...new Set(config.sections.flatMap(s=>s.words))];
-  $('stats').textContent=`${ids.filter(id=>status(progress[id])==='Learned').length} learned · ${ids.filter(id=>status(progress[id])==='Practicing').length} practicing`;
+  $('stats').textContent=`${ids.filter(id=>status(best(id))==='Learned').length} learned · ${ids.filter(id=>status(best(id))==='Practicing').length} practicing`;
   $('segments').replaceChildren();
   if(part>=partCount(group))part=0;
   if(!stepOpen(group,part)){for(let i=config.sections.length-1;i>=0;i--){let found=false;for(let pp=partCount(i)-1;pp>=0;pp--){if(stepOpen(i,pp)){group=i;part=pp;found=true;break}}if(found)break}}
   config.sections.forEach((s,i)=>{for(let pp=0;pp<partCount(i);pp++){const b=node('button',`${stepOpen(i,pp)?'':'🔒 '}Step ${stepNumber(i,pp)}`,i===group&&pp===part?'active':'');b.type='button';b.disabled=!stepOpen(i,pp);b.title='Story section '+(i+1);b.onclick=()=>{if(busy||pending)return;clearAdvance();group=i;part=pp;showAll=false;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('practice').hidden=true;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;render()};$('segments').append(b)}});
-  $('words').replaceChildren();$('start').disabled=!stepOpen(group,part);$('blastStart').disabled=!stepOpen(group,part);$('sentenceStart').disabled=!stepOpen(group,part);$('soundStart').disabled=!stepOpen(group,part);$('storyQuizStart').disabled=!open(group);$('readStory').hidden=!stepOpen(group,part);$('readStory').href='story.html?section='+group+'&part='+part+(API.preview?'&class='+encodeURIComponent(student.classId):'');$('readStory').textContent='📖 Read the illustrated story — Step '+stepNumber(group,part);
-  $('title').textContent=showAll?'My vocabulary':`Step ${stepNumber(group,part)} · new words`;
-  const visible=showAll?config.sections.flatMap((s,i)=>open(i)?s.words:[]):stepOpen(group,part)?newWords(group,part):[];
-  for(const id of visible){const w=word(id);if(!w)continue;const card=node('article','','word'),st=status(progress[id]);card.append(node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';card.append(yi,node('div',w.en));$('words').append(card)}
-  if(!visible.length)$('words').append(node('p','Your teacher will open your next section soon.'));
-  else if(!showAll&&earlierWords(group,part).length)$('words').append(node('p','The games will also mix in some review words from earlier steps.','note'));
+  $('words').replaceChildren();$('start').disabled=!stepOpen(group,part);$('blastStart').disabled=!stepOpen(group,part);$('sentenceStart').disabled=!stepOpen(group,part);$('soundStart').disabled=!stepOpen(group,part);$('storyQuizStart').disabled=!open(group);$('readStory').hidden=!stepOpen(group,part);
+  const cls=API.preview?'class='+encodeURIComponent(student.classId):'';
+  $('readStory').href=story===2?'story2/index.html?part='+(stepNumber(group,part)-1)+(cls?'&'+cls:''):'story.html?section='+group+'&part='+part+(cls?'&'+cls:'');
+  $('readStory').textContent=`📖 Continue Story ${story}: ${STORY_NAMES[story]} — Step ${stepNumber(group,part)}`;
+  $('title').textContent=showAll?'My vocabulary':`Story ${story} · Step ${stepNumber(group,part)} · new words`;
+  $('words').classList.toggle('all-words',showAll);
+  const card=(id,known)=>{const w=word(id);if(!w)return;const c=node('article','',known?'word known':'word'),st=status(best(id));c.append(known?node('span','✓ you know this','status known'):node('span',st,'status '+st.toLowerCase()));const yi=node('div',w.yiNikud||w.yi,'yi');yi.lang='yi';c.append(yi,node('div',w.en));$('words').append(c)};
+  if(showAll){
+    const mine=allMyWords();
+    mine.story1.forEach(id=>card(id));
+    if(mine.story2.length){$('words').append(node('p','📗 Story 2: '+STORY_NAMES[2],'words-divider'));mine.story2.forEach(id=>card(id))}
+    if(!mine.story1.length&&!mine.story2.length)$('words').append(node('p','Your teacher will open your next section soon.'));
+  }else if(stepOpen(group,part)){
+    newWords(group,part).forEach(id=>card(id));
+    knownWords(group,part).forEach(id=>card(id,true));
+    if(story===2)$('words').append(node('p','Words with “✓ you know this” are from Story 1. The games mix them in as review.','note'));
+    else if(earlierWords(group,part).length)$('words').append(node('p','The games will also mix in some review words from earlier steps.','note'));
+  }else $('words').append(node('p','Your teacher will open your next section soon.'));
   if(window.B3Guest&&window.B3Guest.isGuest())$('words').append(node('p','🔓 Guest preview: Step 1 only. Sign in to unlock all 8 steps.','note'));
   if(round&&open(round.group))question();
   if(blast&&!open(blast.group)){blast=null;$('blastgame').hidden=true;$('blastgame').replaceChildren();$('words').hidden=false;$('toolbar').hidden=false}
@@ -91,7 +155,26 @@ function render(){
   if(sentenceGame&&open(sentenceGame.group))sentenceGameRender();else if(sentenceGame){sentenceGame=null}
   if(soundGame&&open(soundGame.group))soundGameRender();else if(soundGame){soundGame=null}
 }
-async function refresh(){const s=await API.call('status');student=s.student;config=s.config;progress=s.progress;if(s.noStory)return showNoStory();noStory=false;if(!open(group))group=Math.max(0,config.unlocked[student.classId]-1);round=null;if(s.round&&!s.round.finished&&open(s.round.group)){group=s.round.group;part=Number.isInteger(s.round.part)?s.round.part:0}render()}
+// Loads both stories. Story 2 is his story once Story 1 is finished, unless he chose to review Story 1.
+async function refresh(){
+  const s=await API.call('status');student=s.student;
+  if(s.noStory){config=s.config;progress=s.progress;return showNoStory()}
+  noStory=false;
+  const wasOpen=story2Open,keep=stories[story]?{story,group,part}:null;
+  stories[1]={config:s.config,progress:s.progress||{},round:s.round};progress1=stories[1].progress;
+  story1Finished=!!s.story1Done;story2Open=false;
+  if(story1Finished&&C2.words.length){
+    try{const t=await API.call('status',{story:2});if(!t.locked&&t.config){stories[2]={config:t.config,progress:t.progress||{},round:t.round};progress2=stories[2].progress;story2Open=true}}
+    catch(e){console.warn('Story 2 could not be loaded:',e.message)}
+  }
+  let choice=null;try{choice=sessionStorage.getItem('yiddishStory')}catch(e){}
+  const n=story2Open&&choice!=='1'?2:1;
+  useStory(n);round=null;
+  // Stay on the step he was on, if it is still open.
+  if(keep&&keep.story===n&&stepOpen(keep.group,keep.part)&&!(stories[n].round&&!stories[n].round.finished)){group=keep.group;part=keep.part}
+  if(story2Open&&!wasOpen&&keep)message('🎉 You finished Story 1! Story 2: '+STORY_NAMES[2]+' is open.');
+  render();
+}
 async function login(id,pin){const s=await API.call('login',{studentId:id,pin:pin.trim(),classId:sessionStorage.getItem('b3Games_studentClass')||''});sessionStorage.setItem('yiddishSession',s.token);sessionStorage.setItem('yiddishSessionClass',sessionStorage.getItem('b3Games_studentClass')||'');await refresh();if(!noStory)message('Progress connected ✓')}
 $('all').onclick=()=>{if(busy||pending)return;clearAdvance();showAll=!showAll;round=null;blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('practice').hidden=true;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;render()};
 function shuffleClient(a){const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
@@ -139,13 +222,17 @@ const STORY_CLUES={
   34:[['צוועלף טויזנט דאלער','twelve thousand dollars'],['טשעק','check'],['גאנצע מעשה','whole story'],['זעקל פון געלט','bag of money'],['שענסטן פסח','best Pesach'],['גיטל','Gitl'],['תלמיד חכם','Torah scholar'],['חתונה','wedding']],
   35:[['מענטשן','people'],['חתונה','wedding'],['מיסטער וויינמאן','Mr. Weinman'],['רב','Rav'],['מסדר קידושין','officiated the wedding'],['מזל טוב','Mazel tov']]
 };
+// Story Detective content for each story (Story 2 comes from story2/activities.js).
+const A2=window.YIDDISH_STORY_2_ACTIVITIES||{};
+const SD={1:{sectionParas:STORY_SECTION_PARAS,summaries:STORY_SUMMARIES,clues:STORY_CLUES},2:{sectionParas:A2.sectionParas||[],summaries:A2.summaries||{},clues:A2.clues||{}}};
+const sd=()=>SD[story];
 function storyParagraphs(g){
-  const sec=config.sections[g],canonical=STORY_SECTION_PARAS[g]||[];
+  const sec=config.sections[g],canonical=sd().sectionParas[g]||[];
   const first=Number(sec?.first),last=Number(sec?.last);
-  return canonical.filter(i=>i>=first&&i<=last&&C.paras[i]&&STORY_SUMMARIES[i]);
+  return canonical.filter(i=>i>=first&&i<=last&&C.paras[i]&&sd().summaries[i]);
 }
 function storyClues(pIndex,para,g){
-  const base=(STORY_CLUES[pIndex]||[]).filter(([yi])=>para.includes(yi)).map(([yi,en])=>({yi,en}));
+  const base=(sd().clues[pIndex]||[]).filter(([yi])=>para.includes(yi)).map(([yi,en])=>({yi,en}));
   const learned=C.words.filter(w=>w.paragraph===pIndex&&w.group===g&&para.includes(w.yi)).map(w=>({yi:w.yi,en:w.en}));
   const out=[];
   for(const clue of [...base,...learned]){
@@ -197,7 +284,7 @@ function storyExit(box){
 }
 function recordStoryAnswer(pIndex,wrongCount){
   const payload={requestId:crypto.randomUUID(),group:storyQuiz.group,paragraph:pIndex,wrongCount,position:storyQuiz.idx+1,total:storyQuiz.ids.length};
-  API.call('storyAnswer',payload).catch(e=>console.warn('Story Detective progress was not saved:',e.message));
+  call('storyAnswer',payload).catch(e=>console.warn('Story Detective progress was not saved:',e.message));
 }
 $('storyQuizStart').onclick=()=>{
   if(busy||pending||!open(group))return;
@@ -207,8 +294,8 @@ $('storyQuizStart').onclick=()=>{
   storyQuizRender();focusStoryQuiz();
 };
 function storyChoices(correctIndex,g){
-  const correct=STORY_SUMMARIES[correctIndex],sectionIds=storyParagraphs(g);
-  const pool=sectionIds.filter(i=>i!==correctIndex).map(i=>({index:i,text:STORY_SUMMARIES[i]})).filter(x=>x.text&&x.text!==correct);
+  const correct=sd().summaries[correctIndex],sectionIds=storyParagraphs(g);
+  const pool=sectionIds.filter(i=>i!==correctIndex).map(i=>({index:i,text:sd().summaries[i]})).filter(x=>x.text&&x.text!==correct);
   const near=pool.filter(x=>Math.abs(x.index-correctIndex)<=4),chosen=[];
   for(const x of shuffleClient(near)){if(chosen.length<3)chosen.push(x.text)}
   for(const x of shuffleClient(pool)){if(chosen.length>=3)break;if(!chosen.includes(x.text))chosen.push(x.text)}
@@ -244,7 +331,7 @@ function storyQuizRender(){
     if(storyQuiz.wrong.has(choice))b.disabled=true;
     b.onclick=()=>{
       if(storyQuiz.answered)return;
-      const correct=choice===STORY_SUMMARIES[pIndex];
+      const correct=choice===sd().summaries[pIndex];
       if(correct){
         storyQuiz.answered=true;const wrongCount=storyQuiz.wrong.size;if(wrongCount===0)storyQuiz.score++;
         feedback.textContent='✓ Yes — that is the main point.';feedback.className='feedback-correct';
@@ -415,7 +502,7 @@ const SOUND_PROFILES={
   'גלייך':[
     {raw:'גל'},
     {raw:'יי',answer:'יַי',choices:['יַי','יֵי','יִי','יָי']},
-    {raw:'כ',answer:'כ',choices:['כ','כּ']}
+    {raw:'ך',answer:'ך',choices:['ך','ךּ']}
   ],
   'קומען':[
     {raw:'קו',answer:'קוּ',choices:['קוּ','קוֹ','קוַ','קוְ']},
@@ -434,6 +521,7 @@ const SOUND_PROFILES={
     {raw:'ן'}
   ]
 };
+Object.assign(SOUND_PROFILES,A2.sounds||{});
 function soundProfile(w){
   return SOUND_PROFILES[w.yi]||[{raw:w.yi}];
 }
@@ -549,9 +637,10 @@ const SENTENCE_TEMPLATES={
   'שיינע':'גיטל וועט האבן א ___ חתונה.',
   'מענטשן':'אסאך ___ זענען געקומען צו דער חתונה.'
 };
+Object.assign(SENTENCE_TEMPLATES,A2.sentences||{});
 function sentenceTemplate(w){
   if(SENTENCE_TEMPLATES[w.yi])return SENTENCE_TEMPLATES[w.yi];
-  const para=String(C.paras[w.paragraph]||'');
+  const para=String((String(w.id).startsWith('yi2_')?C2:C1).paras[w.paragraph]||'');
   const tokens=para.split(/\s+/).filter(Boolean),hit=tokens.findIndex(t=>t.includes(w.yi));
   if(hit>=0){
     const start=Math.max(0,hit-5),end=Math.min(tokens.length,hit+6);
@@ -666,7 +755,7 @@ function blastRender(){
   const prompt=node('div','','blast-prompt');prompt.append(node('small','Blast the Yiddish word for'),node('strong',w.en));box.append(prompt);
   const field=node('div','','blast-field');box.append(field);
   const fb=node('p','','blast-feedback');fb.setAttribute('role','status');box.append(fb);
-  const pool=[...new Set([...lessonWords(b.group,b.part),...config.sections.flatMap(s=>s.words)])].filter(x=>x!==id&&word(x)&&word(x).yi!==w.yi);
+  const pool=[...new Set([...lessonWords(b.group,b.part),...config.sections.flatMap(s=>s.words),...(story===2?C1.words.map(v=>v.id):[])])].filter(x=>x!==id&&word(x)&&word(x).yi!==w.yi);
   const choices=shuffleClient([id,...shuffleClient(pool).slice(0,3)]),lanes=shuffleClient([0,1,2,3]);
   const speed=32+b.idx*5;
   const rocks=choices.map((cid,i)=>{const el=node('button','','blast-rock');el.type='button';const t=node('span',word(cid).yi,'yi');t.lang='yi';el.append(t);el.style.left=(lanes[i]*25+2.5)+'%';const r={id:cid,el,y:-70-i*60,done:false};el.style.transform=`translateY(${r.y}px)`;field.append(el);return r});
@@ -687,13 +776,13 @@ function blastRender(){
     requestAnimationFrame(step)};
   requestAnimationFrame(step);
 }
-$('start').onclick=async()=>{if(busy||!stepOpen(group,part))return;clearAdvance();blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;busy=true;$('start').disabled=true;try{message('');const s=await API.call('start',{group,part});round=s.round;pending=null;$('practice').hidden=false;question();focusPractice()}catch(e){message(e.message)}finally{busy=false;$('start').disabled=!open(group)}};
+$('start').onclick=async()=>{if(busy||!stepOpen(group,part))return;clearAdvance();blast=null;storyQuiz=null;sentenceGame=null;soundGame=null;$('blastgame').hidden=true;$('storyquiz').hidden=true;$('sentencegame').hidden=true;$('soundgame').hidden=true;busy=true;$('start').disabled=true;try{message('');const s=await call('start',{group,part});round=s.round;pending=null;$('practice').hidden=false;question();focusPractice()}catch(e){message(e.message)}finally{busy=false;$('start').disabled=!open(group)}};
 function question(){
   clearAdvance();
   const box=$('practice');box.hidden=false;box.replaceChildren();$('words').hidden=true;$('toolbar').hidden=true;
   if(round.finished){
     box.append(node('div','✓','round-check'),node('h2','Round complete!'),cheer(),node('p',`You practiced all ${round.total} words in this step.`),node('p','Your progress is saved. A word becomes “Learned” after two first-try correct rounds.'));
-    const again=node('button','Practice this step again');again.type='button';again.onclick=async()=>{if(busy)return;busy=true;again.disabled=true;try{round=null;message('');const s=await API.call('start',{group,part,forceNew:true});round=s.round;pending=null;question();focusPractice()}catch(e){message(e.message)}finally{busy=false}};
+    const again=node('button','Practice this step again');again.type='button';again.onclick=async()=>{if(busy)return;busy=true;again.disabled=true;try{round=null;message('');const s=await call('start',{group,part,forceNew:true});round=s.round;pending=null;question();focusPractice()}catch(e){message(e.message)}finally{busy=false}};
     const back=node('button','Back to my words');back.type='button';back.style.marginLeft='10px';back.onclick=async()=>{round=null;box.hidden=true;$('words').hidden=false;$('toolbar').hidden=false;try{await refresh()}catch(e){message(e.message)}window.scrollTo({top:0,behavior:'smooth'})};
     box.append(again,back);focusPractice();return;
   }
@@ -716,7 +805,7 @@ async function submit(answer,answers,feedback){
   if(busy)return;busy=true;answers.querySelectorAll('button').forEach(b=>b.disabled=true);
   pending=pending||{roundId:round.id,index:round.index,answer,requestId:crypto.randomUUID()};
   try{
-    const r=await API.call('answer',pending);pending=null;progress=r.progress;message('');
+    const r=await call('answer',pending);pending=null;setProgress(r.progress);message('');
     if(!r.correct){
       feedback.textContent='Not that one — try again.';feedback.className='feedback-wrong';
       answers.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset.answer===answer});return;
@@ -754,4 +843,4 @@ async function submit(answer,answers,feedback){
     }
   }
 }
-}catch(e){block(e.message);$('login').hidden=false}let statusChecking=false;setInterval(async()=>{if(!student||busy||pending||document.hidden||statusChecking)return;statusChecking=true;try{const s=await API.call('status');config=s.config;student=s.student;if(s.noStory){showNoStory();return}if(noStory){noStory=false;progress=s.progress;message('');render();return}if(round&&!open(round.group)){round=null;block('Your teacher closed this section.')}else if(!round){progress=s.progress;render()}}catch(e){block(e.message)}finally{statusChecking=false}},15000)})();
+}catch(e){block(e.message);$('login').hidden=false}let statusChecking=false;setInterval(async()=>{if(!student||busy||pending||document.hidden||statusChecking)return;statusChecking=true;try{const s=await call('status');student=s.student;if(s.noStory){config=s.config;showNoStory();return}if(noStory){noStory=false;message('');await refresh();return}const idle=!round&&!blast&&!storyQuiz&&!sentenceGame&&!soundGame&&!window.yiddishFriendsOpen;if(story===1&&s.story1Done&&!story1Finished){if(idle)await refresh();return}if(story===2&&s.locked)return;config=s.config;if(stories[story])stories[story].config=s.config;if(round&&!open(round.group)){round=null;block('Your teacher closed this section.')}else if(!round){setProgress(s.progress);render()}}catch(e){block(e.message)}finally{statusChecking=false}},15000)})();

@@ -17,28 +17,37 @@
   }
   function mix(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
-  // All words in the steps this class has open (the same for everyone in the class).
+  // All words in the steps this class has open, in the story the player is on now.
+  // On Story 2, Story 1 words are mixed in as review (3 of the 10 questions).
   function pool() {
-    var out = [], seen = {};
+    var out = [], review = [], seen = {};
+    function add(list, id) {
+      var w = word(id); if (!w || !w.yi || !w.en) return;
+      var k = String(w.en).trim().toLowerCase(); if (seen[k]) return; seen[k] = 1;
+      list.push({ yi: w.yi, en: String(w.en).trim() });
+    }
     try {
-      if (!config || !config.sections) return out;
+      if (!config || !config.sections) return {main: out, review: review};
       config.sections.forEach(function (s, g) {
         for (var p = 0; p < partCount(g); p++) {
           if (!stepOpen(g, p)) continue;
-          newWords(g, p).forEach(function (id) {
-            var w = word(id); if (!w || !w.yi || !w.en) return;
-            var k = String(w.en).trim().toLowerCase(); if (seen[k]) return; seen[k] = 1;
-            out.push({ yi: w.yi, en: String(w.en).trim() });
-          });
+          newWords(g, p).forEach(function (id) { add(out, id); });
         }
       });
+      if (typeof story !== "undefined" && story === 2 && stories[1] && stories[1].config) {
+        stories[1].config.sections.forEach(function (s, g) { if (openIn(stories[1].config, g)) s.words.forEach(function (id) { add(review, id); }); });
+      }
     } catch (e) { console.warn("Yiddish race: could not read words", e); }
-    return out;
+    return {main: out, review: review};
   }
   function makeQuestions() {
-    var p = pool();
+    var pools = pool(), main = mix(pools.main), rev = mix(pools.review);
+    var nMain = rev.length ? 7 : 10, picked = main.slice(0, nMain);
+    picked = picked.concat(rev.slice(0, 10 - picked.length));
+    if (picked.length < 10) picked = picked.concat(main.slice(nMain, nMain + 10 - picked.length));
+    var p = pools.main.concat(pools.review);
     if (p.length < 4) throw new Error("Your class needs at least 4 open Yiddish words before you can race.");
-    return mix(p).slice(0, 10).map(function (x) {
+    return mix(picked).slice(0, 10).map(function (x) {
       var others = mix(p.filter(function (y) { return y.en !== x.en; })).slice(0, 3).map(function (y) { return y.en; });
       return { prompt: "What does this Yiddish word mean?", big: x.yi, bigClass: "yi", bigDir: "rtl",
         choices: mix([x.en].concat(others)), answer: x.en, explain: x.yi + " = " + x.en };
@@ -98,6 +107,8 @@
     var b = document.createElement("button"); b.id = "friendsStart"; b.className = "activity-card activity-friends"; b.type = "button";
     b.innerHTML = '<span class="activity-icon">👥</span><span class="activity-text"><strong>Play with Friends</strong><small>Race your classmates live!</small></span><span class="activity-arrow">→</span>';
     b.onclick = open;
+    window.yiddishFriendsClose = close;
+    window.yiddishFriendsQuestions = makeQuestions;
     var all = $("all"); grid.insertBefore(b, all || null);
     // Any other activity or step button closes the race.
     ["start", "blastStart", "sentenceStart", "soundStart", "storyQuizStart", "all"].forEach(function (x) {

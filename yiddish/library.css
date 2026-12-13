@@ -69,13 +69,21 @@ body.lib #readStory{display:inline-block;margin-top:auto;align-self:flex-start;p
   background:var(--burgundy);color:#fff;font:900 1.02rem Nunito,Arial;text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.28);border:0;transition:transform .1s}
 body.lib #readStory[hidden]{display:none}
 body.lib #readStory:hover{transform:translateY(-2px)}
-/* Story 2 sits under the Wine Merchant link, same pill in navy. */
+/* One Continue link for the story he is on now. */
 body.lib .story-links{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 body.lib .story-links #readStory{margin-top:0}
-body.lib #readStory2{display:inline-block;padding:13px 22px;border-radius:999px;background:#2f4f7a;color:#fff;font:900 1.02rem Nunito,Arial;border:0;
-  text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.28);transition:transform .1s}
-body.lib #readStory2[hidden]{display:none}
-body.lib #readStory2:hover{transform:translateY(-2px)}
+
+/* ---------- Story path: Story 1 -> Story 2, one story at a time ---------- */
+body.lib .story-path{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+body.lib .story-chip{display:inline-flex;align-items:center;min-height:34px;padding:5px 14px;border-radius:999px;font:800 .92rem Nunito,Arial;
+  border:2px solid #d9c49a;background:#fffaf0;color:var(--ink-soft);box-shadow:none;margin:0;line-height:1.2}
+body.lib .story-chip.here{background:var(--green);border-color:var(--green);color:#fff}
+body.lib .story-chip.done{color:var(--green);border-color:#9fd6a8;background:#eef8f0}
+body.lib .story-chip.locked{border-style:dashed;color:#9b8762;background:transparent}
+body.lib button.story-chip{cursor:pointer}
+body.lib button.story-chip:hover{border-color:var(--green)}
+body.lib .story-arrow{font:900 1rem Nunito,Arial;color:#b9a47c}
+body.lib .story-path-hint{font:700 .85rem Nunito,Arial;color:var(--ink-soft)}
 
 /* ---------- New Arrivals display (#words) ---------- */
 body.lib .lib-display{background:linear-gradient(#6b3d21,#4e2b16);border-radius:10px;padding:16px 16px 0;
@@ -97,6 +105,12 @@ body.lib #words .word .status.practicing{background:#f4c6a0;color:#5b2a12}
 body.lib #words .word .yi{font-size:2.5rem;font-weight:900;line-height:1.35;color:#fff3d6;text-shadow:0 2px 0 rgba(0,0,0,.3)}
 body.lib #words .word > div:last-child{font:800 1.05rem Fraunces,Georgia,serif;color:#f6e3bd;margin-bottom:6px}
 body.lib #words > p{grid-column:1/-1;color:#e6cc9c;margin:0;font-weight:700}
+/* Story 1 words inside a Story 2 step: he already knows them; they come back as review. */
+body.lib #words .word.known{background:#3c5a46;opacity:.92}
+body.lib #words .word .status.known{background:#dff3e3;color:#163a2b;text-transform:none;letter-spacing:.02em;font-size:.74rem}
+body.lib #words > p.words-divider{color:#fff3d6;font:900 1.05rem Fraunces,Georgia,serif;border-top:2px dashed rgba(230,204,156,.5);padding-top:10px}
+/* All my words can be long: it scrolls inside its own shelf, not the page. */
+body.lib #words.all-words{max-height:52vh;overflow-y:auto;padding-bottom:6px}
 
 /* ---------- Toolbar: rooms + shelf ---------- */
 body.lib #toolbar{display:grid;gap:26px;padding:0;background:none;border:0;box-shadow:none;margin:0}
@@ -106,7 +120,7 @@ body.lib .lib-rooms > *{min-width:0}
 body.lib .lib-room{border-radius:14px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;
   border:6px solid var(--wood-md);box-shadow:0 0 0 2px var(--wood-dk),0 12px 24px rgba(62,36,22,.25)}
 /* Hide Story Corner only when neither story link is showing. */
-body.lib .lib-room:has(#readStory[hidden]):not(:has(#readStory2:not([hidden]))){display:none}
+body.lib .lib-room:has(#readStory[hidden]){display:none}
 body.lib .lib-room svg{display:block;width:100%;height:auto}
 body.lib .lib-room-body{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1;position:relative}
 body.lib .lib-step{display:inline-flex;align-items:center;gap:8px;font:900 .8rem Nunito,Arial;letter-spacing:.14em;text-transform:uppercase}
@@ -184,4 +198,116 @@ body.lib #toolbar .activity-card .activity-icon{border:0;border-bottom:2px solid
     background:repeating-linear-gradient(transparent 0 170px,#a46c3c 170px 186px)}
   body.lib #toolbar .activity-grid > .lib-filler,body.lib #toolbar .activity-grid > .lib-bookend{display:none!important}
   body.lib #toolbar .activity-card{flex:1 1 28%;max-width:none;min-width:0;height:170px!important;margin:0 3px}
+}
+
+/* ---------- Laptop desk layout: the whole library fits one screen (1366x768), no page scrolling ----------
+   Left: library card + this step's words. Right: Story Corner, Study Desk and the Game Shelf.
+   Games and practice take the full width and hide the library card while they run. */
+@media (min-width:1001px){
+  body.lib{padding-bottom:0}
+  body.lib > header{padding:6px 16px 8px}
+  body.lib > header .lib-sign{font-size:1.1rem;padding:4px 16px}
+  body.lib > header .lib-sign b{font-size:1.2rem}
+  body.lib main{max-width:1320px;padding:10px 16px 0}
+  /* The build tag under main keeps 40px free at the bottom for the floating buttons. */
+  body.lib .student-meta{padding:6px 18px;gap:4px 14px;border-bottom:2px solid #d9c49a;border-radius:4px;margin-bottom:10px;box-shadow:0 6px 14px rgba(62,36,22,.12)}
+  body.lib .student-meta::before{flex-basis:auto}
+  body.lib #who{font-size:1.25rem}
+  body.lib #lesson{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 18px;align-items:start}
+  body.lib #lesson > .section-map{grid-column:1;grid-row:1;border-top:2px solid #d9c49a;border-radius:4px;padding:6px 18px 14px}
+  body.lib #lesson > .lib-display{grid-column:1;grid-row:2}
+  body.lib #lesson > #toolbar{grid-column:2;grid-row:1 / 3;gap:14px}
+  body.lib #lesson > #practice,body.lib #lesson > #blastgame,body.lib #lesson > #storyquiz,body.lib #lesson > #sentencegame,body.lib #lesson > #soundgame{grid-column:1 / -1;justify-self:center;width:100%;max-width:1080px;box-sizing:border-box}
+  body.lib #lesson:has(> #practice:not([hidden]),> #blastgame:not([hidden]),> #storyquiz:not([hidden]),> #sentencegame:not([hidden]),> #soundgame:not([hidden])) > .section-map{display:none}
+  body.lib .section-map #stats{top:6px;right:18px;font-size:.95rem}
+  body.lib .story-path{gap:6px;margin-top:6px}
+  body.lib .story-chip{min-height:30px;padding:3px 10px;font-size:.8rem}
+  body.lib .lib-step{align-self:flex-start}
+  body.lib #lesson > section{margin-top:0;margin-bottom:0}
+  body.lib #blastgame{padding:14px 22px}
+  body.lib .blast-field{height:300px}
+  /* Games and practice: compact so each screen fits a 1366x768 laptop. The back button shares the top row with the counter. */
+  body.lib :is(#practice,#storyquiz,#sentencegame,#soundgame){position:relative;padding:12px 22px 14px}
+  body.lib :is(#practice,#storyquiz,#sentencegame,#soundgame) > :is(.sentence-topbar,.story-topbar,.sound-topbar){position:absolute;top:12px;left:22px;margin:0}
+  body.lib :is(#practice,#storyquiz,#sentencegame,#soundgame) :is(.sentence-exit,.story-exit,.sound-exit){padding:7px 12px;font-size:14px}
+  body.lib :is(#practice,#storyquiz,#sentencegame,#soundgame) .practice-progress{line-height:34px;margin:0 0 2px}
+  body.lib :is(#practice,#storyquiz,#sentencegame,#soundgame) h2{margin:2px 0 6px;font-size:1.45rem}
+  body.lib .practice-bar{margin-bottom:12px}
+  body.lib .story-directions{padding:6px 12px;font-size:14px;margin:0 0 4px}
+  body.lib .story-hint{margin:2px auto 6px}
+  body.lib .story-reading-layout{margin:6px auto 6px;gap:14px}
+  body.lib .story-para{padding:12px 18px;font-size:20px;line-height:1.7}
+  body.lib .story-para{max-height:30vh;overflow-y:auto}
+  body.lib .story-glossary{padding:10px 14px}
+  body.lib .story-glossary h3{margin:0 0 4px;font-size:18px}
+  body.lib .story-glossary-row{padding:2px 0}
+  body.lib .story-glossary-speak{padding:4px 8px}
+  body.lib .story-answers{margin:6px auto;gap:8px}
+  body.lib .story-answer{min-height:56px;padding-top:7px;padding-bottom:7px}
+  body.lib .story-speak{padding:8px 12px}
+  body.lib .story-feedback{min-height:24px;margin:4px 0}
+  body.lib .story-next{margin-top:0;vertical-align:middle}
+  body.lib #storyquiz{padding-bottom:8px}
+  body.lib #storyquiz .story-feedback{display:inline-block;vertical-align:middle;margin:0 12px}
+  body.lib #storyquiz .story-directions{display:inline-block;vertical-align:middle;margin:0 8px 0 0}
+  body.lib #storyquiz .story-hint{display:inline-block;vertical-align:middle;margin:0}
+  body.lib .sentence-hint{margin:2px auto 8px}
+  body.lib .sentence-bank{margin:8px auto 12px;padding:10px;gap:8px}
+  body.lib .sentence-word{padding:8px 14px;font-size:24px}
+  body.lib .sentence-board{gap:10px}
+  body.lib .sentence-card{padding:14px 18px;min-height:96px}
+  body.lib .sentence-line{font-size:24px;line-height:1.65}
+  body.lib .sentence-blank{min-height:42px}
+  body.lib .sentence-feedback{min-height:24px;margin:8px 0 4px}
+  body.lib .sound-meaning{margin:0 auto 8px}
+  body.lib .sound-word{margin:6px auto 10px;min-height:96px;padding:10px 20px}
+  body.lib .sound-hint{margin:2px 0 8px}
+  body.lib .sound-feedback{min-height:24px;margin:8px 0 4px}
+  body.lib .story-path-hint{font-size:.8rem}
+  body.lib #segments{margin-top:8px;gap:6px}
+  body.lib #segments button{max-height:48px;min-height:44px;font-size:.74rem}
+
+  body.lib .lib-plaque{padding:4px 14px;font-size:1rem}
+  body.lib .lib-display{padding:12px 12px 0}
+  body.lib .lib-display .lib-ledge{margin:10px -12px 0;height:14px}
+  body.lib #words{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px;padding:0 2px}
+  body.lib #words .word{padding:8px 6px 8px 14px;outline-offset:-8px}
+  body.lib #words .word .yi{font-size:1.9rem;line-height:1.3}
+  body.lib #words .word > div:last-child{font-size:.95rem;margin-bottom:4px}
+  body.lib #words .word .status{margin-top:4px;font-size:.6rem}
+  body.lib #words .word .status.known{font-size:.68rem}
+  body.lib #words > p{font-size:.9rem}
+  /* Story 2 review note: one tight line so the library still fits 1366x768 on Windows fonts too (was 1px over). */
+  body.lib #words > p.note{font-size:.85rem;line-height:1.25}
+  body.lib #words.all-words{max-height:clamp(180px,calc(100vh - 490px),60vh)}
+
+  body.lib .lib-rooms{gap:14px}
+  body.lib .lib-room{border-width:5px}
+  body.lib .lib-room svg{height:64px}
+  body.lib .lib-room-body{padding:10px 14px 12px;gap:4px}
+  body.lib .lib-step{font-size:.72rem}
+  body.lib .lib-step b{width:24px;height:24px;font-size:.85rem}
+  body.lib .lib-room h3{font-size:1.15rem}
+  body.lib .lib-room p{font-size:.86rem}
+  body.lib .lib-badge{top:-16px;padding:3px 10px;font-size:.85rem}
+  body.lib #readStory,body.lib #start{padding:9px 16px;font-size:.92rem}
+
+  body.lib .lib-bookcase{padding:0 14px 12px}
+  body.lib .lib-crown{height:14px;margin:0 -14px 8px}
+  body.lib .lib-bookcase-head{margin:0 0 6px}
+  body.lib .lib-tier{padding:8px 8px 0}
+  body.lib .lib-board{height:14px;margin:0 -8px}
+  body.lib #toolbar .activity-grid{padding-top:10px}
+  body.lib .lib-filler{max-height:122px}
+  body.lib .lib-bookend{height:56px}
+  body.lib #toolbar .activity-card{padding:10px 8px 8px}
+  body.lib #toolbar .activity-card .activity-icon{font-size:1.35rem;padding-bottom:6px}
+  body.lib #toolbar .activity-card strong{font-size:.95rem}
+  body.lib #toolbar .activity-card small{font-size:.68rem}
+  body.lib #toolbar #blastStart{height:148px}
+  body.lib #toolbar #sentenceStart{height:136px}
+  body.lib #toolbar #soundStart{height:154px}
+  body.lib #toolbar #storyQuizStart{height:142px}
+  body.lib #toolbar #friendsStart{height:150px}
+  body.lib #toolbar #all{height:138px}
 }

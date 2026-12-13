@@ -22,7 +22,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
   <script src="../guest-mode.js?v=20261011-guest"></script><script src="../game-gate.js?v=20261209-timeleft3" data-game-id="yiddish"></script><title>Yiddish | SOLS Tools</title>
-<link rel="stylesheet" href="style.css?v=20261012-blaster"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800;9..144,900&family=Frank+Ruhl+Libre:wght@700;900&family=Nunito:wght@600;700;800;900&display=swap"><link rel="stylesheet" href="library.css?v=20261109-story2"><body class="student-page lib">
+<link rel="stylesheet" href="style.css?v=20261012-blaster"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800;9..144,900&family=Frank+Ruhl+Libre:wght@700;900&family=Nunito:wght@600;700;800;900&display=swap"><link rel="stylesheet" href="library.css?v=20261213-fit1px"><body class="student-page lib">
 <script defer src="../student-lock.js?v=20261209-lesson1" data-feature="yiddish"></script><script src="../access-guard.js" data-b3-tool-id="yiddish"></script>
 <header><a href="../index.html">← Fun Torah Tools</a><span class="lib-sign"><b lang="yi" dir="rtl">ייִדיש</b> Yiddish Library</span><a href="teacher.html">Teacher</a></header>
 <main>
@@ -34,6 +34,7 @@
     <!-- Library card: step stamps + word count -->
     <div class="section-map">
       <div class="section-map-label">YOUR STORY JOURNEY</div>
+      <div id="storyPath" class="story-path" aria-label="Your stories"></div>
       <nav id="segments" aria-label="Story sections"></nav>
       <div id="stats" class="stats"></div>
     </div>
@@ -54,7 +55,7 @@
     <section id="toolbar" class="activity-zone">
       <div class="lib-rooms">
         <article class="lib-room story-room">
-          <svg viewBox="0 0 480 230" aria-hidden="true" focusable="false">
+          <svg viewBox="0 0 480 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
         <defs>
           <radialGradient id="lampGlow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0ea"/><stop offset="1" stop-color="#e6f3f7"/></linearGradient>
@@ -117,14 +118,12 @@
             <h3>Read today's story</h3>
             <p>Get cozy in the reading chair and find the new words in the illustrated story.</p>
             <div class="story-links">
-              <a id="readStory" class="story-adventure" href="story.html?section=0">📖 Read the illustrated story</a>
-              <!-- Story 2 (read-along only). Shown once yiddish/story2/story.js has text. -->
-              <a id="readStory2" class="story-adventure" href="story2/index.html" hidden>📗 <span class="story2-name">Story 2</span></a>
+              <a id="readStory" class="story-adventure" href="story.html?section=0">📖 Continue your story</a>
             </div>
           </div>
         </article>
         <article class="lib-room study-room">
-          <svg viewBox="0 0 340 230" aria-hidden="true" focusable="false">
+          <svg viewBox="0 0 340 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
         <defs><radialGradient id="deskGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2b8" stop-opacity=".8"/><stop offset="1" stop-color="#fff2b8" stop-opacity="0"/></radialGradient></defs>
         <rect width="340" height="230" fill="#f3e6c8"/>
         <rect y="118" width="340" height="48" fill="#a46c3c"/>
@@ -216,5 +215,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="../firebase-config.js"></script><script src="../student-class.js?v=20261007-tab-login"></script><script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script><script src="../b3-race.js?v=race-lock-20261130"></script>
-<script src="../site-settings.js?v=20261213-phone-signin"></script><script src="../teacher-account.js?v=20261008"></script><script src="content.js"></script><script src="api.js"></script><script src="teacher-preview.js?v=20261011-guest"></script><script src="app.js?v=20261012-blaster"></script><script src="story2/story.js?v=2"></script><script>(()=>{const s=window.YIDDISH_STORY_2,a=document.getElementById('readStory2');if(!a||!s||!Array.isArray(s.paras)||!s.paras.some(p=>String(p).trim()))return;a.querySelector('.story2-name').textContent='Story 2: '+(s.title||'New story');if(s.blurb)a.title=s.blurb;a.hidden=false})()</script><script src="friends-race.js?v=auth-wait-20261102"></script><script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
+<script src="../site-settings.js?v=20261213-phone-signin"></script><script src="../teacher-account.js?v=20261008"></script><script src="content.js"></script><script src="story2/story.js?v=2"></script><script src="story2/words.js?v=20261211-1"></script><script src="story2/activities.js?v=20261211-1"></script><script src="api.js?v=20261213-story2-closed2"></script><script src="teacher-preview.js?v=20261211-story2"></script><script src="app.js?v=20261213-final-chaf"></script><script src="friends-race.js?v=20261211-story2"></script><script defer src="../class-pointer-prototype/activity-share.js?v=20261210-ia1"></script>
 </body></html>

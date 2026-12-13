@@ -784,6 +784,50 @@
         }
       }
     },
+    "labFollow": {
+      "$workspaceId": {
+        "$classId": {
+          "$toolId": {
+            "state": {
+              ".read": "(auth != null && auth.token.b3StudentId == null && ((auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)) || (auth != null && auth.token.b3StudentId != null && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() == true)",
+              ".write": "auth != null && auth.token.b3StudentId == null && ((auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true) && root.child('teacherLabs/byClass/' + $classId + '/' + $toolId).val() == true",
+              ".validate": "newData.hasChildren(['on', 'page', 'total', 'at']) && $toolId.matches(/^lb_[a-z0-9]{16}$/)",
+              "on": {
+                ".validate": "newData.isBoolean()"
+              },
+              "page": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
+              },
+              "total": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "seen": {
+              ".read": "auth != null && auth.token.b3StudentId == null && ((auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+              "$studentId": {
+                ".write": "auth != null && auth.token.b3StudentId == $studentId && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + $studentId + '/active').val() == true && root.child('teacherLabs/byClass/' + $classId + '/' + $toolId).val() == true",
+                ".validate": "newData.hasChildren(['page', 'at']) && $toolId.matches(/^lb_[a-z0-9]{16}$/)",
+                "page": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() <= now"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "classActivityProgress": {
       "$workspaceId": {
         "$classId": {

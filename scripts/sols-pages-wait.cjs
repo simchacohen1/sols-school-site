@@ -8,10 +8,15 @@
 // Gives up after 20 minutes with a clear error, fails after 3 unanswered checks in a row, and prints a status line every minute.
 
 const REPO = process.env.SOLS_SITE_REPO || 'simchacohen1/sols-school-site';
-const PAGES_PATH = 'dynamic/pages/pages-build-deployment';
+const PAGES_PATH = 'dynamic/pages/pages-build-deployment';          // old: GitHub's Jekyll "deploy from a branch"
+const PUBLISH_PATH = '.github/workflows/publish-pages.yml';         // new: "Publish sols.tools" (Pages from Actions)
 const BUSY = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
 
-function pagesRuns(runs) { return (runs || []).filter(r => r && (r.path === PAGES_PATH || r.name === 'pages build and deployment')); }
+// Publishes of sols.tools, either way it is set up (a pull-request check of publish-pages.yml publishes nothing).
+function pagesRuns(runs) {
+  return (runs || []).filter(r => r && r.event !== 'pull_request' &&
+    (r.path === PAGES_PATH || r.name === 'pages build and deployment' || r.path === PUBLISH_PATH || r.name === 'Publish sols.tools'));
+}
 function busyRuns(runs) { return pagesRuns(runs).filter(r => BUSY.has(r.status)); }
 // Newest Pages run for that commit (the list comes newest first).
 function runFor(runs, sha) { return pagesRuns(runs).find(r => r.head_sha === sha) || null; }
@@ -68,4 +73,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error('::error::sols-pages-wait could not run: ' + (e && e.stack || e)); process.exit(2); });
 
-module.exports = { PAGES_PATH, pagesRuns, busyRuns, runFor, waitFor, idleStep, shaStep };
+module.exports = { PAGES_PATH, PUBLISH_PATH, pagesRuns, busyRuns, runFor, waitFor, idleStep, shaStep };

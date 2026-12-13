@@ -141,3 +141,12 @@ test('checkSite takes a second look after a pause; only still-bad files count; r
   const onlyBusy = await check.checkSite('https://sols.tools', [{ path: 'busy.js', size: 4 }], { fetchFn, wait: async () => {}, sleep: async () => {} });
   assert.equal(onlyBusy.result, 'unchecked', 'rate limited alone does not trigger a republish');
 });
+
+test('pages wait follows the new "Publish sols.tools" workflow (Pages from Actions) as well as the old Jekyll build', () => {
+  const pub = (sha, status, conclusion = null, event = 'push') => ({ path: wait.PUBLISH_PATH, name: 'Publish sols.tools', head_sha: sha, status, conclusion, event, html_url: 'u' });
+  assert.ok(wait.idleStep([pub(SHA, 'in_progress')]).status, 'a running publish is waited for');
+  assert.equal(wait.idleStep([pub(SHA, 'in_progress', null, 'pull_request')]).done, true, 'a pull-request check publishes nothing');
+  assert.equal(wait.shaStep(SHA)([pub(SHA, 'completed', 'success')], 0).done, true);
+  assert.match(wait.shaStep(SHA)([pub(SHA, 'completed', 'failure')], 0).fail, /failure/);
+  assert.equal(wait.runFor([pub(SHA, 'completed', 'success', 'pull_request')], SHA), null);
+});

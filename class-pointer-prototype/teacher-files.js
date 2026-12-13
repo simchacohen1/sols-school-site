@@ -196,7 +196,7 @@
       let ok=false;
       if(item.source==='board'||item.source==='starter')ok=await SW().openBoardFile(item.file,sayUi);
       else if(item.source==='pdf')ok=await LIB().openById(item.id);
-      else if(item.source==='interactive'){if(!IA())throw Error('Interactive is not ready yet. Refresh the page and try again.');ok=await IA().openSaved(item.file)}
+      else if(item.source==='interactive'){if(!IA())throw Error('Interactive is not ready yet. Refresh the page and try again.');ok=await IA().openSaved(item.file);if(ok===null){say('');return false}}
       else if(item.source==='sent'){
         const blob=await SW().worksheets.read(item.id);
         ok=!!await window.ClassPointerPdf.openFile(new File([blob],item.name+'.pdf',{type:'application/pdf'}));

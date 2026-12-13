@@ -203,15 +203,115 @@ async function saveWork({store,get,identity,body,now}){
   return{saved:true,left:Math.max(0,SAVES_PER_DAY-count)};
 }
 
-const ACTIONS=['me','mine','lab','forClass','open','check','save','upload','update','delete','classList','builders','setBuilder','switchOff'];
+// ---- Class Pointer Interactive, "Each boy gets his own copy": a boy's answers on his own copy of his teacher's activity ----
+// The activity is a file in the teacher's own My files (Storage pointerWhiteboards/<teacher uid>/<file>.json, kind interactive);
+// the teacher's page sends each boy in the lesson his own copy (class-pointer-prototype/interactive-own.js).
+// Records (written and read ONLY here, admin SDK; the database rules give browsers no access to them at all):
+//   interactiveWork/<ws>/<class>/<teacher uid>/<file>/<student>/<key>   {v, at}
+// A boy saves only his own, only for an activity in the My files of a teacher of HIS class, with the same limits as lab tools
+// (counted per boy per activity). He reads back only his own. Only the activity's teacher reads the answers, for his own classes.
+const IA_FILE=/^[A-Za-z0-9_-]{1,64}$/;
+const iaLimitId=(uid,file)=>'ia_'+uid+'_'+file;
+const iaPath=(classId,uid,file)=>`interactiveWork/${WS}/${classId}/${uid}/${file}`;
+const iaKnown=new Map(); // teacher uid/file -> time it was seen as an Interactive in his My files (checked again after a minute)
+async function iaFileExists(bucket,uid,file,now){
+  const k=uid+'/'+file,seen=iaKnown.get(k);
+  if(seen&&now()-seen<60000)return true;
+  let meta=null;
+  try{[meta]=await bucket.file(`pointerWhiteboards/${uid}/${file}.json`).getMetadata()}catch(_){meta=null}
+  const ok=!!meta&&!!meta.metadata&&meta.metadata.kind==='interactive';
+  if(ok){iaKnown.set(k,now());if(iaKnown.size>2000)iaKnown.delete(iaKnown.keys().next().value)}
+  return ok;
+}
+// The boy (from his sign-in) and the activity's teacher, who must teach the boy's class now.
+async function iaStudent(get,identity,body){
+  const uid=body?.teacher,file=body?.file;
+  if(!validId(uid)||!IA_FILE.test(String(file||'')))throw fail('Choose a valid activity.',400);
+  const classId=String(identity.b3ClassId||''),studentId=String(identity.b3StudentId||'');
+  if(!validId(classId)||!validId(studentId))throw fail('Sign in as a student of this class.');
+  if(await get(`${base}classes/${classId}/active`)===false)throw fail('This class is not active.');
+  const member=await get(`${base}classes/${classId}/members/${studentId}`);
+  if(!member||member.active===false)throw fail('You are not in this class.');
+  const teacher=await get(`${base}teachers/${uid}`);
+  if(!teacher||teacher.active!==true||!teacher.classIds||teacher.classIds[classId]!==true)throw fail('This activity is not from your teacher.');
+  return{uid,file,classId,studentId};
+}
+async function iaSave({store,get,bucket,identity,body,now}){
+  const key=String(body?.key||''),value=body?.value;
+  if(!SAVE_KEY.test(key))throw fail('A key is 1 to 40 letters, digits, - or _.',400);
+  if(typeof value!=='string')throw fail('There is nothing to save.',400);
+  try{JSON.parse(value)}catch(_){throw fail('That value cannot be saved (it is not plain data).',400)}
+  const {uid,file,classId,studentId}=await iaStudent(get,identity,body);
+  if(!await iaFileExists(bucket,uid,file,now))throw fail('This activity is not in your teacher’s files any more.',404);
+  const t=now(),day=nyDay(t),lid=iaLimitId(uid,file);
+  let reason='',count=0;
+  if(Buffer.byteLength(value,'utf8')>SAVE_MAX_BYTES)reason='size';
+  if(!reason){
+    const r=await store.transaction(`${ROOT}limits/${day}/${lid}/${studentId}`,cur=>{
+      reason='';
+      const n=Number(cur&&cur.n)||0,last=Number(cur&&cur.last)||0;
+      if(t-last<SAVE_GAP_MS){reason='often';return undefined}
+      if(n>=SAVES_PER_DAY){reason='daily';return undefined}
+      return{n:n+1,last:t};
+    });
+    if(!reason&&!r.committed)reason='often';
+    count=r.committed&&r.value?Number(r.value.n)||0:0;
+  }
+  if(reason){
+    await store.transaction(`${ROOT}limitHits/${day}/${lid}`,cur=>({...(cur&&typeof cur==='object'?cur:{}),n:(Number(cur&&cur.n)||0)+1,last:t,[reason]:true}));
+    return{saved:false,paused:true,reason,message:PAUSED,retryAfterMs:reason==='often'?SAVE_GAP_MS:null};
+  }
+  await store.update({[`${iaPath(classId,uid,file)}/${studentId}/${key}`]:{v:value,at:t}});
+  if(count===1)await pruneDays({store,now});
+  return{saved:true,left:Math.max(0,SAVES_PER_DAY-count)};
+}
+async function iaLoad({get,identity,body}){
+  const key=String(body?.key||'');
+  if(!SAVE_KEY.test(key))throw fail('A key is 1 to 40 letters, digits, - or _.',400);
+  const {uid,file,classId,studentId}=await iaStudent(get,identity,body);
+  const row=await get(`${iaPath(classId,uid,file)}/${studentId}/${key}`);
+  return{value:row&&typeof row.v==='string'?row.v:null};
+}
+// The teacher's answers list for one of HIS activities: every saved value in the classes he teaches.
+async function iaWork({get,bucket,identity,body,now,stagingPassword}){
+  const file=String(body?.file||'');
+  if(!IA_FILE.test(file))throw fail('Choose a valid activity.',400);
+  const teacher=await activeTeacher({get,identity,stagingPassword});
+  if(!teacher)throw fail('Teacher sign-in required.');
+  if(!await iaFileExists(bucket,identity.uid,file,now))throw fail('This activity is not in your My files.',404);
+  const out=[];
+  for(const c of await myClasses(get,teacher)){
+    const boys=await get(iaPath(c.id,identity.uid,file));
+    if(!boys||typeof boys!=='object')continue;
+    const names={};for(const s of await roster({get,classId:c.id}))names[s.id]=s.name;
+    for(const sid of Object.keys(boys).filter(validId))for(const key of Object.keys(boys[sid]||{}).filter(k=>SAVE_KEY.test(k))){
+      const row=boys[sid][key]||{};
+      if(typeof row.v!=='string')continue;
+      out.push({classId:c.id,className:c.name,studentId:sid,name:names[sid]||sid,key,value:row.v,at:Number(row.at)||0});
+    }
+  }
+  return{work:out.slice(0,5000)};
+}
+
+const ACTIONS=['me','mine','lab','forClass','open','check','save','upload','update','delete','classList','builders','setBuilder','switchOff','iaSave','iaLoad','iaWork'];
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
   if(!ACTIONS.includes(action))throw fail('Unknown request.',400);
   if(!identity||!identity.uid)throw fail('Sign-in required.',401);
-  if(log&&action!=='check'&&action!=='save')log({action,uid:identity.uid});
+  if(log&&action!=='check'&&action!=='save'&&action!=='iaSave'&&action!=='iaLoad')log({action,uid:identity.uid});
   const student=isStudent(identity);
   const ctx={get,identity,ownerEmail,stagingPassword};
+
+  // ---- Class Pointer Interactive answers (own copies) ----
+  if(action==='iaSave'||action==='iaLoad'){
+    if(!student)throw fail('Only a student saves answers here.');
+    return action==='iaSave'?iaSave({store,get,bucket,identity,body,now}):iaLoad({get,identity,body});
+  }
+  if(action==='iaWork'){
+    if(student)throw fail('Only the activity’s teacher sees the answers.');
+    return iaWork({get,bucket,identity,body,now,stagingPassword});
+  }
 
   // ---- The owner's / admins' switches ----
   if(action==='builders'||action==='setBuilder'||action==='switchOff'){
@@ -471,4 +571,4 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
   return{status:200,html:mirror.inject(data)};
 }
 
-module.exports={SAVE_GAP_MS,SAVES_PER_DAY,SAVE_MAX_BYTES,nyDay,handle,serve,validToolId,validLab,itemOf,TOOL_ID,LAB,MAX_TOOLS,MAX_PER_CLASS,RESERVED};
+module.exports={SAVE_GAP_MS,SAVES_PER_DAY,SAVE_MAX_BYTES,IA_FILE,nyDay,handle,serve,validToolId,validLab,itemOf,TOOL_ID,LAB,MAX_TOOLS,MAX_PER_CLASS,RESERVED};

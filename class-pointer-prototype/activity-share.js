@@ -255,8 +255,8 @@
     await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261203-geo1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261210-ia1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261210-ia2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261212-own2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261212-own1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261210-screens3',root).href).catch(()=>{});

@@ -144,7 +144,60 @@
   }
   const savedFile=(name,html)=>JSON.stringify({version:1,kind:'interactive',name:cleanName(name)||'Interactive',html});
 
+  // ---------- "Each boy gets his own copy" ----------
+  // The teacher chooses when he opens an activity: 'watch' = everyone watches his copy (the picture above, one boy at a time may
+  // tap); 'own' = every boy in the lesson runs his own copy of the activity in the same locked frame (allow-scripts only, the same
+  // policy: no network), answers on it at the same time, and saves his answers through the server (teacherLabs iaSave / iaLoad).
+  // The tool talks to the page through the Teacher Labs helper (labs/sols-lab.js), so one tool works in Labs and here, and
+  // Follow me works the same way (labs/follow.js): the teacher's page leads, a boy's copy is locked to it but can be answered.
+  // Teacher -> boy: ia-own {id,name,teacher,file,c,d} (the activity), ia-follow {id,on,page,total}, ia-alive, ia-stop.
+  // Boy -> teacher: ia-page {id,page} (his own page only, 0 until his copy reports one), ia-resync {id} (send me the activity again).
+  const MODES=['watch','own'];
+  const UID=/^[A-Za-z0-9:_-]{1,128}$/,FILE=/^[A-Za-z0-9_-]{1,64}$/;
+  // What a boy accepts as the start of an own copy. Saving is on only with a real teacher uid and My files id.
+  function cleanOwnStart(message){
+    if(!message||message.type!=='ia-own'||typeof message.id!=='string'||!message.id||message.id.length>80)return null;
+    const teacher=typeof message.teacher==='string'&&UID.test(message.teacher)?message.teacher:'';
+    const file=typeof message.file==='string'&&FILE.test(message.file)?message.file:'';
+    return {id:message.id,name:cleanName(message.name)||'Interactive',teacher,file,save:!!(teacher&&file)};
+  }
+  // Follow me state from the teacher; `at` is the time it ARRIVED (the boy's own clock), so a wrong clock never matters.
+  function cleanFollow(message,arrivedAt){
+    if(!message||message.type!=='ia-follow')return null;
+    const page=message.page,total=message.total;
+    if(typeof page!=='number'||!Number.isInteger(page)||page<1||page>500)return null;
+    return {on:message.on===true,page,total:typeof total==='number'&&Number.isInteger(total)&&total>=page&&total<=500?total:page,at:arrivedAt};
+  }
+  // A boy's page report: a whole number from 0 (his copy has not said yet) to 500. Anything else is ignored.
+  function cleanPageReport(message){
+    if(!message||message.type!=='ia-page')return null;
+    const page=message.page;
+    return typeof page==='number'&&Number.isInteger(page)&&page>=0&&page<=500?page:null;
+  }
+  // Teacher's answers list, grouped by boy (names sorted), each value shown as short text.
+  function answersByBoy(work){
+    const boys=new Map();
+    for(const w of Array.isArray(work)?work:[]){
+      if(!w||typeof w.studentId!=='string'||typeof w.key!=='string')continue;
+      const k=w.classId+'/'+w.studentId;
+      if(!boys.has(k))boys.set(k,{name:cleanName(w.name,60)||w.studentId,className:cleanName(w.className,60),rows:[]});
+      boys.get(k).rows.push({key:w.key,text:answerText(w.value),at:Number(w.at)||0});
+    }
+    const out=Array.from(boys.values());
+    for(const b of out)b.rows.sort((a,c)=>a.key.localeCompare(c.key,undefined,{numeric:true}));
+    return out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+  }
+  function answerText(value){
+    let v=value;
+    if(typeof v==='string'){try{v=JSON.parse(v)}catch(_){}}
+    // A tool often saves all its answers as one object ({"3":"Avraham","4":"The seventh"}): show it as "3: Avraham · 4: The seventh".
+    const plain=x=>typeof x==='string'?x:JSON.stringify(x);
+    const text=v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).map(k=>k+': '+plain(v[k])).join(' · '):plain(v);
+    return String(text==null?'':text).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,300);
+  }
+
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
-    studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile};
+    studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
+    MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
 })(typeof window==='undefined'?globalThis:window);

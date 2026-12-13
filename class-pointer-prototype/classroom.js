@@ -391,7 +391,7 @@ function receiveStudent(connection){
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
       if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
-      if(message.type==='ia-tap'||message.type==='ia-resync'){window.ClassPointerInteractive?.fromStudent(member,message);return}
+      if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
       // The same authenticated, permission-checked drawing pipeline serves embedded students.
       if(!['point','pointer-hide','highlight','edit-highlights'].includes(message.type))return;
@@ -420,7 +420,7 @@ function receiveStudent(connection){
     }
     if(!member||(member.presence?presence.get(member.id):members.get(member.id))!==member)return;
     if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
-    if((message.type==='ia-tap'||message.type==='ia-resync')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
+    if((message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page')&&member.admitted){window.ClassPointerInteractive?.fromStudent(member,message);return}
     if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
     if(typeof message.type==='string'&&message.type.startsWith('board-')){if(member.admitted)window.ClassPointerBoards?.fromStudent(member,message);return}
     if(message.type==='highlight'&&live()&&selected(member)&&message.stroke?.tool!=='picture'&&writingAllowed(message.stroke?.tool,member)){if(!zoneAllows(member,message.stroke)){send(member.connection,{type:'lesson-zone-denied'});return}if(highlightStore.add(member.id,message.stroke))publishHighlights();else send(member.connection,{type:'highlight-error'});return}

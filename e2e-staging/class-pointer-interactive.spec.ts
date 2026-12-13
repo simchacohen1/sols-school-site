@@ -95,6 +95,7 @@ async function relayStorageDownloads(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
+const watchMode = async (p: Page) => { const d = p.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 30000 }); await d.locator('[data-mode="watch"]').click(); await expect(d).toHaveCount(0); };
 const pageScrolls = (p: Page) => p.evaluate(() => document.scrollingElement!.scrollHeight > innerHeight + 2);
 
 test('Interactive: boys see it live, only the chosen boy can tap, Take back and Stop end it, kept in My files', async ({ browser }) => {
@@ -146,6 +147,8 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   const chooser = t.waitForEvent('filechooser');
   await card.click();
   await (await chooser).setFiles({ name: STAMP + '.html', mimeType: 'text/html', buffer: Buffer.from(ACTIVITY) });
+  // The teacher now chooses how the boys get it; this test covers "Everyone watches my copy" (as before).
+  await watchMode(t);
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
   const bar = t.locator('#cpInteractive .cpia-bar');
   await expect(bar).toContainText('Interactive · Control: You');
@@ -238,6 +241,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await shot(t, 'my-files-Interactive-filter');
   // My files opens a file by clicking its card (PR 1320 removed the Open buttons).
   await fileCard.locator('.tf-name').click();
+  await watchMode(t);
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
   await expect(t.frameLocator('#cpInteractive iframe').locator('h1')).toContainText('which letter is Beis');
   await expect(a.locator('#cpIaView')).toBeVisible({ timeout: 60000 });

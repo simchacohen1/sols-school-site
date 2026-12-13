@@ -553,7 +553,11 @@ function init(){
  });
  document.addEventListener('classpointer:sharing-state',onWorkspaceChange);
  // The still picture of a tab or window is not a start-screen choice any more: it is in Switch presentation, right under Share my screen.
- pickerCard.append(el('p','cp-source-note','Students who are signed in join by themselves. You can switch anytime.'));
+ const sourceNote=el('p','cp-source-note','Students who are signed in join by themselves. You can switch anytime. ');
+ // 📘 How to make an Interactive: opens the guide with the note for ChatGPT (interactive-mode.js).
+ const iaGuide=el('button','cp-ia-guide','📘 How to make an Interactive');iaGuide.type='button';iaGuide.id='cpIaGuideBtn';
+ iaGuide.addEventListener('click',()=>{window.ClassPointerInteractive?.guide?.()});
+ sourceNote.append(iaGuide);pickerCard.append(sourceNote);
  stage?.append(pickerCard);
  for(const [b,original] of tileButtons){
   const sync=()=>{b.disabled=original.disabled};

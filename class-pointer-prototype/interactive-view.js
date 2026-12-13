@@ -3,7 +3,12 @@
    loads it). It shows the teacher's activity as a still, script-free copy (rrweb replay; the replay frame has no permission to run
    scripts), full screen, while the teacher has it open. Only while the teacher gave HIM control does a tap on the copy send the
    teacher a position (x, y from 0 to 1), with a big "Your turn — tap your answer" banner on top. Nothing is stored.
-   Messages from the teacher: ia-start, ia-data, ia-control, ia-alive, ia-stop (fromTeacher returns true when it used one). */
+   Messages from the teacher: ia-start, ia-data, ia-control, ia-alive, ia-stop (fromTeacher returns true when it used one).
+   "Each boy gets his own copy" (ia-own): the activity itself comes from the teacher's page and runs HERE in the same locked frame
+   as on the teacher's computer (sandbox allow-scripts only, no network), with the Teacher Labs helper inside it (labs/sols-lab.js,
+   labs/bridge.js). His answers are saved through the server (teacherLabs iaSave / iaLoad: his own only). Follow me (ia-follow,
+   labs/follow.js): while it is on his copy is locked to the teacher's page but he can answer; he tells the teacher only his own
+   page number (ia-page). Only messages from the teacher's connection reach this file. */
 (function(){
   if(window.ClassPointerInteractiveView)return;
   const here=document.currentScript?.src||location.href;
@@ -23,19 +28,19 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261210-ia1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261212-own2',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
-  async function unpack(message){
+  async function unpackText(message){
     if(message.c===1&&message.d){
       const bytes=message.d instanceof Uint8Array?message.d:new Uint8Array(message.d);
       if(bytes.length>MAX_MESSAGE||typeof DecompressionStream!=='function')return null;
       const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-      if(text.length>MAX_MESSAGE*8)return null;
-      return JSON.parse(text);
+      return text.length>MAX_MESSAGE*8?null:text;
     }
-    if(typeof message.d==='string'&&message.d.length<=MAX_MESSAGE)return JSON.parse(message.d);
+    if(typeof message.d==='string'&&message.d.length<=MAX_MESSAGE)return message.d;
     return null;
   }
+  async function unpack(message){const text=await unpackText(message);return text==null?null:JSON.parse(text)}
   const sendTeacher=message=>{try{return !!window.ClassPointerBridge?.sendTeacher?.(message)}catch(_){return false}};
 
   // ---------- The screen: a banner row on top, the copy below (nothing floats over the copy) ----------
@@ -153,13 +158,87 @@
   function close(){
     const v=view;view=null;if(!v)return;
     clearInterval(v.watch);if(v.ro)v.ro.disconnect();
+    if(v.follow){try{v.follow.stop()}catch(_){}}
+    if(v.bridge){try{v.bridge.detach()}catch(_){}}
     v.root.remove();
+  }
+
+  // ---------- "Each boy gets his own copy" ----------
+  const FN='https://us-central1-b3-games.cloudfunctions.net/teacherLabs';
+  let labsText=null;
+  const script=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('load'));document.head.appendChild(s)});
+  async function labsCode(){
+    if(!window.B3LabBridge)await script(new URL('../labs/bridge.js?v=20261212-own1',here).href);
+    if(!window.B3LabFollow)await script(new URL('../labs/follow.js?v=20261212-own1',here).href);
+    if(!labsText){const r=await fetch(new URL('../labs/sols-lab.js?v=20261212-own1',here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');labsText=await r.text()}
+  }
+  // His own answers, through the server only (it checks he is a boy of a class this teacher teaches, and the lab limits).
+  async function callServer(payload){
+    const user=window.firebase&&window.firebase.auth&&window.firebase.auth().currentUser;
+    if(!user)throw Error('Sign in again to save your answers.');
+    const r=await fetch(FN,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw Object.assign(Error(d&&d.error||'Your answer could not be saved.'),{status:r.status});
+    return d;
+  }
+  function paintOwn(v){
+    const locked=v.locked===true;
+    v.banner.textContent=(locked?'🔒 Following your teacher · ':'📘 Your own copy · ')+v.name+(v.paused?' · Saving paused, try again soon':v.save?'':' · Answers are not saved');
+    v.banner.style.cssText='flex:none;padding:6px 14px;background:'+(locked?'#166534':'#14324f')+';color:#fff;font:700 16px system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  }
+  function setPaused(v,on){if(v.paused!==on){v.paused=on;paintOwn(v)}}
+  function ownStart(message){
+    if(!Core){void loadCore().then(c=>{Core=c;if(c)ownStart(message)}).catch(()=>{});return}
+    const s=Core.cleanOwnStart(message);if(!s)return;
+    // He still has this activity (his connection came back): keep his copy and what he typed in it.
+    if(view&&view.id===s.id&&view.own){view.lastAt=Date.now();return}
+    close();
+    const v=build(s.id,s.name);view=v;
+    Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null});
+    v.catcher.style.display='none';v.root.setAttribute('aria-label','Your own copy of your teacher’s activity');
+    v.root.setAttribute('data-overlap-ok','the boy’s own copy of the activity takes over the whole screen, like the lesson video');
+    paintOwn(v);
+    v.chain=v.chain.then(async()=>{
+      await labsCode();
+      let html=null;try{html=await unpackText(message)}catch(_){html=null}
+      if(view!==v)return;
+      if(typeof html!=='string'||Core.sizeProblem(html)){v.waiting.textContent='Your teacher’s activity could not be opened.';sendTeacher({type:'ia-resync',id:v.id});return}
+      startOwnFrame(v,html);
+    }).catch(()=>{if(view===v)v.waiting.textContent='Your teacher’s activity could not be opened. Check the internet connection.'});
+  }
+  function startOwnFrame(v,html){
+    const frame=document.createElement('iframe');
+    frame.setAttribute('sandbox',Core.SANDBOX);frame.referrerPolicy='no-referrer';frame.setAttribute('allow','');
+    frame.title='Your copy: '+v.name;frame.id='cpIaOwnFrame';
+    frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';
+    frame.srcdoc=Core.buildSrcdoc(html,{agent:labsText,session:v.id});
+    v.host.append(frame);v.frame=frame;v.waiting.style.display='none';
+    v.bridge=window.B3LabBridge.attach({win:window,frame,ops:{
+      me:()=>({role:'student',firstName:'',className:'',classId:'',test:false}),
+      save:(key,json)=>{
+        if(!v.save)return false;
+        return callServer({action:'iaSave',teacher:v.teacher,file:v.file,key,value:json}).then(d=>{const ok=!!d&&d.saved===true;setPaused(v,!ok);return ok},
+          e=>{if(e&&e.status===429){setPaused(v,true);return false}throw e});
+      },
+      load:key=>v.save?callServer({action:'iaLoad',teacher:v.teacher,file:v.file,key}).then(d=>d&&typeof d.value==='string'?d.value:null):null,
+      classList:()=>Promise.reject(Error('Only a teacher can see the class list.')),
+      allWork:()=>Promise.reject(Error('Only a teacher can see the answers.')),
+      page:p=>{if(v.follow)v.follow.toolPage(p)},
+      paused:()=>setPaused(v,true)
+    }});
+    v.follow=window.B3LabFollow.student({
+      push:(type,data)=>{if(type==='lock'){v.locked=!!(data&&data.locked);paintOwn(v)}if(v.bridge)v.bridge.push(type,data)},
+      store:{watchState:cb=>{v.followCb=cb;if(v.followState)cb(v.followState);return()=>{v.followCb=null}},
+        writeSeen:page=>{sendTeacher({type:'ia-page',id:v.id,page})},clearSeen:()=>{}},
+      now:Date.now
+    });
   }
   function fromTeacher(message){
     if(!message||typeof message!=='object'||typeof message.type!=='string'||!message.type.startsWith('ia-'))return false;
     const id=typeof message.id==='string'&&message.id.length<=80?message.id:'';
     if(!id)return true;
     if(message.type==='ia-stop'){if(view&&view.id===id)close();return true}
+    if(message.type==='ia-own'){ownStart(message);return true}
     if(message.type==='ia-start'){
       if(!view||view.id!==id){close();view=build(id,message.name)}
       view.lastAt=Date.now();view.control=message.control===true;paintBanner(view);
@@ -168,6 +247,11 @@
     }
     if(!view||view.id!==id)return true;
     view.lastAt=Date.now();
+    if(message.type==='ia-follow'){
+      if(view.own&&Core){const s=Core.cleanFollow(message,Date.now());if(s){view.followState=s;if(view.followCb)view.followCb(s)}}
+      return true;
+    }
+    if(view.own)return true;
     if(message.type==='ia-control'){view.control=message.on===true;paintBanner(view);return true}
     if(message.type==='ia-data'){
       if(!Core){void loadCore().then(c=>{Core=c;if(c&&view)data(view,message)});return true}
@@ -175,5 +259,6 @@
     }
     return true;
   }
-  window.ClassPointerInteractiveView={fromTeacher,reset:close,active:()=>!!view,control:()=>!!view&&view.control,id:()=>view?view.id:''};
+  window.ClassPointerInteractiveView={fromTeacher,reset:close,active:()=>!!view,control:()=>!!view&&view.control,id:()=>view?view.id:'',
+    own:()=>!!view&&!!view.own,locked:()=>!!view&&view.locked===true};
 })();

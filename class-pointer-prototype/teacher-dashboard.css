@@ -106,6 +106,7 @@ body.cp-simple.teacher-view .cp-tabs-row .cp-workspace-tabs{margin:0}
 .cp-source-icon{display:flex;height:32px}
 .cp-source-sep{color:var(--cp-muted);margin:0 6px}
 .cp-source-note{margin:0;font-size:14px;color:var(--cp-muted);text-align:center}
+.cp-ia-guide{margin-left:6px;padding:3px 12px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font:700 14px system-ui,sans-serif;cursor:pointer;vertical-align:middle}
 .cp-source-name{font-size:17px;font-weight:700}
 .cp-source-desc{font-size:14px;font-weight:400;color:var(--cp-muted)}
 .cp-source-foot{margin:0;text-align:center}

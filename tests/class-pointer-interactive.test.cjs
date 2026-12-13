@@ -121,12 +121,12 @@ test('a boy who joins late starts from the newest full picture',()=>{
   assert.deepEqual(h.map(e=>e.timestamp),[5,5,6]);
 });
 
-test('the teacher\'s page takes taps only through the checked path, and classroom.js routes only ia-tap / ia-resync to it',()=>{
+test('the teacher\'s page takes taps only through the checked path, and classroom.js routes only ia-tap / ia-resync / ia-page to it',()=>{
   const mode=read('class-pointer-prototype/interactive-mode.js');
   assert.match(mode,/const tap=Core\.cleanTap\(state,member,message,Date\.now\(\),rate\)/);
   assert.match(mode,/if\(!frame\|\|event\.source!==frame\.contentWindow\)return/,'only the activity frame may send pictures');
   const cls=read('class-pointer-prototype/classroom.js');
-  assert.equal((cls.match(/message\.type==='ia-tap'\|\|message\.type==='ia-resync'/g)||[]).length,2);
+  assert.equal((cls.match(/message\.type==='ia-tap'\|\|message\.type==='ia-resync'\|\|message\.type==='ia-page'\)/g)||[]).length,2,'an explicit list, twice (lesson and companion paths)');
   assert.match(cls,/startsWith\('ia-'\)\)\{if\(admitted\)window\.ClassPointerInteractiveView\?\.fromTeacher\(message\)/);
   const share=read('class-pointer-prototype/activity-share.js');
   assert.match(share,/startsWith\('ia-'\)\)\{if\(admitted\)window\.ClassPointerInteractiveView\?\.fromTeacher\(message\)/);

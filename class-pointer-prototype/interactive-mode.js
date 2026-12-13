@@ -6,7 +6,13 @@
    - shows the activity full size in the lesson area, in a frame sandboxed with "allow-scripts" only, with a thin bar on top:
      "Interactive · Control: You", the names of the boys in the lesson now, Take back, Stop;
    - sends the activity's picture to every boy in the lesson, and passes taps in from the ONE boy holding control.
-   Nothing about the lesson is stored, and nothing is written to the database. */
+   Nothing about the lesson is stored, and nothing is written to the database.
+   When he opens an activity he chooses: "Everyone watches my copy" (all of the above) or "Each boy gets his own copy": every boy
+   in the lesson then gets the activity itself and runs it in the same locked frame (interactive-view.js), answers on it at the
+   same time and saves through the server (teacherLabs iaSave). The tool talks through the Teacher Labs helper (labs/sols-lab.js,
+   labs/bridge.js), and Follow me (labs/follow.js) works over the lesson connection: his page leads, boys are locked to it but
+   can answer, and the bar shows "N / M following". 📋 Answers lists what his boys saved (teacherLabs iaWork, his own activity
+   only). Boys obey only messages from this page; a boy only ever tells this page his own page number. */
 (function(){
   const params=new URL(location.href).searchParams;
   const Core=window.ClassPointerInteractiveCore,B=window.ClassPointerBridge;
@@ -33,6 +39,36 @@
 .cpia-frame{flex:1;min-height:0;width:100%;border:0;background:#fff;display:block}
 .cpia-note{flex:none;margin:0;padding:3px 10px;background:#fff7dc;color:#6b4a00;font:600 13px system-ui,sans-serif}
 .cpia-note:empty{display:none}
+.cpia-body{flex:1;min-height:0;display:flex}
+.cpia-body .cpia-frame{flex:1;min-width:0;height:auto}
+.cpia-count{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbeafe;font-weight:700}
+.cpia-count.cpia-warn{color:#fde68a}
+.cpia-bar button.cpia-follow[aria-pressed="true"]{background:#15803d;border-color:#86efac}
+.cpia-bar [hidden]{display:none!important}
+.cpia-answers{flex:none;width:min(340px,34%);display:flex;flex-direction:column;border-left:2px solid #c7d4e6;background:#f8fafc;font:14px system-ui,sans-serif;color:#1f2937}
+.cpia-answers[hidden]{display:none}
+.cpia-answers-head{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;background:#e2e8f0;font-weight:800}
+.cpia-answers-head span{flex:1}
+.cpia-answers-head button{min-height:30px;padding:2px 10px;border-radius:999px;border:1px solid #94a3b8;background:#fff;font:700 13px system-ui,sans-serif;cursor:pointer}
+.cpia-answers-list{flex:1;min-height:0;overflow:auto;padding:6px 8px}
+.cpia-answers-list h3{margin:8px 0 2px;font-size:14px}
+.cpia-answers-list p{margin:0 0 2px;overflow-wrap:anywhere}
+.cpia-answers-list .cpia-key{color:#475569;font-weight:700}
+.cpia-choose{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none}.cpia-choose:not([open]){display:none}.cpia-choose::backdrop{background:transparent}
+.cpia-choose-card{width:min(560px,92vw);background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px system-ui,sans-serif;color:#1f2937}
+.cpia-choose-card h2{margin:0 0 12px;font-size:19px}
+.cpia-choice{display:block;width:100%;text-align:left;margin:0 0 10px;padding:12px 14px;border-radius:12px;border:2px solid #c7d4e6;background:#f8fafc;cursor:pointer;font:15px system-ui,sans-serif;color:#1f2937}
+.cpia-choice:hover,.cpia-choice:focus-visible{border-color:#2563eb;background:#eff6ff;outline:none}
+.cpia-choice b{display:block;font-size:17px;margin-bottom:2px}
+.cpia-guide-link{min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;font:700 14px system-ui,sans-serif;cursor:pointer}
+.cpia-choose-foot{display:flex;gap:8px;flex-wrap:wrap}
+.cpia-guide-card{width:min(760px,94vw);max-height:92vh;display:flex;flex-direction:column}
+.cpia-guide-card ol{margin:0 0 8px;padding-left:22px;line-height:1.45}
+.cpia-guide-card p{margin:6px 0}
+.cpia-guide-card pre{flex:1 1 auto;min-height:120px;overflow:auto;margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:#f1f5f9;border:1px solid #cbd5e1;white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;color:#0f172a}
+.cpia-guide-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cpia-guide-row .cpia-copied{color:#15803d;font-weight:700}
+.cpia-cancel{min-height:34px;padding:4px 14px;border-radius:999px;border:1px solid #94a3b8;background:#fff;font:700 14px system-ui,sans-serif;cursor:pointer}
 `);
   document.head.append(style);
 
@@ -54,8 +90,87 @@
     let html='';try{html=await file.text()}catch(_){fail('This file could not be read.');return}
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return}
     const name=Core.nameFromFile(file.name);
+    const mode=await chooseMode(name);if(!mode)return;
+    if(mode==='own'){
+      // Own copies: it is kept in My files FIRST, because the boys' answers are saved against that file.
+      const id=await keep(name,html);
+      if(!id)say('The boys can use the activity, but their answers cannot be saved because it is not in My files.');
+      await open({html,name,mode,file:id||''});
+      return;
+    }
     if(await open({html,name}))void keep(name,html);
   });
+  // "How should the boys get this activity?" -> 'watch' | 'own' | null (Cancel / Escape). A real dialog: he must choose.
+  function chooseMode(name){
+    return new Promise(resolve=>{
+      // A real modal dialog (top layer): opened from My files, it must show above that window, which is a modal dialog too.
+      const back=h('dialog','cpia-choose');back.id='cpiaChoose';
+      back.setAttribute('aria-labelledby','cpiaChooseTitle');
+      back.setAttribute('data-overlap-ok','a real dialog: the teacher must choose how the boys get the activity');
+      const card=h('div','cpia-choose-card');
+      const head=h('h2',null,'How should the boys get “'+(Core.cleanName(name)||'this activity')+'”?');head.id='cpiaChooseTitle';
+      const choice=(mode,title,text)=>{const b=h('button','cpia-choice');b.type='button';b.dataset.mode=mode;b.append(h('b',null,title),h('span',null,text));b.addEventListener('click',()=>done(mode));return b};
+      const watch=choice('watch','👀 Everyone watches my copy','As before: the boys see your copy, and you can give one boy a turn to tap.');
+      const own=choice('own','📘 Each boy gets his own copy','Every boy answers on his own copy at the same time, and his answers are saved. Follow me keeps everyone on your page.');
+      const cancel=h('button','cpia-cancel','Cancel');cancel.type='button';cancel.addEventListener('click',()=>done(null));
+      const help=h('button','cpia-guide-link','📘 How to make an Interactive');help.type='button';help.addEventListener('click',()=>guide());
+      const foot=h('div','cpia-choose-foot');foot.append(cancel,help);
+      card.append(head,watch,own,foot);back.append(card);
+      const esc=e=>{if(e.key==='Escape'&&!document.getElementById('cpiaGuide')){e.preventDefault();done(null)}};
+      let closed=false;
+      function done(mode){if(closed)return;closed=true;try{back.close()}catch(_){}back.remove();document.removeEventListener('keydown',esc,true);resolve(mode)}
+      back.addEventListener('cancel',e=>{e.preventDefault();done(null)});
+      document.addEventListener('keydown',esc,true);
+      document.body.append(back);back.showModal();watch.focus();
+    });
+  }
+  // ---------- 📘 How to make an Interactive: a short guide with a ready-to-copy note for ChatGPT ----------
+  // The same wording as the Teacher Labs Guide where it applies. The helper is added by SOLS only when each boy has his own
+  // copy, so the activity checks for it and still works fully when everyone watches the teacher's copy.
+  const GUIDE_PROMPT=[
+    'Change my HTML activity so it works in SOLS Class Pointer "Interactive", both when everyone watches the teacher\'s copy and when each boy gets his own copy.',
+    'It must be ONE .html file (up to 5 MB): put all scripts, styles, pictures (as data: URLs) and sounds inside it.',
+    'Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). It runs in a locked box with no internet and no localStorage.',
+    'SOLS adds a small helper, SolsLab, by itself (do not add a script tag for it). It is there only when each boy has his own copy, so always check first: if (window.SolsLab) { ... }. Without it the activity must still work fully, with its own Next / Back buttons, and simply not save.',
+    'When window.SolsLab is there, use ONLY these functions (each returns a Promise):',
+    '',
+    'SolsLab.me()            -> { role: "student" or "teacher" }',
+    'SolsLab.save(key, value) -> saves this boy\'s work. key: letters, digits, - or _ (up to 40). value: plain data (text, numbers, true/false, lists, objects), up to 100 KB. Answers true when saved, false when saving is paused (at most one save every 2 seconds and 500 a day per boy); never treat false as an error.',
+    'SolsLab.load(key)        -> the value saved under that key for this boy, or null if there is none.',
+    'SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy\'s saved work for this activity.',
+    '',
+    'When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (wait at least 2 seconds between saves, for example save when he finishes a question, not on every key press). Save all his answers under one key, for example SolsLab.save("answers", { "1": "...", "2": "..." }), so the teacher can read them easily. If role is "teacher", just show the activity (the teacher sees every boy\'s saved answers in Class Pointer under 📋 Answers).',
+    'Build the activity in pages (one step, question or slide per page) so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes, show page n when SolsLab.onGoToPage(function (n) { ... }) calls you, and use SolsLab.onLock(function (locked) { ... }) to disable my own Next / Back / page buttons while locked (everything else keeps working).',
+    'Use big, clear buttons and text, so it is easy to read on a shared screen.'
+  ].join('\n');
+  function guide(){
+    const old=document.getElementById('cpiaGuide');if(old){try{old.close()}catch(_){}old.remove()}
+    const back=h('dialog','cpia-choose');back.id='cpiaGuide';back.setAttribute('aria-labelledby','cpiaGuideTitle');
+    back.setAttribute('data-overlap-ok','a real dialog: the teacher opened the guide');
+    const card=h('div','cpia-choose-card cpia-guide-card');
+    const head=h('h2',null,'📘 How to make an Interactive');head.id='cpiaGuideTitle';
+    const steps=h('ol');
+    for(const s of ['Make your activity as one .html file (for example with ChatGPT). Pictures and sounds go inside the file.',
+      'Click 👆 Interactive, choose the file, then choose 👀 Everyone watches my copy or 📘 Each boy gets his own copy.',
+      'It is kept in My files under Interactive, so you can open it again in any lesson.'])steps.append(h('li',null,s));
+    const intro=h('p',null,'So it works both ways, with Follow me and with saved answers, copy this text and give it to ChatGPT together with your activity:');
+    const pre=h('pre',null,GUIDE_PROMPT);pre.id='cpiaGuidePrompt';pre.tabIndex=0;
+    const row=h('div','cpia-guide-row');
+    const copy=h('button','cpia-guide-link','Copy this text');copy.type='button';copy.id='cpiaGuideCopy';
+    const copied=h('span','cpia-copied','');
+    const close=h('button','cpia-cancel','Close');close.type='button';
+    row.append(copy,copied,close);
+    copy.addEventListener('click',()=>{
+      const ok=()=>{copied.textContent='Copied'};
+      if(navigator.clipboard)navigator.clipboard.writeText(GUIDE_PROMPT).then(ok,()=>{window.prompt('Copy this text:',GUIDE_PROMPT)});else window.prompt('Copy this text:',GUIDE_PROMPT);
+    });
+    const done=()=>{try{back.close()}catch(_){}back.remove()};
+    close.addEventListener('click',done);
+    back.addEventListener('cancel',e=>{e.preventDefault();done()});
+    card.append(head,steps,intro,pre,row);back.append(card);
+    document.body.append(back);back.showModal();copy.focus();
+    return back;
+  }
   function fail(text){try{B.fail(text)}catch(_){alert(text)}}
   function say(text){try{B.status(text)}catch(_){}}
 
@@ -94,7 +209,9 @@
   // My files "Open": file is a row from the teacher's My files list ({id,name,kind:'interactive'}).
   async function openSaved(file){
     const saved=await readSaved(file);
-    return open({html:saved.html,name:file.name||saved.name});
+    const name=file.name||saved.name,mode=await chooseMode(name);
+    if(!mode)return false;
+    return open({html:saved.html,name,mode,file:mode==='own'?file.id:''});
   }
 
   // ---------- The lesson area ----------
@@ -105,14 +222,33 @@
   const names=h('div','cpia-names');names.setAttribute('role','group');names.setAttribute('aria-label','Give a boy control');
   const backBtn=h('button',null,'↩ Take back');backBtn.type='button';backBtn.title='Only you control the activity again';
   const stopBtn=h('button','cpia-stop','■ Stop');stopBtn.type='button';stopBtn.title='Close the activity for everyone';
-  bar.append(title,names,backBtn,stopBtn);
+  // Own copies: the count, Follow me and Answers take the place of the names and Take back.
+  const countLine=h('span','cpia-count');countLine.id='cpiaCount';countLine.setAttribute('role','status');countLine.setAttribute('aria-live','polite');countLine.hidden=true;
+  const followBtn=h('button','cpia-follow','Follow me: Off');followBtn.type='button';followBtn.id='cpiaFollow';followBtn.setAttribute('aria-pressed','false');followBtn.hidden=true;
+  followBtn.title='Keep every boy on the page you are on (they can still answer)';
+  const answersBtn=h('button',null,'📋 Answers');answersBtn.type='button';answersBtn.id='cpiaAnswersBtn';answersBtn.setAttribute('aria-pressed','false');answersBtn.hidden=true;
+  answersBtn.title='See what your boys saved on their own copies';
+  bar.append(title,names,countLine,backBtn,followBtn,answersBtn,stopBtn);
   const noteLine=h('p','cpia-note');noteLine.setAttribute('role','status');
-  box.append(bar,noteLine);
+  const body=h('div','cpia-body');
+  const answers=h('aside','cpia-answers');answers.id='cpiaAnswers';answers.hidden=true;answers.setAttribute('aria-label','Answers your boys saved');
+  const answersHead=h('div','cpia-answers-head');const answersTitle=h('span',null,'📋 Answers');
+  const refreshBtn=h('button',null,'↻ Refresh');refreshBtn.type='button';const closeAnswers=h('button',null,'✕');closeAnswers.type='button';closeAnswers.setAttribute('aria-label','Close Answers');
+  answersHead.append(answersTitle,refreshBtn,closeAnswers);
+  const answersList=h('div','cpia-answers-list');answersList.setAttribute('aria-live','polite');
+  answers.append(answersHead,answersList);body.append(answers);
+  box.append(bar,noteLine,body);
   stage?.append(box);
   backBtn.addEventListener('click',()=>setController(''));
   stopBtn.addEventListener('click',()=>stop());
+  followBtn.addEventListener('click',()=>{if(own.follow)void own.follow.setOn(followBtn.getAttribute('aria-pressed')!=='true')});
+  answersBtn.addEventListener('click',()=>showAnswers(answers.hidden));
+  refreshBtn.addEventListener('click',()=>loadAnswers());
+  closeAnswers.addEventListener('click',()=>showAnswers(false));
 
-  let state={active:false,id:'',name:'',controller:''},frame=null,libText=null,agentText=null,lastRosterSig='',present=[];
+  let state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''},frame=null,libText=null,agentText=null,lastRosterSig='',present=[];
+  // Own copies: the packed activity sent to each boy, each boy's last page report, Follow me, the tool's bridge, the teacher's tries.
+  let own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0},labsText=null;
   let history=[],pending=[],chain=Promise.resolve(),flushTimer=0,aliveTimer=0,rosterTimer=0;
   const synced=new WeakMap(),rates=new Map();
   const active=()=>state.active;
@@ -123,6 +259,13 @@
       [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261210-ia2')]);
     }
   }
+  // Own copies use the Teacher Labs helper (put inside the frame), its bridge and Follow me (on this page).
+  const script=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('load'));document.head.append(s)});
+  async function labsCode(){
+    if(!window.B3LabBridge)await script(new URL('../labs/bridge.js?v=20261212-own1',here).href);
+    if(!window.B3LabFollow)await script(new URL('../labs/follow.js?v=20261212-own1',here).href);
+    if(!labsText){const r=await fetch(new URL('../labs/sols-lab.js?v=20261212-own1',here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');labsText=await r.text()}
+  }
   // Whatever is on show now (whiteboard, PDF, webpage, shared screen) is put away first: the red Stop above the lesson does that
   // (a whiteboard is saved to My files before it closes).
   async function clearStage(){
@@ -132,35 +275,39 @@
     for(let i=0;i<50&&busy();i++)await new Promise(r=>setTimeout(r,100));
     return !busy();
   }
-  async function open({html,name}){
+  async function open({html,name,mode='watch',file=''}){
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return false}
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
-    try{await code()}catch(_){fail('Interactive could not start. Check the internet connection and try again.');return false}
+    const ownMode=mode==='own';
+    try{if(ownMode)await labsCode();else await code()}catch(_){fail('Interactive could not start. Check the internet connection and try again.');return false}
     if(active())stop(true);
     if(!await clearStage()){fail('Close what is on show first, then open the activity.');return false}
     const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9-]/g,'').slice(0,40);
-    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:''};
+    const uid=window.firebase?.auth?.().currentUser?.uid||'';
+    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:''};
     history=[];pending=[];rates.clear();lastRosterSig='';
     frame=h('iframe','cpia-frame');frame.title='Interactive: '+state.name;
     frame.setAttribute('sandbox',Core.SANDBOX);
     frame.referrerPolicy='no-referrer';
     frame.setAttribute('allow','');
-    frame.srcdoc=Core.buildSrcdoc(html,{lib:libText,agent:agentText,session:id});
-    box.append(frame);box.hidden=false;noteLine.textContent='';
+    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText,session:id});
+    body.prepend(frame);box.hidden=false;noteLine.textContent='';
     document.body.classList.add('cp-interactive-on');
     // Boys watching from their own activity pages were shown the lesson as a video; that video stops (they get this instead).
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:null}}));
+    if(ownMode)await startOwn(html);
     clearInterval(aliveTimer);aliveTimer=setInterval(alive,4000);
-    clearInterval(rosterTimer);rosterTimer=setInterval(()=>{renderBar();schedule()},1000);
+    clearInterval(rosterTimer);rosterTimer=setInterval(()=>{renderBar();if(state.mode==='own')syncOwn();else schedule()},1000);
     renderBar();
-    say('Interactive is open and every boy in the lesson sees it. Tap a boy’s name to give him a turn.');
+    say(ownMode?'Every boy in the lesson gets his own copy. Turn on Follow me to keep them on your page.':'Interactive is open and every boy in the lesson sees it. Tap a boy’s name to give him a turn.');
     document.dispatchEvent(new CustomEvent('classpointer:interactive',{detail:{active:true}}));
     return true;
   }
   function stop(quiet){
     if(!active())return;
     const id=state.id;
-    state={active:false,id:'',name:'',controller:''};
+    stopOwn();
+    state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:''};
     clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
     pending=[];history=[];
     for(const entry of entries())send(entry,{type:'ia-stop',id});
@@ -181,6 +328,9 @@
   function send(entry,message){try{B.send(entry.connection,message);return true}catch(_){return false}}
   function renderBar(){
     if(!active())return;
+    const ownMode=state.mode==='own';
+    names.hidden=ownMode;backBtn.hidden=ownMode;countLine.hidden=!ownMode;followBtn.hidden=!ownMode;answersBtn.hidden=!ownMode;
+    if(ownMode){present=Core.roster(entries());title.replaceChildren('📘 Interactive · ',h('b',null,'Own copies'));return}
     present=Core.roster(entries());
     const kept=Core.keepControl(state,present);
     if(kept.controller!==state.controller){
@@ -241,7 +391,7 @@
   }
   function busy(entry){const ch=entry.connection&&entry.connection.dataChannel;return !!(ch&&ch.bufferedAmount>6000000)}
   function flush(){
-    if(!active())return;
+    if(!active()||state.mode==='own')return;
     const batch=pending;pending=[];const hist=history.slice(),id=state.id;
     chain=chain.then(async()=>{
       if(state.id!==id)return;
@@ -271,9 +421,16 @@
   }
 
   // ---------- From the boys ----------
-  // classroom.js passes only 'ia-tap' and 'ia-resync' here, with the boy's verified connection (member).
+  // classroom.js passes only 'ia-tap', 'ia-resync' and 'ia-page' here, with the boy's verified connection (member).
   function fromStudent(member,message){
     if(!active()||!member||!message||message.id!==state.id)return;
+    if(message.type==='ia-page'){
+      // Own copies: his own page number only (0 = his copy has not said yet). Nothing else from a boy is used.
+      if(state.mode!=='own')return;
+      const page=Core.cleanPageReport(message),key=Core.studentKey(member);
+      if(page==null||!key)return;
+      own.seen[key]={page,at:Date.now()};pushSeen();return;
+    }
     if(message.type==='ia-resync'){
       // His copy broke (or he reloaded): send him the whole picture again.
       const r=rates.get('resync:'+Core.studentKey(member))||0;if(Date.now()-r<5000)return;
@@ -287,13 +444,114 @@
     try{frame.contentWindow.postMessage({type:'b3-ia-tap',session:state.id,x:tap.x,y:tap.y},'*')}catch(_){}
   }
 
+  // ---------- Own copies ----------
+  const FN='https://us-central1-b3-games.cloudfunctions.net/teacherLabs';
+  async function call(payload){
+    const user=window.firebase?.auth?.().currentUser;if(!user)throw Error('Sign in again, then try again.');
+    const r=await fetch(FN,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw Error(d&&d.error||'That did not work.');
+    return d;
+  }
+  async function packText(text){
+    if(typeof CompressionStream==='function'){
+      try{const stream=new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));return {c:1,d:new Uint8Array(await new Response(stream).arrayBuffer())}}catch(_){}
+    }
+    return {c:0,d:text};
+  }
+  async function startOwn(html){
+    const Bridge=window.B3LabBridge,Follow=window.B3LabFollow;
+    own={packed:await packText(html),seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0};
+    // The tool in the teacher's frame: his own tries are kept only on this page until he closes the activity.
+    own.bridge=Bridge.attach({win:window,frame,ops:{
+      me:()=>({role:'teacher',firstName:'',className:'',classId:'',test:false}),
+      save:(key,json)=>{own.memory[key]=json;return true},
+      load:key=>Object.prototype.hasOwnProperty.call(own.memory,key)?own.memory[key]:null,
+      classList:()=>[],
+      allWork:()=>state.file?call({action:'iaWork',file:state.file}).then(d=>(d.work||[]).map(w=>({...w,value:Bridge.parse(w.value)}))):[],
+      page:p=>{if(own.follow)own.follow.toolPage(p)},
+      paused:()=>{}
+    }});
+    // Follow me over the lesson connection: the state goes to every boy's page; each boy tells only his own page number back.
+    own.follow=Follow.teacher({
+      push:(type,data)=>{if(own.bridge)own.bridge.push(type,data)},
+      store:{watchState:()=>()=>{},setState:s=>{own.state={on:s.on===true,page:s.page,total:s.total};tellFollow();return true},
+        watchSeen:cb=>{own.seenCb=cb;pushSeen();return()=>{own.seenCb=null}}},
+      now:Date.now,onView:paintFollow
+    });
+    answersBtn.disabled=!state.file;
+    answersBtn.title=state.file?'See what your boys saved on their own copies':'Answers are saved only for an activity in My files';
+  }
+  function stopOwn(){
+    if(own.follow){try{own.follow.stop()}catch(_){}}
+    if(own.bridge){try{own.bridge.detach()}catch(_){}}
+    clearInterval(own.answersTimer);
+    own={packed:null,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0};
+    answers.hidden=true;answersBtn.setAttribute('aria-pressed','false');answersList.replaceChildren();
+    followBtn.textContent='Follow me: Off';followBtn.setAttribute('aria-pressed','false');countLine.textContent='';countLine.classList.remove('cpia-warn');
+  }
+  const followMessage=()=>({type:'ia-follow',id:state.id,on:own.state.on,page:own.state.page,total:own.state.total});
+  function tellFollow(){if(!own.state)return;for(const e of entries())if(synced.get(e.connection)===state.id)send(e,followMessage())}
+  // Only boys in the lesson now count; a boy who left drops out of "N / M" at once.
+  function pushSeen(){
+    if(!own.seenCb)return;
+    const keys=new Set(Core.roster(entries()).map(p=>p.key)),list={};
+    for(const k of keys)if(own.seen[k])list[k]=own.seen[k];
+    own.seenCb(list);
+  }
+  // Every second: each boy in the lesson who has not got this activity yet (joined late, refreshed, reconnected) gets it now,
+  // and then the Follow me state, so he lands on the teacher's page.
+  function syncOwn(){
+    if(!active()||state.mode!=='own'||!own.packed)return;
+    for(const e of entries()){
+      if(synced.get(e.connection)===state.id||busy(e))continue;
+      if(!send(e,{type:'ia-own',id:state.id,name:state.name,teacher:state.teacher,file:state.file,...own.packed}))continue;
+      synced.set(e.connection,state.id);
+      if(own.state)send(e,followMessage());
+    }
+    pushSeen();
+  }
+  function paintFollow(v){
+    if(!active()||state.mode!=='own'||!v)return;
+    followBtn.disabled=!v.supported;
+    followBtn.textContent='Follow me: '+(v.on?'On':'Off');followBtn.setAttribute('aria-pressed',String(!!v.on));
+    countLine.classList.toggle('cpia-warn',!!v.unsupported);
+    if(v.unsupported)countLine.textContent='This tool doesn’t support Follow me';
+    else if(v.on)countLine.textContent=v.following+' / '+v.present+' following';
+    else countLine.textContent=v.present===1?'1 boy has his copy open':v.present+' boys have their copy open';
+    if(v.error)noteLine.textContent=v.error;
+  }
+  function showAnswers(on){
+    if(on&&!state.file)return;
+    answers.hidden=!on;answersBtn.setAttribute('aria-pressed',String(!!on));
+    clearInterval(own.answersTimer);own.answersTimer=0;
+    if(on){void loadAnswers();own.answersTimer=setInterval(()=>{if(!answers.hidden)void loadAnswers()},10000)}
+  }
+  let loadingAnswers=false;
+  async function loadAnswers(){
+    if(!state.file||loadingAnswers)return;
+    loadingAnswers=true;const file=state.file;
+    try{
+      const d=await call({action:'iaWork',file});
+      if(state.file!==file)return;
+      const boys=Core.answersByBoy(d.work);
+      answersList.replaceChildren();
+      if(!boys.length){answersList.append(h('p',null,'No answers saved yet.'));return}
+      for(const b of boys){
+        answersList.append(h('h3',null,b.name+(b.className?' · '+b.className:'')));
+        for(const r of b.rows){const p=h('p');p.append(h('span','cpia-key',r.key+': '),r.text);answersList.append(p)}
+      }
+    }catch(error){answersList.replaceChildren(h('p',null,'The answers could not be loaded ('+(error&&error.message||'error')+').'))}
+    finally{loadingAnswers=false}
+  }
+
   // ---------- Something else is put on show: Interactive closes ----------
   if(stage)new MutationObserver(()=>{if(active()&&stage.classList.contains('pdf-open'))stop(true)}).observe(stage,{attributes:true,attributeFilter:['class']});
   document.addEventListener('class-pointer-capture-ready',()=>{if(active())stop(true)});
   document.addEventListener('class-pointer-teacher-signed-out',()=>stop(true));
   window.addEventListener('pagehide',()=>stop(true));
 
-  window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,
+  window.ClassPointerInteractive={active,open,openSaved,keep,stop,fromStudent,setController,guide,GUIDE_PROMPT,
     // For tests and the bar: who is in the lesson and who holds control.
-    state:()=>({active:state.active,name:state.name,controller:state.controller,boys:present.map(p=>p.name)})};
+    state:()=>({active:state.active,name:state.name,controller:state.controller,mode:state.mode,file:state.file,boys:present.map(p=>p.name)})};
 })();

@@ -3,7 +3,7 @@
    Nothing here can be changed: the badges are disabled and a "Read-only preview" note says so. Keep the CSS in step with center.js. */
 (function (root) {
   'use strict';
-  var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery', 'chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities'];
+  var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery', 'chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities', 'my-island'];
   var ICONS = { 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍', 'rashi-letters': 'אב' };
   var SECTIONS = [['tool', 'Student tools', '#2f80ed'], ['learning', 'Learning Games', '#8b5cf6'], ['recess', 'Recess Games', '#22a447']];
   var CSS = '.bpv-sec{border-radius:16px;margin:0 0 12px;overflow:hidden;border:1px solid #dbe4f0}'

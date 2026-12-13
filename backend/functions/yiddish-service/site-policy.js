@@ -34,6 +34,7 @@
     "rashi-letters": true,
     "shorashim": true,
     "class-gallery": true,
+    "my-island": true,
     "game-show": true,
     "weekly-quiz": true,
     "work-timer": true,

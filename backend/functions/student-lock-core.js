@@ -57,6 +57,7 @@
     { id: 'daily-checklist', label: 'Daily Checklist', icon: '✅', group: 'class' },
     { id: 'chavrusa', label: 'Chavrusa Calendar', icon: '📅', group: 'class' },
     { id: 'work-timer', label: 'Work Timer', icon: '⏱️', group: 'class' },
+    { id: 'my-island', label: 'My Island', icon: '🏝️', group: 'rewards' },
     { id: 'student-rewards', label: 'BrightPath rewards', icon: '⭐', group: 'rewards' }
   ]);
   var BY_ID = {}; FEATURES.forEach(function (f) { BY_ID[f.id] = f; });

@@ -1,0 +1,685 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const core = require('../backend/functions/my-island-core.cjs');
+const layout = require('../my-island/island-layout.js');
+const prize = require('../backend/functions/rewards-purchase-core.cjs');
+const policy = require('../arcade-open-policy.js');
+
+const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+const NOW = Date.parse('2026-12-13T20:00:00Z');
+
+// A tiny in-memory Realtime Database with transaction semantics.
+function memStore(initial) {
+  const data = JSON.parse(JSON.stringify(initial || {}));
+  const parts = p => p.split('/').filter(Boolean);
+  const get = p => { let n = data; for (const k of parts(p)) { if (n == null || typeof n !== 'object') return null; n = n[k]; } return n === undefined ? null : JSON.parse(JSON.stringify(n)); };
+  const put = (p, v) => {
+    const ks = parts(p); let n = data;
+    for (const k of ks.slice(0, -1)) { if (!n[k] || typeof n[k] !== 'object') n[k] = {}; n = n[k]; }
+    const clean = v => { if (v === null || v === undefined) return undefined; if (typeof v !== 'object' || Array.isArray(v)) return v; const o = {}; for (const [k, x] of Object.entries(v)) { const c = clean(x); if (c !== undefined) o[k] = c; } return Object.keys(o).length ? o : undefined; };
+    const c = clean(v); if (c === undefined) delete n[ks[ks.length - 1]]; else n[ks[ks.length - 1]] = c;
+  };
+  const store = {
+    data, failApply: false,
+    get: async p => get(p),
+    set: async (p, v) => put(p, v),
+    update: async (p, v) => { for (const [k, x] of Object.entries(v)) put(p + '/' + k, x); },
+    tx: async (p, fn) => {
+      if (store.failApply && p.startsWith('myIsland/islands/') && get(p)?.pending && Object.keys(get(p).pending).length && store.chargedOnce) throw new Error('maxretry');
+      // Like Firebase on a cold start: the first call may see null before the real value is read.
+      if (store.coldStart && fn(null) === undefined) return { committed: false, snapshot: { val: () => get(p) } };
+      const next = fn(get(p));
+      if (next === undefined) return { committed: false, snapshot: { val: () => get(p) } };
+      put(p, next);
+      if (p.startsWith('studentRewards/students/')) store.chargedOnce = true;
+      return { committed: true, snapshot: { val: () => get(p) } };
+    }
+  };
+  return store;
+}
+const world = (balance, island) => memStore({ studentRewards: { students: { s1: { rewardBalance: balance, name: 'Test' } } }, myIsland: island ? { islands: { s1: island } } : {} });
+const ctx = (pid, extra) => ({ studentId: 's1', b3StudentId: 'b1', purchaseId: pid, nowMs: NOW, ...(extra || {}) });
+const balance = s => s.data.studentRewards.students.s1.rewardBalance;
+
+test('the page and the server use the same island layout file', () => {
+  assert.equal(read('backend/functions/my-island-layout.cjs'), read('my-island/island-layout.js'));
+  assert.equal(read('backend/functions-staging/my-island-layout.cjs'), read('my-island/island-layout.js'));
+  assert.equal(read('backend/functions-staging/my-island-core.cjs'), read('backend/functions/my-island-core.cjs'));
+});
+
+test('land steps fill the whole grid once, with no tile twice', () => {
+  const all = [layout.START, ...layout.LAND_STEPS].flat().map(t => t.join(','));
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(all.length, layout.COLS * layout.ROWS);
+  assert.equal(Object.keys(layout.tilesFor(0)).length, 12);
+  assert.equal(Object.keys(layout.tilesFor(99)).length, 70);
+});
+
+test('My Island is closed by default like every other tool', () => {
+  assert.ok(policy.isKnown('my-island'));
+  assert.equal(policy.evaluate(undefined, 'my-island', NOW).open, false);
+  assert.equal(policy.evaluate({ itemAccess: {} }, 'my-island', NOW).open, false);
+});
+
+const coins = s => s.data.myIsland.islands?.s1?.coins || 0;
+// An island whose Beis Chabad is finished (level 3): every item, land step and upgrade is open.
+const DONE = { bc: { itemId: 'beis-chabad', level: 3, boughtAt: 1 } };
+const open = c => ({ coins: c, items: { ...DONE } });
+
+// ---------- island coins: the exchange (the only step that touches points) ----------
+test('trading points for island coins: points off, coins on at the rate, one history line', async () => {
+  const s = world(100);
+  const r = await core.exchange(s, ctx('x1'), { points: 20 });
+  assert.equal(r.ok, true);
+  assert.equal(r.coins, 200, 'default rate: 1 point = 10 coins');
+  assert.equal(balance(s), 80);
+  assert.equal(coins(s), 200);
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined, 'marker cleared');
+  assert.equal(s.data.myIsland.islands.s1.pending, undefined, 'reservation cleared');
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.x1;
+  assert.equal(h.reason, 'Island coins (+200 coins)');
+  assert.equal(h.amount, -20);
+  assert.equal(h.cost, 20);
+  assert.equal(h.coins, 200);
+  assert.equal(h.source, 'my-island');
+  assert.equal(h.balanceAfter, 80);
+});
+
+test('the coin rate is the owner\'s setting, checked before saving', async () => {
+  const s = world(100);
+  await assert.rejects(core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 0 }), e => e.code === 400);
+  await assert.rejects(core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 1001 }), e => e.code === 400);
+  await core.saveSettings(s, { email: 'owner' }, { coinsPerPoint: 25 });
+  assert.equal((await core.readSettings(s)).coinsPerPoint, 25);
+  const r = await core.exchange(s, ctx('x1'), { points: 4 });
+  assert.equal(r.coins, 100);
+  assert.equal((await core.load(s, { studentId: 's1' })).coinsPerPoint, 25);
+  assert.equal((await core.ownerCatalog(s)).settings.coinsPerPoint, 25);
+});
+
+test('exchange never below zero: too few points changes nothing and says how many more', async () => {
+  const s = world(15);
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 20 }), e => e.code === 402 && e.need === 5);
+  assert.equal(balance(s), 15);
+  assert.equal(coins(s), 0);
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+  assert.equal(s.data.myIsland.islands?.s1?.pending, undefined);
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined, 'no history line');
+});
+
+test('exchange amounts: whole points from 1 to the limit only', async () => {
+  const s = world(10000);
+  for (const points of [0, -5, core.MAX_EXCHANGE_POINTS + 1, 'abc'])
+    await assert.rejects(core.exchange(s, ctx('x' + points), { points }), e => e.code === 400, String(points));
+  assert.equal(balance(s), 10000);
+});
+
+test('the same exchange sent twice is charged once', async () => {
+  const s = world(100);
+  await core.exchange(s, ctx('x1'), { points: 10 });
+  const again = await core.exchange(s, ctx('x1'), { points: 10 });
+  assert.equal(again.repeated, true);
+  assert.equal(balance(s), 90);
+  assert.equal(coins(s), 100);
+});
+
+test('another exchange still going through blocks a second one (two tabs)', async () => {
+  const s = world(100, { pending: { other: { kind: 'coins', at: NOW - 1000 } } });
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 10 }), e => e.code === 409);
+  assert.equal(balance(s), 100);
+});
+
+test('if saving the coins fails after the charge, the points are given back and no history line is left', async () => {
+  const s = world(100);
+  s.failApply = true;
+  await assert.rejects(core.exchange(s, ctx('x1'), { points: 10 }), e => e.code === 409);
+  assert.equal(balance(s), 100);
+  assert.equal(coins(s), 0);
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
+});
+
+test('one way only: nothing turns coins back into points, and coin spending never touches points', () => {
+  const src = read('backend/functions/my-island-core.cjs');
+  const spendSrc = src.slice(src.indexOf('async function spend('), src.indexOf('// Place, move or put away'));
+  assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
+    const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'visit', 'buy'].sort(), f);
+  }
+});
+
+// ---------- spending coins ----------
+test('buying a building takes its price in island coins, never points, and puts it in his things', async () => {
+  const s = world(100, open(2000));
+  const r = await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
+  assert.equal(r.ok, true);
+  assert.equal(r.cost, 1500);
+  assert.equal(r.coins, 500);
+  assert.equal(coins(s), 500);
+  assert.equal(balance(s), 100, 'points untouched');
+  assert.equal(s.data.myIsland.islands.s1.items.p1.itemId, 'bakery');
+  assert.equal(s.data.myIsland.islands.s1.log.p1.currency, 'coins');
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined, 'coin spends are not point history');
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+});
+
+test('never below zero coins: too few coins changes nothing and says how many more he needs', async () => {
+  const s = world(1000, open(1000));
+  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 402 && e.need === 500);
+  assert.equal(coins(s), 1000);
+  assert.deepEqual(Object.keys(s.data.myIsland.islands.s1.items), ['bc']);
+  const empty = world(1000);
+  await assert.rejects(core.spend(empty, ctx('p1'), { kind: 'buy', itemId: 'house' }), e => e.code === 402 && e.need === 800);
+});
+
+test('a one-per-island building cannot be bought again; houses and trees can', async () => {
+  const s = world(0, open(10000));
+  await core.spend(s, ctx('p1'), { kind: 'buy', itemId: 'bakery' });
+  await assert.rejects(core.spend(s, ctx('p2'), { kind: 'buy', itemId: 'bakery' }), e => e.code === 409);
+  assert.equal(coins(s), 8500);
+  await core.spend(s, ctx('p3'), { kind: 'buy', itemId: 'house' });
+  await core.spend(s, ctx('p4'), { kind: 'buy', itemId: 'house' });
+  await core.spend(s, ctx('p5'), { kind: 'buy', itemId: 'tree' });
+  await core.spend(s, ctx('p6'), { kind: 'buy', itemId: 'tree' });
+  assert.equal(coins(s), 8500 - 1600 - 400);
+});
+
+test('the same purchase sent twice is charged once', async () => {
+  const s = world(0, { coins: 5000 });
+  await core.spend(s, ctx('p1'), { kind: 'land' });
+  const again = await core.spend(s, ctx('p1'), { kind: 'land' });
+  assert.equal(again.repeated, true);
+  assert.equal(coins(s), 4400);
+  assert.equal(s.data.myIsland.islands.s1.land, 1);
+});
+
+test('upgrades go one level at a time, each costing its own price, and stop at the top level', async () => {
+  const s = world(0, open(10000));
+  await core.spend(s, ctx('b'), { kind: 'buy', itemId: 'bakery' });
+  const u1 = await core.spend(s, ctx('u1'), { kind: 'upgrade', instanceId: 'b' });
+  assert.equal(u1.cost, 2200); assert.equal(u1.toLevel, 2);
+  const u2 = await core.spend(s, ctx('u2'), { kind: 'upgrade', instanceId: 'b' });
+  assert.equal(u2.cost, 3000); assert.equal(u2.toLevel, 3);
+  await assert.rejects(core.spend(s, ctx('u3'), { kind: 'upgrade', instanceId: 'b' }), e => e.code === 409);
+  assert.equal(coins(s), 10000 - 1500 - 2200 - 3000);
+});
+
+test('land grows step by step with rising prices, up to the last step', async () => {
+  const s = world(0, open(50000));
+  const prices = [];
+  for (let i = 0; i < 6; i++) prices.push((await core.spend(s, ctx('l' + i), { kind: 'land' })).cost);
+  assert.deepEqual(prices, [600, 900, 1300, 1800, 2400, 3000]);
+  await assert.rejects(core.spend(s, ctx('l7'), { kind: 'land' }), e => e.code === 409);
+  assert.equal(s.data.myIsland.islands.s1.land, 6);
+});
+
+test('repair: a stale exchange with no coins added is refunded; one that was applied is kept', async () => {
+  const s = world(100, { coins: 600, log: { kept: { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: 60, coins: 600, cost: 60, at: NOW - 600000 } } });
+  s.data.studentRewards.students.s1.pendingCharges = {
+    lost: { kind: 'my-island', cost: 40, at: NOW - 600000 },
+    kept: { kind: 'my-island', cost: 60, at: NOW - 600000 },
+    fresh: { kind: 'my-island', cost: 10, at: NOW - 1000 },
+    prize: { rewardId: 'x', cost: 5, at: NOW - 600000 },
+    goal: { kind: 'class-reward', cost: 7, at: NOW - 600000 }
+  };
+  const r = await core.repair(s, 's1', NOW);
+  assert.equal(r.refunded, 40);
+  assert.equal(balance(s), 140);
+  assert.equal(coins(s), 600);
+  assert.deepEqual(Object.keys(s.data.studentRewards.students.s1.pendingCharges).sort(), ['fresh', 'goal', 'prize']);
+});
+
+test('Prize Store repair never refunds a My Island charge', async () => {
+  const s = world(0, { coins: 600, log: { k: { kind: 'coins', at: NOW } } });
+  s.data.studentRewards.students.s1.pendingCharges = { k: { kind: 'my-island', cost: 60, at: NOW - 600000 } };
+  await prize.repair(s, 's1', NOW);
+  assert.equal(balance(s), 0);
+  assert.ok(s.data.studentRewards.students.s1.pendingCharges.k);
+});
+
+test('placing: only on his own land, never on top of something, and it is free', async () => {
+  const s = world(0, { coins: 5000 });
+  await core.spend(s, ctx('h'), { kind: 'buy', itemId: 'house' });
+  await core.spend(s, ctx('t'), { kind: 'buy', itemId: 'tree' });
+  const before = coins(s);
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 0, y: 0 }), /water/);
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 6, y: 2 }), /water/, 'a 2 x 2 building half on water');
+  await core.place(s, ctx(), { instanceId: 'h', x: 3, y: 2 });
+  // The house covers 3..4 x 2..3: a tree on any of those four tiles is refused, next to it is fine.
+  for (const [x, y] of [[3, 2], [4, 2], [3, 3], [4, 3]])
+    await assert.rejects(core.place(s, ctx(), { instanceId: 't', x, y }), /already there/, `${x},${y}`);
+  await core.place(s, ctx(), { instanceId: 't', x: 5, y: 2 });
+  // A building whose 2 x 2 would overlap the tree is refused too.
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'h', x: 4, y: 2 }), /already there/);
+  const moved = await core.place(s, ctx(), { instanceId: 'h', away: true });
+  assert.equal(moved.island.items.h.x, undefined);
+  await assert.rejects(core.place(s, ctx(), { instanceId: 'nope', x: 3, y: 3 }));
+  assert.equal(coins(s), before);
+});
+
+test('owner items: checked before saving, then appear in the shop without a code change', async () => {
+  const s = world(0);
+  assert.throws(() => core.cleanItem({ id: 'Bad Id', name: 'x', category: 'buildings', picture: 'starter:house', levels: [{ price: 5 }] }));
+  assert.throws(() => core.cleanItem({ id: 'swing', name: 'Swing', category: 'details', picture: 'starter:tree', levels: [{ price: 0 }] }));
+  assert.throws(() => core.cleanItem({ id: 'swing', name: 'Swing', category: 'details', picture: 'javascript:alert(1)', levels: [{ price: 5 }] }));
+  assert.throws(() => core.cleanItem({ id: 'swing', name: 'Swing', category: 'land', picture: 'starter:tree', levels: [{ price: 5 }] }));
+  const pic = 'https://firebasestorage.googleapis.com/v0/b/b3-games.firebasestorage.app/o/myIsland%2Fitems%2Fa.webp?alt=media&token=t';
+  await core.saveItem(s, { email: 'owner' }, { id: 'swing', name: 'Swing set', category: 'details', picture: pic, levels: [{ price: 40 }, { price: 60 }], order: 50 });
+  await core.saveItem(s, { email: 'owner' }, { id: 'bakery', name: 'Bakery', category: 'buildings', picture: 'starter:bakery', levels: [{ price: 150 }] });
+  const shop = await core.load(s, { studentId: 's1' });
+  const swing = shop.catalog.find(i => i.id === 'swing');
+  assert.equal(swing.levels[1].price, 60);
+  assert.equal(swing.multi, true);
+  assert.equal(shop.catalog.find(i => i.id === 'bakery').levels[0].price, 150, 'a saved item replaces its starter default');
+  await core.saveItem(s, { email: 'owner' }, { ...swing, hidden: true });
+  assert.equal((await core.load(s, { studentId: 's1' })).catalog.some(i => i.id === 'swing'), false, 'hidden items leave the shop');
+});
+
+test('a broken catalog record is left out, never shown half-made', () => {
+  const c = core.mergeCatalog({ junk: { name: 'x' }, house: { name: '' } });
+  assert.equal(c.junk, undefined);
+  assert.equal(c.house.name, 'House');
+});
+
+test('a refused or failed exchange leaves no history line', async () => {
+  const s = world(5);
+  await assert.rejects(core.exchange(s, ctx('p1'), { points: 10 }));
+  const f = world(300); f.failApply = true;
+  await assert.rejects(core.exchange(f, ctx('p2'), { points: 10 }));
+  assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
+  assert.equal(f.data.studentRewards.myIslandSpendsByStudent, undefined);
+});
+
+test('if the history line could not be saved, repair writes it later from the island log', async () => {
+  const s = world(100, { coins: 600, log: { k: { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: 60, coins: 600, cost: 60, at: NOW - 600000 } } });
+  s.data.studentRewards.students.s1.pendingCharges = { k: { kind: 'my-island', cost: 60, at: NOW - 600000 } };
+  await core.repair(s, 's1', NOW);
+  const h = s.data.studentRewards.myIslandSpendsByStudent.s1.k;
+  assert.equal(h.reason, 'Island coins (+600 coins)');
+  assert.equal(h.amount, -60);
+  assert.equal(balance(s), 100, 'kept, not refunded');
+  assert.equal(s.data.studentRewards.students.s1.pendingCharges, undefined);
+});
+
+test('boys and teachers see My Island lines: server history, boy page, teacher page and teacher load all read them', () => {
+  for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) {
+    const src = read(f);
+    assert.match(src, /myIslandSpendsByStudent\/\$\{studentId\}/, f);
+    assert.match(src, /source:"my-island"/, f);
+  }
+  for (const f of ['backend/functions/rewards-teacher-core.cjs', 'backend/functions-staging/rewards-teacher-core.cjs'])
+    assert.match(read(f), /'classRewardContributionsByStudent','myIslandSpendsByStudent'/, f);
+  const boy = read('student-rewards/student.js');
+  assert.match(boy, /'my-island':'My Island coins'/);
+  assert.match(boy, /src==='my-island'/);
+  const teacher = read('student-rewards/teacher.js');
+  assert.match(teacher, /OWNER_OPTIONAL_PATHS=\["myIslandSpendsByStudent"\]/);
+  assert.match(teacher, /source:"my-island"/);
+  assert.match(teacher, /kind:"My Island"/);
+});
+
+test('teacher load includes each boy\'s My Island spends', async () => {
+  const src = read('backend/functions/rewards-teacher-core.cjs');
+  assert.match(src, /myIslandSpendsByStudent:\{\}/);
+});
+
+test('My Island fits one screen under anything above it (staging banner, teacher bar): column layout, island and shop take the rest', () => {
+  const css = read('my-island/island.css');
+  assert.match(css, /body\{display:flex;flex-direction:column\}/);
+  assert.match(css, /\.top\{height:var\(--top\);flex:none;/);
+  assert.match(css, /\.layout\{display:flex;flex:1;min-height:0\}/, 'no fixed 100vh height that pushes the bottom off the screen');
+  assert.doesNotMatch(css, /calc\(100vh - var\(--top\)\)/);
+  assert.match(read('my-island/island.js'), /new ResizeObserver\(/, 'the island redraws when its area changes size');
+});
+
+test('myIslandAction caps its instances (cost safety, like teacherLabs), live and staging copies', () => {
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js'])
+    assert.match(read(f), /onRequest\(\{ region: 'us-central1', maxInstances: 10,/, f);
+});
+
+test('Prize Store: Island coins card shows only while My Island is open, asks first, and the trade runs on the server', () => {
+  const boy = read('student-rewards/student.js');
+  assert.match(boy, /if\(!ic\.open\)return '';/, 'hidden while My Island is closed');
+  assert.match(boy, /myIslandApi\('coin-info'\)/);
+  const trade = boy.slice(boy.indexOf('async function tradeForCoins'), boy.indexOf('async function classRewardsApi'));
+  assert.ok(trade.indexOf('askYesNo(') > 0 && trade.indexOf('askYesNo(') < trade.indexOf("myIslandApi('exchange'"), 'asks before trading');
+  assert.match(trade, /Coins cannot be turned back into points/);
+  assert.match(boy, /tab:\/\^Rewards\$\/\.test\(new URLSearchParams\(location\.search\)\.get\('tab'\)/, 'My Island links straight to the Prize Store');
+});
+
+test('the island page shows coins (not points) and links to the Prize Store for more', () => {
+  const html = read('my-island/index.html'), js = read('my-island/island.js');
+  assert.match(html, /🪙<\/span> <b id="points">…<\/b> coins/);
+  assert.match(html, /href="\.\.\/student-rewards\/student\.html\?tab=Rewards"/);
+  assert.doesNotMatch(js, /⭐/);
+  assert.match(read('my-island/add-item.html'), /api\('owner-settings'/);
+});
+
+test('real art: every starter picture has its WebP files, the 3 Beis Chabad pictures are the straight-menorah ones, and buildings take 2 x 2 tiles', () => {
+  const art = read('my-island/starter-art.js');
+  const names = [...new Set([...art.matchAll(/\[([^\]]+)\]/g)].flatMap(m => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map(x => x[1])))];
+  assert.equal(names.length, 13, 'all 13 pictures are mapped');
+  for (const n of names) for (const dir of ['my-island/art/', 'my-island/art/thumb/'])
+    assert.ok(fs.statSync(path.join(__dirname, '..', dir + n + '.webp')).size > 1000, dir + n);
+  for (const item of layout.STARTER_CATALOG) assert.match(art, new RegExp(`'?${item.picture.replace('starter:', '')}'?:`), item.id);
+  // The straight-menorah versions replaced the first ones (they are wider at level 1: the menorah stands upright).
+  const bc = fs.statSync(path.join(__dirname, '..', 'my-island/art/beis-chabad-1.webp')).size;
+  assert.ok(bc > 1000);
+  assert.equal(layout.sizeOf({ category: 'buildings' }), 2);
+  assert.equal(layout.sizeOf({ category: 'details' }), 1);
+  assert.deepEqual(layout.footprint(3, 2, 2).sort(), ['3,2', '3,3', '4,2', '4,3']);
+  assert.equal(layout.STARTER_CATALOG.find(i => i.id === 'tree').levels.length, 2, 'tree: small, then big');
+  assert.ok(layout.STARTER_CATALOG.find(i => i.id === 'flower-bed'));
+  // The page draws the grass tile and sorts things by depth.
+  const js = read('my-island/island.js');
+  assert.match(js, /class="grass/);
+  assert.match(js, /z-index:' \+ L\.thingZ\(it\.x, it\.y, s\)/);
+});
+
+// ---------- the goal: grow the Beis Chabad ----------
+test('the goal: a House first, then the Beis Chabad; each Beis Chabad level opens land, items and upgrades', async () => {
+  const s = world(0, { coins: 100000 });
+  const buy = (id, pid) => core.spend(s, ctx(pid), { kind: 'buy', itemId: id });
+  const isl = () => s.data.myIsland.islands.s1;
+  assert.equal(layout.islandLevel(isl()), 1);
+  assert.equal(layout.currentGoal(isl()).title, 'Build your Beis Chabad');
+  // Island level 1: one land step, no Bakery or Flower bed yet, and the Beis Chabad needs a House first.
+  await assert.rejects(buy('beis-chabad', 'bc0'), e => e.code === 409 && /First build a House/.test(e.message));
+  await assert.rejects(buy('bakery', 'b0'), e => e.code === 409 && /island level 2/.test(e.message));
+  await assert.rejects(buy('flower-bed', 'f0'), e => e.code === 409 && /island level 2/.test(e.message));
+  await core.spend(s, ctx('l1'), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l2'), { kind: 'land' }), e => /Grow your Beis Chabad to get more land/.test(e.message));
+  await buy('house', 'h1');
+  await assert.rejects(core.spend(s, ctx('hu'), { kind: 'upgrade', instanceId: 'h1' }), e => /island level 2/.test(e.message));
+  assert.equal(layout.currentGoal(isl()).done, true);
+  await buy('beis-chabad', 'bc');
+  // Island level 2: Bakery, Flower bed, land up to step 3, upgrades to level 2.
+  assert.equal(layout.islandLevel(isl()), 2);
+  assert.deepEqual(layout.currentGoal(isl()).needs.map(n => [n.label, n.have, n.done]), [['a Bakery', 0, false], ['2 Houses', 1, false]]);
+  await assert.rejects(core.spend(s, ctx('bcu0'), { kind: 'upgrade', instanceId: 'bc' }), e => /First build a Bakery and 2 Houses/.test(e.message));
+  await buy('bakery', 'bk');
+  await buy('flower-bed', 'f1');
+  await core.spend(s, ctx('l2'), { kind: 'land' });
+  await core.spend(s, ctx('l3'), { kind: 'land' });
+  await assert.rejects(core.spend(s, ctx('l4'), { kind: 'land' }), e => /more land/.test(e.message));
+  await core.spend(s, ctx('hu1'), { kind: 'upgrade', instanceId: 'h1' });
+  await assert.rejects(core.spend(s, ctx('hu2'), { kind: 'upgrade', instanceId: 'h1' }), e => /Level 3 opens at island level 3/.test(e.message));
+  await buy('house', 'h2');
+  await core.spend(s, ctx('bcu'), { kind: 'upgrade', instanceId: 'bc' });
+  // Island level 3: the big-center goal.
+  assert.equal(layout.islandLevel(isl()), 3);
+  const g = layout.currentGoal(isl());
+  assert.equal(g.title, 'Grow your Beis Chabad into a big center');
+  assert.deepEqual(g.needs.map(n => n.done), [false, false, false, false]);
+  await core.spend(s, ctx('hu2b'), { kind: 'upgrade', instanceId: 'h1' });
+  assert.equal(isl().items.h1.level, 3);
+});
+
+test('the goal checklist counts what he owns at the needed level, and ends when the Beis Chabad is a big center', () => {
+  const island = { items: { bc: { itemId: 'beis-chabad', level: 2 }, b: { itemId: 'bakery', level: 1 }, h1: { itemId: 'house', level: 1 },
+    h2: { itemId: 'house', level: 3 }, t: { itemId: 'tree', level: 1 } } };
+  const g = layout.currentGoal(island);
+  assert.deepEqual(g.needs.map(n => [n.label, n.have, n.done]), [['Bakery at level 2', 0, false], ['3 Houses', 2, false], ['2 Trees', 1, false], ['2 Flower beds', 0, false]]);
+  assert.equal(g.step, 3); assert.equal(g.steps, 3);
+  assert.equal(layout.currentGoal({ items: { bc: { itemId: 'beis-chabad', level: 3 } } }), null);
+  assert.equal(layout.landLimit(4), layout.LAND_STEPS.length, 'all land opens at the end');
+});
+
+test('owner items open at the island level the owner picks (default: from the start)', () => {
+  const base = { id: 'swing', name: 'Swing', category: 'details', picture: 'starter:tree', levels: [{ price: 5 }] };
+  assert.equal(core.cleanItem(base).unlock, 1);
+  assert.equal(core.cleanItem({ ...base, unlock: 3 }).unlock, 3);
+  assert.equal(core.cleanItem({ ...base, unlock: 99 }).unlock, layout.MAX_ISLAND_LEVEL);
+  const q = core.quote(core.mergeCatalog({ swing: { ...base, unlock: 3 } }), { coins: 100, items: {} }, { kind: 'buy', itemId: 'swing' });
+  assert.equal(q.ok, false); assert.match(q.error, /island level 3/);
+});
+
+// ---------- the avatar ----------
+test('avatar: free choices save at once; fancy ones cost coins with a Buy step, are his to keep, and are never free by trick', async () => {
+  const s = world(100, { coins: 1000 });
+  const isl = () => s.data.myIsland.islands.s1;
+  // Free basics.
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly' } });
+  assert.equal(r.island.avatar.look.hair, 'curly');
+  assert.equal(isl().avatar.look.clothes, 'white-shirt');
+  assert.equal(coins(s), 1000, 'free choices cost nothing');
+  // A priced item cannot be worn before it is bought; unknown choices are refused; nothing changes.
+  await assert.rejects(core.saveAvatar(s, ctx(), { look: { clothes: 'polo' } }), e => e.code === 409 && /Buy the Navy polo first/.test(e.message));
+  await assert.rejects(core.saveAvatar(s, ctx(), { look: { hair: 'mohawk' } }), e => e.code === 409);
+  assert.equal(isl().avatar.look.clothes, 'white-shirt');
+  // Buying: coins off in one write, he owns it and wears it; buying it again is refused; points untouched.
+  const b = await core.spend(s, ctx('k1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' });
+  assert.equal(b.cost, 250);
+  assert.equal(coins(s), 750);
+  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(isl().avatar.look.hair, 'curly', 'buying keeps the rest of his look');
+  assert.equal(isl().avatar.owned['clothes:polo'], true);
+  assert.equal(isl().log.k1.currency, 'coins');
+  await assert.rejects(core.spend(s, ctx('k2'), { kind: 'avatar', part: 'clothes', optionId: 'polo' }), e => e.code === 409 && /already have/.test(e.message));
+  await assert.rejects(core.spend(s, ctx('k3'), { kind: 'avatar', part: 'hair', optionId: 'curly' }), e => /not for sale/.test(e.message), 'free things are not sold');
+  assert.equal(balance(s), 100);
+  // Bought things stay his: switch back to the white shirt and back to the polo for free.
+  await core.saveAvatar(s, ctx(), { look: { clothes: 'white-shirt' } });
+  await core.saveAvatar(s, ctx(), { look: { clothes: 'polo' } });
+  assert.equal(isl().avatar.look.clothes, 'polo');
+  assert.equal(coins(s), 750);
+});
+
+test('avatar: a priced item he cannot afford is refused, with how many coins he needs', async () => {
+  const s = world(0, { coins: 100 });
+  await assert.rejects(core.spend(s, ctx('p1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' }), e => e.code === 402 && e.need === 150);
+  assert.equal(s.data.myIsland.islands.s1.coins, 100);
+});
+
+test('avatar: saving works when Firebase first calls the transaction with null (cold start), and for a boy with no island yet', async () => {
+  // Regression: the save used to abort on the cold-start null call, so the editor never closed on staging.
+  const s = world(0, { coins: 400 });
+  s.coldStart = true;
+  await core.spend(s, ctx('c1'), { kind: 'avatar', part: 'clothes', optionId: 'polo' });
+  const r = await core.saveAvatar(s, ctx(), { look: { hair: 'curly', clothes: 'polo' } });
+  assert.equal(r.island.avatar.look.clothes, 'polo');
+  assert.equal(s.data.myIsland.islands.s1.avatar.look.hair, 'curly');
+  assert.equal(s.data.myIsland.islands.s1.coins, 150);
+  const fresh = world(0);
+  fresh.coldStart = true;
+  await core.saveAvatar(fresh, ctx(), { look: { hair: 'curly' } });
+  assert.equal(fresh.data.myIsland.islands.s1.avatar.look.hair, 'curly');
+});
+
+test('avatar: a saved avatar is cleaned (no unknown parts, nothing worn that he does not own)', () => {
+  const a = layout.cleanAvatar({ look: { clothes: 'polo', hair: 'nope', kippah: 'gold-rim', eyes: 'green' }, owned: { 'clothes:polo': 'yes', 'hair:short': true, 'kippah:crown': true } });
+  assert.equal(a.look.clothes, 'white-shirt');
+  assert.equal(a.look.hair, 'short');
+  assert.equal(a.look.kippah, 'knitted', 'the gold rim is not his');
+  assert.deepEqual(a.owned, {});
+  assert.deepEqual(Object.keys(a.look).sort(), ['beard', 'clothes', 'hair', 'kippah']);
+  const b = layout.cleanAvatar({ look: { kippah: 'gold-rim', beard: 'full', hair: 'buzz' }, owned: { 'kippah:gold-rim': true } });
+  assert.deepEqual(b.look, { hair: 'buzz', beard: 'full', kippah: 'gold-rim', clothes: 'white-shirt' });
+  assert.deepEqual(layout.cleanAvatar(null).look, layout.avatarDefaults());
+  for (const part of layout.AVATAR_PARTS) {
+    assert.ok(part.options.some(o => o.price === 0), part.id + ' has a free choice');
+    assert.ok(part.options.find(o => o.id === layout.avatarDefaults()[part.id]).price === 0, part.id + ' default is free');
+  }
+});
+
+test('avatar: every choice has its picture layer, all layers are the same size, and they stack base first', () => {
+  const size = f => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', f + '.webp')); assert.equal(b.toString('ascii', 0, 4), 'RIFF'); return b.length; };
+  const layers = [layout.AVATAR_BASE].concat(...layout.AVATAR_PARTS.map(p => p.options.map(o => o.layer).filter(Boolean)));
+  assert.equal(layers.length, 14, 'base + 4 hair + 2 beards + 2 kippahs + 5 clothes');
+  for (const l of layers) assert.ok(size(l) > 1000, l);
+  // Only "no beard" and the knitted kippah (part of the base picture) have no layer.
+  assert.deepEqual(layout.AVATAR_PARTS.flatMap(p => p.options.filter(o => !o.layer).map(o => p.id + ':' + o.id)), ['beard:none', 'kippah:knitted']);
+  assert.deepEqual(layout.avatarLayers({ hair: 'curly', clothes: 'polo' }), ['base', 'shirt-polo', 'hair-curly']);
+  assert.deepEqual(layout.avatarLayers({}), ['base', 'shirt-white', 'hair-short']);
+  // The beard lies over the collar and the kippah over the hair, whatever the order of the parts in the builder.
+  assert.deepEqual(layout.avatarLayers({ hair: 'wavy', beard: 'full', kippah: 'velvet', clothes: 'jacket' }), ['base', 'shirt-jacket', 'hair-wavy', 'beard-full', 'kippah-velvet']);
+  // Every layer is cut to the same canvas, or they would not line up.
+  const dims = layers.map(l => { const b = fs.readFileSync(path.join(__dirname, '..', 'my-island/art/avatar', l + '.webp')); const i = b.indexOf('VP8X'); return [1 + b.readUIntLE(i + 12, 3), 1 + b.readUIntLE(i + 15, 3)]; });
+  for (const d of dims) assert.deepEqual(d, dims[0]);
+});
+
+// ---------- visiting ----------
+function classWorld() {
+  const s = memStore({
+    studentRewards: {
+      students: {
+        s1: { name: 'Moshe Cohen', classId: 'c1', rewardBalance: 50 },
+        s2: { name: 'Dovid Katz', classId: 'c1', rewardBalance: 70 },
+        s3: { name: 'Dovid Levy', classId: 'c1', rewardBalance: 0 },
+        s4: { name: 'Yossi Other', classId: 'c2', rewardBalance: 0 },
+        s5: { name: 'Gone Boy', classId: 'c1', active: false }
+      },
+      enrollments: { c1: { s1: true, s2: true, s3: true, s5: true, s4: true }, c2: { s4: true } }
+    },
+    myIsland: { islands: {
+      s2: { land: 1, coins: 999, items: { a1: { itemId: 'house', level: 2, x: 0, y: 0 }, a2: { itemId: 'tree', level: 1 } },
+        avatar: { look: { hair: 'curly', clothes: 'polo' }, owned: { 'clothes:polo': true } },
+        log: { p1: { kind: 'buy', at: 1 } }, pending: {} },
+      s4: { land: 2, items: {} }
+    } }
+  });
+  return s;
+}
+
+test('visiting: the classmates list is his own class only (not himself, not other classes, not inactive boys), first names only', async () => {
+  const s = classWorld();
+  const r = await core.classmates(s, ctx());
+  assert.deepEqual(r.classmates.map(c => c.id).sort(), ['s2', 's3']);
+  assert.deepEqual(r.classmates.map(c => c.name).sort(), ['Dovid K.', 'Dovid L.'], 'last initial only when first names repeat');
+  assert.equal(r.classmates.find(c => c.id === 's2').look.hair, 'curly');
+  assert.ok(!JSON.stringify(r).includes('Cohen') && !JSON.stringify(r).includes('Katz'), 'no last names');
+});
+
+test('visiting: he sees a classmate\'s placed buildings, land and avatar, never his coins, log, purchases or stored things', async () => {
+  const s = classWorld();
+  const before = JSON.stringify(s.data);
+  const r = await core.visit(s, ctx(), { studentId: 's2' });
+  assert.equal(r.name, 'Dovid');
+  assert.equal(r.island.land, 1);
+  assert.deepEqual(Object.keys(r.island.items), ['a1'], 'only placed things');
+  assert.equal(r.island.avatar.look.clothes, 'polo');
+  assert.deepEqual(r.island.avatar.owned, {});
+  const out = JSON.stringify(r);
+  for (const word of ['coins', 'log', 'pending', 'rewardBalance', '999']) assert.ok(!out.includes(word), word + ' is not shown');
+  assert.equal(JSON.stringify(s.data), before, 'a visit changes nothing');
+});
+
+test('visiting: other classes, inactive boys, himself and made-up ids are refused', async () => {
+  const s = classWorld();
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's4' }), e => e.code === 403, 'enrolled in his class list but really in another class');
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's5' }), e => e.code === 403);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's1' }), e => e.code === 400);
+  await assert.rejects(core.visit(s, ctx(), { studentId: '../s2' }), e => e.code === 400);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 'nobody' }), e => e.code === 403);
+  // A boy with no class sees nobody and can visit nobody.
+  s.data.studentRewards.students.s1.classId = '';
+  assert.deepEqual((await core.classmates(s, ctx())).classmates, []);
+  await assert.rejects(core.visit(s, ctx(), { studentId: 's2' }), e => e.code === 403);
+});
+
+test('visiting: classmates with the same first name are told apart (initial, then last name, then a number)', async () => {
+  const s = classWorld();
+  Object.assign(s.data.studentRewards.students, { s6: { name: 'Dovid Kahn', classId: 'c1' }, s7: { name: 'Dovid Kahn', classId: 'c1' } });
+  Object.assign(s.data.studentRewards.enrollments.c1, { s6: true, s7: true });
+  const names = (await core.classmates(s, ctx())).classmates.map(c => c.name).sort();
+  assert.deepEqual(names, ['Dovid Kahn 1', 'Dovid Kahn 2', 'Dovid Katz', 'Dovid L.']);
+});
+
+test('visiting: an empty island can be visited (a starter island)', async () => {
+  const s = classWorld();
+  const r = await core.visit(s, ctx(), { studentId: 's3' });
+  assert.equal(r.island.land, 0);
+  assert.deepEqual(r.island.items, {});
+  assert.deepEqual(r.island.avatar.look, layout.avatarDefaults());
+});
+
+test('visiting: the server routes classmates and visit after the open check, so a closed class cannot visit', () => {
+  for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
+    const src = read(f);
+    const open = src.indexOf('await assertOpen(decoded.b3ClassId);');
+    assert.ok(open > 0);
+    assert.ok(src.indexOf("action === 'classmates'") > open, f);
+    assert.ok(src.indexOf("action === 'visit'") > open, f);
+  }
+});
+
+// ---------- fun items ----------
+test('fun items: trampoline, swings and a jumping block in a Fun shop tab, each with its action and the owner\'s picture', () => {
+  const fun = layout.STARTER_CATALOG.filter(i => i.category === 'fun');
+  assert.deepEqual(fun.map(i => [i.id, i.action, i.unlock]), [['jump-block', 'hop', 1], ['trampoline', 'bounce', 2], ['swings', 'swing', 3]]);
+  for (const i of fun) {
+    assert.equal(i.multi, true);
+    assert.equal(layout.sizeOf(i), 1, 'one tile, so he can walk onto it');
+    // The owner's pictures (WebP, island and shop sizes) replaced the drawn SVGs.
+    for (const dir of ['my-island/art/fun/', 'my-island/art/thumb/fun/']) {
+      const b = fs.readFileSync(path.join(__dirname, '..', dir + i.id + '.webp'));
+      assert.ok(b.length > 3000 && b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP', dir + i.id);
+    }
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', `my-island/art/fun/${i.id}.svg`)), 'the drawn picture is gone');
+    assert.match(read('my-island/starter-art.js'), new RegExp(`'?${i.id}'?: \\['fun/${i.id}'\\]`));
+  }
+  assert.ok(layout.CATEGORIES.some(c => c.id === 'fun'));
+  assert.equal(layout.funAction({ category: 'fun', action: 'swing' }), 'swing');
+  assert.equal(layout.funAction({ category: 'fun', action: 'fly' }), 'hop', 'unknown action: jump up and down');
+  assert.equal(layout.funAction({ category: 'details', action: 'swing' }), '', 'only fun items have an action');
+  const js = read('my-island/island.js'), css = read('my-island/island.css');
+  assert.match(js, /\{ id: 'fun', name: 'Fun' \}/);
+  assert.match(js, /return geo\.TW \* \(\/tree\/\.test\(p\) \? 1\.3 : \/swings\/\.test\(p\) \? 1\.1 \* 1\.35 : 1\.1\);/, 'fun items are the flower bed\'s size (their bases match); the swings\' bigger frame is on a 1.35 x canvas');
+  assert.match(js, /else free = !covered\[c \+ ',' \+ r\] \|\| !!funAt\(c, r\);/, 'fun items stay walkable');
+  for (const a of ['hop', 'bounce', 'swing']) assert.match(css, new RegExp(`\\.boy\\.act-${a} \\.avs\\{[^}]*animation:isl-${a} `));
+});
+
+test('fun items: the owner can add one with an action; other categories never get one', () => {
+  const base = { name: 'Slide', picture: 'starter:jump-block', levels: [{ price: 500 }] };
+  assert.equal(core.cleanItem({ ...base, id: 'slide', category: 'fun', action: 'bounce' }).action, 'bounce');
+  const plain = core.cleanItem({ ...base, id: 'slide', category: 'fun' });
+  assert.equal(plain.action, 'hop');
+  assert.equal(plain.multi, true, 'fun items can be bought more than once');
+  assert.ok(!('action' in core.cleanItem({ ...base, id: 'bench', category: 'details', action: 'swing' })));
+  assert.match(read('my-island/add-item.html'), /<option value="fun">Fun<\/option>/);
+});
+
+test('fun items: the trampoline opens at island level 2 and is bought and placed on one tile', async () => {
+  const s = world(0, { coins: 5000 });
+  await assert.rejects(core.spend(s, ctx('t0'), { kind: 'buy', itemId: 'trampoline' }), e => e.code >= 400 && /level 2|Beis Chabad/i.test(e.message), 'locked at island level 1');
+  s.data.myIsland.islands.s1.items = { b: { itemId: 'beis-chabad', level: 1, x: 3, y: 2 }, h: { itemId: 'house', level: 1 } };
+  const r = await core.spend(s, ctx('t1'), { kind: 'buy', itemId: 'trampoline' });
+  assert.equal(r.cost, 900);
+  assert.equal(coins(s), 4100);
+  const id = 't1';
+  assert.equal(s.data.myIsland.islands.s1.items[id].itemId, 'trampoline');
+  await core.place(s, ctx(), { instanceId: id, x: 5, y: 2 });
+  assert.equal(s.data.myIsland.islands.s1.items[id].x, 5);
+});
+
+test('drawing order: a small thing beside a building is in front of it, the boy in front of what he stands on, and a building hiding him turns see-through', () => {
+  // House (2 x 2) at (2, 1): its front tile is (3, 2).
+  const house = layout.thingZ(2, 1, 2);
+  // The spots on the same row as its front tile, just outside its walls (where the swings were): in front of the house.
+  for (const [c, r] of [[4, 1], [2, 3]]) {
+    assert.ok(layout.thingZ(c, r, 1) > house, `item at ${c},${r} in front of the house`);
+    assert.ok(layout.figureZ(c, r) > layout.thingZ(c, r, 1), `boy on the item at ${c},${r} in front of it`);
+  }
+  // Behind the house: the item and the boy on it are both behind it (never drawn over its roof).
+  for (const [c, r] of [[3, 0], [2, 0], [4, 0]]) {
+    assert.ok(layout.thingZ(c, r, 1) < house && layout.figureZ(c, r) < house, `${c},${r} behind the house`);
+  }
+  // In front of the house: both in front.
+  assert.ok(layout.figureZ(4, 2) > house && layout.figureZ(3, 3) > house);
+  // coverShare: how much of the boy a picture covers.
+  const boy = { left: 10, top: 10, width: 10, height: 20 };
+  assert.equal(layout.coverShare({ left: 0, top: 0, width: 100, height: 100 }, boy), 1);
+  assert.equal(layout.coverShare({ left: 50, top: 50, width: 10, height: 10 }, boy), 0);
+  assert.equal(layout.coverShare({ left: 10, top: 20, width: 10, height: 10 }, boy), 0.5);
+  // The page uses them, fades a hiding building, and the boy is bigger than before (was 0.78 of a tile).
+  const js = fs.readFileSync(path.join(__dirname, '..', 'my-island', 'island.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'my-island', 'island.css'), 'utf8');
+  assert.match(js, /el\.style\.zIndex = L\.figureZ\(spot\.c, spot\.r\)/);
+  assert.match(js, /classList\.toggle\('thru'/);
+  assert.match(css, /\.thing\.thru\{opacity:/);
+  const h = Number((js.match(/h = TW \* ([0-9.]+), w = h \* 0\.4/) || [])[1]);
+  assert.ok(h >= 1.1, 'the island boy is at least 1.1 tiles tall');
+});

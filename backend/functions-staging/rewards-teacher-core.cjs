@@ -98,11 +98,11 @@ async function loadRoot(store,scope,email){
   pointRequests:Object.fromEntries(Object.entries(requests||{}).filter(([,r])=>ids.has(String(r?.rewardStudentId||'')))),
   pointAdjustments:Object.fromEntries(Object.entries(adjustments||{}).filter(([,r])=>ids.has(String(r?.studentId||'')))),
   classRewardRounds:pick(rounds||{},rewardClassIds),
-  dailyRatings:{},dailyAwards:{},dailyAttendance:{},commentsByStudent:{},redemptionsByStudent:{},classRewardContributionsByStudent:{},dailyAwardLog:{}
+  dailyRatings:{},dailyAwards:{},dailyAttendance:{},commentsByStudent:{},redemptionsByStudent:{},classRewardContributionsByStudent:{},myIslandSpendsByStudent:{},dailyAwardLog:{}
  };
  const ownRewards=new Set(Object.keys(root.rewards));
  await Promise.all(studentIds.map(async sid=>{
-  for(const p of ['dailyRatings','dailyAwards','dailyAttendance','commentsByStudent','redemptionsByStudent','classRewardContributionsByStudent','dailyAwardLog']){
+  for(const p of ['dailyRatings','dailyAwards','dailyAttendance','commentsByStudent','redemptionsByStudent','classRewardContributionsByStudent','myIslandSpendsByStudent','dailyAwardLog']){
    let v=await store.get(SR+'/'+p+'/'+sid);
    if(v&&p==='redemptionsByStudent')v=Object.fromEntries(Object.entries(v).filter(([,r])=>ownRewards.has(String(r?.rewardId||''))));
    if(v&&Object.keys(v).length)root[p][sid]=v;

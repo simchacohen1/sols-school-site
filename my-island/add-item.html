@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="My Island · Add item | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/my-island/add-item.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="My Island · Add item | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-signed-out="show" data-mode="firebase"></script><script src="/domain-redirect.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Island · Add item | SOLS Tools</title>
+<style>
+:root{--navy:#16245c;--purple:#6a3fd6;--line:#dfe5f2;--muted:#5f6b85;--text:#1b2440}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:"Segoe UI",Arial,sans-serif;color:var(--text);background:#f1f4fb}
+button,input,select{font:inherit}
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;background:linear-gradient(90deg,#14205a,#24379a);color:#fff}
+.top a{color:#fff;text-decoration:none;font-weight:700;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.14);white-space:nowrap}
+.top h1{margin:0;font-size:22px;white-space:nowrap}
+.status{margin-left:auto;font-weight:700;font-size:14px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap;max-width:520px;overflow:hidden;text-overflow:ellipsis}
+.status:empty{visibility:hidden}.status.bad{background:#ffe1dd;color:#9b1c10}.status.good{background:#dcf7e5;color:#0f6b33}
+.wrap{display:flex;gap:14px;height:calc(100vh - 56px);padding:14px}
+.list{width:360px;flex:none;background:#fff;border-radius:16px;border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.list-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.list-head b{font-size:17px}
+.items{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.rate{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;background:#fffbea;border-radius:0 0 16px 16px}
+.rate>b{width:100%}.rate .f{flex:1;min-width:120px}
+.it{display:flex;gap:10px;align-items:center;border:2px solid transparent;border-radius:12px;background:#f7f8fc;padding:6px 8px;text-align:left;cursor:pointer}
+.it.on{border-color:var(--purple);background:#f1ecff}
+.it .pic{width:52px;height:44px;flex:none;display:flex;align-items:flex-end;justify-content:center}
+.it .pic svg,.it .pic img{width:100%;height:100%;object-fit:contain}
+.it small{display:block;color:var(--muted);font-weight:600}
+.it .hid{color:#9b1c10}
+.form{flex:1;min-width:0;background:#fff;border-radius:16px;border:1px solid var(--line);padding:14px 18px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.form h2{margin:0;font-size:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+label.f{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px;color:var(--muted)}
+label.f input,label.f select{border:1px solid #cfd7e8;border-radius:10px;padding:8px 10px;color:var(--text);font-weight:600}
+.check{display:flex;gap:8px;align-items:center;font-weight:700}
+.picrow{display:flex;gap:14px;align-items:center}
+.bigpic{width:120px;height:100px;border:2px dashed #cfd7e8;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;background:#f7f8fc}
+.bigpic svg,.bigpic img{width:100%;height:100%;object-fit:contain}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-size:14px}
+th{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.4px}
+td input[type=number]{width:110px;border:1px solid #cfd7e8;border-radius:8px;padding:6px 8px}
+.lvpic{width:46px;height:38px;display:inline-flex;align-items:flex-end;justify-content:center;vertical-align:middle}
+.lvpic svg,.lvpic img{width:100%;height:100%;object-fit:contain}
+.btn{border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;background:#eef1fb;color:var(--navy)}
+.btn.main{background:linear-gradient(#7b55e8,#5b34c9);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;align-items:center;margin-top:auto;padding-top:6px}
+.note{color:var(--muted);font-size:13px;font-weight:600}
+.gate{margin:60px auto;max-width:440px;background:#fff;border-radius:16px;padding:24px;text-align:center;border:1px solid var(--line)}
+[hidden]{display:none!important}
+</style>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+</head>
+<body>
+<header class="top"><a href="../teacher-home.html">← Teacher Home</a><h1>🏝️ My Island · Shop items</h1><span class="status" id="status" role="status" aria-live="polite"></span><a href="index.html">See the boys' page</a></header>
+<div class="gate" id="gate"><p id="gateMsg">Checking your sign-in…</p><button class="btn main" id="signin" hidden>Sign in with Google</button></div>
+<main class="wrap" id="app" hidden>
+  <section class="list">
+    <div class="list-head"><b>Shop items</b><button class="btn main" id="newBtn" type="button">+ Add item</button></div>
+    <div class="items" id="items"></div>
+    <div class="rate" id="rateBox"><b>🪙 Island coins</b><span class="note">Boys trade Student Rewards points for coins in the Prize Store (one way). All shop prices are in coins.</span>
+      <label class="f">Coins for 1 point<input id="rate" type="number" min="1" max="1000" step="1"></label>
+      <button class="btn" id="saveRate" type="button">Save rate</button><span class="note" id="rateNote"></span></div>
+  </section>
+  <section class="form" id="form">
+    <h2 id="formTitle">Add item</h2>
+    <div class="picrow">
+      <div class="bigpic" id="bigPic"></div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label class="btn" for="picFile" style="text-align:center">Choose picture…</label>
+        <input type="file" id="picFile" accept="image/png,image/jpeg,image/webp" hidden>
+        <span class="note">PNG, JPG or WebP. Square, see-through background, the item standing at the bottom centre (like the starter art).</span>
+      </div>
+    </div>
+    <div class="grid2">
+      <label class="f">Name<input id="name" maxlength="40" placeholder="e.g. Swing set"></label>
+      <label class="f">Category<select id="category"><option value="buildings">Buildings</option><option value="details">Details</option><option value="fun">Fun</option><option value="land">Land</option></select></label>
+      <label class="f">Order in the shop (smaller = first)<input id="order" type="number" min="0" max="100000" value="100"></label>
+      <label class="f">Opens at island level<select id="unlock"><option value="1">1 · from the start</option><option value="2">2 · after the Beis Chabad is built</option><option value="3">3 · after Beis Chabad level 2</option><option value="4">4 · after the big center</option></select></label>
+      <label class="f" id="actionWrap" hidden>When a boy walks onto it<select id="action"></select></label>
+      <div style="display:flex;flex-direction:column;gap:8px;justify-content:flex-end">
+        <label class="check"><input type="checkbox" id="multi"> A boy can buy more than one</label>
+        <label class="check"><input type="checkbox" id="hidden"> Hide from the shop</label>
+      </div>
+    </div>
+    <div>
+      <table><thead><tr><th>Level</th><th>Price (coins)</th><th>Picture for this level (optional)</th><th></th></tr></thead><tbody id="levels"></tbody></table>
+      <button class="btn" type="button" id="addLevel" style="margin-top:6px">+ Add upgrade level</button>
+      <span class="note" id="levelNote">Level 1 is the price to buy it. Each next level is the price to upgrade to it.</span>
+    </div>
+    <div class="actions"><button class="btn main" id="save" type="button">Save item</button><span class="note" id="saveNote">Saved items show up in every boy's shop right away.</span></div>
+  </section>
+</main>
+<script src="island-layout.js?v=20261213-funart2"></script>
+<script src="starter-art.js?v=20261213-funart2"></script>
+<script>
+(function(){
+'use strict';
+var API_URL='https://us-central1-b3-games.cloudfunctions.net/myIslandAction';
+var L=window.MyIslandLayout,ART=window.MyIslandArt;
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var state={catalog:[],editing:null,picture:'',pictureData:'',levels:[],busy:false};
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+var auth=firebase.auth();
+var t=0;function say(m,k){var e=$('status');e.textContent=m||'';e.className='status'+(k?' '+k:'');clearTimeout(t);if(m)t=setTimeout(function(){e.textContent='';e.className='status'},6000)}
+function pic(p,level){if(/^starter:/.test(p))return ART.draw(p,level||1);if(/^(https:|data:image)/.test(p||''))return '<img src="'+esc(p)+'" alt="">';return ''}
+async function api(action,payload){
+  var u=auth.currentUser;if(!u)throw new Error('Please sign in.');
+  var r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await u.getIdToken()},body:JSON.stringify(Object.assign({action:action},payload||{}))});
+  var j=await r.json().catch(function(){return{}});if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;
+}
+function slug(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)}
+function renderList(){
+  $('items').innerHTML=state.catalog.map(function(i){
+    var on=state.editing&&state.editing.id===i.id;
+    return '<button type="button" class="it'+(on?' on':'')+'" data-id="'+esc(i.id)+'"><span class="pic">'+pic(i.picture,1)+'</span><span><b>'+esc(i.name)+'</b><small>'+esc(i.category)+' · '+i.levels.map(function(l){return l.price}).join(' → ')+' pts'+(i.hidden?' · <span class="hid">hidden</span>':'')+'</small></span></button>';
+  }).join('')||'<p class="note">No items yet.</p>';
+}
+function renderLevels(){
+  var max=$('category').value==='land'?L.LAND_STEPS.length:L.MAX_LEVELS;
+  $('levels').innerHTML=state.levels.map(function(l,i){
+    return '<tr><td><b>'+(i+1)+'</b>'+($('category').value==='land'?' (land step)':i===0?' (buy)':' (upgrade)')+'</td><td><input type="number" min="1" max="'+L.MAX_PRICE+'" value="'+esc(l.price||'')+'" data-price="'+i+'" aria-label="Price for level '+(i+1)+'"></td>'+
+      '<td><span class="lvpic">'+pic(l.pictureData||l.picture||'',i+1)+'</span> <label class="btn" style="padding:5px 10px">Choose…<input type="file" accept="image/png,image/jpeg,image/webp" data-lvfile="'+i+'" hidden></label>'+(l.picture||l.pictureData?' <button class="btn" type="button" data-lvclear="'+i+'" style="padding:5px 10px">Use main picture</button>':'')+'</td>'+
+      '<td>'+(i>0?'<button class="btn" type="button" data-lvremove="'+i+'" aria-label="Remove level '+(i+1)+'">✕</button>':'')+'</td></tr>';
+  }).join('');
+  $('addLevel').disabled=state.levels.length>=max;
+  $('levelNote').textContent=$('category').value==='land'?'Each row is the price of the next piece of land ('+L.LAND_STEPS.length+' pieces at most).':'Level 1 is the price to buy it. Each next level is the price to upgrade to it ('+L.MAX_LEVELS+' levels at most).';
+}
+function edit(item){
+  state.editing=item||null;
+  var i=item||{name:'',category:'buildings',multi:false,hidden:false,order:100,picture:'',levels:[{price:50}]};
+  $('formTitle').textContent=item?'Edit: '+item.name:'Add item';
+  $('name').value=i.name;$('category').value=i.category;$('multi').checked=!!i.multi;$('hidden').checked=!!i.hidden;$('order').value=i.order;$('unlock').value=String(i.unlock||1);$('action').value=i.action||'hop';showAction();
+  $('category').disabled=!!item;
+  [].forEach.call($('category').options,function(o){o.hidden=o.value==='land'&&!(item&&item.id==='land')});
+  state.picture=i.picture||'';state.pictureData='';
+  state.levels=i.levels.map(function(l){return{price:l.price,picture:l.picture||''}});
+  $('bigPic').innerHTML=pic(state.picture,1);
+  renderLevels();renderList();
+}
+function readImage(file){
+  return new Promise(function(res,rej){
+    if(!file)return rej(new Error('No picture chosen.'));
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type))return rej(new Error('Choose a PNG, JPG or WebP picture.'));
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){var s=Math.min(1,512/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);var d=c.toDataURL('image/webp',0.88);if(!/^data:image\/webp/.test(d))d=c.toDataURL('image/png');res(d)};
+    img.onerror=function(){rej(new Error('Could not read that picture.'))};img.src=url;
+  });
+}
+async function save(){
+  if(state.busy)return;
+  var name=$('name').value.trim();
+  if(!name)return say('Give the item a name.','bad');
+  if(!state.picture&&!state.pictureData)return say('Add a picture for the item.','bad');
+  var id=state.editing?state.editing.id:slug(name);
+  if(!state.editing&&state.catalog.some(function(i){return i.id===id}))return say('There is already an item called that. Choose another name.','bad');
+  state.busy=true;$('save').disabled=true;say('Saving…');
+  try{
+    var picture=state.picture;
+    if(state.pictureData)picture=(await api('owner-picture',{dataUrl:state.pictureData})).url;
+    var levels=[];
+    for(var i=0;i<state.levels.length;i++){
+      var l=state.levels[i],p=l.picture||'';
+      if(l.pictureData)p=(await api('owner-picture',{dataUrl:l.pictureData})).url;
+      levels.push(p?{price:Number(l.price),picture:p}:{price:Number(l.price)});
+    }
+    var r=await api('owner-save',{item:{id:id,name:name,category:$('category').value,multi:$('multi').checked,hidden:$('hidden').checked,order:Number($('order').value)||0,unlock:Number($('unlock').value)||1,action:$('action').value,picture:picture,levels:levels}});
+    await load();edit(state.catalog.find(function(x){return x.id===r.item.id}));
+    say('Saved: '+r.item.name,'good');
+  }catch(e){say(e.message,'bad')}
+  finally{state.busy=false;$('save').disabled=false}
+}
+function rateNote(){var n=Number($('rate').value)||0;$('rateNote').textContent=n>=1?'20 points → '+(20*n).toLocaleString('en-US')+' coins':''}
+async function load(){var r=await api('owner-catalog');state.catalog=r.catalog;$('rate').value=(r.settings&&r.settings.coinsPerPoint)||10;rateNote();renderList()}
+async function saveRate(){
+  var n=Math.floor(Number($('rate').value));
+  if(!(n>=1&&n<=1000)){say('Coins for 1 point must be from 1 to 1000.','bad');return}
+  try{var r=await api('owner-settings',{settings:{coinsPerPoint:n}});$('rate').value=r.settings.coinsPerPoint;rateNote();say('Saved: 1 point = '+r.settings.coinsPerPoint+' coins.','good')}
+  catch(e){say(e.message,'bad')}
+}
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-id]');if(b){edit(state.catalog.find(function(i){return i.id===b.dataset.id}));return}
+  var r=ev.target.closest('[data-lvremove]');if(r){state.levels.splice(+r.dataset.lvremove,1);renderLevels();return}
+  var c=ev.target.closest('[data-lvclear]');if(c){var l=state.levels[+c.dataset.lvclear];l.picture='';l.pictureData='';renderLevels()}
+});
+document.addEventListener('input',function(ev){var p=ev.target.closest('[data-price]');if(p)state.levels[+p.dataset.price].price=p.value});
+document.addEventListener('change',async function(ev){
+  var f=ev.target.closest('[data-lvfile]');
+  if(f){try{state.levels[+f.dataset.lvfile].pictureData=await readImage(f.files[0]);renderLevels()}catch(e){say(e.message,'bad')}}
+});
+$('picFile').addEventListener('change',async function(){try{state.pictureData=await readImage(this.files[0]);$('bigPic').innerHTML=pic(state.pictureData,1)}catch(e){say(e.message,'bad')}});
+$('action').innerHTML=L.FUN_ACTIONS.map(function(a){return '<option value="'+a.id+'">'+esc(a.name)+'</option>'}).join('');
+function showAction(){$('actionWrap').hidden=$('category').value!=='fun'}
+$('category').addEventListener('change',function(){if($('category').value==='details'||$('category').value==='fun')$('multi').checked=true;showAction();renderLevels()});
+$('addLevel').addEventListener('click',function(){var last=state.levels[state.levels.length-1];state.levels.push({price:last?Math.round(Number(last.price||0)*1.5):50});renderLevels()});
+$('newBtn').addEventListener('click',function(){edit(null)});
+$('save').addEventListener('click',save);
+$('saveRate').addEventListener('click',saveRate);$('rate').addEventListener('input',rateNote);
+$('signin').addEventListener('click',function(){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(e){$('gateMsg').textContent=e.message})});
+auth.onAuthStateChanged(async function(u){
+  if(!u){$('gate').hidden=false;$('app').hidden=true;$('gateMsg').textContent='Sign in with the owner account to change the My Island shop.';$('signin').hidden=false;return}
+  $('signin').hidden=true;$('gateMsg').textContent='Loading the shop…';
+  try{await load();$('gate').hidden=true;$('app').hidden=false;edit(null)}
+  catch(e){$('gateMsg').textContent=e.message}
+});
+})();
+</script>
+</body>
+</html>

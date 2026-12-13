@@ -14,5 +14,7 @@ test('Cancel is sent to the server only after a yes, and a second press while bu
   assert.ok(body.indexOf("if(!await askYesNo")<body.indexOf('state.busy=true'));
 });
 test('the page loads the new student.js version',()=>{
-  assert.match(fs.readFileSync('student-rewards/student.html','utf8'),/student\.js\?g=1&v=20261205-cancel2/);
+  // Any version from the cancel fix (2026-12-05) on; later changes (e.g. island coins) bump it again.
+  const v=/student\.js\?g=1&v=(\d{8})/.exec(fs.readFileSync('student-rewards/student.html','utf8'));
+  assert.ok(v&&Number(v[1])>=20261205,'student.js version is from the cancel fix or later');
 });

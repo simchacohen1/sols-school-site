@@ -1,0 +1,184 @@
+:root{
+  --navy:#16245c; --blue:#2f6fe0; --purple:#6a3fd6; --gold:#ffcf3a; --goldd:#b8860b;
+  --text:#1b2440; --muted:#5f6b85; --card:#fff; --line:#dfe5f2; --green:#1d9b4a;
+  --top:56px; --shopw:380px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+/* One screen, no scrolling: the island and shop take whatever height is left under the top bar and anything the site
+   puts above it (the staging banner, a teacher bar), so the hint bar and the shop buttons are never cut off. */
+body{display:flex;flex-direction:column}
+body{font-family:"Segoe UI",Arial,sans-serif;color:var(--text);background:#0f6fc6}
+button{font:inherit;cursor:pointer}
+.top{height:var(--top);flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;background:linear-gradient(90deg,#14205a,#24379a);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.back{color:#fff;text-decoration:none;font-weight:700;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.14);white-space:nowrap}
+.back:hover{background:rgba(255,255,255,.24)}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand h1{margin:0;font-size:24px;letter-spacing:-.3px;white-space:nowrap}
+.brand-icon{font-size:24px}
+.island-name{color:#bcd0ff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{margin-left:auto;font-size:14px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.16);max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status:empty{visibility:hidden}
+.status.bad{background:#ffe1dd;color:#9b1c10}
+.status.good{background:#dcf7e5;color:#0f6b33}
+.points{display:flex;align-items:center;gap:6px;background:var(--gold);color:#3a2a00;font-weight:800;padding:7px 14px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.points b{font-size:19px}
+.getcoins{color:#fff;text-decoration:none;font-weight:800;padding:7px 12px;border-radius:999px;background:#1d9b4a;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.getcoins:hover{background:#178a40}
+
+.layout{display:flex;flex:1;min-height:0}
+.sea{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;
+  background:radial-gradient(ellipse at 50% 45%,#4fc3f7 0%,#2196f3 45%,#1565c0 100%)}
+.island{position:relative;flex:1;min-height:0}
+.hint{height:46px;display:flex;align-items:center;justify-content:center;gap:12px;background:rgba(10,30,80,.55);color:#fff;font-weight:700;font-size:15px;padding:0 12px 0 150px} /* left: room for the site's Report a bug pill */
+.hint.placing{background:#1d9b4a}
+.ghost{border:1.5px solid currentColor;background:transparent;color:inherit;border-radius:10px;padding:6px 12px;font-weight:700}
+
+/* Isometric island: grass pictures (grass-tile.webp) are the ground; one SVG on top holds the tap areas (diamonds), the
+   dock and the land-to-buy preview; things are pictures standing on their tiles, sorted by depth (z-index). */
+.island{overflow:hidden}
+.grass{position:absolute;pointer-events:none;user-select:none}
+.grass.flip{transform:scaleX(-1)}
+.ground{position:absolute;inset:0;z-index:50;overflow:visible}
+.ground .tile{fill:transparent;stroke:none;cursor:pointer}
+.ground .tile:not(.free){cursor:default}
+.ground .tile.free:hover{fill:rgba(255,255,255,.22)}
+.placing .ground .tile.free{fill:rgba(120,240,120,.45);stroke:#fff;stroke-width:2}
+.placing .ground .tile.free:hover{fill:rgba(190,255,190,.75)}
+.placing .ground .tile:not(.free){fill:rgba(0,0,0,.12)}
+.ground .next{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.95);stroke-width:2.5;stroke-dasharray:7 5}
+.ground .dock{fill:#b07a3a;stroke:#6b4318;stroke-width:2}
+.thing{position:absolute;border:0;background:transparent;padding:0;display:block}
+/* Only the building itself takes taps, not the empty corners of its picture. */
+.thing{clip-path:polygon(12% 100%,88% 100%,92% 40%,50% 6%,8% 40%)}
+.thing img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;pointer-events:none;user-select:none}
+.thing:hover img,.thing.sel img{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #ffcf3a)}
+.placing .thing{pointer-events:none;opacity:.85}
+.thing .lv{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:var(--purple);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:1px 7px;box-shadow:0 0 0 2px #fff}
+.boy{position:absolute;pointer-events:none;transition:left .9s ease-in-out,top .9s ease-in-out}
+.boy{z-index:100}
+.thing{transition:opacity .3s}
+.thing.thru{opacity:.45}
+/* Fun items: standing on one raises him onto it; arriving plays its action once (.act-*). */
+.boy .avs{transition:transform .25s ease-out}
+.boy.on-hop .avs{transform:translateY(-16%)}
+.boy.on-bounce .avs{transform:translateY(-10%)}
+.boy.on-swing .avs{transform:translateY(-4%)}
+.boy.act-hop .avs{animation:isl-hop .55s ease-in-out 3}
+.boy.act-bounce .avs{animation:isl-bounce .7s cubic-bezier(.3,0,.7,1) 4}
+.boy.act-swing .avs{transform-origin:50% -60%;animation:isl-swing 1.3s ease-in-out 3}
+@keyframes isl-hop{0%,100%{transform:translateY(-16%)}50%{transform:translateY(-42%)}}
+@keyframes isl-bounce{0%,100%{transform:translateY(-10%) scaleY(.94)}50%{transform:translateY(-95%) scaleY(1.02)}}
+@keyframes isl-swing{0%,100%{transform:translateY(-4%) rotate(0)}25%{transform:translateY(-4%) rotate(24deg)}75%{transform:translateY(-4%) rotate(-24deg)}}
+@media (prefers-reduced-motion:reduce){.boy.act-hop .avs,.boy.act-bounce .avs,.boy.act-swing .avs{animation-duration:0s}}
+.boy svg{width:100%;height:100%}
+.boy img{-webkit-user-drag:none}
+
+.shop{width:var(--shopw);flex:none;display:flex;flex-direction:column;background:linear-gradient(#f3efff,#e9efff);border-left:3px solid #b9a6ff;min-height:0}
+.shop-head{background:linear-gradient(90deg,#5b34c9,#7b55e8);color:#fff;font-size:21px;font-weight:800;padding:9px 14px;display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:6px;padding:8px 10px 6px}
+.tabs button{flex:1;border:0;border-radius:10px;padding:7px 4px;background:#fff;color:var(--navy);font-weight:800;font-size:13.5px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.tabs button.on{background:var(--blue);color:#fff}
+.cards{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 10px 8px;align-content:start}
+.card{border:2px solid transparent;border-radius:14px;background:var(--card);padding:6px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 2px 6px rgba(40,40,90,.1);color:inherit}
+.card.on{border-color:var(--purple)}
+.card .pic{width:74px;height:62px;display:flex;align-items:flex-end;justify-content:center}
+.card .pic svg,.card .pic img{width:100%;height:100%;object-fit:contain}
+.card .nm{font-weight:800;font-size:14px;text-align:center;line-height:1.15}
+.chip{display:inline-flex;align-items:center;gap:3px;background:#ffe88a;color:#5a4200;font-weight:800;border-radius:999px;padding:2px 9px;font-size:13px}
+.chip.own{background:#dcf7e5;color:#0f6b33}
+.chip.need{background:#eef0f6;color:#6b7280}
+.chip.max{background:#e9e1ff;color:#4b2aa8}
+.empty{grid-column:1/-1;color:var(--muted);text-align:center;padding:16px 8px;font-weight:600}
+.detail{flex:none;background:#fff;border-top:2px solid #d9cffc;padding:10px 12px;min-height:150px;display:flex;flex-direction:column;gap:6px}
+.detail .row{display:flex;gap:10px;align-items:center}
+.detail .big{width:86px;height:76px;flex:none;display:flex;align-items:flex-end;justify-content:center}
+.detail .big svg,.detail .big img{width:100%;height:100%;object-fit:contain}
+.detail h2{margin:0;font-size:18px}
+.detail .sub{color:var(--muted);font-size:13px;font-weight:600}
+.detail .btns{display:flex;gap:6px;flex-wrap:wrap}
+.gold{border:0;border-radius:12px;background:linear-gradient(#ffdf5e,#ffc21a);color:#3a2a00;font-weight:900;padding:9px 14px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.gold:disabled{background:#e7e9ef;color:#8a90a0;box-shadow:none;cursor:not-allowed}
+.plain{border:0;border-radius:12px;background:#eef1fb;color:var(--navy);font-weight:800;padding:9px 12px}
+.detail .gold{flex:1 1 100%}
+.detail .plain{flex:1}
+.avbtn{display:flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-weight:800;color:#fff;background:rgba(255,255,255,.16);padding:4px 12px 4px 4px;border-radius:999px;white-space:nowrap}
+.avbtn:hover{background:rgba(255,255,255,.26)}
+.avbtn-face{width:30px;height:30px;border-radius:50%;background:#bfe3ff;overflow:hidden;display:block}
+.avbtn-face{position:relative}
+.avbtn-face .avs{position:absolute;left:-9px;top:-1px;height:120px}
+.avs{position:relative;display:block;height:100%;aspect-ratio:256/640}
+.avs img{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.boy .avs{margin:0 auto}
+.confirm-pic .avs{margin:0 auto}
+.avdlg{border:0;border-radius:20px;padding:0;width:min(720px,96vw);max-height:94vh;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.avdlg[open]{display:flex}
+.avdlg::backdrop{background:rgba(10,20,60,.45)}
+.av-left{flex:0 0 230px;background:linear-gradient(#bfe3ff,#e8f7d8);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:10px}
+.av-big{height:300px}
+.av-coins{background:var(--gold);color:#3a2a00;font-weight:800;padding:6px 14px;border-radius:999px}
+.av-note{margin:0;font-size:13px;color:#33405e;text-align:center;font-weight:600}
+.av-right{flex:1;display:flex;flex-direction:column;padding:14px 18px;min-width:0}
+.av-right h2{margin:0 0 6px;font-size:22px;color:var(--navy)}
+.av-parts{flex:1;overflow:auto;display:flex;flex-direction:column;gap:7px}
+.av-row{display:flex;align-items:center;gap:10px}
+.av-label{flex:0 0 118px;font-weight:800;color:#33405e;font-size:14px}
+.av-opts{display:flex;flex-wrap:wrap;gap:6px}
+.av-opt{border:2px solid #d5dcef;background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#1b2550;display:flex;align-items:center;gap:5px}
+.av-opt small{font-weight:800;font-size:12px;color:#7a5a00;background:#ffe9a8;border-radius:999px;padding:1px 6px}
+.av-opt small.mine{color:#11683a;background:#d7f5e2}
+.av-opt.sw{width:30px;height:30px;padding:0;border-radius:50%}
+.av-opt[aria-pressed="true"]{border-color:#2f6fe0;box-shadow:0 0 0 2px #2f6fe0}
+.av-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end;padding-top:10px;border-top:1px solid #e5e9f5;margin-top:8px}
+.av-msg{flex:1 1 100%;font-weight:700;color:#8a4b00;font-size:14px;text-align:right}
+.av-msg:empty{display:none}
+.av-foot button{padding:9px 16px;border-radius:12px;font-weight:800}
+.visitbtn{border:0;cursor:pointer;font:inherit;font-weight:800;color:#fff;background:#0e7490;padding:7px 14px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.visitbtn:hover{background:#0b6077}
+.visiting #avatarBtn,.visiting #getCoins{display:none}
+.visiting .thing{cursor:default}
+.visiting .shop > :not(#visitPanel){display:none}
+.visit-panel{display:flex;flex-direction:column;gap:12px;padding:18px;flex:1;min-height:0}
+.visit-panel[hidden]{display:none}
+.visit-panel h2{margin:0;font-size:22px;color:var(--navy)}
+.visit-panel p{margin:0;color:#33405e;font-weight:600}
+.visit-panel ul{margin:0;padding:0 0 0 18px;overflow:auto;color:#1b2550;font-weight:700}
+.visit-panel .btns{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.visit-panel button{padding:11px;border-radius:12px;font-weight:800;font-size:16px}
+.host-name{position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#0e7490;color:#fff;font-weight:800;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.visitdlg{border:0;border-radius:20px;padding:18px 22px;width:min(620px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.visitdlg::backdrop{background:rgba(10,20,60,.45)}
+.visitdlg h2{margin:0 0 4px;color:var(--navy)}
+.visit-note{margin:0 0 12px;color:#33405e;font-weight:600}
+.visit-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:58vh;overflow:auto;padding:2px}
+.visit-list button{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid #d5dcef;background:#f4f8ff;border-radius:14px;padding:8px;cursor:pointer;font:inherit;font-weight:800;color:#1b2550}
+.visit-list button:hover{border-color:#0e7490}
+.visit-face{width:64px;height:64px;border-radius:50%;overflow:hidden;background:#bfe3ff;position:relative;display:block}
+.visit-face .avs{position:absolute;left:-17px;top:-2px;height:245px}
+.visit-list small{color:#5b6787;font-weight:700}
+.visit-empty{color:#33405e;font-weight:700}
+.visit-foot{display:flex;justify-content:flex-end;margin-top:12px}
+.confirm{border:0;border-radius:18px;padding:18px 22px;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.confirm::backdrop{background:rgba(10,20,60,.45)}
+.confirm-pic{width:120px;height:100px;margin:0 auto}
+.confirm-pic svg,.confirm-pic img{width:100%;height:100%;object-fit:contain}
+.confirm-q{font-size:19px;font-weight:800;margin:8px 0 2px}
+.confirm-left{color:var(--muted);margin:0 0 14px;font-weight:600}
+.confirm-btns{display:flex;gap:10px;justify-content:center}
+.confirm-btns .ghost{color:var(--navy)}
+.loading{position:fixed;inset:var(--top) 0 0 0;display:flex;align-items:center;justify-content:center;background:rgba(15,111,198,.92);color:#fff;font-size:20px;font-weight:800;text-align:center;padding:20px}
+.loading[hidden]{display:none}
+.loading a{color:#ffe88a}
+@media (max-width:1100px){:root{--shopw:330px}.island-name{display:none}}
+
+/* The goal bar: the next Beis Chabad step and its checklist, in its own row above the island (never over it). */
+.goal{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;background:rgba(255,255,255,.92);color:var(--navy);border-bottom:3px solid #ffcf3a;min-height:46px}
+.goal:empty{display:none}
+.goal.ready{background:#fff7d6}
+.goal-title{font-weight:900;font-size:16px}
+.goal-list{display:flex;flex-wrap:wrap;gap:6px}
+.goal-need{font-weight:800;font-size:13.5px;padding:3px 10px;border-radius:999px;background:#eef1fb;color:#4a5270}
+.goal-need.done{background:#dcf7e5;color:#0f6b33}
+.goal-go{padding:6px 14px;font-size:14px}
+.goal-next{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:auto}
+.chip.lock{background:#eceaf6;color:#5b4d8a}

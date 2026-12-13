@@ -46,6 +46,7 @@
     /* --- class --- */
     'daily-checklist': rect(9, 7, 30, 36, W, 4) + line('M15 17l3 3 5-6M15 29l3 3 5-6') + line('M28 18h6M28 30h6') + rect(17, 4, 14, 6, B, 2),
     'student-rewards': star(24, 22, 17, Y) + circ(24, 22, 6, O) + path('M16 37l-3 8 6-3 5 3 5-3 6 3-3-8', R),
+    'my-island': path('M4 36c5-3 9-3 14 0s9 3 14 0 9-3 12 0v6H4z', T) + path('M9 34c3-7 9-10 15-10s12 3 15 10z', '#f4d58d') + path('M13 32c2-4 6-6 11-6s9 2 11 6z', G) + path('M25 30c0-7 1-13 4-18', N) + path('M29 13c-4-6-12-7-17-2 5 3 11 4 17 2zM29 13c3-6 10-7 15-3-4 4-10 5-15 3zM29 13c-6 0-11 4-12 10 6-1 10-5 12-10zM29 13c5 1 9 5 9 11-5-2-8-6-9-11z', G) + circ(10, 11, 4, Y),
     'weekly-quiz': rect(8, 6, 32, 36, W, 4) + circ(17, 16, 3, B) + circ(17, 27, 3, G) + line('M24 16h10M24 27h10M13 37h22'),
     'class-activities': path('M8 18h8a4 4 0 1 1 8 0h8v8a4 4 0 1 1 0 8v8H8z', G),
     'class-gallery': rect(6, 10, 36, 28, L, 4) + circ(17, 20, 4, Y) + path('M8 36l10-10 8 8 6-6 10 10z', P),

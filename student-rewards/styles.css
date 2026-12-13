@@ -173,3 +173,15 @@
 .studentmain.store-mode>.panel h2{font-weight:900}
 .studentmain.store-mode .purchasehistory article{border-radius:14px;background:#faf9ff;border-color:#e3def8}
 @media(max-width:600px){.reward-store-section .rewardgrid.studentrewards{grid-template-columns:repeat(2,1fr);gap:10px}.prize-pic,.class-store .class-goal-icon{height:110px;font-size:62px}.prize-card h3{font-size:1.05rem}.prize-price,.class-store .class-goal-top>strong{font-size:1rem;padding:6px 10px;white-space:nowrap}.prize-card .reward-status{font-size:.85rem}.prize-hero{padding:16px}.prize-banner{padding:10px}.prize-card .buy-btn{font-size:1.25rem}}
+
+/* MY ISLAND COINS - 2026-12-12: trade points for island coins in the Prize Store. */
+.island-coins{background:linear-gradient(135deg,#e6f7ff,#eafbe9);border:2px solid #8fd3ff;border-radius:18px;padding:14px 16px}
+.island-coins .reward-store-heading p{margin:4px 0 0}
+.coin-bundles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.coin-bundle{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;border-radius:14px;border:2px solid #f2b400;background:#fff7d6;color:#3a2a00;cursor:pointer;font:inherit}
+.coin-bundle b{font-size:18px}
+.coin-bundle span{font-size:13px;font-weight:700;opacity:.8}
+.coin-bundle:hover:not(:disabled){background:#ffeaa0}
+.coin-bundle:disabled{opacity:.45;cursor:not-allowed}
+.coin-island-link{display:inline-block;margin-top:10px;font-weight:800;color:#0b6bb8;text-decoration:none}
+@media (max-width:640px){.coin-bundles{grid-template-columns:repeat(2,minmax(0,1fr))}}

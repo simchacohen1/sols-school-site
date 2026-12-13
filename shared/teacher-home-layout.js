@@ -37,6 +37,7 @@
     { id: 'student-rewards', section: 'class' },
     { id: 'weekly-quiz', section: 'class' },
     { id: 'class-activities', section: 'class' },
+    { id: 'my-island', section: 'class' },
     { id: 'class-gallery', section: 'class' },
     { id: 'multiplayer-center', section: 'class' },
     { id: 'daily-points', section: 'class', hidden: true },

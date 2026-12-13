@@ -295,6 +295,9 @@ function renderClassSelect(){
   el.onchange=()=>{state.classId=el.value;state.selectedId="";state.studentOpen="";prepareDraft();render()};
 }
 const OWNER_ROOT_PATHS=["classes","students","categories","rewards","classRewardCatalog","settings","dailyRatings","dailyAwards","dailyAttendance","commentsByStudent","redemptionsByStudent","enrollments","pointAdjustments","audit","pointRequests","classRewardContributionsByStudent","refundRequests","classRewardRounds","dailyAwardLog"];
+// Read when the database rules allow it; until then the owner view simply shows nothing for them (never an error).
+// myIslandSpendsByStudent = My Island spends, readable by the owner once the My Island rules are deployed.
+const OWNER_OPTIONAL_PATHS=["myIslandSpendsByStudent"];
 async function loadRoot(){
   if(state.teacherMode){state.root=(await teacherApi("load")).root||{};}
   else{
@@ -302,10 +305,11 @@ async function loadRoot(){
     // A plain read downloads the whole collection again each time. Holding each path open
     // keeps a live copy in the page, so the database sends only what actually changed and the
     // 30-second reads below are answered from that copy. Same data on screen, same refresh.
-    if(!state.ownerPathsHeld){state.ownerPathsHeld=true;const noSync=()=>{};for(const path of OWNER_ROOT_PATHS)db.ref(`${ROOT}/${path}`).on("value",noSync,noSync);}
+    if(!state.ownerPathsHeld){state.ownerPathsHeld=true;const noSync=()=>{};for(const path of OWNER_ROOT_PATHS.concat(OWNER_OPTIONAL_PATHS))db.ref(`${ROOT}/${path}`).on("value",noSync,noSync);}
     const adminRead=path=>db.ref(`${ROOT}/${path}`).once("value").then(s=>s.val());
     const paths=Object.fromEntries(OWNER_ROOT_PATHS.map(path=>[path,path]));
     const entries=await Promise.all(Object.entries(paths).map(async([key,path])=>[key,await adminRead(path)]));
+    for(const path of OWNER_OPTIONAL_PATHS)entries.push([path,await adminRead(path).catch(()=>null)]);
     state.root=Object.fromEntries(entries.map(([key,value])=>[key,value||{}]));
   }
   normalizeClassNames(state.root);
@@ -453,6 +457,14 @@ function allPointLedger(includeGaps=true){
     }
   }
 
+  // My Island: points a boy spent on his island (land, buildings, upgrades). Spent at once, never pending.
+  for(const s of r){
+    for(const [key,item0] of Object.entries(state.root?.myIslandSpendsByStudent?.[s.id]||{})){
+      const item=item0||{}, cost=Math.abs(Number(item.cost??item.amount??0));if(!cost)continue;
+      add({id:`my-island:${s.id}:${key}`,sid:s.id,amount:-cost,when:pointTime(item.createdAt),source:"my-island",sourceGroup:"store",sourceLabel:"My Island",reason:item.reason||"My Island",detail:`${cost} ★ spent`,status:"posted",counts:true});
+    }
+  }
+
   // Older balances may predate the permanent history records. Show the difference
   // instead of hiding it so the teacher can immediately see why a balance does not reconcile.
   if(includeGaps){
@@ -587,6 +599,7 @@ function redeemedPointsForStudent(studentId){
     const item=item0||{}, cost=Number(item.cost||0), status=String(item.status||"requested").toLowerCase();
     if(cost>0&&status!=="declined"&&status!=="canceled"&&status!=="refunded")redeemed+=cost;
   }
+  for(const item of Object.values(state.root?.myIslandSpendsByStudent?.[studentId]||{}))redeemed+=Math.abs(Number(item?.cost??item?.amount??0))||0;
   return redeemed;
 }
 // ---------- Quick award: the same points to several students (or the whole class) at once; the whole award can be undone in one click ----------
@@ -656,12 +669,15 @@ function reportsSection(){
 }
 function studentPrizesHTML(s){
   const buys=Object.entries(state.root.redemptionsByStudent?.[s.id]||{}).map(([key,item])=>({key,item:item||{}})).sort((a,b)=>timeMs(b.item.requestedAt)-timeMs(a.item.requestedAt));
+  // My Island spends (land, buildings, upgrades): spent at once, nothing to hand over.
+  const island=Object.values(state.root.myIslandSpendsByStudent?.[s.id]||{}).filter(i=>i&&Number(i.cost||0)).sort((a,b)=>timeMs(b.createdAt)-timeMs(a.createdAt));
+  const islandRow=item=>`<div class="stu-line"><span><b>🏝️ ${esc(item.reason||"My Island")}</b><small>${Math.abs(Number(item.cost)||0)} ★ · ${item.createdAt?esc(new Date(timeMs(item.createdAt)).toLocaleDateString()):""}</small></span></div>`;
   const gives=Object.entries(state.root.classRewardContributionsByStudent?.[s.id]||{}).map(([key,item])=>({key,item:item||{}})).sort((a,b)=>timeMs(b.item.createdAt)-timeMs(a.item.createdAt));
   const buyRow=({key,item})=>{const kind=prizeState(item.status),name=state.root.rewards?.[item.rewardId]?.name||"Prize",cost=Number(item.cost)||0;
     return `<div class="stu-line"><span><b>${esc(name)}</b><small>${cost} ★ · ${item.requestedAt?esc(new Date(timeMs(item.requestedAt)).toLocaleDateString()):""}</small></span>${prizePill(kind)}${kind==="waiting"?`<button type="button" class="primary small" data-give="${esc(s.id)}|${esc(key)}">Give ✓</button>`:""}${kind!=="refunded"?`<button type="button" class="points-undo refund" data-undo="${esc(JSON.stringify({kind:"purchase",studentId:s.id,key}))}">↩ Refund</button>`:""}</div>`};
   const giveRow=({key,item})=>{const amount=Math.abs(Number(item.amount)||0),done=Boolean(item.refundedAt);
     return `<div class="stu-line"><span><b>${esc(item.rewardName||"Class reward")}${Array.isArray(item.modeNames)&&item.modeNames.length?" — "+esc(item.modeNames.join(", ")):""}</b><small>${amount} ★ to ${esc(item.className||pointClassName(item.classId))} · ${item.createdAt?esc(new Date(timeMs(item.createdAt)).toLocaleDateString()):""}</small></span>${done?prizePill("refunded"):""}${!done&&!state.teacherMode?`<button type="button" class="points-undo refund" data-refund-contribution="${esc(s.id)}|${esc(key)}">↩ Refund</button>`:""}</div>`};
-  return `<section class="points-section"><div class="points-section-head"><div><h2>Prizes and class contributions</h2><p>What ${esc(s.name)} spent points on. Waiting = bought, not handed over yet.</p></div></div><div class="stu-lines">${buys.map(buyRow).join("")}${gives.map(giveRow).join("")}${buys.length||gives.length?"":`<div class="empty"><p>No prizes bought and nothing given to a class goal yet.</p></div>`}</div></section>`;
+  return `<section class="points-section"><div class="points-section-head"><div><h2>Prizes and class contributions</h2><p>What ${esc(s.name)} spent points on. Waiting = bought, not handed over yet.</p></div></div><div class="stu-lines">${buys.map(buyRow).join("")}${gives.map(giveRow).join("")}${island.map(islandRow).join("")}${buys.length||gives.length||island.length?"":`<div class="empty"><p>No prizes bought and nothing given to a class goal yet.</p></div>`}</div></section>`;
 }
 // ---------- Prize spending chart (one boy) and class overview (one row per boy) ----------
 // Everything a boy ever spent in the Prize Store: purchases and class-prize contributions, with what was returned.
@@ -675,6 +691,10 @@ function spendingEntries(sid){
   for(const [key,item0] of Object.entries(R.classRewardContributionsByStudent?.[sid]||{})){
     const item=item0||{},points=Math.abs(Number(item.amount)||0),returned=Boolean(item.refundedAt),won=Boolean(item.winner&&typeof item.winner==="object");
     out.push({kind:"Class prize",key,when:timeMs(item.createdAt),name:(item.rewardName||"Class prize")+(Array.isArray(item.modeNames)&&item.modeNames.length?" — "+item.modeNames.join(", "):""),points,returned,refunded:returned?Math.abs(Number(item.refundedAmount??points)||0):0,state:returned?"Refunded":won?"Won":"On the bar"});
+  }
+  for(const [key,item0] of Object.entries(R.myIslandSpendsByStudent?.[sid]||{})){
+    const item=item0||{},points=Math.abs(Number(item.cost??item.amount??0))||0;if(!points)continue;
+    out.push({kind:"My Island",key,when:timeMs(item.createdAt),name:String(item.reason||"My Island").replace(/^My Island: /,""),points,returned:false,refunded:0,state:"Spent"});
   }
   return out.sort((a,b)=>a.when-b.when);
 }

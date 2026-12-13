@@ -46,7 +46,7 @@ const STUDENT_PAGES = [
   'game-show/player.html', 'gematria/index.html', 'halacha/index.html', 'record_pesukim/student.html', 'rashi-letters/student.html', 'shorashim/index.html',
   'word-bank/index.html', 'yiddish/index.html', 'yiddish/story.html', 'name-picker/index.html', 'work-timer/index.html', 'class-gallery/index.html',
   'class-pointer-prototype/student-view.html', 'class-pointer-prototype/index.html', 'davening_student_app_et/index.html', 'davening_student_app_wt/index.html',
-  'assignment-center/student.html', 'daily-checklist/index.html', 'chavrusa/index.html', 'kriah-assessment/index.html',
+  'assignment-center/student.html', 'daily-checklist/index.html', 'chavrusa/index.html', 'kriah-assessment/index.html', 'my-island/index.html',
   'sefer-hamitzvos/index.html', 'chossid-lamdan.html', 'student-report/index.html',
 ];
 

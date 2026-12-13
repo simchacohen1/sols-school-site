@@ -20,6 +20,7 @@ const PAGES: Array<[string, string]> = [
   ['chavrusa/index.html', 'chavrusa'],
   ['assignment-center/student.html', 'homework'],
   ['word-bank/index.html', 'word-bank'],
+  ['my-island/index.html', 'my-island'],
   ['yiddish/story.html', 'yiddish'],
   ['class-pointer-prototype/my-files.html', 'class-pointer']
 ];

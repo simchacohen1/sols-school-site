@@ -48,7 +48,7 @@ async function openTeacherPreview(){
   state.root.rewards=Object.fromEntries(Object.entries(state.root.rewards).map(([id,reward])=>[id,{...reward,id,available:true,quantity:null}]));
   render();C.toast('Teacher preview: trial requests do not spend student points or reach the teacher.');return true;
 }
-let state={studentId:'',student:null,tab:'Progress',root:null,busy:false,activityPointHistory:[],classGoals:[],classGoalTimer:null,storeOpen:null,serverRewardBalance:null};
+let state={studentId:'',student:null,tab:/^Rewards$/.test(new URLSearchParams(location.search).get('tab')||'')?'Rewards':'Progress',islandCoins:null,islandCoinsLoading:false,root:null,busy:false,activityPointHistory:[],classGoals:[],classGoalTimer:null,storeOpen:null,serverRewardBalance:null};
 const $=s=>document.querySelector(s);
 const e=C.escapeHtml;
 const POINTS_API='https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
@@ -78,6 +78,47 @@ async function loadActivityPointHistory(){
   const j=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(j.error||'Could not load point history');
   return Array.isArray(j.history)?j.history:[];
+}
+// MY ISLAND COINS - 2026-12-12: trade points for island coins (one way). The trade runs on the server (myIslandAction
+// "exchange"): it takes the points, adds the coins and writes the point-history line. Shown only while My Island is open.
+const MY_ISLAND_API='https://us-central1-b3-games.cloudfunctions.net/myIslandAction';
+const COIN_BUNDLES=[10,20,50,100];
+async function myIslandApi(action,payload={}){
+  const user=auth.currentUser;
+  if(!user)throw new Error('Please sign in again.');
+  const token=await withTimeout(user.getIdToken(),15000,'Could not check your sign-in. Check your connection and try again.');
+  const r=await fetch(MY_ISLAND_API,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(25000)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Could not reach My Island.');
+  return j;
+}
+function loadIslandCoins(){
+  if(teacherPreview||state.islandCoinsLoading||!auth?.currentUser)return;
+  state.islandCoinsLoading=true;
+  myIslandApi('coin-info').then(j=>{state.islandCoins=j}).catch(()=>{state.islandCoins={open:false}}).finally(()=>{state.islandCoinsLoading=false;if(state.tab==='Rewards')renderTab()});
+}
+function islandCoinsHTML(balance){
+  const ic=state.islandCoins;
+  if(!ic){loadIslandCoins();return ''}
+  if(!ic.open)return '';
+  const rate=Number(ic.coinsPerPoint)||10;
+  const buttons=COIN_BUNDLES.map(p=>`<button type="button" class="coin-bundle" data-coin-points="${p}" ${state.busy||balance<p?'disabled':''}><b>${(p*rate).toLocaleString('en-US')} 🪙</b><span>${p} points</span></button>`).join('');
+  return `<section class="reward-store-section island-coins" id="islandCoins"><div class="reward-store-heading"><span class="store-kind-icon">🏝️</span><div><h2>Island coins</h2><p>Trade points for My Island coins: 1 point = ${rate} coins. You have <b id="islandCoinCount">${Number(ic.coins||0).toLocaleString('en-US')}</b> coins. Coins cannot be turned back into points.</p></div></div><div class="coin-bundles">${buttons}</div><a class="coin-island-link" href="../my-island/index.html">Go to My Island →</a></section>`;
+}
+async function tradeForCoins(points){
+  const ic=state.islandCoins;if(!ic||!ic.open||state.busy||document.getElementById('prizeAskBox'))return;
+  const coins=points*(Number(ic.coinsPerPoint)||10);
+  if(!await askYesNo(`Trade ${points} points for ${coins.toLocaleString('en-US')} island coins? Coins cannot be turned back into points.`,'Yes, trade','No'))return;
+  state.busy=true;renderTab();
+  try{
+    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9]/g,'').slice(0,32);
+    const j=await myIslandApi('exchange',{points,purchaseId:id});
+    if(j.repeated){C.toast('That trade already went through.')}
+    else{state.serverRewardBalance=j.balance;state.student.rewardBalance=j.balance;state.islandCoins={...ic,coins:j.island?.coins??ic.coins};C.toast(`You got ${Number(j.coins).toLocaleString('en-US')} island coins! 🪙`)}
+    state.busy=false;
+    load().catch(()=>{}).finally(()=>renderTab());
+  }catch(err){C.toast(err&&err.name==='TimeoutError'?'That took too long. Check your island coins before trying again.':(err.message||String(err)),'error')}
+  finally{state.busy=false;renderTab()}
 }
 async function classRewardsApi(action,payload={}){
   const user=auth.currentUser;
@@ -245,7 +286,8 @@ function redeemedPoints(){
     if(cost>0&&status!=='declined'&&status!=='canceled'&&status!=='refunded')redeemed+=cost;
   }
   for(const item of state.activityPointHistory||[]){
-    if(String(item?.source||'')==='class-reward-contribution')redeemed+=Math.abs(Number(item.actualAmount??item.amount??0));
+    const src=String(item?.source||'');
+    if(src==='class-reward-contribution'||src==='my-island')redeemed+=Math.abs(Number(item.actualAmount??item.amount??0));
   }
   // Refunded class contributions still appear in the server history, so take them back out.
   for(const c of Object.values(state.root?.contributions||{})){
@@ -341,7 +383,7 @@ function pointHistoryRows(){
   for(const item of state.activityPointHistory||[]){
     const amount=Number(item.actualAmount??item.amount??0);
     if(!amount)continue;
-    const labels={reading100:'Posuk Practice · Reading 100%',translation100:'Posuk Practice · Translation 100%',understand100:'Posuk Practice · Understanding 100%',chazara:'Chazara approved','chazara-recording':'Recorded Chazara approved','chazara-remove':'Chazara adjustment','chazara-reject':'Chazara approval reversed','shorashim-recording':'Shorashim · Recorded Chazara','shorashim-no-hints':'Shorashim · No Hints Challenge','rashi-recording':'Rashi Letters · Recorded reading','chayus-level':'Chayus Meter','teacher-adjustment':'Teacher adjustment','class-reward-contribution':'Class reward contribution'};
+    const labels={'my-island':'My Island coins',reading100:'Posuk Practice · Reading 100%',translation100:'Posuk Practice · Translation 100%',understand100:'Posuk Practice · Understanding 100%',chazara:'Chazara approved','chazara-recording':'Recorded Chazara approved','chazara-remove':'Chazara adjustment','chazara-reject':'Chazara approval reversed','shorashim-recording':'Shorashim · Recorded Chazara','shorashim-no-hints':'Shorashim · No Hints Challenge','rashi-recording':'Rashi Letters · Recorded reading','chayus-level':'Chayus Meter','teacher-adjustment':'Teacher adjustment','class-reward-contribution':'Class reward contribution'};
     rows.push({amount,title:item.reason||'Activity points',detail:labels[item.source]||item.source||'',when:historyTime(item.reviewedAt||item.createdAt)});
   }
   for(const [cid,dates] of Object.entries(state.root.awards||{})){
@@ -388,6 +430,7 @@ function rewardsHTML(){
   const storeIcon='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M8 24 14 8h36l6 16z" fill="#fff"/><path d="M14 8h9l-3 16H8zM32 8h9l3 16H29zM50 8h-3l5 16h4z" fill="#ef4b5f"/><path d="M8 24h48c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8c0 5-4 8-8 8s-8-3-8-8z" fill="#fff"/><rect x="12" y="32" width="40" height="24" rx="3" fill="#ffd1dc" stroke="#ef4b5f" stroke-width="3"/><path d="m32 33 3.5 7.2 7.9 1.1-5.7 5.5 1.4 7.8L32 50.8l-7.1 3.8 1.4-7.8-5.7-5.5 7.9-1.1z" fill="#ffc83d" stroke="#d99a00" stroke-width="2" stroke-linejoin="round"/></svg>';
   return `<section class="prize-hero"><div class="prize-hero-title"><span class="prize-hero-icon">${storeIcon}</span><h2>Prize Store</h2></div><div class="prize-points-pill"><span>⭐</span><b>${balance}</b> points</div></section>
   <section class="prize-banner ${storeOpen?'open':'closed'}"><span class="prize-open-pill">🏪 Store is ${storeOpen?'OPEN':'CLOSED'}</span><span class="prize-banner-text">${storeOpen?'Spend your points on a prize!':'Come back when your teacher opens the store.'}</span></section>
+  ${islandCoinsHTML(balance)}
   <section class="reward-store-section personal-store"><div class="rewardgrid studentrewards">${personalCards||'<p>No personal rewards are available right now.</p>'}</div></section>
   <section class="reward-store-section class-store"><div class="reward-store-heading"><span class="store-kind-icon">👥</span><div><h2>Class Prizes</h2><p>Everyone adds points. Watch the bar fill up!</p></div></div><div class="class-goal-store-grid">${classCards}</div></section>
   <section class="panel"><h2>My purchases &amp; contributions</h2><p class="cancel-note">Changed your mind? A personal request can be canceled right away until your teacher approves it. For anything else, tap <b>Ask for refund</b> — your points come back once your teacher approves.</p><div class="purchasehistory">${activity.length?activity.map(activityRowHTML).join(''):'<p>No purchases or contributions yet.</p>'}</div></section>`;
@@ -462,7 +505,7 @@ function commentsHTML(){
 function bindClassContributionButtons(){
   document.querySelectorAll('[data-class-contribute]').forEach(b=>b.onclick=()=>contributeClassReward(b.dataset.classContribute,b.dataset.input,b));
 }
-function bindTab(){if(state.tab==='Rewards'){document.querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeem(b.dataset.redeem));document.querySelectorAll('[data-cancel-request]').forEach(b=>b.onclick=()=>cancelRequest(b.dataset.cancelRequest));document.querySelectorAll('[data-refund-request]').forEach(b=>b.onclick=()=>{const [k,key]=b.dataset.refundRequest.split('|');requestRefund(k,key)});document.querySelectorAll('[data-refund-withdraw]').forEach(b=>b.onclick=()=>withdrawRefund(b.dataset.refundWithdraw));bindClassContributionButtons()}}
+function bindTab(){if(state.tab==='Rewards'){document.querySelectorAll('[data-coin-points]').forEach(b=>b.onclick=()=>tradeForCoins(Number(b.dataset.coinPoints)));document.querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeem(b.dataset.redeem));document.querySelectorAll('[data-cancel-request]').forEach(b=>b.onclick=()=>cancelRequest(b.dataset.cancelRequest));document.querySelectorAll('[data-refund-request]').forEach(b=>b.onclick=()=>{const [k,key]=b.dataset.refundRequest.split('|');requestRefund(k,key)});document.querySelectorAll('[data-refund-withdraw]').forEach(b=>b.onclick=()=>withdrawRefund(b.dataset.refundWithdraw));bindClassContributionButtons()}}
 async function contributeClassReward(rewardId,inputId,buttonEl){
   if(teacherPreview){C.toast('Teacher preview: no points contributed.');return;}
   if(state.busy)return;

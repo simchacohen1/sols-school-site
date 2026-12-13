@@ -85,6 +85,7 @@
     "student-report":["Student Report","student-report/index.html"],
     "mishnayos-practice":["Mishnayos Practice","mishnayos/teacher.html"],
     "class-activities":["Class Activities","class-activities/teacher.html"],
+    "my-island":["My Island","my-island/index.html"],
     // The live arcade needs the teacher's own class sign-in, so the preview shows a read-only summary of its settings.
     "multiplayer-center":["Multiplayer Center",null],
     "manage-class":["Class Details",null]
@@ -226,7 +227,7 @@
         const site = (await db.ref("b3Games/siteSettings").once("value")).val() || {};
         arcadeOn = site.games?.["multiplayer-center"] !== false && site.classGames?.[classId]?.["multiplayer-center"] !== false;
       }
-      const permitted = ["manage-class","student-report","class-activities"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
+      const permitted = ["manage-class","student-report","class-activities","my-island"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
         (toolId === "multiplayer-center" && arcadeOn) ||
         (toolId === "daily-points" && cls.toolGrants?.["student-rewards"] === true);
       if (!permitted) throw new Error("This tool is not enabled for the selected teacher's class.");

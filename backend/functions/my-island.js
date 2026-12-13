@@ -1,0 +1,128 @@
+/**
+ * My Island (HTTP function myIslandAction). Boys spend their Student Rewards points on their own island; the owner
+ * keeps the shop catalog. All the point and island logic is in my-island-core.cjs (tested in tests/my-island-core.test.cjs).
+ *
+ * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
+ *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), place, avatar (change the look),
+ *        classmates, visit (read a classmate's island, same class only; nothing can be changed there). Everything except load and coin-info also
+ *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
+ * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
+ *        Actions: owner-catalog, owner-save, owner-picture, owner-settings (coins for 1 point).
+ * backend/functions-staging/my-island.js is the staging copy (staging owner email, staging-only CORS).
+ */
+const { onRequest } = require('firebase-functions/v2/https');
+const admin = require('firebase-admin');
+const crypto = require('crypto');
+if (!admin.apps.length) admin.initializeApp();
+const rtdb = admin.database();
+const core = require('./my-island-core.cjs');
+const arcadeOpen = require('./arcade-open-policy.cjs');
+
+const OWNER_EMAIL = 'simcha5770@gmail.com';
+const WORKSPACE = 'b3-2026';
+const MAX_PICTURE_BYTES = 1500 * 1024;
+
+const store = {
+  get: async path => (await rtdb.ref(path).get()).val(),
+  tx: (path, fn) => rtdb.ref(path).transaction(fn, undefined, false),
+  set: (path, value) => rtdb.ref(path).set(value),
+  update: (path, value) => rtdb.ref(path).update(value)
+};
+
+function cors(req, res) {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  if (req.method === 'OPTIONS') { res.status(204).send(''); return true; }
+  return false;
+}
+const fail = (code, message) => Object.assign(new Error(message), { code });
+
+async function verify(req) {
+  const header = String(req.headers.authorization || '');
+  if (!header.startsWith('Bearer ')) throw fail(401, 'Please sign in again.');
+  try { return await admin.auth().verifyIdToken(header.slice(7)); }
+  catch (_) { throw fail(401, 'Your sign-in expired. Open My Island again.'); }
+}
+async function isOwner(decoded) {
+  if (decoded.b3StudentId || decoded.studentRewardsStudentId) return false;
+  if (decoded.email_verified === true && String(decoded.email || '').toLowerCase() === OWNER_EMAIL) return true;
+  const row = await store.get(`b3Games/admins/${decoded.uid}`);
+  return !!(row && row.active !== false);
+}
+// My Island is closed by default: it must be open for the boy's class right now.
+async function isOpen(classId) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
+  const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
+  const [flag, itemAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
+    store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
+  const state = { gamesLocked: flag, itemAccess, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
+  return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true;
+}
+async function assertOpen(classId) {
+  if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');
+}
+async function savePicture(dataUrl) {
+  const m = /^data:image\/(png|webp|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) throw fail(400, 'Choose a PNG, JPG or WebP picture.');
+  const bytes = Buffer.from(m[2], 'base64');
+  if (!bytes.length || bytes.length > MAX_PICTURE_BYTES) throw fail(400, 'The picture is too big. Use one under 1.5 MB.');
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  const token = crypto.randomUUID();
+  const path = `myIsland/items/${crypto.randomUUID()}.${ext}`;
+  const bucket = admin.storage().bucket();
+  await bucket.file(path).save(bytes, { resumable: false, contentType: `image/${m[1]}`,
+    metadata: { metadata: { firebaseStorageDownloadTokens: token }, cacheControl: 'public, max-age=31536000' } });
+  return `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket.name)}/o/${encodeURIComponent(path)}?alt=media&token=${encodeURIComponent(token)}`;
+}
+
+exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, memory: '256MiB', timeoutSeconds: 60 }, async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const action = String(body.action || '');
+    const decoded = await verify(req);
+    if (action.startsWith('owner-')) {
+      if (!await isOwner(decoded)) throw fail(403, 'Only the owner can change the My Island shop.');
+      if (action === 'owner-catalog') return res.json(await core.ownerCatalog(store));
+      if (action === 'owner-save') return res.json(await core.saveItem(store, { uid: decoded.uid, email: decoded.email }, body.item));
+      if (action === 'owner-picture') return res.json({ ok: true, url: await savePicture(body.dataUrl) });
+      if (action === 'owner-settings') return res.json(await core.saveSettings(store, { uid: decoded.uid, email: decoded.email }, body.settings));
+      throw fail(400, 'Unknown action.');
+    }
+    const studentId = String(decoded.studentRewardsStudentId || '');
+    if (!studentId || decoded.studentRewardsRole !== 'student') throw fail(401, 'Please sign in again.');
+    const ctx = { studentId, b3StudentId: String(decoded.b3StudentId || ''), nowMs: Date.now() };
+    // Give back the points of any My Island purchase an earlier crash left half-done.
+    await core.repair(store, studentId).catch(e => console.warn('my-island repair', e));
+    if (action === 'load') return res.json(await core.load(store, ctx));
+    if (action === 'coin-info') return res.json({ ...(await core.coinInfo(store, ctx)), open: await isOpen(decoded.b3ClassId) });
+    await assertOpen(decoded.b3ClassId);
+    if (action === 'exchange') {
+      const result = await core.exchange(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });
+      if (result.ok && !result.repeated) console.log('MY_ISLAND_COINS', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));
+      return res.json(result);
+    }
+    if (action === 'place') return res.json(await core.place(store, ctx, body));
+    if (action === 'avatar') return res.json(await core.saveAvatar(store, ctx, body));
+    if (action === 'classmates') return res.json(await core.classmates(store, ctx));
+    if (action === 'visit') return res.json(await core.visit(store, ctx, body));
+    if (action === 'avatar-buy') {
+      const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { kind: 'avatar', part: body.part, optionId: body.optionId });
+      if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, item: `${body.part}:${body.optionId}`, coins: result.cost, coinsLeft: result.coins }));
+      return res.json(result);
+    }
+    if (action === 'buy' || action === 'upgrade' || action === 'land') {
+      const result = await core.spend(store, { ...ctx, purchaseId: String(body.purchaseId || '') },
+        { kind: action, itemId: body.itemId, instanceId: body.instanceId });
+      if (result.ok) console.log('MY_ISLAND_SPEND', JSON.stringify({ studentId, action, itemId: result.itemId, coins: result.cost, coinsLeft: result.coins }));
+      return res.json(result);
+    }
+    throw fail(400, 'Unknown action.');
+  } catch (error) {
+    const code = Number.isInteger(error.code) && error.code >= 400 && error.code < 600 ? error.code : 500;
+    if (code === 500) console.error('myIslandAction', error);
+    res.status(code).json({ error: code === 500 ? 'Something went wrong. Try again.' : error.message, need: error.need });
+  }
+});

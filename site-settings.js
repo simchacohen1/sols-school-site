@@ -62,6 +62,7 @@
     "shorashim": true,
     "class-gallery": true,
     "class-activities": true,
+    "my-island": true,
     "game-show": true,
     "weekly-quiz": true,
     "multiplayer-center": true,

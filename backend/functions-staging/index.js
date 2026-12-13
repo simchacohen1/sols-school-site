@@ -26,3 +26,4 @@ exports.teacherLabs = require('./teacher-labs').teacherLabs;
 exports.bugReport = require('./bug-report').bugReport;
 exports.gameShowStudentQuestions = require('./game-show-student-questions').gameShowStudentQuestions;
 exports.gameShowStudentAction = require('./game-show-student-questions').gameShowStudentAction;
+exports.myIslandAction = require('./my-island').myIslandAction;

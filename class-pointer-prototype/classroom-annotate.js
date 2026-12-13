@@ -485,6 +485,18 @@
       SOURCES.map(s=>$(s[0])?usable(s[0]):'-').join(),VIEW.map(v=>$(v[0])?usable(v[0]):'-').join(),$('viewZoomLabel')?.textContent||'',$('viewMove')?.getAttribute('aria-pressed')||''].join('|');
   }
 
+  // Full screen: the bottom toolbar floats over the lesson. --cp-float-bottom is the room it takes, so an Interactive
+  // (and its own "Fit page") ends above the toolbar instead of under it (owner, 13 Dec: the workbook page was cut off).
+  let floatRoom=-1;
+  function placeFloatRoom(){
+    let room=0;
+    if(expanded()){
+      const r=FA.actionsRect?.(),box=stage.getBoundingClientRect();
+      if(r&&r.width>0&&r.height>0&&r.top<box.bottom&&r.bottom>box.top+box.height/2&&r.right>box.left&&r.left<box.right)room=Math.max(0,Math.ceil(box.bottom-r.top+6));
+    }
+    if(room!==floatRoom){floatRoom=room;stage.style.setProperty('--cp-float-bottom',room+'px')}
+  }
+  window.addEventListener('resize',()=>placeFloatRoom());
   // The toolbar gets its own strip on the left: the page (in full screen: the lesson) is made a little narrower
   // instead of being covered. The lesson itself moves, not the things inside it, so pointers and drawings stay
   // exactly where they are. If the teacher drags the toolbar away from the left edge, the full width comes back.
@@ -536,8 +548,9 @@
     wasExpanded=full;
     const sig=signature();
     if(sig!==lastSig){lastSig=sig;FA.refresh()}
-    placeStatus(!!kind);
-    placeGutter();placeRow();
+    // An Interactive in a window puts its control line in the tabs row, so the message line shares that row too (no row of its own).
+    placeStatus(!!kind||document.body.classList.contains('cp-ia-inline'));
+    placeGutter();placeRow();placeFloatRoom();
     // Hand = the lesson's mouse mode. A key press there turns it off, so keep it on while Hand is chosen.
     const s=FA.state();
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');

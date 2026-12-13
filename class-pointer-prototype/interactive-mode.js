@@ -54,6 +54,19 @@
 .cpia-answers-list h3{margin:8px 0 2px;font-size:14px}
 .cpia-answers-list p{margin:0 0 2px;overflow-wrap:anywhere}
 .cpia-answers-list .cpia-key{color:#475569;font-weight:700}
+/* Full screen: the activity ends above the floating bottom toolbar (classroom-annotate.js sets --cp-float-bottom). */
+#stage>#cpInteractive{bottom:var(--cp-float-bottom,0px)}
+/* The control line is thin, so the activity gets the room. In a normal window it sits in the tabs row (one line with the tabs);
+   in full screen (no tabs row) it is the thin top line of the activity. */
+#cpInteractive .cpia-bar{min-height:34px;padding:2px 8px;gap:6px;font-size:13px}
+#cpInteractive .cpia-bar button{min-height:28px;padding:2px 10px;font-size:13px}
+.cp-tabs-row>.cpia-bar{flex:1 1 320px;min-width:0;min-height:34px;padding:2px 8px;gap:6px;border-radius:10px;font-size:13px}
+.cp-tabs-row>.cpia-bar button{min-height:28px;padding:2px 10px;font-size:13px}
+body.cp-ia-inline .cp-tabs-row{flex-wrap:nowrap;margin-bottom:6px}
+body.cp-ia-inline .cp-tabs-row>*{flex-shrink:0}
+body.cp-ia-inline .cp-tabs-row>.cpia-bar{flex-shrink:1}
+body.cp-ia-inline .cp-tabs-row>.cp-tabs-spacer{flex:0 1 auto;min-width:0;max-width:280px;overflow:hidden}
+body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #cpBoardShare{display:none!important}
 .cpia-choose{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.55);border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none}.cpia-choose:not([open]){display:none}.cpia-choose::backdrop{background:transparent}
 .cpia-choose-card{width:min(560px,92vw);background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px system-ui,sans-serif;color:#1f2937}
 .cpia-choose-card h2{margin:0 0 12px;font-size:19px}
@@ -239,6 +252,23 @@
   answers.append(answersHead,answersList);body.append(answers);
   box.append(bar,noteLine,body);
   stage?.append(box);
+  // Where the control line sits: in the tabs row (one line with My Whiteboard / Student Whiteboards / Student Screens) while
+  // an activity is open in a normal window; back on top of the activity in full screen, or when it closes. Its ■ Stop does
+  // the job of the red Stop button, so that one (and the Whiteboard / PDF switch, which an activity does not use) is hidden
+  // meanwhile; the buttons still work for the scripts that press them.
+  function placeBar(){
+    const row=document.querySelector('.cp-tabs-row'),cls=document.body.classList;
+    const full=!!stage&&(stage.classList.contains('lesson-fullscreen')||document.fullscreenElement===stage);
+    const elsewhere=cls.contains('boards-on')||cls.contains('screens-on');
+    const inline=!!row&&!box.hidden&&!full&&!elsewhere&&cls.contains('teacher-view');
+    if(inline){if(bar.parentNode!==row)row.insertBefore(bar,row.querySelector('.cp-tabs-spacer')||null)}
+    else if(bar.parentNode!==box)box.insertBefore(bar,box.firstChild);
+    cls.toggle('cp-ia-inline',inline);
+  }
+  setInterval(()=>{if(!document.hidden)placeBar()},400);
+  new MutationObserver(placeBar).observe(box,{attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('fullscreenchange',()=>setTimeout(placeBar,30));
+  document.addEventListener('class-pointer-workspace',()=>setTimeout(placeBar,30));
   backBtn.addEventListener('click',()=>setController(''));
   stopBtn.addEventListener('click',()=>stop());
   followBtn.addEventListener('click',()=>{if(own.follow)void own.follow.setOn(followBtn.getAttribute('aria-pressed')!=='true')});

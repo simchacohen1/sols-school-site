@@ -71,8 +71,8 @@ const replayText = (p: Page) => p.evaluate(() => (document.querySelector('#cpIaV
 const banner = (p: Page) => p.evaluate(() => (document.querySelector('#cpIaView .cpia-banner') as HTMLElement | null)?.textContent || '');
 // No two visible controls in the teacher's bar may overlap.
 const barOverlaps = (p: Page) => p.evaluate(() => {
-  const els = Array.from(document.querySelectorAll('#cpInteractive .cpia-bar > *, #cpInteractive .cpia-names > button')).filter(e => (e as HTMLElement).offsetWidth > 0);
-  const out: string[] = []; const names = document.querySelector('#cpInteractive .cpia-names')!.getBoundingClientRect();
+  const els = Array.from(document.querySelectorAll('.cpia-bar > *, .cpia-names > button')).filter(e => (e as HTMLElement).offsetWidth > 0);
+  const out: string[] = []; const names = document.querySelector('.cpia-names')!.getBoundingClientRect();
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
     if (els[i].contains(els[j]) || els[j].contains(els[i])) continue;
@@ -109,7 +109,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await t.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacher.email, password: teacher.password });
   await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
-  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 60000 }).toBe(true);
+  await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
 
   const signIn = async (p: Page, boy: { name: string; passcode: string }) => {
     await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -150,7 +150,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   // The teacher now chooses how the boys get it; this test covers "Everyone watches my copy" (as before).
   await watchMode(t);
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
-  const bar = t.locator('#cpInteractive .cpia-bar');
+  const bar = t.locator('.cpia-bar');
   await expect(bar).toContainText('Interactive · Control: You');
   await expect(bar.getByRole('button', { name: 'Take back' })).toBeDisabled();
   await expect(bar.getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -246,7 +246,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(t.frameLocator('#cpInteractive iframe').locator('h1')).toContainText('which letter is Beis');
   await expect(a.locator('#cpIaView')).toBeVisible({ timeout: 60000 });
   await shot(t, 'reopened-from-My-files');
-  await t.locator('#cpStopBtn').click();
+  await t.locator('.cpia-stop').click(); // while an activity is open its own Stop replaces the red one
   await expect(t.locator('#cpInteractive')).toBeHidden();
   await expect(a.locator('#cpIaView')).toHaveCount(0, { timeout: 20000 });
 

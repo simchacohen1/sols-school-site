@@ -54,7 +54,7 @@ async function expectBoyOn(p: Page, page: number, locked: boolean) {
 async function expectFits(p: Page) {
   const r = await p.evaluate(() => {
     const se = document.scrollingElement as HTMLElement;
-    const els = Array.from(document.querySelectorAll('#cpInteractive .cpia-bar > *')).filter(e => (e as HTMLElement).offsetWidth > 0);
+    const els = Array.from(document.querySelectorAll('.cpia-bar > *')).filter(e => (e as HTMLElement).offsetWidth > 0);
     const hits: string[] = [];
     for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
       const x = els[i].getBoundingClientRect(), y = els[j].getBoundingClientRect();
@@ -146,11 +146,11 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await dialog.locator('[data-mode="own"]').click();
   await expect(dialog).toHaveCount(0);
   await expect(t.locator('#cpInteractive')).toBeVisible({ timeout: 30000 });
-  await expect(t.locator('#cpInteractive .cpia-bar')).toContainText('Own copies');
+  await expect(t.locator('.cpia-bar')).toContainText('Own copies');
   await expect(teacherTool().locator('#pageNum')).toHaveText('Page 1 of 4', { timeout: 30000 });
   expect(await t.locator('#cpInteractive iframe').getAttribute('sandbox')).toBe('allow-scripts');
   // The one-boy-at-a-time names are not shown in this mode; the count, Follow me and Answers are.
-  await expect(t.locator('#cpInteractive .cpia-names')).toBeHidden();
+  await expect(t.locator('.cpia-names')).toBeHidden();
   await expect(t.locator('#cpiaFollow')).toHaveText('Follow me: Off');
   await expect(t.locator('#cpiaAnswersBtn')).toBeEnabled();
   expect(await t.evaluate(() => (window as any).ClassPointerInteractive.state().file)).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
@@ -242,7 +242,7 @@ test('7. Follow me off frees the boys; Stop closes every copy', async () => {
   await boyTool(a).locator('#back').click();
   await expectBoyOn(a, 3, false);
   await shot(a, 'boy-A-free-again-after-Follow-me-off');
-  await t.locator('#cpInteractive .cpia-stop').click();
+  await t.locator('.cpia-stop').click();
   await expect(t.locator('#cpInteractive')).toBeHidden();
   for (const p of [a, b]) await expect(p.locator('#cpIaView')).toHaveCount(0, { timeout: 30000 });
 });
@@ -256,6 +256,6 @@ test('8. a tool without pages still opens on every boy, and the teacher sees it 
   await expect(t.locator('#cpiaFollow')).toBeDisabled();
   await expectFits(t);
   await shot(t, 'teacher-plain-tool-does-not-support-Follow-me');
-  await t.locator('#cpInteractive .cpia-stop').click();
+  await t.locator('.cpia-stop').click();
   await expect(t.locator('#cpInteractive')).toBeHidden();
 });

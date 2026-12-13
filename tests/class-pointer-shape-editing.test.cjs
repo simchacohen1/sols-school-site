@@ -470,7 +470,7 @@ test('the top of the teacher workspace is slim and the message line shares the t
  assert.match(css,/body\.teacher-view\.cp-is-live \.cp-topbar-back\{display:none\}/);
  assert.match(css,/\.cp-tabs-spacer #connectionStatus\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/);
  assert.match(annotate,/if\(open&&spacer\)\{if\(statusLine\.parentNode!==spacer\)spacer\.appendChild\(statusLine\);/);
- assert.match(annotate,/placeStatus\(!!kind\);/);
+ assert.match(annotate,/placeStatus\(!!kind\|\|document\.body\.classList\.contains\('cp-ia-inline'\)\);/);
  // Without a lesson the line goes back to its own place.
  assert.match(annotate,/statusHome\.parent\.insertBefore\(statusLine,/);
 });

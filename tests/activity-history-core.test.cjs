@@ -161,3 +161,13 @@ test('points are carried on daily, chayus, adjustment and approved rashi rows', 
   const ch = C.chayusRows(who, { students: { s1: { days: { '2026-11-01': { level: 1, points: 4, minutes: 5 } } } } });
   assert.equal(ch[0].points, 4);
 });
+
+test('Daily Points and Teacher Points rows keep the email of the teacher who gave them (School usage report counts each teacher)', () => {
+  const ppl = { s1: { name: 'Dovid', classId: 'c1', className: 'Class One', classNames: {} } };
+  const rows = C.rewardRows({
+    dailyAwards: { s1: { c1: { '2026-11-02': { points: 3, savedAt: 100, teacherEmail: 'rabbi.a@x.org' } } } },
+    pointAdjustments: { a1: { studentId: 's1', classId: 'c1', amount: 2, reason: 'Good', createdAt: 80, teacherEmail: 'rabbi.b@x.org' }, a2: { studentId: 's1', classId: 'c1', amount: 1, createdAt: 81 } }
+  }, ppl);
+  assert.equal(rows.find(r => r.tool === 'daily').teacherEmail, 'rabbi.a@x.org');
+  assert.deepEqual(rows.filter(r => r.tool === 'points').map(r => r.teacherEmail).sort(), ['rabbi.b@x.org', undefined].sort());
+});

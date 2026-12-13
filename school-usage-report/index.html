@@ -110,6 +110,24 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .kpi.k3{background:#f5f3ff;border-color:#ddd6fe}.kpi.k3 b{color:#5b21b6}
 .kpi.k4{background:#fef2f2;border-color:#fecaca}.kpi.k4 b{color:#b91c1c}
 .kpi.k4.ok{background:#f0fdf4;border-color:#bbf7d0}.kpi.k4.ok b{color:#166534}
+.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit}
+.kpi:hover{box-shadow:0 4px 14px rgba(15,23,42,.14)}
+.kpi[aria-pressed=true]{outline:3px solid #2563eb;outline-offset:-1px}
+.kpi.k5{background:#fff7ed;border-color:#fed7aa}.kpi.k5 b{color:#9a3412}
+.fchip{display:inline-flex;align-items:center;gap:6px;background:#dbeafe;color:#1e3a8a;border-radius:999px;padding:2px 4px 2px 10px;font-weight:700}
+.fchip button{border:0;background:#fff;color:#1e3a8a;border-radius:999px;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:20px;padding:0}
+.ccard .ct .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ccard .tm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border-radius:999px;padding:0 6px;line-height:16px}
+.ccard .cd{flex:none;font-size:12px;font-weight:700}
+.cd.up{color:#166534}.cd.down{color:#b91c1c}.cd.same{color:#64748b}
+.tgh{font-size:13px;margin:10px 0 2px;color:#334155;display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #e2e8f0;padding-bottom:2px}
+.tgh:first-of-type{margin-top:0}.tgh span{color:#64748b;font-weight:400}
+button.trow{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:8px;padding:4px 4px;grid-template-columns:26px minmax(0,1fr)}
+button.trow:hover{background:#f1f5f9}
+button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outline-offset:-2px}
+.tcls{font-size:12px;color:#334155;margin:0 0 6px 32px;padding:4px 8px;background:#f8fafc;border-radius:8px}
+.tcls b{color:#1f2937}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .dlb{flex:none;align-self:center;background:#fff;color:#1d4ed8;border:2px solid #2563eb;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
 .dlb:hover{background:#eff6ff}
 .uvmain{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,25vw,340px);gap:12px;min-height:220px}
@@ -122,8 +140,8 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 .gcards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
 .ccard{flex:1 1 150px;max-width:260px;min-width:0;text-align:left;border:1px solid;border-radius:12px;padding:7px 10px 8px;cursor:pointer;font:inherit;color:#1f2937;position:relative}
 .ccard .cn{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
-.ccard .ct{display:block;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ccard .ca{display:block;font-size:13px;font-weight:700;margin:1px 0 4px}
+.ccard .ct{display:flex;gap:6px;align-items:center;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden}
+.ccard .ca{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;font-size:13px;font-weight:700;margin:1px 0 4px}
 .ccard .cb{display:block;height:7px;border-radius:9px;background:rgba(148,163,184,.35);overflow:hidden}
 .ccard .cb i{display:block;height:100%;border-radius:9px}
 .ccard.green{background:#ecfdf3;border-color:#bbf7d0}.ccard.green .cb i{background:#16a34a}
@@ -212,9 +230,9 @@ h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
 <script src="../shorashim/booklet-3rd-grade.js"></script>
 <script src="../shorashim/chumash-vocab.js"></script>
-<script src="../activity-history/core.js?v=20261203-usage"></script>
+<script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261211-redesign"></script>
+<script src="core.js?v=20261213-staging-test-switch"></script>
 <script>
 (function(){
 'use strict';
@@ -222,6 +240,8 @@ const H=window.ActivityHistoryCore,U=window.SchoolUsageCore;
 const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
 const params=new URLSearchParams(location.search);
 if(params.get('embed')==='1')document.body.classList.add('embed');
+/* Staging browser tests only: their own TEST-... class is hidden like every test class unless this is on (staging addresses only). */
+const SHOW_TEST=U.showTestClasses(location.hostname,location.search);
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database(),$=id=>document.getElementById(id);
 const LEGACY=['et','wt'];
@@ -242,14 +262,15 @@ async function schoolsForPerson(){
   schools=B3SchoolScope.normalizeSchools(sRaw||{});
   const invites=obj(inv);
   teacherCatalog=Object.keys(invites).map(id=>({id,rec:invites[id]})).filter(x=>x.rec&&typeof x.rec==='object'&&x.rec.active!==false&&!(x.rec.accountType==='principal'||x.rec.role==='principal'))
-   .map(x=>({id:x.id,name:teacherName(x.id,x.rec.name||x.rec.email),schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
+   .map(x=>({id:x.id,name:teacherName(x.id,x.rec.name||x.rec.email),uid:typeof x.rec.claimedUid==='string'?x.rec.claimedUid:'',email:typeof x.rec.email==='string'?x.rec.email.trim().toLowerCase():'',schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
   return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
  }
  /* A principal (or the owner viewing as one) sees exactly one school: the principal's own. */
  const chk=preview?{schoolId:preview.schoolId,schoolName:preview.schoolId?String(obj(await get(WSP+'/schools/'+preview.schoolId)).name||''):''}:await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
  if(!chk.schoolId)return [];
  schools[chk.schoolId]={name:chk.schoolName||'My school'};
- teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
+ /* A principal cannot read teacher records, so sign-in ids are matched from the classes' own teacher lists (core.js teacherMatcher). */
+ teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),uid:String(access.supervisedTeachers[id].uid||''),email:String(access.supervisedTeachers[id].email||'').trim().toLowerCase(),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
 async function classRecords(){
@@ -276,7 +297,7 @@ async function loadClass(c,classes,notes){
  ]);
  const lookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
  const sessionRows=[];
- Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)sessionRows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:''})});
+ Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)sessionRows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:'',teacherUid:typeof s.teacherUid==='string'?s.teacherUid:''})});
  /* Usage log: undefined = could not be read (its database rules are not live yet), null = nothing recorded yet. */
  if(usageLog===undefined&&!notes.some(n=>/usage log/.test(n)))notes.push('The usage log could not be read, so Class Activities opens and games are not counted (Class Pointer shows only lessons still saved).');
  rows.push(...U.usageLogRows({events:usageLog,classId:c.id,className:c.name,studentIds:ids,sessionRows}));
@@ -323,14 +344,14 @@ async function loadSchool(schoolId){
  const notes=[];$('status').textContent='Loading classes…';
  const all=await classRecords();
  /* Which classes belong to this school: the classes of its teachers (the owner's list), or the principal's own supervised classes. */
- const mine=teacherCatalog.filter(t=>!U.isTestTeacher(t)).filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
+ const mine=teacherCatalog.filter(t=>SHOW_TEST||!U.isTestTeacher(t)).filter(t=>schoolId==='_all'||(schoolId==='_none'?!t.schoolId:t.schoolId===schoolId));
  const classTeachers={};mine.forEach(t=>t.classIds.forEach(cid=>{(classTeachers[cid]=classTeachers[cid]||[]).push(t)}));
  let ids;
  if(isOwner)ids=Object.keys(classTeachers);
  else ids=(access.classIds||[]).filter(id=>id&&id!=='*');
- const classes=ids.filter(id=>all[id]&&all[id].active!==false&&!U.isTestClass({id,name:all[id].name})).map(id=>{
+ const classes=ids.filter(id=>all[id]&&all[id].active!==false&&(SHOW_TEST||!U.isTestClass({id,name:all[id].name}))).map(id=>{
   const rec=all[id],ts=classTeachers[id]||[],sid=ts[0]&&ts[0].schoolId||schoolId,sname=(schools[sid]||{}).name||'No school set';
-  const c={id,name:String(rec.name||id.toUpperCase()),members:obj(rec.members),toolGrants:obj(rec.toolGrants),rec:{id,toolGrants:obj(rec.toolGrants),members:obj(rec.members)},grade:rec.grade,schoolId:sid,schoolName:sname,teacherNames:ts.map(t=>t.name)};
+  const c={id,name:String(rec.name||id.toUpperCase()),teacherIds:Object.keys(obj(rec.teacherIds)).filter(u=>rec.teacherIds[u]===true),members:obj(rec.members),toolGrants:obj(rec.toolGrants),rec:{id,toolGrants:obj(rec.toolGrants),members:obj(rec.members)},grade:rec.grade,schoolId:sid,schoolName:sname,teacherNames:ts.map(t=>t.name)};
   c.grade=U.gradeOf({grade:rec.grade,name:c.name});
   return c;
  });
@@ -350,7 +371,7 @@ async function loadSchool(schoolId){
   H.rewardRows(root,people).forEach(r=>{const b=classMap[r.classId]||r.classId;if(byId[b]){r.classId=b;r.className=byId[b].name}else{const p=people[r.sid];r.classId=p.classId;r.className=p.className}rows.push(r)});
  }catch(e){notes.push('Daily Points, Prize Store and Rashi recordings could not be loaded right now.')}
  const prepared=U.prepare(H.dedupe(rows));
- const teachers=mine.map(t=>({id:t.id,name:t.name,classIds:t.classIds.filter(c=>classes.some(x=>x.id===c)),schoolName:(schools[t.schoolId]||{}).name||'No school set'}));
+ const teachers=mine.map(t=>({id:t.id,name:t.name,uid:t.uid||'',email:t.email||'',classIds:t.classIds.filter(c=>classes.some(x=>x.id===c)),schoolName:(schools[t.schoolId]||{}).name||'No school set'}));
  loaded={key,classes,students,rows:prepared,teachers,notes,stale:false};
  cache={};
 }
@@ -370,40 +391,75 @@ const TOOL_ICON={posuk:'📜',chidon:'❓',quiz:'📝',rashi:'✒️',shorashim:
 const GRADE_ICON=['📘','📗','📙','📕'];
 const periodWord=()=>({today:'today',week:'this week',lastweek:'last week',month:'this month',custom:'in these dates'}[period]);
 let selClass='';
+let gridFilter='';
+const cmpWord=()=>{const c=U.compareRange(range(),Date.now());return !c?'':c.weekly?'last week':'the period before'};
+function filterName(f){
+ if(f==='active')return 'Classes active';if(f==='attention')return 'Need attention';if(f==='teachers')return 'Teacher used it';
+ if(f.indexOf('tool:')===0){const t=U.TOOL_BY_ID[f.slice(5)];return t?'Used '+t.label:'';}
+ return '';
+}
+function cardHtml(c){
+ const st=U.classStatus(c),pct=c.total?Math.round(c.active/c.total*100):0,tn=c.teachers.join(', ')||'No teacher set',cw=cmpWord();
+ const usedBy=new Set(c.teachersUsed.map(t=>t.name));
+ let cd='';
+ if(c.change!=null){const k=c.change>0?'up':c.change<0?'down':'same';cd='<span class="cd '+k+'" title="'+esc(c.prevActive+' boys active '+cw+' (now '+c.active+')')+'">'+(c.change>0?'▲'+c.change:c.change<0?'▼'+(-c.change):'=')+'<span class="sr"> vs '+esc(cw)+'</span></span>';}
+ /* Only the teacher who actually used it gets the 👨‍🏫 mark; the class's other teachers stay plain. */
+ const others=c.teachers.filter(n=>!usedBy.has(n));
+ const tm=c.teachersUsed.map(t=>'<span class="tm" title="'+esc(t.name+' used it '+periodWord()+' ('+t.count+' time'+(t.count===1?'':'s')+': lessons, Class Activities, points)')+'">👨‍🏫 '+esc(t.name)+'</span>').join('');
+ const tip=c.name+' · '+tn+(c.teachersUsed.length?' · used it: '+c.teachersUsed.map(t=>t.name).join(', '):'');
+ return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===selClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ct">'+tm+(others.length||!tm?'<span class="tn">'+esc(others.join(', ')||tn)+'</span>':'')+'</span><span class="ca"><span>'+c.active+' / '+c.total+' boys active</span>'+cd+'</span><span class="cb"><i style="width:'+pct+'%"></i></span></button>';
+}
 function usageView(){
- const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range()});
+ const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range(),compare:U.compareRange(range(),Date.now())});
  const sum=U.usageSummary(u),all=U.allUsageClasses(u);
  if(selClass&&!all.some(c=>c.id===selClass))selClass='';
  const red=all.filter(c=>U.classStatus(c)==='red');
  let h='<div class="uv"><div class="kpis">';
- h+='<div class="kpi k1" id="kBoys" title="A boy is active when he did something himself in a tool. Points a teacher posts do not count."><span class="ki" aria-hidden="true">👥</span><div><small>Boys active '+esc(periodWord())+'</small><b>'+sum.boysActive+' / '+sum.boysTotal+'</b></div></div>';
- h+='<div class="kpi k2" id="kClasses"><span class="ki" aria-hidden="true">🎓</span><div><small>Classes active</small><b>'+sum.classesActive+' / '+sum.classesTotal+'</b></div></div>';
- h+='<div class="kpi k3" id="kMost"><span class="ki" aria-hidden="true">'+(sum.mostUsed?TOOL_ICON[sum.mostUsed.id]||'🧰':'🧰')+'</span><div><small>Most used</small><b title="'+esc(sum.mostUsed?sum.mostUsed.label+' ('+sum.mostUsed.count+')':'Nothing used yet')+'">'+esc(sum.mostUsed?sum.mostUsed.label:'Nothing yet')+'</b></div></div>';
- h+='<div class="kpi k4'+(sum.attention?'':' ok')+'" id="kAttention" title="'+esc(red.length?'No activity: '+red.map(c=>c.name).join(', '):'Every class had some activity')+'"><span class="ki" aria-hidden="true">'+(sum.attention?'⚠️':'✅')+'</span><div><small>Need attention</small><b>'+sum.attention+' class'+(sum.attention===1?'':'es')+'</b></div></div>';
+ const fp=f=>'aria-pressed="'+(gridFilter===f)+'"',mostF=sum.mostUsed?'tool:'+sum.mostUsed.id:'tool:';
+ h+='<button type="button" class="kpi k1" id="kBoys" data-f="" '+fp('')+' title="A boy is active when he did something himself in a tool. Points a teacher posts do not count. Click to show every class."><span class="ki" aria-hidden="true">👥</span><div><small>Boys active '+esc(periodWord())+'</small><b>'+sum.boysActive+' / '+sum.boysTotal+'</b></div></button>';
+ h+='<button type="button" class="kpi k2" id="kClasses" data-f="active" '+fp('active')+' title="Classes where at least one boy was active. Click to show only them."><span class="ki" aria-hidden="true">🎓</span><div><small>Classes active</small><b>'+sum.classesActive+' / '+sum.classesTotal+'</b></div></button>';
+ h+='<button type="button" class="kpi k5" id="kTeachers" data-f="teachers" '+fp('teachers')+' title="A teacher is active when he himself taught a Class Pointer lesson, opened Class Activities, or gave Daily Points or Teacher Points. Each teacher counts on his own, matched by his sign-in; an action that cannot be matched to one teacher is left out. Click to show the classes where a teacher used it."><span class="ki" aria-hidden="true">👨‍🏫</span><div><small>Teachers active</small><b>'+sum.teachersActive+' / '+sum.teachersTotal+'</b></div></button>';
+ h+='<button type="button" class="kpi k3" id="kMost" data-f="'+esc(mostF)+'" '+fp(mostF)+(sum.mostUsed?'':' disabled')+' title="'+esc(sum.mostUsed?sum.mostUsed.label+' ('+sum.mostUsed.count+'). Click to show the classes that used it.':'Nothing used yet')+'"><span class="ki" aria-hidden="true">'+(sum.mostUsed?TOOL_ICON[sum.mostUsed.id]||'🧰':'🧰')+'</span><div><small>Most used</small><b>'+esc(sum.mostUsed?sum.mostUsed.label:'Nothing yet')+'</b></div></button>';
+ h+='<button type="button" class="kpi k4'+(sum.attention?'':' ok')+'" id="kAttention" data-f="attention" '+fp('attention')+' title="'+esc(red.length?'No boys active: '+red.map(c=>c.name).join(', ')+'. Click to show only them.':'Every class had boys active')+'"><span class="ki" aria-hidden="true">'+(sum.attention?'⚠️':'✅')+'</span><div><small>Need attention</small><b>'+sum.attention+' class'+(sum.attention===1?'':'es')+'</b></div></button>';
  h+='<button type="button" class="dlb" id="dl" title="Opens in Excel">⬇ Download CSV</button></div>';
  h+='<div class="uvmain" id="uvMain"><div class="card uvgrid" id="uvGrid">';
- const many=u.schools.length>1;
+ const many=u.schools.length>1,shown=new Set(U.filterClasses(all,gridFilter).map(c=>c.id));
+ if(gridFilter)h+='<div class="legend"><span class="fchip" id="fChip">Showing: '+esc(filterName(gridFilter))+' ('+shown.size+')<button type="button" id="fClear" aria-label="Show every class" title="Show every class">✕</button></span></div>';
+ let drawn=0;
  u.schools.forEach(s=>{
+  const grades=s.grades.map(g=>({grade:g.grade,classes:g.classes.filter(c=>shown.has(c.id))})).filter(g=>g.classes.length);
+  if(!grades.length)return;
   if(many)h+='<h2 class="uvschool">'+esc(s.name)+'</h2>';
-  s.grades.forEach((g,gi)=>{
-   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(c=>{
-    const st=U.classStatus(c),pct=c.total?Math.round(c.active/c.total*100):0,tn=c.teachers.join(', ')||'No teacher set';
-    return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===selClass)+'" title="'+esc(c.name+' · '+tn)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ct">'+esc(tn)+'</span><span class="ca">'+c.active+' / '+c.total+' active</span><span class="cb"><i style="width:'+pct+'%"></i></span></button>';
-   }).join('')+'</div></div>';
+  grades.forEach((g,gi)=>{
+   drawn+=g.classes.length;
+   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(cardHtml).join('')+'</div></div>';
   });
  });
- h+='<div class="legend"><span><i style="background:#16a34a"></i>Most boys active (half or more)</span><span><i style="background:#eab308"></i>Some activity</span><span><i style="background:#dc2626"></i>No activity</span></div>';
- if(u.noActivityTeachers.length)h+='<div class="note"><b>Teachers with no activity in their classes:</b> '+u.noActivityTeachers.map(t=>esc(t.name)).join(', ')+'</div>';
+ if(!drawn)h+='<div class="note">No classes match “'+esc(filterName(gridFilter))+'” '+esc(periodWord())+'.</div>';
+ const cw=cmpWord();
+ h+='<div class="legend"><span><i style="background:#16a34a"></i>Half or more of the boys active</span><span><i style="background:#eab308"></i>Some boys active</span><span><i style="background:#dc2626"></i>No boys active</span><span>👨‍🏫 = that teacher used it (does not change the colour)</span>'+(cw?'<span>▲ ▼ = boys active vs '+esc(cw)+'</span>':'')+'</div>';
+ const idle=u.teachers.filter(t=>!t.teacherActive);
+ if(idle.length)h+='<div class="note"><b>Teachers who did not use anything themselves '+esc(periodWord())+':</b> '+idle.map(t=>esc(t.name)).join(', ')+'</div>';
  h+='<div class="note">Click a class to see its tools and day-by-day activity. Student names are not shown on this tab. Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started. A teacher or boy opening Class Activities counts once for the class.</div>';
  h+='</div><aside class="card uvside" id="uvSide" aria-live="polite"></aside></div></div>';
  cache.csv=()=>U.usageCsv(u);cache.name='usage';cache.u=u;
  return h;
 }
+let selTool='';
 function toolsSide(u){
- const r=U.toolRanking(u.toolTotals),mx=Math.max(1,...r.used.map(t=>t.count));
+ const groups=U.toolGroups(u.toolTotals),mx=Math.max(1,...groups.map(g=>g.max));
  let h='<h3><span aria-hidden="true">📊</span> Tools used '+esc(periodWord())+'</h3>';
- h+=r.used.map(t=>'<div class="trow"><span class="rk'+(t.rank<=3?' r'+t.rank:'')+'">'+t.rank+'</span><span class="ti" aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span><div><div class="tl"><b>'+esc(t.label)+'</b><span>'+t.count.toLocaleString()+' ('+t.pct+'%)</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.count/mx*100))+'%"></i></span></div></div>').join('')||'<div class="note">No tools were used '+esc(periodWord())+'.</div>';
- if(r.unused.length)h+='<div class="unused"><b>Not used:</b> '+r.unused.map(t=>esc(t.label)).join(', ')+'</div>';
+ if(!groups.some(g=>g.used.length))h+='<div class="note">No tools were used '+esc(periodWord())+'.</div>';
+ groups.forEach(g=>{
+  h+='<h4 class="tgh">'+esc(g.label)+'<span>'+g.total.toLocaleString()+'</span></h4>';
+  h+=g.used.map(t=>{
+   const on=selTool===t.id;
+   let r='<button type="button" class="trow" data-tool="'+esc(t.id)+'" aria-pressed="'+on+'" title="Show which classes used '+esc(t.label)+'"><span class="ti" aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span><div><div class="tl"><b>'+esc(t.label)+'</b><span>'+t.count.toLocaleString()+'</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.count/mx*100))+'%"></i></span></div></button>';
+   if(on){const cl=U.toolClasses(u,t.id);r+='<div class="tcls" id="toolClasses"><b>Used by '+cl.length+' class'+(cl.length===1?'':'es')+':</b> '+cl.map(c=>esc(c.name)+' ('+c.count+')').join(', ')+'</div>';}
+   return r;
+  }).join('');
+  if(g.unused.length)h+='<div class="unused"><b>Not used:</b> '+g.unused.map(t=>esc(t.label)).join(', ')+'</div>';
+ });
  return h;
 }
 function classSide(u,c){
@@ -411,7 +467,8 @@ function classSide(u,c){
  const st=U.classStatus(c),mx=Math.max(1,...d.days.map(x=>x.count)),short=d.days.length<=7;
  const lbl=x=>{const t=new Date(x.start);return x.week?t.toLocaleDateString(undefined,{month:'short',day:'numeric'}):short?t.toLocaleDateString(undefined,{weekday:'short'}):String(t.getDate())};
  let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="cpClose" aria-label="Close class details">✕</button></div>';
- h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b></div><div class="cpstat '+st.charAt(0)+'"><small>Active boys</small><b>'+c.active+' / '+c.total+' active</b></div></div>';
+ const cw=cmpWord();
+ h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b><small>'+(c.teachersUsed.length?'👨‍🏫 used it: '+c.teachersUsed.map(t=>esc(t.name)+' ('+t.count+')').join(', '):'No teacher activity '+esc(periodWord()))+'</small></div><div class="cpstat '+st.charAt(0)+'"><small>Active boys</small><b>'+c.active+' / '+c.total+' active</b>'+(c.change!=null?'<small>'+esc(c.prevActive+' '+cw)+(c.change?' ('+(c.change>0?'▲':'▼')+Math.abs(c.change)+')':'')+'</small>':'')+'</div></div>';
  h+='<h4 class="cpsec">Tools used '+esc(periodWord())+'</h4>'+(d.tools.map(t=>'<div class="cptool"><span><span aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span> '+esc(t.label)+'</span><b>'+t.count+'</b></div>').join('')||'<div class="note">No activity '+esc(periodWord())+'.</div>');
  h+='<h4 class="cpsec">'+(d.byWeek?'Weekly':'Daily')+' activity '+esc(periodWord())+'</h4><div class="dchart" role="img" aria-label="'+esc((d.byWeek?'Weekly':'Daily')+' activity: '+d.days.map(x=>lbl(x)+' '+x.count).join(', '))+'">'+d.days.map(x=>'<div class="dcol'+(x.count?'':' z')+'" title="'+esc(x.date+': '+x.count)+'">'+(d.days.length<=16||x.count===mx?'<b>'+(x.count||'')+'</b>':'')+'<span class="db" style="height:'+Math.round(x.count/mx*88)+'%"></span><small>'+esc(d.days.length<=16||x.weekday===0||x.week?lbl(x):'')+'</small></div>').join('')+'</div>';
  h+='<div class="cplast">'+(d.lastActive?'Last active: '+esc(new Date(d.lastActive).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'No activity '+esc(periodWord())+'.')+'</div>';
@@ -421,6 +478,7 @@ function drawSide(){
  const side=$('uvSide');if(!side||!cache.u)return;
  const c=selClass&&U.allUsageClasses(cache.u).find(x=>x.id===selClass);
  side.innerHTML=c?classSide(cache.u,c):toolsSide(cache.u);
+ side.querySelectorAll('button.trow').forEach(b=>b.onclick=()=>{const id=b.dataset.tool,on=selTool!==id;selTool=on?id:'';gridFilter=on?'tool:'+id:(gridFilter==='tool:'+id?'':gridFilter);redrawUsage()});
  document.querySelectorAll('#uvGrid .ccard').forEach(b=>b.setAttribute('aria-pressed',b.dataset.class===selClass?'true':'false'));
  const x=$('cpClose');if(x)x.onclick=()=>{const was=selClass;selClass='';drawSide();const b=document.querySelector('#uvGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
 }
@@ -475,11 +533,19 @@ function pointerView(){
  cache.csv=()=>U.lessonsCsv(lessons,games);cache.name='class-pointer-and-games';
  return h;
 }
+/* Redraw the Usage tab and keep the class list and the tools panel where they were scrolled to. */
+function redrawUsage(){
+ const g=$('uvGrid'),sd=$('uvSide'),gt=g?g.scrollTop:0,st=sd?sd.scrollTop:0;
+ draw();
+ const g2=$('uvGrid'),s2=$('uvSide');if(g2)g2.scrollTop=gt;if(s2)s2.scrollTop=st;
+}
 function draw(){
  if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');$('status').title=$('status').textContent;return}
  $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
  if(tab==='usage'){
   drawSide();
+  document.querySelectorAll('.kpis .kpi').forEach(b=>b.onclick=()=>{const f=b.dataset.f||'';gridFilter=gridFilter===f?'':f;selTool=gridFilter.indexOf('tool:')===0?gridFilter.slice(5):'';redrawUsage()});
+  const fc=$('fClear');if(fc)fc.onclick=()=>{gridFilter='';selTool='';redrawUsage()};
   $('uvGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;selClass=selClass===b.dataset.class?'':b.dataset.class;drawSide();const s=$('uvSide');if(s)s.scrollTop=0});
   fitUsage();
  }

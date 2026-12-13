@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // School usage report (owner + principal), on the session's own temporary class. Staging only.
+// Test classes are hidden in the report; the full-page steps open it with ?showTestClasses=1 (works on staging addresses only).
 //   node scripts/staging-test-class.mjs create --student test_student_alef --student test_student_alef2
 //   FTT_USAGE_PREVIEW=<preview url> FTT_USAGE_CLASS=<class id> FTT_STAGING_CREDENTIALS_FILE=<fictional creds> -> run this spec
 // The spec seeds Posuk Practice tries for the first student, attaches the temporary class to the fictional Alef teacher's
@@ -80,14 +81,18 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
   p.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(p, owner!, SITE);
-    await open(p, `${SITE}/school-usage-report/index.html`);
+    // The report hides every test class (TEST-..., "Temp Test"); this staging-only switch shows them, so the spec's own class appears.
+    await open(p, `${SITE}/school-usage-report/index.html?showTestClasses=1`);
     await expect(p.locator('#app')).toBeVisible({ timeout: 90000 });
     await p.locator('#fSchool').selectOption({ label: 'Test School' });
     await p.locator('#periods button[data-p="month"]').click();
     await expect(p.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-    await expect(p.locator('#panel')).toContainText(/Tools used \(all classes\)/);
-    await expect(p.locator('#panel')).toContainText('Temp Test');
-    await expect(p.locator('#panel .brow').first()).toBeVisible();
+    // The Usage tab (redesigned): tools grouped on the right, a card per class.
+    await expect(p.locator('#panel')).toContainText(/Tools used this month/);
+    await expect(p.locator('#uvSide .tgh').first()).toBeVisible();
+    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).toBeVisible();
+    // The seeded Posuk tries make the spec's own class active (a boy did something), so it is not red.
+    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).not.toHaveClass(/\bred\b/);
     // Usage tab has no student names.
     await expect(p.locator('#panel')).not.toContainText('Test Student A1');
     await p.screenshot({ path: path.join(SHOTS, '2-usage-tab-charts-and-tables.png'), fullPage: true });
@@ -106,8 +111,12 @@ test('owner: school picker, three tabs, charts, flags and CSV downloads', async 
     file = await dl; expect(file.suggestedFilename()).toContain('progress');
 
     await p.locator('.tabs button[data-t="students"]').click();
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' })).toContainText('Posuk Practice');
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).not.toContainText('Posuk Practice');
+    const a1 = p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' });
+    await expect(a1).toContainText('Posuk Practice');
+    // A1 has at least the 10 Posuk tries this spec seeded (Activities column). A2 is a shared fictional boy that other
+    // sessions' tests also use, so his row is only checked to be there, not to be empty.
+    expect(Number((await a1.locator('td.n').innerText()).trim()), 'A1 activities include the 10 seeded tries').toBeGreaterThanOrEqual(10);
+    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).toBeVisible();
     await p.screenshot({ path: path.join(SHOTS, '4-student-detail-tab.png'), fullPage: true });
     dl = p.waitForEvent('download'); await p.locator('#dl').click();
     file = await dl; expect(file.suggestedFilename()).toContain('students');

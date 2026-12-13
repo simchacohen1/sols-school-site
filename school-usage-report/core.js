@@ -32,6 +32,54 @@
   TOOLS.forEach(function (t) { TOOL_BY_ID[t.id] = t; });
   var isStudentTool = function (id) { var t = TOOL_BY_ID[id]; return !!t && !t.teacherPosted; };
   var SCORED = TOOLS.filter(function (t) { return t.kind === 'pct'; }).map(function (t) { return t.id; });
+  /* The tools panel groups the tools, so games and rewards never drown out the learning tools. Every tool is in exactly one group. */
+  var TOOL_GROUPS = [
+    { id: 'teaching', label: 'Teaching', tools: ['pointer', 'activities', 'quiz'] },
+    { id: 'learning', label: 'Learning', tools: ['shorashim', 'posuk', 'chidon', 'rashi', 'chazara', 'chayus'] },
+    { id: 'rewards', label: 'Games & rewards', tools: ['games', 'daily', 'prize', 'points'] }
+  ];
+  /* A row is a teacher's own action: a lesson, Daily Points or Teacher Points, or Class Activities opened by someone who is not a boy of the class. */
+  function isTeacherRow(r) {
+    r = obj(r);
+    if (r.tool === 'pointer' || r.tool === 'daily' || r.tool === 'points') return true;
+    if (r.tool === 'activities') return r.byTeacher !== false;
+    return false;
+  }
+  var setOf = function (a) { var o = {}; (a || []).forEach(function (x) { if (x) o[x] = 1; }); return o; };
+  var sameSet = function (a, b) { var ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(function (k) { return b[k]; }); };
+  /* Who did a teacher action, one teacher at a time. A class lists its teachers by sign-in id (teacherIds).
+     - A row with a sign-in id (usage log `by`, a saved lesson's teacherUid) counts for the teacher with that sign-in id, only when
+       the class lists that sign-in id and the teacher is assigned to the class.
+     - A row with only an email (Daily Points, Teacher Points) counts for the teacher with that email who is assigned to the class.
+     - A teacher whose sign-in id is not known to the page (the principal's view cannot read teacher records) gets one only when exactly one
+       sign-in id is listed on exactly the same classes as that teacher, and on no other teacher's.
+     Anything that cannot be matched is left out: it never counts for every teacher of the class.
+     input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}]. Returns fn(row) -> teacher id or ''. */
+  function teacherMatcher(teachers, classes) {
+    var classMap = {}, uidClasses = {}, byUid = {}, byEmail = {}, claimed = {};
+    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); Object.keys(classMap[c.id]).forEach(function (u) { (uidClasses[u] = uidClasses[u] || {})[c.id] = 1; }); });
+    var assigned = {};
+    (teachers || []).forEach(function (t) {
+      assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
+      if (t.uid) { byUid[t.uid] = t.id; claimed[t.uid] = 1; }
+      if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
+    });
+    var guess = {};
+    (teachers || []).forEach(function (t) {
+      if (t.uid || !Object.keys(assigned[t.id]).length) return;
+      var hits = Object.keys(uidClasses).filter(function (u) { return !claimed[u] && sameSet(uidClasses[u], assigned[t.id]); });
+      if (hits.length === 1) (guess[hits[0]] = guess[hits[0]] || []).push(t.id);
+    });
+    Object.keys(guess).forEach(function (u) { if (guess[u].length === 1) byUid[u] = guess[u][0]; });
+    return function (r) {
+      r = obj(r);
+      if (!isTeacherRow(r) || !classMap[r.classId]) return '';
+      var id = '';
+      if (r.teacherUid) { if (!classMap[r.classId][r.teacherUid]) return ''; id = byUid[r.teacherUid] || ''; }
+      else if (r.teacherEmail) id = byEmail[String(r.teacherEmail).trim().toLowerCase()] || '';
+      return id && assigned[id] && assigned[id][r.classId] ? id : '';
+    };
+  }
 
   /* Thresholds, kept in one place so the page can explain them. */
   var RULES = {
@@ -57,6 +105,13 @@
   function looksTest(text) { var t = String(text == null ? '' : text); return TEST_WORD.test(t) || TEST_NAMES.test(t); }
   function isTestClass(c) { c = obj(c); return looksTest(c.id) || looksTest(c.name) || looksTest(c.className); }
   function isTestTeacher(t) { t = obj(t); return looksTest(t.name) || looksTest(t.id); }
+  /* Staging browser tests run on their own temporary TEST-... class, which is hidden like every test class. They may show
+     test classes with ?showTestClasses=1, but ONLY on the staging site's own addresses: on the live site the switch does nothing. */
+  var STAGING_HOST = /^fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/;
+  function showTestClasses(hostname, search) {
+    if (!STAGING_HOST.test(String(hostname || ''))) return false;
+    try { return new URLSearchParams(String(search || '')).get('showTestClasses') === '1'; } catch (e) { return false; }
+  }
 
   /* What a Class Pointer lesson used. Code = what usage-log.js saves in the lesson's end record (field f, comma separated). */
   var LESSON_FEATURES = [
@@ -132,6 +187,7 @@
       var row = { id: 'usage:' + o.classId + ':' + k, sid: tool === 'games' ? e.by : '', student: '', classId: o.classId, className: o.className, tool: tool, when: at,
         what: tool === 'pointer' ? 'Class Pointer lesson' : tool === 'activities' ? 'Class Activities opened' : 'Game opened' + (e.game ? ': ' + e.game : ''), result: '', status: '' };
       if (tool === 'games') row.game = String(e.game || '');
+      else { row.byTeacher = !studentIds[e.by]; if (row.byTeacher && e.by) row.teacherUid = String(e.by); }
       if (tool === 'pointer') row.lesson = lessonOf(e.by, at, e.s);
       out.push(row);
     });
@@ -139,7 +195,7 @@
     Object.keys(ends).forEach(function (s) {
       if (started[s]) return;
       var en = ends[s], start = en.st || en.at;
-      out.push({ id: 'usage:' + o.classId + ':end:' + s, sid: '', student: '', classId: o.classId, className: o.className, tool: 'pointer', when: start, what: 'Class Pointer lesson', result: '', status: '',
+      out.push({ id: 'usage:' + o.classId + ':end:' + s, sid: '', student: '', classId: o.classId, className: o.className, tool: 'pointer', when: start, what: 'Class Pointer lesson', result: '', status: '', byTeacher: true, teacherUid: en.by ? String(en.by) : '',
         lesson: { by: en.by || '', start: start, minutes: en.at >= start ? Math.max(1, Math.round((en.at - start) / 60000)) : null, joined: en.n, features: codes(en.f), ended: true } });
     });
     var firstPointer = 0;
@@ -224,23 +280,34 @@
     input.classes.forEach(function (c) { classMap[c.id] = c; totalByClass[c.id] = 0; });
     input.students.forEach(function (s) { if (totalByClass[s.classId] !== undefined) totalByClass[s.classId]++; });
     var perClass = {};
-    input.classes.forEach(function (c) { perClass[c.id] = { activities: 0, tools: {}, active: {} }; });
+    input.classes.forEach(function (c) { perClass[c.id] = { activities: 0, tools: {}, active: {}, teacherActs: 0, byTeacher: {}, prev: {} }; });
+    var whoDid = teacherMatcher(input.teachers, input.classes), teacherActs = {}, teacherName = {};
+    (input.teachers || []).forEach(function (t) { teacherName[t.id] = t.name; });
     var toolTotals = {}; TOOLS.forEach(function (t) { toolTotals[t.id] = 0; });
     rows.forEach(function (r) {
       var pc = perClass[r.classId]; if (!pc) return;
       pc.tools[r.tool] = (pc.tools[r.tool] || 0) + 1;
       toolTotals[r.tool]++;
       if (isStudentTool(r.tool)) { pc.activities++; pc.active[r.sid] = 1; }
+      var tid = whoDid(r);
+      if (tid) { pc.teacherActs++; pc.byTeacher[tid] = (pc.byTeacher[tid] || 0) + 1; teacherActs[tid] = (teacherActs[tid] || 0) + 1; }
     });
+    /* The same span one week earlier (or the period before, for longer periods): boys active then, for the ▲ / ▼ on each card. */
+    var cmp = input.compare || null;
+    if (cmp) inRange(input.rows, cmp).forEach(function (r) { var pc = perClass[r.classId]; if (pc && isStudentTool(r.tool)) pc.prev[r.sid] = 1; });
     var schools = {};
     input.classes.forEach(function (c) {
       var sid = c.schoolId || '_none', sch = schools[sid] || (schools[sid] = { id: sid, name: c.schoolName || 'No school set', grades: {} });
       var g = c.grade || gradeOf(c), gr = sch.grades[g] || (sch.grades[g] = { grade: g, classes: [] });
       var pc = perClass[c.id], total = totalByClass[c.id];
       var toolCount = Object.keys(pc.tools).filter(function (t) { return pc.tools[t] > 0; }).length;
+      var activeN = Object.keys(pc.active).length;
       gr.classes.push({
-        id: c.id, name: c.name, total: total, active: Object.keys(pc.active).length, activities: pc.activities,
-        tools: pc.tools, toolCount: toolCount, teachers: (c.teacherNames || []).slice(), noActivity: pc.activities === 0 && toolCount === 0
+        id: c.id, name: c.name, total: total, active: activeN, activities: pc.activities,
+        tools: pc.tools, toolCount: toolCount, teachers: (c.teacherNames || []).slice(), noActivity: pc.activities === 0 && toolCount === 0,
+        teacherUsed: pc.teacherActs > 0, teacherActs: pc.teacherActs,
+        teachersUsed: Object.keys(pc.byTeacher).map(function (id) { return { id: id, name: teacherName[id] || id, count: pc.byTeacher[id] }; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); }),
+        prevActive: cmp ? Object.keys(pc.prev).length : null, change: cmp ? activeN - Object.keys(pc.prev).length : null
       });
     });
     var schoolList = Object.keys(schools).map(function (k) {
@@ -252,7 +319,8 @@
     var teachers = input.teachers.map(function (t) {
       var tools = {}, total = 0;
       (t.classIds || []).forEach(function (cid) { var pc = perClass[cid]; if (!pc) return; Object.keys(pc.tools).forEach(function (k) { tools[k] = (tools[k] || 0) + pc.tools[k]; total += pc.tools[k]; }); });
-      return { id: t.id, name: t.name, schoolName: t.schoolName || '', classNames: (t.classIds || []).map(function (c) { return classMap[c] ? classMap[c].name : c; }), tools: tools, total: total, noActivity: total === 0 };
+      var used = (teacherActs[t.id] || 0) > 0;
+      return { teacherActs: teacherActs[t.id] || 0, id: t.id, name: t.name, schoolName: t.schoolName || '', classNames: (t.classIds || []).map(function (c) { return classMap[c] ? classMap[c].name : c; }), tools: tools, total: total, noActivity: total === 0, teacherActive: used };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var ranked = TOOLS.map(function (t) { return { id: t.id, label: t.label, count: toolTotals[t.id] }; });
     var used = ranked.filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count; });
@@ -266,13 +334,37 @@
   }
 
   /* ---------- Usage tab: cards, top numbers, tool ranking, one class's side panel ---------- */
-  /* Colour of a class card. green = at least half the boys active, yellow = some activity, red = nothing at all. */
+  /* Colour of a class card, by the boys only (one rule): green = half or more of the boys active, yellow = some boys,
+     red = no boys. What the teacher did is shown apart on the card (teacherUsed), it never changes the colour. */
   var GREEN_SHARE = 0.5;
   function classStatus(c) {
     c = obj(c);
-    if (c.noActivity) return 'red';
-    if (c.total > 0 && c.active / c.total >= GREEN_SHARE) return 'green';
+    var active = Number(c.active) || 0, total = Number(c.total) || 0;
+    if (active <= 0) return 'red';
+    if (total > 0 && active / total >= GREEN_SHARE) return 'green';
     return 'yellow';
+  }
+  /* The span to compare a period with: one week earlier for a period of up to 7 days, otherwise the period just before it,
+     of the same length. Both end at "now" (a week that is not over yet is compared with the same days of last week).
+     Returns {from, to} in ms, or null for an open period. */
+  function compareRange(range, now) {
+    var b = bounds(range || {});
+    if (!b.from || b.to === Infinity) return null;
+    var end = Math.min(b.to, now || Date.now());
+    if (end < b.from) return null;
+    var days = Math.round((dayEnd(range.to) + 1 - b.from) / DAY);
+    var shift = days <= 7 ? 7 * DAY : days * DAY;
+    return { from: b.from - shift, to: end - shift, weekly: days <= 7 };
+  }
+  /* Which classes the grid shows for a filter: 'active' (any boy active), 'attention' (red), 'teachers' (a teacher used it),
+     'tool:<id>' (the class used that tool), anything else = all. */
+  function filterClasses(list, f) {
+    f = String(f || '');
+    if (f === 'active') return list.filter(function (c) { return classStatus(c) !== 'red'; });
+    if (f === 'attention') return list.filter(function (c) { return classStatus(c) === 'red'; });
+    if (f === 'teachers') return list.filter(function (c) { return c.teacherUsed; });
+    if (f.indexOf('tool:') === 0) { var id = f.slice(5); return list.filter(function (c) { return (obj(c.tools)[id] || 0) > 0; }); }
+    return list;
   }
   function allUsageClasses(u) {
     return [].concat.apply([], (obj(u).schools || []).map(function (s) { return [].concat.apply([], s.grades.map(function (g) { return g.classes; })); }));
@@ -280,9 +372,11 @@
   /* The four numbers at the top. */
   function usageSummary(u) {
     var list = allUsageClasses(u), boys = 0, total = 0, live = 0, red = 0;
-    list.forEach(function (c) { boys += c.active; total += c.total; if (!c.noActivity) live++; if (classStatus(c) === 'red') red++; });
+    list.forEach(function (c) { boys += c.active; total += c.total; if (classStatus(c) === 'red') red++; else live++; });
     var top = (obj(u).toolTotals || []).filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); })[0] || null;
-    return { boysActive: boys, boysTotal: total, classesActive: live, classesTotal: list.length, mostUsed: top, attention: red };
+    var ts = obj(u).teachers || [];
+    return { boysActive: boys, boysTotal: total, classesActive: live, classesTotal: list.length, mostUsed: top, attention: red,
+      teachersActive: ts.filter(function (t) { return t.teacherActive; }).length, teachersTotal: ts.length };
   }
   /* Tools ranked by use, with each one's share of all use. Unused tools are listed apart. */
   function toolRanking(toolTotals) {
@@ -291,6 +385,23 @@
     var used = list.filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); })
       .map(function (t, i) { return { id: t.id, label: t.label, count: t.count, rank: i + 1, pct: sum ? Math.round(t.count / sum * 100) : 0 }; });
     return { used: used, unused: list.filter(function (t) { return t.count === 0; }).map(function (t) { return { id: t.id, label: t.label }; }), total: sum };
+  }
+  /* The tools panel: three groups (Teaching, Learning, Games & rewards), each with its used tools (most first) and its unused ones. */
+  function toolGroups(toolTotals) {
+    var byId = {}; (toolTotals || []).forEach(function (t) { byId[t.id] = t; });
+    var max = 0; (toolTotals || []).forEach(function (t) { if (t.count > max) max = t.count; });
+    return TOOL_GROUPS.map(function (g) {
+      var list = g.tools.map(function (id) { var t = byId[id] || { id: id, label: TOOL_BY_ID[id].label, count: 0 }; return { id: id, label: t.label, count: t.count }; });
+      var used = list.filter(function (t) { return t.count > 0; }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); });
+      var total = used.reduce(function (n, t) { return n + t.count; }, 0);
+      return { id: g.id, label: g.label, total: total, max: max, used: used, unused: list.filter(function (t) { return t.count === 0; }).map(function (t) { return { id: t.id, label: t.label }; }) };
+    });
+  }
+  /* Which classes used one tool in the period, most first. Counts only, no names of boys. */
+  function toolClasses(u, toolId) {
+    return allUsageClasses(u).filter(function (c) { return (obj(c.tools)[toolId] || 0) > 0; })
+      .map(function (c) { return { id: c.id, name: c.name, count: c.tools[toolId] }; })
+      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
   }
   /* One class's side panel: tools with counts, and activity per day (per week when the period is longer than 31 days).
      No student names: only counts. input: { rows (prepared), classId, range, now } */
@@ -451,7 +562,8 @@
   }
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
-    classStatus: classStatus, usageSummary: usageSummary, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
+    classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
+    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
-    toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
+    toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, showTestClasses: showTestClasses, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

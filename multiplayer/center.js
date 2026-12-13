@@ -58,12 +58,32 @@
       var lockStatus = document.createElement("strong");
       lockStatus.id = "gameLockStatus";
       lockStatus.setAttribute("aria-live", "polite");
-      var timerOptions = [["0", "Rest of today"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"]];
+      var timerOptions = [["0", "Rest of today"], ["5", "5 min"], ["10", "10 min"], ["15", "15 min"], ["20", "20 min"], ["30", "30 min"], ["custom", "Custom…"]];
+      // The teacher's choice is kept here, so it survives the panel redrawing (which happens every time something opens or closes).
+      var timerChoice = { value: "0", custom: "" };
       var makeTimer = function (id) {
         var select = document.createElement("select");
         select.id = id; select.setAttribute("aria-label", "How long to open for");
         timerOptions.forEach(function (o) { var opt = document.createElement("option"); opt.value = o[0]; opt.textContent = o[1]; select.appendChild(opt); });
-        return select;
+        select.value = timerChoice.value;
+        // Custom: the teacher types any number of minutes (opening never goes past the end of today).
+        var wrap = document.createElement("span"); wrap.className = "bp-custom";
+        var input = document.createElement("input");
+        input.id = id + "Custom"; input.type = "number"; input.min = "1"; input.max = "600"; input.step = "1"; input.inputMode = "numeric";
+        input.placeholder = "e.g. 45"; input.setAttribute("aria-label", "Minutes to stay open"); input.value = timerChoice.custom;
+        var unit = document.createElement("span"); unit.textContent = "min";
+        wrap.append(input, unit);
+        var showCustom = function () { wrap.hidden = select.value !== "custom"; };
+        showCustom();
+        select.addEventListener("change", function () { timerChoice.value = select.value; showCustom(); if (select.value === "custom") input.focus(); });
+        input.addEventListener("input", function () { timerChoice.custom = input.value; });
+        return { select: select, custom: wrap };
+      };
+      // Minutes to open for: 0 = rest of today; NaN = Custom picked but no whole number of minutes (1 or more) typed yet.
+      var timerMinutes = function () {
+        if (timerChoice.value !== "custom") return Number(timerChoice.value) || 0;
+        var m = Number(String(timerChoice.custom).trim());
+        return String(timerChoice.custom).trim() !== "" && Number.isFinite(m) && m >= 1 ? Math.round(m) : NaN;
       };
       // One place that writes: every button builds its writes from the shared policy, then sends one atomic update.
       var send = function (values, done) {
@@ -129,7 +149,8 @@
         + ".bp-item .bp-ic{width:34px;text-align:center;font-size:26px;flex:none}.bp-item .bp-nm{flex:1;min-width:0}"
         + ".bp-item .bp-sw{min-width:72px;border:0;border-radius:16px;color:#fff;font-weight:800;font-size:14px;padding:5px 12px;cursor:pointer}"
         + ".bp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#e8f0fb;border-top:1px solid #cfdcee;font-weight:800}"
-        + ".bp-foot select{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}";
+        + ".bp-foot select,.bp-foot input{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid #94a3b8;font-weight:700}"
+        + ".bp-foot .bp-custom{display:inline-flex;align-items:center;gap:6px}.bp-foot .bp-custom[hidden]{display:none}.bp-foot .bp-custom input{width:5.5em}";
       document.head.appendChild(styleEl);
       var groupBlocks = function (render, groupButton) {
         var wrap = document.createElement("div");
@@ -210,6 +231,13 @@
         note.id = "chooserNote";
         note.style.cssText = "margin:0;padding:0 16px;font-size:13px;color:#b91c1c";
         var timer = makeTimer("itemTimerDlg");
+        // Open with the chosen time; with Custom and no minutes typed, ask for them instead of opening.
+        var openFor = function (ids) {
+          var minutes = timerMinutes();
+          if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
+          note.textContent = "";
+          send(policy.openWrites(ids, Date.now(), minutes));
+        };
         var list = groupBlocks(function (item) {
           var isOpen = itemOpen(item.id);
           var card = document.createElement("div");
@@ -225,7 +253,7 @@
           sw.addEventListener("click", function () {
             note.textContent = "";
             if (isOpen) send(policy.closeWrites([item.id], Date.now()));
-            else send(policy.openWrites([item.id], Date.now(), Number(timer.value)));
+            else openFor([item.id]);
           });
           card.append(ic, nm, sw);
           return card;
@@ -235,7 +263,7 @@
           pair.className = "bp-btns";
           var o = document.createElement("button");
           o.type = "button"; o.id = "chooserOpenGroup-" + sec.sid; o.textContent = "Open all"; o.setAttribute("aria-label", "Open all " + sec.name);
-          o.addEventListener("click", function () { send(policy.openWrites(ids, Date.now(), Number(timer.value))); });
+          o.addEventListener("click", function () { openFor(ids); });
           var c = document.createElement("button");
           c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
           c.addEventListener("click", function () { send(policy.closeWrites(ids, Date.now())); });
@@ -246,7 +274,7 @@
         foot.className = "bp-foot";
         var lab = document.createElement("label");
         lab.textContent = "Opened tools stay open: "; lab.setAttribute("for", "itemTimerDlg");
-        foot.append(lab, timer);
+        foot.append(lab, timer.select, timer.custom);
         var settingsA = document.createElement("a");
         settingsA.id = "chooserSettingsLink"; settingsA.href = settingsUrl; if (embedded) settingsA.target = "_top"; settingsA.textContent = "Games & tools settings";
         settingsA.style.cssText = "margin-left:auto;color:#1d4ed8;font-size:17px";

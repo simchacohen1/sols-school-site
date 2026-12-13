@@ -175,7 +175,7 @@ test('student gate: closed unless open, friendly message, homework stays reachab
 test('teacher panel: Open/Closed switches, Open all, Close all, timers, per-item defaults', () => {
   const center = read('multiplayer/center.js');
   for (const id of ['whatBoysBtn', 'data-switch', 'itemChooser', 'itemTimerDlg', 'chooserSettingsLink', 'data-item']) assert.ok(center.includes(id), id);
-  assert.match(center, /\["10", "10 min"\], \["20", "20 min"\], \["30", "30 min"\]/);
+  for (const m of ["5", "10", "15", "20", "30"]) assert.ok(center.includes(`["${m}", "${m} min"]`), m + " min"); assert.ok(center.includes(`["custom", "Custom…"]`));
   for (const fn of ['openWrites', 'closeWrites']) assert.ok(center.includes('policy.' + fn), fn);
   assert.match(center, /games-tools-settings\.html/);
   const html = read('multiplayer/index.html');

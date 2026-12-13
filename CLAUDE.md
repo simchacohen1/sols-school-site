@@ -63,6 +63,11 @@ Avoid page scrolling. Every page should fit on one screen at 1366x768 where poss
 top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll inside
 their own box. Check this in screenshots before asking for review. See [AGENTS.md](AGENTS.md).
 
+## No long lists (design rule)
+Never make a teacher or boy scroll a long list: the important information must be visible at a glance. Use tabs,
+filters, search, "Show more", or a summary with click-to-open details instead of long lists, and make wide grids fit
+without side-scrolling (show what needs attention, with "Show all"). No page scrolling at 1366x768. See [AGENTS.md](AGENTS.md).
+
 ## Test it yourself in real browsers before saying it is ready
 He often cannot test, so "ready" means you already tested it. For every fix or feature:
 - Test it yourself in real browsers (Playwright) on a staging preview of your branch (see AGENTS.md for the preview channel), using only the fictional staging accounts. Never real students, never live.

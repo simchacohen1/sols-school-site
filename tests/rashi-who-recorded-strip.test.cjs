@@ -1,14 +1,18 @@
-// Rashi Letters teacher page, one page: "Who recorded" strip (Today / Yesterday / This week), waiting cards, then "Earlier".
+// Rashi Letters teacher page: tabs To mark (waiting cards) · Boys ("Who recorded" strip, progress, "Earlier") · Letter scores.
 // Everything is Rashi only and read only.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const H = require('../rashi-letters/history-core.js');
 const page = fs.readFileSync('rashi-letters/teacher.html', 'utf8').replace(/\r\n/g, '\n');
 
-test('page order: strip, waiting cards, Earlier; no separate History tab; loads the Rashi history script', () => {
+test('page order: To mark first (waiting cards), then Boys (strip, progress, Earlier), then Letter scores; no separate History tab', () => {
   const at = s => page.indexOf(s);
-  assert.ok(at('id="whoRecordedStrip"') < at('id="recPanel"'));
-  assert.ok(at('id="recPanel"') < at('id="earlierPanel"'));
-  assert.ok(at('id="earlierPanel"') < at('id="letterPanel"'));
+  assert.ok(at('id="rtPaneMark"') < at('id="recPanel"'));
+  assert.ok(at('id="recPanel"') < at('id="rtPaneBoys"'));
+  assert.ok(at('id="rtPaneBoys"') < at('id="whoRecordedStrip"'));
+  assert.ok(at('id="whoRecordedStrip"') < at('id="tableHolder"'));
+  assert.ok(at('id="tableHolder"') < at('id="earlierPanel"'));
+  assert.ok(at('id="earlierPanel"') < at('id="rtPaneLetters"'));
+  assert.ok(at('id="rtPaneLetters"') < at('id="letterPanel"'));
   assert.match(page, /<script src="\.\/history-core\.js/);
   assert.doesNotMatch(page, /activity-history\/tab\.js/, 'the History tab is gone from this page');
   for (const k of ['today', 'yesterday', 'week', 'month', 'all']) assert.match(page, new RegExp('data-range="' + k + '"'));

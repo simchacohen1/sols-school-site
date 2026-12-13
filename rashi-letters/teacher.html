@@ -131,7 +131,6 @@
   #letterPanel{ background:#fff; border:2px solid var(--gold); border-radius:14px; padding:14px 18px; margin-bottom:18px; }
   #letterPanel h2{ margin:0 0 4px; font-size:1.25rem; color:var(--rimon-dark); }
   #letterPanel .rec-sub{ margin:0 0 10px; color:var(--ink-soft); font-size:0.9rem; }
-  #letterHolder{ overflow-x:auto; }
   #letterHolder table{ font-size:.85rem; }
   #letterHolder th, #letterHolder td{ padding:6px 8px!important; text-align:center; white-space:nowrap; font-size:.85rem!important; }
   #letterHolder th:first-child, #letterHolder td:first-child{ text-align:left; position:sticky; left:0; background:#fff; }
@@ -209,66 +208,194 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   .rec-item.rcard .rec-form{ margin-top:6px; }
   .btn.rc-done{ font-size:1.25rem; min-height:58px; padding:0 34px; border-radius:16px; }
   .rec-empty-tab{ text-align:center; padding:36px 10px; color:var(--ink-soft); font-size:1.05rem; }
+  /* One-screen layout (no page scrolling at 1366x768): a compact top bar, three tabs, and each tab fills the rest of the
+     screen. Long lists scroll inside their own box (.rt-fit gets its height from fitPanes()). */
+  .wrap{ padding:6px 18px 8px; }
+  /* ONE Teacher/Student switch: the page's own (its Student link opens the Rashi grid where the teacher chooses what is open).
+     The site-wide "Teacher version / Student version" row (site-settings.js) would be a second one, with an empty band above it. */
+  #b3ToolVersions{ display:none!important; }
+  .rt-top{ display:flex!important; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:0 0 8px!important; }
+  .rt-title{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 14px; margin-right:auto; min-width:0; }
+  .rt-top h1{ font-size:26px!important; margin:0!important; line-height:1.15; }
+  .rt-top p{ font-size:14px!important; margin:0; }
+  .rt-scope{ font-weight:800; color:var(--rimon-dark); }
+  .rt-scope:not(:empty)::before{ content:'· '; color:var(--ink-soft); font-weight:600; }
+  .rt-switch{ display:inline-flex; border:2px solid #0f172a; border-radius:12px; overflow:hidden; font-weight:800; font-size:.92rem; }
+  .rt-switch > *{ padding:6px 14px; text-decoration:none; color:#0f172a; background:#fff; }
+  .rt-switch .on{ background:#0f172a; color:#fff; }
+  .rt-switch a:hover,.rt-switch a:focus-visible{ background:#e7ebf7; }
+  .rt-pick{ display:inline-flex; align-items:center; gap:6px; font-size:.88rem; font-weight:700; color:#1f3d73; background:#eaf0ff; border-radius:999px; padding:4px 6px 4px 12px; }
+  .rt-pick[hidden]{ display:none; }
+  .rt-pick button{ font:inherit; font-weight:800; padding:2px 10px; border-radius:999px; border:2px solid #1f3d73; background:#fff; color:#1f3d73; cursor:pointer; }
+  .btn.rt-refresh{ font-size:.92rem; padding:8px 16px; border-radius:12px; box-shadow:0 3px 0 #97a3c7; }
+  .rt-tabs{ display:flex; gap:6px; border-bottom:2px solid #dce3f4; margin:0 0 10px; flex-wrap:wrap; }
+  .rt-tab{ font:800 1.05rem 'Quicksand',Arial,sans-serif; padding:9px 18px; border:0; border-bottom:4px solid transparent; margin-bottom:-2px; background:none; color:var(--ink-soft); cursor:pointer; border-radius:12px 12px 0 0; display:inline-flex; align-items:center; gap:8px; }
+  .rt-tab[aria-selected="true"]{ color:var(--rimon-dark); border-bottom-color:var(--rimon); background:#fff; }
+  .rt-badge{ min-width:26px; padding:1px 8px; border-radius:999px; background:#e5e8f3; color:var(--ink-soft); font-size:.85rem; text-align:center; }
+  .rt-badge.has{ background:#c0392b; color:#fff; }
+  .rt-pane[hidden]{ display:none!important; }
+  .rt-fit{ overflow:auto; }
+  #recPanel,#letterPanel{ padding:10px 14px; margin:0; }
+  #recPanel{ background:#fff; border:2px solid var(--gold); border-radius:14px; }
+  .rec-head-row{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-bottom:8px; }
+  .rec-head-row .rec-tabs{ margin:0; border-bottom:0; }
+  .rec-head-row .rec-tab{ padding:7px 14px; font-size:.95rem; border-radius:10px; border-bottom:0; margin:0; }
+  .rec-head-row .rec-tab[aria-selected="true"]{ background:var(--rimon-dark); color:#fff; }
+  .rec-head-row .how-marks{ margin:0 0 0 auto; position:relative; }
+  .rec-head-row .how-marks > div{ max-width:620px; }
+  .rec-bulk:empty{ display:none; }
+  .rec-split{ display:grid; grid-template-columns:minmax(210px,270px) minmax(0,1fr); gap:12px; align-items:start; }
+  .rec-queue{ display:flex; flex-direction:column; gap:6px; padding:2px 4px 2px 0; }
+  .rq-opt{ display:flex; gap:6px; align-items:flex-start; font-size:.8rem; font-weight:600; color:var(--ink-soft); margin:0 0 4px; }
+  .rq-item{ display:grid; grid-template-columns:1fr auto; gap:1px 8px; text-align:left; font:inherit; padding:8px 10px; border:2px solid #dce3f4; border-radius:12px; background:#fff; color:var(--ink); cursor:pointer; }
+  .rq-item:hover{ border-color:#a99cf0; }
+  .rq-item[aria-current="true"]{ border-color:var(--rimon); background:#f3f0ff; box-shadow:inset 4px 0 0 var(--rimon); }
+  .rq-name{ font-weight:800; font-size:1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rq-when{ color:var(--ink-soft); font-size:.78rem; font-weight:700; white-space:nowrap; }
+  .rq-what{ grid-column:1 / -1; color:var(--ink-soft); font-size:.82rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rq-item.done{ background:#f2faf0; border-color:#b9dfbf; }
+  .rq-item.done .rq-name::before{ content:'✔ '; color:#2e7d4f; }
+  .rq-empty{ padding:14px 6px; color:var(--ink-soft); font-size:.9rem; text-align:center; }
+  /* The open recording fills the box: name, player and the Done / Delete / Redo buttons always stay in view; only a long
+     Rashi text scrolls (inside its own box). */
+  .rec-detail{ min-width:0; display:flex; flex-direction:column; }
+  .rec-detail > .rd-nav{ flex:none; }
+  .rec-detail > .rec-item.rcard{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+  .rec-detail > .rec-item.rcard > *{ flex:none; }
+  .rec-detail > .rec-item.rcard > .rec-text{ flex:1 1 auto; min-height:96px; overflow:auto; align-content:flex-start; }
+  .rd-nav{ display:flex; align-items:center; gap:10px; margin:0 0 8px; color:var(--ink-soft); font-weight:700; font-size:.9rem; }
+  .rd-nav button{ margin-left:auto; font:800 .95rem 'Quicksand',Arial,sans-serif; padding:7px 14px; border-radius:10px; border:2px solid var(--rimon); background:#fff; color:var(--rimon-dark); cursor:pointer; }
+  .rd-nav button:disabled{ opacity:.45; cursor:default; }
+  .rec-detail .rec-item.rcard{ margin:0; padding:10px 14px; gap:6px; }
+  .rec-detail .rc-name{ font-size:1.35rem; }
+  .rec-detail .rc-top .rd-nav{ margin:0 0 0 4px; }
+  .rec-detail .rc-top .rd-nav button{ margin-left:6px; padding:5px 12px; }
+  .rec-detail .rec-status{ font-size:.85rem; padding:4px 12px; }
+  .rec-detail .rc-sub{ font-size:.88rem; }
+  .rec-detail [data-player]{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
+  .rec-detail .rc-player{ flex:none; }
+  .rec-detail .rc-scrub{ flex:1 1 200px; width:auto; height:30px; }
+  .rec-detail .rc-speed{ margin-left:0; }
+  .rec-detail .rc-speed button{ padding:5px 8px; min-width:40px; }
+  .rec-detail .rec-text{ padding:8px 12px; gap:2px 20px; margin:0; }
+  .rec-detail .rec-text .lt,.rec-detail .rec-text .lp{ font-size:2.6rem; }
+  .rec-detail .rec-words-help{ font-size:.75rem; }
+  .rec-detail .rc-play{ min-height:42px; min-width:120px; font-size:1.05rem; padding:0 18px; }
+  .rec-detail .rec-item.rcard .rec-form{ margin-top:0; gap:6px 14px; }
+  .rec-detail .rec-score{ font-size:.88rem; }
+  .rec-detail .btn.rc-done{ min-height:42px; font-size:1.05rem; padding:0 22px; }
+  .rec-detail .rec-redo{ margin-top:0; }
+  .rec-detail .rec-redo .redo-btn{ padding:4px 12px; }
+  .rec-detail .rec-msg{ min-height:1.1em; font-size:.8rem; }
+  .rec-detail .rec-empty-tab{ padding:40px 10px; }
+  .who-recorded{ margin:0 0 8px; padding:8px 12px; }
+  .boys-sub,.ls-show{ display:inline-flex; gap:6px; flex-wrap:wrap; }
+  .boys-sub{ margin:0 0 8px; }
+  .boys-sub button,.ls-show button{ font:800 .9rem 'Quicksand',Arial,sans-serif; padding:6px 14px; border-radius:999px; border:2px solid #cfd6ee; background:#fff; color:var(--ink); cursor:pointer; }
+  .boys-sub button[aria-pressed="true"],.ls-show button[aria-pressed="true"]{ background:var(--rimon-dark); border-color:var(--rimon-dark); color:#fff; }
+  #tableHolder{ border-radius:14px; }
+  #tableHolder table thead th{ position:sticky; top:0; z-index:1; font-size:13px; padding:9px 10px; }
+  #tableHolder tbody td{ font-size:14px; padding:7px 10px; vertical-align:top; }
+  #tableHolder .unit-pill{ font-size:12px; padding:3px 7px; margin:1px; }
+  #earlierPanel{ padding:10px 14px; margin:0; }
+  #earlierPanel .er-bar{ margin:0 0 4px; }
+  .er-sub{ margin:0 0 6px!important; font-size:.82rem!important; }
+  .ls-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:0 0 6px; }
+  .ls-key{ margin-left:auto; display:inline-flex; align-items:center; gap:6px; font-size:.8rem; font-weight:700; color:var(--ink-soft); }
+  .ls-key i{ display:inline-block; width:14px; height:14px; border-radius:4px; border:1px solid #d6dbea; }
+  #letterPanel .rec-sub{ font-size:.82rem; margin:0 0 8px; }
+  #letterHolder{ overflow-x:hidden; }
+  #letterHolder table{ table-layout:fixed; width:100%; }
+  #letterHolder thead th{ position:sticky; top:0; z-index:1; }
+  #letterHolder .ls-all th,#letterHolder .ls-all td{ padding:5px 1px!important; font-size:.72rem!important; }
+  #letterHolder .ls-all th.lh{ font-size:1.25rem!important; }
+  #letterHolder .ls-all col.ls-c-name{ width:128px; }
+  #letterHolder .ls-all col.ls-c-n{ width:62px; }
+  #letterHolder .ls-weak col.ls-c-name{ width:190px; }
+  #letterHolder .ls-weak col.ls-c-n{ width:90px; }
+  #letterHolder .ls-weak col.ls-c-avg{ width:90px; }
+  #letterHolder .ls-weak td{ white-space:normal!important; text-align:left; }
+  #letterHolder .ls-weak td.ls-num{ text-align:center; }
+  .ls-chip{ display:inline-flex; align-items:baseline; gap:4px; margin:2px 3px; padding:2px 8px; border-radius:10px; font-weight:800; font-size:.82rem; }
+  .ls-chip b{ font-family:'Mekorot Rashi', serif; font-size:1.35rem; font-weight:400; line-height:1; }
+  .ls-ok{ color:#2E5C2C; font-weight:700; }
+  @media(max-width:900px){ .rec-split{ grid-template-columns:1fr; } .rec-queue{ flex-direction:row; flex-wrap:nowrap; overflow-x:auto; max-height:none!important; } .rq-item{ min-width:170px; } }
   @media(max-width:600px){ .rec-tab{ padding:10px 12px; font-size:.95rem; } .rc-name{ font-size:1.4rem; } .rec-status{ margin-left:0; } .rc-play,.btn.rc-done{ width:100%; } .rc-speed{ margin-left:0; } .rec-item.rcard .rec-text .lt,.rec-item.rcard .rec-text .lp{ font-size:2.6rem; } }
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <div class="wrap" id="teacherGate" style="text-align:center;padding-top:60px">Checking your teacher account…</div>
 <div class="wrap" id="teacherApp" style="display:none">
-  <header class="top">
-    <h1>אותיות רש"י</h1>
-    <p>Rashi Quest • Teacher dashboard</p>
-    <div id="viewSwitch" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-weight:800">
-      <span style="padding:6px 14px;border-radius:12px;background:#0f172a;color:#fff">Teacher view</span>
-      <a id="studentViewLink" href="student.html" title="See the Rashi grid the boys see and choose what is open for sending" style="padding:6px 14px;border-radius:12px;border:2px solid #0f172a;color:#0f172a;text-decoration:none;background:#fff">Student view (choose what's open)</a>
+  <header class="top rt-top">
+    <div class="rt-title">
+      <h1>אותיות רש"י</h1>
+      <p>Rashi Quest • Teacher dashboard <span id="scopeLabel" class="rt-scope"></span></p>
     </div>
+    <div id="viewSwitch" class="rt-switch" role="group" aria-label="Teacher or student view" style="display:none">
+      <span class="on" aria-current="page">Teacher</span><a id="studentViewLink" href="student.html" title="See the Rashi grid the boys see and choose what is open for sending">Student</a>
+    </div>
+    <div id="rtPick" class="rt-pick" aria-live="polite" hidden></div>
+    <button class="btn gold rt-refresh" id="refreshBtn" type="button">↻ Refresh</button>
   </header>
 
-  <div class="toolbar">
-    <div>
-      <label id="lockLabel" style="font-size:0.85rem; color:var(--ink-soft);display:none">
-        <input type="checkbox" id="lockToggle"> Close practice for students
-      </label>
-      <span id="scopeLabel" style="font-size:0.85rem; color:var(--ink-soft);"></span>
-    </div>
-    <button class="btn gold" id="refreshBtn">Refresh</button>
+  <div class="rt-tabs" role="tablist" aria-label="Rashi teacher page">
+    <button type="button" class="rt-tab" role="tab" id="rtTabMark" data-rt="mark" aria-controls="rtPaneMark" aria-selected="true">📝 To mark <span class="rt-badge" id="rtCntMark">0</span></button>
+    <button type="button" class="rt-tab" role="tab" id="rtTabBoys" data-rt="boys" aria-controls="rtPaneBoys" aria-selected="false">👦 Boys</button>
+    <button type="button" class="rt-tab" role="tab" id="rtTabLetters" data-rt="letters" aria-controls="rtPaneLetters" aria-selected="false">🔤 Letter scores</button>
   </div>
 
-  <div id="whoRecordedStrip" class="who-recorded" aria-label="Who recorded"></div>
-
+  <div id="rtPaneMark" class="rt-pane" role="tabpanel" aria-labelledby="rtTabMark">
   <section id="recPanel" aria-live="polite">
-    <h2>🎤 Rashi Letters Recordings</h2>
-    <details class="how-marks"><summary>How marking works</summary><div>Listen and follow along. All letters count as correct: tap a letter that was <b>not recognized</b> (tap again to undo). The text is split into 5 equal parts and each part with no missed letter earns <b>1 point</b> (perfect = 5). The student paid 2 points to send it; if it earned less than 5 he can record it again (and pay 2 again), and you will see the new one here. <b>Delete</b> removes a bad recording and refunds the 2 points. There is no Save button: it saves a few seconds after your last tap, and you can change it again at any time (points are adjusted for you, never paid twice). If every letter was right, press <b>Done</b>.</div></details>
-    <div class="rec-bulk"><button class="btn green hidden" id="approveLegacyAllBtn" type="button">✅ Approve All Legacy Readings</button><span id="approveLegacyAllMsg" aria-live="polite"></span></div>
-    <div class="rec-tabs" role="tablist" aria-label="Recordings">
-      <button type="button" class="rec-tab" role="tab" id="tabWaiting" data-tab="waiting" aria-selected="true">Waiting to mark (<span id="cntWaiting">0</span>)</button>
-      <button type="button" class="rec-tab" role="tab" id="tabMarked" data-tab="marked" aria-selected="false">Marked today (<span id="cntMarked">0</span>)</button>
+    <div class="rec-head-row">
+      <div class="rec-tabs" role="tablist" aria-label="Recordings">
+        <button type="button" class="rec-tab" role="tab" id="tabWaiting" data-tab="waiting" aria-selected="true">Waiting to mark (<span id="cntWaiting">0</span>)</button>
+        <button type="button" class="rec-tab" role="tab" id="tabMarked" data-tab="marked" aria-selected="false">Marked today (<span id="cntMarked">0</span>)</button>
+      </div>
+      <div class="rec-bulk"><button class="btn green hidden" id="approveLegacyAllBtn" type="button">✅ Approve All Legacy Readings</button><span id="approveLegacyAllMsg" aria-live="polite"></span></div>
+      <details class="how-marks"><summary>How marking works</summary><div>Listen and follow along. All letters count as correct: tap a letter that was <b>not recognized</b> (tap again to undo). The text is split into 5 equal parts and each part with no missed letter earns <b>1 point</b> (perfect = 5). The student paid 2 points to send it; if it earned less than 5 he can record it again (and pay 2 again), and you will see the new one here. <b>Delete</b> removes a bad recording and refunds the 2 points. There is no Save button: it saves a few seconds after your last tap, and you can change it again at any time (points are adjusted for you, never paid twice). If every letter was right, press <b>Done</b>.</div></details>
     </div>
-    <div id="recList"><div class="empty">Loading…</div></div>
-  </section>
-
-  <section id="earlierPanel">
-    <h2>🗂 Earlier</h2>
-    <p class="rec-sub">Every Rashi reading and practice, newest first. Practice shows each boy's latest practice only.</p>
-    <div class="er-bar" role="group" aria-label="Show">
-      <button type="button" data-range="today" aria-pressed="false">Today</button>
-      <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
-      <button type="button" data-range="week" aria-pressed="false">This week</button>
-      <button type="button" data-range="month" aria-pressed="false">This month</button>
-      <button type="button" data-range="all" aria-pressed="true">All</button>
-      <input type="search" id="erSearch" placeholder="Search posuk…" aria-label="Search posuk">
+    <div class="rec-split">
+      <div id="recQueue" class="rec-queue rt-fit" aria-label="Recordings list"></div>
+      <div id="recList" class="rec-detail rt-fit"><div class="empty">Loading…</div></div>
     </div>
-    <div id="earlierList"><div class="empty">Loading…</div></div>
   </section>
+  </div>
 
+  <div id="rtPaneBoys" class="rt-pane" role="tabpanel" aria-labelledby="rtTabBoys" hidden>
+    <div id="whoRecordedStrip" class="who-recorded" aria-label="Who recorded"></div>
+    <div class="boys-sub" role="group" aria-label="Show">
+      <button type="button" data-boys="progress" aria-pressed="true">📈 Progress</button>
+      <button type="button" data-boys="history" aria-pressed="false">🗂 Earlier readings &amp; practice</button>
+    </div>
+    <div id="tableHolder" class="rt-fit">
+      <div class="empty">Loading…</div>
+    </div>
+    <section id="earlierPanel" hidden>
+      <div class="er-bar" role="group" aria-label="Show">
+        <button type="button" data-range="today" aria-pressed="false">Today</button>
+        <button type="button" data-range="yesterday" aria-pressed="false">Yesterday</button>
+        <button type="button" data-range="week" aria-pressed="false">This week</button>
+        <button type="button" data-range="month" aria-pressed="false">This month</button>
+        <button type="button" data-range="all" aria-pressed="true">All</button>
+        <input type="search" id="erSearch" placeholder="Search posuk…" aria-label="Search posuk">
+      </div>
+      <p class="rec-sub er-sub">Every Rashi reading and practice, newest first. Practice shows each boy's latest practice only.</p>
+      <div id="earlierList" class="rt-fit"><div class="empty">Loading…</div></div>
+    </section>
+  </div>
+
+  <div id="rtPaneLetters" class="rt-pane" role="tabpanel" aria-labelledby="rtTabLetters" hidden>
   <section id="letterPanel">
-    <h2>🔤 Letter scores</h2>
+    <div class="ls-bar">
+      <span class="ls-show" role="group" aria-label="Which letters">
+        <button type="button" data-ls="weak" aria-pressed="true">Letters to work on</button>
+        <button type="button" data-ls="all" aria-pressed="false">Show all letters</button>
+      </span>
+      <span class="ls-key"><i class="ls-low"></i> under 70% <i class="ls-mid"></i> 70–89% <i class="ls-good"></i> 90%+</span>
+    </div>
     <p class="rec-sub">For each boy: how often each letter was read correctly, over all his graded readings. Hover a number to see how many times the letter came up. The weekly Nigri Rashi mark is the average over all the letters he read that week.</p>
-    <div id="letterHolder"><div class="empty">Loading…</div></div>
+    <div id="letterHolder" class="rt-fit"><div class="empty">Loading…</div></div>
   </section>
-
-  <div id="tableHolder">
-    <div class="empty">Loading…</div>
   </div>
 </div>
 
@@ -500,27 +627,67 @@ const selOk=r=>!selSid||r.studentId===selSid;
 function recWaitingNow(){ return recState.waiting.filter(r=>!recIsDone(r)&&selOk(r)); }
 function recMarkedNow(){ return recState.marked.concat(recState.waiting.filter(recIsDone)).filter(selOk).sort((a,b)=>(Number(b.gradedAt)||0)-(Number(a.gradedAt)||0)); }
 function updateRecCounts(){
-  document.getElementById('cntWaiting').textContent=recWaitingNow().length;
+  const waitingNow=recWaitingNow().length;
+  document.getElementById('cntWaiting').textContent=waitingNow;
   document.getElementById('cntMarked').textContent=recMarkedNow().length;
+  const badge=document.getElementById('rtCntMark');
+  if(badge){ badge.textContent=waitingNow; badge.classList.toggle('has',waitingNow>0); }
   [['waiting','tabWaiting'],['marked','tabMarked']].forEach(([k,id])=>document.getElementById(id).setAttribute('aria-selected',String(recTab===k)));
+  // A reading marked in this visit stays in the list with a ✔ until the list is drawn again.
+  document.querySelectorAll('#recQueue [data-qid]').forEach(b=>{ const r=recRows[b.dataset.qid]; b.classList.toggle('done',recTab==='waiting'&&!!(r&&recIsDone(r))); });
+}
+/* "To mark": a short list of names on the left (summary) and ONE recording open on the right (details), so the teacher never
+   scrolls through a long column of big cards. The open recording is remembered per sub-tab while the page is open. */
+let recSel={waiting:'',marked:''};
+let recShown=[];                      // the rows listed in the current sub-tab, in order (what "Next" walks through)
+function recQueueItemHtml(r){
+  return '<button type="button" class="rq-item'+(recTab==='waiting'&&recIsDone(r)?' done':'')+'" data-qid="'+escapeHtml(r.id)+'" aria-current="'+(recSel[recTab]===r.id)+'">'+
+    '<span class="rq-name">'+escapeHtml(r.studentName||'')+'</span><span class="rq-when">'+escapeHtml(rashiWhen(recTab==='marked'?(r.gradedAt||r.createdAt):r.createdAt))+'</span>'+
+    '<span class="rq-what">'+escapeHtml(r.sectionLabel||'')+(Number(r.attempt)>1?' · Try #'+Number(r.attempt):'')+'</span></button>';
 }
 function drawRecTab(){
-  const list=document.getElementById('recList');
+  const list=document.getElementById('recList'),queue=document.getElementById('recQueue');
+  const rows=recTab==='waiting'?recWaitingNow():recMarkedNow();
+  recShown=rows;
+  if(!rows.some(r=>r.id===recSel[recTab])) recSel[recTab]=rows.length?rows[0].id:'';
   updateRecCounts();
+  let q='';
+  if(recTab==='waiting') q+='<label class="rq-opt rec-opt"><input type="checkbox" id="recOpenOnly"'+(recState.onlyOpen?' checked':'')+'> Only show items I have opened for sending'+(recState.onlyOpen?' (showing '+rows.length+' of '+recState.allCount+')':'')+'</label>';
+  else if(rows.length) q+='<div class="rq-opt">Tap letters to change a mark. Points are adjusted for you (a student is never paid twice).</div>';
+  q+=rows.length?rows.map(recQueueItemHtml).join(''):'<div class="rq-empty">'+(recTab==='waiting'?'Nobody is waiting.':'None yet today.')+'</div>';
+  queue.innerHTML=q;
+  const sel=rows.find(r=>r.id===recSel[recTab]);
   let html='';
-  if(recTab==='waiting'){
-    const rows=recWaitingNow();
-    html+='<label class="rec-opt"><input type="checkbox" id="recOpenOnly"'+(recState.onlyOpen?' checked':'')+'> Only show items I have opened for sending'+(recState.onlyOpen?' (showing '+rows.length+' of '+recState.allCount+')':'')+'</label>';
-    html+=rows.length?rows.map(r=>rashiCardHtml(r,false)).join(''):'<div class="rec-empty-tab">'+(recState.onlyOpen&&recState.allCount>recState.waiting.length?'No waiting readings are for items you have opened.':'✅ Nothing is waiting to be marked.')+'</div>';
-  }else{
-    const rows=recMarkedNow();
-    html+=rows.length?'<div class="rec-opt">Tap letters to change a mark. Points are adjusted for you (a student is never paid twice).</div>'+rows.map(r=>rashiCardHtml(r,true)).join(''):'<div class="rec-empty-tab">Nothing has been marked yet today.</div>';
-  }
+  if(sel){
+    const at=rows.indexOf(sel);
+    html+=rashiCardHtml(sel,recTab!=='waiting');
+    html+='<div class="rd-nav"><span>'+(at+1)+' of '+rows.length+'</span><button type="button" data-next="1"'+(rows.length>1?'':' disabled')+'>Next →</button></div>';
+  }else if(recTab==='waiting'){
+    html+='<div class="rec-empty-tab">'+(recState.onlyOpen&&recState.allCount>recState.waiting.length?'No waiting readings are for items you have opened.':'✅ Nothing is waiting to be marked.')+'</div>';
+  }else html+='<div class="rec-empty-tab">Nothing has been marked yet today.</div>';
   list.innerHTML=html;
+  { const nav=list.querySelector(':scope > .rd-nav'),top=list.querySelector('.rc-top'); if(nav&&top) top.appendChild(nav); }
+  list.scrollTop=0;
   const openOnlyBox=document.getElementById('recOpenOnly');
   if(openOnlyBox)openOnlyBox.onchange=()=>{setOpenOnlyPref(openOnlyBox.checked);loadRecordings();};
   list.querySelectorAll('.rec-item').forEach(card=>{ const r=recRows[card.dataset.id]; wireRashiPlayer(card,r); wireRashiCard(card,r); });
+  if(window.fitPanes) window.fitPanes();
 }
+async function openRecording(id){
+  if(!id||id===recSel[recTab]) return;
+  await flushGradeSaves();   // never lose a tap when opening another recording
+  if(recTab==='waiting'&&recRows[id]&&recIsDone(recRows[id])) recTab='marked';   // marked in this visit: it lives under "Marked today" now
+  recSel[recTab]=id; drawRecTab();
+}
+document.getElementById('recQueue').addEventListener('click',e=>{ const b=e.target.closest('[data-qid]'); if(b) openRecording(b.dataset.qid); });
+document.getElementById('recList').addEventListener('click',e=>{
+  if(!e.target.closest('[data-next]')) return;
+  // Next: the next boy still waiting (skips the ones marked in this visit), wrapping around to the top.
+  const at=recShown.findIndex(r=>r.id===recSel[recTab]);
+  const order=recShown.slice(at+1).concat(recShown.slice(0,Math.max(0,at)));
+  const next=order.find(r=>recTab!=='waiting'||!recIsDone(r))||order[0];
+  if(next) openRecording(next.id);
+});
 document.querySelector('.rec-tabs').addEventListener('click',async e=>{
   const t=e.target.closest('[data-tab]'); if(!t||t.dataset.tab===recTab) return;
   await flushGradeSaves();   // never lose a tap when switching tabs
@@ -544,8 +711,13 @@ function focusLinkedRecording(){
   if(!/^[A-Za-z0-9_-]{1,120}$/.test(id))return;
   linkedRecordingDone=true;
   const list=document.getElementById('recList');
-  const card=[...list.querySelectorAll('.rec-item')].find(e=>e.getAttribute('data-id')===id);
-  if(card){ card.style.outline='3px solid #2d6ea3'; card.scrollIntoView({block:'center'}); return; }
+  const inWaiting=recWaitingNow().some(r=>r.id===id),inMarked=recMarkedNow().some(r=>r.id===id);
+  if(inWaiting||inMarked){
+    showRtTab('mark');
+    recTab=inWaiting?'waiting':'marked'; recSel[recTab]=id; drawRecTab();
+    const card=[...list.querySelectorAll('.rec-item')].find(e=>e.getAttribute('data-id')===id);
+    if(card){ card.style.outline='3px solid #2d6ea3'; return; }
+  }
   const note=document.createElement('div');
   note.className='empty'; note.setAttribute('data-linked-missing','1');
   note.textContent='That reading is older than the list shows here, so it cannot be opened from this link.';
@@ -650,7 +822,41 @@ function wireRashiCard(card,r){
 }
 
 // ---- Each boy's running letter scores ----
-let letterTimer=null;
+/* Two views, both fit the screen with no side-scrolling: "Letters to work on" (default) lists only each boy's letters under
+   90%, weakest first; "Show all letters" is the full grid of all 27 letters, sized to fit. */
+let letterTimer=null,letterData=null,letterView='weak';
+const lsClass=pct=>pct>=90?'ls-good':pct>=70?'ls-mid':'ls-low';
+function drawLetterScores(){
+  const holder=document.getElementById('letterHolder');
+  document.querySelectorAll('[data-ls]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ls===letterView)));
+  if(!letterData) return;
+  const {boys,names,students}=letterData;
+  let html;
+  if(letterView==='all'){
+    html='<table class="ls-all"><colgroup><col class="ls-c-name">'+LM.LETTER_KEYS.map(()=>'<col>').join('')+'<col class="ls-c-n"></colgroup><thead><tr><th>Boy</th>'+LM.LETTER_KEYS.map(k=>'<th class="lh">'+k+'</th>').join('')+'<th>Readings</th></tr></thead><tbody>';
+    boys.forEach(id=>{
+      const st=students[id];
+      html+='<tr data-sid="'+escapeHtml(id)+'"><td>'+escapeHtml(names(id))+'</td>'+LM.LETTER_KEYS.map(k=>{
+        const row=st.letters[k],pct=LM.letterPct(row);
+        if(pct===null) return '<td class="ls-none">–</td>';
+        return '<td class="'+lsClass(pct)+'" title="'+k+': '+(row.seen-row.missed)+' of '+row.seen+' read correctly">'+pct+'%</td>';
+      }).join('')+'<td>'+st.readings+'</td></tr>';
+    });
+  }else{
+    html='<table class="ls-weak"><colgroup><col class="ls-c-name"><col class="ls-c-n"><col class="ls-c-avg"><col></colgroup><thead><tr><th>Boy</th><th>Readings</th><th>All letters</th><th>Letters to work on (under 90%, weakest first)</th></tr></thead><tbody>';
+    boys.forEach(id=>{
+      const st=students[id];let seen=0,right=0;const weak=[];
+      LM.LETTER_KEYS.forEach(k=>{ const row=st.letters[k],pct=LM.letterPct(row); if(pct===null) return; seen+=row.seen; right+=row.seen-row.missed; if(pct<90) weak.push({k,pct,row}); });
+      weak.sort((x,y)=>x.pct-y.pct);
+      const avg=seen?Math.round(right/seen*100):null;
+      html+='<tr data-sid="'+escapeHtml(id)+'"><td>'+escapeHtml(names(id))+'</td><td class="ls-num">'+st.readings+'</td><td class="ls-num '+(avg===null?'ls-none':lsClass(avg))+'"'+(seen?' title="'+right+' of '+seen+' letters read correctly"':'')+'>'+(avg===null?'–':avg+'%')+'</td><td>'+
+        (weak.length?weak.map(w=>'<span class="ls-chip '+lsClass(w.pct)+'" title="'+w.k+': '+(w.row.seen-w.row.missed)+' of '+w.row.seen+' read correctly"><b>'+w.k+'</b>'+w.pct+'%</span>').join(''):'<span class="ls-ok">✓ Every letter 90% or more</span>')+'</td></tr>';
+    });
+  }
+  holder.innerHTML=html+'</tbody></table>';
+  if(window.applyStudentFilter) window.applyStudentFilter();
+}
+document.querySelector('.ls-show').addEventListener('click',e=>{ const b=e.target.closest('[data-ls]'); if(b&&b.dataset.ls!==letterView){ letterView=b.dataset.ls; drawLetterScores(); } });
 function scheduleLetterScores(){ clearTimeout(letterTimer); letterTimer=setTimeout(loadLetterScores,1500); }
 async function loadLetterScores(){
   const holder=document.getElementById('letterHolder');
@@ -662,16 +868,8 @@ async function loadLetterScores(){
     const names=id=>(teacherScope.students[id]&&teacherScope.students[id].name)||id;
     const boys=ids.filter(id=>out.students&&out.students[id]&&out.students[id].readings>0).sort((a,b)=>names(a).localeCompare(names(b)));
     if(!boys.length){ holder.innerHTML='<div class="empty">No graded readings yet.</div>'; return; }
-    let html='<table><thead><tr><th>Boy</th>'+LM.LETTER_KEYS.map(k=>'<th class="lh">'+k+'</th>').join('')+'<th>Readings</th></tr></thead><tbody>';
-    boys.forEach(id=>{
-      const st=out.students[id];
-      html+='<tr data-sid="'+escapeHtml(id)+'"><td>'+escapeHtml(names(id))+'</td>'+LM.LETTER_KEYS.map(k=>{
-        const row=st.letters[k],pct=LM.letterPct(row);
-        if(pct===null) return '<td class="ls-none">–</td>';
-        return '<td class="'+(pct>=90?'ls-good':pct>=70?'ls-mid':'ls-low')+'" title="'+k+': '+(row.seen-row.missed)+' of '+row.seen+' read correctly">'+pct+'%</td>';
-      }).join('')+'<td>'+st.readings+'</td></tr>';
-    });
-    holder.innerHTML=html+'</tbody></table>';
+    letterData={boys,names,students:out.students};
+    drawLetterScores();
     if(window.applyStudentFilter) window.applyStudentFilter();
   }catch(error){ holder.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load letter scores.')+'</div>'; }
 }
@@ -692,14 +890,48 @@ document.getElementById('approveLegacyAllBtn').addEventListener('click',async e=
   btn.disabled=false;await loadRecordings();
 });
 
-async function loadLockState(){
-  const snap = await db.ref('rashiLetters/settings/accessLocked').once('value');
-  document.getElementById('lockToggle').checked = (snap.val() === true);
-}
-document.getElementById('lockToggle').addEventListener('change', async (e) => {
-  await db.ref('rashiLetters/settings/accessLocked').set(e.target.checked);
-});
+/* The old owner-only practice lock checkbox is gone: the 🔒 "What can the boys use?" panel in the teacher bar opens and
+   closes Rashi Letters now. */
 document.getElementById('refreshBtn').addEventListener('click', () => { loadDashboard(); loadRecordings(); loadLetterScores(); });
+
+/* ---- Top tabs: To mark · Boys · Letter scores. "To mark" is first and open by default: who is waiting to be marked. ---- */
+let rtTab='mark';
+function showRtTab(name){
+  rtTab=['mark','boys','letters'].includes(name)?name:'mark';
+  [['mark','rtTabMark','rtPaneMark'],['boys','rtTabBoys','rtPaneBoys'],['letters','rtTabLetters','rtPaneLetters']].forEach(([k,tab,pane])=>{
+    document.getElementById(tab).setAttribute('aria-selected',String(rtTab===k));
+    document.getElementById(pane).hidden=rtTab!==k;
+  });
+  fitPanes();
+}
+document.querySelector('.rt-tabs').addEventListener('click',async e=>{
+  const t=e.target.closest('[data-rt]'); if(!t||t.dataset.rt===rtTab) return;
+  await flushGradeSaves();   // never lose a tap when leaving the marking tab
+  showRtTab(t.dataset.rt);
+});
+// Boys tab: "Progress" (the practice table) or "Earlier readings & practice" (the history), one at a time.
+document.querySelector('.boys-sub').addEventListener('click',e=>{
+  const b=e.target.closest('[data-boys]'); if(!b) return;
+  const hist=b.dataset.boys==='history';
+  document.querySelectorAll('.boys-sub [data-boys]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  document.getElementById('tableHolder').hidden=hist;
+  document.getElementById('earlierPanel').hidden=!hist;
+  fitPanes();
+});
+/* No page scrolling: every visible list box (.rt-fit) gets the height that is left on the screen, so only that box scrolls. */
+function fitPanes(){
+  const app=document.getElementById('teacherApp'); if(!app||app.style.display==='none') return;
+  document.querySelectorAll('.rt-fit').forEach(box=>{
+    if(!box.offsetParent){ return; }
+    const top=box.getBoundingClientRect().top+window.scrollY;
+    const room=window.innerHeight-top-(box.closest('#recPanel,#letterPanel,#earlierPanel')?26:12);
+    box.style.maxHeight=Math.max(200,Math.floor(room))+'px';
+  });
+}
+window.fitPanes=fitPanes;
+window.addEventListener('resize',()=>{ clearTimeout(fitPanes._t); fitPanes._t=setTimeout(fitPanes,80); });
+document.querySelector('.how-marks').addEventListener('toggle',fitPanes);
+new MutationObserver(()=>{ clearTimeout(fitPanes._m); fitPanes._m=setTimeout(fitPanes,30); }).observe(document.getElementById('teacherApp'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 
 async function loadTeacher(user, access){
   const gate = document.getElementById('teacherGate'), app = document.getElementById('teacherApp');
@@ -720,14 +952,12 @@ async function loadTeacher(user, access){
     const chosenClass = await B3ClassGate.requireInUrl(async p => (await db.ref(p).once('value')).val(), access);
     teacherScope = await window.FunTorahTeacherScope.roster(async p => (await db.ref(p).once('value')).val(), access, chosenClass, 'rashi-letters');
     document.getElementById('scopeLabel').textContent = Object.values(teacherScope.classes).map(c => c.name).join(' + ');
-    document.getElementById('lockLabel').style.display = isOwner ? '' : 'none';
     { const one = String(teacherScope.selected || ''); if(/^[A-Za-z0-9_-]{1,100}$/.test(one)){ document.getElementById('studentViewLink').href = 'student.html?class=' + encodeURIComponent(one); document.getElementById('viewSwitch').style.display = 'flex'; } }
-    gate.style.display = 'none'; app.style.display = '';
-    if(isOwner) loadLockState();
+    gate.style.display = 'none'; app.style.display = ''; fitPanes();
     loadDashboard();
     loadRecordings();
     loadLetterScores();
-    if(new URLSearchParams(location.search).get('tab') === 'recordings') document.getElementById('recPanel').scrollIntoView();
+    { const t = new URLSearchParams(location.search).get('tab'); showRtTab(t === 'boys' ? 'boys' : (t === 'letters' || t === 'scores') ? 'letters' : 'mark'); }
   }catch(error){
     app.style.display = 'none'; gate.style.display = '';
     gate.textContent = error.message || 'Could not load your class.';
@@ -782,7 +1012,11 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeach
       '<div class="wr-chips">'+(list.length?list.map(c=>'<button type="button" class="wr-chip '+(c.recorded?'done':'none')+(selSid===c.sid?' sel':'')+'" data-wr-sid="'+esc(c.sid)+'" aria-pressed="'+(selSid===c.sid)+'" aria-label="'+esc(c.name+(c.recorded?': recorded '+c.count+(c.count===1?' time ':' times ')+word:': no recording '+word))+'">'+
         (c.recorded?'<span class="wr-check" aria-hidden="true">✓</span> ':'')+esc(c.name)+(c.recorded?'<span class="wr-n">×'+c.count+'</span>':'')+'</button>').join(''):'<span class="wr-empty">No students in this class.</span>')+'</div>'+
       (selSid?'<div class="wr-pick">Showing only '+esc(nameOf(selSid))+'<button type="button" data-clear="1">Show everyone</button></div>':'');
+    // The same "Showing only …" note sits in the top bar too, so it is seen on every tab (picking a boy filters all three).
+    if(pickBar){ pickBar.hidden=!selSid; pickBar.innerHTML=selSid?'Showing only '+esc(nameOf(selSid))+'<button type="button" data-clear="1">Show everyone</button>':''; }
   }
+  const pickBar=document.getElementById('rtPick');
+  if(pickBar) pickBar.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-clear]')) pick(''); });
   strip.addEventListener('click',e=>{
     const per=e.target.closest&&e.target.closest('[data-period]'),chip=e.target.closest&&e.target.closest('[data-wr-sid]'),clr=e.target.closest&&e.target.closest('[data-clear]');
     if(per){ stripPeriod=per.dataset.period; drawStrip(); return; }

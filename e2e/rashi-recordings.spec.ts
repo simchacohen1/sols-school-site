@@ -275,11 +275,13 @@ test('teacher taps letters that were not recognized: auto-saves, points by 5 par
     w.B3SiteSettings = { onAuthStateChanged: (cb: any) => setTimeout(() => cb({ uid: 'o' }, true, { authorized: true, role: 'admin' }), 0), signInWithGoogle() {} };
   });
   await page.goto(SITE + '/rashi-letters/teacher.html?class=et&tab=recordings');
-  const items = page.locator('#recList .rec-item');
-  await expect(items).toHaveCount(3);                                   // the Waiting tab shows the 3 waiting readings
+  // "To mark" lists the 3 waiting readings by name and opens ONE at a time (the first one to start with).
+  await expect(page.locator('#recQueue .rq-item')).toHaveCount(3);
+  await expect(page.locator('#recList .rec-item')).toHaveCount(1);
   await expect(page.locator('#cntWaiting')).toHaveText('3');
+  await expect(page.locator('#rtCntMark')).toHaveText('3');
   await expect(page.locator('#cntMarked')).toHaveText('1');            // the recently graded one is marked today
-  const first = items.first();
+  const first = page.locator('#recList .rec-item').first();
   await expect(first).toContainText('Test Kid One');
   await expect(first).toContainText('B3 ET');
   const card = page.locator('.rec-item[data-id="rashi_kid1_zayin_a1"]');
@@ -308,7 +310,9 @@ test('teacher taps letters that were not recognized: auto-saves, points by 5 par
   expect(calls.find(c => c.action === 'rashi-letter-marks')).toMatchObject({ requestId: 'rashi_kid1_zayin_a1', missed: [0, 19] });
   await expect(card.locator('[data-field="msg"]')).toContainText('3 of 5 parts perfect');
   await expect(card.locator('[data-done]')).toBeHidden();
-  // A perfect reading: no taps, press Done.
+  await expect(page.locator('#recQueue [data-qid="rashi_kid1_zayin_a1"]')).toHaveClass(/done/);   // ✔ in the list
+  // A perfect reading: open it from the list, no taps, press Done.
+  await page.locator('#recQueue [data-qid="rashi_kid1_bet_a2"]').click();
   const perfect = page.locator('.rec-item[data-id="rashi_kid1_bet_a2"]');
   await perfect.locator('[data-done]').click();
   await expect.poll(() => calls.filter(c => c.action === 'rashi-letter-marks').length, { timeout: 5000 }).toBe(2);
@@ -327,13 +331,18 @@ test('teacher taps letters that were not recognized: auto-saves, points by 5 par
   await old.locator('.lt').nth(0).click();
   await expect.poll(() => calls.filter(c => c.action === 'rashi-letter-marks').length, { timeout: 9000 }).toBe(3);
   expect(calls.filter(c => c.action === 'rashi-letter-marks')[2]).toMatchObject({ requestId: 'rashi_kid1_alef_a1', missed: [1] });
-  // Each boy's letter scores are shown (27 letter columns).
+  // Each boy's letter scores are shown: his weak letters first, all 27 letter columns on "Show all letters".
+  await page.locator('#rtTabLetters').click();
+  await expect(page.locator('#letterHolder .ls-chip')).toHaveCount(2);   // א 75% and ג 0% are under 90%
+  await expect(page.locator('#letterHolder .ls-chip').first()).toContainText('0%');   // weakest first
+  await page.locator('[data-ls="all"]').click();
   await expect(page.locator('#letterHolder th.lh')).toHaveCount(27);
   await expect(page.locator('#letterHolder tbody tr')).toHaveCount(1);
   await expect(page.locator('#letterHolder tbody tr').first()).toContainText('Test Kid One');
   await expect(page.locator('#letterHolder td[title^="א"]')).toHaveText('75%');
   await expect(page.locator('#letterHolder td[title^="ג"]')).toHaveText('0%');
   // Approve All Legacy Readings still approves only the older recording (no letter data).
+  await page.locator('#rtTabMark').click();
   page.removeAllListeners('dialog'); page.once('dialog', d => d.accept());
   await page.getByRole('button', { name: /Approve All Legacy Readings \(1\)/ }).click();
   await expect.poll(() => calls.filter(c => c.action === 'rashi-approve').length, { timeout: 6000 }).toBe(1);

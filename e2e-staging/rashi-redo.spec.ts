@@ -8,7 +8,10 @@ import { loadCredentials, signInAdult } from './staging-common';
 //   FTT_REDO_SITE=<preview url> FTT_REDO_CLASS=TEST-POSUK-REDO FTT_STAGING_CREDENTIALS_FILE=<file> [FTT_SHOT_DIR=<dir>] \
 //     playwright test -c playwright.staging.config.ts rashi-redo --workers=1
 const SITE = (process.env.FTT_REDO_SITE || '').replace(/\/$/, '');
-const CLASS = process.env.FTT_REDO_CLASS || '';
+// On GitHub Actions run with students=5: a fresh boy in his own temporary class (FTT_REDO_BOYS), so no leftovers of earlier
+// runs and no other session's lesson can get in the way. Without it, the fixed boy Test Student A2 in FTT_REDO_CLASS.
+const CI_BOYS = process.env.FTT_REDO_BOYS ? JSON.parse(fs.readFileSync(process.env.FTT_REDO_BOYS, 'utf8')) : null;
+const CLASS = (CI_BOYS && CI_BOYS.classId) || process.env.FTT_REDO_CLASS || '';
 const SHOTS = process.env.FTT_SHOT_DIR || '';
 const credentials = loadCredentials();
 test.skip(!SITE || !CLASS || !credentials, 'NOT VERIFIED: FTT_REDO_SITE, FTT_REDO_CLASS and credentials are required');
@@ -51,18 +54,23 @@ const studentStatus = (page: Page) => page.evaluate(async fn => {
   return r.json();
 }, STAGING_FN);
 
-const student = () => credentials!.studentAccounts.find(s => s.name === 'Test Student A2')!;
+const student = (): { id: string; name: string; passcode: string } => CI_BOYS ? CI_BOYS.boys[0]
+  : { id: 'test_student_alef2', ...credentials!.studentAccounts.find(s => s.name === 'Test Student A2')! };
 const teacher = () => credentials!.adultAccounts.find(a => a.email === 'teacher.alef@funtorahtools-staging.test')!;
 
 test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even closed), badge, message, resend clears it', async ({ browser }) => {
   test.setTimeout(300000);
-  // Leftovers of earlier runs sit under the boy (not the class) and make the send answer "already submitted": the owner clears them first.
-  const ownerAcct = credentials!.adultAccounts.find(a => a.role === 'owner')!;
-  const octx = await browser.newContext(); const op = await octx.newPage();
-  await signInAdult(op, ownerAcct, SITE);
-  await op.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
-  await op.evaluate(async id => { const db = (window as any).firebase.database(); for (const p of ['recordings', 'recordingHistory', 'dailySubmissions']) await db.ref('rashiLetters/' + p + '/' + id).remove(); }, 'test_student_alef2');
-  await octx.close();
+  // Leftovers of earlier runs sit under the fixed boy (not the class) and make the send answer "already submitted": the owner
+  // tries to clear them first (a fresh CI boy has none). The hardened rules may refuse that write; then carry on.
+  if (!CI_BOYS) {
+    const ownerAcct = credentials!.adultAccounts.find(a => a.role === 'owner')!;
+    const octx = await browser.newContext(); const op = await octx.newPage();
+    await signInAdult(op, ownerAcct, SITE);
+    await op.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 });
+    const cleared = await op.evaluate(async id => { const db = (window as any).firebase.database(); try { for (const p of ['recordings', 'recordingHistory', 'dailySubmissions']) await db.ref('rashiLetters/' + p + '/' + id).remove(); return 'ok'; } catch (e: any) { return String(e && e.message || e); } }, student().id);
+    console.log('LEFTOVER CLEANUP', cleared);
+    await octx.close();
+  }
   const tctx = await browser.newContext(); const tp = await tctx.newPage();
   tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));
   await relayFunctions(tp);
@@ -81,7 +89,11 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   await sp.waitForTimeout(4000);
 
   await tp.reload({ waitUntil: 'domcontentloaded' });
-  const card = tp.locator('.rcard').filter({ hasText: 'Test Student A2' }).first();
+  // "To mark" lists the boys who are waiting and opens one recording at a time: open A2's.
+  const item = tp.locator('#recQueue .rq-item').filter({ hasText: student().name }).first();
+  await expect(item).toBeVisible({ timeout: 60000 });
+  await item.click();
+  const card = tp.locator('.rcard').filter({ hasText: student().name }).first();
   await expect(card).toBeVisible({ timeout: 60000 });
   await card.locator('[data-l]').first().click();                     // one letter not read right
   await card.locator('[data-redo]').click();
@@ -89,6 +101,24 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   await expect(card.locator('[data-field="msg"]')).toContainText(/Redo requested/, { timeout: 40000 });
   await expect(card.locator('[data-field="status"]')).toContainText('Redo requested');
   await shot(tp, 'rashi-1-teacher-marked-and-redo-requested');
+
+  // The page fits on one screen (AGENTS.md "No long lists"): every tab at 1366x768 with the real teacher bar, no page
+  // scrolling, the letter scores without side-scrolling, one Teacher/Student switch and no old lock checkbox.
+  await tp.setViewportSize({ width: 1366, height: 768 });
+  await tp.waitForTimeout(800);
+  const pageScroll = () => tp.evaluate(() => (document.scrollingElement || document.documentElement).scrollHeight - innerHeight);
+  await expect(tp.locator('#viewSwitch a')).toHaveCount(1);
+  await expect(tp.locator('#lockToggle')).toHaveCount(0);
+  await expect(tp.locator('#b3ToolVersions')).toBeHidden();   // the site-wide "Teacher version / Student version" row is not a second switch
+  for (const [tab, name] of [['#rtTabMark', 'rashi-1b-tab-to-mark-1366x768'], ['#rtTabBoys', 'rashi-1c-tab-boys-1366x768'], ['#rtTabLetters', 'rashi-1d-tab-letter-scores-1366x768']]) {
+    await tp.locator(tab).click();
+    await expect(tp.locator(tab)).toHaveAttribute('aria-selected', 'true');
+    await tp.waitForTimeout(1500);
+    expect(await pageScroll(), 'page scroll on ' + tab).toBeLessThanOrEqual(1);
+    if (tab === '#rtTabLetters') expect(await tp.locator('#letterHolder').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await tp.screenshot({ path: path.join(SHOTS, name + '.png') }); }
+  }
+  await tp.locator('#rtTabMark').click();
 
   // the boy: redo reported by the server, open for sending even though the teacher closes it
   expect(await rule('close')).toBe(true);
@@ -100,11 +130,11 @@ test('Rashi: teacher marks letters AND asks for a redo: opens for sending (even 
   await expect(tile).toBeVisible({ timeout: 60000 });
   await expect(tile.locator('.b3-grade-badge')).toHaveText('redo', { timeout: 40000 });
   await shot(sp, 'rashi-2-boy-home-red-redo-badge-on-rashi-tile');
-  const thread = await tp.evaluate(async ({ fn, cls }) => {
+  const thread = await tp.evaluate(async ({ fn, cls, sid }) => {
     const token = await (window as any).firebase.auth().currentUser.getIdToken();
-    const r = await fetch(fn + '/homeworkPortal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'dmThread', classId: cls, studentId: 'test_student_alef2' }) });
+    const r = await fetch(fn + '/homeworkPortal', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'dmThread', classId: cls, studentId: sid }) });
     return r.json();
-  }, { fn: STAGING_FN, cls: CLASS });
+  }, { fn: STAGING_FN, cls: CLASS, sid: student().id });
   expect(JSON.stringify(thread.messages || [])).toContain('Please record');
 
   const again = await sendReading(sp);

@@ -43,6 +43,13 @@
           ]
         },
         {
+          "title": "Rashi Letters",
+          "icon": "אב",
+          "items": [
+            "The Rashi Letters teacher page fits on one screen: tabs To mark (one recording at a time, with Next), Boys and Letter scores (weak letters first)."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [

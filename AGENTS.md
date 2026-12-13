@@ -203,6 +203,17 @@ Avoid page scrolling. Every page should fit on one screen at 1366x768 where poss
 on top, use compact layouts, side-by-side sections, tabs or "More" panels, and let only long lists or tables scroll
 inside their own box. Check this in screenshots before asking for review.
 
+## No long lists (design rule)
+
+Never make a teacher or a boy scroll through a long list to find what matters. The important information must be
+visible at a glance.
+- Put the most important thing first (for example: who is waiting to be marked), then the rest.
+- Instead of a long list, use tabs, filters, search, a "Show more" button, or a short summary with click-to-open
+  details (a list of names on one side, the chosen item's details on the other).
+- Wide grids must fit the screen without side-scrolling: show only what needs attention (for example a boy's weak
+  letters) with a "Show all" option, rather than every column at once.
+- No page scrolling at 1366x768. If a list can still grow long, it scrolls inside its own box, below its filters.
+
 ## Workspace and disk space
 
 - Do not reuse a shared checkout for edits; avoid unnecessary dependency installs.

@@ -1,0 +1,87 @@
+name: Publish sols.tools
+
+# Publishes this repository to https://sols.tools with GitHub's "Pages from Actions" deploy.
+# The whole site is uploaded as one artifact and switched live in one step, instead of
+# GitHub's old Jekyll "deploy from a branch" build, which on 2026-12-13 put files live empty.
+#
+# Serves exactly what the old Jekyll build served (no page uses Jekyll front matter):
+# every file except folders/files starting with "." or "_" and Jekyll's default excludes.
+# Runs on every push to main (B3-games' sync pushes with a deploy key) and when started
+# by "Update from B3-games" (its pushes use GITHUB_TOKEN, which starts no workflows).
+# B3-games' sync waits for this run and then checks every live file on sols.tools.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # On a pull request: gather and check the files only, publish nothing.
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time, queued; a running publish is never cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  gather:
+    if: github.repository == 'simchacohen1/sols-school-site'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Gather the files to publish
+        run: |
+          test "$(cat CNAME)" = "sols.tools"
+          mkdir "$RUNNER_TEMP/public"
+          # Same rules as the old Jekyll build: no dot or underscore files/folders anywhere,
+          # and Jekyll's default excludes. --copy-links: the artifact may hold no symlinks.
+          rsync -a --copy-links \
+            --exclude='.*' --exclude='_*' --exclude='node_modules' \
+            --exclude='/Gemfile' --exclude='/Gemfile.lock' --exclude='/gemfiles' \
+            --exclude='/vendor/bundle' --exclude='/vendor/cache' --exclude='/vendor/gems' --exclude='/vendor/ruby' \
+            ./ "$RUNNER_TEMP/public"/
+          test -f "$RUNNER_TEMP/public"/index.html
+          test -f "$RUNNER_TEMP/public"/class-confirm-gate.js
+          # Nothing hidden may be published (e.g. backend/functions/_answer-key).
+          hidden=$(find "$RUNNER_TEMP/public" -name '_*' -o -name '.*' | head -5)
+          if [ -n "$hidden" ]; then echo "::error::Hidden files would be published: $hidden"; exit 1; fi
+          (cd "$RUNNER_TEMP/public" && find . -type f | sed 's|^\./||' | sort) > "$RUNNER_TEMP/published-files.txt"
+          echo "Publishing $(find "$RUNNER_TEMP/public" -type f | wc -l) files ($(du -sh "$RUNNER_TEMP/public" | cut -f1)) from $(cat .sols-source 2>/dev/null || echo '?')."
+
+      - name: List of published files (for checking)
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-files
+          path: ${{ runner.temp }}/published-files.txt
+          retention-days: 14
+
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/public
+
+  publish:
+    if: github.repository == 'simchacohen1/sols-school-site' && github.event_name != 'pull_request'
+    needs: gather
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v4

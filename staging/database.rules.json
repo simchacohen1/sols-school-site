@@ -903,6 +903,20 @@
         }
       }
     },
+    "myIsland": {
+      ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+      ".write": false,
+      "catalog": {
+        ".read": "auth != null",
+        ".write": false
+      },
+      "islands": {
+        "$studentId": {
+          ".read": "auth != null && auth.token.studentRewardsStudentId == $studentId",
+          ".write": false
+        }
+      }
+    },
     "studentRewards": {
       ".read": "auth != null && auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true",
       ".write": "auth != null && auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true",
@@ -993,6 +1007,13 @@
         "$studentId": {
           ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
         }
+      },
+      "myIslandSpendsByStudent": {
+        ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+        "$studentId": {
+          ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+        },
+        ".write": false
       },
       "classRewardContributionsByStudent": {
         ".read": "auth != null && (auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",

@@ -66,6 +66,10 @@ const ALLOWED_NEW = [
   // readable by signed-in users, proposed ones and all writes by the owner/admins/teachers only). Both are brand-new nodes.
   ['shorashimPath'],
   ['shorashimPictures'],
+  // My Island (#1329, HIGH RISK rules, owner deploys): island records and the catalog are written only by the myIslandAction
+  // function; a boy reads only his own island and own spend history, the owner/admins read all. Two brand-new nodes, nothing existing changes.
+  ['myIsland'],
+  ['studentRewards', 'myIslandSpendsByStudent'],
   // 2026-12-08 (owner deployed, rules #1264 + #1255 + #1253 + Class Activities progress): these nodes are LIVE now. Listed so this check keeps passing against main's file.
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'gameGroups'],
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'schoolDefaults'],

@@ -937,6 +937,36 @@
       "expression": "auth != null && auth.uid != null && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/role').val() == 'owner' && root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false"
     },
     {
+      "path": "/myIsland/catalog",
+      "permission": ".read",
+      "expression": "auth != null"
+    },
+    {
+      "path": "/myIsland/catalog",
+      "permission": ".write",
+      "expression": false
+    },
+    {
+      "path": "/myIsland/islands/$studentId",
+      "permission": ".read",
+      "expression": "auth != null && auth.token.studentRewardsStudentId == $studentId"
+    },
+    {
+      "path": "/myIsland/islands/$studentId",
+      "permission": ".write",
+      "expression": false
+    },
+    {
+      "path": "/myIsland",
+      "permission": ".read",
+      "expression": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+    },
+    {
+      "path": "/myIsland",
+      "permission": ".write",
+      "expression": false
+    },
+    {
       "path": "/posukPractice/allowedStudents/$studentId",
       "permission": ".read",
       "expression": "auth != null && (auth.token.b3StudentId == $studentId || auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teacherStudentIndex/' + auth.uid + '/' + $studentId).val() == true)"
@@ -1680,6 +1710,21 @@
       "path": "/studentRewards/meta",
       "permission": ".write",
       "expression": "auth != null && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false))"
+    },
+    {
+      "path": "/studentRewards/myIslandSpendsByStudent/$studentId",
+      "permission": ".read",
+      "expression": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+    },
+    {
+      "path": "/studentRewards/myIslandSpendsByStudent",
+      "permission": ".read",
+      "expression": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+    },
+    {
+      "path": "/studentRewards/myIslandSpendsByStudent",
+      "permission": ".write",
+      "expression": false
     },
     {
       "path": "/studentRewards/nigriNameMatches",

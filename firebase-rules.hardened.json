@@ -1160,6 +1160,20 @@
         }
       }
     },
+    "myIsland": {
+      ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+      ".write": false,
+      "catalog": {
+        ".read": "auth != null",
+        ".write": false
+      },
+      "islands": {
+        "$studentId": {
+          ".read": "auth != null && auth.token.studentRewardsStudentId == $studentId",
+          ".write": false
+        }
+      }
+    },
     "studentRewards": {
       ".read": false,
       ".write": false,
@@ -1263,6 +1277,13 @@
           ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
         },
         ".write": "auth != null && ((auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true) || (root.child('b3Games/admins/' + auth.uid).exists() && root.child('b3Games/admins/' + auth.uid + '/active').val() != false))"
+      },
+      "myIslandSpendsByStudent": {
+        ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+        "$studentId": {
+          ".read": "auth != null && (auth.token.studentRewardsStudentId == $studentId || auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)"
+        },
+        ".write": false
       },
       "classRewardContributionsByStudent": {
         ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",

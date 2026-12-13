@@ -72,6 +72,7 @@ const EXEMPT_PAGES = {
   "class-activities/teacher.html": "teacher",
   "labs/manage.html": "teacher (a builder teacher uploads his own lab tools)",
   "labs/guide.html": "teacher guide (plain text, no student data)",
+  "labs/samples/follow-me-sample.html": "teacher sample file to download (runs only as a Labs tool inside its locked box; no student data)",
   "daily-checklist/teacher.html": "teacher",
   "follow-teacher/teacher.html": "teacher",
   "game-show/teacher.html": "teacher",

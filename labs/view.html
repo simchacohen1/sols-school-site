@@ -40,7 +40,18 @@ main{flex:1;min-height:0;position:relative}
 main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
 .bar .paused{flex:none;padding:6px 12px;border-radius:999px;background:#fef3c7;color:#78350f;font-size:14px;font-weight:700;white-space:nowrap}
+.bar .follow{flex:none;display:flex;align-items:center;gap:8px;margin-left:auto}
+.bar .follow[hidden]{display:none}
+.bar .follow:not([hidden])~.note{margin-left:0}
+.bar .follow button{min-height:36px;padding:0 14px;font-size:14px}
+.bar .follow button[aria-pressed="true"]{background:#22c55e;color:#052e16}
+.bar .follow button:disabled{opacity:.6;cursor:default}
+.bar .fcount{font-size:14px;font-weight:700;white-space:nowrap;color:#fff}
+.bar .fcount.warn{color:#fde68a}
+.bar .locked{flex:none;margin-left:auto;padding:6px 12px;border-radius:999px;background:#dcfce7;color:#14532d;font-size:14px;font-weight:700;white-space:nowrap}
+.bar .locked:not([hidden])~.note{margin-left:0}
 @media(max-width:620px){.bar .note{display:none}}
+@media(max-width:900px){.bar .follow:not([hidden])~.note{display:none}}
 </style>
 </head>
 <body>
@@ -48,6 +59,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   <button id="back" type="button">← Back</button>
   <span id="icon" aria-hidden="true"></span>
   <span class="name" id="title">Lab tool</span>
+  <span class="follow" id="follow" hidden><button id="followBtn" type="button" aria-pressed="false">Follow me: Off</button><span class="fcount" id="followCount" role="status" aria-live="polite"></span></span>
+  <span class="locked" id="locked" role="status" aria-live="polite" hidden>🔒 Following your teacher</span>
   <span class="note" id="note">This tool runs in a locked box inside Shluchim Online School</span>
   <span class="paused" id="paused" role="status" aria-live="polite" hidden>Saving paused, try again soon</span>
 </header>
@@ -61,7 +74,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
 <script src="labs-api.js?v=20261211-limits"></script>
-<script src="bridge.js?v=20261211-limits"></script>
+<script src="bridge.js?v=20261211-follow"></script>
+<script src="follow.js?v=20261211-follow"></script>
 <script>
 (function () {
   'use strict';
@@ -70,9 +84,10 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var $ = function (id) { return document.getElementById(id); };
   var id = params.get('id') || '', lab = String(params.get('lab') || '').toLowerCase(), teacherClass = params.get('class') || '';
   var WS = window.B3_WORKSPACE_ID || 'b3-2026';
-  var bridge = null;
+  var bridge = null, follow = null;
+  function stopFollow() { if (follow) { var f = follow; follow = null; f.stop(); } }
   function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
-  $('back').addEventListener('click', function () { location.href = api && api.LAB.test(lab) ? api.labUrl(lab) : '../index.html'; });
+  $('back').addEventListener('click', function () { stopFollow(); location.href = api && api.LAB.test(lab) ? api.labUrl(lab) : '../index.html'; });
   if (!core || !api || !Bridge) { message('This page could not start. Please go back and try again.'); return; }
   if (!api.TOOL.test(id)) { message('This tool could not be opened. Please go back and choose it again.'); return; }
 
@@ -83,6 +98,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     function close(text) {
       if (closed) return; closed = true;
       clearTimeout(timer);
+      stopFollow();
       if (bridge) { bridge.detach(); bridge = null; }
       if (frame.parentNode) frame.parentNode.removeChild(frame);
       frame.removeAttribute('src');
@@ -143,6 +159,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
         });
       },
       paused: function () { showPaused(); },
+      page: function (p) { if (follow) follow.toolPage(p); },
       load: function (key) {
         if (me.role !== 'student') return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
         return student().then(function (c) { return ref(c, key).once('value'); }).then(function (s) { var v = s && s.val(); return v && typeof v.v === 'string' ? v.v : null; });
@@ -169,6 +186,78 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     };
   }
 
+  // Follow me. The class's state lives at labFollow/<workspace>/<class>/<tool>/state (only that class's teacher writes it; its
+  // boys read it) and each boy's page at .../seen/<boy> (he writes only his own; only the teacher reads the list). The database
+  // rules decide; this page only shows. Server time is used so a wrong clock on a computer does not matter.
+  var serverOffset = 0;
+  function now() { return Date.now() + serverOffset; }
+  function followRef(classId) { return firebase.database().ref('labFollow/' + WS + '/' + classId + '/' + id); }
+  function watch(r, cb) {
+    var fn = function (snap) { cb(snap.val()); };
+    r.on('value', fn, function () { cb(null); });
+    return function () { r.off('value', fn); };
+  }
+  function startFollow(me) {
+    var TS = firebase.database.ServerValue.TIMESTAMP;
+    try { firebase.database().ref('.info/serverTimeOffset').on('value', function (s) { serverOffset = Number(s.val()) || 0; }); } catch (e) { /* use this computer's clock */ }
+    if (me.role === 'teacher' && teacherClass) {
+      var base = followRef(teacherClass), stateRef = base.child('state');
+      var box = $('follow'), btn = $('followBtn'), countEl = $('followCount');
+      box.hidden = false;
+      follow = window.B3LabFollow.teacher({
+        now: now,
+        push: function (type, d) { if (bridge) bridge.push(type, d); },
+        store: {
+          watchState: function (cb) { return watch(stateRef, cb); },
+          watchSeen: function (cb) { return watch(base.child('seen'), cb); },
+          setState: function (v) {
+            return stateRef.set({ on: v.on, page: v.page, total: v.total, at: TS }).then(function () {
+              // If this tab closes or loses its connection, let the boys go.
+              if (v.on) return stateRef.onDisconnect().update({ on: false, at: TS }).catch(function () { /* they go free after 90 seconds anyway */ });
+              return stateRef.onDisconnect().cancel().catch(function () { /* nothing to cancel */ });
+            });
+          }
+        },
+        onView: function (v) {
+          btn.setAttribute('aria-pressed', v.on ? 'true' : 'false');
+          btn.textContent = v.on ? 'Follow me: On' : 'Follow me: Off';
+          btn.disabled = !v.supported;
+          countEl.classList.toggle('warn', !!v.error || v.unsupported);
+          if (v.error) countEl.textContent = v.error;
+          else if (v.unsupported) countEl.textContent = 'This tool doesn’t support Follow me';
+          else if (!v.supported) countEl.textContent = '';
+          else if (v.on) countEl.textContent = v.following + ' / ' + v.present + ' following';
+          else countEl.textContent = v.present ? v.present + (v.present === 1 ? ' boy has' : ' boys have') + ' it open' : '';
+          btn.title = v.unsupported ? 'This tool was not made in pages for Follow me. See the 📘 Guide in My lab.' : 'When on, every boy’s copy shows the page you are on';
+        }
+      });
+      btn.addEventListener('click', function () { if (follow) follow.setOn(btn.getAttribute('aria-pressed') !== 'true'); });
+      return;
+    }
+    if (me.role !== 'student') return;
+    api.waitForUser().then(function (u) { return u ? u.getIdTokenResult() : null; }).then(function (t) {
+      var c = t && t.claims || {};
+      if (c.b3StudentRole !== 'student' || !c.b3ClassId || !c.b3StudentId || !bridge) return;
+      var base = followRef(c.b3ClassId), mine = base.child('seen/' + c.b3StudentId), armed = false;
+      follow = window.B3LabFollow.student({
+        now: now,
+        push: function (type, d) {
+          if (bridge) bridge.push(type, d);
+          if (type === 'lock') $('locked').hidden = !d.locked;
+        },
+        store: {
+          watchState: function (cb) { return watch(base.child('state'), cb); },
+          writeSeen: function (page) {
+            mine.set({ page: page, at: TS }).catch(function () { /* the teacher's count may be off; the tool keeps working */ });
+            if (!armed) { armed = true; mine.onDisconnect().remove().catch(function () { /* it ages out by itself */ }); }
+          },
+          clearSeen: function () { mine.remove().catch(function () { /* it ages out by itself */ }); }
+        }
+      });
+    }).catch(function () { /* Follow me is not available; the tool works as before */ });
+  }
+  window.addEventListener('pagehide', stopFollow);
+
   var body = { action: 'open', id: id };
   if (teacherClass) body.classId = teacherClass;
   api.call(body).then(function (data) {
@@ -192,6 +281,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     $('msg').hidden = true;
     $('stage').appendChild(frame);
     watchOpen(frame);
+    startFollow(data.me || { role: 'student' });
   }).catch(function (e) { message(e.status === 401 ? 'Please sign in first, then open the tool again.' : (e.message || 'This tool could not be opened.')); });
 })();
 </script>

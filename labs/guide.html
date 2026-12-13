@@ -71,9 +71,10 @@ SolsLab.classList()      -> teachers only: [{ id, name, students: [{ id, name }]
 SolsLab.allWork()        -> teachers only: [{ classId, className, studentId, name, key, value, at }] every boy's saved work for this tool.
 
 When the page loads: call SolsLab.me(). If role is "student", call SolsLab.load(...) and put the boy back where he was; save with SolsLab.save(...) when his work changes (wait at least 2 seconds between saves, for example save when he finishes a question, not on every key press). If role is "teacher", show a teacher view that uses SolsLab.allWork() to list each boy's work.
-Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). Keep everything in my files.</pre></div>
+Do not load anything from the internet (no CDN scripts, no web fonts, no fetch). Keep everything in my files.
+Build the tool in pages (one step, question or slide per page) so the teacher can use Follow me: call SolsLab.page(n, total) at the start and every time the page changes, show page n when SolsLab.onGoToPage(function (n) { ... }) calls you, and use SolsLab.onLock(function (locked) { ... }) to disable my own Next / Back / page buttons while locked (everything else keeps working).</pre></div>
       <div class="row"><button class="b" id="copy" type="button">Copy this text</button><span id="copied" class="ok"></span></div>
-      <p>To try it on your own computer first, keep <code>sols-lab.js</code> next to your page (<a href="sols-lab.js" download>download it</a>). Opened on your computer it pretends you are a teacher and saves only in that browser.</p>
+      <p>To try it on your own computer first, keep <code>sols-lab.js</code> next to your page (<a href="sols-lab.js" download>download it</a>). Opened on your computer it pretends you are a teacher and saves only in that browser. A sample tool built in pages for <b>Follow me</b>: <a href="samples/follow-me-sample.html" download>follow-me-sample.html</a>.</p>
     </section>
   </div>
 </main>

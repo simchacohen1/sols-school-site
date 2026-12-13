@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Follow me sample: Parsha questions | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/labs/samples/follow-me-sample.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Follow me sample: Parsha questions | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Follow me sample: Parsha questions | SOLS Tools</title>
+<!-- Sample SOLS Lab tool built in pages, for "Follow me". Upload this one file in My lab to try it. -->
+<script src="sols-lab.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f8fafc;color:#0f172a}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#e0e7ff}
+header h1{margin:0;font-size:20px}
+#pageNum{margin-left:auto;font-weight:800;font-size:16px}
+#lockNote{padding:4px 10px;border-radius:999px;background:#dcfce7;color:#14532d;font-weight:700;font-size:14px}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:min(640px,100%);background:#fff;border:1px solid #cbd5e1;border-radius:16px;padding:22px}
+.card h2{margin:0 0 10px;font-size:22px}
+.card p{font-size:18px;margin:0 0 14px}
+.card input{width:100%;font-size:18px;padding:10px 12px;border:1px solid #94a3b8;border-radius:10px}
+.choices{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.choices button{font-size:17px;padding:8px 16px;border-radius:10px;border:1px solid #94a3b8;background:#fff;cursor:pointer}
+.choices button[aria-pressed="true"]{background:#4f46e5;color:#fff;border-color:#4f46e5}
+footer{display:flex;gap:12px;justify-content:center;padding:12px}
+footer button{font-size:17px;font-weight:800;min-width:120px;min-height:44px;border:0;border-radius:12px;background:#4f46e5;color:#fff;cursor:pointer}
+footer button:disabled{background:#cbd5e1;color:#475569;cursor:default}
+#saved{align-self:center;font-size:14px;color:#475569;min-width:90px}
+</style>
+</head>
+<body>
+<header><h1>Parsha questions</h1><span id="lockNote" hidden>Your teacher is leading</span><span id="pageNum">Page 1 of 4</span></header>
+<main><div class="card" id="card"></div></main>
+<footer><button id="back" type="button">← Back</button><button id="next" type="button">Next →</button><span id="saved"></span></footer>
+<script>
+(function () {
+  'use strict';
+  var PAGES = [
+    { title: 'Page 1', q: 'Who was the first person Hashem created?', kind: 'text' },
+    { title: 'Page 2', q: 'How many days did Hashem take to create the world?', kind: 'choice', options: ['5', '6', '7'] },
+    { title: 'Page 3', q: 'What did Hashem create on the first day?', kind: 'text' },
+    { title: 'Page 4', q: 'Which day is Shabbos?', kind: 'choice', options: ['The first', 'The sixth', 'The seventh'] }
+  ];
+  var TOTAL = PAGES.length;
+  var page = 1, locked = false, answers = {}, saveTimer = null, lastSave = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Save at most every 2.5 seconds (the SOLS limit is one save every 2 seconds).
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    var wait = Math.max(0, 2500 - (Date.now() - lastSave));
+    saveTimer = setTimeout(function () {
+      lastSave = Date.now();
+      SolsLab.save('answers', answers).then(function (ok) { $('saved').textContent = ok ? 'Saved' : 'Will save soon'; }, function () { $('saved').textContent = ''; });
+    }, wait);
+  }
+  function show(n) {
+    page = Math.min(TOTAL, Math.max(1, n));
+    var p = PAGES[page - 1], card = $('card');
+    card.innerHTML = '';
+    var h = document.createElement('h2'); h.textContent = p.title; card.appendChild(h);
+    var q = document.createElement('p'); q.textContent = p.q; card.appendChild(q);
+    if (p.kind === 'text') {
+      var input = document.createElement('input');
+      input.id = 'answer-' + page; input.setAttribute('aria-label', 'Your answer');
+      input.value = answers[page] || '';
+      input.addEventListener('input', function () { answers[page] = input.value; saveSoon(); });
+      card.appendChild(input);
+    } else {
+      var row = document.createElement('div'); row.className = 'choices';
+      p.options.forEach(function (o) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = o;
+        b.setAttribute('aria-pressed', answers[page] === o ? 'true' : 'false');
+        b.addEventListener('click', function () { answers[page] = o; show(page); saveSoon(); });
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+    }
+    $('pageNum').textContent = 'Page ' + page + ' of ' + TOTAL;
+    buttons();
+    SolsLab.page(page, TOTAL); // tell SOLS which page is showing
+  }
+  function buttons() {
+    $('back').disabled = locked || page === 1;
+    $('next').disabled = locked || page === TOTAL;
+    $('lockNote').hidden = !locked;
+  }
+  $('back').addEventListener('click', function () { if (!locked) show(page - 1); });
+  $('next').addEventListener('click', function () { if (!locked) show(page + 1); });
+
+  // Follow me: SOLS moves us to the teacher's page and locks our own page buttons while he leads.
+  SolsLab.onGoToPage(function (n) { show(n); });
+  SolsLab.onLock(function (on) { locked = on; buttons(); });
+
+  SolsLab.me().then(function (me) {
+    if (me.role === 'student') return SolsLab.load('answers').then(function (a) { if (a && typeof a === 'object') answers = a; });
+  }).catch(function () { /* still usable */ }).then(function () { show(page); });
+})();
+</script>
+</body>
+</html>

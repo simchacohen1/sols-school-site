@@ -66,9 +66,11 @@ test('teacher: sections, tiles each once, top menu, fits one screen, nothing ove
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.waitForTimeout(500);   // tiles refit after the window changes
     expect((await noPageScroll(page)).home, 'tiles fit at 1366x768').toBeFalsy();
-    // The quick buttons (Lock panel, Follow the Teacher, Class Pointer) sit in the top bar, in their own space.
+    // The quick buttons (Lock panel, Class Pointer) sit in the top bar, in their own space.
     await expect(page.locator('#fttQuickHost #fttTeacherQuickLock')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('#fttQuickHost [aria-label="Open or close Follow the Teacher"]')).toBeVisible();
+    await expect(page.locator('#fttQuickHost #fttTeacherQuickPointer')).toBeVisible();
+    // The old 👣 Follow the Teacher button is gone from the bar (2026-12-12).
+    expect(await page.locator('#fttQuickHost [aria-label="Open or close Follow the Teacher"]').count(), 'no 👣 button').toBe(0);
     expect(await page.locator('#fttTeacherQuickStrip').count(), 'no floating strip above the page').toBe(0);
     await shot(page, '01-teacher-home-1366x768');
     const overlaps = await overlapsAtEverySize(page);

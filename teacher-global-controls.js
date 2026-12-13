@@ -41,7 +41,8 @@
   }
   function currentClass() {
     var homeSelect = document.getElementById('homeClassSelect');
-    if (homeFollow && homeSelect && ID.test(homeSelect.value)) return homeSelect.value;
+    // On the owner's home bar (marked by its 🔒 button) the home page's own class picker decides.
+    if (homeBoys && homeSelect && ID.test(homeSelect.value)) return homeSelect.value;
     return selected;
   }
   var POINTER_PATH = 'class-pointer-prototype/classroom.html';
@@ -503,11 +504,13 @@
     document.head.appendChild(style);
 
     bar = el('nav'); bar.id = 'fttTeacherQuickBar'; bar.hidden = true;
-    bar.setAttribute('aria-label', 'Teacher class, Follow and Class Pointer controls');
+    bar.setAttribute('aria-label', 'Teacher class, lock and Class Pointer controls');
     var label = el('label', '', 'Class'); label.htmlFor = 'fttTeacherQuickClass';
     select = el('select'); select.id = 'fttTeacherQuickClass'; select.setAttribute('aria-label','Teaching class');
     lock = el('button', '', '🔒'); lock.id='fttTeacherQuickLock'; lock.setAttribute('aria-label','What can the boys use? Open or close tools and games'); lock.type = 'button'; lock.title = 'What can the boys use? Open or close tools and games'; lock.setAttribute('aria-expanded','false');
     boysStatus = el('span','ftt-boys-status'); boysStatus.id = 'fttBoysStatus'; boysStatus.hidden = true; boysStatus.setAttribute('role','status'); boysStatus.setAttribute('aria-live','polite');
+    // The old 👣 Follow the Teacher button is no longer in the bar (2026-12-12; Teacher Labs has the new "Follow me").
+    // Its panel code below stays for now; the button is built but never added to the page, so nothing shows it.
     follow = el('button', '', '👣'); follow.setAttribute('aria-label','Open or close Follow the Teacher'); follow.type = 'button'; follow.title = 'Open or close Follow the Teacher'; follow.setAttribute('aria-expanded','false');
     pointer = el('button', '', '👆'); pointer.id = 'fttTeacherQuickPointer'; pointer.type = 'button';
     pointer.setAttribute('aria-label','Open Class Pointer for the selected class'); pointer.title = 'Open Class Pointer for the selected class';
@@ -520,7 +523,7 @@
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
-    bar.append(classBtn, lock, boysStatus, follow, pointer);
+    bar.append(classBtn, lock, boysStatus, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
     setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
@@ -607,14 +610,7 @@
       homeBar.append(homeBoys, homeBoysStatus);
       paintBoysStatus();
     }
-    if (!homeFollow || !homeBar.contains(homeFollow)) {
-      homeFollow = el('button','ftt-home-follow','👣');
-      homeFollow.type = 'button';homeFollow.title = 'Open or close Follow the Teacher';
-      homeFollow.setAttribute('aria-label','Open or close Follow the Teacher tools');
-      homeFollow.setAttribute('aria-expanded','false');
-      homeFollow.addEventListener('click',function(){act('follow');});
-      homeBar.appendChild(homeFollow);
-    }
+    // No 👣 Follow the Teacher button on the owner's home bar either (homeFollow stays null).
     if (!homePointer || !homeBar.contains(homePointer)) {
       homePointer = el('button','ftt-home-follow','👆');
       homePointer.type = 'button';homePointer.title = 'Open Class Pointer for the selected class';

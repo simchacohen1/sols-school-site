@@ -67,9 +67,18 @@ async function go(page: Page, url: string, readySelector = '#fttTeacherQuickLock
   const sel = page.getByLabel('Choose a class');
   const ready = page.locator(readySelector).first();
   await sel.or(ready).first().waitFor({ timeout: 60000 });
-  if (await sel.isVisible()) {
-    await sel.selectOption(CLASS);
-    await page.getByRole('button', { name: 'Open this class' }).click();
+  // The "Which class?" screen can appear a moment AFTER the lock button shows (it waits for the teacher's class list),
+  // so keep watching for a few seconds and answer it if it comes.
+  for (let i = 0; i < 25; i++) {
+    if (await sel.isVisible().catch(() => false)) {
+      await sel.selectOption(CLASS);
+      await page.getByRole('button', { name: 'Open this class' }).click();
+      await page.locator('#b3ClassGate').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+      await ready.waitFor({ timeout: 60000 });
+      return;
+    }
+    if (i >= 10 && !(await page.locator('#b3ClassGate').count())) return;
+    await page.waitForTimeout(200);
   }
 }
 

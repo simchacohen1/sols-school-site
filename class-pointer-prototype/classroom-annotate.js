@@ -301,14 +301,15 @@
   }
   // Text: change the words added last.
   function textExtras(){return [tile(navBtn('Change the words you added last'),{icon:'✏️',label:'Edit latest text'})].filter(Boolean)}
-  // Zoom: − / Fit / + (the page layouts moved into the ⋯ menu).
+  // Zoom: − / Whole page / Fit width / + (the page layouts moved into the ⋯ menu).
   function zoomItems(){
     const api=pdfApi();
     if(!api?.isOpen?.())return[];
     const out=[];
     const add=(prefix,extra)=>{const t=tile(navBtn(prefix),{...extra});if(t)out.push(t)};
     add('Zoom out',{icon:'－',label:'Zoom out',id:'zoom-out'});
-    add('Fit the page',{icon:'↔',label:'Fit',id:'zoom-fit'});
+    add('Fit the page',{icon:'⤢',label:'Whole page',id:'zoom-fit'});
+    add('Fit width',{icon:'↔',label:'Fit width',id:'zoom-fit-width'});
     add('Zoom in',{icon:'＋',label:'Zoom in',id:'zoom-in'});
     return out;
   }
@@ -431,7 +432,27 @@
         pill.hidden=!pill.textContent;if(b.title!==spec.title)b.title=spec.title;
       }
     }
+    fitTopBar(bar);
   }
+  // The top bar must show every button whole on one line (owner, 13 Dec: at 1366 wide "⋯ Menu" was cut off and Full screen
+  // was off the screen). If the last button does not fit, step down: cp-fit1 smaller text, cp-fit2 smaller still, cp-fit3
+  // the icon above its label. Labels are never dropped. Measured again only when the window width or the buttons change.
+  let topFitKey='';
+  function topBarOverflows(bar){
+    const box=bar.getBoundingClientRect(),pad=parseFloat(getComputedStyle(bar).paddingRight)||0;
+    const kids=Array.from(bar.children).filter(k=>k.offsetWidth>0);
+    const last=kids[kids.length-1];
+    return bar.scrollWidth>bar.clientWidth+1||(!!last&&last.getBoundingClientRect().right>box.right-pad+1);
+  }
+  function fitTopBar(bar){
+    if(!bar||!bar.offsetWidth)return;
+    const key=window.innerWidth+'|'+Array.from(bar.querySelectorAll('button,a,select,.cp-joined')).filter(k=>k.offsetWidth>0||k.classList.contains('cp-topbar-btn')).map(k=>(k.hidden?'h':'')+k.textContent).join('~');
+    if(key===topFitKey)return;topFitKey=key;
+    const levels=['cp-fit1','cp-fit2','cp-fit3'];
+    bar.classList.remove(...levels);
+    for(const level of levels){if(!topBarOverflows(bar))break;bar.classList.add(level)}
+  }
+  window.addEventListener('resize',()=>{topFitKey='';const bar=document.querySelector?.('.cp-topbar');if(bar)fitTopBar(bar)});
   // The board fills the room between the tabs and the bottom bar: its height is what is left of the window under its top edge.
   let fill=0;
   function fillStage(on){

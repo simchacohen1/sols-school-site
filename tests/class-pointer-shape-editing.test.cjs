@@ -197,7 +197,7 @@ test('a block of words is edited and removed as one piece',()=>{
 test('the bar under the lesson is as wide as its buttons, so Edit latest text is not pushed off the screen',()=>{
  const css=read('class-pointer-prototype/classroom.css');
  assert.match(css,/#pdfNav\{position:absolute;z-index:6;left:50%;bottom:12px;transform:translateX\(-50%\);width:max-content;display:flex;flex-wrap:wrap;[^}]*max-width:calc\(100% - 24px\)/);
- assert.match(html,/classroom\.css\?v=20261127-rt1/);
+ assert.match(html,/classroom\.css\?v=20261213-pagefit1/);
 });
 
 test('words are drawn in the font they are measured in, so a wrapped line stays on the board',()=>{
@@ -396,11 +396,12 @@ test('closing the text box keeps the change in place; Escape drops it; empty wor
 });
 
 // ---------- The whole whiteboard at a glance ----------
-test('at 100% a whiteboard is shown whole; a PDF or webpage still fits the width',()=>{
- assert.match(pdf,/const base=fitWhole&&lay\.total>0\?Math\.min\(cw,Math\.floor\(ch\/lay\.total\)\):cw;\s*W=base\*zoom;H=W\*lay\.total;/);
+test('at 100% a whiteboard is shown whole; a PDF shows a whole page; a webpage still fits the width',()=>{
+ // pdf-core.js fitBase: 'whole' = min(width, floor(height/total)), 'page' = one whole page, 'width' = the width (class-pointer-pdf-page-fit.test.cjs).
+ assert.match(pdf,/const base=P\.fitBase\(lay,cw,ch,fitMode\(\)\);\s*W=base\*zoom;H=W\*lay\.total;/);
  assert.match(pdf,/fitWhole=!!board;updateControls\(\);syncFit\(\);relayout\(\);scroller\.scrollTop=0;scroller\.scrollLeft=0;/);
  assert.match(pdf,/docLabel='webpage';fitWhole=false;syncFit\(\);await loadWebDoc\(data\)/);
- assert.match(pdf,/if\(isTeacher\)\{fitWhole=false;syncFit\(\)\} \/\/ a PDF fits the width/);
+ assert.match(pdf,/if\(isTeacher\)\{fitWhole=false;syncFit\(\)\} \/\/ a PDF opens with the whole page showing/);
  // The arithmetic: a 16:9 board in a lesson area 1237 wide and 500 high is 888 wide, so all 500 of height show.
  const total=9/16,cw=1237,ch=500,base=Math.min(cw,Math.floor(ch/total));
  assert.equal(base,888);assert.ok(base*total<=ch);

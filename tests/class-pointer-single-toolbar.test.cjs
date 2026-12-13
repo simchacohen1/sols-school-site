@@ -512,7 +512,7 @@ test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotli
   // Copy board is in the ⋯ menu; Zoom is − / Fit / + on the one slim bottom row (no group titles).
   c.action('quick-more').click();c.flyRow('Copy board').click();assert.match(c.clicks.at(-1),/Copy a picture of the whole whiteboard/);
   assert.equal(c.root.querySelectorAll('.fa-group-title').length,0,'one slim row, no group titles');
-  assert.deepEqual(['zoom-out','zoom-fit','zoom-in'].map(id=>c.action(id).textContent),['－Zoom out','↔Fit','＋Zoom in']);
+  assert.deepEqual(['zoom-out','zoom-fit','zoom-in'].map(id=>c.action(id).textContent),['－Zoom out','⤢Whole page','＋Zoom in']);
   assert.equal(c.action('more'),null,'no More button');
   // Shapes always shows a real shape drawing; Pointer is the first tool, the Undo is last.
   assert.match(c.tool('shape').querySelector('.fa-ico').innerHTML||c.tool('shape').querySelector('.fa-ico').textContent,/svg|<rect|▭|◻/i);

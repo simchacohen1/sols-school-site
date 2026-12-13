@@ -36,6 +36,22 @@
     return low;
   }
   function pageTop(lay,page){return lay.count?lay.tops[clamp(page,0,lay.count-1)]/lay.total:0}
+  // How wide the content is at 100% zoom, in screen pixels, for a lesson area cw x ch.
+  //  'whole': all of it fits (a whiteboard). 'width': it fills the width (a webpage).
+  //  'page' : one page (or one pair, with Two pages on) fits whole, so a tall workbook page is never cut off at the
+  //           bottom, in a normal window or full screen. The usual page height is used (the median), so one odd-sized
+  //           page does not shrink all the others. Zoom + still goes in closer from here.
+  function fitBase(lay,cw,ch,mode){
+    if(!lay)return cw;
+    if(mode==='whole')return lay.total>0?Math.min(cw,Math.floor(ch/lay.total)):cw;
+    if(mode!=='page'||!lay.count||!(ch>0))return cw;
+    const rows=new Map();
+    for(let i=0;i<lay.count;i++)rows.set(lay.tops[i],Math.max(rows.get(lay.tops[i])||0,lay.heights[i]||0));
+    const sorted=[...rows.values()].filter(h=>h>0).sort((a,b)=>a-b);
+    if(!sorted.length)return cw;
+    const tall=sorted[Math.floor((sorted.length-1)/2)];
+    return Math.max(40,Math.min(cw,Math.floor(ch/tall)));
+  }
   function nextZoom(zoom,direction){
     const steps=ZOOM_STEPS;
     if(direction>0){for(const step of steps)if(step>zoom+0.001)return step;return steps[steps.length-1]}
@@ -112,6 +128,6 @@
     const scale=Math.min(screenW/picW,screenH/picH),width=picW*scale,height=picH*scale;
     return{left:(screenW-width)/2,top:(screenH-height)/2,width,height,scale};
   }
-  const api={sharedSize,pictureToBoard,boardToPicture,fitPicture,SMALL_BYTES,PAGED_MAX_BYTES,PAGE_MAX,MAX_PAGES,PAGE_IMAGE_WIDTH,cleanInfo,cleanPageOffer,acceptPageChunk,pagesNear,GAP,MIN_ZOOM,MAX_ZOOM,MAX_BYTES,CHUNK,ZOOM_STEPS,clamp,layout,pageAt,pageTop,nextZoom,cleanView,cleanName,chunkCount,cleanOffer,acceptChunk,assemble};
+  const api={fitBase,sharedSize,pictureToBoard,boardToPicture,fitPicture,SMALL_BYTES,PAGED_MAX_BYTES,PAGE_MAX,MAX_PAGES,PAGE_IMAGE_WIDTH,cleanInfo,cleanPageOffer,acceptPageChunk,pagesNear,GAP,MIN_ZOOM,MAX_ZOOM,MAX_BYTES,CHUNK,ZOOM_STEPS,clamp,layout,pageAt,pageTop,nextZoom,cleanView,cleanName,chunkCount,cleanOffer,acceptChunk,assemble};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerPdfCore=api;
 })(typeof window==='undefined'?{}:window);

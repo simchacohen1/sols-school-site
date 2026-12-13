@@ -14,15 +14,35 @@
   let webMode=false,opening=0,docLabel='webpage';
   // How the teacher's current PDF / webpage / tab picture was opened, and what was set aside when the teacher left My screen (suspend / resumeHeld).
   let lastOpen=null,held=null;
-  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF or a
-  // webpage fits the width, as before. Students are told which with every view the teacher sends (whole).
-  let fitWhole=false,navWatched=false;
+  // A whiteboard is shown whole: at 100% all of it fits in the lesson area, with nothing to scroll. A PDF (a workbook)
+  // opens with the whole page showing (fitMode 'page'), on the teacher's screen and on every boy's own screen; a
+  // webpage fits the width, as before. Students are told about a whiteboard with every view the teacher sends (whole).
+  let fitWhole=false,navWatched=false,toolsWatched=false,resizeWatched=false;
   // While a whiteboard is shown whole, the bar of buttons sits below the board (slim), not on top of it: the
   // lesson area is told how much room the bar needs.
+  const fitMode=()=>fitWhole?'whole':webMode?'width':'page';
+  // The room the bars of buttons take at the bottom of the lesson, so a page shown whole ends above them (the bars keep
+  // their normal size): the PDF bar (hidden on the teacher dashboard), and the dashboard's bottom toolbar when it floats over
+  // the lesson (full screen; in a normal window it sits below the lesson and needs no room).
+  function navRoom(){
+    const box=stage.getBoundingClientRect();let room=0;
+    const over=bar=>bar&&bar.width>0&&bar.height>0&&bar.top<box.bottom&&bar.bottom>box.top+box.height/2&&bar.right>box.left&&bar.left<box.right;
+    if(nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection'))room=Math.max(0,Math.ceil(box.bottom-nav.getBoundingClientRect().top+6));
+    const actions=window.FTTAnnotate?.actionsRect?.();
+    if(over(actions))room=Math.max(room,Math.ceil(box.bottom-actions.top+6));
+    return room;
+  }
   function syncFit(){
+    const pageFit=!!lay&&fitMode()==='page';
+    stage.classList.toggle('page-fit',pageFit);
+    stage.style.setProperty('--pdf-page-nav-h',(pageFit?navRoom():0)+'px');
     stage.classList.toggle('board-whole',fitWhole);
     stage.style.setProperty('--pdf-nav-h',(fitWhole&&nav&&!nav.hidden&&nav.offsetHeight>0&&!nav.classList.contains('near-selection')?nav.offsetHeight+8:0)+'px');
     if(nav&&!navWatched&&typeof ResizeObserver==='function'){navWatched=true;new ResizeObserver(syncFit).observe(nav)}
+    // The dashboard's bottom toolbar can grow (a second row) or move (full screen): refit the page when it does.
+    const tools=document.getElementById('fttAnnotate');
+    if(tools&&!toolsWatched&&typeof ResizeObserver==='function'){toolsWatched=true;new ResizeObserver(()=>{if(lay&&fitMode()==='page')syncFit()}).observe(tools)}
+    if(!resizeWatched){resizeWatched=true;window.addEventListener('resize',()=>setTimeout(()=>{if(lay&&fitMode()==='page')syncFit()},120))}
   }
   // The shape (height / width) a new whiteboard should have to fill the lesson area: the room that is left in the
   // window under the tabs, less the bar below the board. Kept between a wide strip and a 4:3 page.
@@ -427,7 +447,7 @@
   }
 
   // ---------- Teacher controls (inside the lesson so they also work in full screen) ----------
-  let nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
+  let fitWidthBtn=null,nav=null,pageInput=null,pageTotal=null,zoomLabel=null,twoBtn=null,flipBtn=null,shiftBtn=null,movePicturesBtn=null;
   let boardSize=null,boardPictures=[],pictureEdits=[],pictureBar=null,boardUpdate=Promise.resolve();
   // Whiteboard pages (slides). wbPages lists the pages of the open whiteboard; the page being shown (wbPages[wbAt]) lives
   // in boardPictures and the lesson marks, and is copied back into the list when the teacher changes page or saves.
@@ -642,7 +662,8 @@
     button('－','Zoom out',()=>setZoom(P.nextZoom(zoom,-1)),'pdf-btn pdf-zoom');
     zoomLabel=el('span',null,'pdf-zoom-label','100%');nav.appendChild(zoomLabel);
     button('＋','Zoom in',()=>setZoom(P.nextZoom(zoom,1)),'pdf-btn pdf-zoom');
-    button('↔ Fit width','Fit the page to the width of the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    button('⤢ Whole page','Fit the page: show the whole page in the lesson. A whiteboard is shown whole.',()=>setZoom(1,true));
+    fitWidthBtn=button('↔ Fit width','Fit width: make the page as wide as the lesson (scroll down for the rest of it)',()=>setZoom(widthZoom(),true),'pdf-btn pdf-fit-width');
     nav.appendChild(el('span',null,'pdf-sep'));
     twoBtn=button('⧉ Two pages','Show two pages side by side (drawings are cleared when you switch)',()=>changeLayout({spread:!layoutOpts.spread,shift:!layoutOpts.spread}),'pdf-btn pdf-two');
     flipBtn=button('⇄ Flip sides','Swap which side the first page of each pair is on',()=>changeLayout({rtl:!layoutOpts.rtl}),'pdf-btn pdf-spread-only');
@@ -749,9 +770,10 @@
   }
   function relayout(){
     if(notReady())return;
+    syncFit(); // the room for the bar first, so the page fits above it
     const cw=Math.max(80,scroller.clientWidth),ch=Math.max(80,scroller.clientHeight);
-    // 100% is the full width of the lesson area, or, for a whiteboard, the biggest size at which all of it shows.
-    const base=fitWhole&&lay.total>0?Math.min(cw,Math.floor(ch/lay.total)):cw;
+    // 100% is the biggest size at which one whole page (a PDF), or all of it (a whiteboard), shows; a webpage fills the width.
+    const base=P.fitBase(lay,cw,ch,fitMode());
     W=base*zoom;H=W*lay.total;
     content.style.width=W+'px';content.style.height=H+'px';
     pageEls.forEach((node,i)=>{node.style.top=(lay.tops[i]*W)+'px';node.style.height=(lay.heights[i]*W)+'px';node.style.left=(lay.lefts[i]*W)+'px';node.style.width=(lay.widths[i]*W)+'px'});
@@ -770,13 +792,20 @@
     afterMove();
     focusMyZone();
   }
+  // Fit width: the zoom at which a page fills the width of the lesson (100% is the whole page).
+  function widthZoom(){
+    if(notReady())return 1;
+    const cw=Math.max(80,scroller.clientWidth),base=P.fitBase(lay,cw,scroller.clientHeight,fitMode());
+    return base>0?Math.round(cw/base*1000)/1000:1;
+  }
   function setZoom(next,reset){
     if(notReady())return;next=P.clamp(next,P.MIN_ZOOM,P.MAX_ZOOM);
     const cw=Math.max(80,scroller.clientWidth),ch=scroller.clientHeight;
     const midY=(scroller.scrollTop+ch/2)/H,midX=W>cw?(scroller.scrollLeft+cw/2)/W:0.5;
-    const topKeep=scroller.scrollTop/H;
+    const topKeep=scroller.scrollTop/H,pageKeep=currentPage();
     quietUntil=Date.now()+150;zoom=next;relayout();
-    scroller.scrollTop=reset?topKeep*H:midY*H-ch/2;
+    // Fit on a PDF shows the whole page he is on (not the zoomed spot, which would leave the page half off the screen).
+    scroller.scrollTop=reset&&fitMode()==='page'?lay.tops[pageKeep]*W:reset?topKeep*H:midY*H-ch/2;
     scroller.scrollLeft=reset||W<=cw?0:midX*W-cw/2;
     afterMove(true);
   }
@@ -801,6 +830,7 @@
     pageTotal.textContent=' of '+lay.count;pageInput.max=String(lay.count);
     if(document.activeElement!==pageInput)pageInput.value=String(currentPage()+1);
     zoomLabel.textContent=Math.round(zoom*100)+'%';
+    if(fitWidthBtn)fitWidthBtn.hidden=fitMode()!=='page'||widthZoom()<=1.001;
     twoBtn.textContent=layoutOpts.spread?'⧉ Two pages: on':'⧉ Two pages';twoBtn.classList.toggle('on',layoutOpts.spread);
     flipBtn.hidden=shiftBtn.hidden=webMode||!layoutOpts.spread;
     flipBtn.textContent=layoutOpts.rtl?'⇄ Page 1 on right':'⇄ Page 1 on left';
@@ -1288,7 +1318,7 @@
 
   // ---------- Opening and closing ----------
   async function loadDoc(data,noCopy){
-    if(isTeacher){fitWhole=false;syncFit()} // a PDF fits the width
+    if(isTeacher){fitWhole=false;syncFit()} // a PDF opens with the whole page showing
     if(!pdfjs)throw new Error('The PDF reader could not load. Refresh the page and try again.');
     pdfjs.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=3.11.174';
     const token=++loadToken;unload(false);loadToken=token;

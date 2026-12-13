@@ -442,3 +442,19 @@ html[data-b3-held="1"] body.teacher-view .cp-topbar .pointer-class-picker select
 .cp-topbar .cp-boys-pill{margin-left:6px;padding:1px 7px;border-radius:999px;background:#ffffff26;font:800 11px Arial,sans-serif;white-space:nowrap}
 .cp-topbar .cp-boys-pill[hidden]{display:none}
 @media(max-width:1499px){.cp-topbar .cp-boys-pill{display:none}}
+/* The top bar fits on one line at every window size (classroom-annotate.js fitTopBar steps down only as far as needed). */
+body.teacher-view .cp-topbar.cp-fit1{gap:3px;padding:6px 6px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-btn{padding:0 5px;font-size:12px;gap:4px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-students-toggle{padding:2px 6px;gap:4px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-students-text strong{font-size:12px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-brand{font-size:13px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-topbar-title h1{font-size:12px;padding:3px 7px}
+body.teacher-view .cp-topbar.cp-fit1 .pointer-class-picker select{min-width:84px;max-width:110px;font-size:12px}
+body.teacher-view .cp-topbar.cp-fit1 .cp-joined{min-width:48px;font-size:11px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-topbar-btn{padding:0 4px;font-size:11px;gap:3px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-students-text strong{font-size:11px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-topbar-btn svg{width:14px;height:14px}
+body.teacher-view .cp-topbar.cp-fit2 .cp-boys-pill{font-size:10px;padding:1px 4px}
+body.teacher-view .cp-topbar.cp-fit3 .cp-topbar-btn{flex-direction:column;justify-content:center;gap:1px;line-height:1.05;padding:2px 4px;min-height:38px;font-size:10.5px}
+body.teacher-view .cp-topbar.cp-fit3 .cp-students-text{text-align:center}
+body.teacher-view .cp-topbar.cp-fit3 .cp-students-text strong{font-size:10.5px}

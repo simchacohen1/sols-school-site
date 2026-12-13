@@ -182,10 +182,24 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 .dcol.z .db{background:#e2e8f0}
 .dcol small{font-size:10px;color:#64748b;margin-top:2px;white-space:nowrap}
 .cplast{font-size:12px;color:#475569;margin-top:6px}
+/* ----- Class Pointer tab (first tab) ----- */
+.kpi.wide{flex:1.5 1 0}.kpi.wide small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.kpi .kd{display:block;font-size:12px;font-weight:700;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpleft{display:flex;flex-direction:column;gap:8px;min-height:0}
+.kpleft .uvgrid{flex:1 1 auto}
+.kpidle{flex:none;max-height:92px;overflow:auto;padding:8px 12px;font-size:13px;background:#fff7ed;border-color:#fed7aa}
+.kpidle.ok{background:#f0fdf4;border-color:#bbf7d0}
+.kpidle b{color:#9a3412}.kpidle.ok b{color:#166534}
+.kpidle .tc{display:inline-block;background:#fff;border:1px solid #fed7aa;border-radius:999px;padding:1px 9px;margin:3px 4px 0 0;white-space:nowrap}
+.kpleft .ccard .ca>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ccard .cl{display:block;font-size:13px;font-weight:700;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccard .ct .nr{flex:none;font-size:11px;color:#64748b}
+.lsn{padding:6px 2px;border-bottom:1px solid #f1f5f9;font-size:13px}
+.lsn b{display:block}.lsn span{color:#475569}
 @media(max-width:1200px){.glabel .gi{display:none}
  .bar{gap:6px}.periods{gap:4px}.periods button{padding:5px 9px;font-size:14px}.bar input[type=date]{width:128px}#refresh{padding:6px 9px}#refresh .rl{display:none}}
 @media(max-height:760px){header{padding:6px 18px}header .sub{display:none}h1{font-size:18px}.tabs button{padding:6px 12px}.kpi{padding:6px 10px}}
-@media(max-width:860px){.uvmain{grid-template-columns:1fr}.kpis{flex-wrap:wrap}.kpi{flex:1 1 40%}}
+@media(max-width:860px){.uvmain{grid-template-columns:1fr}.kpleft .uvgrid{flex:none}.kpis{flex-wrap:wrap}.kpi{flex:1 1 40%}}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
 <header><div><h1>📊 School usage report</h1><div class="sub" id="who">Usage and progress for your school. Read only.</div></div></header>
@@ -204,10 +218,11 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
  </div>
  <div class="tabrow">
   <div class="tabs" role="tablist">
-   <button type="button" role="tab" data-t="usage" aria-selected="true">1 · Usage</button>
-   <button type="button" role="tab" data-t="progress" aria-selected="false">2 · Progress</button>
-   <button type="button" role="tab" data-t="students" aria-selected="false">3 · Student detail</button>
-   <button type="button" role="tab" data-t="pointer" aria-selected="false">4 · Class Pointer &amp; games</button>
+   <button type="button" role="tab" data-t="cp" aria-selected="true">1 · Class Pointer</button>
+   <button type="button" role="tab" data-t="usage" aria-selected="false">2 · Boys &amp; games</button>
+   <button type="button" role="tab" data-t="progress" aria-selected="false">3 · Progress</button>
+   <button type="button" role="tab" data-t="students" aria-selected="false">4 · Student detail</button>
+   <button type="button" role="tab" data-t="pointer" aria-selected="false">5 · Lesson list &amp; games</button>
   </div>
   <div class="status" id="status" role="status"></div>
  </div>
@@ -232,7 +247,7 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261213-staging-test-switch"></script>
+<script src="core.js?v=20261213-class-pointer-first"></script>
 <script>
 (function(){
 'use strict';
@@ -251,7 +266,7 @@ const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){re
 const WSP='b3Games/workspaces/'+WS;
 let user=null,access=null,isOwner=false,preview=null,schools={},classCatalog=[],teacherCatalog=[],rashiAdminAsked=false;
 let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
-let period='week',tab='usage',cache={};
+let period='week',tab='cp',cache={};
 
 /* ---------- Who is this, and which school ---------- */
 /* "Me" in Owner Admin is the owner himself: show his name (B3 ET / B3 WT showed "Rabbi Akiva Hall, Me"). */
@@ -409,6 +424,79 @@ function cardHtml(c){
  const tip=c.name+' · '+tn+(c.teachersUsed.length?' · used it: '+c.teachersUsed.map(t=>t.name).join(', '):'');
  return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===selClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ct">'+tm+(others.length||!tm?'<span class="tn">'+esc(others.join(', ')||tn)+'</span>':'')+'</span><span class="ca"><span>'+c.active+' / '+c.total+' boys active</span>'+cd+'</span><span class="cb"><i style="width:'+pct+'%"></i></span></button>';
 }
+/* ---------- Tab 1: Class Pointer (the whiteboard lessons). Counts only, no student names. ---------- */
+let kpFilter='',kpClass='';
+const lessonsWord=n=>n+' lesson'+(n===1?'':'s');
+function kpFilterName(f){return f==='with'?'Classes that had a lesson':f==='none'?'Classes with no lesson':f==='matched'?'Classes a teacher taught':''}
+function kpCardHtml(c){
+ const st=U.pointerStatus(c),cw=cmpWord();
+ let cd='';
+ if(c.change!=null){const k=c.change>0?'up':c.change<0?'down':'same';cd='<span class="cd '+k+'" title="'+esc(lessonsWord(c.prevLessons)+' '+cw+' (now '+c.lessons+')')+'">'+(c.change>0?'▲'+c.change:c.change<0?'▼'+(-c.change):'=')+'<span class="sr"> vs '+esc(cw)+'</span></span>';}
+ const tm=c.taughtBy.map(t=>'<span class="tm" title="'+esc(t.name+' taught '+lessonsWord(t.count)+' here '+periodWord())+'">👨‍🏫 '+esc(t.name)+(c.taughtBy.length>1||t.count!==c.lessons?' ('+t.count+')':'')+'</span>').join('');
+ const nr=c.unmatched?'<span class="nr" title="The lesson could not be matched to one teacher">'+(tm?'+'+c.unmatched+' ':'')+'teacher not recorded</span>':'';
+ const plain=!c.lessons?'<span class="tn">'+esc(c.teachers.join(', ')||'No teacher set')+'</span>':'';
+ const tip=c.name+' · '+(c.teachers.join(', ')||'No teacher set')+' · '+lessonsWord(c.lessons)+' '+periodWord()+(c.minutes?' ('+c.minutes+' min)':'')+(c.taughtBy.length?' · taught by '+c.taughtBy.map(t=>t.name+' ('+t.count+')').join(', '):'');
+ return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===kpClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ca"><span>'+esc(lessonsWord(c.lessons))+' '+esc(periodWord())+'</span>'+cd+'</span><span class="ct">'+tm+nr+plain+'</span></button>';
+}
+function cpView(){
+ const p=U.pointerUsage({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,range:range(),compare:U.compareRange(range(),Date.now())});
+ const s=p.summary,cw=cmpWord(),pw=periodWord();
+ if(kpClass&&!p.classes.some(c=>c.id===kpClass))kpClass='';
+ const fp=f=>'aria-pressed="'+(kpFilter===f)+'"';
+ let h='<div class="kpis">';
+ h+='<button type="button" class="kpi k5 wide" id="kpTeachers" data-f="matched" '+fp('matched')+' title="A teacher counts when he himself taught at least one Class Pointer lesson '+esc(pw)+', matched by his sign-in. Click to show the classes a teacher taught."><span class="ki" aria-hidden="true">👨‍🏫</span><div><small>Teachers who used Class Pointer '+esc(pw)+'</small><b>'+s.teachersUsed+' / '+s.teachersTotal+'</b></div></button>';
+ const ld=s.prevLessons==null?'':s.lessons-s.prevLessons;
+ h+='<button type="button" class="kpi k1" id="kpLessons" data-f="" '+fp('')+' title="Every Class Pointer lesson taught '+esc(pw)+'. Click to show every class."><span class="ki" aria-hidden="true">👆</span><div><small>Class Pointer lessons</small><b>'+s.lessons+'</b>'+(ld===''?'':'<span class="kd">'+(ld>0?'▲'+ld:ld<0?'▼'+(-ld):'=')+' vs '+esc(cw)+'</span>')+'</div></button>';
+ h+='<button type="button" class="kpi k2" id="kpClasses" data-f="with" '+fp('with')+' title="Classes that had at least one Class Pointer lesson. Click to show only them."><span class="ki" aria-hidden="true">🎓</span><div><small>Classes that had a lesson</small><b>'+s.classesWith+' / '+s.classesTotal+'</b></div></button>';
+ const none=s.classesTotal-s.classesWith;
+ h+='<button type="button" class="kpi k4'+(none?'':' ok')+'" id="kpNone" data-f="none" '+fp('none')+' title="Classes with no Class Pointer lesson '+esc(pw)+'. Click to show only them."><span class="ki" aria-hidden="true">'+(none?'⚠️':'✅')+'</span><div><small>No lesson</small><b>'+none+' class'+(none===1?'':'es')+'</b></div></button>';
+ h+='<button type="button" class="dlb" id="dl" title="Opens in Excel">⬇ Download CSV</button></div>';
+ h+='<div class="uvmain" id="kpMain"><div class="kpleft"><div class="card uvgrid" id="kpGrid">';
+ const many=p.schools.length>1,shown=new Set(U.filterPointer(p.classes,kpFilter).map(c=>c.id));
+ if(kpFilter)h+='<div class="legend"><span class="fchip" id="kpChip">Showing: '+esc(kpFilterName(kpFilter))+' ('+shown.size+')<button type="button" id="kpClear" aria-label="Show every class" title="Show every class">✕</button></span></div>';
+ let drawn=0;
+ p.schools.forEach(sc=>{
+  const grades=sc.grades.map(g=>({grade:g.grade,classes:g.classes.filter(c=>shown.has(c.id))})).filter(g=>g.classes.length);
+  if(!grades.length)return;
+  if(many)h+='<h2 class="uvschool">'+esc(sc.name)+'</h2>';
+  grades.forEach((g,gi)=>{
+   drawn+=g.classes.length;
+   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(kpCardHtml).join('')+'</div></div>';
+  });
+ });
+ if(!drawn)h+='<div class="note">No classes match “'+esc(kpFilterName(kpFilter))+'” '+esc(pw)+'.</div>';
+ h+='<div class="legend"><span><i style="background:#16a34a"></i>2 or more lessons</span><span><i style="background:#eab308"></i>1 lesson</span><span><i style="background:#dc2626"></i>No lesson</span><span>👨‍🏫 = the teacher who taught it</span>'+(cw?'<span>▲ ▼ = lessons vs '+esc(cw)+'</span>':'')+'</div>';
+ h+='<div class="note">Click a class to see its lessons. Class Pointer lessons are counted from the usage log (who, when and which class only). A lesson that cannot be matched to one teacher still counts for the class, as “teacher not recorded”.</div>';
+ h+='</div>';
+ const nu=p.notUsed;
+ h+='<div class="card kpidle'+(nu.length||!p.teachers.length?'':' ok')+'" id="kpIdle"><b>'+(nu.length?'Teachers who did not use Class Pointer '+esc(pw)+' ('+nu.length+'):':!p.teachers.length?'No teachers are listed for this school yet.':'Every teacher used Class Pointer '+esc(pw)+'.')+'</b>'+(nu.length?' '+nu.map(t=>'<span class="tc" title="'+esc(t.classNames.join(', '))+'">'+esc(t.name)+'</span>').join(''):'')+'</div>';
+ h+='</div><aside class="card uvside" id="kpSide" aria-live="polite"></aside></div>';
+ cache.csv=()=>U.pointerCsv(p);cache.name='class-pointer';cache.p=p;
+ return h;
+}
+function kpTeachersSide(p){
+ const used=p.used,mx=Math.max(1,...used.map(t=>t.lessons));
+ let h='<h3><span aria-hidden="true">👆</span> Lessons by teacher '+esc(periodWord())+'</h3>';
+ if(!used.length)h+='<div class="note">No teacher taught a Class Pointer lesson '+esc(periodWord())+'.</div>';
+ h+=used.map((t,i)=>'<div class="trow"><span class="rk'+(i<3?' r'+(i+1):'')+'">'+(i+1)+'</span><span class="ti" aria-hidden="true">👨‍🏫</span><div><div class="tl"><b>'+esc(t.name)+'</b><span>'+esc(lessonsWord(t.lessons))+'</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.lessons/mx*100))+'%"></i></span></div></div>').join('');
+ if(p.summary.unmatched)h+='<div class="unused">Plus '+esc(lessonsWord(p.summary.unmatched))+' where the teacher was not recorded.</div>';
+ return h;
+}
+function kpClassSide(c){
+ const list=U.lessonList({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,range:range()}).filter(l=>l.classId===c.id);
+ const st=U.pointerStatus(c);
+ let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="kpClose" aria-label="Close class details">✕</button></div>';
+ h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b></div><div class="cpstat '+st.charAt(0)+'"><small>Lessons '+esc(periodWord())+'</small><b>'+c.lessons+'</b>'+(c.minutes?'<small>'+c.minutes+' min in all</small>':'')+'</div></div>';
+ h+='<h4 class="cpsec">Lessons</h4>'+(list.map(l=>{const d=new Date(l.when);return '<div class="lsn"><b>'+esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</b><span>'+esc((l.taughtBy||'Teacher not recorded')+(l.minutes==null?'':' · '+l.minutes+' min')+(l.joined==null?'':' · '+l.joined+' boys joined')+(l.features&&l.features.length?' · '+l.features.join(', '):''))+'</span></div>'}).join('')||'<div class="note">No Class Pointer lesson '+esc(periodWord())+'.</div>');
+ return h;
+}
+function drawKpSide(){
+ const side=$('kpSide');if(!side||!cache.p)return;
+ const c=kpClass&&cache.p.classes.find(x=>x.id===kpClass);
+ side.innerHTML=c?kpClassSide(c):kpTeachersSide(cache.p);
+ document.querySelectorAll('#kpGrid .ccard').forEach(b=>b.setAttribute('aria-pressed',b.dataset.class===kpClass?'true':'false'));
+ const x=$('kpClose');if(x)x.onclick=()=>{const was=kpClass;kpClass='';drawKpSide();const b=document.querySelector('#kpGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
+}
 function usageView(){
  const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range(),compare:U.compareRange(range(),Date.now())});
  const sum=U.usageSummary(u),all=U.allUsageClasses(u);
@@ -484,10 +572,11 @@ function drawSide(){
 }
 /* The Usage tab fits the window: only the class list and the side panel scroll inside their own boxes. */
 function fitUsage(){
- const m=$('uvMain');if(!m)return;
+ const m=$('uvMain')||$('kpMain');if(!m)return;
  if(innerWidth<=860){m.style.height='';return}
  const top=m.getBoundingClientRect().top+scrollY;
- m.style.height=Math.max(220,innerHeight-top-24)+'px';
+ /* 48px left free at the bottom: the floating 🐞 Report a bug button has its own room and never covers the panels. */
+ m.style.height=Math.max(220,innerHeight-top-48)+'px';
 }
 addEventListener('resize',fitUsage);
 const trendHtml=(t,weeks)=>{
@@ -533,20 +622,27 @@ function pointerView(){
  cache.csv=()=>U.lessonsCsv(lessons,games);cache.name='class-pointer-and-games';
  return h;
 }
-/* Redraw the Usage tab and keep the class list and the tools panel where they were scrolled to. */
+/* Redraw the Usage or Class Pointer tab and keep the class list and the side panel where they were scrolled to. */
 function redrawUsage(){
- const g=$('uvGrid'),sd=$('uvSide'),gt=g?g.scrollTop:0,st=sd?sd.scrollTop:0;
+ const g=$('uvGrid')||$('kpGrid'),sd=$('uvSide')||$('kpSide'),gt=g?g.scrollTop:0,st=sd?sd.scrollTop:0;
  draw();
- const g2=$('uvGrid'),s2=$('uvSide');if(g2)g2.scrollTop=gt;if(s2)s2.scrollTop=st;
+ const g2=$('uvGrid')||$('kpGrid'),s2=$('uvSide')||$('kpSide');if(g2)g2.scrollTop=gt;if(s2)s2.scrollTop=st;
 }
 function draw(){
  if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');$('status').title=$('status').textContent;return}
- $('panel').innerHTML=tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
+ $('panel').innerHTML=tab==='cp'?cpView():tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
  if(tab==='usage'){
   drawSide();
   document.querySelectorAll('.kpis .kpi').forEach(b=>b.onclick=()=>{const f=b.dataset.f||'';gridFilter=gridFilter===f?'':f;selTool=gridFilter.indexOf('tool:')===0?gridFilter.slice(5):'';redrawUsage()});
   const fc=$('fClear');if(fc)fc.onclick=()=>{gridFilter='';selTool='';redrawUsage()};
   $('uvGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;selClass=selClass===b.dataset.class?'':b.dataset.class;drawSide();const s=$('uvSide');if(s)s.scrollTop=0});
+  fitUsage();
+ }
+ if(tab==='cp'){
+  drawKpSide();
+  document.querySelectorAll('.kpis .kpi').forEach(b=>b.onclick=()=>{const f=b.dataset.f||'';kpFilter=kpFilter===f?'':f;redrawUsage()});
+  const fc=$('kpClear');if(fc)fc.onclick=()=>{kpFilter='';redrawUsage()};
+  $('kpGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;kpClass=kpClass===b.dataset.class?'':b.dataset.class;drawKpSide();const s=$('kpSide');if(s)s.scrollTop=0});
   fitUsage();
  }
  const dl=$('dl');
@@ -557,7 +653,7 @@ function draw(){
  };
  $('status').textContent=loaded.classes.length+' classes, '+loaded.students.length+' students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');
  $('status').title=$('status').textContent;
- if(tab==='usage')fitUsage();
+ if(tab==='usage'||tab==='cp')fitUsage();
 }
 document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('click',()=>{setPeriod(b.dataset.p);draw()}));
 ['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',()=>{setPeriod('custom');draw()}));

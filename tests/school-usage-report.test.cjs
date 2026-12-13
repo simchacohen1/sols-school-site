@@ -387,3 +387,70 @@ test('show test classes: only with ?showTestClasses=1 and only on the staging si
   assert.match(html, /SHOW_TEST\|\|!U\.isTestClass/);
   assert.match(html, /SHOW_TEST\|\|!U\.isTestTeacher/);
 });
+
+/* ---------- Tab 1: Class Pointer (the principal's main question) ---------- */
+test('Class Pointer tab: teachers who used it (x / all), lessons, classes with a lesson, who taught each class, teachers who did not', () => {
+  const cls = [
+    { id: 'k1', name: 'B3 ET', schoolId: 's', schoolName: 'S', teacherNames: ['Rabbi A'], teacherIds: ['uA'] },
+    { id: 'k2', name: 'B4 ET', schoolId: 's', schoolName: 'S', teacherNames: ['Rabbi A', 'Rabbi B'], teacherIds: ['uA', 'uB'] },
+    { id: 'k3', name: 'B5 ET', schoolId: 's', schoolName: 'S', teacherNames: ['Rabbi C'], teacherIds: ['uC'] }
+  ];
+  const teachers = [
+    { id: 'tA', name: 'Rabbi A', uid: 'uA', classIds: ['k1', 'k2'] },
+    { id: 'tB', name: 'Rabbi B', uid: 'uB', classIds: ['k2'] },
+    { id: 'tC', name: 'Rabbi C', uid: 'uC', classIds: ['k3'] }
+  ];
+  const L = (cid, uid, when, extra) => row('', cid, 'pointer', when, Object.assign({ teacherUid: uid, byTeacher: true, lesson: { minutes: 30 } }, extra));
+  const rows = C.prepare([
+    L('k1', 'uA', day(1)), L('k1', 'uA', day(0)),            // B3 ET: 2 lessons by A -> green
+    L('k2', 'uB', day(1)),                                    // B4 ET: 1 lesson by B...
+    L('k2', 'uZ', day(2)),                                    // ...and 1 by an unknown sign-in: counts for the class, not for a teacher -> green
+    L('k1', 'uA', day(9)),                                    // last week: not this week
+    row('a', 'k3', 'games', day(1), { game: 'gematria' })     // games and boys never count as Class Pointer
+  ]);
+  const p = C.pointerUsage({ rows, classes: cls, teachers, range: C.periodRange('week', NOW), compare: C.compareRange(C.periodRange('week', NOW), NOW) });
+  assert.equal(p.summary.teachersUsed, 2);
+  assert.equal(p.summary.teachersTotal, 3);
+  assert.equal(p.summary.lessons, 4, 'the unmatched lesson still counts in the total');
+  assert.equal(p.summary.unmatched, 1);
+  assert.equal(p.summary.classesWith, 2);
+  assert.equal(p.summary.classesTotal, 3);
+  const k1 = p.classes.find(c => c.id === 'k1'), k2 = p.classes.find(c => c.id === 'k2'), k3 = p.classes.find(c => c.id === 'k3');
+  assert.equal(k1.lessons, 2); assert.deepEqual(k1.taughtBy.map(t => [t.name, t.count]), [['Rabbi A', 2]]); assert.equal(k1.minutes, 60);
+  assert.equal(k2.lessons, 2); assert.equal(k2.unmatched, 1); assert.deepEqual(k2.taughtBy.map(t => t.name), ['Rabbi B']);
+  assert.equal(k3.lessons, 0);
+  assert.deepEqual([C.pointerStatus(k1), C.pointerStatus(k2), C.pointerStatus(k3)], ['green', 'green', 'red']);
+  assert.deepEqual(p.notUsed.map(t => t.name), ['Rabbi C']);
+  assert.deepEqual(C.filterPointer(p.classes, 'none').map(c => c.id), ['k3']);
+  assert.deepEqual(C.filterPointer(p.classes, 'with').map(c => c.id).sort(), ['k1', 'k2']);
+  assert.equal(C.filterPointer(p.classes, '').length, 3);
+  assert.equal(k1.prevLessons, 1, 'one lesson in the same days last week');
+  const csv = C.pointerCsv(p);
+  assert.match(csv, /Class Pointer lessons/); assert.match(csv, /Rabbi A \(2\)/);
+  // The lesson list names the teacher who taught it, or nothing when the lesson cannot be matched.
+  const list = C.lessonList({ rows, classes: cls, teachers, range: C.periodRange('week', NOW) });
+  assert.deepEqual(list.filter(l => l.classId === 'k2').map(l => l.taughtBy).sort(), ['', 'Rabbi B']);
+});
+
+test('Class Pointer card colour: green = 2 or more lessons, yellow = 1, red = none', () => {
+  assert.equal(C.pointerStatus({ lessons: 5 }), 'green');
+  assert.equal(C.pointerStatus({ lessons: 2 }), 'green');
+  assert.equal(C.pointerStatus({ lessons: 1 }), 'yellow');
+  assert.equal(C.pointerStatus({ lessons: 0 }), 'red');
+});
+
+test('the report page opens on the Class Pointer tab; boys active and games are on a later tab; no boy names on it', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /data-t="cp" aria-selected="true">1 · Class Pointer</);
+  assert.match(html, /data-t="usage" aria-selected="false">2 · Boys &amp; games</);
+  assert.match(html, /tab='cp'/);
+  ['id="kpTeachers"', 'id="kpLessons"', 'id="kpClasses"', 'id="kpNone"', 'id="kpGrid"', 'id="kpSide"', 'id="kpIdle"', 'Teachers who did not use Class Pointer'].forEach(s => assert.ok(html.includes(s), s));
+  const tab = html.slice(html.indexOf('/* ---------- Tab 1: Class Pointer'), html.indexOf('function usageView('));
+  assert.ok(tab.length > 500);
+  assert.ok(!/loaded\.students|boysActive|\.active\b/.test(tab), 'the Class Pointer tab never reads boys or their names');
+  // The first tab's top numbers are about Class Pointer, not boys active or games.
+  const kpis = tab.slice(tab.indexOf("let h='<div class=\"kpis\">'"), tab.indexOf('id="kpMain"'));
+  assert.ok(!/Boys active|Games/i.test(kpis));
+  // A school with no teachers listed never says "Every teacher used Class Pointer".
+  assert.match(tab, /!p\.teachers\.length\?'No teachers are listed for this school yet\.'/);
+});

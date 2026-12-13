@@ -27,13 +27,14 @@ test('owner: Today, hidden test classes, tab 4 on one screen', async ({ browser 
     await expect(page.locator('#status')).toContainText(/classes,/, { timeout: 180000 });
     // Today
     await page.locator('#periods button[data-p="today"]').click();
+    await page.locator('.tabs button[data-t="usage"]').click();
     await expect(page.locator('#periods button[data-p="today"]')).toHaveAttribute('aria-pressed', 'true');
     const day = await page.evaluate(() => (document.getElementById('fFrom') as HTMLInputElement).value === (document.getElementById('fTo') as HTMLInputElement).value);
     expect(day, 'Today is one day').toBe(true);
     await expect(page.locator('#panel')).toContainText('today');
     await page.screenshot({ path: path.join(SHOTS, '1-usage-tab-today.png') });
     // No test class or test teacher on any tab
-    for (const t of ['usage', 'progress', 'students', 'pointer']) {
+    for (const t of ['cp', 'usage', 'progress', 'students', 'pointer']) {
       await page.locator(`.tabs button[data-t="${t}"]`).click();
       await expect(page.locator(`.tabs button[data-t="${t}"]`)).toHaveAttribute('aria-selected', 'true');
       const text = await page.locator('#panel').innerText();

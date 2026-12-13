@@ -20,6 +20,10 @@ async function openReport(page: Page) {
   await page.goto(`${SITE}/school-usage-report/index.html`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
+  // The report opens on 1 · Class Pointer; boys active, tools and games are on 2 · Boys & games.
+  await expect(page.locator('.tabs button[data-t="cp"]')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('.tabs button[data-t="usage"]').click();
+  await expect(page.locator('#uvGrid')).toBeVisible();
 }
 /* Owner: pick the school that has the most class cards, so the test always has classes to click. */
 async function pickBusiestSchool(page: Page) {
@@ -150,7 +154,7 @@ test('owner: new Usage tab, class side panel, other tabs and CSV', async ({ brow
     expect(fs.readFileSync((await file.path())!, 'utf8')).toContain('Active students');
 
     // The other tabs are unchanged and still work, each with its CSV.
-    for (const [t, text, csv] of [['progress', 'side by side', 'progress'], ['students', 'Last active', 'students'], ['pointer', 'Class Pointer lessons', 'class-pointer-and-games']] as const) {
+    for (const [t, text, csv] of [['cp', 'Teachers who used Class Pointer', 'class-pointer'], ['progress', 'side by side', 'progress'], ['students', 'Last active', 'students'], ['pointer', 'Class Pointer lessons', 'class-pointer-and-games']] as const) {
       await page.locator(`.tabs button[data-t="${t}"]`).click();
       await expect(page.locator('#panel')).toContainText(text);
       dl = page.waitForEvent('download');

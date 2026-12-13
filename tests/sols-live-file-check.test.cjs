@@ -106,7 +106,38 @@ test('the sync workflow publishes one at a time, checks live, republishes once, 
   const check1 = at('id: check1'), republish = at('--allow-empty'), check2 = at('if ! node src/scripts/sols-live-file-check.cjs');
   assert.ok(idle < push && push < shaWait && shaWait < check1 && check1 < republish && republish < check2, 'steps are in order');
   assert.ok(wf.indexOf('git push', push + 1) > republish, 'the republish pushes');
-  assert.match(wf.slice(check1 - 200, check1 + 200), /continue-on-error: true/);
+  assert.equal((wf.match(/if: steps.check1.outputs.result == 'bad'/g) || []).length, 2, 'republish and recheck only for real empty or missing files');
+  assert.match(wf, /result != 'ok' && steps.check1.outputs.result != 'bad'[\s\S]*?::error::[\s\S]*?exit 1/, 'a check that could not finish fails loudly, without republishing');
   assert.match(wf.slice(check2 - 300, check2 + 400), /::error::/);
   assert.equal((wf.match(/--allow-empty/g) || []).length, 1, 'republish only once');
+});
+
+test('a 429 (GitHub rate limit, first real run 2026-12-13) is waited out, never counted as a broken file', async () => {
+  let n = 0; const waits = [];
+  const fetchFn = async () => (++n <= 2 ? fakeResponse(429, '', { 'retry-after': '2' }) : fakeResponse(200, 'body'));
+  assert.equal(await check.checkFile('https://sols.tools', { path: 'a.js', size: 4 }, { fetchFn, wait: async ms => waits.push(ms) }), null);
+  assert.deepEqual(waits, [2000, 2000], 'Retry-After is honoured');
+  const always429 = async () => fakeResponse(429, '');
+  const p = await check.checkFile('https://sols.tools', { path: 'a.js', size: 4 }, { fetchFn: always429, wait: async () => {} });
+  assert.equal(check.isUnchecked(p), true);
+});
+
+test('checkSite takes a second look after a pause; only still-bad files count; rate-limited ones are "unchecked"', async () => {
+  const seen = {};
+  const fetchFn = async url => {
+    const p = url.split('?')[0].split('/').pop(); seen[p] = (seen[p] || 0) + 1;
+    if (p === 'stale.js') return seen[p] === 1 ? fakeResponse(200, '') : fakeResponse(200, 'body'); // old CDN copy, fine a minute later
+    if (p === 'broken.js') return fakeResponse(200, '');
+    if (p === 'busy.js') return fakeResponse(429, '');
+    return fakeResponse(200, 'body');
+  };
+  let paused = 0;
+  const files = ['ok.js', 'stale.js', 'broken.js', 'busy.js'].map(p => ({ path: p, size: 4 }));
+  const r = await check.checkSite('https://sols.tools', files, { fetchFn, wait: async () => {}, sleep: async ms => { paused += ms; }, pauseMs: 60000 });
+  assert.equal(paused, 60000);
+  assert.equal(r.result, 'bad');
+  assert.deepEqual(r.bad.map(b => b.path), ['broken.js']);
+  assert.deepEqual(r.unchecked.map(b => b.path), ['busy.js']);
+  const onlyBusy = await check.checkSite('https://sols.tools', [{ path: 'busy.js', size: 4 }], { fetchFn, wait: async () => {}, sleep: async () => {} });
+  assert.equal(onlyBusy.result, 'unchecked', 'rate limited alone does not trigger a republish');
 });

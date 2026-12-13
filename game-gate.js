@@ -1042,6 +1042,9 @@
     if (requestInFlight) { refreshRequested = true; return; }
     requestInFlight = true;
     followActivityOpen = false;
+    // What the last good check found. A refresh resets these before its reads, so a refresh that fails part way must not
+    // turn a boy who was already let in into "Having trouble checking access" (a brief network blip in class).
+    var lastGood = { active: studentActive, classId: studentClassId, assigned: assignedClass };
 
     Promise.resolve().then(async function () {
       if(!window.B3StudentTools)await loadOneScript(new URL('backend/functions/student-tool-policy.js',rootBase).href);
@@ -1074,6 +1077,9 @@
       // If we have already successfully read settings, keep the last known
       // decision instead of suddenly changing access on a brief network error.
       // (Not right after Back/Forward: then the last known answer is the stale page's, so the cover stays and it retries.)
+      if (lastSettings && !studentActive && lastGood.active && !recheckPending) {
+        studentActive = true; studentClassId = lastGood.classId; assignedClass = lastGood.assigned;
+      }
       if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access

@@ -157,7 +157,8 @@ const tracks = [
   {name:'אשרי', file:'audio/10_ashrei.mp3', page:'33'},
   {name:'הללויה / ברוך הִ', file:'audio/11_halleluyah_baruch_hashem.mp3', page:'37'},
   {name:'ויושע', file:'audio/12_vayosha.mp3', page:'39'},
-  {name:'אז ישיר', file:'audio/13_az_yashir.mp3', page:'39'},
+  {name:'אז ישיר', file:'audio/13_az_yashir.mp3', page:'39', choice:'az-yashir'},
+  {name:'אז ישיר (מלא)', file:'audio/13b_az_yashir_full.mp3', page:'39', choice:'az-yashir'},
   {name:'ישתבח', file:'audio/14_yishtabach.mp3', page:'41'},
   {name:'יוצר / תתברך', file:'audio/15_yotzer_tisbareich.mp3', page:'42'},
   {name:'לאל ברוך', file:'audio/16_lel_baruch.mp3', page:'44'},
@@ -176,6 +177,8 @@ const audio=document.getElementById('audio'),title=document.getElementById('titl
 const INCLUDED_KEY='daveningIncludedTracks_WT';
 const AUTO_NEXT_KEY='daveningAutoNext_WT';
 const SPEED_PREFIX='wt_speed_track_';
+// Dec 2026: a second Az Yashir recording was added at place 13. Move each device's saved choices and speeds once, so every later part keeps its own.
+try{const MOVED_KEY='daveningAzYashirAdded_WT';if(!localStorage.getItem(MOVED_KEY)){for(let i=25;i>=13;i--){const v=localStorage.getItem(SPEED_PREFIX+i);if(v!==null)localStorage.setItem(SPEED_PREFIX+(i+1),v);else localStorage.removeItem(SPEED_PREFIX+(i+1))}const az=localStorage.getItem(SPEED_PREFIX+12);if(az!==null)localStorage.setItem(SPEED_PREFIX+13,az);else localStorage.removeItem(SPEED_PREFIX+13);const old=JSON.parse(localStorage.getItem(INCLUDED_KEY)||'null');if(Array.isArray(old)&&old.length===26){old.splice(13,0,Boolean(old[12]));localStorage.setItem(INCLUDED_KEY,JSON.stringify(old))}localStorage.setItem(MOVED_KEY,'1')}}catch(e){}
 try{const savedAutoNext=localStorage.getItem(AUTO_NEXT_KEY);if(savedAutoNext!==null)autoNext.checked=savedAutoNext==='true'}catch(e){}
 autoNext.addEventListener('change',()=>{try{localStorage.setItem(AUTO_NEXT_KEY,String(autoNext.checked))}catch(e){}});
 let included=tracks.map(()=>true);
@@ -186,7 +189,7 @@ function saveIncluded(){localStorage.setItem(INCLUDED_KEY,JSON.stringify(include
 function saveTrackSpeed(i){try{localStorage.setItem(SPEED_PREFIX+i,speed.value)}catch(e){}}
 function loadTrackSpeed(i){try{const s=localStorage.getItem(SPEED_PREFIX+i);return s!==null?s:'1'}catch(e){return '1'}}
 function applySpeedValue(val){const o=[...speed.options];const match=o.find(x=>x.value===val);speed.value=match?val:'1';audio.playbackRate=Number(speed.value)}
-function includedIndexes(){return tracks.map((_,i)=>i).filter(i=>included[i])}
+function includedIndexes(){const a=tracks.map((_,i)=>i).filter(i=>included[i]);const cur=tracks[index]&&included[index]?tracks[index].choice:null;return a.filter(i=>{const c=tracks[i].choice;if(!c)return true;if(c===cur)return i===index;return a.find(j=>tracks[j].choice===c)===i})}
 function firstIncludedIndex(){const a=includedIndexes();return a.length?a[0]:0}
 function nextIncludedIndex(from,dir=1){const a=includedIndexes();if(!a.length)return null;const p=a.indexOf(from);if(p===-1){if(dir>0)return a.find(i=>i>from)??a[0];const prev=[...a].reverse().find(i=>i<from);return prev??a[a.length-1]}const np=p+dir;return(np<0||np>=a.length)?null:a[np]}
 function renderGrid(){const g=document.getElementById('grid');g.innerHTML='';tracks.forEach((t,i)=>{const row=document.createElement('div');row.className='track-item';const cb=document.createElement('input');cb.type='checkbox';cb.checked=included[i];cb.setAttribute('aria-label',`Include ${t.name}`);cb.onchange=()=>{included[i]=cb.checked;saveIncluded();if(!included.some(Boolean)){audio.pause();playBtn.textContent='▶ Play';status.textContent='Select at least one part of davening'}else if(!included[index]){const r=nextIncludedIndex(index,1)??nextIncludedIndex(index,-1)??firstIncludedIndex();load(r,false)}renderGrid()};const b=document.createElement('button');b.className='track-btn'+(i===index?' active':'')+(included[i]?'':' excluded');b.textContent=t.name;b.onclick=()=>load(i,autoNext.checked&&included[i]);row.append(cb,b);g.appendChild(row)})}

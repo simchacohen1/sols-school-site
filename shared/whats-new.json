@@ -104,7 +104,9 @@
             "Home page: tapping a tile you have closed now says “Your teacher has closed this for now” instead of doing nothing.",
             "Add to Gallery: if the connection is weak, the picture is sent again by itself and, if it still fails, tells the boy plainly what to do. His picture stays in the box.",
             "Name Picker: if the list is empty, or everyone has already had a turn, the Display tab now says so, and “Reset this round” tells you what it did.",
-            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work."
+            "Student information is more private: each teacher now sees only his own classes and boys, and boys see only their own work.",
+            "Davening player: Az Yashir now has a second, full recording (3:42) right after the usual one. Pick either one; Next and Continue automatically play only one of them.",
+            "Boys already inside a tool no longer see a \"Having trouble checking access\" screen when the internet blinks for a moment; the tool stays open."
           ]
         },
         {

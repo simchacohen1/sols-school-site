@@ -438,7 +438,7 @@ body > .subtitle::after {
 <script src="follow-teacher/core.js?v=20261020-follow-pointer1" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
-<script src="site-settings.js?v=20261206-keep-class-names" defer></script>
+<script src="site-settings.js?v=20261213-phone-signin" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
@@ -2645,8 +2645,9 @@ document.addEventListener("DOMContentLoaded",function(){
     btn.disabled=true;msg.textContent="Signing in…";msg.style.color="#475569";
     // If the browser has to use a redirect instead of a popup, this page reloads; the flag lets us finish the trip.
     try{sessionStorage.setItem(TEACHER_CARD_FLAG,"1");}catch(e){}
+    let signedInUser=null;
     try{
-      await settingsApi.signInWithGoogle();
+      signedInUser=await settingsApi.signInWithGoogle();
     }catch(e){
       try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(_){}
       const code=e&&e.code;
@@ -2656,10 +2657,22 @@ document.addEventListener("DOMContentLoaded",function(){
       btn.disabled=false;
       return;
     }
+    // Phones sign in by redirect: the whole page goes to Google and comes back here.
+    if(!signedInUser){msg.textContent="Opening Google sign-in…";return;}
     // Signed in. The sign-in listener below sends an authorized teacher to teacher home; wait for it.
     msg.textContent="Signed in. Opening teacher home…";
     setTimeout(()=>{if(document.visibilityState==="visible"){btn.disabled=false;if(isAuthorizedTeacher)goToTeacherHome();}},4000);
   });
+  // A phone sign-in that came back from Google but failed (wrong account, network) says why here.
+  function showGoogleSignInError(){
+    const text=settingsApi.takeGoogleSignInError&&settingsApi.takeGoogleSignInError();
+    if(!text)return;
+    try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(e){}
+    const msg=el("teacherSignInMsg");msg.style.color="#b91c1c";msg.textContent=text;
+    el("teacherGoogleSignInBtn").disabled=false;
+  }
+  window.addEventListener("b3-google-signin-error",showGoogleSignInError);
+  showGoogleSignInError();
 
   el("adminPasswordButton").addEventListener("click",unlockAdminPassword);
   el("manageClassSelect").addEventListener("change",loadClassManagement);

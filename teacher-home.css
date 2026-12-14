@@ -240,3 +240,28 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 /* one row per section, tiles stretch to fill it (min 4 columns so a small section is not huge) */
 .th-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
 .th-tile .th-name{hyphens:none;overflow-wrap:normal;word-break:normal}
+
+/* "Boys can use the site: ON / OFF" (class-site-switch.js): one big switch on the class bar, in its own space beside the
+   class controls. Green ON / red OFF; the small line under the words says why (schedule, timed unlock, emergency lock).
+   The bar must fit at 1366 wide with everything in it: the class name shrinks (with …) instead of pushing over the logo or
+   the buttons on the right, and the switch never shrinks. */
+.th-mid>.th-classpick{flex:0 1 auto;min-width:90px}
+.th-classpick select{max-width:100%;text-overflow:ellipsis}
+.th-site-switch{display:flex;align-items:center;flex:none}
+.th-site-switch[hidden],.th-site-switch.hidden{display:none}
+.csw{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:14px;padding:4px 5px 4px 10px;background:#fff;color:#0b2a5b;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.2);font:800 13px 'Fredoka',Arial,sans-serif;line-height:1.1;text-align:left}
+.csw:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.csw-label{display:flex;flex-direction:column;min-width:0}
+.csw-label b{white-space:nowrap}
+.csw-sub{font:700 10px Arial,sans-serif;color:#475569;white-space:nowrap;min-height:12px}
+.csw-pill{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;width:70px;height:34px;border-radius:999px;background:#dc2626;color:#fff;font:900 16px Arial,sans-serif;padding:0 9px 0 4px;box-sizing:border-box;transition:background .2s}
+.csw-knob{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.csw[data-state=on] .csw-pill{background:#16a34a;flex-direction:row-reverse;padding:0 4px 0 10px}
+.csw[data-state=loading] .csw-pill{background:#94a3b8;justify-content:center}
+.csw[data-state=loading] .csw-knob{display:none}
+.csw:disabled{cursor:default}
+.csw:disabled:not([data-state=loading]) .csw-pill{opacity:.85}
+@media(max-width:1440px){.th-top .th-btn{padding:7px 10px}.th-top{gap:10px}.th-classpick select{max-width:150px}}
+@media(max-width:1300px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
+/* Chromebook widths: the buttons on the right show just their icons (their names stay in the tooltip and for screen readers). */
+@media(max-width:1100px) and (min-width:761px){.th-actions{gap:6px}.th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}.th-actions .th-btn>span[aria-hidden]{font-size:18px}.th-classpick select{max-width:110px}}

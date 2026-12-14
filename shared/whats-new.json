@@ -145,6 +145,13 @@
           "items": [
             "Yiddish Story 2 (Living Dream) is here in 8 steps. Each step stays closed until you open it on the Yiddish teacher page, and a boy starts Story 2 after he finishes Story 1."
           ]
+        },
+        {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Boys can send photos and PDFs with any homework (📎 Upload photos/files). You see them on the homework page for each boy."
+          ]
         }
       ]
     },

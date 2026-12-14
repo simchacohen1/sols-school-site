@@ -376,6 +376,7 @@ button.link:hover{background:none;color:var(--navy)}
 <script src="homework-common.js?v=787e2341"></script>
 <script src="messages-ui.js?v=b3fdf25f"></script>
 <script src="homework-items.js?v=c15033f2"></script>
+<script src="homework-files.js?v=1ccb6844"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -451,7 +452,7 @@ function renderFictionalPreview(){var root=$('fakeStudent');root.replaceChildren
 renderFictionalPreview();
 function syncEdit(){var e=!!state.editing;$('audBox').style.display=e?'none':'';$('noteField').style.display=e?'none':''}
 // Checklist items: one assignment can hold several specific parts (see homework-items.js).
-var HI=window.HomeworkItems;
+var HI=window.HomeworkItems,HF=window.HomeworkFiles;
 function fetchJson(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('load');return r.json()})}
 var loaders={
   mishnayos:function(){return fetchJson('../record-mishnayos/data/masechtos.json').then(function(a){return a.map(function(m){return {key:m.key,english:m.english,hebrew:m.hebrew}})})},
@@ -612,7 +613,7 @@ function renderAssignmentDetail(){var root=$('oneAssignment'),a=findAssignment(s
   var grid=el('div',null,'track-grid'),order={started:0,not:1,done:2};
   ids.filter(function(id){return !state.trackFilter||trackOf(a,a.students[id])===state.trackFilter}).sort(function(x,y){var sx=a.students[x],sy=a.students[y];return (isOverdue(a,sy)?1:0)-(isOverdue(a,sx)?1:0)||order[trackOf(a,sx)]-order[trackOf(a,sy)]||String(sx.name).localeCompare(String(sy.name))}).forEach(function(id){
     var s=a.students[id],k=trackOf(a,s),late=isOverdue(a,s),t=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(state.openBoy===id?' open':''));t.type='button';t.dataset.boy=id;
-    t.append(el('b',s.name),el('small',(late?'Overdue · ':'')+TRACK_TEXT[k]),el('small',trackSub(a,s,k)));
+    t.append(el('b',s.name),el('small',(late?'Overdue · ':'')+TRACK_TEXT[k]),el('small',trackSub(a,s,k)+(s.files&&s.files.length?' · 📎 '+s.files.length:'')));
     t.setAttribute('aria-label',s.name+': '+TRACK_TEXT[k]+(late?', overdue':''));t.onclick=function(){state.openBoy=state.openBoy===id?null:id;renderAssignmentDetail();var pn=document.getElementById('boyPanel');if(pn)pn.scrollIntoView({behavior:'smooth',block:'nearest'})};grid.append(t)});
   gridCard.append(grid);root.append(gridCard);
   if(state.openBoy&&a.students[state.openBoy])root.append(boyPanel(a,state.openBoy))}
@@ -628,6 +629,7 @@ function boyPanel(a,id){var s=a.students[id],k=trackOf(a,s),box=el('div',null,'c
   box.append(msg);
   if(s.answer)box.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
   var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)box.append(clips);
+  var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:id,fileId:fileId})}});if(pics)box.append(pics);
   if(s.stars!=null||s.feedback){var gl=el('p',null,'count-detail');gl.append(document.createTextNode('Your check: '),gradeCell(s),document.createTextNode(s.feedback?' · '+s.feedback:''));box.append(gl)}
   if((s.messages||[]).length)box.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+id,title:'Earlier notes on this assignment',messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))},onSent:load,onRead:function(){markSeen(s)}}));
   var dm=el('button','💬 Message '+s.name,'sec');dm.type='button';dm.onclick=function(){showScreen('screenMessages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:id,classId:state.classId})};box.append(dm);
@@ -686,6 +688,7 @@ function renderReview(){var box=$('reviewList');box.replaceChildren();var waitin
     d.append(sum,c);
     c.append(el('strong','What '+s.name+' handed in'),el('div',s.answer||'No written answer was added.','review-work'+(s.answer?'':' empty')));
     var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:x.id},body))}});if(clips)c.append(clips);
+    var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:x.id,fileId:fileId})}});if(pics)c.append(pics);
     if(a.items&&a.items.length)c.append(HI.progressTag(a,s));
     if(a.targetUnit==='minutes'&&s.progress)c.append(el('p','Practice time: '+s.progress+' minutes','muted'));
     c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+x.id,title:'Notes with '+s.name,messages:s.messages||[],

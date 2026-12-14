@@ -11,6 +11,7 @@ const { resolveStudent } = require('./student-login-core.cjs');
 const { guarded } = require('./auth-attempts.cjs');
 const DM = require('./homework-messages.cjs');
 const hwItems = require('./homework-items-core.cjs');
+const HF = require('./homework-files-core.cjs');
 
 const WS = 'b3-2026';
 const NOTE_VOICE_BYTES = 3 * 1000 * 1000; // a recorded note on an assignment: up to 5 minutes, same as Messages voice notes
@@ -128,7 +129,8 @@ function present(def, rec, now) {
     items: hwItems.itemsOf(def), itemsDone: hwItems.doneMap(def, rec),
     autoDone: def.autoDone === true, completedAt: rec.completedAt || null,
     instructionVoice: !!def.instructionVoice,
-    messages: publicMessages(rec, 'student')
+    messages: publicMessages(rec, 'student'),
+    files: HF.publicFiles(rec)
   };
 }
 // ---- recorded instructions (one voice message per assignment) -------------
@@ -269,7 +271,7 @@ async function teacherDo(store, identity, body, now, newId) {
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
           itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
-          messages: publicMessages(rec, 'teacher') };
+          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec) };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
         assignedAt: def.assignedAt ?? def.createdAt, dueAt: def.dueAt ?? null,
@@ -283,7 +285,7 @@ async function teacherDo(store, identity, body, now, newId) {
     const messages = {};
     sids.forEach((sid, i) => { messages[sid] = threads[i]; });
     // features tells the page this server supports recorded instructions (older servers leave it out).
-    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true } };
+    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true } };
   }
 
   if (body.action === 'create') {
@@ -338,6 +340,13 @@ async function teacherDo(store, identity, body, now, newId) {
 
   if (body.action === 'instructionVoiceRead') return readInstructionVoice(store, classId, def);
 
+  // A photo or file the boy sent with this homework, opened large by his teacher.
+  if (body.action === 'fileRead') {
+    const sid = body.studentId;
+    if (!key(sid) || !has(allRecords, sid)) fail(404, 'That file is no longer there.');
+    return HF.readFile(store, { path: recordPath(classId, sid, def.id), classId, sid, aid: def.id }, body);
+  }
+
   if (body.action === 'comment' || body.action === 'voiceRead' || body.action === 'markRead') {
     const sid = body.studentId;
     if (!key(sid) || !has(members, sid) || !targets(def, members).includes(sid)) fail(404, 'That student is not assigned this homework.');
@@ -386,7 +395,10 @@ async function teacherDo(store, identity, body, now, newId) {
     for (const sid of Object.keys(allRecords)) {
       if (!key(sid)) continue;
       if (allRecords[sid]?.assignments && has(allRecords[sid].assignments, def.id))
+      {
+        await HF.deleteAllFiles(store, allRecords[sid].assignments[def.id], classId, sid, def.id);
         await store.set(recordPath(classId, sid, def.id), null);
+      }
     }
     await store.set(base(classId) + '/definitions/' + def.id, null);
     return { ok: true };
@@ -564,6 +576,11 @@ async function studentDo(store, body, now, ip, newId) {
     return { ok: true, message: { id: message.id, role: message.role, text: message.text, voice: message.voice, createdAt: now } };
   }
   if (body.action === 'markRead') return markRead(store, path, 'student', now);
+  // Photos and files for this homework (pictures of the workbook, a PDF).
+  const fileWhere = { path, classId, sid, aid: def.id };
+  if (body.action === 'fileAdd') return HF.addFile(store, fileWhere, body, now, newId, () => newRecord(def, now));
+  if (body.action === 'fileRemove') return HF.removeFile(store, fileWhere, body, now);
+  if (body.action === 'fileRead') return HF.readFile(store, fileWhere, body);
   if (body.action === 'itemDone') {
     // Sent by the activity page (homework mode) when the student finishes one checklist item.
     const item = hwItems.itemsOf(def).find(x => x.id === body.itemId);
@@ -645,9 +662,9 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (auth && auth.identity) return teacherDm(store, auth.identity, body, now, newId);
     return studentDm(store, body, now, auth && auth.ip, newId);
   }
-  if (['comment', 'voiceRead', 'markRead', 'instructionVoiceRead'].includes(a) && auth && auth.identity)
+  if (['comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileRead'].includes(a) && auth && auth.identity)
     return teacherDo(store, auth.identity, body, now, newId);
-  if (['studentList', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead'].includes(a))
+  if (['studentList', 'save', 'submit', 'itemDone', 'comment', 'voiceRead', 'markRead', 'instructionVoiceRead', 'fileAdd', 'fileRemove', 'fileRead'].includes(a))
     return studentDo(store, body, now, auth && auth.ip, newId);
   fail(400, 'Unknown action.');
 }

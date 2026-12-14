@@ -15,7 +15,9 @@ exports.homeworkPortal=onRequest({region:'us-central1',cors:[
  const voiceComment=['comment','create','edit'].includes(req.body?.action)&&typeof req.body?.voiceDataURL==='string';
  // One-on-one voice messages (#647) can be up to 5 minutes (3 MB of audio, ~4 MB as base64).
  const voiceMessage=['dmSend','create','edit'].includes(req.body?.action)&&typeof req.body?.voiceDataURL==='string';
- if(Buffer.byteLength(JSON.stringify(req.body||{}))>(voiceMessage?4200000:voiceComment?320000:20000))return res.status(413).json({error:'Request too large.'});
+ // A photo or PDF a boy sends with his homework: up to 4 MB (about 5.4 MB as base64).
+ const fileUpload=req.body?.action==='fileAdd'&&typeof req.body?.dataURL==='string';
+ if(Buffer.byteLength(JSON.stringify(req.body||{}))>(fileUpload?5500000:voiceMessage?4200000:voiceComment?320000:20000))return res.status(413).json({error:'Request too large.'});
  try{
   const db=admin.database();
   const store={

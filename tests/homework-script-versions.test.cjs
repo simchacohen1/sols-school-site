@@ -14,7 +14,7 @@ const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
 const version = name => crypto.createHash('sha256').update(read(name).replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 
 for (const page of ['teacher.html', 'student.html']) {
-  for (const script of ['homework-common.js', 'messages-ui.js', 'homework-items.js']) {
+  for (const script of ['homework-common.js', 'messages-ui.js', 'homework-items.js', 'homework-files.js']) {
     test(page + ' loads ' + script + ' with a version that matches its contents', () => {
       const tag = '<script src="' + script + '?v=' + version(script) + '"></script>';
       assert.ok(read(page).includes(tag), page + ' needs ' + tag);

@@ -174,11 +174,12 @@
     var afterIdentity = function () {
       if (SCHOOL) {
         $('title').textContent = 'School-wide defaults (owner)';
-        $('resetAll').style.display = 'none'; $('back').style.display = 'none'; document.body.classList.add('school');
+        $('resetAll').style.display = 'none'; $('back').style.display = 'none'; $('scheduleLink').style.display = 'none'; document.body.classList.add('school');
         $('side').style.display = 'none';
       } else {
         $('title').textContent = 'Games & tools settings · ' + (className || cid);
         $('back').href = 'multiplayer/index.html?classId=' + encodeURIComponent(cid);
+        var sched = $('scheduleLink'); if (sched) sched.href = 'class-schedule.html?class=' + encodeURIComponent(cid) + '&workspace=' + encodeURIComponent(wid);
         $('resetAll').addEventListener('click', function () {
           if (!confirm('Remove every change you made for this class and use the school defaults again? (Today’s open/close choices are not touched.)')) return;
           write(policy.resetWrites(items.map(function (i) { return i.id; })), 'This class now uses the school defaults.');

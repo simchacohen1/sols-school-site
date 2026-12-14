@@ -23,7 +23,7 @@ function gate({ tool, search = '', pathname = '/', data = {}, homework = null, p
     if (!parent) return data[path] ?? null;
     return path.slice(parent.length + 1).split('/').reduce((v, k) => v && v[k], data[parent + '.json']);
   };
-  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, addEventListener: noop };
+  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3ClassSchedule: require('../class-schedule.js'), addEventListener: noop };
   if (homework) win.HomeworkCommon = { call: async body => { homework.calls.push(body); return homework.reply; } };
   const ctx = { document, window: win, firebase, location: { search, pathname }, sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) }, URL, URLSearchParams, AbortController, Intl, Date, console, setTimeout: () => 1, clearTimeout: noop, setInterval: noop, fetch: async url => ({ ok: true, json: async () => readRest(url) }) };
   let source = fs.readFileSync('game-gate.js', 'utf8').replace(/\r\n/g, '\n');

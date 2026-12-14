@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class schedule | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-schedule.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class schedule | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class schedule | SOLS Tools</title>
+<script src="/domain-redirect.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
+<script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
+<script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script>
+<script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="firebase-config.js"></script>
+<script src="class-schedule.js?v=20261209-schedule1"></script>
+<script src="multiplayer/identity.js?v=siteclass-20261203"></script>
+<style>
+  :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--teal:#0f766e;--blue:#1d4ed8}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;flex:1 1 auto}
+  header a{font-size:14px;padding:6px 12px;border-radius:16px;background:#64748b;color:#fff;text-decoration:none}
+  body.embedded header{display:none}
+  main{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px;max-width:880px}
+  .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .explain{font-size:14px;color:var(--mut);margin:0 0 8px}
+  .on{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+  .on input{width:18px;height:18px}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle}
+  td.day{width:100px;font-weight:600}
+  .slot{display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0;padding:2px 6px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc}
+  input[type=time]{font:inherit;font-size:14px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
+  button{font:inherit;font-size:14px;padding:6px 12px;border-radius:16px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+  button.small{font-size:12px;padding:3px 9px}
+  button.grey{background:#64748b}
+  button:disabled{opacity:.5;cursor:default}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  #status{font-size:14px;color:var(--mut)}
+  #status.bad{color:#b91c1c;font-weight:600}
+  #now{font-size:14px;margin:6px 0 0}
+  .off table{opacity:.55}
+</style>
+</head>
+<body>
+<header>
+  <a id="back" href="teacher-home.html">← Back</a>
+  <h1 id="title">Class schedule</h1>
+</header>
+<main id="main">
+  <div class="box" id="box">
+    <p class="explain">The days and times this class meets (New York time). <b>Outside these times the class is closed to its boys</b>: they cannot use any of its tools, even ones set to open by default. During a meeting your usual open and close choices apply. Homework links (while assigned) and an activity you have open in Class Pointer still work.</p>
+    <label class="on"><input id="enabled" type="checkbox"> Use a schedule for this class</label>
+    <table id="grid" aria-label="Meeting days and times"><tbody id="rows"></tbody></table>
+    <div class="actions" style="margin-top:8px">
+      <button id="save" type="button" disabled>Save schedule</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+    <p id="now"></p>
+  </div>
+</main>
+<script src="class-schedule-editor.js?v=20261209-schedule1"></script>
+</body>
+</html>

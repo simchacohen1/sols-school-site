@@ -167,7 +167,7 @@ test('student gate: closed unless open, friendly message, homework stays reachab
   assert.ok(decide.indexOf('arcadeIsOpen()') > 0 && decide.indexOf('arcadeIsOpen()') < decide.indexOf('Your class is locked'));
   assert.ok(decide.indexOf('Fun Torah Tools is closed') > 0 && decide.indexOf('Your class is locked') > 0);
   assert.match(gate, /arcadeTimer = setTimeout/); // a timer ends by the clock
-  assert.match(gate, /ARCADE_LEAVES = \["gamesLocked", "itemAccess"\]/);
+  assert.match(gate, /ARCADE_LEAVES = \["gamesLocked", "itemAccess", "schedule"]/);
   assert.match(gate, /get\("game"\)/); // game.html?game=x is judged by its own game
   assert.match(gate, /"hwItem"/);
 });

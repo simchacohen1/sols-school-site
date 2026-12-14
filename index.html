@@ -1730,6 +1730,13 @@ document.addEventListener("DOMContentLoaded",function(){
     {const kind=myClassId==="wt"||(myClassId!=="et"&&/WT/i.test(String(myClassRecord?.name||"")))?"wt":"et";
       document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
+    // The class's meeting times (class-schedule.js): outside them the whole class is closed to its boys, with a friendly line.
+    if(window.B3ClassSchedule&&myClassScheduleLoaded&&window.B3ClassSchedule.closedNow(myClassSchedule,Date.now())){
+      el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");
+      el("lockedTitle").textContent=window.B3ClassSchedule.status(myClassSchedule,Date.now()).text;
+      el("lockedMessage").textContent="Your tools open again when your class meets. You can come back then!";
+      return;
+    }
     const legacyB3Class=["et","wt"].includes(myClassId);
     if(!legacyB3Class){
       // A timed unlock (access/openUntil) opens a locked class until it runs out; a starred tool (access/stars/<tool> = the time the
@@ -1870,6 +1877,8 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
   let studentClassWatch=null,studentProfileWatch=null,studentMembershipWatch=null;
+  let myClassSchedule=null,myClassScheduleLoaded=false;
+  setInterval(()=>{if(myClassScheduleLoaded&&window.B3ClassSchedule?.isActive(myClassSchedule)&&myStudentId&&!isAuthorizedTeacher)renderStudentAccess();},20000);
   let studentAccessRevoked=false;
   // A boy in one class sees no class control at all. A boy in several is put in the class that is teaching now
   // (live lesson, else the class whose schedule covers now) and gets a small "Change class" link, not a dropdown.
@@ -1963,6 +1972,12 @@ document.addEventListener("DOMContentLoaded",function(){
       if(myClassRecord.active===false||!myClassRecord.members?.[myStudentId]||myClassRecord.members[myStudentId].active===false){studentAccessRevoked=true;showLogin();return;}
       renderStudentAccess();
     }));
+    // The class's meeting times (read-only here; the page re-checks every 20 seconds so a meeting starting or ending shows by itself).
+    myClassSchedule=null;myClassScheduleLoaded=false;
+    if(!window.B3ClassSchedule){const sc=document.createElement("script");sc.src="class-schedule.js?v=20261209-schedule1";sc.onload=()=>renderStudentAccess();document.head.appendChild(sc);}
+    {const schedRef=db.ref("multiplayerCenter/workspaces/"+workspaceId+"/classes/"+myClassId+"/schedule");
+      studentClassWatch=((prev)=>({off(){prev.off();schedRef.off();}}))(studentClassWatch);
+      schedRef.on("value",snap=>{myClassSchedule=snap.val();myClassScheduleLoaded=true;renderStudentAccess();},()=>{myClassSchedule={enabled:true};myClassScheduleLoaded=true;renderStudentAccess();});}
     studentProfileWatch=db.ref("b3Games/students/"+myStudentId+"/profile");
     let seenPasscodeUpdate;
     studentProfileWatch.on("value",async snap=>{const v=snap.val();if(v?.active===false){studentAccessRevoked=true;showLogin();return;}

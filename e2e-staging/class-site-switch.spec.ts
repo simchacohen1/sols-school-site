@@ -166,5 +166,24 @@ test('Teacher Home switch: one tap OFF locks the boy out, one tap ON lets him ba
   await expect(sw).toHaveAttribute('data-state', 'on', { timeout: 30000 });
   await other.close();
 
+  // With class schedules on the site: when class time is over the switch shows OFF ("Outside class time") and cannot be turned on;
+  // removing the schedule brings it back to ON.
+  if (await teacher.evaluate(() => !!(window as any).B3ClassSchedule)) {
+    const setSchedule = (value: unknown) => teacher.evaluate(async ({ cls, value }) => {
+      await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/schedule').set(value);
+    }, { cls: CLASS, value });
+    const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const ny = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date());
+    const tomorrow = days[(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(ny) + 1) % 7];
+    try {
+      await setSchedule({ enabled: true, days: { [tomorrow]: { a: { start: '13:00', end: '14:00' } } } });
+      await expect(sw).toHaveAttribute('data-reason', 'closed-schedule', { timeout: 30000 });
+      await expect(sw).toHaveAttribute('data-state', 'off');
+      await expect(sw).toBeDisabled();
+      await expect(teacher.locator('#classSiteSwitchSub')).toHaveText('Outside class time');
+      await shot(teacher, 'switch-OFF-outside-class-time');
+    } finally { await setSchedule(null); }
+    await expect(sw).toHaveAttribute('data-state', 'on', { timeout: 30000 });
+  }
   expect(popups).toEqual([]);   // one tap, never a pop-up
 });

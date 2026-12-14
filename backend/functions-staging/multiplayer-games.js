@@ -11,6 +11,7 @@ const gameCenter = require('./game-center-balance-core.cjs'); // game points liv
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+const classSchedule = require('./class-schedule.cjs');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -113,14 +114,17 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
   try {
     const store = { get: async path => (await db.ref(path).get()).val() };
     const arcadeBase = `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}`;
-    const [siteSettings, row, flag, itemAccess, school, lock] = await Promise.all([
+    const [siteSettings, row, flag, itemAccess, school, lock, schedule] = await Promise.all([
       settings !== undefined ? settings : store.get('b3Games/siteSettings'),
       classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
       store.get(`${arcadeBase}/gamesLocked`),
       store.get(`${arcadeBase}/itemAccess`),
       readSchoolDefaults(store, workspaceId),
       featureLockedForClass(store, classId, 'multiplayer-center', Date.now(), workspaceId),
+      store.get(`${arcadeBase}/schedule`),
     ]);
+    // Outside the class's own meeting times (class-schedule.cjs) the Arcade is closed for its boys, whatever else is open.
+    if (classSchedule.closedNow(schedule, Date.now())) return true;
     // Every game is CLOSED by default every day (arcade-open-policy.cjs); the Arcade is open when the teacher has opened at least one
     // game (one tap, a timer, or a game set to open by default). The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
     // is the teacher opening it, so it counts as open.
@@ -630,7 +634,10 @@ async function assertGameOn(db, actor, gameKey) {
   // Every game is closed by default: this game must be open for the class right now (a Locks-panel temporary unlock counts as open).
   const base = `multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}`;
   const store = { get: async path => (await db.ref(path).get()).val() };
-  const [flag, itemAccess, school] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId)]);
+  const [flag, itemAccess, school, schedule] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`), readSchoolDefaults(store, actor.workspaceId), store.get(`${base}/schedule`)]);
+  // Outside the class's own meeting times (class-schedule.cjs) no game opens, not even one set open by default or a Locks-panel unlock.
+  const scheduleNow = classSchedule.status(schedule, Date.now());
+  if (scheduleNow.restricted && !scheduleNow.inSession) throw new HttpsError('permission-denied', `${scheduleNow.text}. Games open again when your class meets.`);
   const state = { gamesLocked: flag, itemAccess, school };
   const at = Date.now();
   if (arcadeOpen.evaluate(state, gameKey, at).open === true) {

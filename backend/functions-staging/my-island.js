@@ -103,7 +103,11 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
     // Give back the points of any My Island purchase an earlier crash left half-done.
     await core.repair(store, studentId).catch(e => console.warn('my-island repair', e));
     if (action === 'load') return res.json(await core.load(store, ctx));
-    if (action === 'coin-info') return res.json({ ...(await core.coinInfo(store, ctx)), open: await isOpen(decoded.b3ClassId) });
+    if (action === 'coin-info') {
+      // The welcome coins are given here too (once), but only where My Island is open, so the Prize Store card shows them.
+      const open = await isOpen(decoded.b3ClassId);
+      return res.json({ ...(await core.coinInfo(store, { ...ctx, giveWelcome: open })), open });
+    }
     await assertOpen(decoded.b3ClassId);
     if (action === 'exchange') {
       const result = await core.exchange(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });

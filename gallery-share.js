@@ -8,7 +8,7 @@
   window.__fttGalleryShare = true;
   const root = new URL('.', document.currentScript?.src || location.href);
   const endpoint = 'https://us-central1-b3-games.cloudfunctions.net/classGallerySubmit';
-  const excluded = /\/(?:class-gallery|admin|owner-admin|teacher-home|student-report|sync-to-nigri)(?:\/|\.html|$)/i;
+  const excluded = /\/(?:class-gallery|admin|owner-admin|teacher-home|student-report|sync-to-nigri|games-tools-settings)(?:\/|\.html|$)/i;
   if (excluded.test(location.pathname) || /(?:^|[/-])teacher(?:[/.?]|$)/i.test(location.pathname)) return;
   const params = new URLSearchParams(location.search);
   if (['previewStudentId','teacherPreview','teacher_preview'].some(key => params.has(key))) return;
@@ -56,6 +56,10 @@
       cursor:pointer}
     /* Keep Audio Mode at bottom-right; show the Gallery pin at bottom-left. */
     body:has(#ftt-audio-mode) #fttGalleryShareButton{bottom:18px;right:auto;left:18px}
+    /* A page can give the button its own place in its layout (an element with data-gallery-slot), so it never floats
+       over the page's own buttons (My Island's shop, 2026-12-13). There it is a normal, smaller button. */
+    #fttGalleryShareButton.ftt-gallery-inline{position:static;z-index:auto;padding:6px 12px;font-size:13px;
+      border-width:1px;box-shadow:0 1px 4px #0003;white-space:nowrap;flex:none}
     #fttGalleryShareButton:focus-visible{outline:3px solid #facc15}
     #fttGalleryShareDialog{width:min(580px,calc(100vw - 24px));max-height:92vh;
       overflow:auto;box-sizing:border-box;border:0;border-radius:16px;padding:23px;
@@ -226,8 +230,12 @@
   // Fullscreen learning activities only display elements inside the active
   // fullscreen container. Move the button (and closed dialog) into it.
   function attachToVisibleSurface() {
-    const surface = document.fullscreenElement || document.body;
     const button = document.getElementById('fttGalleryShareButton');
+    // The page's own place for the button, unless a fullscreen view hides it (then it floats inside the fullscreen view).
+    const slot = document.querySelector('[data-gallery-slot]');
+    const inSlot = !!slot && (!document.fullscreenElement || document.fullscreenElement.contains(slot));
+    const surface = inSlot ? slot : (document.fullscreenElement || document.body);
+    if (button) button.classList.toggle('ftt-gallery-inline', inSlot);
     if (surface && button && button.parentElement !== surface) surface.append(button);
     if (surface && dialog && !dialog.open && dialog.parentElement !== surface) surface.append(dialog);
   }
@@ -265,6 +273,7 @@
     button.hidden = true;
     button.addEventListener('click',capture);
     document.body.append(button);
+    attachToVisibleSurface();
     refresh();
     // A boy can sign in *after* the home page loads. Check promptly rather
     // than leaving the button missing for up to 45 seconds.

@@ -683,3 +683,65 @@ test('drawing order: a small thing beside a building is in front of it, the boy 
   const h = Number((js.match(/h = TW \* ([0-9.]+), w = h \* 0\.4/) || [])[1]);
   assert.ok(h >= 1.1, 'the island boy is at least 1.1 tiles tall');
 });
+
+// ---------- welcome coins (2026-12-13) ----------
+test('welcome coins: a new boy starts with 500 island coins, given once, and no points are taken', async () => {
+  const s = world(37, null);
+  const first = await core.load(s, { studentId: 's1', nowMs: NOW });
+  assert.equal(first.welcomeCoins, 500);
+  assert.equal(first.island.coins, 500);
+  assert.equal(balance(s), 37, 'Student Rewards points are never touched');
+  const again = await core.load(s, { studentId: 's1', nowMs: NOW + 1000 });
+  assert.equal(again.welcomeCoins, 0, 'never a second time');
+  assert.equal(again.island.coins, 500);
+  assert.deepEqual(s.data.myIsland.islands.s1.welcomeCoins, { coins: 500, at: NOW });
+});
+
+test('welcome coins: a boy who already had an island (and coins) gets the 500 once, on top, and keeps everything', async () => {
+  const s = world(10, { land: 1, coins: 120, items: { a1: { itemId: 'house', level: 2, x: 2, y: 1 } }, avatar: { look: { hair: 'curly' }, owned: {} } });
+  const r = await core.load(s, { studentId: 's1', nowMs: NOW });
+  assert.equal(r.welcomeCoins, 500);
+  assert.equal(r.island.coins, 620);
+  assert.equal(r.island.items.a1.level, 2);
+  assert.equal(r.island.land, 1);
+  assert.equal((await core.load(s, { studentId: 's1', nowMs: NOW + 5 })).island.coins, 620);
+  assert.equal(balance(s), 10);
+});
+
+test('welcome coins: two tabs at once, a cold start or the Prize Store card can never give them twice', async () => {
+  const s = world(0, { coins: 0 });
+  const both = await Promise.all([core.grantWelcome(s, 's1', NOW), core.grantWelcome(s, 's1', NOW)]);
+  assert.equal(both.filter(x => x.granted).length, 1);
+  s.coldStart = true;
+  assert.equal((await core.grantWelcome(s, 's1', NOW)).granted, false);
+  assert.equal((await core.coinInfo(s, { studentId: 's1', nowMs: NOW, giveWelcome: true })).coins, 500);
+  assert.equal(s.data.myIsland.islands.s1.coins, 500);
+  // Cold start with no island yet: the island is made with the coins, still once.
+  const fresh = world(0, null); fresh.coldStart = true;
+  assert.equal((await core.grantWelcome(fresh, 's1', NOW)).granted, true);
+  assert.equal((await core.grantWelcome(fresh, 's1', NOW)).granted, false);
+  assert.equal(fresh.data.myIsland.islands.s1.coins, 500);
+});
+
+test('welcome coins: the Prize Store card gives them only where My Island is open, and spending keeps the marker', async () => {
+  const s = world(0, null);
+  assert.equal((await core.coinInfo(s, { studentId: 's1', nowMs: NOW })).coins, 0, 'closed: nothing given');
+  assert.match(read('backend/functions/my-island.js'), /giveWelcome: open/);
+  await core.load(s, { studentId: 's1', nowMs: NOW });
+  const cheapest = layout.STARTER_CATALOG.filter(i => i.category !== 'land' && !layout.lockReason(s.data.myIsland.islands.s1, i, 'buy') && i.levels[0].price <= 500)[0];
+  if (cheapest) await core.spend(s, { studentId: 's1', purchaseId: 'p1', nowMs: NOW }, { kind: 'buy', itemId: cheapest.id });
+  assert.ok(s.data.myIsland.islands.s1.welcomeCoins, 'the marker survives a purchase');
+  assert.equal((await core.load(s, { studentId: 's1', nowMs: NOW + 9 })).welcomeCoins, 0);
+});
+
+test('shop: a locked item still shows its price, with the lock reason under it', () => {
+  const js = read('my-island/island.js');
+  assert.match(js, /chip price-locked">' \+ price \+ ' 🪙<\/span><span class="chip lock">🔒 /);
+  assert.match(js, /chip price-locked">' \+ p \+ ' 🪙<\/span><span class="chip lock">🔒 Grow your Beis Chabad/);
+  assert.match(js, /'Costs ' \+ price \+ ' 🪙\. ' \+ lock\(it, 'buy'\)/);
+});
+
+test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {
+  assert.match(read('my-island/index.html'), /<div class="shop-head">[^\n]*data-gallery-slot/);
+  assert.match(read('gallery-share.js'), /querySelector\('\[data-gallery-slot\]'\)/);
+});

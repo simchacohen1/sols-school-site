@@ -73,7 +73,7 @@ test('pages fetch the fixed toolbar, not a cached older copy', () => {
   const version = /teacher-global-controls\.js\?v=20261212-no-follow-btn/;
   assert.match(read('gallery-share.js'), version);
   assert.match(read('teacher-global-bootstrap.js'), version);
-  assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261110-buttons1/);
+  assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261213-slot1/);
 });
 
 test('quick buttons: inside the Class Pointer top bar there, in their own reserved strip everywhere else (never floating)', () => {

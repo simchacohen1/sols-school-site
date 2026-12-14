@@ -414,13 +414,14 @@
   function priceChip(it) {
     if (it.category === 'land') {
       if (state.island.land >= maxLand()) return '<span class="chip max">Biggest island</span>';
-      if (landLocked()) return '<span class="chip lock">🔒 Grow your Beis Chabad</span>';
       var p = it.levels[state.island.land].price;
+      // Locked: the price still shows (so he knows what to save for), with the reason under it.
+      if (landLocked()) return '<span class="chip price-locked">' + p + ' 🪙</span><span class="chip lock">🔒 Grow your Beis Chabad</span>';
       return state.balance >= p ? '<span class="chip">' + p + ' 🪙</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
     }
     if (!it.multi && owned(it.id).length) return '<span class="chip own">✓ Owned</span>';
-    if (lock(it, 'buy')) return '<span class="chip lock">🔒 ' + (it.id === 'beis-chabad' ? 'Goal first' : 'Island level ' + it.unlock) + '</span>';
     var price = it.levels[0].price;
+    if (lock(it, 'buy')) return '<span class="chip price-locked">' + price + ' 🪙</span><span class="chip lock">🔒 ' + (it.id === 'beis-chabad' ? 'Goal first' : 'Island level ' + it.unlock) + '</span>';
     return state.balance >= price ? '<span class="chip">' + price + ' 🪙</span>' : '<span class="chip need">' + price + ' 🪙 · need ' + (price - state.balance) + '</span>';
   }
   function renderCards() {
@@ -451,7 +452,7 @@
       if (it && it.category === 'land') {
         var lvl = state.island.land, max = maxLand();
         if (lvl >= max) html = head(it, 1, 'Your island is as big as it can get for now.') + '<div class="btns"><button class="gold" disabled>Biggest island</button></div>';
-        else if (landLocked()) html = head(it, 1, lock(null, 'land') + ' Each Beis Chabad level opens more land.') + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
+        else if (landLocked()) html = head(it, 1, 'Costs ' + it.levels[lvl].price + ' 🪙. ' + lock(null, 'land') + ' Each Beis Chabad level opens more land.') + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
         else {
           var p = it.levels[lvl].price, adds = L.LAND_STEPS[lvl].length;
           html = head(it, 1, 'Land step ' + (lvl + 1) + ' of ' + max + ' · adds ' + adds + ' spots (the dashed squares)') +
@@ -461,7 +462,7 @@
         var mine = owned(it.id), price = it.levels[0].price;
         var sub = (it.levels.length > 1 ? 'Can grow to level ' + it.levels.length + '. ' : '') + (it.multi ? 'You can buy more than one.' : 'One per island.');
         if (!it.multi && mine.length) html = head(it, 1, 'You own this. Upgrade it from My things.') + '<div class="btns"><button class="plain" data-pick-thing="' + esc(mine[0]) + '">Show my ' + esc(it.name) + '</button></div>';
-        else if (lock(it, 'buy')) html = head(it, 1, lock(it, 'buy')) + '<div class="btns"><button class="gold" disabled>🔒 Not yet</button></div>';
+        else if (lock(it, 'buy')) html = head(it, 1, 'Costs ' + price + ' 🪙. ' + lock(it, 'buy')) + '<div class="btns"><button class="gold" disabled>🔒 Not yet</button></div>';
         else html = head(it, 1, sub) + '<div class="btns"><button class="gold" data-act="buy" data-item="' + esc(it.id) + '" ' + (state.balance < price || state.busy ? 'disabled' : '') + '>' + (state.balance < price ? 'Need ' + (price - state.balance) + ' more coins' : 'Buy for ' + price + ' 🪙') + '</button></div>';
       }
     } else if (sel && sel.type === 'thing') {
@@ -470,7 +471,7 @@
         var top = t.level >= c.levels.length, next = top ? 0 : c.levels[t.level].price, placed = Number.isInteger(t.x);
         var why = top ? '' : lock(c, 'upgrade', t.level + 1);
         html = head(c, t.level, why || ('Level ' + t.level + ' of ' + c.levels.length + (placed ? ' · on your island' : ' · not placed yet'))) + '<div class="btns">' +
-          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + '</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more coins' : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
+          (top ? '<button class="gold" disabled>Biggest level</button>' : why ? '<button class="gold" disabled>🔒 Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙</button>' : '<button class="gold" data-act="upgrade" data-inst="' + esc(sel.id) + '" ' + (state.balance < next || state.busy ? 'disabled' : '') + '>' + (state.balance < next ? 'Upgrade: need ' + (next - state.balance) + ' more coins' : 'Upgrade to level ' + (t.level + 1) + ' · ' + next + ' 🪙') + '</button>') +
           '<button class="plain" data-act="move" data-inst="' + esc(sel.id) + '">' + (placed ? 'Move' : 'Place') + '</button>' +
           (placed ? '<button class="plain" data-act="away" data-inst="' + esc(sel.id) + '">Put away</button>' : '') + '</div>';
       }
@@ -665,6 +666,8 @@
     state.catalog = r.catalog; state.balance = r.island.coins || 0;
     if (state.visiting) state.home = r.island; else state.island = r.island;
     state.points = r.balance; state.coinsPerPoint = r.coinsPerPoint || 10;
+    // Every boy's 500 free starting coins (given once, by the server): say so the one time they arrive.
+    if (r.welcomeCoins > 0) setTimeout(function () { say('🎁 You got ' + r.welcomeCoins + ' free island coins!', 'good'); }, 0);
   }
 
   // ---------- start ----------

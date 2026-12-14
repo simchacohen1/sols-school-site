@@ -2,8 +2,9 @@
 // My Island: boys grow their own island with ISLAND COINS.
 //
 // Coins: each island has its own coin balance (myIsland/islands/<id>/coins). Every price in the island shop is in coins.
-// A boy gets coins ONLY by trading Student Rewards points for them (the "exchange", from the Prize Store), at the rate
+// A boy gets coins by trading Student Rewards points for them (the "exchange", from the Prize Store), at the rate
 // the owner sets (myIsland/settings/coinsPerPoint, default 10). One way only: coins never turn back into points.
+// Every boy also starts with 500 free coins, once (welcome coins, grantWelcome below). They take no points.
 // Spending coins (land, buildings, upgrades) is ONE atomic write on the island: check the coins, take them off, apply
 // the change and log it. Coins can never go below zero.
 //
@@ -39,6 +40,7 @@ const LOG_KEEP = 40;
 const DEFAULT_COINS_PER_POINT = 10;
 const MAX_COINS_PER_POINT = 1000;
 const MAX_EXCHANGE_POINTS = 500;
+const WELCOME_COINS = 500;
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const key = s => typeof s === 'string' && ID.test(s);
@@ -435,6 +437,29 @@ async function saveAvatar(store, ctx, req) {
   return { ok: true, island: publicIsland(tx.snapshot.val()) };
 }
 
+// ---------- welcome coins ----------
+// Every boy starts with WELCOME_COINS free island coins, given ONCE, also to boys who already had an island. The coins and
+// the marker (islands/<id>/welcomeCoins = {coins, at}) are ONE atomic write, so two tabs, a retry or a later visit can
+// never give them twice. No Student Rewards points are touched. Returns {granted, coins}.
+async function grantWelcome(store, studentId, nowMs = Date.now()) {
+  if (!key(studentId)) return { granted: false, coins: 0 };
+  let granted = false;
+  // Firebase may first call a transaction with null before it has read the island (cold start): wait for the real value
+  // (return null); only a second try, when the island truly does not exist yet, starts a new island with the coins.
+  const attempt = create => store.tx(islandPath(studentId), cur => {
+    granted = false;
+    if (cur === null && !create) return null;
+    const node = cur && typeof cur === 'object' ? cur : {};
+    if (node.welcomeCoins) return; // already given: change nothing
+    granted = true;
+    return { ...node, coins: cleanIsland(node).coins + WELCOME_COINS, welcomeCoins: { coins: WELCOME_COINS, at: nowMs }, updatedAt: nowMs };
+  });
+  let tx = await attempt(false);
+  if (tx && tx.committed && tx.snapshot.val() === null) tx = await attempt(true);
+  const ok = granted && !!(tx && tx.committed && tx.snapshot.val() && tx.snapshot.val().welcomeCoins);
+  return { granted: ok, coins: ok ? WELCOME_COINS : 0 };
+}
+
 // ---------- visiting ----------
 // A boy may sail to a classmate's island: same Student Rewards class only (enrollments/<class>/<boy>), both active.
 // A visit only reads: it shows the placed buildings, the land and the owner's avatar, never coins, the log or what he owns.
@@ -498,14 +523,16 @@ async function visit(store, ctx, req) {
 }
 
 async function load(store, ctx) {
+  const welcome = await grantWelcome(store, ctx.studentId, ctx.nowMs);
   const [catalog, island, student, settings] = await Promise.all([readCatalog(store), store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
   return { ok: true, catalog: Object.values(catalog).filter(i => !i.hidden).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
     island: publicIsland(island), balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
-    grid: { cols: layout.COLS, rows: layout.ROWS } };
+    grid: { cols: layout.COLS, rows: layout.ROWS }, welcomeCoins: welcome.coins };
 }
 // For the Prize Store's "Island coins" card: his coins, his points and the rate.
 async function coinInfo(store, ctx) {
+  if (ctx.giveWelcome) await grantWelcome(store, ctx.studentId, ctx.nowMs);
   const [island, student, settings] = await Promise.all([store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
   return { ok: true, coins: cleanIsland(island).coins, balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
@@ -525,4 +552,4 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
   charge, refund, repair, exchange, spend, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
-  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS };
+  DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome };

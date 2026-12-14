@@ -40,7 +40,7 @@ export async function wire(context: BrowserContext, role: 'teacher' | 'admin' | 
   await context.addInitScript((role) => {
     const w = window as any;
     // The teacher came from the Teacher home with ET in use, but the link names no class.
-    try { sessionStorage.setItem('b3Games_studentClass', 'et'); if (role === 'student') { sessionStorage.setItem('b3Games_studentName', 'Test Student'); } } catch (_) {}
+    try { sessionStorage.setItem('b3Games_studentClass', 'et'); if (role === 'student') { sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentId', 'test_student'); } } catch (_) {}
     const noop = () => {};
     const classes = { et: { name: 'ET', active: true }, wt: { name: 'WT', active: true } };
     const snap = (p: string) => { const v = /\/classes$/.test(p) ? classes : null; return { val: () => v, exists: () => v !== null, forEach: noop, key: p.split('/').pop(), numChildren: () => 0 }; };

@@ -20,7 +20,8 @@ const GALLERY_PAGES = pages().filter(rel => {
 const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
 const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
 // Pages whose bottom buttons only show after a tap: tap first, so the check sees them.
-const BEFORE: Record<string, string> = { 'my-island/index.html': '[data-pick-shop="beis-chabad"]' };
+// My Island: the Bakery (locked at the start, so its panel shows "🔒 Not yet"); the Beis Chabad is hidden until 20 people.
+const BEFORE: Record<string, string> = { 'my-island/index.html': '[data-pick-shop="bakery"]' };
 
 test.describe('Add to Gallery button covers nothing', () => {
   test.describe.configure({ mode: 'parallel' });

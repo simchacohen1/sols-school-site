@@ -16,6 +16,7 @@
     points: 0, coinsPerPoint: 10,
     tab: 'buildings', selected: null, // {type:'shop', id} | {type:'thing', id}
     placing: null, busy: false, boy: null, T: 60,
+    residents: [], residentsFor: '', // the people who live on the island (a family per House), walking around
     home: null, visiting: null // visiting a classmate: home = his own island, island = the classmate's (read-only), visiting = { name }
   };
   var TABS = [{ id: 'land', name: 'Land' }, { id: 'buildings', name: 'Buildings' }, { id: 'details', name: 'Details' }, { id: 'fun', name: 'Fun' }, { id: 'mine', name: 'My things' }];
@@ -221,16 +222,99 @@
     });
     if (!state.boy) state.boy = { c: d.c, r: d.r };
     html += '<div class="boy" id="boy">' + boySvg() + '</div>';
+    html += residentsHtml(owned, covered);
     // Visiting: the classmate stands on his own island, with his name.
     var host = state.visiting && hostSpot(owned, covered);
     if (host) html += '<div class="boy host" id="host" data-c="' + host[0] + '" data-r="' + host[1] + '"><span class="host-name">' + esc(state.visiting.name) + '</span>' + AV.html((state.island.avatar || {}).look) + '</div>'; // the server already checked his look
     var root = $('island');
     root.innerHTML = html;
     placeBoy(false);
+    placeResidents();
     var h = $('host');
     if (h) placeFigure(h, { c: +h.dataset.c, r: +h.dataset.r }, false);
     root.parentElement.classList.toggle('placing', !!state.placing);
     root.classList.toggle('placing', !!state.placing);
+  }
+  // ---------- residents ----------
+  // Every House brings a family (L.FAMILY_SIZE people): a father and children, drawn with the avatar pictures (a
+  // different look each, always the same for the same House), smaller than the boy. They stroll from tile to tile on
+  // the free land. At most MAX_SHOWN walk around at once, so a big island does not get crowded.
+  var MAX_SHOWN = 12, walkTimer = 0;
+  function hashOf(str) { var h = 7; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
+  function pick(list, n) { return list[n % list.length]; }
+  function residentLook(seed, adult) {
+    var hair = L.AVATAR_PARTS[0].options, clothes = L.AVATAR_PARTS[3].options, kippah = L.AVATAR_PARTS[2].options.filter(function (o) { return !o.price; });
+    return { hair: pick(hair, seed).id, clothes: pick(clothes, seed >>> 3).id, kippah: pick(kippah, seed >>> 6).id,
+      beard: adult ? (seed >>> 9) % 2 ? 'full' : 'short' : 'none' };
+  }
+  function residentsHtml(owned, covered) {
+    var forWho = state.visiting ? 'visit:' + state.visiting.name : 'home';
+    if (state.residentsFor !== forWho) { state.residents = []; state.residentsFor = forWho; }
+    // They only walk where they can be seen: never on a tile a building (or tree) in front of it would hide, so nobody
+    // looks as if he stands on a roof.
+    var things = Object.keys(state.island.items).map(function (id) {
+      var it = state.island.items[id], cat = item(it.itemId);
+      if (!cat || !Number.isInteger(it.x)) return null;
+      var sz = L.sizeOf(cat), W = spriteSize(cat), fx = gx(it.x + sz, it.y + sz), fy = gy(it.x + sz, it.y + sz);
+      return { z: L.thingZ(it.x, it.y, sz), box: { left: fx - W / 2, top: fy - W * 0.97, width: W, height: W } };
+    }).filter(Boolean);
+    var free = owned.filter(function (t) {
+      if (covered[t[0] + ',' + t[1]]) return false;
+      var h = geo.TW * 0.82, w = h * 0.4, x = gx(t[0] + 0.5, t[1] + 0.5), y = gy(t[0] + 0.5, t[1] + 0.5);
+      var me = { left: x - w / 2, top: y - h * 0.97, width: w, height: h }, z = L.figureZ(t[0], t[1]);
+      return !things.some(function (th) { return th.z > z && L.coverShare(th.box, me) > 0.2; });
+    });
+    geo.freeTiles = free;
+    var houses = Object.keys(state.island.items).filter(function (id) { return state.island.items[id].itemId === 'house'; })
+      .sort(function (a, b) { return (state.island.items[a].boughtAt || 0) - (state.island.items[b].boughtAt || 0) || (a < b ? -1 : 1); });
+    var want = [];
+    houses.forEach(function (id) { for (var k = 0; k < L.FAMILY_SIZE; k++) want.push(id + '#' + k); });
+    want = want.slice(0, MAX_SHOWN);
+    var old = {}; state.residents.forEach(function (p) { old[p.key] = p; });
+    var isFree = {}; free.forEach(function (t) { isFree[t[0] + ',' + t[1]] = true; });
+    state.residents = want.map(function (key) {
+      var p = old[key];
+      if (p && isFree[p.c + ',' + p.r]) return p;
+      if (!free.length) return null;
+      var seed = hashOf(key), house = state.island.items[key.split('#')[0]], spot = null;
+      // New (or pushed off his tile by a building): start in front of his House, else anywhere free.
+      if (house && Number.isInteger(house.x)) spot = spotInFront(house.x, house.y, 2);
+      if (!spot || !isFree[spot[0] + ',' + spot[1]]) spot = free[seed % free.length];
+      var adult = key.slice(-2) === '#0';
+      return { key: key, c: spot[0], r: spot[1], dx: 0.25 + (seed % 50) / 100, dr: 0.25 + ((seed >>> 4) % 50) / 100, adult: adult, look: residentLook(seed, adult) };
+    }).filter(Boolean);
+    return state.residents.map(function (p, i) {
+      return '<div class="resident' + (p.adult ? ' adult' : '') + '" id="res' + i + '" aria-hidden="true">' + AV.html(p.look) + '</div>';
+    }).join('');
+  }
+  function placeResident(i, walk) {
+    var p = state.residents[i], el = $('res' + i); if (!p || !el) return;
+    var TW = geo.TW, h = TW * (p.adult ? 0.82 : 0.6), w = h * 0.4, c = p.c + p.dx, r = p.r + p.dr;
+    el.style.transition = walk ? '' : 'none';
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    el.style.left = (gx(c, r) - w / 2) + 'px'; el.style.top = (gy(c, r) - h * 0.97) + 'px';
+    el.style.zIndex = L.figureZ(p.c, p.r);
+    el.classList.toggle('left', walk === 'left');
+  }
+  function placeResidents() {
+    state.residents.forEach(function (p, i) { placeResident(i, false); });
+    clearInterval(walkTimer);
+    if (state.residents.length) walkTimer = setInterval(strollSome, 1400);
+  }
+  // A few of them take one step to a free tile next to where they stand.
+  function strollSome() {
+    if (document.hidden || !state.residents.length) return;
+    var free = {}; (geo.freeTiles || []).forEach(function (t) { free[t[0] + ',' + t[1]] = true; });
+    var n = Math.max(1, Math.round(state.residents.length / 4));
+    for (var k = 0; k < n; k++) {
+      var i = Math.floor(Math.random() * state.residents.length), p = state.residents[i];
+      var steps = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(function (d) { return free[(p.c + d[0]) + ',' + (p.r + d[1])]; });
+      if (!steps.length) continue;
+      var d = steps[Math.floor(Math.random() * steps.length)];
+      p.c += d[0]; p.r += d[1];
+      p.dx = 0.25 + Math.random() * 0.5; p.dr = 0.25 + Math.random() * 0.5;
+      placeResident(i, d[0] - d[1] < 0 ? 'left' : 'right');
+    }
   }
   function placeBoy(walk) { var el = $('boy'); if (el) { placeFigure(el, state.boy, walk); if (!walk) standOn(el, false); } }
   // A free spot near the middle of the island, for the classmate to stand on while he is visited.
@@ -416,7 +500,7 @@
       if (state.island.land >= maxLand()) return '<span class="chip max">Biggest island</span>';
       var p = it.levels[state.island.land].price;
       // Locked: the price still shows (so he knows what to save for), with the reason under it.
-      if (landLocked()) return '<span class="chip price-locked">' + p + ' 🪙</span><span class="chip lock">🔒 Grow your Beis Chabad</span>';
+      if (landLocked()) return '<span class="chip price-locked">' + p + ' 🪙</span><span class="chip lock">🔒 ' + (L.beisChabadOpen(state.island) ? 'Grow your Beis Chabad' : 'Opens later') + '</span>';
       return state.balance >= p ? '<span class="chip">' + p + ' 🪙</span>' : '<span class="chip need">Need ' + (p - state.balance) + ' more</span>';
     }
     if (!it.multi && owned(it.id).length) return '<span class="chip own">✓ Owned</span>';
@@ -436,7 +520,8 @@
           '<span class="chip ' + (Number.isInteger(it.x) ? 'own">On island' : 'need">Not placed') + '</span><span class="chip max">Level ' + it.level + ' of ' + cat.levels.length + '</span></button>';
       });
     } else {
-      var list = state.catalog.filter(function (i) { return i.category === state.tab; });
+      // The Beis Chabad stays hidden until enough people live on the island.
+      var list = state.catalog.filter(function (i) { return i.category === state.tab && (i.id !== 'beis-chabad' || L.beisChabadOpen(state.island)); });
       if (!list.length) html = '<div class="empty">New items coming soon!</div>';
       list.forEach(function (it) {
         var on = state.selected && state.selected.type === 'shop' && state.selected.id === it.id;
@@ -452,7 +537,7 @@
       if (it && it.category === 'land') {
         var lvl = state.island.land, max = maxLand();
         if (lvl >= max) html = head(it, 1, 'Your island is as big as it can get for now.') + '<div class="btns"><button class="gold" disabled>Biggest island</button></div>';
-        else if (landLocked()) html = head(it, 1, 'Costs ' + it.levels[lvl].price + ' 🪙. ' + lock(null, 'land') + ' Each Beis Chabad level opens more land.') + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
+        else if (landLocked()) html = head(it, 1, 'Costs ' + it.levels[lvl].price + ' 🪙. ' + lock(null, 'land') + (L.beisChabadOpen(state.island) ? ' Each Beis Chabad level opens more land.' : '')) + '<div class="btns"><button class="gold" disabled>🔒 More land after the next goal</button></div>';
         else {
           var p = it.levels[lvl].price, adds = L.LAND_STEPS[lvl].length;
           html = head(it, 1, 'Land step ' + (lvl + 1) + ' of ' + max + ' · adds ' + adds + ' spots (the dashed squares)') +
@@ -479,28 +564,50 @@
     if (!html) html = '<div class="row"><div class="big">' + ART.draw('starter:land', 1) + '</div><div><h2>Grow your island!</h2><div class="sub">Pick something in the shop. Get coins in the Prize Store with your Student Rewards points.</div></div></div>';
     d.innerHTML = html;
   }
-  // The goal bar: what to build next to grow the Beis Chabad, with a tick per need.
+  // The goal bar: first bring families (people), then build and grow the Beis Chabad, with a tick per need.
+  // Before 20 people live on the island the Beis Chabad is never named here.
   function renderGoal() {
     var g = L.currentGoal(state.island), el = $('goal'), lv = L.islandLevel(state.island), html;
     if (!g) {
       html = '<span class="goal-title">🏛️ Your Beis Chabad is a big center!</span><span class="goal-next">Everything on your island is open. Keep building!</span>';
     } else {
-      var bc = item('beis-chabad'), mine = owned('beis-chabad');
-      var opens = state.catalog.filter(function (i) { return (Number(i.unlock) || 1) === lv + 1; }).map(function (i) { return i.name; });
-      if (L.landLimit(lv + 1) > L.landLimit(lv)) opens.unshift('more land');
-      if (lv + 1 <= 3) opens.push('level ' + (lv + 1) + ' upgrades');
+      var bc = item('beis-chabad'), mine = owned('beis-chabad'), title = g.title;
+      if (g.beisChabad && !mine.length && bc) title += ' · ' + bc.levels[0].price.toLocaleString('en-US') + ' 🪙';
+      var opens = [];
+      if (g.beisChabad) {
+        opens = state.catalog.filter(function (i) { return (Number(i.unlock) || 1) === lv + 1; }).map(function (i) { return i.name; });
+        if (L.landLimit(lv + 1) > L.landLimit(lv)) opens.unshift('more land');
+        if (lv + 1 <= 3) opens.push('level ' + (lv + 1) + ' upgrades');
+      }
       var go = '';
-      if (g.done && bc) go = mine.length
+      if (g.done && g.beisChabad && bc) go = mine.length
         ? '<button type="button" class="gold goal-go" data-pick-thing="' + esc(mine[0]) + '">Grow it to level ' + g.toLevel + '!</button>'
         : '<button type="button" class="gold goal-go" data-pick-shop="beis-chabad">Build it now!</button>';
-      html = '<span class="goal-title">🏛️ Goal ' + g.step + ' of ' + g.steps + ': ' + esc(g.title) + '</span>' +
+      html = '<span class="goal-title">' + (g.beisChabad ? '🏛️' : '👥') + ' Goal ' + g.step + ' of ' + g.steps + ': ' + esc(title) + '</span>' +
         '<span class="goal-list">' + g.needs.map(function (n) {
-          return '<span class="goal-need' + (n.done ? ' done' : '') + '">' + (n.done ? '✓' : '○') + ' ' + esc(n.label) + (n.count > 1 ? ' (' + n.have + '/' + n.count + ')' : '') + '</span>';
-        }).join('') + (g.done ? '' : '<span class="goal-need">○ then ' + (mine.length ? 'grow the Beis Chabad' : 'build the Beis Chabad') + '</span>') + '</span>' + go +
+          return '<span class="goal-need' + (n.done ? ' done' : '') + '">' + (n.done ? '✓' : '○') + ' ' + esc(n.label) + (n.count > 1 && !n.done ? ' (' + n.have + '/' + n.count + ')' : '') + '</span>';
+        }).join('') + (g.done || !g.beisChabad ? '' : '<span class="goal-need">○ then grow the Beis Chabad</span>') + '</span>' + go +
         (opens.length ? '<span class="goal-next">Opens next: ' + esc(opens.join(', ')) + '</span>' : '');
     }
     el.innerHTML = html;
-    el.classList.toggle('ready', !!(g && g.done));
+    el.classList.toggle('ready', !!(g && g.done && g.beisChabad));
+  }
+  // Once 20 people live on his island (and he has no Beis Chabad yet): a one-time celebration that opens it.
+  function celebrateKey() { return 'myIsland.bcCelebrated.' + (state.studentId || 'preview'); }
+  function maybeCelebrate() {
+    if (state.visiting || !L.beisChabadOpen(state.island) || L.beisChabadLevel(state.island) > 0) return;
+    try { if (localStorage.getItem(celebrateKey())) return; localStorage.setItem(celebrateKey(), '1'); } catch (_) { /* private mode: show it anyway */ }
+    var bc = item('beis-chabad'); if (!bc) return;
+    $('bcPic').innerHTML = pictureFor(bc, 1);
+    $('bcText').textContent = L.population(state.island) + ' people live on your island now. Build them a Beis Chabad for ' + bc.levels[0].price.toLocaleString('en-US') + ' 🪙!';
+    var dlg = $('bcDlg');
+    dlg.returnValue = '';
+    dlg.onclose = function () { if (dlg.returnValue === 'show') { state.tab = 'buildings'; state.selected = { type: 'shop', id: 'beis-chabad' }; render(); } };
+    if (!dlg.open) dlg.showModal();
+  }
+  function renderPeople() {
+    var n = L.population(state.island);
+    $('people').innerHTML = '<span aria-hidden="true">👥</span> ' + (n ? '<b>' + n + '</b> people live here' : 'No one lives here yet');
   }
   function head(it, level, sub) {
     return '<div class="row"><div class="big">' + pictureFor(it, level) + '</div><div><h2>' + esc(it.name) + '</h2><div class="sub">' + esc(sub) + '</div></div></div>';
@@ -568,6 +675,7 @@
   function render() {
     $('points').textContent = state.balance;
     $('avatarFace').innerHTML = boySvg();
+    renderPeople();
     if (state.visiting) { renderVisit(); renderIsland(); return; }
     renderTabs(); renderCards(); renderDetail(); renderHint(); renderGoal(); renderIsland();
   }
@@ -598,10 +706,11 @@
       if (action === 'land') say('Your island grew! 🎉', 'good');
       else if (after > before) say(it.name + (action === 'buy' ? ' is built' : ' is level ' + r.toLevel) + '! Island level ' + after + ' is open 🎉', 'good');
       else if (action === 'upgrade') say(it.name + ' is now level ' + r.toLevel + '! 🎉', 'good');
+      else if (it.id === 'house') say('A family of ' + L.FAMILY_SIZE + ' moved in! 👥 ' + L.population(state.island) + ' people live here 🎉', 'good');
       else say('You bought ' + it.name + '! 🎉', 'good');
       if (action === 'buy') { state.selected = { type: 'thing', id: r.instanceId }; state.placing = r.instanceId; }
     } catch (e) { say(e.message, 'bad'); await reload().catch(function () {}); }
-    finally { state.busy = false; render(); }
+    finally { state.busy = false; render(); if (!state.placing) maybeCelebrate(); } // a new House: after it is placed
   }
   async function place(inst, x, y, away) {
     try {
@@ -611,6 +720,7 @@
       say(away ? 'Put away. It is in My things.' : 'Placed!', 'good');
     } catch (e) { say(e.message, 'bad'); }
     render();
+    if (!state.placing) maybeCelebrate();
   }
   function onClick(ev) {
     // Visiting: he can only walk, sail home, or sail on. Nothing on the classmate's island can be changed.
@@ -681,7 +791,7 @@
       var b = e.target.closest('[data-visit]');
       if (b) startVisit(b.dataset.visit); else if (e.target.closest('#visitCancel')) $('visitDlg').close();
     });
-    $('hintCancel').addEventListener('click', function () { state.placing = null; render(); });
+    $('hintCancel').addEventListener('click', function () { state.placing = null; render(); maybeCelebrate(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.placing) { state.placing = null; render(); } });
     window.addEventListener('resize', function () { renderIsland(); });
     // The island's area can also change size without a window resize (a banner or bar added above the page).
@@ -699,11 +809,12 @@
       } else {
         state.preview = true;
         state.catalog = L.STARTER_CATALOG.map(function (i) { return Object.assign({}, i); }).sort(function (a, b) { return a.order - b.order; });
-        state.balance = 5000; state.island = { land: 0, items: {}, tiles: [], coins: 5000 };
+        state.balance = 12000; state.island = { land: 0, items: {}, tiles: [], coins: 12000 };
         $('islandName').textContent = 'Preview: sample coins, nothing is saved';
       }
       $('loading').hidden = true;
       render();
+      maybeCelebrate();
     } catch (e) {
       $('loading').innerHTML = esc(e.message || 'Could not open My Island.') + '<br><a href="../index.html">Back to Fun Torah Tools</a>';
     }

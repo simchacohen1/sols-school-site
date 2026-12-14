@@ -23,6 +23,8 @@ button{font:inherit;cursor:pointer}
 .status.good{background:#dcf7e5;color:#0f6b33}
 .points{display:flex;align-items:center;gap:6px;background:var(--gold);color:#3a2a00;font-weight:800;padding:7px 14px;border-radius:999px;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
 .points b{font-size:19px}
+.people{display:flex;align-items:center;gap:5px;color:#fff;font-weight:700;white-space:nowrap}
+.people b{font-size:17px}
 .getcoins{color:#fff;text-decoration:none;font-weight:800;padding:7px 12px;border-radius:999px;background:#1d9b4a;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
 .getcoins:hover{background:#178a40}
 
@@ -186,3 +188,12 @@ button{font:inherit;cursor:pointer}
 .chip.lock{background:#eceaf6;color:#5b4d8a}
 /* The price of a locked item (shown so he knows what to save for), with the lock reason chip under it. */
 .chip.price-locked{background:#fff3c4;color:#7a5a00}
+/* Residents: a family per House, strolling around (smaller than the boy, never in the way of taps). */
+.resident{position:absolute;pointer-events:none;transition:left 1.3s linear,top 1.3s linear}
+.resident .avs{animation:isl-stroll .45s ease-in-out infinite alternate}
+.resident.left .avs{transform:scaleX(-1)}
+@keyframes isl-stroll{from{translate:0 0}to{translate:0 -4%}}
+@media (prefers-reduced-motion:reduce){.resident{transition:none}.resident .avs{animation:none}}
+/* The Beis Chabad celebration */
+.celebrate .cele-burst{font-size:30px;letter-spacing:6px;animation:isl-cele 1s ease-in-out 3}
+@keyframes isl-cele{50%{transform:scale(1.25)}}

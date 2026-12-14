@@ -112,7 +112,7 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-test('1. Home (01): Create a Quiz on the left, My Quizzes on the right with tabs, search and a card with a picture and every button', async () => {
+test('1. Home (01): Create a Quiz in one row on top, My Quizzes below with Ready to Give / Assigned / Archived tabs, search and a quiz row with its subject tag and every button', async () => {
   await teacher.waitForFunction(`!!(quizzes && quizzes.qcr1)`, null, { timeout: 30000 });
   await teacher.evaluate(`showTab('setup');showSetupStep('library');setQuizTab('current')`);
   for (const t of ['Home', 'Quiz control']) await expect(teacher.locator('header .tabs').getByRole('button', { name: t })).toBeVisible();
@@ -121,13 +121,21 @@ test('1. Home (01): Create a Quiz on the left, My Quizzes on the right with tabs
   for (const id of ['#createWrite', '#createImport', '#createGenerate', '#quizSearch', '#quizTabCurrent', '#quizTabGiven', '#quizTabPast', '#quizTabDrafts', '#quizTabLibrary']) await expect(teacher.locator(id)).toBeVisible();
   const card = teacher.locator('#quizList .quiz-item', { hasText: TITLE });
   await expect(card).toBeVisible();
-  const pic = card.locator('img.quiz-item-ico');
-  await expect(pic).toBeVisible();
-  expect(await pic.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), 'the subject picture loads').toBe(true);
-  for (const name of ['Give to class', 'View', 'Edit', 'Move to Past', 'Add to school library']) await expect(card.getByRole('button', { name })).toBeVisible();
-  // Create a Quiz is left of My Quizzes, side by side
+  // 2026-12-14: one thin row per quiz with a subject tag (Shorashim here); Archive and Add to school library moved into the ⋯ menu
+  await expect(card.locator('.qrow-subj')).toContainText('Shorashim');
+  for (const name of ['Give to class', 'View', 'Edit']) await expect(card.getByRole('button', { name })).toBeVisible();
+  await card.locator('.qrow-more > summary').click();
+  for (const name of ['Archive', 'Add to school library']) await expect(card.getByRole('button', { name })).toBeVisible();
+  await card.locator('.qrow-more > summary').click();
+  // 2026-12-14 mockup: Create a Quiz is one row above My Quizzes, its three ways side by side; the tabs are Ready to Give / Assigned / Archived
   const [l, r] = await Promise.all([teacher.locator('.home-create').boundingBox(), teacher.locator('.home-quizzes').boundingBox()]);
-  expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x + 1); expect(Math.abs(l!.y - r!.y)).toBeLessThan(4);
+  expect(l!.y + l!.height, 'Create a Quiz sits above My Quizzes').toBeLessThanOrEqual(r!.y + 1);
+  const ways = await Promise.all(['#createWrite', '#createImport', '#createGenerate'].map(id => teacher.locator(id).boundingBox()));
+  for (const b of ways) expect(Math.abs(b!.y - ways[0]!.y), 'the three ways share one row').toBeLessThan(3);
+  expect(ways[0]!.x).toBeLessThan(ways[1]!.x); expect(ways[1]!.x).toBeLessThan(ways[2]!.x);
+  await expect(teacher.locator('#quizTabCurrent')).toContainText('Ready to Give');
+  await expect(teacher.locator('#quizTabGiven')).toContainText('Assigned');
+  await expect(teacher.locator('#quizTabPast')).toContainText('Archived');
   // the Reports menu still holds Results and Student Progress
   await teacher.locator('#reportsMenu > summary').click();
   await expect(teacher.locator('#tabResults')).toBeVisible(); await expect(teacher.locator('#tabProgress')).toBeVisible();

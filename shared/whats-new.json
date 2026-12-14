@@ -34,7 +34,8 @@
           "title": "Quiz Center",
           "icon": "📝",
           "items": [
-            "Quiz Center has a new look: a picture on every quiz, one-screen Give quiz page, and Quiz control shows 10 questions at a time. Tick Select questions to open, lock or reveal several questions at once."
+            "Quiz Center has a new look: a picture on every quiz, one-screen Give quiz page, and Quiz control shows 10 questions at a time. Tick Select questions to open, lock or reveal several questions at once.",
+            "New Home: create options in one row; tabs Ready to Give, Assigned, Archived. One short line per quiz with a subject tag and picker. Assigned shows who finished and the average. Rename from ⋯."
           ]
         },
         {

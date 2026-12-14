@@ -447,7 +447,7 @@
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
-<link rel="stylesheet" href="teacher-redesign.css?v=20261210-qc1">
+<link rel="stylesheet" href="teacher-redesign.css?v=20261214-qc3">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -762,39 +762,38 @@
 
     <!-- Home: create a quiz + my quizzes -->
     <div class="setup-step" id="stepLibrary">
-      <div class="home-grid">
+      <div class="home-grid home-stack">
         <section class="card home-create" aria-labelledby="homeCreateTitle">
-          <div class="create-banner">
+          <div class="create-banner" title="Pick one way to start. You can look everything over before it is saved.">
             <span class="create-banner-ico" aria-hidden="true">&#128203;</span>
-            <div><h2 id="homeCreateTitle">Create a Quiz</h2>
-            <p class="home-sub">Pick one way to start. You can look everything over before it is saved.</p></div>
+            <h2 id="homeCreateTitle">Create a Quiz</h2>
           </div>
           <div class="create-cards">
-            <button type="button" class="create-card write" id="createWrite" onclick="uiNewQuiz()">
+            <button type="button" class="create-card write" id="createWrite" onclick="uiNewQuiz()" title="Type the questions in. Choose a question type for each one.">
               <span class="create-ico" aria-hidden="true">&#128221;</span>
-              <span class="create-text"><span class="create-title">Write it myself</span><span class="create-desc">Type the questions in. Choose a question type for each one.</span></span>
+              <span class="create-text"><span class="create-title">Write it myself</span><span class="create-desc">Type the questions in</span></span>
             </button>
-            <button type="button" class="create-card import" id="createImport" onclick="uiImportQuiz()">
+            <button type="button" class="create-card import" id="createImport" onclick="uiImportQuiz()" title="CSV, Excel, or rows pasted from Google Sheets. Includes a sample file and a preview.">
               <span class="create-ico" aria-hidden="true">&#128202;</span>
-              <span class="create-text"><span class="create-title">Import a file</span><span class="create-desc">CSV, Excel, or rows pasted from Google Sheets. Includes a sample file and a preview.</span></span>
+              <span class="create-text"><span class="create-title">Import a file</span><span class="create-desc">CSV, Excel or Google Sheets</span></span>
             </button>
-            <button type="button" class="create-card ai" id="createGenerate" onclick="uiGenerateQuiz()">
+            <button type="button" class="create-card ai" id="createGenerate" onclick="uiGenerateQuiz()" title="Paste text or type a source like “Vayeira 18:1-5”, and get a draft to review.">
               <span class="create-ico" aria-hidden="true">&#128187;&#10024;</span>
-              <span class="create-text"><span class="create-title">Let the computer make it</span><span class="create-desc">Paste text or type a source like “Vayeira 18:1-5”, and get a draft to review.</span></span>
+              <span class="create-text"><span class="create-title">Let the computer make it</span><span class="create-desc">From text or a source like Vayeira 18:1-5</span></span>
             </button>
           </div>
         </section>
         <section class="card home-quizzes" aria-labelledby="homeQuizzesTitle">
           <div class="home-quizzes-head">
             <h2 id="homeQuizzesTitle"><img class="home-quizzes-ico" src="../assets/item-icons/weekly-quiz.webp" alt="" width="44" height="44">My quizzes</h2>
-            <input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()">
-          </div>
-          <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
-            <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')">Current <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
-            <button type="button" role="tab" id="quizTabGiven" class="quiz-tab" aria-selected="false" onclick="setQuizTab('given')">Given <span class="quiz-tab-count" id="quizCountGiven">0</span></button>
-            <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')">Past <span class="quiz-tab-count" id="quizCountPast">0</span></button>
-            <button type="button" role="tab" id="quizTabDrafts" class="quiz-tab" aria-selected="false" onclick="setQuizTab('drafts')">Drafts <span class="quiz-tab-count" id="quizCountDrafts">0</span></button>
-            <button type="button" role="tab" id="quizTabLibrary" class="quiz-tab" aria-selected="false" onclick="setQuizTab('library')">School Library <span class="quiz-tab-count" id="quizCountLibrary">0</span></button>
+            <div class="quiz-tabs" role="tablist" aria-label="My quizzes">
+              <button type="button" role="tab" id="quizTabCurrent" class="quiz-tab active" aria-selected="true" onclick="setQuizTab('current')" title="Quizzes you can give to a class">Ready to Give <span class="quiz-tab-count" id="quizCountCurrent">0</span></button>
+              <button type="button" role="tab" id="quizTabGiven" class="quiz-tab" aria-selected="false" onclick="setQuizTab('given')" title="Quizzes you gave to a class: who finished, the class average and the results">Assigned <span class="quiz-tab-count" id="quizCountGiven">0</span></button>
+              <button type="button" role="tab" id="quizTabPast" class="quiz-tab" aria-selected="false" onclick="setQuizTab('past')" title="Quizzes you put away. Nothing is deleted.">Archived <span class="quiz-tab-count" id="quizCountPast">0</span></button>
+              <button type="button" role="tab" id="quizTabDrafts" class="quiz-tab" aria-selected="false" onclick="setQuizTab('drafts')">Drafts <span class="quiz-tab-count" id="quizCountDrafts">0</span></button>
+              <button type="button" role="tab" id="quizTabLibrary" class="quiz-tab" aria-selected="false" onclick="setQuizTab('library')">School Library <span class="quiz-tab-count" id="quizCountLibrary">0</span></button>
+            </div>
+            <div class="home-quizzes-find"><input type="search" id="quizSearch" placeholder="Search my quizzes…" aria-label="Search my quizzes" oninput="renderQuizList()"><select id="quizSubjectFilter" aria-label="Show quizzes of one subject" title="Show quizzes of one subject" onchange="renderQuizList()"><option value="">All subjects</option><option value="chumash">📜 Chumash</option><option value="shorashim">🌱 Shorashim</option><option value="mishnayos">📘 Mishnayos</option><option value="halacha">⚖️ Halacha</option><option value="yiddish">🗣️ Yiddish</option><option value="other">✏️ Other</option></select></div>
           </div>
           <div id="libraryFilters" class="lib-filters hidden"></div>
           <div id="libraryMsg" class="small" role="status" style="font-weight:600;color:var(--good);margin:6px 0"></div>
@@ -2076,7 +2075,8 @@ populateProgressStudents();
 <div id="qResultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Question results"><div class="modal-box" id="qResultsBody"></div></div>
 <div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
-<script src="teacher-builder.js?v=20261210-qc1"></script>
+<script src="quiz-subjects.js?v=20261214-qc3"></script>
+<script src="teacher-builder.js?v=20261214-qc3"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
 <script src="teacher-control.js?v=20261210-qc1"></script>
 <script src="teacher-live.js?v=20261206-grid1"></script>

@@ -30,6 +30,8 @@ function pageNote(text, kind) {
   const el = byId({ import: 'importMsg', generate: 'generatorStatus', edit: 'setupMsg' }[step] || 'libraryMsg'); if (!el) return;
   el.textContent = text || ''; el.setAttribute('role', 'status');
   el.style.color = kind === 'error' ? 'var(--bad)' : '';
+  // a done-note on My quizzes (Renamed ✓, Subject set ✓, …) closes by itself after a few seconds; errors stay until the next note
+  if (el.id === 'libraryMsg' && text && kind !== 'error') { clearTimeout(pageNote._t); pageNote._t = setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 5000); }
   if (text && kind === 'error') { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
 }
 
@@ -40,15 +42,77 @@ function quizTypeSummary(q) {
   const types = [...new Set(asArray(q.questions).map(x => WQT.typeOf(x)))];
   return types.length > 1 ? types.length + ' question types' : (types[0] ? typeLabel(types[0]) : '');
 }
-// A picture for each subject, from the site's own icons (shown on the quiz cards).
+// A picture for each subject, from the site's own icons (kept for other screens; the list rows use the subject tags below).
 const QUIZ_SUBJECT_ICON = { shorashim: 'shorashim', translation: 'posuk-practice-scroll', comprehension: 'chavrusa', mixed: 'posuk-practice-scroll', general: 'weekly-quiz' };
 function quizIconEl(skillType) {
   const name = QUIZ_SUBJECT_ICON[skillType] || 'weekly-quiz';
   return h('img', { class: 'quiz-item-ico subj-' + (QUIZ_SUBJECT_ICON[skillType] ? skillType : 'general'), src: '../assets/teacher-icons-bold/' + name + '.webp', alt: '', width: 72, height: 72, loading: 'lazy' });
 }
+/* ---- subject tags (Chumash, Shorashim, Mishnayos, Halacha, Yiddish, Other) ---- */
+const WQS = window.WQSubjects;
+function quizSubject(q) { return WQS.subjectOf(q); }
+// The subject tag: a small icon and the subject's name. iconOnly = just the icon (the name is in its tooltip).
+function subjectTagEl(subject, iconOnly) {
+  const s = WQS.info(subject);
+  return h('span', { class: 'qrow-subj subj-' + s.id + (iconOnly ? ' icon-only' : ''), title: s.label, 'data-subject': s.id },
+    h('span', { class: 'qrow-subj-ico', 'aria-hidden': 'true', text: s.icon }), iconOnly ? h('span', { class: 'sr-only', text: s.label }) : h('span', { class: 'qrow-subj-name', text: s.label }));
+}
+function subjectFilterValue() { const f = byId('quizSubjectFilter'); return f ? f.value : ''; }
+async function setQuizSubject(id, subject) {
+  if (!quizzes[id]) return; const old = quizzes[id].subject;
+  quizzes[id].subject = subject; renderQuizList();
+  try { await db.ref(QROOT + '/quizzes/' + id + '/subject').set(subject); pageNote('Subject set to ' + WQS.info(subject).label + ' ✓'); }
+  catch (e) { console.warn(e); quizzes[id].subject = old; renderQuizList(); pageNote('Could not change the subject. Please try again.', 'error'); }
+}
+/* ---- rename (from the ⋯ menu, or the ✎ next to a name the page made up, like “Any subject – Dec 11”) ---- */
+async function renameQuiz(id, title) {
+  if (!quizzes[id]) return; const old = quizzes[id].title;
+  quizzes[id].title = title; renderQuizList();
+  if (id === currentQuizId && byId('editorTitle')) { byId('editorTitle').value = title; if (typeof updateCurrentQuizBar === 'function') updateCurrentQuizBar(); }
+  try { await db.ref(QROOT + '/quizzes/' + id + '/title').set(title); pageNote('Renamed to “' + title + '” ✓'); }
+  catch (e) { console.warn(e); quizzes[id].title = old; renderQuizList(); pageNote('Could not rename the quiz. Please try again.', 'error'); }
+}
+function startRenameQuiz(id) {
+  const row = document.querySelector('#quizList .quiz-item[data-quiz-id="' + CSS.escape(id) + '"]'), t = row && row.querySelector('.quiz-item-title');
+  if (!t || !quizzes[id]) return;
+  const old = quizzes[id].title || '';
+  const inp = h('input', { type: 'text', class: 'qrow-rename', value: old, maxlength: '120', 'aria-label': 'New name for the quiz', placeholder: 'Type a name, then press Enter' });
+  const auto = row.querySelector('.qrow-autoname'); if (auto) auto.remove();
+  t.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = save => { if (done) return; done = true; const v = inp.value.trim(); if (save && v && v !== old) renameQuiz(id, v); else renderQuizList(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+/* ---- the ⋯ menu on each row. It opens below (or above) its button with a fixed position, so the list box never cuts it off. ---- */
+function closeRowMenus(except) { document.querySelectorAll('details.qrow-more[open]').forEach(d => { if (d !== except) d.open = false; }); }
+function placeRowMenu(wrap) {
+  const btn = wrap.querySelector('summary'), m = wrap.querySelector('.qrow-menu'); if (!btn || !m) return;
+  const r = btn.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  let top = r.bottom + 4; if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  m.style.top = top + 'px'; m.style.left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8)) + 'px';
+}
+function menuItem(props) { const fn = props.onclick; return h('button', Object.assign({}, props, { type: 'button', class: 'qrow-mi' + (props.class ? ' ' + props.class : ''), onclick: () => { closeRowMenus(); fn(); } })); }
+function rowMenu(name, items) {
+  const wrap = h('details', { class: 'qrow-more' },
+    h('summary', { class: 'qrow-more-btn', 'aria-label': 'More for ' + name, title: 'More: rename, subject, move…', text: '⋯' }),
+    h('div', { class: 'qrow-menu', 'data-overlap-ok': 'menu opened by the teacher, closes on any click outside' }, items));
+  wrap.addEventListener('toggle', () => { if (wrap.open) { closeRowMenus(wrap); placeRowMenu(wrap); } });
+  return wrap;
+}
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('details.qrow-more')) closeRowMenus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRowMenus(); });
+window.addEventListener('resize', () => closeRowMenus());
+// when the list scrolls (also when the browser scrolls a half-hidden row into view to open its menu) the open menu follows its row
+document.addEventListener('scroll', e => { if (e.target && e.target.id === 'quizList') document.querySelectorAll('details.qrow-more[open]').forEach(placeRowMenu); }, true);
+function subjectMenuEl(id, current) {
+  return h('div', { class: 'qrow-mi-group', role: 'group', 'aria-label': 'Subject' },
+    h('div', { class: 'qrow-mi-head', text: 'Subject' }),
+    h('div', { class: 'qrow-mi-subjects' }, WQS.SUBJECTS.map(s => menuItem({ class: 'qrow-mi-subj subj-' + s.id + (s.id === current ? ' on' : ''), 'aria-pressed': s.id === current ? 'true' : 'false', text: s.icon + ' ' + s.label, onclick: () => { if (s.id !== current) setQuizSubject(id, s.id); } }))));
+}
 function renderQuizList() {
   const box = byId('quizList'); if (!box) return;
-  const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase();
+  const search = ((byId('quizSearch') || {}).value || '').trim().toLowerCase(), subj = subjectFilterValue();
   const everything = Object.keys(quizzes).map(id => ({ id, q: quizzes[id] || {} }));
   const all = everything.filter(x => x.q.draft !== true && x.q.libraryHidden !== true), drafts = everything.filter(x => myDraft(x.q));
   const isPast = x => x.q.archived === true;
@@ -60,40 +124,46 @@ function renderQuizList() {
     if (tab) { tab.classList.toggle('active', quizTab === k); tab.setAttribute('aria-selected', quizTab === k ? 'true' : 'false'); }
   });
   const qs = byId('quizSearch'); if (qs && quizTab !== 'library') qs.placeholder = 'Search my quizzes…';
+  // the subject filter works on Current, Given and Past (Drafts have no subject yet; the School Library has its own filters)
+  const sf = byId('quizSubjectFilter'); if (sf) sf.classList.toggle('hidden', quizTab === 'library' || quizTab === 'drafts');
   if (quizTab !== 'library' && window.WQLibrary) window.WQLibrary.hideFilters();
   const homeTitle = byId('homeQuizzesTitle'); if (homeTitle) homeTitle.textContent = quizTab === 'library' ? 'School Library' : 'My quizzes';
   if (quizTab === 'library' && window.WQLibrary) { box.innerHTML = ''; window.WQLibrary.render(box, search); return; }
   if (quizTab === 'drafts') { box.innerHTML = ''; renderDraftList(box, drafts, search); return; }
-  if (quizTab === 'given') { box.innerHTML = ''; renderGivenList(box, given, search); return; }
+  if (quizTab === 'given') { box.innerHTML = ''; renderGivenList(box, given, search, subj); return; }
+  const subjName = subj ? WQS.info(subj).label : '';
   const rows = all.filter(x => isPast(x) === (quizTab === 'past'))
-    .filter(x => !search || (String(x.q.title || '') + ' ' + skillLabel(x.q.skillType || 'comprehension')).toLowerCase().includes(search))
+    .filter(x => !subj || quizSubject(x.q) === subj)
+    .filter(x => !search || (String(x.q.title || '') + ' ' + skillLabel(x.q.skillType || 'comprehension') + ' ' + WQS.info(quizSubject(x.q)).label).toLowerCase().includes(search))
     .sort((a, b) => Number(b.q.updatedAt || b.q.createdAt || 0) - Number(a.q.updatedAt || a.q.createdAt || 0));
   box.innerHTML = '';
   if (!rows.length) {
     const empty = all.length === 0
       ? 'You have no quizzes yet. Pick one of the three ways to start on the left.'
-      : (search ? 'No quizzes match “' + search + '”.' : (quizTab === 'past' ? 'No past quizzes yet. When you are done with a quiz, use “Move to Past” on it.' : 'No current quizzes. Create one, or restore one from Past.'));
+      : (search ? 'No quizzes match “' + search + '”' + (subj ? ' in ' + subjName : '') + '.' : subj ? 'No ' + (quizTab === 'past' ? 'archived ' : '') + subjName + ' quizzes' + (quizTab === 'past' ? '' : ' ready to give') + '. Pick “All subjects” to see every quiz.' : (quizTab === 'past' ? 'No archived quizzes yet. When you are done with a quiz, use “Archive” in its ⋯ menu.' : 'No quizzes ready to give. Create one, or bring one back from Archived.'));
     box.appendChild(h('div', { class: 'empty', text: empty }));
     return;
   }
   rows.forEach(({ id, q }) => {
-    const n = asArray(q.questions).length, types = quizTypeSummary(q);
-    const card = h('div', { class: 'quiz-item has-ico subj-' + (QUIZ_SUBJECT_ICON[q.skillType] ? q.skillType : 'general') + (id === currentQuizId ? ' active' : ''), 'data-quiz-id': id },
-      quizIconEl(q.skillType),
-      h('div', { class: 'quiz-item-title', text: q.title || 'Untitled' }),
+    const n = asArray(q.questions).length, types = quizTypeSummary(q), name = q.title || 'Untitled', subject = quizSubject(q), miss = quizMissingAnswers(q), auto = WQS.isAutoTitle(q.title);
+    const card = h('div', { class: 'quiz-item qrow subj-' + subject + (id === currentQuizId ? ' active' : ''), 'data-quiz-id': id },
+      subjectTagEl(subject),
+      h('div', { class: 'qrow-name' },
+        h('span', { class: 'quiz-item-title', title: name + ' · ' + skillLabel(q.skillType || 'comprehension') + (types ? ' · ' + types : ''), text: name }),
+        auto ? h('button', { type: 'button', class: 'link-btn qrow-autoname', title: 'This name was made up when the quiz was saved. Give it a real name.', 'aria-label': 'Rename: ' + name, text: '✎ Rename', onclick: () => startRenameQuiz(id) }) : null),
       h('div', { class: 'quiz-item-meta' },
-        h('span', { class: 'chip blue', text: skillLabel(q.skillType || 'comprehension') }),
-        h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
-        types ? h('span', { class: 'quiz-item-types', text: types }) : null,
-        quizMissingAnswers(q) ? h('span', { class: 'chip lib-warn', title: 'Open it and fill in the missing answers before giving it.', text: '⚠ ' + quizMissingAnswers(q) + ' need' + (quizMissingAnswers(q) === 1 ? 's' : '') + ' an answer' }) : null),
+        h('span', { class: 'chip', title: n + ' question' + (n === 1 ? '' : 's') + (types ? ' · ' + types : ''), text: n + ' q' }),
+        miss ? h('span', { class: 'chip lib-warn', title: 'Open it and fill in the missing answers before giving it.', text: '⚠ ' + miss + ' need' + (miss === 1 ? 's' : '') + ' an answer' }) : null),
       h('div', { class: 'quiz-item-actions' },
-        h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + (q.title || 'Untitled'), onclick: () => giveQuizToClass(id) }),
-        h('button', { type: 'button', class: 'secondary quiz-view-btn', text: 'View', 'aria-label': 'View: ' + (q.title || 'Untitled'), title: 'Look through every question without changing anything.', onclick: () => openQuizView(id, 'mine') }),
-        h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + (q.title || 'Untitled'), onclick: () => loadQuizEditor(id) }),
-        h('button', { type: 'button', class: 'link-btn quiz-archive', text: isPast({ q }) ? 'Move to Current' : 'Move to Past', onclick: () => setQuizArchived(id, !isPast({ q })) })),
-      h('div', { class: 'quiz-item-links' },
-        window.WQLibrary ? h('button', { type: 'button', class: 'link-btn lib-add', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
-        window.WQLibrary && q.copiedFromLibrary && window.WQLibrary.isAdmin() ? h('button', { type: 'button', class: 'link-btn', text: 'Update the library version', title: 'Replace the School Library questions with this edited copy.', onclick: () => window.WQLibrary.updateFromMine(id) }) : null));
+        h('button', { type: 'button', class: 'primary', text: 'Give to class', 'aria-label': 'Give to class: ' + name, onclick: () => giveQuizToClass(id) }),
+        h('button', { type: 'button', class: 'secondary quiz-view-btn', text: 'View', 'aria-label': 'View: ' + name, title: 'Look through every question without changing anything.', onclick: () => openQuizView(id, 'mine') }),
+        h('button', { type: 'button', class: 'secondary', text: 'Edit', 'aria-label': 'Edit: ' + name, onclick: () => loadQuizEditor(id) }),
+        rowMenu(name, [
+          menuItem({ class: 'qrow-mi-rename', text: '✎ Rename…', onclick: () => startRenameQuiz(id) }),
+          subjectMenuEl(id, subject),
+          menuItem({ class: 'quiz-archive', text: isPast({ q }) ? 'Back to Ready to Give' : 'Archive', title: isPast({ q }) ? 'Put this quiz back in Ready to Give.' : 'Put this quiz away in Archived. Nothing is deleted.', onclick: () => setQuizArchived(id, !isPast({ q })) }),
+          window.WQLibrary ? menuItem({ class: 'lib-add', text: 'Add to school library', title: 'Share this quiz with every teacher at the school.', onclick: () => window.WQLibrary.addMine(id) }) : null,
+          window.WQLibrary && q.copiedFromLibrary && window.WQLibrary.isAdmin() ? menuItem({ text: 'Update the library version', title: 'Replace the School Library questions with this edited copy.', onclick: () => window.WQLibrary.updateFromMine(id) }) : null])));
     box.appendChild(card);
   });
 }
@@ -180,32 +250,47 @@ async function hideGivenQuiz(id, hidden) {
   renderQuizList();
 }
 async function deleteGivenQuiz(id) { await deleteLaunch(id); renderQuizList(); }
-function renderGivenList(box, rows, search) {
-  const matches = x => !search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search);
+// "x of y boys finished" and the class average for one given quiz (only boys who finished count toward the average;
+// typed answers not marked yet count 0 until marked, and the average says "so far").
+function givenStats(id, l) {
+  const n = asArray((l.quizSnapshot || {}).questions).length, expected = rosterRowsForLaunch(l).length;
+  const finished = Object.keys((completions || {})[id] || {}).filter(s => !isHiddenStudent(s));
+  const rr = (allResponses || {})[id] || {};
+  let pending = 0;
+  const avg = WQS.classAverage(finished, s => { const mk = WQMarks.markOf(n, rr[s]); pending += mk.pending; return mk.pct; });
+  return { expected, done: finished.length, avg, pending };
+}
+function givenSubject(l) { const snap = l.quizSnapshot || {}, q = (quizzes || {})[l.quizId] || {}; return quizSubject({ subject: snap.subject || q.subject, skillType: snap.skillType || q.skillType }); }
+function renderGivenList(box, rows, search, subj) {
+  const matches = x => (!subj || givenSubject(x.l) === subj) && (!search || (String(x.l.quizSnapshot.title || '') + ' ' + givenClassName(x.l.classId)).toLowerCase().includes(search));
   const hiddenRows = rows.filter(x => x.l.hiddenFromList === true && matches(x));
   const shown = rows.filter(x => matches(x) && (givenShowHidden ? x.l.hiddenFromList === true : x.l.hiddenFromList !== true));
-  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: givenShowHidden ? 'No hidden quizzes.' : (rows.length ? (search ? 'No given quizzes match “' + search + '”.' : 'All given quizzes are hidden.') : 'No quizzes have been given yet. Open a quiz in Current and use “Give to class”.') })); }
+  if (!shown.length) { box.appendChild(h('div', { class: 'empty', text: givenShowHidden ? 'No hidden quizzes.' : (rows.length ? (search ? 'No assigned quizzes match “' + search + '”.' : subj ? 'No assigned ' + WQS.info(subj).label + ' quizzes. Pick “All subjects” to see every quiz.' : 'All assigned quizzes are hidden.') : 'No quizzes have been given yet. Find one in Ready to Give and click “Give to class”.') })); }
   const list = givenShowAll ? shown : shown.slice(0, 30);
   list.forEach(({ id, l }) => {
-    const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l);
-    const info = givenNigriApplies(l) ? givenNigriInfo(id) : null, expected = rosterRowsForLaunch(l).length, done = Object.keys((completions || {})[id] || {}).filter(s => !isHiddenStudent(s)).length;
-    box.appendChild(h('div', { class: 'quiz-item', 'data-launch-id': id },
-      h('div', { class: 'quiz-item-title', text: snap.title || 'Untitled' }),
+    const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l), name = snap.title || 'Untitled';
+    const info = givenNigriApplies(l) ? givenNigriInfo(id) : null, st = givenStats(id, l);
+    const sendNigri = () => window.B3QuizNigri && window.B3QuizNigri.open(id);
+    box.appendChild(h('div', { class: 'quiz-item qrow given subj-' + givenSubject(l), 'data-launch-id': id },
+      subjectTagEl(givenSubject(l), true),
+      h('div', { class: 'qrow-name' }, h('span', { class: 'quiz-item-title', title: name + ' · ' + n + ' question' + (n === 1 ? '' : 's') + ' · given ' + fmtDate(l.createdAt), text: name })),
       h('div', { class: 'quiz-item-meta' },
-        h('span', { class: 'chip blue', text: givenClassName(l.classId) }),
-        h('span', { class: 'chip', text: ended ? 'Ended' : 'Open' }),
+        h('span', { class: 'chip blue qrow-class' + (ended ? '' : ' qrow-open'), title: givenClassName(l.classId) + ' · given ' + fmtDate(l.createdAt) + (ended ? ' · ended' : ' · still open: boys can still answer'), text: (ended ? '' : '● ') + new Date(Number(l.createdAt) || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + givenClassName(l.classId) }),
         kind ? h('span', { class: 'chip', text: kind }) : null,
-        givenNigriApplies(l) ? (info ? h('span', { class: 'chip', style: 'background:#e1f5e8;color:#1d6b2f', title: 'Saved to Nigri on ' + new Date(Number(info.at)).toLocaleDateString(), text: 'Sent to Nigri ✓' }) : h('span', { class: 'chip', style: 'background:#fdeaea;color:#a1303c', text: 'Not sent to Nigri' })) : null,
-        h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
-        h('span', { class: 'quiz-item-types', text: 'Given ' + fmtDate(l.createdAt) + ' · ' + (expected ? done + ' of ' + expected + ' finished' : done + ' finished') })),
+        givenNigriApplies(l) ? (info
+          ? h('span', { class: 'chip qrow-nigri sent', title: 'Sent to Nigri ✓ on ' + new Date(Number(info.at)).toLocaleDateString(), text: 'Nigri ✓' })
+          : h('button', { type: 'button', class: 'chip qrow-nigri not-sent', title: 'Not sent to Nigri. Click to send these marks.', 'aria-label': 'Not sent to Nigri. Send: ' + name, disabled: !window.B3QuizNigri, text: 'Not sent', onclick: sendNigri })) : null,
+        h('span', { class: 'qrow-finished', title: st.expected ? st.done + ' of ' + st.expected + ' boys finished' : st.done + ' finished', text: st.expected ? st.done + ' of ' + st.expected + ' boys finished' : st.done + ' boys finished' }),
+        h('span', { class: 'qrow-avg' + (st.avg === null ? ' none' : ''), title: st.avg === null ? 'Nobody has finished yet.' : 'Class average of the boys who finished' + (st.pending ? ' (so far: ' + WQMarks.pendingText(st.pending) + ')' : ''), text: st.avg === null ? 'Avg –' : 'Avg ' + st.avg + '%' + (st.pending ? '*' : '') })),
       h('div', { class: 'quiz-item-actions' },
-        h('button', { type: 'button', class: 'primary', text: 'View results', 'aria-label': 'View results: ' + (snap.title || 'Untitled'), onclick: () => { showTab('results'); openResultsLaunch(id); } }),
-        givenNigriApplies(l) ? h('button', { type: 'button', class: 'good', text: info ? 'Send to Nigri again' : 'Send to Nigri', disabled: !window.B3QuizNigri, title: window.B3QuizNigri ? (info ? 'Already saved to Nigri. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: () => window.B3QuizNigri && window.B3QuizNigri.open(id) }) : null,
-        h('button', { type: 'button', class: 'secondary', text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Given list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
-        h('button', { type: 'button', class: 'danger', text: 'Delete', title: 'Delete this quiz and its results. Nigri is not touched.', onclick: () => deleteGivenQuiz(id) }))));
+        h('button', { type: 'button', class: 'primary qrow-results', text: 'Results', 'aria-label': 'Results: ' + name, onclick: () => { showTab('results'); openResultsLaunch(id); } }),
+        rowMenu(name, [
+          givenNigriApplies(l) ? menuItem({ class: 'qrow-mi-nigri', text: info ? 'Send to Nigri again' : 'Send to Nigri', disabled: !window.B3QuizNigri, title: window.B3QuizNigri ? (info ? 'Already saved to Nigri. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: sendNigri }) : null,
+          menuItem({ text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Assigned list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
+          menuItem({ class: 'danger-text', text: 'Delete', title: 'Delete this quiz and its results. Nigri is not touched.', onclick: () => deleteGivenQuiz(id) })]))));
   });
-  if (givenShowHidden || hiddenRows.length) box.appendChild(h('button', { type: 'button', class: 'secondary', text: givenShowHidden ? '← Back to the Given list' : 'Show hidden quizzes (' + hiddenRows.length + ')', onclick: () => { givenShowHidden = !givenShowHidden; givenShowAll = false; renderQuizList(); } }));
-  if (!givenShowAll && shown.length > list.length) box.appendChild(h('button', { type: 'button', class: 'secondary', text: 'Show all ' + shown.length, onclick: () => { givenShowAll = true; renderQuizList(); } }));
+  if (givenShowHidden || hiddenRows.length) box.appendChild(h('button', { type: 'button', class: 'secondary qrow-foot', text: givenShowHidden ? '← Back to the Assigned list' : 'Show hidden quizzes (' + hiddenRows.length + ')', onclick: () => { givenShowHidden = !givenShowHidden; givenShowAll = false; renderQuizList(); } }));
+  if (!givenShowAll && shown.length > list.length) box.appendChild(h('button', { type: 'button', class: 'secondary qrow-foot', text: 'Show all ' + shown.length, onclick: () => { givenShowAll = true; renderQuizList(); } }));
 }
 
 /* =====================  DRAFTS (saved automatically)  =====================
@@ -261,8 +346,8 @@ function renderDraftList(box, drafts, search) {
   if (!rows.length) { box.appendChild(h('div', { class: 'empty', text: drafts.length ? 'No drafts match “' + search + '”.' : 'No drafts. Drafts are saved here automatically while you write a quiz or let the computer make one.' })); return; }
   rows.forEach(({ id, q }) => {
     const n = draftCount(q), name = q.title || 'Untitled draft', pick = q.stage === 'pick';
-    box.appendChild(h('div', { class: 'quiz-item', 'data-draft-id': id },
-      h('div', { class: 'quiz-item-title', text: name }),
+    box.appendChild(h('div', { class: 'quiz-item qrow draft', 'data-draft-id': id },
+      h('div', { class: 'qrow-name' }, h('span', { class: 'quiz-item-title', title: name, text: name })),
       h('div', { class: 'quiz-item-meta' },
         h('span', { class: 'chip', text: 'Draft' }),
         h('span', { class: 'chip', text: n + ' question' + (n === 1 ? '' : 's') }),
@@ -583,7 +668,7 @@ async function saveQuiz() {
   let id = currentQuizId; if (!id) id = Date.now() + '_' + slugTitle(title);
   const existing = quizzes[id] || {};
   try {
-    await db.ref(QROOT + '/quizzes/' + id).set({ title, skillType, sourceLabel, questions, archived: existing.archived === true, createdAt: existing.createdAt || firebase.database.ServerValue.TIMESTAMP, updatedAt: firebase.database.ServerValue.TIMESTAMP });
+    await db.ref(QROOT + '/quizzes/' + id).set({ title, skillType, subject: existing.subject || null, sourceLabel, questions, archived: existing.archived === true, createdAt: existing.createdAt || firebase.database.ServerValue.TIMESTAMP, updatedAt: firebase.database.ServerValue.TIMESTAMP });
   } catch (e) { console.error(e); pageNote('Could not save the quiz. Check your connection and try again.', 'error'); return null; }
   currentQuizId = id; byId('deleteQuizBtn').disabled = false; await finishDraftAfterSave();
   renderQuizList();

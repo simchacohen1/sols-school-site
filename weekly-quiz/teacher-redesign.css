@@ -229,3 +229,141 @@ body:has(#panelSetup.active) .wrap{margin-bottom:12px}
 /* many classes: the class buttons scroll inside their own box (3 rows), so Give always fits one screen */
 .who-row .class-picker{max-height:118px;overflow-y:auto;padding:2px}
 #stepAssign:has(#giveSomeWrap:not(.hidden)) .who-row .class-picker{max-height:42px}
+
+/* ---------- My quizzes: one thin line per quiz (2026-12-14), so 10-12 quizzes show at 1366x768 without scrolling ---------- */
+.home-quizzes-head{flex-wrap:nowrap;margin-bottom:4px}
+.home-quizzes{padding-top:12px}
+.home-quizzes .quiz-tabs{margin-bottom:6px}
+#libraryMsg:empty{display:none}
+.home-quizzes-head h2{white-space:nowrap}
+.home-quizzes-find{display:flex;gap:6px;align-items:center;flex:1 1 auto;justify-content:flex-end;min-width:0}
+.home-quizzes-find input{flex:1 1 150px;min-width:120px;max-width:260px}
+.home-quizzes-find select{flex:none;border:1px solid #c9d6ea;border-radius:12px;padding:7px 8px;background:#fff;font:inherit;font-size:14px;color:#16285e;max-width:150px}
+.home-quizzes-find select.hidden{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.home-quizzes #quizList>.quiz-item.qrow{display:flex;align-items:center;gap:8px;padding:3px 6px 3px 8px;margin-bottom:2px;border-radius:10px;border-left-width:4px;min-height:0;box-shadow:none}
+.home-quizzes .qrow>*{margin:0!important}
+.qrow .qrow-name{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
+.home-quizzes .qrow .quiz-item-title{font-size:15.5px;font-weight:750;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.qrow .quiz-item-meta{flex:none;flex-wrap:nowrap;gap:5px;font-size:12.5px}
+.qrow .quiz-item-meta .chip{padding:1px 7px;font-size:12px;white-space:nowrap}
+.home-quizzes .qrow .quiz-item-actions{flex:none;flex-wrap:nowrap;gap:5px;margin:0}
+.home-quizzes .qrow .quiz-item-actions button{padding:2px 11px;font-size:13.5px;border-radius:8px;min-height:0;line-height:1.3}
+.home-quizzes .qrow .quiz-item-actions .primary::before{font-size:10px}
+.home-quizzes .qrow .quiz-item-actions .qrow-results::before{content:none}
+.qrow-autoname{flex:none;font-size:12.5px;padding:0 2px;white-space:nowrap}
+.qrow-rename{flex:1 1 auto;min-width:0;font:inherit;font-size:15px;font-weight:700;padding:3px 8px;border:2px solid var(--qc-blue,#2e6bd9);border-radius:8px}
+/* subject tag: small icon + name, one colour per subject (the left edge of the row matches) */
+.qrow-subj{flex:none;display:inline-flex;align-items:center;gap:4px;width:104px;padding:2px 7px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;background:#eef3fb;color:#33456a}
+.qrow-subj.icon-only{width:24px;height:24px;padding:0;justify-content:center;border-radius:8px}
+.qrow-subj-ico{font-size:14px;line-height:1}
+.qrow-subj.subj-chumash{background:#fdf1dc;color:#8a5a0b}
+.qrow-subj.subj-shorashim{background:#e2f2fd;color:#1c6aa3}
+.qrow-subj.subj-mishnayos{background:#ece5fc;color:#5b3fb0}
+.qrow-subj.subj-halacha{background:#e3f6ea;color:#1d6b3a}
+.qrow-subj.subj-yiddish{background:#fde6ee;color:#a12f5a}
+.qrow-subj.subj-other{background:#eef1f5;color:#4a5668}
+.home-quizzes .quiz-item.qrow.subj-chumash{border-left-color:#d29a2b}
+.home-quizzes .quiz-item.qrow.subj-shorashim{border-left-color:#3aa0e8}
+.home-quizzes .quiz-item.qrow.subj-mishnayos{border-left-color:#8d63e0}
+.home-quizzes .quiz-item.qrow.subj-halacha{border-left-color:#3dbb73}
+.home-quizzes .quiz-item.qrow.subj-yiddish{border-left-color:#e0608f}
+.home-quizzes .quiz-item.qrow.subj-other{border-left-color:#9aa6b6}
+/* Given: x of y boys finished, class average, Nigri */
+.qrow-finished{white-space:nowrap;color:#33456a;font-weight:600}
+.qrow-avg{white-space:nowrap;font-weight:800;color:var(--qc-navy,#16285e);background:#e3edfc;border-radius:999px;padding:1px 8px}
+.qrow-avg.none{font-weight:600;color:#7a869a;background:#eef1f5}
+.qrow .chip.qrow-open{background:#e1f5e8;color:#1d6b2f;border-color:#bfe5cb}
+.qrow.given .qrow-name{min-width:90px}
+/* when space is tight only the class tag gives way (cut with …); finished, average, Results and ⋯ always stay whole */
+.qrow.given .quiz-item-meta{flex:0 1 auto;min-width:0}
+.qrow.given .quiz-item-actions{margin-left:auto!important}
+/* on a narrow screen (under 1100px) the list is too tight for one line: an assigned quiz uses two short lines (name, then the
+   class, finished count, average and buttons), never anything on top of the average */
+@media(max-width:1100px){
+  .home-quizzes #quizList>.quiz-item.qrow.given{flex-wrap:wrap;row-gap:3px}
+  .qrow.given .qrow-name{flex:1 1 calc(100% - 40px)}
+  .qrow.given .quiz-item-meta{min-width:auto}
+}
+.qrow.given .quiz-item-meta>*{flex:none}
+.qrow.given .quiz-item-meta>.qrow-class{flex:0 1 auto;min-width:52px}
+/* a long class name is cut with … (the date comes first, so it always shows); the full name is in the tooltip */
+.qrow .quiz-item-meta .chip.qrow-class{max-width:130px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.qrow .chip.qrow-nigri.sent{background:#e1f5e8;color:#1d6b2f;border-color:#bfe5cb}
+.qrow .chip.qrow-nigri.not-sent{background:#fdeaea;color:#a1303c;border:1px solid #f1c3c8;cursor:pointer;font:inherit;font-size:12px;font-weight:700;line-height:1.4}
+.qrow .chip.qrow-nigri.not-sent:hover{background:#fbd9dc}
+.qrow-foot{margin:4px 6px 0 0;padding:5px 12px}
+/* the ⋯ menu: opens next to its button (fixed position, placed by the page), closes on any click outside */
+.qrow-more{position:static;flex:none}
+.qrow-more>summary{list-style:none;cursor:pointer;width:30px;height:24px;display:flex;align-items:center;justify-content:center;border:1px solid #c9d6ea;border-radius:8px;background:#fff;font-size:18px;font-weight:800;color:#33456a;line-height:1}
+.qrow-more>summary::-webkit-details-marker{display:none}
+.qrow-more[open]>summary,.qrow-more>summary:hover{background:#eef3fb;border-color:var(--qc-blue,#2e6bd9)}
+.qrow-menu{position:fixed;z-index:60;min-width:220px;background:#fff;border:1px solid #c9d6ea;border-radius:12px;box-shadow:0 10px 28px rgba(22,40,94,.22);padding:6px;display:flex;flex-direction:column;gap:1px}
+.qrow-mi{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 10px;font:inherit;font-size:14px;font-weight:600;color:#16285e;cursor:pointer}
+.qrow-mi:hover,.qrow-mi:focus-visible{background:#eef3fb}
+.qrow-mi:disabled{color:#9aa6b6;cursor:default;background:none}
+.qrow-mi.danger-text{color:#a1303c}
+.qrow-mi-group{border-top:1px solid #e3eaf6;border-bottom:1px solid #e3eaf6;margin:3px 0;padding:4px 0}
+.qrow-mi-head{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#7a869a;padding:2px 10px}
+.qrow-mi-subjects{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.qrow-mi-subj{font-size:13px;padding:5px 8px}
+.qrow-mi-subj.on{background:#e3edfc;color:var(--qc-blue2,#1f4fb0);font-weight:800}
+.qrow-mi-subj.on::after{content:" \2713"}
+/* below laptop width a row may take two lines, never side-scroll */
+@media(max-width:1100px){.home-quizzes #quizList>.quiz-item.qrow{flex-wrap:wrap}.qrow .qrow-name{flex-basis:200px}}
+
+/* ---------- Home layout (2026-12-14 mockup): Create a Quiz is one row on top with its three ways side by side;
+   My quizzes fills the rest, with its tabs (Ready to Give / Assigned / Archived / Drafts / School Library) beside the title ---------- */
+#stepLibrary .home-grid.home-stack{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px}
+.home-stack .home-create{display:flex;align-items:stretch;gap:10px;padding:8px 10px;overflow:visible!important}
+.home-stack .create-banner{flex:none;margin:0;padding:6px 14px 6px 8px;gap:10px;border-radius:14px}
+.home-stack .create-banner-ico{width:38px;height:38px;font-size:21px;border-radius:10px}
+.home-stack .create-banner h2{font-size:19px!important;margin:0!important;white-space:nowrap}
+.home-stack .create-cards{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.home-stack .create-card{padding:6px 38px 6px 8px;gap:10px;border-radius:14px;min-width:0}
+.home-stack .create-card::after{right:9px;width:24px;height:24px;font-size:20px;line-height:22px}
+.home-stack .create-ico{width:40px;height:40px;font-size:22px;border-radius:11px}
+.home-stack .create-card.ai .create-ico{font-size:17px;letter-spacing:-4px}
+.home-stack .create-text{gap:0}
+.home-stack .create-title{font-size:16.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stack .create-desc{font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-stack .home-quizzes-head{gap:12px;padding-bottom:6px;border-bottom:2px solid var(--line);margin-bottom:6px}
+.home-stack .home-quizzes h2{font-size:22px!important;gap:8px}
+.home-stack .home-quizzes-ico{width:32px;height:32px}
+.home-stack .home-quizzes-head .quiz-tabs{flex:none;margin:0;border-bottom:0;flex-wrap:nowrap;gap:2px}
+.home-stack .quiz-tab{padding:6px 11px;font-size:15px;white-space:nowrap}
+.home-stack .quiz-tab.active{margin-bottom:0}
+.home-stack .home-quizzes-find input{flex-basis:120px;min-width:110px;max-width:240px}
+@media(max-width:1339px){
+  .home-stack .home-quizzes-ico{display:none}
+  .home-stack .quiz-tab{padding:5px 8px;font-size:14px}
+  .home-stack .quiz-tab-count{margin-left:2px;padding:1px 5px;min-width:18px}
+  .home-stack .home-quizzes-head{gap:8px}
+}
+@media(max-width:1180px){
+  .home-stack .home-quizzes-head{flex-wrap:wrap;row-gap:6px}
+  .home-stack .home-quizzes-find{flex-basis:100%;justify-content:flex-start}
+}
+@media(max-width:900px){
+  .home-stack .home-create{flex-direction:column}
+  .home-stack .create-cards{grid-template-columns:1fr}
+  .home-stack .home-quizzes-head .quiz-tabs{flex-wrap:wrap}
+}
+/* the create row and the title line are a little shorter, and each quiz line is 30px, so 12 quizzes still fit under
+   the class bar (and the staging bars) at 1366x768 */
+.home-stack .create-card{padding-top:4px;padding-bottom:4px}
+.home-stack .create-ico{width:34px;height:34px;font-size:19px;border-radius:10px}
+.home-stack .create-banner-ico{width:34px;height:34px;font-size:19px}
+.home-stack .home-quizzes{padding-top:8px;padding-bottom:10px}
+.home-stack .home-quizzes-head{padding-bottom:4px;margin-bottom:4px}
+.home-stack .quiz-tab{padding-top:4px;padding-bottom:4px}
+.home-stack .home-quizzes-find input{padding-top:5px;padding-bottom:5px}
+.home-stack .home-quizzes-find select{padding-top:4px;padding-bottom:4px}
+.home-stack #quizList>.quiz-item.qrow{padding-top:2px;padding-bottom:2px}
+.home-stack .qrow .quiz-item-title{font-size:15px}
+.home-stack .qrow .quiz-item-actions button{padding:1px 10px;font-size:13px;line-height:1.25}
+.home-stack .qrow-more>summary{height:22px}
+.home-stack .qrow-subj{padding-top:1px;padding-bottom:1px}
+.home-stack .qrow-subj.icon-only{width:22px;height:22px}
+/* the list is full width now: an assigned quiz's class tag can show a longer class name before it is cut with … */
+.home-stack .qrow .quiz-item-meta .chip.qrow-class{max-width:280px}

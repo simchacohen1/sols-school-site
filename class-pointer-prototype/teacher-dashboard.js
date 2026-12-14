@@ -372,7 +372,8 @@ function init(){
   const inClass=live.filter(m=>m.admitted).length,waiting=live.length-inClass;
   const total=(S()?.loaded?.()?list.length:0);
   // "Joined" only counts who is connected. Say so when nothing is being shown, because then they see no lesson.
-  let idle=false;try{idle=!!stage&&!docOpen()&&!sharingScreen()&&!document.body.classList.contains('boards-on')}catch{}
+  // A shared Interactive counts as shown; an Interactive he stopped sharing does not (interactive-mode.js).
+  let idle=false;try{idle=!!stage&&!docOpen()&&!sharingScreen()&&!interactiveShared()&&!document.body.classList.contains('boards-on')}catch{}
   joined.textContent=(total?inClass+' of '+total+' joined':inClass?inClass+' joined':'No students yet')+(waiting?' · '+waiting+' waiting':'')+(idle&&inClass?' · nothing shown':'');
   joined.classList.toggle('cp-joined-alert',waiting>0);
  }
@@ -452,6 +453,9 @@ function init(){
  function sharingScreen(){return !!stopScreen&&!stopScreen.disabled}
  // Interactive (interactive-mode.js): the teacher's live HTML activity.
  function interactiveOn(){return !!window.ClassPointerInteractive?.active?.()}
+ function interactiveShared(){const I=window.ClassPointerInteractive;return !!I?.active?.()&&(typeof I.isShared!=='function'||I.isShared())}
+ // Interactive opened, closed, shared or stopped sharing: the joined line and the Live label follow at once.
+ document.addEventListener('classpointer:interactive',()=>setTimeout(()=>{try{syncLive();syncJoined()}catch{}},0));
  function docOpen(){return !!stage&&stage.classList.contains('pdf-open')}
  function boardOpen(){return docOpen()&&!!window.ClassPointerPdf?.isBoardOpen?.()}
  function boardShared(){return docOpen()&&!!window.ClassPointerPdf?.isBoardShared?.()}
@@ -636,7 +640,7 @@ function init(){
   liveWrap.hidden=!isLive;
   const isBoard=boardOpen(),isDoc=docOpen();
   const isIa=interactiveOn()&&!isDoc&&!sharingScreen();
-  live.textContent=isIa?'Live: Interactive':isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
+  live.textContent=isIa?(interactiveShared()?'Live: Interactive':'Private interactive'):isDoc&&!boardShared()?'Private '+(isBoard?'whiteboard':lastDoc.toLowerCase()):'Live: '+(isDoc?(isBoard?'Whiteboard':lastDoc):'Shared screen');
   stopBtn.textContent='';stopBtn.append(icon('stop'),el('span',null,isIa?'Stop interactive':isBoard?'Close whiteboard':isDoc?'Close '+(lastDoc==='PDF'?'PDF':lastDoc.toLowerCase()):'Stop sharing my screen'));
   stopBtn.title=isIa?'Close the activity for everyone':isBoard?'Save this whiteboard to My files and close it. Students stop seeing it too.':isDoc?'Close this and stop showing it to students':'Stop sharing your screen with the students';
   syncShareBar();

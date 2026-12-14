@@ -49,7 +49,9 @@ async function wire(context: BrowserContext, opts: { student?: any; session?: an
     const noop = () => {};
     const ref = (p: string): any => ({
       child: (c: string) => ref(p + '/' + c), set: async () => {}, update: async () => {}, remove: async () => {}, off: noop,
-      once: async () => ({ val: () => (/\/classes\/pointer_test$/.test(p) ? { name: 'Pointer Test', active: true, toolGrants: { 'class-pointer': true }, members: {} } : null) }), onDisconnect: () => ({ remove: async () => {}, set: async () => {}, cancel: async () => {} }),
+      once: async () => ({ val: () => (/\/classes\/pointer_test$/.test(p) ? { name: 'Pointer Test', active: true, toolGrants: { 'class-pointer': true }, members: {} }
+        // Class Pointer is open for the boys here, so the "Class Pointer is closed, open it?" dialog (class-pointer-open-check.js) stays away.
+        : /\/classes\/pointer_test\/itemAccess$/.test(p) ? { defaultOn: { 'class-pointer': true } } : null) }), onDisconnect: () => ({ remove: async () => {}, set: async () => {}, cancel: async () => {} }),
       on: (_e: string, cb: Function) => { if (session && p.includes('/classPointerSessions')) { (window as any).__sessionCallback = cb; setTimeout(() => cb({ val: () => ({ [session.roomId]: session }) }), 0); } },
     });
     // One shared sign-in per browser profile, like Firebase: tests can switch it to simulate another tab signing in.

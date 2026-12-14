@@ -31,6 +31,28 @@ function cleanLinkLog(b){
  };
 }
 exports.cleanLinkLog=cleanLinkLog;
+// Interactive "who really sees it" log (2026-12-14): a boy's page says whether the teacher's activity came up on his screen, how long
+// it took, or the first reason it did not; the teacher's page sends counts only. Never a name or a student id. Mirrors
+// class-pointer-prototype/interactive-core.js SHOW_CODES.
+const IA_CODES=['shown','loading','no-picture','unpack-failed','load-failed','old-browser','too-big','covered','tab-hidden','no-answer','sending'];
+function cleanIaLog(b){
+ const int=(v,max)=>Number.isFinite(Number(v))?Math.min(max,Math.max(0,Math.round(Number(v)))):null;
+ if(!b||!['boy','teacher'].includes(b.who)||!['watch','own'].includes(b.mode))return null;
+ const base={who:b.who,mode:b.mode,
+  cls:typeof b.cls==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(b.cls)?b.cls:'unknown',
+  v:typeof b.v==='string'?b.v.replace(/[^A-Za-z0-9._-]/g,'').slice(0,24):''};
+ if(b.who==='boy'){
+  const ms=int(b.ms,3600000);
+  if(ms===null||!IA_CODES.includes(b.why))return null;
+  return {...base,why:b.why,ms,anon:typeof b.anon==='string'&&/^[a-f0-9]{1,16}$/.test(b.anon)?b.anon:''};
+ }
+ const total=int(b.total,200),seeing=int(b.seeing,200);
+ if(total===null||seeing===null||seeing>total)return null;
+ const codes={};
+ if(b.codes&&typeof b.codes==='object')for(const code of Object.keys(b.codes).slice(0,12)){if(IA_CODES.includes(code)){const n=int(b.codes[code],200);if(n)codes[code]=n}}
+ return {...base,when:['start','again'].includes(b.when)?b.when:'start',total,seeing,codes};
+}
+exports.cleanIaLog=cleanIaLog;
 exports.classPointerShareAuth=onRequest({
  region:'us-central1',
  cors:['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'],
@@ -43,8 +65,9 @@ exports.classPointerShareAuth=onRequest({
   // Failure log from a boy's page: which reason stopped him connecting, and for how long. Anonymous on purpose: nothing that
   // names the boy is stored. The network origin is only used (hashed, never stored as is) to limit how many records one origin can write.
   // It needs no class lesson, because the problem it records is often that there is none he can reach.
-  if(req.body&&req.body.action==='linkLog'){
-   const rec=cleanLinkLog(req.body);
+  if(req.body&&(req.body.action==='linkLog'||req.body.action==='iaLog')){
+   const ia=req.body.action==='iaLog';
+   const rec=ia?cleanIaLog(req.body):cleanLinkLog(req.body);
    if(!rec)return res.status(400).json({error:'Invalid.'});
    const db=admin.database();
    const addr='b3Private/classPointerLinkLogLimits/i_'+crypto.createHash('sha256').update(String(req.ip||'unknown')).digest('hex').slice(0,32);
@@ -56,7 +79,7 @@ exports.classPointerShareAuth=onRequest({
    });
    if(busy)return res.status(429).json({error:'Too many.'});
    const day=new Date().toISOString().slice(0,10).replace(/-/g,'');
-   await db.ref('b3Private/classPointerLinkLog/'+day).push(Object.assign({at:admin.database.ServerValue.TIMESTAMP},rec));
+   await db.ref('b3Private/'+(ia?'classPointerIaLog/':'classPointerLinkLog/')+day).push(Object.assign({at:admin.database.ServerValue.TIMESTAMP},rec));
    return res.json({ok:true});
   }
   const db=admin.database(),body=req.body||{},action=body.action;

@@ -196,8 +196,44 @@
     return String(text==null?'':text).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,300);
   }
 
+
+  // ---------- Who really SEES it (added 2026-12-14, after B3 ET's boys were listed as joined but saw nothing) ----------
+  // Each boy's page tells the teacher's page, every few seconds, whether the activity is really on his screen, and if not, why
+  // (one code below, never any text of his). The teacher's bar shows "x of y see it" and names the rest with the reason.
+  const SHOW_CODES=['shown','loading','no-picture','unpack-failed','load-failed','old-browser','too-big','covered','tab-hidden'];
+  const WHY_TEXT={shown:'sees it',loading:'still loading','no-picture':'waiting for the picture','unpack-failed':'his page could not open it',
+    'load-failed':'his page could not load the viewer','old-browser':'his browser is too old for it','too-big':'too big for his page',
+    covered:'something on his screen covers it','tab-hidden':'he is on another tab or window','no-answer':'no answer from his page',sending:'sending…'};
+  const REPORT_STALE_MS=13000,ANSWER_WAIT_MS=9000;
+  // A boy's report -> 'shown' | other code | null (anything else is ignored).
+  function cleanShowReport(state,message){
+    if(!state||!state.active||!message||message.type!=='ia-shown'||message.id!==state.id)return null;
+    return SHOW_CODES.includes(message.why)?message.why:null;
+  }
+  // present: [{key,name}] (roster). reports: key -> {why,at}. sentAt: key -> when his page was (last) sent the activity.
+  // -> {total, seeing, notYet:[{key,name,why,text}]}: a boy is counted only by his own page's report from the last few seconds;
+  // a page that never answers is "no answer" (it does not have the activity running at all).
+  function seeSummary(present,reports,sentAt,now){
+    let seeing=0;const notYet=[];
+    for(const p of present||[]){
+      const r=reports&&reports[p.key],sent=sentAt&&sentAt[p.key]||0;
+      let why;
+      if(r&&now-r.at<=REPORT_STALE_MS)why=r.why;
+      else if(sent&&now-sent<ANSWER_WAIT_MS)why='sending';
+      else why='no-answer';
+      if(why==='shown')seeing++;else notYet.push({key:p.key,name:p.name,why,text:WHY_TEXT[why]||why});
+    }
+    return {total:(present||[]).length,seeing,notYet};
+  }
+  function seeText(sum){
+    if(!sum||!sum.total)return '';
+    if(!sum.notYet.length)return '✓ All '+sum.total+(sum.total===1?' boy sees it':' boys see it');
+    return sum.seeing+' of '+sum.total+' see it · Not yet: '+sum.notYet.map(b=>b.name+' ('+b.text+')').join(', ');
+  }
+
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
     studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
-    MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText};
+    MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText,
+    SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
 })(typeof window==='undefined'?globalThis:window);

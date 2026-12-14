@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Temporary fictional class with N fictional boys on STAGING ONLY, for the stability check (e2e-staging/stability-*.spec.ts).
 //
-//   node scripts/staging-stability-boys.mjs create [--count 12] [--name stability] --out <file.json>
+//   node scripts/staging-stability-boys.mjs create [--count 12] [--name stability] [--closed] --out <file.json>
 //   node scripts/staging-stability-boys.mjs delete <classId> [--count 12]
 //
 // `create` writes the class TEST-<NAME> (tempTestClass marker, teacher = the fictional TEST-ALEF teacher), the boys
 // stab_<name>_01..NN (profile, membership, class member, private passcode) and prints the class id.
+// Class Pointer is opened for the class (itemAccess/defaultOn/class-pointer, like a teacher pressing Open in 🔒 "What can the boys
+// use?"), so a lesson starts without the teacher being asked "Class Pointer is closed for the boys, open it?"
+// (class-pointer-open-check.js); everything else stays closed. Pass --closed to keep Class Pointer closed too.
 // The boys' passcodes go ONLY to the --out file (keep it outside the repo, never commit it, never paste it).
 // `delete` removes the class (only if it carries the marker) and every boy `create` made (only ids stab_<name>_NN whose profile
 // carries stabilityBoy:true). Shared fixtures (TEST-ALEF, TEST-BEIS, ET, WT) are refused.
@@ -32,11 +35,12 @@ const multi = async (updates) => {
 };
 
 function parse(argv) {
-  const o = { count: 12, name: 'stability', out: '', rest: [] };
+  const o = { count: 12, name: 'stability', out: '', closed: false, rest: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--count') o.count = Number(argv[++i]);
     else if (argv[i] === '--name') o.name = String(argv[++i] || '');
     else if (argv[i] === '--out') o.out = String(argv[++i] || '');
+    else if (argv[i] === '--closed') o.closed = true;
     else o.rest.push(argv[i]);
   }
   if (!Number.isInteger(o.count) || o.count < 1 || o.count > 40) fail('--count must be 1 to 40');
@@ -46,6 +50,7 @@ function parse(argv) {
 const pad = (n) => String(n).padStart(2, '0');
 const boyId = (name, n) => `stab_${name}_${pad(n)}`;
 const classPath = (id) => `${BASE}/workspaces/${WS}/classes/${id}`;
+const arcadePath = (id) => `multiplayerCenter/workspaces/${WS}/classes/${id}`;
 const guard = (id) => {
   if (!/^TEST-[A-Z0-9-]{1,60}$/.test(id || '')) fail('class id must look like TEST-<NAME>');
   if (PROTECTED.has(id.toUpperCase())) fail('refusing: ' + id + ' is a shared fixture class');
@@ -85,6 +90,8 @@ async function create(o) {
     schoolId: (alef && alef.schoolId) || 'test_school', toolGrants: (alef && alef.toolGrants) || {},
     teacherIds: { [teacherUid]: true }, members, tempTestClass: true, createdAt: now,
   };
+  // A stale arcade record of an earlier class with the same id must not carry over; then Class Pointer only is opened.
+  updates[arcadePath(id)] = o.closed ? null : { itemAccess: { defaultOn: { 'class-pointer': true } } };
   await multi(updates);
   fs.writeFileSync(o.out, JSON.stringify({ classId: id, className: `Temp Test ${id.slice(5)}`, boys }, null, 1));
   console.log(id);
@@ -108,6 +115,7 @@ async function del(o) {
       updates[`b3Private/passcodes/${s}`] = null;
     }
     updates[classPath(id)] = null; // class node incl. locks, schedules, classPointerSessions
+    updates[arcadePath(id)] = null; // its "What can the boys use?" record
   }
   if (!Object.keys(updates).length) { console.log(id + ' not found (nothing to delete)'); return; }
   await multi(updates);

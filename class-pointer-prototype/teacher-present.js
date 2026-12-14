@@ -71,6 +71,8 @@
   function start(m){
     if(!canPresent(m)){try{bridge()?.status?.((m&&m.name||'This boy')+'’s page is not connected to the lesson, so it cannot be shown to the class.')}catch{}return false}
     if(cur&&cur.studentId!==m.studentId)for(const p of audience())tell(p,{type:'present-stop'});
+    // Class Pointer closed for the boys: nobody would see him; ask the teacher to open it (class-pointer-open-check.js).
+    void window.ClassPointerOpenCheck?.check?.('show');
     requests.delete(m.studentId);
     cur={studentId:m.studentId,name:String(m.name||'A student').slice(0,60),token:'p'+(++seq)+'-'+now(),epoch:0,source:'',snapAt:0,needSnap:false};
     for(const p of entries())delete p.presentToken;

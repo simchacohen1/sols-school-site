@@ -76,10 +76,11 @@ const barOverlaps = (p: Page) => p.evaluate(() => {
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i].getBoundingClientRect(), b = els[j].getBoundingClientRect();
     if (els[i].contains(els[j]) || els[j].contains(els[i])) continue;
-    // A name chip scrolled out of its row is clipped by the row, not drawn over the buttons.
-    const clipped = (r: DOMRect) => r.right <= names.left || r.left >= names.right;
-    if ((els[i].parentElement?.classList.contains('cpia-names') && clipped(a)) || (els[j].parentElement?.classList.contains('cpia-names') && clipped(b))) continue;
-    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push((els[i].textContent || '') + ' / ' + (els[j].textContent || ''));
+    // A chip partly scrolled out counts only with its visible part (the row clips the rest).
+    const seen = (e: Element, r: DOMRect) => e.parentElement?.classList.contains('cpia-names') ? { left: Math.max(r.left, names.left), right: Math.min(r.right, names.right), top: r.top, bottom: r.bottom } : r;
+    const va = seen(els[i], a), vb = seen(els[j], b);
+    if (va.right <= va.left || vb.right <= vb.left) continue;
+    if (va.left < vb.right - 1 && vb.left < va.right - 1 && va.top < vb.bottom - 1 && vb.top < va.bottom - 1) out.push((els[i].textContent || '') + ' / ' + (els[j].textContent || ''));
   }
   return out;
 });
@@ -110,6 +111,8 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
+  // The class may have Class Pointer closed for the boys: the "open it?" dialog (class-pointer-open-check.js) asks; open it.
+  { const open = t.locator('#cpOpenCheckOpen'); if (await open.isVisible({ timeout: 8000 }).catch(() => false)) await open.click(); }
 
   const signIn = async (p: Page, boy: { name: string; passcode: string }) => {
     await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });

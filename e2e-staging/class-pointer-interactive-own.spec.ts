@@ -108,6 +108,8 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await t.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true); // a lesson that just ended (another test, same teacher) can hold the connection a while
+  // The class may have Class Pointer closed for the boys: the "open it?" dialog (class-pointer-open-check.js) asks; open it.
+  { const open = t.locator('#cpOpenCheckOpen'); if (await open.isVisible({ timeout: 8000 }).catch(() => false)) await open.click(); }
   await signInBoy(a, boys[0]); await signInBoy(b, boys[1]);
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 300000 }).toBeGreaterThanOrEqual(2);
 

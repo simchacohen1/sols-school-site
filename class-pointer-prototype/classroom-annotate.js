@@ -321,6 +321,24 @@
     if(pdfApi()?.isOpen?.())pdfApi().close?.();
     click('stopScreen');
   }
+  // An Interactive is open: the same Share place as a whiteboard. Whether the boys see it (and how many really do), Send to students
+  // (to every boy who does not have it yet) and ⏹ Stop sharing / ▶ Show to students (owner, 14 Dec 2026).
+  const ia=()=>!!window.ClassPointerInteractive?.active?.();
+  function iaItems(){
+    const I=window.ClassPointerInteractive,on=!!I?.isShared?.(),sum=on?I?.seeing?.():null;
+    const text=on?('📡 Shared with the boys'+(sum&&sum.total?' · '+(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'')):'🔒 Only you see it';
+    return [
+      {id:'ia-share-state',label:text,render(){
+        const tag=document.createElement('span');tag.className='fa-sharestate'+(on?' fa-shared':' fa-private');tag.id='cpiaShareState';
+        tag.setAttribute('role','status');tag.textContent=text;tag.title=on?'The boys in the lesson see this Interactive.':'The boys do not see this Interactive now.';
+        tag.style.cssText='display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font:700 13px system-ui,sans-serif;white-space:nowrap;'+(on?'background:#dcfce7;color:#166534':'background:#fee2e2;color:#991b1b');
+        return tag;
+      }},
+      {id:'quick-send',icon:'📤',label:'Send to students',title:on?'Send the Interactive again to every boy who does not see it yet':'Show the Interactive to every boy in the lesson',cls:'fa-main',onClick:()=>{if(on)I?.sendAgain?.();else I?.share?.(true)}},
+      on?{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing the Interactive to the boys. It stays open for you.',danger:true,onClick:()=>I?.share?.(false)}
+        :{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing the Interactive to the whole class. Right now only you can see it.',cls:'fa-main fa-go',onClick:()=>I?.share?.(true)}
+    ];
+  }
   // The ⋯ menu: layouts, saving, templates and clearing.
   function moreItems(){
     const board=isBoard(),api=pdfApi(),spread=!!api?.getLayout?.().spread,out=[];
@@ -370,12 +388,13 @@
       ...(pageItems().length?[{spacer:true,cls:'fa-divider'}]:[]),
       ...zoomItems(),
       {spacer:true},
+      ...(ia()?iaItems():[
       {id:'quick-send',icon:'📤',label:'Send to students',title:'Send to class: every student gets their own copy',cls:'fa-main',hidden:!window.FTTSavedWork?.sendCurrent&&!window.PointerPdfLibrary?.openForSend,items:sendItems},
       ...(boardShare()==='private'
         ?[{id:'quick-stop',icon:'▶',label:'Show to students',title:'Start showing this to the whole class. Right now only you can see it.',cls:'fa-main fa-go',hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(true)}]
         :boardShare()==='shared'
         ?[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing this to the students. It stays open for you with all your work.',danger:true,hidden:!presenting(),onClick:()=>pdfApi()?.shareBoard?.(false)}]
-        :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}]),
+        :[{id:'quick-stop',icon:'⏹',label:'Stop sharing',title:'Stop showing your PDF, webpage or screen to the students',danger:true,hidden:!presenting(),onClick:()=>stopPresenting()}])]),
       {id:'quick-stop-students',icon:'⏹',label:'Stop students sharing',title:'Stop every student’s screen or whiteboard share at once',danger:true,hidden:!(full&&window.ClassPointerBoards?.anyStudentSharing?.()),onClick:()=>window.ClassPointerBoards?.stopAllStudentShares?.()},
       {id:'quick-more',icon:'⋯',label:'More',title:'Two pages, Flip sides, Page 1 alone, Save, My files, Templates and Clear',items:moreItems},
       // Full screen hides the top bar, so its buttons come along here.
@@ -478,7 +497,7 @@
   function boardShare(){const api=window.ClassPointerPdf;return api?.isDocOpen?.()?(api.isBoardShared?.()?'shared':'private'):''}
   function signature(){
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;
-    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',boardShare(),expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
+    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',boardShare(),window.ClassPointerInteractive?.shareSig?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
       !!window.ClassPointerBoards?.groups?.available?.(),!!window.ClassPointerBoards?.groups?.active?.(),window.ClassPointerZoneTools?.signature?.()||'',
       JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),usable('shareScreen'),
       navButtons().map(b=>(b.hidden?'h':'')+(b.disabled?'d':'')+b.textContent).join('~'),document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent||'',
@@ -556,4 +575,6 @@
     if(pushed&&s.surface==='classroom'&&s.mode==='open'&&arrow(s.tool)&&!B.navigating?.())B.setNavigation?.(true,s.tool==='pointer');
   }
   setInterval(()=>{if(!document.hidden)check()},400);check();
+  // An Interactive's "x/y see it" changed: the bottom bar says it now, not on the next check.
+  document.addEventListener('classpointer:interactive-seen',()=>check());
 })();

@@ -42,7 +42,8 @@ test('session: leaving the whiteboard clears the old status line', () => {
 });
 
 test('session: the joined count says when nothing is shown', () => {
-  assert.match(dash, /idle=!!stage&&!docOpen\(\)&&!sharingScreen\(\)&&!document\.body\.classList\.contains\('boards-on'\)/);
+  // A shared Interactive is shown too (2026-12-14).
+  assert.match(dash, /idle=!!stage&&!docOpen\(\)&&!sharingScreen\(\)&&!interactiveShared\(\)&&!document\.body\.classList\.contains\('boards-on'\)/);
   assert.match(dash, /\(idle&&inClass\?' · nothing shown':''\)/);
 });
 

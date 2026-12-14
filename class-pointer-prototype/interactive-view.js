@@ -8,12 +8,17 @@
    as on the teacher's computer (sandbox allow-scripts only, no network), with the Teacher Labs helper inside it (labs/sols-lab.js,
    labs/bridge.js). His answers are saved through the server (teacherLabs iaSave / iaLoad: his own only). Follow me (ia-follow,
    labs/follow.js): while it is on his copy is locked to the teacher's page but he can answer; he tells the teacher only his own
-   page number (ia-page). Only messages from the teacher's connection reach this file. */
+   page number (ia-page). Only messages from the teacher's connection reach this file.
+   Who really sees it (2026-12-14): every few seconds his page tells the teacher's page whether the activity is really on his
+   screen, and if not, why, as one code (ia-shown; interactive-core.js SHOW_CODES). A page that was sent the activity but has no
+   copy open (it closed or broke) asks for it again (ia-resync). The same codes go to the live log, with no name or student id. */
 (function(){
   if(window.ClassPointerInteractiveView)return;
   const here=document.currentScript?.src||location.href;
   let Core=window.ClassPointerInteractiveCore;
-  const SILENT_MS=16000,MAX_MESSAGE=12000000;
+  const SILENT_MS=16000,MAX_MESSAGE=12000000,REPORT_MS=4000,VERSION='20261214-seen1';
+  const LOG='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
+  const anon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch(_){return Math.random().toString(16).slice(2,14)}})();
   let view=null,libPromise=null;
 
   function loadLib(){
@@ -28,7 +33,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261212-own2',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261214-seen1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){
@@ -42,6 +47,41 @@
   }
   async function unpack(message){const text=await unpackText(message);return text==null?null:JSON.parse(text)}
   const sendTeacher=message=>{try{return !!window.ClassPointerBridge?.sendTeacher?.(message)}catch(_){return false}};
+
+  // ---------- Does he really see it? ----------
+  function status(v){
+    if(v.failed)return v.failed;
+    if(typeof document.hidden==='boolean'&&document.hidden)return 'tab-hidden';
+    if(!v.shown)return !v.own&&v.awaitFull&&Date.now()-v.startAt>10000?'no-picture':'loading';
+    // Something on top of the copy (a lock screen, another full-screen layer) hides it from him.
+    try{
+      const r=v.host.getBoundingClientRect();
+      if(!v.root.isConnected||r.width<20||r.height<20)return 'covered';
+      const top=document.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,200));
+      if(top&&!v.root.contains(top))return 'covered';
+    }catch(_){}
+    return 'shown';
+  }
+  function report(v,force){
+    if(view!==v)return;
+    const why=status(v),now=Date.now();
+    if(force||why!==v.sentWhy||now-v.sentAt>=REPORT_MS){if(sendTeacher({type:'ia-shown',id:v.id,why})){v.sentWhy=why;v.sentAt=now}}
+    log(v,why);
+  }
+  // The live log (classPointerShareAuth iaLog): when it came up for him and how long it took, or the first real problem, or a
+  // copy still loading after 20 seconds. At most a few records per activity; no name, no student id, only the class id.
+  function log(v,why){
+    const ms=Date.now()-v.startAt;
+    const kind=why==='shown'?'shown':why==='loading'||why==='no-picture'?(ms>20000?'slow':''):why==='tab-hidden'?'':'problem';
+    if(!kind||v.logged[kind]||Object.keys(v.logged).length>=3)return;
+    v.logged[kind]=true;
+    try{fetch(LOG,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({action:'iaLog',who:'boy',mode:v.own?'own':'watch',why,ms,cls:v.cls,v:VERSION,anon})}).catch(()=>{})}catch(_){}
+  }
+  const cleanCls=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value)?value:'';
+  let askedAt=0;
+  // The teacher's page thinks he has this activity, but his page has no copy open (it closed or broke): ask for it again.
+  function askAgain(id){const now=Date.now();if(now-askedAt<5000)return;askedAt=now;sendTeacher({type:'ia-resync',id})}
 
   // ---------- The screen: a banner row on top, the copy below (nothing floats over the copy) ----------
   function build(id,name){
@@ -60,12 +100,13 @@
     waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px system-ui,sans-serif;color:#33465f';
     stageBox.append(waiting,host,catcher);root.append(banner,stageBox);
     (document.body||document.documentElement).append(root);
-    const v={id,name:String(name||'Interactive').slice(0,100),root,banner,host,catcher,waiting,replayer:null,frameRoot:null,w:0,h:0,pending:[],chain:Promise.resolve(),control:false,lastAt:Date.now(),ro:null,pics:null,awaitFull:true};
+    const v={id,name:String(name||'Interactive').slice(0,100),root,banner,host,catcher,waiting,replayer:null,frameRoot:null,w:0,h:0,pending:[],chain:Promise.resolve(),control:false,lastAt:Date.now(),ro:null,pics:null,awaitFull:true,
+      startAt:Date.now(),shown:false,failed:'',sentWhy:'',sentAt:0,logged:{},cls:'',mode:'watch'};
     catcher.addEventListener('pointerup',event=>tap(v,event));
     catcher.addEventListener('pointerdown',event=>event.preventDefault());
     if(typeof ResizeObserver==='function'){v.ro=new ResizeObserver(()=>fit(v));v.ro.observe(stageBox)}
     paintBanner(v);
-    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>SILENT_MS)close()},2000);
+    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>SILENT_MS){close();return}report(v)},2000);
     return v;
   }
   function paintBanner(v){
@@ -136,7 +177,7 @@
     replayer.on('resize',size=>{if(v.replayer===replayer&&size&&size.width&&size.height){v.w=size.width;v.h=size.height;fit(v)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=v.frameRoot;v.frameRoot=frameRoot;v.replayer=replayer;v.pics=null;
-    setTimeout(()=>{if(v.frameRoot===frameRoot){frameRoot.style.visibility='visible';v.waiting.style.display='none';fit(v);if(old)old.remove()}else frameRoot.remove()},100);
+    setTimeout(()=>{if(v.frameRoot===frameRoot){frameRoot.style.visibility='visible';v.waiting.style.display='none';fit(v);if(old)old.remove();v.shown=true;v.failed='';report(v,true)}else frameRoot.remove()},100);
   }
   function apply(v,events){
     if(!events.length)return;
@@ -149,8 +190,9 @@
   function data(v,message){
     v.chain=v.chain.then(async()=>{
       if(view!==v)return;
-      if(!window.rrweb||!window.rrweb.Replayer)await loadLib();
-      let events;try{events=Core.scrubEvents(await unpack(message))}catch(_){events=[]}
+      if(!window.rrweb||!window.rrweb.Replayer){try{await loadLib()}catch(_){v.failed='load-failed';report(v,true);return}}
+      if(message.c===1&&typeof DecompressionStream!=='function'){v.failed='old-browser';report(v,true);return}
+      let events;try{events=Core.scrubEvents(await unpack(message))}catch(_){events=[];if(!v.shown){v.failed='unpack-failed';report(v,true)}}
       if(view!==v)return;
       try{apply(v,events)}catch(_){v.awaitFull=true;sendTeacher({type:'ia-resync',id:v.id})}
     }).catch(()=>{});
@@ -191,18 +233,20 @@
     if(!Core){void loadCore().then(c=>{Core=c;if(c)ownStart(message)}).catch(()=>{});return}
     const s=Core.cleanOwnStart(message);if(!s)return;
     // He still has this activity (his connection came back): keep his copy and what he typed in it.
-    if(view&&view.id===s.id&&view.own){view.lastAt=Date.now();return}
+    if(view&&view.id===s.id&&view.own&&message.again!==true){view.lastAt=Date.now();report(view,true);return}
     close();
     const v=build(s.id,s.name);view=v;
-    Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null});
+    Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null,cls:cleanCls(message.cls)});
+    report(v,true);
     v.catcher.style.display='none';v.root.setAttribute('aria-label','Your own copy of your teacher’s activity');
     v.root.setAttribute('data-overlap-ok','the boy’s own copy of the activity takes over the whole screen, like the lesson video');
     paintOwn(v);
     v.chain=v.chain.then(async()=>{
-      await labsCode();
+      try{await labsCode()}catch(_){v.failed='load-failed';report(v,true);throw _}
+      if(message.c===1&&typeof DecompressionStream!=='function'){v.failed='old-browser';v.waiting.textContent='Your teacher’s activity needs a newer browser.';report(v,true);return}
       let html=null;try{html=await unpackText(message)}catch(_){html=null}
       if(view!==v)return;
-      if(typeof html!=='string'||Core.sizeProblem(html)){v.waiting.textContent='Your teacher’s activity could not be opened.';sendTeacher({type:'ia-resync',id:v.id});return}
+      if(typeof html!=='string'||Core.sizeProblem(html)){v.failed=typeof html==='string'?'too-big':'unpack-failed';report(v,true);v.waiting.textContent='Your teacher’s activity could not be opened.';sendTeacher({type:'ia-resync',id:v.id});return}
       startOwnFrame(v,html);
     }).catch(()=>{if(view===v)v.waiting.textContent='Your teacher’s activity could not be opened. Check the internet connection.'});
   }
@@ -212,6 +256,7 @@
     frame.title='Your copy: '+v.name;frame.id='cpIaOwnFrame';
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';
     frame.srcdoc=Core.buildSrcdoc(html,{agent:labsText,session:v.id});
+    frame.addEventListener('load',()=>{if(view===v&&v.frame===frame){v.shown=true;report(v,true)}});
     v.host.append(frame);v.frame=frame;v.waiting.style.display='none';
     v.bridge=window.B3LabBridge.attach({win:window,frame,ops:{
       me:()=>({role:'student',firstName:'',className:'',classId:'',test:false}),
@@ -241,12 +286,15 @@
     if(message.type==='ia-own'){ownStart(message);return true}
     if(message.type==='ia-start'){
       if(!view||view.id!==id){close();view=build(id,message.name)}
-      view.lastAt=Date.now();view.control=message.control===true;paintBanner(view);
+      view.lastAt=Date.now();view.control=message.control===true;view.cls=cleanCls(message.cls)||view.cls;paintBanner(view);
       void loadLib().catch(()=>{});
+      report(view,true);
       return true;
     }
-    if(!view||view.id!==id)return true;
+    // Sent to him as if he had it, but no copy is open on his page: ask the teacher's page to send it again.
+    if(!view||view.id!==id){if(message.type==='ia-alive'||message.type==='ia-follow'||message.type==='ia-data'||message.type==='ia-control')askAgain(id);return true}
     view.lastAt=Date.now();
+    if(message.type==='ia-alive'){report(view);return true}
     if(message.type==='ia-follow'){
       if(view.own&&Core){const s=Core.cleanFollow(message,Date.now());if(s){view.followState=s;if(view.followCb)view.followCb(s)}}
       return true;
@@ -259,6 +307,10 @@
     }
     return true;
   }
+  // He switched tabs or came back: tell the teacher's page at once.
+  try{document.addEventListener('visibilitychange',()=>{if(view)report(view,true)})}catch(_){}
   window.ClassPointerInteractiveView={fromTeacher,reset:close,active:()=>!!view,control:()=>!!view&&view.control,id:()=>view?view.id:'',
-    own:()=>!!view&&!!view.own,locked:()=>!!view&&view.locked===true};
+    own:()=>!!view&&!!view.own,locked:()=>!!view&&view.locked===true,
+    // For tests: what his page tells the teacher now.
+    seen:()=>view?status(view):''};
 })();

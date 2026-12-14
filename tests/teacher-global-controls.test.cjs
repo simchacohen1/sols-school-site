@@ -70,7 +70,7 @@ test('a button press is never silent: with no class chosen it asks which class (
 });
 
 test('pages fetch the fixed toolbar, not a cached older copy', () => {
-  const version = /teacher-global-controls\.js\?v=20261212-no-follow-btn/;
+  const version = /teacher-global-controls\.js\?v=20261214-timer1/;
   assert.match(read('gallery-share.js'), version);
   assert.match(read('teacher-global-bootstrap.js'), version);
   assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261213-slot1/);

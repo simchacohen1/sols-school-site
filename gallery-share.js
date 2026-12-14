@@ -296,7 +296,7 @@
   const current = document.currentScript;
   if (!current || !current.src) return;
   const script = document.createElement('script');
-  script.src = new URL('teacher-global-controls.js?v=20261212-no-follow-btn', current.src).href;
+  script.src = new URL('teacher-global-controls.js?v=20261214-timer1', current.src).href;
   script.async = true;
   (document.head || document.documentElement).appendChild(script);
 })();

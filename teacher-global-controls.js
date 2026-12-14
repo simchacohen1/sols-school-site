@@ -438,6 +438,24 @@
       if (strip && strip.parentNode) strip.parentNode.removeChild(strip);
     }
   }
+  // The ⏱ class timer button (class-timer-teacher.js), just before 👆 in the bar. Hidden while previewing another teacher.
+  function attachClassTimer() {
+    var go = function () {
+      if (!window.FTTClassTimerTeacher || !bar) return;
+      window.FTTClassTimerTeacher.attach(bar, pointer, {
+        base: base,
+        currentClass: function () { var id = currentClass(); return !preview && classIsValid(id) ? id : ''; },
+        className: className,
+        workspace: function () { return workspace; },
+        isPreview: function () { return !!preview; },
+        // No class chosen yet: open the class menu (after this click has finished, so it does not close it again).
+        askClass: function () { setTimeout(function () { if (classBtn && classMenu && classMenu.hidden) classBtn.click(); }, 0); }
+      });
+    };
+    if (window.FTTClassTimerTeacher) { go(); return; }
+    var s = el('script'); s.src = new URL('class-timer-teacher.js?v=20261214-timer1', base).href;
+    s.onload = go; document.head.appendChild(s);
+  }
   function setupUi() {
     if (bar) return;
     var style = el('style');
@@ -531,6 +549,7 @@
     lock.addEventListener('click', function(){ act('boys'); });
     follow.addEventListener('click', function(){ act('follow'); });
     pointer.addEventListener('click', function(){ act('pointer'); });
+    attachClassTimer();
 
     modal = el('div'); modal.id = 'fttTeacherQuickModal'; modal.hidden = true; modal.setAttribute('data-overlap-ok','dialog: takes over the page on purpose, above every page bar (Class Pointer bars included)');
     modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true'); modal.setAttribute('aria-label','Teacher quick controls');

@@ -1144,6 +1144,7 @@
     document.addEventListener(type,function(event){
       if(!overlay||overlay.contains(event.target))return;
       if(window.B3PointerAssignedUI?.allowsEvent(event.target))return;
+      if(event.target?.closest?.('#b3ClassTimerStrip'))return; // the class timer's 🔔/🔕 still works on a closed page
       event.preventDefault();event.stopImmediatePropagation();
     },true);
   });

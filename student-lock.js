@@ -240,6 +240,7 @@
   async function follow() {
     var db = await ensureFirebase(), ids = await classIdsOf(db);
     followDb = db;
+    startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);
     if (!ids.length) lockReady = true;
@@ -289,6 +290,16 @@
     setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
     followUntilItWorks();           // not awaited: it keeps trying in the background
     startArcadeInvites();
+  }
+
+  // The teacher's class timer: a countdown strip at the top of every student page (class-timer-student.js). Not inside frames.
+  var timerStarted = false;
+  function startClassTimer(db) {
+    if (timerStarted || window.top !== window) return;
+    timerStarted = true;
+    (window.B3ClassTimerStudent ? Promise.resolve() : load(new URL('class-timer-student.js?v=20261214-timer1', base).href))
+      .then(function () { if (window.B3ClassTimerStudent) window.B3ClassTimerStudent.start(db, { base: base }); })
+      .catch(function () { timerStarted = false; /* tried again on the next start */ });
   }
 
   // Game invitations and "who is online" for the Arcade: a pop-up on any student page (multiplayer/invites.js).

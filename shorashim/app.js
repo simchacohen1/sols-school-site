@@ -419,6 +419,8 @@ function enterGuestPreview(){
   if(!appStarted){init();appStarted=true;}
   showMode('student');
 }
+/* Where a boy who opens this old page is sent: the new page, keeping the query (class, homework, multiplayer room) and hash. */
+function oldShorashimRedirectUrl(loc){return 'revamp/index.html'+(loc&&loc.search||'')+(loc&&loc.hash||'');}
 function bindCloudLogin(){
   document.getElementById('loginBtn').onclick=()=>{location.href='../index.html';};
   document.getElementById('switchStudentBtn').onclick=()=>{location.href='../index.html';};
@@ -432,9 +434,9 @@ function bindCloudLogin(){
       restoring=true;
       try{
         if(user&&authorized){await enterTeacherPreview(user,access);return;}
-        if(await trySavedStudent())return;
-        setLoginMsg('Open Shorashim from Fun Torah Tools to use your signed-in account.');
-        document.getElementById('loginBtn').classList.remove('hidden');
+        // Boys use the new Shorashim page (owner, 2026-12-14). This old page stays for teachers only (and Guest Mode's sample cards).
+        location.replace(oldShorashimRedirectUrl(location));
+        return;
       }catch(err){
         if(err?.message==='STUDENT_SITE_CLOSED'){applyStudentSiteOpen(false);return;}
         console.warn('Could not open saved account',err);

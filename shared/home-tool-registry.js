@@ -18,7 +18,7 @@
       {id:"posuk-practice-scroll",key:"record-mishnayos-quiz",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
       {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara/index.html",teacherHref:"chazara/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
-      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/index.html",teacherHref:"shorashim/teacher.html"}]},
+      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"}]},
     {id:"skills",icon:"📚",title:"Skills Library",subtitle:"Rashi letters, Yiddish, and Gematria",extra:"",tiles:[
       {id:"rashi-letters",title:"Rashi Letters",icon:"אב",iconKind:"rashi",href:"rashi-letters/student.html",teacherHref:"rashi-letters/teacher.html"},
       {id:"yiddish",title:"Yiddish",icon:YIDDISH,iconKind:"img",href:"yiddish/index.html",teacherHref:"yiddish/teacher.html"},
@@ -57,7 +57,7 @@
     {id:"game-show-host",icon:"🏆",title:"Game Show — Host",href:"game-show/teacher.html",audiences:["admin"]},
     {id:"posuk-dash",icon:"📜",title:"Posuk Practice Scroll — Teacher Dashboard",href:"record_pesukim/teacher.html",audiences:["admin"]},
     {id:"mishnayos-dash",icon:"📖",title:"Mishnayos Practice — Teacher Dashboard",href:"record-mishnayos/teacher.html",audiences:["admin"]},
-    {id:"shorashim-dash",icon:"🌳",title:"Shorashim — Teacher Dashboard",href:"shorashim/teacher.html?v=20260917-correct-dashboard",audiences:["admin"]},
+    {id:"shorashim-dash",icon:"🌳",title:"Shorashim — Teacher Dashboard",href:"shorashim/revamp/teacher.html",audiences:["admin"]},
     {id:"chazara-dash",icon:"🔁",title:"Chazara — Teacher Dashboard",href:"chazara/teacher.html",audiences:["admin"]},
     {id:"rashi-dash",icon:"אב",iconKind:"rashi",title:"Rashi Letters — Teacher Dashboard",href:"rashi-letters/teacher.html",audiences:["admin"]},
     {id:"checklist-dash",icon:"☑️",title:"Daily Checklist — Teacher View",href:"daily-checklist/teacher.html",audiences:["admin"]},

@@ -107,7 +107,7 @@ test('the student page and the teacher page are wired to the list', () => {
   assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = act\.bank/);
   assert.doesNotMatch(app, /st\.bank = (vocab|bank)\b(?!\s*=)/, 'the page must use the list\'s bank, never the Vocab bank directly');
   assert.match(app, /completed: \[\], start: st\.pl\.start/, 'a new test starts the levels again for the new list');
-  assert.match(t, /L\.activeFor\(/); assert.match(t, /updateSettings\(db, ws, classId, \{ enabled/, 'the switch must not wipe the chosen list');
+  assert.match(t, /L\.activeFor\(/); assert.doesNotMatch(t, /enabled:/, 'no on/off switch on the teacher page (2026-12-14): the usual open/close decides');
   // changing the list owes every boy the word check again, through the same retake note the Retake button writes
   assert.match(tl, /updateSettings\(db, ws, classId, \{ listKey: key/);
   assert.match(tl, /writeTeacherNote\(db, ws, classId, sid, \{ retakeAt: now/);

@@ -426,21 +426,9 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
     name:'Ari Example',cards:{'shorashim:nightly-vayeira':{itemKey:'shorashim:nightly-vayeira',itemType:'shorashim',itemId:'nightly-vayeira',createdAt:1,learnedAt:2,design:{}}},
     sessions:[],activeSession:null,totalActiveSeconds:0,gamesPlayed:0,gameBests:{match:{}}
   });
-  await page.goto(`${origin}/shorashim/index.html`);
-  await expect(page.locator('#signedInStudentName')).toHaveText('Ari Example');
-  await expect(page.locator('#appShell')).toBeVisible();
-  // New Shorashim now opens the learning cards directly; "Switch list" shows the lists.
-  await page.getByRole('button',{name:/^New Shorashim/}).click();
-  await expect(page.locator('#editorContent')).toBeVisible();
-  await page.locator('#changeLearningPerekBtn').click();
-  await expect(page.locator('#switchListMenu')).toContainText('1 of 1 learned');
-  await page.locator('#switchListMenu .switch-list-item').first().click();
-  await expect(page.locator('#editorContent')).toBeVisible();
-  await page.reload();
-  await expect(page.locator('#signedInStudentName')).toHaveText('Ari Example');
-  await page.getByRole('button',{name:/^New Shorashim/}).click();
-  await page.locator('#changeLearningPerekBtn').click();
-  await expect(page.locator('#switchListMenu')).toContainText('1 of 1 learned');
+  // Since 2026-12-14 boys use the new Shorashim page: a boy who opens the old page is sent there, with nothing written on the old page.
+  await page.goto(`${origin}/shorashim/index.html?class=${CLASS_ID}`);
+  await page.waitForURL(new RegExp(`/shorashim/revamp/index\\.html\\?class=${CLASS_ID}$`));
   expect(await readFixture(`posukPractice/shorashimLearning/students/${ariId}`)).toBeNull();
   const chazaraTeacherContext=await browser.newContext(),chazaraTeacherPage=await chazaraTeacherContext.newPage();
   await configureBrowser(chazaraTeacherPage,pageErrors,failedFirebase);

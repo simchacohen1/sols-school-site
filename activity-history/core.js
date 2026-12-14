@@ -12,7 +12,7 @@
   var TOOLS = [
     { id: 'posuk', label: 'Posuk Practice', icon: '📜', page: 'record_pesukim/teacher.html' },
     { id: 'chazara', label: 'Chazara', icon: '🔁', page: 'chazara/teacher.html' },
-    { id: 'shorashim', label: 'Shorashim', icon: '🌳', page: 'shorashim/teacher.html' },
+    { id: 'shorashim', label: 'Shorashim', icon: '🌳', page: 'shorashim/revamp/teacher.html' },
     { id: 'rashi', label: 'Rashi Letters', icon: 'אב', page: 'rashi-letters/teacher.html' },
     { id: 'chayus', label: 'Chayus Meter', icon: '🔥', page: 'chayus-meter/teacher.html' },
     { id: 'daily', label: 'Daily Points', icon: '✅', page: 'student-rewards/teacher.html?tab=Daily%20Points' },

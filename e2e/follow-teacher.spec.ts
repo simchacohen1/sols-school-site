@@ -98,7 +98,7 @@ test('verified student follows Locked teacher to Shorashim without screen captur
   await page.evaluate(()=>(window as any).FTTFollowStudent.start({
     workspaceId:'b3-2026',classId:'et',studentId:'boy1'
   }));
-  await page.waitForURL('http://localhost:8099/shorashim/',{timeout:10000});
+  await page.waitForURL('http://localhost:8099/shorashim/revamp/',{timeout:10000});
 });
 
 const destinations = Object.entries(require('../follow-teacher/core.js').DESTINATIONS) as [string,{label:string,path:string}][];

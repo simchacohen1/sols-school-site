@@ -27,7 +27,7 @@
     assigned: 'Not started', in_progress: 'In progress', submitted: 'Submitted', approved: 'Completed ✓', returned: 'Try again'
   };
   var ACTIVITY_URLS = {
-    shorashim: '../shorashim/index.html', weeklyQuiz: '../weekly-quiz/index.html',
+    shorashim: '../shorashim/revamp/index.html', weeklyQuiz: '../weekly-quiz/index.html',
     rashiLetters: '../rashi-letters/student.html', chazara: '../chazara/index.html',
     posuk: '../record_pesukim/student.html'
   };

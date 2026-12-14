@@ -12,7 +12,7 @@
     mishnayos: { name: 'Mishnayos', icon: '📚', url: '../record-mishnayos/student.html' },
     rashiLetters: { name: 'Rashi Letters', icon: '🔤', url: '../rashi-letters/student.html' },
     chazara: { name: 'Chazara', icon: '🔁', url: '../chazara/index.html' },
-    shorashim: { name: 'Shorashim', icon: '🌱', url: '../shorashim/index.html' },
+    shorashim: { name: 'Shorashim', icon: '🌱', url: '../shorashim/revamp/index.html' },
     weeklyQuiz: { name: 'Quiz Center', icon: '❓', url: '../weekly-quiz/index.html' },
     workbook: { name: 'Workbook page', icon: '📒', url: '' },
     other: { name: 'Other', icon: '⭐', url: '' }

@@ -254,23 +254,21 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await signInAdult(t, teacherAccount, SITE);
     await signInBoy(s, alef[0], CLASS);
 
-    // 1. Switch is off: the boy is told, nothing else shows
+    // 1. No separate on/off switch (owner, 2026-12-14): with Shorashim open for the class the boy goes straight in
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 1');
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-blocked')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#blockedMsg')).toContainText('has not turned on');
-    await noScroll(s, 'boy page, switch off');
+    await expect(s.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#v-blocked')).toBeHidden();
+    await noScroll(s, 'boy page, first open');
 
-    // 2. The teacher turns it on
+    // 2. The teacher page has no switch any more, only the note about the usual open/close
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 2');
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#enabledLabel')).toHaveText('Off');
-    await t.locator('.slider').click();
-    await expect(t.locator('#enabledLabel')).toHaveText('On');
-    await expect(t.locator('#status')).toHaveText('Saved');
+    await expect(t.locator('#enabled')).toHaveCount(0);
+    await expect(t.locator('#gateNote')).toBeVisible();
     // before any boy has taken the test the teacher sees "not tested yet"
     await expect(t.locator('#boysBody tr', { hasText: nameA })).toContainText('not tested yet');
     await noScroll(t, 'teacher page before the tests');
@@ -408,14 +406,6 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
     await noScroll(t, 'teacher page at 1280x720');
-
-    // 10. Switch off again: the boy is stopped on his next open
-
-    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 10');
-    await t.locator('.slider').click();
-    await expect(t.locator('#enabledLabel')).toHaveText('Off');
-    await s.reload({ waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-blocked')).toBeVisible({ timeout: 45000 });
   } finally {
     // clean up: the boys' new-node data (as owner), then the temporary class
     await wipeNode(ownerCtx, CLASS);

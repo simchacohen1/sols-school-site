@@ -28,7 +28,7 @@ test('independent is never a redirect or lock', () => {
 test('free redirects once and remembers the revision', () => {
   const first = check(withState({mode: 'free'}));
   assert.equal(first.action, 'navigate');
-  assert.equal(first.destination, '/shorashim/');
+  assert.equal(first.destination, '/shorashim/revamp/');
   const again = check(withState({mode: 'free'}), withContext({lastAppliedKey: first.applyKey}));
   assert.equal(again.action, 'none');
   assert.equal(again.reason, 'already-sent');
@@ -39,7 +39,7 @@ test('free redirects once and remembers the revision', () => {
 
 test('free at destination marks as applied without reload', () => {
   const result = check(withState({mode: 'free'}), withContext({
-    currentUrl: 'https://funtorahtools.com/shorashim/index.html?class=et'
+    currentUrl: 'https://funtorahtools.com/shorashim/revamp/index.html?class=et'
   }));
   assert.equal(result.action, 'stay');
   assert.ok(result.applyKey);
@@ -47,8 +47,8 @@ test('free at destination marks as applied without reload', () => {
 
 test('locked redirects on a direct URL and stays on permitted destination', () => {
   assert.equal(check().action, 'navigate');
-  assert.equal(check(BASE, withContext({currentUrl: 'https://funtorahtools.com/shorashim/'})).action, 'stay');
-  assert.equal(check(BASE, withContext({currentUrl: 'https://funtorahtools.com/shorashim/index.html?level=2'})).action, 'stay');
+  assert.equal(check(BASE, withContext({currentUrl: 'https://funtorahtools.com/shorashim/revamp/'})).action, 'stay');
+  assert.equal(check(BASE, withContext({currentUrl: 'https://funtorahtools.com/shorashim/revamp/index.html?level=2'})).action, 'stay');
 });
 
 test('students in another class or workspace are never affected', () => {

@@ -1,5 +1,5 @@
-/* Shorashim revamp, teacher view: the on/off switch for one class, a small table of the boys, and the words the class misses most.
-   Reads only shorashimPath/... and the class list (same way as the other teacher tools). Writes only the class switch. */
+/* Shorashim revamp, teacher view for one class: a small table of the boys, the words the class misses most, and the class's word list.
+   Reads only shorashimPath/... and the class list (same way as the other teacher tools). No on/off switch: the usual Shorashim open/close decides. */
 (function () {
   'use strict';
   const E = window.ShorashimEngine, S = window.ShorashimStore, L = window.ShorashimLists, Rd = window.ShorashimRounds;
@@ -116,16 +116,7 @@
     $('skipped').innerHTML = skipTop.map(([style, o]) => `<li>${esc(Rd.GAMES[style].icon)} <span>${esc(Rd.GAMES[style].name)}</span> <small>${o.n} ${o.n === 1 ? 'skip' : 'skips'}, ${o.boys} ${o.boys === 1 ? 'boy' : 'boys'}</small></li>`).join('');
     $('skippedNote').textContent = skipTop.length ? 'Counted each time a boy pressed "Skip this activity".' : 'Nobody has skipped a game yet.';
 
-    // the switch
-    const box = $('enabled');
-    const paint = on => { box.checked = on; $('enabledLabel').textContent = on ? 'On' : 'Off'; $('switchNote').textContent = on ? 'The boys in this class can open Shorashim now.' : 'Boys see "your teacher has not turned this on yet".'; };
-    paint(!!settings.enabled);
-    box.onchange = async () => {
-      const on = box.checked; box.disabled = true;
-      try { await S.updateSettings(db, ws, classId, { enabled: on, updatedAt: Date.now() }); paint(on); status('Saved'); }
-      catch (e) { paint(!on); status('Could not save the switch.', true); }
-      box.disabled = false;
-    };
+    // No separate on/off switch here (owner, 2026-12-14): the usual Shorashim open/close for the class decides (game-gate.js).
     const link = new URL('index.html', location.href); link.search = '';
     $('studentLink').value = link.href;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };

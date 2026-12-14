@@ -518,7 +518,11 @@
 
   /* time counts only between answers shorter than 2 minutes (a boy who walks away does not add hours) */
   function elapsed() { return Math.min(86400, Math.round((Date.now() - st.startedAt) / 1000)); }
-  function tick() { const n = Date.now(), d = Math.min(120, Math.round((n - st.lastTick) / 1000)); st.lastTick = n; st.tot.seconds = Math.min(86400, st.tot.seconds + d); }
+  function tick() {
+    const n = Date.now(), d = Math.min(120, Math.round((n - st.lastTick) / 1000)); st.lastTick = n; st.tot.seconds = Math.min(86400, st.tot.seconds + d);
+    // tick() runs once per answer: homework.js counts it toward a Shorashim homework item (does nothing outside homework mode)
+    try { window.dispatchEvent(new CustomEvent('shorashim-practice', { detail: { seconds: d } })); } catch (e) { /* old browser */ }
+  }
 
   function saveDaily() {
     const t = st.tot;
@@ -657,8 +661,8 @@
       const db = firebase.database();
       const info = await window.FunTorahStudentClass.resolve(db, studentId);
       if (!info.classId) return block('Ask your teacher to add you to a class.');
+      // No separate on/off switch (owner, 2026-12-14): the usual Shorashim open/close for the class (game-gate.js) decides.
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
-      if (!settings.enabled) return block('Your teacher has not turned on Shorashim for your class yet.');
       // the list the teacher chose for this class: every question, the placement test and the games use only its words
       const key = String(settings.listKey || 'vocab1');
       const builtin = key === 'vocab1' || /^c-/.test(key) ? [] : ((await (await fetch('lists.json?v=20261207-lists')).json()).lists || []);

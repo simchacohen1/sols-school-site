@@ -140,7 +140,9 @@
           "icon": "🌱",
           "items": [
             "Shorashim (new version, coming soon): a level is done only when all 10 words are mastered, with a celebration and a level map; each new shoresh is taught first; quick word reviews.",
-            "Shorashim (new version, coming soon): new words come 5 at a time, and a boy can tap \"Words I know\" to add words he knows to his games (he still masters them the normal way)."
+            "Shorashim (new version, coming soon): new words come 5 at a time, and a boy can tap \"Words I know\" to add words he knows to his games (he still masters them the normal way).",
+            "The boys' Shorashim button now opens the new Shorashim. It opens and closes for your class the same way as before (no separate switch).",
+            "The Shorashim tile on Teacher Home now opens the new Shorashim teacher page. Shorashim recordings and word approvals still open from Approvals."
           ]
         },
         {

@@ -36,7 +36,8 @@ async function blockOutside(page: Page, alsoOurCopy = false) {
 
 const PAGES: { name: string; url: string; parts: string[] }[] = [
   { name: 'Multiplayer', url: '/multiplayer/index.html', parts: ['auth', 'database', 'functions'] },
-  { name: 'Shorashim', url: '/shorashim/index.html', parts: ['auth', 'database', 'storage'] },
+  // boys' Shorashim page since 2026-12-14 (the old page is for teachers and sends anyone else here)
+  { name: 'Shorashim', url: '/shorashim/revamp/index.html', parts: ['auth', 'database'] },
   { name: 'Game Show (player)', url: '/game-show/player.html', parts: ['auth', 'database'] },
   { name: 'Class Gallery', url: '/class-gallery/index.html', parts: ['auth', 'database', 'storage'] },
   { name: 'My Files (Class Pointer)', url: '/class-pointer-prototype/my-files.html', parts: ['auth', 'database', 'storage'] },

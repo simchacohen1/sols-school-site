@@ -130,7 +130,7 @@ test('staging guard accepts only the staging host/project and provides local act
   vm.runInNewContext(common, stage);
   assert.equal(stage.window.__B3_STAGING_BLOCKED__, false);
   assert.equal(stage.window.HomeworkCommon.API, 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/homeworkPortal');
-  assert.equal(stage.window.HomeworkCommon.activityUrl('shorashim'), 'https://fun-torah-tools-staging.web.app/shorashim/index.html');
+  assert.equal(stage.window.HomeworkCommon.activityUrl('shorashim'), 'https://fun-torah-tools-staging.web.app/shorashim/revamp/index.html');
 
   const previewHost = 'fun-torah-tools-staging--homework-406-preview-ab12cd34.web.app';
   const preview = { window: {
@@ -142,7 +142,7 @@ test('staging guard accepts only the staging host/project and provides local act
   assert.equal(preview.window.__B3_STAGING_BLOCKED__, false);
   assert.equal(preview.window.HomeworkCommon.isStagingRuntime(), true);
   assert.equal(preview.window.HomeworkCommon.API, 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/homeworkPortal');
-  assert.equal(preview.window.HomeworkCommon.activityUrl('shorashim'), 'https://' + previewHost + '/shorashim/index.html');
+  assert.equal(preview.window.HomeworkCommon.activityUrl('shorashim'), 'https://' + previewHost + '/shorashim/revamp/index.html');
 
   const wrongChannel = { window: {
     location: { hostname: 'fun-torah-tools-staging--other-channel-ab12cd34.web.app', search: '', href: 'https://fun-torah-tools-staging--other-channel-ab12cd34.web.app/' },

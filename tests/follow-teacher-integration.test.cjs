@@ -77,7 +77,7 @@ test('locked same-class sends to allowlisted Shorashim after save grace',async()
   assert.equal(h.navigations.length,0);
   assert.ok(h.timers.size>0);
   await runTimers(h);
-  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/']);
+  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/revamp/']);
 });
 test('teacher from another class never moves this student',async()=>{
   const h=harness();
@@ -142,7 +142,7 @@ test('live ET shape (no class active flag, member stored as true, no toolGrants)
     'b3Games/siteSettings':{games:{shorashim:true},classGames:{et:{shorashim:true}}}
   }});
   await fire(h,h.state);await runTimers(h);
-  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/']);
+  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/revamp/']);
 });
 test('class explicitly marked inactive never moves student',async()=>{
   const h=harness({values:{'b3Games/workspaces/b3-2026/classes/et/active':false}});
@@ -195,7 +195,7 @@ test('unlock cancels a pending redirect, even with unchanged revision',async()=>
   assert.equal(h.navigations.length,0);
 });
 test('locked-site capability permits only the current authenticated destination and expires',async()=>{
-  const h=harness();h.ctx.location.href='https://funtorahtools.com/shorashim/';
+  const h=harness();h.ctx.location.href='https://funtorahtools.com/shorashim/revamp/';
   await fire(h,h.state);
   assert.equal(await h.ctx.FTTFollowStudent.allowsLockedActivity('shorashim'),true);
   assert.equal(await h.ctx.FTTFollowStudent.allowsLockedActivity('halacha'),false);
@@ -207,7 +207,7 @@ test('locked-site capability permits only the current authenticated destination 
 test('Follow Once keeps only its permitted destination available through reloads while the command is fresh',async()=>{
   const h=harness();await fire(h,{...h.state,mode:'free'});await runTimers(h);
   const applied=h.stored.get('fttFollowTeacherLastApplied');
-  h.ctx.location.href='https://funtorahtools.com/shorashim/';
+  h.ctx.location.href='https://funtorahtools.com/shorashim/revamp/';
   assert.equal(await h.ctx.FTTFollowStudent.allowsLockedActivity('shorashim'),true);
   h.ctx.FTTFollowStudent.stop();
   await fire(h,{...h.state,mode:'free'});
@@ -276,7 +276,7 @@ test('new follow command is rechecked after an earlier permission check is in fl
   release();
   await settle();
   await runTimers(h);
-  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/']);
+  assert.deepEqual(h.navigations,['https://funtorahtools.com/shorashim/revamp/']);
 });
 
 test('subsection policy is available only after permission, to the selected class and student',async()=>{
@@ -291,7 +291,7 @@ test('subsection policy is available only after permission, to the selected clas
 });
 test('same-page subsection navigation uses the activity adapter after save protection',async()=>{
   const h=harness();let section='games',moves=[];
-  h.ctx.location.href='https://funtorahtools.com/shorashim/?section=review';
+  h.ctx.location.href='https://funtorahtools.com/shorashim/revamp/?section=review';
   h.ctx.FTTFollowActivities={shorashim:{currentSection:()=>section,applySection:s=>{moves.push(s);section=s;return true}}};
   await fire(h,{...h.state,subdestination:'review'});await runTimers(h);
   assert.deepEqual(moves,['review']);assert.equal(h.navigations.length,0);
@@ -300,7 +300,7 @@ test('same-page subsection navigation uses the activity adapter after save prote
 });
 test('subsection change still respects unfinished student work',async()=>{
   const h=harness({busy:true});let moves=0;
-  h.ctx.location.href='https://funtorahtools.com/shorashim/';
+  h.ctx.location.href='https://funtorahtools.com/shorashim/revamp/';
   h.ctx.FTTFollowActivities={shorashim:{currentSection:()=>'',applySection:()=>{moves++;return true}}};
   await fire(h,{...h.state,subdestination:'review'});await runTimers(h);
   assert.equal(moves,0);assert.equal(h.navigations.length,0);

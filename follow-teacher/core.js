@@ -17,7 +17,7 @@
   });
   // Expand ONLY after each activity is verified to load the shared gate.
   const DESTINATIONS = Object.freeze({
-    shorashim: Object.freeze({label: 'Shorashim', path: '/shorashim/'}),
+    shorashim: Object.freeze({label: 'Shorashim', path: '/shorashim/revamp/'}),
     chazara: Object.freeze({label: 'Chazara', path: '/chazara/'}),
     'posuk-practice-scroll': Object.freeze({label: 'Posuk Practice', path: '/record_pesukim/student.html'}),
     'rashi-letters': Object.freeze({label: 'Rashi Letters', path: '/rashi-letters/student.html'}),

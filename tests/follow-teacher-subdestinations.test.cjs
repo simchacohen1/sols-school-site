@@ -4,11 +4,11 @@ const assert=require('node:assert/strict');
 const C=require('../follow-teacher/core.js');
 const now=1800000000000;
 const state={workspaceId:'b3-2026',classId:'et',teacherUid:'teacher1',revision:'lesson1',mode:'locked',destination:'shorashim',subdestination:'review',targets:'all',issuedAt:now-1000,heartbeatAt:now-500,expiresAt:now+60000};
-const context={workspaceId:'b3-2026',classId:'et',studentId:'boy1',studentAuthorized:true,allowedTools:{shorashim:true},currentUrl:'https://funtorahtools.com/shorashim/',now};
+const context={workspaceId:'b3-2026',classId:'et',studentId:'boy1',studentAuthorized:true,allowedTools:{shorashim:true},currentUrl:'https://funtorahtools.com/shorashim/revamp/',now};
 for(const classId of ['et','wt'])for(const section of Object.keys(C.SUBDESTINATIONS.shorashim)) {
   test(`${classId}: ${section} sends precisely once and locks the actual subsection`,()=>{
     const s={...state,classId,subdestination:section},c={...context,classId,currentSection:''};
-    const destination='/shorashim/?section='+section;
+    const destination='/shorashim/revamp/?section='+section;
     assert.equal(C.decide(s,c).destination,destination);
     assert.equal(C.decide(s,{...c,currentSection:section}).action,'stay');
     assert.equal(C.decide(s,{...c,currentUrl:destination,currentSection:'another-section'}).action,'navigate','query string cannot disguise another visible screen');

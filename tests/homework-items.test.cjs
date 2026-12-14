@@ -176,7 +176,7 @@ test('item links open the real activity at the assigned spot in homework mode', 
   assert.equal(rashi.searchParams.get('hwLetters'), 'zayin,alef');
   const chazara = new URL(HI.itemUrl(a, { id: 'i4', type: 'chazara', details: { perek: 18, from: 1, to: 3, times: 2 } }));
   assert.deepEqual([chazara.searchParams.get('hwPerek'), chazara.searchParams.get('hwFrom'), chazara.searchParams.get('hwTo'), chazara.searchParams.get('hwTimes')], ['18', '1', '3', '2']);
-  assert.match(HI.itemUrl(a, { id: 'i5', type: 'shorashim' }), /\/shorashim\/index\.html\?hw=A1&hwItem=i5/);
+  assert.match(HI.itemUrl(a, { id: 'i5', type: 'shorashim' }), /\/shorashim\/revamp\/index\.html\?hw=A1&hwItem=i5/);
   assert.equal(HI.itemUrl(a, { id: 'i6', type: 'workbook' }), '', 'workbook items are ticked on the homework page');
 });
 
@@ -210,6 +210,9 @@ test('every activity page loads homework mode; the lock only switches on with ?h
     assert.ok(html.includes(marker), file + ' has its homework adapter');
   }
   assert.ok(page('shorashim/app.js').includes('hwMinutes'), 'shorashim completes homework by itself');
+  // boys' Shorashim homework opens the new page (2026-12-14): it loads homework mode and ticks the item by itself too
+  assert.match(page('shorashim/revamp/index.html'), /<script src="\.\.\/\.\.\/assignment-center\/homework-mode\.js\?v=[^"]+"/);
+  assert.ok(page('shorashim/revamp/homework.js').includes('hwMinutes'), 'the new Shorashim page completes homework by itself');
   const mode = page('assignment-center/homework-mode.js');
   assert.match(mode, /var active = KEY\.test\(assignmentId\) && KEY\.test\(itemId\);/);
   assert.match(mode, /if \(!active\) return;/);

@@ -164,14 +164,11 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await signInAdult(t, teacherAccount, SITE);
     await signInBoy(s, alef[0], CLASS);
 
-    // 1. The teacher opens his page: the class is on the Vocab list by default, and he turns Shorashim on
+    // 1. The teacher opens his page: the class is on the Vocab list by default (no separate on/off switch since 2026-12-14)
     step('1 teacher page, default list');
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#listName')).toHaveText(/Vocab Level 1 \(231 words\)/);
-    await t.locator('.slider').click();
-    await expect(t.locator('#enabledLabel')).toHaveText('On');
-    await expect(t.locator('#status')).toHaveText('Saved');
     await noScroll(t, 'teacher page, which list is set');
     await shot(t, 'teacher-page-shows-the-list-that-is-set');
     uid = await t.evaluate(() => (window as any).firebase.auth().currentUser.uid);

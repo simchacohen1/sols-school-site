@@ -828,6 +828,42 @@
         }
       }
     },
+    "classTimer": {
+      "$workspaceId": {
+        "$classId": {
+          ".read": "(auth != null && auth.token.b3StudentId == null && ((auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)) || (auth != null && auth.token.b3StudentId != null && auth.token.b3ClassId == $classId && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId + '/members/' + auth.token.b3StudentId + '/active').val() == true)",
+          ".write": "auth != null && auth.token.b3StudentId == null && ((auth.token.email == 'owner@funtorahtools-staging.test' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true) || root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",
+          ".validate": "newData.hasChildren(['state', 'durationMs', 'runId', 'at', 'by']) && (newData.child('state').val() == 'running' && newData.hasChild('endsAt') && !newData.hasChild('remainingMs') || newData.child('state').val() == 'paused' && newData.hasChild('remainingMs') && !newData.hasChild('endsAt'))",
+          "state": {
+            ".validate": "newData.val() == 'running' || newData.val() == 'paused'"
+          },
+          "endsAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 7260000"
+          },
+          "remainingMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200000"
+          },
+          "durationMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 1000 && newData.val() <= 7200000"
+          },
+          "label": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "runId": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{6,20}$/)"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val() == auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "classActivityProgress": {
       "$workspaceId": {
         "$classId": {

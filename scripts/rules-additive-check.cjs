@@ -91,6 +91,9 @@ const ALLOWED_NEW = [
   // Allow now during a class lock (#1358, HIGH RISK, owner deploys): itemAccess/allowUntil/<item> = a time. Same validate as
   // closedUntil; who may write it is the existing itemAccess write rule (teachers of the class, owner, admins).
   ['multiplayerCenter', 'workspaces', '$workspaceId', 'classes', '$classId', 'itemAccess', 'allowUntil'],
+  // Class timer (PENDING OWNER REVIEW, HIGH RISK rules, 2026-12-14): classTimer/<ws>/<class> = one countdown record. Only a teacher of THAT
+  // class (and the owner / admins) writes or removes it; the class's active boys and its teachers read it; nobody else. Fixed fields.
+  ['classTimer'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

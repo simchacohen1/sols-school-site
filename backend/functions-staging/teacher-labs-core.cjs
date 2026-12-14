@@ -28,6 +28,7 @@
 const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+const lockAllow=require('./lock-allow-server.cjs');
 const arcadeOpen=require('./arcade-open-policy.cjs');
 const {checkHtml,cleanText}=require('./class-activities-core.cjs');
 const mirror=require('./class-activities-mirror.cjs');
@@ -108,7 +109,8 @@ async function classState(get,classId){
 // Is this tool open for this boy right now? The site / class lock (Class Access), then the teacher's 🔒 panel switch for the tool.
 function openNow(state,{classId,studentId,id,now}){
   const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined},date:new Date(now())});
-  if(!ok)return false;
+  // "Allow now": while the class is locked only the tools the teacher let through are open (whatever the normal list says).
+  if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled},itemAccess:state.itemAccess,date:new Date(now())});
   return arcadeOpen.evaluate({itemAccess:state.itemAccess,school:state.school},itemOf(id),now()).open===true;
 }
 async function authorizeStudent(get,identity){

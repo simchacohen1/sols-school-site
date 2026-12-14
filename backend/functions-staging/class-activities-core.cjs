@@ -13,6 +13,7 @@ const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {featureLockedForClass}=require('./student-locks-core.cjs');
 const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 
 const WS='b3-2026';
@@ -79,7 +80,8 @@ async function lockedFor({get,classId,studentId,now}){
   // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
   if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;
   const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined},date:new Date(now())});
-  if(!open)return true;
+  // "Allow now": the class is locked but the teacher let Class Activities through (the grant above still has to be on).
+  if(!open&&!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())}))return true;
   return(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked===true;
 }
 

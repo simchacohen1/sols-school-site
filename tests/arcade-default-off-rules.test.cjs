@@ -31,13 +31,13 @@ test('rules: the old three leaves are gone and itemAccess is teacher-only (no mu
 
 test('rules: the four children validate item ids and values, and refuse anything else', RULE_TEST, () => {
   const node = classNode.itemAccess;
-  for (const [leaf, valueCheck] of [['openUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['closedUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['defaultOn', /newData\.isBoolean\(\)/], ['preset', /newData\.val\(\) == true/]]) {
+  for (const [leaf, valueCheck] of [['openUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['allowUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['closedUntil', /isNumber\(\) && newData\.val\(\) >= 0/], ['defaultOn', /newData\.isBoolean\(\)/], ['preset', /newData\.val\(\) == true/]]) {
     assert.match(node[leaf].$item['.validate'], /\$item\.matches\(\/\^\[a-z0-9-\]\{1,40\}\$\/\)/, leaf + ' item id');
     assert.match(node[leaf].$item['.validate'], valueCheck, leaf + ' value');
     assert.equal(node[leaf].$other, undefined, leaf + ' has no sibling wildcard (Firebase allows one per node)');
   }
   assert.equal(node.$other['.validate'], false);
-  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['closedUntil', 'dailyMinutes', 'defaultOn', 'extraMinutes', 'group', 'openUntil', 'preset']);
+  assert.deepEqual(Object.keys(node).filter(k => !k.startsWith('.') && !k.startsWith('$')).sort(), ['allowUntil', 'closedUntil', 'dailyMinutes', 'defaultOn', 'extraMinutes', 'group', 'openUntil', 'preset']);
 });
 
 test('server copies of the policy are identical, and equal to the page copy when present', () => {

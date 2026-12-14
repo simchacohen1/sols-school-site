@@ -9,6 +9,7 @@ const pointsCore = require('./multiplayer-game-points-core.cjs');
 const switchesCore = require('./multiplayer-game-switches-core.cjs');
 const gameCenter = require('./game-center-balance-core.cjs'); // game points live in the Game Center balance only, never Student Rewards
 const { allowsMultiplayer } = require('./multiplayer-lock-policy.cjs');
+const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
 const classSchedule = require('./class-schedule.cjs');
@@ -130,6 +131,9 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
     // is the teacher opening it, so it counts as open.
     const state = { gamesLocked: flag, itemAccess, school };
     if (flag === true || lock.locked) return true;
+    // "Allow now": the class is locked but the teacher let a game through, so the Arcade is reachable (assertGameOn keeps
+    // every other game closed).
+    if (lockAllow.anyGameThrough({ classId, settings: siteSettings || {}, classRow: row || {}, itemAccess, date: new Date() })) return false;
     if (!arcadeOpen.anyGameOpen(state, Date.now()) && lock.state?.kind !== 'override-open') return true;
     return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
   } catch (error) { return true; }
@@ -640,6 +644,12 @@ async function assertGameOn(db, actor, gameKey) {
   if (scheduleNow.restricted && !scheduleNow.inSession) throw new HttpsError('permission-denied', `${scheduleNow.text}. Games open again when your class meets.`);
   const state = { gamesLocked: flag, itemAccess, school };
   const at = Date.now();
+  // "Allow now" during a class lock: only the games the teacher let through can be opened, whatever the normal list says.
+  const through = lockAllow.verdict({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {}, itemAccess, date: new Date(at) });
+  if (flag !== true && through.locked && !through.emergency && through.ids.length) {
+    if (through.ids.includes(gameKey)) return;
+    throw new HttpsError('permission-denied', 'Only the games your teacher allowed are open right now.');
+  }
   if (arcadeOpen.evaluate(state, gameKey, at).open === true) {
     // Open for the class: a boy may still have used up his daily minutes for this game (teachers are never limited, see above).
     const studentId = String(actor.studentId || '');
@@ -1183,7 +1193,8 @@ exports.multiplayerGameAction = onCall(OPTIONS, async request => {
     if (!['leave', 'cleanup', 'list-rooms'].includes(data.action) && !allowsMultiplayer({
       actorRole: actor.actorRole, classId: actor.classId, studentId: actor.studentId,
       settings: actor.lockSettings, classRow: actor.classRow,
-    })) {
+    }) && !lockAllow.anyGameThrough({ classId: actor.classId, settings: actor.lockSettings || {}, classRow: actor.classRow || {},
+      itemAccess: SAFE_ID.test(String(actor.classId || '')) ? (await db.ref(`multiplayerCenter/workspaces/${actor.workspaceId}/classes/${actor.classId}/itemAccess`).get()).val() : null })) {
       throw new HttpsError('permission-denied', 'Multiplayer Arcade is locked for your class. Ask your teacher to unlock it.');
     }
     // Every lock a teacher or the school can set (site lock, Class Access, the Arcade's own "Lock Games" button, the older Locks

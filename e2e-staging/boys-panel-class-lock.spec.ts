@@ -22,7 +22,7 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const readWt = (page: Page) => page.evaluate(async cls => (await (window as any).B3SiteSettings.readOnce()).classAccess[cls], CLASS);
 
 test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock now, follow the schedule; items still there', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   await signInAdult(page, owner!, SITE);
@@ -54,6 +54,49 @@ test('lock bar in the panel: scheduled lock shown, unlock now (how long), lock n
     expect(Number(timed.openUntil) - Date.now()).toBeGreaterThan(25 * 60000);
     expect(Number(timed.openUntil) - Date.now()).toBeLessThan(31 * 60000);
     await shot(page, 'unlocked-30-minutes');
+
+    // The new choices: Rest of today, Custom (any number of minutes, past the old 3-hour cap) and Until I lock it.
+    const relock = async () => {
+      await page.locator('#classLockNow').click();
+      await expect(page.locator('#classLockSub')).toContainText('locked by a teacher', { timeout: 30000 });
+    };
+    expect(await page.locator('#classLockMinutes option').allTextContents()).toEqual(['Until I lock it', 'Rest of today', '15 min', '30 min', '45 min', '60 min', 'Custom…']);
+    await relock();
+    await page.locator('#classLockMinutes').selectOption('today');
+    await expect(page.locator('#classLockCustom')).toBeHidden();
+    await page.locator('#classLockUnlock').click();
+    await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
+    await expect(page.locator('#classLockMsg')).toContainText('rest of today');
+    await expect(page.locator('#classLockState')).toContainText('Class is open until midnight');
+    const midnight = await page.evaluate(() => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); });
+    expect(Math.abs(Number((await readWt(page)).openUntil) - midnight)).toBeLessThan(2 * 60000);
+    await shot(page, 'unlocked-rest-of-today');
+
+    await relock();
+    await page.locator('#classLockMinutes').selectOption('custom');
+    await expect(page.locator('#classLockCustomMinutes')).toBeVisible();
+    await page.locator('#classLockUnlock').click();          // nothing typed: asks for the minutes, does not unlock
+    await expect(page.locator('#classLockMsg')).toContainText('Type how many minutes');
+    expect((await readWt(page)).mode).toBe('locked');
+    await page.locator('#classLockCustomMinutes').fill('200');
+    await expect(page.locator('#classLockMsg')).toHaveText('');   // typing clears the "type the minutes" warning
+    await shot(page, 'custom-200-minutes-typed');
+    await page.locator('#classLockCustomMinutes').press('Enter');
+    await expect(page.locator('#classLockState')).toContainText('Class is open until', { timeout: 30000 });
+    const custom = Number((await readWt(page)).openUntil) - Date.now();
+    expect(custom).toBeGreaterThan(195 * 60000);
+    expect(custom).toBeLessThan(201 * 60000);
+    await shot(page, 'unlocked-custom-200-minutes');
+
+    await relock();
+    await page.locator('#classLockMinutes').selectOption('keep');
+    await page.locator('#classLockUnlock').click();
+    await expect(page.locator('#classLockSub')).toContainText('kept open by a teacher', { timeout: 30000 });
+    const kept = await readWt(page);
+    expect(kept.mode).toBe('open');
+    expect(kept.openUntil || 0).toBe(0);
+    await expect(page.locator('#classLockNow')).toBeVisible();
+    await shot(page, 'unlocked-until-i-lock-it');
 
     // Open now: the banner offers Lock class now.
     await page.locator('#classLockNow').click();

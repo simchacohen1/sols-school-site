@@ -1004,12 +1004,13 @@
     });
   }
 
-  // Timed unlock: the class is open for `minutes` (15/30/45), then goes back to whatever it was (locked, or the schedule).
+  // Timed unlock: the class is open for `minutes` (15/30/45/60, rest of today, or any custom number up to a whole day = 1440),
+  // then goes back to whatever it was (locked, or the schedule).
   // 0 ends it now. Same data for owner and teachers, so every student page reads one place.
   function updateClassTimedOpen(classId, minutes) {
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     minutes = Math.round(Number(minutes));
-    if (!(minutes >= 0 && minutes <= 180)) return Promise.reject(new Error("Choose 15, 30 or 45 minutes."));
+    if (!(minutes >= 0 && minutes <= 1440)) return Promise.reject(new Error("Choose up to 1440 minutes (a whole day)."));
     const until = minutes ? Date.now() + minutes * 60000 : 0;
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"timedOpen",minutes:minutes});
     return readOnce().then(function (settings) {

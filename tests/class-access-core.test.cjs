@@ -73,6 +73,18 @@ test('timed unlock sets openUntil for the assigned class only, and choosing a mo
  await assert.rejects(manageClassAccess(s,identity,{classId:'et',action:'timedOpen',minutes:9999},now),{code:400});
  await assert.rejects(manageClassAccess(s,identity,{classId:'wt',action:'timedOpen',minutes:15},now),{code:403});
 });
+test('timed unlock accepts Rest of today and Custom: any whole number of minutes up to a whole day (1440)',async()=>{
+ for(const dir of ['functions','functions-staging']){
+  const {manageClassAccess:m}=require(`../backend/${dir}/class-access-core.cjs`);
+  const s=store();s.data.settings.classAccess={et:{mode:'locked',lockWindows:{}},wt:{mode:'locked',lockWindows:{}}};
+  const now=1000000;
+  for(const minutes of [181,600,1440]){
+   await m(s,identity,{classId:'et',action:'timedOpen',minutes},now);
+   assert.equal(s.data.settings.classAccess.et.openUntil,now+minutes*60000,dir+' '+minutes);
+  }
+  for(const minutes of [1441,-1,2.5,'90'])await assert.rejects(m(s,identity,{classId:'et',action:'timedOpen',minutes},now),{code:400},dir+' '+minutes);
+ }
+});
 test('timed unlock opens a locked class until it runs out (server rules, game gate, browser rules)',()=>{
  const policy=require('../backend/functions/multiplayer-lock-policy.cjs');
  const t=new Date('2026-11-23T16:00:00Z');

@@ -13,6 +13,9 @@ student page) read `siteSettings`, so a lock made in the Locks panel never reach
 Class Access has **15 / 30 / 45 min** unlock buttons (and *End now*). They set `classAccess/<class>/openUntil` (ms). While
 `openUntil` is in the future the class is OPEN even if it is locked or in a scheduled lock; when it passes, the class goes
 back to its mode/schedule by itself. Choosing Automatic / Open / Lock now clears it. The owner's emergency lock still wins.
+The lock bar in 🔒 "What can the boys use?" (`class-lock-bar.js`) offers **Until I lock it** (mode `open`), **Rest of today**
+(minutes until midnight), 15 / 30 / 45 / 60 min and **Custom** (any whole number of minutes). A timed unlock can be at most
+1440 minutes (a whole day), checked in `site-settings.js` and the function.
 Read by: `site-settings.js`, `game-gate.js`, `backend/functions*/multiplayer-lock-policy.cjs`,
 `backend/functions/yiddish-service/site-policy.js`. Teachers write it through the `funTorahClassAccess` function
 (`timedOpen` action in `class-access-core.cjs`).

@@ -44,6 +44,39 @@ test('the 🔒 What can the boys use? panel shows the class lock bar above its i
   for (const fn of ['updateClassTimedOpen', 'updateClassMode']) assert.ok(b.includes(fn), fn);
   assert.match(b, /\['et', 'wt'\]/);
 });
+test('"Unlock class for" offers Until I lock it, Rest of today, 15/30/45/60 min and Custom (like Opened tools stay open)', () => {
+  require('../class-lock-bar.js');
+  const ui = globalThis.B3ClassLockBarUI;
+  assert.deepEqual(ui.UNLOCK_OPTIONS.map(o => o[1]), ['Until I lock it', 'Rest of today', '15 min', '30 min', '45 min', '60 min', 'Custom…']);
+  const b = fs.readFileSync('class-lock-bar.js', 'utf8');
+  assert.match(b, /minutes\.value = '15';/, '15 min stays the default');
+  // Until I lock it keeps the class open (mode "open") until a teacher presses Lock class now.
+  assert.deepEqual(ui.unlockChoice('keep', '', Date.now()), { keep: true });
+  assert.match(b, /if \(choice\.keep\) run\(root\.B3SiteSettings\.updateClassMode\(classId, 'open'\)/);
+  // Rest of today = minutes left until midnight on the teacher's clock.
+  assert.deepEqual(ui.unlockChoice('today', '', new Date(2026, 11, 14, 9, 0).getTime()), { minutes: 900, today: true });
+  assert.deepEqual(ui.unlockChoice('today', '', new Date(2026, 11, 14, 23, 59, 30).getTime()), { minutes: 1, today: true });
+  // Presets and Custom.
+  assert.deepEqual(ui.unlockChoice('45', '', 0), { minutes: 45 });
+  assert.deepEqual(ui.unlockChoice('custom', ' 90 ', 0), { minutes: 90 });
+  assert.deepEqual(ui.unlockChoice('custom', '7.6', 0), { minutes: 8 });
+  assert.deepEqual(ui.unlockChoice('custom', '1440', 0), { minutes: 1440 });
+  for (const bad of ['', '  ', '0', '-3', 'abc', '0.4', '1441']) assert.ok(ui.unlockChoice('custom', bad, 0).error, 'refused: ' + JSON.stringify(bad));
+  // The Custom box sits beside the pill (not inside the button), shows only for Custom, and Enter unlocks.
+  assert.match(b, /customInput\.id = 'classLockCustomMinutes'; customInput\.type = 'number'/);
+  assert.match(b, /showCustom\(!unlock\.hidden && minutes\.value === 'custom'\)/);
+  assert.match(b, /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); unlock\.click\(\); \}/);
+  assert.match(b, /customInput\.addEventListener\('input', function \(\) \{ msg\.textContent = ''; \}\);/);
+  // Rest of today reads "Class is open until midnight", not "12:00 am".
+  assert.match(b, /u\.getHours\(\) === 0 && u\.getMinutes\(\) === 0 \? 'midnight' : until/);
+});
+test('a timed unlock may last up to a whole day (1440 min), on the page and in the function, so Rest of today and Custom save', () => {
+  const s = fs.readFileSync('site-settings.js', 'utf8');
+  assert.match(s, /if \(!\(minutes >= 0 && minutes <= 1440\)\)/);
+  assert.doesNotMatch(s, /minutes <= 180\)/);
+  assert.match(fs.readFileSync('class-lock-bar.js', 'utf8'), /site-settings\.js\?v=20261213-unlock-options/, 'new site-settings version so no old copy with the 3-hour cap is used');
+  assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261213-unlock-options/);
+});
 test('the items below are untouched: the chooser still builds the same list and buttons', () => {
   const c = fs.readFileSync('multiplayer/center.js', 'utf8');
   for (const id of ['whatBoysBtn', 'chooserOpenGroup-', 'chooserCloseGroup-', 'chooserNote']) assert.ok(c.includes(id), id);

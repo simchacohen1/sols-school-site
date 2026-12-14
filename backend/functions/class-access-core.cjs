@@ -39,7 +39,8 @@ async function manageClassAccess(store,identity,body,now=Date.now()){
  if(['mode','lockWindows','game','star','timedOpen'].includes(action)){
   if(!store.updateSettings)fail(503,'Class access settings are unavailable.');
   if(action==='mode'&&!['auto','open','locked'].includes(body.mode))fail(400,'Choose Automatic, Open, or Locked.');
-  if(action==='timedOpen'&&!(Number.isInteger(body.minutes)&&body.minutes>=0&&body.minutes<=180))fail(400,'Choose 15, 30 or 45 minutes.');
+  // Timed unlock: 15/30/45/60 min, rest of today, or any custom number of minutes, up to a whole day (1440).
+  if(action==='timedOpen'&&!(Number.isInteger(body.minutes)&&body.minutes>=0&&body.minutes<=1440))fail(400,'Choose up to 1440 minutes (a whole day).');
   if(action==='lockWindows'&&!validWindows(body.lockWindows))fail(400,'Invalid class schedule.');
   if(action==='game'&&(!validId(body.gameId)||typeof body.enabled!=='boolean'||!['et','wt'].includes(classId)))fail(400,'Invalid activity setting.');
   if(action==='star'&&(!validId(body.gameId)||typeof body.keepOpen!=='boolean'))fail(400,'Invalid starred exception.');

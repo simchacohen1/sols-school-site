@@ -9,6 +9,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "If a school or home internet filter blocks sign-in, the boy (or teacher) now sees exactly which addresses to ask the filter to allow, instead of a technical error.",
             "Teacher sign-in now works on phones and iPads: Google opens in the same tab and brings you back signed in. A wrong account is named in the message.",
             "Pages open straight into your account again, with a short Loading… instead of the sign-in cards. Signed-in boys no longer see the Teacher Sign In card.",
             "Teacher Home has a fresh new look, with big picture tiles for every tool.",

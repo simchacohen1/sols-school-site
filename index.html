@@ -440,6 +440,7 @@ body > .subtitle::after {
 <script src="follow-teacher/core.js?v=20261214-shorashim-new" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
+<script src="shared/signin-network-help.js?v=20261214-filter-help2" defer></script>
 <script src="site-settings.js?v=20261213-signin-fast" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
@@ -1921,7 +1922,7 @@ document.addEventListener("DOMContentLoaded",function(){
         try{await firebase.auth().signInWithCustomToken(customToken);}
         catch(retryError){
           if(retryError?.code==="auth/network-request-failed"){
-            throw new Error("Your passcode was accepted, but Firebase sign-in was interrupted. Please try again.");
+            throw new Error(window.FTTSignInNetworkHelp?.studentMessage()||"Your passcode is right, but this computer could not reach Google's sign-in service. Reload and try again, or ask your internet filter to allow identitytoolkit.googleapis.com and securetoken.googleapis.com.");
           }
           throw retryError;
         }
@@ -2656,7 +2657,7 @@ document.addEventListener("DOMContentLoaded",function(){
       try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(_){}
       const code=e&&e.code;
       msg.style.color="#b91c1c";
-      msg.textContent=code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request"?"Sign-in was cancelled. Please try again.":((e&&e.message)||"Could not sign in. Please try again.");
+      msg.textContent=code==="auth/popup-closed-by-user"||code==="auth/cancelled-popup-request"?"Sign-in was cancelled. Please try again.":window.FTTSignInNetworkHelp?.isTeacherSignInBlocked(e)?window.FTTSignInNetworkHelp.teacherMessage():((e&&e.message)||"Could not sign in. Please try again.");
       console.error(e);
       btn.disabled=false;
       return;
@@ -2669,8 +2670,10 @@ document.addEventListener("DOMContentLoaded",function(){
   });
   // A phone sign-in that came back from Google but failed (wrong account, network) says why here.
   function showGoogleSignInError(){
-    const text=settingsApi.takeGoogleSignInError&&settingsApi.takeGoogleSignInError();
-    if(!text)return;
+    const raw=settingsApi.takeGoogleSignInError&&settingsApi.takeGoogleSignInError();
+    if(!raw)return;
+    const help=window.FTTSignInNetworkHelp;
+    const text=help&&help.isTeacherSignInBlocked({message:raw})?help.teacherMessage():raw;
     try{sessionStorage.removeItem(TEACHER_CARD_FLAG);}catch(e){}
     const msg=el("teacherSignInMsg");msg.style.color="#b91c1c";msg.textContent=text;
     el("teacherGoogleSignInBtn").disabled=false;

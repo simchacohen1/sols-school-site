@@ -376,7 +376,7 @@ test('no rules, storage or function files are touched by group work',()=>{
 
 // ---------- the teacher's toolbar carries the Groups button (the gallery's own top bar is hidden on the teacher page) ----------
 test('the gallery\'s own top bar is hidden on the teacher page, so the drawing toolbar has the Groups button',()=>{
-  assert.match(read('class-pointer-prototype/teacher-dashboard.css'),/body\.teacher-view\.cp-simple \.boards-view > \.boards-bar:first-child\{display:none!important\}/);
+  assert.match(read('class-pointer-prototype/teacher-dashboard.css'),/body\.teacher-view\.cp-simple \.boards-view > \.boards-bar:first-child:not\(\.boards-students-bar\)\{display:none!important\}/,'the Students toolbar (Choose students, Ask all to share screen) stays visible');
   const bar=read('class-pointer-prototype/classroom-annotate.js');
   assert.match(bar,/function groupItems\(\)/,'the Groups choices are in the More menu');
   assert.match(bar,/id:'groups'[^\n]*items:groupItems/);

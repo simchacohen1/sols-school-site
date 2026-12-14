@@ -4,7 +4,8 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Teacher Home "Student Screens" button opens Class Pointer straight on the Student Screens view for the current class,
-// with a clear "Send everyone to share screen" button at the top of that view. The sidebar no longer has that action.
+// with a small "Ask all to share screen" button in its Students toolbar, next to Choose students (owner, 2026-12-14).
+// The sidebar no longer has that action, and the old big green "Send everyone to share screen" row is gone.
 // Staging preview + fictional teacher + the session's OWN temporary class only:
 //   FTT_SCREENS_PREVIEW, FTT_SCREENS_CLASS, FTT_SCREENS_SHOTS, FTT_STAGING_CREDENTIALS_FILE.
 const SITE = String(process.env.FTT_SCREENS_PREVIEW || '').replace(/\/$/, '');
@@ -19,7 +20,7 @@ test.skip(!SITE || !CLASS || !teacherAccount, 'NOT VERIFIED: set FTT_SCREENS_PRE
 test.setTimeout(4 * 60 * 1000);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 
-test('Student Screens opens Class Pointer on the Student Screens view; Send everyone to share screen is a top button there, not in the sidebar', async ({ browser }) => {
+test('Student Screens opens Class Pointer on the Student Screens view; Ask all to share screen sits next to Choose students, not in the sidebar', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
@@ -47,17 +48,16 @@ test('Student Screens opens Class Pointer on the Student Screens view; Send ever
     await page.locator('#thScreens').click();
     await page.waitForURL(/class-pointer-prototype\/classroom\.html/, { timeout: 45000 });
 
-    // Straight on the Student Screens view, with the clear button at the top.
-    const top = page.locator('#sendEveryoneShareTop');
+    // Straight on the Student Screens view, with the small Ask all button right after Choose students.
+    const top = page.locator('#askAllShareScreen');
     await expect(top).toBeVisible({ timeout: 90000 });
     await expect(top).toBeEnabled();
-    await expect(top).toContainText('Send everyone to share screen');
+    await expect(top).toHaveText('Ask all to share screen');
+    await expect(top).toHaveAttribute('title', /^Each boy gets a request to share his whole screen/);
+    await expect(page.locator('#boardsView .send-share-row')).toHaveCount(0);
+    expect(await top.evaluate(b => (b.previousElementSibling?.textContent || '').includes('Choose students')), 'next to Choose students').toBe(true);
     await expect(page.locator('.cp-workspace-tab[data-workspace="screens"]')).toHaveAttribute('aria-selected', 'true');
-    const box = await top.boundingBox();
-    const bar = await page.locator('#boardsView .send-share-row').boundingBox();
-    expect(box && bar && box.y >= bar.y - 1 && box.y <= bar.y + 20, 'button sits at the top of the view').toBeTruthy();
-    await shot(page, '2-student-screens-view-send-button');
-    await top.click();
+    await shot(page, '2-student-screens-view-ask-all-button');
     await expect(page.locator('#boardsView')).toBeVisible();
   } finally {
     await ctx.close();

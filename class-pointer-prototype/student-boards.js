@@ -1321,9 +1321,13 @@
     gridPermissions.hidden=!gridPermissions.hidden;
   });
   const gridPermissions=createPermissionsPanel();gridPermissions.hidden=true;
-  const sendTop=button('📣 Send everyone to share screen','Ask every signed-in student to share their screen; each student must approve',()=>void sendEveryone('screens'),'send-share-top');sendTop.id='sendEveryoneShareTop';
-  // Its own row above the bar: the simple teacher view hides the first .boards-bar, and this button must stay visible.
-  const sendRow=el('div','send-share-row');sendRow.append(sendTop);
+  // Ask all to share screen: a small, plain button in the Students toolbar, next to Choose students (Student Screens only).
+  // It asks every boy to share his WHOLE screen (the same ask as 📣 Ask to share on one tile), so the teacher can see apps
+  // and websites outside sols.tools. Without it the teacher sees only each boy's sols.tools page.
+  const ASK_ALL_TIP='Each boy gets a request to share his whole screen, so you can see apps and websites outside sols.tools. Without it you only see his sols.tools page.';
+  const sendTop=button('Ask all to share screen',ASK_ALL_TIP,()=>void toggleAskAll(),'ask-all-share');sendTop.id='askAllShareScreen';
+  sendTop.setAttribute('aria-label','Ask all to share screen');
+  let askAll=false;const askAllSeen=new Set();   // declared here: controls() renders the button before the ask helpers below
   const clearAll=button('🗑 Clear all boards','Erase every student whiteboard',()=>{
     if(!confirm('Erase every student whiteboard? This cannot be undone.'))return;
     boards.clear();for(const m of admitted())sendMode(m);dirtyAll();
@@ -1334,7 +1338,8 @@
   groupsBtn.hidden=!Groups;saveGroupsBtn.hidden=true;
   const groupsDialog=el('div','boards-groups-dialog');groupsDialog.hidden=true;groupsDialog.setAttribute('role','dialog');groupsDialog.setAttribute('aria-label','Groups');
   groupsDialog.style.cssText='position:fixed;inset:0;z-index:2147483500;background:#0b1837a8;display:none;align-items:center;justify-content:center;padding:18px';
-  gridBar.append(el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
+  gridBar.classList.add('boards-students-bar');
+  gridBar.append(el('strong','boards-title','🧑‍🎨 Students'),count,modes,chooseParticipants,sendTop,el('span','boards-hint','Click a tile to open it large · 🚫 pauses a student'),el('span','boards-spacer'),clearAll,
     button('✕ Close boards','Return everyone to the lesson. Whiteboards are kept until the class ends.',()=>setOn(false)));
 
   // Teacher sends an identical, non-erasable activity background to all boys.
@@ -1689,7 +1694,7 @@
   // Screens mode: who is in the class but has not started sharing yet (live; see renderWaiting).
   const waiting=el('div','boards-waiting');waiting.hidden=true;waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');
   const presentBar=window.ClassPointerPresent?.bar?.();
-  view.append(sendRow,...(presentBar?[presentBar]:[]),gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
+  view.append(...(presentBar?[presentBar]:[]),gridBar,gridPermissions,waiting,activityBar,focusBar,focusPages.panel,grid,empty,focus);stage.appendChild(view);shield(view);
 
   // Include students verified by the background activity connection without
   // sending them to a separate Pointer page. Choose one tab per student.
@@ -2007,7 +2012,7 @@
   }
   function controls(){
     modeBoards.setAttribute('aria-pressed',String(mode==='boards'));modeScreens.setAttribute('aria-pressed',String(mode==='screens'));
-    sendRow.hidden=mode!=='screens'||!!focusId;clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
+    sendTop.hidden=mode!=='screens';renderAskAll();clearAll.hidden=mode!=='boards';activityBar.hidden=mode!=='boards'||!!focusId;
     groupsBtn.hidden=!Groups||mode!=='boards';saveGroupsBtn.hidden=!groupsOn()||mode!=='boards';
     updateActivityLabel();
   }
@@ -2222,7 +2227,7 @@
   }
   function setFocus(id){
     drawer?.cancel();focusId=id&&repOf(id)?id:null;const m=focusMember();
-    focusBar.hidden=!m;gridBar.hidden=!!m;sendRow.hidden=!!m||mode!=='screens';activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m))+' · '+groupMemberNames(groupIdOf(m)):m.name+(mode==='screens'?'’s screen':'’s board');
+    focusBar.hidden=!m;gridBar.hidden=!!m;sendTop.hidden=mode!=='screens';activityBar.hidden=!!m||mode!=='boards';focus.hidden=!m;focusWord.root.hidden=!m||mode!=='boards'||activity?.kind!=='word';if(m)who.textContent=mode==='boards'&&groupIdOf(m)?groupNameOf(groupIdOf(m))+' · '+groupMemberNames(groupIdOf(m)):m.name+(mode==='screens'?'’s screen':'’s board');
     if(!m)setVideo(screenVideo,null);
     screenInk?.refresh();
     controls();gridSize='';syncTiles();if(m)dirty(focusId);else dirtyAll();
@@ -2276,7 +2281,7 @@
   async function sendEveryone(destination){
     if(!B.started()){B.fail('Wait for your classroom to finish opening, then try again.');return}
     const revision=++workspaceRevision;
-    const buttons=[sendScreens,sendBoards,dockScreens,dockBoards,sendTop];
+    const buttons=[sendScreens,sendBoards,dockScreens,dockBoards,sendTop];   // sendTop = Ask all to share screen
     buttons.forEach(b=>b.disabled=true);
     try{
       // Publish the right mode without navigating students out of their activities.
@@ -2431,17 +2436,41 @@
     btn.hidden=!show;if(!show)return;
     const asked=askedShare.has(askKey(m));
     btn.textContent=asked?'✖ Stop asking':'📣 Ask to share';
-    btn.title=(asked?'Stop asking ':'Ask ')+m.name+(asked?' to share':' to share his screen');btn.setAttribute('aria-label',btn.title);
+    btn.title=asked?'Stop asking '+m.name+' to share his screen':'Ask '+m.name+' to share his whole screen, so you can see apps and websites outside sols.tools. Without it you only see his sols.tools page.';
+    btn.setAttribute('aria-label',asked?'Stop asking '+m.name+' to share':'Ask '+m.name+' to share his screen');
     btn.classList.toggle('asked',asked);
   }
   function toggleAsk(m){
     if(!m)return;const key=askKey(m);
     if(askedShare.has(key))askedShare.delete(key);else askedShare.add(key);
-    syncAsks();dirty(m.id);
+    syncAsks();dirty(m.id);renderAskAll();
     B.status(askedShare.has(key)?m.name+' is asked to share his screen. He now sees a Share My Screen button.':m.name+' is no longer asked to share. His Share My Screen button is hidden.');
+  }
+  // Ask all: every boy in the class now, and every boy who joins while it is on. A boy the teacher then stops one by one
+  // (✖ Stop asking on his tile) is not asked again until the teacher presses Ask all again.
+  function renderAskAll(){
+    sendTop.textContent=askAll?'✖ Stop asking all':'Ask all to share screen';
+    sendTop.title=askAll?'Stop asking every boy to share his screen. You still see his sols.tools page.':ASK_ALL_TIP;
+    sendTop.setAttribute('aria-label',askAll?'Stop asking all to share screen':'Ask all to share screen');
+    sendTop.setAttribute('aria-pressed',String(askAll));
+  }
+  function askNewArrivals(){
+    if(!askAll)return false;let added=false;
+    for(const m of admitted()){const key=askKey(m);if(!key||askAllSeen.has(key))continue;askAllSeen.add(key);askedShare.add(key);added=true;dirty(m.id)}
+    return added;
+  }
+  async function toggleAskAll(){
+    if(askAll){
+      askAll=false;askAllSeen.clear();askedShare.clear();syncAsks();dirtyAll();renderAskAll();
+      B.status('No boy is asked to share his screen now. You still see each boy’s sols.tools page.');return;
+    }
+    if(!on||mode!=='screens'||suspended){await sendEveryone('screens');if(!on||mode!=='screens')return}
+    askAll=true;askAllSeen.clear();askNewArrivals();syncAsks();dirtyAll();renderAskAll();
+    B.status('Every boy is asked to share his whole screen. Each boy must press Share My Screen and approve it.');
   }
   function syncAsks(){
     if(!B.presence)return;const now=Date.now();
+    askNewArrivals();
     for(const p of B.presence().values()){
       if(!p.connection||!p.connection.open)continue;
       const want=askedShare.has(askKey(p));

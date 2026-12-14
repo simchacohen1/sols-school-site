@@ -200,7 +200,8 @@ body.cp-simple #stage:has(.cp-source-picker:not([hidden])){aspect-ratio:auto;min
 
 /* Classroom Pointer cleanup: the Students drawer owns participant controls.
    Keep the actual live screen/whiteboard tiles visible, not a duplicate toolbar. */
-body.teacher-view.cp-simple .boards-view > .boards-bar:first-child{display:none!important}
+/* The Students toolbar (Choose students, Ask all to share screen) always stays visible. */
+body.teacher-view.cp-simple .boards-view > .boards-bar:first-child:not(.boards-students-bar){display:none!important}
 /* Give the floating full-screen Students drawer a larger, readable surface.
    The teacher can resize it (bottom-right corner) without affecting permissions.
    Width/height deliberately avoid !important: the browser's resize handle writes

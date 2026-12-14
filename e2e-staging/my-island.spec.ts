@@ -150,7 +150,7 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
   await openPrizeStore(page);
   await expect(page.locator('#islandCoins')).toBeVisible({ timeout: 60000 });
   await expect(page.locator('#islandCoins')).toContainText('1 point = 10 coins');
-  await expect(page.locator('#islandCoins')).toContainText('Coins cannot be turned back into points');
+  await expect(page.locator('#islandCoins')).toContainText('Coins you bought and have not used can go back into points on My Island; the free coins cannot.');
   // The 500 free welcome coins arrive the first time (here: the coin card, now that My Island is open). No points used.
   await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(WELCOME);
   expect(await storePoints(page)).toBe(startBalance);
@@ -693,4 +693,84 @@ test('the owner adds a new item on the Add item page and it shows in the boy\'s 
   await page.locator('#tabs [data-tab="details"]').click();
   await expect(page.locator(`[data-pick-shop="${id}"]`)).toHaveCount(0);
   await ctx.close(); await octx.close();
+});
+
+test('return unused coins: a fresh boy gets back only the coins he bought and did not use, at his rate; the free coins stay', async ({ browser }) => {
+  test.setTimeout(300000);
+  const boy = FRESH!.boys[2];
+  test.skip(!boy, 'needs a third fresh boy (students=5)');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  page.on('dialog', d => d.accept().catch(() => undefined));
+  let id = '';
+  page.on('response', async r => { if (/\/studentRewardsLogin/.test(r.url()) && r.ok()) { const j = await r.json().catch(() => ({})); if (j.studentId) id = String(j.studentId); } });
+  await signInBoy(page, boy);
+  // His Student Rewards id arrives when a Student Rewards page signs him in.
+  await openPrizeStore(page);
+  await expect.poll(() => id, { timeout: 60000 }).not.toBe('');
+  visitorIds.push(id);
+  // 30 points for this fictional test boy (staging only), the same as a teacher giving them.
+  await db('PUT', `studentRewards/students/${id}/rewardBalance`, 30);
+
+  // 1. Prize Store: 500 free coins arrive; he trades 20 points for 200 coins.
+  await openPrizeStore(page);
+  await expect(page.locator('#islandCoins')).toBeVisible({ timeout: 60000 });
+  await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(WELCOME);
+  await expect.poll(() => storePoints(page), { timeout: 60000 }).toBe(30);
+  await page.locator('[data-coin-points="20"]').click();
+  await expect(page.locator('#prizeAskBox')).toContainText("If you don't use them, you can return them for your points; the free coins cannot.");
+  await page.locator('#prizeAskYes').click();
+  await expect.poll(() => storeCoins(page), { timeout: 60000 }).toBe(WELCOME + 200);
+  await expect.poll(() => storePoints(page), { timeout: 60000 }).toBe(10);
+
+  // 2. My Island: the button next to his coins shows the 200 bought coins (never the 500 free ones).
+  await openIsland(page);
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(700);
+  await expect(page.locator('#returnBtn')).toBeVisible();
+  await expect(page.locator('#returnBtn')).toHaveText('↩ Return unused coins (200)');
+  const scroll = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, vw: innerWidth }));
+  expect(scroll.w, 'the top bar still fits at 1366x768').toBeLessThanOrEqual(scroll.vw + 1);
+  await shot(page, 'return-button-shows-200-bought-coins');
+
+  // 3. A House (400) is paid with the free coins first: all 200 bought coins can still be returned.
+  await page.locator('[data-pick-shop="house"]').click();
+  await buyFromDetail(page, 'buy', /family of 4 moved in/);
+  if (await page.locator('#hintCancel').isVisible()) await page.locator('#hintCancel').click();
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(300);
+  await expect(page.locator('#returnBtn')).toHaveText('↩ Return unused coins (200)');
+
+  // 4. Return them: a Yes step, then 200 coins off and 20 points back. The 100 free coins left stay coins.
+  await page.locator('#returnBtn').click();
+  await expect(page.locator('#returnDlg')).toBeVisible();
+  await expect(page.locator('#returnTitle')).toHaveText('Return 200 🪙 for 20 points?');
+  await expect(page.locator('#returnText')).toContainText('Free coins stay on your island.');
+  await shot(page, 'return-unused-coins-asks-first');
+  await page.locator('#returnYes').click();
+  await expect(page.locator('#status')).toContainText('You got 20 points back!', { timeout: 45000 });
+  await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(100);
+  await expect(page.locator('#returnBtn')).toBeHidden();
+  expect(await db('GET', `studentRewards/students/${id}/rewardBalance`)).toBe(30);
+  await shot(page, 'returned-200-coins-for-20-points');
+
+  // 5. The server refuses more: the 100 coins left are free coins.
+  let apiUrl = '';
+  page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect.poll(() => apiUrl, { timeout: 30000 }).not.toBe('');
+  const more = await callIsland(page, apiUrl, { action: 'return-coins', points: 10, purchaseId: 'spec-return-free-' + Date.now() });
+  expect(more.status).toBe(409);
+  expect(more.body.error).toMatch(/no bought coins/);
+  expect(await db('GET', `studentRewards/students/${id}/rewardBalance`)).toBe(30);
+  expect(await db('GET', `myIsland/islands/${id}/coins`)).toBe(100);
+
+  // 6. His point history shows the trade and the return.
+  await page.goto(SITE + '/student-rewards/student.html', { waitUntil: 'domcontentloaded' });
+  await page.addStyleTag({ content: HIDE });
+  const panel = page.locator('.points-history-panel');
+  await expect(panel).toContainText('Island coins returned (−200 coins)', { timeout: 60000 });
+  await expect(panel).toContainText('Island coins (+200 coins)');
+  await expect(panel).toContainText('+20');
+  await scrollTo(panel.getByText('Island coins returned (−200 coins)'));
+  await shot(page, 'point-history-shows-the-return');
+  await ctx.close();
 });

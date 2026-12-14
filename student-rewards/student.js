@@ -79,7 +79,7 @@ async function loadActivityPointHistory(){
   if(!r.ok) throw new Error(j.error||'Could not load point history');
   return Array.isArray(j.history)?j.history:[];
 }
-// MY ISLAND COINS - 2026-12-12: trade points for island coins (one way). The trade runs on the server (myIslandAction
+// MY ISLAND COINS - 2026-12-12: trade points for island coins (unused bought coins can be returned on My Island, 2026-12-14). The trade runs on the server (myIslandAction
 // "exchange"): it takes the points, adds the coins and writes the point-history line. Shown only while My Island is open.
 const MY_ISLAND_API='https://us-central1-b3-games.cloudfunctions.net/myIslandAction';
 const COIN_BUNDLES=[10,20,50,100];
@@ -103,12 +103,12 @@ function islandCoinsHTML(balance){
   if(!ic.open)return '';
   const rate=Number(ic.coinsPerPoint)||10;
   const buttons=COIN_BUNDLES.map(p=>`<button type="button" class="coin-bundle" data-coin-points="${p}" ${state.busy||balance<p?'disabled':''}><b>${(p*rate).toLocaleString('en-US')} 🪙</b><span>${p} points</span></button>`).join('');
-  return `<section class="reward-store-section island-coins" id="islandCoins"><div class="reward-store-heading"><span class="store-kind-icon">🏝️</span><div><h2>Island coins</h2><p>Trade points for My Island coins: 1 point = ${rate} coins. You have <b id="islandCoinCount">${Number(ic.coins||0).toLocaleString('en-US')}</b> coins. Coins cannot be turned back into points.</p></div></div><div class="coin-bundles">${buttons}</div><a class="coin-island-link" href="../my-island/index.html">Go to My Island →</a></section>`;
+  return `<section class="reward-store-section island-coins" id="islandCoins"><div class="reward-store-heading"><span class="store-kind-icon">🏝️</span><div><h2>Island coins</h2><p>Trade points for My Island coins: 1 point = ${rate} coins. You have <b id="islandCoinCount">${Number(ic.coins||0).toLocaleString('en-US')}</b> coins. Coins you bought and have not used can go back into points on My Island; the free coins cannot.</p></div></div><div class="coin-bundles">${buttons}</div><a class="coin-island-link" href="../my-island/index.html">Go to My Island →</a></section>`;
 }
 async function tradeForCoins(points){
   const ic=state.islandCoins;if(!ic||!ic.open||state.busy||document.getElementById('prizeAskBox'))return;
   const coins=points*(Number(ic.coinsPerPoint)||10);
-  if(!await askYesNo(`Trade ${points} points for ${coins.toLocaleString('en-US')} island coins? Coins cannot be turned back into points.`,'Yes, trade','No'))return;
+  if(!await askYesNo(`Trade ${points} points for ${coins.toLocaleString('en-US')} island coins? If you don't use them, you can return them for your points; the free coins cannot.`,'Yes, trade','No'))return;
   state.busy=true;renderTab();
   try{
     const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9]/g,'').slice(0,32);
@@ -288,6 +288,7 @@ function redeemedPoints(){
   for(const item of state.activityPointHistory||[]){
     const src=String(item?.source||'');
     if(src==='class-reward-contribution'||src==='my-island')redeemed+=Math.abs(Number(item.actualAmount??item.amount??0));
+    if(src==='my-island-return')redeemed-=Math.abs(Number(item.actualAmount??item.amount??0)); // island coins returned
   }
   // Refunded class contributions still appear in the server history, so take them back out.
   for(const c of Object.values(state.root?.contributions||{})){
@@ -383,7 +384,7 @@ function pointHistoryRows(){
   for(const item of state.activityPointHistory||[]){
     const amount=Number(item.actualAmount??item.amount??0);
     if(!amount)continue;
-    const labels={'my-island':'My Island coins',reading100:'Posuk Practice · Reading 100%',translation100:'Posuk Practice · Translation 100%',understand100:'Posuk Practice · Understanding 100%',chazara:'Chazara approved','chazara-recording':'Recorded Chazara approved','chazara-remove':'Chazara adjustment','chazara-reject':'Chazara approval reversed','shorashim-recording':'Shorashim · Recorded Chazara','shorashim-no-hints':'Shorashim · No Hints Challenge','rashi-recording':'Rashi Letters · Recorded reading','chayus-level':'Chayus Meter','teacher-adjustment':'Teacher adjustment','class-reward-contribution':'Class reward contribution'};
+    const labels={'my-island':'My Island coins','my-island-return':'My Island coins returned',reading100:'Posuk Practice · Reading 100%',translation100:'Posuk Practice · Translation 100%',understand100:'Posuk Practice · Understanding 100%',chazara:'Chazara approved','chazara-recording':'Recorded Chazara approved','chazara-remove':'Chazara adjustment','chazara-reject':'Chazara approval reversed','shorashim-recording':'Shorashim · Recorded Chazara','shorashim-no-hints':'Shorashim · No Hints Challenge','rashi-recording':'Rashi Letters · Recorded reading','chayus-level':'Chayus Meter','teacher-adjustment':'Teacher adjustment','class-reward-contribution':'Class reward contribution'};
     rows.push({amount,title:item.reason||'Activity points',detail:labels[item.source]||item.source||'',when:historyTime(item.reviewedAt||item.createdAt)});
   }
   for(const [cid,dates] of Object.entries(state.root.awards||{})){

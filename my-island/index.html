@@ -25,7 +25,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Island | SOLS Tools</title>
-<link rel="stylesheet" href="island.css?v=20261213-price1">
+<link rel="stylesheet" href="island.css?v=20261214-return1">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -45,6 +45,7 @@
   <div class="people" id="people" title="A family moves in with every House"></div>
   <a class="getcoins" id="getCoins" href="../student-rewards/student.html?tab=Rewards" title="Trade Student Rewards points for island coins in the Prize Store">+ Get coins</a>
   <div class="points" title="Your island coins"><span aria-hidden="true">🪙</span> <b id="points">…</b> coins</div>
+  <button type="button" class="returnbtn" id="returnBtn" hidden title="Coins you bought and have not used can go back into points">↩ Return unused coins (<span id="returnCount">0</span>)</button>
 </header>
 <main class="layout">
   <section class="sea" id="sea" aria-label="Your island">
@@ -66,6 +67,14 @@
     <p class="confirm-q" id="confirmQ"></p>
     <p class="confirm-left" id="confirmLeft"></p>
     <div class="confirm-btns"><button value="no" class="ghost" id="confirmNo">Not now</button><button value="yes" class="gold" id="confirmYes">Yes, buy it</button></div>
+  </form>
+</dialog>
+<dialog id="returnDlg" class="confirm" aria-labelledby="returnTitle">
+  <form method="dialog">
+    <div class="confirm-pic return-pic" aria-hidden="true">🪙 ➜ ★</div>
+    <p class="confirm-q" id="returnTitle"></p>
+    <p class="confirm-left" id="returnText"></p>
+    <div class="confirm-btns"><button value="no" class="ghost" id="returnNo">Not now</button><button value="yes" class="gold" id="returnYes">Yes, return them</button></div>
   </form>
 </dialog>
 <dialog id="bcDlg" class="confirm celebrate" aria-labelledby="bcTitle">
@@ -100,7 +109,7 @@
 <script src="island-layout.js?v=20261214-people1"></script>
 <script src="starter-art.js?v=20261214-people1"></script>
 <script src="avatar.js?v=20261214-people1"></script>
-<script src="island.js?v=20261214-people1"></script>
+<script src="island.js?v=20261214-return1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261213-presentown"></script>
 </body>
 </html>

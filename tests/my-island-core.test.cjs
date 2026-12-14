@@ -141,13 +141,13 @@ test('if saving the coins fails after the charge, the points are given back and 
   assert.equal(s.data.studentRewards.myIslandSpendsByStudent, undefined);
 });
 
-test('one way only: nothing turns coins back into points, and coin spending never touches points', () => {
+test('only the trade and the coin return touch points; coin spending never does', () => {
   const src = read('backend/functions/my-island-core.cjs');
   const spendSrc = src.slice(src.indexOf('async function spend('), src.indexOf('// Place, move or put away'));
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'upgrade', 'visit', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -346,7 +346,7 @@ test('Prize Store: Island coins card shows only while My Island is open, asks fi
   assert.match(boy, /myIslandApi\('coin-info'\)/);
   const trade = boy.slice(boy.indexOf('async function tradeForCoins'), boy.indexOf('async function classRewardsApi'));
   assert.ok(trade.indexOf('askYesNo(') > 0 && trade.indexOf('askYesNo(') < trade.indexOf("myIslandApi('exchange'"), 'asks before trading');
-  assert.match(trade, /Coins cannot be turned back into points/);
+  assert.match(trade, /the free coins cannot/);
   assert.match(boy, /tab:\/\^Rewards\$\/\.test\(new URLSearchParams\(location\.search\)\.get\('tab'\)/, 'My Island links straight to the Prize Store');
 });
 
@@ -786,4 +786,102 @@ test('shop: a locked item still shows its price, with the lock reason under it',
 test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {
   assert.match(read('my-island/index.html'), /<div class="shop-head">[^\n]*data-gallery-slot/);
   assert.match(read('gallery-share.js'), /querySelector\('\[data-gallery-slot\]'\)/);
+});
+
+// ---------- returning unused coins ----------
+// A boy with the 500 free coins who trades `points` points (10 coins each).
+async function traded(points, balanceStart = 100, rate) {
+  const s = world(balanceStart, { coins: 500, welcomeCoins: { coins: 500, at: 1 }, items: { ...DONE } });
+  if (rate) s.data.myIsland.settings = { coinsPerPoint: rate };
+  await core.exchange(s, ctx('t1'), { points });
+  return s;
+}
+const hist = (s, pid) => s.data.studentRewards.myIslandSpendsByStudent?.s1?.[pid];
+
+test('return: only bought coins he has not used, at the rate he bought them; the free coins never', async () => {
+  const s = await traded(20); // 500 free + 200 bought, 80 points left
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 20 });
+  await assert.rejects(core.returnCoins(s, ctx('r0'), { points: 21 }), e => e.code === 409 && /up to 20 points/.test(e.message));
+  const r = await core.returnCoins(s, ctx('r1'), { points: 20 });
+  assert.equal(r.ok, true); assert.equal(r.points, 20); assert.equal(r.coins, 200);
+  assert.equal(balance(s), 100); assert.equal(coins(s), 500);
+  assert.deepEqual(r.island.returnable, { coins: 0, points: 0 });
+  // Nothing more to return: the 500 free coins stay coins.
+  await assert.rejects(core.returnCoins(s, ctx('r2'), { points: 1 }), e => e.code === 409 && /no bought coins/.test(e.message));
+  assert.equal(balance(s), 100);
+  // His point history: the trade (-20) and the return (+20).
+  assert.equal(hist(s, 't1').amount, -20);
+  assert.deepEqual([hist(s, 'r1').amount, hist(s, 'r1').cost, hist(s, 'r1').kind, hist(s, 'r1').reason], [20, 0, 'coins-return', 'Island coins returned (−200 coins)']);
+  assert.equal(s.data.myIsland.islands.s1.log.r1.credited, true);
+});
+
+test('return: spending uses the free coins first, then the bought ones', async () => {
+  const s = await traded(20); // 700 coins: 500 free + 200 bought
+  await core.spend(s, ctx('b1'), { kind: 'buy', itemId: 'house' }); // 400: all from the free coins
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 20 });
+  s.data.myIsland.catalog = { items: { pebble: { name: 'Pebble', category: 'details', picture: 'starter:flower-bed', levels: [{ price: 250 }] } } };
+  await core.spend(s, ctx('b2'), { kind: 'buy', itemId: 'pebble' }); // 250: the last 100 free + 150 bought
+  assert.equal(coins(s), 50);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 50, points: 5 });
+});
+
+test('return: a partly used batch returns whole points only; the rest stays as coins', async () => {
+  const s = await traded(20); // 500 free + 200 bought
+  s.data.myIsland.catalog = { items: { pebble: { name: 'Pebble', category: 'details', picture: 'starter:flower-bed', levels: [{ price: 505 }] } } };
+  await core.spend(s, ctx('b1'), { kind: 'buy', itemId: 'pebble' }); // 500 free + 5 bought -> 195 bought left
+  assert.equal(coins(s), 195);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 190, points: 19 });
+  await core.returnCoins(s, ctx('r1'), { points: 19 });
+  assert.equal(coins(s), 5); assert.equal(balance(s), 99);
+});
+
+test('return: each trade keeps its own rate, newest returned first', async () => {
+  const s = await traded(10, 100); // 100 coins at 10 a point
+  s.data.myIsland.settings = { coinsPerPoint: 20 };
+  await core.exchange(s, { ...ctx('t2'), nowMs: NOW + 1000 }, { points: 5 }); // 100 coins at 20 a point
+  assert.equal(balance(s), 85);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 200, points: 15 });
+  const r = await core.returnCoins(s, ctx('r1'), { points: 5 }); // the newest trade: 5 points = 100 coins
+  assert.equal(r.coins, 100); assert.equal(balance(s), 90);
+  assert.deepEqual(core.returnable(s.data.myIsland.islands.s1), { coins: 100, points: 10 });
+});
+
+test('return: sent twice, or repaired after a crash, the points come back only once', async () => {
+  const s = await traded(20);
+  await core.returnCoins(s, ctx('r1'), { points: 20 });
+  const again = await core.returnCoins(s, ctx('r1'), { points: 20 });
+  assert.equal(again.repeated, true); assert.equal(balance(s), 100);
+  // A crash after the coins came off but before the points went back: repair finishes it once.
+  const c = await traded(20);
+  c.data.myIsland.islands.s1.coins -= 200; delete c.data.myIsland.islands.s1.bought;
+  c.data.myIsland.islands.s1.log.r9 = { kind: 'coins-return', itemId: 'coins', itemName: 'Island coins', points: 20, coins: 200, cost: 0, credited: false, at: NOW };
+  await core.repair(c, 's1', NOW + 1000); // too soon: the request may still be finishing it
+  assert.equal(balance(c), 80);
+  await core.repair(c, 's1', NOW + core.STALE_MS + 1);
+  await core.repair(c, 's1', NOW + core.STALE_MS + 2);
+  assert.equal(balance(c), 100);
+  assert.equal(c.data.myIsland.islands.s1.log.r9.credited, true);
+  assert.equal(hist(c, 'r9').amount, 20);
+  // The marker was there but the log entry not yet marked (crash after the points): repair gives nothing again.
+  c.data.myIsland.islands.s1.log.r9.credited = false;
+  await core.repair(c, 's1', NOW + core.STALE_MS + 3);
+  assert.equal(balance(c), 100);
+});
+
+test('return: boys with old islands (no bought record) and admin top-ups have nothing to return', () => {
+  assert.deepEqual(core.returnable({ coins: 5000 }), { coins: 0, points: 0 });
+  assert.deepEqual(core.returnable({ coins: 50, bought: { t1: { coins: 200, points: 20, left: 200, at: 1 } } }), { coins: 50, points: 5 });
+  assert.deepEqual(core.returnable({ coins: 900, bought: { t1: { coins: 201, points: 20, left: 201, at: 1 } } }), { coins: 0, points: 0 });
+});
+
+test('return: the page button, the history views and the Prize Store text', () => {
+  const html = read('my-island/index.html'), js = read('my-island/island.js');
+  assert.match(html, /id="returnBtn"[^>]*hidden[^>]*>↩ Return unused coins \(<span id="returnCount">/);
+  assert.match(js, /api\('return-coins', \{ points: points, purchaseId: newId\(\) \}\)/);
+  assert.match(read('my-island/island.css'), /\.visiting #returnBtn/);
+  for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) assert.match(read(f), /"my-island-return"/, f);
+  const teacher = read('student-rewards/teacher.js');
+  assert.match(teacher, /source:"my-island-return"/);
+  assert.match(teacher, /state:"Returned"/);
+  assert.match(read('student-rewards/student.js'), /src==='my-island-return'\)redeemed-=/);
 });

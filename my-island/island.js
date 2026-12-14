@@ -674,10 +674,46 @@
 
   function render() {
     $('points').textContent = state.balance;
+    renderReturn();
     $('avatarFace').innerHTML = boySvg();
     renderPeople();
     if (state.visiting) { renderVisit(); renderIsland(); return; }
     renderTabs(); renderCards(); renderDetail(); renderHint(); renderGoal(); renderIsland();
+  }
+
+  // ---------- return unused coins ----------
+  // Coins he bought and has not used go back into points, at the rate he bought them at (the server works it out;
+  // the free coins never count). The button shows how many coins he can return.
+  function returnable() { var r = state.island && state.island.returnable; return r && r.coins > 0 && r.points > 0 ? r : null; }
+  function renderReturn() {
+    var r = !state.visiting && returnable(), b = $('returnBtn');
+    b.hidden = !r; b.disabled = !!state.busy;
+    if (r) $('returnCount').textContent = r.coins.toLocaleString('en-US');
+  }
+  function openReturn() {
+    var r = returnable();
+    if (!r || state.busy) return;
+    $('returnTitle').textContent = 'Return ' + r.coins.toLocaleString('en-US') + ' 🪙 for ' + r.points + ' point' + (r.points === 1 ? '' : 's') + '?';
+    $('returnText').textContent = 'These are coins you bought and have not used yet. You get them back as Student Rewards points, at the rate you bought them. Free coins stay on your island.';
+    var dlg = $('returnDlg');
+    dlg.returnValue = '';
+    dlg.onclose = function () { if (dlg.returnValue === 'yes') doReturn(r.points); };
+    dlg.showModal();
+    $('returnNo').focus();
+  }
+  async function doReturn(points) {
+    if (state.busy) return;
+    state.busy = true; render();
+    try {
+      var r = await api('return-coins', { points: points, purchaseId: newId() });
+      if (r.repeated) await reload();
+      else {
+        state.island = r.island; state.balance = r.island.coins;
+        if (r.balance != null) state.points = r.balance;
+        say('You got ' + r.points + ' point' + (r.points === 1 ? '' : 's') + ' back! ★', 'good');
+      }
+    } catch (e) { say(e.message, 'bad'); await reload().catch(function () {}); }
+    finally { state.busy = false; render(); }
   }
 
   // ---------- actions ----------
@@ -787,6 +823,7 @@
     $('avatarBtn').addEventListener('click', openAvatar);
     $('avatarDlg').addEventListener('click', onAvatarClick);
     $('visitBtn').addEventListener('click', openVisit);
+    $('returnBtn').addEventListener('click', openReturn);
     $('visitDlg').addEventListener('click', function (e) {
       var b = e.target.closest('[data-visit]');
       if (b) startVisit(b.dataset.visit); else if (e.target.closest('#visitCancel')) $('visitDlg').close();

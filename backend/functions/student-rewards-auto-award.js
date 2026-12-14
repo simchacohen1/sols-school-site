@@ -619,14 +619,17 @@ async function studentPointHistory(studentId){
   if(myIslandSnap){
     myIslandSnap.forEach(child=>{
       const item=child.val() || {};
-      const amount=Math.abs(Number(item.cost ?? item.amount ?? 0));
+      // Island coins returned: points came back (+), e.g. "Island coins returned (−190 coins)" +19.
+      const back=item.kind==="coins-return";
+      const amount=Math.abs(Number(back ? (item.points ?? item.amount ?? 0) : (item.cost ?? item.amount ?? 0)));
       if(!amount) return;
       rows.push({
         id:child.key,
         source:"my-island",
+        ...(back ? {source:"my-island-return"} : {}),
         reason:item.reason || "My Island",
-        actualAmount:-amount,
-        amount:-amount,
+        actualAmount:back ? amount : -amount,
+        amount:back ? amount : -amount,
         createdAt:item.createdAt || null,
         reviewedAt:item.createdAt || null,
         itemId:item.itemId || null,

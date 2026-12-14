@@ -3,8 +3,11 @@
 //
 // Coins: each island has its own coin balance (myIsland/islands/<id>/coins). Every price in the island shop is in coins.
 // A boy gets coins by trading Student Rewards points for them (the "exchange", from the Prize Store), at the rate
-// the owner sets (myIsland/settings/coinsPerPoint, default 10). One way only: coins never turn back into points.
+// the owner sets (myIsland/settings/coinsPerPoint, default 10).
 // Every boy also starts with 500 free coins, once (welcome coins, grantWelcome below). They take no points.
+// Returning coins (returnCoins below): coins he BOUGHT and has not used yet can go back into points, at the rate he bought
+// them at. Each trade is kept as a batch (islands/<id>/bought/<purchaseId> = {coins, points, left}); spending uses his
+// free coins first (welcome coins, gifts), then the oldest batch. Free coins can never become points.
 // Spending coins (land, buildings, upgrades) is ONE atomic write on the island: check the coins, take them off, apply
 // the change and log it. Coins can never go below zero.
 //
@@ -49,6 +52,46 @@ const err = (code, message, extra) => Object.assign(new Error(message), { code }
 const studentPath = id => `${SR}/students/${id}`;
 const historyPath = (id, pid) => `${SR}/myIslandSpendsByStudent/${id}/${pid}`;
 const islandPath = id => `${ROOT}/islands/${id}`;
+const RETURN_KIND = 'coins-return';
+
+// ---------- bought coins (the only coins that can go back into points) ----------
+// The batches he bought, oldest first: {id, coins, points, left, at}. A broken batch is left out (nothing to return).
+function boughtBatches(raw) {
+  const node = raw && typeof raw === 'object' && raw.bought && typeof raw.bought === 'object' ? raw.bought : {};
+  return Object.entries(node).map(([id, b]) => {
+    const coins = Math.floor(num(b && b.coins)), points = Math.floor(num(b && b.points));
+    const ok = key(id) && points >= 1 && coins >= points && coins % points === 0;
+    return ok ? { id, coins, points, rate: coins / points, left: Math.max(0, Math.min(coins, Math.floor(num(b.left)))), at: num(b.at) } : null;
+  }).filter(b => b && b.left > 0).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+}
+// What he can return now: newest batch first, whole points only, never more than the coins he has.
+// Returns {coins, points, take: [{id, coins, points}]}; `wantPoints` limits it (default: all he can).
+function returnPlan(raw, wantPoints) {
+  const have = cleanIsland(raw).coins;
+  let room = have, want = wantPoints == null ? Infinity : Math.max(0, Math.floor(num(wantPoints)));
+  const take = []; let coins = 0, points = 0;
+  for (const b of boughtBatches(raw).reverse()) {
+    if (!(want > 0)) break;
+    const p = Math.min(want, Math.floor(Math.min(b.left, room) / b.rate));
+    if (!(p > 0)) continue;
+    take.push({ id: b.id, coins: p * b.rate, points: p });
+    coins += p * b.rate; points += p; room -= p * b.rate; want -= p;
+  }
+  return { coins, points, take };
+}
+function returnable(raw) { const p = returnPlan(raw); return { coins: p.coins, points: p.points }; }
+// The bought batches after spending `cost` coins: free coins go first, then the oldest batch.
+function spendBought(raw, cost) {
+  const batches = boughtBatches(raw);
+  const paid = batches.reduce((a, b) => a + b.left, 0);
+  let fromBought = Math.max(0, cost - Math.max(0, cleanIsland(raw).coins - paid));
+  const out = {};
+  for (const b of batches) {
+    const use = Math.min(b.left, fromBought); fromBought -= use;
+    if (b.left - use > 0) out[b.id] = { coins: b.coins, points: b.points, left: b.left - use, at: b.at };
+  }
+  return Object.keys(out).length ? out : null;
+}
 const CATEGORY_IDS = layout.CATEGORIES.map(c => c.id);
 
 // ---------- catalog ----------
@@ -125,7 +168,8 @@ function cleanIsland(raw) {
 }
 function publicIsland(raw) {
   const island = cleanIsland(raw);
-  return { land: island.land, items: island.items, coins: island.coins, avatar: island.avatar, tiles: Object.keys(layout.tilesFor(island.land)) };
+  return { land: island.land, items: island.items, coins: island.coins, avatar: island.avatar, tiles: Object.keys(layout.tilesFor(island.land)),
+    returnable: returnable(raw) };
 }
 // How much the next step of a purchase costs, or why it cannot be bought. Pure, used by the page too (via the API answer).
 function quote(catalog, islandRaw, req) {
@@ -175,10 +219,16 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
   const next = { ...cur, land: island.land, items: { ...(cur.items || {}) } };
   if (q.kind === 'coins') {
     next.coins = island.coins + q.coins;
+    // Kept as a batch, so the coins he does not use can go back into points at this rate.
+    const kept = {};
+    for (const b of boughtBatches(cur)) kept[b.id] = { coins: b.coins, points: b.points, left: b.left, at: b.at };
+    kept[purchaseId] = { coins: q.coins, points: q.cost, left: q.coins, at: nowMs };
+    next.bought = kept;
   } else {
     // Everything in the shop is paid in island coins. Not enough: no change at all.
     if (!(island.coins >= q.cost)) return null;
     next.coins = island.coins - q.cost;
+    next.bought = spendBought(cur, q.cost);
   }
   if (q.kind === 'coins') { /* only the coins change */ } else if (q.kind === 'land') {
     if (island.land !== q.fromLevel) return null;
@@ -198,7 +248,11 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
       ? { kind: 'coins', itemId: 'coins', itemName: 'Island coins', points: q.cost, coins: q.coins, cost: q.cost, currency: 'points', at: nowMs }
       : { kind: q.kind, itemId: q.itemId, itemName: q.itemName || '', toLevel: q.toLevel, cost: q.cost, currency: 'coins', at: nowMs } };
   const ids = Object.keys(log);
-  if (ids.length > LOG_KEEP) { ids.sort((a, b) => num(log[a].at) - num(log[b].at)); for (const id of ids.slice(0, ids.length - LOG_KEEP)) delete log[id]; }
+  if (ids.length > LOG_KEEP) {
+    // Oldest first, but never a coin return that still has points to give (repair needs it).
+    const old = ids.filter(id => !(log[id] && log[id].credited === false)).sort((a, b) => num(log[a].at) - num(log[b].at));
+    for (const id of old.slice(0, ids.length - LOG_KEEP)) delete log[id];
+  }
   next.log = log;
   if (next.pending) { const p = { ...next.pending }; delete p[purchaseId]; next.pending = Object.keys(p).length ? p : null; }
   next.updatedAt = nowMs;
@@ -210,11 +264,18 @@ function applyPurchase(islandRaw, q, purchaseId, nowMs) {
 function historyReason(e) {
   const name = String(e.itemName || e.itemId || 'item');
   if (e.kind === 'coins') return `Island coins (+${Math.floor(num(e.coins))} coins)`;
+  if (e.kind === RETURN_KIND) return `Island coins returned (−${Math.floor(num(e.coins))} coins)`;
   if (e.kind === 'land') return `My Island: more land (step ${e.toLevel})`;
   if (e.kind === 'upgrade') return `My Island: ${name} → level ${e.toLevel}`;
   return `My Island: ${name}`;
 }
 function historyEntry(studentId, purchaseId, e, extra) {
+  if (e.kind === RETURN_KIND) {
+    // Points coming BACK: a positive amount, no cost.
+    const points = Math.abs(Math.floor(num(e.points)));
+    return { id: purchaseId, studentId, source: KIND, kind: RETURN_KIND, itemId: 'coins', itemName: 'Island coins', toLevel: null,
+      coins: Math.floor(num(e.coins)), points, amount: points, cost: 0, reason: historyReason(e), createdAt: num(e.at), ...(extra || {}) };
+  }
   const cost = Math.abs(Math.floor(num(e.cost)));
   return { id: purchaseId, studentId, source: KIND, kind: e.kind, itemId: e.itemId, itemName: String(e.itemName || ''),
     toLevel: e.toLevel || null, coins: e.kind === 'coins' ? Math.floor(num(e.coins)) : null, amount: -cost, cost,
@@ -275,8 +336,12 @@ async function repair(store, studentId, nowMs = Date.now()) {
     if (r.removed) { refunded += r.refunded; cleared++; }
     await releasePending(store, studentId, pid);
   }
-  // A reservation whose charge never happened (crash between the two) is simply dropped.
+  // A coin return whose points were not all given back yet (a crash in the middle): finish it. Safe to repeat.
   const island = await store.get(islandPath(studentId));
+  for (const [pid, e] of Object.entries(island && island.log || {})) {
+    if (key(pid) && e && e.kind === RETURN_KIND && e.credited === false && nowMs - num(e.at) >= STALE_MS) await finishReturn(store, studentId, pid, e);
+  }
+  // A reservation whose charge never happened (crash between the two) is simply dropped.
   for (const [pid, p] of Object.entries(island && island.pending || {})) {
     if (nowMs - num(p && p.at) >= PENDING_STALE_MS && !(pending[pid])) await releasePending(store, studentId, pid);
   }
@@ -337,6 +402,65 @@ async function exchange(store, ctx, req) {
   // 5. confirm
   if (saved) await confirm(store, studentId, purchaseId);
   return { ok: true, kind: 'coins', points, coins: q.coins, coinsPerPoint, balance: c.balance, island: publicIsland(applied) };
+}
+
+// Give coins he bought and did not use back as Student Rewards points, at the rate he bought them at.
+// ctx = { studentId, b3StudentId, purchaseId, nowMs }, req = { points } (how many points he wants back).
+//   1. the island: coins and bought batches come off, with a log entry (credited: false), in ONE atomic write;
+//   2. the points: balance + points and a marker (myIslandReturns/<purchaseId>) in ONE atomic write, only if the marker
+//      is not there yet, so a retry or repair can never give them twice;
+//   3. his point history ("Island coins returned (−190 coins)" +19), then the log entry is marked credited.
+// A crash after step 1 is finished by repair() on his next visit.
+async function returnCoins(store, ctx, req) {
+  const { studentId, purchaseId } = ctx;
+  const nowMs = ctx.nowMs || Date.now();
+  if (!key(studentId) || !key(purchaseId)) throw err(400, 'Invalid request.');
+  const want = Math.floor(num(req && req.points));
+  if (!(want >= 1)) throw err(400, 'Choose how many points to get back.');
+  let problem = '', plan = null;
+  const tx = await store.tx(islandPath(studentId), cur => {
+    if (cur === null) return null; // cold start: Firebase retries with the real value
+    problem = ''; plan = null;
+    if (cur.log && cur.log[purchaseId]) { problem = 'repeated'; return; }
+    const p = returnPlan(cur, want);
+    if (p.points < want) { problem = p.points ? `You can get back up to ${p.points} points.` : 'You have no bought coins left to return.'; return; }
+    const bought = {};
+    for (const b of boughtBatches(cur)) bought[b.id] = { coins: b.coins, points: b.points, left: b.left, at: b.at };
+    for (const t of p.take) { bought[t.id].left -= t.coins; if (!(bought[t.id].left > 0)) delete bought[t.id]; }
+    const log = { ...(cur.log && typeof cur.log === 'object' ? cur.log : {}),
+      [purchaseId]: { kind: RETURN_KIND, itemId: 'coins', itemName: 'Island coins', points: p.points, coins: p.coins, cost: 0, currency: 'points', credited: false, at: nowMs } };
+    const ids = Object.keys(log);
+    // Old entries are trimmed, but never a return that still has points to give.
+    if (ids.length > LOG_KEEP) { ids.filter(id => log[id].credited !== false).sort((a, b) => num(log[a].at) - num(log[b].at)).slice(0, ids.length - LOG_KEEP).forEach(id => { delete log[id]; }); }
+    plan = p;
+    return { ...cur, coins: cleanIsland(cur).coins - p.coins, bought: Object.keys(bought).length ? bought : null, log, updatedAt: nowMs };
+  });
+  if (problem === 'repeated') return { ok: true, repeated: true };
+  if (problem) throw err(409, problem);
+  if (!tx || !tx.committed || !tx.snapshot.val() || !plan) throw err(409, 'You have no bought coins left to return.');
+  const entry = tx.snapshot.val().log[purchaseId];
+  const done = await finishReturn(store, studentId, purchaseId, entry, { b3StudentId: String(ctx.b3StudentId || '') });
+  const island = publicIsland(await store.get(islandPath(studentId)));
+  return { ok: true, kind: RETURN_KIND, points: plan.points, coins: plan.coins, balance: done.balance, credited: done.credited, island };
+}
+// Steps 2 and 3 of returnCoins. Safe to run more than once for the same return.
+async function finishReturn(store, studentId, purchaseId, entry, extra) {
+  const points = Math.floor(num(entry && entry.points));
+  if (!(points >= 1)) return { credited: false, balance: null };
+  const tx = await store.tx(studentPath(studentId), cur => {
+    if (cur === null) return null; // cold start
+    if (!cur || typeof cur !== 'object') return; // no such boy: change nothing
+    if (cur.myIslandReturns && cur.myIslandReturns[purchaseId]) return; // already given back
+    return { ...cur, rewardBalance: num(cur.rewardBalance) + points,
+      myIslandReturns: { ...(cur.myIslandReturns || {}), [purchaseId]: { points, at: num(entry.at) } } };
+  });
+  const after = tx && tx.snapshot && tx.snapshot.val();
+  const credited = !!(after && after.myIslandReturns && after.myIslandReturns[purchaseId]);
+  if (!credited) return { credited: false, balance: null };
+  const balance = num(after.rewardBalance);
+  const saved = await writeHistory(store, studentId, purchaseId, historyEntry(studentId, purchaseId, entry, { ...(extra || {}), balanceAfter: balance }));
+  if (saved) await store.update(`${islandPath(studentId)}/log/${purchaseId}`, { credited: true });
+  return { credited: true, balance };
 }
 
 // Spend island coins on land, a new item, or an upgrade: ONE atomic write on the island. Points are never touched.
@@ -536,7 +660,7 @@ async function coinInfo(store, ctx) {
   const [island, student, settings] = await Promise.all([store.get(islandPath(ctx.studentId)),
     store.get(`${studentPath(ctx.studentId)}/rewardBalance`), readSettings(store)]);
   return { ok: true, coins: cleanIsland(island).coins, balance: Math.max(0, num(student)), coinsPerPoint: settings.coinsPerPoint,
-    maxPoints: MAX_EXCHANGE_POINTS };
+    maxPoints: MAX_EXCHANGE_POINTS, returnable: returnable(island) };
 }
 
 // ---------- owner ----------
@@ -551,5 +675,5 @@ async function saveItem(store, actor, raw, nowMs = Date.now()) {
 }
 
 module.exports = { KIND, STALE_MS, historyReason, historyEntry, cleanItem, mergeCatalog, readCatalog, cleanIsland, publicIsland, quote, applyPurchase,
-  charge, refund, repair, exchange, spend, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
+  charge, refund, repair, exchange, returnCoins, finishReturn, returnable, returnPlan, boughtBatches, RETURN_KIND, spend, place, saveAvatar, classmates, visit, load, coinInfo, ownerCatalog, saveItem, readSettings, saveSettings,
   DEFAULT_COINS_PER_POINT, MAX_EXCHANGE_POINTS, WELCOME_COINS, grantWelcome };

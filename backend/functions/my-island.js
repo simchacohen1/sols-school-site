@@ -108,6 +108,12 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
       if (result.ok && !result.repeated) console.log('MY_ISLAND_COINS', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));
       return res.json(result);
     }
+    if (action === 'return-coins') {
+      // Coins he bought and did not use go back into points, at the rate he bought them at. Free coins never do.
+      const result = await core.returnCoins(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });
+      if (result.ok && !result.repeated) console.log('MY_ISLAND_RETURN', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));
+      return res.json(result);
+    }
     if (action === 'place') return res.json(await core.place(store, ctx, body));
     if (action === 'avatar') return res.json(await core.saveAvatar(store, ctx, body));
     if (action === 'classmates') return res.json(await core.classmates(store, ctx));

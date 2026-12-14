@@ -460,7 +460,10 @@ function allPointLedger(includeGaps=true){
   // My Island: points a boy spent on his island (land, buildings, upgrades). Spent at once, never pending.
   for(const s of r){
     for(const [key,item0] of Object.entries(state.root?.myIslandSpendsByStudent?.[s.id]||{})){
-      const item=item0||{}, cost=Math.abs(Number(item.cost??item.amount??0));if(!cost)continue;
+      const item=item0||{};
+      // Island coins returned: points came BACK (a positive amount).
+      if(item.kind==="coins-return"){const back=Math.abs(Number(item.points??item.amount??0));if(back)add({id:`my-island:${s.id}:${key}`,sid:s.id,amount:back,when:pointTime(item.createdAt),source:"my-island-return",sourceGroup:"store",sourceLabel:"My Island",reason:item.reason||"Island coins returned",detail:`${back} ★ back`,status:"posted",counts:true});continue}
+      const cost=Math.abs(Number(item.cost??item.amount??0));if(!cost)continue;
       add({id:`my-island:${s.id}:${key}`,sid:s.id,amount:-cost,when:pointTime(item.createdAt),source:"my-island",sourceGroup:"store",sourceLabel:"My Island",reason:item.reason||"My Island",detail:`${cost} ★ spent`,status:"posted",counts:true});
     }
   }
@@ -599,7 +602,7 @@ function redeemedPointsForStudent(studentId){
     const item=item0||{}, cost=Number(item.cost||0), status=String(item.status||"requested").toLowerCase();
     if(cost>0&&status!=="declined"&&status!=="canceled"&&status!=="refunded")redeemed+=cost;
   }
-  for(const item of Object.values(state.root?.myIslandSpendsByStudent?.[studentId]||{}))redeemed+=Math.abs(Number(item?.cost??item?.amount??0))||0;
+  for(const item of Object.values(state.root?.myIslandSpendsByStudent?.[studentId]||{}))redeemed+=item?.kind==="coins-return"?-(Math.abs(Number(item.points??item.amount??0))||0):Math.abs(Number(item?.cost??item?.amount??0))||0;
   return redeemed;
 }
 // ---------- Quick award: the same points to several students (or the whole class) at once; the whole award can be undone in one click ----------
@@ -670,8 +673,8 @@ function reportsSection(){
 function studentPrizesHTML(s){
   const buys=Object.entries(state.root.redemptionsByStudent?.[s.id]||{}).map(([key,item])=>({key,item:item||{}})).sort((a,b)=>timeMs(b.item.requestedAt)-timeMs(a.item.requestedAt));
   // My Island spends (land, buildings, upgrades): spent at once, nothing to hand over.
-  const island=Object.values(state.root.myIslandSpendsByStudent?.[s.id]||{}).filter(i=>i&&Number(i.cost||0)).sort((a,b)=>timeMs(b.createdAt)-timeMs(a.createdAt));
-  const islandRow=item=>`<div class="stu-line"><span><b>🏝️ ${esc(item.reason||"My Island")}</b><small>${Math.abs(Number(item.cost)||0)} ★ · ${item.createdAt?esc(new Date(timeMs(item.createdAt)).toLocaleDateString()):""}</small></span></div>`;
+  const island=Object.values(state.root.myIslandSpendsByStudent?.[s.id]||{}).filter(i=>i&&(Number(i.cost||0)||i.kind==="coins-return")).sort((a,b)=>timeMs(b.createdAt)-timeMs(a.createdAt));
+  const islandRow=item=>`<div class="stu-line"><span><b>🏝️ ${esc(item.reason||"My Island")}</b><small>${item.kind==="coins-return"?`${Math.abs(Number(item.points)||0)} ★ back`:`${Math.abs(Number(item.cost)||0)} ★`} · ${item.createdAt?esc(new Date(timeMs(item.createdAt)).toLocaleDateString()):""}</small></span></div>`;
   const gives=Object.entries(state.root.classRewardContributionsByStudent?.[s.id]||{}).map(([key,item])=>({key,item:item||{}})).sort((a,b)=>timeMs(b.item.createdAt)-timeMs(a.item.createdAt));
   const buyRow=({key,item})=>{const kind=prizeState(item.status),name=state.root.rewards?.[item.rewardId]?.name||"Prize",cost=Number(item.cost)||0;
     return `<div class="stu-line"><span><b>${esc(name)}</b><small>${cost} ★ · ${item.requestedAt?esc(new Date(timeMs(item.requestedAt)).toLocaleDateString()):""}</small></span>${prizePill(kind)}${kind==="waiting"?`<button type="button" class="primary small" data-give="${esc(s.id)}|${esc(key)}">Give ✓</button>`:""}${kind!=="refunded"?`<button type="button" class="points-undo refund" data-undo="${esc(JSON.stringify({kind:"purchase",studentId:s.id,key}))}">↩ Refund</button>`:""}</div>`};
@@ -693,7 +696,10 @@ function spendingEntries(sid){
     out.push({kind:"Class prize",key,when:timeMs(item.createdAt),name:(item.rewardName||"Class prize")+(Array.isArray(item.modeNames)&&item.modeNames.length?" — "+item.modeNames.join(", "):""),points,returned,refunded:returned?Math.abs(Number(item.refundedAmount??points)||0):0,state:returned?"Refunded":won?"Won":"On the bar"});
   }
   for(const [key,item0] of Object.entries(R.myIslandSpendsByStudent?.[sid]||{})){
-    const item=item0||{},points=Math.abs(Number(item.cost??item.amount??0))||0;if(!points)continue;
+    const item=item0||{};
+    // Returned island coins count as points given back, like a refunded prize.
+    if(item.kind==="coins-return"){const back=Math.abs(Number(item.points??item.amount??0))||0;if(back)out.push({kind:"My Island",key,when:timeMs(item.createdAt),name:"Island coins",points:0,returned:true,refunded:back,state:"Returned"});continue}
+    const points=Math.abs(Number(item.cost??item.amount??0))||0;if(!points)continue;
     out.push({kind:"My Island",key,when:timeMs(item.createdAt),name:String(item.reason||"My Island").replace(/^My Island: /,""),points,returned:false,refunded:0,state:"Spent"});
   }
   return out.sort((a,b)=>a.when-b.when);

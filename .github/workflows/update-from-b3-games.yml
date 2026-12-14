@@ -5,7 +5,7 @@ name: Update from B3-games
 # Every 10 minutes (and whenever it is started by hand) this checks the newest
 # commit on B3-games main. If it is new, the release is copied here, the
 # Shluchim Online School branding step (sols-site/build.mjs from B3-games) is
-# run on the copy, and the result is committed. GitHub Pages then publishes it.
+# run on the copy, and the result is committed. "Publish sols.tools" then publishes it.
 #
 # It only READS B3-games (a public repository) and only WRITES to this
 # repository. It never touches Firebase or funtorahtools.com.
@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to start "Publish sols.tools" after a push (pushes made with GITHUB_TOKEN start no workflows)
 
 concurrency:
   group: update-from-b3-games
@@ -76,7 +77,8 @@ jobs:
           echo "${{ steps.check.outputs.latest }}" > site/.sols-source
           echo "built=true" >> "$GITHUB_OUTPUT"
 
-      - name: Publish
+      - name: Commit and push
+        id: publish
         if: steps.copy.outputs.built == 'true'
         working-directory: site
         run: |
@@ -92,4 +94,11 @@ jobs:
           fi
           git commit -q -m "Update from B3-games@${{ steps.check.outputs.latest }} ($SOURCE_REF)"
           git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "sols.tools updated from B3-games@${{ steps.check.outputs.latest }} ($SOURCE_REF)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to sols.tools
+        if: steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-pages.yml --repo "$GITHUB_REPOSITORY" --ref main

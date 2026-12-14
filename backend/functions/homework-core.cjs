@@ -94,6 +94,11 @@ const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['sub
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
+// Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment (nothing to hand in),
+// photos, files or a recording the boy sent while he is not Done yet. Drafts never count (boys cannot see them).
+const sentWork = rec => HF.publicFiles(rec).length > 0 || (Array.isArray(rec?.messages) && rec.messages.some(m => m && m.role === 'student' && m.voice));
+const isWaiting = (def, rec) => publicationState(def) !== 'draft' &&
+  (rec.status === 'submitted' || (def.autoDone === true && rec.status !== 'approved' && sentWork(rec)));
 // Simple assignments (def.autoDone) finish by themselves: once every part is done the boy is Done, with no hand-in
 // and no check. Older assignments only move to "in progress" here and still use hand-in and teacher approval.
 function finishIfComplete(def, rec, now) {
@@ -262,16 +267,18 @@ async function teacherDo(store, identity, body, now, newId) {
     const rows = [];
     for (const def of Object.values(defs).sort((a, b) => b.createdAt - a.createdAt)) {
       const students = {};
-      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0 };
+      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0, waiting: 0 };
       for (const sid of targets(def, members)) {
         const rec = allRecords[sid]?.assignments?.[def.id] || newRecord(def, now);
         counts[rec.status]++;
+        if (isWaiting(def, rec)) counts.waiting++;
         const late = isLate(def, rec, now);
         if (late) counts.missing++;
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
           itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
-          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec) };
+          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec),
+          teacherDone: rec.teacherDone ? { at: rec.teacherDone.at || null, note: rec.teacherDone.note || '' } : null };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
         assignedAt: def.assignedAt ?? def.createdAt, dueAt: def.dueAt ?? null,
@@ -473,6 +480,35 @@ async function teacherDo(store, identity, body, now, newId) {
     if (error || !tx || tx.committed === false) fail(409, 'That work is not waiting for review.');
     return { ok: true };
   }
+  if (body.action === 'markComplete') {
+    // The teacher marks one boy's whole assignment done, e.g. he handed it in on paper. It is stored as Done
+    // (status approved), so it counts as done everywhere: reports, Teacher Home counts and the boy's own page.
+    // Undo (done:false) works only on a Mark done and puts the boy back where he was.
+    const sid = body.studentId;
+    if (!key(sid) || !has(members, sid) || !targets(def, members).includes(sid)) fail(404, 'That student is not assigned this assignment.');
+    if (publicationState(def) === 'draft') fail(409, 'Send this assignment to the boys first.');
+    const done = body.done !== false, note = text(body.note, 200);
+    let problem = null, result = null;
+    const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
+      const rec = cur || newRecord(def, now);
+      if (done) {
+        if (rec.status === 'approved' && !rec.teacherDone) { problem = 'He is already done.'; return undefined; }
+        const prev = rec.teacherDone ? rec.teacherDone.prevStatus : rec.status;
+        const next = { ...rec, status: 'approved', completedAt: rec.completedAt || now, updatedAt: now,
+          teacherDone: { at: now, by: actorId, note, prevStatus: ['assigned', 'in_progress', 'submitted', 'returned'].includes(prev) ? prev : 'assigned' } };
+        delete next.autoCompleted;
+        result = next; return next;
+      }
+      if (!rec.teacherDone) { problem = 'Only a teacher’s Mark done can be undone here.'; return undefined; }
+      const next = { ...rec, status: rec.teacherDone.prevStatus || 'assigned', updatedAt: now };
+      delete next.teacherDone; delete next.completedAt;
+      result = def.autoDone === true ? finishIfComplete(def, next, now) : next;
+      return result;
+    });
+    if (problem) fail(409, problem);
+    if (!tx || tx.committed === false || !result) fail(409, 'Could not save. Please try again.');
+    return { ok: true, status: result.status };
+  }
   if (body.action === 'markDone') {
     // The teacher ticks (or un-ticks) one part for one boy, e.g. an "Other" item the site cannot see being finished.
     const sid = body.studentId;
@@ -654,7 +690,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return authorizedClasses(store, auth.identity);
   }
-  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone'].includes(a)) {
+  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete'].includes(a)) {
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return teacherDo(store, auth.identity, body, now, newId);
   }

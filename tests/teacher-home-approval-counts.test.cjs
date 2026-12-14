@@ -34,6 +34,8 @@ test('counts come from the same lists the teacher pages use', () => {
   assert.deepStrictEqual(C.chazaraSplit(null), { chazara: null, shorashim: null });
   assert.strictEqual(C.homeworkCount({ assignments: [{ counts: { submitted: 2 } }, { counts: { submitted: 0 } }, {}] }), 2);
   assert.strictEqual(C.homeworkCount({}), null);
+  // Newer servers send counts.waiting (also photos/recordings sent on simple assignments): that is the number used.
+  assert.strictEqual(C.homeworkCount({ assignments: [{ counts: { submitted: 0, waiting: 3 } }, { counts: { submitted: 1, waiting: 1 } }] }), 4);
   assert.strictEqual(C.prizeCount({ count: 4 }), 4);
   assert.strictEqual(C.prizeCount({}), null);
   assert.strictEqual(C.rewardsCount(1, true, { chazara: 2, shorashim: 1 }), 4);

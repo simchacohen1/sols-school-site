@@ -55,7 +55,7 @@ body{margin:0}
 header{
   background:var(--navy);
   color:#fff;
-  padding:14px 24px;
+  padding:10px 24px;
   display:flex;
   justify-content:space-between;
   align-items:center;
@@ -66,7 +66,8 @@ header{
 header strong{font-size:20px;font-weight:800}
 #who{font-size:14px;font-weight:600;opacity:.8;margin-right:8px}
 
-main{max-width:1100px;margin:24px auto;padding:0 18px 72px}
+main{max-width:1100px;margin:12px auto;padding:0 18px 24px}
+main:has(#screenAssignments:not([hidden])){max-width:1320px}
 
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(26,39,68,.07)}
 .muted{color:var(--muted)}
@@ -114,17 +115,19 @@ main .screen[hidden],.wizard-step[hidden]{display:none!important}
 .classbar{
   position:sticky;top:0;z-index:2;
   background:#fff;
-  padding:12px 16px;
+  padding:8px 14px;
   border:1px solid var(--border);
   border-radius:14px;
   box-shadow:0 4px 14px rgba(26,39,68,.08);
-  margin-bottom:20px;
+  margin-bottom:12px;
+  display:flex;align-items:center;gap:10px;
 }
-.classbar label{margin:0 0 4px;font-size:14px}
+.classbar label{margin:0;font-size:14px;white-space:nowrap}
+.classbar select{width:auto;min-width:220px;max-width:420px;padding:7px 10px}
 
-.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
 .choice{
-  min-height:200px;text-align:left;padding:22px;border-radius:18px;
+  min-height:180px;text-align:left;padding:22px;border-radius:18px;
   color:var(--navy);display:flex;flex-direction:column;justify-content:space-between;
   box-shadow:0 4px 16px rgba(26,39,68,.1);border:2px solid transparent;
   transition:transform .15s,box-shadow .15s;cursor:pointer;
@@ -136,7 +139,7 @@ main .screen[hidden],.wizard-step[hidden]{display:none!important}
 .choice.create{background:var(--green-bg);border-color:#5dd48d}
 .choice.check{background:var(--yellow-bg);border-color:#f5cb3a}
 .choice.assign{background:var(--blue-light);border-color:#6ea8f5}
-.choice.messages{grid-column:1/-1;background:#f5f0ff;border-color:#b69df8}
+.choice.messages{background:#f5f0ff;border-color:#b69df8}
 .choice.messages[hidden]{display:none}
 
 .screen-head{display:flex;align-items:center;gap:14px;margin:12px 0 20px}
@@ -313,6 +316,71 @@ button.link{background:none;border:0;padding:0;margin:0;color:var(--blue-dark);f
 button.link:hover{background:none;color:var(--navy)}
 .notes-row td{background:#fafcff}
 
+/* One Assignments view: waiting work on top, every assignment with its boys' names coloured by status, a side panel. */
+.asg-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.asg-head h1{margin:0;font-size:24px;font-weight:900}
+.asg-head button{margin:0;padding:7px 12px;font-size:13px}
+.asg-head .view-switch{gap:4px}
+.asg-head .spacer{flex:1}
+.asg-head .sort-box select{padding:6px 8px;font-size:13px;width:auto}
+.asg-tabs{display:flex;gap:6px}
+.asg-tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.badge.waiting-big{font-size:14px;padding:5px 12px}
+.asg-layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;height:540px;min-height:340px}
+.asg-main{display:flex;flex-direction:column;gap:10px;min-height:0}
+.asg-list{flex:1;min-height:0;overflow:auto;padding:2px 4px 2px 2px}
+.waiting-strip{flex:none;background:var(--orange-bg);border:1.5px solid #f3c56e;border-radius:14px;padding:8px 12px;max-height:112px;overflow:auto}
+.waiting-strip.none{background:var(--green-bg);border-color:#9bdcb4;color:#15673a;font-weight:800;font-size:14px}
+.waiting-strip h2{margin:0 0 6px;font-size:15px;font-weight:900;color:#7a4b00;display:flex;align-items:center;gap:8px}
+.waiting-chips{display:flex;flex-wrap:wrap;gap:6px}
+.waiting-chip{margin:0;padding:5px 10px;border-radius:10px;background:#fff;color:var(--navy);border:1.5px solid #f3c56e;font-size:13px;font-weight:700;text-align:left}
+.waiting-chip:hover{background:#fff8ea;border-color:var(--orange)}
+.waiting-chip.open{box-shadow:0 0 0 3px var(--navy)}
+.waiting-chip b{font-weight:900}
+.asg-card{background:#fff;border:1px solid var(--border);border-left:5px solid var(--blue);border-radius:14px;padding:8px 12px 10px;margin:0 0 10px;box-shadow:0 2px 8px rgba(26,39,68,.05)}
+.asg-card.draft{border-left-color:#8c9bab}.asg-card.archived{border-left-color:#b9c3cf}
+.asg-card.selected{box-shadow:0 0 0 3px var(--blue)}
+.asg-card .card-top{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px}
+.asg-card .card-top .badge{margin:0}
+.asg-title{margin:0;padding:0;background:none;color:var(--navy);font-size:16px;font-weight:900;text-align:left;text-decoration:underline;text-decoration-color:#b8cde6;text-underline-offset:3px}
+.asg-title:hover{background:none;color:var(--blue-dark)}
+.asg-dates{font-size:13px;color:var(--muted);font-weight:700}
+.asg-tally{margin-left:auto;display:flex;gap:6px;font-size:13px;font-weight:800}
+.asg-tally span{border-radius:20px;padding:2px 9px}
+.asg-tally .t-done{background:var(--green-bg);color:#15673a}.asg-tally .t-started{background:var(--yellow-bg);color:#7b5700}.asg-tally .t-not{background:#eef1f5;color:#4d5b6b}
+.boy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:5px}
+.boy-grid .track-tile{min-height:0;flex-direction:row;align-items:center;gap:4px;padding:4px 8px;border-radius:9px;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden}
+.boy-grid .track-tile .nm{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.boy-grid .track-tile .mk{flex:none;font-size:12px}
+.track-tile.k-handed{background:#d5f3e1;color:#0f5c32;border-color:#3dba6e}
+.boy-grid .track-tile .mk.wait{color:#b86b00}
+.track-tile.k-done{background:#d5f3e1;color:#0f5c32;border-color:#7fd3a0}
+.boy-grid .track-tile.overdue{border-color:#e05252;border-style:dashed}
+.boy-grid .track-tile.open{box-shadow:0 0 0 3px var(--navy)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;font-weight:700;color:var(--muted);margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:2px solid transparent}
+.legend .k-done{background:#d5f3e1;border-color:#7fd3a0}.legend .k-handed{background:#d5f3e1;border-color:#3dba6e}.legend .k-started{background:var(--yellow-bg);border-color:#f0d98a}.legend .k-not{background:#eef1f5;border-color:#d3dae3}.legend .overdue{background:#fff;border-color:#e05252;border-style:dashed}
+.side-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px 16px;overflow:auto;min-height:0;box-shadow:0 2px 10px rgba(26,39,68,.07)}
+.side-panel h2{margin:0 0 4px;font-size:19px;font-weight:900}
+.side-panel h3{margin:10px 0 4px;font-size:16px}
+.side-panel .card{box-shadow:none;border:0;padding:0;margin:0}
+.side-panel .track-panel{border:0;padding:0;margin:0;box-shadow:none}
+.side-sub{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--muted)}
+.side-close{float:right;margin:0 0 4px 8px;padding:5px 10px;font-size:13px}
+.mark-box{border:1.5px solid #9bdcb4;background:var(--green-bg);border-radius:12px;padding:10px 12px;margin:10px 0}
+.mark-box.is-done{border-color:#7fd3a0;background:#e3f7ea}
+.mark-box label{margin:0 0 4px;font-size:14px}
+.mark-box input{padding:8px 10px;font-size:14px}
+.mark-box button{margin:8px 0 0}
+.mark-box p{margin:0 0 4px;font-weight:700}
+.status-line{display:inline-block;border-radius:20px;padding:3px 10px;font-size:13px;font-weight:800;margin:0 0 6px}
+.status-line.k-done{background:#d5f3e1;color:#0f5c32}.status-line.k-handed{background:var(--orange-bg);color:#9a5f00}.status-line.k-started{background:var(--yellow-bg);color:#7b5700}.status-line.k-not{background:#eef1f5;color:#4d5b6b}
+.side-panel .review-grade{grid-template-columns:minmax(0,1fr) 150px}
+.side-panel textarea{min-height:60px}
+@media(max-width:1100px){.asg-layout{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:820px){.asg-layout{grid-template-columns:1fr;height:auto!important}.asg-list{overflow:visible}.side-panel{max-height:none}}
+
 @media(max-width:760px){
   .home-grid{grid-template-columns:1fr}
   .choice{min-height:140px;flex-direction:row;align-items:center;gap:16px}
@@ -338,8 +406,7 @@ button.link:hover{background:none;color:var(--navy)}
   <div id="pageNotice" class="page-notice" role="status" aria-live="polite" hidden></div>
   <section class="screen" id="screenHome" aria-labelledby="homeTitle"><h1 id="homeTitle">What would you like to do?</h1><p class="muted">Choose one task.<span id="homeClassLine" hidden> Your class is <span id="homeClass"></span>.</span></p>
     <div class="home-grid"><button class="choice create" id="openCreate"><span class="icon" aria-hidden="true">＋</span><strong>Create Assignment</strong><small>Tap what to do, pick who, and send. That is all.</small></button>
-    <button class="choice check" id="openCheck"><span class="icon" aria-hidden="true">✓</span><strong>Check Assignments <span class="badge wait" id="reviewCount" title="Students waiting for your check">0</span></strong><small>Student work waiting for your review. Approve it or send it back with a note.</small></button>
-    <button class="choice assign" id="openAssignments"><span class="icon" aria-hidden="true">▣</span><strong>Assignments <span class="badge new-msg" id="notesCount" title="New notes from students about an assignment" hidden>0</span></strong><small>See each assignment: who is done, started or not started.</small></button>
+    <button class="choice assign" id="openAssignments"><span class="icon" aria-hidden="true">▣</span><strong>Assignments <span class="badge wait" id="reviewCount" title="Work waiting for your check">0</span> <span class="badge new-msg" id="notesCount" title="New notes from students about an assignment" hidden>0</span></strong><small>Work waiting for your check is on top. Every assignment shows who handed in, started or not yet.</small></button>
     <button class="choice messages" id="openMessages"><span class="icon" aria-hidden="true">💬</span><strong>Message Center <span class="badge wait" id="messagesCount" title="New messages from students" hidden>0</span></strong><small>One chat per boy, newest first. Text and voice.</small></button></div>
     <button class="sec" id="openPreview">Preview Student View <span class="muted">· read-only sample</span></button>
   </section>
@@ -355,12 +422,18 @@ button.link:hover{background:none;color:var(--navy)}
     <div class="create-actions"><button class="sec backHome">Cancel</button><button class="sec" id="cancelEdit" style="display:none">Cancel edit</button><button id="publishNow" class="primary-action">Send</button></div>
     <div id="formMsg" class="msg" role="status" aria-live="polite"></div></div>
   </section>
-  <section class="screen" id="screenCheck" hidden aria-labelledby="checkHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="checkHeading">Check Assignments</h1></div><p id="reviewSummary" class="muted"></p><div id="reviewList"></div></section>
-  <section class="screen" id="screenAssignments" hidden aria-labelledby="assignmentHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="assignmentHeading">Reports</h1></div><div id="listNotice" class="msg good" role="status" aria-live="polite"></div>
-    <div class="report-tools"><div class="view-switch" role="group" aria-label="View by"><span class="muted">View by:</span><button class="sec on" id="viewAssignments" aria-pressed="true">Assignments</button><button class="sec" id="viewStudents" aria-pressed="false">Students</button></div><label class="sort-box" id="sortWrap">Sort: <select id="reportSort" aria-label="Sort assignments"><option value="newest">Newest first</option><option value="due">Due date (soonest first)</option><option value="fewest">Fewest handed in</option><option value="most">Most handed in</option></select></label></div>
-    <p class="report-summary" id="reportSummary"></p><div id="list"></div></section>
-  <section class="screen" id="screenAssignment" hidden aria-labelledby="oneAssignmentHeading"><div class="screen-head"><button class="sec backReports">← Reports</button><h1 id="oneAssignmentHeading">Assignment</h1></div><div id="oneAssignment"></div></section>
-  <section class="screen" id="screenStudent" hidden aria-labelledby="oneStudentHeading"><div class="screen-head"><button class="sec backReports">← Reports</button><h1 id="oneStudentHeading">Student</h1></div><div id="oneStudent"></div></section>
+  <section class="screen" id="screenAssignments" hidden aria-labelledby="assignmentHeading"><div class="asg-head"><button class="sec backHome">← Home</button><h1 id="assignmentHeading">Assignments</h1><span class="badge wait waiting-big" id="waitBadge" title="Work waiting for your check">0 waiting</span>
+      <span class="spacer"></span>
+      <div class="view-switch" role="group" aria-label="View by"><button class="sec on" id="viewAssignments" aria-pressed="true">By assignment</button><button class="sec" id="viewStudents" aria-pressed="false">By boy</button></div>
+      <div class="asg-tabs" id="asgTabs" role="group" aria-label="Which assignments"></div>
+      <label class="sort-box" id="sortWrap"><select id="reportSort" aria-label="Sort assignments"><option value="newest">Newest first</option><option value="due">Due date (soonest first)</option><option value="fewest">Fewest handed in</option><option value="most">Most handed in</option></select></label>
+      <button id="asgCreate" class="primary-action">＋ Create</button></div>
+    <div id="listNotice" class="msg good" role="status" aria-live="polite" hidden></div>
+    <div class="asg-layout" id="asgLayout">
+      <div class="asg-main"><div id="waitingStrip" class="waiting-strip" aria-live="polite"></div><p class="report-summary" id="reportSummary" hidden></p><div id="list" class="asg-list"></div></div>
+      <aside class="side-panel" id="sidePanel" aria-label="Details"></aside>
+    </div></section>
+  <section class="screen" id="screenStudent" hidden aria-labelledby="oneStudentHeading"><div class="screen-head"><button class="sec backReports">← Assignments</button><h1 id="oneStudentHeading">Student</h1></div><div id="oneStudent"></div></section>
   <section class="screen" id="screenMessages" hidden aria-labelledby="messagesHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="messagesHeading">Messages</h1></div><p class="muted dm-hint">Tap a student to open your conversation. Tap 🎤 once to record, then ➤ to send.</p><div id="dmBox"></div>
     <details id="earlierMessages" class="dm-earlier" hidden><summary>Earlier class messages (shared by all teachers of this class)</summary><div id="messagesBox" class="card general-messages"></div></details></section>
   <section class="screen" id="screenPreview" hidden aria-labelledby="previewHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="previewHeading">Preview Student View</h1></div><div class="fake-banner"><strong>Fictional sample</strong><br>This is a read-only example. It does not use student records and cannot save or submit work.</div><div id="fakeStudent"></div></section>
@@ -384,7 +457,7 @@ var WS=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||'b3-2026';
 if(!H.isAllowedRuntime()){$('signinMsg').textContent='Homework is not available on this site.';$('go').disabled=true;return}
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 var auth=firebase.auth();
-var state={openReview:{},classId:'',data:null,editing:null,editingPublication:null,createStep:1,reportView:'assignments',reportSort:'newest',detailSort:'name',openAssignmentId:null,openStudentId:null,openNotes:null,reviewDrafts:{}};
+var state={sel:null,listTab:'current',markNotes:{},classId:'',data:null,editing:null,editingPublication:null,createStep:1,reportView:'assignments',reportSort:'newest',detailSort:'name',openAssignmentId:null,openStudentId:null,openNotes:null,reviewDrafts:{}};
 // Recorded instructions (#629): one optional voice message per assignment. Only the teacher who created
 // the assignment can add, replace or remove it; the server checks this too.
 var voice={pending:null,remove:false,existing:false,owned:true,assignmentId:null,recorder:null};
@@ -413,13 +486,12 @@ function titleValue(){return $('title').value.trim()||autoTitle()}
 function setHomeClass(t){$('homeClass').textContent=t||'';$('homeClassLine').hidden=!t}
 function say(box,m,good){box.textContent=m;box.className='msg '+(good?'good':'err')}
 // One notice under the class bar: confirmations fade out, load errors stay with a Try again button.
-var noticeTimer=0;function notice(m,good){var n=$('pageNotice');clearTimeout(noticeTimer);if(!m){n.hidden=true;return}n.replaceChildren(document.createTextNode(m));n.className='page-notice '+(good?'good':'err');n.hidden=false;if(!good){var retry=el('button','Try again','sec');retry.type='button';retry.onclick=function(){notice('');load()};n.append(retry)}else noticeTimer=setTimeout(function(){n.hidden=true},6000)}
+var noticeTimer=0;function notice(m,good){var n=$('pageNotice');clearTimeout(noticeTimer);if(!m){n.hidden=true;fitLayout();return}n.replaceChildren(document.createTextNode(m));n.className='page-notice '+(good?'good':'err');n.hidden=false;if(!good){var retry=el('button','Try again','sec');retry.type='button';retry.onclick=function(){notice('');load()};n.append(retry)}else noticeTimer=setTimeout(function(){n.hidden=true;fitLayout()},6000);fitLayout()}
 async function api(body){var t=await auth.currentUser.getIdToken();return H.call(Object.assign({classId:state.classId},body),t)}
 function showScreen(id){if(id!=='screenMessages'&&Msgs)Msgs.hide();document.querySelectorAll('#app .screen').forEach(function(s){s.hidden=s.id!==id});window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.backHome').forEach(function(b){b.onclick=function(){showScreen('screenHome')}});
 $('openCreate').onclick=function(){resetForm();$('formMsg').textContent='';showScreen('screenCreate')};
-$('openCheck').onclick=function(){showScreen('screenCheck')};
-$('openAssignments').onclick=function(){$('listNotice').textContent='';renderReports();showScreen('screenAssignments')};
+$('openAssignments').onclick=function(){openAssignmentsView()};
 $('openPreview').onclick=function(){showScreen('screenPreview')};
 $('openMessages').onclick=function(){renderMessages();showScreen('screenMessages');Msgs.show()};
 // Messages (#647): one-on-one chats with every student in every class this account may open.
@@ -490,10 +562,23 @@ $('cls').onchange=function(){state.classId=$('cls').value;document.querySelector
 document.querySelectorAll('input[name=aud]').forEach(function(r){r.onchange=function(){$('studentPick').style.display=r.value==='some'&&r.checked?'':'none'}});
 
 // Coming back to this tab picks up new hand-ins and notes, unless the teacher is typing or making an assignment.
-document.addEventListener('visibilitychange',function(){var a=document.activeElement;if(!document.hidden&&state.classId&&state.data&&$('screenCreate').hidden&&!(a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)))load()});
+function typing(){var a=document.activeElement;return !!(a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='checkbox'&&a.type!=='radio')))}
+function quietRefresh(){if(!document.hidden&&state.classId&&state.data&&$('screenCreate').hidden&&!typing()&&!busyListening())load()}
+// Never redraw under the teacher while he records, listens or looks at a photo large.
+function busyListening(){return !!document.querySelector('[data-recording="true"],#hwFileViewer[open]')||Array.prototype.some.call(document.querySelectorAll('audio'),function(x){return !x.paused})}
+document.addEventListener('visibilitychange',quietRefresh);
+// While the page is open, new hand-ins show up by themselves (every 2 minutes).
+setInterval(function(){if(Date.now()-loadedAt>110000)quietRefresh()},30000);
+var loadedAt=0;
 async function load(){
-  try{state.data=await api({action:'teacherList'});buildPick();document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);renderOpenScreens();renderReview();renderMessages();renderNotesCount();if($('pageNotice').classList.contains('err'))notice('')}
-  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false)}
+  var classId=state.classId,data;
+  try{data=await api({action:'teacherList'})}
+  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);return}
+  if(classId!==state.classId)return; // the teacher switched class while this was loading
+  state.data=data;loadedAt=Date.now();
+  // Each part is drawn on its own: one part that fails can never leave the waiting count or list out of date.
+  [drawWaitingCount,buildPick,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
+  if($('pageNotice').classList.contains('err'))notice('')
 }
 function buildPick(){
   $('studentPick').replaceChildren();
@@ -506,7 +591,7 @@ function resetForm(){state.editing=null;state.editingPublication=null;$('formTit
 $('cancelEdit').onclick=resetForm;
 async function submitForm(){
   var ip=itemsProblem();if(ip){say($('formMsg'),ip);return}
-  var wasEditing=!!state.editing,items=itemsBox.get(),note=$('note').value.trim();
+  var wasEditing=!!state.editing,editedId=state.editing,items=itemsBox.get(),note=$('note').value.trim();
   if(!wasEditing&&!items.length){if(note)items=[{type:'other',details:{},note:note.slice(0,200)}];else{say($('formMsg'),'Tap an activity to choose what to do.');return}}
   if(!wasEditing&&document.querySelector('input[name=aud]:checked').value==='some'&&!$('studentPick').querySelector('input:checked')){say($('formMsg'),'Pick at least one boy, or choose the whole class.');$('studentPick').scrollIntoView({block:'center'});return}
   if($('due').value&&$('due').value<today()){say($('formMsg'),'The due date can’t be in the past.');$('due').focus();return}
@@ -525,11 +610,14 @@ async function submitForm(){
     resetForm();await load();
     if(!wasEditing)state.openAssignmentId=state.openAssignmentId;
     notice(wasEditing?'Changes saved.':'Sent. The boys can see it now.',true);
-    if(state.openAssignmentId&&!wasEditing){state.openBoy=null;renderAssignmentDetail();showScreen('screenAssignment')}else{renderReports();showScreen('screenAssignments')}
+    if(state.openAssignmentId&&!wasEditing)openAssignment(state.openAssignmentId);else if(wasEditing&&editedId)openAssignment(editedId);else openAssignmentsView()
   }catch(e){say($('formMsg'),e.message||'Could not save. Please try again.')}finally{button.disabled=false}
 }
 $('publishNow').onclick=function(){submitForm()};
-// ---------- Reports ----------
+// ---------- Assignments (one view) ----------
+// Work waiting for the teacher's check is on top; every assignment shows its boys' names coloured by status;
+// tapping a name or a title opens it in the side panel. Everything is drawn from state.data (one teacherList),
+// so the waiting count, the waiting list and the coloured names can never disagree.
 var LABELS={homework:'Homework',classwork:'Class Assignment'};
 function labelOf(a){return a&&a.label==='classwork'?'classwork':'homework'}
 function labelBadge(a){return document.createTextNode('')}
@@ -538,17 +626,23 @@ function givenAt(a){return a.assignedAt!=null?a.assignedAt:a.createdAt}
 function plural(n,one,many){return n+' '+(n===1?one:(many||one+'s'))}
 // Plain, per-student status. "Past due" is shown separately so it is never mixed into the status itself.
 var STATUS_TEXT={assigned:['Not started',''],in_progress:['Working on it','working'],submitted:['Waiting for your check','waiting'],returned:['Sent back to fix','returned'],approved:['Done ✓','done']};
-var STATUS_ORDER={submitted:0,returned:1,in_progress:2,assigned:3,approved:4};
 function isPastDue(s){return !!s.late&&s.status!=='submitted'&&s.status!=='approved'}
 function statusCell(s){var t=STATUS_TEXT[s.status]||[s.status,''],box=el('span');box.append(el('span',t[0],'status '+t[1]));if(isPastDue(s))box.append(el('span','Past due','status-past'));return box}
 function gradeCell(s){if(s.stars==null||s.stars==='')return el('span','—','muted');var n=Number(s.stars),w=el('span');w.append(el('span','★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n),'stars'),document.createTextNode(' '+n+'/5'));w.setAttribute('aria-label',n+' out of 5 stars');return w}
 function commentCell(s){return s.feedback?el('span',s.feedback):el('span','—','muted')}
-// Counts are always "students" for one assignment.
-function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(s.status==='submitted'){c.waiting++;c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(s.status==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
-function countLine(c){var w=el('div',null,'count-line');w.append(el('strong',c.approved+' of '+plural(c.total,'boy','boys')+' done'));var bar=el('div',null,'count-bar'),fill=el('span');fill.style.width=(c.total?Math.round(c.approved*100/c.total):0)+'%';bar.append(fill);bar.setAttribute('aria-hidden','true');w.append(bar);return w}
-function countDetail(c){var parts=[c.approved+' approved',c.waiting+' waiting for your check'];if(c.returned)parts.push(c.returned+' sent back to fix');if(c.pastDue)parts.push(plural(c.pastDue,'student')+' not done and past the due date');return el('p',parts.join(' · '),'count-detail')}
+// Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment where there is nothing to
+// hand in, photos, files or a recording the boy sent while he is not Done yet. The server counts it the same way.
+function sentWork(s){return !!((s.files&&s.files.length)||(s.messages||[]).some(function(m){return m&&m.role==='student'&&m.voice}))}
+function isWaiting(a,s){return !!s&&pubOf(a)!=='draft'&&(s.status==='submitted'||(a.autoDone===true&&s.status!=='approved'&&sentWork(s)))}
+function sentAt(s){var t=s.submittedAt||0;(s.files||[]).forEach(function(f){t=Math.max(t,Number(f.createdAt)||0)});(s.messages||[]).forEach(function(m){if(m.role==='student'&&m.voice)t=Math.max(t,Number(m.createdAt)||0)});return t||s.updatedAt||0}
+function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(isWaiting(a,s)){c.waiting++;c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(s.status==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
-function sortedAssignments(){var list=state.data.assignments.slice(),k=state.reportSort;
+// Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
+// Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
+function waitingList(){var out=[];((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
+  return out.sort(function(x,y){return sentAt(x.s)-sentAt(y.s)||String(x.s.name).localeCompare(String(y.s.name))})}
+function drawWaitingCount(){var n=waitingList().length;$('reviewCount').textContent=String(n);$('reviewCount').title=plural(n,'boy')+' waiting for your check';$('waitBadge').textContent=n+' waiting';$('waitBadge').hidden=!n;return n}
+function sortedAssignments(list){list=list.slice();var k=state.reportSort;
   var shownDate=function(a){return pubOf(a)==='draft'?a.createdAt:givenAt(a)};
   var newest=function(a,b){return (shownDate(b)||0)-(shownDate(a)||0)||(b.createdAt||0)-(a.createdAt||0)};
   var share=function(a){var c=assignmentCounts(a);return pubOf(a)==='draft'?null:c.total?c.handedIn/c.total:0};
@@ -557,93 +651,186 @@ function sortedAssignments(){var list=state.data.assignments.slice(),k=state.rep
     if(k==='fewest'||k==='most'){var sa=share(a),sb=share(b);if(sa===null&&sb===null)return newest(a,b);if(sa===null)return 1;if(sb===null)return -1;return (k==='fewest'?sa-sb:sb-sa)||newest(a,b)}
     return newest(a,b)});
   return list}
-function renderReports(){var d=state.data,box=$('list');if(!d)return;box.replaceChildren();
-  var byStudents=state.reportView==='students';$('viewAssignments').classList.toggle('on',!byStudents);$('viewStudents').classList.toggle('on',byStudents);$('viewAssignments').setAttribute('aria-pressed',String(!byStudents));$('viewStudents').setAttribute('aria-pressed',String(byStudents));$('sortWrap').hidden=byStudents;$('reportSort').value=state.reportSort;
-  var waiting=0;d.assignments.forEach(function(a){waiting+=assignmentCounts(a).waiting});
-  if(byStudents){renderStudentList(box);return}
-  $('reportSummary').textContent=plural(d.assignments.length,'assignment')+' · '+plural(waiting,'student')+' waiting for your check';
-  if(!d.assignments.length){box.append(el('div','No assignments yet. Choose Create Assignment to make your first one.','card muted'));return}
-  sortedAssignments().forEach(function(a){var p=pubOf(a),row=el('button',null,'report-row'+(p==='draft'?' draft':p==='archived'?' archived':''));row.type='button';row.dataset.assignmentId=a.id;row.setAttribute('aria-label','Open report for '+a.title);
-    var top=el('div',null,'row-top'),name=el('span',null,'row-name');name.append(document.createTextNode(a.title+' '),labelBadge(a));if(a.subject)name.append(el('span',a.subject,'badge'));if(p==='draft')name.append(el('span','Draft · students can’t see it','badge state'));if(p==='archived')name.append(el('span','Archived','badge state'));top.append(name,el('span',dateLine(a),'row-dates'));row.append(top);
-    if(p!=='draft')row.append(countLine(assignmentCounts(a)));var fresh=newNotesIn(a);if(fresh)name.append(el('span','💬 '+fresh+' new','badge new-msg'));
-    row.onclick=function(){openAssignment(a.id)};box.append(row)})}
+// Tracking: Done (green ✓), Handed in and waiting for a check (green, orange edge), Started (yellow), Not yet (grey).
+var KIND_TEXT={done:'Done ✓',handed:'Handed in · waiting for your check',started:'Started',not:'Not handed in yet'};
+function trackOf(a,s){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0;if(s.status==='approved')return 'done';if(s.status!=='assigned'||n>0)return 'started';return 'not'}
+function kindOf(a,s){if(s.status==='approved')return 'done';if(isWaiting(a,s))return 'handed';return trackOf(a,s)}
+function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&s.status!=='approved'&&!isWaiting(a,s)}
+var LIST_TABS=[['current','Current'],['drafts','Drafts'],['archived','Archived']];
+function tabOf(a){var p=pubOf(a);return p==='draft'?'drafts':p==='archived'?'archived':'current'}
+function findAssignment(id){return (state.data&&state.data.assignments||[]).find(function(a){return a.id===id})}
+function selectBoy(aid,sid){state.sel={kind:'boy',aid:aid,sid:sid};renderReports();var p=$('sidePanel');if(p)p.scrollTop=0}
+function selectAssignment(aid){state.sel={kind:'assignment',aid:aid};renderReports();var p=$('sidePanel');if(p)p.scrollTop=0}
+// Keeps the two columns inside one screen (1366x768): only the list and the side panel scroll, inside their own boxes.
+function fitLayout(){var l=$('asgLayout');if(!l||$('screenAssignments').hidden)return;if(window.innerWidth<=820){l.style.height='';return}var top=l.getBoundingClientRect().top+window.scrollY,h=Math.max(340,window.innerHeight-top-14);l.style.height=h+'px';var over=document.documentElement.scrollHeight-window.innerHeight;if(over>0)l.style.height=Math.max(340,h-over-1)+'px'}
+window.addEventListener('resize',fitLayout);
+// Something added above the page later (the class timer strip, a notice) re-fits it, so the page never scrolls.
+if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fitLayout)}).observe(document.body);
+function renderReports(){var d=state.data,box=$('list');if(!d)return;
+  var keepList=box.scrollTop,keepSide=$('sidePanel').scrollTop,keepSel=JSON.stringify(state.sel);
+  drawWaitingCount();
+  var byStudents=state.reportView==='students';$('viewAssignments').classList.toggle('on',!byStudents);$('viewStudents').classList.toggle('on',byStudents);$('viewAssignments').setAttribute('aria-pressed',String(!byStudents));$('viewStudents').setAttribute('aria-pressed',String(byStudents));$('sortWrap').hidden=byStudents;$('asgTabs').hidden=byStudents;$('reportSort').value=state.reportSort;
+  try{renderWaitingStrip()}catch(e){console.error('waiting strip',e)}
+  box.replaceChildren();
+  if(byStudents){renderStudentList(box)}else renderAssignmentCards(box);
+  renderSide();fitLayout();box.scrollTop=keepList;if(JSON.stringify(state.sel)===keepSel)$('sidePanel').scrollTop=keepSide}
+function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.replaceChildren();strip.classList.toggle('none',!w.length);
+  if(!w.length){strip.append(document.createTextNode('✓ Nothing is waiting for your check. When a boy hands in work, it shows up here.'));return}
+  var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));strip.append(h);
+  var chips=el('div',null,'waiting-chips');
+  w.forEach(function(x){var open=state.sel&&state.sel.kind==='boy'&&state.sel.aid===x.a.id&&state.sel.sid===x.id,b=el('button',null,'waiting-chip'+(open?' open':''));b.type='button';b.dataset.waiting=x.a.id+'|'+x.id;
+    var at=sentAt(x.s);b.append(el('b',x.s.name),document.createTextNode(' · '+x.a.title+(at?' · '+H.when(at):'')+(x.s.status!=='submitted'&&x.s.files&&x.s.files.length?' · 📎 '+x.s.files.length:'')));var fresh=H.unreadCount(x.s.messages,'teacher');if(fresh)b.append(document.createTextNode(' · 💬 '+fresh));
+    b.setAttribute('aria-label','Check '+x.s.name+'’s work on '+x.a.title);b.onclick=function(){if(tabOf(x.a)!==state.listTab)state.listTab=tabOf(x.a);selectBoy(x.a.id,x.id)};chips.append(b)});
+  strip.append(chips)}
+function renderAssignmentCards(box){var d=state.data,tabs=$('asgTabs'),count={current:0,drafts:0,archived:0};d.assignments.forEach(function(a){count[tabOf(a)]++});
+  if(!count[state.listTab])state.listTab='current';
+  tabs.replaceChildren();LIST_TABS.forEach(function(t){if(t[0]!=='current'&&!count[t[0]])return;var b=el('button',t[1]+' ('+count[t[0]]+')','sec'+(state.listTab===t[0]?' on':''));b.type='button';b.setAttribute('aria-pressed',String(state.listTab===t[0]));b.onclick=function(){state.listTab=t[0];renderReports();box.scrollTop=0};tabs.append(b)});
+  if(!d.assignments.length){box.append(el('div','No assignments yet. Choose ＋ Create to make your first one.','card muted'));return}
+  var list=sortedAssignments(d.assignments.filter(function(a){return tabOf(a)===state.listTab}));
+  if(!list.length){box.append(el('div','Nothing here.','card muted'));return}
+  list.forEach(function(a){box.append(assignmentCard(a))})}
+function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,card=el('article',null,'asg-card'+(p==='draft'?' draft':p==='archived'?' archived':'')+(sel&&state.sel.kind==='assignment'?' selected':''));card.dataset.assignmentId=a.id;
+  var top=el('div',null,'card-top'),t=el('button',a.title,'asg-title');t.type='button';t.setAttribute('aria-label','Open report for '+a.title);t.onclick=function(e){e.stopPropagation();selectAssignment(a.id)};top.append(t);
+  if(a.subject)top.append(el('span',a.subject,'badge'));if(p==='draft')top.append(el('span','Draft · boys can’t see it','badge state'));if(p==='archived')top.append(el('span','Archived','badge state'));
+  top.append(el('span',dateLine(a),'asg-dates'));
+  var c=assignmentCounts(a);if(c.waiting)top.append(el('span','⏳ '+c.waiting+' waiting','badge wait'));var fresh=newNotesIn(a);if(fresh)top.append(el('span','💬 '+fresh+' new','badge new-msg'));
+  var ids=Object.keys(a.students||{}),kinds={done:0,handed:0,started:0,not:0};ids.forEach(function(id){kinds[kindOf(a,a.students[id])]++});
+  if(p!=='draft'){var tally=el('span',null,'asg-tally');tally.append(el('span','✓ '+(kinds.done+kinds.handed),'t-done'),el('span','● '+kinds.started,'t-started'),el('span','○ '+kinds.not,'t-not'));tally.title=(kinds.done+kinds.handed)+' handed in or done · '+kinds.started+' started · '+kinds.not+' not yet';top.append(tally)}
+  card.append(top);
+  if(p==='draft'){card.append(el('p','Boys can’t see this yet. Open it to send it.','count-detail'));return card}
+  if(!ids.length){card.append(el('p','No boys are assigned.','count-detail'));return card}
+  var grid=el('div',null,'boy-grid'),order={handed:0,started:1,not:2,done:3};
+  ids.sort(function(x,y){return String(a.students[x].name).localeCompare(String(a.students[y].name))}).forEach(function(id){
+    var s=a.students[id],k=kindOf(a,s),late=isOverdue(a,s),open=sel&&state.sel.kind==='boy'&&state.sel.sid===id,tile=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(open?' open':''));tile.type='button';tile.dataset.boy=id;
+    var mark=k==='done'?'✓':k==='handed'?'⏳':'',markCls=k==='handed'?'mk wait':'mk';var nm=el('span',s.name,'nm');tile.append(nm);
+    if(s.files&&s.files.length)tile.append(el('span','📎 '+s.files.length,'mk'));if(H.unreadCount(s.messages,'teacher'))tile.append(el('span','💬','mk'));if(mark)tile.append(el('span',mark,markCls));
+    tile.title=s.name+': '+KIND_TEXT[k]+(late?' · overdue':'')+(s.teacherDone?' · marked done by you':'');tile.setAttribute('aria-label',s.name+': '+KIND_TEXT[k]+(late?', overdue':''));
+    tile.onclick=function(){selectBoy(a.id,id)};grid.append(tile)});
+  card.append(grid);return card}
 // One row per student across every assignment they were given (drafts are not counted: students never saw them).
 function studentSummaries(){var map={},d=state.data;Object.keys(d.students||{}).forEach(function(id){map[id]={id:id,name:d.students[id].name,given:0,done:0,handedIn:0,pastDue:0}});
   d.assignments.forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id],m=map[id]||(map[id]={id:id,name:s.name,given:0,done:0,handedIn:0,pastDue:0});m.given++;if(s.status==='approved')m.done++;if(s.status==='approved'||s.status==='submitted')m.handedIn++;if(isPastDue(s))m.pastDue++})});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name))})}
-function renderStudentList(box){var rows=studentSummaries();$('reportSummary').textContent=plural(rows.length,'student')+' · counts include published and archived assignments, not drafts';
+function renderStudentList(box){var rows=studentSummaries();
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
-  var wrap=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),h=el('tr');['Student','Done (approved)','Handed in','Past due, not done'].forEach(function(x){h.append(el('th',x))});var thead=el('thead');thead.append(h);t.append(thead);var tb=el('tbody');
+  var wrap=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),h=el('tr');['Boy','Done','Handed in','Past due, not done'].forEach(function(x){h.append(el('th',x))});var thead=el('thead');thead.append(h);t.append(thead);var tb=el('tbody');
   rows.forEach(function(m){var tr=el('tr'),td=el('td'),b=el('button',m.name,'link');b.onclick=function(){openStudent(m.id)};td.append(b);tr.append(td,el('td',m.done+' of '+plural(m.given,'assignment')),el('td',m.handedIn+' of '+plural(m.given,'assignment')),el('td',m.pastDue?plural(m.pastDue,'assignment'):'—'));tb.append(tr)});
   t.append(tb);wrap.append(t);box.append(wrap)}
-function findAssignment(id){return (state.data&&state.data.assignments||[]).find(function(a){return a.id===id})}
-function openAssignment(id){state.openAssignmentId=id;state.openNotes=null;state.openBoy=null;state.trackFilter=null;renderAssignmentDetail();showScreen('screenAssignment')}
+function openAssignmentsView(){$('listNotice').textContent='';renderReports();showScreen('screenAssignments');fitLayout();if(state.data)load()}
+function openAssignment(id){var a=findAssignment(id);if(a)state.listTab=tabOf(a);state.reportView='assignments';state.sel={kind:'assignment',aid:id};renderReports();showScreen('screenAssignments');fitLayout();
+  var card=document.querySelector('#list [data-assignment-id="'+id+'"]');if(card)card.scrollIntoView({block:'nearest'})}
 function openStudent(id){state.openStudentId=id;renderStudentDetail();showScreen('screenStudent')}
-document.querySelectorAll('.backReports').forEach(function(b){b.onclick=function(){renderReports();showScreen('screenAssignments')}});
+document.querySelectorAll('.backReports').forEach(function(b){b.onclick=function(){renderReports();showScreen('screenAssignments');fitLayout()}});
 $('viewAssignments').onclick=function(){state.reportView='assignments';renderReports()};
 $('viewStudents').onclick=function(){state.reportView='students';renderReports()};
 $('reportSort').onchange=function(){state.reportSort=$('reportSort').value;renderReports()};
+$('asgCreate').onclick=function(){resetForm();$('formMsg').textContent='';showScreen('screenCreate')};
 function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);dirty={title:true,details:true,subject:true};itemsBox.set(a.items||[]);resetVoice(a);syncEdit();updatePreview();showScreen('screenCreate')}
-// Tracking: each boy is Done, Started or Not started. Done is automatic (the site sees the work); "Other" parts are ticked by the teacher.
-var TRACK_TEXT={done:'Done ✓',started:'Started',not:'Not started'};
-function trackOf(a,s){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0;if(s.status==='approved')return 'done';if(s.status!=='assigned'||n>0)return 'started';return 'not'}
-function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&trackOf(a,s)!=='done'}
-function trackSub(a,s,k){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0,t=a.items&&a.items.length?a.items.length:0;
-  if(s.status==='submitted')return 'Handed in · waiting for you';if(k==='done')return s.completedAt?'Finished '+H.when(s.completedAt):'Finished';if(t&&k==='started')return n+' of '+t+' parts';return k==='not'?'—':'Working on it'}
-function renderAssignmentDetail(){var root=$('oneAssignment'),a=findAssignment(state.openAssignmentId);root.replaceChildren();if(!a){$('oneAssignmentHeading').textContent='Assignment';root.append(el('div','This assignment is no longer available.','card muted'));return}
-  var p=pubOf(a);$('oneAssignmentHeading').textContent=a.title;
-  var card=el('div',null,'card'),badges=el('div');if(a.subject)badges.append(el('span',a.subject,'badge'));badges.append(el('span',p==='published'?'Sent':p==='archived'?'Archived':'Draft · students can’t see it','badge '+(p==='published'?'ok':'state')));card.append(badges);
+// ---------- Side panel ----------
+function renderSide(){var side=$('sidePanel');side.replaceChildren();var sel=state.sel,a=sel&&findAssignment(sel.aid);
+  try{
+    if(sel&&a&&sel.kind==='boy'&&a.students&&a.students[sel.sid]){side.append(boyPanel(a,sel.sid));return}
+    if(sel&&a&&sel.kind==='assignment'){side.append(assignmentPanel(a));return}
+  }catch(e){console.error('side panel',e);side.append(el('p','Could not show this. Please tap it again.','err'))}
+  state.sel=null;
+  side.append(el('h2','Tap a boy’s name'),el('p','See his work, check it, or mark it done. Tap an assignment’s name to change, send, archive or delete it.','side-sub'));
+  var lg=el('div',null,'legend');[['k-done','Handed in or done (✓ done, ⏳ check it)'],['k-started','Started'],['k-not','Not handed in yet'],['overdue','Past the due date']].forEach(function(x){var s=el('span');s.append(el('i',null,x[0]),document.createTextNode(x[1]));lg.append(s)});side.append(lg)}
+function closeButton(){var x=el('button','✕ Close','sec side-close');x.type='button';x.setAttribute('aria-label','Close details');x.onclick=function(){state.sel=null;renderReports()};return x}
+function assignmentPanel(a){var root=el('div');root.id='oneAssignment';var p=pubOf(a);root.append(closeButton(),el('h2',a.title));
+  var badges=el('div');if(a.subject)badges.append(el('span',a.subject,'badge'));badges.append(el('span',p==='published'?'Sent':p==='archived'?'Archived':'Draft · students can’t see it','badge '+(p==='published'?'ok':'state')));root.append(badges);
   var ids=Object.keys(a.students||{});
-  var meta=el('div',null,'detail-meta');meta.append(el('span',p==='draft'?'Created '+H.when(a.createdAt):'Given '+H.when(givenAt(a))),el('span',a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date'),el('span',plural(ids.length,'boy')+' assigned'));if(a.targetAmount)meta.append(el('span','Goal: '+a.targetAmount+' '+(a.targetUnit||'')));card.append(meta);
-  if(a.details)card.append(el('p',a.details,'detail-instructions'));
-  if(a.instructionVoice)card.append(H.instructionPlayer(readInstructions(a.id),{label:'🔊 Play recorded instructions'}));
+  var meta=el('div',null,'detail-meta');meta.append(el('span',p==='draft'?'Created '+H.when(a.createdAt):'Given '+H.when(givenAt(a))),el('span',a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date'),el('span',plural(ids.length,'boy')+' assigned'));if(a.targetAmount)meta.append(el('span','Goal: '+a.targetAmount+' '+(a.targetUnit||'')));root.append(meta);
+  if(p!=='draft'){var c=assignmentCounts(a),parts=[c.approved+' done',c.waiting+' waiting for your check'];if(c.returned)parts.push(c.returned+' sent back to fix');if(c.pastDue)parts.push(plural(c.pastDue,'boy')+' past the due date');root.append(el('p',parts.join(' · '),'count-detail'))}
+  if(a.details)root.append(el('p',a.details,'detail-instructions'));
+  (a.items||[]).forEach(function(item){var d=HI.describe(item);root.append(el('p',(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)+(d?' · '+d:'')+(item.note?' · '+item.note:''),'count-detail'))});
+  if(a.instructionVoice)root.append(H.instructionPlayer(readInstructions(a.id),{label:'🔊 Play recorded instructions'}));
   var ed=el('button','Edit','sec');ed.disabled=p==='archived';ed.onclick=function(){startEdit(a)};
   var pub=el('button',p==='published'?'Unpublish':'Send to boys',p==='published'?'sec':'');pub.disabled=p==='archived';var actMsg=el('div',null,'msg');actMsg.setAttribute('role','status');pub.onclick=async function(){pub.disabled=true;try{await api({action:p==='published'?'unpublish':'publish',assignmentId:a.id});await load();notice(p==='published'?'Unpublished. Students can no longer see “'+a.title+'”.':'Sent. Students can see “'+a.title+'” now.',true)}catch(e){say(actMsg,e.message);pub.disabled=false}};
   var arc=el('button',p==='archived'?'Archived':'Archive','sec');arc.disabled=p==='archived';arc.onclick=async function(){if(!confirm('Archive "'+a.title+'"? Student work will be kept.'))return;arc.disabled=true;try{await api({action:'archive',assignmentId:a.id});await load();notice('Archived “'+a.title+'”. Student work is kept.',true)}catch(e){say(actMsg,e.message);arc.disabled=false}};
-  var del=el('button','Delete','sec danger');del.onclick=async function(){if(!confirm('Delete this assignment? This also removes all the boys’ work and messages for it, and can’t be undone.'))return;del.disabled=true;try{await api({action:'deletePermanently',assignmentId:a.id,confirm:true});state.openAssignmentId=null;await load();renderReports();showScreen('screenAssignments');notice('Deleted “'+a.title+'” and all student work for it.',true)}catch(e){say(actMsg,e.message);del.disabled=false}};
-  var actions=el('div',null,'detail-actions');actions.append(ed,pub,arc,del,actMsg);card.append(actions);root.append(card);
-  var gridCard=el('div',null,'card');
-  if(p==='draft'){gridCard.append(el('p','Boys can’t see this yet. Send it to start tracking.','count-detail'));root.append(gridCard);return}
-  if(!ids.length){gridCard.append(el('p','No boys are assigned yet.','muted'));root.append(gridCard);return}
-  var kinds={done:[],started:[],not:[]},late=0;ids.forEach(function(id){var s=a.students[id],k=trackOf(a,s);kinds[k].push(id);if(isOverdue(a,s))late++});
-  var counts=el('div',null,'track-counts');
-  [['done','Done'],['started','Started'],['not','Not started']].forEach(function(x){var b=el('button',null,'track-count k-'+x[0]+(state.trackFilter===x[0]?' on':''));b.type='button';b.append(el('strong',String(kinds[x[0]].length)),document.createTextNode(x[1]));b.setAttribute('aria-pressed',String(state.trackFilter===x[0]));b.onclick=function(){state.trackFilter=state.trackFilter===x[0]?null:x[0];renderAssignmentDetail()};counts.append(b)});
-  gridCard.append(counts);
-  if(late)gridCard.append(el('p','⚠ '+plural(late,'boy')+' overdue (highlighted in red)','track-overdue-note'));
-  var grid=el('div',null,'track-grid'),order={started:0,not:1,done:2};
-  ids.filter(function(id){return !state.trackFilter||trackOf(a,a.students[id])===state.trackFilter}).sort(function(x,y){var sx=a.students[x],sy=a.students[y];return (isOverdue(a,sy)?1:0)-(isOverdue(a,sx)?1:0)||order[trackOf(a,sx)]-order[trackOf(a,sy)]||String(sx.name).localeCompare(String(sy.name))}).forEach(function(id){
-    var s=a.students[id],k=trackOf(a,s),late=isOverdue(a,s),t=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(state.openBoy===id?' open':''));t.type='button';t.dataset.boy=id;
-    t.append(el('b',s.name),el('small',(late?'Overdue · ':'')+TRACK_TEXT[k]),el('small',trackSub(a,s,k)+(s.files&&s.files.length?' · 📎 '+s.files.length:'')));
-    t.setAttribute('aria-label',s.name+': '+TRACK_TEXT[k]+(late?', overdue':''));t.onclick=function(){state.openBoy=state.openBoy===id?null:id;renderAssignmentDetail();var pn=document.getElementById('boyPanel');if(pn)pn.scrollIntoView({behavior:'smooth',block:'nearest'})};grid.append(t)});
-  gridCard.append(grid);root.append(gridCard);
-  if(state.openBoy&&a.students[state.openBoy])root.append(boyPanel(a,state.openBoy))}
-// What one boy did on this assignment.
-function boyPanel(a,id){var s=a.students[id],k=trackOf(a,s),box=el('div',null,'card track-panel');box.id='boyPanel';
-  box.append(el('h3',s.name+' · '+TRACK_TEXT[k]));
+  var del=el('button','Delete','sec danger');del.onclick=async function(){if(!confirm('Delete this assignment? This also removes all the boys’ work and messages for it, and can’t be undone.'))return;del.disabled=true;try{await api({action:'deletePermanently',assignmentId:a.id,confirm:true});state.sel=null;await load();renderReports();notice('Deleted “'+a.title+'” and all student work for it.',true)}catch(e){say(actMsg,e.message);del.disabled=false}};
+  var actions=el('div',null,'detail-actions');actions.append(ed,pub,arc,del,actMsg);root.append(actions);
+  return root}
+// What one boy did on this assignment: check it if he handed it in, or mark it done if he gave it in another way.
+function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'card track-panel');box.id='boyPanel';
+  box.append(closeButton(),el('h2',s.name),el('p',a.title,'side-sub'));
+  var st=el('span',KIND_TEXT[k],'status-line k-'+k);box.append(st);
   if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
+  if(s.status==='submitted'){box.append(reviewPanel(a,id));return box}
+  var sent=isWaiting(a,s);if(sent)box.append(el('p','He sent his work. Look at it, then press Mark done.','side-sub'),workBox(a,id));
+  box.append(markDoneBox(a,id));
   var msg=el('div',null,'msg');msg.setAttribute('role','status');
+  if((a.items||[]).length)box.append(el('h3','Parts'));
   (a.items||[]).forEach(function(item,i){var at=s.itemsDone&&s.itemsDone[item.id],done=!!at,row=el('div',null,'track-item'+(done?' done':'')),main=el('div',null,'ti-main'),d=HI.describe(item);
     main.append(el('strong',(done?'✓ ':'○ ')+(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)));if(d)main.append(el('small',d,'muted'));if(item.note)main.append(el('small',item.note,'muted'));
     main.append(el('small',done?'Done'+(typeof at==='number'?' · '+H.when(at):''):'Not done yet','muted'));row.append(main);
-    var b=el('button',done?'Undo':'Mark done','sec');b.type='button';b.onclick=async function(){b.disabled=true;try{await api({action:'markDone',assignmentId:a.id,studentId:id,itemId:item.id,done:!done});await load()}catch(e){say(msg,e.message);b.disabled=false}};row.append(b);box.append(row)});
+    var b=el('button',done?'Undo':'Mark done','sec');b.type='button';b.setAttribute('aria-label',(done?'Undo ':'Mark done: ')+HI.title(item)+' for '+s.name);b.onclick=async function(){b.disabled=true;try{await api({action:'markDone',assignmentId:a.id,studentId:id,itemId:item.id,done:!done});await load()}catch(e){say(msg,e.message);b.disabled=false}};row.append(b);box.append(row)});
   box.append(msg);
-  if(s.answer)box.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
-  var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)box.append(clips);
-  var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:id,fileId:fileId})}});if(pics)box.append(pics);
+  if(!sent)box.append(workBox(a,id));
   if(s.stars!=null||s.feedback){var gl=el('p',null,'count-detail');gl.append(document.createTextNode('Your check: '),gradeCell(s),document.createTextNode(s.feedback?' · '+s.feedback:''));box.append(gl)}
   if((s.messages||[]).length)box.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+id,title:'Earlier notes on this assignment',messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))},onSent:load,onRead:function(){markSeen(s)}}));
   var dm=el('button','💬 Message '+s.name,'sec');dm.type='button';dm.onclick=function(){showScreen('screenMessages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:id,classId:state.classId})};box.append(dm);
   return box}
+// What he wrote, recorded and sent (photos, files).
+function workBox(a,id){var s=a.students[id],w=el('div');
+  if(s.answer)w.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
+  var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)w.append(clips);
+  var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:id,fileId:fileId})}});if(pics)w.append(pics);
+  return w}
+// Mark done: the boy handed it in another way (on paper, in class). Stored as Done, so it counts as done everywhere.
+function markDoneBox(a,id){var s=a.students[id],wrap=el('div',null,'mark-box'),msg=el('div',null,'msg');msg.setAttribute('role','status');
+  if(s.status==='approved'){wrap.classList.add('is-done');
+    if(s.teacherDone){wrap.append(el('p','✓ You marked this done'+(s.teacherDone.at?' on '+H.when(s.teacherDone.at):'')+'.'));if(s.teacherDone.note)wrap.append(el('p','Note: '+s.teacherDone.note,'muted'));
+      var undo=el('button','Undo Mark done','sec');undo.type='button';undo.onclick=async function(){undo.disabled=true;try{await api({action:'markComplete',assignmentId:a.id,studentId:id,done:false});notice('Undone. '+s.name+' is back to where he was.',true);await load()}catch(e){say(msg,e.message);undo.disabled=false}};wrap.append(undo,msg)}
+    else wrap.append(el('p','✓ Done'+(s.completedAt?' · '+H.when(s.completedAt):'')+'.'));
+    return wrap}
+  if(pubOf(a)==='draft'){wrap.append(el('p','Send this assignment to the boys first.','muted'));return wrap}
+  var nid='doneNote-'+a.id+'-'+id,lab=el('label',isWaiting(a,s)?'Note (optional)':'Handed it in another way? Note (optional)');lab.htmlFor=nid;
+  var note=el('input');note.id=nid;note.maxLength=200;note.placeholder='e.g. Gave it in on paper';note.value=(state.markNotes[a.id+'|'+id]||'');note.oninput=function(){state.markNotes[a.id+'|'+id]=note.value};
+  var b=el('button','✓ Mark done','primary-action');b.type='button';b.setAttribute('aria-label','Mark done for '+s.name);
+  b.onclick=async function(){b.disabled=true;say(msg,'Saving…',true);var wasWaiting=isWaiting(a,s);try{await api({action:'markComplete',assignmentId:a.id,studentId:id,note:note.value});delete state.markNotes[a.id+'|'+id];
+    // Going down the waiting list: the next boy who is waiting opens by himself.
+    if(wasWaiting){var nx=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===id)});if(nx.length)state.sel={kind:'boy',aid:nx[0].a.id,sid:nx[0].id}}notice('Marked '+s.name+' done on “'+a.title+'”.',true);await load()}catch(e){say(msg,e.message);b.disabled=false}};
+  note.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();b.click()}});
+  wrap.append(lab,note,b,msg);return wrap}
+// Checking handed-in work. What the teacher types (feedback, stars) is kept while the page redraws, e.g. after sending a note.
+function reviewPanel(a,sid){var s=a.students[sid],key=a.id+'|'+sid,draft=state.reviewDrafts[key]||(state.reviewDrafts[key]={feedback:'',stars:''}),c=el('div',null,'review-body');c.dataset.review=key;
+  if(s.submittedAt)c.append(el('p','Handed in '+H.when(s.submittedAt),'count-detail'));
+  c.append(el('strong','What '+s.name+' handed in'),el('div',s.answer||'No written answer was added.','review-work'+(s.answer?'':' empty')));
+  var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))}});if(clips)c.append(clips);
+  var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:sid,fileId:fileId})}});if(pics)c.append(pics);
+  if(a.items&&a.items.length)c.append(HI.progressTag(a,s));
+  if(a.targetUnit==='minutes'&&s.progress)c.append(el('p','Practice time: '+s.progress+' minutes','muted'));
+  c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+sid,title:'Notes with '+s.name,messages:s.messages||[],
+    send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))},onSent:load,onRead:function(){markSeen(s)}}));
+  var grade=el('div',null,'review-grade'),fbWrap=el('div'),starWrap=el('div');
+  var fbId='fb-'+a.id+'-'+sid,starId='stars-'+a.id+'-'+sid;
+  var fbLabel=el('label','Feedback for '+s.name);fbLabel.htmlFor=fbId;
+  var fb=el('textarea');fb.id=fbId;fb.placeholder='Write a kind note or correction';fb.maxLength=500;fb.value=draft.feedback;fb.oninput=function(){draft.feedback=fb.value};
+  var starLabel=el('label','Stars (optional)');starLabel.htmlFor=starId;
+  var stars=el('select');stars.id=starId;[['','No stars'],['5','★★★★★  5'],['4','★★★★  4'],['3','★★★  3'],['2','★★  2'],['1','★  1']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];stars.append(op)});stars.value=draft.stars;stars.onchange=function(){draft.stars=stars.value};
+  fbWrap.append(fbLabel,fb);starWrap.append(starLabel,stars);grade.append(fbWrap,starWrap);c.append(grade);
+  var msg=el('div',null,'msg');msg.setAttribute('aria-live','polite');
+  var approve=el('button','✓ Approve work','primary-action');approve.type='button';approve.setAttribute('aria-label','Approve work by '+s.name);
+  var back=el('button','Return for Corrections','sec');back.type='button';back.setAttribute('aria-label','Return work to '+s.name+' for corrections');
+  function busy(on){approve.disabled=back.disabled=on}
+  // After a check, the next boy who is waiting opens by himself, so the teacher can go down the list.
+  function next(text){delete state.reviewDrafts[key];var w=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===sid)});state.sel=w.length?{kind:'boy',aid:w[0].a.id,sid:w[0].id}:null;notice(text,true)}
+  back.onclick=async function(){if(!fb.value.trim()){say(msg,'Add a short note so '+s.name+' knows what to fix.');fb.focus();return}busy(true);say(msg,'Sending back…',true);
+    try{await api({action:'return',assignmentId:a.id,studentId:sid,feedback:fb.value,stars:stars.value});next('Sent back to '+s.name+' with your note. It is on his To Do list again.');await load()}catch(e){say(msg,e.message);busy(false)}};
+  approve.onclick=async function(){busy(true);say(msg,'Approving…',true);
+    try{await api({action:'approve',assignmentId:a.id,studentId:sid,feedback:fb.value,stars:stars.value});next('Approved '+s.name+'’s work on “'+a.title+'”.');await load()}catch(e){say(msg,e.message);busy(false)}};
+  var actions=el('div',null,'review-actions');actions.append(approve,back,msg);c.append(actions);
+  return c}
 function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;root.replaceChildren();if(!d)return;
   var rows=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
   var name=(d.students&&d.students[id]&&d.students[id].name)||(rows[0]&&rows[0].students[id].name)||'Student';$('oneStudentHeading').textContent=name;
   var done=0,past=0;rows.forEach(function(a){var s=a.students[id];if(s.status==='approved')done++;if(isPastDue(s))past++});
-  var head=el('div',null,'card');head.append(el('strong','Done (approved): '+done+' of '+plural(rows.length,'assignment')));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));head.append(el('p','Drafts are not listed. Students can’t see them.','count-detail'));root.append(head);
-  if(!rows.length){root.append(el('div','This student has no published assignments yet.','card muted'));return}
-  var card=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),hr=el('tr');['Assignment','Label','Given','Due','Status','Grade','Your comment'].forEach(function(x){hr.append(el('th',x))});var thead=el('thead');thead.append(hr);t.append(thead);var tb=el('tbody');
-  rows.forEach(function(a){var s=a.students[id],tr=el('tr'),nt=el('td'),b=el('button',a.title,'link');b.onclick=function(){openAssignment(a.id)};nt.append(b);var lt=el('td');lt.append(labelBadge(a));var st=el('td');st.append(statusCell(s));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));tr.append(nt,lt,el('td',H.when(givenAt(a))),el('td',a.dueAt!=null?H.when(a.dueAt):'—'),st,g,cm);tb.append(tr)});
+  var head=el('div',null,'card');head.append(el('strong','Done: '+done+' of '+plural(rows.length,'assignment')));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));root.append(head);
+  if(!rows.length){root.append(el('div','This boy has no assignments yet.','card muted'));return}
+  var card=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),hr=el('tr');['Assignment','Given','Due','Status','Grade','Your comment'].forEach(function(x){hr.append(el('th',x))});var thead=el('thead');thead.append(hr);t.append(thead);var tb=el('tbody');
+  rows.forEach(function(a){var s=a.students[id],tr=el('tr'),nt=el('td'),b=el('button',a.title,'link');b.onclick=function(){openAssignment(a.id);selectBoy(a.id,id)};nt.append(b);var st=el('td');st.append(statusCell(s));if(s.teacherDone)st.append(el('small',' (marked by you)','muted'));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));tr.append(nt,el('td',H.when(givenAt(a))),el('td',a.dueAt!=null?H.when(a.dueAt):'—'),st,g,cm);tb.append(tr)});
   t.append(tb);card.append(t);root.append(card)}
-function renderOpenScreens(){renderReports();if(!$('screenAssignment').hidden)renderAssignmentDetail();if(!$('screenStudent').hidden)renderStudentDetail()}
+function renderOpenScreens(){if(!$('screenAssignments').hidden)renderReports();else drawWaitingCount();if(!$('screenStudent').hidden)renderStudentDetail()}
 // ---------- Messages from students (standalone, not tied to an assignment) ----------
 function messageThreads(){return (state.data&&state.data.messages)||null}
 function renderMessages(){var threads=messageThreads(),box=$('messagesBox');
@@ -671,45 +858,6 @@ function renderMessages(){var threads=messageThreads(),box=$('messagesBox');
 function newNotesIn(a){return Object.keys(a.students||{}).reduce(function(n,id){return n+H.unreadCount(a.students[id].messages,'teacher')},0)}
 function renderNotesCount(){var d=state.data,total=0;if(d)d.assignments.forEach(function(a){total+=newNotesIn(a)});var b=$('notesCount');b.textContent='💬 '+total+' new';b.hidden=!total}
 function markSeen(s){(s.messages||[]).forEach(function(m){m.unread=false});renderNotesCount()}
-// ---------- Check Assignments ----------
-// Oldest hand-in first. What the teacher types (feedback, stars) is kept while the list redraws, e.g. after sending a note.
-function renderReview(){var box=$('reviewList');box.replaceChildren();var waiting=[];
-  state.data.assignments.forEach(function(a){Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(s.status==='submitted')waiting.push({a:a,id:id,s:s})})});
-  waiting.sort(function(x,y){return (x.s.submittedAt||0)-(y.s.submittedAt||0)||String(x.s.name).localeCompare(String(y.s.name))});
-  $('reviewCount').textContent=String(waiting.length);
-  $('reviewSummary').textContent=waiting.length?(waiting.length===1?'1 student is':waiting.length+' students are')+' waiting for you to check their work. Open one to read it, then approve it or send it back with a note.':'Nothing is waiting for review. You can check again later.';
-  if(!waiting.length){box.append(el('div','You’re all caught up! When students hand in work, it will show up here.','card muted'));return}
-  waiting.forEach(function(x){var a=x.a,s=x.s,key=a.id+'|'+x.id,draft=state.reviewDrafts[key]||(state.reviewDrafts[key]={feedback:'',stars:''});
-    var d=el('details',null,'card review-item'),sum=el('summary',null,'review-sum'),c=el('div',null,'review-body');
-    d.open=!!state.openReview[key];d.addEventListener('toggle',function(){if(d.open)state.openReview[key]=1;else delete state.openReview[key]});
-    sum.append(el('span',s.name,'review-name'),el('span','For: '+a.title,'badge'));
-    if(s.submittedAt)sum.append(el('span','Handed in '+H.when(s.submittedAt),'badge'));
-    var fresh=H.unreadCount(s.messages,'teacher'),freshTag=fresh?el('span','💬 '+fresh+' new','badge new-msg'):null;if(freshTag)sum.append(freshTag);
-    d.append(sum,c);
-    c.append(el('strong','What '+s.name+' handed in'),el('div',s.answer||'No written answer was added.','review-work'+(s.answer?'':' empty')));
-    var clips=H.recordings({role:'teacher',studentName:s.name,messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:x.id},body))}});if(clips)c.append(clips);
-    var pics=HF.gallery({studentName:s.name,files:s.files||[],read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:x.id,fileId:fileId})}});if(pics)c.append(pics);
-    if(a.items&&a.items.length)c.append(HI.progressTag(a,s));
-    if(a.targetUnit==='minutes'&&s.progress)c.append(el('p','Practice time: '+s.progress+' minutes','muted'));
-    c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+x.id,title:'Notes with '+s.name,messages:s.messages||[],
-      send:function(body){return api(Object.assign({assignmentId:a.id,studentId:x.id},body))},onSent:load,onRead:function(){markSeen(s);if(freshTag)freshTag.remove()}}));
-    var grade=el('div',null,'review-grade'),fbWrap=el('div'),starWrap=el('div');
-    var fbId='fb-'+a.id+'-'+x.id,starId='stars-'+a.id+'-'+x.id;
-    var fbLabel=el('label','Feedback for '+s.name);fbLabel.htmlFor=fbId;
-    var fb=el('textarea');fb.id=fbId;fb.placeholder='Write a kind note or correction';fb.maxLength=500;fb.value=draft.feedback;fb.oninput=function(){draft.feedback=fb.value};
-    var starLabel=el('label','Stars (optional)');starLabel.htmlFor=starId;
-    var stars=el('select');stars.id=starId;[['','No stars'],['5','★★★★★  5 stars'],['4','★★★★  4 stars'],['3','★★★  3 stars'],['2','★★  2 stars'],['1','★  1 star']].forEach(function(o){var op=el('option',o[1]);op.value=o[0];stars.append(op)});stars.value=draft.stars;stars.onchange=function(){draft.stars=stars.value};
-    fbWrap.append(fbLabel,fb);starWrap.append(starLabel,stars);grade.append(fbWrap,starWrap);c.append(grade);
-    var msg=el('div',null,'msg');msg.setAttribute('aria-live','polite');
-    var approve=el('button','Approve work','primary-action');approve.type='button';approve.setAttribute('aria-label','Approve work by '+s.name);
-    var back=el('button','Return for Corrections','sec');back.type='button';back.setAttribute('aria-label','Return work to '+s.name+' for corrections');
-    function busy(on){approve.disabled=back.disabled=on}
-    function done(text){delete state.reviewDrafts[key];delete state.openReview[key];notice(text,true)}
-    back.onclick=async function(){if(!fb.value.trim()){say(msg,'Add a short note so '+s.name+' knows what to fix.');fb.focus();return}busy(true);say(msg,'Sending back…',true);
-      try{await api({action:'return',assignmentId:a.id,studentId:x.id,feedback:fb.value,stars:stars.value});done('Sent back to '+s.name+' with your note. It is on their To Do list again.');await load()}catch(e){say(msg,e.message);busy(false)}};
-    approve.onclick=async function(){busy(true);say(msg,'Approving…',true);
-      try{await api({action:'approve',assignmentId:a.id,studentId:x.id,feedback:fb.value,stars:stars.value});done('Approved '+s.name+'’s work on “'+a.title+'”.');await load()}catch(e){say(msg,e.message);busy(false)}};
-    var actions=el('div',null,'review-actions');actions.append(approve,back,msg);c.append(actions);box.append(d)})}
 })();
 </script>
 <script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home" data-mode="inline"></script></body></html>

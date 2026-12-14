@@ -142,8 +142,9 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
     await t.locator('#openAssignments').click();
-    await t.locator('[data-assignment-id="' + assignmentId + '"]').click();
-    const tile = t.locator('.track-tile[data-boy="' + boy.id + '"]');
+    // One Assignments view: his name on this assignment's card is green and waiting (he sent work).
+    const tile = t.locator('[data-assignment-id="' + assignmentId + '"] .track-tile[data-boy="' + boy.id + '"]');
+    await expect(tile).toHaveClass(/k-handed/);
     await expect(tile).toContainText('📎 3');
     await tile.click();
     const panel = t.locator('#boyPanel');

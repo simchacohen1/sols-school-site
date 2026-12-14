@@ -4,7 +4,8 @@
  *  - Chazara and Shorashim recordings: the Chazara page's server list (list-chazara-pending), split by source.
  *  - Posuk recordings: the Posuk marking queue (B3PosukGradingQueue, read-only listeners, stopped after the first count).
  *  - Prize purchases: the Prize Store "pending" list (the same one the red prize badge uses).
- *  - Homework: work handed in and waiting for a check (teacherList, status "submitted").
+ *  - Homework: work waiting for the teacher (teacherList counts.waiting: handed in, or photos/recordings sent on a
+ *    simple assignment; older servers only send counts.submitted). Same number as the Assignments page.
  * A count that cannot be loaded is null: the pop-up then shows no number and does not grey the item out.
  * Function addresses come from this page's own Firebase project, so staging talks to staging and live to live. */
 (function (root, factory) {
@@ -36,7 +37,7 @@
   function homeworkCount(resp) {
     if (!resp || !Array.isArray(resp.assignments)) return null;
     return resp.assignments.reduce(function (n, a) {
-      var c = a && a.counts && Number(a.counts.submitted);
+      var k = a && a.counts && a.counts.waiting != null ? a.counts.waiting : a && a.counts && a.counts.submitted, c = Number(k);
       return n + (Number.isFinite(c) && c > 0 ? c : 0);
     }, 0);
   }

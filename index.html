@@ -55,6 +55,8 @@
   /* The teacher card follows the student card and disappears whenever the student card does (signed in, checking, picking a class, still loading). */
   #loginCard.hidden~#teacherSignInCard,#loginCard.checking~#teacherSignInCard,#loginCard.picking~#teacherSignInCard{display:none!important}
   html.b3-home-auth-pending #teacherSignInCard{display:none!important}
+  /* Someone is signed in (a boy, or a teacher: the name bar is showing): never offer the teacher sign-in card. */
+  #studentBar:not(.hidden)~#signInCards #teacherSignInCard,#teacherSignInCard.signed-in{display:none!important}
   .teacher-signin-card button{background:#fff!important;color:#26364a!important;border:1px solid #cbd5e1!important}
   .teacher-signin-card .login-msg{min-height:20px}
   @media (max-width:700px){.sign-in-cards{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.sign-in-cards>.login-card{flex:0 0 auto;max-width:none;width:100%}}
@@ -438,7 +440,7 @@ body > .subtitle::after {
 <script src="follow-teacher/core.js?v=20261020-follow-pointer1" defer></script>
 <script src="follow-teacher/student.js?v=20261206-follow-reattach1" defer></script>
 <script src="guest-mode.js?v=20261011-guest" defer></script>
-<script src="site-settings.js?v=20261213-phone-signin" defer></script>
+<script src="site-settings.js?v=20261213-signin-fast" defer></script>
 <script src="school-scope.js?v=20261107" defer></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass" defer></script>
 <script>
@@ -467,11 +469,11 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
-<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
+<script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
   <div class="subtitle">Class Pointer and whiteboard</div>
-  <div id="homeAuthLoading" role="status" aria-live="polite" aria-label="Loading"><span class="b3-spinner"></span></div>
+  <div id="homeAuthLoading" role="status" aria-live="polite"><span class="b3-spinner" aria-hidden="true"></span> Loading…</div>
 
   <div id="studentBar" class="student-bar hidden">
     <div><strong id="studentNameLabel"></strong><br><span id="studentClassLabel"></span><br><a id="studentSavedFilesLink" class="student-saved-files hidden" href="class-pointer-prototype/my-files.html" aria-label="Open your saved whiteboards and PDFs">📂 My files</a></div>
@@ -2894,6 +2896,8 @@ document.addEventListener("DOMContentLoaded",function(){
     currentAccess=access||{authorized:false,role:"",classIds:[]};
     isAuthorizedTeacher=Boolean(authorized&&currentAccess.authorized);
     isAuthorizedAdmin=isAuthorizedTeacher&&currentAccess.role==="admin";
+    // A signed-in teacher, or a boy's tab (his sign-in or his saved name), never sees the teacher sign-in card.
+    try{el("teacherSignInCard").classList.toggle("signed-in",isAuthorizedTeacher||Boolean(user&&(sessionStorage.getItem("b3Games_studentId")||currentAccess.actingAsStudent)));}catch(e){}
     renderHomeClassBar();
     homepageTeacherChecked=true;
     finishHomepageBootstrap();

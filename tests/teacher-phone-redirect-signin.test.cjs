@@ -88,11 +88,11 @@ test('computer: a blocked pop-up falls back to the redirect', async () => {
 });
 
 test('coming back from Google as a real teacher finishes the sign-in in this tab', async () => {
-  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: '1' }, redirectResult: { user: teacher } });
+  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: String(Date.now()) }, redirectResult: { user: teacher } });
   const seen = [];
   t.api.onAuthStateChanged((user, authorized) => seen.push([user && user.uid, authorized]));
   await settle();
-  assert.ok(t.calls.includes('getRedirectResult'));
+  assert.ok(!t.calls.includes('getRedirectResult'), 'the login Firebase already restored is used, without waiting on Google');
   assert.equal(t.auth.currentUser, teacher, 'the login is copied into this tab');
   assert.equal(t.auth.persistence, 'SESSION');
   assert.deepEqual(seen.at(-1), ['teacher-uid', true], 'the page is told an authorized teacher signed in');
@@ -101,7 +101,7 @@ test('coming back from Google as a real teacher finishes the sign-in in this tab
 });
 
 test('coming back with a Google account that is not a teacher signs it out and says why', async () => {
-  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: '1' }, redirectResult: { user: stranger } });
+  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: String(Date.now()) }, redirectResult: { user: stranger } });
   const seen = [];
   t.api.onAuthStateChanged((user, authorized) => seen.push([user && user.uid, authorized]));
   await settle(10);
@@ -115,7 +115,7 @@ test('coming back with a Google account that is not a teacher signs it out and s
 });
 
 test('a failed return from Google never leaves the page waiting', async () => {
-  const t = setup({ ua: IPHONE_SAFARI, touch: 5, session: { b3GoogleRedirectSignIn: '1' }, redirectError: Object.assign(new Error('x'), { code: 'auth/network-request-failed' }) });
+  const t = setup({ ua: IPHONE_SAFARI, touch: 5, session: { b3GoogleRedirectSignIn: String(Date.now()) }, redirectError: Object.assign(new Error('x'), { code: 'auth/network-request-failed' }) });
   const seen = [];
   t.api.onAuthStateChanged((user, authorized) => seen.push([user && user.uid, authorized]));
   await settle();
@@ -129,6 +129,72 @@ test('a normal page load (no sign-in trip) never asks Google for a redirect resu
   t.api.onAuthStateChanged(() => {});
   await settle();
   assert.ok(!t.calls.includes('getRedirectResult'));
+});
+
+// Slow pages after #1342 (2026-12-13): the Google check must run only right after a trip to Google, and must never hold a
+// signed-in teacher's page while Google is slow to answer.
+test('an old "back from Google" flag (copied into a new tab, or an abandoned trip) is ignored and removed', async () => {
+  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: String(Date.now() - 11 * 60 * 1000) } });
+  const seen = [];
+  t.api.onAuthStateChanged((user, authorized) => seen.push([user && user.uid, authorized]));
+  await settle();
+  assert.ok(!t.calls.includes('getRedirectResult'), 'no Google check on a normal page load');
+  assert.equal(t.sessionStorage.getItem('b3GoogleRedirectSignIn'), null, 'the old flag is cleared');
+  assert.deepEqual(seen.at(-1), [null, false]);
+  assert.equal(t.api.takeGoogleSignInError(), '', 'no false "sign-in did not finish" message');
+});
+
+test('a flag that is not a time (old format) is ignored too', async () => {
+  const t = setup({ ua: IPHONE_CHROME, touch: 5, session: { b3GoogleRedirectSignIn: '1' } });
+  t.api.onAuthStateChanged(() => {});
+  await settle();
+  assert.ok(!t.calls.includes('getRedirectResult'));
+  assert.equal(t.sessionStorage.getItem('b3GoogleRedirectSignIn'), null);
+});
+
+test('back from Google with the login already restored: the teacher goes in even if Google never answers', async () => {
+  const t = setup({ ua: IPHONE_SAFARI, touch: 5, session: { b3GoogleRedirectSignIn: String(Date.now()) }, redirectResult: { user: teacher } });
+  t.savedAuth.getRedirectResult = () => { t.calls.push('getRedirectResult'); return new Promise(() => {}); }; // Google hangs
+  const seen = [];
+  t.api.onAuthStateChanged((user, authorized) => seen.push([user && user.uid, authorized]));
+  await settle();
+  assert.deepEqual(seen.at(-1), ['teacher-uid', true], 'signed straight in, no wait');
+  assert.equal(t.sessionStorage.getItem('b3GoogleRedirectSignIn'), null);
+});
+
+test('Google is given at most 8 seconds when no login came back (was 20)', () => {
+  assert.match(source, /REDIRECT_RESULT_TIMEOUT_MS = 8000;/);
+  assert.match(source, /REDIRECT_PENDING_MAX_AGE_MS = 10 \* 60 \* 1000;/);
+});
+
+test('Teacher Home and the home page say "Loading…" while the sign-in is checked, not the sign-in cards', () => {
+  const teacherHome = fs.readFileSync('teacher-home.html', 'utf8');
+  assert.match(teacherHome, /<div id="gate" class="gate gate-loading"><span class="b3-spinner" aria-hidden="true"><\/span><span role="status">Loading…<\/span><\/div>/);
+  assert.match(teacherHome, /b3-loading\.js\?v=[^"]+" data-label="Loading…" data-hold="page"/);
+  assert.match(teacherHome, /function showTeacherSignIn\(message\)\{\s*q\('thShell'\)\.classList\.add\('hidden'\);q\('gate'\)\.classList\.remove\('hidden','gate-loading'\)/);
+  const home = fs.readFileSync('index.html', 'utf8');
+  assert.match(home, /<div id="homeAuthLoading"[^>]*><span class="b3-spinner"[^>]*><\/span> Loading…<\/div>/);
+  assert.match(home, /b3-loading\.js\?v=[^"]+" data-label="Loading…" data-hold="page"/);
+  assert.match(home, /html\.b3-home-auth-pending #loginCard\{display:none!important\}/);
+  assert.match(home, /html\.b3-home-auth-pending #teacherSignInCard\{display:none!important\}/);
+});
+
+// Live, 2026-12-13: a signed-in boy's home page still showed "Teacher Sign In / Sign in with Google" under his name.
+test('home page: a signed-in boy or teacher never sees the Teacher Sign In card', () => {
+  const home = fs.readFileSync('index.html', 'utf8');
+  // Whenever the name bar is showing (boy or teacher), the teacher card is hidden, whatever state the student card is in.
+  assert.match(home, /#studentBar:not\(\.hidden\)~#signInCards #teacherSignInCard,#teacherSignInCard\.signed-in\{display:none!important\}/);
+  assert.ok(home.indexOf('id="studentBar"') < home.indexOf('id="signInCards"'), 'the name bar comes before the sign-in cards (the rule above needs it)');
+  // The sign-in answer marks the card for an authorized teacher and for a boy's tab.
+  assert.match(home, /el\("teacherSignInCard"\)\.classList\.toggle\("signed-in",isAuthorizedTeacher\|\|Boolean\(user&&\(sessionStorage\.getItem\("b3Games_studentId"\)/);
+});
+
+test('every page that loads the new site-settings.js asks for the new copy', () => {
+  const { execSync } = require('node:child_process');
+  let stale = '';
+  try { stale = execSync('git grep -l -e "site-settings.js?v=20261213-phone-signin" -e "site-settings.js?v=20261213-unlock-options" -e "class-lock-bar.js?v=20261213-unlock-options" -- "*.html" "*.js"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+  catch (error) { if (error.status !== 1) throw error; } // 1 = nothing found
+  assert.equal(stale, '', 'no page still loads the slow copy');
 });
 
 test('home page and Teacher Home show the reason a phone sign-in failed', () => {

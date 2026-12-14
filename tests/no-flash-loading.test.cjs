@@ -89,13 +89,14 @@ test('every teacher / admin / student page that waits for sign-in loads the load
 test('home page: no "Checking your sign-in" wording, a neutral spinner and the cover until the sign-in check is done', () => {
   const html = read('index.html');
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), /Checking your sign-in/);
-  assert.match(html, /id="homeAuthLoading"[^>]*><span class="b3-spinner"><\/span>/);
-  assert.match(html, /<script src="\/b3-loading\.js[^"]*" data-hold="page" data-until='html:not\(\.b3-home-auth-pending\)'><\/script>/);
+  // 2026-12-13: the owner asked for a short "Loading…" under the spinner on the two sign-in pages.
+  assert.match(html, /id="homeAuthLoading"[^>]*><span class="b3-spinner"[^>]*><\/span> Loading…<\/div>/);
+  assert.match(html, /<script src="\/b3-loading\.js[^"]*"( data-label="Loading…")? data-hold="page" data-until='html:not\(\.b3-home-auth-pending\)'><\/script>/);
 });
 
 test('Teacher Home: its gate is a spinner (no "Checking your teacher account"), the old header is covered until the gate has an answer', () => {
   const html = read('teacher-home.html');
-  assert.match(html, /<div id="gate" class="gate"><span class="b3-spinner"/);
+  assert.match(html, /<div id="gate" class="gate gate-loading"><span class="b3-spinner"[^>]*><\/span><span role="status">Loading…<\/span><\/div>/);
   assert.doesNotMatch(html, /Checking your teacher account/);
   // The redesigned Teacher Home shows its shell (#thShell) once the account answer is in; #app is only the principal/pending view.
   assert.match(html, /data-hold="page" data-until='#thShell:not\(\.hidden\), #gate:not\(:has\(\.b3-spinner\)\)'/);

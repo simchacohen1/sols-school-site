@@ -27,8 +27,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="teacher-home.css?v=20261210-approval-counts"><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
-<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-phone-signin"></script>
+<link rel="stylesheet" href="teacher-home.css?v=20261210-approval-counts"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-signin-fast"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261210-rashi-approvals"></script>
@@ -40,8 +40,8 @@
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
 <script src="shared/whats-new-core.js?v=20261207-wn"></script>
-<script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#thShell:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body class="th">
-<div id="gate" class="gate"><span class="b3-spinner" role="status" aria-label="Loading"></span></div>
+<script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='#thShell:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body class="th">
+<div id="gate" class="gate gate-loading"><span class="b3-spinner" aria-hidden="true"></span><span role="status">Loading…</span></div>
 <div id="thShell" class="th-shell hidden">
  <header class="th-top">
   <a class="th-brand" href="teacher-home.html" aria-label="SOLS Tools, Teacher Home">
@@ -85,13 +85,13 @@ const previewParams=new URLSearchParams(location.search),previewTeacherId=previe
 let renderGeneration=0,previewActive=false,ownerHome=false,ui=null,store=null,uiUid='',homeState=null;
 function previewHref(tool,classId){const p=new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher',class:classId,tool});return 'teacher-preview-tool.html?'+p.toString();}
 function showTeacherSignIn(message){
- q('thShell').classList.add('hidden');q('gate').classList.remove('hidden');
+ q('thShell').classList.add('hidden');q('gate').classList.remove('hidden','gate-loading');
  q('principalSummary').replaceChildren();
  q('gate').innerHTML='<h2>Teacher &amp; administrator sign in</h2><p id="teacherSignInStatus" role="status"></p><button type="button" class="sign" id="login">Sign in with Google</button>';
  q('teacherSignInStatus').textContent=message||'Use your authorized teacher or administrator Google account.';
  q('login').onclick=async()=>{q('login').disabled=true;q('teacherSignInStatus').textContent='Signing in…';try{await api.signInWithGoogle();}catch(error){showTeacherSignIn(error.message||'Could not sign in. Please try again.');}};
 }
-function showGate(text){q('thShell').classList.add('hidden');q('gate').classList.remove('hidden');q('gate').textContent=text;}
+function showGate(text){q('thShell').classList.add('hidden');q('gate').classList.remove('hidden','gate-loading');q('gate').textContent=text;}
 
 /* ---------- what a class has: the tiles and sidebar tools for ONE class ---------- */
 const TITLE={'class-pointer':'Class Pointer','chavrusa':'Chavrusa of the Day','posuk-practice-scroll':'Posuk Practice','record-mishnayos':'Mishnayos','weekly-quiz':'Quiz Center','davening':'Davening Player','chayus-meter':'Chayus Meter'};

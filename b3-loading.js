@@ -118,7 +118,16 @@
   //   data-hold="decided"           hold until the page's own "Checking… / Loading…" wording is gone
   //   data-hold="page" data-until="css selector"   hold until document.querySelector(selector) finds something
   //   data-auth="1"                 also hold until the first sign-in answer (B3SiteSettings.onAuthStateChanged)
+  //   data-label="Loading…"         a short word under the spinner (sign-in pages, so a teacher sees it is loading, not stuck)
   var me = doc.currentScript;
+  var label = me && me.getAttribute('data-label');
+  if (label && /^[\w .,'…-]{1,30}$/.test(label)) {
+    var labelStyle = doc.createElement('style');
+    labelStyle.id = 'b3-loading-label';
+    labelStyle.textContent = 'html.' + CLASS + '::before{content:' + JSON.stringify(label) + ';display:flex;justify-content:center;align-items:flex-start;' +
+      'box-sizing:border-box;padding-top:calc(42vh + 22px);font:600 16px/1.2 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#475569}';
+    (doc.head || html).appendChild(labelStyle);
+  }
   if (me && me.getAttribute('data-hold')) {
     if (me.getAttribute('data-hold') === 'decided') api.holdUntilDecided();
     else {

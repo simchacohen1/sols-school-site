@@ -74,8 +74,8 @@ test('a timed unlock may last up to a whole day (1440 min), on the page and in t
   const s = fs.readFileSync('site-settings.js', 'utf8');
   assert.match(s, /if \(!\(minutes >= 0 && minutes <= 1440\)\)/);
   assert.doesNotMatch(s, /minutes <= 180\)/);
-  assert.match(fs.readFileSync('class-lock-bar.js', 'utf8'), /site-settings\.js\?v=20261213-unlock-options/, 'new site-settings version so no old copy with the 3-hour cap is used');
-  assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261213-unlock-options/);
+  assert.match(fs.readFileSync('class-lock-bar.js', 'utf8'), /site-settings\.js\?v=20261213-signin-fast/, 'new site-settings version (1440-minute cap + fast sign-in) so no old copy with the 3-hour cap is used');
+  assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261213-signin-fast/);
 });
 test('the items below are untouched: the chooser still builds the same list and buttons', () => {
   const c = fs.readFileSync('multiplayer/center.js', 'utf8');

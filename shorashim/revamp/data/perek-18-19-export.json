@@ -1,0 +1,2099 @@
+[
+ {
+  "id": "1-raah",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "רָאָה",
+  "form": "וַיֵּרָא",
+  "english": "saw / appeared",
+  "hidden": false
+ },
+ {
+  "id": "1-yashav",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "יָשַׁב",
+  "form": "יֹשֵׁב",
+  "english": "sat",
+  "hidden": false
+ },
+ {
+  "id": "1-petach",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "פֶּתַח",
+  "form": "פֶּתַח",
+  "english": "entrance",
+  "hidden": false
+ },
+ {
+  "id": "1-ohel",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "אֹהֶל",
+  "form": "הָאֹהֶל",
+  "english": "tent",
+  "hidden": false
+ },
+ {
+  "id": "1-chom",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "חֹם",
+  "form": "כְּחֹם",
+  "english": "heat",
+  "hidden": false
+ },
+ {
+  "id": "1-yom",
+  "perek": 18,
+  "pasuk": 1,
+  "front": "יוֹם",
+  "form": "הַיּוֹם",
+  "english": "day",
+  "hidden": false
+ },
+ {
+  "id": "2-nasa",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "נָשָׂא",
+  "form": "וַיִּשָּׂא",
+  "english": "lifted / carried",
+  "hidden": false
+ },
+ {
+  "id": "2-ayin",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "עַיִן",
+  "form": "עֵינָיו",
+  "english": "eye",
+  "hidden": false
+ },
+ {
+  "id": "2-shalosh",
+  "perek": 18,
+  "pasuk": "2",
+  "front": "שְׁלֹשָׁה",
+  "form": "שְׁלֹשָׁה",
+  "english": "three",
+  "hidden": false
+ },
+ {
+  "id": "2-ish",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "אִישׁ",
+  "form": "אֲנָשִׁים",
+  "english": "man",
+  "hidden": false
+ },
+ {
+  "id": "2-nitzav",
+  "perek": 18,
+  "pasuk": "2",
+  "front": "נִצָּבִים",
+  "form": "נִצָּבִים",
+  "english": "standing",
+  "hidden": false
+ },
+ {
+  "id": "2-ratz",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "רָץ",
+  "form": "וַיָּרׇץ",
+  "english": "ran",
+  "hidden": false
+ },
+ {
+  "id": "2-kara",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "קָרָא",
+  "form": "לִקְרָאתָם",
+  "english": "called / met",
+  "hidden": false
+ },
+ {
+  "id": "2-hishtachava",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "הִשְׁתַּחֲוָה",
+  "form": "וַיִּשְׁתַּחוּ",
+  "english": "bowed down",
+  "hidden": false
+ },
+ {
+  "id": "2-eretz",
+  "perek": 18,
+  "pasuk": 2,
+  "front": "אֶרֶץ",
+  "form": "אָרְצָה",
+  "english": "land / earth",
+  "hidden": false
+ },
+ {
+  "id": "3-amar",
+  "perek": 18,
+  "pasuk": 3,
+  "front": "אָמַר",
+  "form": "וַיֹּאמַר",
+  "english": "said",
+  "hidden": false
+ },
+ {
+  "id": "3-adon",
+  "perek": 18,
+  "pasuk": "3",
+  "front": "אָדוֹן",
+  "form": "אֲדֹנָי",
+  "english": "master",
+  "hidden": false
+ },
+ {
+  "id": "3-matza",
+  "perek": 18,
+  "pasuk": 3,
+  "front": "מָצָא",
+  "form": "מָצָאתִי",
+  "english": "found",
+  "hidden": false
+ },
+ {
+  "id": "3-chen",
+  "perek": 18,
+  "pasuk": "3",
+  "front": "חֵן",
+  "form": "חֵן",
+  "english": "favor",
+  "hidden": false
+ },
+ {
+  "id": "3-avar",
+  "perek": 18,
+  "pasuk": "3",
+  "front": "עָבַר",
+  "form": "תַעֲבֹר",
+  "english": "passed",
+  "hidden": false
+ },
+ {
+  "id": "3-avad",
+  "perek": 18,
+  "pasuk": "3",
+  "front": "עָבַד",
+  "form": "עַבְדֶּךָ",
+  "english": "worked",
+  "hidden": false
+ },
+ {
+  "id": "4-lakach",
+  "perek": 18,
+  "pasuk": 4,
+  "front": "לָקַח",
+  "form": "יֻקַּח",
+  "english": "took",
+  "hidden": false
+ },
+ {
+  "id": "4-meat",
+  "perek": 18,
+  "pasuk": "4",
+  "front": "מְעַט",
+  "form": "מְעַט",
+  "english": "a little",
+  "hidden": false
+ },
+ {
+  "id": "4-mayim",
+  "perek": 18,
+  "pasuk": 4,
+  "front": "מַיִם",
+  "form": "מַיִם",
+  "english": "water",
+  "hidden": false
+ },
+ {
+  "id": "4-rachatz",
+  "perek": 18,
+  "pasuk": 4,
+  "front": "רָחַץ",
+  "form": "וְרַחֲצוּ",
+  "english": "washed",
+  "hidden": false
+ },
+ {
+  "id": "4-regel",
+  "perek": 18,
+  "pasuk": "4",
+  "front": "רֶגֶל",
+  "form": "רַגְלֵיכֶם",
+  "english": "foot",
+  "hidden": false
+ },
+ {
+  "id": "4-etz",
+  "perek": 18,
+  "pasuk": 4,
+  "front": "עֵץ",
+  "form": "הָעֵץ",
+  "english": "tree",
+  "hidden": false
+ },
+ {
+  "id": "5-lechem",
+  "perek": 18,
+  "pasuk": 5,
+  "front": "לֶחֶם",
+  "form": "לֶחֶם",
+  "english": "bread",
+  "hidden": false
+ },
+ {
+  "id": "5-lev",
+  "perek": 18,
+  "pasuk": 5,
+  "front": "לֵב",
+  "form": "לִבְּכֶם",
+  "english": "heart",
+  "hidden": false
+ },
+ {
+  "id": "5-asah",
+  "perek": 18,
+  "pasuk": 5,
+  "front": "עָשָׂה",
+  "form": "תַּעֲשֶׂה",
+  "english": "did / made",
+  "hidden": false
+ },
+ {
+  "id": "5-diber",
+  "perek": 18,
+  "pasuk": 5,
+  "front": "דִּבֵּר",
+  "form": "דִּבַּרְתָּ",
+  "english": "spoke",
+  "hidden": false
+ },
+ {
+  "id": "6-miher",
+  "perek": 18,
+  "pasuk": "6",
+  "front": "מַהֵר",
+  "form": "וַיְמַהֵר",
+  "english": "hurry",
+  "hidden": false
+ },
+ {
+  "id": "6-kemach",
+  "perek": 18,
+  "pasuk": 6,
+  "front": "קֶמַח",
+  "form": "קֶמַח",
+  "english": "flour",
+  "hidden": false
+ },
+ {
+  "id": "7-bakar",
+  "perek": 18,
+  "pasuk": 7,
+  "front": "בָּקָר",
+  "form": "הַבָּקָר",
+  "english": "cattle",
+  "hidden": false
+ },
+ {
+  "id": "7-ben",
+  "perek": 18,
+  "pasuk": 7,
+  "front": "בֵּן",
+  "form": "בֶּן",
+  "english": "son",
+  "hidden": false
+ },
+ {
+  "id": "7-rach",
+  "perek": 18,
+  "pasuk": 7,
+  "front": "רַךְ",
+  "form": "רַךְ",
+  "english": "soft / tender",
+  "hidden": false
+ },
+ {
+  "id": "7-tov",
+  "perek": 18,
+  "pasuk": 7,
+  "front": "טוֹב",
+  "form": "וָטוֹב",
+  "english": "good",
+  "hidden": false
+ },
+ {
+  "id": "7-natan",
+  "perek": 18,
+  "pasuk": 7,
+  "front": "נָתַן",
+  "form": "וַיִּתֵּן",
+  "english": "gave",
+  "hidden": false
+ },
+ {
+  "id": "7-naar",
+  "perek": 18,
+  "pasuk": "7",
+  "front": "נַעַר",
+  "form": "הַנַּעַר",
+  "english": "young boy",
+  "hidden": false
+ },
+ {
+  "id": "8-chemah",
+  "perek": 18,
+  "pasuk": 8,
+  "front": "חֶמְאָה",
+  "form": "חֶמְאָה",
+  "english": "butter",
+  "hidden": false
+ },
+ {
+  "id": "8-chalav",
+  "perek": 18,
+  "pasuk": 8,
+  "front": "חָלָב",
+  "form": "וְחָלָב",
+  "english": "milk",
+  "hidden": false
+ },
+ {
+  "id": "8-panim",
+  "perek": 18,
+  "pasuk": 8,
+  "front": "פָּנִים",
+  "form": "לִפְנֵיהֶם",
+  "english": "face",
+  "hidden": false
+ },
+ {
+  "id": "8-amad",
+  "perek": 18,
+  "pasuk": 8,
+  "front": "עָמַד",
+  "form": "עֹמֵד",
+  "english": "stood",
+  "hidden": false
+ },
+ {
+  "id": "8-achal",
+  "perek": 18,
+  "pasuk": 8,
+  "front": "אָכַל",
+  "form": "וַיֹּאכֵלוּ",
+  "english": "ate",
+  "hidden": false
+ },
+ {
+  "id": "10-shav",
+  "perek": 18,
+  "pasuk": 10,
+  "front": "שָׁב",
+  "form": "שׁוֹב",
+  "english": "returned",
+  "hidden": false
+ },
+ {
+  "id": "10-et",
+  "perek": 18,
+  "pasuk": 10,
+  "front": "עֵת",
+  "form": "כָּעֵת",
+  "english": "time",
+  "hidden": false
+ },
+ {
+  "id": "10-chayah",
+  "perek": 18,
+  "pasuk": 10,
+  "front": "חָיָה",
+  "form": "חַיָּה",
+  "english": "lived",
+  "hidden": false
+ },
+ {
+  "id": "10-shama",
+  "perek": 18,
+  "pasuk": 10,
+  "front": "שָׁמַע",
+  "form": "שֹׁמַעַת",
+  "english": "heard",
+  "hidden": false
+ },
+ {
+  "id": "10-achar",
+  "perek": 18,
+  "pasuk": 10,
+  "front": "אַחַר",
+  "form": "אַחֲרָיו",
+  "english": "after / behind",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-g9tai",
+  "perek": 18,
+  "pasuk": "",
+  "front": "זָקֵן",
+  "form": "זָקֵן",
+  "english": "old",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-9ls4m",
+  "perek": 18,
+  "pasuk": "",
+  "front": "בּוֹא",
+  "form": "בּוֹא",
+  "english": "come",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-lhsim",
+  "perek": 18,
+  "pasuk": "",
+  "front": "נָּשִׁים",
+  "form": "נָּשִׁים",
+  "english": "women",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-sr5rg",
+  "perek": 18,
+  "pasuk": "",
+  "front": "צָחַק",
+  "form": "צָחַק",
+  "english": "he laughed",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-wfpym",
+  "perek": 18,
+  "pasuk": "",
+  "front": "לִּי",
+  "form": "לִּי",
+  "english": "to me",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-rvves",
+  "perek": 18,
+  "pasuk": "",
+  "front": "לָמָּה",
+  "form": "לָמָּה",
+  "english": "why",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-q6way",
+  "perek": 18,
+  "pasuk": "",
+  "front": "זֶּה",
+  "form": "זֶּה",
+  "english": "this",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-0kf8s",
+  "perek": 18,
+  "pasuk": "",
+  "front": "יָלַד",
+  "form": "יָלַד",
+  "english": "gave birth",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-vijge",
+  "perek": 18,
+  "pasuk": "",
+  "front": "דָּבָר",
+  "form": "דָּבָר",
+  "english": "word / thing",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-mv3xm",
+  "perek": 18,
+  "pasuk": "",
+  "front": "מוֹעֵד",
+  "form": "מוֹעֵד",
+  "english": "set time",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-x328k",
+  "perek": 18,
+  "pasuk": "",
+  "front": "לֹא",
+  "form": "לֹא",
+  "english": "no",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-oz64p",
+  "perek": 18,
+  "pasuk": "",
+  "front": "יָרֵא",
+  "form": "יָרֵא",
+  "english": "he was afraid",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-34dsc",
+  "perek": 18,
+  "pasuk": "",
+  "front": "קוּם",
+  "form": "קוּם",
+  "english": "get up",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-p6f8h",
+  "perek": 18,
+  "pasuk": "",
+  "front": "שָׁם",
+  "form": "שָׁם",
+  "english": "there",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-bmxji",
+  "perek": 18,
+  "pasuk": "",
+  "front": "הָלַךְ",
+  "form": "הָלַךְ",
+  "english": "walked",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-s392a",
+  "perek": 18,
+  "pasuk": "",
+  "front": "עִם",
+  "form": "עִם",
+  "english": "with",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-86cv6",
+  "perek": 18,
+  "pasuk": "",
+  "front": "שָׁלַח",
+  "form": "שָׁלַח",
+  "english": "he sent",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-y94az",
+  "perek": 18,
+  "pasuk": "",
+  "front": "כִּסָה",
+  "form": "כִּסָה",
+  "english": "covered",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-2gw4k",
+  "perek": 18,
+  "pasuk": "",
+  "front": "אֲנִי",
+  "form": "אֲנִי",
+  "english": "I",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-mgkff",
+  "perek": 18,
+  "pasuk": "",
+  "front": "הָיָה",
+  "form": "הָיָה",
+  "english": "was",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-byzhh",
+  "perek": 18,
+  "pasuk": "",
+  "front": "גָּדוֹל",
+  "form": "גָּדוֹל",
+  "english": "big / great",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-khcrc",
+  "perek": 18,
+  "pasuk": "",
+  "front": "בָּרֵךְ",
+  "form": "בָּרַךְ",
+  "english": "bless",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-skdbk",
+  "perek": 18,
+  "pasuk": "",
+  "front": "כֹּל",
+  "form": "כֹּל",
+  "english": "all / every",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-op1k9",
+  "perek": 18,
+  "pasuk": "",
+  "front": "גּוֹי",
+  "form": "גּוֹי",
+  "english": "nation",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-rhepd",
+  "perek": 18,
+  "pasuk": "",
+  "front": "יָדַע",
+  "form": "יָדַע",
+  "english": "he knew",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-w3dxt",
+  "perek": 18,
+  "pasuk": "",
+  "front": "לְמַעַן",
+  "form": "לְמַעַן",
+  "english": "in order that",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-safmm",
+  "perek": 18,
+  "pasuk": "",
+  "front": "צִוָה",
+  "form": "צִוָה",
+  "english": "commanded",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-oj9v9",
+  "perek": 18,
+  "pasuk": "",
+  "front": "בַּיִת",
+  "form": "בַּיִת",
+  "english": "house",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-qeroo",
+  "perek": 18,
+  "pasuk": "",
+  "front": "שָׁמַר",
+  "form": "שָׁמַר",
+  "english": "guarded",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-vdxf3",
+  "perek": 18,
+  "pasuk": "",
+  "front": "דֶּרֶךְ",
+  "form": "דֶּרֶךְ",
+  "english": "way",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-agcfq",
+  "perek": 18,
+  "pasuk": "",
+  "front": "צֶדֶק",
+  "form": "צֶדֶק",
+  "english": "rightous",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-8qc46",
+  "perek": 18,
+  "pasuk": "",
+  "front": "שָׁפַט",
+  "form": "שָׁפַט",
+  "english": "judged",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-4bmfk",
+  "perek": 18,
+  "pasuk": "",
+  "front": "רַבָּה",
+  "form": "רַבָּה",
+  "english": "a lot",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-snn9a",
+  "perek": 18,
+  "pasuk": "",
+  "front": "חֵטְא",
+  "form": "חֵטְא",
+  "english": "sin",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-tkuoe",
+  "perek": 18,
+  "pasuk": "",
+  "front": "כָּבֵד",
+  "form": "כָּבֵד",
+  "english": "heavy",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-kdobf",
+  "perek": 18,
+  "pasuk": "",
+  "front": "מְאֹד",
+  "form": "מְאֹד",
+  "english": "very",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-6yy9b",
+  "perek": 18,
+  "pasuk": "",
+  "front": "יָרַד",
+  "form": "יָרַד",
+  "english": "went down",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-mq8uq",
+  "perek": 18,
+  "pasuk": "",
+  "front": "צָעַק",
+  "form": "צָעַק",
+  "english": "scream",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-xbxve",
+  "perek": 18,
+  "pasuk": "",
+  "front": "כָּלָה",
+  "form": "כָּלָה",
+  "english": "finish",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-mtq96",
+  "perek": 18,
+  "pasuk": "",
+  "front": "עוֹד",
+  "form": "עוֹד",
+  "english": "still / again",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-r12dj",
+  "perek": 18,
+  "pasuk": "",
+  "front": "נִגַשׁ",
+  "form": "נָגַשׁ",
+  "english": "came close",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-gz14i",
+  "perek": 18,
+  "pasuk": "",
+  "front": "אַף",
+  "form": "אַף",
+  "english": "nose / even / also",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-w0cb3",
+  "perek": 18,
+  "pasuk": "",
+  "front": "רָשָׁע",
+  "form": "רָשָׁע",
+  "english": "wicked",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-4b2a1",
+  "perek": 18,
+  "pasuk": "",
+  "front": "אוּלַי",
+  "form": "אוּלַי",
+  "english": "maybe",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-pdsug",
+  "perek": 18,
+  "pasuk": "",
+  "front": "יֵשׁ",
+  "form": "יֵשׁ",
+  "english": "there is / there are",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-q65x8",
+  "perek": 18,
+  "pasuk": "",
+  "front": "חֲמִשִּׁים",
+  "form": "חֲמִשִּׁים",
+  "english": "fifty",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-wbzlc",
+  "perek": 18,
+  "pasuk": "",
+  "front": "בְּתוֹךְ",
+  "form": "בְּתוֹךְ",
+  "english": "in the middle",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1788970066107-llglq",
+  "perek": 18,
+  "pasuk": "",
+  "front": "עִיר",
+  "form": "עִיר",
+  "english": "city",
+  "hidden": false
+ },
+ {
+  "id": "p18-25-mut",
+  "perek": 18,
+  "pasuk": "25",
+  "front": "מוּת",
+  "form": "לְהָמִית",
+  "english": "die / put to death",
+  "hidden": false
+ },
+ {
+  "id": "p18-27-anah",
+  "perek": 18,
+  "pasuk": "27",
+  "front": "עָנָה",
+  "form": "וַיַּעַן",
+  "english": "answered",
+  "hidden": false
+ },
+ {
+  "id": "p18-27-afar",
+  "perek": 18,
+  "pasuk": "27",
+  "front": "עָפָר",
+  "form": "עָפָר",
+  "english": "dust",
+  "hidden": false
+ },
+ {
+  "id": "p18-27-efer",
+  "perek": 18,
+  "pasuk": "27",
+  "front": "אֵפֶר",
+  "form": "וָאֵפֶר",
+  "english": "ashes",
+  "hidden": false
+ },
+ {
+  "id": "p18-28-chasar",
+  "perek": 18,
+  "pasuk": "28",
+  "front": "חָסֵר",
+  "form": "יַחְסְרוּן",
+  "english": "missing",
+  "hidden": false
+ },
+ {
+  "id": "p18-28-shachat",
+  "perek": 18,
+  "pasuk": "28",
+  "front": "שָׁחַת",
+  "form": "הֲתַשְׁחִית",
+  "english": "destroyed / corrupted",
+  "hidden": false
+ },
+ {
+  "id": "p18-28-arba",
+  "perek": 18,
+  "pasuk": "28",
+  "front": "אַרְבַּע",
+  "form": "אַרְבָּעִים",
+  "english": "four",
+  "hidden": false
+ },
+ {
+  "id": "p18-29-yasaf",
+  "perek": 18,
+  "pasuk": "29",
+  "front": "יָסַף",
+  "form": "וַיֹּסֶף",
+  "english": "added / continued",
+  "hidden": false
+ },
+ {
+  "id": "p18-30-charah",
+  "perek": 18,
+  "pasuk": "30",
+  "front": "חָרָה",
+  "form": "יִחַר",
+  "english": "became angry",
+  "hidden": false
+ },
+ {
+  "id": "p18-31-eser",
+  "perek": 18,
+  "pasuk": "31",
+  "front": "עֶשֶׂר",
+  "form": "עֶשְׂרִים",
+  "english": "ten",
+  "hidden": false
+ },
+ {
+  "id": "p18-32-paam",
+  "perek": 18,
+  "pasuk": "32",
+  "front": "פַּעַם",
+  "form": "הַפַּעַם",
+  "english": "time / occurrence",
+  "hidden": false
+ },
+ {
+  "id": "19-1-shnayim",
+  "perek": 19,
+  "pasuk": "1",
+  "front": "שְׁנַיִם",
+  "form": "שְׁנֵי",
+  "english": "two",
+  "hidden": false
+ },
+ {
+  "id": "19-1-malach",
+  "perek": 19,
+  "pasuk": "1",
+  "front": "מַלְאָךְ",
+  "form": "הַמַּלְאָכִים",
+  "english": "angel / messenger",
+  "hidden": false
+ },
+ {
+  "id": "19-1-erev",
+  "perek": 19,
+  "pasuk": "1",
+  "front": "עֶרֶב",
+  "form": "בָּעֶרֶב",
+  "english": "evening",
+  "hidden": false
+ },
+ {
+  "id": "19-1-shaar",
+  "perek": 19,
+  "pasuk": "1",
+  "front": "שַׁעַר",
+  "form": "שַׁעַר",
+  "english": "gate",
+  "hidden": false
+ },
+ {
+  "id": "19-2-sur",
+  "perek": 19,
+  "pasuk": "2",
+  "front": "סוּר",
+  "form": "סוּרוּ",
+  "english": "turn aside",
+  "hidden": false
+ },
+ {
+  "id": "19-2-shechem",
+  "perek": 19,
+  "pasuk": "2",
+  "front": "הַשְׁכֶּם",
+  "form": "וְהִשְׁכַּמְתֶּם",
+  "english": "early rising",
+  "hidden": false
+ },
+ {
+  "id": "19-2-rechov",
+  "perek": 19,
+  "pasuk": "2",
+  "front": "רְחוֹב",
+  "form": "בָרְחוֹב",
+  "english": "street / open square",
+  "hidden": false
+ },
+ {
+  "id": "19-3-mishteh",
+  "perek": 19,
+  "pasuk": "3",
+  "front": "מִשְׁתֶּה",
+  "form": "מִשְׁתֶּה",
+  "english": "feast",
+  "hidden": false
+ },
+ {
+  "id": "19-3-afah",
+  "perek": 19,
+  "pasuk": "3",
+  "front": "אָפָה",
+  "form": "וַיֹּאפֶה",
+  "english": "baked",
+  "hidden": false
+ },
+ {
+  "id": "19-4-terem",
+  "perek": 19,
+  "pasuk": "4",
+  "front": "טֶרֶם",
+  "form": "טֶרֶם",
+  "english": "before / not yet",
+  "hidden": false
+ },
+ {
+  "id": "19-4-shachav",
+  "perek": 19,
+  "pasuk": "4",
+  "front": "שָׁכַב",
+  "form": "יִשְׁכָּבוּ",
+  "english": "lie down",
+  "hidden": false
+ },
+ {
+  "id": "19-4-savav",
+  "perek": 19,
+  "pasuk": "4",
+  "front": "סוֹבֵב",
+  "form": "נָסַבּוּ",
+  "english": "surround",
+  "hidden": false
+ },
+ {
+  "id": "19-4-ad",
+  "perek": 19,
+  "pasuk": "4",
+  "front": "עַד",
+  "form": "עַד",
+  "english": "until",
+  "hidden": false
+ },
+ {
+  "id": "19-4-katzeh",
+  "perek": 19,
+  "pasuk": "4",
+  "front": "קָצֶה",
+  "form": "מִקָּצֶה",
+  "english": "edge / end",
+  "hidden": false
+ },
+ {
+  "id": "19-5-lailah",
+  "perek": 19,
+  "pasuk": "5",
+  "front": "לַיְלָה",
+  "form": "הַלַּיְלָה",
+  "english": "night",
+  "hidden": false
+ },
+ {
+  "id": "19-5-yatza",
+  "perek": 19,
+  "pasuk": "5",
+  "front": "יָצָא",
+  "form": "הוֹצֵא",
+  "english": "go out / take out",
+  "hidden": false
+ },
+ {
+  "id": "19-6-delet",
+  "perek": 19,
+  "pasuk": "6",
+  "front": "דֶּלֶת",
+  "form": "הַדֶּלֶת",
+  "english": "door",
+  "hidden": false
+ },
+ {
+  "id": "19-6-sagar",
+  "perek": 19,
+  "pasuk": "6",
+  "front": "סָגַר",
+  "form": "סָגָרוּ",
+  "english": "close",
+  "hidden": false
+ },
+ {
+  "id": "19-7-ach",
+  "perek": 19,
+  "pasuk": "7",
+  "front": "אָח",
+  "form": "אַחַי",
+  "english": "brother",
+  "hidden": false
+ },
+ {
+  "id": "19-7-raa",
+  "perek": 19,
+  "pasuk": "7",
+  "front": "רע",
+  "form": "תָּרֵעוּ",
+  "english": "bad",
+  "hidden": false
+ },
+ {
+  "id": "19-8-bat",
+  "perek": 19,
+  "pasuk": "8",
+  "front": "בַּת",
+  "form": "בָנוֹת",
+  "english": "daughter",
+  "hidden": false
+ },
+ {
+  "id": "19-8-rak",
+  "perek": 19,
+  "pasuk": "8",
+  "front": "רַק",
+  "form": "רַק",
+  "english": "only",
+  "hidden": false
+ },
+ {
+  "id": "19-8-tzel",
+  "perek": 19,
+  "pasuk": "8",
+  "front": "צֵל",
+  "form": "בְּצֵל",
+  "english": "shade",
+  "hidden": false
+ },
+ {
+  "id": "19-9-echad",
+  "perek": 19,
+  "pasuk": "9",
+  "front": "אֶחָד",
+  "form": "הָאֶחָד",
+  "english": "one",
+  "hidden": false
+ },
+ {
+  "id": "19-9-gur",
+  "perek": 19,
+  "pasuk": "9",
+  "front": "גּוּר",
+  "form": "לָגוּר",
+  "english": "to live",
+  "hidden": false
+ },
+ {
+  "id": "19-9-shavar",
+  "perek": 19,
+  "pasuk": "9",
+  "front": "שָׁבַר",
+  "form": "וַיִּשְׁבֹּר",
+  "english": "broke",
+  "hidden": false
+ },
+ {
+  "id": "19-10-yad",
+  "perek": 19,
+  "pasuk": "10",
+  "front": "יָד",
+  "form": "יָדְךָ",
+  "english": "hand",
+  "hidden": false
+ },
+ {
+  "id": "19-11-nakah",
+  "perek": 19,
+  "pasuk": "11",
+  "front": "הִכָּה",
+  "form": "הִכּוּ",
+  "english": "hit",
+  "hidden": false
+ },
+ {
+  "id": "19-11-katan",
+  "perek": 19,
+  "pasuk": "11",
+  "front": "קָטֹן",
+  "form": "מִקָּטֹן",
+  "english": "small",
+  "hidden": false
+ },
+ {
+  "id": "19-12-mi",
+  "perek": 19,
+  "pasuk": "12",
+  "front": "מִי",
+  "form": "מִי",
+  "english": "who",
+  "hidden": false
+ },
+ {
+  "id": "19-12-poh",
+  "perek": 19,
+  "pasuk": "12",
+  "front": "פֹּה",
+  "form": "פֹה",
+  "english": "here",
+  "hidden": false
+ },
+ {
+  "id": "19-12-chatan",
+  "perek": 19,
+  "pasuk": "12",
+  "front": "חָתָן",
+  "form": "חָתָן",
+  "english": "son-in-law / bridegroom",
+  "hidden": false
+ },
+ {
+  "id": "19-15-boker",
+  "perek": 19,
+  "pasuk": "15",
+  "front": "בֹּקֶר",
+  "form": "הַבֹּקֶר",
+  "english": "morning",
+  "hidden": false
+ },
+ {
+  "id": "19-15-shachar",
+  "perek": 19,
+  "pasuk": "15",
+  "front": "שַׁחַר",
+  "form": "הַשַּׁחַר",
+  "english": "dawn",
+  "hidden": false
+ },
+ {
+  "id": "19-15-alah",
+  "perek": 19,
+  "pasuk": "15",
+  "front": "עָלָה",
+  "form": "עֲלֵה",
+  "english": "rise / go up",
+  "hidden": false
+ },
+ {
+  "id": "19-15-pen",
+  "perek": 19,
+  "pasuk": "15",
+  "front": "פֶּן",
+  "form": "פֶּן",
+  "english": "in case",
+  "hidden": false
+ },
+ {
+  "id": "19-15-avon",
+  "perek": 19,
+  "pasuk": "15",
+  "front": "עָוֹן",
+  "form": "בַּעֲוֹן",
+  "english": "sin",
+  "hidden": false
+ },
+ {
+  "id": "19-16-chazak",
+  "perek": 19,
+  "pasuk": "16",
+  "front": "חָזַק",
+  "form": "וַיַּחֲזִקוּ",
+  "english": "hold strongly",
+  "hidden": false
+ },
+ {
+  "id": "19-16-chamal",
+  "perek": 19,
+  "pasuk": "16",
+  "front": "חֶמְלָה",
+  "form": "בְּחֶמְלַת",
+  "english": "mercy / compassion",
+  "hidden": false
+ },
+ {
+  "id": "19-16-nuach",
+  "perek": 19,
+  "pasuk": "16",
+  "front": "לְהָנִיחַ",
+  "form": "וַיַּנִּחֻהוּ",
+  "english": "to put / to place down",
+  "hidden": false
+ },
+ {
+  "id": "19-16-chutz",
+  "perek": 19,
+  "pasuk": "16",
+  "front": "חוּץ",
+  "form": "מִחוּץ",
+  "english": "outside",
+  "hidden": false
+ },
+ {
+  "id": "19-17-nefesh",
+  "perek": 19,
+  "pasuk": "17",
+  "front": "נֶפֶשׁ",
+  "form": "נַפְשֶׁךָ",
+  "english": "life / soul",
+  "hidden": false
+ },
+ {
+  "id": "19-17-har",
+  "perek": 19,
+  "pasuk": "17",
+  "front": "הַר",
+  "form": "הָהָרָה",
+  "english": "mountain",
+  "hidden": false
+ },
+ {
+  "id": "19-19-chesed",
+  "perek": 19,
+  "pasuk": "19",
+  "front": "חֶסֶד",
+  "form": "חַסְדְּךָ",
+  "english": "kindness",
+  "hidden": false
+ },
+ {
+  "id": "19-19-yachol",
+  "perek": 19,
+  "pasuk": "19",
+  "front": "יָכֹל",
+  "form": "אוּכַל",
+  "english": "be able",
+  "hidden": false
+ },
+ {
+  "id": "19-19-davak",
+  "perek": 19,
+  "pasuk": "19",
+  "front": "דָּבֵק",
+  "form": "תִּדְבָּקַנִי",
+  "english": "cling / cleave",
+  "hidden": false
+ },
+ {
+  "id": "19-20-nus",
+  "perek": 19,
+  "pasuk": "20",
+  "front": "נוּס",
+  "form": "לָנוּס",
+  "english": "run away",
+  "hidden": false
+ },
+ {
+  "id": "19-20-tzoar",
+  "perek": 19,
+  "pasuk": "20",
+  "front": "צָעִיר",
+  "form": "מִצְעָר",
+  "english": "small / little",
+  "hidden": false
+ },
+ {
+  "id": "19-21-bilti",
+  "perek": 19,
+  "pasuk": "21",
+  "front": "בִּלְתִּי",
+  "form": "לְבִלְתִּי",
+  "english": "not",
+  "hidden": false
+ },
+ {
+  "id": "19-21-hafach",
+  "perek": 19,
+  "pasuk": "21",
+  "front": "הָפַךְ",
+  "form": "הָפְכִּי",
+  "english": "overturned",
+  "hidden": false
+ },
+ {
+  "id": "19-21-gam",
+  "perek": 19,
+  "pasuk": "21",
+  "front": "גַּם",
+  "form": "גַּם",
+  "english": "also",
+  "hidden": false
+ },
+ {
+  "id": "19-23-shemesh",
+  "perek": 19,
+  "pasuk": "23",
+  "front": "שֶׁמֶשׁ",
+  "form": "הַשֶּׁמֶשׁ",
+  "english": "sun",
+  "hidden": false
+ },
+ {
+  "id": "19-24-matar",
+  "perek": 19,
+  "pasuk": "24",
+  "front": "מָטָר",
+  "form": "הִמְטִיר",
+  "english": "rain",
+  "hidden": false
+ },
+ {
+  "id": "19-24-esh",
+  "perek": 19,
+  "pasuk": "24",
+  "front": "אֵשׁ",
+  "form": "וָאֵשׁ",
+  "english": "fire",
+  "hidden": false
+ },
+ {
+  "id": "19-24-shamayim",
+  "perek": 19,
+  "pasuk": "24",
+  "front": "שָׁמַיִם",
+  "form": "הַשָּׁמָיִם",
+  "english": "heavens",
+  "hidden": false
+ },
+ {
+  "id": "19-25-tzemach",
+  "perek": 19,
+  "pasuk": "25",
+  "front": "צֶמַח",
+  "form": "צֶמַח",
+  "english": "plant / growth",
+  "hidden": false
+ },
+ {
+  "id": "19-25-adamah",
+  "perek": 19,
+  "pasuk": "25",
+  "front": "אֲדָמָה",
+  "form": "הָאֲדָמָה",
+  "english": "ground",
+  "hidden": false
+ },
+ {
+  "id": "19-26-melach",
+  "perek": 19,
+  "pasuk": "26",
+  "front": "מֶלַח",
+  "form": "מֶלַח",
+  "english": "salt",
+  "hidden": false
+ },
+ {
+  "id": "19-29-zachar",
+  "perek": 19,
+  "pasuk": "29",
+  "front": "זָכַר",
+  "form": "וַיִּזְכֹּר",
+  "english": "remember",
+  "hidden": false
+ },
+ {
+  "id": "19-30-mearah",
+  "perek": 19,
+  "pasuk": "30",
+  "front": "מְעָרָה",
+  "form": "בַּמְּעָרָה",
+  "english": "cave",
+  "hidden": false
+ },
+ {
+  "id": "19-31-bechor",
+  "perek": 19,
+  "pasuk": "31",
+  "front": "בְּכוֹר",
+  "form": "הַבְּכִירָה",
+  "english": "older / firstborn",
+  "hidden": false
+ },
+ {
+  "id": "19-31-av",
+  "perek": 19,
+  "pasuk": "31",
+  "front": "אָב",
+  "form": "אָבִינוּ",
+  "english": "father",
+  "hidden": false
+ },
+ {
+  "id": "19-31-ayin-none",
+  "perek": 19,
+  "pasuk": "31",
+  "front": "אַיִן",
+  "form": "אַיִן",
+  "english": "none / there is no",
+  "hidden": false
+ },
+ {
+  "id": "19-32-shakah",
+  "perek": 19,
+  "pasuk": "32",
+  "front": "שָׁקָה",
+  "form": "וְנַשְׁקֶה",
+  "english": "give to drink",
+  "hidden": false
+ },
+ {
+  "id": "19-32-yayin",
+  "perek": 19,
+  "pasuk": "32",
+  "front": "יַיִן",
+  "form": "יַיִן",
+  "english": "wine",
+  "hidden": false
+ },
+ {
+  "id": "19-32-zera",
+  "perek": 19,
+  "pasuk": "32",
+  "front": "זֶרַע",
+  "form": "זֶרַע",
+  "english": "offspring / seed",
+  "hidden": false
+ },
+ {
+  "id": "19-34-mochorat",
+  "perek": 19,
+  "pasuk": "34",
+  "front": "מָחֳרָת",
+  "form": "מִמָּחֳרָת",
+  "english": "next day",
+  "hidden": false
+ },
+ {
+  "id": "19-34-emesh",
+  "perek": 19,
+  "pasuk": "34",
+  "front": "אֶמֶשׁ",
+  "form": "אֶמֶשׁ",
+  "english": "last night",
+  "hidden": false
+ },
+ {
+  "id": "19-36-harah",
+  "perek": 19,
+  "pasuk": "36",
+  "front": "הָרָה",
+  "form": "וַתַּהֲרֶיןָ",
+  "english": "pregnant",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240711-kzdx7",
+  "perek": 19,
+  "pasuk": "",
+  "front": "שְׁנֵי",
+  "form": "שְׁנֵי",
+  "english": "Two",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240711-zd0nu",
+  "perek": 19,
+  "pasuk": "",
+  "front": "הַשְׁכָּמָה",
+  "form": "הַשְׁכָּמָה",
+  "english": "Early rising",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240713-7k0uz",
+  "perek": 19,
+  "pasuk": "",
+  "front": "שְׁתַּיִם",
+  "form": "שְׁתַּיִם",
+  "english": "Two",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240713-jflmm",
+  "perek": 19,
+  "pasuk": "",
+  "front": "בָּנוֹת",
+  "form": "בָּנוֹת",
+  "english": "Daughters",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240713-jbak8",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֵלֶּה",
+  "form": "אֵלֶּה",
+  "english": "These",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240714-ztysy",
+  "perek": 19,
+  "pasuk": "",
+  "front": "עַתָּה",
+  "form": "עַתָּה",
+  "english": "Now",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240715-vtnub",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֲנַחְנוּ",
+  "form": "אֲנַחְנוּ",
+  "english": "We",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240715-1hplh",
+  "perek": 19,
+  "pasuk": "",
+  "front": "מָה",
+  "form": "מָה",
+  "english": "What",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240715-fzkjq",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נׂחַ",
+  "form": "נׂחַ",
+  "english": "Rest",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240715-il2x2",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אָנֹכִי",
+  "form": "אָנֹכִי",
+  "english": "I",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240716-2kmy5",
+  "perek": 19,
+  "pasuk": "",
+  "front": "זֹאת",
+  "form": "זֹאת",
+  "english": "This",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240716-c771d",
+  "perek": 19,
+  "pasuk": "",
+  "front": "קָרׂוב",
+  "form": "קָרׂוב",
+  "english": "Close",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240717-nvqmn",
+  "perek": 19,
+  "pasuk": "",
+  "front": "בָּכָה",
+  "form": "בָּכָה",
+  "english": "Cried",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1791880240718-bx18d",
+  "perek": 19,
+  "pasuk": "",
+  "front": "מָחָר",
+  "form": "מָחָר",
+  "english": "Tomorrow",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266399-3fher",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָסַע",
+  "form": "נָסַע",
+  "english": "traveled",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266399-xtrc8",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נֶגֶב",
+  "form": "נֶגֶב",
+  "english": "south",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266399-6ne1t",
+  "perek": 19,
+  "pasuk": "",
+  "front": "בֵּין",
+  "form": "בֵּין",
+  "english": "between",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-c4h6r",
+  "perek": 19,
+  "pasuk": "",
+  "front": "מֶלֶךְ",
+  "form": "מֶלֶךְ",
+  "english": "king",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-nffw6",
+  "perek": 19,
+  "pasuk": "",
+  "front": "חֲלוֹם",
+  "form": "חֲלוֹם",
+  "english": "dream",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-59nwb",
+  "perek": 19,
+  "pasuk": "",
+  "front": "הָרַג",
+  "form": "הָרַג",
+  "english": "killed",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-6jvmf",
+  "perek": 19,
+  "pasuk": "",
+  "front": "תֹּם",
+  "form": "תֹּם",
+  "english": "wholeness",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-eonv2",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נִקָּיוֹן",
+  "form": "נִקָּיוֹן",
+  "english": "cleanness",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266400-vfx9u",
+  "perek": 19,
+  "pasuk": "",
+  "front": "כַּף",
+  "form": "כַּף",
+  "english": "palm / spoon",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-y09uq",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָגַע",
+  "form": "נָגַע",
+  "english": "touched",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-qtk9j",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָבִיא",
+  "form": "נָבִיא",
+  "english": "prophet",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-deipf",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֹזֶן",
+  "form": "אֹזֶן",
+  "english": "ear",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-vm10m",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֵם",
+  "form": "אֵם",
+  "english": "mother",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-oirhk",
+  "perek": 19,
+  "pasuk": "",
+  "front": "צֹאן",
+  "form": "צֹאן",
+  "english": "sheep",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266401-jy8w2",
+  "perek": 19,
+  "pasuk": "",
+  "front": "שִׁפְחָה",
+  "form": "שִׁפְחָה",
+  "english": "maidservant",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266402-sg4g8",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֶלֶף",
+  "form": "אֶלֶף",
+  "english": "1,000",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266402-9xx9o",
+  "perek": 19,
+  "pasuk": "",
+  "front": "כֶּסֶף",
+  "form": "כֶּסֶף",
+  "english": "silver / money",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266402-71muy",
+  "perek": 19,
+  "pasuk": "",
+  "front": "רָפָא",
+  "form": "רָפָא",
+  "english": "healed",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266402-gwt8i",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אָמָה",
+  "form": "אָמָה",
+  "english": "maidservant",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266403-bzjvn",
+  "perek": 19,
+  "pasuk": "",
+  "front": "עָצַר",
+  "form": "עָצַר",
+  "english": "closed / blocked",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962266403-wf0nn",
+  "perek": 19,
+  "pasuk": "",
+  "front": "רֶחֶם",
+  "form": "רֶחֶם",
+  "english": "womb",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-c3kyo",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָסַע",
+  "form": "נָסַע",
+  "english": "traveled",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-c9j86",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נֶגֶב",
+  "form": "נֶגֶב",
+  "english": "south",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-yld5m",
+  "perek": 19,
+  "pasuk": "",
+  "front": "בֵּין",
+  "form": "בֵּין",
+  "english": "between",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-k8bu4",
+  "perek": 19,
+  "pasuk": "",
+  "front": "מֶלֶךְ",
+  "form": "מֶלֶךְ",
+  "english": "king",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-yzpn4",
+  "perek": 19,
+  "pasuk": "",
+  "front": "חֲלוֹם",
+  "form": "חֲלוֹם",
+  "english": "dream",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-r00u8",
+  "perek": 19,
+  "pasuk": "",
+  "front": "הָרַג",
+  "form": "הָרַג",
+  "english": "killed",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-vhzro",
+  "perek": 19,
+  "pasuk": "",
+  "front": "תֹּם",
+  "form": "תֹּם",
+  "english": "wholeness",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-3lcg3",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נִקָּיוֹן",
+  "form": "נִקָּיוֹן",
+  "english": "cleanness",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-3qr9g",
+  "perek": 19,
+  "pasuk": "",
+  "front": "כַּף",
+  "form": "כַּף",
+  "english": "palm / spoon",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-3feg7",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָגַע",
+  "form": "נָגַע",
+  "english": "touched",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-vxc13",
+  "perek": 19,
+  "pasuk": "",
+  "front": "נָבִיא",
+  "form": "נָבִיא",
+  "english": "prophet",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-2o36d",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֹזֶן",
+  "form": "אֹזֶן",
+  "english": "ear",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-t1m9o",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֵם",
+  "form": "אֵם",
+  "english": "mother",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-lkjcy",
+  "perek": 19,
+  "pasuk": "",
+  "front": "צֹאן",
+  "form": "צֹאן",
+  "english": "sheep",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-5i7so",
+  "perek": 19,
+  "pasuk": "",
+  "front": "שִׁפְחָה",
+  "form": "שִׁפְחָה",
+  "english": "maidservant",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-9aybh",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אֶלֶף",
+  "form": "אֶלֶף",
+  "english": "Thousand",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-t3aim",
+  "perek": 19,
+  "pasuk": "",
+  "front": "כֶּסֶף",
+  "form": "כֶּסֶף",
+  "english": "silver / money",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-mzxje",
+  "perek": 19,
+  "pasuk": "",
+  "front": "רָפָא",
+  "form": "רָפָא",
+  "english": "healed",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-noddz",
+  "perek": 19,
+  "pasuk": "",
+  "front": "אָמָה",
+  "form": "אָמָה",
+  "english": "maidservant",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-yi6eq",
+  "perek": 19,
+  "pasuk": "",
+  "front": "עָצַר",
+  "form": "עָצַר",
+  "english": "closed / blocked",
+  "hidden": false
+ },
+ {
+  "id": "bulk-shorashim-1792962311632-11xhq",
+  "perek": 19,
+  "pasuk": "",
+  "front": "רֶחֶם",
+  "form": "רֶחֶם",
+  "english": "womb",
+  "hidden": false
+ }
+]

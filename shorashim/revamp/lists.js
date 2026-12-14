@@ -1,0 +1,89 @@
+/* Shorashim revamp: word lists (pure, no DOM, no Firebase). A class uses ONE list: a built-in one (lists.json / bank.json) or a teacher's own
+   (shorashimPath/<ws>/<class>/lists/<listId>). Whatever the list, it is turned into a "bank" ({entries, levels}) of the same shape the engine and the
+   quiz already use, so the path, the placement test, practice and the games all work on exactly the words of the list and nothing else. */
+(function (root, factory) {
+  const api = factory(typeof require === 'function' && typeof module === 'object' ? require('./quiz.js') : root.ShorashimQuiz);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.ShorashimLists = api;
+})(typeof window !== 'undefined' ? window : globalThis, function (Quiz) {
+  'use strict';
+  const ID_RE = /^[a-z0-9-]{3,40}$/;
+  const MIN = 6, MAX = 300, LEVEL = 10, MAX_HE = 60, MAX_EN = 80, MAX_NAME = 60;
+  const HEB = /[֐-׿]/;
+  const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+
+  function hash8(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, '0'); }
+  /* a typed word gets a stable id from what it says, so the same word typed twice is the same word (and keeps its progress) */
+  const makeId = (he, en) => 'x-' + hash8(clean(he) + '|' + clean(en).toLowerCase());
+  const newListId = () => 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  /* "hebrew | english" per line (also a tab, or " - "). English first is turned around. Returns the words and the lines it could not read. */
+  function parseLines(text) {
+    const entries = [], bad = [];
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      const line = clean(raw); if (!line) return;
+      let parts = line.includes('|') ? line.split('|') : (raw.includes('\t') ? raw.split('\t') : line.split(/\s[-–—]\s/));
+      parts = parts.map(clean).filter(Boolean);
+      if (parts.length < 2) { bad.push(line); return; }
+      let he = parts[0], en = parts.slice(1).join(' / ');
+      if (!HEB.test(he) && HEB.test(en)) { const t = he; he = en; en = t; }
+      if (!HEB.test(he) || HEB.test(en) || he.length > MAX_HE || en.length > MAX_EN) { bad.push(line); return; }
+      entries.push({ id: makeId(he, en), he, en });
+    });
+    return { entries, bad };
+  }
+
+  /* Problems that would make a list unusable. Every word needs 3 other words with a different meaning to be offered as wrong answers. */
+  function validate(entries) {
+    const problems = [];
+    const list = entries || [];
+    if (list.length < MIN) problems.push('A list needs at least ' + MIN + ' words (it has ' + list.length + ').');
+    if (list.length > MAX) problems.push('A list can have at most ' + MAX + ' words (it has ' + list.length + ').');
+    const ids = new Set();
+    list.forEach(e => { if (!ID_RE.test(String(e.id || '')) || ids.has(e.id)) problems.push('Duplicate or bad word: ' + e.he); ids.add(e.id); });
+    if (list.length >= MIN && list.length <= MAX && !problems.length) {
+      const lone = list.filter(e => list.filter(o => o !== e && !Quiz.sameMeaning(o.en, e.en) && Quiz.hebKey(o.he) !== Quiz.hebKey(e.he)).length < 3);
+      if (lone.length) problems.push('Too many words with the same meaning: "' + lone[0].en + '" has too few different words to choose between.');
+    }
+    return { ok: !problems.length, problems: Array.from(new Set(problems)) };
+  }
+
+  /* A list of words becomes a bank: levels of 10 in the list's own order (a last level of fewer than 5 words shares its words with the level before, so no level is tiny or over 10). */
+  function toBank(entries, meta) {
+    const list = (entries || []).map(e => ({ id: String(e.id), he: String(e.he), en: String(e.en) }));
+    const chunks = [];
+    for (let i = 0; i < list.length; i += LEVEL) chunks.push(list.slice(i, i + LEVEL));
+    if (chunks.length > 1 && chunks[chunks.length - 1].length < 5) {
+      const tail = chunks.pop(), prev = chunks.pop(), all = prev.concat(tail), cut = Math.ceil(all.length / 2);
+      chunks.push(all.slice(0, cut), all.slice(cut));
+    }
+    const out = [], levels = [];
+    chunks.forEach((c, i) => { levels.push({ n: i + 1, ids: c.map(e => e.id) }); c.forEach(e => out.push(Object.assign({}, e, { level: i + 1 }))); });
+    return { key: meta && meta.key || '', name: meta && meta.name || '', levelSize: LEVEL, entries: out, levels };
+  }
+
+  /* what a teacher's list looks like in the database: words keyed by id, with their order */
+  const toStored = (name, entries) => ({ name: clean(name).slice(0, MAX_NAME), updatedAt: Date.now(), words: entries.reduce((m, e, i) => { m[e.id] = { he: e.he, en: e.en, o: i }; return m; }, {}) });
+  function fromStored(stored) {
+    const w = (stored && stored.words) || {};
+    return Object.keys(w).filter(id => ID_RE.test(id) && w[id] && w[id].he && w[id].en).sort((a, b) => (w[a].o || 0) - (w[b].o || 0)).map(id => ({ id, he: String(w[id].he), en: String(w[id].en) }));
+  }
+
+  /* The list a class is on: { key, name, count, bank }, built from settings (+ the stored custom list when it is one). Never throws: a list that cannot be built gives { error }. */
+  function activeFor(o) {
+    const settings = o.settings || {}, key = String(settings.listKey || 'vocab1');
+    const meta = (o.builtin || []).find(l => l.key === key);
+    if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Level 1', count: o.vocabBank.entries.length, bank: o.vocabBank };
+    if (meta && meta.entries) return { key, name: meta.name, count: meta.entries.length, bank: toBank(meta.entries, { key, name: meta.name }) };
+    if (/^c-[a-z0-9]{3,38}$/.test(key)) {
+      const entries = fromStored(o.custom), v = validate(entries);
+      if (!entries.length) return { key, error: 'The list your teacher chose could not be found.' };
+      if (!v.ok) return { key, error: v.problems[0] };
+      const name = clean((o.custom && o.custom.name) || settings.listName || 'My list');
+      return { key, name, count: entries.length, bank: toBank(entries, { key, name }) };
+    }
+    return { key, error: 'The list your teacher chose could not be found.' };
+  }
+
+  return { ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
+});

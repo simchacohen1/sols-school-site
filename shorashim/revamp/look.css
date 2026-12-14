@@ -1,0 +1,209 @@
+/* Shorashim revamp, boy pages only (body.boy): the bright cartoon look. Colours, shapes, characters and scenery only.
+   Every id, class, button and feature in style.css / app.js is unchanged, and nothing here may make a screen scroll at 1366x768.
+   The teacher and picture pages do not load this file. The characters and the menorah are our own simple drawings (index.html sprite). */
+body.boy{
+  --ink:#13286b;--muted:#4a6392;--line:#b9d9ff;--primary:#2f7de0;--primary2:#e3f0ff;--green:#1c8a34;--green2:#d9f9cf;--amber:#a85a00;--amber2:#ffeab0;--blue2:#d6e9ff;--red:#c4282d;--red2:#ffdada;
+  --hill1:#6fcf6a;--hill2:#4fb85a;--sky1:#58b6ff;--sky2:#9ad8ff;--sky3:#dff4ff;
+  font-family:Nunito,"Segoe UI",ui-rounded,system-ui,-apple-system,sans-serif;font-weight:700;color:var(--ink);
+  background:
+    radial-gradient(ellipse 46% 17% at 14% 101%,var(--hill1) 0 99%,transparent 100%),
+    radial-gradient(ellipse 52% 21% at 88% 104%,var(--hill2) 0 99%,transparent 100%),
+    radial-gradient(ellipse 34% 11% at 52% 102%,#8be07c 0 99%,transparent 100%),
+    radial-gradient(ellipse 8% 4.5% at 12% 24%,#fff 0 60%,transparent 100%),radial-gradient(ellipse 6% 3.4% at 17% 26%,#fff 0 60%,transparent 100%),
+    radial-gradient(ellipse 9% 4.5% at 78% 18%,#fff 0 60%,transparent 100%),radial-gradient(ellipse 6% 3.4% at 84% 20%,#fff 0 60%,transparent 100%),
+    linear-gradient(var(--sky1) 0,var(--sky2) 52%,var(--sky3) 80%);
+}
+body.boy[data-theme=ocean]{--primary:#0369a1;--primary2:#e0f2fe;--sky1:#2aa7e8;--sky2:#8fe0f5;--sky3:#d9f7ff;--hill1:#4fc3c9;--hill2:#2aa3b8}
+body.boy[data-theme=sunset]{--primary:#c2410c;--primary2:#ffedd5;--sky1:#ff9a5a;--sky2:#ffc78a;--sky3:#ffe9c9;--hill1:#e07a5f;--hill2:#c65d4a}
+body.boy[data-theme=space]{--primary:#7c3aed;--primary2:#ede9fe;--sky1:#4b3bb8;--sky2:#7f6be0;--sky3:#c4b8ff;--hill1:#5b4bc8;--hill2:#473aa8}
+body.boy[data-theme=forest]{--primary:#15803d;--primary2:#dcfce7;--sky1:#7fd8a0;--sky2:#b6efc2;--sky3:#e4fbe0;--hill1:#3fae4f;--hill2:#2d8f3f}
+
+/* ===== top bar: logo, level, stars and streak ===== */
+body.boy .top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:4px 18px;background:linear-gradient(#3b7be8,#1b46b3);border-bottom:5px solid #102e80;color:#fff;box-shadow:0 4px 0 #0b1f5c33}
+body.boy .top h1{flex:1 1 auto;display:flex;align-items:center;gap:8px;margin:0;font-size:25px;font-weight:900;color:#fff;text-shadow:0 3px 0 #0e2a7a}
+body.boy .logo{width:32px;height:32px;flex:none}
+body.boy .top .lvl{font-size:14px;font-weight:900;color:#6b3d00;background:linear-gradient(#ffe680,#ffc21a);border:2px solid #fff;text-shadow:none}
+body.boy .back{background:#fff;color:#1f55c4;border-radius:999px;padding:5px 14px;box-shadow:0 4px 0 #9ecbff;font-weight:900}
+body.boy .who{color:#dbeaff;font-weight:800}
+body.boy .topstat{border-radius:999px;padding:3px 14px;font-weight:900;font-size:17px;background:#0e2d84;box-shadow:inset 0 0 0 3px #ffffff55;white-space:nowrap}
+body.boy .topstat.pts{color:#ffe066}body.boy .topstat.fire{color:#ffa94d}
+body.boy .status{min-width:0;max-width:300px;color:#dbeaff}body.boy .status.err{color:#ffd0d0}
+
+/* ===== tabs: big round game buttons; a straight-branched menorah beside Home ONLY while the site's Chanukah theme is on
+   (chanukah-theme.js puts class b3-chanukah on <html>, by the Hebrew date or the owner's switch) ===== */
+body.boy .tabs{padding:6px 20px 0;gap:10px}
+body.boy .tab{border:0;background:linear-gradient(#fff,#e1efff);color:#1f55c4;border-radius:18px;padding:7px 18px;font-weight:900;box-shadow:0 4px 0 #8dbcf2,inset 0 0 0 2px #fff}
+body.boy .tab:not(.on){opacity:1}
+body.boy .tab.on{background:linear-gradient(#ffc04d,#f08a0a);color:#fff;text-shadow:0 2px 0 #b25f00;box-shadow:0 4px 0 #b25f00}
+body.boy .menorah{display:none;width:46px;height:37px;margin-left:auto;flex:none}
+html.b3-chanukah body.boy .menorah{display:block}
+body.boy .tabhome{margin-left:auto;background:#fff;color:#1f55c4;border-radius:999px;padding:5px 14px;box-shadow:0 4px 0 #9ecbff;font-weight:900}
+
+/* ===== cards, buttons ===== */
+body.boy main{padding-top:10px}
+body.boy .card{background:linear-gradient(#fff,#f1f8ff);border:1px solid #fff;border-radius:26px;box-shadow:0 0 0 3px #9ecbff,0 8px 0 3px #5b93e0}
+body.boy .eyebrow{color:var(--primary);font-weight:900}
+body.boy .btn{border:0;border-radius:20px;font-weight:900;box-shadow:0 5px 0 rgba(16,46,128,.28);transition:transform .08s,box-shadow .08s}
+body.boy .btn:hover:not(:disabled){transform:translateY(-2px)}
+body.boy .btn:active:not(:disabled){transform:translateY(3px)}
+body.boy .btn.primary{background:linear-gradient(#8cf060,#35b53c);color:#fff;text-shadow:0 2px 0 #1b7a26;box-shadow:0 6px 0 #1f8a2c,inset 0 0 0 3px #d5fbbd}
+body.boy .btn.primary:disabled{background:linear-gradient(#dde3f0,#b8c2dc);color:#fff;text-shadow:none;box-shadow:0 5px 0 #98a4c4,inset 0 0 0 3px #eef2fa}
+body.boy .btn.ghost{background:linear-gradient(#fff,#e4f1ff);color:#1f55c4;box-shadow:0 5px 0 #7db3f0,inset 0 0 0 3px #a8d0ff}
+body.boy .btn.huge{font-size:38px;padding:16px 56px;border-radius:32px;box-shadow:0 8px 0 #1f8a2c,0 0 0 6px #ffffff88,inset 0 0 0 4px #d5fbbd}
+body.boy .btn.wide{width:100%}
+body.boy .chip{font-weight:900;box-shadow:0 3px 0 #0001,inset 0 0 0 2px #fff}
+body.boy .chip.m{background:linear-gradient(#d9f9cf,#aeeb8a);color:#17722b}body.boy .chip.l{background:linear-gradient(#d6e9ff,#a8d0ff);color:#1646a6}body.boy .chip.n{background:linear-gradient(#ffeab0,#ffc86a);color:#8a4a00}
+body.boy .chip.pts{background:linear-gradient(#ffe680,#ffc21a);color:#7a4a00}
+body.boy .bar{height:18px;background:#d3e6ff;border:3px solid #fff;box-shadow:0 0 0 2px #9ecbff}
+body.boy .bar i{background:linear-gradient(#a6f574,#35b53c)}
+body.boy .count{color:#2a4a9a;font-weight:900}
+body.boy .nextopen{color:#17722b;font-weight:900}
+body.boy .rule{color:#3a5694}
+
+/* ===== characters ===== */
+body.boy .mascot{width:92px;height:100px;flex:none;filter:drop-shadow(0 4px 0 #0e2a7a33)}
+body.boy .mascot.sm{width:68px;height:74px}
+/* the painted boy from My Island (head and shoulders), in the same box as the old cartoon */
+body.boy .mascot.avatar{object-fit:contain;object-position:center bottom;display:block}
+body.boy .scrollrow{display:flex;align-items:center;gap:10px}
+body.boy .scrolltitle{display:grid;justify-items:center;gap:2px;background:linear-gradient(#fff6d2,#ffe08a);border:3px solid #e0a21a;border-radius:18px;padding:3px 18px 6px;box-shadow:0 5px 0 #b97f0c}
+body.boy .scrolltitle .he{font-size:38px;line-height:1.3;font-weight:700;color:#13286b}
+body.boy .scrolltitle .learn{font-size:13px;font-weight:900;color:#fff;background:#2f7de0;border-radius:999px;padding:1px 12px}
+
+/* ===== home ===== */
+body.boy .start{gap:10px}
+body.boy .plan{font-weight:900;font-size:19px}
+body.boy .start .row{gap:8px 10px}body.boy .start .row .btn{font-size:15px;padding:7px 12px}
+body.boy .mywords{background:linear-gradient(#fff,#eaf4ff);border:3px solid #b9d9ff;border-radius:20px}
+body.boy .mwhead{color:#2a4a9a;font-weight:900}
+body.boy .homeacts .act{font-size:16px;padding:6px 8px;font-weight:900}
+body.boy .knowlv button{border:3px solid #a8d0ff;background:linear-gradient(#fff,#e4f1ff);color:#1f55c4;font-weight:900;box-shadow:0 3px 0 #7db3f0}
+body.boy .knowlv button.on{background:linear-gradient(#ffc04d,#f08a0a);border-color:#ffe2a8;color:#fff;box-shadow:0 3px 0 #b25f00}
+body.boy .kcard{border-color:#b9d9ff;background:linear-gradient(#fff,#f1f8ff);box-shadow:0 4px 0 #9ecbff}
+body.boy .kcard.picked{border-color:#f0a400;background:linear-gradient(#fffaf0,#ffe9b0);box-shadow:0 4px 0 #d28a00}
+body.boy .kcard.m{border-color:#6ed15a;background:linear-gradient(#e6ffd9,#bdf09a);box-shadow:0 4px 0 #3fa83a}
+body.boy .levelhead h2{font-weight:900;color:#13286b}
+body.boy .tile{position:relative;border:3px solid #b9d9ff;border-radius:18px;background:linear-gradient(#fff,#f1f8ff);box-shadow:0 4px 0 #9ecbff}
+body.boy .tile .en{color:#3a5694;font-weight:800}
+body.boy .tile.m{background:linear-gradient(#e6ffd9,#bdf09a);border-color:#6ed15a;box-shadow:0 4px 0 #3fa83a}
+body.boy .tile.m::after{content:"✓";position:absolute;top:4px;left:6px;width:20px;height:20px;border-radius:50%;background:#35b53c;color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
+body.boy .tile.l{background:linear-gradient(#e6f2ff,#b9dbff);border-color:#5ea7f5;box-shadow:0 4px 0 #2f7de0}
+body.boy .tile.n{background:linear-gradient(#fff3cf,#ffd37a);border-color:#f5a623;box-shadow:0 4px 0 #cc7a00}
+body.boy .tile.new{opacity:1;background:linear-gradient(#f7fbff,#e9f3ff);border-style:dashed}
+
+/* ===== word intro, questions: a game card with a glowing word and big coloured answers ===== */
+body.boy .progress{padding:0 2px}
+body.boy .roundno{color:#2a4a9a}
+body.boy .segs{gap:7px}
+body.boy .segs i{height:12px;background:#cfe3ff;box-shadow:0 0 0 2px #fff,0 0 0 3px #9ecbff}
+body.boy .segs i.ok{background:linear-gradient(#a6f574,#35b53c)}body.boy .segs i.miss{background:linear-gradient(#ffb8b0,#ef5350)}body.boy .segs i.cur{background:linear-gradient(#ffe07a,#f08a0a);box-shadow:0 0 0 2px #ffc21a}
+body.boy .hud .ptsbadge{background:linear-gradient(#ffe680,#ffc21a);color:#7a4a00;font-weight:900;box-shadow:0 3px 0 #c98f00,inset 0 0 0 2px #fff}
+body.boy .hud .streak{color:#d9480f;font-weight:900}
+body.boy .question{padding-top:6px;padding-bottom:6px;gap:6px}
+body.boy .qtext{color:#2a4a9a;font-weight:900;font-size:17px}
+body.boy .prompt:not(:empty){align-self:center;min-width:min(440px,92%);background:linear-gradient(#fff,#e8f3ff);border-radius:26px;box-shadow:0 0 0 3px #fff,0 0 0 6px #5ea7f5,0 6px 0 6px #2f7de0;padding:0 24px}
+body.boy .prompt .he,body.boy .prompt .en{color:#13286b}
+body.boy .gprompt{color:#13286b}
+body.boy .choices>*:nth-child(4n+1),body.boy .match .col>*{--c:#2f7de0;--c2:#e3f0ff}
+body.boy .choices>*:nth-child(4n+2){--c:#8a4fe0;--c2:#f0e6ff}
+body.boy .choices>*:nth-child(4n+3){--c:#f08a0a;--c2:#fff0d6}
+body.boy .choices>*:nth-child(4n+4){--c:#12a396;--c2:#d9f7f3}
+body.boy .choice{--c:#2f7de0;--c2:#e3f0ff;border:3px solid var(--c);background:linear-gradient(#fff,var(--c2));border-radius:20px;color:#13286b;font-weight:900;box-shadow:0 5px 0 color-mix(in srgb,var(--c) 72%,#000)}
+body.boy .choice:hover:not(:disabled){border-color:var(--c);background:linear-gradient(#fff,var(--c2));transform:translateY(-2px);filter:brightness(1.04)}
+body.boy .choices .choice::before{background:var(--c);color:#fff;border-radius:50%;font-size:15px}
+body.boy .choices .choice.sel,body.boy .match .choice.sel,body.boy .choices.spot .choice.sel{border-color:#f08a0a;background:linear-gradient(#fff6e0,#ffd98a);box-shadow:0 5px 0 #cc7a00}
+body.boy .choice.right,body.boy .choices .choice.right{--c:#2fae3b;border-color:#2fae3b;background:linear-gradient(#eaffd9,#b6ee94);box-shadow:0 5px 0 #1f8a2c}
+body.boy .choice.wrong,body.boy .choices .choice.wrong{--c:#e0453f;border-color:#e0453f;background:linear-gradient(#ffe6e4,#ffb3ad);box-shadow:0 5px 0 #b02a25}
+body.boy .match .choice.done{background:linear-gradient(#eaffd9,#b6ee94);border-color:#2fae3b;opacity:.8}
+body.boy .cw.hasSay{border:3px solid var(--c);border-radius:20px;background:linear-gradient(#fff,var(--c2));box-shadow:0 5px 0 color-mix(in srgb,var(--c) 72%,#000)}
+body.boy .cw.hasSay .choice{border:0;background:transparent;box-shadow:none;border-radius:0;transform:none;filter:none}
+body.boy .cw.hasSay .say{border:0;border-left:3px solid var(--c);background:#ffffffaa;border-radius:0;color:var(--c)}
+body.boy .cw.hasSay:has(.choice.sel){--c:#f08a0a;border-color:#f08a0a;background:linear-gradient(#fff6e0,#ffd98a)}
+body.boy .cw.hasSay:has(.choice.right){--c:#2fae3b;border-color:#2fae3b;background:linear-gradient(#eaffd9,#b6ee94)}
+body.boy .cw.hasSay:has(.choice.wrong){--c:#e0453f;border-color:#e0453f;background:linear-gradient(#ffe6e4,#ffb3ad)}
+body.boy .cw.hasSay:has(.choice.done){--c:#2fae3b;border-color:#2fae3b;background:linear-gradient(#eaffd9,#b6ee94)}
+body.boy .say{border:3px solid #a8d0ff;background:linear-gradient(#fff,#e4f1ff);color:#1f55c4}
+body.boy .say:hover{border-color:#2f7de0;background:#e3f0ff}
+body.boy .choices .choice.right::after{color:#17722b;font-weight:900}body.boy .choices .choice.wrong::after{color:#b02a25;font-weight:900}
+body.boy .feedback{font-weight:900;font-size:20px}
+body.boy .feedback.right{color:#17722b}body.boy .feedback.wrong{color:#b02a25}
+body.boy .feedback .fbhe{color:#13286b}body.boy .feedback .fben{color:#13286b}
+body.boy .gain{background:linear-gradient(#ffe680,#ffc21a);color:#7a4a00;box-shadow:inset 0 0 0 2px #fff;font-weight:900}
+body.boy .feedback .mastered{background:linear-gradient(#d9f9cf,#9fe676);color:#17722b;font-weight:900}
+body.boy .feedback .unlock{background:linear-gradient(#e7dcff,#c9b2ff);color:#4b22a8;font-weight:900}
+
+/* ===== side panel: three bright cards ===== */
+body.boy .sidecard{border-radius:22px}
+body.boy #side .sidecard:nth-child(1){background:linear-gradient(#fff,#e1efff)}
+body.boy #side .sidenew{background:linear-gradient(#fff,#e6ffd9)}
+body.boy .sidehead{color:#2a4a9a;font-weight:900}
+body.boy .sidebig{color:#1f55c4;font-weight:900}body.boy .sidebig.small{color:#d9480f}
+body.boy .sidesub{color:#3a5694}
+body.boy .c10{background:#dbe9fb;color:#3a5694;border-radius:10px;font-weight:900}
+body.boy .c10.on{background:linear-gradient(#8cf060,#35b53c);color:#fff}
+
+/* ===== games ===== */
+body.boy .lane{background:linear-gradient(#6b7280,#4b5563);border:3px solid #fff;box-shadow:0 0 0 2px #9ecbff;background-image:repeating-linear-gradient(90deg,transparent 0 22px,#ffffff55 22px 34px),linear-gradient(#6b7280,#4b5563);background-size:100% 3px,100% 100%;background-repeat:repeat-x,no-repeat;background-position:0 50%,0 0}
+body.boy .arena{border:3px solid #fff;box-shadow:0 0 0 3px #9ecbff;background:linear-gradient(#5db8ff,#c7ecff)}
+body.boy .arena.shoot{background:linear-gradient(#2a1a7a,#6a3fc9);}
+body.boy .arena.fall{background:linear-gradient(#69c2ff,#d8f2ff)}
+body.boy .target{border:3px solid #2f7de0;background:linear-gradient(#fff,#e3f0ff);border-radius:18px;color:#13286b;font-weight:900;box-shadow:0 4px 0 #1f55c4}
+body.boy .target.right{background:linear-gradient(#eaffd9,#b6ee94);border-color:#2fae3b;box-shadow:0 4px 0 #1f8a2c}
+body.boy .target.wrong{background:linear-gradient(#ffe6e4,#ffb3ad);border-color:#e0453f;box-shadow:0 4px 0 #b02a25}
+body.boy .mc{border:3px solid #2f7de0;background:linear-gradient(#fff,#e3f0ff);border-radius:18px;color:#13286b;font-weight:900;box-shadow:0 4px 0 #1f55c4}
+body.boy .mc.down{background:linear-gradient(#58b0ff,#2a74e0);border-color:#fff;box-shadow:0 4px 0 #1b4aa8}
+body.boy .mnum{color:#fff;text-shadow:0 3px 0 #1b4aa8}
+body.boy .mc.ok{background:linear-gradient(#eaffd9,#b6ee94);border-color:#2fae3b;box-shadow:0 4px 0 #1f8a2c}
+body.boy .tfyes,body.boy .tfno{font-weight:900;color:#fff;border-radius:22px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+body.boy .tfyes{background:linear-gradient(#8cf060,#35b53c);text-shadow:0 2px 0 #1b7a26}body.boy .tfno{background:linear-gradient(#ff8a80,#e0453f);text-shadow:0 2px 0 #9c1f1a}
+body.boy .tfyes.right,body.boy .tfno.right{outline:3px solid #ffc21a}body.boy .tfyes.wrong,body.boy .tfno.wrong{outline:4px solid #13286b;opacity:.7}
+body.boy .tfeq,body.boy .tfcount,body.boy .qsub{color:#2a4a9a;font-weight:900}
+body.boy .fcard{border:3px solid #fff;border-radius:26px;background:linear-gradient(#fff,#e8f3ff);box-shadow:0 0 0 3px #5ea7f5,0 6px 0 3px #2f7de0}
+body.boy .picspot{border:3px solid #a8d0ff;border-radius:14px}
+body.boy .tracewrap{border:3px solid #fff;border-radius:22px;box-shadow:0 0 0 3px #9ecbff}
+body.boy .dot{border-width:3px}
+body.boy .stk{border:3px solid #a8d0ff;border-radius:12px}
+body.boy .stk.on{border-color:#f08a0a;background:#fff0d6}
+body.boy .sh-root{background:#ffe680;color:#7a4a00;border-radius:8px}
+
+/* ===== finish screens ===== */
+body.boy .done h2{font-size:32px;font-weight:900;color:#e0720a;text-shadow:0 3px 0 #ffe3a8}
+body.boy .done .star{color:#d3dff2;text-shadow:0 3px 0 #b3c4e0}
+body.boy .done .star.on{color:#ffc21a;text-shadow:0 4px 0 #c97c00}
+body.boy .stats3>div{background:linear-gradient(#fff,#e9f3ff);border:3px solid #9ecbff;border-radius:18px;padding:6px 4px}
+body.boy .stats3 b{color:#17722b;font-weight:900}
+body.boy .stats3 span{color:#3a5694;font-weight:800}
+body.boy .done .btn.primary{background:linear-gradient(#8cf060,#35b53c)}
+body.boy .done .events li{color:#17722b}
+body.boy .levelup{background:linear-gradient(#fff6d2,#fff)}
+body.boy .btn.huge.speedn{font-size:40px;padding:12px 30px;min-width:110px}
+body.boy .speedn[data-n="10"]{background:linear-gradient(#8cf060,#35b53c);box-shadow:0 8px 0 #1f8a2c,inset 0 0 0 4px #d5fbbd}
+body.boy .speedn[data-n="25"]{background:linear-gradient(#ffc04d,#f08a0a);text-shadow:0 2px 0 #b25f00;box-shadow:0 8px 0 #b25f00,inset 0 0 0 4px #ffe2a8}
+body.boy .speedn[data-n="50"]{background:linear-gradient(#b987ff,#7a3ad1);text-shadow:0 2px 0 #4a1f95;box-shadow:0 8px 0 #4a1f95,inset 0 0 0 4px #e3d0ff}
+body.boy .speedmiss span{background:linear-gradient(#ffeab0,#ffc86a);color:#8a4a00;font-weight:900}
+
+/* ===== My Words Wall ===== */
+body.boy .wallcount{font-size:32px;font-weight:900;color:#e0720a;text-shadow:0 3px 0 #ffe3a8}
+body.boy .wallfilter button{border:3px solid #a8d0ff;background:linear-gradient(#fff,#e4f1ff);color:#1f55c4;font-weight:900;box-shadow:0 4px 0 #7db3f0}
+body.boy .wallfilter button.on{background:linear-gradient(#ffc04d,#f08a0a);border-color:#ffe2a8;color:#fff;text-shadow:0 2px 0 #b25f00;box-shadow:0 4px 0 #b25f00}
+body.boy .wallbox{padding:4px 4px 8px}
+body.boy .wtile{border:3px solid hsl(var(--h) 65% 58%);background:linear-gradient(hsl(var(--h) 100% 97%),hsl(var(--h) 90% 86%));border-radius:20px;box-shadow:0 5px 0 hsl(var(--h) 55% 48%)}
+body.boy .wtile:hover{filter:brightness(1.04)}
+body.boy .wpic{background:#fff;border:2px solid hsl(var(--h) 65% 70%)}
+body.boy .wface .he{color:#13286b}body.boy .wface .en{color:#13286b;font-weight:900}
+
+/* ===== rewards, friends ===== */
+body.boy .rw{border:3px solid #b9d9ff;border-radius:16px;background:linear-gradient(#fff,#f1f8ff)}
+body.boy .rw.on{background:linear-gradient(#eaffd9,#b6ee94);border-color:#6ed15a}
+body.boy .rw .st{color:#3a5694;font-weight:900}
+body.boy .rwhead h2,body.boy .card h2{color:#13286b;font-weight:900}
+
+/* short laptop screens: the characters shrink so every screen still fits */
+@media (max-height:700px){
+  body.boy .mascot{width:60px;height:65px}body.boy .mascot.sm{width:50px;height:54px}
+  body.boy .scrolltitle .he{font-size:30px}body.boy .btn.huge{font-size:30px;padding:12px 40px}
+}
+@media (max-width:900px){html.b3-chanukah body.boy .menorah{display:none}}
+@media (prefers-reduced-motion:reduce){body.boy .btn{transition:none}body.boy .btn:hover:not(:disabled),body.boy .btn:active:not(:disabled),body.boy .choice:hover:not(:disabled){transform:none}}
+/* with the menorah showing it takes the push to the right, and Home sits right beside it */
+html.b3-chanukah body.boy .menorah + .tabhome{margin-left:0}

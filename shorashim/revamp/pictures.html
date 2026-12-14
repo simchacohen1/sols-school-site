@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Shorashim · Approve pictures · Owner only | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/shorashim/revamp/pictures.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shorashim · Approve pictures · Owner only | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shorashim · Approve pictures · Owner only | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261208-mockup">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../../site-settings.js?v=20261206-keep-class-names"></script>
+</head>
+<body class="teacher pictures">
+<header class="top">
+  <a class="back" href="../../teacher-home.html">&larr; Teacher Home</a>
+  <h1>Shorashim pictures <span class="lvl">Owner only</span></h1>
+  <span class="who">Boys see a picture only after you approve it</span>
+  <span class="status" id="status" role="status" aria-live="polite"></span>
+</header>
+<main id="pmain">
+  <section id="p-msg" class="view center"><p class="big-note" id="pmsg">Loading&hellip;</p></section>
+  <section id="p-body" class="pgrid hidden">
+    <div class="card ppick">
+      <p class="eyebrow">Add a picture to look at</p>
+      <label class="rule" for="pSearch">Find a word (Hebrew or English)</label>
+      <input class="linkbox" id="pSearch" type="search" autocomplete="off" placeholder="e.g. Son">
+      <div class="scrollbox plist" id="pWords" aria-label="Words"></div>
+    </div>
+    <div class="card pedit">
+      <p class="eyebrow">Picture for</p>
+      <p class="listname" id="pWord">Pick a word on the left</p>
+      <label class="rule" for="pUrl">Picture address (must start with https://)</label>
+      <input class="linkbox" id="pUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://..." disabled>
+      <div class="row"><button class="btn ghost" id="pPropose" type="button" disabled>Save to look at</button></div>
+      <p class="rule" id="pNote">A saved picture is only shown to you here. Nothing reaches a boy until you press Approve.</p>
+    </div>
+    <div class="card pwait">
+      <h2>Waiting for you</h2>
+      <div class="scrollbox" id="pProposed"></div>
+    </div>
+    <div class="card pdone">
+      <h2>Approved (boys see these)</h2>
+      <div class="scrollbox" id="pApproved"></div>
+    </div>
+  </section>
+</main>
+<script src="store.js?v=20261208-mockup"></script>
+<script src="pictures.js?v=20261208-mockup"></script>
+</body>
+</html>

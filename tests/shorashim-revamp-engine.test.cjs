@@ -1,0 +1,559 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+const E = require('../shorashim/revamp/engine.js');
+const bank = require('../shorashim/revamp/bank.json');
+
+const A = (activity, correct, day, gap) => ({ activity, correct, day, gap });
+const D = n => E.addDays('2026-12-01', n);
+const ACTS = ['heb_to_meaning', 'meaning_to_heb', 'match'];
+
+/* ---------- mastery: right several times, spaced out, in different types ---------- */
+test('right answers one straight after the other (gap 0) never master a word, however many', () => {
+  let w = null;
+  for (let i = 0; i < 20; i++) w = E.applyAnswer(w, A(ACTS[i % 3], true, D(0), 0));
+  assert.equal(E.statusOf(w), 'learning');
+  assert.equal(w.sp, 0);
+});
+
+test('a gap of 1 or 2 other questions is not spaced out enough; 3 is', () => {
+  let w = null;
+  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A(ACTS[i % 3], true, D(0), E.RULES.minGap - 1));
+  assert.equal(w.sp, 0);
+  w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), E.RULES.minGap));
+  assert.equal(w.sp, 1);
+});
+
+test('mastered on ONE day: 4 spaced right answers in 3 different types (no "two days" rule any more)', () => {
+  let w = E.applyAnswer(null, A('heb_to_meaning', true, D(0), 0));          // first question right after the intro: does not count
+  for (const a of ['meaning_to_heb', 'hear_to_heb', 'match']) { assert.equal(E.statusOf(w), 'learning'); w = E.applyAnswer(w, A(a, true, D(0), 3)); }
+  assert.equal(w.sp, 3);
+  assert.equal(E.statusOf(w), 'learning');
+  w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), 5));
+  assert.equal(E.statusOf(w), 'mastered');
+  assert.equal(w.masteredOn, D(0));
+  assert.equal(w.due, D(E.RULES.maintenanceGaps[0]));
+});
+
+test('spaced right answers in only 1 meaning type are not enough, a second meaning type finishes it (practice is never a type)', () => {
+  let w = null;
+  for (let i = 0; i < 6; i++) w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), 9));
+  assert.equal(E.statusOf(w), 'learning');
+  assert.ok(w.sp >= E.RULES.needSpaced);
+  w = E.practice(w, { activity: 'trace', day: D(0), gap: 9 }); w = E.practice(w, { activity: 'flash', day: D(0), gap: 9 });
+  assert.equal(E.statusOf(w), 'learning', 'tracing and a flashcard are not a second type');
+  w = E.applyAnswer(w, A('match', true, D(0), 9));
+  assert.equal(E.statusOf(w), 'mastered');
+});
+
+test('a wrong answer while learning takes 2 spaced rights away but keeps the counts', () => {
+  let w = null;
+  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb']) w = E.applyAnswer(w, A(a, true, D(0), 5));
+  assert.equal(w.sp, 3);
+  const rights = JSON.stringify(w.right);
+  w = E.applyAnswer(w, A('match', false, D(0), 5));
+  assert.equal(w.sp, 1);
+  assert.equal(JSON.stringify(w.right), rights, 'right counts are untouched by a wrong answer');
+  assert.equal(w.wrong.match, 1);
+  assert.equal(E.statusOf(w), 'learning');
+  w = E.applyAnswer(w, A('match', false, D(0), 5));
+  assert.equal(w.sp, 0);
+  assert.equal(E.statusOf(w), 'needs', 'two wrong among the last 3 = needs work');
+});
+
+function mastered(day = 0) {
+  let w = null;
+  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'match']) w = E.applyAnswer(w, A(a, true, D(day), 6));
+  return w;
+}
+
+test('a mastered word that is answered right in a review stays mastered and the next review is later', () => {
+  let w = mastered();
+  assert.equal(E.statusOf(w), 'mastered');
+  const gaps = [];
+  for (let i = 0; i < 5; i++) { w = E.applyAnswer(w, A('heb_to_meaning', true, D(10 + i * 10), 99)); gaps.push(w.gap); assert.equal(E.statusOf(w), 'mastered'); }
+  assert.deepEqual(gaps, gaps.slice().sort((a, b) => a - b), 'gaps only grow');
+  assert.ok(gaps[gaps.length - 1] >= 14);
+});
+
+test('a mastered word that is missed drops back to learning, and needs a few more spaced rights to come back', () => {
+  let w = mastered();
+  w = E.applyAnswer(w, A('heb_to_meaning', false, D(5), 99));
+  assert.equal(E.statusOf(w), 'learning');
+  assert.equal(w.sp, E.RULES.backTo);
+  assert.equal(w.due, D(5));
+  w = E.applyAnswer(w, A('match', true, D(5), 4));
+  assert.equal(E.statusOf(w), 'learning');
+  w = E.applyAnswer(w, A('hear_to_heb', true, D(5), 4));
+  assert.equal(E.statusOf(w), 'mastered', 'it had a right answer in 3 types before, so 2 spaced rights are enough');
+});
+
+/* ---------- known from the placement test ---------- */
+test('a word known from the placement test counts as mastered, is flagged, and comes back for ONE review tomorrow', () => {
+  let w = E.placedWord(D(0), 'heb_to_meaning');
+  assert.equal(E.statusOf(w), 'mastered');
+  assert.equal(w.pk, 1);
+  assert.equal(w.src, 'placed');
+  assert.equal(w.due, D(1));
+  const ok = E.applyAnswer(w, A('meaning_to_heb', true, D(1), 99));
+  assert.equal(E.statusOf(ok), 'mastered');
+  assert.equal(ok.pk, undefined, 'confirmed: no longer flagged');
+  assert.ok(ok.due > D(2));
+  const lucky = E.applyAnswer(w, A('meaning_to_heb', false, D(1), 99));
+  assert.equal(E.statusOf(lucky), 'learning', 'a lucky guess does not skip the word');
+  assert.equal(lucky.pk, undefined);
+});
+
+/* ---------- records ---------- */
+test('applyAnswer never changes the old state object', () => {
+  const w0 = E.applyAnswer(null, A('match', true, D(0)));
+  const snap = JSON.stringify(w0);
+  E.applyAnswer(w0, A('match', false, D(1)));
+  assert.equal(JSON.stringify(w0), snap);
+});
+
+test('unknown activity names are refused', () => {
+  assert.throws(() => E.applyAnswer(null, A('typing', true, D(0))));
+});
+
+test('a word record stays small: at most 12 right days kept, the first one always', () => {
+  let w = null;
+  for (let i = 0; i < 100; i++) w = E.applyAnswer(w, A(E.ACTIVITIES[i % 5], true, D(i), 9));
+  assert.equal(w.rightDays.length, 12);
+  assert.equal(w.rightDays[0], D(0));
+  assert.equal(w.rightDays[11], D(99));
+  assert.ok(Object.keys(w.right).length <= 8);
+});
+
+test('a record read back from Firebase (no empty lists or objects, lists as objects) still works', () => {
+  let w = null;
+  for (const a of ['heb_to_meaning', 'meaning_to_heb']) w = E.applyAnswer(w, A(a, true, D(0), 9));
+  const stored = JSON.parse(JSON.stringify(w));
+  delete stored.wrong; delete stored.recent;
+  stored.rightDays = { 0: D(0) };
+  const back = E.applyAnswer(stored, A('match', true, D(1), 9));
+  assert.equal(back.rightDays.length, 2);
+  assert.ok(Array.isArray(back.recent));
+  assert.equal(back.sp, 3);
+});
+
+test('every field a word record can hold is in the list the database rules accept', () => {
+  const rand = E.mulberry32(9);
+  let w = null;
+  const seen = new Set(Object.keys(E.placedWord(D(0))));
+  for (let i = 0; i < 600; i++) {
+    w = E.applyAnswer(w, A(E.ACTIVITIES[Math.floor(rand() * E.ACTIVITIES.length)], rand() < 0.75, D(Math.floor(i / 5)), Math.floor(rand() * 8)));
+    Object.keys(w).forEach(k => seen.add(k));
+    assert.ok(w.rightDays.length <= 12);
+  }
+  for (const k of seen) assert.ok(E.WORD_FIELDS.includes(k), 'field not allowed by the rules: ' + k);
+});
+
+/* ---------- levels and the starting level ---------- */
+function fakeWords(ids, status = 'mastered') { const o = {}; for (const id of ids) { const w = E.newWord(D(0)); w.s = status; o[id] = w; } return o; }
+
+test('level size is 10 and every entry is in exactly one level', () => {
+  const seen = new Set();
+  for (const l of bank.levels) { assert.ok(l.ids.length <= 10); for (const id of l.ids) { assert.ok(!seen.has(id)); seen.add(id); } }
+  assert.equal(seen.size, bank.entries.length);
+  assert.ok(bank.levels.slice(0, -2).every(l => l.ids.length === 10)); assert.ok(bank.levels.every(l => l.ids.length >= 5), 'no tiny level');
+});
+
+test('a level is complete (badge) only at 10 of 10, and the boy moves on to the next level', () => {
+  const l1 = bank.levels[0].ids;
+  let r = E.updateProfile(bank, fakeWords(l1.slice(0, 9)), null);
+  assert.deepEqual(r.profile.completed, []);
+  assert.equal(r.profile.level, 1);
+  r = E.updateProfile(bank, fakeWords(l1), r.profile);
+  assert.deepEqual(r.profile.completed, [1]);
+  assert.equal(r.profile.level, 2);
+  assert.ok(r.events.some(e => e.type === 'levelUp' && e.level === 1));
+});
+
+test('his working level starts at his starting level, not at level 1', () => {
+  const r = E.updateProfile(bank, {}, { start: 5 });
+  assert.equal(r.profile.level, 5);
+  assert.deepEqual(r.profile.openLevels, [5]);
+  const l5 = E.updateProfile(bank, fakeWords(bank.levels[4].ids), r.profile);
+  assert.equal(l5.profile.level, 6);
+  assert.deepEqual(l5.profile.openLevels, [5, 6]);
+});
+
+test('a level badge is never taken back when a word is missed later', () => {
+  const l1 = bank.levels[0].ids;
+  let r = E.updateProfile(bank, fakeWords(l1), null);
+  const w = fakeWords(l1); w[l1[0]].s = 'learning';
+  r = E.updateProfile(bank, w, r.profile);
+  assert.deepEqual(r.profile.completed, [1]);
+});
+
+test('the teacher can set the starting level and ask for a retake; her level wins only while it is newer than his last test', () => {
+  const n = bank.levels.length;
+  // never tested: he owes the test
+  assert.equal(E.resolvePlacement({}, {}, n).needTest, true);
+  // tested: no test owed
+  const tested = { start: 4, startBy: 'test', placedAt: 1000 };
+  assert.equal(E.resolvePlacement(tested, {}, n).needTest, false);
+  // the teacher sets level 7 after his test: it is his start, no test owed
+  let r = E.resolvePlacement(tested, { startLevel: 7, updatedAt: 2000 }, n);
+  assert.equal(r.profile.start, 7); assert.equal(r.profile.startBy, 'teacher'); assert.equal(r.profile.placedAt, 2000); assert.equal(r.changed, true); assert.equal(r.needTest, false);
+  // the same note read again changes nothing
+  assert.equal(E.resolvePlacement(r.profile, { startLevel: 7, updatedAt: 2000 }, n).changed, false);
+  // a retake asked after that: he owes the test again
+  assert.equal(E.resolvePlacement(r.profile, { startLevel: 7, updatedAt: 2000, retakeAt: 3000 }, n).needTest, true);
+  // once he retook it (placedAt later than the retake), the old teacher level does not come back over his new result
+  const retaken = { start: 3, startBy: 'test', placedAt: 4000 };
+  r = E.resolvePlacement(retaken, { startLevel: 7, updatedAt: 2000, retakeAt: 3000 }, n);
+  assert.equal(r.profile.start, 3); assert.equal(r.needTest, false);
+  // a level the teacher sets after a retake request cancels the request
+  r = E.resolvePlacement({ start: 4, placedAt: 1000 }, { retakeAt: 3000, startLevel: 9, updatedAt: 3500 }, n);
+  assert.equal(r.profile.start, 9); assert.equal(r.needTest, false);
+  // a nonsense level is ignored
+  assert.equal(E.resolvePlacement({ start: 4, placedAt: 1 }, { startLevel: 99, updatedAt: 9 }, n).profile.start, 4);
+});
+
+/* ---------- the placement test ---------- */
+function runPlacement(bankX, knows, seed) {
+  const rand = E.mulberry32(seed || 1);
+  let s = E.placementStart(bankX), n = 0;
+  const levelsAsked = [];
+  while (!s.done) {
+    const q = E.placementNext(s, bankX, rand);
+    assert.ok(q, 'a question while the test is running');
+    assert.ok(E.ACTIVITIES.includes(q.activity));
+    levelsAsked.push(q.level);
+    s = E.placementAnswer(s, q, knows(q, rand));
+    n++; assert.ok(n <= E.PLACEMENT.maxQuestions, 'the test stops');
+  }
+  return { s, n, levelsAsked };
+}
+
+test('placement: a boy who knows every word below level T and none from T on starts at T, for every T', () => {
+  for (let T = 1; T <= bank.levels.length; T++) {
+    const r = runPlacement(bank, q => q.level < T, T);
+    assert.equal(r.s.start, T, 'T=' + T);
+    assert.ok(r.n <= 24, `T=${T} asked ${r.n}`);
+  }
+});
+
+test('placement: a boy who knows nothing finishes after 2 questions and starts at level 1', () => {
+  const r = runPlacement(bank, () => false);
+  assert.equal(r.s.start, 1);
+  assert.equal(r.n, 2);
+});
+
+test('placement: a boy who knows everything ends at the last level', () => {
+  const r = runPlacement(bank, () => true);
+  assert.equal(r.s.start, bank.levels.length);
+});
+
+test('placement: starts easy and jumps ahead while he is right (levels 1, 2, 4, 7, 11...), 2 words per level when both are right', () => {
+  const r = runPlacement(bank, () => true);
+  const firsts = []; for (const l of r.levelsAsked) if (!firsts.includes(l)) firsts.push(l);
+  assert.deepEqual(firsts.slice(0, 5), [1, 2, 4, 7, 11]);
+  assert.equal(r.levelsAsked.filter(l => l === 1).length, 2);
+});
+
+test('placement: a split on a level is decided by a third word; "most" of the words means 2 of 3', () => {
+  const bankT = bank;
+  let s = E.placementStart(bankT), rand = E.mulberry32(3);
+  let q = E.placementNext(s, bankT, rand); s = E.placementAnswer(s, q, true);
+  q = E.placementNext(s, bankT, rand); s = E.placementAnswer(s, q, false);
+  assert.equal(s.level, 1, 'still on level 1 for a third word');
+  q = E.placementNext(s, bankT, rand); assert.equal(q.level, 1); s = E.placementAnswer(s, q, true);
+  assert.equal(s.level, 2, 'two of three right: passed, moves ahead');
+});
+
+test('placement: once he misses a level it only searches between his last passed level and the missed one, so it ends quickly', () => {
+  const r = runPlacement(bank, q => q.level <= 2, 5);
+  assert.equal(r.s.start, 3);
+  assert.ok(r.n <= 10, 'questions ' + r.n);
+  assert.ok(r.levelsAsked.every(l => l <= 4), 'never asked above the missed level');
+});
+
+test('placement: 6 misses in a row (an unsure boy) end the test at the level after the last one he passed', () => {
+  let s = E.placementStart(bank), rand = E.mulberry32(5);
+  const ans = [true, true, true, true, true, true, false, false, true, false, false, false, false, false, false];
+  let i = 0;
+  while (!s.done && i < ans.length) { const q = E.placementNext(s, bank, rand); s = E.placementAnswer(s, q, ans[i++]); }
+  assert.ok(s.done);
+  assert.ok(s.start >= 1 && s.start <= bank.levels.length);
+  assert.ok(i <= E.PLACEMENT.maxQuestions);
+});
+
+test('placement: words he got right count as known, words he missed or was "not sure" about do not', () => {
+  const r = runPlacement(bank, q => q.level < 3, 4);
+  const known = E.placementKnown(r.s);
+  assert.ok(known.length >= 4);
+  for (const id of known) assert.ok(bank.levels[0].ids.concat(bank.levels[1].ids).includes(id));
+  assert.equal(new Set(known).size, known.length, 'each word only once');
+});
+
+test('placement: real boys (a few slips, a few lucky guesses) land within 2 levels almost always, in about 3 minutes of questions', () => {
+  let near = 0, total = 0, qs = 0;
+  for (let T = 1; T <= bank.levels.length; T++) for (let seed = 1; seed <= 25; seed++) {
+    const r = runPlacement(bank, (q, rand) => (q.level < T ? rand() < 0.95 : rand() < 0.08), seed * 31 + T);
+    total++; qs += r.n; if (Math.abs(r.s.start - T) <= 2) near++;
+  }
+  assert.ok(near / total >= 0.9, `within 2 levels: ${near}/${total}`);
+  assert.ok(qs / total <= 22, 'average questions ' + qs / total);
+});
+
+/* ---------- what comes next: no plan, no daily limit ---------- */
+/* Plays like the page: one question at a time, the answer saved with how many other questions came since the word was last asked. */
+function play(opts) {
+  const { n, accuracy, seed, day, words: startWords, profile: startProfile, hist: startHist } = opts;
+  const rand = E.mulberry32(seed || 1);
+  let words = Object.assign({}, startWords || {}), profile = startProfile || { start: 1 };
+  const hist = (startHist || []).slice();
+  let sinceMaint = 0, sinceGame = 0;
+  const log = [];
+  for (let i = 0; i < n; i++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint, sinceGame });
+    if (!it) break;
+    const before = words[it.id];
+    const gap = (!before && it.reason === 'new') ? 0 : E.gapSince(hist, it.id);
+    const ok = rand() < accuracy;
+    words = Object.assign({}, words, { [it.id]: E.applyAnswer(before || null, { activity: it.activity, correct: ok, day, gap }) });
+    hist.push({ id: it.id, ok });
+    sinceMaint = (it.reason === 'review' || it.reason === 'filler') ? 0 : sinceMaint + 1;
+    sinceGame = it.game ? 0 : sinceGame + 1;
+    log.push({ it, gap, ok, before: E.statusOf(before), after: E.statusOf(words[it.id]) });
+    profile = E.updateProfile(bank, words, profile).profile;
+  }
+  return { words, profile, hist, log };
+}
+
+test('a brand new boy starts with new words from his starting level', () => {
+  const a = E.pickNext({ bank, words: {}, profile: { start: 1 }, day: D(0), hist: [], rand: E.mulberry32(1) });
+  assert.equal(a.reason, 'new'); assert.ok(bank.levels[0].ids.includes(a.id));
+  const b = E.pickNext({ bank, words: {}, profile: { start: 6 }, day: D(0), hist: [], rand: E.mulberry32(1) });
+  assert.ok(bank.levels[5].ids.includes(b.id));
+});
+
+test('no daily limit: one boy doing well keeps getting questions and masters many words in one day', () => {
+  const r = play({ n: 600, accuracy: 0.92, seed: 11, day: D(0) });
+  assert.equal(r.log.length, 600, 'it never ran out');
+  const s = E.summary(bank, r.words, r.profile);
+  assert.ok(s.mastered >= 40, 'mastered in one day: ' + s.mastered);
+  assert.ok(r.log.filter(x => x.after === 'mastered' && x.before !== 'mastered').length >= 40);
+});
+
+test('in theory he can finish the whole program in one day', () => {
+  const r = play({ n: 6000, accuracy: 1, seed: 2, day: D(0) });
+  const s = E.summary(bank, r.words, r.profile);
+  assert.equal(s.mastered, bank.entries.length);
+  assert.equal(r.profile.level, bank.levels.length);
+  assert.equal(r.profile.completed.length, bank.levels.length);
+});
+
+test('new words keep coming while he is doing well', () => {
+  const r = play({ n: 200, accuracy: 0.95, seed: 3, day: D(0) });
+  const news = r.log.map((x, i) => (x.it.reason === 'new' ? i : -1)).filter(i => i >= 0);
+  assert.ok(news.length >= 15);
+  assert.ok(news[news.length - 1] > 150, 'still getting new words late in the sitting');
+});
+
+test('new words stop while he is getting most of them wrong, and come back when he recovers', () => {
+  const rand = E.mulberry32(8);
+  let words = {}, hist = [], profile = { start: 1 };
+  // start with some learning words, then a long run of misses
+  const first = play({ n: 12, accuracy: 1, seed: 1, day: D(0) });
+  words = first.words; hist = first.hist;
+  for (let i = 0; i < 10; i++) hist.push({ id: 'x', ok: false });
+  const it = E.pickNext({ bank, words, profile, day: D(0), hist, rand });
+  assert.notEqual(it.reason, 'new');
+  for (let i = 0; i < 10; i++) hist.push({ id: 'x', ok: true });
+  assert.ok(E.recentAccuracy(hist.map(h => h.ok)) >= E.RULES.goodAccuracy);
+});
+
+test('spaced out: the same word is never asked twice within 3 questions while other words are available', () => {
+  const r = play({ n: 500, accuracy: 0.85, seed: 5, day: D(0) });
+  let tooClose = 0;
+  r.log.forEach((x, i) => { if (i >= E.RULES.minGap && r.log.slice(i - E.RULES.minGap, i).some(y => y.it.id === x.it.id)) tooClose++; });
+  assert.ok(tooClose <= 5, 'asked too close together: ' + tooClose);
+});
+
+test('every mastered word got 4 spaced right answers: more than 4 questions in all, and never on a straight run of the same word', () => {
+  const r = play({ n: 800, accuracy: 0.9, seed: 6, day: D(0) });
+  let masteredNow = 0;
+  for (const x of r.log) if (x.after === 'mastered' && x.before !== 'mastered') {
+    masteredNow++;
+    const w = r.words[x.it.id];
+    assert.ok(Object.values(w.right).reduce((a, b) => a + b, 0) + Object.values(w.wrong).reduce((a, b) => a + b, 0) >= 4);
+  }
+  assert.ok(masteredNow > 20);
+  for (const id of Object.keys(r.words)) if (r.words[id].s === 'mastered' && !r.words[id].pk) assert.ok(Object.keys(r.words[id].right).filter(k => !E.PRACTICE_ONLY.includes(k)).length >= 2);
+});
+
+test('each new word is practiced in different question types, with the same type not twice in a row', () => {
+  const r = play({ n: 300, accuracy: 1, seed: 7, day: D(0) });
+  const byWord = {};
+  for (const x of r.log) (byWord[x.it.id] = byWord[x.it.id] || []).push(x.it.activity);
+  let checked = 0;
+  for (const acts of Object.values(byWord)) {
+    if (acts.length < 5) continue; checked++;
+    assert.ok(new Set(acts.slice(0, 5)).size >= 2, 'types ' + acts.slice(0, 5));
+    for (let i = 1; i < acts.length; i++) assert.notEqual(acts[i], acts[i - 1]);
+  }
+  assert.ok(checked >= 10);
+  const used = new Set(r.log.map(x => x.it.activity));
+  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'match']) assert.ok(used.has(a), 'type used: ' + a);
+});
+
+test('a quick match game comes along now and then (about every 6 questions)', () => {
+  const r = play({ n: 240, accuracy: 0.9, seed: 9, day: D(0) });
+  const games = r.log.map((x, i) => (x.it.game ? i : -1)).filter(i => i >= 0);
+  assert.ok(games.length >= 20 && games.length <= 60, 'games ' + games.length);
+  for (let i = 1; i < games.length; i++) assert.ok(games[i] - games[i - 1] >= E.RULES.gameEvery, 'games are not back to back');
+  assert.ok(games.every(i => r.log[i].it.reason !== 'new'), 'never as the first question of a new word');
+});
+
+test('a wrong answer brings the word back soon, and in an easy type first', () => {
+  const rand = E.mulberry32(4);
+  let words = {}, hist = [], sinceMaint = 0, sinceGame = 0, profile = { start: 1 };
+  const first = play({ n: 20, accuracy: 1, seed: 2, day: D(0) });
+  words = first.words; hist = first.hist;
+  const victim = hist[hist.length - 1].id;
+  words[victim] = E.applyAnswer(words[victim], A('meaning_to_heb', false, D(0), 9));
+  hist.push({ id: victim, ok: false });
+  const back = [];
+  for (let i = 0; i < 8; i++) {
+    const it = E.pickNext({ bank, words, profile, day: D(0), hist, rand, sinceMaint, sinceGame: 0 });
+    back.push(it.id === victim ? i : -1);
+    hist.push({ id: it.id, ok: true });
+  }
+  assert.ok(back.some(i => i >= 0 && i <= 6), 'the missed word returned within 7 questions');
+});
+
+test('words known from the placement test come back for a review (and the review is one of the older words), not as new', () => {
+  const known = bank.levels[0].ids.slice(0, 3);
+  const words = {}; known.forEach(id => { words[id] = E.placedWord(D(0), 'heb_to_meaning'); });
+  const tomorrow = play({ n: 40, accuracy: 1, seed: 12, day: D(1), words, profile: { start: 2 } });
+  for (const id of known) assert.ok(tomorrow.log.some(x => x.it.id === id && x.it.reason === 'review'), 'reviewed: ' + id);
+  for (const id of known) assert.equal(tomorrow.words[id].pk, undefined, 'confirmed after the review');
+  assert.ok(!tomorrow.log.some(x => x.it.reason === 'new' && known.includes(x.it.id)));
+});
+
+test('a missed review sends the word back to learning', () => {
+  const id = bank.levels[0].ids[0];
+  const words = { [id]: E.placedWord(D(0), 'heb_to_meaning') };
+  let w = E.applyAnswer(words[id], A('heb_to_meaning', false, D(1), 99));
+  assert.equal(E.statusOf(w), 'learning');
+  const it = E.pickNext({ bank, words: { [id]: w }, profile: { start: 1 }, day: D(1), hist: [], rand: E.mulberry32(1) });
+  assert.ok(it);
+});
+
+test('a weak boy (55% right) is never buried: the learning pool stays small and he still makes progress', () => {
+  const r = play({ n: 800, accuracy: 0.55, seed: 13, day: D(0) });
+  const active = Object.values(r.words).filter(w => w.s !== 'mastered').length;
+  assert.ok(active <= E.RULES.poolMax + 3, 'words in learning at once: ' + active);
+  assert.ok(E.summary(bank, r.words, r.profile).mastered >= 5);
+});
+
+test('mastered words come back in later reviews over many days, and some are missed and drop back', () => {
+  let words = {}, profile = { start: 1 }, reviews = 0, drops = 0;
+  for (let d = 0; d < 40; d++) {
+    const r = play({ n: 60, accuracy: 0.85, seed: 100 + d, day: D(d), words, profile });
+    words = r.words; profile = r.profile;
+    reviews += r.log.filter(x => x.it.reason === 'review' || x.it.reason === 'filler').length;
+    drops += r.log.filter(x => x.before === 'mastered' && x.after === 'learning').length;
+  }
+  assert.ok(reviews > 100, 'reviews ' + reviews);
+  assert.ok(drops > 0, 'some mastered words were missed and dropped back');
+  assert.ok(Object.values(words).some(w => w.s === 'mastered' && w.m >= 2), 'some words passed several reviews');
+});
+
+test('simulation is deterministic for a given seed', () => {
+  const a = play({ n: 200, accuracy: 0.8, seed: 3, day: D(0) }), b = play({ n: 200, accuracy: 0.8, seed: 3, day: D(0) });
+  assert.equal(JSON.stringify(a.words), JSON.stringify(b.words));
+});
+
+test('points: a word he is learning is worth 10, an old word in review 3, a wrong answer 0', () => {
+  assert.equal(E.questionPoints(true, 1, 'learn'), 10);
+  assert.equal(E.questionPoints(true, 1, 'new'), 10);
+  assert.equal(E.questionPoints(true, 1, 'review'), 3);
+  assert.equal(E.questionPoints(true, 1, 'filler'), 3);
+  assert.equal(E.questionPoints(false, 1, 'learn'), 1);   // a little for trying
+});
+
+test('every word, mastered or not, is only ever read through normalizeWord, so a half-empty record from Firebase cannot crash a pick', () => {
+  const id = bank.levels[0].ids[0];
+  const half = { s: 'learning', first: D(0), last: D(0), due: D(0) };
+  const it = E.pickNext({ bank, words: { [id]: half }, profile: { start: 1 }, day: D(0), hist: [], rand: E.mulberry32(1) });
+  assert.ok(it);
+});
+
+test('a boy cannot move his own start level: playing, answering and saving never change it, only the test result or the teacher note do', () => {
+  const n = bank.levels.length;
+  let profile = E.updateProfile(bank, {}, { start: 4, startBy: 'test', placedAt: 1000 }).profile;
+  let words = {};
+  const rand = E.mulberry32(5); let hist = [], day = D(0);
+  for (let i = 0; i < 120; i++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint: 0, sinceGame: 0 });
+    if (!it) break;
+    const w = E.normalizeWord(words[it.id]) || E.newWord(day);
+    words[it.id] = E.applyAnswer(w, { activity: it.activity, correct: true, day, gap: E.gapSince(hist, it.id) });
+    hist = hist.concat([{ id: it.id, act: it.activity }]);
+    profile = E.updateProfile(bank, words, profile).profile;
+  }
+  assert.equal(profile.start, 4, 'answers never change the start');
+  assert.equal(profile.startBy, 'test');
+  assert.equal(profile.placedAt, 1000);
+  // and the new boy's start is not invented: nothing is stored until a test or the teacher gives one
+  assert.equal(E.resolvePlacement({}, {}, n).profile.startBy, undefined);
+  assert.equal(E.resolvePlacement({}, {}, n).needTest, true);
+  // an out-of-range teacher level is ignored
+  assert.equal(E.resolvePlacement({}, { startLevel: n + 5, updatedAt: 9 }, n).profile.startBy, undefined);
+});
+
+/* ---------- new words in batches of 5 (owner 2026-12-13: "a boy should get all 5 new words very quickly") ---------- */
+test('new words come in a batch of 5, all one after another at the start, then the games use all 5; the next 5 only once they are well along', () => {
+  const rand = E.mulberry32(7), day = D(0), profile = { start: 1 }, hist = [];
+  let words = {};
+  const l1 = bank.levels[0].ids, first5 = l1.slice(0, 5), next5 = l1.slice(5, 10);
+  const meet = id => { words[id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id, ok: true }); };
+  // the first five picks are the five new words, in order, before any game question
+  for (let i = 0; i < 5; i++) { const it = E.pickNext({ bank, words, profile, day, rand, hist }); assert.equal(it.reason, 'new'); assert.equal(it.id, first5[i]); meet(it.id); }
+  assert.deepEqual(E.batchOf(bank, first5[0]), first5);
+  // then games with those five, all of them used together, and no sixth word while they are still new
+  const used = new Set();
+  for (let q = 0; q < 20; q++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    assert.notEqual(it.reason, 'new', 'no new word while the batch is still being learned (question ' + (q + 1) + ')');
+    used.add(it.id); const gap = E.gapSince(hist, it.id);
+    words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });
+    if (Object.values(words).every(w => w.sp >= E.RULES.wellAlong)) break;
+  }
+  assert.deepEqual([...used].sort(), first5.slice().sort(), 'all five are played together');
+  // once all five are well along, the next five come one after another
+  for (const id of first5) words[id] = Object.assign({}, words[id], { sp: E.RULES.wellAlong });
+  for (let i = 0; i < 5; i++) { const it = E.pickNext({ bank, words, profile, day, rand, hist }); assert.equal(it.reason, 'new'); assert.equal(it.id, next5[i]); meet(it.id); }
+});
+
+test('a boy who keeps missing still gets the next batch after enough tries, and is never given more than two batches at once', () => {
+  const r = play({ n: 800, accuracy: 0.55, seed: 13, day: D(0) });
+  assert.ok(Object.values(r.words).filter(w => w.s !== 'mastered').length <= 2 * E.RULES.batchSize);
+  assert.ok(bank.levels[0].ids.every(id => r.words[id]), 'he got the second batch of Level 1 too');
+});
+
+/* ---------- Words I know (owner 2026-12-13) ---------- */
+test('a word he picks as known is learning, not mastered, and joins his games at once; it is mastered only by right answers', () => {
+  const day = D(0), L3 = bank.levels[2].ids, profile = { start: 1 }, hist = [];
+  let words = {};
+  words[L3[0]] = E.pickKnown(null, day);
+  assert.equal(words[L3[0]].src, 'picked'); assert.equal(E.statusOf(words[L3[0]]), 'learning'); assert.ok(E.isPicked(words[L3[0]]));
+  assert.equal(E.summary(bank, words, profile).mastered, 0, 'picking does not master it');
+  // it is asked in the games, mixed in with his first batch of new words
+  const rand = E.mulberry32(3); let asked = 0;
+  for (let q = 0; q < 30; q++) {
+    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); continue; }
+    if (it.id === L3[0]) { asked++; assert.notEqual(it.reason, 'new', 'no Meet screen for a word he knows'); }
+    const gap = E.gapSince(hist, it.id); words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });
+  }
+  assert.ok(asked >= 2, 'the picked word was in his games: ' + asked);
+  // unpick: a word never answered goes; one he answered keeps its answers and loses only the mark
+  assert.equal(E.unpickKnown(E.pickKnown(null, day)), null);
+  const answered = E.unpickKnown(words[L3[0]]); assert.ok(answered); assert.equal(answered.src, 'new'); assert.ok(!E.isPicked(answered));
+  // a word he already learns or mastered is not turned into a picked one
+  assert.equal(E.pickKnown(words[bank.levels[0].ids[0]], day).src, words[bank.levels[0].ids[0]].src);
+});

@@ -1,0 +1,18 @@
+# Shorashim revamp, small first version (owner, 2026-12-06)
+
+Learning engine plus **Vocab Level 1 only** (231 words, 24 levels of 10). Nothing here is loaded by the live Shorashim tool.
+
+- `engine.js`: the pure learning engine (spaced mastery, reviews, placement test, what comes next, points).
+- `bank.json`: built by `node scripts/shorashim-revamp/build-bank.cjs` (do not edit by hand; a test checks it).
+- Data goes to its own node `shorashimPath` (rules: separate HIGH RISK PR #1227, not deployed).
+
+Rules (owner, 2026-12-06):
+1. **No daily limits.** A boy can keep going as long as he likes. New words keep coming while he is doing well (at least 70% of his last 8 answers right, at most 5 words being learned at once). Each new word is asked in different types (meaning, Hebrew, listen), with a quick match game about every 6 questions.
+2. **Mastered** = 4 right answers that are *spaced out* (at least 3 other questions since the word was last asked, so never in a row) in at least 3 question types. A mastered word comes back in later reviews (1, 3, 7, 14, 30, 45 days); one wrong answer drops it back to learning.
+3. **Placement test** the first time (about 3 to 5 minutes): starts at level 1 and jumps ahead (1, 2, 4, 7, 11...) while he is right, 2 or 3 words per level, then searches back to the first level where he does not know most of the words. "Not sure" counts as a miss. Words he got right count as known but come back once in review (tomorrow) to confirm. The teacher sees each boy's starting level, can change it, and can ask for a retake (saved in the boy's `teacher` note, which only the teacher writes).
+
+**On hold** (kept whole on branch `claude/shorashim-revamp-stage-1-full`): prefix/suffix forms, Booklet + Perek 18/19 merge
+(`SHORASHIM_BANK_SCOPE=full` still builds the 764-word bank), carry-over of old progress (`migrate.js`), the owner sample doc.
+
+**Rounds and games (owner, 2026-12-08):** a round has 2 or 3 game styles, each played for 3 or 4 questions in a row (`rounds.js` `planRound`), then it switches. The engine is asked for the question types the current style can play (`pickNext` `allowed`); a word that cannot play the style bends to the nearest game. Tracing (Ktav Yad script letters, stroke arrows, each letter checked off, like the live tool) and the flashcard are question types too (`trace`, `flash`) and count toward mastery like the others; mastery still needs 4 spaced right answers in 3+ different types. Hebrew always shows its nekudos (a shoresh shown on its own has none by nature). Play with Friends (`friends.js`) uses the shared `b3-race.js` and the same class rooms as the live tool. The Hebrew font of the flashcard is a device-local choice (no new database path).
+

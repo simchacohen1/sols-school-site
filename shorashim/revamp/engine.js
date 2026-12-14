@@ -1,0 +1,445 @@
+/* Shorashim revamp: the learning engine (Level 1 pilot). Pure functions: no DOM, no Firebase, no clock of its own.
+   Days are 'YYYY-MM-DD' strings; every function that needs "today" is given it, so thousands of days can be simulated in tests.
+   Nothing here is loaded by the live Shorashim tool.
+
+   Owner rules (2026-12-06):
+   - No daily limits. A session never ends by itself while there is something to learn; new words keep coming while he is doing well.
+   - A word is MASTERED when he gets it right several times, SPACED OUT (other words in between, never in a row), in different question types.
+   - A mastered word still comes back in later reviews; one wrong answer drops it back to "learning".
+   - A placement test (first time, about 5 minutes) finds his starting level. Words he got right count as known but come back once
+     in review to confirm (so a lucky guess cannot skip a word).
+
+   A word's saved state (one per bank entry id):
+     s        'learning' | 'mastered' | 'needs'   (a word with no state is 'new')
+     right    { activity: count }     wrong { activity: count }
+     sp       spaced right answers counted toward mastery (a right answer counts only with >= minGap other questions since the word was last asked)
+     recent   last (up to 3) results while learning, 1 right / 0 wrong (two wrong among them = 'needs')
+     rightDays ['2026-12-04', ...]    days with at least one right answer
+     due      day a mastered word is next reviewed     gap  its current review gap in days     m  reviews passed
+     first / last  first and last day seen   lastAct  type of the latest question   masteredOn  day it was mastered
+     src      'new' | 'placed' | 'migrated' | 'picked' (he said he knows it, on Words I know)     pk  1 = known from the placement test, not yet confirmed by a review
+     recheck, sl, mig, pic  fields kept only so records written by earlier versions still fit the database rules
+*/
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.ShorashimEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+  'use strict';
+
+  /* ---------- rules in one place (tuning = changing these numbers) ---------- */
+  const RULES = Object.freeze({
+    needSpaced: 4,           // spaced steps needed for mastery (right answers in meaning games, plus practice credit up to practiceCap)
+    practiceCap: 3,          // practice games (memory flip, tracing, flashcard) can bring a word up to this many steps, never all the way: the last needs a meaning game
+    needActivities: 2,       // different MEANING question types with a right answer (tracing, flashcard and memory flip are practice, never one of them)
+    minGap: 3,               // a right answer is "spaced" when at least this many other questions came since the word was last asked
+    wrongPenalty: 2,         // a wrong answer while learning takes this many spaced rights away
+    backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
+    maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
+    levelSize: 10,
+    openNextAt: 1,           // a level is done only when ALL its words are mastered; only then do the next level's words start
+    batchSize: 5,            // new words come in batches of this many, all met one after another, then played together (owner 2026-12-13)
+    wellAlong: 3,            // the next batch comes once every word he is learning has at least this many spaced rights (needSpaced masters it)
+    stuckAfter: 10,          // ...or, for a boy who keeps missing, once each word still behind has been asked this many times
+    poolMax: 5,              // (kept for old tests and reports) the size of a batch
+    goodAccuracy: 0.7, accuracyWindow: 8,   // recent accuracy (reports); new words no longer wait for it
+    maintEvery: 4,           // when a review is due, one comes in every this many questions
+    gameEvery: 6,            // a quick match game about every this many questions
+    keepRightDays: 12,
+  });
+  const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 36 });
+
+  const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
+  // practice only: tracing the word and turning its flashcard do not test the meaning. They are never a right or wrong answer; finishing one gives practice credit (see practice())
+  const PRACTICE_ONLY = Object.freeze(['trace', 'flash']);
+  const meaningKinds = o => Object.keys(o || {}).filter(k => !PRACTICE_ONLY.includes(k) && Number((o || {})[k]) > 0).length;
+  // easiest first: used for a new word and after a mistake
+  const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'shoresh', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
+
+  /* ---------- days ---------- */
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const toMs = d => { if (!DAY.test(d)) throw new Error('bad day: ' + d); return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); };
+  const addDays = (d, n) => new Date(toMs(d) + n * 864e5).toISOString().slice(0, 10);
+  const diffDays = (a, b) => Math.round((toMs(a) - toMs(b)) / 864e5);   // a - b
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const sum = o => Object.values(o || {}).reduce((t, n) => t + (Number(n) || 0), 0);
+  const kinds = o => Object.keys(o || {}).filter(k => Number((o || {})[k]) > 0).length;
+
+  /* ---------- seeded random numbers (tests) ---------- */
+  function mulberry32(seed) { let a = seed >>> 0; return function () { a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(arr, rand) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor((rand || Math.random)() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  /* ---------- one word ---------- */
+  function newWord(day, src) { return { s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: day, gap: 1, recent: [], first: day, last: day, lastAct: '', m: 0, src: src || 'new' }; }
+  /* The fields a word record may hold. The database rules (separate HIGH RISK PR) accept exactly these. */
+  const WORD_FIELDS = Object.freeze(['s', 'right', 'wrong', 'rightDays', 'recheck', 'sp', 'due', 'gap', 'recent', 'first', 'last', 'lastAct', 'm', 'src', 'pk', 'masteredOn', 'sl', 'mig', 'pic']);
+  const list = v => (Array.isArray(v) ? v.slice() : (v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []));
+  /* Firebase drops empty lists and objects and may give a list back as an object: this puts a record read from there into the full shape. */
+  function normalizeWord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const w = clone(raw);
+    w.right = (w.right && typeof w.right === 'object') ? w.right : {};
+    w.wrong = (w.wrong && typeof w.wrong === 'object') ? w.wrong : {};
+    w.rightDays = list(w.rightDays); w.recent = list(w.recent);
+    w.recheck = Number(w.recheck) || 0; w.gap = Number(w.gap) || 1; w.m = Number(w.m) || 0; w.sp = Number(w.sp) || 0;
+    if (w.sl) w.sl = { right: Number(w.sl.right) || 0, days: list(w.sl.days), acts: list(w.sl.acts) };
+    return w;
+  }
+  const statusOf = w => (!w ? 'new' : (w.s === 'mastered' ? 'mastered' : (w.s === 'needs' ? 'needs' : 'learning')));
+
+  /* Is the word mastered right now? Spaced right answers in several question types: never on a lucky streak of the same word in a row. */
+  function meetsMastery(w) {
+    return !!w && w.sp >= RULES.needSpaced && meaningKinds(w.right) >= RULES.needActivities;   // an old record's trace/flash rights are not counted
+  }
+
+  /* A word he already knew in the placement test: counts as mastered, but is reviewed once (tomorrow) to confirm. */
+  function placedWord(day, activity) {
+    const w = newWord(day, 'placed');
+    w.s = 'mastered'; w.pk = 1; w.masteredOn = day; w.right[activity || 'heb_to_meaning'] = 1; w.rightDays = [day]; w.lastAct = activity || 'heb_to_meaning';
+    w.gap = RULES.maintenanceGaps[0]; w.due = addDays(day, w.gap);
+    return w;
+  }
+
+  /* Practice credit: he finished a practice game with this word (memory flip, tracing, flashcard). It is NEVER a right or wrong answer and a
+     mistake in it never counts against the word: no right/wrong counts, no streak, no accuracy. When it is spaced out (like a right answer)
+     it moves the word one step forward, but only up to RULES.practiceCap, so a word still needs right answers in MEANING games
+     (in 3 meaning types, see meetsMastery) to be mastered. A mastered word is not changed. Returns a NEW state. p = { activity, day, gap } */
+  function practice(word, p) {
+    const w = word ? normalizeWord(word) : newWord(p.day);
+    if (w.s === 'mastered') return w;
+    const spaced = p.gap === undefined || p.gap === null || p.gap >= RULES.minGap;
+    if (spaced && (w.sp || 0) < RULES.practiceCap) w.sp = (w.sp || 0) + 1;
+    w.last = p.day; if (p.activity) w.lastAct = p.activity;   // so the next question for it is a different type
+    return w;
+  }
+
+  /* Record one answer. Returns a NEW state, the old one is never changed.
+     answer = { activity, correct, day, gap }
+     gap = how many OTHER questions were asked since this word was last asked (undefined or Infinity = a long time ago, e.g. earlier today or yesterday). */
+  function applyAnswer(word, answer) {
+    const { activity, correct, day } = answer;
+    if (!ACTIVITIES.includes(activity) && !/^legacy:/.test(activity)) throw new Error('unknown activity: ' + activity);
+    if (PRACTICE_ONLY.includes(activity)) return practice(word, answer);   // practice: never right or wrong, only practice credit
+    const w = word ? normalizeWord(word) : newWord(day);
+    const spaced = answer.gap === undefined || answer.gap === null || answer.gap >= RULES.minGap;
+    w.last = day; w.lastAct = activity;
+    const bucket = correct ? 'right' : 'wrong';
+    w[bucket][activity] = (w[bucket][activity] || 0) + 1;
+    w.recheck = 0;
+    if (correct) {
+      if (!w.rightDays.includes(day)) w.rightDays.push(day);
+      if (w.rightDays.length > RULES.keepRightDays) w.rightDays.splice(1, w.rightDays.length - RULES.keepRightDays);   // the record stays small
+    }
+
+    if (w.s === 'mastered') {
+      // A review. Right: it stays mastered and comes back later. Wrong: it drops back to learning.
+      delete w.pk;
+      if (correct) {
+        w.m = (w.m || 0) + 1;
+        w.gap = RULES.maintenanceGaps[Math.min(w.m, RULES.maintenanceGaps.length - 1)];
+        w.due = addDays(day, w.gap);
+      } else {
+        w.s = 'learning'; w.sp = Math.min(w.sp || 0, RULES.backTo); w.m = 0; w.gap = 1; w.due = day; w.recent = [0];
+      }
+      return w;
+    }
+
+    w.recent = w.recent.concat(correct ? 1 : 0).slice(-3);
+    if (correct) {
+      if (spaced) w.sp = (w.sp || 0) + 1;     // a right answer straight after the last question about this word does not count
+      if (meetsMastery(w)) {
+        w.s = 'mastered'; w.m = 0; w.gap = RULES.maintenanceGaps[0]; w.due = addDays(day, w.gap); w.recent = []; w.masteredOn = day;
+        return w;
+      }
+    } else {
+      w.sp = Math.max(0, (w.sp || 0) - RULES.wrongPenalty);
+    }
+    w.s = w.recent.filter(x => !x).length >= 2 ? 'needs' : 'learning';
+    w.due = day;
+    return w;
+  }
+
+  /* ---------- levels ---------- */
+  const levelCounts = (bank, words) => bank.levels.map(l => ({ n: l.n, total: l.ids.length, mastered: l.ids.filter(id => statusOf(words[id]) === 'mastered').length }));
+  /* Updates the boy's level profile from his words. A level is complete when all of its words are mastered (a badge is never taken back
+     when a word slips). His working level is the first level from his starting level that is not complete. Returns a new profile plus the events to celebrate. */
+  function updateProfile(bank, words, profile) {
+    const p = Object.assign({ level: 1, start: 1, openLevels: [1], completed: [] }, clone(profile || {}));
+    p.start = Math.max(1, Math.min(bank.levels.length, Number(p.start) || 1));
+    p.completed = list(p.completed); p.openLevels = list(p.openLevels);
+    const events = [];
+    for (const c of levelCounts(bank, words)) {
+      if (c.total && c.mastered >= c.total && !p.completed.includes(c.n)) { p.completed.push(c.n); events.push({ type: 'levelUp', level: c.n }); }
+    }
+    p.completed.sort((a, b) => a - b);
+    let lv = p.start;
+    while (lv < bank.levels.length && p.completed.includes(lv)) lv++;
+    p.level = lv;
+    p.openLevels = []; for (let n = p.start; n <= lv; n++) p.openLevels.push(n);
+    return { profile: p, events };
+  }
+
+  /* The last level whose NEW words may be started: from his start level, every level up to and including the first one that is not yet
+     fully mastered (10 of 10; a completed level counts as fully mastered). So he works on one level at a time. */
+  function reachLevel(bank, words, profile) {
+    const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), done = list(profile && profile.completed);
+    let n = start;
+    while (n < bank.levels.length) {
+      const l = bank.levels[n - 1], m = l.ids.filter(id => statusOf((words || {})[id]) === 'mastered').length;
+      if (done.includes(n) || m >= Math.ceil(RULES.openNextAt * l.ids.length)) n++; else break;
+    }
+    return n;
+  }
+
+  function summary(bank, words, profile) {
+    let mastered = 0, learning = 0, needsWork = 0;
+    for (const id of Object.keys(words || {})) { const s = statusOf(words[id]); if (s === 'mastered') mastered++; else if (s === 'needs') needsWork++; else learning++; }
+    return { mastered, learning, needsWork, level: (profile && profile.level) || 1 };
+  }
+
+  /* ---------- starting level: placement test ---------- */
+  /* What the page should do with the boy's saved profile and the teacher's note (teacher = { startLevel, retakeAt, updatedAt }):
+     the teacher's level wins while it is newer than his last test, and a retake the teacher asked for is a test he still owes. */
+  function resolvePlacement(profile, teacher, maxLevel) {
+    const p = Object.assign({}, profile || {}), t = teacher || {};
+    const placedAt = Number(p.placedAt) || 0;
+    let changed = false;
+    const tl = Math.round(Number(t.startLevel) || 0), tu = Number(t.updatedAt) || 0;
+    if (tl >= 1 && tl <= (maxLevel || 500) && tu > placedAt) { if (p.start !== tl || p.startBy !== 'teacher' || p.placedAt !== tu) changed = true; p.start = tl; p.startBy = 'teacher'; p.placedAt = tu; }
+    const needTest = !(Number(p.start) >= 1) || (Number(t.retakeAt) || 0) > (Number(p.placedAt) || 0);
+    return { profile: p, needTest, changed };
+  }
+
+  /* The test is a small state machine, so it can be run (and tested) without a page.
+     It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 4, 7, 11, ...), tests 2 or 3 words per level, and when a level
+     is missed it searches back between his last passed level and the missed one. It stops after 6 misses in a row. "Not sure" counts as a miss.
+     He starts at the first level where he does not know most of the words. */
+  function placementStart(bank) { return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), level: 1, lo: 0, hi: null, jump: 1, results: {}, asked: [], streak: 0, done: false, start: 1, cur: null }; }
+  /* 2 right = pass, 2 wrong = fail, a split decides with a third word (2 of 3 is "most"). A level with fewer words is decided by what it has. */
+  const levelVerdict = (res, size) => {
+    const n = res.length, r = res.filter(x => x.ok).length;
+    if (size <= 1) return n >= 1 ? (r ? 'pass' : 'fail') : null;
+    if (n === 2 && r === 2) return 'pass';
+    if (n === 2 && r === 0) return 'fail';
+    if (n >= Math.min(PLACEMENT.perLevel, size)) return r >= 2 ? 'pass' : 'fail';
+    return null;
+  };
+  /* The next question: { id, level, activity } or null when the test is over. */
+  function placementNext(state, bank, rand) {
+    if (state.done) return null;
+    const asked = new Set(state.asked.map(a => a.id));
+    const pool = bank.levels[state.level - 1].ids.filter(id => !asked.has(id));
+    if (!pool.length) return null;
+    const id = shuffle(pool, rand)[0];
+    return { id, level: state.level, activity: state.asked.length % 2 ? 'meaning_to_heb' : 'heb_to_meaning' };
+  }
+  function placementFinish(s, start) { s.done = true; s.start = Math.max(1, Math.min(s.max, start)); return s; }
+  function placementAnswer(prev, q, ok) {
+    const s = clone(prev);
+    s.asked.push({ id: q.id, level: q.level, ok: !!ok });
+    (s.results[q.level] = s.results[q.level] || []).push({ id: q.id, ok: !!ok });
+    s.streak = ok ? 0 : s.streak + 1;
+    if (s.streak >= PLACEMENT.missStreak || s.asked.length >= PLACEMENT.maxQuestions) {
+      // too many misses: the safe start is the level right after the last one he passed
+      return placementFinish(s, s.lo + 1);
+    }
+    const v = levelVerdict(s.results[s.level], s.sizes[s.level - 1]);
+    if (!v) return s;
+    if (v === 'pass') {
+      s.lo = Math.max(s.lo, s.level);
+      if (s.hi == null) {                                  // still climbing: jump ahead
+        if (s.level >= s.max) return placementFinish(s, s.max);
+        s.level = Math.min(s.max, s.level + s.jump); s.jump = Math.min(PLACEMENT.jumpMax, s.jump + 1);
+        return s;
+      }
+    } else {
+      s.hi = s.hi == null ? s.level : Math.min(s.hi, s.level);
+    }
+    if (s.hi != null && s.hi - s.lo <= 1) return placementFinish(s, s.hi);
+    s.level = Math.floor((s.lo + s.hi) / 2);
+    // a level may be probed again only if it has not been tested yet; otherwise move on
+    while (s.results[s.level] && s.level > s.lo + 1) s.level--;
+    if (s.results[s.level] && s.hi - s.lo > 1) return placementFinish(s, s.lo + 1);
+    return s;
+  }
+  /* The words he got right in the test, as records of known words (to be confirmed by one review). */
+  function placementKnown(state) { return state.asked.filter(a => a.ok).map(a => a.id); }
+
+  /* ---------- what comes next (no plan, no limit: one question at a time) ---------- */
+  const entryMap = bank => bank._byId || (bank._byId = new Map(bank.entries.map(e => [e.id, e])));
+  function availableActivities(entry) {
+    const real = (entry.forms || []).filter(f => !f.base).length;
+    return ACTIVITIES.filter(a => {
+      if (a === 'hear_to_heb') return false;   // no listening questions: sound only when he presses Hear it on the English meaning
+      if (a === 'shoresh') return !!entry.root;   // the page marks the words that have a shoresh in the shoresh bank
+      if (a === 'word_family' || a === 'spot_base') return real >= 2;
+      if (a === 'odd_one_out') return !!((entry.look && entry.look.length) || (entry.same && entry.same.length));
+      if (a === 'fill_pasuk') return !!(entry.perek && entry.perek.length);
+      return true;
+    });
+  }
+  /* The type he has used least for this word, never the one he just had; for a new word or after a mistake the easiest one first. */
+  function chooseActivity(entry, word, rand, easy, skip, only) {
+    let all = availableActivities(entry).filter(a => a !== skip && (!PRACTICE_ONLY.includes(a) || (only && only.includes(a))));   // practice styles only when the round is on one
+    if (only && only.length && all.some(a => only.includes(a))) all = all.filter(a => only.includes(a));   // the game style the round is on (if the word cannot play it, any type)
+    const avail = all.filter(a => !word || a !== word.lastAct);
+    const pool = avail.length ? avail : all;
+    if (easy) return EASE.find(a => pool.includes(a)) || pool[0];
+    const used = a => (word ? (Number((word.right || {})[a]) || 0) + (Number((word.wrong || {})[a]) || 0) : 0);
+    const least = Math.min(...pool.map(used));
+    const ties = pool.filter(a => used(a) === least);
+    return ties[Math.floor((rand || Math.random)() * ties.length)];
+  }
+
+  const recentAccuracy = recent => { const r = (recent || []).slice(-RULES.accuracyWindow); return r.length < 3 ? 1 : r.reduce((t, x) => t + (x ? 1 : 0), 0) / r.length; };
+
+  /* "Words I know": a word he says he already knows. It is NOT mastered: it starts learning at once (mixed in with his new words, no Meet
+     screen) and is mastered the normal way, by right answers in the meaning games. Unpicking takes it out again; once he has answered it,
+     unpicking only takes the mark away (his answers stay). */
+  function pickKnown(word, day) {
+    if (word) return normalizeWord(word);
+    return newWord(day, 'picked');
+  }
+  function unpickKnown(word) {
+    if (!word) return null;
+    const w = normalizeWord(word);
+    if (w.src !== 'picked') return w;
+    const answered = Object.values(w.right).concat(Object.values(w.wrong)).some(n => Number(n) > 0);
+    if (!answered) return null;   // nothing to keep: the record goes
+    w.src = 'new'; return w;
+  }
+  const isPicked = word => !!word && word.src === 'picked' && statusOf(word) !== 'mastered';
+
+  /* The batch a new word belongs to: its level's words in groups of batchSize (a level of 7 or fewer is one batch). */
+  function batchOf(bank, id) {
+    const lv = bank.levels.find(l => l.ids.includes(id)); if (!lv) return [id];
+    if (lv.ids.length <= RULES.batchSize + 2) return lv.ids.slice();
+    const i = lv.ids.indexOf(id), k = Math.floor(i / RULES.batchSize) * RULES.batchSize;
+    let out = lv.ids.slice(k, k + RULES.batchSize);
+    const rest = lv.ids.length - (k + RULES.batchSize);
+    if (rest > 0 && rest <= 2) out = lv.ids.slice(k);   // never leave a batch of 1 or 2 at the end of a level
+    else if (k > 0 && lv.ids.length - k <= 2) out = lv.ids.slice(k - RULES.batchSize);
+    return out;
+  }
+
+  /* How many of the words he is working with now can play each question type: his learning words, reviews due today and the
+     next few new words. Used to plan a round with only game styles his words can play, so a style runs for its whole stretch. */
+  function playCounts(bank, words, profile, day) {
+    const E = entryMap(bank), ids = [];
+    for (const id of Object.keys(words || {})) { const w = normalizeWord(words[id]); if (w && E.has(id) && (statusOf(w) !== 'mastered' || w.due <= day)) ids.push(id); }
+    const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = reachLevel(bank, words || {}, profile);
+    let fresh = 0;
+    for (let n = start; n <= reach && fresh < RULES.batchSize; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= RULES.batchSize) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
+    const out = {};
+    ids.forEach(id => availableActivities(E.get(id)).forEach(a => { out[a] = (out[a] || 0) + 1; }));
+    return out;
+  }
+
+  /* The next question. opts = {
+       bank, words (his records), profile, day, rand,
+       hist   the questions asked in this sitting, oldest first: [{ id, ok }]
+       sinceMaint, sinceGame  questions since the last review / quick game
+       allowed  (optional) the question types the round's current game style can play. Words that can play the style come first (learning,
+                review and new words alike), so a game runs for its whole stretch instead of switching for a word that cannot play it
+     }
+     Returns { id, activity, reason: 'new'|'learn'|'review'|'filler', game } or null when everything in his levels is mastered. */
+  function pickNext(opts) {
+    const { bank, profile, day } = opts;
+    const rand = opts.rand || Math.random;
+    const E = entryMap(bank), hist = opts.hist || [];
+    const words = {};
+    for (const id of Object.keys(opts.words || {})) { const n = normalizeWord(opts.words[id]); if (n && E.has(id)) words[id] = n; }
+    const ids = Object.keys(words);
+    // can this word play the round's current style? (a brand-new word's first question is never the match game)
+    const plays = (id, first) => !opts.allowed || availableActivities(E.get(id)).some(a => opts.allowed.includes(a) && !(first && a === 'match'));
+    const recentIds = new Set(hist.slice(-RULES.minGap).map(h => h.id));
+    (opts.skipIds || []).forEach(id => recentIds.add(id));   // a word he skipped waits for a later round (the skip is not an answer, so it is not in hist)
+    const active = ids.filter(id => statusOf(words[id]) !== 'mastered');
+    const eligible = active.filter(id => !recentIds.has(id));
+    const maint = ids.filter(id => statusOf(words[id]) === 'mastered' && words[id].due <= day && !recentIds.has(id))
+      .sort((a, b) => (plays(b) - plays(a)) || (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
+    const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
+    const start = Math.max(1, (profile && Number(profile.start)) || 1);
+    let fresh = null;
+    const reach = reachLevel(bank, words, profile);
+    // the next new word in order
+    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
+    // all of them before the games); the next batch starts when every word he is learning is mastered or well along. No waiting for accuracy.
+    const batchStarted = !!fresh && batchOf(bank, fresh).some(id => words[id]);
+    // a boy who keeps missing is not kept on the same few words for ever: a word asked stuckAfter times also lets the next batch come,
+    // as long as he is not already learning more than one batch's worth
+    const asked = w => Object.values(w.right || {}).concat(Object.values(w.wrong || {})).reduce((t, x) => t + (Number(x) || 0), 0);
+    const wellAlong = active.every(id => words[id].sp >= RULES.wellAlong) || (active.length <= RULES.batchSize && active.every(id => words[id].sp >= RULES.wellAlong || asked(words[id]) >= RULES.stuckAfter));
+    const wantNew = !!fresh && (batchStarted || wellAlong);
+    const game = (opts.sinceGame || 0) >= RULES.gameEvery;
+
+    const make = (id, reason, extra) => {
+      const w = words[id], e = E.get(id);
+      let activity;
+      // the quick match game comes only on its turn (about every gameEvery questions), never as a word's first question, never twice in a row for a word
+      if (reason !== 'new' && game && extra !== 'nogame' && (!opts.allowed || opts.allowed.includes('match')) && !(w && w.lastAct === 'match') && availableActivities(e).includes('match')) activity = 'match';
+      else activity = chooseActivity(e, w, rand, reason === 'new' || (w && (w.s === 'needs' || recentWrong.has(id))), (opts.allowed && opts.allowed.includes('match') && reason !== 'new') ? null : 'match', opts.allowed);
+      return { id, activity, reason, game: activity === 'match' };
+    };
+    const pickActive = () => {
+      const score = id => (plays(id) ? 0 : 100) + (recentWrong.has(id) ? -10 : 0) + words[id].sp + rand() * 0.5;   // words that can play the style first
+      return eligible.slice().sort((a, b) => score(a) - score(b))[0];
+    };
+
+    if (wantNew) return make(fresh, 'new');
+    if (maint.length && (opts.sinceMaint || 0) >= RULES.maintEvery - 1) return make(maint[0], 'review');
+    if (eligible.some(id => plays(id))) return make(pickActive(), 'learn');
+    if (eligible.length) return make(pickActive(), 'learn');
+    if (maint.length) return make(maint[0], 'review');
+    // Nothing owed right now: he is allowed to keep going, so older mastered words come back (the ones due soonest first).
+    const fillers = ids.filter(id => statusOf(words[id]) === 'mastered' && !recentIds.has(id))
+      .sort((a, b) => (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
+    if (fillers.length) return make(fillers[0], 'filler');
+    if (fresh) return make(fresh, 'new');
+    // a very small pool: the learning word asked longest ago, even though it was asked recently (that answer will not count as spaced)
+    if (active.length) { const order = hist.map(h => h.id); const last = id => order.lastIndexOf(id); return make(active.slice().sort((a, b) => last(a) - last(b))[0], 'learn', 'nogame'); }
+    return null;
+  }
+
+  /* Cumulative count of other questions since a word was last asked, for applyAnswer's `gap`. hist = [{ id }] oldest first. */
+  function gapSince(hist, id) {
+    const i = (hist || []).map(h => h.id).lastIndexOf(id);
+    return i < 0 ? Infinity : hist.length - 1 - i;
+  }
+
+  /* Review words due today (mastered words whose day has come), for the home screen. */
+  function reviewsDue(words, day) { return Object.values(words || {}).filter(w => statusOf(w) === 'mastered' && w.due <= day).length; }
+
+  /* ---------- points (stay inside Shorashim) ---------- */
+  /* A right answer on a word he is learning is worth 10 (a wrong one is worth 1, for trying); a right answer on a review or filler word is worth 3 (so repeating old words cannot farm points). */
+  function questionPoints(correct, tries, reason) { return correct ? (reason === 'review' || reason === 'filler' ? 3 : (tries >= 2 ? 5 : 10)) : 1; }   // mostly for right answers, 1 for trying
+
+
+  /* ---------- Speed run and My Words Wall (pure, so they can be tested) ---------- */
+  const SPEED_SIZES = Object.freeze([10, 25, 50]);
+  const levelOfMap = bank => { const m = new Map(); bank.levels.forEach((l, i) => l.ids.forEach(id => { if (!m.has(id)) m.set(id, i + 1); })); return m; };
+  /* His own words in the order a speed run asks them: needs practice and still-learning first, then review words that are due, then the other mastered ones.
+     Words he has never met are not in it (a speed run is for words he has already seen). */
+  function speedPool(bank, words, day, rand) {
+    const have = entryMap(bank), r = rand || Math.random, ids = Object.keys(words || {}).filter(id => have.has(id) && normalizeWord(words[id]));
+    const w = id => normalizeWord(words[id]), st = id => statusOf(w(id));
+    const byDue = (a, b) => (w(a).due < w(b).due ? -1 : w(a).due > w(b).due ? 1 : (a < b ? -1 : 1));
+    const needs = shuffle(ids.filter(id => st(id) === 'needs'), r), learning = shuffle(ids.filter(id => st(id) === 'learning'), r);
+    const mastered = ids.filter(id => st(id) === 'mastered'), due = mastered.filter(id => w(id).due <= day).sort(byDue), later = mastered.filter(id => w(id).due > day).sort(byDue);
+    return needs.concat(learning, due, later);
+  }
+  function speedQueue(opts) {
+    const n = SPEED_SIZES.includes(Number(opts.count)) ? Number(opts.count) : SPEED_SIZES[0];
+    return speedPool(opts.bank, opts.words, opts.day, opts.rand).slice(0, n);
+  }
+  /* The Words Wall: every word that is mastered right now (a word that slipped back to learning is not on it), newest first, with its level. */
+  function wallWords(bank, words) {
+    const lv = levelOfMap(bank), order = new Map(bank.entries.map((e, i) => [e.id, i]));
+    return Object.keys(words || {}).filter(id => order.has(id) && statusOf(normalizeWord(words[id])) === 'mastered')
+      .map(id => { const w = normalizeWord(words[id]); return { id, level: lv.get(id) || 1, on: String(w.masteredOn || w.first || '') }; })
+      .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
+  }
+
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+});

@@ -1,0 +1,2102 @@
+{
+ "version": 1,
+ "note": "Built by scripts/shorashim-revamp/build-lists.cjs. Do not edit by hand.",
+ "lists": [
+  {
+   "key": "vocab1",
+   "name": "Vocab Level 1",
+   "note": "The Chumash words, 10 to a level, most common first",
+   "bank": true,
+   "count": 231
+  },
+  {
+   "key": "booklet",
+   "name": "3rd grade booklet",
+   "note": "The 180 roots of the booklet, week by week",
+   "entries": [
+    {
+     "id": "bk-w01-1",
+     "he": "א.כ.ל",
+     "en": "eat"
+    },
+    {
+     "id": "bk-w01-2",
+     "he": "א.מ.ר",
+     "en": "say"
+    },
+    {
+     "id": "bk-w01-3",
+     "he": "א.ה.ב",
+     "en": "love"
+    },
+    {
+     "id": "bk-w01-4",
+     "he": "בּ.נ.ה",
+     "en": "build"
+    },
+    {
+     "id": "bk-w01-5",
+     "he": "בּ.ק.שׁ",
+     "en": "ask, seek"
+    },
+    {
+     "id": "bk-w01-6",
+     "he": "נ.ג.ד",
+     "en": "tell"
+    },
+    {
+     "id": "bk-w02-1",
+     "he": "בּ.ו.א",
+     "en": "come, bring"
+    },
+    {
+     "id": "bk-w02-2",
+     "he": "ד.ב.ר",
+     "en": "speak"
+    },
+    {
+     "id": "bk-w02-3",
+     "he": "בּ.ר.כ",
+     "en": "bless"
+    },
+    {
+     "id": "bk-w02-4",
+     "he": "נ.כ.ה",
+     "en": "hit"
+    },
+    {
+     "id": "bk-w02-5",
+     "he": "ז.כ.ר",
+     "en": "remember"
+    },
+    {
+     "id": "bk-w02-6",
+     "he": "ח.ז.ק",
+     "en": "be strong"
+    },
+    {
+     "id": "bk-w03-1",
+     "he": "ה.י.ה",
+     "en": "was, to be"
+    },
+    {
+     "id": "bk-w03-2",
+     "he": "ה.ל.כ",
+     "en": "go, walk"
+    },
+    {
+     "id": "bk-w03-3",
+     "he": "ח.י.ה",
+     "en": "live"
+    },
+    {
+     "id": "bk-w03-4",
+     "he": "י.ר.א",
+     "en": "to fear"
+    },
+    {
+     "id": "bk-w03-5",
+     "he": "ח.ט.א",
+     "en": "sin"
+    },
+    {
+     "id": "bk-w03-6",
+     "he": "י.כ.ל",
+     "en": "be able"
+    },
+    {
+     "id": "bk-w04-1",
+     "he": "י.ד.ע",
+     "en": "know"
+    },
+    {
+     "id": "bk-w04-2",
+     "he": "י.ל.ד",
+     "en": "give birth"
+    },
+    {
+     "id": "bk-w04-3",
+     "he": "י.ר.ד",
+     "en": "go down"
+    },
+    {
+     "id": "bk-w04-4",
+     "he": "י.ר.שׁ",
+     "en": "inherit"
+    },
+    {
+     "id": "bk-w04-5",
+     "he": "י.ס.פ",
+     "en": "add"
+    },
+    {
+     "id": "bk-w04-6",
+     "he": "י.שׁ.ע",
+     "en": "to save, deliver"
+    },
+    {
+     "id": "bk-w05-1",
+     "he": "י.צ.א",
+     "en": "go out"
+    },
+    {
+     "id": "bk-w05-2",
+     "he": "י.שׁ.ב",
+     "en": "sit, dwell"
+    },
+    {
+     "id": "bk-w05-3",
+     "he": "כּ.ל.ה",
+     "en": "finish"
+    },
+    {
+     "id": "bk-w05-4",
+     "he": "מ.ו.ת",
+     "en": "die"
+    },
+    {
+     "id": "bk-w05-5",
+     "he": "כּ.ו.נ",
+     "en": "prepare"
+    },
+    {
+     "id": "bk-w05-6",
+     "he": "כּ.ר.ת",
+     "en": "1) cut off 2) make a treaty"
+    },
+    {
+     "id": "bk-w06-1",
+     "he": "ל.ק.ח",
+     "en": "take"
+    },
+    {
+     "id": "bk-w06-2",
+     "he": "נ.ת.נ",
+     "en": "give"
+    },
+    {
+     "id": "bk-w06-3",
+     "he": "מ.ל.כ",
+     "en": "rule"
+    },
+    {
+     "id": "bk-w06-4",
+     "he": "נ.פ.ל",
+     "en": "fall"
+    },
+    {
+     "id": "bk-w06-5",
+     "he": "כּ.ת.ב",
+     "en": "write"
+    },
+    {
+     "id": "bk-w06-6",
+     "he": "מ.ל.א",
+     "en": "fill"
+    },
+    {
+     "id": "bk-w07-1",
+     "he": "ע.ב.ר",
+     "en": "1) pass over 2) transgress"
+    },
+    {
+     "id": "bk-w07-2",
+     "he": "ע.ל.ה",
+     "en": "go up"
+    },
+    {
+     "id": "bk-w07-3",
+     "he": "נ.שׂ.א",
+     "en": "lift up, carry"
+    },
+    {
+     "id": "bk-w07-4",
+     "he": "ע.נ.ה",
+     "en": "answer"
+    },
+    {
+     "id": "bk-w07-5",
+     "he": "ש.ב.ת",
+     "en": "rest"
+    },
+    {
+     "id": "bk-w07-6",
+     "he": "נ.צ.ל",
+     "en": "save"
+    },
+    {
+     "id": "bk-w08-1",
+     "he": "ע.מ.ד",
+     "en": "stand"
+    },
+    {
+     "id": "bk-w08-2",
+     "he": "ע.שׂ.ה",
+     "en": "do, make"
+    },
+    {
+     "id": "bk-w08-3",
+     "he": "צ.ו.ה",
+     "en": "command"
+    },
+    {
+     "id": "bk-w08-4",
+     "he": "ק.ו.מ",
+     "en": "rise, get up"
+    },
+    {
+     "id": "bk-w08-5",
+     "he": "ס.ו.ר",
+     "en": "turn aside"
+    },
+    {
+     "id": "bk-w08-6",
+     "he": "ק.ד.שׁ",
+     "en": "make holy"
+    },
+    {
+     "id": "bk-w09-1",
+     "he": "ק.ר.א",
+     "en": "1) call 2) read"
+    },
+    {
+     "id": "bk-w09-2",
+     "he": "ר.א.ה",
+     "en": "see"
+    },
+    {
+     "id": "bk-w09-3",
+     "he": "ר.ב.ה",
+     "en": "multiply"
+    },
+    {
+     "id": "bk-w09-4",
+     "he": "שׂ.י.מ",
+     "en": "put"
+    },
+    {
+     "id": "bk-w09-5",
+     "he": "ר.ו.צ",
+     "en": "run"
+    },
+    {
+     "id": "bk-w09-6",
+     "he": "שׁ.כ.ב",
+     "en": "lie down"
+    },
+    {
+     "id": "bk-w10-1",
+     "he": "שׁ.ל.ח",
+     "en": "send"
+    },
+    {
+     "id": "bk-w10-2",
+     "he": "שׁ.מ.ע",
+     "en": "hear"
+    },
+    {
+     "id": "bk-w10-3",
+     "he": "שׁ.ו.ב",
+     "en": "return"
+    },
+    {
+     "id": "bk-w10-4",
+     "he": "שׁ.ת.ה",
+     "en": "drink"
+    },
+    {
+     "id": "bk-w10-5",
+     "he": "שׁ.מ.ר",
+     "en": "guard"
+    },
+    {
+     "id": "bk-w10-6",
+     "he": "שׁ.פ.ט",
+     "en": "judge"
+    },
+    {
+     "id": "bk-w11-1",
+     "he": "בֵּין",
+     "en": "between"
+    },
+    {
+     "id": "bk-w11-2",
+     "he": "אֶל",
+     "en": "to"
+    },
+    {
+     "id": "bk-w11-3",
+     "he": "עַל",
+     "en": "on"
+    },
+    {
+     "id": "bk-w11-4",
+     "he": "תַּחַת",
+     "en": "under"
+    },
+    {
+     "id": "bk-w11-5",
+     "he": "כֶּרֶם",
+     "en": "vineyard"
+    },
+    {
+     "id": "bk-w11-6",
+     "he": "לָמָה",
+     "en": "why"
+    },
+    {
+     "id": "bk-w12-1",
+     "he": "אָח",
+     "en": "brother"
+    },
+    {
+     "id": "bk-w12-2",
+     "he": "אֶחָד",
+     "en": "one"
+    },
+    {
+     "id": "bk-w12-3",
+     "he": "אֶלֶף",
+     "en": "thousand"
+    },
+    {
+     "id": "bk-w12-4",
+     "he": "אֵם",
+     "en": "mother"
+    },
+    {
+     "id": "bk-w12-5",
+     "he": "אֲדָמָה",
+     "en": "ground, earth"
+    },
+    {
+     "id": "bk-w12-6",
+     "he": "אַיִל",
+     "en": "ram"
+    },
+    {
+     "id": "bk-w13-1",
+     "he": "אַחַר",
+     "en": "after"
+    },
+    {
+     "id": "bk-w13-2",
+     "he": "אִישׁ",
+     "en": "man"
+    },
+    {
+     "id": "bk-w13-3",
+     "he": "אַרְבָּעָה",
+     "en": "four"
+    },
+    {
+     "id": "bk-w13-4",
+     "he": "אִשָׁה",
+     "en": "woman"
+    },
+    {
+     "id": "bk-w13-5",
+     "he": "אַמָה",
+     "en": "cubit"
+    },
+    {
+     "id": "bk-w13-6",
+     "he": "אַף",
+     "en": "even, nose, anger"
+    },
+    {
+     "id": "bk-w14-1",
+     "he": "אֱנוֹשׁ",
+     "en": "Human, man, mankind"
+    },
+    {
+     "id": "bk-w14-2",
+     "he": "אֶרֶץ",
+     "en": "land, earth"
+    },
+    {
+     "id": "bk-w14-3",
+     "he": "בְּהֵמָה",
+     "en": "animal"
+    },
+    {
+     "id": "bk-w14-4",
+     "he": "בֹקֶר",
+     "en": "morning"
+    },
+    {
+     "id": "bk-w14-5",
+     "he": "אָרוֹן",
+     "en": "box, ark"
+    },
+    {
+     "id": "bk-w14-6",
+     "he": "בֶּגֶד",
+     "en": "garment"
+    },
+    {
+     "id": "bk-w15-1",
+     "he": "מֵאַיִן",
+     "en": "from where?"
+    },
+    {
+     "id": "bk-w15-2",
+     "he": "בַּיִת",
+     "en": "house"
+    },
+    {
+     "id": "bk-w15-3",
+     "he": "בַּת",
+     "en": "daughter"
+    },
+    {
+     "id": "bk-w15-4",
+     "he": "גוֹי",
+     "en": "nation"
+    },
+    {
+     "id": "bk-w15-5",
+     "he": "בְּרִית",
+     "en": "covenant"
+    },
+    {
+     "id": "bk-w15-6",
+     "he": "בָּשָׂר",
+     "en": "flesh, meat"
+    },
+    {
+     "id": "bk-w16-1",
+     "he": "בֵּן",
+     "en": "son"
+    },
+    {
+     "id": "bk-w16-2",
+     "he": "גָדוֹל",
+     "en": "great, big"
+    },
+    {
+     "id": "bk-w16-3",
+     "he": "דָם",
+     "en": "blood"
+    },
+    {
+     "id": "bk-w16-4",
+     "he": "זָהָב",
+     "en": "gold"
+    },
+    {
+     "id": "bk-w16-5",
+     "he": "גְּבוּל",
+     "en": "boundary"
+    },
+    {
+     "id": "bk-w16-6",
+     "he": "זֶרַע",
+     "en": "seed, children"
+    },
+    {
+     "id": "bk-w17-1",
+     "he": "דָבָר",
+     "en": "thing"
+    },
+    {
+     "id": "bk-w17-2",
+     "he": "דֶרֶךְ",
+     "en": "way"
+    },
+    {
+     "id": "bk-w17-3",
+     "he": "חֲמִשָׁה",
+     "en": "five"
+    },
+    {
+     "id": "bk-w17-4",
+     "he": "חֶרֶב",
+     "en": "sword"
+    },
+    {
+     "id": "bk-w17-5",
+     "he": "חַטָאת",
+     "en": "sin"
+    },
+    {
+     "id": "bk-w17-6",
+     "he": "חַיִל",
+     "en": "valor, army"
+    },
+    {
+     "id": "bk-w18-1",
+     "he": "הַר",
+     "en": "mountain"
+    },
+    {
+     "id": "bk-w18-2",
+     "he": "חֹדֶשׁ",
+     "en": "month"
+    },
+    {
+     "id": "bk-w18-3",
+     "he": "יָם",
+     "en": "sea"
+    },
+    {
+     "id": "bk-w18-4",
+     "he": "כָּבוֹד",
+     "en": "honor, glory"
+    },
+    {
+     "id": "bk-w18-5",
+     "he": "חֶסֶד",
+     "en": "kindness"
+    },
+    {
+     "id": "bk-w18-6",
+     "he": "כֹּחַ",
+     "en": "strength, power"
+    },
+    {
+     "id": "bk-w19-1",
+     "he": "חַי",
+     "en": "living, life"
+    },
+    {
+     "id": "bk-w19-2",
+     "he": "טוֹב",
+     "en": "good"
+    },
+    {
+     "id": "bk-w19-3",
+     "he": "כְּלִי",
+     "en": "article, vessel"
+    },
+    {
+     "id": "bk-w19-4",
+     "he": "כֶּסֶף",
+     "en": "silver"
+    },
+    {
+     "id": "bk-w19-5",
+     "he": "כַּף",
+     "en": "palm of hand, sole, spoon"
+    },
+    {
+     "id": "bk-w19-6",
+     "he": "נַחַל",
+     "en": "brook, stream"
+    },
+    {
+     "id": "bk-w20-1",
+     "he": "יָד",
+     "en": "hand"
+    },
+    {
+     "id": "bk-w20-2",
+     "he": "יוֹם",
+     "en": "day"
+    },
+    {
+     "id": "bk-w20-3",
+     "he": "לֶחֶם",
+     "en": "meal, bread"
+    },
+    {
+     "id": "bk-w20-4",
+     "he": "מִזְבֵּחַ",
+     "en": "altar"
+    },
+    {
+     "id": "bk-w20-5",
+     "he": "לַיְלָה",
+     "en": "night"
+    },
+    {
+     "id": "bk-w20-6",
+     "he": "מְאֹד",
+     "en": "a lot, very much"
+    },
+    {
+     "id": "bk-w21-1",
+     "he": "כֹּהֵן",
+     "en": "priest, serves"
+    },
+    {
+     "id": "bk-w21-2",
+     "he": "כֹּל",
+     "en": "all, every"
+    },
+    {
+     "id": "bk-w21-3",
+     "he": "מִלְחָמָה",
+     "en": "war"
+    },
+    {
+     "id": "bk-w21-4",
+     "he": "מָקוֹם",
+     "en": "place"
+    },
+    {
+     "id": "bk-w21-5",
+     "he": "מוֹעֵד",
+     "en": "appointed time, place"
+    },
+    {
+     "id": "bk-w21-6",
+     "he": "מַחֲנֶה",
+     "en": "camp"
+    },
+    {
+     "id": "bk-w22-1",
+     "he": "לֵב",
+     "en": "heart"
+    },
+    {
+     "id": "bk-w22-2",
+     "he": "מֵאָה",
+     "en": "hundred"
+    },
+    {
+     "id": "bk-w22-3",
+     "he": "מִשְׁפָּט",
+     "en": "judgment, law"
+    },
+    {
+     "id": "bk-w22-4",
+     "he": "נָבִיא",
+     "en": "prophet"
+    },
+    {
+     "id": "bk-w22-5",
+     "he": "מִצְוָה",
+     "en": "commandment"
+    },
+    {
+     "id": "bk-w22-6",
+     "he": "מַלְאָךְ",
+     "en": "messenger, angel"
+    },
+    {
+     "id": "bk-w23-1",
+     "he": "מַיִם",
+     "en": "water"
+    },
+    {
+     "id": "bk-w23-2",
+     "he": "מֶלֶךְ",
+     "en": "king"
+    },
+    {
+     "id": "bk-w23-3",
+     "he": "סָבִיב",
+     "en": "around"
+    },
+    {
+     "id": "bk-w23-4",
+     "he": "מִשְׁכָּן",
+     "en": "dwelling, tabernacle"
+    },
+    {
+     "id": "bk-w23-5",
+     "he": "מִנְחָה",
+     "en": "offering, present"
+    },
+    {
+     "id": "bk-w23-6",
+     "he": "מַעֲשֶׂה",
+     "en": "work (of)"
+    },
+    {
+     "id": "bk-w24-1",
+     "he": "נֶפֶשׁ",
+     "en": "soul, person"
+    },
+    {
+     "id": "bk-w24-2",
+     "he": "עֶבֶד",
+     "en": "servant, slave"
+    },
+    {
+     "id": "bk-w24-3",
+     "he": "עוֹלָם",
+     "en": "world"
+    },
+    {
+     "id": "bk-w24-4",
+     "he": "עֵץ",
+     "en": "wood, tree"
+    },
+    {
+     "id": "bk-w24-5",
+     "he": "מִשְׁפָּחָה",
+     "en": "family"
+    },
+    {
+     "id": "bk-w24-6",
+     "he": "נְאֻם",
+     "en": "utterance, speak"
+    },
+    {
+     "id": "bk-w25-1",
+     "he": "עַיִן",
+     "en": "eye, fountain"
+    },
+    {
+     "id": "bk-w25-2",
+     "he": "עִיר",
+     "en": "city"
+    },
+    {
+     "id": "bk-w25-3",
+     "he": "עַשָׁרָה",
+     "en": "ten"
+    },
+    {
+     "id": "bk-w25-4",
+     "he": "עֶשְׂרִים",
+     "en": "twenty"
+    },
+    {
+     "id": "bk-w25-5",
+     "he": "נַחֲלָה",
+     "en": "inheritance"
+    },
+    {
+     "id": "bk-w25-6",
+     "he": "נַעַר",
+     "en": "young boy, servant"
+    },
+    {
+     "id": "bk-w26-1",
+     "he": "עַם",
+     "en": "people, nation"
+    },
+    {
+     "id": "bk-w26-2",
+     "he": "פָּנִים",
+     "en": "face"
+    },
+    {
+     "id": "bk-w26-3",
+     "he": "עֵת",
+     "en": "time"
+    },
+    {
+     "id": "bk-w26-4",
+     "he": "פֶּה",
+     "en": "mouth"
+    },
+    {
+     "id": "bk-w26-5",
+     "he": "עָוֹן",
+     "en": "sin"
+    },
+    {
+     "id": "bk-w26-6",
+     "he": "צֹאן",
+     "en": "sheep, flock"
+    },
+    {
+     "id": "bk-w27-1",
+     "he": "קוֹל",
+     "en": "voice, sound"
+    },
+    {
+     "id": "bk-w27-2",
+     "he": "קֹדֶשׁ",
+     "en": "holy"
+    },
+    {
+     "id": "bk-w27-3",
+     "he": "צָבָא",
+     "en": "host, army"
+    },
+    {
+     "id": "bk-w27-4",
+     "he": "רַב",
+     "en": "a lot, many"
+    },
+    {
+     "id": "bk-w27-5",
+     "he": "קֵץ",
+     "en": "end"
+    },
+    {
+     "id": "bk-w27-6",
+     "he": "קֶרֶב",
+     "en": "middle, bowels"
+    },
+    {
+     "id": "bk-w28-1",
+     "he": "רֹאשׁ",
+     "en": "head, top, beginning"
+    },
+    {
+     "id": "bk-w28-2",
+     "he": "שִׁבְעָה",
+     "en": "seven"
+    },
+    {
+     "id": "bk-w28-3",
+     "he": "רוּחַ",
+     "en": "spirit, wind"
+    },
+    {
+     "id": "bk-w28-4",
+     "he": "שָׂדֶה",
+     "en": "field"
+    },
+    {
+     "id": "bk-w28-5",
+     "he": "רֶגֶל",
+     "en": "foot, leg, holiday"
+    },
+    {
+     "id": "bk-w28-6",
+     "he": "רֵעַ",
+     "en": "friend"
+    },
+    {
+     "id": "bk-w29-1",
+     "he": "שֵׁם",
+     "en": "name"
+    },
+    {
+     "id": "bk-w29-2",
+     "he": "שָׁמַיִם",
+     "en": "heaven, sky"
+    },
+    {
+     "id": "bk-w29-3",
+     "he": "שַׁבָּת",
+     "en": "rest, Sabbath"
+    },
+    {
+     "id": "bk-w29-4",
+     "he": "שְׁלשָׁה",
+     "en": "three"
+    },
+    {
+     "id": "bk-w29-5",
+     "he": "רָשָׁע",
+     "en": "Evil man"
+    },
+    {
+     "id": "bk-w29-6",
+     "he": "שָׁלוֹם",
+     "en": "peace"
+    },
+    {
+     "id": "bk-w30-1",
+     "he": "שְׁנַיִם",
+     "en": "two"
+    },
+    {
+     "id": "bk-w30-2",
+     "he": "שָׁנָה",
+     "en": "year"
+    },
+    {
+     "id": "bk-w30-3",
+     "he": "שַׁעַר",
+     "en": "gate"
+    },
+    {
+     "id": "bk-w30-4",
+     "he": "תָּוֶךְ",
+     "en": "midst"
+    },
+    {
+     "id": "bk-w30-5",
+     "he": "שִׁשָׁה",
+     "en": "six"
+    },
+    {
+     "id": "bk-w30-6",
+     "he": "תּוֹרָה",
+     "en": "law, lesson"
+    }
+   ],
+   "count": 180
+  },
+  {
+   "key": "perek18",
+   "name": "Perek 18",
+   "note": "The words of Bereishis 18",
+   "entries": [
+    {
+     "id": "pk18-1-raah",
+     "he": "רָאָה",
+     "en": "saw / appeared"
+    },
+    {
+     "id": "pk18-1-yashav",
+     "he": "יָשַׁב",
+     "en": "sat"
+    },
+    {
+     "id": "pk18-1-petach",
+     "he": "פֶּתַח",
+     "en": "entrance"
+    },
+    {
+     "id": "pk18-1-ohel",
+     "he": "אֹהֶל",
+     "en": "tent"
+    },
+    {
+     "id": "pk18-1-chom",
+     "he": "חֹם",
+     "en": "heat"
+    },
+    {
+     "id": "pk18-1-yom",
+     "he": "יוֹם",
+     "en": "day"
+    },
+    {
+     "id": "pk18-2-nasa",
+     "he": "נָשָׂא",
+     "en": "lifted / carried"
+    },
+    {
+     "id": "pk18-2-ayin",
+     "he": "עַיִן",
+     "en": "eye"
+    },
+    {
+     "id": "pk18-2-shalosh",
+     "he": "שְׁלֹשָׁה",
+     "en": "three"
+    },
+    {
+     "id": "pk18-2-ish",
+     "he": "אִישׁ",
+     "en": "man"
+    },
+    {
+     "id": "pk18-2-nitzav",
+     "he": "נִצָּבִים",
+     "en": "standing"
+    },
+    {
+     "id": "pk18-2-ratz",
+     "he": "רָץ",
+     "en": "ran"
+    },
+    {
+     "id": "pk18-2-kara",
+     "he": "קָרָא",
+     "en": "called / met"
+    },
+    {
+     "id": "pk18-2-hishtachava",
+     "he": "הִשְׁתַּחֲוָה",
+     "en": "bowed down"
+    },
+    {
+     "id": "pk18-2-eretz",
+     "he": "אֶרֶץ",
+     "en": "land / earth"
+    },
+    {
+     "id": "pk18-3-amar",
+     "he": "אָמַר",
+     "en": "said"
+    },
+    {
+     "id": "pk18-3-adon",
+     "he": "אָדוֹן",
+     "en": "master"
+    },
+    {
+     "id": "pk18-3-matza",
+     "he": "מָצָא",
+     "en": "found"
+    },
+    {
+     "id": "pk18-3-chen",
+     "he": "חֵן",
+     "en": "favor"
+    },
+    {
+     "id": "pk18-3-avar",
+     "he": "עָבַר",
+     "en": "passed"
+    },
+    {
+     "id": "pk18-3-avad",
+     "he": "עָבַד",
+     "en": "worked"
+    },
+    {
+     "id": "pk18-4-lakach",
+     "he": "לָקַח",
+     "en": "took"
+    },
+    {
+     "id": "pk18-4-meat",
+     "he": "מְעַט",
+     "en": "a little"
+    },
+    {
+     "id": "pk18-4-mayim",
+     "he": "מַיִם",
+     "en": "water"
+    },
+    {
+     "id": "pk18-4-rachatz",
+     "he": "רָחַץ",
+     "en": "washed"
+    },
+    {
+     "id": "pk18-4-regel",
+     "he": "רֶגֶל",
+     "en": "foot"
+    },
+    {
+     "id": "pk18-4-etz",
+     "he": "עֵץ",
+     "en": "tree"
+    },
+    {
+     "id": "pk18-5-lechem",
+     "he": "לֶחֶם",
+     "en": "bread"
+    },
+    {
+     "id": "pk18-5-lev",
+     "he": "לֵב",
+     "en": "heart"
+    },
+    {
+     "id": "pk18-5-asah",
+     "he": "עָשָׂה",
+     "en": "did / made"
+    },
+    {
+     "id": "pk18-5-diber",
+     "he": "דִּבֵּר",
+     "en": "spoke"
+    },
+    {
+     "id": "pk18-6-miher",
+     "he": "מַהֵר",
+     "en": "hurry"
+    },
+    {
+     "id": "pk18-6-kemach",
+     "he": "קֶמַח",
+     "en": "flour"
+    },
+    {
+     "id": "pk18-7-bakar",
+     "he": "בָּקָר",
+     "en": "cattle"
+    },
+    {
+     "id": "pk18-7-ben",
+     "he": "בֵּן",
+     "en": "son"
+    },
+    {
+     "id": "pk18-7-rach",
+     "he": "רַךְ",
+     "en": "soft / tender"
+    },
+    {
+     "id": "pk18-7-tov",
+     "he": "טוֹב",
+     "en": "good"
+    },
+    {
+     "id": "pk18-7-natan",
+     "he": "נָתַן",
+     "en": "gave"
+    },
+    {
+     "id": "pk18-7-naar",
+     "he": "נַעַר",
+     "en": "young boy"
+    },
+    {
+     "id": "pk18-8-chemah",
+     "he": "חֶמְאָה",
+     "en": "butter"
+    },
+    {
+     "id": "pk18-8-chalav",
+     "he": "חָלָב",
+     "en": "milk"
+    },
+    {
+     "id": "pk18-8-panim",
+     "he": "פָּנִים",
+     "en": "face"
+    },
+    {
+     "id": "pk18-8-amad",
+     "he": "עָמַד",
+     "en": "stood"
+    },
+    {
+     "id": "pk18-8-achal",
+     "he": "אָכַל",
+     "en": "ate"
+    },
+    {
+     "id": "pk18-10-shav",
+     "he": "שָׁב",
+     "en": "returned"
+    },
+    {
+     "id": "pk18-10-et",
+     "he": "עֵת",
+     "en": "time"
+    },
+    {
+     "id": "pk18-10-chayah",
+     "he": "חָיָה",
+     "en": "lived"
+    },
+    {
+     "id": "pk18-10-shama",
+     "he": "שָׁמַע",
+     "en": "heard"
+    },
+    {
+     "id": "pk18-10-achar",
+     "he": "אַחַר",
+     "en": "after / behind"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-g9tai",
+     "he": "זָקֵן",
+     "en": "old"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-9ls4m",
+     "he": "בּוֹא",
+     "en": "come"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-lhsim",
+     "he": "נָּשִׁים",
+     "en": "women"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-sr5rg",
+     "he": "צָחַק",
+     "en": "he laughed"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-wfpym",
+     "he": "לִּי",
+     "en": "to me"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-rvves",
+     "he": "לָמָּה",
+     "en": "why"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-q6way",
+     "he": "זֶּה",
+     "en": "this"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-0kf8s",
+     "he": "יָלַד",
+     "en": "gave birth"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-vijge",
+     "he": "דָּבָר",
+     "en": "word / thing"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-mv3xm",
+     "he": "מוֹעֵד",
+     "en": "set time"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-x328k",
+     "he": "לֹא",
+     "en": "no"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-oz64p",
+     "he": "יָרֵא",
+     "en": "he was afraid"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-34dsc",
+     "he": "קוּם",
+     "en": "get up"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-p6f8h",
+     "he": "שָׁם",
+     "en": "there"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-bmxji",
+     "he": "הָלַךְ",
+     "en": "walked"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-s392a",
+     "he": "עִם",
+     "en": "with"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-86cv6",
+     "he": "שָׁלַח",
+     "en": "he sent"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-y94az",
+     "he": "כִּסָה",
+     "en": "covered"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-2gw4k",
+     "he": "אֲנִי",
+     "en": "I"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-mgkff",
+     "he": "הָיָה",
+     "en": "was"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-byzhh",
+     "he": "גָּדוֹל",
+     "en": "big / great"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-khcrc",
+     "he": "בָּרֵךְ",
+     "en": "bless"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-skdbk",
+     "he": "כֹּל",
+     "en": "all / every"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-op1k9",
+     "he": "גּוֹי",
+     "en": "nation"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-rhepd",
+     "he": "יָדַע",
+     "en": "he knew"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-w3dxt",
+     "he": "לְמַעַן",
+     "en": "in order that"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-safmm",
+     "he": "צִוָה",
+     "en": "commanded"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-oj9v9",
+     "he": "בַּיִת",
+     "en": "house"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-qeroo",
+     "he": "שָׁמַר",
+     "en": "guarded"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-vdxf3",
+     "he": "דֶּרֶךְ",
+     "en": "way"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-agcfq",
+     "he": "צֶדֶק",
+     "en": "rightous"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-8qc46",
+     "he": "שָׁפַט",
+     "en": "judged"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-4bmfk",
+     "he": "רַבָּה",
+     "en": "a lot"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-snn9a",
+     "he": "חֵטְא",
+     "en": "sin"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-tkuoe",
+     "he": "כָּבֵד",
+     "en": "heavy"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-kdobf",
+     "he": "מְאֹד",
+     "en": "very"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-6yy9b",
+     "he": "יָרַד",
+     "en": "went down"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-mq8uq",
+     "he": "צָעַק",
+     "en": "scream"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-xbxve",
+     "he": "כָּלָה",
+     "en": "finish"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-mtq96",
+     "he": "עוֹד",
+     "en": "still / again"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-r12dj",
+     "he": "נִגַשׁ",
+     "en": "came close"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-gz14i",
+     "he": "אַף",
+     "en": "nose / even / also"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-w0cb3",
+     "he": "רָשָׁע",
+     "en": "wicked"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-4b2a1",
+     "he": "אוּלַי",
+     "en": "maybe"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-pdsug",
+     "he": "יֵשׁ",
+     "en": "there is / there are"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-q65x8",
+     "he": "חֲמִשִּׁים",
+     "en": "fifty"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-wbzlc",
+     "he": "בְּתוֹךְ",
+     "en": "in the middle"
+    },
+    {
+     "id": "pk18-bulk-shorashim-1788970066107-llglq",
+     "he": "עִיר",
+     "en": "city"
+    },
+    {
+     "id": "pk18-p18-25-mut",
+     "he": "מוּת",
+     "en": "die / put to death"
+    },
+    {
+     "id": "pk18-p18-27-anah",
+     "he": "עָנָה",
+     "en": "answered"
+    },
+    {
+     "id": "pk18-p18-27-afar",
+     "he": "עָפָר",
+     "en": "dust"
+    },
+    {
+     "id": "pk18-p18-27-efer",
+     "he": "אֵפֶר",
+     "en": "ashes"
+    },
+    {
+     "id": "pk18-p18-28-chasar",
+     "he": "חָסֵר",
+     "en": "missing"
+    },
+    {
+     "id": "pk18-p18-28-shachat",
+     "he": "שָׁחַת",
+     "en": "destroyed / corrupted"
+    },
+    {
+     "id": "pk18-p18-28-arba",
+     "he": "אַרְבַּע",
+     "en": "four"
+    },
+    {
+     "id": "pk18-p18-29-yasaf",
+     "he": "יָסַף",
+     "en": "added / continued"
+    },
+    {
+     "id": "pk18-p18-30-charah",
+     "he": "חָרָה",
+     "en": "became angry"
+    },
+    {
+     "id": "pk18-p18-31-eser",
+     "he": "עֶשֶׂר",
+     "en": "ten"
+    },
+    {
+     "id": "pk18-p18-32-paam",
+     "he": "פַּעַם",
+     "en": "time / occurrence"
+    }
+   ],
+   "count": 108
+  },
+  {
+   "key": "perek19",
+   "name": "Perek 19",
+   "note": "The words of Bereishis 19",
+   "entries": [
+    {
+     "id": "pk19-19-1-shnayim",
+     "he": "שְׁנַיִם",
+     "en": "two"
+    },
+    {
+     "id": "pk19-19-1-malach",
+     "he": "מַלְאָךְ",
+     "en": "angel / messenger"
+    },
+    {
+     "id": "pk19-19-1-erev",
+     "he": "עֶרֶב",
+     "en": "evening"
+    },
+    {
+     "id": "pk19-19-1-shaar",
+     "he": "שַׁעַר",
+     "en": "gate"
+    },
+    {
+     "id": "pk19-19-2-sur",
+     "he": "סוּר",
+     "en": "turn aside"
+    },
+    {
+     "id": "pk19-19-2-shechem",
+     "he": "הַשְׁכֶּם",
+     "en": "early rising"
+    },
+    {
+     "id": "pk19-19-2-rechov",
+     "he": "רְחוֹב",
+     "en": "street / open square"
+    },
+    {
+     "id": "pk19-19-3-mishteh",
+     "he": "מִשְׁתֶּה",
+     "en": "feast"
+    },
+    {
+     "id": "pk19-19-3-afah",
+     "he": "אָפָה",
+     "en": "baked"
+    },
+    {
+     "id": "pk19-19-4-terem",
+     "he": "טֶרֶם",
+     "en": "before / not yet"
+    },
+    {
+     "id": "pk19-19-4-shachav",
+     "he": "שָׁכַב",
+     "en": "lie down"
+    },
+    {
+     "id": "pk19-19-4-savav",
+     "he": "סוֹבֵב",
+     "en": "surround"
+    },
+    {
+     "id": "pk19-19-4-ad",
+     "he": "עַד",
+     "en": "until"
+    },
+    {
+     "id": "pk19-19-4-katzeh",
+     "he": "קָצֶה",
+     "en": "edge / end"
+    },
+    {
+     "id": "pk19-19-5-lailah",
+     "he": "לַיְלָה",
+     "en": "night"
+    },
+    {
+     "id": "pk19-19-5-yatza",
+     "he": "יָצָא",
+     "en": "go out / take out"
+    },
+    {
+     "id": "pk19-19-6-delet",
+     "he": "דֶּלֶת",
+     "en": "door"
+    },
+    {
+     "id": "pk19-19-6-sagar",
+     "he": "סָגַר",
+     "en": "close"
+    },
+    {
+     "id": "pk19-19-7-ach",
+     "he": "אָח",
+     "en": "brother"
+    },
+    {
+     "id": "pk19-19-7-raa",
+     "he": "רע",
+     "en": "bad"
+    },
+    {
+     "id": "pk19-19-8-bat",
+     "he": "בַּת",
+     "en": "daughter"
+    },
+    {
+     "id": "pk19-19-8-rak",
+     "he": "רַק",
+     "en": "only"
+    },
+    {
+     "id": "pk19-19-8-tzel",
+     "he": "צֵל",
+     "en": "shade"
+    },
+    {
+     "id": "pk19-19-9-echad",
+     "he": "אֶחָד",
+     "en": "one"
+    },
+    {
+     "id": "pk19-19-9-gur",
+     "he": "גּוּר",
+     "en": "to live"
+    },
+    {
+     "id": "pk19-19-9-shavar",
+     "he": "שָׁבַר",
+     "en": "broke"
+    },
+    {
+     "id": "pk19-19-10-yad",
+     "he": "יָד",
+     "en": "hand"
+    },
+    {
+     "id": "pk19-19-11-nakah",
+     "he": "הִכָּה",
+     "en": "hit"
+    },
+    {
+     "id": "pk19-19-11-katan",
+     "he": "קָטֹן",
+     "en": "small"
+    },
+    {
+     "id": "pk19-19-12-mi",
+     "he": "מִי",
+     "en": "who"
+    },
+    {
+     "id": "pk19-19-12-poh",
+     "he": "פֹּה",
+     "en": "here"
+    },
+    {
+     "id": "pk19-19-12-chatan",
+     "he": "חָתָן",
+     "en": "son-in-law / bridegroom"
+    },
+    {
+     "id": "pk19-19-15-boker",
+     "he": "בֹּקֶר",
+     "en": "morning"
+    },
+    {
+     "id": "pk19-19-15-shachar",
+     "he": "שַׁחַר",
+     "en": "dawn"
+    },
+    {
+     "id": "pk19-19-15-alah",
+     "he": "עָלָה",
+     "en": "rise / go up"
+    },
+    {
+     "id": "pk19-19-15-pen",
+     "he": "פֶּן",
+     "en": "in case"
+    },
+    {
+     "id": "pk19-19-15-avon",
+     "he": "עָוֹן",
+     "en": "sin"
+    },
+    {
+     "id": "pk19-19-16-chazak",
+     "he": "חָזַק",
+     "en": "hold strongly"
+    },
+    {
+     "id": "pk19-19-16-chamal",
+     "he": "חֶמְלָה",
+     "en": "mercy / compassion"
+    },
+    {
+     "id": "pk19-19-16-nuach",
+     "he": "לְהָנִיחַ",
+     "en": "to put / to place down"
+    },
+    {
+     "id": "pk19-19-16-chutz",
+     "he": "חוּץ",
+     "en": "outside"
+    },
+    {
+     "id": "pk19-19-17-nefesh",
+     "he": "נֶפֶשׁ",
+     "en": "life / soul"
+    },
+    {
+     "id": "pk19-19-17-har",
+     "he": "הַר",
+     "en": "mountain"
+    },
+    {
+     "id": "pk19-19-19-chesed",
+     "he": "חֶסֶד",
+     "en": "kindness"
+    },
+    {
+     "id": "pk19-19-19-yachol",
+     "he": "יָכֹל",
+     "en": "be able"
+    },
+    {
+     "id": "pk19-19-19-davak",
+     "he": "דָּבֵק",
+     "en": "cling / cleave"
+    },
+    {
+     "id": "pk19-19-20-nus",
+     "he": "נוּס",
+     "en": "run away"
+    },
+    {
+     "id": "pk19-19-20-tzoar",
+     "he": "צָעִיר",
+     "en": "small / little"
+    },
+    {
+     "id": "pk19-19-21-bilti",
+     "he": "בִּלְתִּי",
+     "en": "not"
+    },
+    {
+     "id": "pk19-19-21-hafach",
+     "he": "הָפַךְ",
+     "en": "overturned"
+    },
+    {
+     "id": "pk19-19-21-gam",
+     "he": "גַּם",
+     "en": "also"
+    },
+    {
+     "id": "pk19-19-23-shemesh",
+     "he": "שֶׁמֶשׁ",
+     "en": "sun"
+    },
+    {
+     "id": "pk19-19-24-matar",
+     "he": "מָטָר",
+     "en": "rain"
+    },
+    {
+     "id": "pk19-19-24-esh",
+     "he": "אֵשׁ",
+     "en": "fire"
+    },
+    {
+     "id": "pk19-19-24-shamayim",
+     "he": "שָׁמַיִם",
+     "en": "heavens"
+    },
+    {
+     "id": "pk19-19-25-tzemach",
+     "he": "צֶמַח",
+     "en": "plant / growth"
+    },
+    {
+     "id": "pk19-19-25-adamah",
+     "he": "אֲדָמָה",
+     "en": "ground"
+    },
+    {
+     "id": "pk19-19-26-melach",
+     "he": "מֶלַח",
+     "en": "salt"
+    },
+    {
+     "id": "pk19-19-29-zachar",
+     "he": "זָכַר",
+     "en": "remember"
+    },
+    {
+     "id": "pk19-19-30-mearah",
+     "he": "מְעָרָה",
+     "en": "cave"
+    },
+    {
+     "id": "pk19-19-31-bechor",
+     "he": "בְּכוֹר",
+     "en": "older / firstborn"
+    },
+    {
+     "id": "pk19-19-31-av",
+     "he": "אָב",
+     "en": "father"
+    },
+    {
+     "id": "pk19-19-31-ayin-none",
+     "he": "אַיִן",
+     "en": "none / there is no"
+    },
+    {
+     "id": "pk19-19-32-shakah",
+     "he": "שָׁקָה",
+     "en": "give to drink"
+    },
+    {
+     "id": "pk19-19-32-yayin",
+     "he": "יַיִן",
+     "en": "wine"
+    },
+    {
+     "id": "pk19-19-32-zera",
+     "he": "זֶרַע",
+     "en": "offspring / seed"
+    },
+    {
+     "id": "pk19-19-34-mochorat",
+     "he": "מָחֳרָת",
+     "en": "next day"
+    },
+    {
+     "id": "pk19-19-34-emesh",
+     "he": "אֶמֶשׁ",
+     "en": "last night"
+    },
+    {
+     "id": "pk19-19-36-harah",
+     "he": "הָרָה",
+     "en": "pregnant"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240711-kzdx7",
+     "he": "שְׁנֵי",
+     "en": "Two"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240711-zd0nu",
+     "he": "הַשְׁכָּמָה",
+     "en": "Early rising"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240713-7k0uz",
+     "he": "שְׁתַּיִם",
+     "en": "Two"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240713-jflmm",
+     "he": "בָּנוֹת",
+     "en": "Daughters"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240713-jbak8",
+     "he": "אֵלֶּה",
+     "en": "These"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240714-ztysy",
+     "he": "עַתָּה",
+     "en": "Now"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240715-vtnub",
+     "he": "אֲנַחְנוּ",
+     "en": "We"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240715-1hplh",
+     "he": "מָה",
+     "en": "What"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240715-fzkjq",
+     "he": "נׂחַ",
+     "en": "Rest"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240715-il2x2",
+     "he": "אָנֹכִי",
+     "en": "I"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240716-2kmy5",
+     "he": "זֹאת",
+     "en": "This"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240716-c771d",
+     "he": "קָרׂוב",
+     "en": "Close"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240717-nvqmn",
+     "he": "בָּכָה",
+     "en": "Cried"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1791880240718-bx18d",
+     "he": "מָחָר",
+     "en": "Tomorrow"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266399-3fher",
+     "he": "נָסַע",
+     "en": "traveled"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266399-xtrc8",
+     "he": "נֶגֶב",
+     "en": "south"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266399-6ne1t",
+     "he": "בֵּין",
+     "en": "between"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-c4h6r",
+     "he": "מֶלֶךְ",
+     "en": "king"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-nffw6",
+     "he": "חֲלוֹם",
+     "en": "dream"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-59nwb",
+     "he": "הָרַג",
+     "en": "killed"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-6jvmf",
+     "he": "תֹּם",
+     "en": "wholeness"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-eonv2",
+     "he": "נִקָּיוֹן",
+     "en": "cleanness"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266400-vfx9u",
+     "he": "כַּף",
+     "en": "palm / spoon"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-y09uq",
+     "he": "נָגַע",
+     "en": "touched"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-qtk9j",
+     "he": "נָבִיא",
+     "en": "prophet"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-deipf",
+     "he": "אֹזֶן",
+     "en": "ear"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-vm10m",
+     "he": "אֵם",
+     "en": "mother"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-oirhk",
+     "he": "צֹאן",
+     "en": "sheep"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266401-jy8w2",
+     "he": "שִׁפְחָה",
+     "en": "maidservant"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266402-sg4g8",
+     "he": "אֶלֶף",
+     "en": "1,000"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266402-9xx9o",
+     "he": "כֶּסֶף",
+     "en": "silver / money"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266402-71muy",
+     "he": "רָפָא",
+     "en": "healed"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266402-gwt8i",
+     "he": "אָמָה",
+     "en": "maidservant"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266403-bzjvn",
+     "he": "עָצַר",
+     "en": "closed / blocked"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962266403-wf0nn",
+     "he": "רֶחֶם",
+     "en": "womb"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-c3kyo",
+     "he": "נָסַע",
+     "en": "traveled"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-c9j86",
+     "he": "נֶגֶב",
+     "en": "south"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-yld5m",
+     "he": "בֵּין",
+     "en": "between"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-k8bu4",
+     "he": "מֶלֶךְ",
+     "en": "king"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-yzpn4",
+     "he": "חֲלוֹם",
+     "en": "dream"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-r00u8",
+     "he": "הָרַג",
+     "en": "killed"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-vhzro",
+     "he": "תֹּם",
+     "en": "wholeness"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-3lcg3",
+     "he": "נִקָּיוֹן",
+     "en": "cleanness"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-3qr9g",
+     "he": "כַּף",
+     "en": "palm / spoon"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-3feg7",
+     "he": "נָגַע",
+     "en": "touched"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-vxc13",
+     "he": "נָבִיא",
+     "en": "prophet"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-2o36d",
+     "he": "אֹזֶן",
+     "en": "ear"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-t1m9o",
+     "he": "אֵם",
+     "en": "mother"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-lkjcy",
+     "he": "צֹאן",
+     "en": "sheep"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-5i7so",
+     "he": "שִׁפְחָה",
+     "en": "maidservant"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-9aybh",
+     "he": "אֶלֶף",
+     "en": "Thousand"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-t3aim",
+     "he": "כֶּסֶף",
+     "en": "silver / money"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-mzxje",
+     "he": "רָפָא",
+     "en": "healed"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-noddz",
+     "he": "אָמָה",
+     "en": "maidservant"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-yi6eq",
+     "he": "עָצַר",
+     "en": "closed / blocked"
+    },
+    {
+     "id": "pk19-bulk-shorashim-1792962311632-11xhq",
+     "he": "רֶחֶם",
+     "en": "womb"
+    }
+   ],
+   "count": 125
+  }
+ ]
+}

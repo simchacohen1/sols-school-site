@@ -134,6 +134,14 @@
           ]
         },
         {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim (new version, coming soon): a level is done only when all 10 words are mastered, with a celebration and a level map; each new shoresh is taught first; quick word reviews.",
+            "Shorashim (new version, coming soon): new words come 5 at a time, and a boy can tap \"Words I know\" to add words he knows to his games (he still masters them the normal way)."
+          ]
+        },
+        {
           "title": "Games",
           "icon": "🎮",
           "items": [

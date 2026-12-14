@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/shorashim.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Shorashim Level 1 | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/shorashim/revamp/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shorashim Level 1 | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../game-gate.js?v=20261209-timeleft3" data-game-id="shorashim"></script>
+<title>Shorashim Level 1 | SOLS Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
+<link rel="stylesheet" href="style.css?v=20261213-avatar2">
+<link rel="stylesheet" href="look.css?v=20261213-avatar2">
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="../../firebase-config.js"></script>
+<script src="../../student-class.js?v=20261007-tab-login"></script>
+<script src="../../teacher-account.js?v=20261008"></script>
+</head>
+<body class="boy">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <!-- friendly boy (our own drawing): dark kippah, brown hair, big smile -->
+  <!-- friendly sprout: two leaves and a smile -->
+  <symbol id="s-sprout" viewBox="0 0 64 64">
+    <path d="M32 60V34" stroke="#2e9a3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M32 36C16 38 8 28 8 14c16-2 26 6 24 22z" fill="#5fd855" stroke="#2e9a3a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M32 30C34 14 46 6 58 8c2 14-8 24-26 22z" fill="#8cec5c" stroke="#2e9a3a" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="26" cy="46" r="2.4" fill="#1b4d1f"/><circle cx="38" cy="46" r="2.4" fill="#1b4d1f"/>
+    <path d="M27 52c3 4 7 4 10 0" fill="none" stroke="#1b4d1f" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+  <!-- menorah with straight branches: a flat base, one straight stem, a straight bar and seven straight uprights -->
+  <symbol id="s-menorah" viewBox="0 0 80 64">
+    <rect x="26" y="56" width="28" height="6" rx="2" fill="#e0a21a"/>
+    <rect x="37" y="22" width="6" height="36" fill="#e0a21a"/>
+    <rect x="8" y="42" width="64" height="5" rx="1.5" fill="#e0a21a"/>
+    <rect x="7" y="20" width="5" height="24" fill="#e0a21a"/><rect x="19.5" y="20" width="5" height="24" fill="#e0a21a"/><rect x="28" y="20" width="5" height="24" fill="#e0a21a"/>
+    <rect x="37.5" y="14" width="5" height="30" fill="#e0a21a"/>
+    <rect x="47" y="20" width="5" height="24" fill="#e0a21a"/><rect x="55.5" y="20" width="5" height="24" fill="#e0a21a"/><rect x="68" y="20" width="5" height="24" fill="#e0a21a"/>
+    <g fill="#ffd23a" stroke="#f08a00" stroke-width="1.2">
+      <ellipse cx="9.5" cy="14" rx="3" ry="5"/><ellipse cx="22" cy="14" rx="3" ry="5"/><ellipse cx="30.5" cy="14" rx="3" ry="5"/>
+      <ellipse cx="40" cy="8" rx="3" ry="5"/>
+      <ellipse cx="49.5" cy="14" rx="3" ry="5"/><ellipse cx="58" cy="14" rx="3" ry="5"/><ellipse cx="70.5" cy="14" rx="3" ry="5"/>
+    </g>
+  </symbol>
+</defs></svg>
+<header class="top">
+  <a class="back" href="../../index.html">&larr; Back to SOLS Tools</a>
+  <h1><svg class="logo" aria-hidden="true"><use href="#s-sprout"/></svg>Shorashim <span class="lvl" id="lvlTag"></span></h1>
+  <span class="who" id="who"></span>
+  <span class="topstat pts" id="topPts" title="My points">&#11088; 0</span><span class="topstat fire" id="topStreak" title="Answers right in a row">&#128293; 0</span>
+  <span class="status" id="status" role="status" aria-live="polite"></span>
+</header>
+<nav class="tabs" id="tabs" aria-label="Word lists">
+  <button type="button" class="tab" data-tab="vocab1">My Path</button>
+  <button type="button" class="tab" data-tab="booklet">&#9636; Booklet</button>
+  <button type="button" class="tab" data-tab="perek">&#9635; Perek</button>
+  <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg><a class="tabhome" href="../../index.html">&#8962; Home</a>
+</nav>
+<main id="stage"><div id="viewcol">
+  <section id="v-load" class="view center"><p class="big-note" id="loadMsg">Loading your words&hellip;</p></section>
+
+  <section id="v-blocked" class="view center hidden"><div class="card narrow"><p class="big-note" id="blockedMsg"></p><a class="btn ghost" href="../../index.html">Back to SOLS Tools</a></div></section>
+
+  <section id="v-pintro" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Before you start</p>
+      <h2>A quick word check</h2>
+      <p class="big-note">This takes a few minutes. It finds the right level for you. If you do not know a word, tap <b>Not sure</b>. Do not guess.</p>
+      <div class="row"><button class="btn primary huge" id="pstartBtn" type="button">Start the check</button></div>
+    </div>
+  </section>
+
+  <section id="v-pdone" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Check finished</p>
+      <h2 id="pdoneText"></h2>
+      <p class="big-note" id="pdoneSub"></p>
+      <div class="row"><button class="btn primary huge" id="pgoBtn" type="button">Continue</button></div>
+    </div>
+  </section>
+
+  <section id="v-home" class="view home hidden">
+    <div class="card start">
+      <div class="scrollrow"><img class="mascot avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true"><div class="scrolltitle"><span class="he" dir="rtl" lang="he">שׁוֹרָשׁיִם</span><span class="learn">Learn &middot; Review &middot; Master</span></div></div>
+      <p class="eyebrow">Today</p>
+      <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
+      <p class="plan" id="planText"></p>
+      <div class="mywords" aria-label="My words, all levels"><p class="mwhead">My words <small>(all levels)</small></p><div class="counts" id="counts"></div><p class="mwstars" id="homeStars" role="img"></p></div>
+      <div class="homeacts"><button class="btn ghost act wide" id="knowBtn" type="button"><span aria-hidden="true">✋</span>Words I know</button><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button></div>
+      <p class="nextopen" id="nextOpen"></p>
+    </div>
+    <div class="card levelcard">
+      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="lvmap" id="lvMap" aria-label="My levels"></div>
+    </div>
+  </section>
+
+  <section id="v-meet" class="view center hidden">
+    <div class="card meet">
+      <p class="eyebrow" id="meetHead">Meet the shoresh</p>
+      <div class="meetmain">
+        <div class="meetword"><span class="he" dir="rtl" lang="he" id="meetHe"></span><p class="meetroot" id="meetRootLine">Shoresh <b class="he" dir="rtl" lang="he" id="meetRoot"></b></p><p class="meeten"><span id="meetEn"></span> <span id="meetSay"></span></p></div>
+        <div class="meetpic hidden" id="meetPic"></div>
+      </div>
+      <p class="eyebrow" id="meetFormsHead">Words built from it</p>
+      <div class="meetforms" id="meetForms"></div>
+      <div class="row"><button class="btn primary huge" id="meetGo" type="button">Got it, let's play</button></div>
+    </div>
+  </section>
+
+  <section id="v-review" class="view center hidden">
+    <div class="card narrow review">
+      <div class="rvtop"><p class="eyebrow">⚡ Quick review: your words</p><span class="count" id="rvCount"></span></div>
+      <span class="bar" aria-hidden="true"><i id="rvBar"></i></span>
+      <div class="rvword" aria-live="polite"><span class="he" dir="rtl" lang="he" id="rvHe"></span><span class="rven" id="rvEn"></span></div>
+      <p class="rule">Just read along. Nothing to answer. This does not count for or against your words.</p>
+      <div class="row"><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
+    </div>
+  </section>
+
+  <section id="v-intro" class="view center hidden">
+    <div class="card word">
+      <p class="eyebrow">A new word. Turn the card, then decorate it if you like.</p>
+      <div id="introBox"></div>
+    </div>
+  </section>
+
+  <section id="v-q" class="view qview hidden">
+    <div class="progress"><span class="roundno" id="roundNo"></span><span class="count" id="qCount"></span><div class="segs" id="segs" aria-hidden="true"></div><span class="bar hidden" id="qBarWrap" aria-hidden="true"><i id="qBar"></i></span><span class="hud" id="hud"><span class="streak" id="hudStreak" data-hint="🔥 Streak: answers right in a row." tabindex="0"></span><span class="ptsbadge" id="hudPts" data-hint="⭐ Points: right answers earn more." tabindex="0"></span></span></div>
+    <div class="card question">
+      <p class="qtext" id="qText"></p>
+      <div class="prompt" id="qPrompt"></div>
+      <div class="choices" id="choices"></div>
+      <div class="gamebox hidden" id="gameBoard"></div>
+      <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+      <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="skipBtn" type="button" title="Try a different kind of game. This question does not count right or wrong.">Skip this activity</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
+    </div>
+  </section>
+
+  <section id="v-speedpick" class="view center hidden">
+    <div class="card narrow">
+      <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
+      <p class="eyebrow">Speed run</p>
+      <h2>How many words?</h2>
+      <p class="big-note">Tap the English as fast as you can. No breaks.</p>
+      <div class="row"><button class="btn primary huge speedn" type="button" data-n="10">10</button><button class="btn primary huge speedn" type="button" data-n="25">25</button><button class="btn primary huge speedn" type="button" data-n="50">50</button></div>
+      <p class="rule" id="speedNote"></p>
+      <div class="row"><button class="btn ghost" id="speedPickBack" type="button">← Back</button></div>
+    </div>
+  </section>
+
+  <section id="v-speed" class="view qview hidden">
+    <div class="card question speedq">
+      <div class="speedtop"><span class="count" id="speedCount"></span><span class="bar" aria-hidden="true"><i id="speedBar"></i></span><button class="btn ghost" id="speedStop" type="button">Stop</button></div>
+      <div class="prompt" id="speedPrompt"></div>
+      <div class="choices" id="speedChoices"></div>
+    </div>
+  </section>
+
+  <section id="v-speeddone" class="view center hidden">
+    <div class="card narrow done">
+      <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
+      <p class="eyebrow">Speed run finished</p>
+      <h2 id="speedTitle"></h2>
+      <div class="stats3"><div><b id="spK"></b><span>Knew it</span></div><div><b id="spP"></b><span>Points</span></div><div><b id="spM"></b><span>New words mastered</span></div></div>
+      <ul class="events" id="speedEvents"></ul>
+      <div class="speedmiss" id="speedMiss"></div>
+      <button class="btn primary wide" id="speedAgain" type="button">⚡ Speed run again</button>
+      <button class="btn ghost wide" id="speedHome" type="button">Back home</button>
+    </div>
+  </section>
+
+  <section id="v-wall" class="view hidden">
+    <div class="card wallcard">
+      <div class="rwhead"><h2>🏆 My Words Wall</h2><span class="wallcount" id="wallCount"></span><button class="btn ghost" id="wallBack" type="button">← Back</button></div>
+      <div class="wallfilter" id="wallFilter" aria-label="Show level"></div>
+      <div class="wallbox" id="wallBox"></div>
+    </div>
+  </section>
+
+  <section id="v-know" class="view hidden">
+    <div class="card knowcard">
+      <div class="rwhead"><h2>✋ Words I know</h2><span class="knowcount" id="knowCount"></span><button class="btn primary" id="knowBack" type="button">Done</button></div>
+      <p class="knowhelp">Tap the words you already know. They join your games right away, and you master them by getting them right.</p>
+      <div class="knowlv" id="knowLv" role="group" aria-label="Pick a level"></div>
+      <div class="knowbox" id="knowBox"></div>
+    </div>
+  </section>
+
+  <section id="v-friends" class="view hidden">
+    <div class="card friends">
+      <div class="rwhead"><h2>👥 Play with Friends</h2><button class="btn ghost" id="friendsBack" type="button">← Back</button></div>
+      <div id="friendsBox" class="friendsbox"></div>
+    </div>
+  </section>
+
+  <section id="v-done" class="view center hidden">
+    <div class="card narrow done">
+      <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
+      <div class="stars" id="doneStars" role="img"></div>
+      <h2 id="doneTitle">Excellent work!</h2>
+      <p class="big-note" id="doneText">You finished another round.</p>
+      <div class="stats3"><div><b id="stC"></b><span>Correct</span></div><div><b id="stP"></b><span>Points</span></div><div><b id="stN"></b><span>New words mastered</span></div></div>
+      <ul class="events" id="doneEvents"></ul>
+      <button class="btn primary wide" id="moreBtn" type="button">Play another round &rarr;</button>
+      <button class="btn ghost wide" id="finishBtn" type="button">Stop for now</button>
+    </div>
+  </section>
+
+  <section id="v-rewards" class="view hidden">
+    <div class="card rewards">
+      <div class="rwhead"><h2>My rewards</h2><span class="chip pts" id="rwPts"></span><button class="btn ghost" id="rwBack" type="button">Back</button></div>
+      <div class="rwcols">
+        <div><p class="eyebrow">New games</p><ul class="rwlist" id="rwGames"></ul></div>
+        <div><p class="eyebrow">Themes</p><ul class="rwlist" id="rwThemes"></ul></div>
+        <div><p class="eyebrow">Badges</p><ul class="rwlist" id="rwBadges"></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-levelup" class="view center hidden">
+    <div class="card narrow levelup">
+      <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
+      <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="bigmedal" aria-hidden="true">🏅</div>
+      <h2 id="luText">Level complete!</h2>
+      <p class="big-note" id="luSub"></p>
+      <div class="lvmap" id="luMap" aria-label="My levels"></div>
+      <div class="row"><button class="btn primary huge" id="luGo" type="button">Continue</button></div>
+    </div>
+  </section>
+</div>
+<aside id="side" class="hidden" aria-label="My progress">
+  <div class="card sidecard" data-hint="📈 My level: the level you are on, and how many of its words you have mastered." tabindex="0"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub" id="sideLvlSub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
+  <div class="card sidecard sidenew hidden" id="sideNew" data-hint="🌱 The new words you are learning this round." tabindex="0"><p class="sidehead">🌱 New words this round</p><div class="newwords" id="sideNewWords"></div></div>
+</aside>
+</main>
+<script src="../shoresh-bank.js"></script>
+<script src="../trace-strokes.js?v=20261213-avatar2"></script>
+<script src="../mastery-core.js"></script>
+<script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
+<script src="../../b3-race.js?v=race-lock-20261130"></script>
+<script src="engine.js?v=20261213-avatar2"></script>
+<script src="quiz.js?v=20261213-avatar2"></script>
+<script src="store.js?v=20261213-avatar2"></script>
+<script src="lists.js?v=20261213-avatar2"></script>
+<script src="rounds.js?v=20261213-avatar2"></script>
+<script src="rewards.js?v=20261213-avatar2"></script>
+<script src="ksav.js?v=20261213-avatar2"></script>
+<script src="games.js?v=20261213-avatar2"></script>
+<script src="friends.js?v=20261213-avatar2"></script>
+<script src="app.js?v=20261213-avatar2"></script>
+<script defer src="../../student-lock.js?v=20261209-lesson1" data-feature="shorashim"></script>
+<script defer src="../../class-pointer-prototype/activity-share.js?v=20261213-presentown"></script>
+</body>
+</html>

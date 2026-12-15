@@ -256,7 +256,7 @@
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261214-seen1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261214-seen1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261214-fill1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261214-askall1',root).href).catch(()=>{});

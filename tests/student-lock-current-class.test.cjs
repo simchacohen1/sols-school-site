@@ -45,3 +45,23 @@ test('the browser copy and the server copy of the lock rules are identical, and 
   assert.match(norm('student-lock.js'),/core\.contextClass\(locksByClass, live, now\)/);
   assert.match(norm('class-pointer-prototype/activity-share.js'),/window\.ClassPointerLiveClass=liveClass/);
 });
+
+test('a live lesson opens Class Pointer through the Locks panel (only Class Pointer), and the lock is back when it ends',()=>{
+  const norm=f=>fs.readFileSync(__dirname+'/../'+f,'utf8').replace(/\r\n/g,'\n');
+  const src=norm('student-lock.js');
+  const evalStart=src.indexOf('function evaluate()'),evalEnd=src.indexOf('function remember()');
+  const body=src.slice(evalStart,evalEnd);
+  const at=body.indexOf("states = core.evaluateStudent(list, now);"),ov=body.indexOf("if (window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked)"),cover=body.indexOf('var mine = states[feature];');
+  assert.ok(at>0&&ov>at&&cover>ov,'the override sits between working out the locks and covering the page');
+  // Only the live lesson (set by the lesson follower), never the My files hint, and only Class Pointer.
+  assert.doesNotMatch(body.slice(ov,ov+300),/openerClass/);
+  assert.match(body.slice(ov,ov+300),/states\['class-pointer'\] = Object\.assign\(\{\}, states\['class-pointer'\], \{ locked: false, kind: 'lesson-live' \}\)/);
+  // Run that exact piece: locked + live lesson -> open; locked + no lesson -> still locked; other features untouched.
+  const piece=body.slice(ov,body.indexOf('\n    }',body.indexOf('lesson-live'))+6);
+  const run=(live)=>{const states=core.evaluateStudent([lockedAll()],now);const window={ClassPointerLiveClass:live};new Function('window','states',piece)(window,states);return states};
+  assert.equal(run('c1')['class-pointer'].locked,false);
+  assert.equal(run('c1').shorashim.locked,true,'every other tool stays locked');
+  assert.equal(run('')['class-pointer'].locked,true,'no live lesson: locked as before');
+  // The lesson follower clears the live class when there is no live lesson, so the lock comes back by itself.
+  assert.match(norm('class-pointer-prototype/activity-share.js'),/const liveClass=next\?\(next\.__classId\|\|classId\):''/);
+});

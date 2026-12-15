@@ -9,6 +9,14 @@ const {featureLockedForClass}=require('./student-locks-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
 const validRoom=s=>typeof s==='string'&&/^class-pointer-[a-f0-9-]{36}$/.test(s);
 const validId=s=>key(s);
+// Is this lesson record live right now? Not older than 4 hours, teacher's heartbeat within 3 minutes, teacher not offline for 2+
+// minutes (game-gate.js lessonIsLive uses the same numbers).
+function lessonLive(row,now){
+ if(!row||typeof row!=='object'||!Number.isFinite(row.createdAt)||now-row.createdAt>=14400000)return false;
+ if(Number.isFinite(row.teacherOfflineAt)&&now-row.teacherOfflineAt>=120000)return false;
+ if(Number.isFinite(row.lastSeenAt)&&now-row.lastSeenAt>=180000)return false;
+ return true;
+}
 const error=(code,message)=>{throw Object.assign(new Error(message),{code})};
 // Only these values are ever stored from a failure-log record; anything else is dropped. Mirrors class-pointer-prototype/link-log.js.
 const LINK_CODES=['no-internet','sign-in-rejected','not-in-class','lesson-list-blocked','lesson-list-error','relay-unreachable','teacher-unreachable','peer-error','ticket-401','ticket-403','ticket-429','ticket-5xx','ticket-other','removed','elsewhere','full','teacher-refused','dropped','lesson-moved','joining','other'];
@@ -87,7 +95,9 @@ exports.classPointerShareAuth=onRequest({
   if(!validRoom(room)||!validId(classId))error(400,'Invalid class session.');
   const base='b3Games/workspaces/'+workspaceId+'/classes/'+classId;
   // The class locks from the teacher's Locks panel: while Class Pointer is locked a student gets no join or sharing ticket.
-  const pointerLocked=async()=>(await featureLockedForClass({get:async path=>(await db.ref(path).once('value')).val()},classId,'class-pointer',Date.now(),workspaceId)).locked;
+  // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
+  // for Class Pointer only. When the lesson ends (or goes stale) the lock counts again. Same "live" test as the boys' pages.
+  const pointerLocked=async()=>!lessonLive(session,Date.now())&&(await featureLockedForClass({get:async path=>(await db.ref(path).once('value')).val()},classId,'class-pointer',Date.now(),workspaceId)).locked;
   const [classSnap,sessionSnap]=await Promise.all([db.ref(base).once('value'),db.ref(base+'/classPointerSessions/'+room).once('value')]);
   const cls=classSnap.val(),session=sessionSnap.val();
   if(!cls||cls.active===false||!session||session.roomId!==room||Date.now()-session.createdAt>14400000||session.createdAt>Date.now()+60000)error(403,'Class Pointer is not active for this class.');

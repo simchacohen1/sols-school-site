@@ -22,7 +22,7 @@ const BROWSERS = arg('browsers', 'chromium').split(/[\s,]+/).filter(Boolean);
 const WORKERS = Math.min(2, Math.max(1, Number(arg('workers', '2')) || 2));
 // How many test boys the run's class gets: 2 (default) to 6.
 //  2 to 4: the fixed fictional boys A1, A2, A3, B1 (their passcodes are in the staging credentials secret).
-//  5 to 6: that many FRESH fictional boys with their own passcodes, made for this run in its temporary class and
+//  5 to 12: that many FRESH fictional boys with their own passcodes, made for this run in its temporary class and
 //          deleted afterwards. This needs the CI account's staging-only database access (GOOGLE_APPLICATION_CREDENTIALS).
 const COUNT = Number(arg('students', '2'));
 const MANY = COUNT > 4;
@@ -35,7 +35,7 @@ const STAGING_PROJECT = 'fun-torah-tools-staging';
 const fail = (m) => { console.error('::error title=Staging browser tests::' + m); process.exit(2); };
 if (!/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) fail('preview address must be a fun-torah-tools-staging address (never the live b3-games site).');
 if (!SPECS.length) fail('give at least one spec file.');
-if (!Number.isInteger(COUNT) || COUNT < 2 || COUNT > 6) fail('students must be a whole number from 2 to 6.');
+if (!Number.isInteger(COUNT) || COUNT < 2 || COUNT > 12) fail('students must be a whole number from 2 to 12.');
 for (const s of SPECS) {
   if (!/^(e2e-staging\/)?[A-Za-z0-9._-]+\.spec\.ts$/.test(s)) fail('bad spec name: ' + s);
   if (!fs.existsSync(path.join('e2e-staging', path.basename(s)))) fail('spec not found in e2e-staging/ on this branch: ' + s + ' (is the branch up to date with main?)');

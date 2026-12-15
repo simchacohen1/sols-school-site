@@ -132,8 +132,8 @@ to them (GitHub's machines, fictional staging accounts only).
   is never given to the browser tests, only to the deploy step and the test-data helpers. It only ever deploys a preview channel named after the branch, never the live staging address, and
   never functions or rules. Never reuse that key for anything else.
 - Specs that name their own `FTT_*_PREVIEW`, `*_SITE`, `*_CLASS` or `*_SHOTS` variables
-  get them from the run automatically. `students` (2 to 6, default 2) sets how many test boys the run
-  gets. 2 to 4: the fixed fictional boys A1, A2, A3, B1 (in that order). 5 to 6: that many fresh fictional boys with
+  get them from the run automatically. `students` (2 to 12, default 2) sets how many test boys the run
+  gets. 2 to 4: the fixed fictional boys A1, A2, A3, B1 (in that order). 5 to 12: that many fresh fictional boys with
   their own passcodes, made for this run in its own class `TEST-CI...-STABILITY` and deleted after (they are added to
   the credentials the specs read, as TEST-ALEF boys, and passed as the boys file to specs with a `*_BOYS` variable).
   A spec that needs other data or settings must set them up itself or be run locally.

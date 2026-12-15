@@ -82,7 +82,9 @@
           "icon": "👆",
           "items": [
             "New ⏱ class timer in the teacher bar: pick the minutes and a short note, and every boy in the class sees the countdown at the top of his page.",
-            "Class Pointer: if Class Pointer is closed for the boys in “What can the boys use?”, starting a lesson, an Interactive or Show to class asks you to open it with one click.",
+            "Class Pointer opens for your boys by itself when you start a lesson, even in a locked class (only Class Pointer). After the lesson it goes back to how it was.",
+            "Class Pointer Interactive: a boy watching your Interactive in a small window (for example with Zoom beside it) now sees it fill his whole window, with nothing cut off.",
+            "Class Pointer Interactive: the bar shows each boy’s name, green with ✓ when he really sees it and red when not (point at it to see why). Tap a red name to send it again to just him.",
             "Class Pointer Interactive: Share works like the whiteboard (Stop sharing / Show to students in the bottom bar), with how many boys really see it and why not.",
             "Student Screens: the green Send everyone button is now a small Ask all to share screen button next to Choose students. Point at it to see what it does.",
             "Interactive: the workbook page now fits whole in full screen, and its controls share one thin line with the tabs, so the page is bigger.",

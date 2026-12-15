@@ -283,17 +283,36 @@ test('compatibility: a denial recorded on the public session record (website cur
   assert.equal((await g.post({ action: 'verify', classId: 'et', room: ROOM, token: ticket }, 'teacher-et')).statusCode, 403);
 });
 
-// ---- Class locks (the teacher's Locks panel): while Class Pointer is locked for a class, no join or sharing ticket ----
-test('Class Pointer locked by the teacher: no join ticket for the class; other classes and other features are not affected', async () => {
+// ---- Class locks (the teacher's Locks panel) ----
+// A LIVE lesson opens Class Pointer for the class's boys through every lock (owner, 14 Dec 2026, like "Allow now" for Class Pointer
+// only). The lock counts again as soon as the lesson is not live: no heartbeat for 3 minutes, the teacher offline for 2, or 4 hours old.
+test('Class Pointer locked by the teacher: a live lesson still gives join tickets; a lesson that is not live does not', async () => {
   const f = fixture();
-  const ok = await f.issue('avi', '1111');
-  assert.equal(ok.statusCode, 200, 'unlocked: a ticket is issued');
+  const sessionKey = 'b3Games/workspaces/b3-2026/classes/et/classPointerSessions/' + ROOM;
+  const live = () => f.rows.set(sessionKey, { roomId: ROOM, createdAt: Date.now() - 60000, lastSeenAt: Date.now() - 5000, teacherUid: 'teacher-et' });
+  const stale = over => f.rows.set(sessionKey, { roomId: ROOM, createdAt: Date.now() - 600000, lastSeenAt: Date.now() - 5000, teacherUid: 'teacher-et', ...over });
   const lock = (locks) => f.rows.set('b3Games/workspaces/b3-2026/classes/et/locks', locks);
-  // the Class Pointer switch
+  live();
+  assert.equal((await f.issue('avi', '1111')).statusCode, 200, 'unlocked: a ticket is issued');
+  // the Class Pointer switch: the live lesson gets through it
   lock({ features: { 'class-pointer': { locked: true } } });
-  const locked = await f.issue('avi', '1111');
-  assert.equal(locked.statusCode, 403); assert.match(locked.body.error, /locked by your teacher/i);
-  // another feature's lock does not touch it, and another class is not affected
+  assert.equal((await f.issue('avi', '1111')).statusCode, 200, 'locked, live lesson: a ticket is issued');
+  // a schedule of any of his teachers, "all features": the live lesson gets through it too
+  const now = Date.now(), core = require('../student-lock-core.js'), p = core.nyParts(now);
+  const hhmm = m => String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((m % 1440) + 1440) % 1440 % 60).padStart(2, '0');
+  const allLocked = { schedules: { t1: { name: 'T', rules: { r1: { days: [p.day], start: hhmm(p.minutes - 2), end: hhmm(p.minutes + 20), targets: ['*'] } } } } };
+  lock(allLocked);
+  assert.equal((await f.issue('avi', '1111')).statusCode, 200, 'all-features schedule, live lesson');
+  // the lesson is no longer live: the lock counts again
+  for (const [why, over] of [['no heartbeat for 3+ minutes', { lastSeenAt: Date.now() - 200000 }], ['teacher offline 2+ minutes', { teacherOfflineAt: Date.now() - 130000 }]]) {
+    stale(over); lock({ features: { 'class-pointer': { locked: true } } });
+    const locked = await f.issue('avi', '1111');
+    assert.equal(locked.statusCode, 403, why); assert.match(locked.body.error, /locked by your teacher/i, why);
+    lock(allLocked);
+    assert.equal((await f.issue('avi', '1111')).statusCode, 403, why + ' (schedule)');
+  }
+  // another feature's lock never touched it, and another class is not affected
+  stale({ lastSeenAt: Date.now() - 200000 });
   lock({ features: { gematria: { locked: true } } });
   assert.equal((await f.issue('avi', '1111')).statusCode, 200, 'locking Gematria does not lock Class Pointer');
   lock({ features: { 'class-pointer': { locked: true } } });
@@ -301,11 +320,16 @@ test('Class Pointer locked by the teacher: no join ticket for the class; other c
   // a temporary unlock opens it again for a while
   lock({ features: { 'class-pointer': { locked: true } }, overrides: { 'class-pointer': { state: 'open', until: Date.now() + 60000, byName: 'T' } } });
   assert.equal((await f.issue('avi', '1111')).statusCode, 200);
-  // a schedule of any of his teachers, "all features"
-  const now = Date.now(), core = require('../student-lock-core.js'), p = core.nyParts(now);
-  const hhmm = m => String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((m % 1440) + 1440) % 1440 % 60).padStart(2, '0');
-  lock({ schedules: { t1: { name: 'T', rules: { r1: { days: [p.day], start: hhmm(p.minutes - 2), end: hhmm(p.minutes + 20), targets: ['*'] } } } } });
-  assert.equal((await f.issue('avi', '1111')).statusCode, 403);
+});
+
+test('the live-lesson test on the server uses the same numbers as the boys pages', () => {
+  assert.match(source, /function lessonLive\(row,now\)/);
+  assert.match(source, /now-row\.createdAt>=14400000/);
+  assert.match(source, /now-row\.teacherOfflineAt>=120000/);
+  assert.match(source, /now-row\.lastSeenAt>=180000/);
+  assert.match(source, /const pointerLocked=async\(\)=>!lessonLive\(session,Date\.now\(\)\)&&/);
+  const gate = fs.readFileSync(__dirname + '/../game-gate.js', 'utf8');
+  for (const n of ['14400000', '120000', '180000']) assert.ok(gate.includes(n), 'game-gate.js uses ' + n);
 });
 
 test('the Class Pointer function carries the lock check on permissions, sharing tickets and join tickets', () => {

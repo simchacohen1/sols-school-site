@@ -95,8 +95,8 @@ test('teacher: the bar shows x / y, the line under it names who does not see it 
 });
 
 test('teacher: Send again re-sends to just the boys who do not see it (own copies afresh)', () => {
-  const fn = mode.slice(mode.indexOf('function sendAgain()'), mode.indexOf('function logSeen('));
-  assert.match(fn, /const keys=new Set\(sum\.notYet\.map\(b=>b\.key\)\)/);
+  const fn = mode.slice(mode.indexOf('function sendAgain(only)'), mode.indexOf('function logSeen('));
+  assert.match(fn, /const keys=new Set\(sum\.notYet\.map\(b=>b\.key\)\.filter\(k=>!Array\.isArray\(only\)\|\|only\.includes\(k\)\)\)/);
   assert.match(fn, /if\(!keys\.has\(k\)\)continue;synced\.delete\(e\.connection\)/);
   assert.match(mode, /\.\.\.\(again\?\{again:true\}:\{\}\)/);
   assert.match(mode, /synced\.delete\(member\.connection\);seen\.again\.add\(Core\.studentKey\(member\)\)/, 'a boy whose copy broke gets a fresh one');
@@ -162,4 +162,41 @@ test('every boy code is accepted by the function (page and server lists match)',
     const f = fixture();
     assert.equal((await f.post({ action: 'iaLog', who: 'boy', mode: 'watch', why, ms: 10 })).statusCode, 200, why);
   }
+});
+
+// Each boy's name in the bar (owner, 14 Dec 2026): green with ✓ when he really sees it, red when not (hover: the reason), a small
+// count at the end, and tapping a red name sends it again to just him. Names wrap, never scroll sideways or get cut off.
+test('teacher: every name is green ✓ or red with the reason; tapping a red name resends to just him; count at the end', () => {
+  assert.match(mode, /b\.classList\.toggle\('cpia-nosee',no\);b\.classList\.toggle\('cpia-sees',!no\)/);
+  assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-sees\{background:#15803d/);
+  assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-sees::before\{content:'✓ '\}/);
+  assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-nosee\{background:#b91c1c/);
+  assert.match(mode, /if\(b\.classList\.contains\('cpia-nosee'\)\)\{sendAgain\(\[p\.key\]\);return\}/);
+  assert.match(mode, /bar\.append\(title,names,seePill,/, 'the count comes after the names');
+  assert.match(mode, /\.cpia-names\{[^}]*flex-wrap:wrap[^}]*overflow:visible/, 'names wrap: none hidden behind a sideways scroll');
+  // the hover text
+  const start = mode.indexOf('function nameTitle(b,why)'), body = mode.slice(start, mode.indexOf('\n  }', start) + 4);
+  const nameTitle = new Function('state', body + ';return nameTitle');
+  const b = { dataset: { name: 'Avi', key: 'k1' } };
+  assert.equal(nameTitle({ shared: true, mode: 'watch', controller: '' })(b, 'on another tab or window'), 'Avi does not see it: on another tab or window. Tap to send it again to just him.');
+  assert.match(nameTitle({ shared: true, mode: 'watch', controller: '' })(b, null), /^Avi sees it\. Tap to give him control/);
+  assert.equal(nameTitle({ shared: true, mode: 'own', controller: '' })(b, null), 'Avi sees it.');
+});
+test('teacher: Send again with a list sends only to those boys', () => {
+  const start = mode.indexOf('function sendAgain(only)'), fn = mode.slice(start, mode.indexOf('function share('));
+  const keysLine = fn.match(/const keys=new Set\(([^;]+)\);/)[1];
+  const sum = { notYet: [{ key: 'a' }, { key: 'b' }] };
+  const keys = only => new Set(new Function('sum', 'only', 'return ' + keysLine)(sum, only));
+  assert.deepEqual([...keys(['b'])], ['b']);
+  assert.deepEqual([...keys(undefined)], ['a', 'b']);
+  assert.deepEqual([...keys(['z'])], [], 'a boy who already sees it is not sent anything');
+});
+
+test('the bar wraps and the names take their own line, so 12 boys are not squeezed into one name per line under the count', () => {
+  // Staging 2026-12-15: in the tabs row the names box got ~40px, every name sat on its own line (bar 377px tall with 12 boys)
+  // and "✓ 12/12 see it" lay on top of them.
+  const mode = read('class-pointer-prototype/interactive-mode.js');
+  assert.match(mode, /\.cpia-bar\{flex-wrap:wrap;row-gap:4px\}/);
+  assert.match(mode, /\.cpia-names\{order:8;flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap/);
+  assert.match(mode, /\.cpia-bar>\.cpia-see\{order:9\}/);
 });

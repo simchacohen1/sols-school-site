@@ -120,16 +120,30 @@
       b.style.cssText='flex:none;padding:6px 14px;background:#14324f;color:#fff;font:700 16px system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
       v.catcher.style.display='none';
     }
+    // His turn starts or ends: the copy changes between his window's shape and the teacher's exact frame (see frameSize).
+    fit(v);
   }
   // Where the copy sits (scaled to fit, centred), so a tap becomes a position on the teacher's activity.
+  // The copy fills the boy's window (owner, 14 Dec 2026: a boy with Zoom beside it, about 700 px wide, saw the workbook tiny at the
+  // top and half his screen empty). Watching, his copy keeps the teacher's width (so the activity's own layout is the same) but takes
+  // the SHAPE of his window: taller than the teacher's frame on a narrow window (the workbook page goes on below the teacher's view,
+  // so he sees more of it), wider on a very wide one. It is then scaled to fill his window exactly, nothing cut off.
+  // While it is his turn to tap, the copy is exactly the teacher's frame (scaled to fit), so a tap lands where he sees it.
+  function frameSize(v,hw,hh){
+    if(v.control)return {w:v.w,h:v.h};
+    const byWidth=Math.round(v.w*hh/hw);
+    return byWidth>=v.h?{w:v.w,h:byWidth}:{w:Math.round(v.h*hw/hh),h:v.h};
+  }
   function frameBox(v){
     const hw=v.host.clientWidth,hh=v.host.clientHeight;if(!hw||!hh||!v.w||!v.h)return null;
-    const scale=Math.min(hw/v.w,hh/v.h);
+    const s=frameSize(v,hw,hh),scale=Math.min(hw/s.w,hh/s.h);
     // Centred left to right, at the top (right under the banner).
-    return {scale,ox:(hw-v.w*scale)/2,oy:0,w:v.w*scale,h:v.h*scale};
+    return {scale,ox:(hw-s.w*scale)/2,oy:0,w:s.w*scale,h:s.h*scale,fw:s.w,fh:s.h};
   }
   function fit(v){
     const f=frameBox(v),wrapper=v.replayer&&v.replayer.wrapper;if(!f||!wrapper)return;
+    const frame=v.replayer.iframe;
+    if(frame&&(frame.getAttribute('width')!==String(f.fw)||frame.getAttribute('height')!==String(f.fh))){frame.setAttribute('width',String(f.fw));frame.setAttribute('height',String(f.fh))}
     wrapper.style.transformOrigin='top left';
     wrapper.style.transform='translate('+Math.round(f.ox)+'px,'+Math.round(f.oy)+'px) scale('+f.scale+')';
   }
@@ -174,7 +188,7 @@
     const replayer=new window.rrweb.Replayer([],{root:frameRoot,liveMode:true,mouseTail:false,showWarning:false,triggerFocus:false,speed:1});
     const base=Date.now();replayer.startLive(base);
     replayer.on('custom-event',ev=>{if(v.replayer===replayer)onCustom(v,ev)});
-    replayer.on('resize',size=>{if(v.replayer===replayer&&size&&size.width&&size.height){v.w=size.width;v.h=size.height;fit(v)}});
+    replayer.on('resize',size=>{if(v.replayer===replayer&&size&&size.width&&size.height){v.w=size.width;v.h=size.height;fit(v);setTimeout(()=>fit(v),0)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=v.frameRoot;v.frameRoot=frameRoot;v.replayer=replayer;v.pics=null;
     setTimeout(()=>{if(v.frameRoot===frameRoot){frameRoot.style.visibility='visible';v.waiting.style.display='none';fit(v);if(old)old.remove();v.shown=true;v.failed='';report(v,true)}else frameRoot.remove()},100);

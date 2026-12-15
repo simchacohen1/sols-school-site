@@ -144,6 +144,12 @@
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
+    // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
+    // for Class Pointer only: the rest stays locked. ClassPointerLiveClass is set by the lesson follower (activity-share.js) only
+    // while his class has a live lesson, so when the lesson ends the lock is back as it was. The server checks the same.
+    if (window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked) {
+      states['class-pointer'] = Object.assign({}, states['class-pointer'], { locked: false, kind: 'lesson-live' });
+    }
     // Tell the home page which class he is in right now, so it can pick that class for him (see index.html).
     var nowClass = current || '';
     if ((window.B3CurrentClassId || '') !== nowClass) {

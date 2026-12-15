@@ -581,6 +581,13 @@
       return true;
     });
   }
+  // The Class Pointer page itself, for a boy of a class whose teacher has a live lesson right now (see decide()).
+  function lessonOpensPointer() {
+    if (gameId !== "class-pointer" || !studentActive || !studentClassId || !lessonIsLive()) return false;
+    if ((lastSettings || {}).siteEnabled === false) return false;   // the owner's emergency lock still wins
+    if (studentClassId === "et" || studentClassId === "wt") return gameIsEnabledForClass(lastSettings || {}, studentClassId);
+    return !!(assignedClass && window.B3StudentTools && window.B3StudentTools.granted(assignedClass, "class-pointer"));
+  }
   function lessonPath(classId) { return "b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId) + "/classPointerSessions"; }
   function arcadeBase(classId) { return databaseUrl() + "/multiplayerCenter/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(classId); }
   function closeArcadeWatch() {
@@ -979,6 +986,14 @@
     }
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
+    }
+    // A live lesson opens Class Pointer for the class's boys by itself (owner, 14 Dec 2026), with no question to the teacher: it
+    // gets through the class lock, the class's meeting times and "What can the boys use?", like "Allow now" for Class Pointer only.
+    // Every other tool stays as it is. When the lesson ends Class Pointer goes back to what those settings say (nothing is written).
+    // The emergency lock and the class's Class Pointer switch (tool grant) still win.
+    if(lessonOpensPointer()){
+      clearTimeout(lessonTimer);lessonTimer=setTimeout(function(){if(lastSettings)decide(lastSettings);},30000);
+      showOpen();return;
     }
     // The class's own meeting times (class-schedule.js): outside them the class is fully closed to its boys, every tool and game,
     // even ones set open by default or a Locks-panel unlock. Only homework links and an activity the class's own teacher has open

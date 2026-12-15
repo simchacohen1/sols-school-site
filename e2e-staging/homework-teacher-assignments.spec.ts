@@ -98,6 +98,14 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await box.locator('[data-files-send]').click();
     await expect(s1.page.locator('[data-files-box="' + a2.id + '"] .conversation-feedback')).toContainText(/sent to your teacher/i, { timeout: 60000 });
 
+    // Other staging specs can run at the same time in the same temporary class (homework-files sends a photo there and
+    // deletes its homework when it is done). Wait until only this test's work is waiting, so the class-wide counts are exact.
+    await expect.poll(async () => {
+      const l = await teacherApi({ action: 'teacherList' });
+      return (l.assignments || []).filter((x: any) => x.id !== a1.id && x.id !== a2.id)
+        .reduce((n: number, x: any) => n + ((x.counts && x.counts.waiting) || 0), 0);
+    }, { timeout: 180000, intervals: [5000] }).toBe(0);
+
     // ---- the teacher: 2 waiting on the home badge and on the Assignments page ----
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
@@ -109,6 +117,13 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await expect(strip).toHaveCount(2);
     await expect(t.locator('#waitingStrip')).toContainText(b0.name);
     await expect(t.locator('#waitingStrip')).toContainText(b1.name);
+    // Name tags grouped by assignment (each assignment once, with its count); the box never scrolls; a tag opens his work.
+    await expect(t.locator('#waitingStrip .waiting-group-title')).toHaveCount(2);
+    await expect(t.locator('#waitingStrip [data-group="' + a2.id + '"] .waiting-chip')).toHaveText([b1.name]);
+    expect(await t.locator('#waitingStrip').evaluate((e: HTMLElement) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+    await t.locator('#waitingStrip [data-group="' + a2.id + '"] .waiting-chip').click();
+    await expect(t.locator('#boyPanel')).toContainText(b1.name);
+    await shot(t, '01b-waiting-name-tags-open-work');
     // Each assignment shows every boy, coloured by status, without opening it.
     const c1 = t.locator('[data-assignment-id="' + a1.id + '"]'), c2 = t.locator('[data-assignment-id="' + a2.id + '"]');
     const tile = (c: any, id: string) => c.locator('.track-tile[data-boy="' + id + '"]');
@@ -152,7 +167,11 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     expect(row.counts.waiting).toBe(0);
 
     // ---- it counts as done for the boy too ----
-    const s2 = await boyPage(browser, b2, classId); boyCtxs.push(s2.ctx);
+    // A spec running beside this one in the same class closes Homework when it finishes: open it again for this boy.
+    await t.evaluate(async ({ cls, until }) => {
+      await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until);
+    }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
+    const s2 =await boyPage(browser, b2, classId); boyCtxs.push(s2.ctx);
     await s2.page.getByRole('tab', { name: /Finished/ }).click({ timeout: 45000 });
     await expect(s2.page.locator('[data-assignment-card="' + a1.id + '"]')).toBeVisible();
     await expect(s2.page.locator('[data-assignment-card="' + a1.id + '"]')).toContainText('Finished');

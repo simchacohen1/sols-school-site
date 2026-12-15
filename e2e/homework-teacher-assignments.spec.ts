@@ -104,8 +104,10 @@ test('waiting work is counted from the same data as the names, and opening Assig
   // The strip lists exactly the boys whose work is handed in (drafts never count), oldest first.
   const chips = page.locator('#waitingStrip .waiting-chip');
   await expect(chips).toHaveCount(6);
-  await expect(chips.nth(0)).toContainText('Fictional Boy D · Workbook page 12'); // the photo was sent first
-  await expect(chips.nth(0)).toContainText('📎 1');
+  await expect(chips.nth(0)).toHaveText('Fictional Boy D'); // the photo was sent first
+  await expect(chips.nth(0)).toHaveAttribute('title', /Workbook page 12 · sent .* · 1 file/);
+  // Grouped by assignment: each assignment's name shows once, with its count.
+  await expect(page.locator('#waitingStrip .waiting-group-title')).toHaveText(['Workbook page 125', 'Write two lines1']);
   await expect(page.locator('#waitingStrip')).not.toContainText('Next week');
   // Every handed-in boy is green (with ⏳) on his assignment's grid: same count as the strip.
   await expect(page.locator('#list .track-tile.k-handed')).toHaveCount(6);
@@ -166,4 +168,90 @@ test('Assignments fits one screen and nothing overlaps at laptop, small laptop a
     expect(await fitsOneScreen(page), `fits ${width}x${height}`).toBe(true);
   }
   expect(await overlapsAtEverySize(page)).toEqual([]);
+});
+
+// The waiting box shows every waiting boy at once as small name tags, grouped by assignment, and never scrolls.
+// 7 waiting (like B3 ET: one simple assignment, photos) and 20 waiting (two assignments) fit as tags; very many
+// (60 across 6 assignments) shrink to one button per assignment with its count, and the open group's boys show as tags.
+const NAMES = ['Yaakov Fictional', 'Moshe Testman', 'Dovid Sample', 'Shmuel Example', 'Yosef Placeholder', 'Avraham Mockley', 'Chaim Demoson',
+  'Levi Fixture', 'Mendel Stubbs', 'Eliyahu Pretend', 'Binyomin Madeup', 'Yehuda Testerly', 'Nosson Trial', 'Shlomo Dummy', 'Zalman Imaginary',
+  'Gedalia Fakeman', 'Aharon Notreal', 'Pinchas Sampleton', 'Tzvi Mockwell', 'Baruch Testwood', 'Meir Exampleberg', 'Yitzchak Fable',
+  'Reuven Pseudo', 'Ephraim Inventa', 'Naftali Storyman'];
+function waitingWorld(groups: number[], classSize: number) {
+  const now = Date.now(), students: Rec = {};
+  for (let i = 0; i < classSize; i++) students['b' + i] = { name: NAMES[i % NAMES.length] + (i >= NAMES.length ? ' ' + (i + 1) : '') };
+  const ids = Object.keys(students);
+  const titles = ['Chumash workbook page 14', 'Mishna review sheet', 'Parsha questions', 'Navi chapter 3 summary', 'Dikduk practice', 'Rashi on pasuk 5'];
+  const assignments = groups.map((n, gi) => ({
+    id: 'g' + gi, type: 'other', label: 'homework', title: titles[gi], details: '', subject: '', assignedAt: now - DAY * (gi + 1), dueAt: now + DAY,
+    targetAmount: null, targetUnit: '', publicationState: 'published', createdAt: now - DAY * (gi + 1), publishedAt: now - DAY * (gi + 1),
+    items: [{ id: 'i' + gi, type: 'other', details: {}, note: 'Workbook' }], autoDone: true, instructionVoice: false, ownedByMe: true, counts: {},
+    students: Object.fromEntries(ids.map((sid, i) => [sid, i < n
+      ? rec(students[sid].name, 'in_progress', { files: [{ id: 'f' + gi + i, name: 'Page.jpg', type: 'image/jpeg', size: 1000, createdAt: now - 3600000 * (gi + 1) + i * 1000 }] })
+      : rec(students[sid].name, i % 3 ? 'assigned' : 'approved')])),
+  }));
+  return { students, assignments };
+}
+async function waitingBoxIsWhole(page: Page) {
+  return page.evaluate(() => {
+    const strip = document.getElementById('waitingStrip')!, r = strip.getBoundingClientRect();
+    const clipped = [...strip.querySelectorAll('.waiting-chip, .waiting-group-title')].filter(e => { const b = e.getBoundingClientRect(); return b.top < r.top - 1 || b.bottom > r.bottom + 1 || b.right > r.right + 1; }).length;
+    return { scrolls: strip.scrollHeight > strip.clientHeight + 1, clipped };
+  });
+}
+const SHOTS = process.env.FTT_HWWAIT_SHOTS;
+for (const [label, groups, size, tags] of [['7 waiting', [7], 12, 7], ['20 waiting', [12, 8], 25, 20]] as const) {
+  test(`${label}: every waiting boy is a name tag, grouped by assignment, no scrolling at 1366x768`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const w = waitingWorld([...groups], size);
+    await openPage(page, () => w, []);
+    await page.locator('#openAssignments').click();
+    await expect(page.locator('#waitBadge')).toHaveText(tags + ' waiting');
+    await expect(page.locator('#waitingStrip .waiting-chip')).toHaveCount(tags);
+    await expect(page.locator('#waitingStrip')).not.toHaveClass(/compact/);
+    // The assignment's name shows once per group, with its count.
+    await expect(page.locator('#waitingStrip .waiting-group-title')).toHaveCount(groups.length);
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = page.locator(`#waitingStrip [data-group="g${gi}"]`);
+      await expect(g.locator('.waiting-group-title .badge')).toHaveText(String(groups[gi]));
+      await expect(g.locator('.waiting-chip')).toHaveCount(groups[gi]);
+    }
+    expect(await waitingBoxIsWhole(page)).toEqual({ scrolls: false, clipped: 0 });
+    expect(await fitsOneScreen(page)).toBe(true);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `waiting-${tags}-tags-1366x768.png`) });
+    // Clicking a tag opens that boy's work on the right.
+    const last = page.locator('#waitingStrip .waiting-chip').last();
+    const name = (await last.textContent())!.trim();
+    await last.click();
+    await expect(page.locator('#boyPanel')).toContainText(name);
+    await expect(page.locator('#boyPanel')).toContainText('He sent his work');
+    await expect(last).toHaveClass(/open/);
+    expect(await waitingBoxIsWhole(page)).toEqual({ scrolls: false, clipped: 0 });
+    expect(await fitsOneScreen(page)).toBe(true);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `waiting-${tags}-tag-opens-work.png`) });
+    expect(await overlapsAtEverySize(page)).toEqual([]);
+  });
+}
+
+test('very many waiting: one button per assignment with its count, the open group shows its boys, no scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const w = waitingWorld([25, 25, 20, 15, 10, 5], 25);
+  await openPage(page, () => w, []);
+  await page.locator('#openAssignments').click();
+  await expect(page.locator('#waitBadge')).toHaveText('100 waiting');
+  await expect(page.locator('#waitingStrip')).toHaveClass(/compact/);
+  const titles = page.locator('#waitingStrip button.waiting-group-title');
+  await expect(titles).toHaveCount(6);
+  await expect(titles.nth(0).locator('.badge')).toHaveText('5'); // oldest work first
+  await expect(titles.nth(5).locator('.badge')).toHaveText('25');
+  // The oldest group is open first; its boys are tags.
+  await expect(page.locator('#waitingStrip .waiting-chip')).toHaveCount(5);
+  expect(await waitingBoxIsWhole(page)).toEqual({ scrolls: false, clipped: 0 });
+  await titles.nth(5).click();
+  await expect(page.locator('#waitingStrip .waiting-chip')).toHaveCount(25);
+  expect(await waitingBoxIsWhole(page)).toEqual({ scrolls: false, clipped: 0 });
+  await page.locator('#waitingStrip .waiting-chip').nth(3).click();
+  await expect(page.locator('#boyPanel')).toContainText('He sent his work');
+  expect(await fitsOneScreen(page)).toBe(true);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'waiting-100-grouped-by-assignment.png') });
 });

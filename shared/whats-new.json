@@ -176,6 +176,7 @@
           "items": [
             "Homework has one Assignments page: work waiting for your check is on top, and each boy shows green (handed in), yellow (started) or grey (not yet).",
             "Tap a boy to check his work, or press Mark done (with a short note) if he gave it in another way. It counts as done everywhere.",
+            "Waiting for your check shows every waiting boy at once as a name tag, grouped by assignment. Tap a name to open his work.",
             "Boys can send photos and PDFs with any homework (📎 Upload photos/files). You see them on the homework page for each boy."
           ]
         }

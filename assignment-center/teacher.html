@@ -329,12 +329,21 @@ button.link:hover{background:none;color:var(--navy)}
 .asg-layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;height:540px;min-height:340px}
 .asg-main{display:flex;flex-direction:column;gap:10px;min-height:0}
 .asg-list{flex:1;min-height:0;overflow:auto;padding:2px 4px 2px 2px}
-.waiting-strip{flex:none;background:var(--orange-bg);border:1.5px solid #f3c56e;border-radius:14px;padding:8px 12px;max-height:112px;overflow:auto}
+.waiting-strip{flex:none;background:var(--orange-bg);border:1.5px solid #f3c56e;border-radius:14px;padding:7px 10px;overflow:hidden}
 .waiting-strip.none{background:var(--green-bg);border-color:#9bdcb4;color:#15673a;font-weight:800;font-size:14px}
-.waiting-strip h2{margin:0 0 6px;font-size:15px;font-weight:900;color:#7a4b00;display:flex;align-items:center;gap:8px}
-.waiting-chips{display:flex;flex-wrap:wrap;gap:6px}
-.waiting-chip{margin:0;padding:5px 10px;border-radius:10px;background:#fff;color:var(--navy);border:1.5px solid #f3c56e;font-size:13px;font-weight:700;text-align:left}
-.waiting-chip:hover{background:#fff8ea;border-color:var(--orange)}
+.waiting-strip h2{margin:0 0 5px;font-size:15px;font-weight:900;color:#7a4b00;display:flex;align-items:center;gap:8px}
+/* Waiting work: every boy is a small name tag, grouped by assignment (its name once, with a count). Never scrolls. */
+.waiting-groups{display:flex;flex-direction:column;gap:4px}
+.waiting-group{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
+.waiting-group-title{margin:0;flex:none;max-width:260px;display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 0;font-size:13px;font-weight:900;color:#7a4b00;background:none;border:0;white-space:nowrap}
+.waiting-group-title .t{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.waiting-group-title .badge{flex:none;font-size:12px;padding:1px 7px}
+button.waiting-group-title{cursor:pointer;border-radius:8px;padding:3px 9px;background:#fff;border:1.5px solid #f3c56e}
+button.waiting-group-title:hover{border-color:var(--orange)}
+button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
+.waiting-chip{margin:0;padding:3px 9px;border-radius:9px;background:#d5f3e1;color:#0f5c32;border:1.5px solid #3dba6e;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.waiting-chip .mk{font-size:11px;font-weight:700;margin-left:3px}
+.waiting-chip:hover{background:#c2edd4;border-color:#1f9a52}
 .waiting-chip.open{box-shadow:0 0 0 3px var(--navy)}
 .waiting-chip b{font-weight:900}
 .asg-card{background:#fff;border:1px solid var(--border);border-left:5px solid var(--blue);border-radius:14px;padding:8px 12px 10px;margin:0 0 10px;box-shadow:0 2px 8px rgba(26,39,68,.05)}
@@ -674,14 +683,31 @@ function renderReports(){var d=state.data,box=$('list');if(!d)return;
   box.replaceChildren();
   if(byStudents){renderStudentList(box)}else renderAssignmentCards(box);
   renderSide();fitLayout();box.scrollTop=keepList;if(JSON.stringify(state.sel)===keepSel)$('sidePanel').scrollTop=keepSide}
-function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.replaceChildren();strip.classList.toggle('none',!w.length);
+// Waiting work, all at once, never scrolling: one row per assignment (its name once, with a count), each boy a small
+// name tag. When there are too many to fit in a few rows, each assignment shrinks to one button with its count, and the
+// teacher opens one group at a time (the group of the boy who is open stays open).
+function waitingGroups(){var groups=[],by={};waitingList().forEach(function(x){var g=by[x.a.id];if(!g){g=by[x.a.id]={a:x.a,boys:[]};groups.push(g)}g.boys.push(x)});return groups}
+function waitingCap(){return Math.max(104,Math.min(210,Math.round(window.innerHeight*0.27)))}
+function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.replaceChildren();strip.classList.toggle('none',!w.length);strip.classList.remove('compact');
   if(!w.length){strip.append(document.createTextNode('✓ Nothing is waiting for your check. When a boy hands in work, it shows up here.'));return}
-  var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));strip.append(h);
-  var chips=el('div',null,'waiting-chips');
-  w.forEach(function(x){var open=state.sel&&state.sel.kind==='boy'&&state.sel.aid===x.a.id&&state.sel.sid===x.id,b=el('button',null,'waiting-chip'+(open?' open':''));b.type='button';b.dataset.waiting=x.a.id+'|'+x.id;
-    var at=sentAt(x.s);b.append(el('b',x.s.name),document.createTextNode(' · '+x.a.title+(at?' · '+H.when(at):'')+(x.s.status!=='submitted'&&x.s.files&&x.s.files.length?' · 📎 '+x.s.files.length:'')));var fresh=H.unreadCount(x.s.messages,'teacher');if(fresh)b.append(document.createTextNode(' · 💬 '+fresh));
-    b.setAttribute('aria-label','Check '+x.s.name+'’s work on '+x.a.title);b.onclick=function(){if(tabOf(x.a)!==state.listTab)state.listTab=tabOf(x.a);selectBoy(x.a.id,x.id)};chips.append(b)});
-  strip.append(chips)}
+  var groups=waitingGroups(),sel=state.sel&&state.sel.kind==='boy'?state.sel:null;
+  if(sel&&groups.some(function(g){return g.a.id===sel.aid&&g.boys.some(function(x){return x.id===sel.sid})}))state.waitOpenGroup=sel.aid;
+  if(!groups.some(function(g){return g.a.id===state.waitOpenGroup}))state.waitOpenGroup=groups[0].a.id;
+  function chip(x){var open=sel&&sel.aid===x.a.id&&sel.sid===x.id,b=el('button',null,'waiting-chip'+(open?' open':''));b.type='button';b.dataset.waiting=x.a.id+'|'+x.id;b.append(document.createTextNode(x.s.name));
+    var at=sentAt(x.s),files=(x.s.files||[]).length,fresh=H.unreadCount(x.s.messages,'teacher');if(fresh)b.append(el('span','💬'+fresh,'mk'));
+    b.title=x.s.name+' · '+x.a.title+(at?' · sent '+H.when(at):'')+(files?' · '+plural(files,'file'):'')+(fresh?' · '+fresh+' new note'+(fresh>1?'s':''):'');
+    b.setAttribute('aria-label','Check '+x.s.name+'’s work on '+x.a.title);b.onclick=function(){if(tabOf(x.a)!==state.listTab)state.listTab=tabOf(x.a);selectBoy(x.a.id,x.id)};return b}
+  function draw(compact){strip.replaceChildren();strip.classList.toggle('compact',compact);
+    var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));if(compact)h.append(el('small','· pick an assignment to see its boys','muted'));strip.append(h);
+    var box=el('div',null,'waiting-groups'),row=null;
+    groups.forEach(function(g){var openG=compact&&state.waitOpenGroup===g.a.id,t=el(compact?'button':'span',null,'waiting-group-title'+(openG?' open':''));t.dataset.waitingGroup=g.a.id;
+      t.append(el('span',g.a.title,'t'),el('span',String(g.boys.length),'badge wait'));t.title=g.a.title+' · '+plural(g.boys.length,'boy')+' waiting';
+      if(!compact){var r=el('div',null,'waiting-group');r.dataset.group=g.a.id;r.append(t);g.boys.forEach(function(x){r.append(chip(x))});box.append(r);return}
+      t.type='button';t.setAttribute('aria-expanded',String(openG));t.onclick=function(){state.waitOpenGroup=g.a.id;renderWaitingStrip();fitLayout()};
+      if(!row){row=el('div',null,'waiting-group');box.append(row)}row.append(t)});
+    if(compact){var og=groups.filter(function(g){return g.a.id===state.waitOpenGroup})[0],r2=el('div',null,'waiting-group');r2.dataset.group=og.a.id;og.boys.forEach(function(x){r2.append(chip(x))});box.append(r2)}
+    strip.append(box)}
+  draw(false);if(strip.scrollHeight>waitingCap())draw(true)}
 function renderAssignmentCards(box){var d=state.data,tabs=$('asgTabs'),count={current:0,drafts:0,archived:0};d.assignments.forEach(function(a){count[tabOf(a)]++});
   if(!count[state.listTab])state.listTab='current';
   tabs.replaceChildren();LIST_TABS.forEach(function(t){if(t[0]!=='current'&&!count[t[0]])return;var b=el('button',t[1]+' ('+count[t[0]]+')','sec'+(state.listTab===t[0]?' on':''));b.type='button';b.setAttribute('aria-pressed',String(state.listTab===t[0]));b.onclick=function(){state.listTab=t[0];renderReports();box.scrollTop=0};tabs.append(b)});

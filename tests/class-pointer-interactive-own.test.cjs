@@ -25,7 +25,7 @@ test('the teacher chooses: everyone watches my copy (as today) or each boy gets 
 });
 
 test('own copies run in the same locked frame with the same policy, and the Labs helper inside it',()=>{
-  assert.match(mode,/frame\.srcdoc=ownMode\?Core\.buildSrcdoc\(html,\{agent:labsText,session:id\}\)/);
+  assert.match(mode,/frame\.srcdoc=ownMode\?Core\.buildSrcdoc\(html,\{agent:labsText\+wordsCode,session:id\}\)/);
   assert.match(view,/frame\.setAttribute\('sandbox',Core\.SANDBOX\)/);
   assert.match(view,/frame\.srcdoc=Core\.buildSrcdoc\(html,\{agent:labsText,session:v\.id\}\)/);
   assert.doesNotMatch(view,/allow-same-origin|allow-top-navigation|allow-popups|allow-forms|allow-modals/);

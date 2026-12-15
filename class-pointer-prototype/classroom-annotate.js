@@ -120,6 +120,10 @@
       recolor:color=>!!window.ClassPointerPdf?.recolorSelected?.(color),
       // Select: a size click makes the picked mark (words too) smaller or bigger.
       resize:size=>!!window.ClassPointerPdf?.resizeSelected?.(size),
+      // Words: Small, Medium, Large under the colors, for the next words or the picked ones (teacher).
+      pickedText:()=>!!window.ClassPointerPdf?.pickedTextPx?.(),
+      textPx:()=>window.ClassPointerPdf?.pickedTextPx?.()||(window.ClassPointerPdf?.isOpen?.()?window.ClassPointerPdf.newTextPx?.():0)||0,
+      resizeText:px=>!!window.ClassPointerPdf?.resizePickedText?.(px),
       // Select: a picked shape can be an outline or filled (the same two icons as in the Shapes menu). null when no shape is picked.
       shapeStyle:()=>{const p=window.ClassPointerPdf?.pickedShape?.();if(!p)return null;return{outline:shapeNamed(p.tool,false)?.[1]||'▭',filled:shapeNamed(p.tool,true)?.[1]||'▬',filledNow:p.filled}},
       setShapeStyle:filled=>!!window.ClassPointerPdf?.fillSelected?.(filled),
@@ -502,7 +506,7 @@
   function boardShare(){const api=window.ClassPointerPdf;return api?.isDocOpen?.()?(api.isBoardShared?.()?'shared':'private'):''}
   function signature(){
     const panel=window.ClassPointerStudentsPanel,api=window.ClassPointerPdf;
-    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',boardShare(),window.ClassPointerInteractive?.shareSig?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
+    return [JSON.stringify(window.ClassPointerPdf?.pickedShape?.()||null),B.lessonKind?.()||'',Math.round(window.ClassPointerPdf?.pickedTextPx?.()||0),boardShare(),window.ClassPointerInteractive?.shareSig?.()||'',expanded(),live(),stopLabel(),!!panel,!!panel?.isOpen?.(),panel?.waiting?.()||0,!!$('spotlight')?.checked,!!window.FTTSavedWork,!!api?.openUpload,!!window.PointerPdfLibrary?.openForSend,
       !!window.ClassPointerBoards?.groups?.available?.(),!!window.ClassPointerBoards?.groups?.active?.(),window.ClassPointerZoneTools?.signature?.()||'',
       JSON.stringify(api?.pageNav?.()||null),!!api?.pagesPanelOpen?.(),usable('shareScreen'),
       navButtons().map(b=>(b.hidden?'h':'')+(b.disabled?'d':'')+b.textContent).join('~'),document.getElementById('pdfNav')?.querySelector('.pdf-zoom-label')?.textContent||'',

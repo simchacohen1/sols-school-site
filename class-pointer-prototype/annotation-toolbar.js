@@ -34,11 +34,31 @@
    Full screen: the browser hides everything outside the full-screen element, so the toolbar moves inside it.
 
    Marks: {id, tool, color, size, points:[{x,y}], text?}. x and y are 0..1 across and down the surface; size is a
-   fraction of the surface width. tool is pen | highlight | rect | ellipse | line | arrow | text. */
+   fraction of the surface width. tool is pen | highlight | rect | ellipse | line | arrow | text.
+   Words the teacher types straight on a page (the whole-window surface) also carry px, their letter size in page pixels, so they
+   grow and shrink with the page like the page's own words. */
 (function(){
   if(window.FTTAnnotate)return;
   const PALETTE=[['#1f2937','Black'],['#c62828','Red'],['#1d4ed8','Blue'],['#2e7d32','Green'],['#ef6c00','Orange'],['#7b1fa2','Purple'],['#fff176','Yellow'],['#ffffff','White']];
   const SIZE_SETS={pen:[.003,.006,.012],highlight:[.012,.02,.03],shape:[.003,.006,.012],text:[.02,.03,.045]};
+  // The teacher's Text tool: Small, Medium and Large, as letter heights in pixels at normal zoom. Medium is the size of a worksheet's own
+  // words. The choice is remembered for each teacher on this computer.
+  const TEXT_PX=[12,16,24],TEXT_KEY='fttTextSize:';
+  let textPxNow={uid:null,px:0};
+  const teacherUid=()=>{try{return window.firebase?.auth?.().currentUser?.uid||''}catch{return ''}};
+  function textPx(){
+    const uid=teacherUid();
+    if(textPxNow.px&&(textPxNow.uid===uid||!uid))return textPxNow.px;
+    let saved=0;if(uid)try{saved=Number(localStorage.getItem(TEXT_KEY+uid))}catch{}
+    const px=TEXT_PX.includes(saved)?saved:TEXT_PX[1];
+    if(uid)textPxNow={uid,px};
+    return px;
+  }
+  function saveTextPx(px){
+    const uid=teacherUid();textPxNow={uid,px};
+    if(uid)try{localStorage.setItem(TEXT_KEY+uid,String(px))}catch{}
+    document.dispatchEvent(new CustomEvent('ftt-text-size',{detail:{px}}));
+  }
   const KINDS=['pen','highlight','rect','ellipse','triangle','line','arrow','text'];
   // The Shapes menu: each closed shape twice, an outline and a filled one (the same menu the teacher's lesson has), then the line and the
   // arrow. A filled kind is the same shape drawn with fill:true.
@@ -101,6 +121,8 @@
     comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
   };
   const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
+  // The letter height of a text mark on a surface w pixels wide.
+  const wordsPx=(s,w)=>Number.isFinite(s.px)?s.px:Math.max(9,s.size*w);
   // at(p) turns a 0..1 point into canvas pixels; w is the surface width in pixels.
   function drawItem(ctx,s,at,w){
     const tool=s.tool||'pen',pts=s.points;if(!pts||!pts.length)return;
@@ -109,7 +131,7 @@
     const lw=Math.max(1.5,s.size*w);ctx.lineWidth=lw;
     if(tool==='highlight')ctx.globalAlpha=.38;
     if(tool==='text'){
-      const [x,y]=at(pts[0]),fs=Math.max(9,s.size*w);
+      const [x,y]=at(pts[0]),fs=wordsPx(s,w);
       ctx.font=textFontCss(s,fs);ctx.textBaseline='top';ctx.textAlign='left';
       const lines=String(s.text||'').split('\n').slice(0,8),share=s.align==='center'?.5:s.align==='right'?1:0;
       // The box is as wide as its longest line; the other lines sit left, centered or right inside it.
@@ -146,7 +168,7 @@
   function boxOf(s,w,h){
     const pts=s.points.map(p=>[p.x*w,p.y*h]);
     if(s.tool==='text'){
-      const fs=Math.max(9,s.size*w),lines=String(s.text||'').split('\n').slice(0,8);
+      const fs=wordsPx(s,w),lines=String(s.text||'').split('\n').slice(0,8);
       measurer.font=textFontCss(s,fs);
       const width=Math.max(8,...lines.map(l=>measurer.measureText(l).width));
       return{x1:pts[0][0],y1:pts[0][1],x2:pts[0][0]+width,y2:pts[0][1]+lines.length*fs*1.25};
@@ -160,6 +182,7 @@
   }
   // Is pixel point (px,py) on the mark? inside: a click anywhere inside a closed shape's box counts (Select).
   function hits(s,px,py,w,h,inside){
+    if(s.clip&&(px<s.clip.left||px>s.clip.right||py<s.clip.top||py>s.clip.bottom))return false;   // scrolled out of sight
     const tool=s.tool||'pen',reach=Math.max(7,Math.max(1.5,s.size*w)/2+5),b=boxOf(s,w,h);
     if(px<b.x1-reach||px>b.x2+reach||py<b.y1-reach||py>b.y2+reach)return false;
     if(tool==='text')return true;
@@ -251,7 +274,10 @@
   const textFmt={size:0,bold:false,font:'sans'};    // what the next words typed look like (after the last change on the text strip)
 
   // The whole-window surface: marks stay on this page only.
+  let wordsHolder=null;          // setWordsHolder: keeps typed words on the page under them (interactive-words.js)
   const viewport={id:'viewport',idPrefix:'a',items:[],
+    // A teacher's words are sized in page pixels here (see px at the top).
+    get pagePixels(){return role==='teacher'},
     // A teacher's page keeps every tool. A student gets only the tools their level allows, and no greyed-out buttons.
     get defaultTool(){return 'pointer'},
     // (On the student's own whiteboard the whiteboard's own surface is on top; if it is ever not, they still have every tool.)
@@ -259,7 +285,7 @@
     get hideUnused(){return role!=='teacher'&&!ownDrawing()},
     label:()=>role==='teacher'?'Drawing on your screen.':'Drawing on your screen. Your teacher sees it while you share.',
     rect:()=>({left:0,top:0,width:window.innerWidth,height:window.innerHeight}),
-    getItems(){return this.items},setItems(list){this.items=list}};
+    getItems(){return this.items},setItems(list){this.items=list;try{wordsHolder?.(list)}catch(e){console.warn('Drawing tools:',e)}}};
 
   function surface(){
     for(let i=stack.length-1;i>=0;i--){const s=stack[i];let r=null;try{r=s.rect()}catch{}if(r&&r.width>4&&r.height>4)return s}
@@ -276,7 +302,27 @@
   function itemsOf(s){try{return (s.getItems?.()||[]).slice()}catch{return[]}}
   function colorsOf(s){return s.colors||PALETTE}
   function sizesOf(s,tool){return s.sizes?.(tool)||SIZE_SETS[tool==='shape'?'shape':tool==='text'?'text':tool==='highlight'?'highlight':'pen']}
-  function currentSize(s){const list=sizesOf(s,st.tool);return list[Math.min(st.sizeIndex,list.length-1)]}
+  // ---------- The teacher's Small / Medium / Large for words ----------
+  // What a size in pixels is as a fraction of this surface: the real page, a board (its own sizes count in thousandths), or a screen 1280 wide.
+  const wordsRef=s=>s.pagePixels?window.innerWidth:s.textFormat?1000:1280;
+  const wordsSize=(s,px)=>round(px/wordsRef(s));
+  const pickedWordsItem=s=>st.tool==='select'&&selected&&!isDelegate(s)?itemsOf(s).find(i=>i.id===selected&&i.tool==='text')||null:null;
+  // The size buttons are about words: the Text tool, or words picked with Select.
+  const choosesWords=s=>role==='teacher'&&(st.tool==='text'||(isDelegate(s)?st.tool==='select'&&!!s.delegate.pickedText?.():!!pickedWordsItem(s)));
+  function wordsPxNow(s){
+    if(isDelegate(s))return s.delegate.textPx?.()||textPx();
+    const item=pickedWordsItem(s);if(item)return Number.isFinite(item.px)?item.px:item.size*wordsRef(s);
+    return s.textFormat&&textFmt.size?textFmt.size*wordsRef(s):textPx();
+  }
+  function pickWordsSize(px){
+    const s=surface();
+    if(st.tool==='select'){
+      if(isDelegate(s))s.delegate.resizeText?.(px);
+      else{const item=pickedWordsItem(s);if(item)changeItem(s,item,{size:wordsSize(s,px),...(s.pagePixels?{px}:{})})}
+    }else{textFmt.size=0;saveTextPx(px)}
+    sync();
+  }
+  function currentSize(s){if(role==='teacher'&&st.tool==='text'&&!isDelegate(s))return wordsSize(s,textPx());const list=sizesOf(s,st.tool);return list[Math.min(st.sizeIndex,list.length-1)]}
   // A student's own whiteboard or worksheet is on (any reason except sharing).
   function ownDrawing(){for(const name of reasons)if(name!=='sharing')return true;return false}
   // The teacher: always. A student: on their own whiteboard, or while sharing only when the teacher allowed drawing.
@@ -331,6 +377,8 @@
 #fttAnnotate .fa-colors::before,#fttAnnotate .fa-sizes::before{grid-column:1/-1;width:100%;text-align:center;font-size:11px;font-weight:700;color:#475569}
 #fttAnnotate .fa-colors::before{content:"Color"}
 #fttAnnotate .fa-sizes::before{content:"Thickness"}
+#fttAnnotate .fa-sizes.fa-words::before{content:"Text size"}
+#fttAnnotate .fa-sizes.fa-words .fa-size{width:19px;font-weight:800;color:#1f2937}
 #fttAnnotate .fa-size{width:17px;height:24px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
 #fttAnnotate .fa-size i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:#1f2937}
 #fttAnnotate .fa-size[aria-pressed="true"]{background:#dbeafe}
@@ -699,13 +747,21 @@
     layerBox.hidden=!picked;
     if(!alignBox.hidden){const now=picked&&picked.tool==='text'?picked.align||'left':textAlign;for(const [id,b] of alignBtns)b.setAttribute('aria-pressed',String(id===now))}
     const drawing=['pen','highlight','shape','text'].includes(st.tool);
-    colorBox.hidden=!drawing&&!isDelegate(s)&&st.tool!=='select';sizeBox.hidden=(!drawing&&st.tool!=='select')||(st.tool==='text'&&!!s.ownTextSize);
+    colorBox.hidden=!drawing&&!isDelegate(s)&&st.tool!=='select';const words=choosesWords(s);sizeBox.hidden=(!drawing&&st.tool!=='select')||(st.tool==='text'&&!!s.ownTextSize&&!words);
     const sizes=sizesOf(s,st.tool);st.sizeIndex=Math.min(st.sizeIndex,sizes.length-1);
-    sizeBox.replaceChildren(...sizes.map((v,i)=>{const b=btn('fa-size','<i></i>',['Small','Medium','Large'][i]||'Size',()=>{
+    sizeBox.classList.toggle('fa-words',words);sizeBox.setAttribute('aria-label',words?'Text size':'Size');
+    // Built again only when the choices change: pressing a size while typing finishes the words first, and a button replaced
+    // between the press and the release would lose the tap.
+    const sizeKey=words?'words':sizes.join(),newSizes=sizeBox.dataset.key!==sizeKey;sizeBox.dataset.key=sizeKey;
+    if(words){
+      if(newSizes)sizeBox.replaceChildren(...TEXT_PX.map((px,i)=>{const name=['Small','Medium','Large'][i],b=btn('fa-size',name[0],name+' words',()=>pickWordsSize(px));b.style.fontSize=(11+i*3)+'px';b.dataset.px=String(px);return b}));
+      const now=wordsPxNow(s);for(const b of sizeBox.children)b.setAttribute('aria-pressed',String(Math.abs(now-Number(b.dataset.px))<=1));
+    }else{if(newSizes)sizeBox.replaceChildren(...sizes.map((v,i)=>{const b=btn('fa-size','<i></i>',['Small','Medium','Large'][i]||'Size',()=>{
         // Select: the size goes to the picked mark (thicker line, bigger words) and the tool stays Select.
         const now=surface();
         if(st.tool==='select'&&(isDelegate(now)?now.delegate.resize?.(v):resizeSelected(now,v))){st.sizeIndex=i;sync();return}
-        st.sizeIndex=i;applyDelegate();sync()});b.querySelector('i').style.setProperty('--d',(5+i*4)+'px');b.setAttribute('aria-pressed',String(i===st.sizeIndex));return b}));
+        st.sizeIndex=i;applyDelegate();sync()});b.querySelector('i').style.setProperty('--d',(5+i*4)+'px');return b}));
+      Array.from(sizeBox.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===st.sizeIndex)))}
     const mine=isDelegate(s)?null:itemsOf(s);
     undoBtn.disabled=isDelegate(s)?!s.delegate.undo:!(history.get(hk(s))||[]).length;
     clearBtn.disabled=isDelegate(s)?!(s.delegate.clear||s.delegate.clearMenu):!mine.length;
@@ -1104,7 +1160,7 @@
     const bold=format&&(item?item.bold===true:textFmt.bold),font=format?(item?(TEXT_FONTS[item.font]?item.font:'sans'):textFmt.font):'sans';
     const ta=document.createElement('textarea');ta.className='fa-editor';ta.maxLength=MAX_TEXT;ta.rows=1;ta.dir='auto';
     ta.setAttribute('aria-label','Type your text. Press Enter to finish, Shift+Enter for a new line.');
-    const fs=Math.max(9,size*r.width);
+    const px=s.pagePixels?(item?wordsPx(item,r.width):textPx()):null,fs=px||Math.max(9,size*r.width);
     Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px',fontWeight:bold?'700':'600',fontFamily:(TEXT_FONTS[font]||TEXT_FONTS.sans)[1]});
     ta.value=item?item.text:'';
     const align=s.arrange?(item?item.align||'left':textAlign):'left';ta.style.textAlign=align;
@@ -1118,20 +1174,20 @@
     // Leaving for the text strip (a size, font or color choice) does not finish the words.
     ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta&&!textbar.contains(document.activeElement))finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
-    editor={ta,s,item,at,size,color,align,bold,font};root.append(ta);grow();
+    editor={ta,s,item,at,size,px,color,align,bold,font};root.append(ta);grow();
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
     sync();
   }
   function finishEditor(save){
-    if(!editor)return;const {ta,s,item,at,size,color,align,bold,font}=editor;editor=null;
+    if(!editor)return;const {ta,s,item,at,size,px,color,align,bold,font}=editor;editor=null;
     const text=ta.value.replace(/\r/g,'').split('\n').slice(0,8).join('\n').slice(0,MAX_TEXT);ta.remove();
     if(!save){scheduleRender();sync();return}
     const items=itemsOf(s);
     if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));sync();return}
     const same=item&&item.text===text&&(item.align||'left')===align&&item.color===color&&item.size===size&&(item.bold===true)===!!bold&&(item.font||'sans')===font;
     if(same){sync();return scheduleRender()}
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
     sync();
@@ -1347,7 +1403,10 @@
     // While a mark is dragged or resized, show where it will land.
     const moving=drag?.moved&&drag.item?{...drag.item,points:drag.resize?drag.points:drag.item.points.map(p=>({x:p.x+drag.dx,y:p.y+drag.dy}))}:null;
     if(moving){if(s.renders)items=[moving];else items=items.map(i=>i.id===drag.item.id?moving:i)}
-    for(const it of items)drawItem(ctx,it,at,r.width);
+    for(const it of items){
+      if(!it.clip){drawItem(ctx,it,at,r.width);continue}
+      ctx.save();ctx.beginPath();ctx.rect(it.clip.left,it.clip.top,it.clip.right-it.clip.left,it.clip.bottom-it.clip.top);ctx.clip();drawItem(ctx,it,at,r.width);ctx.restore();
+    }
     if(draft&&!s.renders)drawItem(ctx,draft,at,r.width);
     // Selection box.
     const sel=selected&&itemsOf(s).find(i=>i.id===selected);
@@ -1378,6 +1437,10 @@
 
   // ---------- Public API ----------
   window.FTTAnnotate={
+    // The teacher's size for words (pixels at normal zoom) and its three choices.
+    TEXT_PX,textPx,
+    // fn(list) hears every change to the marks on the page; it may move a mark that has px. repaint() shows the change.
+    setWordsHolder(fn){wordsHolder=typeof fn==='function'?fn:null},repaint(){scheduleRender()},
     PALETTE,SIZE_SETS,KINDS,ALIGNS,cleanItem,drawItem,reorder,
     // role: 'teacher' shows the pencil everywhere. Anything else: only while a reason is on.
     setRole(next){

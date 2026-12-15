@@ -136,7 +136,7 @@ test('the changed scripts get new cache versions',()=>{
 
 test('pasted words can be recolored and resized: a size click in Select goes to the picked mark',()=>{
  // Toolbar: the size buttons show in Select and reach the picked mark before the old behavior.
- assert.match(toolbar,/sizeBox\.hidden=\(!drawing&&st\.tool!=='select'\)\|\|\(st\.tool==='text'&&!!s\.ownTextSize\);/);
+ assert.match(toolbar,/sizeBox\.hidden=\(!drawing&&st\.tool!=='select'\)\|\|\(st\.tool==='text'&&!!s\.ownTextSize&&!words\);/);
  assert.match(toolbar,/if\(st\.tool==='select'&&\(isDelegate\(now\)\?now\.delegate\.resize\?\.\(v\):resizeSelected\(now,v\)\)\)\{st\.sizeIndex=i;sync\(\);return\}/);
  assert.match(annotate,/resize:size=>!!window\.ClassPointerPdf\?\.resizeSelected\?\.\(size\)/);
  assert.match(pdf,/function resizeSelected\(size\)\{/);
@@ -504,8 +504,8 @@ test('the lesson toolbar shows only the tools it has: no greyed-out hand next to
 
 test('words have a size control (A- number A+) and new words start smaller',()=>{
  assert.match(pdf,/const TEXT_LABELS=\[12,14,16,18,20,24,28,32,40,48,64,80,96,120,144,200\],TEXT_REF=1280,TEXT_FLOOR=16,MIN_LABEL=10,MAX_LABEL=200;/);
- assert.match(pdf,/let textSize=sizeOfLabel\(24\),/);
- // 24 on a board 1280 wide is letters 24 pixels high: a mark size of 24 / (2.4 * 1280).
+ assert.match(pdf,/let textSize=sizeOfLabel\(16\),/);
+ // New words start at 16 (tests/class-pointer-text-size.test.cjs). 24 on a board 1280 wide is letters 24 pixels high: a mark size of 24 / (2.4 * 1280).
  const size=Math.round(24/(2.4*1280)*1e4)/1e4;
  assert.equal(size,.0078);assert.equal(Math.round(size*2.4*1280),24);
  assert.ok(size<.016,'smaller than the old default');

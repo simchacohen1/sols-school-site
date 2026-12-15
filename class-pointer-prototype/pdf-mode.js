@@ -108,12 +108,23 @@
   // line that only wrapped is marked soft, so a smaller size or a wider box lets the lines join up again.
   const TEXT_MIN=C.TEXT_MIN||.003,TEXT_MAX=C.TEXT_MAX||.08;
   // Letter sizes the teacher picks from, named like sizes in a word processor: the number is the height of the
-  // letters in pixels on a board 1280 wide. New words start at 24.
+  // letters in pixels on a board 1280 wide. New words start at 16, or at the teacher's Small / Medium / Large (applyTextChoice).
   const TEXT_LABELS=[12,14,16,18,20,24,28,32,40,48,64,80,96,120,144,200],TEXT_REF=1280,TEXT_FLOOR=16,MIN_LABEL=10,MAX_LABEL=200;
   // Pasted words always come in the board's black, whatever color is chosen for drawing.
   const PASTE_INK='#1f2937';
-  const sizeOfLabel=label=>Math.round(label/(TEXT_SCALE*TEXT_REF)*1e4)/1e4,labelOfSize=size=>Math.round(size*TEXT_SCALE*TEXT_REF);
-  let textSize=sizeOfLabel(24),textSizeBox=null,textSizeValue=null,textSizeLabel=null,textColorBox=null,textColorInput=null,textBold=false,boldBtn=null,textFont='sans',fontSelect=null,shapeFill=false,textAlign='',alignBtns=[],arrangeBox=null;
+  // The teacher's Small / Medium / Large (pixels, annotation-toolbar.js) as a mark size, so that Medium matches the page's own words:
+  // on a PDF 16 pixels is 12 points of the real page; on a webpage 16 of its own pixels; on a whiteboard 16 on a board 1280 wide.
+  function pagePixels(){
+    if(lay&&!webMode&&pagePoints)return pagePoints*(4/3)/(lay.widths[0]||1);
+    return lay&&webMode&&!boardSize?Web.WIDTH:TEXT_REF;
+  }
+  const sizeOfPx=px=>Math.max(TEXT_MIN,Math.min(TEXT_MAX,Math.round(px/(TEXT_SCALE*pagePixels())*1e4)/1e4)),pxOfSize=size=>size*TEXT_SCALE*pagePixels();
+  // The number beside A- and A+ counts in the same pixels.
+  const sizeOfLabel=sizeOfPx,labelOfSize=size=>Math.round(pxOfSize(size));
+  // textPicked: he set a size of his own with A- / A+ or the number box; it stays until he picks Small, Medium or Large again.
+  let pagePoints=0,textPicked=false;
+  function applyTextChoice(){if(isTeacher&&!textPicked)textSize=sizeOfPx(window.FTTAnnotate?.textPx?.()||16)}
+  let textSize=sizeOfLabel(16),textSizeBox=null,textSizeValue=null,textSizeLabel=null,textColorBox=null,textColorInput=null,textBold=false,boldBtn=null,textFont='sans',fontSelect=null,shapeFill=false,textAlign='',alignBtns=[],arrangeBox=null;
   const LAYER_CHOICES=[['front','To front','Bring to front: above everything else'],['forward','Forward','Bring forward: one layer up'],['backward','Backward','Send backward: one layer down'],['back','To back','Send to back: below everything else']];
   // What the size control works on: the words being typed, the picked words, or the next new words (Text tool).
   function textTarget(){
@@ -127,7 +138,7 @@
     const target=textTarget();if(!target)return;
     // Words picked inside the typing box: only those words change, as a multiple of the box's own size.
     if(target.kind==='typing'&&target.partial){styleSelected({s:Math.round(Math.max(C.RUN.MIN,Math.min(C.RUN.MAX_SIZE,size/inlineEdit.size))*100)/100});return}
-    size=Math.max(TEXT_MIN,Math.min(TEXT_MAX,size));textSize=size;
+    size=Math.max(TEXT_MIN,Math.min(TEXT_MAX,size));textSize=size;textPicked=true;
     if(target.kind==='typing'){inlineEdit.size=size;if(inlineEdit.create)inlineEdit.create.size=size;sizeInline()}
     else if(target.kind==='picked')resizeSelected(size);
     syncTextSize();
@@ -205,6 +216,7 @@
   }
   // The control shows only while there are words to size, with their size.
   function syncTextSize(){
+    applyTextChoice();
     syncArrange();
     if(!textSizeBox)return;const target=textTarget();
     textSizeBox.hidden=!target;if(target){if(document.activeElement!==textSizeValue)textSizeValue.value=String(labelOfSize(target.size));boldBtn?.setAttribute('aria-pressed',String(target.bold===true));if(fontSelect)fontSelect.value=target.font||'sans';if(textSizeLabel)textSizeLabel.textContent=target.partial?'Picked words':'Text size';if(textColorBox)textColorBox.hidden=!(target.kind==='typing'||target.kind==='picked');if(textColorInput&&target.color&&document.activeElement!==textColorInput)textColorInput.value=target.color;const effective=target.align||(target.rtl?'right':'left');for(const b of alignBtns)b.setAttribute('aria-pressed',String(b.dataset.align===effective))}
@@ -672,7 +684,7 @@
     // Text size: A− 24 A+. It shows while the Text tool is chosen, words are picked, or words are being typed.
     textSizeBox=el('span',null,'pdf-textsize');textSizeBox.hidden=true;textSizeBox.setAttribute('role','group');textSizeBox.setAttribute('aria-label','Text size');
     // The size is a number box: step with A- and A+, or type any size from 10 to 200.
-    textSizeValue=el('input',null,'pdf-textsize-value');textSizeValue.type='number';textSizeValue.min=String(MIN_LABEL);textSizeValue.max=String(MAX_LABEL);textSizeValue.step='1';textSizeValue.inputMode='numeric';textSizeValue.value='24';
+    textSizeValue=el('input',null,'pdf-textsize-value');textSizeValue.type='number';textSizeValue.min=String(MIN_LABEL);textSizeValue.max=String(MAX_LABEL);textSizeValue.step='1';textSizeValue.inputMode='numeric';textSizeValue.value='16';
     textSizeValue.setAttribute('aria-label','Text size in pixels, 10 to 200');textSizeValue.title='Type any size from 10 to 200';
     const applyTypedSize=()=>{
       const typed=Number(textSizeValue.value);
@@ -1157,6 +1169,10 @@
     if(!changeMarks([[stroke.id,{...stroke,size}]]))B.status('That size cannot be used for this mark.');
     return true;
   }
+  // The picked words' letter size in the toolbar's pixels (0 when no words are picked), and a new one for them.
+  function pickedTextPx(){const stroke=isTeacher&&selecting()?selectedStroke():null;return stroke?.tool==='text'?pxOfSize(stroke.size):0}
+  function resizePickedText(px){return pickedTextPx()?resizeSelected(sizeOfPx(px)):false}
+  if(isTeacher)document.addEventListener('ftt-text-size',()=>{textPicked=false;syncTextSize()});
   // Arrow keys with a picked mark or picture: one step of `px` screen pixels, as a fraction of the board.
   const NUDGE={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   let pictureNudgeTimer=0;
@@ -1325,13 +1341,15 @@
     // pdf.js takes ownership of the bytes it is given, so give it a copy.
     const task=pdfjs.getDocument({data:noCopy?data:data.slice(),isEvalSupported:false,enableXfa:false});
     const loaded=await task.promise;if(token!==loadToken){loaded.destroy();return false}
-    const ratios=[];
+    const ratios=[];let points=0;
     for(let i=1;i<=loaded.numPages;i++){
       const page=await loaded.getPage(i),v=page.getViewport({scale:1});
+      // The real width of the page. A scan saved at an odd size (a page meters wide) counts as ordinary paper.
+      if(i===1)points=v.width>=350&&v.width<=1300?v.width:v.height<v.width?792:612;
       ratios.push(Math.round((v.height/v.width)*10000)/10000);
       if(token!==loadToken){loaded.destroy();return false}
     }
-    doc=loaded;ratiosList=ratios;lay=P.layout(ratios,layoutOpts);zoom=1;
+    pagePoints=points;doc=loaded;ratiosList=ratios;lay=P.layout(ratios,layoutOpts);zoom=1;
     scroller.setAttribute('aria-label','Lesson PDF');
     pageEls=ratios.map(()=>{const node=el('div',null,'pdf-page');content.insertBefore(node,ink);return node});
     scroller.hidden=false;stage.classList.add('pdf-open');$('placeholder').hidden=true;
@@ -2669,6 +2687,7 @@
     parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
+    pickedTextPx,resizePickedText,newTextPx:()=>{applyTextChoice();return pxOfSize(textSize)},
     openFile,currentPage,goToPage,
     getLayout:()=>({spread:layoutOpts.spread,rtl:layoutOpts.rtl,shift:layoutOpts.shift}),
     setLayout:opts=>changeLayout(opts),

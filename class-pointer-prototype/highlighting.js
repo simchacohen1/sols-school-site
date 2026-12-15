@@ -59,7 +59,9 @@ window.createClassHighlighter=function(options){
     if(!options.sharing()||!options.allowed()||event.button!==0||(!drawing()&&!erasing()))return;const p=point(event);if(!p)return;
     if(tool()==='text'&&!erasing()){
       event.preventDefault();event.stopPropagation();const text=window.prompt('Text for the lesson (Hebrew or English):','');if(!text?.trim())return;const color=$(options.teacher?'teacherColor':'studentColor').value||options.color();
-      const stroke={tool:'text',color,size:Number($(options.teacher?'teacherSize':'studentSize').value),points:[p,{x:Math.min(1,p.x+0.2),y:Math.min(1,p.y+0.06)}],text};if(C.cleanStroke(stroke))options.submit(stroke);return;
+      // The teacher's words: the size chosen on the toolbar, on a shared screen counted as 1280 wide (words are drawn 2.4 times their mark size).
+      const px=options.teacher?window.FTTAnnotate?.textPx?.():0;
+      const stroke={tool:'text',color,size:px?Math.round(px/(2.4*1280)*1e4)/1e4:Number($(options.teacher?'teacherSize':'studentSize').value),points:[p,{x:Math.min(1,p.x+0.2),y:Math.min(1,p.y+0.06)}],text};if(C.cleanStroke(stroke))options.submit(stroke);return;
     }
     if(erasing()){event.preventDefault();hideOwner();const hit=[...strokes].reverse().find(s=>s.owner===options.owner()&&hits(s,p));if(hit)options.edit('erase',hit.id);return;}
     event.preventDefault();dragId=event.pointerId;const color=$(options.teacher?'teacherColor':'studentColor').value||(C.isHighlightShape(tool())?'#ffcc00':options.color());

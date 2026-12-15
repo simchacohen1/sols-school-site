@@ -32,7 +32,7 @@ test('password fields and fields named like passwords are private; ordinary fiel
 
 test('what was tapped is described in a few words, and never includes typed text', () => {
   const btn = fake('button', { id: 'go' }, 'Start the game');
-  assert.equal(R.describeTarget(btn), 'button#go "Start the game"');
+  assert.equal(R.describeTarget(btn), 'button#go');
   const span = fake('span', {}, 'inner', btn);
   assert.match(R.describeTarget(span), /^button#go/);
   const field = fake('input', { type: 'text', name: 'answer' }, 'typed words here');
@@ -112,4 +112,17 @@ test('the inbox is registered for teachers and the owner', () => {
 
 test('the tiny student sharing window opts out (its tests expect only the sharing buttons)', () => {
   assert.match(read('class-pointer-prototype/student-share-window.html').split('\n')[1], /<html[^>]*data-no-report-bug/);
+});
+
+test('a tap never records visible text, aria-label or title (they carry names): only kind, id and type/role', () => {
+  const ask = fake('button', { id: 'askShare', 'aria-label': 'Ask Moshe Levi to share his screen', title: 'Moshe Levi' }, 'Ask Moshe Levi to share');
+  assert.equal(R.describeTarget(ask), 'button#askShare');
+  const greet = fake('div', {}, 'Hi, Moshe Levi! Here is what you have');
+  assert.equal(R.describeTarget(greet), 'div');
+  const tab = fake('div', { role: 'tab', 'aria-label': 'Moshe Levi' }, 'Moshe Levi');
+  assert.equal(R.describeTarget(tab), 'div[role=tab]');
+  const name = fake('input', { id: 'studentNameInput', type: 'text' }, 'Moshe');
+  assert.equal(R.describeTarget(name), 'input#studentNameInput[text]');
+  const odd = fake('a', { id: 'x "Moshe Levi"' }, 'Moshe Levi');
+  assert.equal(R.describeTarget(odd), 'a');
 });

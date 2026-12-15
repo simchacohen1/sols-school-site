@@ -245,3 +245,15 @@ test('the live and staging copies are the same checks, and both are exported', (
   assert.match(staging, /cors:STAGING_ORIGINS/);
   assert.ok(!/@gmail\.com/.test(read('backend/functions/bug-report.js') + read('backend/functions/bug-report-core.cjs')), 'no personal email in the function');
 });
+
+test('a saved tap keeps only its shape; names in old browsers tap text are cut off by the server', () => {
+  assert.equal(core.tapShape('button#askShare "Ask Moshe Levi to share his screen"'), 'button#askShare');
+  assert.equal(core.tapShape('div "Hi, Moshe Levi! Here is"'), 'div');
+  assert.equal(core.tapShape('input#studentNameInput[text]'), 'input#studentNameInput[text]');
+  assert.equal(core.tapShape('input#classPin [removed] (private field)'), 'input#classPin');
+  assert.equal(core.tapShape('input#pin[password] (private field)'), 'input#pin[password] (private field)');
+  assert.equal(core.tapShape('div[role=tab]'), 'div[role=tab]');
+  assert.equal(core.tapShape('Moshe Levi'), '');
+  const r = core.cleanReport({ clicks: [{ t: 3, what: 'body "Daily Checklist Moshe Levi"', path: '/x' }] });
+  assert.deepEqual(r.clicks.map(c => c.what), ['body']);
+});

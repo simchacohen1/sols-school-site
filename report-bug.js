@@ -7,8 +7,8 @@
  * to send), an optional voice note, or "Send". No typing at all.
  *
  * What it captures by itself when the button is tapped: a screenshot (taken in the browser, see report-bug-shot.js),
- * the page address (no query string), the class, the last minute of taps and clicks (what was tapped, never what was
- * typed), browser errors and failed requests. Who is signed in is decided by the server from the sign-in, not from this
+ * the page address (no query string), the class, the last minute of taps and clicks (only the element's kind, id and type,
+ * never its text or label, so no names; never what was typed), browser errors and failed requests. Who is signed in is decided by the server from the sign-in, not from this
  * file. NEVER captured: passwords or any password/passcode field, typed text, key presses, sign-in tokens.
  *
  * Light on purpose: it only keeps small lists in memory (60 seconds of taps, 20 errors, 20 failed requests), adds
@@ -57,20 +57,26 @@
     return SENSITIVE.test([attr('name'), attr('id'), attr('placeholder'), attr('aria-label'), attr('autocomplete')].join(' '));
   }
 
-  // What was tapped, in a few words. Never the value of a field, never what was typed.
+  // What was tapped: ONLY the kind of element, its id and its type/role, e.g. button#go, input#name[text], div[role=tab].
+  // NEVER its visible text, aria-label or title: those carry boys' and teachers' names ("Ask <name> to share",
+  // "Hi, <name>!", a checklist heading). Never the value of a field, never what was typed.
+  var SAFE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,29}$/; // a code-style id is kept; anything else (spaces, quotes, long) is dropped
   function describeTarget(el) {
     if (!el || !el.tagName) return '';
     var node = el, hops = 0;
     while (node && hops < 4 && node.tagName && !/^(a|button|input|select|textarea|summary|label|option)$/i.test(node.tagName) &&
       !(node.getAttribute && /^(button|tab|link|switch|checkbox|menuitem)$/.test(node.getAttribute('role') || ''))) { node = node.parentElement; hops += 1; }
     if (!node || !node.tagName) node = el;
-    var tag = String(node.tagName).toLowerCase();
-    var out = tag + (node.id ? '#' + clip(node.id, 30) : '');
-    var typed = tag === 'input' || tag === 'textarea' || tag === 'select';
-    var label = clip(node.getAttribute && (node.getAttribute('aria-label') || node.getAttribute('title')), 40);
-    if (!label && !typed) label = clip(node.textContent, 40);
-    if (typed) { var t = String(node.type || '').toLowerCase(); out += t ? '[' + t + ']' : ''; if (isSensitiveField(node)) return out + ' (private field)'; }
-    return label ? out + ' "' + label + '"' : out;
+    var tag = String(node.tagName).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
+    var id = SAFE_ID.test(String(node.id || '')) ? String(node.id) : '';
+    var out = tag + (id ? '#' + id : '');
+    var typed = tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button';
+    var t = typed ? String(node.type || (node.getAttribute && node.getAttribute('type')) || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 20) : '';
+    if (t && tag !== 'button') out += '[' + t + ']';
+    var role = String((node.getAttribute && node.getAttribute('role')) || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 20);
+    if (role) out += '[role=' + role + ']';
+    if (tag !== 'button' && typed && isSensitiveField(node)) return out + ' (private field)';
+    return out;
   }
 
   // Keep only the entries from the last `ms` milliseconds, newest last, and never more than `max`.

@@ -82,7 +82,9 @@ test('one tap on a reason sends everything it captured, and nothing private', as
   expect(body.report.page.title).toBe('Report bug fixture');
   expect(body.report.classHint).toBe('et');
   expect(body.report.viewport.w).toBeGreaterThan(300);
-  expect(body.report.clicks.map((c: any) => c.what).join('|')).toMatch(/button#go "Go"/);
+  expect(body.report.clicks.map((c: any) => c.what).join('|')).toMatch(/button#go(\||$)/);
+  // A tap never carries visible text, labels or titles (they hold boys' names): only kind, id and type.
+  expect(body.report.clicks.map((c: any) => c.what).join('|')).not.toContain('"');
   expect(body.report.clicks.map((c: any) => c.what).join('|')).toMatch(/button#boom/);
   expect(body.report.errors.map((e: any) => e.msg).join('|')).toMatch(/Fixture exploded/);
   expect(body.report.requests.some((r: any) => /missing-endpoint/.test(r.url) && r.status === 404)).toBe(true);

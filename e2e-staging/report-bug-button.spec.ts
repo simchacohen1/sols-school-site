@@ -79,6 +79,9 @@ test('a boy reports a bug: it goes to his teacher first, the teacher forwards it
   await signInStudentToClass(boy, students.find(s => s.name === 'Test Student A1')!);
   await expect(bugButton(boy)).toBeVisible({ timeout: 20000 });
   await shot(boy, 'student-page-with-small-report-button');
+  // Tap something that shows his own name, so the tap log would have caught it the old way.
+  const ownName = boy.getByText('Test Student A1').first();
+  if (await ownName.isVisible().catch(() => false)) await ownName.click({ trial: false }).catch(() => undefined);
   await bugButton(boy).click();
   await expect(boy.locator('#b3-report-bug-dialog')).toBeVisible();
   await shot(boy, 'student-tapped-the-button-reasons-and-voice-note');
@@ -100,6 +103,13 @@ test('a boy reports a bug: it goes to his teacher first, the teacher forwards it
   expect(await detail.locator('img.shot').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(300);
   await expect(detail).toContainText('Test Student A1');
   await expect(detail).toContainText('Last taps and clicks');
+  // The tap log holds no names and no visible text: only element kind, id and type (e.g. button#studentSignInBtn).
+  const log = detail.locator('ul.log').first();
+  await expect(log.locator('li').first()).toBeVisible();
+  const taps = await log.innerText();
+  expect(taps).not.toContain('Test Student A1');
+  expect(taps).not.toContain('"');
+  expect(taps).toMatch(/button#studentSignInBtn/);
   await shot(teacher, 'teacher-opens-it-screenshot-and-what-happened');
 
   // The owner does not see it as "waiting for teacher" work yet, but it is in the one inbox with its status.

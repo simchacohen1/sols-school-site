@@ -34,6 +34,13 @@ function scrub(value,max){
     .replace(/[A-Za-z0-9_-]{32,}/g,'[removed]')
     .slice(0,max);
 }
+// A tap is kept ONLY as its shape: element kind, #id and [type]/[role=...], e.g. button#go, input#name[text].
+// Visible text, aria-labels and titles are dropped, because they carry boys' and teachers' names. Old copies of
+// report-bug.js (cached in browsers) still send 'button#x "Ask <name> to share"', so the server cuts it here too.
+function tapShape(value){
+  const m=/^([a-z][a-z0-9-]{0,19})(#[A-Za-z0-9_-]{1,30})?((?:\[[a-z-]{1,20}(?:=[a-z-]{1,20})?\]){0,2})( \(private field\))?/.exec(String(value==null?'':value).trim());
+  return m?m[0].replace(/[A-Za-z0-9_-]{32,}/g,'[removed]').slice(0,70):'';
+}
 // An address without its query string or hash (they can carry tickets and codes).
 function cleanUrl(value,max=160){
   let text=String(value==null?'':value).trim();
@@ -53,7 +60,7 @@ function cleanReport(input){
     classHint:validId(r.classHint)?r.classHint:'',
     viewport:{w:int(view.w,0,10000),h:int(view.h,0,10000),dpr:int(view.dpr,1,5,1)},
     ua:clean(r.ua,200),lang:clean(r.lang,20),
-    clicks:list(r.clicks,LIMITS.clicks).map(c=>({t:int(c&&c.t,0,3600),what:scrub(c&&c.what,70),path:cleanUrl(c&&c.path,120)})),
+    clicks:list(r.clicks,LIMITS.clicks).map(c=>({t:int(c&&c.t,0,3600),what:tapShape(c&&c.what),path:cleanUrl(c&&c.path,120)})),
     errors:list(r.errors,LIMITS.errors).map(e=>({t:int(e&&e.t,0,3600),msg:scrub(e&&e.msg,240),src:cleanUrl(e&&e.src,120),line:int(e&&e.line,0,10000000)})),
     requests:list(r.requests,LIMITS.requests).map(q=>({t:int(q&&q.t,0,3600),method:clean(q&&q.method,8).toUpperCase(),url:cleanUrl(q&&q.url,160),status:int(q&&q.status,0,999),ms:int(q&&q.ms,0,600000)})),
     screenshotMissing:r.screenshotMissing===true
@@ -225,4 +232,4 @@ async function handle({body,identity,store,ownerEmail,now=Date.now,newId,log}){
   return setStatus({body,identity,store,ownerEmail,now});
 }
 
-module.exports={handle,submit,cleanReport,cleanShot,cleanAudio,cleanUrl,scrub,whoIs,LIMITS,REASONS,STATUSES,ROOT};
+module.exports={handle,submit,cleanReport,tapShape,cleanShot,cleanAudio,cleanUrl,scrub,whoIs,LIMITS,REASONS,STATUSES,ROOT};

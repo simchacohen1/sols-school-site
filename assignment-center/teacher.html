@@ -564,7 +564,7 @@ auth.onAuthStateChanged(async function(u){
     var names={};classes.forEach(function(c){names[c.id]=c.name||c.id});
     var chosen=await B3ClassGate.choose({ids:ids,names:names});
     $('cls').value=chosen;
-    state.classId=$('cls').value;$('app').style.display='';load();Msgs.refreshUnread();
+    state.classId=$('cls').value;$('app').style.display='';load().then(openAskedView);Msgs.refreshUnread();
   }catch(e){$('signin').style.display='';$('app').style.display='none';say($('signinMsg'),e.message)}
 });
 $('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();load()};
@@ -743,6 +743,9 @@ function renderStudentList(box){var rows=studentSummaries();
   rows.forEach(function(m){var tr=el('tr'),td=el('td'),b=el('button',m.name,'link');b.onclick=function(){openStudent(m.id)};td.append(b);tr.append(td,el('td',m.done+' of '+plural(m.given,'assignment')),el('td',m.handedIn+' of '+plural(m.given,'assignment')),el('td',m.pastDue?plural(m.pastDue,'assignment'):'—'));tb.append(tr)});
   t.append(tb);wrap.append(t);box.append(wrap)}
 function openAssignmentsView(){$('listNotice').textContent='';renderReports();showScreen('screenAssignments');fitLayout();if(state.data)load()}
+// Teacher Home's "Waiting for you" line opens the right place: ?view=assignments or ?view=messages (once, when the page opens).
+var askedView=new URLSearchParams(location.search).get('view');
+function openAskedView(){var v=askedView;askedView='';if($('screenHome').hidden)return;if(v==='assignments'&&state.data)openAssignmentsView();else if(v==='messages')$('openMessages').onclick()}
 function openAssignment(id){var a=findAssignment(id);if(a)state.listTab=tabOf(a);state.reportView='assignments';state.sel={kind:'assignment',aid:id};renderReports();showScreen('screenAssignments');fitLayout();
   var card=document.querySelector('#list [data-assignment-id="'+id+'"]');if(card)card.scrollIntoView({block:'nearest'})}
 function openStudent(id){state.openStudentId=id;renderStudentDetail();showScreen('screenStudent')}

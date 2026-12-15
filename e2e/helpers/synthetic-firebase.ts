@@ -97,6 +97,17 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
       return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify({result:{ok:true}})});
     }
+    // Teacher Home's "Waiting for you" counts only read these lists (not in the emulator): nothing waiting. Any other action still fails the test.
+    if(url.hostname===`us-central1-${PROJECT}.cloudfunctions.net`){
+      const reads:Record<string,Record<string,unknown>>={
+        bugReport:{list:{ok:true,reports:[]}},
+        studentRewardsAutoAward:{'rashi-list-pending':{ok:true,requests:[]},'list-chazara-pending':{ok:true,requests:[]}},
+      };
+      const known=reads[url.pathname.slice(1)],cors={'access-control-allow-origin':origin(),'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST, OPTIONS'};
+      if(known&&req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      let action='';try{action=String(req.postDataJSON()?.action||'');}catch{/* not JSON: unknown */}
+      if(known&&known[action])return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(known[action])});
+    }
     if(url.hostname==='us-central1-b3-games.cloudfunctions.net'){
       if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':origin(),'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization,content-type'}});
       const syntheticFunctions:Record<string,unknown>={

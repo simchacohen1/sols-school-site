@@ -114,6 +114,17 @@ test('the tiny student sharing window opts out (its tests expect only the sharin
   assert.match(read('class-pointer-prototype/student-share-window.html').split('\n')[1], /<html[^>]*data-no-report-bug/);
 });
 
+test('a place check that is due sooner is never pushed back by other page changes (the button must not stay on "Edit home" after a resize)', () => {
+  const src = read('report-bug.js'), fn = src.slice(src.indexOf('  var placeDue = 0;'), src.indexOf('  var CSS = '));
+  let now = 0; const set = [], cleared = [];
+  const win = { setTimeout: (f, d) => { set.push(now + d); return set.length; }, clearTimeout: id => cleared.push(id) };
+  const s = new Function('win', 'Date', 'place', 'var placeTimer = 0;' + fn + 'return schedulePlace;')(win, { now: () => now }, () => {});
+  s(100); now = 50; s(300); s(300);
+  assert.deepEqual([set, cleared], [[100], []], 'the resize check still runs at 100 ms');
+  s(10);
+  assert.deepEqual([set, cleared], [[100, 60], [1]], 'a sooner one takes over');
+});
+
 test('a tap never records visible text, aria-label or title (they carry names): only kind, id and type/role', () => {
   const ask = fake('button', { id: 'askShare', 'aria-label': 'Ask Moshe Levi to share his screen', title: 'Moshe Levi' }, 'Ask Moshe Levi to share');
   assert.equal(R.describeTarget(ask), 'button#askShare');

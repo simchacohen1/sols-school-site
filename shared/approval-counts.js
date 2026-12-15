@@ -7,6 +7,8 @@
  *  - Homework: work waiting for the teacher (teacherList counts.waiting: handed in, or photos/recordings sent on a
  *    simple assignment; older servers only send counts.submitted). Same number as the Assignments page.
  * A count that cannot be loaded is null: the pop-up then shows no number and does not grey the item out.
+ * opts.posuk / opts.rewards (promises): Teacher Home already knows these two for the class (shared/teacher-home-waiting.js), so they
+ * are used as they are. opts.rewards = prize purchases and refund requests of this class.
  * Function addresses come from this page's own Firebase project, so staging talks to staging and live to live. */
 (function (root, factory) {
   var api = factory(root);
@@ -94,10 +96,10 @@
     var split = hasPointQueues ? withTimeout(call('studentRewardsAutoAward', { action: 'list-chazara-pending', classId: classId }).then(chazaraSplit)) : null;
     if (grants.chazara === true) out.chazara = split.then(function (s) { return s ? s.chazara : null; });
     if (grants.shorashim === true) out.shorashim = split.then(function (s) { return s ? s.shorashim : null; });
-    if (grants['posuk-practice-scroll'] === true) out['posuk-practice-scroll'] = withTimeout(posukCount(opts.db, opts.workspaceId, classId));
+    if (grants['posuk-practice-scroll'] === true) out['posuk-practice-scroll'] = withTimeout(opts.posuk || posukCount(opts.db, opts.workspaceId, classId));
     // Student Rewards lists the same Chazara/Shorashim point requests plus prize purchases.
     if (grants['student-rewards'] === true) {
-      var prizes = withTimeout(call('studentRewardsTeacher', { action: 'pending' }).then(prizeCount));
+      var prizes = withTimeout(opts.rewards || call('studentRewardsTeacher', { action: 'pending' }).then(prizeCount));
       out['student-rewards'] = Promise.all([prizes, split]).then(function (r) { return rewardsCount(r[0], hasPointQueues, r[1]); });
     }
     if (grants.homework === true) out.homework = withTimeout(call('homeworkPortal', { action: 'teacherList', classId: classId }).then(homeworkCount));

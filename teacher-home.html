@@ -27,15 +27,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="teacher-home.css?v=20261214-site-switch4"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
+<link rel="stylesheet" href="teacher-home.css?v=20261215-waiting"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-signin-fast"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261214-shorashim-teacher"></script>
-<script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261214-hw-waiting"></script>
+<script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261215-waiting"></script><script src="shared/teacher-home-waiting.js?v=20261215-waiting"></script>
 <script src="shared/teacher-home-icons.js?v=20261211-island"></script><script src="shared/teacher-home-layout.js?v=20261211-island"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
-<script src="teacher-home-ui.js?v=20261210-look2"></script>
+<script src="teacher-home-ui.js?v=20261215-waiting"></script>
 <script src="class-site-switch.js?v=20261214-site-switch3"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
@@ -60,6 +60,7 @@
  <div class="th-body" id="thBody">
   <nav class="th-side" id="thSide" aria-label="Teacher Home menu"></nav>
   <main class="th-main" id="thMain">
+   <div id="thWaiting" class="th-waiting hidden" role="status" aria-label="Waiting for you"></div>
    <div id="weeklyMarksNote" class="th-strip hidden" role="status"></div>
    <div id="thEditBar" class="th-editbar hidden"></div>
    <div id="app" class="th-principal hidden"><div id="principalDashboard"></div><div class="teacher-bar"><strong id="who"></strong><div class="sub">Choose a class or open one of the tools enabled for it.</div><div id="principalSummary"></div></div></div>
@@ -120,7 +121,7 @@ function classCatalog(id,row,siteSettings,user){
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
  if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:R.withClass('assignment-center/teacher.html',id),attrs:{id:'homeworkCenterCard'}};
- side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals,attrs:{'data-prize-badge-host':''}};
+ side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals};
  if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
  side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
  if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
@@ -132,12 +133,32 @@ function classCatalog(id,row,siteSettings,user){
 // Each queue shows how many items wait for this class ("Posuk recordings · 3"); queues with nothing waiting are greyed out.
 // Counts come from shared/approval-counts.js. A count that cannot be loaded shows no number and is not greyed out.
 let approvalsGeneration=0;
+/* What is waiting for the teacher in the selected class: red counts on the tiles and menu, and one thin line on top.
+   The line keeps its own row from the start ("Checking…"), so the tiles do not jump when the numbers arrive. */
+let waiting=null,waitingUid='';
+function drawWaiting(v,classId){
+ const box=q('thWaiting');box.replaceChildren();box.classList.toggle('hidden',!v);box.classList.toggle('is-loading',!!(v&&v.loading));
+ if(!v)return;
+ const add=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;box.appendChild(e);return e;};
+ if(v.line.length){
+  add('b','Waiting for you:');
+  v.line.forEach((x,i)=>{if(i)add('span','·','dot').setAttribute('aria-hidden','true');const a=add('a',x.label+' ');a.href=R.withClass(x.href,classId);a.dataset.waiting=x.key;const n=document.createElement('strong');n.textContent=B3TeacherHomeWaiting.short(x.count);a.appendChild(n);});
+ }else add('span',v.loading?'Checking what is waiting for you…':v.unknown.length?'':'✓ Nothing is waiting for you right now.','quiet');
+ if(!v.loading&&v.unknown.length)add('span','Could not check: '+v.unknown.join(', ')+'.','quiet');
+}
+function setWaitingClass(user,cur){
+ const uid=!previewActive&&user&&user.uid||'';
+ if(waiting&&waitingUid!==uid){waiting.destroy();waiting=null;}
+ if(!waiting&&uid&&cur&&window.B3TeacherHomeWaiting){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),onChange:(v,id)=>{drawWaiting(v,id);ui&&ui.setWaiting(v);}});}
+ if(!cur||!waiting)drawWaiting(null);
+ if(waiting)waiting.setClass(cur?{id:cur.id,grants:cur.row.toolGrants||{},only:!!homeState&&homeState.rows.length===1}:null);
+}
 function openApprovals(){
  const cur=homeState&&homeState.current();if(!cur)return;
  const grants=cur.row.toolGrants||{},gen=++approvalsGeneration;
  const links=R.approvalLinks.filter(l=>grants[l.grant]===true);
  const C=window.B3ApprovalCounts,user=firebase.auth().currentUser;
- const counts=!previewActive&&C&&user&&links.length?C.load({grants,classId:cur.id,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,db,workspaceId:WS,getToken:()=>user.getIdToken()}):{};
+ const counts=!previewActive&&C&&user&&links.length?C.load({grants,classId:cur.id,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,db,workspaceId:WS,getToken:()=>user.getIdToken(),posuk:waiting?waiting.when('posuk'):undefined,rewards:waiting?waiting.when('rewards'):undefined}):{};
  q('approvalsSub').textContent='Review queues for '+(cur.row.name||cur.id)+'.';
  const icon=l=>l.iconKind==='rashi'?'<span class="ap-icon rashi-icon" lang="he" dir="rtl" aria-hidden="true">'+esc(l.icon)+'</span>':'<span class="ap-icon" aria-hidden="true">'+l.icon+'</span>';
  q('approvalsList').innerHTML=links.length?links.map(l=>'<a data-grant="'+esc(l.grant)+'"'+(counts[l.grant]?' data-loading="1"':'')+' href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'">'+icon(l)+'<span class="ap-title">'+esc(C&&counts[l.grant]?C.label(l.title,null,true):l.title)+'</span></a>').join(''):'<p>No review queues are enabled for this class.</p>';
@@ -273,6 +294,7 @@ async function render(user,access){
  if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
  const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
  if(principalHome){
+  setWaitingClass(user,null);
   if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
   q('homeClassPick').replaceChildren();  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
@@ -292,6 +314,7 @@ async function render(user,access){
  const onClass=(cur,initial)=>{
   if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
+   setWaitingClass(user,null);
    home.setClass({tiles:{},sideItems:{},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
    q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';
@@ -300,6 +323,7 @@ async function render(user,access){
   const row=cur?cur.row:{},id=cur?cur.id:'';
   const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
+  setWaitingClass(user,cur);
   first=false;
   const lock=q('thLock'),screens=q('thScreens');
   lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);
@@ -356,4 +380,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
   if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
  }).catch(()=>{});
 }catch(e){}})();
-</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261210-approvals" defer></script><script src="assignment-center/teacher-home-unread.js?v=20261130-unread" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body></html>
+</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261215-waiting" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body></html>

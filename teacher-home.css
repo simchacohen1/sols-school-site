@@ -74,6 +74,7 @@ body.th>.b3-staging-notice{flex:none;margin:4px auto;padding:3px 12px;width:min(
 .th-empty{padding:30px;text-align:center;color:#64748b;font-weight:700}
 
 body.th.editing .th-strip{display:none}
+body.th.editing .th-waiting{display:none}
 /* ---- sections ---- */
 .th-sec{--bg1:#e6f2ff;--bg2:#cfe6fb;--ink:#1d4ed8;border-radius:22px;padding:calc(var(--th-s)*8px) calc(var(--th-s)*12px) calc(var(--th-s)*12px);background:linear-gradient(180deg,var(--bg1),var(--bg2));border:1px solid rgba(0,0,0,.06);box-shadow:0 3px 10px rgba(30,60,110,.1);min-width:0;display:flex;flex-direction:column;gap:calc(var(--th-s)*6px)}
 .th-sec.c-blue{--bg1:#eaf4ff;--bg2:#cfe5fb;--ink:#1456b8}
@@ -265,3 +266,24 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 @media(max-width:1300px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
 /* Chromebook widths: the buttons on the right show just their icons (their names stay in the tooltip and for screen readers). */
 @media(max-width:1100px) and (min-width:761px){.th-actions{gap:6px}.th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}.th-actions .th-btn>span[aria-hidden]{font-size:18px}.th-classpick select{max-width:110px}}
+
+/* "Waiting for you" line + red counts (shared/teacher-home-waiting.js). Every count has its own space: on a tile it is a small
+   column beside the picture (the picture gives way when the tile is narrow), in the menu it sits after the name. */
+.th-waiting{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:26px;padding:0 12px;font:700 15px/1.3 'Nunito',sans-serif;color:#1f2a44}
+.th-waiting b{font:700 16px 'Fredoka',sans-serif;color:#b91c1c;white-space:nowrap}
+.th-waiting a{color:#12407a;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;border-radius:6px;padding:2px 3px}
+.th-waiting a strong{color:#b91c1c;font-weight:900}
+.th-waiting a:hover{background:#e0ecff}.th-waiting a:focus-visible{outline:3px solid #1d6fd6}
+.th-waiting .dot{color:#94a3b8}.th-waiting .quiet{color:#52607a;font-size:14px}
+.th-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:800 12px/1 Arial,sans-serif;white-space:nowrap}
+.th-nav:has(.th-badge){gap:6px}.th-nav:has(.th-badge)>span:not(.th-ni):not(.th-badge),.th-more:has(.th-badge)>span:not([aria-hidden]):not(.th-badge){flex:1 1 auto;min-width:0}
+.th-sec .th-tile.has-wait{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--th-s)*72px)) minmax(var(--badge-w,22px),1fr);justify-items:center;align-content:center;align-items:center;column-gap:1px}
+.th-tile.has-wait>.th-ic{grid-column:2;grid-row:1;max-width:100%}
+.th-tile.has-wait>.th-ic.photo{width:100%;height:auto;aspect-ratio:1}
+.th-tile.has-wait>.th-ic svg,.th-tile.has-wait>.th-ic img{max-width:100%}
+.th-tile.has-wait>.th-badge{grid-column:3;grid-row:1;align-self:start;justify-self:start}
+.th-tile.has-wait>.th-name{grid-column:1/-1;grid-row:2}
+html[data-th-colors=dark] .th-waiting{color:#e6ecf8}
+html[data-th-colors=dark] .th-waiting b,html[data-th-colors=dark] .th-waiting a strong{color:#ffa3a8}
+html[data-th-colors=dark] .th-waiting a{color:#a9cdff}html[data-th-colors=dark] .th-waiting a:hover{background:#1b2740}
+html[data-th-colors=dark] .th-waiting .quiet{color:#a8b6d2}

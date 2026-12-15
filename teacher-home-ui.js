@@ -6,6 +6,8 @@
  * tiles: { id: {title, icon, iconKind, href} } for the tiles THIS class has (already limited by the class's tool grants).
  * sideItems: { id: {title, icon, href | action, newTab} } the sidebar tools this teacher has.
  * save(layout) -> Promise<'cloud'|'device'>  (the page decides where it is stored).
+ * setWaiting(view|null): the red counts (view from shared/teacher-home-waiting.js). They are painted on the tiles and menu
+ * items that are on the screen; hidden tiles and edit mode show none.
  * Everything is drawn with DOM calls (no HTML strings), so a tool name can never inject markup.
  */
 (function (root) {
@@ -43,7 +45,7 @@
   }
 
   function create(o) {
-    var L = o.layoutLib, st = { raw: null, edit: false, drawer: false, more: false, tiles: {}, side: {}, overview: null, canEdit: false, admin: null, drag: null, armed: false, saveText: '' };
+    var L = o.layoutLib, st = { raw: null, edit: false, drawer: false, more: false, tiles: {}, side: {}, overview: null, canEdit: false, admin: null, drag: null, armed: false, saveText: '', wait: null };
     var saveTimer = null, fitTimer = null, adminBtns = [], homeBtn = null;
 
     function resolved() { return L.resolve(st.raw, Object.keys(st.tiles)); }
@@ -116,7 +118,7 @@
       split.top.forEach(function (id) { scroll.appendChild(navRow(id, st.side[id], true)); });
       if (split.more.length) {
         var open = st.more || st.edit;
-        scroll.appendChild(h('button', { class: 'th-more', type: 'button', id: 'thMoreBtn', 'aria-expanded': open ? 'true' : 'false', onclick: function () { st.more = !st.more; drawSide(); fit(); } },
+        scroll.appendChild(h('button', { class: 'th-more', type: 'button', id: 'thMoreBtn', 'aria-expanded': open ? 'true' : 'false', onclick: function () { st.more = !st.more; drawSide(); paintWaiting(); fit(); } },
           [h('span', { 'aria-hidden': 'true', text: open ? '▾' : '▸' }), h('span', { text: 'More' })]));
         if (open) split.more.forEach(function (id) { scroll.appendChild(navRow(id, st.side[id], true)); });
       }
@@ -306,7 +308,37 @@
     }
     function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 60); }
 
-    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); fit(); }
+    /* ---------------- waiting counts ---------------- */
+    function badge(host, key, count, label, prefix) {
+      var b = host.querySelector(':scope > .th-badge[data-wait="' + key + '"]'), text = (prefix || '') + (count > 99 ? '99+' : count);
+      if (!count) { if (b) b.remove(); return; }
+      if (!b) { b = h('span', { class: 'th-badge', role: 'img', 'data-wait': key }); host.appendChild(b); }
+      if (b.textContent !== text) b.textContent = text;
+      b.title = count + ' ' + label;
+      b.setAttribute('aria-label', count + ' ' + label);
+    }
+    function paintWaiting() {
+      var w = (!st.edit && !st.overview && st.wait) || { tiles: {}, side: {} };
+      o.inner.querySelectorAll('a.th-tile').forEach(function (t) {
+        var n = w.tiles[t.getAttribute('data-tool')] || 0;
+        t.classList.toggle('has-wait', !!n);
+        t.style.setProperty('--badge-w', n > 99 ? '36px' : n > 9 ? '26px' : '22px'); // a fixed width: the tool's name must never squeeze the picture
+        badge(t, 'tile', n, 'waiting for you');
+      });
+      o.side.querySelectorAll('[data-side],[data-admin="bug-reports"]').forEach(function (a) {
+        var list = w.side[a.getAttribute('data-side') || a.getAttribute('data-admin')] || [], by = {};
+        list.forEach(function (x) { by[x.key] = x.count; });
+        a.querySelectorAll(':scope > .th-badge').forEach(function (b) { if (!by[b.getAttribute('data-wait')]) b.remove(); });
+        list.forEach(function (x) { badge(a, x.key, x.count, x.key === 'messages' ? 'unread messages' : 'waiting for you', x.key === 'messages' ? '💬 ' : ''); });
+      });
+      // Something waiting inside the folded "More" list shows on More itself.
+      var more = o.side.querySelector('#thMoreBtn');
+      if (more) badge(more, 'more', more.getAttribute('aria-expanded') === 'true' ? 0 : L.sidebarSplit(st.raw, Object.keys(st.side)).more.reduce(function (n, id) {
+        return n + (w.side[id] || []).reduce(function (m, x) { return m + x.count; }, 0);
+      }, 0), 'waiting for you');
+    }
+
+    function draw() { doc.body.classList.toggle('editing', st.edit); drawSide(); drawEditBar(); drawHome(); drawDrawer(); paintWaiting(); fit(); }
 
     root.addEventListener('resize', fitSoon);
     /* Something above the tiles can appear or disappear later (the weekly-marks strip, a staging notice): refit when the room changes. */
@@ -315,13 +347,14 @@
     return {
       setOverview: function (cards) { st.overview = cards; st.edit = false; st.drawer = false; closePane(); draw(); },
       setClass: function (c) {
-        st.overview = null;
+        st.overview = null; st.wait = null;
         st.tiles = c.tiles || {}; st.side = c.sideItems || {}; st.canEdit = !!c.canEdit; st.admin = c.admin || null;
         if (c.layout !== undefined) st.raw = c.layout;
         if (!st.canEdit) { st.edit = false; st.drawer = false; }
         if (c.deepLink && c.deepLink.panel) st.pendingPane = c.deepLink;
         draw();
       },
+      setWaiting: function (view) { st.wait = view || null; paintWaiting(); fitSoon(); },
       setLayout: function (raw) { st.raw = raw; draw(); },
       openAdmin: function (id) { var it = st.admin && st.admin.items.filter(function (i) { return i.id === id; })[0]; if (it && it.__btn) openPane(it, it.__btn); return !!it; },
       destroy: function () { root.removeEventListener('resize', fitSoon); if (ro) ro.disconnect(); clearTimeout(saveTimer); clearTimeout(fitTimer); },

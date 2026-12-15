@@ -117,3 +117,26 @@ test('live principal record immediately denies removed, inactive, or empty scope
  ]) assert.deepEqual(accessFromPrincipalRecord(record),
    {authorized:false,role:'',accountType:'principal',classIds:[]});
 });
+
+test('signIns: sign-in ids (nothing else) of the supervised teachers, the principal and the owner; never other staff',()=>{
+ const {signIns}=require('../principal-scope.js');
+ const inv={a:{claimedUid:'uA',name:'A'},b:{name:'never signed in'},c:{claimedUid:'uC'},off:{claimedUid:'uOff',active:false},p2:{claimedUid:'uP2',accountType:'principal'}};
+ const p={claimedUid:'uP',supervisedTeacherIds:{a:true,b:true,off:true,p2:true,missing:true}};
+ assert.deepEqual(signIns(inv,'p1',p,{id:'own',uid:'uOwner'}),{a:'uA',p1:'uP',own:'uOwner'});
+ assert.deepEqual(signIns(inv,'p1',{supervisedTeacherIds:{}},null),{});
+});
+test('Owner Admin reconcile: on a principal whose records are already right, the only write is the sign-in ids field, once',async()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','owner-admin.html'),'utf8');
+ const pick=name=>{const at=html.search(new RegExp('(async )?function '+name+'\\('));const end=html.indexOf('\n}',at);const line=html.indexOf('\n',at);return name==='reconcilePrincipals'?html.slice(at,end+2):html.slice(at,line)};
+ const P=require('../principal-scope.js'),S=require('../school-scope.js');
+ const invites={a:{name:'Rabbi A',email:'a@x.org',active:true,claimedUid:'uA',classIds:{et:true}},
+  p:{name:'P',email:'p@x.org',active:true,accountType:'principal',claimedUid:'uP',supervisedTeacherIds:{a:true},classIds:{et:true},supervisedTeachers:{a:{name:'Rabbi A',classIds:{et:true}}}}};
+ const rec={email:'p@x.org',active:true,accountType:'principal',classIds:{et:true},supervisedTeachers:{a:{name:'Rabbi A',classIds:{et:true}}}};
+ const writes=[],db={ref:path=>({once:async()=>({val:()=>path&&path.endsWith('/teachers/uP')?rec:null}),update:async u=>{writes.push(u)}})};
+ const firebase={auth:()=>({currentUser:{uid:'uOwner',email:S.OWNER_EMAIL,emailVerified:true}})};
+ const run=new Function('db','WS','B3PrincipalScope','B3SchoolScope','firebase','OWNER',pick('sameMap')+'\n'+pick('isOwner')+'\n'+pick('reconcilePrincipals')+'\nreturn reconcilePrincipals;')(db,'ws',P,S,firebase,S.OWNER_EMAIL);
+ await run(invites,{et:{active:true}});
+ assert.deepEqual(writes,[{'b3Games/workspaces/ws/teacherInvites/p/staffSignIns':{a:'uA',p:'uP',[S.inviteKey(S.OWNER_EMAIL)]:'uOwner'}}]);
+ await run(invites,{et:{active:true}});
+ assert.equal(writes.length,1,'nothing is written again when nothing changed');
+});

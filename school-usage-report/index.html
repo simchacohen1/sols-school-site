@@ -247,7 +247,7 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261213-class-pointer-first"></script>
+<script src="core.js?v=20261215-who-taught"></script>
 <script>
 (function(){
 'use strict';
@@ -264,7 +264,7 @@ const obj=v=>v&&typeof v==='object'?v:{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
 const WSP='b3Games/workspaces/'+WS;
-let user=null,access=null,isOwner=false,preview=null,schools={},classCatalog=[],teacherCatalog=[],rashiAdminAsked=false;
+let user=null,access=null,isOwner=false,preview=null,schools={},classCatalog=[],teacherCatalog=[],staffPeople=[],rashiAdminAsked=false;
 let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
 let period='week',tab='cp',cache={};
 
@@ -273,9 +273,11 @@ let period='week',tab='cp',cache={};
 const teacherName=(id,name)=>B3SchoolScope.teacherDisplayName(id,name);
 async function schoolsForPerson(){
  if(isOwner){
-  const [sRaw,inv]=await Promise.all([get(WSP+'/schools'),get(WSP+'/teacherInvites')]);
+  const [sRaw,inv,recs,adm]=await Promise.all([get(WSP+'/schools'),get(WSP+'/teacherInvites'),get(WSP+'/teachers'),get('b3Games/admins')]);
   schools=B3SchoolScope.normalizeSchools(sRaw||{});
   const invites=obj(inv);
+  /* Who each sign-in id belongs to, also the owner, admins, principals and covers, so every lesson shows who taught it (core.js staffPeople). */
+  staffPeople=U.staffPeople({invites,records:recs,admins:adm,me:{uid:user.uid,email:user.email,displayName:user.displayName},nameOf:(id,name)=>/^(me|myself)$/i.test(String(name||'').trim())||id?teacherName(id,name):String(name||'')});
   teacherCatalog=Object.keys(invites).map(id=>({id,rec:invites[id]})).filter(x=>x.rec&&typeof x.rec==='object'&&x.rec.active!==false&&!(x.rec.accountType==='principal'||x.rec.role==='principal'))
    .map(x=>({id:x.id,name:teacherName(x.id,x.rec.name||x.rec.email),uid:typeof x.rec.claimedUid==='string'?x.rec.claimedUid:'',email:typeof x.rec.email==='string'?x.rec.email.trim().toLowerCase():'',schoolId:typeof x.rec.schoolId==='string'?x.rec.schoolId:'',classIds:Object.keys(obj(x.rec.classIds)).filter(c=>c!=='*'&&x.rec.classIds[c]===true)}));
   return Object.keys(schools).sort((a,b)=>schools[a].name.localeCompare(schools[b].name)).map(id=>({id,name:schools[id].name})).concat(teacherCatalog.some(t=>!t.schoolId)?[{id:'_none',name:'No school set'}]:[]);
@@ -284,8 +286,12 @@ async function schoolsForPerson(){
  const chk=preview?{schoolId:preview.schoolId,schoolName:preview.schoolId?String(obj(await get(WSP+'/schools/'+preview.schoolId)).name||''):''}:await B3SchoolScope.checkNigri({db,user,workspaceId:WS});
  if(!chk.schoolId)return [];
  schools[chk.schoolId]={name:chk.schoolName||'My school'};
- /* A principal cannot read teacher records, so sign-in ids are matched from the classes' own teacher lists (core.js teacherMatcher). */
- teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),uid:String(access.supervisedTeachers[id].uid||''),email:String(access.supervisedTeachers[id].email||'').trim().toLowerCase(),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
+ /* A principal cannot read teacher records. The sign-in ids of the teachers he supervises, himself and the owner are saved on his own
+    invitation (staffSignIns, kept up to date by Owner Admin), so a lesson is named by who really taught it, never guessed. */
+ const myRec=preview?null:obj(await get(WSP+'/teachers/'+user.uid)),inviteId=preview?preview.id:(myRec.inviteId||B3SchoolScope.inviteKey(user.email));
+ const signIns=obj(await get(WSP+'/teacherInvites/'+inviteId+'/staffSignIns')),sup=obj(access.supervisedTeachers),ownerId=B3SchoolScope.inviteKey(B3SchoolScope.OWNER_EMAIL);
+ staffPeople=U.staffFromSignIns(signIns,id=>sup[id]?teacherName(id,sup[id].name):id===ownerId?B3SchoolScope.OWNER_NAME:id===inviteId?String(preview?preview.name:myRec.displayName||user.displayName||user.email||''):'');
+ teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),uid:typeof signIns[id]==='string'?signIns[id]:'',email:String(access.supervisedTeachers[id].email||'').trim().toLowerCase(),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
 async function classRecords(){
@@ -439,7 +445,7 @@ function kpCardHtml(c){
  return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===kpClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ca"><span>'+esc(lessonsWord(c.lessons))+' '+esc(periodWord())+'</span>'+cd+'</span><span class="ct">'+tm+nr+plain+'</span></button>';
 }
 function cpView(){
- const p=U.pointerUsage({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,range:range(),compare:U.compareRange(range(),Date.now())});
+ const p=U.pointerUsage({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,people:staffPeople,range:range(),compare:U.compareRange(range(),Date.now())});
  const s=p.summary,cw=cmpWord(),pw=periodWord();
  if(kpClass&&!p.classes.some(c=>c.id===kpClass))kpClass='';
  const fp=f=>'aria-pressed="'+(kpFilter===f)+'"';
@@ -483,7 +489,7 @@ function kpTeachersSide(p){
  return h;
 }
 function kpClassSide(c){
- const list=U.lessonList({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,range:range()}).filter(l=>l.classId===c.id);
+ const list=U.lessonList({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,people:staffPeople,range:range()}).filter(l=>l.classId===c.id);
  const st=U.pointerStatus(c);
  let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="kpClose" aria-label="Close class details">✕</button></div>';
  h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b></div><div class="cpstat '+st.charAt(0)+'"><small>Lessons '+esc(periodWord())+'</small><b>'+c.lessons+'</b>'+(c.minutes?'<small>'+c.minutes+' min in all</small>':'')+'</div></div>';
@@ -498,7 +504,7 @@ function drawKpSide(){
  const x=$('kpClose');if(x)x.onclick=()=>{const was=kpClass;kpClass='';drawKpSide();const b=document.querySelector('#kpGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
 }
 function usageView(){
- const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,range:range(),compare:U.compareRange(range(),Date.now())});
+ const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,people:staffPeople,range:range(),compare:U.compareRange(range(),Date.now())});
  const sum=U.usageSummary(u),all=U.allUsageClasses(u);
  if(selClass&&!all.some(c=>c.id===selClass))selClass='';
  const red=all.filter(c=>U.classStatus(c)==='red');

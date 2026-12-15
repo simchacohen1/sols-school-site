@@ -49,10 +49,9 @@ test.beforeAll(async () => {
   const inv: any = await read(INVITE_ROOT);
   const v: Record<string, unknown> = { [INVITE]: true };
   if (!inv || !inv.name) { madeInvite = true; v[INVITE_ROOT + '/name'] = 'Test Teacher Alef'; v[INVITE_ROOT + '/schoolId'] = 'test_school'; }
-  // The lesson is taught by the Alef teacher's sign-in when the class lists it, so it can be matched to him; otherwise it shows as "teacher not recorded".
+  // The lesson is taught by the Alef teacher's sign-in when his invitation has one, so it can be matched to him; otherwise it shows as "teacher not recorded".
   const uid = inv && typeof inv.claimedUid === 'string' ? inv.claimedUid : '';
-  const tids: any = await read(`b3Games/workspaces/b3-2026/classes/${CLASS}/teacherIds`);
-  lessonMatched = !!uid && !!tids && tids[uid] === true;
+  lessonMatched = !!uid;
   v[LESSON] = { tool: 'class-pointer', by: uid || 'spec_unknown_teacher', at: Date.now() - 60000, s: 'spec_cp_1' };
   keys.forEach((k, i) => {
     const when = Date.now() - (i % 3) * 86400000 - Math.floor(i / 3) * 3600000;

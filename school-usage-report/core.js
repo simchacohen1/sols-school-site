@@ -46,39 +46,76 @@
     return false;
   }
   var setOf = function (a) { var o = {}; (a || []).forEach(function (x) { if (x) o[x] = 1; }); return o; };
-  var sameSet = function (a, b) { var ka = Object.keys(a), kb = Object.keys(b); return ka.length === kb.length && ka.every(function (k) { return b[k]; }); };
   /* Who did a teacher action, one teacher at a time. A class lists its teachers by sign-in id (teacherIds).
      - A row with a sign-in id (usage log `by`, a saved lesson's teacherUid) counts for the teacher with that sign-in id, only when
        the class lists that sign-in id and the teacher is assigned to the class.
      - A row with only an email (Daily Points, Teacher Points) counts for the teacher with that email who is assigned to the class.
-     - A teacher whose sign-in id is not known to the page (the principal's view cannot read teacher records) gets one only when exactly one
-       sign-in id is listed on exactly the same classes as that teacher, and on no other teacher's.
+     - A teacher whose sign-in id is not known is never guessed from the class lists (that credited the owner's lessons to another teacher).
+     - A Class Pointer lesson, or Class Activities opened by staff, whose sign-in id belongs to a known staff member (people: the owner, an
+       admin, a principal, a teacher who covered the class or has since moved) counts for that person, also when the class is not his:
+       the log only accepts a person's own sign-in id, so it says who really taught.
      Anything that cannot be matched is left out: it never counts for every teacher of the class.
-     input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}]. Returns fn(row) -> teacher id or ''. */
-  function teacherMatcher(teachers, classes) {
-    var classMap = {}, uidClasses = {}, byUid = {}, byEmail = {}, claimed = {};
-    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); Object.keys(classMap[c.id]).forEach(function (u) { (uidClasses[u] = uidClasses[u] || {})[c.id] = 1; }); });
+     input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}], people? [{id, uid, name}] (staffPeople).
+     Returns fn(row) -> teacher id, people id, or ''. */
+  function teacherMatcher(teachers, classes, people) {
+    var staff = {};
+    (people || []).forEach(function (p) { if (p && p.uid) staff[p.uid] = p.id; });
+    var classMap = {}, byUid = {}, byEmail = {};
+    (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); });
     var assigned = {};
     (teachers || []).forEach(function (t) {
       assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
-      if (t.uid) { byUid[t.uid] = t.id; claimed[t.uid] = 1; }
+      if (t.uid) byUid[t.uid] = t.id;
       if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
     });
-    var guess = {};
-    (teachers || []).forEach(function (t) {
-      if (t.uid || !Object.keys(assigned[t.id]).length) return;
-      var hits = Object.keys(uidClasses).filter(function (u) { return !claimed[u] && sameSet(uidClasses[u], assigned[t.id]); });
-      if (hits.length === 1) (guess[hits[0]] = guess[hits[0]] || []).push(t.id);
-    });
-    Object.keys(guess).forEach(function (u) { if (guess[u].length === 1) byUid[u] = guess[u][0]; });
     return function (r) {
       r = obj(r);
       if (!isTeacherRow(r) || !classMap[r.classId]) return '';
       var id = '';
-      if (r.teacherUid) { if (!classMap[r.classId][r.teacherUid]) return ''; id = byUid[r.teacherUid] || ''; }
+      if (r.teacherUid) {
+        id = classMap[r.classId][r.teacherUid] ? byUid[r.teacherUid] || '' : '';
+        if (!(id && assigned[id] && assigned[id][r.classId])) return staff[r.teacherUid] || '';
+      }
       else if (r.teacherEmail) id = byEmail[String(r.teacherEmail).trim().toLowerCase()] || '';
       return id && assigned[id] && assigned[id][r.classId] ? id : '';
     };
+  }
+
+  /* Every staff sign-in the owner's page knows, so a lesson can be named whoever taught it. The owner and the admins never go through the
+     teacher sign-in step that links an invitation to a sign-in id, so their own invitation (found by email) is linked here.
+     input: invites {id: record}, records {uid: teacher record}, admins {uid: record}, me {uid, email, displayName}, nameOf(id, name).
+     Returns [{id, uid, name}]: id = the invitation's id when there is one (the same id the teacher list uses), else 'staff:' + uid. */
+  function staffPeople(o) {
+    var invites = obj(o.invites), records = obj(o.records), admins = Object.assign({}, obj(o.admins)), me = obj(o.me), out = {}, byMail = {};
+    var nameOf = o.nameOf || function (id, name) { return String(name || id || ''); };
+    var mail = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+    var add = function (uid, id, name) { if (uid && !out[uid]) out[uid] = { id: id, uid: uid, name: name }; };
+    Object.keys(invites).forEach(function (id) {
+      var v = obj(invites[id]), e = mail(v.email);
+      if (e && (!byMail[e] || (v.active !== false && obj(invites[byMail[e]]).active === false))) byMail[e] = id;
+    });
+    if (me.uid && !admins[me.uid]) admins[me.uid] = { email: me.email, displayName: me.displayName };
+    Object.keys(admins).forEach(function (uid) {
+      var a = obj(admins[uid]), e = mail(a.email), id = e && byMail[e], v = id ? obj(invites[id]) : {};
+      if (id && (!v.claimedUid || v.claimedUid === uid)) add(uid, id, nameOf(id, v.name || a.displayName || a.name));
+      else add(uid, 'staff:' + uid, nameOf('', a.displayName || a.name || a.email));
+    });
+    Object.keys(invites).forEach(function (id) { var v = obj(invites[id]); if (typeof v.claimedUid === 'string') add(v.claimedUid, id, nameOf(id, v.name || v.email)); });
+    Object.keys(records).forEach(function (uid) { var t = obj(records[uid]); add(uid, 'staff:' + uid, nameOf('', t.displayName || t.name || t.email)); });
+    return Object.keys(out).map(function (uid) { return out[uid]; }).filter(function (p) { return p.name; });
+  }
+  /* The principal's version: signIns {invitation id: sign-in id} from the principal's own invitation (principal-scope.js signIns), names {id: name}. */
+  function staffFromSignIns(signIns, nameOf) {
+    signIns = obj(signIns);
+    return Object.keys(signIns).filter(function (id) { return typeof signIns[id] === 'string' && signIns[id]; })
+      .map(function (id) { return { id: id, uid: signIns[id], name: nameOf(id) }; }).filter(function (p) { return p.name; });
+  }
+  /* id -> name for everyone a lesson can be matched to. */
+  function staffNames(teachers, people) {
+    var n = {};
+    (people || []).forEach(function (p) { n[p.id] = p.name; });
+    (teachers || []).forEach(function (t) { n[t.id] = t.name; });
+    return n;
   }
 
   /* Thresholds, kept in one place so the page can explain them. */
@@ -208,9 +245,8 @@
      input: { rows (prepared), classes:[{id,name,teacherNames}], range } */
   /* With input.teachers, each lesson also gets taughtBy: the one teacher it is matched to (teacherMatcher), or '' when it cannot be matched. */
   function lessonList(input) {
-    var b = bounds(input.range), classMap = {}, whoDid = input.teachers ? teacherMatcher(input.teachers, input.classes) : null, tName = {};
+    var b = bounds(input.range), classMap = {}, whoDid = input.teachers ? teacherMatcher(input.teachers, input.classes, input.people) : null, tName = staffNames(input.teachers, input.people);
     (input.classes || []).forEach(function (c) { classMap[c.id] = c; });
-    (input.teachers || []).forEach(function (t) { tName[t.id] = t.name; });
     return inRange(input.rows, b).filter(function (r) { return r.tool === 'pointer' && classMap[r.classId]; }).map(function (r) {
       var c = classMap[r.classId], l = r.lesson || {}, tid = whoDid ? whoDid(r) : '';
       return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), taughtBy: tid ? (tName[tid] || tid) : '', when: r.when, minutes: l.minutes == null ? null : l.minutes,
@@ -283,8 +319,7 @@
     input.students.forEach(function (s) { if (totalByClass[s.classId] !== undefined) totalByClass[s.classId]++; });
     var perClass = {};
     input.classes.forEach(function (c) { perClass[c.id] = { activities: 0, tools: {}, active: {}, teacherActs: 0, byTeacher: {}, prev: {} }; });
-    var whoDid = teacherMatcher(input.teachers, input.classes), teacherActs = {}, teacherName = {};
-    (input.teachers || []).forEach(function (t) { teacherName[t.id] = t.name; });
+    var whoDid = teacherMatcher(input.teachers, input.classes, input.people), teacherActs = {}, teacherName = staffNames(input.teachers, input.people);
     var toolTotals = {}; TOOLS.forEach(function (t) { toolTotals[t.id] = 0; });
     rows.forEach(function (r) {
       var pc = perClass[r.classId]; if (!pc) return;
@@ -337,12 +372,12 @@
 
   /* ---------- Class Pointer tab (the first tab: what the principal mostly asks about) ----------
      input: { rows (prepared), classes:[{id,name,schoolId,schoolName,grade,teacherNames,teacherIds}], teachers:[{id,name,uid?,email?,classIds}],
-              range, compare? ({from,to} ms: the same span one week earlier) }
+              people? (staffPeople), range, compare? ({from,to} ms: the same span one week earlier) }
+     Someone who is not a teacher of this school's classes but taught a lesson here (a cover, the owner, a principal) is added to the teachers.
      Each lesson counts for the class. It counts for a teacher only when it can be matched to that one teacher (teacherMatcher);
      a lesson that cannot be matched still counts for the class and the total, under "teacher not recorded". No student names. */
   function pointerUsage(input) {
-    var b = bounds(input.range), whoDid = teacherMatcher(input.teachers, input.classes), teacherName = {};
-    (input.teachers || []).forEach(function (t) { teacherName[t.id] = t.name; });
+    var b = bounds(input.range), whoDid = teacherMatcher(input.teachers, input.classes, input.people), teacherName = staffNames(input.teachers, input.people);
     var per = {};
     (input.classes || []).forEach(function (c) { per[c.id] = { lessons: 0, minutes: 0, byTeacher: {}, unmatched: 0, prev: 0 }; });
     var lessonsBy = {};
@@ -374,7 +409,10 @@
     var classMap = {}; (input.classes || []).forEach(function (c) { classMap[c.id] = c; });
     var teachers = (input.teachers || []).map(function (t) {
       return { id: t.id, name: t.name, lessons: lessonsBy[t.id] || 0, classNames: (t.classIds || []).filter(function (c) { return classMap[c]; }).map(function (c) { return classMap[c].name; }) };
-    }).sort(function (x, y) { return y.lessons - x.lessons || x.name.localeCompare(y.name); });
+    });
+    var listed = {}; teachers.forEach(function (t) { listed[t.id] = 1; });
+    Object.keys(lessonsBy).forEach(function (id) { if (!listed[id]) teachers.push({ id: id, name: teacherName[id] || id, lessons: lessonsBy[id], classNames: [] }); });
+    teachers.sort(function (x, y) { return y.lessons - x.lessons || x.name.localeCompare(y.name); });
     var lessons = list.reduce(function (n, c) { return n + c.lessons; }, 0);
     return {
       schools: schoolList, classes: list, teachers: teachers,
@@ -635,7 +673,7 @@
   return { pointerUsage: pointerUsage, pointerStatus: pointerStatus, filterPointer: filterPointer, pointerCsv: pointerCsv,
     TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
     classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
-    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
+    TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, staffPeople: staffPeople, staffFromSignIns: staffFromSignIns, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,
     prepare: prepare, usageLogRows: usageLogRows, inRange: inRange, bounds: bounds, weekBuckets: weekBuckets, trendOf: trendOf, usage: usage, progress: progress, studentDetail: studentDetail,
     toCsv: toCsv, usageCsv: usageCsv, lessonsCsv: lessonsCsv, lessonList: lessonList, gameBreakdown: gameBreakdown, isTestClass: isTestClass, isTestTeacher: isTestTeacher, showTestClasses: showTestClasses, looksTest: looksTest, LESSON_FEATURES: LESSON_FEATURES, gameLabel: gameLabel, progressCsv: progressCsv, studentsCsv: studentsCsv, dayStart: dayStart, dayEnd: dayEnd };
 });

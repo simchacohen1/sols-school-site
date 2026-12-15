@@ -21,6 +21,17 @@
     });
     return {classIds,supervisedTeachers,active:Object.keys(classIds).length>0};
   }
+  /* Whose sign-in is whose, for one principal: {invitation id: sign-in id}, ids only. Saved as staffSignIns on the principal's own
+   * invitation (the only staff record a principal may read), so the School usage report can name who taught a lesson without guessing.
+   * Only the teachers this principal supervises, the principal himself, and the owner (who never claims an invitation). Grants nothing. */
+  function signIns(invites,principalId,assignment,owner){
+    const out={},picked=assignment&&assignment.supervisedTeacherIds||{};
+    const add=(id,uid)=>{if(/^[A-Za-z0-9_-]{1,128}$/.test(String(id||''))&&/^[A-Za-z0-9_-]{1,128}$/.test(String(uid||'')))out[id]=uid;};
+    Object.keys(picked).sort().forEach(id=>{const t=(invites||{})[id];if(picked[id]===true&&t&&!principal(t)&&t.active!==false)add(id,t.claimedUid);});
+    add(principalId,assignment&&assignment.claimedUid);
+    if(owner)add(owner.id,owner.uid);
+    return out;
+  }
   function accessFromPrincipalRecord(record){
     if(!principal(record)||record.active===false)return {authorized:false,role:'',accountType:'principal',classIds:[]};
     const classIds=Object.keys(record.classIds||{}).filter(id=>
@@ -29,7 +40,7 @@
     if(!classIds.length)return {authorized:false,role:'',accountType:'principal',classIds:[]};
     return {authorized:true,role:'teacher',accountType:'principal',supervisedTeachers:record.supervisedTeachers||{},classIds};
   }
-  const api={principal,derive,accessFromPrincipalRecord};
+  const api={principal,derive,signIns,accessFromPrincipalRecord};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.B3PrincipalScope=api;
 })(typeof window==='object'?window:globalThis);

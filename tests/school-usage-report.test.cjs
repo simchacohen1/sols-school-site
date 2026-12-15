@@ -275,16 +275,16 @@ test('teachers are counted one by one: two teachers share a class, only the one 
   /* A teacher not assigned to the class does not count there. */
   assert.equal(C.teacherMatcher([{ id: 'x', uid: 'uidA', classIds: ['c9'] }], [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c9', teacherIds: ['uidA'] }])({ tool: 'pointer', classId: 'c1', teacherUid: 'uidA' }), '');
 });
-test('principal view (no sign-in ids known): a sign-in id is matched only when exactly one teacher has exactly its classes', () => {
-  const cls = [{ id: 'c1', teacherIds: ['uidA'] }, { id: 'c2', teacherIds: ['uidA', 'uidB'] }, { id: 'c3', teacherIds: ['uidB'] }, { id: 'c4', teacherIds: ['uidC', 'uidD'] }];
-  const ts = [{ id: 'A', classIds: ['c1', 'c2'] }, { id: 'B', classIds: ['c2', 'c3'] }, { id: 'C', classIds: ['c4'] }, { id: 'D', classIds: ['c4'] }];
-  const m = C.teacherMatcher(ts, cls);
-  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidA' }), 'A');
-  assert.equal(m({ tool: 'pointer', classId: 'c2', teacherUid: 'uidB' }), 'B');
-  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidC' }), '', 'two teachers with the same classes: cannot tell, left out');
-  assert.equal(m({ tool: 'pointer', classId: 'c4', teacherUid: 'uidD' }), '');
-  assert.equal(m({ tool: 'daily', classId: 'c1', teacherEmail: 'a@x.org' }), '', 'no email known in this view: left out');
-  assert.equal(m({ tool: 'games', classId: 'c1', teacherUid: 'uidA' }), '', 'games are a boy\'s action');
+test('principal view: a sign-in id is never guessed from the class lists (it credited the owner\'s lessons to another teacher)', () => {
+  const cls = [{ id: 'et', teacherIds: ['uOwner'] }, { id: 'wt', teacherIds: ['uOwner'] }];
+  const hall = { id: 'hall', name: 'Rabbi Hall', classIds: ['et', 'wt'] };
+  const lesson = { tool: 'pointer', classId: 'et', teacherUid: 'uOwner' };
+  assert.equal(C.teacherMatcher([hall], cls)(lesson), '', 'the only teacher with those classes is still not credited');
+  const people = C.staffFromSignIns({ hall: 'uHall', owner_x: 'uOwner', other: '' }, id => ({ hall: 'Rabbi Hall', owner_x: 'Rabbi Owner' })[id] || '');
+  assert.deepEqual(people.map(p => p.uid), ['uHall', 'uOwner']);
+  assert.equal(C.teacherMatcher([hall], cls, people)(lesson), 'owner_x');
+  assert.equal(C.teacherMatcher([Object.assign({ uid: 'uHall' }, hall)], cls, people)({ tool: 'pointer', classId: 'wt', teacherUid: 'uHall' }), 'hall');
+  assert.equal(C.teacherMatcher([hall], cls)({ tool: 'games', classId: 'et', teacherUid: 'uOwner' }), '', 'games are a boy\'s action');
 });
 test('summary card filters: classes active, need attention, teacher used it, one tool', () => {
   const list = [{ id: 'g', active: 9, total: 10, tools: { quiz: 2 } }, { id: 'y', active: 1, total: 10, tools: { games: 1 } }, { id: 'r', active: 0, total: 10, tools: { pointer: 1 }, teacherUsed: true }];
@@ -453,4 +453,54 @@ test('the report page opens on the Class Pointer tab; boys active and games are 
   assert.ok(!/Boys active|Games/i.test(kpis));
   // A school with no teachers listed never says "Every teacher used Class Pointer".
   assert.match(tab, /!p\.teachers\.length\?'No teachers are listed for this school yet\.'/);
+});
+
+/* ---------- Who taught: the owner, admins, principals and covers ("teacher not recorded", Dec 2026) ---------- */
+const whoInvites = {
+  me_inv: { name: 'Me', email: 'Owner@x.org', active: true, classIds: { k1: true } },               // the owner's own invitation: never linked to his sign-in
+  me_old: { name: 'old', email: 'owner@x.org', active: false },
+  hall: { name: 'Rabbi Hall', email: 'hall@x.org', claimedUid: 'uHall', classIds: { k1: true } },
+  moved: { name: 'Rabbi Moved', email: 'moved@x.org', claimedUid: 'uMoved', classIds: { k2: true } },
+  prin: { name: 'Rabbi Principal', email: 'prin@x.org', claimedUid: 'uPrin', accountType: 'principal', classIds: { k1: true } }
+};
+const whoPeople = extra => C.staffPeople(Object.assign({ invites: whoInvites, records: { uGone: { displayName: 'Rabbi Gone' }, uHall: { displayName: 'other spelling' } },
+  admins: { uOwner: { active: true, email: 'owner@x.org', displayName: 'Owner Person' }, uAdm: { active: true, displayName: 'Admin Two' } }, nameOf: (id, n) => n === 'Me' ? 'Rabbi Owner' : n }, extra));
+test('staffPeople: the owner is linked to his own invitation by email; admins, principals and former teachers are known too', () => {
+  const by = Object.fromEntries(whoPeople().map(p => [p.uid, [p.id, p.name]]));
+  assert.deepEqual(by.uOwner, ['me_inv', 'Rabbi Owner'], 'the active invitation, not the old one');
+  assert.deepEqual(by.uAdm, ['staff:uAdm', 'Admin Two']);
+  assert.deepEqual(by.uHall, ['hall', 'Rabbi Hall']);
+  assert.deepEqual(by.uPrin, ['prin', 'Rabbi Principal']);
+  assert.deepEqual(by.uGone, ['staff:uGone', 'Rabbi Gone']);
+  const me = C.staffPeople({ invites: whoInvites, me: { uid: 'uOwner', email: 'OWNER@x.org', displayName: 'O' } });
+  assert.equal(me.find(p => p.uid === 'uOwner').id, 'me_inv', 'the signed-in owner is known even without an admin record');
+  assert.deepEqual(C.staffPeople({}), []);
+});
+test('lessons started by the owner, an admin, a principal or a cover are recorded with that person\'s name, past lessons too', () => {
+  const cls = [{ id: 'k1', name: 'B3 ET', schoolId: 's', teacherIds: ['uHall', 'uOwner', 'uMoved'] }, { id: 'k2', name: 'B5 ET', schoolId: 's', teacherIds: ['uMoved'] }];
+  const ts = [{ id: 'me_inv', name: 'Rabbi Owner', uid: '', email: 'owner@x.org', classIds: ['k1'] }, { id: 'hall', name: 'Rabbi Hall', uid: 'uHall', classIds: ['k1'] }, { id: 'moved', name: 'Rabbi Moved', uid: 'uMoved', classIds: ['k2'] }];
+  const events = {}; ['uOwner', 'uOwner', 'uHall', 'uMoved', 'uPrin', 'uAdm', 'uStranger'].forEach((by, i) => { events['e' + i] = { tool: 'class-pointer', by, at: day(1) + i, s: 'L' + i }; });
+  const rows = C.prepare(C.usageLogRows({ classId: 'k1', className: 'B3 ET', studentIds: ['a'], events }).concat(C.usageLogRows({ classId: 'k2', className: 'B5 ET', studentIds: [], events: { z: { tool: 'class-pointer', by: 'uOwner', at: day(1) } } })));
+  const input = { rows, classes: cls, teachers: ts, students: [], people: whoPeople(), range: C.periodRange('week', NOW) };
+  const p = C.pointerUsage(input), k = id => Object.fromEntries(p.classes.find(c => c.id === id).taughtBy.map(t => [t.name, t.count]));
+  assert.deepEqual(k('k1'), { 'Rabbi Owner': 2, 'Rabbi Hall': 1, 'Rabbi Moved': 1, 'Rabbi Principal': 1, 'Admin Two': 1 });
+  assert.deepEqual(k('k2'), { 'Rabbi Owner': 1 }, 'the owner covering a class that is not his');
+  assert.equal(p.summary.unmatched, 1, 'a sign-in nobody knows is still not recorded, never guessed');
+  assert.equal(p.teachers.find(t => t.id === 'me_inv').lessons, 3, 'in Lessons by teacher once, under his own name');
+  assert.equal(p.teachers.filter(t => t.name === 'Rabbi Owner').length, 1);
+  assert.deepEqual([p.summary.teachersUsed, p.summary.teachersTotal], [5, 5], 'a principal and an admin who taught are added to both numbers');
+  assert.equal(C.lessonList(input).filter(l => l.taughtBy === 'Rabbi Owner').length, 3);
+  assert.equal(C.usage(input).teachers.find(t => t.id === 'me_inv').teacherActive, true);
+  const none = C.pointerUsage(Object.assign({}, input, { rows: [] }));
+  assert.equal(none.summary.teachersTotal, 3, 'someone outside the school is listed only when he taught here');
+});
+test('the report page loads every staff sign-in and gives it to every tab that names a teacher', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /staffPeople=U\.staffPeople\(\{invites,records:recs,admins:adm,me:\{uid:user\.uid/);
+  assert.equal((html.match(/teachers:loaded\.teachers/g) || []).length, (html.match(/teachers:loaded\.teachers,people:staffPeople/g) || []).length);
+});
+test('the principal page reads the sign-in ids from his own invitation only', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
+  assert.match(html, /get\(WSP\+'\/teacherInvites\/'\+inviteId\+'\/staffSignIns'\)/);
+  assert.match(html, /staffPeople=U\.staffFromSignIns\(signIns,/);
 });

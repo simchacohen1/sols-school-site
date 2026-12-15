@@ -87,7 +87,7 @@ test('owner: the report opens on Class Pointer; numbers, cards, teachers who did
     expect(cards, 'the staging school shows at least one class card').toBeGreaterThan(0);
 
     // Card colour follows the lessons: green 2+, yellow 1, red none; every card says its lessons this week.
-    const info = await page.locator('#kpGrid .ccard').evaluateAll(els => els.map(e => ({ cls: e.className, n: Number(/(\d+) lessons? this week/.exec(e.textContent || '')?.[1] ?? -1), taught: e.querySelectorAll('.tm').length, nr: !!e.querySelector('.nr') })));
+    const info = await page.locator('#kpGrid .ccard').evaluateAll(els => els.map(e => ({ cls: e.className, n: Number(/(\d+) lessons? this week/.exec(e.querySelector('.ca')?.textContent || '')?.[1] ?? -1), taught: e.querySelectorAll('.tm').length, nr: !!e.querySelector('.nr') })));
     for (const c of info) {
       expect(c.n, JSON.stringify(c)).toBeGreaterThanOrEqual(0);
       expect(c.cls, JSON.stringify(c)).toContain(c.n >= 2 ? 'green' : c.n === 1 ? 'yellow' : 'red');

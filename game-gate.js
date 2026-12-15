@@ -685,6 +685,31 @@
   // A teacher-only page (Work Timer) needs no class tool switch either: a teacher always gets in.
   function arcadeOnlyItem() { return TEACHER_ONLY_PAGES[gameId] === true || !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isArcadeOnly && window.B3ArcadeOpen.isArcadeOnly(gameId)); }
   function arcadeIsOpen() { arcadeLastVerdict = arcadeVerdict(); return arcadeLastVerdict.open; }
+  // "Allow now" (lock-allow-core.js): while the class is LOCKED the teacher let this item through for a while, even if it is
+  // closed in the normal list. Only while the class is locked; the emergency lock and tool switches still win (checked in decide).
+  // Also tells the Games hub which games are let through (window.B3LockAllow + the "b3lock:allow" event).
+  var allowTimer = null;
+  function allowedDuringLock() {
+    var core = window.B3LockAllowCore, now = Date.now(), info = { locked: false, ids: [] }, through = false;
+    if (core && studentActive && studentClassId && arcadeState && !arcadeState.unreadable && lastSettings) {
+      var emergency = lastSettings.siteEnabled === false;
+      var siteClass = studentClassId === "et" || studentClassId === "wt";
+      var locked = siteClass ? !classIsOpen(lastSettings, studentClassId).open : core.platformLocked(assignedClass, now);
+      info.locked = locked && !emergency;
+      info.ids = info.locked ? core.allowedIds(arcadeState.itemAccess, now) : [];
+      through = core.letsThrough({ locked: locked, emergency: emergency, itemAccess: arcadeState.itemAccess, key: itemKey(), now: now });
+      // An allowance ends by the clock: look again the moment the first one runs out.
+      clearTimeout(allowTimer);
+      if (info.ids.length) {
+        var soonest = core.allowedUntil(arcadeState.itemAccess, info.ids[0], now);
+        allowTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(soonest - now, 0) + 300, 2147000000));
+      }
+    }
+    var sig = JSON.stringify(info), old = window.B3LockAllow ? JSON.stringify(window.B3LockAllow) : "";
+    window.B3LockAllow = info;
+    if (sig !== old) { try { window.dispatchEvent(new Event("b3lock:allow")); } catch (e) {} }
+    return through;
+  }
   // The daily-minutes clock for a game page: counts only real play, saves small steps, and closes the game for him when time is up.
   function startArcadeClock(classId) {
     if (arcadeClock || isGuestPreview() || !window.B3ArcadeOpen) return;
@@ -791,6 +816,10 @@
       try{
         if(!window.B3ArcadeOpen)await loadOneScript(new URL("arcade-open-policy.js?v=20261211-labs",rootBase).href);
         if(!window.B3ClassSchedule)await loadOneScript(new URL("class-schedule.js?v=20261209-schedule1",rootBase).href);
+        // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
+        // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
+        // "Report a bug" pill picks its spot once the page settles).
+        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,Date.now()).length)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
@@ -963,12 +992,13 @@
     // Everything is CLOSED until the teacher opens it (Open selected, Open all, a timer, or that item set to open by default for
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
     // teacher is leading right now. Every other lock below still applies.
-    if(!arcadeIsOpen()&&arcadeLastVerdict&&arcadeLastVerdict.reason==="time-used"&&!followActivityOpen&&!homeworkLink()){
+    var allowLock=allowedDuringLock();
+    if(!arcadeIsOpen()&&!allowLock&&arcadeLastVerdict&&arcadeLastVerdict.reason==="time-used"&&!followActivityOpen&&!homeworkLink()){
       var usedItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===arcadeLastVerdict.key;})[0];
       showClosed("You've used your "+arcadeLastVerdict.limitMinutes+(arcadeLastVerdict.limitMinutes===1?" minute of ":" minutes of ")+(usedItem?usedItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);
       return;
     }
-    if(!arcadeIsOpen()&&!teacherOverrideOpen()&&!followActivityOpen&&!homeworkLink()){
+    if(!arcadeIsOpen()&&!allowLock&&!teacherOverrideOpen()&&!followActivityOpen&&!homeworkLink()){
       if(gameId==="multiplayer-center"||(window.B3ArcadeOpen&&window.B3ArcadeOpen.isGame(gameId)))showClosed("Games are closed right now","Your teacher can open them. Check back soon!",true);
       else showClosed("Closed right now","Your teacher can open it. Check back soon!",true);
       return;
@@ -988,7 +1018,7 @@
         starKey=mishTile?(quizTile?"record-mishnayos-quiz":"record-mishnayos"):(quizTile?"chumash-quiz":"posuk-practice-scroll");
       }
       var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>Date.now();
-      if(!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
+      if(!allowLock&&!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
       showOpen();return;
     }
 
@@ -1017,6 +1047,9 @@
 
     // Follow grants only the authenticated, permitted destination, never other tools.
     if (followActivityOpen) { showOpen(); return; }
+
+    // "Allow now": the teacher let this item through the class lock (see allowedDuringLock). The switches above still win.
+    if (allowLock) { syncEmbeddedGameOverride(true); showOpen(); return; }
 
     // A class-wide exception lets exactly one selected activity stay open for
     // every student in that ET/WT class while the site/class lock is active.

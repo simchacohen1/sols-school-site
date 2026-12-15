@@ -158,7 +158,7 @@ test('every game in the Games hub is in the list, and every item has a name', ()
 
 test('student gate: closed unless open, friendly message, homework stays reachable, still behind the other locks (static)', () => {
   const gate = read('game-gate.js');
-  assert.match(gate, /if\(!arcadeIsOpen\(\)&&!teacherOverrideOpen\(\)&&!followActivityOpen&&!homeworkLink\(\)\)/);
+  assert.match(gate, /if\(!arcadeIsOpen\(\)&&!allowLock&&!teacherOverrideOpen\(\)&&!followActivityOpen&&!homeworkLink\(\)\)/);   // allowLock = "Allow now" during a class lock (lock-allow-core.js)
   assert.match(gate, /Games are closed right now/);
   assert.match(gate, /Your teacher can open them/);
   assert.match(gate, /Your teacher can open it/);

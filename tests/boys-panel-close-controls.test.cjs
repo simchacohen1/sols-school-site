@@ -17,7 +17,7 @@ test('three coloured sections, each with its own Open all / Close all', () => {
 });
 test('the sections scroll inside the panel, the banner and the footer stay put', () => {
   assert.match(c, /overflow:auto;padding:12px 16px 4px;flex:1 1 auto;min-height:0/);
-  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], \[note, list, foot\]\)/);
+  assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\], strip \? \[strip\] : \[\], \[note, list, foot\]\)/);   // strip = "Allow now" list during a lock
 });
 test('footer: "Opened tools stay open" with the timer, and a small Games & tools settings link', () => {
   assert.match(c, /Opened tools stay open: /); assert.match(c, /Games & tools settings/);

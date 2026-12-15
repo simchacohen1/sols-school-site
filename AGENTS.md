@@ -83,6 +83,12 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
   branch with current main, so staging always matches live plus the new change.
   Never deploy an old branch to staging.
 - Keep staging-only settings (Storage rules, CORS, test accounts) in place.
+- Staging Cloud Functions: deploy only from a checkout that includes the latest `origin/main`, and only with a staging
+  config (`firebase --config firebase.staging.json deploy --only functions:<name> --project fun-torah-tools-staging`, source
+  `backend/functions-staging`). Never deploy the live folder `backend/functions` (plain `firebase.json`) to staging: its
+  `funTorahStudentAuth` has no preview addresses, so boys cannot sign in on any preview (this happened 3 times on 14 Dec 2026).
+  Never deploy from the shared main folder (it is far behind). `scripts/functions-deploy-guard.cjs` runs before every
+  functions deploy and refuses both; never get around it (no `gcloud functions deploy`, no editing the predeploy hook).
 - Sessions may always read `staging/test-credentials.local.json` (fictional staging accounts only) to run staging tests. Never use it for real accounts, and never commit or post its values.
 - Every session that deploys for testing must use its own Firebase Hosting
   preview channel on `fun-torah-tools-staging`, named after its branch (for

@@ -1,5 +1,5 @@
 {
-  "functions": [{ "source": "backend/kriah-staging", "codebase": "kriah-staging" }],
+  "functions": [{ "source": "backend/kriah-staging", "codebase": "kriah-staging", "predeploy": ["node scripts/functions-deploy-guard.cjs"] }],
   "hosting": {
     "site": "fun-torah-tools-staging",
     "public": ".kriah-preview",

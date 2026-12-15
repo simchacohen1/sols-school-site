@@ -51,6 +51,7 @@
     {
       "source": "backend/functions-staging",
       "codebase": "staging",
+      "predeploy": ["node scripts/functions-deploy-guard.cjs"],
       "disallowLegacyRuntimeConfig": true,
       "ignore": [
         "node_modules",

@@ -3,6 +3,7 @@
     {
       "source": "backend/functions/homework-staging",
       "codebase": "homework-staging",
+      "predeploy": ["node scripts/functions-deploy-guard.cjs"],
       "disallowLegacyRuntimeConfig": true,
       "ignore": [
         "node_modules",

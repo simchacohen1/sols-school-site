@@ -3,6 +3,7 @@
     {
       "source": ".staging-posuk-grading",
       "codebase": "posuk-grading-staging",
+      "predeploy": ["node scripts/functions-deploy-guard.cjs"],
       "disallowLegacyRuntimeConfig": true,
       "ignore": [
         "node_modules",

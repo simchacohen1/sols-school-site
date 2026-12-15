@@ -3,6 +3,7 @@
     {
       "source": "backend/functions",
       "codebase": "default",
+      "predeploy": ["node scripts/functions-deploy-guard.cjs"],
       "disallowLegacyRuntimeConfig": true,
       "ignore": [
         "node_modules",

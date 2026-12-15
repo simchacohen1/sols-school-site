@@ -89,6 +89,8 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
   `funTorahStudentAuth` has no preview addresses, so boys cannot sign in on any preview (this happened 3 times on 14 Dec 2026).
   Never deploy from the shared main folder (it is far behind). `scripts/functions-deploy-guard.cjs` runs before every
   functions deploy and refuses both; never get around it (no `gcloud functions deploy`, no editing the predeploy hook).
+- Staging Cloud Functions: deploy only your own function by name (`--only functions:<codebase>:<name>`), never a whole
+  functions folder. Sign-in on staging (`funTorahStudentAuth`) comes only from `backend/functions-staging`.
 - Sessions may always read `staging/test-credentials.local.json` (fictional staging accounts only) to run staging tests. Never use it for real accounts, and never commit or post its values.
 - Every session that deploys for testing must use its own Firebase Hosting
   preview channel on `fun-torah-tools-staging`, named after its branch (for

@@ -158,7 +158,9 @@ try {
   Prepare-StagingBootstrap
 
   if (-not $SkipFunction) {
-    Invoke-FirebaseDeploy @('deploy', '--only', 'functions:homework-staging', '--project', $projectId, '--config', $firebaseConfig, '--non-interactive') 'Staging homework function deploy'
+    # Only homeworkPortal. This folder also holds an older funTorahStudentAuth that refuses other preview addresses;
+    # deploying the whole folder broke boys' sign-in on every other preview (owner, 15 Dec 2026).
+    Invoke-FirebaseDeploy @('deploy', '--only', 'functions:homework-staging:homeworkPortal', '--project', $projectId, '--config', $firebaseConfig, '--non-interactive') 'Staging homework function deploy'
   }
 
   Build-PreviewSite

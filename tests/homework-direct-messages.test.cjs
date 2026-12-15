@@ -247,4 +247,46 @@ for (const [name, api] of Object.entries(cores)) {
     // The same principal is still not a contact for a student of a class they only supervise.
     assert.deepEqual((await api(store, {}, { action: 'dmInbox', ...student() }, 4)).groups[0].contacts.map(c => c.id), ['t1']);
   });
+
+  // ---- B3 ET, 15 Dec 2026: both teachers had only an invitation (owner = admin, the other never signed in) ----
+  const invitedClass = () => {
+    const store = makeStore(), ws = store.data.b3Games.workspaces['b3-2026'];
+    delete ws.teachers.t1;
+    store.data.b3Games.admins.own = { active: true, email: 'Owner@example.org', displayName: 'Owner' };
+    ws.teacherInvites = {
+      owner_example_org: { active: true, role: 'teacher', name: 'Rabbi Owner', email: 'owner@example.org', classIds: { et: true } },
+      new_example_org: { active: true, role: 'teacher', name: 'Rabbi New', email: 'new@example.org', classIds: { et: true } },
+      prin_example_org: { active: true, role: 'principal', accountType: 'principal', name: 'Principal Dalet', email: 'prin@example.org', classIds: { et: true } },
+      off_example_org: { active: false, role: 'teacher', name: 'Rabbi Off', email: 'off@example.org', classIds: { et: true } },
+      other_example_org: { active: true, role: 'teacher', name: 'Rabbi Other', email: 'other@example.org', classIds: { wt: true } }
+    };
+    return { store, ws };
+  };
+  const owner = { identity: { uid: 'own', name: 'Owner', email: 'owner@example.org', email_verified: true, firebase: { sign_in_provider: 'google.com' } } };
+
+  test(`${name}: a student sees every teacher assigned to the class, also the owner and one who never signed in`, async () => {
+    const { store } = invitedClass();
+    const inbox = await api(store, {}, { action: 'dmInbox', ...student() }, 1);
+    assert.deepEqual(inbox.groups[0].contacts.map(c => [c.id, c.name, c.kind, !!c.pending]),
+      [['own', 'Rabbi Owner', 'teacher', false], ['invite_new_example_org', 'Rabbi New', 'teacher', true]]);
+    assert.ok(!JSON.stringify(inbox).includes('@'), 'no email address reaches a student');
+    await api(store, {}, { action: 'dmSend', ...student(), teacherId: 'own', text: 'Hello Rabbi' }, 2, ids);
+    assert.equal((await api(store, owner, { action: 'dmUnread' }, 3)).unread, 1);
+    await api(store, owner, { action: 'dmSend', classId: 'et', studentId: 's1', text: 'Hello Sam' }, 4, ids);
+    const after = (await api(store, {}, { action: 'dmInbox', ...student() }, 5)).groups[0].contacts;
+    assert.equal(after.filter(c => c.id === 'own').length, 1, 'listed once'); assert.equal(after[0].unread, 1);
+  });
+
+  test(`${name}: a teacher who never signed in cannot be written to until the first sign-in`, async () => {
+    const { store, ws } = invitedClass();
+    await assert.rejects(api(store, {}, { action: 'dmSend', ...student(), teacherId: 'invite_new_example_org', text: 'hi' }, 1, ids), { code: 403 });
+    assert.equal(store.data.assignmentCenter, undefined, 'nothing was stored');
+    ws.teachers.n1 = { active: true, displayName: 'Rabbi New', email: 'new@example.org', classIds: { et: true } };
+    ws.teacherInvites.new_example_org.claimedUid = 'n1';
+    const contacts = (await api(store, {}, { action: 'dmInbox', ...student() }, 2)).groups[0].contacts;
+    assert.deepEqual(contacts.map(c => [c.id, !!c.pending]).sort(), [['n1', false], ['own', false]]);
+    await api(store, {}, { action: 'dmSend', ...student(), teacherId: 'n1', text: 'hi' }, 3, ids);
+    ws.teachers.n1.active = false; // switched off by the owner: the invitation does not bring them back
+    assert.deepEqual((await api(store, {}, { action: 'dmInbox', ...student() }, 4)).groups[0].contacts.map(c => c.id), ['own']);
+  });
 }

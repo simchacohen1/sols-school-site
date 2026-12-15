@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Homework",
+          "icon": "📚",
+          "items": [
+            "Messages: every boy now sees all the teachers of his class. A teacher who has not signed in yet is shown by name, and can be written to after signing in once."
+          ]
+        },
+        {
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [

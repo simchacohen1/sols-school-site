@@ -35,4 +35,7 @@ test('homework deploy script and configuration remain staging preview only', () 
   assert.match(deploy, /\$channelId\s*=\s*'homework-406-preview'/);
   assert.match(deploy, /hosting:channel:deploy/);
   assert.doesNotMatch(deploy, /--project\s+['"]?b3-games/);
+  // 15 Dec 2026: deploying the whole folder overwrote staging's sign-in function and broke sign-in on every other preview.
+  const targets = deploy.match(/'functions:[^']*'/g);
+  assert.deepEqual(targets, ["'functions:homework-staging:homeworkPortal'"]);
 });

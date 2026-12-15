@@ -54,7 +54,29 @@ async function classAdults(store, ws, classId) {
       Object.values(row.supervisedTeachers || {}).some(t => t && t.classIds?.[classId] === true);
     out[uid] = { id: uid, kind, name: adultName(row, kind === 'principal' ? 'Principal' : 'Teacher'), ...(supervisor ? { supervisor } : {}) };
   }
+  await addInvitedTeachers(store, ws, classId, rows, out);
   return out;
+}
+
+// Teachers the owner assigned to this class (teacherInvites) who have no teacher record for it. Without this a class
+// taught by the site owner showed its students no teacher at all: an admin signs in as admin and never gets a teacher
+// record. An admin is matched by email and can be written to. Someone who has never signed in has no account to
+// deliver to, so the student sees the name with `pending` and cannot write until that teacher signs in once.
+async function addInvitedTeachers(store, ws, classId, rows, out) {
+  const email = row => String(row?.email || '').trim().toLowerCase();
+  const invites = Object.entries((await store.get('b3Games/workspaces/' + ws + '/teacherInvites')) || {})
+    .filter(([, v]) => v && v.active !== false && !isPrincipal(v) && v.classIds?.[classId] === true && email(v));
+  // A teacher record decides for its own person: already listed, or switched off by the owner.
+  const recordOf = v => Object.entries(rows).find(([uid, row]) => row && (uid === v.claimedUid || email(row) === email(v)));
+  const open = invites.filter(([, v]) => { const r = recordOf(v); return !r || (!out[r[0]] && r[1].active !== false); });
+  if (!open.length) return;
+  const admins = (await store.get('b3Games/admins')) || {};
+  for (const [inviteId, v] of open) {
+    const admin = Object.entries(admins).find(([uid, a]) => key(uid) && a && a.active !== false && email(a) === email(v));
+    const id = admin ? admin[0] : 'invite_' + inviteId;
+    if (!key(id) || out[id]) continue;
+    out[id] = { id, kind: 'teacher', name: adultName(v, 'Teacher'), ...(admin ? {} : { readOnly: true, pending: true }) };
+  }
 }
 
 function decodeVoice(value) {
@@ -184,7 +206,7 @@ async function studentApi(store, s, body, now, newId) {
   const { contacts, rows } = await studentContacts(store, s);
   if (body.action === 'dmInbox' || body.action === 'dmUnread') {
     const list = Object.values(contacts).map(c => ({ ...c, ...rowOut(rows[c.id]) }))
-      .sort((a, b) => (a.kind === 'principal') - (b.kind === 'principal') || (b.lastAt || 0) - (a.lastAt || 0) || a.name.localeCompare(b.name));
+      .sort((a, b) => !!a.pending - !!b.pending || (a.kind === 'principal') - (b.kind === 'principal') || (b.lastAt || 0) - (a.lastAt || 0) || a.name.localeCompare(b.name));
     const unread = list.reduce((n, c) => n + c.unread, 0);
     if (body.action === 'dmUnread') return { ok: true, unread };
     return { ok: true, unread, groups: [{ id: s.classId, name: 'My teachers', contacts: list }] };
@@ -196,6 +218,7 @@ async function studentApi(store, s, body, now, newId) {
   if (body.action === 'dmRead') return markRead(store, t, now);
   if (body.action === 'dmVoice') return readVoice(store, t, body.messageId);
   if (body.action === 'dmSend') {
+    if (contacts[uid].pending) fail(403, 'This teacher has not signed in yet, so messages cannot reach them.');
     if (contacts[uid].readOnly) fail(403, 'You can only message your own teachers.');
     let link = null;
     if (body.assignmentId != null && body.assignmentId !== '') {

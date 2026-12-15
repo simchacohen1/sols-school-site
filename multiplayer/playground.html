@@ -26,7 +26,7 @@
 <meta name="theme-color" content="#d9f2c4">
 <title>Playground Games | SOLS Tools</title>
 <link rel="stylesheet" href="center.css">
-<link rel="stylesheet" href="playground.css?v=playground-20261211-tagsync">
+<link rel="stylesheet" href="playground.css?v=playground-20261215-keys">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -38,7 +38,7 @@
 <script src="../game-gate.js?v=20261214-allow6" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
-<script defer src="playground.js?v=playground-20261211-tagsync"></script>
+<script defer src="playground.js?v=playground-20261215-keys"></script>
 <script defer src="../student-lock.js?v=20261209-lesson1" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
@@ -107,7 +107,7 @@
       <button type="button" data-k="up">▲</button><button type="button" data-k="left">◀</button><button type="button" data-k="down">▼</button><button type="button" data-k="right">▶</button>
     </div>
     <div id="pgResult" class="pg-result" hidden></div>
-    <p class="pg-keys muted">Move with the arrow keys or W A S D. In 3D, Q and E turn the camera.</p>
+    <p id="pgKeys" class="pg-keys muted">Move with the arrow keys or W A S D. In 3D, Q and E turn the camera.</p>
   </section>
 
   <section id="pgLocked" class="pg-locked" hidden>

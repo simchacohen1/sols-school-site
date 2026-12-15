@@ -180,7 +180,7 @@
       state: function () {
         if (!L) return { inRound: false, room: !!roomRef, me: me.id };
         var o = []; P.forEach(function (p) { if (inRound(p)) o.push({ id: p.id, n: p.n, x: r2(p.rx), y: r2(p.ry), it: !!p.it, tm: p.tm, ia: p.ia }); });
-        return { inRound: true, me: me.id, mode: L.mode, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
+        return { inRound: true, me: me.id, mode: L.mode, view: view, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
       }
     };
   }
@@ -567,7 +567,8 @@
     $('pgResult').replaceChildren(); resultKey = '';
     $('pgHudMode').textContent = MODES[roomMode].icon + ' ' + MODES[roomMode].name;
     view = pickView(); setupCanvas(); startLoop(); applyViewButtons();
-    try { canvas.focus(); $('pgGame').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+    keys.up = keys.down = keys.left = keys.right = keys.rotl = keys.rotr = 0;
+    try { canvas.focus({ preventScroll: true }); $('pgGame').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
   }
   function r2(n) { return Math.round(n * 100) / 100; }
 
@@ -684,6 +685,7 @@
       sendClaims(t);
     }
     // network: often while moving, at once when he starts, stops or turns (see sendGapMs)
+    if (t < lastWrite) lastWrite = 0; if (t < lastHeartbeat) lastHeartbeat = 0;   // his clock was set back: do not wait for it to catch up
     var since = t - lastWrite, gap = sendGapMs(countPlayers());
     var turned = moving && L.wv && Math.abs(L.vx - L.wvx) + Math.abs(L.vy - L.wvy) > 1.5;
     var due = moving ? (since > gap || (!L.wv && since > SEND_MIN_MS) || (turned && since > Math.max(SEND_MIN_MS, gap / 2)))
@@ -882,7 +884,8 @@
     setTimeout(function () { n.remove(); }, 3300);
   }
   function hud(t) {
-    if (t - lastHud < 150) return; lastHud = t;
+    if (t - lastHud < 150 && t >= lastHud) return; lastHud = t;
+    grabFocus(); keyHint();   // also after a pop-up or lesson closes by itself, with no click
     drawNet(t);
     var left = L.over ? 0 : L.startedAt + L.roundMs - t;
     $('pgHudTime').textContent = fmt(left);
@@ -909,15 +912,54 @@
   }
 
   // ---------- input ----------
+  // By the key's place on the keyboard first, so W A S D also work when the keyboard is set to Hebrew, then by its letter.
+  var CODES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', KeyQ: 'rotl', KeyE: 'rotr' };
+  var LETTERS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', q: 'rotl', e: 'rotr' };
+  function moveKey(e) { var key = String(e.key || ''); return CODES[e.code] || LETTERS[key] || LETTERS[key.toLowerCase()] || ''; }
+  function onScreen(el) { return !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
+  // He is really typing: a text box he can see. A box left focused inside a closed pop-up does not count, so it can never hold his keys.
+  function typingIn(el) {
+    if (!el || !el.tagName) return false;
+    var tag = el.tagName, box = tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable || (tag === 'INPUT' && !/^(button|checkbox|radio|range|color|file|image|reset|submit)$/.test(el.type || ''));
+    return !!box && onScreen(el);
+  }
+  // Something else on the page (the teacher's lesson, his whiteboard, a lock page) is on top of the middle of the game.
+  function gameCovered() {
+    var r = canvas && canvas.getBoundingClientRect(); if (!r) return false;
+    var el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!el && !$('pgGame').contains(el);   // nothing there = the game is scrolled away, not covered
+  }
+  // Give the game the keyboard, but never take it from a text box, or from a button or frame that is still on the screen:
+  // keys pressed on a button reach the game anyway, and a frame he can see is one he may be using (then the hint shows).
+  function grabFocus() {
+    if (!L || L.over || !canvas) return;
+    var el = document.activeElement;
+    if (el === canvas || gameCovered()) return;
+    if (el && el !== document.body && el !== document.documentElement && onScreen(el) && !($('pgGame').contains(el) && !typingIn(el))) return;
+    try { canvas.focus({ preventScroll: true }); } catch (e) {}
+  }
+  // Keys cannot reach the game (another window, or a frame on this page, has the keyboard): the line under the game says what to do.
+  var KEYS_TEXT = 'Move with the arrow keys or W A S D. In 3D, Q and E turn the camera.';
+  function keyHint() {
+    var n = $('pgKeys'); if (!n) return;
+    var el = document.activeElement, lost = !L.over && (!document.hasFocus() || !!(el && el.tagName === 'IFRAME')) && !gameCovered();
+    if (n.classList.contains('lost') === lost) return;
+    n.classList.toggle('lost', lost); n.textContent = lost ? '👆 Click the game to move' : KEYS_TEXT;
+  }
   function bindInput() {
-    var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right', q: 'rotl', Q: 'rotl', e: 'rotr', E: 'rotr' };
+    // Capture phase: the game sees the key before the Class Pointer / whiteboard scripts on this page, which use (and stop) the
+    // same arrow keys for their own marks. While one of their screens covers the game, the keys are theirs.
     window.addEventListener('keydown', function (e) {
       if (!L || e.ctrlKey || e.metaKey || e.altKey) return;
-      var k = map[e.key]; if (!k) return;
-      var tag = e.target && e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      keys[k] = 1; e.preventDefault();
-    });
-    window.addEventListener('keyup', function (e) { var k = map[e.key]; if (k) keys[k] = 0; });
+      var k = moveKey(e); if (!k) return;
+      if (typingIn(e.target) || gameCovered()) return;
+      keys[k] = 1; e.preventDefault(); e.stopPropagation();
+    }, true);
+    window.addEventListener('keyup', function (e) { var k = moveKey(e); if (k) keys[k] = 0; }, true);
+    // After any click, and when he comes back to this window or tab, the game takes the keyboard again by itself.
+    ['pointerup', 'click'].forEach(function (type) { window.addEventListener(type, function () { setTimeout(grabFocus, 0); }, true); });
+    window.addEventListener('focus', function () { setTimeout(grabFocus, 0); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(grabFocus, 0); });
     window.addEventListener('blur', function () { keys.up = keys.down = keys.left = keys.right = keys.rotl = keys.rotr = 0; });
     var vb = $('pgView');
     if (vb) vb.addEventListener('click', function () { setView(view === '3d' ? '2d' : '3d', true); try { canvas.focus(); } catch (e) {} });
@@ -979,9 +1021,12 @@
   function frame(tms) {
     raf = requestAnimationFrame(frame);
     if (!L || !canvas) return;
-    var raw = (tms - lastT) / 1000, dt = Math.min(0.05, raw); lastT = tms;
+    var raw = (tms - lastT) / 1000; lastT = tms;
     watchSpeed(raw);
-    step(dt);
+    // A slow computer draws fewer pictures, but he still runs at full speed: a long gap is played in short steps (so he cannot
+    // pass through a wall), up to half a second. One capped step here made a boy with a slow 3D view barely move.
+    var gap = Math.min(0.5, Math.max(0, raw)), parts = Math.max(1, Math.ceil(gap / 0.05));
+    for (var i = 0; i < parts && L; i++) step(gap / parts);
     render(tms / 1000);
     hud(now());
   }

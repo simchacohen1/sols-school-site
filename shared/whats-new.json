@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Games",
+          "icon": "🎮",
+          "items": [
+            "Playground games (Tag, Reverse Tag, Manhunt): the arrow keys and W A S D keep working after a click or a pop-up, also on a Hebrew keyboard. Boys on slower computers now run at full speed."
+          ]
+        },
+        {
           "title": "Homework",
           "icon": "📚",
           "items": [

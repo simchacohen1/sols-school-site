@@ -2,6 +2,19 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-15",
+      "label": "Dec 15–21",
+      "groups": [
+        {
+          "title": "Davening",
+          "icon": "🔥",
+          "items": [
+            "Chayus Meter: a minute of davening now counts as a full minute. The short pauses between words are included; silence still adds nothing."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-08",
       "label": "Dec 8–14",
       "groups": [

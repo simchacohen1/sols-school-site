@@ -27,6 +27,10 @@
   const MAX_THRESHOLD = 0.1;
   const RELEASE_RATIO = 0.75;
   const MAX_SAMPLE_GAP_MS = 600;
+  // Short pauses between words (a breath, a comma, a late timer tick) are part of davening. Without them a boy davening
+  // for a minute was given only about 40 seconds. A pause is added only once his voice comes back, only up to this long,
+  // and never more pause time than he has just been heard for: silence, class audio or a noise now and then earn nothing extra.
+  const MAX_WORD_PAUSE_MS = 3000;
   // Counted time: every second in which a voice is heard counts exactly once. Loudness NEVER adds time. (It used to
   // count up to 2x for a voice well above the bar. That favoured loud boys and strong microphones, and muting the
   // class audio lowered the bar and so doubled the counted time.)
@@ -161,6 +165,8 @@
     let countedMs = 0;
     let celebratedLevel = 0;
     let pendingLevelUp = 0;
+    let wordPauseMs = 0; // real time since his voice was last heard, not counted yet
+    let pauseCreditMs = 0; // how much pause time his heard voice has earned
     let echoGain = 0;
     let echoKnown = false;
     let calibrationEchoGain = Infinity;
@@ -174,6 +180,16 @@
     let peakLevel = 0;
     let micMs = 0;
 
+    function forgetWordPause() { wordPauseMs = 0; pauseCreditMs = 0; }
+    function countVoice(elapsed, missed, isActive) {
+      wordPauseMs += isActive ? missed : elapsed + missed;
+      if (wordPauseMs > MAX_WORD_PAUSE_MS) forgetWordPause();
+      if (!isActive) return;
+      const bridged = Math.min(wordPauseMs, pauseCreditMs);
+      wordPauseMs = 0;
+      pauseCreditMs = Math.min(MAX_WORD_PAUSE_MS, pauseCreditMs - bridged + elapsed);
+      addCounted(elapsed + bridged);
+    }
     function addCounted(ms) {
       // A day never counts past the top level, so a long session cannot grow without limit.
       countedMs = Math.min(LEVELS[MAX_LEVEL - 1].minutes * 60000 + 60000, countedMs + ms);
@@ -220,6 +236,7 @@
       running = false;
       lastActive = false;
       loudMs = 0;
+      forgetWordPause();
       lastTime = null; // Never count inactive or background-tab gaps.
     }
     // features (optional): { speechRatio, flatness } of this frame from spectralFeatures(). Without it the frame is judged on level alone.
@@ -229,6 +246,7 @@
       if (at < lastTime) return null; // Do not rewind the clock on stale samples.
       const level = clamp(rms, 0, 1);
       const elapsed = clamp(at - lastTime, 0, MAX_SAMPLE_GAP_MS);
+      const missed = Math.max(0, at - lastTime - elapsed); // a late tick: real time nobody listened to
       lastTime = at;
       sampleCount++;
       // Early levels calibrate the ambient threshold; they do not count as speech.
@@ -308,9 +326,9 @@
       if (isActive) {
         activeMs += elapsed;
         intervalActiveMs += elapsed;
-        // Every heard second counts once, however loud the voice is.
-        addCounted(elapsed);
       }
+      // Every heard second counts once, however loud the voice is, with the short pauses between his words.
+      countVoice(elapsed, missed, isActive);
       if (measuredMs >= nextFeedbackAt) {
         const fraction = intervalMeasuredMs ? intervalActiveMs / intervalMeasuredMs : 0;
         const message = feedbackFor(fraction);
@@ -381,7 +399,7 @@
     }
     // A new school day starts from zero.
     function resetDay() {
-      countedMs = 0; celebratedLevel = 0; pendingLevelUp = 0;
+      countedMs = 0; celebratedLevel = 0; pendingLevelUp = 0; forgetWordPause();
     }
     function restore(data) {
       if (running || finished || measuredMs || !data || typeof data !== 'object') return false;

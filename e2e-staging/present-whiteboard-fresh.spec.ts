@@ -51,9 +51,8 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   // Student Whiteboards: each boy gets his own whiteboard on his screen.
   await t.getByRole('button', { name: /^Student Whiteboards/ }).click();
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
-  // On the whiteboard the "I want to show" button sits in the whiteboard's own top bar, where the boy can see and press it.
-  for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar #fttPresentAsk')).toBeVisible({ timeout: 30000 });
-  for (const p of [A, B]) await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/);
+  // Boys cannot ask to be shown (owner, 2026-12-15): no "I want to show" button in the whiteboard's top bar.
+  for (const p of [A, B]) await expect(p.locator('#fttPresentAsk')).toHaveCount(0);
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
   await expect(t.locator('.board-show:visible')).toHaveCount(2);
   const tile = (boy: { name: string }) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: new RegExp(boy.name, 'i') }) }).first();
@@ -99,14 +98,13 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   await expect(B.locator('#fttAnnotate')).toBeHidden();
   const ownSaveTagShown = await B.evaluate(() => Array.from(document.querySelectorAll('body *')).some(e => /^(✓ Saved|● Changes not saved yet)$/.test((e.textContent || '').trim()) && getComputedStyle(e).visibility === 'visible' && (e as HTMLElement).offsetWidth > 0));
   expect(ownSaveTagShown, "B's own Saved tag is not on top of the view").toBe(false);
-  // A's own "You are showing the class" button is not in B's view at all (not even as an empty box).
+  // A's own "You are showing the class" tag is not in B's view at all (not even as an empty box).
   const pillBoxes = await B.evaluate(() => (Array.from(document.querySelectorAll('#fttPresentOverlay iframe')) as HTMLIFrameElement[]).flatMap(f => { let d: Document | null = null; try { d = f.contentDocument; } catch { /* other origin */ } return d ? (Array.from(d.querySelectorAll('.ftt-mirror-hide')) as HTMLElement[]).map(e => ({ shown: getComputedStyle(e).display !== 'none' && e.offsetWidth > 0 })) : []; }));
   console.log('PILL in B view:', JSON.stringify(pillBoxes));
-  expect(pillBoxes.filter(b => b.shown), "A's button is hidden in B's view").toHaveLength(0);
+  expect(pillBoxes.filter(b => b.shown), "A's tag is hidden in B's view").toHaveLength(0);
   await shot(B, 'boy-B-sees-boy-A-whiteboard-large-with-his-name');
   await expect(A.locator('#fttPresentOverlay')).toHaveCount(0);
-  await expect(A.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);
-  await expect(A.locator('#myBoard .boards-bar #fttPresentAsk')).toBeVisible();
+  await expect(A.locator('#myBoard .boards-bar #fttPresentSelf')).toHaveText(/You are showing the class/);
   await shot(A, 'boy-A-sees-You-are-showing-the-class');
   await shot(t, 'teacher-bar-A-is-showing-with-Stop');
 
@@ -119,7 +117,7 @@ test('teacher shows one boy\'s whiteboard to the class, the other boy sees it la
   // Only the teacher stops it: the Stop button in the bar.
   await t.locator('.present-row.on').locator('button', { hasText: /Stop showing/ }).click();
   await expect(t.locator('.present-row.on')).toHaveCount(0);
-  for (const p of [A, B]) { await expect(p.locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 60000 }); await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 30000 }); }
+  for (const p of [A, B]) { await expect(p.locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 60000 }); await expect(p.locator('#fttPresentSelf')).toHaveCount(0, { timeout: 30000 }); }
   await expect(B.locator('#myBoard .boards-bar')).toBeVisible();
   await expect(B.locator('#fttAnnotate')).toBeVisible();
   await shot(B, 'after-Stop-boy-B-back-on-his-own-whiteboard');

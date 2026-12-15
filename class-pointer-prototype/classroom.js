@@ -389,7 +389,9 @@ function receiveStudent(connection){
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
-      if(message.type==='present-request'||message.type==='present-cancel'||message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
+      // Show to class: boys cannot ask to be shown, so an old cached page's present-request / present-cancel is dropped here.
+      if(message.type==='present-request'||message.type==='present-cancel')return;
+      if(message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
       if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
       if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}

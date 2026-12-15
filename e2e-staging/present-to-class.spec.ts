@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadCredentials } from './staging-common';
 
 // Show to class: the teacher shows ONE boy's live page to every boy, large, with his name on top, until the teacher presses Stop.
-// A boy can only ask ("I want to show"); the teacher approves or declines. Runs on a staging preview with the fictional boys only:
+// Boys cannot ask to be shown (owner, 2026-12-15): only the teacher picks a boy. Runs on a staging preview with the fictional boys only:
 //   gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="present-to-class.spec.ts" -f students=3
 // (the workflow makes its own temporary class and sets FTT_PRESENT_PREVIEW / FTT_PRESENT_CLASS / FTT_PRESENT_SHOTS).
 const SITE = String(process.env.FTT_PRESENT_PREVIEW || '').replace(/\/$/, '');
@@ -31,7 +31,7 @@ const cpu = async (cdp: CDPSession, ms: number) => {
   return Math.round(((b.task - a.task) / ((b.at - a.at) / 1000)) * 1000) / 10;
 };
 
-test('the teacher shows one boy to the class: request, decline, approve, big view with his name, one at a time, Stop', async ({ browser }) => {
+test('the teacher shows one boy to the class: no ask button, Show on his tile, big view with his name, one at a time, Stop', async ({ browser }) => {
   const mk = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx); const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const t = await mk();
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
@@ -57,10 +57,11 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.presence?.().size || 0), { timeout: 180000, message: 'all 3 boys connect to the lesson' }).toBeGreaterThanOrEqual(3);
   console.log('DIAG presence', JSON.stringify(await t.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((p: any) => ({ name: p.name, admitted: p.admitted, act: p.activity, open: p.connection?.open })))));
 
-  // Every boy has the "I want to show" button, and nothing is shown yet.
-  for (const p of [A, B, C]) await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 60000 });
+  // No boy has an "I want to show" button, and nothing is shown yet.
+  for (const p of [A, B, C]) await expect.poll(() => p.evaluate(() => !!(window as any).ClassPointerPresentStudent), { timeout: 90000 }).toBe(true);
+  for (const p of [A, B, C]) await expect(p.locator('#fttPresentAsk')).toHaveCount(0);
   expect(await A.locator('#fttPresentOverlay').count()).toBe(0);
-  await shot(A, 'boy-A-sees-I-want-to-show-button');
+  await shot(A, 'boy-A-has-no-ask-button');
 
   await t.getByRole('button', { name: /^Student Screens/ }).click();
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(3);
@@ -68,22 +69,10 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   const tile = (boy: { name: string }) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: new RegExp(boy.name, 'i') }) }).first();
   await shot(t, 'teacher-every-tile-has-Show-button');
 
-  // Boy B asks. The teacher sees the request, declines; B is told; B asks again; the teacher approves.
-  await B.locator('#fttPresentAsk').click();
-  await expect(B.locator('#fttPresentAsk')).toHaveText(/Asked your teacher/);
-  const row = t.locator('.present-row.ask');
-  await expect(row).toContainText(new RegExp(boys[1].name, 'i'), { timeout: 30000 });
-  await shot(t, 'teacher-sees-request-Approve-or-Not-now');
-  await row.locator('button', { hasText: /Not now/ }).click();
-  await expect(B.locator('#fttPresentAsk')).toHaveText(/not now/i, { timeout: 30000 });
-  expect(await A.locator('#fttPresentOverlay').count(), 'a declined request shows nothing').toBe(0);
-  await shot(B, 'boy-B-told-not-now');
-  await expect(B.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 30000 });
-  await B.waitForTimeout(15500);
-  await B.locator('#fttPresentAsk').click();
-  await expect(t.locator('.present-row.ask')).toContainText(new RegExp(boys[1].name, 'i'), { timeout: 30000 });
-  await t.locator('.present-row.ask').locator('button', { hasText: /Approve/ }).click();
-  await expect(t.locator('.present-row.on')).toContainText(new RegExp(boys[1].name, 'i'));
+  // Only the teacher picks a boy (boys cannot ask): the teacher shows B with his tile's Show button.
+  await expect(t.locator('.present-row.ask')).toHaveCount(0);
+  await tile(boys[1]).locator('.board-show').click();
+  await expect(t.locator('.present-row.on')).toContainText(new RegExp(boys[1].name, 'i'), { timeout: 30000 });
 
   // B draws something unmistakable on his own page; the other boys see his page large, with his name on top.
   await B.evaluate(() => { const d = document.createElement('div'); d.id = 'presentMark'; d.textContent = 'PRESENT-MARK-7731'; d.style.cssText = 'position:fixed;left:25%;top:35%;font:800 48px sans-serif;background:#fde68a;padding:12px;z-index:5'; document.body.appendChild(d); });
@@ -98,7 +87,7 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   await shot(A, 'boy-A-sees-boy-B-large-with-his-name');
   await shot(C, 'boy-C-sees-boy-B-large-with-his-name');
   await expect(B.locator('#fttPresentOverlay')).toHaveCount(0);
-  await expect(B.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);
+  await expect(B.locator('#fttPresentSelf')).toHaveText(/You are showing the class/);
   await shot(B, 'boy-B-sees-You-are-showing-the-class-not-his-own-page');
   await shot(t, 'teacher-bar-says-B-is-showing-with-Stop');
 
@@ -114,13 +103,13 @@ test('the teacher shows one boy to the class: request, decline, approve, big vie
   await expect(C.locator('#fttPresentOverlay')).toContainText(new RegExp(boys[0].name + '.* is showing the class', 'i'), { timeout: 60000 });
   await expect(B.locator('#fttPresentOverlay')).toContainText(new RegExp(boys[0].name + '.* is showing the class', 'i'), { timeout: 60000 });
   await expect(A.locator('#fttPresentOverlay')).toHaveCount(0);
-  await expect(A.locator('#fttPresentAsk')).toHaveText(/You are showing the class/);
+  await expect(A.locator('#fttPresentSelf')).toHaveText(/You are showing the class/);
   await shot(C, 'boy-C-now-sees-boy-A-only-one-at-a-time');
 
   // Only the teacher stops it (a boy has no Stop control at all): the tile button now says Stop.
   await tile(boys[0]).locator('.board-show').click();   // the tile button now says Stop
   await expect(t.locator('.present-row.on')).toHaveCount(0);
-  for (const p of [A, B, C]) { await expect(p.locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 60000 }); await expect(p.locator('#fttPresentAsk')).toHaveText(/I want to show/, { timeout: 30000 }); }
+  for (const p of [A, B, C]) { await expect(p.locator('#fttPresentOverlay')).toHaveCount(0, { timeout: 60000 }); await expect(p.locator('#fttPresentSelf')).toHaveCount(0, { timeout: 30000 }); }
   await shot(C, 'after-Stop-boy-C-back-to-his-own-page');
   await shot(t, 'teacher-after-Stop');
 });

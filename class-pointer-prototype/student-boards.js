@@ -1899,7 +1899,7 @@
     const ask=button('📣 Ask to share','Ask '+unit.name+' to share his screen',event=>{event.stopPropagation();toggleAsk(tile.unit.rep)},'board-ask');
     tile.ask=ask;ask.hidden=true;
     // 📺 Show to class: this boy's live page / whiteboard is shown large on every boy's page until the teacher presses Stop (teacher-present.js).
-    const show=button('📺 Show','Show '+unit.name+' to the whole class',event=>{event.stopPropagation();const P=window.ClassPointerPresent,m=tile.unit.rep;if(!P)return;if(P.isPresenter(m))P.stop();else if(P.requestOf(m.studentId))P.approve(m.studentId);else P.start(m)},'board-show');
+    const show=button('📺 Show','Show '+unit.name+' to the whole class',event=>{event.stopPropagation();const P=window.ClassPointerPresent,m=tile.unit.rep;if(!P)return;if(P.isPresenter(m))P.stop();else P.start(m)},'board-show');
     show.hidden=true;tile.show=show;
     node.append(c,v,mirror,note,tag,label,stopX,block,ask,extra,show);
     node.addEventListener('click',()=>setFocus(tile.unit.id));
@@ -2426,10 +2426,10 @@
   function renderShow(btn,m,allowed){
     if(!btn)return;const P=window.ClassPointerPresent;
     if(!P||!allowed||!P.canPresent(m)){btn.hidden=true;return}
-    btn.hidden=false;const on=P.isPresenter(m),asking=!on&&P.requestOf(m.studentId);
-    btn.textContent=on?'⏹ Stop':asking?'✋ Approve':'📺 Show';
-    btn.title=on?'Stop showing '+m.name+' to the class':asking?m.name+' wants to show the class. Approve':'Show '+m.name+' to the whole class';btn.setAttribute('aria-label',btn.title);
-    btn.classList.toggle('on',on);btn.classList.toggle('asking',!!asking);
+    btn.hidden=false;const on=P.isPresenter(m);   // boys cannot ask to be shown: the tile button is only Show or Stop
+    btn.textContent=on?'⏹ Stop':'📺 Show';
+    btn.title=on?'Stop showing '+m.name+' to the class':'Show '+m.name+' to the whole class';btn.setAttribute('aria-label',btn.title);
+    btn.classList.toggle('on',on);
   }
   function renderAsk(btn,m,show){
     if(!btn)return;

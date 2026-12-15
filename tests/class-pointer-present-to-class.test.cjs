@@ -1,6 +1,7 @@
 'use strict';
 // Show to class regression tests: the teacher shows ONE boy (his live page / whiteboard) large on every other boy's page until the teacher stops it.
-// Only the teacher starts or stops it; boys can only ask. The Live Screens stream is reused and only forwarded, never decoded, by the teacher's page.
+// Only the teacher starts or stops it. Boys cannot ask to be shown (owner, 2026-12-15: the "I want to show" button and the teacher's
+// "wants to show the class – Approve / Not now" bar and tile badge were removed; these tests make sure they stay gone). The Live Screens stream is reused and only forwarded, never decoded, by the teacher's page.
 // Run: node tests/class-pointer-present-to-class.test.cjs
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
@@ -68,31 +69,31 @@ test('a boy who falls behind is skipped (never a gap in the stream) and everybod
   assert.equal(t.to('peer-b','present-data').length,0,'nothing is piled onto a backed-up connection');
 });
 
-test('only the teacher can start or stop: a boy\'s request just waits, it never starts anything',()=>{
+test('only the teacher can start or stop; a request from an old boy\'s page is ignored and the teacher is not told',()=>{
   const t=teacherContext();
   const a=t.add('a','S1','Avi'),b=t.add('b','S2','Beni');
-  t.P.fromStudent(a,{type:'present-request'});
-  assert.equal(t.P.current(),null,'a request alone never shows anybody');
-  assert.equal(t.P.requestOf('S1'),true);
-  assert.ok(t.statuses.some(s=>/Avi wants to show the class/.test(s)),'the teacher is told');
+  t.P.fromStudent(a,{type:'present-request'});t.P.fromStudent(a,{type:'present-cancel'});
+  assert.equal(t.P.current(),null,'a request never shows anybody');
+  assert.ok(!t.statuses.some(s=>/wants to show/.test(s)),'no "wants to show the class" notice for the teacher');
+  for(const k of ['approve','decline','requestOf','pending'])assert.equal(t.P[k],undefined,'no '+k+': boys cannot ask');
   t.P.fromStudent(b,{type:'present-start',name:'Beni',self:false});
   t.P.fromStudent(b,{type:'present-stop'});
   assert.equal(t.P.current(),null,'a boy cannot send the start or stop messages himself');
-  t.P.approve('S1');
-  assert.equal(t.P.current().studentId,'S1');assert.equal(t.P.requestOf('S1'),false);
+  t.P.start(a);
+  assert.equal(t.P.current().studentId,'S1');
   t.P.fromStudent(b,{type:'present-stop'});assert.equal(t.P.current().studentId,'S1','a boy cannot stop the teacher\'s presentation');
 });
 
-test('decline tells only that boy; stop tells everybody and ends the presenter\'s stream',()=>{
+test('stop tells everybody and ends the presenter\'s stream; nobody is ever sent a "declined" message',()=>{
   const t=teacherContext();
   const a=t.add('a','S1','Avi'),b=t.add('b','S2','Beni');
-  t.P.fromStudent(a,{type:'present-request'});t.P.decline('S1');
-  assert.equal(t.to('peer-a','present-declined').length,1);assert.equal(t.to('peer-b','present-declined').length,0);assert.equal(t.P.requestOf('S1'),false);
+  t.P.fromStudent(a,{type:'present-request'});
   t.P.start(a);t.sent.length=0;t.P.stop();
   assert.equal(t.P.current(),null);
   assert.equal(t.to('peer-a','present-stop').length,1);assert.equal(t.to('peer-b','present-stop').length,1);
   assert.ok(t.to('peer-a','mirror-ctl').some(x=>x.m.level==='off'),'his page stops recording when nobody needs it');
   t.sent.length=0;t.P.relay(a,{type:'mirror-data',c:0,d:'[]'});assert.equal(t.sent.length,0,'nothing is forwarded after Stop');
+  assert.ok(!t.sent.some(x=>x.m.type==='present-declined'));
 });
 
 test('a boy that is not on the lesson connection cannot be shown, and the teacher is told why',()=>{
@@ -103,40 +104,44 @@ test('a boy that is not on the lesson connection cannot be shown, and the teache
   assert.ok(t.statuses.some(s=>/not connected/.test(s)));
 });
 
-test('the bar at the top of Student Screens lists the boy shown (with Stop) and each request (Approve / Not now)',()=>{
+test('the bar at the top of Student Screens shows only the boy being shown, with Stop: never a request row with Approve / Not now',()=>{
   const t=teacherContext();
   const a=t.add('a','S1','Avi'),b=t.add('b','S2','Beni');
   const bar=t.P.bar();
   t.P.start(a);t.P.fromStudent(b,{type:'present-request'});
   const texts=JSON.stringify(bar.children.map(r=>r.children.map(c=>c.textContent)));
-  assert.match(texts,/Avi is showing the class/);assert.match(texts,/Stop showing/);assert.match(texts,/Beni wants to show the class/);assert.match(texts,/Approve/);assert.match(texts,/Not now/);
-  assert.equal(bar.hidden,false);
+  assert.match(texts,/Avi is showing the class/);assert.match(texts,/Stop showing/);
+  assert.doesNotMatch(texts,/wants to show|Approve|Not now/);
+  assert.equal(bar.children.length,1);assert.equal(bar.hidden,false);
+  t.P.stop();assert.equal(bar.hidden,true,'nothing shown: the bar is gone');
+  const src=read('class-pointer-prototype/teacher-present.js');
+  assert.doesNotMatch(src,/wants to show|Approve|Not now|present-declined/);
 });
 
 // ---------- the boy's page ----------
 function studentContext(opts={}){
   const calls=[],sent=[];
-  const html=fakeEl('html'),head=fakeEl('head');
+  const html=fakeEl('html'),head=fakeEl('head'),body=fakeEl('body');body.nudges=0;const append=body.appendChild.bind(body);body.appendChild=c=>{if(c.comment)body.nudges++;return append(c)};
   const LM={attach:(m,host,big)=>calls.push(['attach',m,host,big]),fromStudent:(m,msg)=>calls.push(['from',m,msg]),forget:m=>calls.push(['forget',m]),ready:()=>false};
   const window={ClassPointerLiveMirror:LM,addEventListener(){}};
-  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,createElement:fakeEl,querySelector:sel=>sel==='#myBoard:not([hidden]) .boards-bar'?(opts.bar&&!opts.bar.closed?opts.bar:null):null};
+  const document={currentScript:{src:'https://sols.tools/class-pointer-prototype/student-present.js'},documentElement:html,head,body,createElement:fakeEl,createComment:t=>Object.assign(fakeEl('#comment'),{comment:t}),querySelector:sel=>sel==='#myBoard:not([hidden]) .boards-bar'?(opts.bar&&!opts.bar.closed?opts.bar:null):null};
   const ticks=[];
   const ctx={window,document,URL,setTimeout,clearTimeout,setInterval:f=>{ticks.push(f);return ticks.length},clearInterval(){},Date,Number,String,Promise,Error,console,Array};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/student-present.js'),ctx);
   const api=window.ClassPointerPresentStudent;
   const find=id=>html.children.find(c=>c.id===id);
-  return{api,calls,sent,html,head,find,tick:()=>ticks.forEach(f=>f()),send:m=>{sent.push(m);return true}};
+  return{api,calls,sent,html,head,body,find,tick:()=>ticks.forEach(f=>f()),send:m=>{sent.push(m);return true}};
 }
 
-test('the boy sees "I want to show"; tapping sends a request to the teacher, tapping again cancels it',()=>{
+test('the boy has no "I want to show" button and never sends a request',()=>{
   const s=studentContext();
-  assert.equal(s.find('fttPresentAsk'),undefined,'no button before he is connected to the lesson');
   s.api.connect(s.send);
-  const pill=s.find('fttPresentAsk');
-  assert.ok(pill&&/I want to show/.test(pill.textContent));assert.match(pill.className,/(^| )rr-block( |$)/,'the button is kept out of the Live Screens picture');assert.match(pill.className,/(^| )ftt-mirror-hide( |$)/,'and hidden outright where it is replayed');
-  pill.click();assert.deepEqual(s.sent.map(m=>m.type),['present-request']);assert.match(pill.textContent,/Asked your teacher/);
-  pill.click();assert.deepEqual(s.sent.map(m=>m.type),['present-request','present-cancel']);assert.match(pill.textContent,/I want to show/);
-  assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'the button has its own strip, so it never covers the page');
+  assert.equal(s.find('fttPresentAsk'),undefined,'no ask button');
+  assert.equal(s.find('fttPresentSelf'),undefined,'nothing at all while he is not being shown');
+  assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'no strip reserved at the bottom of his page');
+  assert.equal(s.sent.length,0);
+  const src=read('class-pointer-prototype/student-present.js');
+  assert.doesNotMatch(src,/I want to show|present-request|present-cancel|Asked your teacher|fttPresentAsk/);
 });
 
 test('the boy the teacher shows is drawn large on the other boy\'s page with his name on top; stop removes it',async()=>{
@@ -148,7 +153,7 @@ test('the boy the teacher shows is drawn large on the other boy\'s page with his
   assert.ok(overlay,'full-page view appears');assert.equal(overlay.className,'rr-block','not recorded into this boy\'s own Live Screens picture (no mirror inside a mirror)');
   assert.match(JSON.stringify(overlay.children.map(c=>c.textContent)),/Avi is showing the class/);
   assert.ok(s.calls.some(c=>c[0]==='attach'&&c[3]===false),'replayed at the light rate to keep the CPU low');
-  assert.equal(s.find('fttPresentAsk'),undefined,'the button is out of the way while somebody is shown');
+  assert.equal(s.find('fttPresentSelf'),undefined,'a watching boy gets no tag');
   const bytes=new Uint8Array([9]);
   s.api.message({type:'present-data',c:1,d:bytes,epoch:3},s.send);
   const from=s.calls.find(c=>c[0]==='from');
@@ -158,7 +163,7 @@ test('the boy the teacher shows is drawn large on the other boy\'s page with his
   assert.equal(s.calls.filter(c=>c[0]==='from').pop()[1].id,'p4','a new epoch (a fresh full picture) starts the replay over');
   s.api.message({type:'present-stop'},s.send);
   assert.equal(overlay.removed,true);assert.ok(s.calls.some(c=>c[0]==='forget'),'the replay is thrown away');
-  assert.ok(s.find('fttPresentAsk'),'the button comes back');
+  assert.equal(s.find('fttPresentSelf'),undefined,'and still nothing to press after Stop');
 });
 
 test('while he watches a classmate, the boy\'s own page (draw toolbar, Saved tag, banners) is hidden under the view, and comes back on Stop',async()=>{
@@ -185,46 +190,49 @@ test('the boy who is being shown does not see his own page hidden',async()=>{
   assert.equal(s.html.classList.contains('ftt-present-watching'),false);
 });
 
-test('while the boy\'s whiteboard is open, the button sits in the whiteboard\'s top bar (before Back to Activity), and goes back to its strip when it closes',async()=>{
-  // Staging 2026-12-13: the whiteboard is a full-screen layer above the page, so the button in its bottom strip was hidden under it:
-  // a boy on his whiteboard could not ask, and the boy being shown could not see "You are showing the class".
+test('the boy being shown sees "You are showing the class" (a tag, not a button) in its own bottom strip, or in his whiteboard\'s top bar',async()=>{
   const bar=fakeEl('div');const save=fakeEl('button');save.textContent='Save';const back=fakeEl('button');back.textContent='↩ Back to Activity';bar.append(save,back);
   const s=studentContext({bar});
   s.api.connect(s.send);
-  const pill=s.find('fttPresentAsk')||bar.children.find(c=>c.id==='fttPresentAsk');
-  assert.ok(pill,'the button exists');
-  assert.equal(pill.parentNode,bar,'inside the whiteboard bar');
-  assert.deepEqual(bar.children.map(c=>c.id||c.textContent),['Save','fttPresentAsk','↩ Back to Activity'],'just before Back to Activity');
-  assert.match(pill.style.cssText,/position:static/);
-  assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'no bottom strip needed while it is in the bar');
+  assert.equal(bar.children.length,2,'nothing added to the whiteboard bar while he is not shown');
   s.api.message({type:'present-start',name:'Me',self:true,epoch:1},s.send);
   await wait(10);
-  assert.match(pill.textContent,/You are showing the class/,'the boy being shown sees it on his whiteboard');
+  const tag=bar.children.find(c=>c.id==='fttPresentSelf');
+  assert.ok(tag,'the tag exists, inside the whiteboard bar');assert.equal(tag.tagName,'SPAN','not a button');
+  assert.match(tag.textContent,/You are showing the class/);
+  assert.deepEqual(bar.children.map(c=>c.id||c.textContent),['Save','fttPresentSelf','↩ Back to Activity'],'just before Back to Activity');
+  assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'no bottom strip needed while it is in the bar');
   bar.closed=true;s.tick();
-  assert.equal(pill.parentNode,s.html,'back on the page when the whiteboard closes');
-  assert.match(pill.style.cssText,/position:fixed/);
-  assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'with its own strip again');
+  assert.equal(tag.parentNode,s.html,'back on the page when the whiteboard closes');
+  assert.match(tag.style.cssText,/position:fixed/);
+  assert.ok(s.head.children.some(c=>c.id==='fttPresentReserve'),'with its own strip, so it never covers the page');
+  const before=s.body.nudges;assert.ok(before>=2,'the Report a bug button is told to look again when the tag appears and moves');
+  assert.equal(s.body.children.length,0,'the nudge leaves nothing behind in the page');
+  s.api.message({type:'present-stop'},s.send);
+  assert.equal(tag.removed,true,'gone when the teacher stops');
+  assert.ok(s.body.nudges>before,'and again when it goes');
+  assert.ok(!s.head.children.some(c=>c.id==='fttPresentReserve'),'and the strip is given back');
 });
 
-test('the boy who is being shown does not see his own page replayed, and cannot press the button',async()=>{
+test('the boy who is being shown does not see his own page replayed',async()=>{
   const s=studentContext();
   s.api.connect(s.send);
   s.api.message({type:'present-start',name:'Avi',self:true,epoch:1},s.send);
   await wait(10);
   assert.equal(s.find('fttPresentOverlay'),undefined);
-  const pill=s.find('fttPresentAsk');assert.match(pill.textContent,/You are showing the class/);assert.equal(pill.disabled,true);
+  assert.match(s.find('fttPresentSelf').textContent,/You are showing the class/);
   s.api.message({type:'present-data',c:0,d:'[]',epoch:1},s.send);
   assert.equal(s.calls.filter(c=>c[0]==='from').length,0);
 });
 
-test('a declined request says so for a few seconds; leaving the lesson removes everything',async()=>{
+test('leaving the lesson removes everything',async()=>{
   const s=studentContext();
-  s.api.connect(s.send);s.find('fttPresentAsk').click();
+  s.api.connect(s.send);
   s.api.message({type:'present-declined'},s.send);
-  assert.match(s.find('fttPresentAsk').textContent,/not now/i);assert.equal(s.api.state().asked,false);
+  assert.equal(s.find('fttPresentSelf'),undefined,'an old "declined" message shows nothing');
   s.api.message({type:'present-start',name:'Avi',self:false,epoch:1},s.send);await wait(10);
   s.api.disconnect();
-  assert.equal(s.find('fttPresentOverlay'),undefined);assert.equal(s.find('fttPresentAsk'),undefined);
+  assert.equal(s.find('fttPresentOverlay'),undefined);assert.equal(s.find('fttPresentSelf'),undefined);
 });
 
 test('junk from the network is ignored',()=>{
@@ -240,7 +248,9 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.match(boards,/renderShow\(tile\.show,m,!paused&&!tile\.unit\.group\)/,'the button is on every boy\'s tile, in Student Screens and in Student Whiteboards');
   assert.match(boards,/ClassPointerPresent\?\.isPresenter\(m\)\)return focusId/,'the shown boy is always streamed');
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
-  assert.match(room,/present-request/);assert.match(share,/student-present\.js\?v=20261213-hidepill1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(room,/if\(message\.type==='present-request'\|\|message\.type==='present-cancel'\)return;/,'an old page\'s request is dropped');
+  assert.doesNotMatch(boards,/requestOf|\.approve\(|✋ Approve|wants to show/,'no Approve badge on the tiles');
+  assert.match(share,/student-present\.js\?v=20261215-noask1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');
@@ -251,7 +261,7 @@ test('the shown boy\'s own button is hidden outright in every replay (no dark em
   // Owner, 2026-12-13: on the watching boy's screen the "You are showing the class" button showed as a plain dark box.
   const lm=read('class-pointer-prototype/live-mirror-teacher.js');
   assert.match(lm,/new window\.rrweb\.Replayer\(\[\],\{[^}]*insertStyleRules:\['\.ftt-mirror-hide\{display:none!important\}'\]/);
-  assert.match(read('class-pointer-prototype/student-present.js'),/pill\.className='rr-block ftt-mirror-hide'/);
+  assert.match(read('class-pointer-prototype/student-present.js'),/pill\.className='rr-block ftt-mirror-hide'/);   // the "You are showing the class" tag
   assert.match(read('class-pointer-prototype/student-present.js'),/live-mirror-teacher\.js\?v=20261213-hidepill1/);
   assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=20261213-hidepill1/);
 });

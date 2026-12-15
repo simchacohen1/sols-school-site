@@ -4,13 +4,13 @@
    It reuses the Live Screens stream: the boy's page already sends rrweb events to the teacher (live-mirror-student.js). This page
    does NOT decode them: it forwards each message, untouched, to every other boy on the lesson connection that already exists, so the
    teacher's computer does almost no extra work. Each boy's page replays it with live-mirror-teacher.js, a few times a second.
-   Boys can ask ("I want to show"); the teacher approves or declines in the bar at the top of Student Screens. Nothing is stored. */
+   Boys cannot ask to be shown (owner, 2026-12-15): the teacher alone picks a boy with 📺 Show on his tile. A present-request from an old,
+   cached boy's page is ignored. Nothing is stored. */
 (function(){
   if(window.ClassPointerPresent)return;
-  const SNAP_GAP_MS=4000,TICK_MS=5000,BACKED_UP=1000000,MAX_REQUESTS=40;
+  const SNAP_GAP_MS=4000,TICK_MS=5000,BACKED_UP=1000000;
   const bridge=()=>window.ClassPointerBridge||null;
   let cur=null;                       // {studentId,name,token,epoch,source,snapAt,needSnap}
-  const requests=new Map();           // studentId -> {name,at}
   const listeners=new Set();
   let bar=null,timer=0,seq=0;
   const now=()=>Date.now();
@@ -20,11 +20,6 @@
   const changed=()=>{render();for(const f of listeners){try{f()}catch{}}};
   const same=(p,id)=>!!id&&p.studentId===id;
 
-  // The tab of this boy that stands for him (the one he is looking at, as Student Screens does).
-  function repOf(studentId){
-    return entries().filter(p=>open(p)&&same(p,studentId)&&p.activity!=='Screen sharing window')
-      .sort((a,b)=>(b.lookAt||0)-(a.lookAt||0)||(b.connectedAt||0)-(a.connectedAt||0))[0]||null;
-  }
   const canPresent=m=>!!(m&&m.presence===true&&m.studentId&&open(m));
   const isPresenter=m=>!!(cur&&m&&m.studentId&&m.studentId===cur.studentId);
   const current=()=>cur?{studentId:cur.studentId,name:cur.name,epoch:cur.epoch}:null;
@@ -61,17 +56,15 @@
     }
   }
   function tick(){
-    if(!cur&&!requests.size){clearInterval(timer);timer=0;return}
-    for(const [id] of requests)if(!repOf(id))requests.delete(id);   // a boy who left is no longer asking
-    if(cur){announce();keepStreaming();if(cur.needSnap)snapshot(false)}
-    if(requests.size||cur)render();
+    if(!cur){clearInterval(timer);timer=0;return}
+    announce();keepStreaming();if(cur.needSnap)snapshot(false);
+    render();
   }
   const ensureTimer=()=>{if(!timer)timer=setInterval(tick,TICK_MS)};
 
   function start(m){
     if(!canPresent(m)){try{bridge()?.status?.((m&&m.name||'This boy')+'’s page is not connected to the lesson, so it cannot be shown to the class.')}catch{}return false}
     if(cur&&cur.studentId!==m.studentId)for(const p of audience())tell(p,{type:'present-stop'});
-    requests.delete(m.studentId);
     cur={studentId:m.studentId,name:String(m.name||'A student').slice(0,60),token:'p'+(++seq)+'-'+now(),epoch:0,source:'',snapAt:0,needSnap:false};
     for(const p of entries())delete p.presentToken;
     announce();   // every other boy is new to this presentation, so this also asks for the fresh full picture (snapshot)
@@ -105,29 +98,15 @@
   }
   function fromStudent(member,message){
     if(!member||!message||!member.studentId)return;
-    if(message.type==='present-request'){
-      if(cur&&cur.studentId===member.studentId)return;
-      if(requests.size>=MAX_REQUESTS&&!requests.has(member.studentId))return;
-      const fresh=!requests.has(member.studentId);
-      requests.set(member.studentId,{name:String(member.name||'A student').slice(0,60),at:now()});
-      ensureTimer();changed();
-      if(fresh){try{bridge()?.status?.(member.name+' wants to show the class. Approve or decline in Student Screens.')}catch{}}
-    }else if(message.type==='present-need'){
+    if(message.type==='present-need'){
       if(cur&&cur.studentId!==member.studentId)snapshot(false);   // a boy's page has no picture yet: everybody gets a fresh one (at most every few seconds)
-    }else if(message.type==='present-cancel'){
-      if(requests.delete(member.studentId))changed();
     }
-  }
-  function approve(studentId){const m=repOf(studentId);if(!m){requests.delete(studentId);changed();return false}return start(m)}
-  function decline(studentId){
-    requests.delete(studentId);
-    for(const p of entries().filter(p=>open(p)&&same(p,studentId)))tell(p,{type:'present-declined'});
-    changed();
+    // Anything else from a boy (an old page's present-request / present-cancel included) is ignored: only the teacher decides.
   }
   // A boy who just connected (or reconnected) while somebody is presenting.
   function joined(){if(cur)announce()}
 
-  // ---- The bar at the top of Student Screens: who is being shown, and who is asking ----
+  // ---- The bar at the top of Student Screens: who is being shown, with Stop ----
   function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
   function btn(text,title,onclick,cls){const b=el('button',cls||'present-btn',text);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',event=>{event.stopPropagation();onclick()});return b}
   function getBar(){
@@ -143,17 +122,10 @@
       row.append(el('span','present-text','📺 '+cur.name+' is showing the class'),btn('⏹ Stop showing','Stop showing '+cur.name+' to the class',stop,'present-btn stop'));
       rows.push(row);
     }
-    const list=Array.from(requests.entries());
-    for(const [id,r] of list.slice(0,3)){
-      const row=el('div','present-row ask');
-      row.append(el('span','present-text','✋ '+r.name+' wants to show the class'),btn('✅ Approve','Show '+r.name+' to the class'+(cur?' instead of '+cur.name:''),()=>approve(id),'present-btn go'),btn('✖ Not now','Decline '+r.name+'’s request',()=>decline(id)));
-      rows.push(row);
-    }
-    if(list.length>3)rows.push(el('div','present-row more','+ '+(list.length-3)+' more boys want to show'));
     bar.append(...rows);bar.hidden=!rows.length;
   }
 
-  window.ClassPointerPresent={bar:getBar,render,start,stop,approve,decline,relay,fromStudent,joined,canPresent,isPresenter,current,requestOf:id=>requests.has(id),onChange:f=>{listeners.add(f);return()=>listeners.delete(f)},
-    pending:()=>requests.size,_state:()=>({cur:current(),requests:Array.from(requests.keys())})};
+  window.ClassPointerPresent={bar:getBar,render,start,stop,relay,fromStudent,joined,canPresent,isPresenter,current,onChange:f=>{listeners.add(f);return()=>listeners.delete(f)},
+    _state:()=>({cur:current()})};
   if(typeof window.addEventListener==='function')window.addEventListener('pagehide',()=>{try{stop()}catch{}});
 })();

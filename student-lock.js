@@ -303,7 +303,7 @@
   function startClassTimer(db) {
     if (timerStarted || window.top !== window) return;
     timerStarted = true;
-    (window.B3ClassTimerStudent ? Promise.resolve() : load(new URL('class-timer-student.js?v=20261214-timer1', base).href))
+    (window.B3ClassTimerStudent ? Promise.resolve() : load(new URL('class-timer-student.js?v=20261215-timer2', base).href))
       .then(function () { if (window.B3ClassTimerStudent) window.B3ClassTimerStudent.start(db, { base: base }); })
       .catch(function () { timerStarted = false; /* tried again on the next start */ });
   }

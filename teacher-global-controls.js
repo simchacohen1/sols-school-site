@@ -453,7 +453,7 @@
       });
     };
     if (window.FTTClassTimerTeacher) { go(); return; }
-    var s = el('script'); s.src = new URL('class-timer-teacher.js?v=20261214-timer1', base).href;
+    var s = el('script'); s.src = new URL('class-timer-teacher.js?v=20261215-timer2', base).href;
     s.onload = go; document.head.appendChild(s);
   }
   function setupUi() {

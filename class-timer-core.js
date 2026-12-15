@@ -10,7 +10,7 @@
   var MAX_CUSTOM_MIN = 90;          // Custom: 1 to 90 whole minutes
   var MAX_MS = 120 * MINUTE;        // +1 min can stretch a timer up to 2 hours, never more (the database rule says the same)
   var LABEL_MAX = 40;
-  var DONE_SHOW_MS = 2 * MINUTE;    // "Time's up!" stays this long after 0, then the strip goes away by itself
+  var DONE_SHOW_MS = MINUTE;        // "Time's up!" stays this long after 0, then it clears by itself (teacher's button and boys' strip)
   var FLASH_MS = 10000;             // ...and flashes for the first 10 seconds of that
 
   function num(v) { var n = Number(v); return Number.isFinite(n) ? n : 0; }
@@ -44,7 +44,7 @@
   // What to show: 'none' (no timer, or "Time's up!" has been shown long enough), 'running', 'paused', or 'done' (0, Time's up!).
   function status(t, now) {
     if (!isRecord(t)) return 'none';
-    if (t.state === 'paused') return remaining(t, now) > 0 ? 'paused' : 'done';
+    if (t.state === 'paused') return remaining(t, now) > 0 ? 'paused' : 'none';   // paused at 0 has no end time, so it could never clear: nothing to show
     var left = num(t.endsAt) - now;
     if (left > 0) return 'running';
     return -left < DONE_SHOW_MS ? 'done' : 'none';

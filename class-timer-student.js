@@ -8,7 +8,7 @@
    the window is shrunk a little while the strip shows, so no scrollbar appears at 1366x768; a bar the page pins to the top is
    moved down below the strip.
    At 0: a soft beep (the 🔔 button mutes it, remembered on this computer) and a flashing "Time's up!"; the strip goes away by
-   itself 2 minutes later, or at once when the teacher presses Stop. Data and rules: class-timer-core.js. */
+   itself 1 minute later, or at once when the teacher presses Stop. Data and rules: class-timer-core.js. */
 (function (root) {
   'use strict';
   if (root.B3ClassTimerStudent) return;
@@ -21,7 +21,7 @@
     if (root.B3ClassTimerCore) return Promise.resolve(root.B3ClassTimerCore);
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = new URL('class-timer-core.js?v=20261214-timer1', base).href;
+      s.src = new URL('class-timer-core.js?v=20261215-timer2', base).href;
       s.onload = function () { resolve(root.B3ClassTimerCore); }; s.onerror = reject;
       document.head.appendChild(s);
     });

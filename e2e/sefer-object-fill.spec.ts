@@ -30,7 +30,7 @@ async function openSefer(page: Page) {
     if (!filename.startsWith(root + path.sep) || !fs.existsSync(filename) || !fs.statSync(filename).isFile()) {
       await route.fulfill({ status: 404, body: '' }); return;
     }
-    const type = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.html') ? 'text/html'
+    const type = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.svg') ? 'image/svg+xml' : filename.endsWith('.html') ? 'text/html'
       : filename.endsWith('.js') ? 'application/javascript' : 'text/plain';
     await route.fulfill({ status: 200, contentType: type, body: fs.readFileSync(filename) });
   });

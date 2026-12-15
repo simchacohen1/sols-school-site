@@ -1,14 +1,15 @@
 /* Class timer, the teacher's side: the ⏱ button in the teacher quick bar (teacher-global-controls.js), which sits in Class
-   Pointer's dark top bar and in the reserved strip at the top of the other teacher pages. A click opens a small panel:
-   an optional label ("Finish page 7"), then 1, 2, 3, 5 or 10 min (starts at once) or Custom minutes. While it runs the button
-   shows the time left and the panel has Pause / Resume, +1 min and Stop. Every boy of the class sees the countdown at the top
-   of his page (class-timer-student.js). The rules of the countdown are in class-timer-core.js.
+   Pointer's dark top bar and in the reserved strip at the top of the other teacher pages. A click always opens the same
+   menu, whatever the timer is doing (none, running, paused or time's up): an optional label ("Finish page 7"), then 1, 2, 3,
+   5 or 10 min (starts at once, in place of any timer there is) or Custom minutes. While there is a timer the button shows the
+   time left and the menu also has Pause / Resume, +1 min and Stop. "Time's up" (0:00) clears by itself after 1 minute.
+   Every boy of the class sees the countdown at the top of his page (class-timer-student.js). The rules of the countdown are in class-timer-core.js.
    Writes classTimer/<workspace>/<class> (only that class's teachers, the owner and admins may: database rule). */
 (function (root) {
   'use strict';
   if (root.FTTClassTimerTeacher) return;
   var core = null, ctx = null, db = null, offset = 0, followed = '', ref = null, timer = null;
-  var btn = null, panel = null, els = {}, busy = false, tick = 0;
+  var btn = null, panel = null, els = {}, tick = 0;
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
   function now() { return Date.now() + offset; }
@@ -31,7 +32,7 @@
       '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn[data-state=paused]{background:#64748b;color:#fff}',
       '.cp-topbar #fttTeacherQuickTimer.cp-topbar-btn[data-state=done]{background:#dc2626;color:#fff}',
       '#fttClassTimerPanel{position:fixed;z-index:100500;width:min(320px,calc(100vw - 16px));box-sizing:border-box;background:#fff;color:#1e293b;border-radius:16px;',
-      'box-shadow:0 14px 40px #0f172a4d;padding:12px 14px 14px;font:400 14px Arial,sans-serif;display:flex;flex-direction:column;gap:10px}',
+      'overflow:auto;box-shadow:0 14px 40px #0f172a4d;padding:12px 14px 14px;font:400 14px Arial,sans-serif;display:flex;flex-direction:column;gap:10px}',
       '#fttClassTimerPanel[hidden],#fttClassTimerPanel [hidden]{display:none!important}',
       '#fttClassTimerPanel .ct-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font:900 16px Arial,sans-serif}',
       '#fttClassTimerPanel .ct-x{border:0;background:#f1f5f9;border-radius:9px;width:30px;height:30px;font:700 15px Arial;cursor:pointer;color:#1e293b}',
@@ -50,6 +51,7 @@
       '#fttClassTimerPanel .ct-label{text-align:center;font:700 15px Arial,sans-serif;overflow-wrap:anywhere}',
       '#fttClassTimerPanel .ct-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}',
       '#fttClassTimerPanel .ct-stop{background:#fee2e2!important;color:#991b1b!important}',
+      '#fttClassTimerPanel .ct-setup.ct-again{border-top:1px solid #e2e8f0;padding-top:10px}',
       '#fttClassTimerPanel .ct-note{font:400 12px Arial,sans-serif;color:#64748b;text-align:center}'
     ].join('\n');
     document.head.appendChild(s);
@@ -65,11 +67,11 @@
     var x = el('button', 'ct-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close the class timer'); x.addEventListener('click', close);
     head.append(els.title, x);
 
-    els.setup = el('div'); els.setup.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    els.setup = el('div', 'ct-setup'); els.setup.style.cssText = 'display:flex;flex-direction:column;gap:10px';
     var lab = el('label', '', 'Label for the boys (optional)');
     els.label = el('input'); els.label.type = 'text'; els.label.id = 'fttClassTimerLabel'; els.label.maxLength = core.LABEL_MAX; els.label.placeholder = 'e.g. Finish page 7'; els.label.autocomplete = 'off';
     lab.appendChild(els.label);
-    var how = el('div', '', ''); how.style.cssText = 'font:800 13px Arial,sans-serif;color:#334155'; how.textContent = 'Start a countdown:';
+    var how = els.how = el('div', 'ct-how', 'Start a countdown:'); how.style.cssText = 'font:800 13px Arial,sans-serif;color:#334155';
     var presets = el('div', 'ct-presets');
     core.PRESETS.forEach(function (m) {
       var b = el('button', 'ct-btn', m + ' min'); b.type = 'button'; b.setAttribute('data-minutes', String(m));
@@ -84,7 +86,7 @@
     go.addEventListener('click', function () { var p = core.parseMinutes(els.custom.value); if (p.error) say(p.error); else startTimer(p.minutes); });
     els.custom.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
     custom.append(els.custom, go);
-    els.setup.append(lab, how, presets, custom);
+    els.setup.append(how, presets, custom, lab);
 
     els.live = el('div'); els.live.style.cssText = 'display:flex;flex-direction:column;gap:8px';
     els.big = el('div', 'ct-big'); els.big.setAttribute('role', 'timer');
@@ -101,9 +103,10 @@
     els.live.append(els.big, els.liveLabel, acts, els.note);
 
     els.msg = el('div', 'ct-msg'); els.msg.setAttribute('role', 'status');
-    panel.append(head, els.setup, els.live, els.msg);
+    panel.append(head, els.live, els.setup, els.msg);
     document.body.appendChild(panel);
-    document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close(); });
+    // composedPath, not contains(): it is where the click really was, also when that piece of the button was redrawn meanwhile.
+    document.addEventListener('click', function (e) { var p = e.composedPath(); if (!panel.hidden && p.indexOf(panel) < 0 && p.indexOf(btn) < 0) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
     addEventListener('resize', position);
   }
@@ -111,6 +114,7 @@
     if (!panel || panel.hidden || !btn) return;
     var r = btn.getBoundingClientRect(), w = panel.offsetWidth;
     panel.style.top = Math.round(r.bottom + 8) + 'px';
+    panel.style.maxHeight = Math.max(160, Math.round(innerHeight - r.bottom - 16)) + 'px';   // a low window: the menu scrolls inside itself
     panel.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + 'px';
   }
   function open() {
@@ -118,31 +122,39 @@
     buildPanel(); say('');
     panel.hidden = false; btn.setAttribute('aria-expanded', 'true');
     paint(); position();
-    setTimeout(function () { (timer ? els.pause : els.label).focus(); }, 0);
+    setTimeout(function () { (els.live.hidden ? els.label : els.pause.disabled ? els.plus : els.pause).focus(); }, 0);
   }
   function close() { if (!panel) return; panel.hidden = true; if (btn) btn.setAttribute('aria-expanded', 'false'); }
   function say(text) { if (els.msg) els.msg.textContent = text || ''; }
 
   function write(record) {
     var c = cid();
-    if (!record || !c || !db || busy) return Promise.resolve();
-    busy = true; say('');
+    if (!record || !c || !db) return Promise.resolve();
+    say('');
     record.at = root.firebase.database.ServerValue.TIMESTAMP;
     record.by = (root.firebase.auth().currentUser || {}).uid || record.by;
-    return db.ref(path(c)).set(record).then(function () { busy = false; }, function (e) {
-      busy = false;
+    return db.ref(path(c)).set(record).catch(function (e) {
       console.warn('Class timer could not be saved', e);
       say("Couldn't change the timer. Check the internet and try again.");
     });
   }
+  // Starts at once, also in place of a timer that is running, paused or at time's up.
   function startTimer(minutes) {
     var uid = (root.firebase.auth().currentUser || {}).uid || '';
-    write(core.start(minutes, els.label ? els.label.value : '', now(), uid)).then(function () { if (els.label) els.label.value = ''; if (els.custom) els.custom.value = ''; });
+    write(core.start(minutes, els.label.value, now(), uid));
+    els.label.value = ''; els.custom.value = '';
   }
   function stopTimer() {
     var c = cid();
     if (!c || !db) return;
     db.ref(path(c)).remove().catch(function () { say("Couldn't stop the timer. Check the internet and try again."); });
+  }
+
+  // An old timer is removed by itself, but only that one: never a new timer started meanwhile (here or on another screen).
+  function clearFinished(id) {
+    var c = cid();
+    if (!c || !db) return;
+    db.ref(path(c)).transaction(function (t) { return t && t.runId !== id ? undefined : null; }).catch(function () { /* it is no longer shown anyway */ });
   }
 
   function follow() {
@@ -167,16 +179,22 @@
       if (ico.textContent !== icon) ico.textContent = icon;
       if (lbl.textContent !== label) lbl.textContent = label;
     } else {
-      btn.replaceChildren(document.createTextNode(icon));
-      if (text) btn.appendChild(el('span', 'ftt-timer-left', text));
+      // Changed in place, never rebuilt: rebuilding it under the teacher's finger lost the click (the menu closed at once).
+      var i = btn.querySelector('.ftt-timer-icon'), l = btn.querySelector('.ftt-timer-left');
+      if (!i || !l) { i = el('span', 'ftt-timer-icon'); i.setAttribute('aria-hidden', 'true'); l = el('span', 'ftt-timer-left'); btn.replaceChildren(i, l); }
+      if (i.textContent !== icon) i.textContent = icon;
+      if (l.textContent !== text) l.textContent = text;
+      l.hidden = !text;
     }
     var tip = st === 'none' ? 'Class timer: start a countdown the boys see' : st === 'done' ? "Class timer: time's up" : 'Class timer: ' + core.spoken(left) + (st === 'paused' ? ' (paused)' : '');
     btn.title = tip; btn.setAttribute('aria-label', tip);
-    if (timer && timer.state === 'running' && st === 'none' && cleared !== timer.runId) { cleared = timer.runId; stopTimer(); }
+    if (timer && st === 'none' && cleared !== timer.runId) { cleared = timer.runId; clearFinished(timer.runId); }
     if (!panel || panel.hidden) return;
     els.title.textContent = '⏱ Class timer' + (name ? ' · ' + name : '');
     var active = st !== 'none';
-    els.setup.hidden = active; els.live.hidden = !active;
+    els.live.hidden = !active;
+    els.setup.classList.toggle('ct-again', active);
+    els.how.textContent = active ? 'Start new:' : 'Start a countdown:';
     if (active) {
       els.big.setAttribute('data-state', st);
       els.big.textContent = st === 'done' ? "Time's up!" : core.format(left);
@@ -227,7 +245,7 @@
     };
     if (root.B3ClassTimerCore) go();
     else {
-      var s = el('script'); s.src = new URL('class-timer-core.js?v=20261214-timer1', context.base).href;
+      var s = el('script'); s.src = new URL('class-timer-core.js?v=20261215-timer2', context.base).href;
       s.onload = go; document.head.appendChild(s);
     }
   }

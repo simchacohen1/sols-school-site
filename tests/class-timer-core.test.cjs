@@ -64,14 +64,15 @@ test('+1 min adds a minute, caps at 2 hours, and a finished timer starts again w
   assert.ok(core.addMinute(t, T0).durationMs <= core.MAX_MS);
 });
 
-test("at 0 it shows Time's up! (flashing for 10 s) for 2 minutes, then nothing", () => {
+test("at 0 it shows Time's up! (flashing for 10 s) for 1 minute, then nothing", () => {
   const t = core.start(1, '', T0, 'u');
   const end = T0 + MIN;
   assert.equal(core.status(t, end), 'done');
   assert.equal(core.flashing(t, end + 9000), true);
   assert.equal(core.flashing(t, end + 11000), false);
-  assert.equal(core.status(t, end + 2 * MIN - 1), 'done');
-  assert.equal(core.status(t, end + 2 * MIN), 'none');
+  assert.equal(core.status(t, end + MIN - 1), 'done');
+  assert.equal(core.status(t, end + MIN), 'none');
+  assert.equal(core.status({ state: 'paused', remainingMs: 0 }, end), 'none', 'a record paused at 0 can never get stuck on a red 0:00');
   assert.equal(core.status(null, end), 'none');
   assert.equal(core.status({ state: 'weird' }, end), 'none');
 });
@@ -145,4 +146,27 @@ test('the body\'s own children are always checked, whatever the size of the page
   const strip = read('class-timer-student.js');
   assert.match(strip, /var list = Array\.prototype\.slice\.call\(body\.children\)/);
   assert.match(strip, /deep\[d\]\.parentElement !== body\) list\.push/);
+});
+
+// Regression (2026-12-15, Teacher Home): the digits in the button were rebuilt on every repaint, so a click on them looked like
+// a click outside the menu and closed it at once; at 0:00 the teacher could not start a new timer.
+test('the timer button is updated in place, and a click on its digits never counts as a click outside', () => {
+  const t = read('class-timer-teacher.js');
+  assert.doesNotMatch(t, /btn\.replaceChildren\(document\.createTextNode/);
+  assert.match(t, /l\.textContent !== text\) l\.textContent = text/);
+  assert.match(t, /e\.composedPath\(\)/);
+  assert.doesNotMatch(t, /btn\.contains\(e\.target\)/);
+});
+
+test('the menu always offers Start new, also while a timer runs, is paused or is at 0, and an unanswered save never blocks it', () => {
+  const t = read('class-timer-teacher.js');
+  assert.doesNotMatch(t, /els\.setup\.hidden/, 'the start buttons are never hidden');
+  assert.match(t, /'Start new:'/);
+  assert.doesNotMatch(t, /\bbusy\b/);
+});
+
+test('clearing a finished timer by itself removes only that timer, never a new one', () => {
+  const t = read('class-timer-teacher.js');
+  assert.match(t, /clearFinished\(timer\.runId\)/);
+  assert.match(t, /transaction\(function \(t\) \{ return t && t\.runId !== id \? undefined : null; \}\)/);
 });

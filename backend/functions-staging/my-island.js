@@ -3,7 +3,7 @@
  * keeps the shop catalog. All the point and island logic is in my-island-core.cjs (tested in tests/my-island-core.test.cjs).
  *
  * Boys:  Bearer = the Student Rewards sign-in token (studentRewardsLogin). Actions: load, coin-info, exchange (points ->
- *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), place, avatar (change the look),
+ *        island coins, one way), buy, upgrade, land, avatar-buy (paid in coins), collect (the coins a building earned), place, avatar (change the look),
  *        classmates, visit (read a classmate's island, same class only; nothing can be changed there). Everything except load and coin-info also
  *        needs My Island to be OPEN for the boy's class (closed by default, arcade-open-policy).
  * Owner: Bearer = the owner's Google sign-in (verified owner email, or an active b3Games/admins record).
@@ -124,6 +124,11 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
       // Coins he bought and did not use go back into points, at the rate he bought them at. Free coins never do.
       const result = await core.returnCoins(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });
       if (result.ok && !result.repeated) console.log('MY_ISLAND_RETURN', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));
+      return res.json(result);
+    }
+    if (action === 'collect') {
+      const result = await core.collect(store, ctx, body);
+      if (result.collected) console.log('MY_ISLAND_COLLECT', JSON.stringify({ studentId, coins: result.collected, coinsLeft: result.island.coins }));
       return res.json(result);
     }
     if (action === 'place') return res.json(await core.place(store, ctx, body));

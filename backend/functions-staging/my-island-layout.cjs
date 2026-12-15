@@ -8,7 +8,7 @@
  * each step is the catalog's "land" item levels (the owner can change them on the Add item page).
  *
  * Catalog item: { id, name, category: 'land'|'buildings'|'details', multi: bool (may own more than one),
- *   picture: url or 'starter:<key>', levels: [{ price, picture? }], hidden: bool, order: number }
+ *   earn: coins a day (buildings only, see earnPerDay), picture: url or 'starter:<key>', levels: [{ price, picture? }], hidden: bool, order: number }
  *   Prices are in ISLAND COINS (boys trade Student Rewards points for coins in the Prize Store).
  *   levels[0].price = the price to buy it; levels[n].price = the price to upgrade it to level n+1.
  *   For 'land', levels[n].price = the price of land step n+1.
@@ -53,11 +53,11 @@
   var STARTER_CATALOG = [
     { id: 'land', name: 'More land', category: 'land', multi: false, picture: 'starter:land', order: 0,
       levels: [{ price: 200 }, { price: 300 }, { price: 500 }, { price: 1800 }, { price: 2400 }, { price: 3000 }] },
-    { id: 'house', name: 'House', category: 'buildings', multi: true, picture: 'starter:house', order: 10, unlock: 1,
+    { id: 'house', name: 'House', category: 'buildings', multi: true, picture: 'starter:house', order: 10, unlock: 1, earn: 10,
       levels: [{ price: 400 }, { price: 1200 }, { price: 1800 }] },
-    { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20, unlock: 2,
+    { id: 'bakery', name: 'Bakery', category: 'buildings', multi: false, picture: 'starter:bakery', order: 20, unlock: 2, earn: 25,
       levels: [{ price: 1500 }, { price: 2200 }, { price: 3000 }] },
-    { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 5, unlock: 1,
+    { id: 'beis-chabad', name: 'Beis Chabad', category: 'buildings', multi: false, picture: 'starter:beis-chabad', order: 5, unlock: 1, earn: 0,
       levels: [{ price: 1000 }, { price: 3000 }, { price: 4500 }] },
     { id: 'tree', name: 'Tree', category: 'details', multi: true, picture: 'starter:tree', order: 40, unlock: 1,
       levels: [{ price: 200 }, { price: 450 }] },
@@ -101,7 +101,8 @@
   }
   // Everyone who lives on his island: a family per House he owns (placed or put away).
   function houseCount(island) { return itemsOf(island).filter(function (it) { return it.itemId === 'house'; }).length; }
-  function population(island) { return houseCount(island) * FAMILY_SIZE; }
+  // Plus the people his Beis Chabad has brought (island.newcomers, worked out by the server: see newcomers below).
+  function population(island) { return houseCount(island) * FAMILY_SIZE + Math.max(0, Math.floor(Number(island && island.newcomers) || 0)); }
   // May he see (and build) the Beis Chabad? Once there are enough people, or once he has one (older islands keep theirs).
   function beisChabadOpen(island) { return beisChabadLevel(island) > 0 || population(island) >= BEIS_CHABAD_PEOPLE; }
   function islandLevel(island) { return Math.min(MAX_ISLAND_LEVEL, 1 + beisChabadLevel(island)); }
@@ -146,6 +147,45 @@
     if (kind === 'buy' && (Number(item.unlock) || 1) > lv) return 'Opens at island level ' + item.unlock + '. ' + grow;
     if (kind === 'upgrade' && toLevel > maxItemLevel(lv)) return 'Level ' + toLevel + ' opens at island level ' + toLevel + '. ' + grow;
     return '';
+  }
+  // ---------- buildings earn coins ----------
+  // Every business on his island earns coins by itself: House 10 a day (rent), Bakery 25 a day (bread), any other
+  // building the owner adds DEFAULT_EARN unless he sets its own amount on the Add item page (item.earn, 0 = nothing).
+  // The coins wait on the building, at most EARN_DAYS days' worth, until he taps it. The Beis Chabad, details and fun
+  // items earn nothing. Only a building standing on the island earns: its clock (earnFrom) starts when he places it.
+  // The server does the counting with its own clock; the page uses the same function only to show the number.
+  var DAY_MS = 24 * 60 * 60 * 1000, EARN_DAYS = 2, DEFAULT_EARN = 15, MAX_EARN = 100;
+  function earnPerDay(item) {
+    if (!item || item.category !== 'buildings' || item.id === BEIS_CHABAD) return 0;
+    var n = Number(item.earn);
+    if (item.earn == null || !Number.isFinite(n)) {
+      var own = STARTER_CATALOG.filter(function (i) { return i.id === item.id; })[0];
+      n = own ? own.earn : DEFAULT_EARN;
+    }
+    return Math.max(0, Math.min(MAX_EARN, Math.floor(n)));
+  }
+  // What is waiting on building `it` at `now`: { coins, full, from }. from = where its clock stands after collecting
+  // (the part of a coin not finished yet is kept, unless the building was full).
+  function earned(it, item, now) {
+    var per = earnPerDay(item), none = { coins: 0, full: false, from: now };
+    if (!it || !per || !Number.isInteger(it.x) || !Number.isInteger(it.y)) return none;
+    var start = Number(it.earnFrom) || Number(it.boughtAt) || 0, time = now - start;
+    if (!(time > 0)) return none;
+    if (time >= EARN_DAYS * DAY_MS) return { coins: per * EARN_DAYS, full: true, from: now };
+    var coins = Math.floor(time * per / DAY_MS);
+    return { coins: coins, full: false, from: start + Math.ceil(coins * DAY_MS / per) };
+  }
+  // ---------- the Beis Chabad brings people ----------
+  // No coins: instead one new person moves to the island every day, up to NEWCOMERS_PER_LEVEL for each Beis Chabad level.
+  // They count as people for the goals. it.people = how many had come when it last grew, it.peopleFrom = since when the
+  // next ones are counted (so growing it makes room for more people over time, not all at once).
+  var NEWCOMERS_PER_LEVEL = 4;
+  function newcomers(it, now) {
+    if (!it || it.itemId !== BEIS_CHABAD) return { people: 0, max: 0, from: now };
+    var max = NEWCOMERS_PER_LEVEL * Math.max(1, Math.floor(Number(it.level) || 1));
+    var had = Math.max(0, Math.floor(Number(it.people) || 0)), start = Number(it.peopleFrom) || Number(it.boughtAt) || 0;
+    var days = Math.max(0, Math.floor((now - start) / DAY_MS)), full = had + days >= max;
+    return { people: Math.min(max, had + days), max: max, from: full ? now : start + days * DAY_MS };
   }
   // ---------- the avatar ----------
   // One avatar per boy, drawn from picture layers (my-island/art/avatar/*.webp, all the same size, stacked: the base boy,
@@ -251,6 +291,8 @@
     MAX_PRICE: MAX_PRICE, STARTER_CATALOG: STARTER_CATALOG, AVATAR_PARTS: AVATAR_PARTS, AVATAR_BASE: AVATAR_BASE, avatarLayers: avatarLayers, avatarOption: avatarOption,
     avatarDefaults: avatarDefaults, cleanAvatar: cleanAvatar, GOALS: GOALS, FAMILY_SIZE: FAMILY_SIZE, BEIS_CHABAD_PEOPLE: BEIS_CHABAD_PEOPLE,
     population: population, houseCount: houseCount, beisChabadOpen: beisChabadOpen, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
+    DAY_MS: DAY_MS, EARN_DAYS: EARN_DAYS, DEFAULT_EARN: DEFAULT_EARN, MAX_EARN: MAX_EARN, earnPerDay: earnPerDay, earned: earned,
+    NEWCOMERS_PER_LEVEL: NEWCOMERS_PER_LEVEL, newcomers: newcomers,
     beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;

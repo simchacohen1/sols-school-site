@@ -147,7 +147,7 @@ test('only the trade and the coin return touch points; coin spending never does'
   assert.doesNotMatch(spendSrc, /rewardBalance|charge\(|refund\(|studentPath/);
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const actions = [...read(f).matchAll(/action === '([a-z-]+)'/g)].map(m => m[1]).sort();
-    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'upgrade', 'visit', 'buy'].sort(), f);
+    assert.deepEqual([...new Set(actions)], ['avatar', 'avatar-buy', 'classmates', 'coin-info', 'collect', 'exchange', 'land', 'load', 'owner-catalog', 'owner-picture', 'owner-save', 'owner-settings', 'place', 'return-coins', 'upgrade', 'visit', 'buy'].sort(), f);
   }
 });
 
@@ -884,4 +884,123 @@ test('return: the page button, the history views and the Prize Store text', () =
   assert.match(teacher, /source:"my-island-return"/);
   assert.match(teacher, /state:"Returned"/);
   assert.match(read('student-rewards/student.js'), /src==='my-island-return'\)redeemed-=/);
+});
+
+// ---------- buildings earn coins ----------
+const DAY = layout.DAY_MS;
+const town = (items, extra) => world(0, { coins: 100, items, ...(extra || {}) });
+const at = (itemId, ago, more) => ({ itemId, level: 1, boughtAt: NOW - ago, x: 4, y: 2, ...(more || {}) });
+
+test('what each thing earns a day: House 10, Bakery 25, other businesses 15, Beis Chabad, details and fun nothing', () => {
+  const per = Object.fromEntries(layout.STARTER_CATALOG.map(i => [i.id, layout.earnPerDay(i)]));
+  assert.deepEqual(per, { land: 0, house: 10, bakery: 25, 'beis-chabad': 0, tree: 0, 'flower-bed': 0, 'jump-block': 0, trampoline: 0, swings: 0 });
+  assert.equal(layout.earnPerDay({ id: 'book-store', category: 'buildings' }), 15);
+  assert.equal(layout.earnPerDay({ id: 'book-store', category: 'buildings', earn: 20 }), 20);
+  assert.equal(layout.earnPerDay({ id: 'book-store', category: 'buildings', earn: 0 }), 0);
+  assert.equal(layout.earnPerDay({ id: 'beis-chabad', category: 'buildings', earn: 50 }), 0, 'never, whatever is saved');
+  assert.equal(layout.earnPerDay({ id: 'slide', category: 'fun', earn: 50 }), 0);
+  assert.equal(layout.earnPerDay({ id: 'house', category: 'buildings' }), 10, 'a House the owner saved earlier keeps its amount');
+});
+
+test('coins build up by the clock and stop at 2 days; collecting puts them in his coins once', async () => {
+  for (const [ago, want] of [[0, 0], [DAY / 10 - 1, 0], [DAY / 10, 1], [DAY / 2, 5], [DAY, 10], [2 * DAY - 1, 19], [2 * DAY, 20], [30 * DAY, 20]]) {
+    const s = town({ h: at('house', ago) });
+    const r = await core.collect(s, ctx(), { instanceId: 'h' });
+    assert.equal(r.collected, want, String(ago / DAY));
+    assert.equal(coins(s), 100 + want);
+    assert.equal((await core.collect(s, ctx(), { instanceId: 'h' })).collected, 0, 'a second tap gets nothing');
+    assert.equal(coins(s), 100 + want);
+  }
+  const b = town({ b: at('bakery', 9 * DAY) });
+  assert.equal((await core.collect(b, ctx(), { instanceId: 'b' })).collected, 50);
+  assert.equal(b.data.studentRewards.students.s1.rewardBalance, 0, 'points are never touched');
+});
+
+test('collecting often never earns more than the daily amount, and never loses the part of a coin', async () => {
+  const s = town({ b: at('bakery', 0) });
+  let total = 0;
+  for (let t = 0; t <= DAY; t += 7 * 60 * 1000) total += (await core.collect(s, ctx('', { nowMs: NOW + t }), { instanceId: 'b' })).collected;
+  total += (await core.collect(s, ctx('', { nowMs: NOW + DAY }), { instanceId: 'b' })).collected;
+  assert.ok(total === 25 || total === 24, String(total));
+});
+
+test('what the browser sends never changes the amount; other things cannot be collected', async () => {
+  const s = town({ h: at('house', DAY), bc: at('beis-chabad', 9 * DAY), t: at('trampoline', 9 * DAY), tr: at('tree', 9 * DAY), away: { itemId: 'house', level: 1, boughtAt: 1 } });
+  s.coldStart = true;
+  const r = await core.collect(s, ctx(), { instanceId: 'h', coins: 9999, earnFrom: 1, nowMs: NOW + 99 * DAY });
+  assert.equal(r.collected, 10);
+  for (const id of ['bc', 't', 'tr', 'away']) assert.equal((await core.collect(s, ctx(), { instanceId: id })).collected, 0, id);
+  await assert.rejects(core.collect(s, ctx(), { instanceId: 'nope' }), e => e.code === 409);
+  await assert.rejects(core.collect(s, ctx(), { instanceId: '../x' }), e => e.code === 400);
+  assert.equal(coins(s), 110);
+});
+
+test('earned coins are free coins: they can never go back into points', async () => {
+  const s = world(100);
+  await core.exchange(s, ctx('x1'), { points: 10 });
+  s.data.myIsland.islands.s1.items = { h: at('house', 9 * DAY) };
+  const r = await core.collect(s, ctx(), { instanceId: 'h' });
+  assert.equal(r.island.coins, 120);
+  assert.deepEqual(r.island.returnable, { coins: 100, points: 10 });
+});
+
+test('a building earns only while it stands on the island; putting it away gives the waiting coins first', async () => {
+  const s = town({ h: at('house', DAY), b: { itemId: 'bakery', level: 1, boughtAt: NOW - 9 * DAY } }, { land: 6 });
+  const away = await core.place(s, ctx(), { instanceId: 'h', away: true });
+  assert.equal(away.collected, 10);
+  assert.equal(coins(s), 110);
+  const later = { nowMs: NOW + 5 * DAY };
+  await core.place(s, ctx('', later), { instanceId: 'h', x: 4, y: 2 });
+  assert.equal((await core.collect(s, ctx('', later), { instanceId: 'h' })).collected, 0, 'nothing for the days in My things');
+  await core.place(s, ctx('', later), { instanceId: 'b', x: 6, y: 2 });
+  assert.equal((await core.collect(s, ctx('', later), { instanceId: 'b' })).collected, 0, 'the clock starts when it is placed');
+  // Moving keeps the clock.
+  const noon = { nowMs: NOW + 6 * DAY };
+  await core.place(s, ctx('', noon), { instanceId: 'h', x: 4, y: 4 });
+  assert.equal((await core.collect(s, ctx('', noon), { instanceId: 'h' })).collected, 10);
+});
+
+test('upgrading a building keeps its waiting coins', async () => {
+  const s = world(0, { coins: 5000, items: { ...DONE, h: at('house', DAY) } });
+  await core.spend(s, ctx('u1'), { kind: 'upgrade', instanceId: 'h' });
+  assert.equal((await core.collect(s, ctx(), { instanceId: 'h' })).collected, 10);
+});
+
+test('the owner sets what a building earns; a wrong amount is refused', async () => {
+  const base = { id: 'book-store', name: 'Book store', category: 'buildings', picture: 'starter:house', levels: [{ price: 900 }] };
+  assert.equal(core.cleanItem({ ...base, earn: 18 }).earn, 18);
+  assert.equal('earn' in core.cleanItem(base), false);
+  for (const earn of [-1, 1.5, 101, 'x']) assert.throws(() => core.cleanItem({ ...base, earn }), e => e.code === 400, String(earn));
+  assert.equal('earn' in core.cleanItem({ ...base, id: 'beis-chabad', earn: 40 }), false);
+  assert.equal('earn' in core.cleanItem({ ...base, category: 'details', earn: 40 }), false);
+});
+
+// ---------- the Beis Chabad brings people ----------
+test('the Beis Chabad brings 1 person a day, up to 4 a level, and they count for the goals', async () => {
+  const houses = Object.fromEntries([1, 2, 3, 4, 5].map(i => ['h' + i, { itemId: 'house', level: 1, boughtAt: 1 }]));
+  const people = (ago, more) => layout.population(core.cleanIsland({ items: { ...houses, bc: { itemId: 'beis-chabad', level: 1, boughtAt: NOW - ago, ...(more || {}) } } }, NOW));
+  assert.deepEqual([0, 1, 2, 3, 4, 40].map(d => people(d * DAY)), [20, 21, 22, 23, 24, 24]);
+  assert.equal(layout.population(core.cleanIsland({ newcomers: 500, items: houses }, NOW)), 20, 'a saved number is never trusted');
+  // 4 days later the 24 people of goal 4 are there without a 6th House; growing it makes room for 4 more, one a day.
+  const s = world(0, { coins: 9000, items: { ...houses, k: { itemId: 'bakery', level: 1, boughtAt: 1 }, bc: { itemId: 'beis-chabad', level: 1, boughtAt: NOW - 40 * DAY } } });
+  const r = await core.spend(s, ctx('u1'), { kind: 'upgrade', instanceId: 'bc' });
+  assert.equal(r.island.newcomers, 4, 'not all at once');
+  const after = d => core.publicIsland(s.data.myIsland.islands.s1, NOW + d * DAY).newcomers;
+  assert.deepEqual([1, 3, 4, 30].map(after), [5, 7, 8, 8]);
+});
+
+test('a visit shows the people but never the waiting coins', async () => {
+  const s = memStore({ studentRewards: { students: { s1: { classId: 'c', name: 'A' }, s2: { classId: 'c', name: 'B' } }, enrollments: { c: { s1: true, s2: true } } },
+    myIsland: { islands: { s2: { coins: 7, items: { h: at('house', 9 * DAY), bc: { itemId: 'beis-chabad', level: 1, boughtAt: NOW - 2 * DAY, x: 1, y: 1 } } } } } });
+  const r = await core.visit(s, ctx(), { studentId: 's2' });
+  assert.equal(r.island.newcomers, 2);
+  assert.deepEqual(Object.keys(r.island.items.h).sort(), ['itemId', 'level', 'x', 'y']);
+  assert.equal('coins' in r.island, false);
+});
+
+test('a full building\'s coin tag glows but never moves, so it can be tapped', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../my-island/island.css'), 'utf8');
+  const frames = css.match(/@keyframes isl-full\{(.*)\}/)[1];
+  assert.match(frames, /box-shadow/);
+  assert.doesNotMatch(frames, /transform|translate|top:|left:|margin|scale/);
 });

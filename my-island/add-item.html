@@ -106,6 +106,7 @@ td input[type=number]{width:110px;border:1px solid #cfd7e8;border-radius:8px;pad
       <label class="f">Category<select id="category"><option value="buildings">Buildings</option><option value="details">Details</option><option value="fun">Fun</option><option value="land">Land</option></select></label>
       <label class="f">Order in the shop (smaller = first)<input id="order" type="number" min="0" max="100000" value="100"></label>
       <label class="f">Opens at island level<select id="unlock"><option value="1">1 · from the start</option><option value="2">2 · after the Beis Chabad is built</option><option value="3">3 · after Beis Chabad level 2</option><option value="4">4 · after the big center</option></select></label>
+      <label class="f" id="earnWrap" hidden>Coins it earns a day (0 = none)<input id="earn" type="number" min="0" max="100" step="1"></label>
       <label class="f" id="actionWrap" hidden>When a boy walks onto it<select id="action"></select></label>
       <div style="display:flex;flex-direction:column;gap:8px;justify-content:flex-end">
         <label class="check"><input type="checkbox" id="multi"> A boy can buy more than one</label>
@@ -120,7 +121,7 @@ td input[type=number]{width:110px;border:1px solid #cfd7e8;border-radius:8px;pad
     <div class="actions"><button class="btn main" id="save" type="button">Save item</button><span class="note" id="saveNote">Saved items show up in every boy's shop right away.</span></div>
   </section>
 </main>
-<script src="island-layout.js?v=20261213-funart2"></script>
+<script src="island-layout.js?v=20261215-earn1"></script>
 <script src="starter-art.js?v=20261213-funart2"></script>
 <script>
 (function(){
@@ -160,7 +161,7 @@ function edit(item){
   state.editing=item||null;
   var i=item||{name:'',category:'buildings',multi:false,hidden:false,order:100,picture:'',levels:[{price:50}]};
   $('formTitle').textContent=item?'Edit: '+item.name:'Add item';
-  $('name').value=i.name;$('category').value=i.category;$('multi').checked=!!i.multi;$('hidden').checked=!!i.hidden;$('order').value=i.order;$('unlock').value=String(i.unlock||1);$('action').value=i.action||'hop';showAction();
+  $('name').value=i.name;$('category').value=i.category;$('multi').checked=!!i.multi;$('hidden').checked=!!i.hidden;$('order').value=i.order;$('unlock').value=String(i.unlock||1);$('action').value=i.action||'hop';$('earn').value=item?L.earnPerDay(item):L.DEFAULT_EARN;showAction();
   $('category').disabled=!!item;
   [].forEach.call($('category').options,function(o){o.hidden=o.value==='land'&&!(item&&item.id==='land')});
   state.picture=i.picture||'';state.pictureData='';
@@ -194,7 +195,7 @@ async function save(){
       if(l.pictureData)p=(await api('owner-picture',{dataUrl:l.pictureData})).url;
       levels.push(p?{price:Number(l.price),picture:p}:{price:Number(l.price)});
     }
-    var r=await api('owner-save',{item:{id:id,name:name,category:$('category').value,multi:$('multi').checked,hidden:$('hidden').checked,order:Number($('order').value)||0,unlock:Number($('unlock').value)||1,action:$('action').value,picture:picture,levels:levels}});
+    var r=await api('owner-save',{item:{id:id,name:name,category:$('category').value,multi:$('multi').checked,hidden:$('hidden').checked,order:Number($('order').value)||0,unlock:Number($('unlock').value)||1,action:$('action').value,earn:$('earn').value===''?null:Number($('earn').value),picture:picture,levels:levels}});
     await load();edit(state.catalog.find(function(x){return x.id===r.item.id}));
     say('Saved: '+r.item.name,'good');
   }catch(e){say(e.message,'bad')}
@@ -220,7 +221,7 @@ document.addEventListener('change',async function(ev){
 });
 $('picFile').addEventListener('change',async function(){try{state.pictureData=await readImage(this.files[0]);$('bigPic').innerHTML=pic(state.pictureData,1)}catch(e){say(e.message,'bad')}});
 $('action').innerHTML=L.FUN_ACTIONS.map(function(a){return '<option value="'+a.id+'">'+esc(a.name)+'</option>'}).join('');
-function showAction(){$('actionWrap').hidden=$('category').value!=='fun'}
+function showAction(){$('actionWrap').hidden=$('category').value!=='fun';$('earnWrap').hidden=$('category').value!=='buildings'||!!(state.editing&&state.editing.id==='beis-chabad')}
 $('category').addEventListener('change',function(){if($('category').value==='details'||$('category').value==='fun')$('multi').checked=true;showAction();renderLevels()});
 $('addLevel').addEventListener('click',function(){var last=state.levels[state.levels.length-1];state.levels.push({price:last?Math.round(Number(last.price||0)*1.5):50});renderLevels()});
 $('newBtn').addEventListener('click',function(){edit(null)});

@@ -192,6 +192,14 @@ button{font:inherit;cursor:pointer}
 .chip.lock{background:#eceaf6;color:#5b4d8a}
 /* The price of a locked item (shown so he knows what to save for), with the lock reason chip under it. */
 .chip.price-locked{background:#fff3c4;color:#7a5a00}
+/* Coins waiting on a building (tap to collect), and the "+coins" that floats up when he does. */
+.coin-tag{position:absolute;z-index:260;transform:translateX(-50%);background:linear-gradient(#ffe88a,#ffc21a);color:#3a2a00;font-weight:900;font-size:14px;line-height:1;padding:5px 9px;border-radius:999px;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.35);user-select:none}
+.coin-tag.full{animation:isl-full 1.2s ease-in-out infinite alternate}
+/* A full building glows but never moves, so it is easy to tap. */
+@keyframes isl-full{to{box-shadow:0 0 0 3px #fff,0 0 16px 7px rgba(255,214,64,.95)}}
+.coin-fly{position:absolute;z-index:270;transform:translateX(-50%);pointer-events:none;color:#fff;font-weight:900;font-size:22px;white-space:nowrap;text-shadow:0 0 4px #7a5200,0 2px 3px #7a5200,0 0 2px #7a5200;animation:isl-fly 1.5s ease-out forwards}
+@keyframes isl-fly{0%{translate:0 0;scale:.7;opacity:0}15%{scale:1.15;opacity:1}70%{opacity:1}100%{translate:0 -70px;scale:1;opacity:0}}
+@media (prefers-reduced-motion:reduce){.coin-tag.full{animation:none}.coin-fly{animation:none}}
 /* Residents: a family per House, strolling around (smaller than the boy, never in the way of taps). */
 .resident{position:absolute;pointer-events:none;transition:left 1.3s linear,top 1.3s linear}
 .resident .avs{animation:isl-stroll .45s ease-in-out infinite alternate}

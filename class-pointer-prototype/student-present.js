@@ -10,6 +10,7 @@
   const here=document.currentScript?.src||'';
   const STALE_MS=20000,BAR_H=44,RESERVE_H=26;
   const KEY={studentId:'present'};
+  const stopped=new Set();   // showings the teacher already stopped: a late message never opens one again
   let send=null,cur=null,staleTimer=0,pill=null,reserve=null,overlay=null,title=null,stage=null,libPromise=null,hideOwn=null,placeTimer=0;
 
   const el=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!==undefined)e.textContent=text;return e};
@@ -91,8 +92,8 @@
       hideOwn.textContent='html.ftt-present-watching body,html.ftt-present-watching body *,html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay),html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay) *{visibility:hidden!important}';}
     (document.head||document.documentElement).appendChild(hideOwn);document.documentElement.classList.add('ftt-present-watching');
   }
-  function closeOverlay(){
-    clearTimeout(staleTimer);staleTimer=0;
+  function closeOverlay(keepTimer){
+    if(!keepTimer){clearTimeout(staleTimer);staleTimer=0}
     const LM=window.ClassPointerLiveMirror;
     try{if(LM&&LM.forget)LM.forget(KEY)}catch{}
     if(overlay){overlay.remove();overlay=null;title=null;stage=null}
@@ -117,16 +118,22 @@
     if(sendFn)send=sendFn;
     const type=String(message.type||'');
     if(type==='present-start'){
-      const name=String(message.name||'A student').slice(0,60),self=message.self===true,epoch=num(message.epoch);
+      const name=String(message.name||'A student').slice(0,60),self=message.self===true,epoch=num(message.epoch),token=String(message.token||'');
+      if(token&&stopped.has(token))return;
       const was=cur;
-      cur={name,self,epoch};
-      if(self){closeOverlay();renderPill();return}
-      armStale();
-      if(!was||was.self||was.name!==name){closeOverlay();void show().then(renderPill)}
+      cur={name,self,epoch,token};
+      armStale();   // the teacher repeats this every few seconds: when it stops coming, the showing is over (also for the boy being shown)
+      if(self){closeOverlay(true);renderPill();return}
+      if(!was||was.self||was.name!==name||was.token!==token){closeOverlay(true);void show().then(renderPill)}
       else if(title)title.textContent='📺 '+name+' is showing the class';
       renderPill();return;
     }
-    if(type==='present-stop'){cur=null;closeOverlay();renderPill();return}
+    if(type==='present-stop'){
+      const token=String(message.token||'');
+      if(token){stopped.add(token);if(stopped.size>50)stopped.delete(stopped.values().next().value)}
+      if(token&&cur&&cur.token&&cur.token!==token)return;   // an older showing: the one on screen now goes on
+      if(!cur&&!overlay)return;
+      cur=null;closeOverlay();renderPill();return}
     if(!cur||cur.self)return;
     const kind=/^present-(data|ptr|menu)$/.exec(type);if(!kind)return;
     armStale();

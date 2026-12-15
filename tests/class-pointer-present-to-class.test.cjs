@@ -250,7 +250,7 @@ test('wiring: tile button, relay before replay, boy-side loader, bump of every p
   assert.ok(room.indexOf('ClassPointerPresent?.relay')>0&&room.indexOf('ClassPointerPresent?.relay')<room.indexOf('ClassPointerLiveMirror?.fromStudent(member,message)'));
   assert.match(room,/if\(message\.type==='present-request'\|\|message\.type==='present-cancel'\)return;/,'an old page\'s request is dropped');
   assert.doesNotMatch(boards,/requestOf|\.approve\(|✋ Approve|wants to show/,'no Approve badge on the tiles');
-  assert.match(share,/student-present\.js\?v=20261215-noask1/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
+  assert.match(share,/student-present\.js\?v=20261215-stop2/);assert.match(share,/ClassPointerPresentStudent\?\.disconnect/);
   assert.match(html,/teacher-present\.js[^>]*><\/script><script defer src="student-boards\.js/,'teacher-present.js loads before student-boards.js');
   const shareSrc=share.toString();
   assert.doesNotMatch(shareSrc,/type:'present-start'/,'the boy\'s page never sends the start message: only the teacher can start it');

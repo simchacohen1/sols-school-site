@@ -38,7 +38,9 @@
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [
-            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards."
+            "Show to class: boys no longer have an “I want to show” button. Only you choose who is shown, with 📺 Show on his tile in Student Screens or Student Whiteboards.",
+            "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
+            "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection."
           ]
         },
         {

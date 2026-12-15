@@ -1245,7 +1245,7 @@
     async function presentStudent(message,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261215-noask1',root).href);
+        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261215-stop2',root).href);
         const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
         const sendFn=m=>{if(presenceConn===conn&&conn.open){conn.send(m);return true}return false};
         if(message)api.message(message,sendFn);else api.connect(sendFn);

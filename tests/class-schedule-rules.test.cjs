@@ -1,6 +1,7 @@
 'use strict';
 // The database rule for class schedules (multiplayerCenter/workspaces/<w>/classes/<c>/schedule). LIVE since the hardened rules
-// (#1133, deployed by the owner 2026-12-10); checked equal to live on 2026-12-14. These tests keep it from being changed by accident.
+// (#1133). Widened so a boy's OTHER class can be read (the class that is meeting now decides his locks) and owner/admins can set any class;
+// that part is live only once the owner deploys it. These tests keep it from being changed by accident.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,15 +10,28 @@ const rules = JSON.parse(fs.readFileSync('firebase-rules.json', 'utf8'));
 const cls = rules.rules.multiplayerCenter.workspaces.$workspaceId.classes.$classId;
 const node = cls.schedule;
 
-test('schedule has exactly the same writers as itemAccess: the class\'s own teachers and the owner, never a boy', () => {
+const READ_ITEM = cls.itemAccess['.read'], WRITE_ITEM = cls.itemAccess['.write'];
+const ADMIN = " || (auth != null && auth.uid != null && root.child('b3Games/admins/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/' + $workspaceId + '/classes/' + $classId).exists())";
+
+test('schedule writers: the class\'s own teachers (exactly as itemAccess) plus owner and admins for any class that exists, never a boy', () => {
   assert.ok(node, 'schedule node exists');
-  assert.equal(node['.write'], cls.itemAccess['.write']);
+  assert.equal(node['.write'], WRITE_ITEM + ADMIN);
   assert.ok(!/b3StudentId/.test(node['.write']), 'no student branch');
   assert.ok(node['.write'].includes("'/classIds/' + $classId).val() == true"), 'teacher of this class');
-  // Hardened rules: boys no longer read the whole class record, so the schedule has the SAME boy read as itemAccess (this class's
-  // own active boys only), nothing wider.
-  assert.equal(node['.read'], cls.itemAccess['.read'], 'boys read it exactly like itemAccess');
-  assert.ok(node['.read'].includes('auth.token.b3ClassId == $classId'), 'only boys of this class');
+});
+
+test('schedule readers: this class\'s boys, a boy whose OTHER class this is (active in both places), and everyone who may write it', () => {
+  const extra = node['.read'].slice(`(${READ_ITEM})`.length);
+  assert.ok(node['.read'].startsWith(`(${READ_ITEM}) || (`), 'this class\'s boys exactly as itemAccess');
+  assert.ok(extra.endsWith(' || ' + node['.write']), 'whoever may save the times may also see them');
+  const boy = extra.slice(' || '.length, -(' || ' + node['.write']).length);
+  for (const part of ["auth.token.b3StudentRole == 'student'", "'/memberships/' + $workspaceId + '_' + $classId + '/active').val() == true", "'/members/' + auth.token.b3StudentId).exists()", "'/members/' + auth.token.b3StudentId + '/active').val() != false"]) assert.ok(boy.includes(part), part);
+  assert.ok(!boy.includes('||'), 'every condition is required');
+});
+
+test('both rules files have the same schedule rule', () => {
+  const hard = JSON.parse(fs.readFileSync('firebase-rules.hardened.json', 'utf8'));
+  assert.deepEqual(hard.rules.multiplayerCenter.workspaces.$workspaceId.classes.$classId.schedule, node);
 });
 
 test('shape: enabled boolean, days sun..sat, slots a/b/c with HH:MM start and end, nothing else', () => {

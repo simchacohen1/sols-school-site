@@ -259,6 +259,32 @@
     }catch(e){say(errorText(e));return false}
     finally{saving=false;notify()}
   }
+  // "Send to students" while a PDF is open: this PDF goes to the class right away. It is kept in My files first when it is not there yet
+  // (the server sends only files from the teacher's own library). Before, the teacher had to find it again in the library list.
+  const MAX_SEND_BYTES=25*1024*1024;
+  let sendingCurrent=false;
+  async function sendCurrentPdf(){
+    const file=currentFile;
+    if(!file){say('Open a PDF first, then send it.');return false}
+    if(file.size>MAX_SEND_BYTES){say('This PDF is too big to send to students. The limit is 25 MB.');return false}
+    if(sendingCurrent)return false;
+    sendingCurrent=true;
+    try{
+      const api=window.FTTSavedWork?.worksheets;
+      if(!api)throw Error('Sending is not ready on this page yet. Refresh the page and try again.');
+      const name=(file.name.replace(/\.pdf$/i,'').trim()||'PDF').slice(0,100),choice=await askSend(name);
+      if(!choice)return false;
+      for(let i=0;saving&&i<240;i++)await new Promise(done=>setTimeout(done,500));   // it is being kept in My files right now
+      if(currentFile!==file)throw Error('That PDF is not open any more, so it was not sent.');
+      if(!activeId&&!await saveCurrentPdf())return false;   // it already said why
+      const id=activeId;
+      if(currentFile!==file||!id)throw Error('That PDF is not open any more, so it was not sent.');
+      say('Sending "'+name+'" to the class…');
+      const sent=await api.send(id,name,choice);say('Sent "'+sent.name+'" to the class. It is in every student\'s My files.');
+      return true;
+    }catch(e){say('Not sent: '+errorText(e));return false}
+    finally{sendingCurrent=false}
+  }
   trigger.onclick=()=>openFiles();
   let pageTimer,pendingSave=null;
   // Remember where the teacher is (page) and how it is laid out (one or two pages) for the next time.
@@ -288,7 +314,7 @@
     list,openById,rename,remove,send:doSend,sendMany:doSendMany,editBoxes,upload,blob:blobOf,newWorksheetFile,chooseAndOpen,chooseWorksheet,errorText,
     onOpened(file){flushSave();currentFile=file;activeId=null;notify()},
     onClosed(){flushSave();currentFile=null;activeId=null;notify()},
-    saveCurrent:saveCurrentPdf,
+    saveCurrent:saveCurrentPdf,sendCurrent:sendCurrentPdf,hasCurrent:()=>!!currentFile,
     onPageChanged(page){openedPage=page;scheduleSave(page)},
     onLayoutChanged(){scheduleSave(window.ClassPointerPdf.currentPage()+1)}
   };

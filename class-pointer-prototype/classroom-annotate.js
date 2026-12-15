@@ -183,6 +183,11 @@
     return out;
   }
   function sendItems(){
+    // A PDF is open: send this PDF itself. (There is no whiteboard then: "This whiteboard" only said to open one first.)
+    if(window.ClassPointerPdf?.active?.()&&!isBoard()&&window.PointerPdfLibrary?.hasCurrent?.())return [
+      {icon:'📄',label:'This PDF',onClick:()=>void window.PointerPdfLibrary.sendCurrent()},
+      {icon:'📚',label:'Another PDF from my library',onClick:()=>window.PointerPdfLibrary.openForSend?.()}
+    ];
     // A whiteboard with several pages: send the page on the screen (one picture, as always) or every page (one page each).
     const pages=window.ClassPointerPdf?.pagesInfo?.(),send=window.FTTSavedWork?.sendCurrent;
     const board=pages&&pages.count>1?[

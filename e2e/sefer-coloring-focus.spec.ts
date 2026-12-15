@@ -47,7 +47,7 @@ test('Sefer pictures keep correctly aligned fill after rapid date navigation (sy
       await route.fulfill({ status: 404, body: '' });
       return;
     }
-    const type = filename.endsWith('.png') ? 'image/png'
+    const type = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.svg') ? 'image/svg+xml'
       : filename.endsWith('.html') ? 'text/html'
       : filename.endsWith('.js') ? 'application/javascript'
       : 'text/plain';

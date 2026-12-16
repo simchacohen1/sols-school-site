@@ -23,6 +23,7 @@ const ICONS = {
   dashboard: ['#1d4ed8', 'Db', 14], gallery: ['#db2777', 'W', 19], nigri: ['#7e22ce', 'Ni', 14],
   sefer: ['#854d0e', 'Sf', 14], kriah: ['#0f766e', 'K', 19], report: ['#334155', 'Sr', 14],
   wordbank: ['#a21caf', 'Wb', 14], log: ['#6b7280', 'Cl', 14], lab: ['#6d28d9', 'Hr', 14],
+  shakla: ['#0f766e', 'Sv', 14],
   misc: ['#6b7280', '≡', 19], missing: ['#6b7280', '?', 19],
 };
 
@@ -84,6 +85,7 @@ const PAGES = {
   'record_pesukim/student.html': ['Posuk', 'posuk'],
   'record_pesukim/teacher.html': ['Posuk Teacher', 'posuk' + T],
   'scripts/sols-auth-test/index.html': ['Auth Test', 'misc'],
+  'shakla/index.html': ["Shakla v'Tarya", 'shakla'],
   'sefer-hamitzvos/index.html': ['Sefer HaMitzvos', 'sefer'],
   'shorashim/index.html': ['Shorashim', 'shorashim'],
   'shorashim/teacher.html': ['Shorashim Teacher', 'shorashim' + T],

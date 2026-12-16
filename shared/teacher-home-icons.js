@@ -34,6 +34,7 @@
     'sefer-hamitzvos': book(P) + star(24, 24, 6, Y),
     'chayus-meter': path('M24 5c3 6 10 10 10 19a10 10 0 0 1-20 0c0-4 2-6 4-8 0 3 2 5 4 5 0-6-2-10 2-16z', O) + path('M24 21c2 3 5 5 5 9a5 5 0 0 1-10 0c0-4 3-5 5-9z', Y),
     'davening': path('M10 40V22a14 14 0 0 1 28 0v18z', B) + circ(24, 22, 5, Y) + line('M24 27v6M20 33h8'),
+    'shakla-vtarya': rect(15, 5, 18, 10, Y, 4) + rect(5, 31, 16, 10, T, 4) + rect(27, 31, 16, 10, O, 4) + line('M24 15v8M13 31v-8h22v8'),
     'chumash-quiz': book(Y) + circ(35, 33, 8, P) + '<text x="35" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="' + W + '" font-family="Arial">?</text>',
     'record-mishnayos-quiz': book(Y) + circ(35, 33, 8, P) + '<text x="35" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="' + W + '" font-family="Arial">?</text>',
     'mishnayos-practice': book(T) + line('M14 20h6M28 20h6M14 27h6M28 27h6'),

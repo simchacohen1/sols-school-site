@@ -70,6 +70,8 @@ test('no student page skips the gate: every student page loads game-gate.js with
     // Teacher Labs: every lab tool is its own 🔒 item (lab-<id>, made by the teacher), so these pages have no one fixed item to gate.
     // The server decides per tool and per boy (labs/view.html asks again every 5 seconds and closes the tool), see teacher-labs-core.cjs openNow.
     if (page === 'labs/index.html' || page === 'labs/view.html') continue;
+    // One class's own tool (Shakla v'Tarya): a fixed lab- item that the policy knows and starts closed, so it is in no other class's list.
+    if (page === 'shakla/index.html') { assert.match(fs.readFileSync(page, 'utf8'), /game-gate\.js[^>]*data-game-id="lab-shaklavtarya"/); assert.equal(policy.isArcadeOnly('lab-shaklavtarya'), true); continue; }
     const html = fs.readFileSync(page, 'utf8');
     const id = (html.match(/game-gate\.js[^>]*data-game-id=["']([^"']+)/) || [])[1];
     if (!id || (id !== 'multiplayer-center' && !policy.ITEMS.some(i => i.id === id) && !policy.isTeacherOnly(id))) missing.push(page + ' -> ' + (id || 'no gate'));

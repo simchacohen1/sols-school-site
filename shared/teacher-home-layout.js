@@ -27,6 +27,7 @@
     { id: 'sefer-hamitzvos', section: 'learning' },
     { id: 'chayus-meter', section: 'learning' },
     { id: 'davening', section: 'learning' },
+    { id: 'shakla-vtarya', section: 'learning' },
     { id: 'chumash-quiz', section: 'learning', hidden: true },
     { id: 'record-mishnayos-quiz', section: 'learning', hidden: true },
     { id: 'mishnayos-practice', section: 'learning', hidden: true },

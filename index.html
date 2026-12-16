@@ -461,7 +461,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261214-shorashim-teacher"></script>
+<script src="shared/home-tool-registry.js?v=20261216-shakla1"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -1624,6 +1624,7 @@ document.addEventListener("DOMContentLoaded",function(){
     el("disabledMessage").classList.add("hidden");
     gameDefinitions.forEach(game=>{
       game.element.classList.remove("hidden","activity-closed");
+      if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile is not for guests
       game.element.querySelector(".activity-closed-badge")?.remove();
     });
     updateGameGroupVisibility();
@@ -1717,7 +1718,7 @@ document.addEventListener("DOMContentLoaded",function(){
       if(id==="multiplayer-center")return ids.some(x=>policy.isGame(x)&&!hasTile(x));
       if(id==="chayus-meter")return ids.includes("chayus-meter")||ids.includes("davening");
       return ids.includes(id);
-    },granted:id=>window.B3StudentTools.granted(myClassRecord,id)||(id!=="class-activities"&&policy?.isArcadeOnly(id)===true)};
+    },granted:id=>B3HomeToolRegistry.classHasTile(id,myClassId)&&(window.B3StudentTools.granted(myClassRecord,id)||(id!=="class-activities"&&policy?.isArcadeOnly(id)===true))};
   }
   // Allowed tools with no tile of their own on this page get a plain link. (Homework has its link in the bar at the top.)
   const ALLOW_LINKS={"word-bank":["Word Bank","word-bank/index.html"],"chavrusa":["Chavrusa of the Day","chavrusa/index.html"]};
@@ -1758,6 +1759,7 @@ document.addEventListener("DOMContentLoaded",function(){
       document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
+        if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile: opened from Teacher Home
         game.element.querySelector(".activity-closed-badge")?.remove();
       });
       updateGameGroupVisibility();
@@ -1803,9 +1805,11 @@ document.addEventListener("DOMContentLoaded",function(){
         el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent=String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it."+(studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
       }
       const grants=myClassRecord?.toolGrants||{};
+      // A tile for one class only (Shakla v'Tarya) goes by the class itself, not by a tool grant.
+      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):window.B3StudentTools.granted(myClassRecord,id);
       let visible=0;
       gameDefinitions.forEach(game=>{
-        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id)&&(!classLocked||familyStar(game.id)));
+        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(!classLocked||familyStar(game.id)));
         game.element.classList.toggle("hidden",!show);
         game.element.classList.remove("activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
@@ -1836,7 +1840,7 @@ document.addEventListener("DOMContentLoaded",function(){
       // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
       // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
       const exceptionAllowed=studentHasOverride(game.id)||classHasLockedGameOverride(game.id,myClassId)||scheduledOpenNow(game.id)||allow.tile(game.id);
-      const show=window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
+      const show=B3HomeToolRegistry.classHasTile(game.id,myClassId)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&globallyActive&&(info.open||exceptionAllowed);
       const closed=show&&!classOpen;
 
       game.element.classList.toggle("hidden",!show);

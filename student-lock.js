@@ -107,7 +107,7 @@
   }
 
   // ---------- locked tiles on the student home page ----------
-  var TILE_ALIAS = { 'gallery': 'class-gallery', 'tag': 'class-gallery', 'rashi': 'rashi-letters' };
+  var TILE_ALIAS = { 'gallery': 'class-gallery', 'tag': 'class-gallery', 'rashi': 'rashi-letters', 'shakla-vtarya': 'class-activities' };
   function decorateTiles() {
     Array.prototype.forEach.call(document.querySelectorAll('.game-card[data-game-id]'), function (card) {
       var id = card.getAttribute('data-tile-key') || card.getAttribute('data-game-id'), f = TILE_ALIAS[id] || id, st = states[f];

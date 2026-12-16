@@ -18,6 +18,7 @@
   var school = {}, groups = {}, access = {}, usage = {}, members = {}, picked = '';
   var items = policy.ITEMS.filter(function (i) { return !i.exempt; });
   var NAME = {}; policy.ITEMS.forEach(function (i) { NAME[i.id] = i.name; });
+  var classIcon = {};   // tools only this class has (Shakla v'Tarya for B5 ET Morning): added once the class is known
   var base = function () { return 'multiplayerCenter/workspaces/' + wid; };
   var classPath = function () { return base() + '/classes/' + cid; };
   var policyState = function () { return { itemAccess: access, school: { defaultOn: school.defaultOn, dailyMinutes: school.dailyMinutes, groups: groups } }; };
@@ -56,7 +57,7 @@
   function icon(id) {
     var d = el('span', null, 'ic');
     if (IMG.indexOf(id) >= 0) { var im = el('img'); im.src = 'assets/item-icons/' + id + '.webp'; im.alt = ''; im.width = 40; im.height = 40; d.appendChild(im); }
-    else d.textContent = ICONS[id] || '🎮';
+    else d.textContent = ICONS[id] || classIcon[id] || '🎮';
     return d;
   }
   function sectionOf(item) { return (item.group !== 'game' && !item.category) ? 'tool' : policy.groupOf(item.id, groups, SCHOOL ? null : access.group); }
@@ -179,6 +180,7 @@
         $('resetAll').style.display = 'none'; $('back').style.display = 'none'; $('scheduleLink').style.display = 'none'; document.body.classList.add('school');
         $('side').style.display = 'none';
       } else {
+        if (window.B3HomeToolRegistry) window.B3HomeToolRegistry.classItems(cid).forEach(function (i) { items.push(i); NAME[i.id] = i.name; classIcon[i.id] = i.icon; });
         $('title').textContent = 'Games & tools settings · ' + (className || cid);
         $('back').href = 'multiplayer/index.html?classId=' + encodeURIComponent(cid);
         var sched = $('scheduleLink'); if (sched) sched.href = 'class-schedule.html?class=' + encodeURIComponent(cid) + '&workspace=' + encodeURIComponent(wid);

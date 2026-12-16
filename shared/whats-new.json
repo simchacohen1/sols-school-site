@@ -24,7 +24,8 @@
           "icon": "🏠",
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
-            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it."
+            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
+            "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },
         {
@@ -42,6 +43,13 @@
             "With a PDF open, Send to students now has \"This PDF\": one tap and every boy gets his own copy.",
             "Show to class: Stop now always closes it on every boy's screen, also for a boy with a slow connection.",
             "Text tool: typed words are now about the size of the worksheet’s own words. Pick Small, Medium or Large under the colors (it remembers your choice), and the words grow with the page when you zoom."
+          ]
+        },
+        {
+          "title": "My Island",
+          "icon": "🏝️",
+          "items": [
+            "Put away now asks \"Are you sure?\" first, so a building is not taken off the island by mistake. He always keeps it in My things."
           ]
         },
         {

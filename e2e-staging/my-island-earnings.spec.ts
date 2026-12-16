@@ -156,6 +156,7 @@ test('coins wait on the buildings, stop at 2 days, and a tap collects them once;
   await page.locator('#tabs [data-tab="mine"]').click();
   await page.locator('#cards [data-pick-thing="h2"]').click();
   await page.locator('#detail [data-act="away"]').click();
+  await page.locator('#confirmYes').click(); // it asks "Are you sure?" first
   await expect(page.locator('#status')).toContainText('+10 coins collected!', { timeout: 30000 });
   await expect.poll(() => coins(page)).toBe(610);
   // Smaller screens: the tags stay on the island and the page still fits.

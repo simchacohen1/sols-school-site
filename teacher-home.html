@@ -33,7 +33,7 @@
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261214-shorashim-teacher"></script>
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261215-waiting"></script><script src="shared/teacher-home-waiting.js?v=20261215-waiting"></script>
-<script src="shared/teacher-home-icons.js?v=20261211-island"></script><script src="shared/teacher-home-layout.js?v=20261211-island"></script>
+<script src="shared/teacher-home-icons.js?v=20261215-times1"></script><script src="shared/teacher-home-layout.js?v=20261215-times1"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261215-waiting"></script>
 <script src="class-site-switch.js?v=20261214-site-switch3"></script>
@@ -98,6 +98,8 @@ function showGate(text){q('thShell').classList.add('hidden');q('gate').classList
 /* ---------- what a class has: the tiles and sidebar tools for ONE class ---------- */
 const TITLE={'class-pointer':'Class Pointer','chavrusa':'Chavrusa of the Day','posuk-practice-scroll':'Posuk Practice','record-mishnayos':'Mishnayos','weekly-quiz':'Quiz Center','davening':'Davening Player','chayus-meter':'Chayus Meter'};
 const TEACHER_TILES=['class-pointer','chavrusa','name-picker','davening','activity-history','class-dashboard','davening-et','davening-wt','halacha-lesson'];
+// Class times (class-schedule.html): every teacher sets the meeting times of their own classes; the page shows the classes of whoever is signed in.
+const classTimesItem=id=>({title:'Class times',icon:'🕒',href:id?R.withClass('class-schedule.html',id):'class-schedule.html'});
 function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}
 function classCatalog(id,row,siteSettings,user){
  const grants=row.toolGrants||{},enabled=Object.entries(grants).filter(x=>x[1]===true&&TOOLS[x[0]]);
@@ -123,6 +125,7 @@ function classCatalog(id,row,siteSettings,user){
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:R.withClass('assignment-center/teacher.html',id),attrs:{id:'homeworkCenterCard'}};
  side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals};
  if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
+ if(!previewActive)side['class-times']=classTimesItem(id);
  side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
  if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
  if(owner)side['nigri-sync']={title:'Sync to Nigri',icon:'🔄',href:R.withClass('sync-to-nigri/index.html',id)};
@@ -280,7 +283,7 @@ async function render(user,access){
  const tiles=principalHome?'<div class="ph-tiles" id="principalTiles">'
   +'<a class="ph-tile" id="phStudentReport" href="'+(previewActive?(firstClass?previewHref('student-report',firstClass):'#'):'student-report/index.html')+'"><span class="ph-icon" aria-hidden="true">📈</span><b>Student Report</b><small>Every tool, by student or whole class</small></a>'
   +'<a class="ph-tile school-usage-btn-tile" id="phUsage" href="school-usage-report/index.html'+pvq+'"><span class="ph-icon" aria-hidden="true">📊</span><b>School usage report</b><small>How your school uses the tools</small></a>'
-  +(previewActive?'<span class="ph-tile off" id="phExport" aria-disabled="true"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>Read-only view: downloads are off here</small></span>':'<a class="ph-tile" id="phExport" href="student-report/index.html?schoolExport=1"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>One ZIP: every class CSV, quiz PDFs and a combined CSV</small></a>')
+  +(previewActive?'<span class="ph-tile off" id="phExport" aria-disabled="true"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>Read-only view: downloads are off here</small></span>':'<a class="ph-tile" id="phExport" href="student-report/index.html?schoolExport=1"><span class="ph-icon" aria-hidden="true">🗂️</span><b>Whole school export</b><small>One ZIP: every class CSV, quiz PDFs and a combined CSV</small></a><a class="ph-tile" id="phClassTimes" href="class-schedule.html"><span class="ph-icon" aria-hidden="true">🕒</span><b>Class times</b><small>When each class meets, and which have no times yet</small></a>')
   +'</div>':'';
  q("principalSummary").innerHTML=principal?(principalHome?'':'<p><a class="school-usage-btn" href="school-usage-report/index.html'+pvq+'"><span aria-hidden="true">📊</span> School usage report</a></p>')+tiles+'<p><b>Supervised teachers:</b> '+(supervised.map(t=>esc(t.name)).join(", ")||"No teachers assigned")+'</p>'+(principalHome?'<p class="ph-more"><a id="phClassTools" href="teacher-home.html?'+(previewActive?new URLSearchParams({previewTeacher:previewTeacherId,previewType:previewParams.get('previewType')||'teacher',classes:'1'}).toString():'classes=1')+'">Open a class teacher tools</a></p>':'<p class="ph-more"><a href="teacher-home.html'+pvq+'">← Back to Principal Home</a></p>')+'<p class="sub" style="color:#64748b">You have teacher-level access to your supervised classes. Adding staff and changing platform-wide settings remain owner-only.</p>':"";
  q("gate").classList.add("hidden");q("thShell").classList.remove("hidden");
@@ -315,7 +318,7 @@ async function render(user,access){
   if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
    setWaitingClass(user,null);
-   home.setClass({tiles:{},sideItems:{},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
+   home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem('')},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
    q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';
    return;

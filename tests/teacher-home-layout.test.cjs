@@ -6,7 +6,7 @@ const ids = r => r.sections.map(s => s.id + ':' + s.tools.join(','));
 test('default layout has Teach Live, Learning, Class, Reports and the four pinned sidebar items', () => {
   const d = L.defaultLayout();
   assert.deepEqual(d.sections.map(s => s.title), ['Teach Live', 'Learning', 'Class', 'Reports']);
-  assert.deepEqual(d.pinned, ['manage-class', 'homework', 'approvals', 'follow-teacher']);
+  assert.deepEqual(d.pinned, ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times']);
   assert.deepEqual(d.sections[0].tools, ['class-pointer', 'game-show', 'name-picker', 'chavrusa']);
 });
 test('every tool appears once on the whole page', () => {
@@ -79,14 +79,14 @@ test('student-mode and duplicate tiles start hidden but stay reachable', () => {
   assert.ok(r.drawer.includes('chumash-quiz') && r.drawer.includes('mishnayos-practice'));
   assert.ok(r.sections[1].tools.includes('posuk-practice-scroll'));
 });
-test('sidebar: four pinned items on top, the rest under More, pin and unpin', () => {
+test('sidebar: five pinned items on top, the rest under More, pin and unpin', () => {
   const avail = L.SIDE.filter(x => x !== 'nigri-sync');
   let s = L.sidebarSplit(null, avail);
-  assert.deepEqual(s.top, ['manage-class', 'homework', 'approvals', 'follow-teacher']);
+  assert.deepEqual(s.top, ['manage-class', 'homework', 'approvals', 'follow-teacher', 'class-times']);
   assert.ok(s.more.includes('act-as-student') && s.more.includes('bug-reports'));
   let l = L.setPinned(L.defaultLayout(), 'bug-reports', true); l = L.setPinned(l, 'homework', false);
   s = L.sidebarSplit(l, avail);
-  assert.deepEqual(s.top, ['manage-class', 'approvals', 'follow-teacher', 'bug-reports']); assert.ok(s.more.includes('homework'));
+  assert.deepEqual(s.top, ['manage-class', 'approvals', 'follow-teacher', 'class-times', 'bug-reports']); assert.ok(s.more.includes('homework'));
   assert.deepEqual(L.sidebarSplit(null, ['manage-class', 'bug-reports']).top, ['manage-class']);
 });
 test('rows fill the width like the mockup: 4 tiles, 7 tiles, then 4 + 2', () => {

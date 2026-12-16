@@ -133,11 +133,10 @@ test('the home page shows the friendly screen and the editors are linked', () =>
   assert.match(read('class-schedule-editor.js'), /\/schedule'/);
 });
 
-test('the editor never saves under an empty class id (found on staging: the identity helper gave no classId)', () => {
+test('the editor never saves under an empty class id, or before the class is known', () => {
   const editor = read('class-schedule-editor.js');
-  assert.match(editor, /info\.classId \|\| params\.get\('class'\)/);
-  assert.match(editor, /\^\[A-Za-z0-9_-\]\{1,100\}\$/);
-  assert.match(editor, /if \(!ready\)/, 'Save refuses until the class is known (a fast click saved under an empty class id)');
+  assert.match(editor, /if \(!VALID\.test\(id\)\)/);
+  assert.match(editor, /if \(!ready \|\| saving\)/, 'Save refuses until the class is known (a fast click saved under an empty class id)');
 });
 
 // Owner's request (2026-12-14): the site locks for a class at the start of the OTHER class's period, so the morning class's boys

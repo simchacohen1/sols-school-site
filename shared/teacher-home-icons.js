@@ -65,6 +65,7 @@
     'manage-class': person(15, 24, B) + person(33, 24, O) + person(24, 32, G),
     'homework': rect(10, 6, 28, 36, W, 4) + line('M16 16h16M16 23h16M16 30h10') + path('M30 42l2-8 12-12 6 6-12 12z', Y) + line('M42 22l6 6'),
     'approvals': circ(24, 24, 17, G) + line('M15 24l7 7 12-14', 4),
+    'class-times': circ(24, 24, 17, L) + line('M24 13v11l8 5'),
     'follow-teacher': rect(5, 8, 38, 26, B, 4) + rect(9, 12, 30, 18, L, 2) + line('M17 40h14M24 34v6') + circ(24, 20, 3, R),
     'act-as-student': person(24, 24, O) + path('M13 12l11-6 11 6-11 6z', K),
     'send-share': path('M5 22L43 6 31 42 22 28z', B) + line('M22 28L43 6'),

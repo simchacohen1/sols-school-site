@@ -11,11 +11,14 @@
     card.id = 'classSchedulesCard';
     card.style.cssText = 'margin:14px 0;padding:10px 12px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc';
     var h = doc.createElement('h3');
-    h.textContent = 'Class schedules';
+    h.textContent = 'Class times';
     h.style.margin = '0 0 4px';
     var help = doc.createElement('p');
     help.className = 'admin-message';
-    help.textContent = 'Set the days and times each class meets (New York time). Outside them the class is closed to its boys. Each teacher can also change their own class’s schedule.';
+    help.textContent = 'Set the days and times each class meets (New York time). Each teacher can also set their own classes’ times from Teacher Home. To see which classes have no times yet, ';
+    var all = doc.createElement('a');
+    all.href = 'class-schedule.html'; all.target = '_top'; all.textContent = 'open Class times';
+    help.appendChild(all);
     var select = doc.createElement('select');
     select.id = 'classSchedulesPick';
     select.setAttribute('aria-label', 'Class');

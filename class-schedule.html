@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SOLS Tools">
-<meta property="og:title" content="Class schedule | SOLS Tools">
+<meta property="og:title" content="Class times | SOLS Tools">
 <meta property="og:description" content="Learning games and practice tools">
 <meta property="og:url" content="https://sols.tools/class-schedule.html">
 <meta property="og:image" content="https://sols.tools/sols-share-image.png">
@@ -16,7 +16,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Shluchim Online School emblem">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Class schedule | SOLS Tools">
+<meta name="twitter:title" content="Class times | SOLS Tools">
 <meta name="twitter:description" content="Learning games and practice tools">
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
@@ -24,7 +24,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Class schedule | SOLS Tools</title>
+<title>Class times | SOLS Tools</title>
 <script src="/domain-redirect.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
@@ -34,54 +34,77 @@
 <script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="firebase-config.js"></script>
 <script src="class-schedule.js?v=20261209-schedule1"></script>
-<script src="multiplayer/identity.js?v=siteclass-20261203"></script>
 <style>
-  :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--teal:#0f766e;--blue:#1d4ed8}
+  :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--amber:#92400e}
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
   body{font-family:system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
-  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
-  header h1{font-size:18px;margin:0;flex:1 1 auto}
-  header a{font-size:14px;padding:6px 12px;border-radius:16px;background:#64748b;color:#fff;text-decoration:none}
-  body.embedded header{display:none}
-  main{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px;max-width:880px}
-  .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  header{display:flex;align-items:center;gap:12px;flex:none;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{white-space:nowrap;flex:none;font-size:18px;margin:0}
+  header a{font-size:14px;padding:6px 12px;border-radius:16px;background:#475569;color:#fff;text-decoration:none;white-space:nowrap}
+  #missing{font-size:14px;color:var(--amber);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  main{flex:1 1 auto;min-height:0;display:flex;gap:12px;padding:12px 14px}
+  .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  #classes{flex:0 0 280px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  .tabs{display:flex;gap:6px;flex:none}
+  .tabs button{flex:1;background:#e2e8f0;color:var(--ink);padding:6px 4px;font-size:13px}
+  .tabs button[aria-pressed=true]{background:var(--blue);color:#fff}
+  #find{flex:none;font:inherit;font-size:14px;padding:6px 10px;border:1px solid #94a3b8;border-radius:8px;width:100%}
+  #list{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
+  #list button{flex:none;display:block;width:100%;text-align:left;background:#f8fafc;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+  #list button[aria-current=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#eff6ff}
+  #list b{display:block;font-size:14px}
+  #list small{font-size:12px;color:var(--mut)}
+  #list .none small{color:var(--amber);font-weight:700}
+  #list p{font-size:14px;color:var(--mut);margin:4px}
+  #box{flex:1 1 auto;min-width:0;min-height:0;overflow:auto}
+  #box h2{font-size:17px;margin:0 0 2px}
   .explain{font-size:14px;color:var(--mut);margin:0 0 8px}
-  .on{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
-  .on input{width:18px;height:18px}
+  .on{display:flex;align-items:flex-start;gap:8px;font-size:14px;margin-top:10px}
+  .on input{width:18px;height:18px;margin:0;flex:none}
   table{border-collapse:collapse;width:100%;font-size:14px}
-  td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle}
+  td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle;height:42px}
   td.day{width:100px;font-weight:600}
-  .slot{display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0;padding:2px 6px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc}
-  input[type=time]{font:inherit;font-size:14px;padding:3px 6px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
-  button{font:inherit;font-size:14px;padding:6px 12px;border-radius:16px;border:0;background:var(--blue);color:#fff;cursor:pointer}
-  button.small{font-size:12px;padding:3px 9px}
+  .slot{display:inline-flex;align-items:center;gap:4px;margin:2px 8px 2px 0;padding:2px 6px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc}
+  input[type=time]{font:inherit;font-size:14px;padding:3px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
+  button{font:inherit;font-size:14px;padding:7px 14px;border-radius:16px;border:0;background:var(--blue);color:#fff;cursor:pointer}
+  button.small{font-size:12px;padding:4px 9px}
   button.grey{background:#64748b}
+  button.light{background:#e2e8f0;color:var(--ink)}
   button:disabled{opacity:.5;cursor:default}
-  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
   #status{font-size:14px;color:var(--mut)}
-  #status.bad{color:#b91c1c;font-weight:600}
-  #now{font-size:14px;margin:6px 0 0}
-  .off table{opacity:.55}
+  #status.bad,#now.bad{color:#b91c1c;font-weight:600}
+  #now{font-size:14px;margin:8px 0 0}
+  body.embedded header,body.embedded #classes{display:none}
+  body.embedded main{padding:6px}
+  @media(max-width:820px){main{flex-direction:column}#classes{flex:0 0 auto;max-height:34vh}}
 </style>
 </head>
 <body>
 <header>
-  <a id="back" href="teacher-home.html">← Back</a>
-  <h1 id="title">Class schedule</h1>
+  <a id="back" href="teacher-home.html">← Teacher Home</a>
+  <h1>🕒 Class times</h1>
+  <span id="missing" role="status"></span>
 </header>
 <main id="main">
-  <div class="box" id="box">
-    <p class="explain">The days and times this class meets (New York time). <b>Outside these times the class is closed to its boys</b>: they cannot use any of its tools, even ones set to open by default. During a meeting your usual open and close choices apply. Homework links (while assigned) and an activity you have open in Class Pointer still work.</p>
-    <label class="on"><input id="enabled" type="checkbox"> Use a schedule for this class</label>
+  <aside class="box" id="classes" aria-label="Classes">
+    <div class="tabs"><button type="button" id="tabMissing" aria-pressed="false">No times yet</button><button type="button" id="tabAll" aria-pressed="true">All classes</button></div>
+    <input id="find" type="search" placeholder="Find a class" aria-label="Find a class" hidden>
+    <div id="list"><p>Loading your classes…</p></div>
+  </aside>
+  <section class="box" id="box">
+    <h2 id="title">Class times</h2>
+    <p class="explain">The days and times this class meets, New York time. A class can meet up to 3 times a day.</p>
     <table id="grid" aria-label="Meeting days and times"><tbody id="rows"></tbody></table>
-    <div class="actions" style="margin-top:8px">
-      <button id="save" type="button" disabled>Save schedule</button>
+    <label class="on"><input id="enabled" type="checkbox"><span><b>Also close this class to its boys outside these times.</b> Homework links and a lesson you have open still work. Leave this off to keep evenings and practice at home as they are.</span></label>
+    <p id="now"></p>
+    <div class="actions">
+      <button id="save" type="button" disabled>Save times</button>
       <span id="status" role="status" aria-live="polite"></span>
     </div>
-    <p id="now"></p>
-  </div>
+  </section>
 </main>
-<script src="class-schedule-editor.js?v=20261209-schedule1"></script>
+<script src="class-schedule-editor.js?v=20261215-times1"></script>
 </body>
 </html>

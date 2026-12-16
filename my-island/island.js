@@ -679,6 +679,7 @@
   // Once 20 people live on his island (and he has no Beis Chabad yet): a one-time celebration that opens it.
   function celebrateKey() { return 'myIsland.bcCelebrated.' + (state.studentId || 'preview'); }
   function maybeCelebrate() {
+    if (pageCovered()) return; // asked again when the page opens (see watchCover)
     if (state.visiting || !L.beisChabadOpen(state.island) || L.beisChabadLevel(state.island) > 0) return;
     try { if (localStorage.getItem(celebrateKey())) return; localStorage.setItem(celebrateKey(), '1'); } catch (_) { /* private mode: show it anyway */ }
     var bc = item('beis-chabad'); if (!bc) return;
@@ -811,15 +812,25 @@
 
   // ---------- actions ----------
   function confirmBuy(picHtml, question, cost) {
+    return ask(picHtml, question, 'You will have ' + (state.balance - cost) + ' coins left.', 'Yes, buy it', true);
+  }
+  // Put away is easy to press by mistake, and it looks to a boy as if his building was deleted: ask first, and say it stays his.
+  function confirmAway(inst) {
+    var t = state.island.items[inst], c = t && item(t.itemId);
+    if (!c) return Promise.resolve(false);
+    return ask(pictureFor(c, t.level), 'Are you sure you want to put away your ' + c.name + '?', 'It comes off your island and goes to My things. You keep it, and you can place it again for free.', 'Yes, put it away', false);
+  }
+  function ask(picHtml, question, note, yes, focusYes) {
     return new Promise(function (resolve) {
       var dlg = $('confirm');
       $('confirmPic').innerHTML = picHtml;
       $('confirmQ').textContent = question;
-      $('confirmLeft').textContent = 'You will have ' + (state.balance - cost) + ' coins left.';
+      $('confirmLeft').textContent = note;
+      $('confirmYes').textContent = yes;
       dlg.returnValue = '';
       dlg.onclose = function () { resolve(dlg.returnValue === 'yes'); };
       dlg.showModal();
-      $('confirmYes').focus();
+      $(focusYes ? 'confirmYes' : 'confirmNo').focus();
     });
   }
   async function spend(action, payload, it, level, question, cost) {
@@ -897,7 +908,7 @@
       if (act === 'buy') { var it = item(a.dataset.item), pr = it.levels[0].price; spend('buy', { itemId: it.id }, it, 1, 'Buy ' + it.name + ' for ' + pr + ' 🪙?', pr); }
       if (act === 'upgrade') { var x = state.island.items[a.dataset.inst], c = item(x.itemId), np = c.levels[x.level].price; spend('upgrade', { instanceId: a.dataset.inst }, c, x.level + 1, 'Upgrade ' + c.name + ' to level ' + (x.level + 1) + ' for ' + np + ' 🪙?', np); }
       if (act === 'move') { state.placing = a.dataset.inst; render(); }
-      if (act === 'away') place(a.dataset.inst, 0, 0, true);
+      if (act === 'away') { var gone = a.dataset.inst; confirmAway(gone).then(function (yes) { if (yes) place(gone, 0, 0, true); }); }
       return;
     }
     var tile = ev.target.closest('.tile[data-c]');
@@ -920,9 +931,38 @@
     if (r.welcomeCoins > 0) setTimeout(function () { say('🎁 You got ' + r.welcomeCoins + ' free island coins!', 'good'); }, 0);
   }
 
+  // ---------- closed or locked ----------
+  // The gate (game-gate.js) and the teacher's locks (student-lock.js) cover the page. A pop-up of ours would still show on top of
+  // their cover (the browser draws an open dialog above everything), so none opens while covered and an open one is closed.
+  function pageCovered() {
+    var lock = document.getElementById('b3StudentLockCover');
+    return !!document.getElementById('b3-gate-overlay') || !!document.getElementById('b3-gate-hide-style') || !!(lock && !lock.hidden);
+  }
+  function watchCover() {
+    var was = pageCovered();
+    setInterval(function () {
+      var now = pageCovered();
+      if (now) [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { if (d.id !== 'fttGalleryShareDialog') d.close(''); });
+      else if (was && $('loading').hidden) maybeCelebrate();
+      was = now;
+    }, 400);
+  }
+  // The locks are read a moment after the gate opens the page. The island used to be on the screen until then and flashed for a boy
+  // whose teacher had locked it, so "Loading your island…" stays until they are known (or 8 seconds, so a bad connection cannot hold it).
+  function locksKnown() {
+    var until = Date.now() + 8000;
+    return new Promise(function (resolve) {
+      (function look() {
+        var lock = window.B3StudentLock;
+        if (!lock || lock.ready !== false || Date.now() > until) resolve(); else setTimeout(look, 100);
+      })();
+    });
+  }
+
   // ---------- start ----------
   async function start() {
     document.addEventListener('click', onClick);
+    watchCover();
     ART.preload(); AV.preload();
     $('avatarBtn').addEventListener('click', openAvatar);
     $('avatarDlg').addEventListener('click', onAvatarClick);
@@ -942,6 +982,7 @@
       var signedIn = await signIn();
       if (signedIn) {
         await reload();
+        await locksKnown();
         // Coins change when he trades points in the Prize Store (another tab): refresh when he comes back.
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'visible' && !state.busy) reload().then(render).catch(function () {});

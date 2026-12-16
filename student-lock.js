@@ -26,7 +26,7 @@
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;
-  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false;
+  var listeners = [], locksByClass = {}, studentId = '', states = {}, core = null, started = false, readFailed = false, overrideSignature = '', classPointerLocked = false, lockReady = false, locksRead = false;
 
   function load(url) {
     return new Promise(function (resolve, reject) {
@@ -220,7 +220,7 @@
   var followDb = null, attached = {};
   function lockPath(cid) { return 'b3Games/workspaces/' + WS + '/classes/' + cid + '/locks'; }
   function applyLocks(cid, snap) {
-    readFailed = false; lockReady = true;
+    readFailed = false; lockReady = true; locksRead = true;
     locksByClass[cid] = core && core.withDefaults ? core.withDefaults(snap.val() || {}, cid) : (snap.val() || {});
     remember(); evaluate();
   }
@@ -249,7 +249,7 @@
     startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);
-    if (!ids.length) lockReady = true;
+    if (!ids.length) { lockReady = true; locksRead = true; }
     evaluate();
     if (wired) return;   // a retry must not stack a second set of timers and listeners
     wired = true;
@@ -290,7 +290,7 @@
       // What was known on the previous page: covers at once, before the network answers.
       try {
         var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-        if (core && c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; evaluate(); }
+        if (core && c && c.id === studentId && Date.now() - c.at < CACHE_MS && c.locks) { locksByClass = c.locks; lockReady = true; locksRead = true; evaluate(); }
       } catch (e) { /* no cache */ }
     } catch (error) { console.warn('Student lock rules did not load yet; trying again.', error); }
     setInterval(evaluate, 1000);   // schedules and overrides start and end by the clock
@@ -349,6 +349,9 @@
     },
     onChange: function (fn) { listeners.push(fn); },
     get readFailed() { return readFailed; },
+    // False until his teacher's locks were really read once: a page can keep its own loading screen up until then. A read that was
+    // refused is not an answer (a page that signs him in again cuts off the first read; it is tried again 3 seconds later).
+    get ready() { return locksRead; },
     // For tests and support: how many tries in a row failed to start the check (0 = working).
     checkFailures: function () { return checkFails; }
   };

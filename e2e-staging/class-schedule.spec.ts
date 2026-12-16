@@ -154,7 +154,7 @@ test('4. a boy already inside a tool is closed out within moments when the sched
 
 test('5. the teacher edits the schedule on the page: one screen at 1366x768, saves, and a boy sees it', async () => {
   await teacher.goto(`${SITE}/class-schedule.html?class=${CLASS}&workspace=b3-2026`, { waitUntil: 'domcontentloaded' });
-  await expect(teacher.locator('#title')).toContainText('Class schedule ·', { timeout: 40000 });
+  await expect(teacher.locator('#title')).toContainText('Class times ·', { timeout: 40000 });
   await teacher.locator('#enabled').check();
   const addTomorrow = teacher.getByRole('button', { name: new RegExp('Add a meeting on ' + { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' }[tomorrow()]) });
   await addTomorrow.click();
@@ -171,7 +171,7 @@ test('5. the teacher edits the schedule on the page: one screen at 1366x768, sav
 
 test('6. a bad time is refused with a plain sentence and nothing is saved', async () => {
   await teacher.goto(`${SITE}/class-schedule.html?class=${CLASS}&workspace=b3-2026`, { waitUntil: 'domcontentloaded' });
-  await expect(teacher.locator('#title')).toContainText('Class schedule ·', { timeout: 40000 });
+  await expect(teacher.locator('#title')).toContainText('Class times ·', { timeout: 40000 });
   await teacher.locator('#rows input[type=time]').first().fill('15:00');
   await teacher.locator('#rows input[type=time]').nth(1).fill('14:00');
   await expect(teacher.locator('#now')).toContainText('must end after it starts');

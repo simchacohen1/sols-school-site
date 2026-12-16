@@ -216,7 +216,7 @@ test('the placement test moves on by itself after every answer, with no feedback
 
 /* ---------- pictures: a spot, but nothing shows until the owner approves ---------- */
 test('the picture spot only shows an approved https picture', () => {
-  assert.match(games, /picspot/); assert.ok(games.includes('https:') && app.includes('https:'));
+  assert.match(games, /picspot/); assert.ok(games.includes('ShorashimPics.html(d.pic') && app.includes('Pics.approvedOf(st.pictures, id)'), 'pictures go through pics.js (approved https only)');
   assert.match(app, /readPictures/);
   assert.match(store, /\^\[a-z0-9-\]\{3,40\}\$/);
   assert.ok(!/<img[^>]*src="(?!\$\{)/.test(games + app), 'no fixed picture is shipped to boys');
@@ -227,7 +227,8 @@ test('the picture ids and urls the store accepts are checked', () => {
 });
 
 test('badges count only words he mastered himself, not ones the word check placed as known (first-word badge was wrongly given after a placement)', () => {
-  assert.match(app, /mastered: Object\.keys\(st\.words\)\.filter\(id => E\.statusOf\(st\.words\[id\]\) === 'mastered' && !st\.words\[id\]\.pk\)\.length/);
+  // every tab counts (2026-12-15): his words on My Path, Booklet and Perek together
+  assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words))"));
 });
 test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
   assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
@@ -295,8 +296,8 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
   assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
   assert.ok(!/id="skipped"[^]*?<\/section>/.test(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').split('tmissed')[1] || ''), 'the skip list is not inside the small scrolling missed-words card');
 });
-test('every button does something: tabs (Coming soon), word cards, level squares, cards and badges all have a handler', () => {
-  assert.ok(app.includes('coming soon!') && app.includes('function tabClick'));
+test('every button does something: tabs (My Path, Booklet, Perek with 18 / 19), word cards, level squares, cards and badges all have a handler', () => {
+  assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perekPick').onclick"));
   assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
   assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');

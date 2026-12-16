@@ -73,7 +73,7 @@
   function activeFor(o) {
     const settings = o.settings || {}, key = String(settings.listKey || 'vocab1');
     const meta = (o.builtin || []).find(l => l.key === key);
-    if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Level 1', count: o.vocabBank.entries.length, bank: o.vocabBank };
+    if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Levels 1-3', count: o.vocabBank.entries.length, bank: o.vocabBank };
     if (meta && meta.entries) return { key, name: meta.name, count: meta.entries.length, bank: toBank(meta.entries, { key, name: meta.name }) };
     if (/^c-[a-z0-9]{3,38}$/.test(key)) {
       const entries = fromStored(o.custom), v = validate(entries);

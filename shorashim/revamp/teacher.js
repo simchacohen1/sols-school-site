@@ -23,8 +23,8 @@
   }
 
   async function main() {
-    const vocab = await (await fetch('bank.json?v=20261206-2')).json();
-    const builtin = ((await (await fetch('lists.json?v=20261207-lists')).json()).lists) || [];
+    const vocab = await (await fetch('bank.json?v=20261215-vocab3')).json();
+    const builtin = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists) || [];
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     const s = await session();
     const db = firebase.database();
@@ -32,6 +32,7 @@
     const requested = (new URLSearchParams(location.search).get('class') || '').trim();
     if (requested && !SAFE.test(requested)) throw new Error('Invalid class in the link.');
     let classId = requested;
+    $('picLink').classList.toggle('hidden', s.access.role !== 'admin');   // the pictures page is owner only
     if (!classId) {
       const ids = ((s.access.classIds) || []).filter(id => SAFE.test(id));
       classId = ids.includes('wt') ? 'wt' : ids[0];

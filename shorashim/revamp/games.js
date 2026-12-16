@@ -348,7 +348,8 @@
     const ink = box.querySelector('#fcInk'), ix = ink.getContext('2d'), front = box.querySelector('#fcFront'), back = box.querySelector('#fcBack');
     ix.lineCap = 'round'; ix.lineJoin = 'round'; ix.lineWidth = 6;
     if (d.deco) { const img = new Image(); img.onload = () => ix.drawImage(img, 0, 0); img.src = d.deco; }
-    if (d.pic && /^https:\/\//.test(d.pic)) { const pb = box.querySelector('#fcPic'); pb.classList.remove('hidden'); const im = document.createElement('img'); im.alt = ''; im.src = d.pic; pb.appendChild(im); }   // only an owner-approved picture ever gets here
+    const picHtml = d.pic && window.ShorashimPics ? window.ShorashimPics.html(d.pic, '') : '';
+    if (picHtml) { const pb = box.querySelector('#fcPic'); pb.classList.remove('hidden'); pb.innerHTML = picHtml; }   // only an owner-approved picture ever gets here
     const pos = e => { const r = ink.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
     const save = () => { if (d.onDeco) { try { d.onDeco(ink.toDataURL('image/png')); } catch (e) { /* too big or blocked */ } } };
     ink.onpointerdown = e => { const p = pos(e); if (sticker) { ix.font = '44px sans-serif'; ix.textAlign = 'center'; ix.textBaseline = 'middle'; ix.fillText(sticker, p.x, p.y); save(); return; } drawing = true; last = p; ink.setPointerCapture && ink.setPointerCapture(e.pointerId); e.preventDefault(); };

@@ -16,7 +16,7 @@
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
     const current = () => ctx.settings.listKey || 'vocab1';
 
-    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Level 1', note: 'The Chumash words, 10 to a level, most common first', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.note, count: l.count })));
+    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Levels 1-3', note: 'The main path: Vocab 1, then 2, then 3, 10 words to a level', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.note, count: l.count })));
     const nameOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
     const countOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
 
@@ -68,7 +68,7 @@
     /* ----- make or edit my own list ----- */
     async function loadSources() {
       if (sources) return sources;
-      const out = [{ key: 'vocab1', label: 'Vocab Level 1 (' + ctx.vocab.entries.length + ')', entries: ctx.vocab.entries.map(e => ({ id: e.id, he: e.he, en: e.en })) }];
+      const out = [{ key: 'vocab1', label: 'Vocab Levels 1-3 (' + ctx.vocab.entries.length + ')', entries: ctx.vocab.entries.map(e => ({ id: e.id, he: e.he, en: e.en })) }];
       ctx.builtin.filter(l => l.entries).forEach(l => out.push({ key: l.key, label: l.name + ' (' + l.entries.length + ')', entries: l.entries }));
       // the teacher's earlier lists from the old Shorashim tool (read only): each list of that library is one more source
       try {

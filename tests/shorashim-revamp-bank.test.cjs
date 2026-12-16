@@ -14,18 +14,38 @@ test('the committed bank.json is exactly what the build script makes (nobody edi
   assert.deepEqual(JSON.parse(JSON.stringify(builder.build())), bank);
 });
 
-test('the small first version is exactly Vocab Level 1: 231 words, 24 levels: 22 of 10, then 6 and 5 (no tiny last level)', () => {
-  assert.equal(bank.entries.length, 231);
-  assert.ok(bank.entries.every(e => e.tier === 1 && /^cv-l1-[0-9]{3}$/.test(e.id)));
-  assert.equal(bank.levels.length, 24);
-  assert.deepEqual(bank.levels.slice(-2).map(l => l.ids.length), [6, 5], 'a last level of 1 word shares with the level before');
-  assert.equal(Object.keys(bank.oldIdMap).length, 231);
-  for (const [o, id] of Object.entries(bank.oldIdMap)) { assert.match(o, /^chumash-vocab-l1-[0-9]{3}$/); assert.ok(byId.has(id)); }
+test('main path = Vocab Level 1, then 2, then 3 (688 words, the one repeated word folded): 70 levels', () => {
+  assert.equal(bank.entries.length, 688);
+  assert.deepEqual([1, 2, 3].map(t => bank.entries.filter(e => e.tier === t).length), [231, 314, 143]);
+  assert.ok(bank.entries.every(e => new RegExp('^cv-l' + e.tier + '-[0-9]{3}$').test(e.id)));
+  assert.equal(bank.levels.length, 70);
+  assert.equal(Object.keys(bank.oldIdMap).length, 689, 'every row of the three lists maps to an entry (the repeat maps to the first)');
+  for (const [o, id] of Object.entries(bank.oldIdMap)) { assert.match(o, /^chumash-vocab-l[123]-[0-9]{3}$/); assert.ok(byId.has(id)); }
 });
 
-test('no prefix/suffix forms, no Booklet or Perek words yet (held for a later stage)', () => {
+test('Vocab Level 1 keeps exactly its 24 levels (22 of 10, then 6 and 5): boys already have progress on them', () => {
+  assert.deepEqual(bank.levels.slice(0, 24).map(l => l.ids.length), Array(22).fill(10).concat([6, 5]));
+  assert.ok(bank.levels.slice(0, 24).every(l => l.ids.every(id => byId.get(id).tier === 1)));
+  // the order of Level 1 as it went live on 2026-12-14 (its first and last level)
+  assert.deepEqual(bank.levels[0].ids, ['cv-l1-127',  'cv-l1-085',  'cv-l1-060',  'cv-l1-062',  'cv-l1-059',  'cv-l1-013',  'cv-l1-122',  'cv-l1-041',  'cv-l1-028',  'cv-l1-011']);
+  assert.deepEqual(bank.levels[23].ids, ['cv-l1-213',  'cv-l1-214',  'cv-l1-220',  'cv-l1-222',  'cv-l1-231']);
+});
+
+test('Vocab 2 and 3 continue after Level 1 in levels of exactly 10 (the very last level may be smaller), with no word twice', () => {
+  const after = bank.levels.slice(24);
+  assert.ok(after.slice(0, -1).every(l => l.ids.length === 10));
+  assert.ok(after[after.length - 1].ids.length >= 5 && after[after.length - 1].ids.length <= 10);
+  assert.ok(after.every(l => l.ids.every(id => byId.get(id).tier >= 2)));
+  const seen = new Set();
+  for (const e of bank.entries) { const k = H.exactKey(e.he) + '|' + e.en.toLowerCase(); assert.ok(!seen.has(k), 'twice: ' + e.he + ' ' + e.en); seen.add(k); }
+  const af = bank.entries.filter(e => H.exactKey(e.he) === H.exactKey('אַף'));
+  assert.equal(af.length, 1, 'אַף is in Level 1 and Level 2: taught once');
+  assert.equal(af[0].old.length, 2);
+});
+
+test('no prefix/suffix forms, no Booklet or Perek words in the main path (they are their own lists)', () => {
   assert.ok(bank.entries.every(e => e.forms.length === 1 && e.forms[0].base));
-  assert.ok(bank.entries.every(e => e.sources.every(s => s.s === 'vocab1')));
+  assert.ok(bank.entries.every(e => e.sources.every(s => /^vocab[123]$/.test(s.s))));
 });
 
 test('ids are unique and permanent-looking; entries are in level order with 10 per level', () => {

@@ -25,7 +25,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Shorashim · Approve pictures · Owner only | SOLS Tools</title>
-<link rel="stylesheet" href="style.css?v=20261208-mockup">
+<link rel="stylesheet" href="style.css?v=20261215-vocab3d">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -36,37 +36,45 @@
 <header class="top">
   <a class="back" href="../../teacher-home.html">&larr; Teacher Home</a>
   <h1>Shorashim pictures <span class="lvl">Owner only</span></h1>
-  <span class="who">Boys see a picture only after you approve it</span>
+  <span class="who" id="pCount"></span>
   <span class="status" id="status" role="status" aria-live="polite"></span>
 </header>
 <main id="pmain">
   <section id="p-msg" class="view center"><p class="big-note" id="pmsg">Loading&hellip;</p></section>
-  <section id="p-body" class="pgrid hidden">
-    <div class="card ppick">
-      <p class="eyebrow">Add a picture to look at</p>
-      <label class="rule" for="pSearch">Find a word (Hebrew or English)</label>
-      <input class="linkbox" id="pSearch" type="search" autocomplete="off" placeholder="e.g. Son">
-      <div class="scrollbox plist" id="pWords" aria-label="Words"></div>
+  <section id="p-body" class="p2 hidden">
+    <div class="p2bar">
+      <label>List <select id="pList"></select></label>
+      <label>Level <select id="pLevel"></select></label>
+      <span class="p2show" role="group" aria-label="Show">
+        <button type="button" data-show="wait" class="on">Waiting for me</button><button type="button" data-show="ok">Approved</button><button type="button" data-show="all">All</button>
+      </span>
+      <input id="pSearch" type="search" autocomplete="off" placeholder="Find a word" aria-label="Find a word (Hebrew or English)">
+      <button type="button" class="btn primary small" id="pAll">Approve all shown</button>
     </div>
-    <div class="card pedit">
-      <p class="eyebrow">Picture for</p>
-      <p class="listname" id="pWord">Pick a word on the left</p>
-      <label class="rule" for="pUrl">Picture address (must start with https://)</label>
-      <input class="linkbox" id="pUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://..." disabled>
-      <div class="row"><button class="btn ghost" id="pPropose" type="button" disabled>Save to look at</button></div>
-      <p class="rule" id="pNote">A saved picture is only shown to you here. Nothing reaches a boy until you press Approve.</p>
-    </div>
-    <div class="card pwait">
-      <h2>Waiting for you</h2>
-      <div class="scrollbox" id="pProposed"></div>
-    </div>
-    <div class="card pdone">
-      <h2>Approved (boys see these)</h2>
-      <div class="scrollbox" id="pApproved"></div>
-    </div>
+    <p class="p2note">Boys see a picture only after you press <b>Approve</b>. Until then the word has no picture. <b>Replace</b> lets you pick another one, type any emoji, or paste a picture link.</p>
+    <div class="p2grid" id="pGrid" data-bug-avoid aria-label="Words and their pictures"></div>
+    <div class="p2pager"><button type="button" class="btn ghost small" id="pPrev">&larr; Back</button><span id="pPage"></span><button type="button" class="btn ghost small" id="pNext">Next &rarr;</button></div>
   </section>
 </main>
-<script src="store.js?v=20261208-mockup"></script>
-<script src="pictures.js?v=20261208-mockup"></script>
+<div class="p2dlg hidden" id="pDlg" role="dialog" aria-modal="true" aria-labelledby="pDlgTitle">
+  <div class="card">
+    <h2 id="pDlgTitle">Replace the picture</h2>
+    <p class="p2word" id="pDlgWord"></p>
+    <p class="rule">Pick one:</p>
+    <div class="p2alts" id="pAlts"></div>
+    <label class="rule" for="pEmoji">Or type or paste any emoji (up to 3)</label>
+    <input class="linkbox" id="pEmoji" type="text" autocomplete="off" placeholder="e.g. 📮">
+    <label class="rule" for="pUrl">Or paste a picture link (must start with https://)</label>
+    <input class="linkbox" id="pUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://...">
+    <div class="row"><button type="button" class="btn primary" id="pUse">Use this picture</button><button type="button" class="btn ghost" id="pNone">No picture for this word</button><button type="button" class="btn ghost" id="pCancel">Cancel</button></div>
+    <p class="rule">The new picture still waits for your Approve.</p>
+  </div>
+</div>
+<script src="engine.js?v=20261215-vocab3"></script>
+<script src="quiz.js?v=20261215-vocab3"></script>
+<script src="lists.js?v=20261215-vocab3"></script>
+<script src="store.js?v=20261215-vocab3"></script>
+<script src="pics.js?v=20261215-vocab3d"></script>
+<script src="pictures.js?v=20261215-vocab3"></script>
 </body>
 </html>

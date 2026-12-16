@@ -122,3 +122,17 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
   assert.equal(typeof L.hebKey, 'function');
   assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
 });
+
+test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perek opens Perek 18 or 19, My Path is the class list; nothing new is saved', () => {
+  const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
+  assert.ok(app.includes("const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');"));
+  assert.ok(app.includes('const meta = (await loadBuiltin()).find(l => l.key === want);'));
+  assert.ok(html.includes('data-perek="18"') && html.includes('data-perek="19"'));
+  // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
+  const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
+  assert.ok(sp.indexOf('if (st.side)') < sp.indexOf('saveSummary'), 'the summary is only written on My Path');
+  const built = require('../shorashim/revamp/lists.json').lists;
+  const g = {}; new Function('window', fs.readFileSync('shorashim/booklet-3rd-grade.js', 'utf8'))(g);
+  assert.equal(built.find(l => l.key === 'booklet').entries.length, g.FTT_BOOKLET_SHORASHIM.filter(x => !x.hidden).length);
+  assert.ok(built.find(l => l.key === 'perek18').entries.length > 50 && built.find(l => l.key === 'perek19').entries.length > 50);
+});

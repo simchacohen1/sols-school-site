@@ -29,8 +29,8 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261215-slow1" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261213-avatar2">
-<link rel="stylesheet" href="look.css?v=20261213-avatar2">
+<link rel="stylesheet" href="style.css?v=20261215-vocab3d">
+<link rel="stylesheet" href="look.css?v=20261215-vocab3">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
@@ -75,6 +75,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
   <button type="button" class="tab" data-tab="vocab1">My Path</button>
   <button type="button" class="tab" data-tab="booklet">&#9636; Booklet</button>
   <button type="button" class="tab" data-tab="perek">&#9635; Perek</button>
+  <span class="perekpick hidden" id="perekPick" role="group" aria-label="Which Perek"><button type="button" data-perek="18">18</button><button type="button" data-perek="19">19</button></span>
   <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg><a class="tabhome" href="../../index.html">&#8962; Home</a>
 </nav>
 <main id="stage"><div id="viewcol">
@@ -263,16 +264,17 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261213-avatar2"></script>
+<script src="engine.js?v=20261215-vocab3"></script>
 <script src="quiz.js?v=20261213-avatar2"></script>
-<script src="store.js?v=20261213-avatar2"></script>
+<script src="store.js?v=20261215-vocab3"></script>
+<script src="pics.js?v=20261215-vocab3d"></script>
 <script src="lists.js?v=20261213-avatar2"></script>
 <script src="rounds.js?v=20261213-avatar2"></script>
 <script src="rewards.js?v=20261213-avatar2"></script>
 <script src="ksav.js?v=20261213-avatar2"></script>
-<script src="games.js?v=20261213-avatar2"></script>
+<script src="games.js?v=20261215-vocab3"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
-<script src="app.js?v=20261214-boys1"></script>
+<script src="app.js?v=20261215-vocab3"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261215-allow1" data-feature="shorashim"></script>

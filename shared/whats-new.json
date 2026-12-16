@@ -98,6 +98,15 @@
             "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
           ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Shorashim: after Vocab Level 1, My Path now goes on with Vocab Level 2 and Level 3, 10 words a level (70 levels in all).",
+            "Shorashim: the Booklet and Perek tabs now open the 3rd grade booklet and the Perek 18 or Perek 19 words, each with its own levels.",
+            "Shorashim words can now have pictures. A picture shows only after it is approved on the new pictures page."
+          ]
         }
       ]
     },

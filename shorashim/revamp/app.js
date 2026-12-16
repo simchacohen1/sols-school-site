@@ -15,7 +15,7 @@
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
 
   function speak(text) {
     try {
@@ -37,12 +37,52 @@
     status(e.he + ' = ' + e.en + (s === 'mastered' ? ' ✓ mastered' : (s === 'needs' ? ' (needs practice)' : ' (still learning)')), false, 4000);   // sound only from a 🔊 button
   }
   const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perek' };
+  /* The tabs (owner 2026-12-15): My Path is the class list (the main path, Vocab 1 to 3, unless the teacher chose another list);
+     Booklet is the 3rd grade booklet's roots; Perek is the Perek 18 or 19 words (he picks which). Each has its own levels, worked out from
+     the words he mastered in it, so nothing new is saved for them: his words, points and day are the same as on My Path.
+     The placement test and the level the teacher sees are for My Path only. */
+  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : 'vocab1');
   function tabClick(b) {
-    const name = TAB_NAME[b.dataset.tab] || 'This tab';
-    if (!b.classList.contains('on')) return status('🚧 ' + name + ': coming soon! Your teacher picks the words for now.', false, 4000);
+    const tab = b.dataset.tab, name = TAB_NAME[tab] || 'This tab';
     if (st.mode === 'speed') return status('You are on a speed run. Finish, or press Stop.', false, 4000);
     if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
-    if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000);
+    if (b.classList.contains('on')) { if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000); return renderHome(); }
+    useTab(tab).catch(e => { console.error(e); status('Could not open ' + name + '. Please try again.', true); });
+  }
+  let builtinLists = null;
+  const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
+  /* every word he ever answered, on any tab (st.words holds only the words of the tab he is on) */
+  function keepWords() {
+    if (!st.bank) return;
+    st.bank.entries.forEach(e => { if (st.words[e.id]) st.allWords[e.id] = st.words[e.id]; else delete st.allWords[e.id]; });
+  }
+  const wordsOf = bank => { const o = {}, ids = new Set(bank.entries.map(e => e.id)); Object.keys(st.allWords).forEach(id => { if (ids.has(id)) o[id] = st.allWords[id]; }); return o; };
+  const perekNum = () => { try { return localStorage.getItem('shorashimPerek') === '19' ? '19' : '18'; } catch (e) { return '18'; } };
+  function markTabs() {
+    const tab = st.side ? tabOfKey(st.side) : tabOfKey(st.main.key);
+    document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Open ' + (TAB_NAME[b.dataset.tab] || ''); });
+    const pk = st.side ? (/^perek/.test(st.side) ? st.side.slice(5) : '') : (/^perek/.test(st.main.key) ? st.main.key.slice(5) : '');
+    $('perekPick').classList.toggle('hidden', !pk);
+    $('perekPick').querySelectorAll('[data-perek]').forEach(b => { const on = b.dataset.perek === pk; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
+  async function useTab(tab, perek) {
+    const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');
+    keepWords();
+    if (st.side) st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme });
+    if (!want || tabOfKey(st.main.key) === tab && (tab !== 'perek' || st.main.key === want)) {   // back to the class list
+      st.side = ''; st.bank = st.main.bank; st.words = wordsOf(st.bank); st.profile = st.main.profile;
+    } else {
+      const meta = (await loadBuiltin()).find(l => l.key === want);
+      if (!meta || !meta.entries) throw new Error('no list ' + want);
+      const sideBank = L.toBank(meta.entries, { key: want, name: meta.name });
+      if (B) sideBank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });
+      st.side = want; st.bank = sideBank; st.words = wordsOf(sideBank);
+      st.profile = E.updateProfile(sideBank, st.words, { start: 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
+    }
+    if (tab === 'perek' && perek) { try { localStorage.setItem('shorashimPerek', perek); } catch (e) { /* no storage */ } }
+    st.hist = []; st.levelQueue = []; st.wallLevel = 0;
+    markTabs();
+    if (!st.side && st.main.needTest) { show('v-pintro'); return; }
     renderHome();
   }
 
@@ -74,7 +114,7 @@
   }
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
-  const rewardState = () => ({ total: st.pointsTotal, mastered: Object.keys(st.words).filter(id => E.statusOf(st.words[id]) === 'mastered' && !st.words[id].pk).length, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
+  const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
   function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
   /* items he has just earned: remembered (never taken back) and announced */
   function checkUnlocks() {
@@ -224,7 +264,7 @@
     $('wallBox').innerHTML = list.length ? list.map(x => {
       const e = ent(x.id), pic = pictureOf(x.id);
       return '<div class="wtile" data-id="' + esc(x.id) + '" style="--h:' + ((x.level * 57) % 360) + '" tabindex="0" role="button" aria-pressed="false" aria-label="' + esc(String(e.en)) + ', tap to flip">'
-        + '<div class="wface wfront"><div class="wpic">' + (pic ? `<img alt="" src="${esc(pic)}">` : '🖼️') + '</div><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span></div>'
+        + '<div class="wface wfront"><div class="wpic">' + (pic ? Pics.html(pic, '') : '🖼️') + '</div><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span></div>'
         + '<div class="wface wback"><span class="en">' + esc(e.en) + '</span>' + say(e.en) + '</div></div>';
     }).join('') : '<p class="wallempty">' + (all.length ? 'No words in this level yet.' : 'No words mastered yet. Play a round and your first word lands here!') + '</p>';
     hud(); show('v-wall');
@@ -293,7 +333,8 @@
     ask(item);
   }
 
-  const pictureOf = id => { const p = st.pictures[id]; return p && /^https:\/\//.test(p.url || '') ? p.url : ''; };
+  const Pics = window.ShorashimPics;
+  const pictureOf = id => Pics ? Pics.approvedOf(st.pictures, id) : '';   // only an owner-approved picture; a word without one shows none
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
   const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal });
 
@@ -403,7 +444,7 @@
     if (r) $('meetRoot').textContent = r.disp;
     $('meetEn').textContent = e.en; $('meetSay').innerHTML = say(e.en);
     const pic = pictureOf(item.id); $('meetPic').classList.toggle('hidden', !pic); $('meetPic').textContent = '';   // only an approved https picture (pictureOf)
-    if (pic) { const im = document.createElement('img'); im.src = pic; im.alt = e.en; $('meetPic').appendChild(im); }
+    if (pic) $('meetPic').innerHTML = Pics.html(pic, e.en);
     const forms = r ? r.forms.filter(f => plain(f.he) !== plain(e.he)).slice(0, 3) : [];
     $('meetForms').innerHTML = forms.map(f => '<div class="meetform"><span class="he" dir="rtl" lang="he">' + (B ? B.highlightHTML(f, esc, 'sh-root') : esc(f.he)) + '</span><span class="mfen">' + esc(f.gloss || '') + '</span></div>').join('');
     $('meetGo').onclick = () => { if (r) markMet(r.id); then(); };
@@ -536,6 +577,13 @@
     up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
     if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
     if (st.readOnly) return;
+    if (st.side) {   // Booklet / Perek: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
+      const main = st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
+      const keep = Object.assign({}, main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
+      st.store.saveProfile(keep).catch(() => status('Could not save.', true));
+      return;
+    }
+    st.main.profile = st.profile;
     const sm = E.summary(st.bank, st.words, st.profile);
     // a start level is only ever saved with its source (the test or the teacher); a default one in memory is never written
     const toSave = Object.assign({}, st.profile); if (toSave.startBy !== 'test' && toSave.startBy !== 'teacher') { delete toSave.start; delete toSave.startBy; delete toSave.placedAt; }
@@ -605,6 +653,7 @@
     st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
     st.mode = 'learn'; st.startedAt = Date.now();
+    st.main.needTest = false;
     saveProfile();
     $('pdoneText').textContent = 'You start at Level ' + st.profile.level + '.';
     $('pdoneSub').textContent = known.length ? 'You already knew ' + known.length + (known.length === 1 ? ' word' : ' words') + '. They will come back once in review, just to be sure.' : 'We will learn the words one step at a time.';
@@ -621,6 +670,7 @@
     $('unsureBtn').onclick = () => unsure();
     $('skipBtn').onclick = () => skip();
     document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
+    $('perekPick').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (!b || b.classList.contains('on')) return; if (st.mode === 'speed' || st.mode === 'place' || st.round) return status('Finish what you are playing first.', false, 4000); useTab('perek', b.dataset.perek).catch(() => status('Could not open that Perek. Please try again.', true)); };
     $('tiles').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.tile[data-id]'); if (t) wordHint(t.dataset.id); };
     $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
     $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };
@@ -648,7 +698,7 @@
     st.openFriends = openFriends;
     $('rwBack').onclick = () => renderHome();
     try {
-      const vocab = await (await fetch('bank.json?v=20261213-levels')).json();
+      const vocab = await (await fetch('bank.json?v=20261215-vocab3')).json();
       st.day = S.schoolDay();
       if (!window.firebase || !window.B3_FIREBASE_CONFIG) throw new Error('Firebase not loaded');
       if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
@@ -665,19 +715,20 @@
       const settings = await S.readSettings(db, info.workspaceId, info.classId);
       // the list the teacher chose for this class: every question, the placement test and the games use only its words
       const key = String(settings.listKey || 'vocab1');
-      const builtin = key === 'vocab1' || /^c-/.test(key) ? [] : ((await (await fetch('lists.json?v=20261207-lists')).json()).lists || []);
+      const builtin = key === 'vocab1' || /^c-/.test(key) ? [] : await loadBuiltin();
       const custom = /^c-/.test(key) ? await S.readList(db, info.workspaceId, info.classId, key).catch(() => null) : null;
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
       st.list = act; st.listKey = key; const bank = st.bank = act.bank;
-      { const tab = key === 'vocab1' ? 'vocab1' : (key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : '')); document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Coming soon. Your teacher chooses the words for your class.'; }); }
       if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (Find the shoresh, Spot the words)
       st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
-      st.words = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n && ent(id)) st.words[id] = n; });
+      st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
+      st.words = wordsOf(bank);
       const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length);
       st.profile = E.updateProfile(bank, st.words, res.profile).profile;
+      st.main = { key, bank, profile: st.profile, needTest: res.needTest }; st.side = ''; markTabs();
       st.teacher = data.teacher || {};
       st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       const td = (data.daily || {})[st.day];

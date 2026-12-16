@@ -502,3 +502,51 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .kcard.m{border-color:#8fd18a;background:#f1fbef}
 .card.narrow.levelup{width:min(700px,100%)}
 .levelup .lvmap{flex-wrap:wrap;row-gap:6px}.levelup .lvmap .lvlabel{display:none}
+/* Perek 18 / 19 picker beside the Perek tab (owner 2026-12-15) */
+.perekpick{display:inline-flex;gap:4px}
+.perekpick button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:4px 10px;font-size:15px;font-weight:800;cursor:pointer;color:var(--ink)}
+.perekpick button.on{background:var(--primary);border-color:var(--primary);color:#fff;cursor:default}
+/* word pictures (owner-approved only): an emoji picture is big emoji text in the same spot an image would fill */
+.picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;white-space:nowrap}
+.picemoji>span{display:block}
+.picemoji.n2>span{font-size:.56em}
+.picemoji.n3>span{font-size:.4em}
+.picspot .picemoji{font-size:44px}
+.wpic .picemoji{font-size:26px}
+.meetpic .picemoji{width:170px;height:170px;font-size:96px;border-radius:16px;border:1px solid var(--line);background:#fff}
+
+/* owner page: Approve or Replace each word's picture (12 to a page, fits 1366x768) */
+/* the words scroll inside their own box on a short screen; the strip under the pager is kept free for the Report a bug button */
+.pictures #pmain{padding:10px 18px 40px;overflow:hidden;grid-template-rows:minmax(0,1fr)}
+.p2{display:flex;flex-direction:column;gap:8px;padding:0 20px;min-height:0;height:100%}
+.p2bar,.p2note,.p2pager{flex:none}
+.p2bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.p2bar label{font-weight:700;display:flex;gap:6px;align-items:center}
+.p2bar select,.p2bar input{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.p2bar input{width:170px}
+.p2show{display:inline-flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.p2show button{border:0;background:#fff;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
+.p2show button.on{background:var(--primary);color:#fff}
+.p2note{margin:0;color:#475569;font-size:14px}
+.p2grid{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.p2card{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.p2card.ok{border-color:#86efac;background:#f0fdf4}
+.p2pic{width:96px;height:96px;display:grid;place-items:center;border-radius:12px;background:#f8fafc;overflow:hidden}
+.p2pic .picemoji{font-size:56px}
+.p2pic .picimg{width:100%;height:100%;object-fit:cover}
+.p2none{color:#94a3b8;font-size:13px;text-align:center}
+.p2he{font-size:22px;font-weight:700}
+.p2en{font-size:14px;color:#334155;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p2state{min-height:22px;line-height:1}
+.p2state .chip{display:inline-block;font-size:12px;line-height:16px;padding:2px 8px}
+.p2btns{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.p2pager{display:flex;gap:12px;align-items:center;justify-content:center}
+.p2dlg{position:fixed;inset:0;background:#0f172a80;display:grid;place-items:center;z-index:50}
+.p2dlg .card{width:min(560px,94vw);display:flex;flex-direction:column;gap:6px}
+.p2word{font-size:20px;margin:0}
+.p2alts{display:flex;flex-wrap:wrap;gap:8px}
+.p2alt{width:78px;height:78px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:0;overflow:hidden}
+.p2alt.on{border-color:var(--primary);box-shadow:0 0 0 3px #93c5fd}
+.p2alt .picemoji{font-size:40px}
+.p2alt .picimg{width:100%;height:100%;object-fit:cover}
+@media (max-width:1100px){.p2grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

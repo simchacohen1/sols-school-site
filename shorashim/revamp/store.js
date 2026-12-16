@@ -71,6 +71,8 @@
   const approvePicture = async (db, id) => { const p = (await picRef(db, 'proposed', id).once('value')).val(); if (!p || !p.url) throw new Error('nothing to approve'); await picRef(db, 'approved', id).set({ url: p.url, at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
   const rejectPicture = (db, id) => picRef(db, 'proposed', id).remove();
   const removeApproved = (db, id) => picRef(db, 'approved', id).remove();
+  /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
+  const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -25,8 +25,9 @@ const R = (...p) => path.join(root, ...p);
 const H = require(R('shorashim', 'revamp', 'hebrew-text.js'));
 const { consonants, tokensOf } = H;
 
-// Small first version (owner, 2026-12-06): Vocab Level 1 only, no prefix/suffix forms, no Booklet/Perek merge.
-// The full build (all lists, forms) is kept in this file for a later stage: SHORASHIM_BANK_SCOPE=full.
+// Main path (owner, 2026-12-15): Vocab Levels 1, 2 and 3, no prefix/suffix forms, no Booklet/Perek merge (those are their own lists, lists.json).
+// Vocab Level 1 keeps exactly its first 24 levels (boys already have progress on them); Vocab 2 and 3 continue after it, 10 words per level.
+// The full build (all lists merged, forms) is kept in this file for a later stage: SHORASHIM_BANK_SCOPE=full.
 const FULL = process.env.SHORASHIM_BANK_SCOPE === 'full';
 const LEVEL_SIZE = 10;
 const MAX_FORMS = 12;
@@ -97,7 +98,7 @@ const topSurface = (idx, k) => { const m = idx.byKey.get(k); if (!m) return ''; 
 
 /* ---------- merge the three lists into one bank ---------- */
 function mergeBank() {
-  const vocab = FULL ? readVocab() : readVocab().filter(v => v.lvl === 1), booklet = FULL ? readBooklet() : [], perek = FULL ? readPerek() : [];
+  const vocab = readVocab(), booklet = FULL ? readBooklet() : [], perek = FULL ? readPerek() : [];
   const entries = [];
   const addEntry = e => { entries.push(e); return e; };
 
@@ -211,14 +212,16 @@ function attachForms(entries, idx) {
   for (const e of entries) { if (!bareOwners.has(e.stem)) bareOwners.set(e.stem, new Set()); bareOwners.get(e.stem).add(e.id); }
   // Words with the same spelling (אֶל / אַל / אֵל) share their Chumash tokens, so we cannot tell which one a token is.
   // The bare count is shared out equally, and the prefix and suffix forms go to the first one only (lowest tier, then list order).
+  // Outside the full build, Vocab Level 1 shares only with Level 1 words, so its counts (and so its level order) never change when later words are added.
+  const homKey = e => FULL ? e.stem : e.stem + (e.tier === 1 ? '|1' : '|2');
   const homographs = new Map();
-  for (const e of entries) { if (!homographs.has(e.stem)) homographs.set(e.stem, []); homographs.get(e.stem).push(e); }
+  for (const e of entries) { if (!homographs.has(homKey(e))) homographs.set(homKey(e), []); homographs.get(homKey(e)).push(e); }
   for (const arr of homographs.values()) arr.sort((a, b) => a.tier - b.tier || a.order - b.order);
   // A shape that could belong to two different words (בְּנֵי = בן + י, or בנה without its ה + י) is given to ONE of them:
   // the spelling that needs no dropped letter first, then the earlier tier, then the more frequent word.
   const claims = new Map();
   for (const e of entries) {
-    if (!FULL || homographs.get(e.stem)[0] !== e) continue;
+    if (!FULL || homographs.get(homKey(e))[0] !== e) continue;
     const bareN = keyCount(idx, e.stem);
     for (const [k, af] of candidateKeys(e.stem, e.kind === 'verb')) {
       if (k === e.stem) continue;
@@ -229,7 +232,7 @@ function attachForms(entries, idx) {
   for (const [k, arr] of claims) { arr.sort((a, b) => a.dropped - b.dropped || a.e.tier - b.e.tier || b.bareN - a.bareN || (a.e.id < b.e.id ? -1 : 1)); winner.set(k, arr[0].e.id); }
   for (const e of entries) {
     const isVerb = e.kind === 'verb';
-    const group = homographs.get(e.stem), isPrimary = FULL && group[0] === e;
+    const group = homographs.get(homKey(e)), isPrimary = FULL && group[0] === e;
     const bare = e.stem;
     const forms = [];
     const bareCount = Math.floor(keyCount(idx, bare) / group.length);
@@ -320,17 +323,22 @@ function sameMeaningGroups(entries) {
 }
 
 /* ---------- levels ---------- */
-function buildLevels(entries) {
-  const ordered = entries.slice().sort((a, b) => a.tier - b.tier || b.freq - a.freq || a.order - b.order || a.id.localeCompare(b.id));
+function chunk(list) {
   // levels of 10; a last level of fewer than 5 words shares its words with the level before (as lists.js does), so no level is tiny
   const chunks = [];
-  for (let i = 0; i < ordered.length; i += LEVEL_SIZE) chunks.push(ordered.slice(i, i + LEVEL_SIZE));
+  for (let i = 0; i < list.length; i += LEVEL_SIZE) chunks.push(list.slice(i, i + LEVEL_SIZE));
   if (chunks.length > 1 && chunks[chunks.length - 1].length < 5) {
     const tail = chunks.pop(), prev = chunks.pop(), all = prev.concat(tail), cut = Math.ceil(all.length / 2);
     chunks.push(all.slice(0, cut), all.slice(cut));
   }
+  return chunks;
+}
+function buildLevels(entries) {
+  const ordered = entries.slice().sort((a, b) => a.tier - b.tier || b.freq - a.freq || a.order - b.order || a.id.localeCompare(b.id));
+  // Vocab Level 1 is cut on its own, so its levels never move when words are added after it; everything after it continues in levels of 10.
+  const chunks = chunk(ordered.filter(e => e.tier === 1)).concat(chunk(ordered.filter(e => e.tier !== 1)));
   const levels = chunks.map((c, i) => { c.forEach(e => { e.level = i + 1; }); return { n: i + 1, ids: c.map(e => e.id) }; });
-  return { ordered, levels };
+  return { ordered: [].concat(...chunks), levels };
 }
 
 function build() {

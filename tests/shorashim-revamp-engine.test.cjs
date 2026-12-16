@@ -154,7 +154,8 @@ test('level size is 10 and every entry is in exactly one level', () => {
   const seen = new Set();
   for (const l of bank.levels) { assert.ok(l.ids.length <= 10); for (const id of l.ids) { assert.ok(!seen.has(id)); seen.add(id); } }
   assert.equal(seen.size, bank.entries.length);
-  assert.ok(bank.levels.slice(0, -2).every(l => l.ids.length === 10)); assert.ok(bank.levels.every(l => l.ids.length >= 5), 'no tiny level');
+  // 10 per level, except the last two levels of Vocab 1 (6 and 5, levels 23 and 24) and the very last level
+  assert.ok(bank.levels.slice(0, -1).every((l, i) => l.ids.length === 10 || i === 22 || i === 23)); assert.ok(bank.levels.every(l => l.ids.length >= 5), 'no tiny level');
 });
 
 test('a level is complete (badge) only at 10 of 10, and the boy moves on to the next level', () => {
@@ -230,7 +231,7 @@ test('placement: a boy who knows every word below level T and none from T on sta
   for (let T = 1; T <= bank.levels.length; T++) {
     const r = runPlacement(bank, q => q.level < T, T);
     assert.equal(r.s.start, T, 'T=' + T);
-    assert.ok(r.n <= 24, `T=${T} asked ${r.n}`);
+    assert.ok(r.n <= E.PLACEMENT.maxQuestions, `T=${T} asked ${r.n}`);   // 70 levels (Vocab 1 to 3): a few more jumps than 24 levels needed, never past the cap
   }
 });
 
@@ -294,7 +295,7 @@ test('placement: real boys (a few slips, a few lucky guesses) land within 2 leve
     total++; qs += r.n; if (Math.abs(r.s.start - T) <= 2) near++;
   }
   assert.ok(near / total >= 0.9, `within 2 levels: ${near}/${total}`);
-  assert.ok(qs / total <= 22, 'average questions ' + qs / total);
+  assert.ok(qs / total <= 26, 'average questions ' + qs / total);
 });
 
 /* ---------- what comes next: no plan, no daily limit ---------- */

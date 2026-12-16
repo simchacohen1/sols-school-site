@@ -4,10 +4,10 @@
  "lists": [
   {
    "key": "vocab1",
-   "name": "Vocab Level 1",
-   "note": "The Chumash words, 10 to a level, most common first",
+   "name": "Vocab Levels 1-3",
+   "note": "The main path: Vocab 1, then 2, then 3, 10 words to a level",
    "bank": true,
-   "count": 231
+   "count": 688
   },
   {
    "key": "booklet",

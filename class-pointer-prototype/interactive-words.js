@@ -6,7 +6,9 @@
      under it, and reports where that spot is and how much bigger or smaller the page has become. It reads positions only: it
      changes nothing in the activity, and tells nothing but numbers.
    - the rest runs on the teacher's page: it moves and sizes the typed words (annotation-toolbar.js, marks with `px`) to match.
-   Only words do this; nothing is stored and nothing is sent to the boys. */
+   Only words do this; nothing is stored and nothing is sent to the boys.
+   The activity may be shown enlarged (interactive-fit.js makes its page fill the width). Inside the frame nothing knows about that, so
+   spots are turned into the activity's own pixels on the way in, and back into the screen's on the way out. */
 (function(root){
   function frameAgent(){
     if(window.parent===window||window.__b3Words)return;window.__b3Words=true;
@@ -56,40 +58,62 @@
   }
 
   // ---------- The teacher's page ----------
-  const held=new Map();   // mark id -> {item, base (its letter size when it was placed), at}
+  const held=new Map();   // mark id -> {item, base (its letter size when it was placed), zoom (how enlarged the activity was then), at}
   const frameEl=()=>document.querySelector('#cpInteractive:not([hidden]) iframe.cpia-frame');
+  const zoomOf=f=>root.ClassPointerInteractiveFit?.scaleOf(f)||1;
+  // How enlarged the activity is under a spot of the window (1: not over it). New words are made that much bigger, like its own words.
+  function scaleAt(x,y){
+    const f=frameEl();if(!f)return 1;const r=f.getBoundingClientRect();
+    return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom?zoomOf(f):1;
+  }
   const isWords=item=>!!item&&item.tool==='text'&&Number.isFinite(item.px);
   let rectKey='',heldIn=null;   // heldIn: the frame the held words sit on
   function tell(message){try{frameEl()?.contentWindow.postMessage(message,'*')}catch(_){}}
-  // The marks on the screen changed: hold on to new words that sit on the activity, let go of words that are gone.
+  const drop=id=>{held.delete(id);tell({type:'b3-words-drop',id})};
+  // The marks on the screen changed: hold on to new words that sit on the activity. Words that are gone (erased, or changed into
+  // new ones) keep following the page for a while too: Undo brings them back, and then they belong where the page is now.
   function sync(list){
-    const f=frameEl(),ids=new Set(list.map(item=>item.id));
-    for(const id of Array.from(held.keys()))if(!ids.has(id)){held.delete(id);tell({type:'b3-words-drop',id})}
+    follow();
+    const f=frameEl(),now=new Map(list.map(item=>[item.id,item])),gone=[];
+    for(const [id,entry] of held){if(now.has(id))entry.item=now.get(id);else if(entry.item.typing)drop(id);else gone.push(id)}
+    while(gone.length&&(gone.length>60||held.size>150))drop(gone.shift());
     if(!f)return;
-    const r=f.getBoundingClientRect();
+    const r=f.getBoundingClientRect(),zoom=zoomOf(f);
     for(const item of list){
       if(!isWords(item)||held.has(item.id))continue;
       const x=item.points[0].x*innerWidth-r.left,y=item.points[0].y*innerHeight-r.top;
       // Dragged off the activity: the words are no longer cut at its edge.
       if(x<0||y<0||x>r.width||y>r.height){delete item.clip;continue}
-      heldIn=f;held.set(item.id,{item,base:item.px,at:null});tell({type:'b3-words-pin',id:item.id,x,y});
+      heldIn=f;watch(f);held.set(item.id,{item,base:item.px,zoom,at:null});tell({type:'b3-words-pin',id:item.id,x:x/zoom,y:y/zoom});
     }
   }
-  function place(entry,r){
+  function place(entry,r,zoom){
     const {item,base,at}=entry;if(!at)return;
-    item.points=[{x:(r.left+at.x)/innerWidth,y:(r.top+at.y)/innerHeight}];
-    item.px=Math.max(3,Math.min(400,base*at.k));
+    item.points=[{x:(r.left+at.x*zoom)/innerWidth,y:(r.top+at.y*zoom)/innerHeight}];
+    item.px=Math.max(3,Math.min(400,base*at.k*zoom/entry.zoom));
     // Words scrolled past the edge of the activity do not show over the bars around it.
     item.clip={left:r.left,top:r.top,right:r.right,bottom:r.bottom};
   }
   function placeAll(){
     const f=frameEl();if(!f||!held.size)return;
-    const r=f.getBoundingClientRect();for(const entry of held.values())place(entry,r);
-    root.FTTAnnotate?.repaint?.();
+    const r=f.getBoundingClientRect(),zoom=zoomOf(f);for(const entry of held.values())place(entry,r,zoom);
+    root.FTTAnnotate?.repaint?.(true);
   }
-  function letGo(){for(const entry of held.values())delete entry.item.clip;held.clear();rectKey='';heldIn=null}
+  // The activity itself moved or changed size (a row of names or a notice above it, full screen, another window size): the words go
+  // with it before the screen is painted again. They used to follow up to 200 ms later, and a tap in between hit the wrong words.
+  function follow(){
+    if(!held.size)return;const f=frameEl(),r=f?.getBoundingClientRect();if(!r)return;
+    const key=[r.left,r.top,r.width,r.height,innerWidth,innerHeight,zoomOf(f)*1000].map(v=>Math.round(v*10)).join();if(key!==rectKey){rectKey=key;placeAll()}
+  }
+  let looking=0,sizes=null;
+  function watch(f){
+    if(typeof root.requestAnimationFrame!=='function')return;
+    if(!looking){const each=()=>{looking=0;if(!held.size)return;follow();looking=root.requestAnimationFrame(each)};looking=root.requestAnimationFrame(each)}
+    if(sizes?.f!==f&&root.ResizeObserver){sizes?.ro.disconnect();sizes={f,ro:new root.ResizeObserver(follow)};sizes.ro.observe(f)}
+  }
+  function letGo(){for(const entry of held.values())delete entry.item.clip;held.clear();rectKey='';heldIn=null;sizes?.ro.disconnect();sizes=null}
   if(typeof document!=='undefined'&&root.FTTAnnotate){
-    root.FTTAnnotate.setWordsHolder?.(sync);
+    root.FTTAnnotate.setWordsHolder?.(sync,scaleAt);
     root.addEventListener('message',event=>{
       const f=frameEl(),d=event.data;
       if(!f||event.source!==f.contentWindow||!d||d.type!=='b3-words-at'||!Array.isArray(d.list))return;
@@ -99,11 +123,7 @@
       }
       placeAll();
     });
-    // The activity itself moved or changed size (full screen, another window size).
-    setInterval(()=>{
-      if(document.hidden||!held.size)return;const r=frameEl()?.getBoundingClientRect();if(!r)return;
-      const key=[r.left,r.top,r.width,r.height,innerWidth,innerHeight].map(Math.round).join();if(key!==rectKey){rectKey=key;placeAll()}
-    },200);
+    setInterval(()=>{if(!document.hidden)follow()},200);   // in case the browser is too busy for the look before each painting
     root.addEventListener('resize',placeAll);
     // Another activity, or none: let go. Stop sharing / Show to students keeps the same one open, and the words keep following it.
     document.addEventListener('classpointer:interactive',()=>{if(!heldIn||frameEl()!==heldIn)letGo()});

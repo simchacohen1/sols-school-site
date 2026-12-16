@@ -386,6 +386,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   const classId=(()=>{const c=params.get('class')||'';return /^[A-Za-z0-9_-]{1,100}$/.test(c)?c:''})();
   const active=()=>state.active;
 
+  // Fit to width (interactive-fit.js). If it cannot load, the activity still opens, at its own size.
+  let Fit=null;
+  async function fitCode(){if(!Fit){try{if(!window.ClassPointerInteractiveFit)await script(new URL('interactive-fit.js?v=20261215-fit1',here).href)}catch(_){}Fit=window.ClassPointerInteractiveFit||null}return Fit?Fit.frameCode():''}
   async function code(){
     if(!libText||!agentText){
       const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
@@ -413,6 +416,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';
     try{if(ownMode)await labsCode();else await code()}catch(_){fail('Interactive could not start. Check the internet connection and try again.');return false}
+    const fitText=await fitCode();
     if(active())stop(true);
     if(!await clearStage()){fail('Close what is on show first, then open the activity.');return false}
     const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/[^A-Za-z0-9-]/g,'').slice(0,40);
@@ -429,8 +433,9 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     frame.setAttribute('allow','');
     // His typed words stay on the activity's page when it is zoomed or scrolled (interactive-words.js).
     const wordsCode=window.ClassPointerInteractiveWords?.frameCode()||'';
-    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode,session:id});
-    body.prepend(frame);box.hidden=false;noteLine.textContent='';
+    frame.srcdoc=ownMode?Core.buildSrcdoc(html,{agent:labsText+wordsCode+fitText,session:id}):Core.buildSrcdoc(html,{lib:libText,agent:agentText+wordsCode+fitText,session:id});
+    if(Fit)Fit.mount(body,frame,id);else body.prepend(frame);
+    box.hidden=false;noteLine.textContent='';
     document.body.classList.add('cp-interactive-on');
     // Boys watching from their own activity pages were shown the lesson as a video; that video stops (they get this instead).
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:null}}));
@@ -454,7 +459,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     pending=[];history=[];
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
     for(const entry of entries())send(entry,{type:'ia-stop',id});
-    if(frame){frame.remove();frame=null}
+    if(frame){if(Fit)Fit.unmount(frame);else frame.remove();frame=null}
     box.hidden=true;names.replaceChildren();
     document.body.classList.remove('cp-interactive-on');
     if(!quiet)say('Interactive closed.');

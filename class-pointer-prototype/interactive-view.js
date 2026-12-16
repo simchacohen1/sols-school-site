@@ -279,6 +279,7 @@
     clearInterval(v.watch);if(v.ro)v.ro.disconnect();
     if(v.follow){try{v.follow.stop()}catch(_){}}
     if(v.bridge){try{v.bridge.detach()}catch(_){}}
+    if(v.frame&&window.ClassPointerInteractiveFit)window.ClassPointerInteractiveFit.unmount(v.frame);
     v.root.remove();
   }
 
@@ -297,6 +298,11 @@
   async function mirrorText(){
     const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
     try{return '\n;'+(await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('live-mirror-frame.js?v=20261216-own1')])).join('\n;')}catch(_){return ''}
+  }
+  // His page fills the width, as on the teacher's screen (interactive-fit.js). If it cannot load, his copy opens at its own size.
+  async function fitCode(){
+    try{if(!window.ClassPointerInteractiveFit)await script(new URL('interactive-fit.js?v=20261215-fit1',here).href)}catch(_){}
+    return window.ClassPointerInteractiveFit?window.ClassPointerInteractiveFit.frameCode():'';
   }
   // His own answers, through the server only (it checks he is a boy of a class this teacher teaches, and the lab limits).
   async function callServer(payload){
@@ -330,6 +336,7 @@
     v.chain=v.chain.then(async()=>{
       try{await labsCode()}catch(_){v.failed='load-failed';report(v,true);throw _}
       if(message.c===1&&typeof DecompressionStream!=='function'){v.failed='old-browser';v.waiting.textContent='Your teacher’s activity needs a newer browser.';report(v,true);return}
+      const fitText=await fitCode();
       let html=null;
       if(message.link){
         try{if(link)html=await getFile(v,link)}catch(_){html=null}
@@ -338,17 +345,18 @@
       }else{try{html=await unpackText(message)}catch(_){html=null}}
       if(view!==v)return;
       if(typeof html!=='string'||Core.sizeProblem(html)){v.failed=typeof html==='string'?'too-big':'unpack-failed';report(v,true);v.waiting.textContent='Your teacher’s activity could not be opened.';sendTeacher({type:'ia-resync',id:v.id});return}
-      startOwnFrame(v,html);
+      startOwnFrame(v,html,fitText);
     }).catch(()=>{if(view===v)v.waiting.textContent='Your teacher’s activity could not be opened. Check the internet connection.'});
   }
-  function startOwnFrame(v,html){
+  function startOwnFrame(v,html,fitText){
     const frame=document.createElement('iframe');
     frame.setAttribute('sandbox',Core.SANDBOX);frame.referrerPolicy='no-referrer';frame.setAttribute('allow','');
     frame.title='Your copy: '+v.name;frame.id='cpIaOwnFrame';
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';
-    frame.srcdoc=Core.buildSrcdoc(html,{agent:labsText,session:v.id});
+    frame.srcdoc=Core.buildSrcdoc(html,{agent:labsText+(fitText||''),session:v.id});
     frame.addEventListener('load',()=>{if(view===v&&v.frame===frame){v.shown=true;report(v,true)}});
-    v.host.append(frame);v.frame=frame;v.waiting.style.display='none';
+    if(fitText)window.ClassPointerInteractiveFit.mount(v.host,frame,v.id);else v.host.append(frame);
+    v.frame=frame;v.waiting.style.display='none';
     v.bridge=window.B3LabBridge.attach({win:window,frame,ops:{
       me:()=>({role:'student',firstName:'',className:'',classId:'',test:false}),
       save:(key,json)=>{

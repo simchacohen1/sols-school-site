@@ -133,16 +133,20 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await t.mouse.click(line.x + 20, line.y + 40);
     const editor = t.locator('#fttAnnotate .fa-editor');
     await expect(editor).toBeVisible();
-    expect(await editor.evaluate(e => getComputedStyle(e).fontSize), 'while typing').toBe('16px');
+    // The workbook is shown enlarged (it fills the width), and the words with it: every size below is times this.
+    const big = (await inside.locator('#page').boundingBox())!.width / 700;
+    expect(big, 'the 700 pixel page fills the width').toBeGreaterThan(1.3);
+    const typing = () => editor.evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+    expect(Math.abs(await typing() - 16 * big), 'while typing: as big as the worksheet\'s own words').toBeLessThan(.5);
     await t.keyboard.type('Typed answer Hg');
     await shot(t, 'interactive-typing-medium');
     await t.keyboard.press('Enter');
     await expect.poll(() => inkBox(t)).not.toBeNull();
     await t.waitForTimeout(400);
     // Where the words are on the workbook's page, as a fraction of the page.
-    const onPage = async () => { const ink = (await inkBox(t))!, page = (await inside.locator('#page').boundingBox())!; return { w: ink.w, h: ink.h, y: ink.y, fx: (ink.x - page.x) / page.width, fy: (ink.y - page.y) / page.height }; };
+    const onPage = async () => { const ink = (await inkBox(t))!, page = (await inside.locator('#page').boundingBox())!; return { w: ink.w, part: ink.w / page.width, page: page.width, h: ink.h, y: ink.y, fx: (ink.x - page.x) / page.width, fy: (ink.y - page.y) / page.height }; };
     const before = await onPage();
-    expect(before.h, '16 pixel letters, top of H to the tail of y/g').toBeGreaterThan(10); expect(before.h).toBeLessThan(20);
+    expect(before.h, '16 pixel letters, top of H to the tail of y/g').toBeGreaterThan(10 * big); expect(before.h).toBeLessThan(20 * big);
     await shot(t, 'interactive-medium-next-to-the-worksheet-words');
 
     // The workbook's own + button: the words grow with the page and stay on their spot. Picking the pointer can also move the
@@ -169,20 +173,24 @@ test('Interactive workbook: words start at 16 pixels, Small / Medium / Large is 
     await shot(t, 'interactive-zoomed-in-words-grew');
     // Scrolled: the words move with the page.
     await inside.locator('#area').evaluate(e => { e.scrollTop = 40; });
-    await expect.poll(async () => Math.round(zoomed.y - ((await inkBox(t))?.y ?? 0)), { timeout: 8000 }).toBeGreaterThan(36);
+    await expect.poll(async () => Math.round(zoomed.y - ((await inkBox(t))?.y ?? 0)), { timeout: 8000 }).toBeGreaterThan(36 * big);
     await inside.locator('#fit').click();
-    await expect.poll(async () => Math.abs((await inkBox(t))!.w - before.w), { timeout: 8000 }).toBeLessThan(3);
+    // The Text tool's colors and sizes make the toolbar wider, so with the pointer the workbook has a little more room and is shown a
+    // little bigger, words and all: the words keep their share of the page, within 3 pixels.
+    await expect.poll(async () => { const now = await onPage(); return Math.abs(now.part - before.part) * now.page; }, { timeout: 8000 }).toBeLessThan(3);
 
     // Large, then Small; a reload remembers Small.
     await textTool(t); await sizeBtn(t, 24).click();
-    await t.waitForTimeout(800); line = await spot();
-    await t.mouse.click(line.x + 20, line.y + 90); await expect(editor).toBeVisible();
-    expect(await editor.evaluate(e => getComputedStyle(e).fontSize)).toBe('24px');
+    await t.waitForTimeout(800); await settled(1, 'before the Large words'); line = await spot();
+    // Well clear of the first words: they are enlarged too, and a click within 13 pixels of them opens them again.
+    await t.mouse.click(line.x + 20, line.y + 40 + 50 * big); await expect(editor).toBeVisible();
+    expect(await editor.inputValue(), 'a new box, not the first words again').toBe('');
+    expect(Math.abs(await typing() - 24 * big)).toBeLessThan(.5);
     // Straight from typing to S, with no Enter: the words are finished and the tap still counts.
     await t.keyboard.type('Large');
     await sizeBtn(t, 12).click(); await expect(sizeBtn(t, 12)).toHaveAttribute('aria-pressed', 'true');
-    await t.mouse.click(line.x + 20, line.y + 140); await expect(editor).toBeVisible();
-    expect(await editor.evaluate(e => getComputedStyle(e).fontSize)).toBe('12px');
+    await t.mouse.click(line.x + 20, line.y + 40 + 105 * big); /* below the Large words, which are enlarged too */ await expect(editor).toBeVisible();
+    expect(Math.abs(await typing() - 12 * big)).toBeLessThan(.5);
     await t.keyboard.type('Small'); await t.keyboard.press('Enter');
     await t.waitForTimeout(300); await shot(t, 'interactive-medium-large-small');
     await openClassroom(t); await open(); await textTool(t);

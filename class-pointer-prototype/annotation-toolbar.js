@@ -274,7 +274,7 @@
   const textFmt={size:0,bold:false,font:'sans'};    // what the next words typed look like (after the last change on the text strip)
 
   // The whole-window surface: marks stay on this page only.
-  let wordsHolder=null;          // setWordsHolder: keeps typed words on the page under them (interactive-words.js)
+  let wordsHolder=null,wordsScale=null;   // setWordsHolder: keeps typed words on the page under them, and says how enlarged that page is (interactive-words.js)
   const viewport={id:'viewport',idPrefix:'a',items:[],
     // A teacher's words are sized in page pixels here (see px at the top).
     get pagePixels(){return role==='teacher'},
@@ -285,7 +285,9 @@
     get hideUnused(){return role!=='teacher'&&!ownDrawing()},
     label:()=>role==='teacher'?'Drawing on your screen.':'Drawing on your screen. Your teacher sees it while you share.',
     rect:()=>({left:0,top:0,width:window.innerWidth,height:window.innerHeight}),
-    getItems(){return this.items},setItems(list){this.items=list;try{wordsHolder?.(list)}catch(e){console.warn('Drawing tools:',e)}}};
+    getItems(){return this.items},setItems(list){this.items=list;holdWords()}};
+  // The words being typed are held to the page too: a notice that pushes the page down while he types must not leave them behind.
+  function holdWords(){try{wordsHolder?.(editor?.anchor?viewport.items.concat([editor.anchor]):viewport.items)}catch(e){console.warn('Drawing tools:',e)}}
 
   function surface(){
     for(let i=stack.length-1;i>=0;i--){const s=stack[i];let r=null;try{r=s.rect()}catch{}if(r&&r.width>4&&r.height>4)return s}
@@ -306,19 +308,24 @@
   // What a size in pixels is as a fraction of this surface: the real page, a board (its own sizes count in thousandths), or a screen 1280 wide.
   const wordsRef=s=>s.pagePixels?window.innerWidth:s.textFormat?1000:1280;
   const wordsSize=(s,px)=>round(px/wordsRef(s));
+  // An Interactive shown enlarged: Small / Medium / Large there are that much bigger, so Medium is still the size of its own words.
+  function wordsZoom(s,at){
+    if(!s.pagePixels||!wordsScale)return 1;
+    try{const r=s.rect(),z=wordsScale(r.left+at.x*r.width,r.top+at.y*r.height);return Number.isFinite(z)&&z>0?z:1}catch{return 1}
+  }
   const pickedWordsItem=s=>st.tool==='select'&&selected&&!isDelegate(s)?itemsOf(s).find(i=>i.id===selected&&i.tool==='text')||null:null;
   // The size buttons are about words: the Text tool, or words picked with Select.
   const choosesWords=s=>role==='teacher'&&(st.tool==='text'||(isDelegate(s)?st.tool==='select'&&!!s.delegate.pickedText?.():!!pickedWordsItem(s)));
   function wordsPxNow(s){
     if(isDelegate(s))return s.delegate.textPx?.()||textPx();
-    const item=pickedWordsItem(s);if(item)return Number.isFinite(item.px)?item.px:item.size*wordsRef(s);
+    const item=pickedWordsItem(s);if(item)return Number.isFinite(item.px)?item.px/wordsZoom(s,item.points[0]):item.size*wordsRef(s);
     return s.textFormat&&textFmt.size?textFmt.size*wordsRef(s):textPx();
   }
   function pickWordsSize(px){
     const s=surface();
     if(st.tool==='select'){
       if(isDelegate(s))s.delegate.resizeText?.(px);
-      else{const item=pickedWordsItem(s);if(item)changeItem(s,item,{size:wordsSize(s,px),...(s.pagePixels?{px}:{})})}
+      else{const item=pickedWordsItem(s);if(item){const big=px*wordsZoom(s,item.points[0]);changeItem(s,item,{size:wordsSize(s,big),...(s.pagePixels?{px:big}:{})})}}
     }else{textFmt.size=0;saveTextPx(px)}
     sync();
   }
@@ -1160,7 +1167,7 @@
     const bold=format&&(item?item.bold===true:textFmt.bold),font=format?(item?(TEXT_FONTS[item.font]?item.font:'sans'):textFmt.font):'sans';
     const ta=document.createElement('textarea');ta.className='fa-editor';ta.maxLength=MAX_TEXT;ta.rows=1;ta.dir='auto';
     ta.setAttribute('aria-label','Type your text. Press Enter to finish, Shift+Enter for a new line.');
-    const px=s.pagePixels?(item?wordsPx(item,r.width):textPx()):null,fs=px||Math.max(9,size*r.width);
+    const px=s.pagePixels?(item?wordsPx(item,r.width):textPx()*wordsZoom(s,at)):null,fs=px||Math.max(9,size*r.width);
     Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px',fontWeight:bold?'700':'600',fontFamily:(TEXT_FONTS[font]||TEXT_FONTS.sans)[1]});
     ta.value=item?item.text:'';
     const align=s.arrange?(item?item.align||'left':textAlign):'left';ta.style.textAlign=align;
@@ -1174,13 +1181,25 @@
     // Leaving for the text strip (a size, font or color choice) does not finish the words.
     ta.addEventListener('blur',()=>setTimeout(()=>{if(editor&&editor.ta===ta&&!textbar.contains(document.activeElement))finishEditor(true)},0));
     for(const type of ['pointerdown','click'])ta.addEventListener(type,e=>e.stopPropagation());
-    editor={ta,s,item,at,size,px,color,align,bold,font};root.append(ta);grow();
+    editor={ta,s,item,at,size,px,color,align,bold,font,grow,anchor:px&&s===viewport?{id:newId('typing'),typing:true,tool:'text',px,points:[{x:at.x,y:at.y}]}:null};root.append(ta);grow();
+    if(editor.anchor)holdWords();
+    // The cursor goes in at once: on a slow computer, letters typed before the timer below would be lost.
+    try{ta.focus({preventScroll:true})}catch{}
     if(item){selected=null;scheduleRender()}
     setTimeout(()=>{try{ta.focus({preventScroll:true})}catch{ta.focus()}},0);
     sync();
   }
+  // The page under the typing box moved or was enlarged: the box goes with it.
+  function moveEditor(){
+    const a=editor&&editor.anchor;if(!a)return;const p=a.points[0];
+    if(p.x===editor.at.x&&p.y===editor.at.y&&a.px===editor.px)return;
+    const x=p.x*window.innerWidth,bigger=a.px!==editor.px;editor.at={x:p.x,y:p.y};editor.px=a.px;
+    Object.assign(editor.ta.style,{left:(x-6)+'px',top:(p.y*window.innerHeight-4)+'px',fontSize:a.px+'px',maxWidth:Math.max(140,window.innerWidth-x)+'px'});
+    if(bigger)editor.grow();
+  }
   function finishEditor(save){
-    if(!editor)return;const {ta,s,item,at,size,px,color,align,bold,font}=editor;editor=null;
+    if(!editor)return;if(editor.anchor){holdWords();moveEditor()}
+    const {ta,s,item,at,size,px,color,align,bold,font,anchor}=editor;editor=null;if(anchor)holdWords();
     const text=ta.value.replace(/\r/g,'').split('\n').slice(0,8).join('\n').slice(0,MAX_TEXT);ta.remove();
     if(!save){scheduleRender();sync();return}
     const items=itemsOf(s);
@@ -1391,6 +1410,7 @@
   function scheduleRender(){if(!frame)frame=requestAnimationFrame(render)}
   function render(){
     frame=0;if(root.hidden)return;
+    moveEditor();
     placeTextbar();   // the text strip follows what is typed or picked
     const w=window.innerWidth,h=window.innerHeight,dpr=Math.min(window.devicePixelRatio||1,2);
     if(ink.width!==Math.round(w*dpr)||ink.height!==Math.round(h*dpr)){ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr)}
@@ -1440,7 +1460,8 @@
     // The teacher's size for words (pixels at normal zoom) and its three choices.
     TEXT_PX,textPx,
     // fn(list) hears every change to the marks on the page; it may move a mark that has px. repaint() shows the change.
-    setWordsHolder(fn){wordsHolder=typeof fn==='function'?fn:null},repaint(){scheduleRender()},
+    // scaleAt(x,y): how enlarged the page under a spot of the window is (1: not).
+    setWordsHolder(fn,scaleAt){wordsHolder=typeof fn==='function'?fn:null;wordsScale=typeof scaleAt==='function'?scaleAt:null},repaint(now){if(now){cancelAnimationFrame(frame);render()}else scheduleRender()},
     PALETTE,SIZE_SETS,KINDS,ALIGNS,cleanItem,drawItem,reorder,
     // role: 'teacher' shows the pencil everywhere. Anything else: only while a reason is on.
     setRole(next){

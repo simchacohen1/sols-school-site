@@ -458,7 +458,7 @@ button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
 <script src="homework-common.js?v=e445ac28"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
-<script src="homework-files.js?v=1ccb6844"></script>
+<script src="homework-files.js?v=5aa8d1fc"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -640,11 +640,11 @@ function statusCell(s){var t=STATUS_TEXT[s.status]||[s.status,''],box=el('span')
 function gradeCell(s){if(s.stars==null||s.stars==='')return el('span','—','muted');var n=Number(s.stars),w=el('span');w.append(el('span','★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n),'stars'),document.createTextNode(' '+n+'/5'));w.setAttribute('aria-label',n+' out of 5 stars');return w}
 function commentCell(s){return s.feedback?el('span',s.feedback):el('span','—','muted')}
 // Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment where there is nothing to
-// hand in, photos, files or a recording the boy sent while he is not Done yet. The server counts it the same way.
+// hand in, photos, files or a recording the boy sent while he is not Done yet, or new photos he sent after he was Done. The server counts it the same way.
 function sentWork(s){return !!((s.files&&s.files.length)||(s.messages||[]).some(function(m){return m&&m.role==='student'&&m.voice}))}
-function isWaiting(a,s){return !!s&&pubOf(a)!=='draft'&&(s.status==='submitted'||(a.autoDone===true&&s.status!=='approved'&&sentWork(s)))}
+function isWaiting(a,s){return !!s&&pubOf(a)!=='draft'&&(s.status==='submitted'||s.newFiles===true||(a.autoDone===true&&s.status!=='approved'&&sentWork(s)))}
 function sentAt(s){var t=s.submittedAt||0;(s.files||[]).forEach(function(f){t=Math.max(t,Number(f.createdAt)||0)});(s.messages||[]).forEach(function(m){if(m.role==='student'&&m.voice)t=Math.max(t,Number(m.createdAt)||0)});return t||s.updatedAt||0}
-function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(isWaiting(a,s)){c.waiting++;c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(s.status==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
+function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(isWaiting(a,s)){c.waiting++;if(s.status!=='approved')c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(s.status==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 // Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
 // Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
@@ -663,7 +663,7 @@ function sortedAssignments(list){list=list.slice();var k=state.reportSort;
 // Tracking: Done (green ✓), Handed in and waiting for a check (green, orange edge), Started (yellow), Not yet (grey).
 var KIND_TEXT={done:'Done ✓',handed:'Handed in · waiting for your check',started:'Started',not:'Not handed in yet'};
 function trackOf(a,s){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0;if(s.status==='approved')return 'done';if(s.status!=='assigned'||n>0)return 'started';return 'not'}
-function kindOf(a,s){if(s.status==='approved')return 'done';if(isWaiting(a,s))return 'handed';return trackOf(a,s)}
+function kindOf(a,s){if(s.status==='approved'&&!isWaiting(a,s))return 'done';if(isWaiting(a,s))return 'handed';return trackOf(a,s)}
 function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&s.status!=='approved'&&!isWaiting(a,s)}
 var LIST_TABS=[['current','Current'],['drafts','Drafts'],['archived','Archived']];
 function tabOf(a){var p=pubOf(a);return p==='draft'?'drafts':p==='archived'?'archived':'current'}
@@ -785,7 +785,7 @@ function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'ca
   var st=el('span',KIND_TEXT[k],'status-line k-'+k);box.append(st);
   if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
   if(s.status==='submitted'){box.append(reviewPanel(a,id));return box}
-  var sent=isWaiting(a,s);if(sent)box.append(el('p','He sent his work. Look at it, then press Mark done.','side-sub'),workBox(a,id));
+  var sent=isWaiting(a,s);if(sent)box.append(el('p',s.newFiles?'He was already done and sent something new. Look at it, then press Seen.':'He sent his work. Look at it, then press Mark done.','side-sub'),workBox(a,id));
   box.append(markDoneBox(a,id));
   var msg=el('div',null,'msg');msg.setAttribute('role','status');
   if((a.items||[]).length)box.append(el('h3','Parts'));
@@ -807,7 +807,7 @@ function workBox(a,id){var s=a.students[id],w=el('div');
   return w}
 // Mark done: the boy handed it in another way (on paper, in class). Stored as Done, so it counts as done everywhere.
 function markDoneBox(a,id){var s=a.students[id],wrap=el('div',null,'mark-box'),msg=el('div',null,'msg');msg.setAttribute('role','status');
-  if(s.status==='approved'){wrap.classList.add('is-done');
+  if(s.status==='approved'&&!s.newFiles){wrap.classList.add('is-done');
     if(s.teacherDone){wrap.append(el('p','✓ You marked this done'+(s.teacherDone.at?' on '+H.when(s.teacherDone.at):'')+'.'));if(s.teacherDone.note)wrap.append(el('p','Note: '+s.teacherDone.note,'muted'));
       var undo=el('button','Undo Mark done','sec');undo.type='button';undo.onclick=async function(){undo.disabled=true;try{await api({action:'markComplete',assignmentId:a.id,studentId:id,done:false});notice('Undone. '+s.name+' is back to where he was.',true);await load()}catch(e){say(msg,e.message);undo.disabled=false}};wrap.append(undo,msg)}
     else wrap.append(el('p','✓ Done'+(s.completedAt?' · '+H.when(s.completedAt):'')+'.'));
@@ -815,12 +815,12 @@ function markDoneBox(a,id){var s=a.students[id],wrap=el('div',null,'mark-box'),m
   if(pubOf(a)==='draft'){wrap.append(el('p','Send this assignment to the boys first.','muted'));return wrap}
   var nid='doneNote-'+a.id+'-'+id,lab=el('label',isWaiting(a,s)?'Note (optional)':'Handed it in another way? Note (optional)');lab.htmlFor=nid;
   var note=el('input');note.id=nid;note.maxLength=200;note.placeholder='e.g. Gave it in on paper';note.value=(state.markNotes[a.id+'|'+id]||'');note.oninput=function(){state.markNotes[a.id+'|'+id]=note.value};
-  var b=el('button','✓ Mark done','primary-action');b.type='button';b.setAttribute('aria-label','Mark done for '+s.name);
+  var b=el('button',s.newFiles?'✓ Seen':'✓ Mark done','primary-action');b.type='button';b.setAttribute('aria-label',(s.newFiles?'Seen, new work from ':'Mark done for ')+s.name);
   b.onclick=async function(){b.disabled=true;say(msg,'Saving…',true);var wasWaiting=isWaiting(a,s);try{await api({action:'markComplete',assignmentId:a.id,studentId:id,note:note.value});delete state.markNotes[a.id+'|'+id];
     // Going down the waiting list: the next boy who is waiting opens by himself.
-    if(wasWaiting){var nx=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===id)});if(nx.length)state.sel={kind:'boy',aid:nx[0].a.id,sid:nx[0].id}}notice('Marked '+s.name+' done on “'+a.title+'”.',true);await load()}catch(e){say(msg,e.message);b.disabled=false}};
+    if(wasWaiting){var nx=waitingList().filter(function(x){return !(x.a.id===a.id&&x.id===id)});if(nx.length)state.sel={kind:'boy',aid:nx[0].a.id,sid:nx[0].id}}notice(s.newFiles?'Seen. '+s.name+' stays done on “'+a.title+'”.':'Marked '+s.name+' done on “'+a.title+'”.',true);await load()}catch(e){say(msg,e.message);b.disabled=false}};
   note.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();b.click()}});
-  wrap.append(lab,note,b,msg);return wrap}
+  if(s.newFiles)wrap.append(b,msg);else wrap.append(lab,note,b,msg);return wrap}
 // Checking handed-in work. What the teacher types (feedback, stars) is kept while the page redraws, e.g. after sending a note.
 function reviewPanel(a,sid){var s=a.students[sid],key=a.id+'|'+sid,draft=state.reviewDrafts[key]||(state.reviewDrafts[key]={feedback:'',stars:''}),c=el('div',null,'review-body');c.dataset.review=key;
   if(s.submittedAt)c.append(el('p','Handed in '+H.when(s.submittedAt),'count-detail'));

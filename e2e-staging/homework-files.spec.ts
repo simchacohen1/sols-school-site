@@ -21,7 +21,7 @@ const boys: { classId: string; boys: { id: string; name: string; passcode: strin
   BOYS_FILE && fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')) : null;
 
 test.skip(!SITE || !teacherAccount || !boys || !boys.boys.length, 'NOT VERIFIED: needs FTT_HWFILES_PREVIEW, fresh boys (students=5) and the fictional teacher');
-test.setTimeout(240000);
+test.setTimeout(360000);
 
 // A tiny real PDF (one page with a line of text).
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
@@ -179,6 +179,37 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
     const row = list.assignments.find((a: any) => a.id === assignmentId);
     expect(row.students[boy.id].files.map((f: any) => f.name)).not.toContain(firstName);
     expect(row.students[boy.id].files.length).toBe(2);
+
+    // ---- Monday 14 Dec 2026: the teacher marks him done, then he sends ANOTHER photo ----
+    await t.reload({ waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
+    await t.locator('#openAssignments').click();
+    await tile.click();
+    await panel.getByRole('button', { name: /^Mark done for/ }).click();
+    await expect(tile).toHaveClass(/k-done/, { timeout: 30000 });
+    await s.reload({ waitUntil: 'domcontentloaded' });
+    await expect(s.locator('.home-tabs')).toBeVisible({ timeout: 45000 });
+    const doneCard = s.locator('[data-assignment-card="' + assignmentId + '"]');
+    if (!await doneCard.isVisible()) await s.getByRole('tab', { name: /Finished|Done/ }).click();
+    await doneCard.locator('summary').click();
+    const doneBox = doneCard.locator('[data-files-box="' + assignmentId + '"]');
+    await expect(doneBox.locator('[data-file-remove]')).toHaveCount(0); // what was checked stays
+    await doneBox.locator('[data-files-input]').setInputFiles({ name: 'page 14.jpg', mimeType: 'image/jpeg', buffer: await photo(s, 'Workbook page 14', '#7a3cc0') });
+    await doneBox.locator('[data-files-send]').click({ timeout: 30000 });
+    await expect(s.locator('[data-files-box="' + assignmentId + '"] .conversation-feedback')).toContainText('Sent to your teacher ✓', { timeout: 60000 });
+    await expect(s.locator('[data-files-box="' + assignmentId + '"] [data-file-id]')).toHaveCount(3);
+    await doneBox.scrollIntoViewIfNeeded();
+    await shot(s, '09-boy-sends-another-photo-after-done');
+    await t.reload({ waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#app')).toBeVisible({ timeout: 45000 });
+    await t.locator('#openAssignments').click();
+    await expect(tile).toHaveClass(/k-handed/, { timeout: 30000 });
+    await tile.click();
+    await expect(panel).toContainText('already done and sent something new');
+    await shot(t, '10-teacher-sees-the-new-photo-waiting');
+    await panel.getByRole('button', { name: /^Seen/ }).click();
+    await expect(tile).toHaveClass(/k-done/, { timeout: 30000 });
+    await shot(t, '11-teacher-pressed-seen-he-stays-done');
 
     expect(tw.productionRequests).toEqual([]);
     expect(sw.productionRequests).toEqual([]);

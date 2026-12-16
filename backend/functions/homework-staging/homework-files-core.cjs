@@ -51,7 +51,12 @@ const listOf = rec => (Array.isArray(rec && rec.files) ? rec.files.filter(f => f
 // What either side sees: the list only, never the bytes.
 const publicFiles = rec => listOf(rec).map(f => ({ id: f.id, name: f.name || '', type: f.type || '', size: Number(f.size) || 0, createdAt: f.createdAt || null }));
 
-// A boy adds one file. The record path is his own record for this homework.
+// When the homework was last checked or finished, and whether he sent a photo or file after that.
+const checkedAt = rec => Math.max(...['reviewedAt', 'completedAt', 'checkedAt'].map(k => Number(rec && rec[k]) || 0), Number(rec && rec.teacherDone && rec.teacherDone.at) || 0);
+const newFilesSinceDone = rec => !!rec && rec.status === 'approved' && checkedAt(rec) > 0 && listOf(rec).some(f => Number(f.createdAt) > checkedAt(rec));
+
+// A boy adds one file, also to a homework that is already finished: it stays finished, and his teacher sees that
+// something new came (newFilesSinceDone). The record path is his own record for this homework.
 // newRecord(): the empty record used when he has none yet.
 async function addFile(store, where, body, now, newId, newRecord) {
   if (!store.putFile) fail(503, 'Sending photos is not available yet.');
@@ -66,7 +71,6 @@ async function addFile(store, where, body, now, newId, newRecord) {
   let problem = null;
   const tx = await store.tx(where.path, cur => {
     const rec = cur || newRecord();
-    if (['approved'].includes(rec.status)) { problem = [409, 'This homework is finished, so files can no longer be added.']; return undefined; }
     const files = listOf(rec);
     if (files.length >= FILES_MAX) { problem = [429, 'You already sent ' + FILES_MAX + ' files for this homework. Remove one to send another.']; return undefined; }
     const next = { ...rec, files: [...files, file], updatedAt: now };
@@ -118,4 +122,4 @@ async function deleteAllFiles(store, rec, classId, sid, aid) {
   for (const f of listOf(rec)) await store.deleteFile(storagePath(classId, sid, aid, f.id)).catch(() => {});
 }
 
-module.exports = { FILE_MAX_BYTES, FILES_MAX, FILE_TYPES, storagePath, decodeFile, cleanName, publicFiles, addFile, removeFile, readFile, deleteAllFiles };
+module.exports = { FILE_MAX_BYTES, FILES_MAX, FILE_TYPES, storagePath, decodeFile, cleanName, publicFiles, newFilesSinceDone, addFile, removeFile, readFile, deleteAllFiles };

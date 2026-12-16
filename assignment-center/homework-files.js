@@ -1,7 +1,7 @@
 /* Homework photos and files (student.html and teacher.html).
    Boy: "📎 Upload photos/files" on every homework. He takes or chooses photos or PDFs (several at once),
    sees them before sending, can take one out, then sends them to his teacher. Sent files stay listed;
-   he can remove one until the homework is finished.
+   he can remove one until the homework is finished. He can still send more after it is finished.
    Teacher: the boy's photos and files on that homework, opened large in a viewer.
    Limits (the server checks them again): JPG, PNG, WebP photos and PDF files, up to 4 MB each,
    12 per boy per homework. Photos are made smaller in the browser before sending. */
@@ -181,10 +181,11 @@
   }
 
   // ---- the boy's box ----------------------------------------------------------
-  // options: { key, files (already sent), canChange, send(body) -> Promise, onSent(), studentName }
+  // options: { key, files (already sent), canChange (may send), canRemove (default: canChange), send(body) -> Promise, onSent(), studentName }
   function uploader(options) {
     addStyles();
     var key = String(options.key), sent = (options.files || []).slice();
+    var canRemove = options.canRemove === undefined ? options.canChange : options.canRemove;
     var box = el('section', null, 'home-files'); box.setAttribute('data-files-box', key);
     var read = function (fileId) { return options.send({ action: 'fileRead', fileId: fileId }); };
     var feedback = el('p', null, 'conversation-feedback'); feedback.setAttribute('aria-live', 'polite');
@@ -238,7 +239,7 @@
         var sg = el('div', null, 'hwf-grid');
         sent.forEach(function (f, i) {
           sg.append(tile(f, { read: read, onOpen: function () { openViewer(sent, i, read); },
-            onRemove: options.canChange ? function (e) { removeSent(f, e.currentTarget); } : null }));
+            onRemove: canRemove ? function (e) { removeSent(f, e.currentTarget); } : null }));
         });
         box.append(sg);
       } else if (!options.canChange) return null;
@@ -250,7 +251,7 @@
       if (!files.length) return;
       var picked = pending[key] || (pending[key] = []);
       var room = MAX_FILES - sent.length - picked.length;
-      if (room <= 0) { tell('You can send up to ' + MAX_FILES + ' files for one homework. Remove one first.', 'error'); return; }
+      if (room <= 0) { tell('You can send up to ' + MAX_FILES + ' files for one homework.' + (canRemove ? ' Remove one first.' : ''), 'error'); return; }
       var skipped = files.length > room ? files.length - room : 0;
       files = files.slice(0, room);
       tell('Getting ' + plural(files.length, 'file', 'files') + ' ready…');

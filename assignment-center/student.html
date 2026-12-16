@@ -230,7 +230,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <script src="homework-common.js?v=e445ac28"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
-<script src="homework-files.js?v=1ccb6844"></script>
+<script src="homework-files.js?v=5aa8d1fc"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,HI=window.HomeworkItems,HF=window.HomeworkFiles,el=H.el;
@@ -381,7 +381,7 @@ function cardBody(a){
   c.append(H.recordings({role:'student',key:a.id,messages:a.messages||[],send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onStart:function(){cardRecording=true},onEnd:function(){cardRecording=false}}));
   // Photos and files (pictures of the workbook, a PDF): chosen, checked, then sent to the teacher.
-  var filesBox=HF.uploader({key:a.id,files:a.files||[],canChange:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
+  var filesBox=HF.uploader({key:a.id,files:a.files||[],canChange:true,canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
   var hasRecording=(a.messages||[]).some(function(m){return m.voice&&m.role==='student'}),hasFiles=!!(a.files&&a.files.length);
   // Messages tab (#647): a message started here arrives tagged to this homework. It never hands anything in.
   var about=el('button','🎤 Message my teacher about this','sec dm-about');about.type='button';about.setAttribute('data-message-about',a.id);
@@ -390,7 +390,7 @@ function cardBody(a){
     onRead:function(){var d=c.closest('details'),pane=c.closest('[role=tabpanel]');if(d){var t=d.querySelector('.fold-sum .new-msg');if(t)t.remove()}
       if(pane&&!pane.querySelector('.new-msg')){var tab=document.getElementById(pane.getAttribute('aria-labelledby'));var n=tab&&tab.querySelector('.tab-new');if(n)n.remove()}}}));
   // Simple assignments finish by themselves: nothing to hand in, no checking.
-  if(a.autoDone){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
+  if(a.autoDone){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟 You can still send more photos.':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
   function yourAnswer(){if(!a.answer)return;var y=el('div',null,'your-answer');y.append(el('strong','What you handed in'),document.createTextNode(a.answer));c.append(y)}
   if(a.status==='approved'){
     if(a.stars){var st=el('p','★'.repeat(a.stars)+'☆'.repeat(5-a.stars),'stars');st.setAttribute('aria-label',a.stars+' out of 5 stars');c.append(st)}

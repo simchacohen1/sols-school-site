@@ -93,10 +93,11 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
 // Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment (nothing to hand in),
-// photos, files or a recording the boy sent while he is not Done yet. Drafts never count (boys cannot see them).
+// photos, files or a recording the boy sent while he is not Done yet. A photo or file he sends after he was Done waits too
+// (he stays Done). Drafts never count (boys cannot see them).
 const sentWork = rec => HF.publicFiles(rec).length > 0 || (Array.isArray(rec?.messages) && rec.messages.some(m => m && m.role === 'student' && m.voice));
 const isWaiting = (def, rec) => publicationState(def) !== 'draft' &&
-  (rec.status === 'submitted' || (def.autoDone === true && rec.status !== 'approved' && sentWork(rec)));
+  (rec.status === 'submitted' || HF.newFilesSinceDone(rec) || (def.autoDone === true && rec.status !== 'approved' && sentWork(rec)));
 // Simple assignments (def.autoDone) finish by themselves: once every part is done the boy is Done, with no hand-in
 // and no check. Older assignments only move to "in progress" here and still use hand-in and teacher approval.
 function finishIfComplete(def, rec, now) {
@@ -275,7 +276,7 @@ async function teacherDo(store, identity, body, now, newId) {
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
           itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
-          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec),
+          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec), newFiles: HF.newFilesSinceDone(rec),
           teacherDone: rec.teacherDone ? { at: rec.teacherDone.at || null, note: rec.teacherDone.note || '' } : null };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
@@ -490,6 +491,8 @@ async function teacherDo(store, identity, body, now, newId) {
     const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
       const rec = cur || newRecord(def, now);
       if (done) {
+        // He was already done and sent something new: the teacher has now seen it. Everything else stays as it is.
+        if (HF.newFilesSinceDone(rec)) { result = { ...rec, checkedAt: now, updatedAt: now }; return result; }
         if (rec.status === 'approved' && !rec.teacherDone) { problem = 'He is already done.'; return undefined; }
         const prev = rec.teacherDone ? rec.teacherDone.prevStatus : rec.status;
         const next = { ...rec, status: 'approved', completedAt: rec.completedAt || now, updatedAt: now,

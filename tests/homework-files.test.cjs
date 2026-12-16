@@ -92,7 +92,7 @@ for (const [name, homeworkApi] of Object.entries(cores)) {
     assert.equal(store.files.size, HF.FILES_MAX, 'a refused file is not left in Storage');
   });
 
-  test(name + ': he removes one of his files; once the homework is finished his files stay as they are', async () => {
+  test(name + ': he removes one of his files; once the homework is finished he cannot take files away', async () => {
     const store = storeWithFiles();
     const id = await published(store);
     const one = (await student(store, 'a1', { action: 'fileAdd', assignmentId: id, name: 'a.jpg', dataURL: JPG })).file;
@@ -104,8 +104,43 @@ for (const [name, homeworkApi] of Object.entries(cores)) {
     await student(store, 'a1', { action: 'submit', assignmentId: id, answer: '📎 I sent my photos/files.' }, 4000);
     await teacher(store, 'a', 'synth-a', { action: 'approve', assignmentId: id, studentId: 'synthA1' }, 5000);
     await assert.rejects(student(store, 'a1', { action: 'fileRemove', assignmentId: id, fileId: two.id }), { code: 409 });
-    await assert.rejects(student(store, 'a1', { action: 'fileAdd', assignmentId: id, name: 'c.jpg', dataURL: JPG }), { code: 409 });
     assert.equal(store.files.size, 1);
+  });
+
+  // Monday 14 Dec 2026: once the teacher had checked the first photo, a boy could not send another one.
+  test(name + ': he can send another photo after he was marked done; he stays done and the teacher sees it waiting', async () => {
+    const store = storeWithFiles();
+    const id = await published(store);
+    const row = async () => (await teacher(store, 'a', 'synth-a', { action: 'teacherList' }, 9500)).assignments.find(x => x.id === id);
+    const add = (n, now) => student(store, 'a1', { action: 'fileAdd', assignmentId: id, name: n, dataURL: JPG }, now);
+    await add('first.jpg', 3000);
+    await teacher(store, 'a', 'synth-a', { action: 'markComplete', assignmentId: id, studentId: 'synthA1', note: 'Nice' }, 4000);
+    assert.equal((await row()).students.synthA1.newFiles, false, 'the photo he was checked on is not new');
+    assert.equal((await row()).counts.waiting, 0);
+    await add('second.jpg', 5000);
+    let r = await row();
+    assert.equal(r.students.synthA1.status, 'approved', 'he stays done');
+    assert.equal(r.students.synthA1.files.length, 2);
+    assert.equal(r.students.synthA1.newFiles, true);
+    assert.equal(r.counts.waiting, 1);
+    await teacher(store, 'a', 'synth-a', { action: 'markComplete', assignmentId: id, studentId: 'synthA1' }, 6000);
+    r = await row();
+    assert.equal(r.students.synthA1.newFiles, false, 'seen');
+    assert.equal(r.counts.waiting, 0);
+    assert.equal(r.students.synthA1.status, 'approved');
+    assert.equal(r.students.synthA1.teacherDone.note, 'Nice', 'the earlier note is kept');
+    await add('third.jpg', 7000);
+    assert.equal((await row()).counts.waiting, 1, 'and again');
+  });
+
+  test(name + ': a photo after a homework that was checked with stars also comes through, and the stars stay', async () => {
+    const store = storeWithFiles();
+    const id = await published(store);
+    await student(store, 'a1', { action: 'submit', assignmentId: id, answer: 'done' }, 3000);
+    await teacher(store, 'a', 'synth-a', { action: 'approve', assignmentId: id, studentId: 'synthA1', stars: 5 }, 4000);
+    await student(store, 'a1', { action: 'fileAdd', assignmentId: id, name: 'late.jpg', dataURL: JPG }, 5000);
+    const s = (await teacher(store, 'a', 'synth-a', { action: 'teacherList' }, 6000)).assignments.find(x => x.id === id).students.synthA1;
+    assert.equal(s.newFiles, true); assert.equal(s.status, 'approved'); assert.equal(s.stars, 5);
   });
 
   test(name + ': deleting the homework permanently also deletes the boys\' files', async () => {
@@ -146,6 +181,7 @@ test('the boy page has the upload button on every homework and the teacher page 
   assert.ok(js.includes("data-files-unpick"), 'he can take one out before sending');
   const st = fs.readFileSync(path.join(root, 'assignment-center/student.html'), 'utf8');
   assert.ok(st.includes('HF.uploader({key:a.id,files:a.files||[]'));
+  assert.ok(st.includes("canChange:true,canRemove:a.status!=='approved'"), 'he can always send another photo');
   assert.ok(st.includes('!HF.busy())refresh()'), 'the list does not redraw away photos he has not sent yet');
   const te = fs.readFileSync(path.join(root, 'assignment-center/teacher.html'), 'utf8');
   assert.equal(te.split('HF.gallery({studentName:s.name').length - 1, 2, 'boy panel and Check Assignments both show files');

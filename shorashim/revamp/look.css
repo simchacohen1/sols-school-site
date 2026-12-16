@@ -207,3 +207,6 @@ body.boy .rwhead h2,body.boy .card h2{color:#13286b;font-weight:900}
 @media (prefers-reduced-motion:reduce){body.boy .btn{transition:none}body.boy .btn:hover:not(:disabled),body.boy .btn:active:not(:disabled),body.boy .choice:hover:not(:disabled){transform:none}}
 /* with the menorah showing it takes the push to the right, and Home sits right beside it */
 html.b3-chanukah body.boy .menorah + .tabhome{margin-left:0}
+/* Test my level again, already used today: plainly switched off, on one line */
+body.boy .homeacts .act.used{font-size:13.5px;padding:6px 4px;gap:5px;color:#5b6b8c;background:#eef2f7;border-color:#d5deea;box-shadow:none;opacity:1;cursor:default}
+body.boy .homeacts .act.used span{font-size:18px;filter:grayscale(1)}

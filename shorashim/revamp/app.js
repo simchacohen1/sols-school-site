@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -155,6 +155,7 @@
     const next = pick();
     $('planText').textContent = Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
     $('startBtn').disabled = !next;
+    renderRetestBtn();
     hud(); applyTheme(st.profile.theme);
     show('v-home');
   }
@@ -579,14 +580,14 @@
     if (st.readOnly) return;
     if (st.side) {   // Booklet / Perek: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
       const main = st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
-      const keep = Object.assign({}, main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
+      const keep = E.savedProfile(main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
       st.store.saveProfile(keep).catch(() => status('Could not save.', true));
       return;
     }
     st.main.profile = st.profile;
     const sm = E.summary(st.bank, st.words, st.profile);
     // a start level is only ever saved with its source (the test or the teacher); a default one in memory is never written
-    const toSave = Object.assign({}, st.profile); if (toSave.startBy !== 'test' && toSave.startBy !== 'teacher') { delete toSave.start; delete toSave.startBy; delete toSave.placedAt; }
+    const toSave = E.savedProfile(st.profile); if (toSave.startBy !== 'test' && toSave.startBy !== 'teacher') { delete toSave.start; delete toSave.startBy; delete toSave.placedAt; }
     st.store.saveProfile(toSave).catch(() => status('Could not save.', true));
     st.store.saveSummary({ mastered: sm.mastered, learning: sm.learning, needsWork: sm.needsWork, level: sm.level, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds }).catch(() => {});
   }
@@ -628,13 +629,13 @@
   }
 
   /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
-  function placeBegin() {
-    st.mode = 'place'; st.pl = E.placementStart(st.bank); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
+  function placeBegin(from) {
+    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
     $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
   function placeNext() {
-    const q = E.placementNext(st.pl, st.bank, Math.random);
+    const q = E.placementNext(st.pl, st.bank, Math.random, st.retest ? st.words : null);
     if (!q) { st.pl.done = true; return placeFinish(); }
     st.plQ = q;
     $('qBarWrap').classList.remove('hidden'); $('segs').classList.add('hidden'); $('roundNo').textContent = '';
@@ -649,6 +650,8 @@
   function placeFinish() {
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
+    if (st.retest) return retestFinish(fresh, known.length);
+    delete st.profile.startSaved;   // a new first test (or the teacher's retake) gives a new start
     st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
     st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
@@ -657,6 +660,48 @@
     saveProfile();
     $('pdoneText').textContent = 'You start at Level ' + st.profile.level + '.';
     $('pdoneSub').textContent = known.length ? 'You already knew ' + known.length + (known.length === 1 ? ' word' : ' words') + '. They will come back once in review, just to be sure.' : 'We will learn the words one step at a time.';
+    show('v-pdone');
+  }
+
+  /* ---------- "Test my level again" (owner 2026-12-16): he asks for it himself. The same test, from his current level and up. Only moves him up,
+     never down; nothing he mastered is touched. Once a day: starting it uses up the day, so it cannot be restarted until it goes well. ---------- */
+  const usedToday = () => E.testedToday(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
+  function renderRetestBtn() {
+    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && usedToday();   // My Path only, and not at the last level
+    b.classList.toggle('hidden', !here); $('knowBtn').classList.toggle('wide', !here);
+    b.disabled = used; b.classList.toggle('used', used);
+    $('retestTxt').textContent = used ? 'You can test again tomorrow' : 'Test my level again';
+  }
+  function retestIntro() {
+    if (st.side || usedToday()) return renderHome();
+    $('rintroLvl').textContent = 'Level ' + levelInfo().n; $('rstartBtn').disabled = false;
+    show('v-rintro');
+  }
+  async function retestBegin() {
+    const from = levelInfo().n, day = S.schoolDay(); $('rstartBtn').disabled = true;
+    try {
+      Object.assign(st.unlocked, await st.store.readUnlocked());   // he may have tested in another tab or on another computer
+      if (usedToday()) return renderHome();
+      const key = E.retestKey(day, from), at = Date.now();
+      await st.store.saveRetest(key, at); st.unlocked[key] = at;
+    } catch (e) { console.error(e); $('rstartBtn').disabled = false; return status('Could not start. Check your connection.', true); }
+    st.retestDay = day; placeBegin(from);
+  }
+  function retestFinish(fresh, knew) {
+    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
+    st.retest = 0; st.unlocked[key] = at;
+    if (to > from) st.profile = E.raiseStart(st.profile, to);
+    st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
+    if (!st.readOnly) {
+      st.store.saveRetest(key, at).catch(() => status('Could not save. Check your connection.', true));
+      if (Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
+    }
+    st.mode = 'learn'; st.startedAt = Date.now();
+    saveProfile();
+    const n = to - from;
+    $('pdoneText').textContent = n ? '🎉 You moved up ' + n + (n === 1 ? ' level!' : ' levels!') : 'You stay on Level ' + from + '.';
+    $('pdoneSub').textContent = n ? 'From Level ' + from + ' to Level ' + to + '. You keep every word you mastered.' + (knew ? ' The words you knew will come back once in review.' : '')
+      : 'Good try! You keep every word you mastered. Practice some more, and you can test again tomorrow.';
     show('v-pdone');
   }
 
@@ -678,6 +723,7 @@
     $('moreBtn').onclick = () => begin();
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();
+    $('retestBtn').onclick = () => retestIntro(); $('rstartBtn').onclick = () => retestBegin(); $('rbackBtn').onclick = () => renderHome();
     $('pgoBtn').onclick = () => renderHome();
     $('rewardsBtn').onclick = () => renderRewards();
     $('speedBtn').onclick = () => speedPick();
@@ -726,7 +772,7 @@
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
-      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length);
+      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length, (data.points || {}).unlocked);
       st.profile = E.updateProfile(bank, st.words, res.profile).profile;
       st.main = { key, bank, profile: st.profile, needTest: res.needTest }; st.side = ''; markTabs();
       st.teacher = data.teacher || {};

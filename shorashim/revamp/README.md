@@ -11,6 +11,8 @@ Rules (owner, 2026-12-06):
 2. **Mastered** = 4 right answers that are *spaced out* (at least 3 other questions since the word was last asked, so never in a row) in at least 3 question types. A mastered word comes back in later reviews (1, 3, 7, 14, 30, 45 days); one wrong answer drops it back to learning.
 3. **Placement test** the first time (about 3 to 5 minutes): starts at level 1 and jumps ahead (1, 2, 4, 7, 11...) while he is right, 2 or 3 words per level, then searches back to the first level where he does not know most of the words. "Not sure" counts as a miss. Words he got right count as known but come back once in review (tomorrow) to confirm. The teacher sees each boy's starting level, can change it, and can ask for a retake (saved in the boy's `teacher` note, which only the teacher writes).
 
+**Test my level again (owner, 2026-12-16):** a button on My Path. The same placement test, starting at his current level (`placementStart(bank, from)`) and going up, to level 70. It only moves him up; nothing he mastered changes. Once a day, used up when he starts it (a first placement test today counts too). The live rules let only the teacher change a saved `start`, so it stays as saved and the retest is a dated entry in `points/unlocked` (`retest:<day>-<from>` started, `retest:<day>-<from>-<to>` finished); `resolvePlacement` raises his start from it, unless the teacher set a level or asked for a retake later. The teacher page shows it under "Tested again". No rules change.
+
 **On hold** (kept whole on branch `claude/shorashim-revamp-stage-1-full`): prefix/suffix forms, Booklet + Perek 18/19 merge
 (`SHORASHIM_BANK_SCOPE=full` still builds the 764-word bank), carry-over of old progress (`migrate.js`), the owner sample doc.
 

@@ -44,7 +44,10 @@
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
-      savePoints: p => ref('points').set(clean(p)),
+      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked) */
+      savePoints: p => { const u = { total: p.total }; Object.keys(p.unlocked || {}).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return ref('points').update(clean(u)); },
+      readUnlocked: async () => (await ref('points/unlocked').once('value')).val() || {},
+      saveRetest: (key, at) => ref('points/unlocked/' + key).set(at),   // "Test my level again": see engine.js retests()
       /* one more "Skip this activity" for a game style: skips/<style> is a plain count, added to atomically (two tabs cannot lose one) */
       addSkip: style => { if (!/^[a-z0-9]{2,12}$/.test(String(style))) return Promise.resolve(); return ref('skips/' + style).transaction(n => Math.min(100000, (Number(n) || 0) + 1)); },
     };

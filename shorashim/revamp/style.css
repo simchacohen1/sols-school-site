@@ -87,7 +87,7 @@ main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 54px;display:gri
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 
 /* teacher view */
-.tgrid{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;grid-template-rows:minmax(0,1fr) auto;gap:16px;min-height:0}
+.tgrid{display:grid;grid-template-columns:minmax(260px,1fr) 2.5fr;grid-template-rows:minmax(0,1fr) auto;gap:16px;min-height:0}
 .tswitch{display:grid;gap:10px;align-content:start}
 .tstudents{grid-row:1/3;grid-column:2;display:grid;grid-template-rows:auto 1fr;min-height:0}
 .tmissed{grid-column:1;min-height:0}
@@ -482,6 +482,11 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .homeacts .act span{font-size:22px}
 @media (max-height:760px){.home .start{gap:8px}.home .start .mascot{width:70px;height:76px}body.boy .home .scrolltitle .he{font-size:32px}.homeacts .act{min-height:40px}}
 .homeacts .act.wide{grid-column:1/-1}
+.homeacts .act b{font-weight:inherit;line-height:1.1}
+#v-rintro .rule{margin:0 0 14px}#v-rintro .row{align-items:center}
+.retested{white-space:nowrap}#boys th,#boys td{padding:8px 6px}#boys .startsel{max-width:92px}#boys .retake{padding-left:8px;padding-right:8px}
+@media (max-width:1320px){#boys{font-size:14px}#boys th{font-size:12px}#boys th,#boys td{padding:8px 4px}}
+.retested b{color:var(--green)}
 /* Words I know: a level picker and that level's ten words as cards, all on one screen */
 .knowcard{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
 .knowhelp{margin:0;font-weight:700;color:var(--muted)}

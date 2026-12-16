@@ -200,21 +200,51 @@
   /* ---------- starting level: placement test ---------- */
   /* What the page should do with the boy's saved profile and the teacher's note (teacher = { startLevel, retakeAt, updatedAt }):
      the teacher's level wins while it is newer than his last test, and a retake the teacher asked for is a test he still owes. */
-  function resolvePlacement(profile, teacher, maxLevel) {
+  function resolvePlacement(profile, teacher, maxLevel, unlocked) {
     const p = Object.assign({}, profile || {}), t = teacher || {};
     const placedAt = Number(p.placedAt) || 0;
     let changed = false;
     const tl = Math.round(Number(t.startLevel) || 0), tu = Number(t.updatedAt) || 0;
     if (tl >= 1 && tl <= (maxLevel || 500) && tu > placedAt) { if (p.start !== tl || p.startBy !== 'teacher' || p.placedAt !== tu) changed = true; p.start = tl; p.startBy = 'teacher'; p.placedAt = tu; }
+    // a later test he asked for himself only ever moves him up; a newer level or retake from the teacher (a newer placedAt) counts over it
+    const up = retests(unlocked).filter(r => r.up > 0 && r.at > (Number(p.placedAt) || 0)).reduce((m, r) => Math.max(m, r.to), 0);
     const needTest = !(Number(p.start) >= 1) || (Number(t.retakeAt) || 0) > (Number(p.placedAt) || 0);
-    return { profile: p, needTest, changed };
+    return { profile: raiseStart(p, Math.min(up, maxLevel || 500)), needTest, changed };
   }
+
+  /* ---------- "Test my level again": the boy's own retest (owner 2026-12-16) ----------
+     It starts at his current level and goes up; it can only move him up, and it is once a day. The database rules let only the teacher change a
+     saved start level, so his saved start stays as it is (startSaved) and the retest is kept as a dated entry next to his unlocked rewards:
+       points/unlocked/"retest:<day>-<from>"       he began a test that day (this alone uses up the day)
+       points/unlocked/"retest:<day>-<from>-<to>"  it finished: from level <from> to level <to>      (value = when) */
+  const RETEST_RE = /^retest:([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9]{1,3})(?:-([0-9]{1,3}))?$/;
+  const retestKey = (day, from, to) => 'retest:' + day + '-' + from + (to ? '-' + to : '');
+  /* His retests, oldest first, one a day: { day, from, to (0 = not finished), up (levels he moved), at }. */
+  function retests(unlocked) {
+    const byDay = {};
+    for (const k of Object.keys(unlocked || {})) {
+      const m = RETEST_RE.exec(k); if (!m) continue;
+      const r = { day: m[1], from: Number(m[2]), to: Number(m[3]) || 0, at: Number(unlocked[k]) || 0 }; r.up = r.to ? Math.max(0, r.to - r.from) : 0;
+      if (!byDay[r.day] || r.to > byDay[r.day].to) byDay[r.day] = r;
+    }
+    return Object.values(byDay).sort((a, b) => (a.day < b.day ? -1 : 1));
+  }
+  /* Once a day. placedDay = the school day of his last placement test or teacher level: a first test he took today counts as today's. */
+  const testedToday = (profile, unlocked, day, placedDay) => retests(unlocked).some(r => r.day === day) || !!(profile && profile.startBy === 'test' && placedDay === day);
+  /* Moves his working start up (never down) and remembers the saved one. */
+  function raiseStart(profile, to) {
+    const p = Object.assign({}, profile);
+    if (to > (Number(p.start) || 0) && Number(p.start) >= 1) { if (!p.startSaved) p.startSaved = p.start; p.start = to; }
+    return p;
+  }
+  /* The profile as it is saved: the start level the test or the teacher gave him, never the raised one. */
+  function savedProfile(profile) { const p = Object.assign({}, profile); if (p.startSaved) p.start = p.startSaved; delete p.startSaved; return p; }
 
   /* The test is a small state machine, so it can be run (and tested) without a page.
      It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 4, 7, 11, ...), tests 2 or 3 words per level, and when a level
      is missed it searches back between his last passed level and the missed one. It stops after 6 misses in a row. "Not sure" counts as a miss.
      He starts at the first level where he does not know most of the words. */
-  function placementStart(bank) { return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), level: 1, lo: 0, hi: null, jump: 1, results: {}, asked: [], streak: 0, done: false, start: 1, cur: null }; }
+  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], streak: 0, done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
   /* 2 right = pass, 2 wrong = fail, a split decides with a third word (2 of 3 is "most"). A level with fewer words is decided by what it has. */
   const levelVerdict = (res, size) => {
     const n = res.length, r = res.filter(x => x.ok).length;
@@ -224,13 +254,14 @@
     if (n >= Math.min(PLACEMENT.perLevel, size)) return r >= 2 ? 'pass' : 'fail';
     return null;
   };
-  /* The next question: { id, level, activity } or null when the test is over. */
-  function placementNext(state, bank, rand) {
+  /* The next question: { id, level, activity } or null when the test is over. words (a retest): his words, so the ones he has not mastered yet are asked first. */
+  function placementNext(state, bank, rand, words) {
     if (state.done) return null;
     const asked = new Set(state.asked.map(a => a.id));
     const pool = bank.levels[state.level - 1].ids.filter(id => !asked.has(id));
     if (!pool.length) return null;
-    const id = shuffle(pool, rand)[0];
+    const open = words ? pool.filter(id => statusOf(words[id]) !== 'mastered') : pool;
+    const id = shuffle(open.length ? open : pool, rand)[0];
     return { id, level: state.level, activity: state.asked.length % 2 ? 'meaning_to_heb' : 'heb_to_meaning' };
   }
   function placementFinish(s, start) { s.done = true; s.start = Math.max(1, Math.min(s.max, start)); return s; }
@@ -441,5 +472,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

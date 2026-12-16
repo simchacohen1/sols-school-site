@@ -153,6 +153,12 @@ for (const [rulesFile, ownerEmail] of SUITES) {
         await assertFails(set(ref(db, node('alpha', 's_a', 'profile')), { level: 4, startBy: 'x'.repeat(20) }));
         await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ sp: 999 })));
         await assertFails(set(ref(db, node('alpha', 's_a', 'words/cv-l1-013')), word({ pk: 2 })));
+        // Test my level again (owner 2026-12-16): the retest is a dated entry next to his rewards; his saved start level still cannot be raised by him
+        await assertSucceeds(update(ref(db, node('alpha', 's_a', 'points')), { total: 10, 'unlocked/retest:2026-12-16-4': 1790000000001 }));
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'points/unlocked/retest:2026-12-16-4-70')), 1790000000002));
+        await assertSucceeds(set(ref(db, node('alpha', 's_a', 'profile')), { level: 70, start: 4, startBy: 'test', placedAt: 1790000000000, openLevels: [70], completed: [] }));
+        await assertFails(set(ref(db, node('alpha', 's_a', 'profile')), { level: 70, start: 70, startBy: 'test', placedAt: 1790000000002 }));
+        await assertFails(set(ref(student('s_a2', 'alpha'), node('alpha', 's_a', 'points/unlocked/retest:2026-12-17-4-70')), 1790000000002));
         // Words I know (owner 2026-12-13): a word he says he knows is saved as learning with src 'picked', and he can take it off again
         await assertSucceeds(set(ref(db, node('alpha', 's_a', 'words/cv-l3-001')), word({ src: 'picked', right: {}, wrong: {}, sp: 0, lastAct: '' })));
         await assertSucceeds(remove(ref(db, node('alpha', 's_a', 'words/cv-l3-001'))));

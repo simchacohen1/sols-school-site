@@ -57,6 +57,11 @@
   var FIRST_LOAD_FAILSAFE_MS = 5500;
   var FAILED_CHECK_RETRY_MS = 4000;
   var failedCheckRetryTimer = null;
+  // A slow or failed check is NOT a "closed" answer. The boy sees "Checking… (slow connection)" while the page keeps trying; after
+  // this long without an answer he is told the server cannot be reached. "Closed" only ever comes from a real answer (decide()).
+  var SLOW_CHECK_LIMIT_MS = 30000;
+  var waitingSince = 0, waitingTimer = null, lastCheckRefused = false;
+  var signInSetupFailed = false;  // Firebase's scripts did not load: the next retry loads them again
   var authReadyResolve;
   var authReadyPromise = new Promise(function (resolve) { authReadyResolve = resolve; });
   // Other student clients share this initialization instead of loading a second SDK.
@@ -187,11 +192,9 @@
   var firstLoadFailsafe = setTimeout(function () {
     if (firstDecisionMade) return;
     console.warn("B3 game gate: first access check is taking too long.");
-    showClosed(
-      "Still checking access…",
-      "The access check is taking longer than expected. This page will keep trying automatically."
-    );
+    showWaiting();
   }, FIRST_LOAD_FAILSAFE_MS);
+  var gateStartedAt = Date.now();
 
   function reveal() {
     var el = document.getElementById("b3-gate-hide-style");
@@ -246,6 +249,7 @@
 
   function showOpen() {
     lastClosed = null;
+    stopWaiting();
     setGateLocked(false);
     markFirstDecision();
     reveal();
@@ -324,9 +328,51 @@
     timeWarnTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 9000);
   }
 
+  // No answer yet: cover the page (nothing opens without a real answer), but never call it "closed".
+  function stopWaiting() { waitingSince = 0; clearTimeout(waitingTimer); waitingTimer = null; }
+  function showWaiting() {
+    if (!waitingSince) waitingSince = firstDecisionMade ? Date.now() : gateStartedAt;
+    var left = waitingSince + SLOW_CHECK_LIMIT_MS - Date.now();
+    clearTimeout(waitingTimer);
+    if (left > 0) {
+      waitingTimer = setTimeout(showWaiting, left);
+      showClosed("Checking… (slow connection)", "We are still checking if this is open for you. Please wait, this page keeps trying by itself.", gateLocked, "waiting");
+    } else if (lastCheckRefused) {
+      // The server did answer: it does not accept this sign-in. His internet is fine, so do not send him to check it.
+      showClosed("Please sign in again", "The server did not accept your sign-in. Go back to Fun Torah Tools, sign out, and sign in again.", gateLocked, "waiting");
+    } else {
+      showClosed("Can't reach the server", "Check your internet. This page keeps trying and opens by itself when the connection is back.", gateLocked, "waiting");
+    }
+  }
+
+  // Which class closed or locked the page. Only the class he is signed in to decides, and most boys are in two or more classes, so the
+  // cover names it. The name is read only when a cover needs it (never while the gate is checking); until then the id's words show.
+  var classNames = {}, classNameAsked = {}, studentClassCount = 0;
+  function gateClassLabel(id) {
+    if (classNames[id]) return classNames[id];
+    if (id === "et" || id === "wt") return "B3 " + id.toUpperCase();
+    if (!classNameAsked[id]) {
+      classNameAsked[id] = true;
+      fetchJson(databaseUrl() + "/b3Games/workspaces/" + encodeURIComponent(WORKSPACE_ID) + "/classes/" + encodeURIComponent(id) + "/name.json").then(function (name) {
+        if (!name) return;
+        classNames[id] = String(name);
+        if (lastClosed && studentClassId === id) nameClosedClass(lastClosed.title, lastClosed.isLock, lastClosed.waiting);
+      }).catch(function () { classNameAsked[id] = false; });
+    }
+    return id.replace(/[_-]+/g, " ").replace(/[A-Za-z0-9]+/g, function (w) { return /^(et|wt|b?\d+|et\d+|wt\d+)$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1); });
+  }
+  function nameClosedClass(title, isLock, waiting) {
+    var line = overlay && overlay.querySelector("#b3GateClass");
+    if (!line) return;
+    // Not for "still checking", the owner's emergency lock (every class) or a boy's own used-up minutes.
+    var byClass = isLock === true && !waiting && studentActive && studentClassId && !/^You.ve used your /.test(title) && title !== "Fun Torah Tools is closed";
+    line.style.display = byClass ? "block" : "none";
+    line.textContent = byClass ? "Closed for class: " + gateClassLabel(studentClassId) + (studentClassCount > 1 ? ". In a different class now? Go back and press “Change class”." : "") : "";
+  }
+
   var lastClosed = null;
-  function showClosed(title, message, isLock) {
-    lastClosed = { title: title, message: message, isLock: isLock };
+  function showClosed(title, message, isLock, waiting) {
+    lastClosed = { title: title, message: message, isLock: isLock, waiting: waiting };
     removeTimeTag();
     // The independently authenticated Pointer lesson remains usable above a
     // locked activity. Closing that activity must not freeze the teacher video.
@@ -335,6 +381,7 @@
       try{media.pause();}catch(error){}
     });
     markFirstDecision();
+    if (!waiting) stopWaiting();
     setGateLocked(isLock === true);
     reveal();
     if (!overlay) {
@@ -346,9 +393,10 @@
         "text-align:center;padding:24px;color:#1f2937;";
       overlay.innerHTML =
         '<div style="max-width:560px;background:white;border-radius:22px;padding:38px 32px;box-shadow:0 18px 45px rgba(0,0,0,.16)">' +
-          '<div style="font-size:58px;margin-bottom:14px">🔒</div>' +
+          '<div id="b3GateIcon" style="font-size:58px;margin-bottom:14px">🔒</div>' +
           '<h1 id="b3GateTitle" style="margin:0 0 12px;font-size:32px"></h1>' +
           '<p id="b3GateMessage" style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#4b5563"></p>' +
+          '<p id="b3GateClass" style="display:none;margin:-10px 0 24px;font-size:18px;line-height:1.5;font-weight:700;color:#1f2937"></p>' +
           '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">Back to Fun Torah Tools</a>' +
           '<a id="b3GateHub" style="display:none;margin-left:10px;padding:12px 20px;border-radius:12px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Back to the games</a>' +
         '</div>';
@@ -356,8 +404,10 @@
     }
     var t = overlay.querySelector("#b3GateTitle");
     var m = overlay.querySelector("#b3GateMessage");
+    var icon = overlay.querySelector("#b3GateIcon");
+    if (icon) icon.textContent = waiting ? "⏳" : "🔒";
     // The Arcade says one thing whichever lock caused it (site lock, class lock, schedule, game switched off).
-    if (isLock === true && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title) && !/^This class /.test(title)) title = "Games are locked right now";
+    if (isLock === true && !waiting && gameId === "multiplayer-center" && title !== "Games are closed right now" && !/^You.ve used your /.test(title) && !/^This class /.test(title)) title = "Games are locked right now";
     // A single game's page (game.html, playground.html): the way back to the games hub stays on the screen, nothing sends him there by itself.
     var hub = overlay.querySelector("#b3GateHub");
     if (hub) {
@@ -367,6 +417,7 @@
     }
     if (t) t.textContent = title || "Fun Torah Tools is locked";
     if (m) m.textContent = message || "Your class cannot use this activity right now.";
+    nameClosedClass(title, isLock, waiting);
   }
 
   // Direct Gallery links select from verified teacher assignments, never B3 defaults.
@@ -457,6 +508,7 @@
     });
   }
   async function watchTeacherAccess() {
+    signInSetupFailed = false;
     try {
       // Let the page's own Firebase scripts finish before supplying missing ones.
       if(document.readyState === "loading") await new Promise(function(resolve){document.addEventListener("DOMContentLoaded",resolve,{once:true});});
@@ -482,6 +534,7 @@
       });
     } catch(error){
       markAuthReady();
+      signInSetupFailed=true;
       teacherCheckPending=false;
       console.warn("Teacher access could not be verified",error);
       checkNow();
@@ -645,7 +698,8 @@
   }
   // A timer ran out or the game changed: decide again with what is known. While a check is reading (it starts by forgetting who he
   // is) nothing is decided here, that check decides when it is done: deciding in between covered an open page for a moment.
-  function redecide() { if (lastSettings && !requestInFlight) decide(lastSettings); }
+  // The same while "Checking… (slow connection)" is up (waitingSince): only a real answer may replace it.
+  function redecide() { if (lastSettings && !requestInFlight && !waitingSince) decide(lastSettings); }
   // One page can hold several games (the Playground: Regular Tag, Reverse Tag, Manhunt). It says which game he is really in, and
   // when a round is going: only that game's own daily minutes run, and only during its rounds. The lobby, waiting for players and
   // the other games on the page never use up a game's minutes. Pages that never say anything count as before.
@@ -847,6 +901,7 @@
     var profile=rows[0],memberships=rows[1]||{};
     if(profile && profile.active===false)return "";
     var valid=Object.values(memberships).filter(function(m){return m&&m.active!==false&&m.workspaceId===WORKSPACE_ID&&m.classId;});
+    studentClassCount=valid.length;
     var match=valid.find(function(m){return m.classId===storedClass;})||(valid.length===1?valid[0]:null);
     if(match)studentClassId=String(match.classId);
     else if(!Object.keys(memberships).length){
@@ -889,7 +944,11 @@
         if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);
         startArcadeClock(studentClassId);
-      }catch(arcadeError){arcadeState={unreadable:true};}
+      }catch(arcadeError){
+        // No answer about what is open is not "closed": checkNow keeps the last good answer, or shows "Checking…" and tries again.
+        studentActive=false;
+        throw arcadeError;
+      }
       await verifyHomework(studentId);
     }
     watchClassLive(watchedClassId, classPath);
@@ -1209,14 +1268,14 @@
       if (lastSettings && studentActive && !recheckPending) decide(lastSettings);
       else {
         // Do not leave the page blank and do not bypass the teacher's access
-        // controls. Show a useful message and retry automatically.
-        showClosed(
-          "Having trouble checking access",
-          "We could not reach the Fun Torah Tools access settings yet. This page will try again automatically in a few seconds."
-        );
+        // controls: stay covered, say what is really happening, and retry.
+        lastCheckRefused = !signInSetupFailed && /^HTTP 40[13]$/.test(String(err && err.message));
+        showWaiting();
         // The 30 second poll is too slow for this message; retry soon (checkNow ignores a call while one is in flight).
         clearTimeout(failedCheckRetryTimer);
         failedCheckRetryTimer = setTimeout(checkNow, FAILED_CHECK_RETRY_MS);
+        // Without Firebase's sign-in scripts every retry would be refused: load them again too (it runs its own check when done).
+        if (signInSetupFailed) { signInSetupFailed = false; setTimeout(watchTeacherAccess, FAILED_CHECK_RETRY_MS); }
       }
     }).finally(function () {
       requestInFlight = false;
@@ -1239,7 +1298,7 @@
   setInterval(function () {
     if (lastClosed && !coverIntact()) {
       removeOverlay();
-      showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock);
+      showClosed(lastClosed.title, lastClosed.message, lastClosed.isLock, lastClosed.waiting);
     }
   }, 400);
   ["click","pointerdown","keydown","submit"].forEach(function(type){
@@ -1307,7 +1366,9 @@
     if (!restored || isGuestPreview() || storedTeacherBypass()) return;
     recheckPending = true;
     requestInFlight = false; refreshRequested = false;           // a read that was in flight when the page was frozen never finishes
-    showClosed("Checking access…", "One moment while we check that this activity is open for your class.", gateLocked);
+    stopWaiting(); waitingSince = Date.now();
+    waitingTimer = setTimeout(showWaiting, FIRST_LOAD_FAILSAFE_MS);
+    showClosed("Checking access…", "One moment while we check that this activity is open for your class.", gateLocked, "waiting");
     settingsLive.close(); closeClassWatch();
     if (document.visibilityState !== "hidden") settingsLive.open();
     checkNow();

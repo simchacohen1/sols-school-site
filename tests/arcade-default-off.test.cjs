@@ -162,7 +162,7 @@ test('student gate: closed unless open, friendly message, homework stays reachab
   assert.match(gate, /Games are closed right now/);
   assert.match(gate, /Your teacher can open them/);
   assert.match(gate, /Your teacher can open it/);
-  assert.match(gate, /arcadeState=\{unreadable:true\}/); // unreadable data is closed
+  assert.match(gate, /if \(!arcadeState \|\| arcadeState\.unreadable\) return \{ open: false/); // no data never opens anything (a failed read shows "Checking…", tests/game-gate-slow-connection.test.cjs)
   const decide = gate.slice(gate.indexOf('function decide('));
   assert.ok(decide.indexOf('arcadeIsOpen()') > 0 && decide.indexOf('arcadeIsOpen()') < decide.indexOf('Your class is locked'));
   assert.ok(decide.indexOf('Fun Torah Tools is closed') > 0 && decide.indexOf('Your class is locked') > 0);

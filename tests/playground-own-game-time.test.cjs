@@ -17,7 +17,7 @@ function page(game, limits) {
   const window = { B3ArcadeOpen: policy, addEventListener() {}, dispatchEvent: e => events.push(e.detail),
     firebase: { database: () => ({ ref: p => ({ transaction: fn => { const k = p.split('/').pop(); saved[k] = fn(saved[k]); } }) }) } };
   const src = `
-    var gameId='multiplayer-center', studentActive=true, followActivityOpen=false, lastSettings={}, requestInFlight=false, WORKSPACE_ID='w';
+    var gameId='multiplayer-center', studentActive=true, followActivityOpen=false, lastSettings={}, requestInFlight=false, waitingSince=0, WORKSPACE_ID='w';
     var arcadeState={itemAccess:{openUntil:open,dailyMinutes:limits}}, arcadeStudentId='s1', arcadeDay=policy.dayKey(Date.now()), arcadeUsage={}, arcadePending={}, arcadeClock=null, arcadeLastActive=Date.now(), arcadeLastVerdict=null, arcadeCountedAt=0, decisions=0;
     function isGuestPreview(){return false} function teacherOverrideOpen(){return false} function updateTimeTag(){} function schoolNow(){return Date.now()}
     function decide(){decisions++;var k=itemKey();arcadeLastVerdict=policy.evaluateFor(arcadeState,k,'s1',arcadeUsage[k]||0,Date.now());arcadeLastVerdict.key=k;if(!arcadeLastVerdict.open)endedThatGame()}

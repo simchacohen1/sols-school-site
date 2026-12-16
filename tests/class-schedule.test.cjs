@@ -109,7 +109,7 @@ test('every page that loads the gate uses the new gate version', () => {
     for (const f of fs.readdirSync(path.join(root, dir))) {
       if (!f.endsWith('.html')) continue;
       const m = /game-gate\.js\?v=([A-Za-z0-9-]+)/.exec(fs.readFileSync(path.join(root, dir, f), 'utf8'));
-      if (m && m[1] !== '20261214-allow6') stale.push(`${dir}/${f}: ${m[1]}`);
+      if (m && m[1] !== '20261215-slow1') stale.push(`${dir}/${f}: ${m[1]}`);
     }
   }
   assert.deepEqual(stale, []);

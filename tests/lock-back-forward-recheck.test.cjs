@@ -23,7 +23,7 @@ test('game-gate: a page shown again from the back/forward cache is covered and r
 });
 
 test('game-gate: the Checking cover keeps a real lock state (no unlocked flash for multiplayer pages)', () => {
-  assert.match(gate, /showClosed\("Checking access…", "[^"]+", gateLocked\)/);
+  assert.match(gate, /showClosed\("Checking access…", "[^"]+", gateLocked, "waiting"\)/);
 });
 
 test('game-gate: after Back, a failed read keeps the cover and retries instead of trusting the stale unlocked answer', () => {

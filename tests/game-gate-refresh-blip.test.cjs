@@ -1,5 +1,5 @@
 'use strict';
-// A boy already inside a tool must not get "Having trouble checking access" when one of the regular access refreshes
+// A boy already inside a tool must not get the "Checking…" cover when one of the regular access refreshes
 // (every 10 s) hits a brief network blip. Seen on staging (Davening, boy 2). The page keeps the last good decision instead;
 // a boy who was never let in still gets the message (fail closed).
 const {test}=require('node:test');
@@ -24,7 +24,7 @@ function makeGate(){
     lastSettings:null,studentActive:false,studentClassId:'',assignedClass:null,failedCheckRetryTimer:0,FAILED_CHECK_RETRY_MS:4000,
     net:'ok',
     decide(s){ctx.lastSettings=s;log.push('decide:'+(ctx.studentActive?ctx.studentClassId:'none'));},
-    showClosed(t){log.push('closed:'+t);},showOpen(){log.push('open');},
+    showClosed(t){log.push('closed:'+t);},showWaiting(){log.push('waiting');},signInSetupFailed:false,lastCheckRefused:false,watchTeacherAccess(){},showOpen(){log.push('open');},
   };
   ctx.fetchJson=async()=>{if(ctx.net!=='ok')throw new Error('Access check timed out');return {};};
   // Like the real one: reset first, then read (a read can fail part way).
@@ -42,7 +42,7 @@ test('a failed refresh keeps a boy who was already let in on the page',async()=>
   assert.deepEqual(log,['decide:et']);
   ctx.net='blip';
   await run();
-  assert.deepEqual(log,['decide:et','decide:et'],'no "Having trouble checking access" for a brief blip');
+  assert.deepEqual(log,['decide:et','decide:et'],'no "Checking…" cover for a brief blip');
   assert.equal(ctx.studentActive,true);
   assert.equal(ctx.studentClassId,'et');
   assert.deepEqual(ctx.assignedClass,{active:true});
@@ -52,7 +52,7 @@ test('a boy never let in still sees the message when the first check fails',asyn
   const {ctx,log,run}=makeGate();
   ctx.net='blip';
   await run();
-  assert.deepEqual(log,['closed:Having trouble checking access']);
+  assert.deepEqual(log,['waiting']);
 });
 
 test('right after Back/Forward a failed read still keeps the cover (no stale decision)',async()=>{
@@ -60,5 +60,5 @@ test('right after Back/Forward a failed read still keeps the cover (no stale dec
   await run();
   ctx.net='blip';ctx.recheckPending=true;
   await run();
-  assert.deepEqual(log,['decide:et','closed:Having trouble checking access']);
+  assert.deepEqual(log,['decide:et','waiting']);
 });

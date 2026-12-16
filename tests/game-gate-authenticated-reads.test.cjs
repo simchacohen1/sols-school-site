@@ -74,6 +74,6 @@ test('all affected student activities load the corrected authenticated gate vers
     'sefer-hamitzvos/index.html'
   ]){
     const html=fs.readFileSync(path,'utf8');
-    assert.match(html,/game-gate\.js\?v=20261214-allow6/,path+' must not use the stale access gate');
+    assert.match(html,/game-gate\.js\?v=20261215-slow1/,path+' must not use the stale access gate');
   }
 });

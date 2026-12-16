@@ -10,7 +10,7 @@ const PAGES = [
   ['Weekly Quiz', '/weekly-quiz/index.html'], ['Halacha', '/halacha/index.html'], ['Yiddish', '/yiddish/index.html'], ['Sefer HaMitzvos', '/sefer-hamitzvos/index.html']
 ];
 // a page counts as blocked when the shared gate shows its lock (#b3-gate-overlay) or the page itself says the student is not signed in / still checking
-const OWN_BLOCK = /Not signed in|stars will not be saved|sign in on Fun Torah Tools|Open Fun Torah Tools and sign in|Checking your sign-in|Student Sign In|from Fun Torah Tools to use your signed-in account|Still checking access|Having trouble checking|Join your Yiddish lesson|This function is not part/i;
+const OWN_BLOCK = /Not signed in|stars will not be saved|sign in on Fun Torah Tools|Open Fun Torah Tools and sign in|Checking your sign-in|Student Sign In|from Fun Torah Tools to use your signed-in account|Still checking access|Having trouble checking|Checking… \(slow|Can.t reach the server|Join your Yiddish lesson|This function is not part/i;
 // scenario: how the browser pretends to be someone
 const SCENARIOS = [
   { name: 'A legit (Pointer Test class)', who: 'A', expect: PAGES.map(() => 'open') },

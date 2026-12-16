@@ -123,7 +123,7 @@ test('opening tab: Marking when recordings wait (and the badge shows the number)
       markingScopeClassIds: async () => ['x'],
       scopedRosterSnapshot: async () => ({ val: () => ({ a: {}, b: {} }) }),
       scopedStudentData: async () => { if (fail) throw new Error('offline'); return { val: () => ({ a: Object.fromEntries(Array.from({ length: pending }, (_, i) => ['k' + i, { id: 'k' + i, status: 'pending' }])), b: { z: { id: 'z', status: 'gold' } } }) }; },
-      B3PosukGradingQueue: { isPending: s => !!(s && s.id && s.status === 'pending') },
+      B3PosukGradingQueue: { isPending: s => !!(s && s.id && s.status === 'pending') }, openOnlyPref: () => false,
       document: { getElementById: id => id === 'gradeTabCount' ? badge : null },
     };
     vm.createContext(ctx); vm.runInContext(html.slice(a, b), ctx);

@@ -26,8 +26,8 @@ test('teacher links open the new teacher page; the old teacher page only by addr
   assert.ok(read('teacher-student-split.html').includes('"shorashim":["Shorashim","shorashim/index.html","' + NEWT + '"]'), 'Split View teacher side');
   // owner's choice: recordings and word approvals exist only on the old teacher page, so those two Approvals links stay there
   const approvals = (read('shared/home-tool-registry.js') + read('index.html')).match(/href:"shorashim\/teacher\.html[^"]*"/g) || [];
-  assert.deepEqual(approvals.sort(), ['href:"shorashim/teacher.html"', 'href:"shorashim/teacher.html?tab=lists&approval=pending"', 'href:"shorashim/teacher.html?tab=recordings"'].sort());
-  assert.match(read('shared/home-tool-registry.js'), /\{grant:"shorashim",title:"Shorashim recordings",icon:"[^"]+",href:"shorashim\/teacher\.html"\}/);
+  assert.deepEqual(approvals.sort(), ['href:"shorashim/teacher.html?tab=lists&approval=pending"', 'href:"shorashim/teacher.html?tab=recordings"', 'href:"shorashim/teacher.html?tab=recordings"'].sort());
+  assert.match(read('shared/home-tool-registry.js'), /\{grant:"shorashim",title:"Shorashim recordings",icon:"[^"]+",href:"shorashim\/teacher\.html\?tab=recordings"\}/);
   assert.ok(fs.existsSync(path.join(root, 'shorashim/teacher.html')), 'the old teacher page is still there');
 });
 

@@ -101,6 +101,9 @@ test('nothing in the live Shorashim tool loads the revamp files (Stage 1 is invi
     let t = fs.readFileSync(path.join(root, 'shorashim', f), 'utf8');
     // since 2026-12-14 the old page sends boys to the new page (its only mention of revamp); it still loads none of its files
     if (f === 'app.js') t = t.replace("function oldShorashimRedirectUrl(loc){return 'revamp/index.html'", '');
+    // the old teacher page (recordings only) has one plain link to the main Shorashim teacher page
+    if (f === 'teacher.html') t = t.replace('<a id="shorashimMainPage" href="revamp/teacher.html">', '');
+    if (f === 'teacher.js') t = t.replace("a.href='revamp/teacher.html?class='+encodeURIComponent(CLASS_ID);", '');
     assert.ok(!/revamp/.test(t), f + ' mentions revamp');
   }
 });

@@ -1402,6 +1402,7 @@ if(CLASS_MODE){
 /* ===== Shorashim recording approvals ===== */
 const STUDENT_REWARDS_AUTO_AWARD_URL="https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward";
 let shorashimRecordingRows=[];
+{const a=$('shorashimMainPage');if(a&&CLASS_ID)a.href='revamp/teacher.html?class='+encodeURIComponent(CLASS_ID);}
 
 function recordingTime(v){
   const n=Number(v||0); if(!n)return "";
@@ -1425,20 +1426,30 @@ async function loadShorashimRecordings(){
     rows.sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
     shorashimRecordingRows=rows;
     renderShorashimRecordings();
+    await markShorashimWaiting();
   }catch(e){
     console.error(e); box.innerHTML='<p class="mini-note">Could not load recordings.</p>';
   }
 }
+// The recordings list keeps every recording ever sent, and its own "pending" mark can be old or from another class. The server's
+// list for this class (also the red number on Teacher Home) decides what still waits, so both always show the same.
+async function markShorashimWaiting(){
+  try{
+    const data=await shorashimTeacherPointsAction({action:'list-chazara-pending'});
+    shorashimRecordingRows=B3WaitingRules.mergeShorashim(shorashimRecordingRows,data.requests);
+    renderShorashimRecordings();
+  }catch(e){console.warn('Could not check which Shorashim recordings still wait',e);}
+}
 function renderShorashimRecordings(){
   const box=$('shorashimRecordingsList'); if(!box)return;
-  const pending=shorashimRecordingRows.filter(r=>String(r.pointRequestStatus||r.status||"pending")==="pending" && r.pointRequestId);
+  const pending=shorashimRecordingRows.filter(B3WaitingRules.isShorashimWaiting);
   const badge=$('recordingsBadge');
   if(badge){badge.textContent=String(pending.length);badge.classList.toggle('hidden',pending.length===0);}
   if(!shorashimRecordingRows.length){box.innerHTML='<p class="mini-note">No Shorashim recordings have been submitted yet.</p>';return;}
   box.innerHTML=shorashimRecordingRows.map(r=>{
     const st=String(r.pointRequestStatus||r.status||"pending");
     const pendingReady=st==="pending"&&!!r.pointRequestId;
-    const statusLabel=st==="approved"?"✅ Approved":st==="rejected"?"❌ Rejected":r.pointRequestId?"⏳ Waiting for approval":"⚠️ Points request not connected";
+    const statusLabel=st==="approved"?"✅ Approved":st==="rejected"?"❌ Rejected":st==="elsewhere"?"✔️ Not waiting here (already handled, or in another class)":r.pointRequestId?"⏳ Waiting for approval":"⚠️ Points request not connected";
     return `<div class="teacher-panel" style="margin:12px 0;padding:16px">
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
         <div><div style="font-size:1.25rem;font-weight:900">${esc(r.studentName||r.studentId)}</div>
@@ -1492,7 +1503,7 @@ function shorashimRecordingDuration(record){
  return 'Length '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
 }
 function missingShorashimRequest(record){
- return !record.pointRequestId&&!['approved','rejected'].includes(String(record.pointRequestStatus||''));
+ return !record.pointRequestId&&!!record.eventId&&!['approved','rejected'].includes(String(record.pointRequestStatus||''));
 }
 teacherRewardsToken=async function(){
  const user=firebase.auth().currentUser;

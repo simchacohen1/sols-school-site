@@ -6,8 +6,8 @@
  * tiles: { id: {title, icon, iconKind, href} } for the tiles THIS class has (already limited by the class's tool grants).
  * sideItems: { id: {title, icon, href | action, newTab} } the sidebar tools this teacher has.
  * save(layout) -> Promise<'cloud'|'device'>  (the page decides where it is stored).
- * setWaiting(view|null): the red counts (view from shared/teacher-home-waiting.js). They are painted on the tiles and menu
- * items that are on the screen; hidden tiles and edit mode show none.
+ * setWaiting(view|null): the red counts (view from shared/teacher-home-waiting.js): totals of the teacher's own classes on the tiles
+ * and menu items that are on the screen, each class's own numbers on its "All classes" card; hidden tiles and edit mode show none.
  * Everything is drawn with DOM calls (no HTML strings), so a tool name can never inject markup.
  */
 (function (root) {
@@ -317,12 +317,31 @@
       b.title = count + ' ' + label;
       b.setAttribute('aria-label', count + ' ' + label);
     }
+    // While something waits, the tile opens the list where it is (for example Shorashim's Recordings), so the teacher sees the same number.
+    function goesTo(a, n) {
+      if (!o.waitHref) return;
+      if (!a.hasAttribute('data-plain')) a.setAttribute('data-plain', a.getAttribute('href'));
+      var href = n ? o.waitHref(a.getAttribute('data-tool'), a.getAttribute('data-plain')) : a.getAttribute('data-plain');
+      if (a.getAttribute('href') !== href) a.setAttribute('href', href);
+    }
+    /* "All classes": each class card shows that class's own counts. Work in a tool that is not on the card counts on "+N more". */
+    function paintOverview(w) {
+      o.inner.querySelectorAll('.th-ov-card').forEach(function (card) {
+        var v = (w.byClass || {})[card.getAttribute('data-class')] || { tiles: {}, total: 0 }, rest = 0, on = {};
+        card.querySelectorAll('.th-ov-chip').forEach(function (a) { var id = a.getAttribute('data-tool'); on[id] = true; goesTo(a, v.tiles[id]); badge(a, 'tile', v.tiles[id] || 0, 'waiting for you'); });
+        Object.keys(v.tiles).forEach(function (id) { if (!on[id]) rest += v.tiles[id]; });
+        var more = card.querySelector('.th-ov-more'), open = card.querySelector('.th-ov-open');
+        if (more) badge(more, 'more', rest, 'waiting for you');
+        if (open) badge(open, 'class', v.total, 'waiting for you in this class');
+      });
+    }
     function paintWaiting() {
-      var w = (!st.edit && !st.overview && st.wait) || { tiles: {}, side: {} };
+      var w = (!st.edit && st.wait) || { tiles: {}, side: {} };
       o.inner.querySelectorAll('a.th-tile').forEach(function (t) {
         var n = w.tiles[t.getAttribute('data-tool')] || 0;
         t.classList.toggle('has-wait', !!n);
         t.style.setProperty('--badge-w', n > 99 ? '36px' : n > 9 ? '26px' : '22px'); // a fixed width: the tool's name must never squeeze the picture
+        goesTo(t, n);
         badge(t, 'tile', n, 'waiting for you');
       });
       o.side.querySelectorAll('[data-side],[data-admin="bug-reports"]').forEach(function (a) {
@@ -331,6 +350,7 @@
         a.querySelectorAll(':scope > .th-badge').forEach(function (b) { if (!by[b.getAttribute('data-wait')]) b.remove(); });
         list.forEach(function (x) { badge(a, x.key, x.count, x.key === 'messages' ? 'unread messages' : 'waiting for you', x.key === 'messages' ? '💬 ' : ''); });
       });
+      if (st.overview) paintOverview(w);
       // Something waiting inside the folded "More" list shows on More itself.
       var more = o.side.querySelector('#thMoreBtn');
       if (more) badge(more, 'more', more.getAttribute('aria-expanded') === 'true' ? 0 : L.sidebarSplit(st.raw, Object.keys(st.side)).more.reduce(function (n, id) {

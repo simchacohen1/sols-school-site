@@ -9,6 +9,7 @@
  * A count that cannot be loaded is null: the pop-up then shows no number and does not grey the item out.
  * opts.posuk / opts.rewards (promises): Teacher Home already knows these two for the class (shared/teacher-home-waiting.js), so they
  * are used as they are. opts.rewards = prize purchases and refund requests of this class.
+ * opts.onHomework(answer): the Homework list as it came, for the unread class messages that are in it.
  * Function addresses come from this page's own Firebase project, so staging talks to staging and live to live. */
 (function (root, factory) {
   var api = factory(root);
@@ -22,10 +23,15 @@
     if (typeof require === 'function') { try { return require('../approval-queue.js'); } catch (e) { /* browser */ } }
     return null;
   }
-  function list(v) { return Array.isArray(v) ? v : []; }
+  function rules() {
+    if (root && root.B3WaitingRules) return root.B3WaitingRules;
+    if (typeof require === 'function') { try { return require('./waiting-rules.js'); } catch (e) { /* browser */ } }
+    return null;
+  }
 
   // ---- pure counting (unit tested) ----
-  function rashiCount(resp) { return resp && Array.isArray(resp.requests) ? resp.requests.length : null; }
+  // onlyOpen: the teacher ticked "Only show items I have opened for sending" on the Rashi page, so the page hides the others.
+  function rashiCount(resp, onlyOpen) { return !resp || !Array.isArray(resp.requests) ? null : onlyOpen ? rules().rashiShown(resp.requests, true).length : resp.requests.length; }
   function chazaraSplit(resp) {
     if (!resp || !Array.isArray(resp.requests)) return { chazara: null, shorashim: null };
     var Q = queueApi(), out = { chazara: 0, shorashim: 0 };
@@ -75,6 +81,8 @@
   function posukCount(db, workspaceId, classId) {
     var G = root.B3PosukGradingQueue;
     if (!G || !db) return Promise.resolve(null);
+    // The marking list hides some recordings (its "only posuk I have opened" box): no number rather than a wrong one.
+    var R = rules(); if (R && R.openOnly('posuk')) return Promise.resolve(null);
     return new Promise(function (resolve) {
       var stop = null, done = false;
       var finish = function (v) { if (done) return; done = true; resolve(v); if (stop) setTimeout(stop, 0); };
@@ -91,7 +99,7 @@
     var tokenP = Promise.resolve().then(opts.getToken);
     var call = function (fn, body) { return tokenP.then(function (t) { return post(base, fn, t, body); }); };
     var out = {};
-    if (grants['rashi-letters'] === true) out['rashi-letters'] = withTimeout(call('studentRewardsAutoAward', { action: 'rashi-list-pending', classId: classId }).then(rashiCount));
+    if (grants['rashi-letters'] === true) out['rashi-letters'] = withTimeout(call('studentRewardsAutoAward', { action: 'rashi-list-pending', classId: classId }).then(function (d) { var R = rules(); return rashiCount(d, !!R && R.openOnly('rashi')); }));
     var hasPointQueues = grants.chazara === true || grants.shorashim === true;
     var split = hasPointQueues ? withTimeout(call('studentRewardsAutoAward', { action: 'list-chazara-pending', classId: classId }).then(chazaraSplit)) : null;
     if (grants.chazara === true) out.chazara = split.then(function (s) { return s ? s.chazara : null; });
@@ -102,7 +110,7 @@
       var prizes = withTimeout(opts.rewards || call('studentRewardsTeacher', { action: 'pending' }).then(prizeCount));
       out['student-rewards'] = Promise.all([prizes, split]).then(function (r) { return rewardsCount(r[0], hasPointQueues, r[1]); });
     }
-    if (grants.homework === true) out.homework = withTimeout(call('homeworkPortal', { action: 'teacherList', classId: classId }).then(homeworkCount));
+    if (grants.homework === true) out.homework = withTimeout(call('homeworkPortal', { action: 'teacherList', classId: classId }).then(function (d) { if (opts.onHomework) opts.onHomework(d); return homeworkCount(d); }));
     return out;
   }
   return { rashiCount: rashiCount, chazaraSplit: chazaraSplit, homeworkCount: homeworkCount, prizeCount: prizeCount, rewardsCount: rewardsCount, label: label, load: load };

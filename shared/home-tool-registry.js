@@ -138,7 +138,7 @@
   // Review queues a teacher can open from the Approvals button on teacher-home.
   var approvalLinks=[
     {grant:"chazara",title:"Chazara recordings",icon:"🔁",href:"chazara/teacher.html"},
-    {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html"},
+    {grant:"shorashim",title:"Shorashim recordings",icon:"🌳",href:"shorashim/teacher.html?tab=recordings"},
     {grant:"posuk-practice-scroll",title:"Posuk recordings",icon:"📜",href:"record_pesukim/teacher.html"},
     {grant:"rashi-letters",title:"Rashi recordings",icon:"אב",iconKind:"rashi",href:"rashi-letters/teacher.html?tab=recordings"},
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},

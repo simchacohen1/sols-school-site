@@ -27,15 +27,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="teacher-home.css?v=20261215-waiting"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
+<link rel="stylesheet" href="teacher-home.css?v=20261215-waitall"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script><script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261213-signin-fast"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
-<script src="shared/home-tool-registry.js?v=20261214-shorashim-teacher"></script>
-<script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/approval-counts.js?v=20261215-waiting"></script><script src="shared/teacher-home-waiting.js?v=20261215-waiting"></script>
+<script src="shared/home-tool-registry.js?v=20261215-waitall"></script>
+<script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/submission-open-core.js?v=20261129-ofs"></script><script src="shared/waiting-rules.js?v=20261215-waitall"></script><script src="shared/approval-counts.js?v=20261215-waitall"></script><script src="shared/teacher-home-waiting.js?v=20261215-waitall"></script>
 <script src="shared/teacher-home-icons.js?v=20261215-times1"></script><script src="shared/teacher-home-layout.js?v=20261215-times1"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
-<script src="teacher-home-ui.js?v=20261215-waiting"></script>
+<script src="teacher-home-ui.js?v=20261215-waitall"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-site-switch.js?v=20261215-clock"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
@@ -72,7 +72,8 @@
   <aside class="th-drawer hidden" id="thDrawer" aria-label="All tools"></aside>
  </div>
 </div>
-<div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
+<div id="approvalsModal" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="approvalsTitle"><div class="approvals-card"><h2 id="approvalsTitle">🔔 Approvals</h2><p id="approvalsSub">Open the review queue for your class.</p><div id="approvalsTabs" class="ap-tabs" role="group" aria-label="Class"></div><div id="approvalsList"></div><button type="button" id="approvalsClose">Close</button></div></div>
+<div id="waitPick" class="approvals-modal hidden" role="dialog" aria-modal="true" aria-labelledby="waitPickTitle"><div class="approvals-card"><h2 id="waitPickTitle">Which class?</h2><p>The red number is what is waiting for you in that class.</p><div id="waitPickList"></div><button type="button" id="waitPickClose">Close</button></div></div>
 <script>
 (function(){
 const api=window.B3SiteSettings,WS=api.workspaceId||"b3-2026";
@@ -100,6 +101,9 @@ function showGate(text){q('thShell').classList.add('hidden');q('gate').classList
 /* ---------- what a class has: the tiles and sidebar tools for ONE class ---------- */
 const TITLE={'class-pointer':'Class Pointer','chavrusa':'Chavrusa of the Day','posuk-practice-scroll':'Posuk Practice','record-mishnayos':'Mishnayos','weekly-quiz':'Quiz Center','davening':'Davening Player','chayus-meter':'Chayus Meter'};
 const TEACHER_TILES=['class-pointer','chavrusa','name-picker','davening','activity-history','class-dashboard','davening-et','davening-wt','halacha-lesson'];
+// The owner may open every class; the pages are told which ones are the owner's own, so they show the same work as the red numbers here.
+let ownerClasses=[];
+const ownOnly=href=>ownerClasses.length?href+(href.includes('?')?'&':'?')+'own='+ownerClasses.map(encodeURIComponent).join(','):href;
 // Class times (class-schedule.html): every teacher sets the meeting times of their own classes; the page shows the classes of whoever is signed in.
 const classTimesItem=id=>({title:'Class times',icon:'🕒',href:id?R.withClass('class-schedule.html',id):'class-schedule.html'});
 function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}
@@ -124,12 +128,12 @@ function classCatalog(id,row,siteSettings,user){
  const side={};
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
  if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
- if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:R.withClass('assignment-center/teacher.html',id),attrs:{id:'homeworkCenterCard'}};
+ if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:ownOnly(R.withClass('assignment-center/teacher.html',id)),attrs:{id:'homeworkCenterCard'}};
  side['approvals']={title:'Teacher Approvals',icon:'✅',action:openApprovals};
  if(!previewActive)side['follow-teacher']={title:'Follow the Teacher',icon:'🖥️',href:R.withClass('follow-teacher/teacher.html',id),newTab:true};
  if(!previewActive)side['class-times']=classTimesItem(id);
  side['student-report']={title:'Student Report',icon:'📊',href:previewActive?previewHref('student-report',id):R.withClass('student-report/index.html',id)};
- if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:'bug-reports/index.html'};
+ if(!previewActive)side['bug-reports']={title:'Bug Reports',icon:'🐞',href:ownOnly('bug-reports/index.html?view=waiting')};
  if(owner)side['nigri-sync']={title:'Sync to Nigri',icon:'🔄',href:R.withClass('sync-to-nigri/index.html',id)};
  return {tiles,side};
 }
@@ -138,33 +142,89 @@ function classCatalog(id,row,siteSettings,user){
 // Each queue shows how many items wait for this class ("Posuk recordings · 3"); queues with nothing waiting are greyed out.
 // Counts come from shared/approval-counts.js. A count that cannot be loaded shows no number and is not greyed out.
 let approvalsGeneration=0;
-/* What is waiting for the teacher in the selected class: red counts on the tiles and menu, and one thin line on top.
+/* What is waiting for the teacher in ALL of their own classes, whichever class is picked: red totals on the tiles and menu, and one thin
+   line on top that names the class ("Posuk ET 3 · WT 1"). "All classes" shows each class's own numbers on its card.
    The line keeps its own row from the start ("Checking…"), so the tiles do not jump when the numbers arrive. */
-let waiting=null,waitingUid='';
-function drawWaiting(v,classId){
- const box=q('thWaiting');box.replaceChildren();box.classList.toggle('hidden',!v);box.classList.toggle('is-loading',!!(v&&v.loading));
+let waiting=null,waitingUid='',waitingView=null;
+const LINE_CLASSES=3; // work waiting in more classes than this shows "12 in 5 classes", which opens the class choice
+const className=x=>window.B3ClassGate?window.B3ClassGate.label(x.id,x.row.name):(x.row.name||x.id);
+const waitLink=(x,id)=>{const h=R.withClass(x.href,id);return x.key==='homework'||x.key==='messages'||x.key==='bugs'?ownOnly(h):h;};
+function drawWaiting(v){
+ const box=q('thWaiting');waitingView=v;box.replaceChildren();box.classList.toggle('hidden',!v);box.classList.toggle('is-loading',!!(v&&v.loading));
  if(!v)return;
- const add=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;box.appendChild(e);return e;};
+ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e;},add=(...a)=>box.appendChild(el(...a));
+ const count=n=>el('strong',B3TeacherHomeWaiting.short(n)),dot=()=>{const d=el('span','·','dot');d.setAttribute('aria-hidden','true');return d;};
  if(v.line.length){
   add('b','Waiting for you:');
-  v.line.forEach((x,i)=>{if(i)add('span','·','dot').setAttribute('aria-hidden','true');const a=add('a',x.label+' ');a.href=R.withClass(x.href,classId);a.dataset.waiting=x.key;const n=document.createElement('strong');n.textContent=B3TeacherHomeWaiting.short(x.count);a.appendChild(n);});
+  v.line.forEach(x=>{
+   const item=add('span','','wi');item.dataset.item=x.key;
+   const link=(c,words)=>{const a=el('a');a.href=waitLink(x,c.id);a.dataset.waiting=x.key;a.dataset.class=c.id;a.title=x.label+': '+c.count+' waiting in '+c.name;a.append(el('span',words,'wt'),count(c.count));return a;};
+   if(v.classes===1){item.appendChild(link(x.by[0],x.label));return;}
+   item.appendChild(el('i',x.label));
+   if(x.by.length>LINE_CLASSES){const b=el('button');b.type='button';b.dataset.waiting=x.key;b.append(count(x.count),' in '+x.by.length+' classes');b.onclick=()=>pickClass(x.label,x.by,c=>waitLink(x,c.id));item.appendChild(b);return;}
+   x.by.forEach((c,i)=>{if(i)item.appendChild(dot());item.appendChild(link(c,c.tag));});
+  });
  }else add('span',v.loading?'Checking what is waiting for you…':v.unknown.length?'':'✓ Nothing is waiting for you right now.','quiet');
  if(!v.loading&&v.unknown.length)add('span','Could not check: '+v.unknown.join(', ')+'.','quiet');
 }
-function setWaitingClass(user,cur){
+// rows: the classes of this page that are the person's own (never a supervised teacher's class, never the whole school).
+function setWaitingClasses(user,rows){
  const uid=!previewActive&&user&&user.uid||'';
  if(waiting&&waitingUid!==uid){waiting.destroy();waiting=null;}
- if(!waiting&&uid&&cur&&window.B3TeacherHomeWaiting){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),onChange:(v,id)=>{drawWaiting(v,id);ui&&ui.setWaiting(v);}});}
- if(!cur||!waiting)drawWaiting(null);
- if(waiting)waiting.setClass(cur?{id:cur.id,grants:cur.row.toolGrants||{},only:!!homeState&&homeState.rows.length===1}:null);
+ if(!waiting&&uid&&rows.length&&window.B3TeacherHomeWaiting){waitingUid=uid;waiting=B3TeacherHomeWaiting.create({db,workspaceId:WS,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,owner:isOwnerUser(user),getToken:()=>user.getIdToken(),openConfig:id=>B3WaitingRules.loadPosukOpen(api,id),onChange:v=>{drawWaiting(v);ui&&ui.setWaiting(v);}});}
+ if(!rows.length||!waiting)drawWaiting(null);
+ if(waiting)waiting.setClasses(rows.map(x=>({id:x.id,name:className(x),grants:x.row.toolGrants||{}})));
 }
+// "Which class?": list = [{id, name, count, parts}]; the picked class is listed too, also when nothing waits in it.
+function pickClass(title,list,hrefFor,target){
+ q('waitPickTitle').textContent=title+': which class?';
+ q('waitPickList').replaceChildren(...list.map(c=>{
+  const a=document.createElement('a'),name=document.createElement('span');a.href=hrefFor(c);a.dataset.class=c.id;if(target){a.target=target;a.rel='noopener';}
+  name.className='ap-title';name.textContent=c.name;a.appendChild(name);
+  const words=(c.parts||[]).length>1?c.parts.map(p=>p.label+' '+p.count).join(' · '):c.count?'':'Nothing waiting';
+  if(words){const s=document.createElement('small');s.textContent=words;a.appendChild(s);}
+  if(c.count){const b=document.createElement('span');b.className='th-badge';b.textContent=B3TeacherHomeWaiting.short(c.count);b.title=c.count+' waiting for you';a.appendChild(b);}
+  return a;
+ }));
+ q('waitPick').classList.remove('hidden');q('waitPickList').querySelector('a').focus();
+}
+const closePick=()=>q('waitPick').classList.add('hidden');
+q('waitPickClose').onclick=closePick;
+q('waitPick').onclick=e=>{if(e.target===q('waitPick'))closePick();};
+q('waitPick').onkeydown=e=>{if(e.key==='Escape')closePick();};
+window.addEventListener('pageshow',closePick);
+// A tile or Homework with a red number: straight in when the work waits in the picked class only, otherwise the teacher picks the class.
+q('thBody').onclick=e=>{
+ if(e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||previewActive||!homeState||!waitingView)return;
+ const a=e.target.closest('a.th-tile.has-wait[data-tool],a[data-side="homework"]');if(!a)return;
+ const tool=a.dataset.tool,cur=homeState.current();
+ const list=B3TeacherHomeWaiting.choices(waitingView,tool||'homework',cur&&{id:cur.id,name:className(cur)});if(!list)return;
+ e.preventDefault();
+ const hrefFor=c=>{const cat=homeState.catalog(homeState.rows.find(x=>x.id===c.id)),t=tool?cat.tiles[tool]:cat.side.homework;return t?(tool?B3TeacherHomeWaiting.waitHref(tool,t.href):t.href):a.href;};
+ pickClass(tool?a.querySelector('.th-name').textContent:'Homework',list,hrefFor,a.target);
+};
+// The Approvals count is for all own classes, so the pop-up has a tab for each class with something waiting. It opens on the picked
+// class, or on the first class with something waiting when the picked one has nothing.
 function openApprovals(){
  const cur=homeState&&homeState.current();if(!cur)return;
+ const by=(waitingView&&waitingView.byClass)||{},n=id=>by[id]?by[id].approvals:0;
+ const list=homeState.rows.filter(x=>x.id===cur.id||n(x.id));
+ const show=x=>{
+  q('approvalsTabs').replaceChildren(...(list.length<2?[]:list.map(y=>{
+   const b=document.createElement('button');b.type='button';b.dataset.class=y.id;b.textContent=className(y);b.setAttribute('aria-pressed',String(y.id===x.id));
+   if(n(y.id)){const c=document.createElement('span');c.className='th-badge';c.textContent=B3TeacherHomeWaiting.short(n(y.id));b.appendChild(c);}
+   b.onclick=()=>show(y);return b;
+  })));
+  showApprovals(x);
+ };
+ show(n(cur.id)?cur:list.find(x=>n(x.id))||cur);
+}
+function showApprovals(cur){
  const grants=cur.row.toolGrants||{},gen=++approvalsGeneration;
  const links=R.approvalLinks.filter(l=>grants[l.grant]===true);
  const C=window.B3ApprovalCounts,user=firebase.auth().currentUser;
- const counts=!previewActive&&C&&user&&links.length?C.load({grants,classId:cur.id,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,db,workspaceId:WS,getToken:()=>user.getIdToken(),posuk:waiting?waiting.when('posuk'):undefined,rewards:waiting?waiting.when('rewards'):undefined}):{};
- q('approvalsSub').textContent='Review queues for '+(cur.row.name||cur.id)+'.';
+ const counts=!previewActive&&C&&user&&links.length?C.load({grants,classId:cur.id,projectId:(window.B3_FIREBASE_CONFIG||{}).projectId,db,workspaceId:WS,getToken:()=>user.getIdToken(),posuk:waiting?waiting.when('posuk',cur.id):undefined,rewards:waiting?waiting.when('rewards',cur.id):undefined}):{};
+ q('approvalsSub').textContent='Review queues for '+className(cur)+'.';
  const icon=l=>l.iconKind==='rashi'?'<span class="ap-icon rashi-icon" lang="he" dir="rtl" aria-hidden="true">'+esc(l.icon)+'</span>':'<span class="ap-icon" aria-hidden="true">'+l.icon+'</span>';
  q('approvalsList').innerHTML=links.length?links.map(l=>'<a data-grant="'+esc(l.grant)+'"'+(counts[l.grant]?' data-loading="1"':'')+' href="'+esc(previewActive?'#':R.withClass(l.href,cur.id))+'">'+icon(l)+'<span class="ap-title">'+esc(C&&counts[l.grant]?C.label(l.title,null,true):l.title)+'</span></a>').join(''):'<p>No review queues are enabled for this class.</p>';
  links.forEach(l=>{
@@ -246,7 +306,7 @@ function ensureUi(user,canEdit){
  /* Saved layouts: b3Games/workspaces/<ws>/teacherHomeLayout/<uid> (database rules from #1276, live in main). */
  store=B3TeacherHomeStore.createStore({db,ws:WS,uid:canEdit?key:'',storage:window.localStorage,layoutLib:L});
  ui=B3TeacherHomeUI.create({side:q('thSide'),home:q('thHomeBox'),inner:q('thHomeInner'),editBar:q('thEditBar'),drawer:q('thDrawer'),body:q('thBody'),pane:q('thPane'),frame:q('thPaneFrame'),layoutLib:L,
-  save:layout=>canEdit?store.save(layout):Promise.resolve('device')});
+  waitHref:window.B3TeacherHomeWaiting&&B3TeacherHomeWaiting.waitHref,save:layout=>canEdit?store.save(layout):Promise.resolve('device')});
  return ui;
 }
 async function render(user,access){
@@ -297,9 +357,10 @@ async function render(user,access){
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
  const pdEl=q("principalDashboard");
  if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
- const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
+ ownerClasses=ownerHome?(access.classIds||[]).slice():[];
+ const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>i.id==='bug-reports'?{...i,href:ownOnly(i.href+'&view=waiting')}:({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
  if(principalHome){
-  setWaitingClass(user,null);
+  setWaitingClasses(user,[]);
   if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
   q('homeClassPick').replaceChildren();  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
@@ -316,19 +377,24 @@ async function render(user,access){
  const dl=new URLSearchParams(location.search),deepLink={panel:dl.get('adminPanel')||'',hash:(dl.get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1')};
  let first=true;
  const G0={label:(id,n)=>(window.B3ClassGate?window.B3ClassGate.label(id,n):(n||id))};
+ const catalog=x=>classCatalog(x.id,x.row,siteSettings,user);
+ // What is waiting is counted for the person's own classes only (the owner's page without ownerHome lists the whole school: none).
+ const ownIds=window.B3TeacherHomeWaiting&&(access.role!=='admin'||ownerHome)?B3TeacherHomeWaiting.ownClasses(ids,access):[];
+ const ownRows=()=>homeState?homeState.rows.filter(x=>ownIds.includes(x.id)):[];
  const onClass=(cur,initial)=>{
+  if(homeState)homeState.catalog=catalog;
   if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
-   setWaitingClass(user,null);
    home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem('')},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
-   home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
+   home.setOverview(homeState.rows.map(x=>{const cat=catalog(x);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
    q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';q('thStopAll').hidden=true;
+   setWaitingClasses(user,ownRows());
    return;
   }
   const row=cur?cur.row:{},id=cur?cur.id:'';
-  const cat=cur?classCatalog(id,row,siteSettings,user):{tiles:{},side:{}};
+  const cat=cur?catalog(cur):{tiles:{},side:{}};
   home.setClass({tiles:cat.tiles,sideItems:cat.side,layout:first?layout:undefined,canEdit,admin:adminCfg,deepLink:first&&ownerHome?deepLink:null});
-  setWaitingClass(user,cur);
+  setWaitingClasses(user,ownRows());
   first=false;
   const lock=q('thLock'),screens=q('thScreens');
   lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);
@@ -388,4 +454,4 @@ api.onAuthStateChanged((user,authorized,access)=>{
   if(data&&W&&dot&&W.hasUnseen(data,W.readSeen()))dot.classList.remove('hidden');
  }).catch(()=>{});
 }catch(e){}})();
-</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261215-waiting" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body></html>
+</script><script>window.B3TeacherHomeLook&&window.B3TeacherHomeLook.mount(document.getElementById("thLook"));</script><script src="prize-alerts.js?v=20261215-waitall" defer></script><script src="labs/labs-api.js?v=20261210-labs1" defer></script><script src="labs/home-tiles.js?v=20261210-labs1" defer></script></body></html>

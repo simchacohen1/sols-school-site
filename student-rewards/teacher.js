@@ -171,16 +171,18 @@ async function sweepAutomaticPosukPoints(){
   catch(err){console.warn("Automatic Posuk point approval failed",err)}
   finally{automaticPointSweepRunning=false}
 }
-function waitingStoreCount(){return getRedemptions().filter(x=>x.item.status==="pending").length+pendingRefundRequests().length}
+// What waits in the Prize Store: for the class picked at the top (the same number as on Teacher Home), or for every class after "Show all classes".
+let waitingAllClasses=false;
+function waitingBoys(){if(waitingAllClasses)return null;const c=state.root?.classes?.[state.classId];return B3WaitingRules.enrolledIn(state.root?.enrollments,c?.b3ClassId||state.classId)}
+function waitingStoreCount(){return B3WaitingRules.purchases(state.root?.redemptionsByStudent,waitingBoys()).length+pendingRefundRequests(waitingBoys()).length}
+function waitingElsewhere(){return B3WaitingRules.purchases(state.root?.redemptionsByStudent).length+pendingRefundRequests().length-waitingStoreCount()}
 function pendingCount(){return waitingStoreCount()+pendingActivityPointRequests().length}
 // REFUND REQUESTS - 2026-10-08
 // Students ask for points back on any purchase or class contribution; nothing
 // moves until the owner approves. Stored at refundRequests/<studentId>/<itemKey>.
-function pendingRefundRequests(){
+function pendingRefundRequests(boys){
   if(state.teacherMode)return [];
-  const out=[];
-  for(const [sid,rows] of Object.entries(state.root?.refundRequests||{}))for(const [key,item] of Object.entries(rows||{}))if(item&&(item.status==="pending"||item.status==="processing"))out.push({sid,key,item});
-  return out.sort((a,b)=>timeMs(a.item.requestedAt)-timeMs(b.item.requestedAt));
+  return B3WaitingRules.refunds(state.root?.refundRequests,boys).sort((a,b)=>timeMs(a.item.requestedAt)-timeMs(b.item.requestedAt));
 }
 function refundItemInfo(sid,key,kind){
   if(kind==="contribution"){
@@ -898,12 +900,13 @@ function waitingBuyRow(x){
   return `<div class="request waiting-row"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★ · ${status==="ready"?"approved, not handed over yet":"Pending — points are held until you approve or decline"}${when?` · ${esc(new Date(when).toLocaleString())}`:""}</small></span>${status==="pending"?`<button type="button" class="primary small" data-approve-prize="${esc(x.sid)}|${esc(x.key)}">Approve ✓</button><button type="button" class="deny small" data-decline-prize="${esc(x.sid)}|${esc(x.key)}">Decline ✕</button>`:`<button type="button" class="primary small" data-give="${esc(x.sid)}|${esc(x.key)}">Give ✓</button><button type="button" class="points-undo refund" data-undo="${esc(JSON.stringify({kind:"purchase",studentId:x.sid,key:x.key}))}">↩ Refund</button>`}</div>`;
 }
 function waitingStoreHTML(){
-  const rows=[];
-  for(const x of getRedemptions())if(x.item.status==="pending"||x.item.status==="ready")rows.push({when:timeMs(x.item.requestedAt),html:waitingBuyRow(x)});
-  for(const x of pendingRefundRequests())rows.push({when:timeMs(x.item.requestedAt),html:refundRequestRow(x)});
-  rows.sort((a,b)=>a.when-b.when);
+  const rows=[],ready=[],boys=waitingBoys(),here=x=>!boys||boys[x.sid]===true;
+  for(const x of getRedemptions())if(here(x)&&(x.item.status==="pending"||x.item.status==="ready"))(x.item.status==="ready"?ready:rows).push({when:timeMs(x.item.requestedAt),html:waitingBuyRow(x)});
+  for(const x of pendingRefundRequests(boys))rows.push({when:timeMs(x.item.requestedAt),html:refundRequestRow(x)});
+  rows.sort((a,b)=>a.when-b.when);ready.sort((a,b)=>a.when-b.when);
+  const more=waitingElsewhere(),scope=waitingAllClasses?`<button type="button" class="small" data-waiting-all="0">Show only ${esc(cls()?.name||"this class")}</button>`:more?`<button type="button" class="small" data-waiting-all="1">Show all classes (${more} more)</button>`:"";
   const handled=getRedemptions().filter(x=>!(x.item.status==="pending"||x.item.status==="ready")).slice(0,12);
-  return `<section class="teacher-reward-section waiting-store"><div class="teacher-reward-heading"><span>📬</span><div><h2>Waiting for you</h2><p>New purchases are Pending: the boy's points are held, not spent. “Approve” spends them; “Decline” returns them (add a short reason he will see). Then “Give” marks the prize as handed over.</p></div><b class="queue-count">${rows.length}</b></div><div class="approvals-inline">${rows.map(r=>r.html).join("")||`<div class="empty"><h3>All caught up</h3><p>Nothing is waiting for you.</p></div>`}</div>${handled.length?`<details class="reports-box"><summary>Recently handled (${handled.length})</summary><div class="approvals-inline">${handled.map(x=>{const s=state.root.students?.[x.sid]||{},r=state.root.rewards?.[x.item.rewardId];return `<div class="request"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★</small></span>${prizePill(prizeState(x.item.status))}</div>`}).join("")}</div></details>`:""}</section>`;
+  return `<section class="teacher-reward-section waiting-store"><div class="teacher-reward-heading"><span>📬</span><div><h2>Waiting for you</h2><p>New purchases are Pending: the boy's points are held, not spent. “Approve” spends them; “Decline” returns them (add a short reason he will see). Then “Give” marks the prize as handed over.</p></div>${scope}<b class="queue-count">${rows.length}</b></div><div class="approvals-inline">${rows.map(r=>r.html).join("")||`<div class="empty"><h3>All caught up</h3><p>Nothing is waiting for you.</p></div>`}</div>${ready.length?`<h3 class="ready-head">Approved, still to hand over (${ready.length})</h3><div class="approvals-inline">${ready.map(r=>r.html).join("")}</div>`:""}${handled.length?`<details class="reports-box"><summary>Recently handled (${handled.length})</summary><div class="approvals-inline">${handled.map(x=>{const s=state.root.students?.[x.sid]||{},r=state.root.rewards?.[x.item.rewardId];return `<div class="request"><em style="background:${esc(safeColor(s))}">${esc(s.initials||"?")}</em><span><strong>${esc(s.name||x.sid)}</strong><small>${esc(r?.name||"Prize")} · ${Number(x.item.cost)||0} ★</small></span>${prizePill(prizeState(x.item.status))}</div>`}).join("")}</div></details>`:""}</section>`;
 }
 function prizeClassesLine(r){
   if(!isTeacherStore(state.classId))return "";
@@ -1187,6 +1190,7 @@ function bindActivity(){
   document.querySelectorAll("[data-point-reject]").forEach(b=>b.onclick=()=>rejectActivityPoint(b.dataset.pointReject).then(()=>{if(!state.teacherMode)loadRoot().then(render)}));
 }
 function bindPage(){
+  document.querySelectorAll("[data-waiting-all]").forEach(b=>b.onclick=()=>{waitingAllClasses=b.dataset.waitingAll==="1";render()});
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.go;if(state.tab==="Students")state.studentOpen="";render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-settings-go]").forEach(b=>b.onclick=()=>{state.tab="Settings";state.settingsSection=b.dataset.settingsGo;render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-open-student]").forEach(b=>b.onclick=()=>openStudent(b.dataset.openStudent));

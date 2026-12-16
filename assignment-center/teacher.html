@@ -443,7 +443,7 @@ button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
       <aside class="side-panel" id="sidePanel" aria-label="Details"></aside>
     </div></section>
   <section class="screen" id="screenStudent" hidden aria-labelledby="oneStudentHeading"><div class="screen-head"><button class="sec backReports">← Assignments</button><h1 id="oneStudentHeading">Student</h1></div><div id="oneStudent"></div></section>
-  <section class="screen" id="screenMessages" hidden aria-labelledby="messagesHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="messagesHeading">Messages</h1></div><p class="muted dm-hint">Tap a student to open your conversation. Tap 🎤 once to record, then ➤ to send.</p><div id="dmBox"></div>
+  <section class="screen" id="screenMessages" hidden aria-labelledby="messagesHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="messagesHeading">Messages</h1></div><p class="muted dm-hint">Tap a student to open your conversation. Tap 🎤 once to record, then ➤ to send. <button type="button" class="link" id="dmEveryClass" hidden>Show every class</button></p><div id="dmBox"></div>
     <details id="earlierMessages" class="dm-earlier" hidden><summary>Earlier class messages (shared by all teachers of this class)</summary><div id="messagesBox" class="card general-messages"></div></details></section>
   <section class="screen" id="screenPreview" hidden aria-labelledby="previewHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="previewHeading">Preview Student View</h1></div><div class="fake-banner"><strong>Fictional sample</strong><br>This is a read-only example. It does not use student records and cannot save or submit work.</div><div id="fakeStudent"></div></section>
 </div>
@@ -453,7 +453,7 @@ button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="../firebase-config.js"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
-<script src="../class-confirm-gate.js"></script><script src="../owner-teacher-view.js?v=20261109-726"></script>
+<script src="../class-confirm-gate.js"></script><script src="../owner-teacher-view.js?v=20261109-726"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
 <script src="../shared/chumash-parshiyos.js"></script>
 <script src="homework-common.js?v=e445ac28"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
@@ -509,10 +509,13 @@ function drawMessagesCount(){var n=dmUnread+legacyUnread;$('messagesCount').text
 // Owner in Teacher view (#726): only the owner's own classes. This only filters what is
 // shown; the server still decides what any account may open. Null for everyone else.
 var ownClassIds=null;
+// The owner coming from Teacher Home (?own=...): Messages shows the owner's own classes, the same chats the red number there counts.
+var dmOnly=window.B3WaitingRules.ownFrom(location.search);
 async function dmApi(body){
-  if(!ownClassIds||(body.action!=='dmInbox'&&body.action!=='dmUnread'))return api(body);
+  var ids=ownClassIds||(dmOnly.length?dmOnly:null);
+  if(!ids||(body.action!=='dmInbox'&&body.action!=='dmUnread'))return api(body);
   // The unread count must match the narrowed inbox, so it is counted from the inbox.
-  var d=window.B3OwnerTeacherView.narrowInbox(await api({action:'dmInbox'}),ownClassIds);
+  var d=window.B3OwnerTeacherView.narrowInbox(await api({action:'dmInbox'}),ids);
   return body.action==='dmUnread'?{ok:true,unread:d.unread}:d;
 }
 var Msgs=window.HomeworkMessages.create({role:'teacher',flat:true,call:function(body){return dmApi(body)},
@@ -522,6 +525,8 @@ var Msgs=window.HomeworkMessages.create({role:'teacher',flat:true,call:function(
     if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();await load()}
     openAssignment(id)}});
 $('dmBox').append(Msgs.root);
+$('dmEveryClass').hidden=!dmOnly.length;
+$('dmEveryClass').onclick=function(){dmOnly=[];this.hidden=true;Msgs.refreshUnread();Msgs.show()};
 var dirty={title:false,details:false,subject:false};
 ['title','details','subject'].forEach(function(id){$(id).addEventListener('input',function(){dirty[id]=true;updatePreview()})});
 $('note').addEventListener('input',function(){updatePreview()});
@@ -868,7 +873,7 @@ function renderMessages(){var threads=messageThreads(),box=$('messagesBox');
   var students=state.data.students||{},ids=Object.keys(students);
   var newFor=function(id){return H.unreadCount(threads[id]||[],'teacher')};
   var lastAt=function(id){var t=threads[id]||[];return t.length?Number(t[t.length-1].createdAt)||0:0};
-  legacyUnread=ids.reduce(function(n,id){return n+newFor(id)},0);drawMessagesCount();
+  legacyUnread=window.B3WaitingRules.oldMessages({students:students,messages:threads});drawMessagesCount();
   $('earlierMessages').hidden=!ids.some(function(id){return (threads[id]||[]).length});
   box.replaceChildren();
   if(!ids.length){box.append(el('p','No students are in this class yet.','muted'));return}

@@ -59,7 +59,7 @@
           "icon": "🏠",
           "items": [
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
-            "Teacher Home shows what is waiting for you in the class you picked: a red number on each tool, and a line on top like Waiting for you: Homework 7 · Posuk 3. Tap one to open it.",
+            "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",
             "🕒 Class times: set when each of your classes meets, from Teacher Home. Classes with no times yet are named at the top."
           ]
         },

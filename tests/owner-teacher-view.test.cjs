@@ -175,7 +175,7 @@ test('Owner Admin has no Teacher view switch and, opened on its own, goes to the
 test('Homework teacher page narrows classes and messages only in Teacher view', () => {
   const html = fs.readFileSync(path.join(ROOT, 'assignment-center/teacher.html'), 'utf8');
   assert.match(html, /owner-teacher-view\.js/);
-  assert.match(html, /if\(!ownClassIds\|\|\(body\.action!=='dmInbox'&&body\.action!=='dmUnread'\)\)return api\(body\);/, 'everyone else, and every other action, goes straight through');
+  assert.match(html, /var ids=ownClassIds\|\|\(dmOnly\.length\?dmOnly:null\);\s*if\(!ids\|\|\(body\.action!=='dmInbox'&&body\.action!=='dmUnread'\)\)return api\(body\);/, 'everyone else, and every other action, goes straight through');
   assert.match(html, /B3OwnerTeacherView\.narrow\(classes,ownClassIds\)/);
 });
 

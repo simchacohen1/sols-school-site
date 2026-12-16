@@ -406,7 +406,7 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
 <script src="../teacher-class-scope.js"></script>
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
-<script src="../shared/redo-teacher.js?v=20261202-redo"></script>
+<script src="../shared/redo-teacher.js?v=20261202-redo"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
 <script src="./rashi-letter-marks-core.js?v=20261122"></script>
 <script src="./history-core.js?v=20261126-onepage"></script>
 <script>
@@ -607,7 +607,7 @@ function setOpenOnlyPref(on){ try{ localStorage.setItem(OPEN_ONLY_KEY,on?'1':'0'
 function renderRecordings(allRows,recent){
   recent=recent||[];
   const onlyOpen=openOnlyPref();
-  const rows=onlyOpen?allRows.filter(r=>r.sendOpen!==false):allRows;
+  const rows=B3WaitingRules.rashiShown(allRows,onlyOpen);   // Teacher Home counts with the same rule
   recRows={};rows.concat(recent).forEach(r=>{recRows[r.id]=r;});
   const midnight=new Date();midnight.setHours(0,0,0,0);
   recState={allCount:allRows.length,onlyOpen,waiting:rows,marked:recent.filter(r=>Number(r.gradedAt)>=midnight.getTime())};

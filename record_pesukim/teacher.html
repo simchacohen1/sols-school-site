@@ -896,7 +896,7 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"><\/script>')</script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
-<script src="../shared/submission-open-core.js?v=20261124"></script>
+<script src="../shared/submission-open-core.js?v=20261124"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
 <script src="../shared/redo-teacher.js?v=20261202-redo"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
@@ -925,6 +925,9 @@ const markingViewRequested=new URLSearchParams(location.search).get('view')==='m
 const MARKING_ALL_CLASSES_KEY='b3ApprovalAllClasses'; // the same owner switch the Approval Center uses
 function markingAllClassesPref(){try{return localStorage.getItem(MARKING_ALL_CLASSES_KEY)==='1';}catch(_e){return false;}}
 function setMarkingAllClassesPref(on){try{localStorage.setItem(MARKING_ALL_CLASSES_KEY,on?'1':'0');}catch(_e){}}
+// A page opened for one class shows that class (the same recordings as its number on Teacher Home) until the owner ticks "all classes" here.
+let markingAllTicked=false;
+function markingAllClassesOn(){return teacherAccess.role==='admin'&&markingAllClassesPref()&&(markingAllTicked||markingViewRequested||!requestedTeacherClass);}
 // MY classes: a teacher's assigned classes; the owner's own teaching classes (ET and WT unless the owner's teacher record says otherwise).
 async function myMarkingClassIds(){
   const safe=id=>id!=='*'&&/^[A-Za-z0-9_-]{1,100}$/.test(id);
@@ -941,7 +944,7 @@ async function myMarkingClassIds(){
 }
 // The classes the marking list covers: mine, or (owner switch) every active class.
 async function markingScopeClassIds(){
-  if(teacherAccess.role==='admin'&&markingAllClassesPref()){
+  if(markingAllClassesOn()){
     const registry=(await db.ref('b3Games/workspaces/'+teacherWorkspace+'/classes').once('value')).val()||{};
     return Object.keys(registry).filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&registry[id]?.active!==false);
   }
@@ -1784,8 +1787,13 @@ async function refreshWaitingBadge(){
   const scope = await markingScopeClassIds();
   const roster = (await scopedRosterSnapshot(scope)).val() || {};
   const all = (await scopedStudentData(B3PosukGradingQueue.submissionsPath, Object.keys(roster))).val() || {};
+  // Only what the list shows: with "Only posuk I have opened" ticked, the hidden ones are not counted.
+  const configs = {}, only = openOnlyPref();
+  if(only) await Promise.all(scope.map(async id => { configs[id] = await loadOpenConfigForGrading(id); }));
   let n = 0;
-  Object.values(all).forEach(subs => Object.values(subs || {}).forEach(s => { if(s && B3PosukGradingQueue.isPending(s)) n++; }));
+  Object.entries(all).forEach(([sid, subs]) => Object.values(subs || {}).forEach(s => {
+    if(s && B3PosukGradingQueue.isPending(s) && (!only || B3WaitingRules.posukShown(configs[(roster[sid] || {}).classId], sid, s))) n++;
+  }));
   const el = document.getElementById('gradeTabCount'); if(el) el.textContent = n ? String(n) : '';
   return n;
 }
@@ -5593,30 +5601,9 @@ function gradeCardHtml(s, id, graded){
 const OPEN_ONLY_KEY = 'b3PosukGradeOpenOnly';
 function openOnlyPref(){ try{ return localStorage.getItem(OPEN_ONLY_KEY) === '1'; }catch(_e){ return false; } }
 function setOpenOnlyPref(on){ try{ localStorage.setItem(OPEN_ONLY_KEY, on ? '1' : '0'); }catch(_e){} }
-async function loadOpenConfigForGrading(classId){
-  if(!classId || !window.B3SiteSettings || !window.B3SubmissionOpenCore) return null;
-  let out;
-  try{ out = await B3SiteSettings.manageClassAccessAction(classId, 'submissionOpenRead'); }
-  catch(_e){
-    try{ out = await B3SiteSettings.manageClassAccessAction(classId, 'submissionOpenRead', { actorMode:'admin' }); }
-    catch(_e2){ return null; }
-  }
-  const asConfig = st => ({ all: !!(st && st.all), items: Object.fromEntries(((st && st.rules) || []).map(r => [r.rule, true])) });
-  const config = asConfig(out); config.students = {};
-  Object.entries(out.students || {}).forEach(([id, st]) => { config.students[id] = asConfig(st); });
-  return config;
-}
-function submissionPosukKeys(s){
-  if(Array.isArray(s.posukKeys) && s.posukKeys.length) return s.posukKeys;
-  const parts = String(s.selectionKey || '').split('_');
-  if(parts.length < 3) return [];
-  const last = parts.pop(), perek = parts.pop(), prefix = parts.join('_');
-  const m = /^(\d+)(?:-(\d+))?$/.exec(last);
-  if(!m) return [];
-  const out = [];
-  for(let n = Number(m[1]); n <= Number(m[2] || m[1]); n++) out.push(prefix + '_' + perek + '_' + n);
-  return out;
-}
+// Shared with the red number on Teacher Home (shared/waiting-rules.js), so both show the same recordings.
+function loadOpenConfigForGrading(classId){ return B3WaitingRules.loadPosukOpen(window.B3SiteSettings, classId); }
+function submissionPosukKeys(s){ return B3WaitingRules.posukKeys(s); }
 /* ---------- Marking list: one place for all of my classes ----------
    Filters at the top (Today / This week / All, one boy, needs grading / graded). The list is grouped by day.
    Click a row to open that recording right there, ready to grade or delete. Only one is open at a time. */
@@ -5666,7 +5653,7 @@ function gradeNavHtml(){
   const owner = teacherAccess.role === 'admin';
   const classNames = gradeData.scope.map(id => id.length <= 3 ? id.toUpperCase() : id).join(' + ');
   return '<div class="gm-scope">Showing: <b>' + escapeHtml(classNames || 'no classes') + '</b>' +
-      (owner ? ' · <label><input type="checkbox" data-allclasses="1"' + (markingAllClassesPref() ? ' checked' : '') + '> Owner: all classes</label>' : '') +
+      (owner ? ' · <label><input type="checkbox" data-allclasses="1"' + (markingAllClassesOn() ? ' checked' : '') + '> Owner: all classes</label>' : '') +
       ' · <label><input type="checkbox" data-openonly="1"' + (openOnlyPref() ? ' checked' : '') + '> Only posuk I have opened for sending</label>' +
       ' · <button type="button" class="gm-link" data-refresh="1">↻ Refresh</button></div>' +
     (gradeView.backTo ? '<div class="gm-scope"><button type="button" class="gm-link" data-back="1">← Back to ' + escapeHtml(gradeNameOf(gradeView.backTo)) + '’s progress</button></div>' : '');
@@ -5839,7 +5826,7 @@ async function exitMarking(){
   const nav = document.getElementById('gradeNav'), list = document.getElementById('gradeList');
   if(nav){ nav.hidden = false; nav.innerHTML = gradeNavHtml(); }
   if(list){ list.hidden = false; renderGradeList(); }
-  const waiting = gradeData.items.filter(x => B3PosukGradingQueue.isPending(x)).length;
+  const waiting = gradeData.items.filter(x => B3PosukGradingQueue.isPending(x) && gradeShownByOpenFilter(x)).length;
   const count = document.getElementById('gradeTabCount'); if(count) count.textContent = waiting ? String(waiting) : '';
 }
 function markingKey(e, down){
@@ -5943,7 +5930,7 @@ async function loadGradeTab(){
       await Promise.all(scope.map(async id => { gradeData.openConfigs[id] = await loadOpenConfigForGrading(id); }));
     }
   }catch(err){ console.error(err); mainEl.innerHTML = '<div class="empty-msg">Could not load recordings to grade.</div>'; return; }
-  const waitingTotal = gradeData.items.filter(s => B3PosukGradingQueue.isPending(s)).length;
+  const waitingTotal = gradeData.items.filter(s => B3PosukGradingQueue.isPending(s) && gradeShownByOpenFilter(s)).length;
   document.getElementById('gradeTabCount').textContent = waitingTotal ? String(waitingTotal) : '';
   mainEl.innerHTML = '<div id="gradeNav" class="gp-opts"></div><div id="gradeList">' +
     '<section class="gp-section cr-sec cr-amber" id="gradePanelWaiting"><h2><span class="cr-h-ico" aria-hidden="true">⏳</span>Waiting to mark <span class="gp-n" id="gradeWaitingN"></span><button type="button" class="btn gold gm-start" id="gradeStartBtn" data-start="1">▶ Start marking</button></h2>' +
@@ -5962,7 +5949,7 @@ async function loadGradeTab(){
   };
   navEl.onchange = e => {
     if(e.target.matches('[data-openonly]')){ setOpenOnlyPref(e.target.checked); loadGradeTab(); }
-    else if(e.target.matches('[data-allclasses]')){ setMarkingAllClassesPref(e.target.checked); gradeView.sid = ''; applyPickFilter(); loadGradeTab(); }
+    else if(e.target.matches('[data-allclasses]')){ setMarkingAllClassesPref(e.target.checked); markingAllTicked = e.target.checked; gradeView.sid = ''; applyPickFilter(); loadGradeTab(); }
   };
   document.getElementById('gradeMarking').onclick = e => {
     if(e.target.closest('[data-mskip]')){ if(gradeMarking && gradeMarking.card){ gradeMarking.card = null; gradeMarking.lastText = ''; markingAdvance(true); } }

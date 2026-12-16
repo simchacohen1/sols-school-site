@@ -273,6 +273,12 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-waiting b{font:700 16px 'Fredoka',sans-serif;color:#b91c1c;white-space:nowrap}
 .th-waiting a{color:#12407a;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;border-radius:6px;padding:2px 3px}
 .th-waiting a strong{color:#b91c1c;font-weight:900}
+.th-waiting .wi{display:inline-flex;align-items:center;gap:0 4px;min-width:0;max-width:100%;padding:0 8px;border:1px solid #d5deec;border-radius:999px;background:#fff;white-space:nowrap}
+.th-waiting .wi i{font-style:normal}
+.th-waiting .wi a{display:inline-flex;gap:4px;min-width:0}
+.th-waiting .wi .wt{overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.th-waiting button{border:0;background:none;font:inherit;color:#12407a;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 3px;border-radius:6px}
+.th-waiting button strong{color:#b91c1c;font-weight:900}.th-waiting button:hover{background:#e0ecff}
 .th-waiting a:hover{background:#e0ecff}.th-waiting a:focus-visible{outline:3px solid #1d6fd6}
 .th-waiting .dot{color:#94a3b8}.th-waiting .quiet{color:#52607a;font-size:14px}
 .th-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:800 12px/1 Arial,sans-serif;white-space:nowrap}
@@ -287,3 +293,12 @@ html[data-th-colors=dark] .th-waiting{color:#e6ecf8}
 html[data-th-colors=dark] .th-waiting b,html[data-th-colors=dark] .th-waiting a strong{color:#ffa3a8}
 html[data-th-colors=dark] .th-waiting a{color:#a9cdff}html[data-th-colors=dark] .th-waiting a:hover{background:#1b2740}
 html[data-th-colors=dark] .th-waiting .quiet{color:#a8b6d2}
+html[data-th-colors=dark] .th-waiting .wi{background:#16213a;border-color:#34456b}
+html[data-th-colors=dark] .th-waiting button{color:#a9cdff}html[data-th-colors=dark] .th-waiting button strong{color:#ffa3a8}html[data-th-colors=dark] .th-waiting button:hover{background:#1b2740}
+/* "Which class?" (work waits in another class too) and the class tabs of Approvals: the same card as Approvals. */
+.approvals-card a .ap-title{flex:1 1 auto;min-width:0}.approvals-card a .th-badge{height:22px;min-width:22px}.approvals-card a small{font-weight:600;color:#64748b}
+.ap-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.ap-tabs:empty{display:none}
+.approvals-card .ap-tabs button{display:inline-flex;align-items:center;gap:6px;margin:0;padding:7px 12px;border:2px solid #bcd0ee;border-radius:999px;background:#eef4ff;color:#12407f;font-size:14px}
+.approvals-card .ap-tabs button[aria-pressed=true]{background:#12407f;border-color:#12407f;color:#fff}
+.th-ov-open:has(.th-badge),.th-ov-more:has(.th-badge){display:inline-flex;align-items:center;gap:6px}
+.th-ov-chip>span:not(.th-ic):not(.th-badge){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

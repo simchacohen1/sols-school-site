@@ -130,10 +130,11 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
     // game (one tap, a timer, or a game set to open by default). The old hard lock and the Locks-panel lock still close it; a temporary unlock from the Locks panel
     // is the teacher opening it, so it counts as open.
     const state = { gamesLocked: flag, itemAccess, school };
-    if (flag === true || lock.locked) return true;
+    if (flag === true) return true;
     // "Allow now": the class is locked but the teacher let a game through, so the Arcade is reachable (assertGameOn keeps
-    // every other game closed).
+    // every other game closed). Before the Locks-panel lock, because the big LOCK button locks the class AND every tool there.
     if (lockAllow.anyGameThrough({ classId, settings: siteSettings || {}, classRow: row || {}, itemAccess, date: new Date() })) return false;
+    if (lock.locked) return true;
     if (!arcadeOpen.anyGameOpen(state, Date.now()) && lock.state?.kind !== 'override-open') return true;
     return !allowsMultiplayer({ actorRole: 'student', classId, studentId, settings: siteSettings || {}, classRow: row || {} });
   } catch (error) { return true; }

@@ -91,6 +91,13 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   if (!core || !api || !Bridge) { message('This page could not start. Please go back and try again.'); return; }
   if (!api.TOOL.test(id)) { message('This tool could not be opened. Please go back and choose it again.'); return; }
 
+  // "Allow now" during a class lock: the server says this tool is let through, so student-lock.js takes its cover off this page too.
+  function allowNow(on) {
+    var was = !!(window.B3LockAllow && window.B3LockAllow.locked);
+    if (was === on) return;
+    window.B3LockAllow = { locked: on, ids: on ? ['class-activities'] : [] };
+    try { window.dispatchEvent(new Event('b3lock:allow')); } catch (e) { /* the cover is checked every second anyway */ }
+  }
   // Every few seconds (and when the tab is shown again) ask whether the tool must close: switched off, taken off the class,
   // closed in the 🔒 panel, class or site locked. A definite "no" closes it; a lost connection only after several tries.
   function watchOpen(frame) {
@@ -109,7 +116,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       clearTimeout(timer);
       var body = { action: 'check', id: id };
       if (teacherClass) body.classId = teacherClass;
-      api.call(body).then(function (d) { lost = 0; if (d && d.open === false) close('Your teacher closed this tool.'); })
+      api.call(body).then(function (d) { lost = 0; allowNow(d && d.allowed === true); if (d && d.open === false) close('Your teacher closed this tool.'); })
         .catch(function (e) {
           if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { close('Your teacher closed this tool.'); return; }
           lost += 1;
@@ -266,6 +273,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     var okHost = u && core.ALLOWED_HOSTS.indexOf(u.origin) >= 0;
     var okPath = u && u.pathname === '/a/' + id + '/' && /^[0-9a-z]{9}[A-Za-z0-9_-]{20,64}$/.test(u.searchParams.get('t') || '') && !u.hash;
     if (!okHost || !okPath) throw new Error('This tool could not be opened.');
+    allowNow(data.allowed === true);
     $('title').textContent = core.cleanText(data.name, 60) || 'Lab tool';
     $('icon').textContent = core.cleanText(data.icon, 16);
     document.title = $('title').textContent + ' · SOLS Lab';
@@ -285,7 +293,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   }).catch(function (e) { message(e.status === 401 ? 'Please sign in first, then open the tool again.' : (e.message || 'This tool could not be opened.')); });
 })();
 </script>
-<script defer src="../student-lock.js?v=20261215-class1" data-feature="class-activities"></script>
+<script defer src="../student-lock.js?v=20261215-allow1" data-feature="class-activities"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261214-seen1"></script>
 </body>
 </html>

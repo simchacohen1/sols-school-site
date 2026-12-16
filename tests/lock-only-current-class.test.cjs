@@ -11,7 +11,7 @@ const locked = () => ({ features: Object.fromEntries(core.FEATURES.map(f => [f.i
 const allDay = { u: { name: 'T', rules: { a: { days: core.DAYS.slice(), start: '00:00', end: '23:59', targets: ['gematria'] } } } };
 
 // classes: { id: locks, or undefined = its locks have not arrived yet }
-async function boy({ classes, signedIn, names = {}, feature = 'multiplayer-center', live = '' }) {
+async function boy({ classes, signedIn, names = {}, feature = 'multiplayer-center', live = '', allow = undefined }) {
   const store = { b3Games_studentId: 'boy1' }; if (signedIn) store.b3Games_studentClass = signedIn;
   const el = () => {
     const e = { style: {}, children: [], hidden: false, isConnected: true, textContent: '', setAttribute() {}, removeAttribute() {}, hasAttribute: () => false, remove() {},
@@ -31,7 +31,7 @@ async function boy({ classes, signedIn, names = {}, feature = 'multiplayer-cente
     once: async () => { const v = await answer(p); return { val: () => v }; }, off() {},
     on: (_e, cb) => { const c = /classes\/([^/]+)\/locks/.exec(p); if (c && classes[c[1]] !== undefined) setTimeout(() => cb({ val: () => classes[c[1]] }), 0); return cb; }
   }) };
-  const window = { B3StudentLockCore: core, B3ClassTimerStudent: { start() {} }, FTTArcadeInvites: { start() {} }, B3_FIREBASE_CONFIG: {}, ClassPointerLiveClass: live, addEventListener() {}, dispatchEvent: e => events.push(e.type) };
+  const window = { B3StudentLockCore: core, B3ClassTimerStudent: { start() {} }, FTTArcadeInvites: { start() {} }, B3_FIREBASE_CONFIG: {}, ClassPointerLiveClass: live, B3LockAllow: allow, B3ArcadeOpen: require('../arcade-open-policy.js'), addEventListener() {}, dispatchEvent: e => events.push(e.type) };
   window.top = window;
   window.firebase = { apps: [{}], database: () => db, auth: () => ({}) };
   const document = { currentScript: { src: 'https://x.test/student-lock.js', getAttribute: a => a === 'data-feature' ? feature : '' }, documentElement: root, head: root, body: Object.assign(el(), { inert: false }),
@@ -102,4 +102,27 @@ test('the page gate\'s closed cover names the class; waiting, the emergency lock
 });
 test('the home page\'s locked card names the class', () => {
   assert.match(read('index.html'), /"Your class is locked";el\("lockedMessage"\)\.textContent=String\(myClassRecord\?\.name\|\|myClassId\)\+" is locked right now/);
+});
+
+// Allow now after the big LOCK button (15 Dec 2026): it locks the class AND every tool, and the cover stayed up over the allowed tool.
+test('Allow now takes the cover off the allowed tool only', async () => {
+  const on = (feature, ids, more = {}) => boy({ classes: { one: locked() }, signedIn: 'one', feature, allow: { locked: true, ids }, ...more });
+  assert.equal((await on('gematria', ['gematria'])).covered(), false);
+  const other = await on('halacha', ['gematria']);
+  assert.equal(other.covered(), true);
+  assert.deepEqual(core.FEATURES.filter(f => !other.window.B3StudentLock.isLocked(f.id)).map(f => f.id), ['gematria'], 'every other tool stays locked');
+  assert.equal((await on('multiplayer-center', ['gematria'])).covered(), true, 'a game with a page of its own does not open the Arcade');
+  assert.equal((await on('multiplayer-center', ['connect-four'])).covered(), false, 'an Arcade game opens the Arcade (the gate keeps the other games shut)');
+  assert.equal((await on('record-mishnayos-quiz', ['posuk-practice-scroll'])).covered(), false, 'one item, four tiles');
+  assert.equal((await on('chayus-meter', ['davening'])).covered(), false);
+});
+test('Allow now counts only while the class is locked, and only for the class he is signed in to', async () => {
+  assert.equal((await boy({ classes: { one: locked() }, signedIn: 'one', feature: 'gematria', allow: { locked: false, ids: ['gematria'] } })).covered(), true);
+  assert.equal((await boy({ classes: { one: {}, two: locked() }, signedIn: 'one', live: 'two', feature: 'gematria', allow: { locked: true, ids: ['gematria'] } })).covered(), true);
+});
+test('Allow now and Stop allowing reach an open page by themselves', async () => {
+  const b = await boy({ classes: { one: locked() }, signedIn: 'one', feature: 'gematria' });
+  assert.equal(b.covered(), true);
+  b.window.B3LockAllow = { locked: true, ids: ['gematria'] }; await b.secondPasses(); assert.equal(b.covered(), false);
+  b.window.B3LockAllow = { locked: true, ids: [] }; await b.secondPasses(); assert.equal(b.covered(), true);
 });

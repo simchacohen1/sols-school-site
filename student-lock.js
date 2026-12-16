@@ -164,6 +164,23 @@
   }
 
   // ---------- deciding ----------
+  // "Allow now": while the class is LOCKED the teacher let a tool through for a while. The big LOCK button locks the class AND every
+  // tool here, so the allowance has to open this lock too, or the boy stays under the dark blue cover. The page gate (game-gate.js; on
+  // the home page index.html) works out what is allowed, only while the class is locked and never in the emergency lock: B3LockAllow.
+  // One allowed item can be several features here; a game without a page of its own is played in the Arcade.
+  var ALLOW_OPENS = { 'posuk-practice-scroll': ['posuk-practice-scroll', 'chumash-quiz', 'record-mishnayos', 'record-mishnayos-quiz'], 'davening': ['chayus-meter'] };
+  function allowedFeatures() {
+    var a = window.B3LockAllow, out = {}, policy = window.B3ArcadeOpen;
+    if (!a || a.locked !== true || !Array.isArray(a.ids)) return out;
+    a.ids.forEach(function (id) {
+      if (Object.prototype.hasOwnProperty.call(ALLOW_OPENS, id)) ALLOW_OPENS[id].forEach(function (f) { out[f] = true; });
+      else if (core.FEATURES.some(function (f) { return f.id === id; })) out[id] = true;
+      else if (policy && policy.isGame && policy.isGame(id)) out['multiplayer-center'] = true;
+    });
+    return out;
+  }
+  window.addEventListener('b3lock:allow', function () { evaluate(); });
+
   function evaluate() {
     if (!core) return;
     // The locks come from the class the student is in right now: the live lesson's class, else the class he is signed in to, else the
@@ -182,6 +199,10 @@
     // while his class has a live lesson, so when the lesson ends the lock is back as it was. The server checks the same.
     if (window.ClassPointerLiveClass && states['class-pointer'] && states['class-pointer'].locked) {
       states['class-pointer'] = Object.assign({}, states['class-pointer'], { locked: false, kind: 'lesson-live' });
+    }
+    // The allowance belongs to the class he is signed in to, so it counts only when that class decides.
+    if (current && current === signedIn) {
+      Object.keys(allowedFeatures()).forEach(function (f) { if (states[f] && states[f].locked) states[f] = Object.assign({}, states[f], { locked: false, kind: 'allowed-now' }); });
     }
     // Tell the home page which class is teaching right now (live lesson or schedule, not just the one he is signed in to), so it can
     // sign him in to that class (see index.html).

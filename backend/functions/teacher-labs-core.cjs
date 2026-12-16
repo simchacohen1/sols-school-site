@@ -426,12 +426,16 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const tool=await loadTool(get,id);
     if(student){
       const {classId,studentId}=await authorizeStudent(get,identity);
-      const ok=!!tool&&tool.classIds[classId]===true&&await live(get,tool)&&openNow(await classState(get,classId),{classId,studentId,id,now});
-      if(action==='check')return{open:ok};
+      const state=await classState(get,classId);
+      const ok=!!tool&&tool.classIds[classId]===true&&await live(get,tool)&&openNow(state,{classId,studentId,id,now});
+      // Open only by "Allow now" during a class lock: the tool's page then also lifts the per-tool lock the big LOCK button set.
+      const allowed=ok&&lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled},itemAccess:state.itemAccess,date:new Date(now())});
+      if(action==='check')return allowed?{open:ok,allowed}:{open:ok};
       if(!ok)throw fail(tool&&tool.classIds[classId]===true?'Your teacher has not opened this tool right now.':'That tool is not available.',tool?403:404);
       const profile=await get(`b3Games/students/${studentId}/profile`);
       const className=cleanText(await get(`${base}classes/${classId}/name`),60)||classId;
-      return await issue({store,now,random,host,tool,entry:{classId,studentId,uid:identity.uid},me:{role:'student',firstName:firstName(profile&&profile.name),classId,className}});
+      const pass=await issue({store,now,random,host,tool,entry:{classId,studentId,uid:identity.uid},me:{role:'student',firstName:firstName(profile&&profile.name),classId,className}});
+      return allowed?{...pass,allowed}:pass;
     }
     const classId=body?.classId?String(body.classId):'';
     const ok=!!tool&&await canPreview({get,identity,tool,ownerEmail,stagingPassword,classId});

@@ -80,9 +80,10 @@ async function lockedFor({get,classId,studentId,now}){
   // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
   if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;
   const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined},date:new Date(now())});
-  // "Allow now": the class is locked but the teacher let Class Activities through (the grant above still has to be on).
-  if(!open&&!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())}))return true;
-  return(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked===true;
+  if(open&&(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked!==true)return false;
+  // "Allow now": the class is locked but the teacher let Class Activities through (the grant above still has to be on). The big LOCK
+  // button locks the class AND every tool, so the allowance opens both locks. It counts only while the class is locked.
+  return!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())});
 }
 
 async function loadRecord({get,id}){

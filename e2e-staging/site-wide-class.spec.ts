@@ -26,7 +26,7 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 const make = (name: string) => helper('create', '--name', name, '--student', 'test_student_alef', '--teacher', teacher!.uid!).split(/\s+/).pop()!;
 const contexts: BrowserContext[] = [];
-test.beforeAll(() => { CLS_A = make('siteclass-a'); CLS_B = make('siteclass-b'); });
+test.beforeAll(() => { const run = Date.now().toString(36); CLS_A = make('siteclass-a-' + run); CLS_B = make('siteclass-b-' + run); });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
   for (const id of [CLS_A, CLS_B]) if (id) { try { helper('delete', id); } catch { console.error('Could not delete the temporary class ' + id); } }
@@ -60,7 +60,8 @@ async function switchTo(page: Page, id: string) {
 
 test('the class chosen once is used by every teacher page, in every open tab, and kept', async ({ browser }) => {
   const { ctx, first } = await teacherContext(browser);
-  // Tab A: a teacher page opened on class A (an explicit choice) makes A the class for the whole site.
+  // The teacher's shared class is A (a ?class= link alone no longer sets it: tests/class-never-changes-by-itself.test.cjs).
+  await first.evaluate(id => { const u = (window as any).firebase.auth().currentUser.uid; for (const k of [u, '*']) { localStorage.setItem('b3TeacherClass:' + k, id); localStorage.setItem('b3TeacherClassLast:' + k, id); } }, CLS_A);
   const a = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_A}`);
   await expectTag(a, CLS_A);
   await expect(a.locator('#fttTeacherClassBtn')).toBeVisible();
@@ -69,7 +70,7 @@ test('the class chosen once is used by every teacher page, in every open tab, an
   // Other teacher pages, opened with NO class in the link, land on A, never on the first class or ET.
   const posuk = await open(ctx, '/record_pesukim/teacher.html');
   const history = await open(ctx, '/activity-history/index.html');
-  const multiplayer = await open(ctx, '/multiplayer/index.html');
+  const multiplayer = await open(ctx, '/multiplayer/index.html?class=' + CLS_A);   // as Teacher Home links it; without a class the page asks
   const showTeacher = await open(ctx, '/game-show/teacher.html');
   await expectTag(posuk, CLS_A); await expectTag(history, CLS_A); await expectTag(multiplayer, CLS_A); await expectTag(showTeacher, CLS_A);
   await expect(multiplayer.locator('#status, .notice').first()).toContainText(NAME(CLS_A), { timeout: 45000 });
@@ -130,6 +131,10 @@ test('a live Class Pointer lesson keeps its class, then follows the shared choic
   await expectPicker(lesson, CLS_A, 30000);
   expect(new URL(lesson.url()).searchParams.get('class')).toBe(CLS_A);
   await shot(lesson, 'lesson-ended-follows-A');
+
+  // The first tab has moved to A and opens A's lesson by itself. A second tab on A would then only be its Student Screens
+  // window (teacher-tabs.js: one lesson per class), never a live lesson of its own, so close the first tab before opening it.
+  await lesson.close();
 
   // Switching on the live lesson's own tab is the one way to move it (it asks first and ends that lesson).
   const lesson2 = await open(ctx, '/class-pointer-prototype/classroom.html?dashboard=teacher&class=' + CLS_A);

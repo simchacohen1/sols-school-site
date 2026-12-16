@@ -45,7 +45,7 @@ test('teacher: the Teacher Home tile (in every class) opens the upload page', as
     await pickClassIfAsked(page);
     await expect(page.locator('.th-sec').first()).toBeVisible({ timeout: 45000 });
     // The tile must be there in EVERY class the teacher has, whether or not that class has the tool switched on.
-    const values = await page.locator('#homeClassPick option').evaluateAll(o => o.map(x => (x as HTMLOptionElement).value).filter(v => v !== 'all'));
+    const values = await page.locator('#homeClassPick option').evaluateAll(o => o.map(x => (x as HTMLOptionElement).value).filter(v => v !== 'all' && !v.startsWith('peek:')));
     expect(values.length).toBeGreaterThan(0);
     for (const v of values) {
       await page.locator('#homeClassPick').selectOption(v);

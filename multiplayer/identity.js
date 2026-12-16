@@ -90,7 +90,7 @@
   // The teacher's site-wide class (saved by class-confirm-gate.js for this account), if it is one this account can use.
   function siteClass(uid, assigned, ownerMode) {
     try {
-      var id = localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || '';
+      var id = sessionStorage.getItem('b3PeekClass') || localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || '';
       if (id === 'all') id = localStorage.getItem('b3TeacherClassLast:' + uid) || localStorage.getItem('b3TeacherClassLast:*') || '';
       return VALID_ID.test(id) && (ownerMode || assigned.indexOf(id) >= 0) ? id : '';
     } catch (e) { return ''; }

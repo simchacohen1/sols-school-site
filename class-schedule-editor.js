@@ -152,7 +152,7 @@
     }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (ids) { return Object.keys(ids || {}); });
   }
   // The class picked for the whole site (class-confirm-gate.js), else the first class with no times, else the first one.
-  function siteClass(uid) { try { return localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || ''; } catch (e) { return ''; } }
+  function siteClass(uid) { try { return sessionStorage.getItem('b3PeekClass') || localStorage.getItem('b3TeacherClass:' + uid) || localStorage.getItem('b3TeacherClass:*') || ''; } catch (e) { return ''; } }
 
   async function start(user) {
     var token = await user.getIdTokenResult(), claims = token && token.claims || {};

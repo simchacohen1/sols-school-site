@@ -384,7 +384,7 @@
     const base = 'b3Games/workspaces/' + WS + '/classes';
     // Start sharing at once, from what is already known (the shared class, else this page's own class). The full class list
     // is loaded in the background: for the owner it is the whole classes tree (about 1 MB), and sharing must never wait for it.
-    let shared = ''; try { shared = (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
+    let shared = ''; try { shared = sessionStorage.getItem('b3PeekClass') || (window.B3ClassGate && window.B3ClassGate.current && window.B3ClassGate.current()) || localStorage.getItem('b3TeacherClass:*') || localStorage.getItem('b3ControlClass') || ''; if (shared === 'all') shared = localStorage.getItem('b3TeacherClassLast:*') || ''; } catch (_) { /* optional */ }
     const isAdmin = who.access.role === 'admin';
     const myIds = [...new Set(who.access.classIds || [])].filter(id => SAFE_ID.test(id));
     if (!isAdmin && !myIds.length) { note.textContent = 'No classes are assigned to this teacher, so nothing is shared.'; return; }

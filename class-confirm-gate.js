@@ -52,19 +52,58 @@
   // The account's saved class. Before sign-in settles (no account id yet) the
   // newest teacher's choice on this browser is used; once the account is known
   // only that account's own choice counts.
-  function readSite() { var u = uid(); return lsGet(SITE + (u || ANY)); }
-  function readLast() { var u = uid(); return lsGet(LAST + (u || ANY)) || lsGet(KEY); }
+  function sharedSite() { var u = uid(); return lsGet(SITE + (u || ANY)); }
+  function readSite() { return peekId() ? (ssGet(PEEK_ALL) ? ALL : peekId()) : sharedSite(); }
+  function readLast() { var u = uid(); return peekId() || lsGet(LAST + (u || ANY)) || lsGet(KEY); }
+  // PEEK: a class for THIS TAB only. It is kept in sessionStorage, which the browser keeps per tab and drops when the tab
+  // closes, so no other tab can see it. While a tab peeks, every page in it reads the peeked class as "the site class",
+  // a class picked inside a page moves only the peek, and switches made in other tabs are ignored here.
+  // site-class.js, multiplayer/identity.js, class-schedule-editor.js, davening-sync/sync.js and admin.html read the same key.
+  var PEEK = 'b3PeekClass', PEEK_UID = 'b3PeekUid', PEEK_ALL = 'b3PeekAll';
+  function ssGet(k) { try { return root.sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function ssSet(k, v) { try { if (v) root.sessionStorage.setItem(k, v); else root.sessionStorage.removeItem(k); } catch (e) {} }
+  function peekId() {
+    var id = ssGet(PEEK), u, owner;
+    if (!id) return '';
+    u = uid(); owner = ssGet(PEEK_UID);
+    if (!SAFE.test(id) || (u && owner && u !== owner)) { clearPeek(); return ''; }   // another account signed in on this tab
+    return id;
+  }
+  function clearPeek() { ssSet(PEEK, ''); ssSet(PEEK_UID, ''); ssSet(PEEK_ALL, ''); }
+  function announce(id) { try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: id } })); } catch (e) {} }
+  // Returns true only when the peek was really saved (a browser that blocks storage cannot peek).
+  function startPeek(id) {
+    if (id === ALL || !SAFE.test(id || '')) return false;
+    ssSet(PEEK, id); ssSet(PEEK_UID, uid()); ssSet(PEEK_ALL, '');
+    if (ssGet(PEEK) !== id) return false;
+    announce(id);
+    return true;
+  }
+  // Back to the class every other tab is on. silent: the caller is about to choose a class for all tabs.
+  function endPeek(silent) {
+    if (!peekId()) return;
+    clearPeek();
+    remoteSeen = '';
+    if (!silent && sharedSite()) announce(sharedSite());
+  }
   function writeLast(id) { lsSet(KEY, id); }
   function setSite(id) {
     if (id !== ALL && !SAFE.test(id || '')) return;
     // A panel embedded in a page (Follow, Class Access) never changes the class for the whole site; only a page of its own does.
     try { if (root.self && root.top && root.self !== root.top) return; } catch (e) { return; }
+    if (peekId()) {   // this tab is peeking: the pick stays in this tab (picking the shared class ends the peek)
+      if (id === sharedSite()) clearPeek();
+      else if (id === ALL) ssSet(PEEK_ALL, '1');
+      else { ssSet(PEEK, id); ssSet(PEEK_ALL, ''); }
+      announce(id);
+      return;
+    }
     var u = uid();
     remoteSeen = '';   // a choice made here: the next change from another tab is news again
     if (u) lsSet(SITE + u, id);
     lsSet(SITE + ANY, id);
     if (id !== ALL) { if (u) lsSet(LAST + u, id); lsSet(LAST + ANY, id); writeLast(id); lsSet('b3ControlClass', id); }
-    try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: id } })); } catch (e) {}
+    announce(id);
   }
   // Another tab of this browser switched the class: tell this page too, right away.
   // (The browser fires "storage" only in the OTHER tabs, never in the tab that wrote.)
@@ -79,6 +118,7 @@
       var u = uid(), mine = SITE + (u || ANY);
       if (e.key !== mine && e.key !== SITE + ANY) return;   // another account's choice is not ours
       if (e.newValue !== ALL && !SAFE.test(e.newValue)) return;
+      if (peekId()) return;   // this tab is peeking: it stays where it is
       if (e.newValue === remoteSeen) return;
       remoteSeen = e.newValue;
       try { root.dispatchEvent(new root.CustomEvent('b3-class-changed', { detail: { id: e.newValue, remote: true } })); } catch (err) {}
@@ -412,6 +452,7 @@
     watchOtherTabs: watchOtherTabs,
     current: function () { var s = readSite(); return s === ALL ? readLast() : s; },
     label: label, setNames: setNames, pickable: pickable, isOwner: isOwner, getSite: readSite, getLast: readLast, setSite: setSite,
+    startPeek: startPeek, endPeek: endPeek, peeking: function () { return !!peekId(); }, getShared: sharedSite,
     navAllowed: navAllowed, ready: ready, mineOf: mineOf, showAllSchool: showAllSchool, setShowAllSchool: setShowAllSchool, SCHOOL: SCHOOL,
     effective: '', allowAll: false
   };

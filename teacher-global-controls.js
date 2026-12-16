@@ -70,7 +70,7 @@
   function openPointer() {
     var id = currentClass();
     if (onPointerPage() || !classIsValid(id)) return;
-    openWindow(classUrl(POINTER_PATH, id, {dashboard:'teacher'}), 'classPointer');
+    openWindow(classUrl(POINTER_PATH, id, {dashboard:'teacher'}), isPeeking() ? 'classPointerPeek-' + id : 'classPointer');   // a peek never takes over the Class Pointer tab already open
   }
   // The class the buttons act on. Never guessed between several classes: it is
   // the class already chosen, the class named in the link (also when the page
@@ -167,6 +167,7 @@
   function remember(id) {
     selected = id;
     if (preview) return;   // a preview never changes the owner's own shared class
+    if (isPeeking()) return;   // a peek is this tab's only
     try { localStorage.setItem('b3ControlClass', id); } catch (_) {}
   }
   function className(id) {
@@ -238,6 +239,7 @@
     return OTHER_TONES[n % OTHER_TONES.length];
   }
   function syncClassButton() {
+    syncPeekTag(); syncPeekOptions();
     if (!classBtn) return;
     var id = shownClass(), name = id ? className(id) : 'Choose class';
     classBtn.replaceChildren(el('span', 'ftt-class-label', held ? 'LIVE LESSON' : preview ? 'PREVIEW' : 'CLASS'), el('span', 'ftt-class-name', name), el('span', 'ftt-class-caret', '▾'));
@@ -249,29 +251,123 @@
       : 'Class for every teacher page. Click to switch.';
     classBtn.setAttribute('aria-label', 'Class: ' + (id ? name : 'none chosen') + '. Switch class for all teacher pages.');
   }
+  // ---- Peek: this tab only looks at another class (class-confirm-gate.js keeps it per tab) ----
+  var peekTag = null, peekName = null, menuOpener = null;
+  function isPeeking() { var g = gateApi(); return !preview && !!(g && g.peeking && g.peeking()); }
+  function canPeek() { var g = gateApi(); return authorized && !preview && !!(g && g.startPeek); }
+  function classHref(id) {
+    var url = new URL(location.href);
+    if (!id || id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
+    return url.href;
+  }
+  // Moves this page to a class. A live lesson on this tab is ended properly first (never waits more than 4 seconds for it).
+  function leaveTo(href) {
+    var gone = false;
+    function go() { if (gone) return; gone = true; if (href === location.href) location.reload(); else location.assign(href); }
+    var lesson = lessonIsLive() && window.ClassPointerDashboard;
+    if (!lesson || typeof lesson.end !== 'function') { go(); return; }
+    setTimeout(go, 4000);
+    try { Promise.resolve(lesson.end()).then(go, go); } catch (_) { go(); }
+  }
+  function peekAt(id) {
+    closeClassMenu();
+    if (!canPeek() || !classIsValid(id) || id === shownClass()) return;
+    if (lessonIsLive() && !window.confirm('This ends the live lesson in this tab. Peek at ' + className(id) + '?')) return;
+    if (!gateApi().startPeek(id)) return;
+    held = false; selected = id;
+    if (window.__b3ClassLive) { loadedClass = id; syncClassButton(); return; }
+    leaveTo(classHref(id));
+  }
+  function backFromPeek() {
+    var g = gateApi(), was = shownClass();
+    closeClassMenu();
+    if (!isPeeking()) { syncClassButton(); return; }
+    var shared = g.getShared();
+    if (shared !== was && lessonIsLive() && !window.confirm('This ends the live lesson in this tab. Go back?')) return;
+    g.endPeek();
+    held = false; selected = siteClass() || selected;
+    if (shared && (window.__b3ClassLive || shared === was)) { loadedClass = siteClass(); syncClassButton(); return; }
+    leaveTo(classHref(shared));
+  }
+  // "Peeking: B3 WT  [Back]" takes the place of the class picker in the page's top bar, so it needs no room of its own.
+  function syncPeekTag() {
+    var on = authorized && isPeeking() && !!classBtn;
+    if (!on) {
+      if (peekTag) peekTag.remove();
+      document.documentElement.removeAttribute('data-b3-peek');
+      return;
+    }
+    if (!peekTag) {
+      peekTag = el('span'); peekTag.id = 'fttPeekTag'; peekTag.setAttribute('role', 'group'); peekTag.setAttribute('aria-label', 'Peeking at another class, in this tab only');
+      peekName = el('button'); peekName.id = 'fttPeekName'; peekName.type = 'button'; peekName.setAttribute('aria-haspopup', 'menu'); peekName.setAttribute('aria-expanded', 'false');
+      peekName.title = 'Only this tab is on this class. Your other tabs stay where they are. Click for another class.';
+      peekName.addEventListener('click', openClassMenu);
+      var back = el('button', '', '← Back'); back.id = 'fttPeekBack'; back.type = 'button'; back.title = 'Stop peeking and go back to the class your other tabs are on';
+      back.addEventListener('click', backFromPeek);
+      peekTag.append(el('span', 'ftt-peek-word', 'Peeking:'), peekName, back);
+    }
+    var name = className(shownClass() || gateApi().getSite());
+    if (peekName.textContent !== name) { peekName.textContent = name; peekName.setAttribute('aria-label', 'Peeking at ' + name + '. Choose another class.'); }
+    var place = (onPointerPage() && document.querySelector('.cp-topbar .pointer-class-picker')) || document.querySelector('.th-mid>.th-classpick') || classBtn;
+    if (place.parentNode && peekTag.nextSibling !== place) {
+      place.parentNode.insertBefore(peekTag, place);
+      setTimeout(function() { window.dispatchEvent(new Event('resize')); }, 0);   // Class Pointer fits its top bar again around the tag
+    }
+    document.documentElement.setAttribute('data-b3-peek', '1');
+  }
+  // Teacher Home and Class Pointer have their own dropdown as the class picker: it gets a "Peek" group under the classes.
+  var PEEK_SELECTS = ['homeClassPick', 'pointerClassChoice'], PEEK_VALUE = /^peek:/;
+  function syncPeekOptions() {
+    PEEK_SELECTS.forEach(function(id) {
+      var sel = document.getElementById(id);
+      if (!sel || sel.tagName !== 'SELECT') return;
+      var old = sel.querySelector('optgroup[data-ftt-peek]'), rows = [];
+      if (canPeek() && !isPeeking() && !sel.disabled) rows = Array.prototype.filter.call(sel.options, function(o) {
+        return !PEEK_VALUE.test(o.value) && o.value !== sel.value && classIsValid(o.value);
+      });
+      var want = rows.map(function(o) { return o.value + '=' + o.textContent; }).join('|');
+      if ((old ? old.getAttribute('data-ftt-peek') : '') === want) return;   // unchanged: never touch a list that may be open
+      if (old) old.remove();
+      if (!want) return;
+      var group = el('optgroup'); group.label = '👁 Peek (this tab only)'; group.setAttribute('data-ftt-peek', want);
+      rows.forEach(function(o) { var p = el('option', '', '👁 ' + o.textContent); p.value = 'peek:' + o.value; group.appendChild(p); });
+      sel.appendChild(group);
+    });
+  }
+  // Runs before the page's own "change" handlers, which must never see a Peek choice as a class.
+  function onPeekPicked(e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'SELECT' || !PEEK_VALUE.test(t.value)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var id = t.value.slice(5);
+    t.value = shownClass();
+    peekAt(id);
+  }
   function closeClassMenu() {
     if (classMenu) classMenu.hidden = true;
-    if (classBtn) classBtn.setAttribute('aria-expanded', 'false');
+    [classBtn, peekName].forEach(function(b) { if (b) b.setAttribute('aria-expanded', 'false'); });
   }
   function switchClass(id) {
     var g = gateApi();
     closeClassMenu();
     if (preview) { if (classIsValid(id)) { selected = id; loadedClass = id; syncClassButton(); syncBoysWatch(); } return; }   // preview: just look at another class of that teacher
     if (!g || (id !== 'all' && !classIsValid(id))) return;
-    if (id === shownClass()) { if (held) { held = false; syncClassButton(); } return; }
+    // Peeking: a normal pick ends the peek and is the class for every tab, also when it is the class being peeked at.
+    var peeked = isPeeking(), already = id === shownClass();
+    if (already && !peeked) { if (held) { held = false; syncClassButton(); } return; }
     // Switching on the live lesson's own tab is the one way to move it, and it ends that lesson.
-    if (lessonIsLive() && !window.confirm('This ends the live lesson. Switch to ' + className(id) + '?')) return;
+    if (!already && lessonIsLive() && !window.confirm('This ends the live lesson. Switch to ' + className(id) + '?')) return;
     held = false;
+    if (peeked) g.endPeek(true);
     g.setSite(id);
     // A page that follows the choice live (Teacher Home) does not need a reload.
-    if (window.__b3ClassLive) { syncClassButton(); return; }
-    var url = new URL(location.href);
-    if (id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
-    location.assign(url.href);
+    if (window.__b3ClassLive || already) { loadedClass = siteClass(); syncClassButton(); return; }
+    leaveTo(classHref(id));
   }
-  function openClassMenu() {
+  function openClassMenu(e) {
     if (!classMenu) return;
     if (!classMenu.hidden) { closeClassMenu(); return; }
+    menuOpener = isPeeking() && peekName ? peekName : classBtn;
     var g = gateApi(), current = shownClass();
     classMenu.replaceChildren();
     var shown = classes.map(function(row) { return row.id; });
@@ -282,15 +378,22 @@
       var b = el('button', '', item.text + (item.id === current ? ' ✓' : ''));
       b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(item.id === current));
       b.addEventListener('click', function() { switchClass(item.id); });
-      classMenu.appendChild(b);
+      if (!canPeek() || item.id === 'all' || item.id === current || list.length < 2) { classMenu.appendChild(b); return; }
+      var row = el('div', 'ftt-class-row'), p = el('button', 'ftt-class-peek', '👁 Peek');
+      row.setAttribute('role', 'none');
+      p.type = 'button'; p.setAttribute('role', 'menuitem'); p.title = 'Look at ' + item.text + ' in this tab only. Your other tabs stay where they are.';
+      p.setAttribute('aria-label', 'Peek at ' + item.text + ' in this tab only'); p.setAttribute('data-peek-class', item.id);
+      p.addEventListener('click', function() { peekAt(item.id); });
+      row.append(b, p); classMenu.appendChild(row);
     });
+    if (classMenu.querySelector('.ftt-class-peek')) classMenu.appendChild(el('div', 'ftt-class-note', 'Pick a class: all your tabs switch. Peek: only this tab.'));
     var school = schoolToggle(function() { closeClassMenu(); openClassMenu(); });
     if (school) classMenu.appendChild(school);
-    var r = classBtn.getBoundingClientRect();
-    classMenu.style.top = Math.round(r.bottom + 6) + 'px';
-    classMenu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - 200))) + 'px';
+    var r = menuOpener.getBoundingClientRect();
     classMenu.hidden = false;
-    classBtn.setAttribute('aria-expanded', 'true');
+    classMenu.style.top = Math.round(r.bottom + 6) + 'px';
+    classMenu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - classMenu.offsetWidth - 8))) + 'px';
+    menuOpener.setAttribute('aria-expanded', 'true');
     var first = classMenu.querySelector('button'); if (first) first.focus();
   }
   function chosenLabel() {
@@ -483,6 +586,7 @@
       '@media(max-width:620px){.ftt-boys-status{display:none}}',
       // The big class tag: its own colour per class (ET blue, WT green, others their own), one tap to switch.
       'body button#fttTeacherClassBtn{width:auto;height:42px;padding:0 16px;display:inline-flex;align-items:center;gap:9px;background:var(--ftt-class-colour,#475569);color:#fff;font:800 22px Arial,sans-serif;white-space:nowrap;border-radius:999px;box-shadow:0 2px 6px #0f172a40}',
+      'body #fttTeacherQuickBar button#fttTeacherClassBtn[aria-expanded=true]{background:var(--ftt-class-colour,#475569)}',   // readable while its menu is open
       'body button#fttTeacherClassBtn .ftt-class-label{font:800 11px Arial,sans-serif;letter-spacing:.08em;opacity:.9}',
       'body button#fttTeacherClassBtn .ftt-class-caret{font-size:15px;opacity:.9}',
       'body #fttTeacherQuickBar.docked #fttTeacherClassBtn{background:var(--ftt-class-colour,#475569);height:34px;font-size:17px;padding:0 12px;box-shadow:0 0 0 2px #ffffffaa}',
@@ -495,6 +599,20 @@
       '#fttTeacherClassMenu[hidden]{display:none!important}',
       '#fttTeacherClassMenu button{width:auto;height:auto;border:0;background:#fff;color:#1e293b;text-align:left;padding:10px 12px;border-radius:9px;font:700 15px Arial;cursor:pointer;display:block}',
       '#fttTeacherClassMenu button:hover,#fttTeacherClassMenu button:focus-visible,#fttTeacherClassMenu button[aria-checked=true]{background:#e0f2fe;outline:none}',
+      '#fttTeacherClassMenu .ftt-class-row{display:flex;align-items:stretch;gap:6px}#fttTeacherClassMenu .ftt-class-row>button:first-child{flex:1 1 auto}',
+      '#fttTeacherClassMenu .ftt-class-row>.ftt-class-peek{flex:none;border:1px solid #d97706;background:#fffbeb;color:#78350f;font-size:13px;padding:8px 10px}#fttTeacherClassMenu .ftt-class-row>.ftt-class-peek:hover,#fttTeacherClassMenu .ftt-class-row>.ftt-class-peek:focus-visible{background:#fde68a}',
+      '#fttTeacherClassMenu .ftt-class-note{max-width:250px;padding:6px 12px 4px;border-top:1px solid #e2e8f0;color:#475569;font:400 12px Arial,sans-serif}',
+      // "Peeking: B3 WT [Back]": amber and dashed, in the place of the class picker while this tab peeks.
+      'html[data-b3-peek="1"] #fttTeacherClassBtn,html[data-b3-peek="1"] .th-mid>.th-classpick,html[data-b3-peek="1"] body .cp-topbar .pointer-class-picker{display:none!important}',
+      '#fttPeekTag{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;min-width:0;max-width:100%;padding:3px 4px 3px 12px;border:2px dashed #d97706;border-radius:999px;background:#fffbeb;color:#78350f;font:800 16px Arial,sans-serif;white-space:nowrap}',
+      '#fttPeekTag #fttPeekName,#fttPeekTag #fttPeekBack{display:block;width:auto;height:32px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;font:800 16px Arial,sans-serif;white-space:nowrap;cursor:pointer;color:#fff}',
+      '#fttPeekTag #fttPeekName{flex:0 1 auto;min-width:56px;max-width:260px;overflow:hidden;text-overflow:ellipsis;background:var(--ftt-class-colour,#475569)}#fttPeekTag #fttPeekBack{flex:none;background:#78350f}',
+      '#fttPeekTag button:focus-visible{outline:3px solid #2563eb;outline-offset:2px}',
+      '.cp-topbar #fttPeekTag{gap:4px;padding:2px 3px 2px 7px;font-size:12px}.cp-topbar #fttPeekTag #fttPeekName,.cp-topbar #fttPeekTag #fttPeekBack{height:28px;padding:0 8px;font-size:12px}.cp-topbar #fttPeekTag #fttPeekName{max-width:110px}',
+      '@media(max-width:1600px){html[data-b3-peek="1"] .csw-long,html[data-b3-peek="1"] .csw-sub{display:none}.th-mid #fttPeekTag{font-size:14px;padding-left:9px;gap:5px}.th-mid #fttPeekTag button{font-size:14px!important;padding:0 10px!important}.th-mid #fttPeekTag #fttPeekName{max-width:140px}html[data-b3-peek="1"] .th-mid .ftt-boys-status{display:none}}',
+      // The tag is wider than the class box it replaces: on smaller screens the bar gives up words, never a button.
+      '@media(max-width:1600px) and (min-width:761px){html[data-b3-peek="1"] .th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}html[data-b3-peek="1"] .th-actions .th-btn>span[aria-hidden]{font-size:18px}}',
+      '@media(max-width:1600px){html[data-b3-peek="1"] .cp-topbar .cp-topbar-title h1{display:none}}@media(max-width:1100px){.cp-topbar #fttPeekTag #fttPeekName{max-width:72px}}',
       '#fttTeacherQuickBar select{max-width:170px;min-width:130px;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;color:#1e293b;background:#fff;font:700 14px Arial}',
       '#fttTeacherQuickBar button,.ftt-home-follow{border:0;border-radius:999px;width:34px;height:34px;padding:0;background:#f0ebff;color:#5c4592;font:800 18px Arial;cursor:pointer;white-space:nowrap;display:inline-grid;place-items:center}',
       '#fttTeacherQuickBar #fttTeacherQuickLock{background:#1f2937;color:white}',
@@ -537,14 +655,15 @@
     classMenu = el('div'); classMenu.id = 'fttTeacherClassMenu'; classMenu.hidden = true; classMenu.setAttribute('role', 'menu');
     classMenu.setAttribute('aria-label', 'Switch class for every teacher page');
     classBtn.addEventListener('click', openClassMenu);
-    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && !classBtn.contains(e.target) && !classMenu.contains(e.target)) closeClassMenu(); });
-    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); classBtn.focus(); } });
+    document.addEventListener('click', function(e) { if (classMenu && !classMenu.hidden && !classBtn.contains(e.target) && !(peekName && peekName.contains(e.target)) && !classMenu.contains(e.target)) closeClassMenu(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && classMenu && !classMenu.hidden) { closeClassMenu(); (menuOpener || classBtn).focus(); } });
+    window.addEventListener('change', onPeekPicked, true);
     window.addEventListener('b3-class-changed', onClassChanged);
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
     bar.append(classBtn, lock, boysStatus, pointer);
     document.body.appendChild(classMenu);
     placeInStrip();
-    setInterval(function () { dock(); placeInStrip(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
+    setInterval(function () { dock(); placeInStrip(); syncPeekTag(); syncPeekOptions(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
     select.addEventListener('change', function () { updatePanelClass(select.value); });
     lock.addEventListener('click', function(){ act('boys'); });
     follow.addEventListener('click', function(){ act('follow'); });
@@ -648,7 +767,7 @@
   function reset() {
     authorized = false; identity++; classes = []; selected = ''; preview = null; boysItems = [];
     if (bar) bar.hidden = true;
-    closeClassMenu();
+    closeClassMenu(); syncPeekTag(); syncPeekOptions();
     if (homeFollow) {homeFollow.remove();homeFollow=null;}
     if (homePointer) {homePointer.remove();homePointer=null;}
     if (homeBoys) {homeBoys.remove();homeBoys=null;}

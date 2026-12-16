@@ -256,7 +256,7 @@
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261215-parts1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261215-parts1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261216-own1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261215-noask1',root).href).catch(()=>{});
@@ -1258,7 +1258,7 @@
     async function liveMirror(level,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261208-tiles2',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261216-own1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
         const alive=()=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>1000000)};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);

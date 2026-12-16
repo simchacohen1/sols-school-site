@@ -289,7 +289,14 @@
   async function labsCode(){
     if(!window.B3LabBridge)await script(new URL('../labs/bridge.js?v=20261212-own1',here).href);
     if(!window.B3LabFollow)await script(new URL('../labs/follow.js?v=20261212-own1',here).href);
-    if(!labsText){const r=await fetch(new URL('../labs/sols-lab.js?v=20261212-own1',here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');labsText=await r.text()}
+    if(!labsText){const r=await fetch(new URL('../labs/sols-lab.js?v=20261212-own1',here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');labsText=await r.text()+await mirrorText()}
+  }
+  // Student Screens (16 Dec 2026): his copy runs in a locked frame, so his own page cannot see into it and the teacher's tile had no
+  // workbook page in it. The same recorder Class Activities have goes in with the helper: it is silent until his page asks (the
+  // teacher has Student Screens open), keeps the same private fields hidden, and tells only his own page. Without it his copy still works.
+  async function mirrorText(){
+    const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
+    try{return '\n;'+(await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('live-mirror-frame.js?v=20261216-own1')])).join('\n;')}catch(_){return ''}
   }
   // His own answers, through the server only (it checks he is a boy of a class this teacher teaches, and the lab limits).
   async function callServer(payload){

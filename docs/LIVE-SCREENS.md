@@ -20,6 +20,7 @@ Not video. The boys click nothing and get no share prompt.
 ## Privacy
 - Only sols.tools pages run it (it is part of the lesson connection code), never the desktop.
 - Class Activities run in a sandboxed frame (no same-origin, no network). The server adds the same recorder (`class-activities-mirror.cjs`: rrweb + `live-mirror-frame.js`, inline) to the served page. It is silent until the boy's page asks by `postMessage` (`b3-mirror-ask`), uses the same masking rules (a test compares them), and sends its changes up to the boy's page by `postMessage`, where rrweb's cross-origin-iframe support merges them into his stream. The sandbox and CSP are unchanged.
+- An Interactive with own copies runs in the same kind of locked frame. The boy's page (`interactive-view.js`, `mirrorText`) puts the same recorder into his copy. A frame's own file (`srcdoc`) is never sent.
 - Other pages: PDFs/worksheets and whiteboards drawn on canvas are recorded as canvas pictures; lesson web-page frames are same-origin so rrweb records them directly; My files (`my-files.html`) now joins the lesson so its tile shows too.
 - Masked on the boy's computer before sending: password fields, fields named or labelled passcode / PIN / e-mail / phone / address / secret / token,
   anything marked `data-private` or `.rr-mask`. Blocked entirely: login boxes, the passcode and PIN inputs, `.rr-block`.

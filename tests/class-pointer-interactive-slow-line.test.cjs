@@ -43,7 +43,7 @@ function sender() {
   const timers = [], sent = [], state = { active: true, id: 'a1' }, seen = { sentAt: {}, reports: {} }, lines = new Map();
   const channel = { bufferedAmount: 0 }, entry = { parts: true, studentId: 's1', connection: { open: true, dataChannel: channel } };
   const send = (e, m) => { sent.push(m); channel.bufferedAmount += m.d ? m.d.byteLength : 50; return true; };
-  const api = new Function('Core', 'lines', 'state', 'seen', 'send', 'setTimeout', 'clearTimeout', 'let lineNo=0;const active=()=>state.active;' + body + ';return {put,dropLine,dropLines,getting}')(
+  const api = new Function('Core', 'lines', 'state', 'seen', 'send', 'setTimeout', 'clearTimeout', 'let lineNo=0;const active=()=>state.active,entries=()=>[];' + body + ';return {put,dropLine,dropLines,getting}')(
     Core, lines, state, seen, send, f => { timers.push(f); return timers.length; }, () => { timers.length = 0; });
   return { ...api, sent, entry, channel, lines, state, tick(room) { channel.bufferedAmount = Math.max(0, channel.bufferedAmount - room); const f = timers.shift(); if (f) f(); return !!f; } };
 }

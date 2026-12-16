@@ -20,7 +20,9 @@
             "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
             "⏹ Stop all on Teacher Home (and “Stop everything for this class” in the Class Pointer menu) ends the lesson and frees the boys, also when it is open on another computer. Locks stay as they are.",
             "Deleting an Interactive from My files, or ending the lesson, now closes it on every boy’s screen.",
-            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
+            "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
+            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page."
           ]
         },
         {

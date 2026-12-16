@@ -70,7 +70,23 @@
     if(buf.length)schedule();
   }
   function schedule(){if(!timer)timer=setTimeout(flush,FLUSH_MS[level]||500)}
+  // A frame's own file (srcdoc) is never sent: an Interactive workbook of 4 MB made the picture too big, so it started over for ever and
+  // nothing was sent ("Connecting to their page…", 16 Dec 2026). What the boy sees in such a frame comes from the recorder inside it.
+  function dropFrameFiles(node,depth){
+    if(!node||typeof node!=='object'||depth>400)return;
+    if(node.tagName==='iframe'&&node.attributes&&node.attributes.srcdoc!==undefined)delete node.attributes.srcdoc;
+    if(Array.isArray(node.childNodes))for(const c of node.childNodes)dropFrameFiles(c,depth+1);
+  }
+  function slim(event){
+    const d=event&&event.data;if(!d||typeof d!=='object')return;
+    if(event.type===2)dropFrameFiles(d.node,0);
+    else if(event.type===3&&d.source===0){
+      if(Array.isArray(d.adds))for(const a of d.adds)dropFrameFiles(a&&a.node,0);
+      if(Array.isArray(d.attributes))for(const a of d.attributes)if(a&&a.attributes&&a.attributes.srcdoc!==undefined)delete a.attributes.srcdoc;
+    }
+  }
   function emit(event){
+    slim(event);
     buf.push(event);
     try{bytes+=(event.type===2||(event.type===3&&event.data&&event.data.source===9))?JSON.stringify(event).length:80}catch{}
     schedule();

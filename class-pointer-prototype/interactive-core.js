@@ -284,7 +284,20 @@
     if(!state||!state.active||!message||message.type!=='ia-shown'||message.id!==state.id)return null;
     return SHOW_CODES.includes(message.why)?message.why:null;
   }
-  // present: [{key,name}] (roster). reports: key -> {why,at}. sentAt: key -> when his page was (last) sent the activity.
+  // A boy may have several tabs open, and each one reports for itself. He sees it if ANY of them shows it in front (owner, 16 Dec 2026:
+  // B3 ET's boys were named "on another tab" with the workbook in front of them, because the tab behind it reported too).
+  // reports: key -> tab (connection id) -> {why,at,pct}. entries: the open connections. -> key -> one report: a tab that shows it, else
+  // what the tab in front says, else "he is on another tab". Closed tabs and tabs that went quiet do not count.
+  function reportsByBoy(reports,entries,now){
+    const out={},rank=r=>r.why==='shown'?2:r.why==='tab-hidden'?0:1;
+    for(const m of entries||[]){
+      const key=studentKey(m),r=key&&reports&&reports[key]&&reports[key][m.id];
+      if(!r||now-r.at>REPORT_STALE_MS)continue;
+      const best=out[key];if(!best||rank(r)>rank(best)||(rank(r)===rank(best)&&r.at>best.at))out[key]=r;
+    }
+    return out;
+  }
+  // present: [{key,name}] (roster). reports: key -> {why,at} (reportsByBoy). sentAt: key -> when his page was (last) sent the activity.
   // -> {total, seeing, notYet:[{key,name,why,text}]}: a boy is counted only by his own page's report from the last few seconds;
   // a page that never answers is "no answer" (it does not have the activity running at all).
   // getting (optional): key -> how much of it has gone to him so far (0-100), while it is still on its way.
@@ -311,6 +324,6 @@
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
     studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
     MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText,
-    pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,cleanLink,picturesOf,squeeze,unsqueeze,fingerprint,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
+    pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,cleanLink,picturesOf,squeeze,unsqueeze,fingerprint,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,reportsByBoy,seeSummary,seeText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -524,9 +524,12 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const out={};
     for(const line of lines.values())if(line.total>1){const k=Core.studentKey(line.entry),pct=Math.floor(100*(line.total-line.list.length)/line.total);if(out[k]===undefined||pct>out[k])out[k]=pct}
     // Downloading the file: his own page says how far he is.
-    for(const k of Object.keys(seen.reports)){const r=seen.reports[k];if(out[k]===undefined&&r.why==='loading'&&r.pct!==undefined&&Date.now()-r.at<=Core.REPORT_STALE_MS)out[k]=r.pct}
+    const reports=reportsNow();
+    for(const k of Object.keys(reports)){const r=reports[k];if(out[k]===undefined&&r.why==='loading'&&r.pct!==undefined)out[k]=r.pct}
     return out;
   }
+  // seen.reports: boy -> his tab -> what that tab said last. Here: one report per boy, from all the tabs he has open now.
+  function reportsNow(){return Core.reportsByBoy(seen.reports,entries(),Date.now())}
   function renderBar(){
     if(!active())return;
     const ownMode=state.mode==='own';
@@ -587,7 +590,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }
     // Just opened, or he just joined: it is about to go to him ("sending…"), so no reason is named in the first seconds.
     for(const p of present)if(!seen.sentAt[p.key])seen.sentAt[p.key]=Date.now();
-    const sum=Core.seeSummary(present,seen.reports,seen.sentAt,Date.now(),getting());seen.last=sum;
+    const sum=Core.seeSummary(present,reportsNow(),seen.sentAt,Date.now(),getting());seen.last=sum;
     seePill.textContent=sum.total?(sum.notYet.length?'⚠ ':'✓ ')+sum.seeing+'/'+sum.total+' see it':'';
     seePill.classList.toggle('cpia-see-warn',sum.notYet.length>0);
     seePill.title=Core.seeText(sum);
@@ -611,7 +614,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   function sendAgain(only){
     if(!active())return;
     if(!state.shared){share(true);return}
-    const sum=seen.last||Core.seeSummary(present,seen.reports,seen.sentAt,Date.now());
+    const sum=seen.last||Core.seeSummary(present,reportsNow(),seen.sentAt,Date.now());
     const keys=new Set(sum.notYet.map(b=>b.key).filter(k=>!Array.isArray(only)||only.includes(k)));if(!keys.size)return;
     // Still on its way to him: starting again from the beginning would only make it later.
     const coming=getting();let left=0;for(const k of Array.from(keys))if(coming[k]!==undefined){keys.delete(k);left++}
@@ -648,7 +651,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // Live log: counts only (how many see it, and how many of each reason). No names, no student ids.
   function logSeen(when){
     if(!active())return;
-    const sum=Core.seeSummary(Core.roster(entries()),seen.reports,seen.sentAt,Date.now(),getting()),codes={};
+    const sum=Core.seeSummary(Core.roster(entries()),reportsNow(),seen.sentAt,Date.now(),getting()),codes={};
     for(const b of sum.notYet)codes[b.why]=(codes[b.why]||0)+1;
     try{fetch('https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
       body:JSON.stringify({action:'iaLog',who:'teacher',when,mode:state.mode,cls:classId,v:'20261215-parts1',total:sum.total,seeing:sum.seeing,codes})}).catch(()=>{})}catch(_){}
@@ -740,10 +743,8 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!active()||!member||!message||message.id!==state.id)return;
     if(message.type==='ia-shown'){
       const why=Core.cleanShowReport(state,message),key=Core.studentKey(member);
-      // Two tabs open: the one that shows it counts, not the one behind it.
-      const prev=seen.reports[key];
-      if(prev&&prev.why==='shown'&&why!=='shown'&&prev.from!==member.id&&Date.now()-prev.at<6000)return;
-      if(why&&key)seen.reports[key]={why,at:Date.now(),from:member.id,...(Number.isInteger(message.pct)&&message.pct>=0&&message.pct<=100?{pct:message.pct}:{})};
+      // Each tab has its own place, so a tab behind never replaces what the tab in front said (Core.reportsByBoy puts them together).
+      if(why&&key)(seen.reports[key]=seen.reports[key]||{})[member.id]={why,at:Date.now(),...(Number.isInteger(message.pct)&&message.pct>=0&&message.pct<=100?{pct:message.pct}:{})};
       return;
     }
     if(message.type==='ia-page'){

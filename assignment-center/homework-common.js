@@ -181,6 +181,14 @@
       /* The always-there microphone on every homework, and the list of recordings. */
       '.home-recordings{border:1.5px solid #f3d3a4;border-radius:16px;background:#fff8ec;padding:14px;margin:14px 0}',
       '.home-recordings .recording-mic{margin:0!important;min-height:54px;padding:12px 24px;border-radius:14px;font-size:19px;font-weight:800}',
+      '.hand-ins{margin:10px 0}',
+      '.hand-ins-title{display:block;margin:0 0 4px;font-size:14px;color:#1a2744}',
+      '.hand-in{border:1.5px solid #f0b27a;border-radius:12px;background:#fffaf5;margin:0 0 6px}',
+      '.hand-in>summary{cursor:pointer;padding:7px 12px;font-size:14px;color:#8a3f00}',
+      '.hand-in[open]>summary{border-bottom:1px solid #f6d9bd}',
+      '.hand-in>:not(summary){margin:8px 12px}',
+      '.hand-in-note{font-size:14px;font-weight:700;color:#8a3f00;overflow-wrap:anywhere}',
+      '.hand-in-answer{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;background:#fff;border:1px solid #f6d9bd;border-radius:10px;padding:8px 12px}',
       '.recording-hint{display:inline-block;margin-left:10px;color:#6b5a3a;font-size:14px}',
       '.recording-title{display:block;margin:12px 0 4px;color:#1a2744}',
       '.home-recordings>.recording-title:first-child{margin-top:0}',
@@ -569,11 +577,52 @@
     if (note.value) setTimeout(fit, 0);
     return box;
   }
+  // ---- work the teacher sent back: every hand-in, with the note that went with it ----
+  // Splits one boy's record: what belongs to the hand-in now (files, messages) and the earlier ones that were sent back.
+  function handIns(rec) {
+    var list = (rec && rec.handIns) || [], oldFiles = {}, oldVoices = {};
+    list.forEach(function (h) { (h.fileIds || []).forEach(function (id) { oldFiles[id] = 1; }); (h.voiceIds || []).forEach(function (id) { oldVoices[id] = 1; }); });
+    var files = (rec && rec.files) || [], messages = (rec && rec.messages) || [];
+    return {
+      files: files.filter(function (f) { return !oldFiles[f.id]; }),
+      messages: messages.filter(function (m) { return !oldVoices[m.id]; }),
+      past: list.map(function (h) {
+        return { at: h.at, answer: h.answer || '', note: h.note || '', noteVoiceId: h.noteVoiceId || null, returnedAt: h.returnedAt,
+          files: files.filter(function (f) { return (h.fileIds || []).indexOf(f.id) !== -1; }),
+          voices: messages.filter(function (m) { return (h.voiceIds || []).indexOf(m.id) !== -1; }) };
+      })
+    };
+  }
+  function nth(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
+  // The earlier hand-ins, newest first, one short row each (tap to open). null when nothing was ever sent back.
+  // options: { role, studentName, record, send(body), open }
+  function handInHistory(options) {
+    addConversationStyles();
+    var past = handIns(options.record).past, mine = options.role === 'student', who = mine ? 'you' : (options.studentName || 'this student');
+    if (!past.length) return null;
+    var box = el('section', null, 'hand-ins');
+    box.append(el('strong', mine ? 'What you handed in before' : 'Earlier hand-ins · ' + past.length, 'hand-ins-title'));
+    past.map(function (h, i) { return { h: h, n: i + 1 }; }).reverse().forEach(function (x) {
+      var h = x.h, d = el('details', null, 'hand-in'), sum = el('summary');
+      d.dataset.handIn = x.n; d.open = !!(options.open && x.n === past.length);
+      sum.append(el('b', nth(x.n) + ' hand-in'), document.createTextNode(' · ' + when(h.at)));
+      d.append(sum);
+      d.append(el('p', '↩ ' + (mine ? 'Your teacher’s note' : 'Your note') + ' (' + when(h.returnedAt) + '): ' + (h.note || '🎤 voice note'), 'hand-in-note'));
+      if (h.noteVoiceId) d.append(instructionPlayer(function () { return options.send({ action: 'voiceRead', messageId: h.noteVoiceId }); }, { label: '🔊 Play the voice note' }));
+      if (h.answer) d.append(el('div', h.answer, 'hand-in-answer'));
+      var clips = recordings({ role: 'teacher', studentName: who, messages: h.voices, send: options.send }); if (clips) d.append(clips);
+      var pics = root.HomeworkFiles && root.HomeworkFiles.gallery({ studentName: who, files: h.files, read: function (fileId) { return options.send({ action: 'fileRead', fileId: fileId }); } });
+      if (pics) d.append(pics);
+      if (!h.answer && !clips && !pics) d.append(el('p', 'Nothing was written or attached.', 'muted'));
+      box.append(d);
+    });
+    return box;
+  }
   root.HomeworkCommon = { API: API, TYPES: TYPES, STATUS: STATUS, ACTIVITY_URLS: ACTIVITY_URLS,
     isStagingRuntime: function () { return isStagingRuntime; }, isAllowedRuntime: function () { return isStagingRuntime || isLiveRuntime; }, activityUrl: activityUrl, el: el, call: call, when: when,
     dueFromInput: dueFromInput, assignedFromInput: assignedFromInput, inputFromDue: inputFromDue, conversation: conversation,
     unreadCount: unreadCount, teacherStatusCounts: teacherStatusCounts, dayLabel: dayLabel, voiceRecorder: voiceRecorder, instructionPlayer: instructionPlayer,
-    recordings: recordings, hebrewDate: hebrewDate, autoTitle: autoTitle };
+    recordings: recordings, handIns: handIns, handInHistory: handInHistory, nth: nth, hebrewDate: hebrewDate, autoTitle: autoTitle };
   if (root.document && root.document.head) addConversationStyles(); // "N new" tags can show before any notes box
   if (typeof module === 'object' && module.exports) module.exports = root.HomeworkCommon;
 })(typeof window !== 'undefined' ? window : globalThis);

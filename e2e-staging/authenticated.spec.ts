@@ -308,13 +308,14 @@ test('fictional teacher publishes homework for a fictional student @auth @homewo
     }, { assignmentId, messageId: teacherVoice.data.message.id });
     expect(studentVoiceRead.ok, JSON.stringify(studentVoiceRead.data)).toBe(true);
     expect(studentVoiceRead.data.voiceDataURL).toBe(teacherVoice.audio);
-    await teacherCard.getByLabel('Feedback for ' + student.name).fill('Please add one more example.');
-    await teacherCard.getByRole('button', { name: 'Return for Corrections' }).click();
+    await teacherCard.getByRole('button', { name: 'Send back to ' + student.name }).click();
+    await teacherCard.getByLabel('Note for ' + student.name).fill('Please add one more example.');
+    await teacherCard.getByRole('button', { name: 'Send back to ' + student.name + ' with this note' }).click();
     await studentPage.reload({ waitUntil: 'domcontentloaded' });
     studentCard = await openCard('#section-todo');
     await expect(studentCard).toContainText('Please add one more example.');
     await studentCard.locator(':scope > textarea').fill('Fictional student practiced five minutes and added one more example.');
-    await studentCard.getByRole('button', { name: 'Fix and Hand In Again' }).click();
+    await studentCard.getByRole('button', { name: 'Hand In Again' }).click();
     await teacherPage.reload({ waitUntil: 'domcontentloaded' });
     await teacherPage.getByRole('button', { name: /Check Assignments/ }).click();
     teacherCard = teacherPage.locator('#reviewList .card').filter({ hasText: title });

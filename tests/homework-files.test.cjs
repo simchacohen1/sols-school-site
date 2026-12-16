@@ -180,7 +180,7 @@ test('the boy page has the upload button on every homework and the teacher page 
   assert.ok(js.includes("'Check before sending · '"), 'he sees them before sending');
   assert.ok(js.includes("data-files-unpick"), 'he can take one out before sending');
   const st = fs.readFileSync(path.join(root, 'assignment-center/student.html'), 'utf8');
-  assert.ok(st.includes('HF.uploader({key:a.id,files:a.files||[]'));
+  assert.ok(st.includes('HF.uploader({key:a.id,files:now.files'));
   assert.ok(st.includes("canChange:true,canRemove:a.status!=='approved'"), 'he can always send another photo');
   assert.ok(st.includes('!HF.busy())refresh()'), 'the list does not redraw away photos he has not sent yet');
   const te = fs.readFileSync(path.join(root, 'assignment-center/teacher.html'), 'utf8');

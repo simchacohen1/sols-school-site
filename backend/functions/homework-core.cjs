@@ -94,14 +94,40 @@ const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['sub
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
+// ---- sent back by the teacher ------------------------------------------------
+// Each time a teacher sends work back, what the boy had handed in is kept as one entry in rec.handIns, together with the
+// teacher's note: { at, answer, fileIds, voiceIds, returnedAt, by, note, noteVoiceId }. The files and recordings stay
+// where they are; the entry only remembers which ones belonged to that hand-in. Everything newer is his next hand-in.
+const HAND_INS_MAX = 10, SENT_BACK_VOICES = 5;
+const handInsOf = rec => (Array.isArray(rec?.handIns) ? rec.handIns.filter(Boolean) : []);
+const studentVoices = rec => (Array.isArray(rec?.messages) ? rec.messages.filter(m => m && m.role === 'student' && m.voice) : []);
+function earlierWork(rec) {
+  const files = new Set(), voices = new Set();
+  for (const h of handInsOf(rec)) { (h.fileIds || []).forEach(id => files.add(id)); (h.voiceIds || []).forEach(id => voices.add(id)); }
+  return { files, voices };
+}
+const publicHandIns = rec => handInsOf(rec).map(h => ({ at: h.at || null, answer: h.answer || '', fileIds: h.fileIds || [],
+  voiceIds: h.voiceIds || [], returnedAt: h.returnedAt || null, note: h.note || '', noteVoiceId: h.noteVoiceId || null }));
+// The hand-in that is being sent back now. While the status is still "returned" the answer belongs to the one before.
+function closeHandIn(rec, { now, by, note, noteVoiceId }) {
+  const before = earlierWork(rec);
+  const files = HF.publicFiles(rec).filter(f => !before.files.has(f.id)), voices = studentVoices(rec).filter(m => !before.voices.has(m.id));
+  const submitted = rec.status !== 'returned';
+  const at = Math.max(submitted ? Number(rec.submittedAt) || 0 : 0, ...files.map(f => Number(f.createdAt) || 0), ...voices.map(m => Number(m.createdAt) || 0));
+  return { at: at || now, answer: submitted ? rec.answer || '' : '', fileIds: files.map(f => f.id), voiceIds: voices.map(m => m.id),
+    returnedAt: now, by, note, ...(noteVoiceId ? { noteVoiceId } : {}) };
+}
 // Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment (nothing to hand in),
 // photos, files or a recording the boy sent while he is not Done yet. A photo or file he sends after he was Done waits too
 // (he stays Done). Drafts never count (boys cannot see them).
-const sentWork = rec => HF.publicFiles(rec).length > 0 || (Array.isArray(rec?.messages) && rec.messages.some(m => m && m.role === 'student' && m.voice));
+// Work he sent before it was sent back to him belongs to that earlier hand-in and does not count again.
+const sentWork = rec => { const before = earlierWork(rec);
+  return HF.publicFiles(rec).some(f => !before.files.has(f.id)) || studentVoices(rec).some(m => !before.voices.has(m.id)); };
 const isWaiting = (def, rec) => publicationState(def) !== 'draft' &&
   (rec.status === 'submitted' || HF.newFilesSinceDone(rec) || (def.autoDone === true && rec.status !== 'approved' && sentWork(rec)));
 // Simple assignments (def.autoDone) finish by themselves: once every part is done the boy is Done, with no hand-in
 // and no check. Older assignments only move to "in progress" here and still use hand-in and teacher approval.
+// Sent-back work is not finished by the boy here (see itemDone): he hands it in again. Only the teacher’s own tick can.
 function finishIfComplete(def, rec, now) {
   const next = { ...rec };
   if (def.autoDone === true) {
@@ -119,7 +145,8 @@ function finishIfComplete(def, rec, now) {
 // Messages as one side sees them. "unread" = sent by the other side after this side last read the thread.
 function publicMessages(rec, viewer) {
   const readAt = Number(rec?.readAt?.[viewer]) || 0;
-  return Array.isArray(rec?.messages) ? rec.messages.map(message => ({ id: message.id, role: message.role,
+  // A voice note that goes with sent-back work is shown there, not in the notes thread.
+  return Array.isArray(rec?.messages) ? rec.messages.filter(message => message && !message.sentBack).map(message => ({ id: message.id, role: message.role,
     text: message.text || '', voice: !!message.voice, createdAt: message.createdAt,
     unread: message.role !== viewer && Number(message.createdAt) > readAt })) : [];
 }
@@ -136,7 +163,7 @@ function present(def, rec, now) {
     autoDone: def.autoDone === true, completedAt: rec.completedAt || null,
     instructionVoice: !!def.instructionVoice,
     messages: publicMessages(rec, 'student'),
-    files: HF.publicFiles(rec)
+    files: HF.publicFiles(rec), handIns: publicHandIns(rec)
   };
 }
 // ---- recorded instructions (one voice message per assignment) -------------
@@ -183,7 +210,9 @@ async function addMessage(store, path, message) {
   let limit = false;
   const tx = await store.tx(path, cur => {
     const messages = Array.isArray(cur?.messages) ? cur.messages : [];
-    if (messages.length >= 30 || (message.voiceData && messages.filter(item => item.voice).length >= 6)) { limit = true; return undefined; }
+    // Notes that went with sent-back work, and recordings of an earlier hand-in, do not use up this round's room.
+    const before = earlierWork(cur).voices, counted = messages.filter(item => item && !item.sentBack && !before.has(item.id));
+    if (counted.length >= 30 || (message.voiceData && counted.filter(item => item.voice).length >= 6)) { limit = true; return undefined; }
     return { ...(cur || {}),
     messages: [...messages,
       { id: message.id, role: message.role, text: message.text, voice: message.voice, createdAt: message.createdAt }],
@@ -278,7 +307,7 @@ async function teacherDo(store, identity, body, now, newId) {
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
           itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
-          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec), newFiles: HF.newFilesSinceDone(rec),
+          messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec), newFiles: HF.newFilesSinceDone(rec), handIns: publicHandIns(rec),
           teacherDone: rec.teacherDone ? { at: rec.teacherDone.at || null, note: rec.teacherDone.note || '' } : null };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
@@ -293,7 +322,7 @@ async function teacherDo(store, identity, body, now, newId) {
     const messages = {};
     sids.forEach((sid, i) => { messages[sid] = threads[i]; });
     // features tells the page this server supports recorded instructions (older servers leave it out).
-    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true } };
+    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true } };
   }
 
   if (body.action === 'create') {
@@ -464,20 +493,41 @@ async function teacherDo(store, identity, body, now, newId) {
     const sid = body.studentId;
     if (!key(sid) || !has(members, sid)) fail(404, 'That student is not in this class.');
     const feedback = text(body.feedback, 500);
-    if (body.action === 'return' && !feedback) fail(400, 'Write a short note so the student knows what to fix.');
+    // Sending back needs a note, typed or spoken, so the boy knows what to fix.
+    const spoken = body.action === 'return' && body.voiceDataURL != null ? messageInput({ voiceDataURL: body.voiceDataURL }, 'teacher', now, newId) : null;
+    if (body.action === 'return' && !feedback && !spoken) fail(400, 'Write a short note so the student knows what to fix.');
     let stars = null;
     if (body.action === 'approve' && body.stars != null && body.stars !== '') {
       stars = Number(body.stars);
       if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail(400, 'Stars must be 1 to 5.');
     }
-    let error = null;
+    let error = null, limit = '';
     const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
+      error = null; limit = '';
       if (!cur) { error = true; return undefined; }
       try {
+        if (body.action === 'return') {
+          // Anything that is waiting for a check can go back: handed-in work, or photos and recordings on a simple assignment.
+          if (cur.status !== 'submitted' && !isWaiting(def, cur)) { error = true; return undefined; }
+          if (handInsOf(cur).length >= HAND_INS_MAX) { limit = 'This was already sent back ' + HAND_INS_MAX + ' times. Please talk to him about it.'; return undefined; }
+          const messages = Array.isArray(cur.messages) ? cur.messages : [];
+          if (spoken && messages.filter(m => m && m.voice && m.sentBack).length >= SENT_BACK_VOICES) { limit = 'There are already ' + SENT_BACK_VOICES + ' voice notes here. Please type your note.'; return undefined; }
+          const back = { ...policy.transition({ ...cur, status: 'submitted' }, 'return', teacher, scopeOf(classId, sid), ctxFor(classId, sid, actorId, 'teacher'), now),
+            feedback, stars: null, reviewedAt: now,
+            handIns: [...handInsOf(cur), closeHandIn(cur, { now, by: actorId, note: feedback, noteVoiceId: spoken && spoken.id })] };
+          // He is not done any more.
+          delete back.teacherDone; delete back.completedAt; delete back.autoCompleted;
+          if (spoken) {
+            back.messages = [...messages, { id: spoken.id, role: 'teacher', text: '', voice: true, sentBack: true, createdAt: now }];
+            back.voiceNotes = { ...(cur.voiceNotes || {}), [spoken.id]: spoken.voiceData };
+          }
+          return back;
+        }
         const next = policy.transition(cur, body.action, teacher, scopeOf(classId, sid), ctxFor(classId, sid, actorId, 'teacher'), now);
         return { ...next, feedback, stars, reviewedAt: now };
       } catch (e) { error = e; return undefined; }
     });
+    if (limit) fail(429, limit);
     if (error || !tx || tx.committed === false) fail(409, 'That work is not waiting for review.');
     return { ok: true };
   }
@@ -505,7 +555,8 @@ async function teacherDo(store, identity, body, now, newId) {
       if (!rec.teacherDone) { problem = 'Only a teacher’s Mark done can be undone here.'; return undefined; }
       const next = { ...rec, status: rec.teacherDone.prevStatus || 'assigned', updatedAt: now };
       delete next.teacherDone; delete next.completedAt;
-      result = def.autoDone === true ? finishIfComplete(def, next, now) : next;
+      // Work that was sent back goes back to exactly where it was; it never finishes by itself.
+      result = def.autoDone === true && !['returned', 'submitted'].includes(next.status) ? finishIfComplete(def, next, now) : next;
       return result;
     });
     if (problem) fail(409, problem);
@@ -617,8 +668,9 @@ async function studentDo(store, body, now, ip, newId) {
   if (body.action === 'markRead') return markRead(store, path, 'student', now);
   // Photos and files for this homework (pictures of the workbook, a PDF).
   const fileWhere = { path, classId, sid, aid: def.id };
-  if (body.action === 'fileAdd') return HF.addFile(store, fileWhere, body, now, newId, () => newRecord(def, now));
-  if (body.action === 'fileRemove') return HF.removeFile(store, fileWhere, body, now);
+  const earlier = rec => earlierWork(rec).files; // files of a hand-in that was sent back: kept for the teacher
+  if (body.action === 'fileAdd') return HF.addFile(store, { ...fileWhere, earlier }, body, now, newId, () => newRecord(def, now));
+  if (body.action === 'fileRemove') return HF.removeFile(store, { ...fileWhere, earlier }, body, now);
   if (body.action === 'fileRead') return HF.readFile(store, fileWhere, body);
   if (body.action === 'itemDone') {
     // Sent by the activity page (homework mode) when the student finishes one checklist item.
@@ -631,7 +683,11 @@ async function studentDo(store, body, now, ip, newId) {
       const rec = cur || newRecord(def, now);
       const itemsDone = { ...(rec.itemsDone || {}) };
       if (!itemsDone[item.id]) itemsDone[item.id] = now;
-      const next = finishIfComplete(def, { ...rec, itemsDone, updatedAt: now }, now);
+      let next = { ...rec, itemsDone, updatedAt: now };
+      if (def.autoDone === true && rec.status === 'returned') {
+        // Sent back: finishing the last missing part hands it in again, so the teacher checks it.
+        if (!hwItems.allDone(def, rec) && hwItems.allDone(def, next)) next = { ...next, status: 'submitted', submittedAt: now, answer: '' };
+      } else if (!(def.autoDone === true && rec.status === 'submitted')) next = finishIfComplete(def, next, now);
       result = next;
       return next;
     });
@@ -668,8 +724,10 @@ async function studentDo(store, body, now, ip, newId) {
   }
   if (body.action === 'submit') {
     const answer = text(body.answer, 2000), progress = minutes(body.progress);
-    if (!answer && def.targetUnit !== 'minutes' && !def.targetMinutes &&
-        !hwItems.allDone(def, await store.get(path))) fail(400, 'Write a short note about what you did.');
+    const before = await store.get(path);
+    // Sent-back work: new photos or a new recording are enough, with no typed note.
+    if (!answer && def.targetUnit !== 'minutes' && !def.targetMinutes && !hwItems.allDone(def, before) &&
+        !(before?.status === 'returned' && sentWork(before))) fail(400, 'Write a short note about what you did.');
     await store.tx(path, cur => {
       const rec = cur || newRecord(def, now);
       if (rec.status === 'submitted' && rec.answer === answer) return rec; // repeat tap: same result

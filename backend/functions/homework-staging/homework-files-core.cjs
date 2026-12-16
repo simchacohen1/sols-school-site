@@ -58,10 +58,13 @@ const newFilesSinceDone = rec => !!rec && rec.status === 'approved' && checkedAt
 // A boy adds one file, also to a homework that is already finished: it stays finished, and his teacher sees that
 // something new came (newFilesSinceDone). The record path is his own record for this homework.
 // newRecord(): the empty record used when he has none yet.
+// where.earlier(rec): ids of files from a hand-in the teacher sent back. They stay for the teacher to compare: they do
+// not count toward this round's limit and cannot be removed.
+const thisRound = (where, rec) => { const old = where.earlier ? where.earlier(rec) : new Set(); return listOf(rec).filter(f => !old.has(f.id)); };
 async function addFile(store, where, body, now, newId, newRecord) {
   if (!store.putFile) fail(503, 'Sending photos is not available yet.');
   const { data, mime } = decodeFile(body.dataURL);
-  const before = listOf(await store.get(where.path));
+  const before = thisRound(where, await store.get(where.path));
   if (before.length >= FILES_MAX) fail(429, 'You already sent ' + FILES_MAX + ' files for this homework. Remove one to send another.');
   const id = 'f' + String(newId()).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30);
   if (!ID.test(id)) fail(500, 'Could not send the file.');
@@ -72,7 +75,7 @@ async function addFile(store, where, body, now, newId, newRecord) {
   const tx = await store.tx(where.path, cur => {
     const rec = cur || newRecord();
     const files = listOf(rec);
-    if (files.length >= FILES_MAX) { problem = [429, 'You already sent ' + FILES_MAX + ' files for this homework. Remove one to send another.']; return undefined; }
+    if (thisRound(where, rec).length >= FILES_MAX) { problem = [429, 'You already sent ' + FILES_MAX + ' files for this homework. Remove one to send another.']; return undefined; }
     const next = { ...rec, files: [...files, file], updatedAt: now };
     if (next.status === 'assigned') next.status = 'in_progress';
     return next;
@@ -96,6 +99,7 @@ async function removeFile(store, where, body, now) {
     const files = listOf(cur);
     found = files.some(f => f.id === fileId);
     if (!found) { problem = [404, 'That file is no longer there.']; return undefined; }
+    if (!thisRound(where, cur).some(f => f.id === fileId)) { problem = [409, 'Your teacher already checked this one, so it stays. You can send a new one.']; return undefined; }
     return { ...cur, files: files.filter(f => f.id !== fileId), updatedAt: now };
   });
   if (problem) fail(problem[0], problem[1]);

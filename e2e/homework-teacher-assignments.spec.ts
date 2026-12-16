@@ -17,6 +17,7 @@ const HOST = 'https://fun-torah-tools-staging.web.app';
 const DAY = 86400000;
 const STUB = /teacher-page-guard\.js|b3-loading\.js|domain-redirect\.js|guest-mode\.js|owner-teacher-view\.js|back-nav\.js/;
 
+const SHOTS = process.env.FTT_HWWAIT_SHOTS;
 type Rec = Record<string, any>;
 function boys(n: number) { const o: Rec = {}; for (let i = 0; i < n; i++) o['b' + i] = { name: 'Fictional Boy ' + String.fromCharCode(65 + i) }; return o; }
 function rec(name: string, status: string, extra: Rec = {}) {
@@ -63,10 +64,15 @@ async function openPage(page: Page, serve: (action: string) => Rec, calls: Rec[]
       const w = serve(b.action);
       let r: Rec = { ok: true };
       if (b.action === 'authorizedClasses') r = { ok: true, classes: [{ id: 'TEST-HW', name: 'Fictional Class' }] };
-      else if (b.action === 'teacherList') r = { ok: true, students: w.students, assignments: w.assignments, messages: {}, features: { instructionVoice: true, simpleAssignments: true, files: true } };
+      else if (b.action === 'teacherList') r = { ok: true, students: w.students, assignments: w.assignments, messages: {}, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true } };
       else if (b.action === 'markComplete') {
         const s = w.assignments.find((a: Rec) => a.id === b.assignmentId).students[b.studentId];
         Object.assign(s, { status: 'approved', completedAt: Date.now(), teacherDone: { at: Date.now(), note: b.note || '' } });
+      } else if (b.action === 'return') {
+        // As the real server does it: the hand-in is kept, with the note that went with it.
+        const s = w.assignments.find((a: Rec) => a.id === b.assignmentId).students[b.studentId];
+        Object.assign(s, { status: 'returned', feedback: b.feedback || '', handIns: [...(s.handIns || []),
+          { at: Date.now() - 60000, answer: s.answer, fileIds: s.files.map((f: Rec) => f.id), voiceIds: [], returnedAt: Date.now(), note: b.feedback || '', noteVoiceId: null }] });
       } else if (b.action === 'dmUnread') r = { ok: true, unread: 0 };
       else if (b.action === 'dmInbox') r = { ok: true, contacts: [], unread: 0 };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) });
@@ -157,6 +163,63 @@ test('each assignment shows its boys coloured by status; tap a boy to check or M
   expect(await fitsOneScreen(page)).toBe(true);
 });
 
+test('Send back: quick picks and a note, the orange state with its legend and counts, and the history after he hands in again', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const w = world(), calls: Rec[] = [];
+  await openPage(page, () => w, calls);
+  await page.locator('#openAssignments').click();
+  await expect(page.locator('#sidePanel .legend')).toContainText('Sent back, he has to fix it');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'send-back-0-legend.png') });
+  const card = page.locator('#list [data-assignment-id="w1"]'), tile = card.locator('.track-tile[data-boy="b3"]'), panel = page.locator('#boyPanel');
+  await tile.click();
+  await panel.getByRole('button', { name: 'Send back to Fictional Boy D' }).click();
+  const send = panel.getByRole('button', { name: 'Send back to Fictional Boy D with this note' });
+  // Mark done stays in sight next to it.
+  await expect(panel.getByRole('button', { name: 'Mark done for Fictional Boy D' })).toBeInViewport();
+  // A note is needed.
+  await send.click();
+  await expect(panel).toContainText('Pick or write a short note');
+  expect(calls.filter(c => c.action === 'return')).toEqual([]);
+  await panel.getByRole('button', { name: 'Missing pages' }).click();
+  await panel.getByRole('button', { name: 'Incomplete' }).click();
+  await panel.getByLabel('Note for Fictional Boy D').fill('Page 13 too, please.');
+  expect(await fitsOneScreen(page)).toBe(true);
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'send-back-1-form.png') });
+  await send.click();
+  await expect(tile).toHaveClass(/k-returned/);
+  expect(calls.filter(c => c.action === 'return')).toEqual([{ classId: 'TEST-HW', action: 'return', assignmentId: 'w1', studentId: 'b3', feedback: 'Missing pages, Incomplete. Page 13 too, please.' }]);
+  await expect(page.locator('#waitBadge')).toHaveText('5 waiting');
+  await expect(card.locator('.t-returned')).toHaveText('↩ 1');
+  await expect(page.locator('#waitingStrip')).not.toContainText('Fictional Boy D');
+  // Opening him shows what he handed in and the note.
+  await tile.click();
+  await expect(panel.locator('.hand-in')).toHaveCount(1);
+  await expect(panel.locator('.hand-in-note')).toContainText('Missing pages, Incomplete. Page 13 too, please.');
+  await expect(panel.locator('.hand-in [data-file-id="f1"]')).toBeVisible();
+  expect(await fitsOneScreen(page)).toBe(true);
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'send-back-2-orange.png') });
+  // He sends a new photo and hands it in again: waiting again, with only the new photo as this hand-in.
+  const s = w.assignments[0].students.b3;
+  Object.assign(s, { status: 'submitted', submittedAt: Date.now(), answer: 'Here is page 13' });
+  s.files.push({ id: 'f2', name: 'Page 13.jpg', type: 'image/jpeg', size: 1000, createdAt: Date.now() });
+  await page.locator('#screenAssignments .backHome').click();
+  await page.locator('#openAssignments').click(); // opening it fetches fresh data
+  await expect(tile).toHaveClass(/k-handed/);
+  await expect(tile).toContainText('📎 1');
+  await tile.click();
+  await expect(panel).toContainText('2nd hand-in. You sent it back before.');
+  await expect(panel.locator('.home-files [data-file-id="f2"]')).toHaveCount(1);
+  await expect(panel.locator('.hand-in')).toHaveCount(1);
+  expect(await fitsOneScreen(page)).toBe(true);
+  expect(await overlapsAtEverySize(page)).toEqual([]);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'send-back-3-second-hand-in.png') });
+});
+
 test('Assignments fits one screen and nothing overlaps at laptop, small laptop and Chromebook sizes', async ({ page }) => {
   const w = world();
   await openPage(page, () => w, []);
@@ -199,7 +262,6 @@ async function waitingBoxIsWhole(page: Page) {
     return { scrolls: strip.scrollHeight > strip.clientHeight + 1, clipped };
   });
 }
-const SHOTS = process.env.FTT_HWWAIT_SHOTS;
 for (const [label, groups, size, tags] of [['7 waiting', [7], 12, 7], ['20 waiting', [12, 8], 25, 20]] as const) {
   test(`${label}: every waiting boy is a name tag, grouped by assignment, no scrolling at 1366x768`, async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });

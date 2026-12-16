@@ -53,7 +53,6 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
   const stamp = Date.now();
   const titleA1 = 'Write two lines ' + stamp, titleA2 = 'Workbook photo ' + stamp;
   const ids: string[] = [];
-  let openedHomework = false;
   const teacherApi = (body: any) => t.evaluate(async b => {
     const token = await (window as any).firebase.auth().currentUser.getIdToken();
     return (window as any).HomeworkCommon.call(b, token);
@@ -74,7 +73,6 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     await t.evaluate(async ({ cls, until }) => {
       await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until);
     }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
-    openedHomework = true;
 
     // ---- boy 0 hands in A1 ----
     const s0 = await boyPage(browser, b0, classId); boyCtxs.push(s0.ctx);
@@ -186,9 +184,7 @@ test('teacher sees waiting work on top, every boy coloured by status, and can Ma
     for (const b of [s0, s1, s2, s3]) { expect(b.watch.productionRequests).toEqual([]); expect(b.watch.pageErrors).toEqual([]); }
   } finally {
     for (const id of ids) await teacherApi({ action: 'deletePermanently', assignmentId: id, confirm: true }).catch(() => undefined);
-    if (openedHomework) await t.evaluate(async cls => {
-      await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').remove();
-    }, classId).catch(() => undefined);
+    // Homework stays open: another spec may be running in this same temporary class, which is deleted after the run.
     for (const c of boyCtxs) await c.close().catch(() => undefined);
     await tCtx.close();
   }

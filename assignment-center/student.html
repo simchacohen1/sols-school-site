@@ -68,7 +68,7 @@ header a:hover{color:#fff}
 main{max-width:720px;margin:24px auto;padding:0 16px 72px}
 
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:14px;box-shadow:0 2px 10px rgba(26,39,68,.07)}
-.home-fold{padding:0}.fold-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;cursor:pointer;list-style:none}.fold-sum::-webkit-details-marker{display:none}.fold-sum::before{content:'▸';transition:transform .15s}.home-fold[open] .fold-sum::before{transform:rotate(90deg)}.fold-title{font-weight:800;font-size:1.05rem}.fold-tags{display:flex;gap:6px;flex-wrap:wrap}.fold-tags .badge{margin:0}.fold-sum::after{content:'Open';margin-left:auto;font-size:.85rem;font-weight:700;opacity:.7}.home-fold[open] .fold-sum::after{content:'Close'}.fold-body{padding:0 18px 18px}
+.home-fold{padding:0}.fold-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;cursor:pointer;list-style:none}.fold-sum::-webkit-details-marker{display:none}.fold-sum::before{content:'▸';transition:transform .15s}.home-fold[open] .fold-sum::before{transform:rotate(90deg)}.fold-title{font-weight:800;font-size:1.05rem}.fold-tags{display:flex;gap:6px;flex-wrap:wrap}.fold-tags .badge{margin:0}.fold-sum::after{content:'Open';margin-left:auto;font-size:.85rem;font-weight:700;opacity:.7}.home-fold[open] .fold-sum::after{content:'Close'}.fold-body{padding:0 18px 18px}.fold-note{flex-basis:100%;margin:0 0 0 22px;font-size:15px;font-weight:700;color:#8a3f00;overflow-wrap:anywhere}.home-fold[open] .fold-note{display:none}.home-card.home-fold{padding:0}.home-card.home-fold.sent-back{border:2px solid #ef8a2b}.fold-sum .fold-note{order:3}.badge.sent-back{background:#ffdfbf;color:#8a3f00}
 .card h3{margin:0 0 6px;font-size:18px;font-weight:800}
 .muted{color:var(--muted);font-size:15px}
 
@@ -217,9 +217,27 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .filter-chip:hover{background:var(--bg);border-color:var(--blue)}
 .filter-chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .filter-section{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* One screen on a laptop: less empty space above the list. */
+@media(min-width:800px){main{margin-top:14px}.home-intro{padding:14px 22px;margin-bottom:12px}.home-tabs{padding-bottom:12px}.home-tabs button{min-height:56px}}
+/* A sent-back homework opens as one screen: the note on the left, his photos and Hand In Again on the right. Each side scrolls by itself. */
+.fix-top>*:first-child,.fix-side>*:first-child{margin-top:0}.fix-side .note{margin-bottom:10px}
+.fold-body .badge.sent-back{display:none}
+@media(min-width:1000px) and (min-height:600px){
+  main:has(.home-section:not([hidden]) .sent-back[open]){max-width:1010px;padding-bottom:12px;margin-bottom:0}
+  main:has(.home-section:not([hidden]) .sent-back[open]) :is(.home-intro,.filter-bar,.home-section>h2,.home-card:not([open])){display:none}
+  .home-fold.sent-back[open]{margin-bottom:0}
+  .home-fold.sent-back[open] .fold-sum{padding:10px 18px 8px}
+  .home-fold.sent-back[open] .fold-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;height:calc(100vh - var(--fix-top,290px) - var(--fix-foot,16px));padding-bottom:14px}
+  .sent-back .fix-side{overflow-y:auto;min-height:0;padding-right:4px}
+  .sent-back .fix-work{display:flex;flex-direction:column;min-height:0}
+  .sent-back .fix-top{flex:1;overflow-y:auto;min-height:0}
+  .sent-back .fix-work label{margin-top:10px}
+  .sent-back .fix-work textarea{min-height:60px;height:60px;resize:none}
+}
+@media(min-width:1000px) and (max-width:1359px) and (min-height:600px){.home-fold.sent-back{--fix-foot:54px}} /* room for Report a bug */
 </style><script src="../game-gate.js?v=20261215-slow1" data-game-id="homework" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261215-allow1" data-feature="homework"></script>
 </head><body>
-<header><strong>📚 My Homework</strong><span><span id="who"></span> <a href="../index.html">Back to games</a></span></header>
+<header><strong>📚 My Homework</strong><span><span id="who"></span> <a href="../index.html" data-b3-home>Back to games</a></span></header>
 <main>
 <div id="status" class="card muted">Loading your homework…</div>
 <div id="filterBar" class="filter-bar" hidden></div>
@@ -227,7 +245,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 </main>
 <script src="../firebase-config.js"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
-<script src="homework-common.js?v=e445ac28"></script>
+<script src="homework-common.js?v=9a53e9cd"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
 <script src="homework-files.js?v=5aa8d1fc"></script>
@@ -350,19 +368,34 @@ var openCards={},typedMins={}; // typedMins keeps unsaved minutes when the list 
 function card(a){
   var body=cardBody(a),bucket=a.status==='approved'?'finished':a.status==='submitted'?'handed':'todo';
   var d=el('details',null,'card home-card home-fold '+bucket),sum=el('summary',null,'fold-sum');d.setAttribute('data-assignment-card',a.id);
-  d.open=!!openCards[a.id];d.addEventListener('toggle',function(){if(d.open)openCards[a.id]=1;else delete openCards[a.id]});
+  d.open=!!openCards[a.id];d.addEventListener('toggle',function(){if(d.open){openCards[a.id]=1;onlyOne(d)}else delete openCards[a.id]});
   var head=body.firstChild,meta=head&&head.nextSibling;body.removeChild(head);
   var tags=el('span',null,'fold-tags');if(meta){var first=meta.firstChild;if(first)tags.append(first.cloneNode(true));Array.prototype.forEach.call(meta.children,function(x){if(/Due|Late/.test(x.textContent))tags.append(x.cloneNode(true))})}if(a.items&&a.items.length)tags.append(HI.progressTag(a,a));
   var fresh=H.unreadCount(a.messages,'student');if(fresh)tags.append(el('span','💬 '+fresh+' new from your teacher','badge new-msg'));
   sum.append(el('span',a.title,'fold-title'),tags);
+  var sentBack=a.status==='returned';if(sentBack){d.classList.add('sent-back');sum.append(el('span','↩ '+(a.feedback||'🎤 Open to hear what to fix.'),'fold-note'));twoSides(body)}
   body.className='fold-body';d.append(sum,body);return d;
 }
+// A sent-back homework has the screen to itself, so opening it closes the others (and opening another closes it).
+function onlyOne(d){listBox.querySelectorAll('.home-fold[open]').forEach(function(o){if(o!==d&&(d.classList.contains('sent-back')||o.classList.contains('sent-back')))o.open=false});fitFix()}
+// It uses exactly the height left under the top bars, also when a banner appears later.
+function fitFix(){var b=listBox.querySelector('.home-fold.sent-back[open] .fix-side');if(!b)return;b=b.parentNode;var top=Math.round(b.getBoundingClientRect().top+window.scrollY);if(top>0)b.style.setProperty('--fix-top',top+'px')}
+if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fitFix)}).observe(document.body);
+// Left: what to fix and what he sent before. Right: his new photos, what he fixed, and Hand In Again.
+function twoSides(body){
+  var side=el('div',null,'fix-side'),work=el('div',null,'fix-work'),top=el('div',null,'fix-top'),answering=false;
+  Array.prototype.slice.call(body.children).forEach(function(x){
+    if(x.tagName==='LABEL')answering=true;
+    if(answering)work.append(x);else if(x.matches('[data-files-box]'))top.append(x);else if(x.matches('.note'))side.prepend(x);else side.append(x)});
+  work.prepend(top);body.append(side,work);
+}
 function cardBody(a){
+  var send=function(body){return call(Object.assign({assignmentId:a.id},body))},now=H.handIns(a),last=now.past[now.past.length-1];
   var bucket=a.status==='approved'?'finished':a.status==='submitted'?'handed':'todo';var c=el('article',null,'card home-card '+bucket);
   c.append(el('h3',a.title));
   var meta=el('div');
-  var stateLabel=a.autoDone&&a.status==='in_progress'?'Started — keep going':a.status==='approved'?'Finished! 🌟':a.status==='submitted'?'Handed in — teacher will check it':a.status==='returned'?'Try again — see teacher note':a.status==='in_progress'?'Started — keep going':'Ready to start';
-  var b=el('span',stateLabel,'badge'+(a.status==='approved'?' ok':a.status==='returned'?' retry':''));
+  var stateLabel=a.status==='approved'?'Finished! 🌟':a.status==='submitted'?'Handed in — teacher will check it':a.status==='returned'?'↩ Sent back by your teacher':a.status==='in_progress'?'Started — keep going':'Ready to start';
+  var b=el('span',stateLabel,'badge'+(a.status==='approved'?' ok':a.status==='returned'?' sent-back':''));
   meta.append(b,el('span',H.TYPES[a.type]||a.type,'badge'));
   if(a.subject)meta.append(el('span',a.subject,'badge'));
   if(a.dueAt!=null)meta.append(el('span',(a.late?'Late – was due ':'Due ')+H.when(a.dueAt),'badge'+(a.late?' late':'')));
@@ -376,21 +409,24 @@ function cardBody(a){
   if(hasItems)c.append(HI.checklist(a,{canOpen:a.status!=='approved'&&a.status!=='submitted',teacherMarks:a.autoDone===true,markDone:function(item){return call({action:'itemDone',assignmentId:a.id,itemId:item.id}).then(refresh)}}));
   var activityUrl=hasItems?'':H.activityUrl(a.type);
   if(activityUrl&&a.status!=='approved'&&a.status!=='submitted'){var launch=el('a','Start Activity','button-link');launch.href=activityUrl;launch.target='_blank';launch.rel='opener';launch.setAttribute('data-assignment-launch',a.id);c.append(launch);c.append(el('p','When you finish, come back here and press Hand In. The activity does not send your homework by itself.','muted'))}
-  if(a.status==='returned'&&a.feedback)c.append(el('div','💬 Teacher’s note: '+a.feedback,'note'));
+  if(a.status==='returned'){var fix=el('div',null,'note');fix.append(el('strong','↩ Your teacher sent this back. '),document.createTextNode(a.feedback||'Listen to what to fix.'));
+    if(last&&last.noteVoiceId)fix.append(H.instructionPlayer(function(){return send({action:'voiceRead',messageId:last.noteVoiceId})},{label:'🔊 Listen to your teacher’s note'}));
+    fix.append(el('p','Fix it or send new photos, then press Hand In Again.','muted'));c.append(fix)}
   // Every homework always has a microphone (#755): the recording goes straight to the teacher, who hears it when checking the work.
-  c.append(H.recordings({role:'student',key:a.id,messages:a.messages||[],send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
+  c.append(H.recordings({role:'student',key:a.id,messages:now.messages,send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onStart:function(){cardRecording=true},onEnd:function(){cardRecording=false}}));
   // Photos and files (pictures of the workbook, a PDF): chosen, checked, then sent to the teacher.
-  var filesBox=HF.uploader({key:a.id,files:a.files||[],canChange:true,canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
-  var hasRecording=(a.messages||[]).some(function(m){return m.voice&&m.role==='student'}),hasFiles=!!(a.files&&a.files.length);
+  var filesBox=HF.uploader({key:a.id,files:now.files,canChange:true,canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
+  var before=H.handInHistory({role:'student',record:a,send:send});if(before)c.append(before);
+  var hasRecording=now.messages.some(function(m){return m.voice&&m.role==='student'}),hasFiles=!!now.files.length;
   // Messages tab (#647): a message started here arrives tagged to this homework. It never hands anything in.
   var about=el('button','🎤 Message my teacher about this','sec dm-about');about.type='button';about.setAttribute('data-message-about',a.id);
   about.onclick=function(){tabApi.select('messages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:a.teacherId});listBox.querySelector('.home-tabs').scrollIntoView({behavior:'smooth',block:'start'})};c.append(about);
   if((a.messages||[]).length)c.append(H.conversation({role:'student',collapsed:true,threadKey:a.id,title:'Earlier notes on this homework',messages:a.messages||[],send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onRead:function(){var d=c.closest('details'),pane=c.closest('[role=tabpanel]');if(d){var t=d.querySelector('.fold-sum .new-msg');if(t)t.remove()}
       if(pane&&!pane.querySelector('.new-msg')){var tab=document.getElementById(pane.getAttribute('aria-labelledby'));var n=tab&&tab.querySelector('.tab-new');if(n)n.remove()}}}));
-  // Simple assignments finish by themselves: nothing to hand in, no checking.
-  if(a.autoDone){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟 You can still send more photos.':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
+  // Simple assignments finish by themselves: nothing to hand in, no checking. Once sent back, he hands it in again.
+  if(a.autoDone&&a.status!=='returned'&&a.status!=='submitted'){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟 You can still send more photos.':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
   function yourAnswer(){if(!a.answer)return;var y=el('div',null,'your-answer');y.append(el('strong','What you handed in'),document.createTextNode(a.answer));c.append(y)}
   if(a.status==='approved'){
     if(a.stars){var st=el('p','★'.repeat(a.stars)+'☆'.repeat(5-a.stars),'stars');st.setAttribute('aria-label',a.stars+' out of 5 stars');c.append(st)}
@@ -404,11 +440,11 @@ function cardBody(a){
     c.append(el('label','Minutes I practiced'));
     mins=el('input');mins.type='number';mins.min='0';mins.max='1440';mins.value=typedMins[a.id]!=null?typedMins[a.id]:a.progress||0;mins.addEventListener('input',function(){typedMins[a.id]=mins.value});c.append(mins);
   }
-  c.append(el('label',a.targetUnit==='minutes'?'Tell your teacher what you practiced (optional)':hasRecording?'✏️ Anything to tell your teacher? (optional — you sent a recording)':hasFiles?'✏️ Anything to tell your teacher? (optional — you sent photos/files)':hasItems?'✏️ Anything to tell your teacher? (optional once every item is done)':'✏️ Tell your teacher what you did, or record it with the microphone'));
-  var ta=el('textarea');ta.maxLength=2000;ta.value=loadLocal(a.id)||a.draft||(a.status==='returned'?a.answer:'')||'';c.append(ta);
+  c.append(el('label',a.status==='returned'?'✏️ What did you fix?'+(hasRecording||hasFiles?' (optional)':''):a.targetUnit==='minutes'?'Tell your teacher what you practiced (optional)':hasRecording?'✏️ Anything to tell your teacher? (optional — you sent a recording)':hasFiles?'✏️ Anything to tell your teacher? (optional — you sent photos/files)':hasItems?'✏️ Anything to tell your teacher? (optional once every item is done)':'✏️ Tell your teacher what you did, or record it with the microphone'));
+  var ta=el('textarea');ta.maxLength=2000;ta.value=loadLocal(a.id)||a.draft||(a.status==='returned'&&!/^(🎤 I recorded|📎 I sent)/u.test(a.answer)?a.answer:'')||'';c.append(ta);
   ta.addEventListener('input',function(){saveLocal(a.id,ta.value)});
   var msg=el('div',null,'msg');
-  var save=el('button','Save for later','sec'),sub=el('button',a.status==='returned'?'Fix and Hand In Again':'Hand In Homework');
+  var save=el('button','Save for later','sec'),sub=el('button',a.status==='returned'?'Hand In Again':'Hand In Homework');
   save.type=sub.type='button';
   var mv=function(){return mins?Math.max(0,parseInt(mins.value,10)||0):undefined};
   save.onclick=async function(){
@@ -421,7 +457,7 @@ function cardBody(a){
     try{await call({action:'submit',assignmentId:a.id,answer:ta.value.trim()?ta.value:hasRecording?'🎤 I recorded my answer.':hasFiles?'📎 I sent my photos/files.':'',progress:mv()});clearLocal(a.id);delete openCards[a.id];delete typedMins[a.id];
       // Follow the homework to the Handed In tab so it does not just vanish from To Do.
       activeTab='handed';flash='📬 “'+a.title+'” is handed in. Your teacher will check it soon.';await refresh();}
-    catch(e){say(msg,e.message);sub.disabled=false;save.disabled=false;sub.textContent=a.status==='returned'?'Fix and Hand In Again':'Hand In Homework';if(e.status===400)ta.focus()}
+    catch(e){say(msg,e.message);sub.disabled=false;save.disabled=false;sub.textContent=a.status==='returned'?'Hand In Again':'Hand In Homework';if(e.status===400)ta.focus()}
   };
   var row=el('div',null,'card-actions');row.append(sub,save,msg);c.append(row);
   return c;

@@ -51,7 +51,7 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
   const t = await tCtx.newPage(), s = await sCtx.newPage();
   const tw = await watchPage(t), sw = await watchPage(s);
   const title = 'Workbook photos ' + Date.now();
-  let assignmentId = '', openedHomework = false;
+  let assignmentId = '';
   const teacherApi = (body: any) => t.evaluate(async b => {
     const token = await (window as any).firebase.auth().currentUser.getIdToken();
     return (window as any).HomeworkCommon.call(b, token);
@@ -69,7 +69,6 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
     await t.evaluate(async ({ cls, until }) => {
       await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').set(until);
     }, { cls: classId, until: Date.now() + 60 * 60 * 1000 });
-    openedHomework = true;
 
     // ---- the boy ----
     await signInStudent(s, { name: boy.name, passcode: boy.passcode, classId }, SITE);
@@ -218,9 +217,7 @@ test('a boy sends workbook photos and a PDF with his homework; his teacher opens
   } finally {
     // Delete the homework permanently (its stored files go with it), even when the test failed.
     if (assignmentId) await teacherApi({ action: 'deletePermanently', assignmentId, confirm: true }).catch(() => undefined);
-    if (openedHomework) await t.evaluate(async cls => {
-      await (window as any).firebase.database().ref('multiplayerCenter/workspaces/b3-2026/classes/' + cls + '/itemAccess/openUntil/homework').remove();
-    }, boys!.classId).catch(() => undefined);
+    // Homework stays open: another spec may be running in this same temporary class, which is deleted after the run.
     await tCtx.close(); await sCtx.close();
   }
 });

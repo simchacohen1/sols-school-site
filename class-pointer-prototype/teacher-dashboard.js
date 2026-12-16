@@ -177,6 +177,7 @@ function init(){
   topMenu.replaceChildren(
    menuItem('Help','help',()=>guideBtn.click()),
    menuItem('Settings','settings',()=>{menuView='settings';buildTopMenu()},true),
+   menuItem('Stop everything for this class','close',()=>{const p=$('pointerClassChoice');const id=new URL(location.href).searchParams.get('class')||'';void window.B3StopAll?.press(id,p?.selectedOptions?.[0]?.textContent||id)}),
    menuItem('Exit','exit',()=>{if(back?.href)location.href=back.href}));
  }
  menuBtn.addEventListener('click',event=>{event.stopPropagation();if(topMenu.hidden){menuView='main';buildTopMenu();topMenu.hidden=false;menuBtn.setAttribute('aria-expanded','true')}else closeTopMenu()});

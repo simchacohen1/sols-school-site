@@ -551,7 +551,7 @@
     for(const item of list){
       setStatus('Deleting '+(done+failed+1)+' of '+list.length+'…');
       try{
-        if(item.source==='board'){await SW().store.remove(item.file);boards+=1}else await LIB().remove(item.id);
+        if(item.source==='board'||item.source==='interactive'){await SW().store.remove(item.file);boards+=1}else await LIB().remove(item.id);
         done+=1;
       }catch(error){failed+=1;lastError=error}
     }

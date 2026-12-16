@@ -40,6 +40,7 @@
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script><script src="class-schedule.js?v=20261209-schedule1"></script>
+<script src="class-stop-all.js?v=20261215-stop1"></script>
 <script src="shared/whats-new-core.js?v=20261207-wn"></script>
 <script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='#thShell:not(.hidden), #gate:not(:has(.b3-spinner))'></script></head><body class="th">
 <div id="gate" class="gate gate-loading"><span class="b3-spinner" aria-hidden="true"></span><span role="status">Loading…</span></div>
@@ -53,6 +54,7 @@
    <a class="th-btn" id="whatsNewLink" href="whats-new/index.html" title="What&#39;s new"><span aria-hidden="true">✨</span> What&#39;s new<span id="whatsNewDot" class="wn-dot hidden" role="img" aria-label="Something new you have not seen"></span></a>
    <button class="th-btn" id="thLook" type="button" title="Look"><span aria-hidden="true">🎨</span> Look</button>
    <a class="th-btn" id="thLock" href="admin.html?tab=access"><span aria-hidden="true">🔒</span> Lock</a>
+   <button class="th-btn" id="thStopAll" type="button" hidden title="Stop everything for this class: ends the lesson and frees the boys. Locks stay as they are."><span aria-hidden="true">⏹</span> Stop all</button>
    <a class="th-btn" id="thScreens" href="class-pointer-prototype/classroom.html?dashboard=teacher&view=screens" title="Student Screens"><span aria-hidden="true">🖥️</span> Student Screens</a>
    <button class="th-btn" id="signOut" type="button" title="Sign out"><span aria-hidden="true">⎋</span> Sign out</button>
   </div>
@@ -320,7 +322,7 @@ async function render(user,access){
    setWaitingClass(user,null);
    home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem('')},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=classCatalog(x.id,x.row,siteSettings,user);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
-   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';
+   q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';q('thStopAll').hidden=true;
    return;
   }
   const row=cur?cur.row:{},id=cur?cur.id:'';
@@ -331,6 +333,9 @@ async function render(user,access){
   const lock=q('thLock'),screens=q('thScreens');
   lock.href=R.withClass('admin.html?tab=access',id);screens.href=R.withClass('class-pointer-prototype/classroom.html?dashboard=teacher&view=screens',id);
   lock.onclick=ownerHome?(e=>{if(home.openAdmin('class-access'))e.preventDefault();}):null;
+  // Stop everything for this class: only for the class that is chosen, never in a read-only preview.
+  const stopAll=q('thStopAll');stopAll.hidden=!id||previewActive;
+  stopAll.onclick=async()=>{stopAll.disabled=true;try{await window.B3StopAll.press(id,G0.label(id,row.name))}finally{stopAll.disabled=false}};
   weeklyMarksReminder(user,ids,snaps).catch(()=>{});
  };
  setupTopBar(ids,snaps,user,siteSettings,onClass);

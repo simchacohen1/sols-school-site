@@ -312,12 +312,23 @@ function showTakenOver(detail){
   const ownerBack=detail&&detail.byLead===true&&detail.mineLead===false;
   takenOverNotice.querySelector('h2').textContent=ownerBack?'The class’s own teacher started their lesson':'This lesson was taken over';
   takenOverNotice.querySelector('.cp-taken-text').textContent=ownerBack?'Students always see their own teacher’s lesson, so your lesson in this class has ended and nothing you share reaches them. You can open it again after the teacher ends their lesson.':'Another Class Pointer window (or teacher) opened this class after you, so the students moved to that lesson and this one has ended. Only one lesson can be live for a class at a time.';
-  takenOverNotice.querySelector('button').hidden=ownerBack;
+  const back=takenOverNotice.querySelector('button');back.hidden=ownerBack;back.textContent='Take this class back';
+  // Stop everything: "Start another class" is inside the closed Students panel, so the way back is offered here.
+  if(detail&&detail.stopped){
+    takenOverNotice.querySelector('h2').textContent='This class was stopped';
+    takenOverNotice.querySelector('.cp-taken-text').textContent='“Stop everything for this class” was pressed. The lesson has ended and the boys are free.';
+    back.textContent='Start the class again';
+  }
   takenOverNotice.hidden=false;
 }
 document.addEventListener('class-pointer-taken-over',event=>{
   if(!isTeacher||!started&&!openingClass)return;
   takenOverNow=true;endClass();showTakenOver(event&&event.detail);
+});
+// Stop everything for this class was pressed, here or on another computer (class-stop-all.js).
+document.addEventListener('class-pointer-stop-all',()=>{
+  if(!isTeacher||!started&&!openingClass)return;
+  void endClass();showTakenOver({stopped:true});
 });
 document.addEventListener('class-pointer-teacher-restored',()=>{
   if(!isTeacher)return;activityTeacherAuthorized=true;
@@ -740,6 +751,8 @@ function endClass(){
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
   closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
+  // The Interactive lives on this page, not in the lesson: left open it went to the boys again as soon as another class was started.
+  window.ClassPointerInteractive?.stop?.(true);
   window.ClassPointerActivityShares?.closeAll();
   window.ClassPointerBoards?.endClass();
   window.ClassPointerPdf?.close(true);

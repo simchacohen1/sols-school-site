@@ -55,6 +55,6 @@ test('Delete of picked files asks first; Send uses one question for all the PDFs
 
 test('classroom.html loads the new versions', () => {
   // pick1 + Interactive (PR 1321) share one file, so it carries a newer version.
-  assert.match(classroom, /teacher-files\.js\?v=20261212-own1/);
+  assert.match(classroom, /teacher-files\.js\?v=(20261212-own1|20261215-stopall1)/);
   assert.match(classroom, /pdf-library\.js\?v=20261215-sendpdf/);
 });

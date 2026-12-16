@@ -59,6 +59,13 @@
       else void restoreSession(activeRef,context,0);
     });
   }
+  // Stop everything for this class (class-stop-all.js): this lesson ends itself, wherever it was pressed.
+  let stopAllWatched=false;
+  function watchStopAll(context){
+    if(stopAllWatched||!window.B3StopAll)return;
+    stopAllWatched=true;
+    try{window.B3StopAll.watch(context.db,ws,classId,()=>{try{document.dispatchEvent(new Event('class-pointer-stop-all'))}catch{}})}catch{stopAllWatched=false}
+  }
   // A lesson this browser left behind without End Class (crash, power loss) is cleared when the next one opens.
   async function clearAbandoned(context,room){
     let last='';try{last=localStorage.getItem(LAST_ROOM)||''}catch{}
@@ -336,7 +343,7 @@
     // A lesson that cannot be marked offline must not open: students would trust it for hours after a crash.
     try{await armOffline(ref)}catch(error){await ref.remove().catch(()=>{});if(activeRef===ref){activeRef=null;activePolicyRef=null}throw error}
     if(current!==revision){await Promise.all([ref.remove(),policyRef.remove(),disarmOffline(ref)]);return}
-    watchConnection(context);
+    watchConnection(context);watchStopAll(context);
     takenOver=false;
     try{const offset=(await context.db.ref('.info/serverTimeOffset').once('value')).val();if(Number.isFinite(offset))serverOffset=offset}catch{}
     await sweepDeadLessons(context,ref).catch(()=>{});

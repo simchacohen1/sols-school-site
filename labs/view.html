@@ -76,6 +76,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="labs-api.js?v=20261211-limits"></script>
 <script src="bridge.js?v=20261211-follow"></script>
 <script src="follow.js?v=20261211-follow"></script>
+<script src="../class-stop-all.js?v=20261215-stop1"></script>
 <script>
 (function () {
   'use strict';
@@ -238,6 +239,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
           btn.title = v.unsupported ? 'This tool was not made in pages for Follow me. See the 📘 Guide in My lab.' : 'When on, every boy’s copy shows the page you are on';
         }
       });
+      // Stop everything for this class (Teacher Home or Class Pointer, any computer) lets the boys go here too.
+      if (window.B3StopAll) window.B3StopAll.watch(firebase.database(), WS, teacherClass, function () { if (follow) follow.setOn(false); });
       btn.addEventListener('click', function () { if (follow) follow.setOn(btn.getAttribute('aria-pressed') !== 'true'); });
       return;
     }

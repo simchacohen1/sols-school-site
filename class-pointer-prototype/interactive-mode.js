@@ -132,7 +132,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       // Own copies: it is kept in My files FIRST, because the boys' answers are saved against that file.
       const id=await keep(name,html,{id:newId,hold:true});
       if(!id)say('The boys can use the activity, but their answers cannot be saved because it is not in My files.');
-      await open({html,name,mode,file:id||'',copy,copyId:newId});
+      await open({html,name,mode,file:id||'',copy,copyId:newId,saved:id||''});
       return;
     }
     // The boys' copy goes up first, alone: keeping it in My files at the same time made them wait twice as long.
@@ -231,6 +231,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       try{window.dispatchEvent(new CustomEvent('ftt-myfiles-changed',{detail:{from:'interactive'}}))}catch(_){}
       document.dispatchEvent(new CustomEvent('pointer-files-changed',{detail:{added:'interactive'}}));
       void fastCopy(id,html);
+      if(active()&&state.copyId===id)state.saved=id;
       return id;
     }catch(error){if(opts&&opts.id){if(opts.hold||active()&&state.copyId===opts.id)orphans.add(opts.id);else dropCopy(opts.id)}if(strict)throw error;say('This activity is open, but it could not be kept in My files ('+(error&&error.message||'error')+').');return null}
   }
@@ -314,7 +315,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const copy=savedCopy(file.id,saved.html);
     const name=file.name||saved.name,mode=await chooseMode(name);
     if(!mode)return false;
-    return open({html:saved.html,name,mode,file:mode==='own'?file.id:'',copy});
+    return open({html:saved.html,name,mode,file:mode==='own'?file.id:'',copy,saved:file.id});
   }
 
   // ---------- The lesson area ----------
@@ -407,7 +408,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     for(let i=0;i<50&&busy();i++)await new Promise(r=>setTimeout(r,100));
     return !busy();
   }
-  async function open({html,name,mode='watch',file='',copy=null,copyId=''}){
+  async function open({html,name,mode='watch',file='',copy=null,copyId='',saved=''}){
     const problem=Core.sizeProblem(html);if(problem){fail(problem);return false}
     if(!stage||openBtn.disabled&&!active()){fail('Start the lesson first.');return false}
     const ownMode=mode==='own';
@@ -418,7 +419,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     const uid=window.firebase?.auth?.().currentUser?.uid||'';
     // Shared with the boys from the start (owner, 14 Dec: opening it IS sending it); ⏹ Stop sharing / ▶ Show to students in the
     // bottom bar, the same place and words as a whiteboard, take it away from the boys and bring it back.
-    state={active:true,id,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true,copyId};
+    state={active:true,id,saved,name:Core.cleanName(name)||'Interactive',controller:'',mode:ownMode?'own':'watch',file:ownMode?String(file||''):'',teacher:ownMode&&file?uid:'',shared:true,copyId};
     history=[];pending=[];rates.clear();lastRosterSig='';
     startFast(copy,html,id,ownMode);
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:setTimeout(()=>logSeen('start'),30000),last:null};
@@ -433,9 +434,11 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     document.body.classList.add('cp-interactive-on');
     // Boys watching from their own activity pages were shown the lesson as a video; that video stops (they get this instead).
     document.dispatchEvent(new CustomEvent('class-pointer-document-presentation',{detail:{stream:null}}));
-    if(ownMode)await startOwn(html);
+    if(ownMode)await startOwn(html,id);
+    if(state.id!==id)return false; // Stop was pressed while it was opening
     clearInterval(aliveTimer);aliveTimer=setInterval(alive,4000);
     clearInterval(rosterTimer);rosterTimer=setInterval(()=>{renderBar();if(state.mode==='own')syncOwn();else schedule()},1000);
+    clearInterval(fileTimer);fileTimer=setInterval(checkFile,FILE_CHECK_MS);
     renderBar();
     say(ownMode?'Every boy in the lesson gets his own copy. Turn on Follow me to keep them on your page.':'Interactive is open and every boy in the lesson sees it. Tap a boy’s name to give him a turn.');
     document.dispatchEvent(new CustomEvent('classpointer:interactive',{detail:{active:true}}));
@@ -447,7 +450,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(orphans.delete(state.copyId))dropCopy(state.copyId);
     stopOwn();dropLines();startFast(null);
     state={active:false,id:'',name:'',controller:'',mode:'watch',file:'',teacher:'',shared:false};
-    clearInterval(aliveTimer);clearInterval(rosterTimer);clearTimeout(flushTimer);flushTimer=0;
+    clearInterval(aliveTimer);clearInterval(rosterTimer);clearInterval(fileTimer);clearTimeout(flushTimer);flushTimer=0;
     pending=[];history=[];
     clearTimeout(seen.logTimer);seen={reports:{},sentAt:{},again:new Set(),logTimer:0,last:null};seeNote.hidden=true;seePill.textContent='';
     for(const entry of entries())send(entry,{type:'ia-stop',id});
@@ -457,6 +460,34 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     if(!quiet)say('Interactive closed.');
     document.dispatchEvent(new CustomEvent('classpointer:interactive',{detail:{active:false}}));
   }
+
+  // ---------- The file was deleted from My files: the activity ends for everyone (15 Dec 2026) ----------
+  // It runs from this page's memory, so deleting the file used to change nothing and the boys were held on it. A delete in any
+  // window of this browser says so at once (saved-work.js store.remove); one on another computer is noticed within FILE_CHECK_MS.
+  // Only a clear "there is no such file" ends it: a lost connection or a refused check never does.
+  const FILE_CHECK_MS=30000;let fileTimer=0;
+  function fileGone(file){
+    if(!active()||!file||state.saved!==file)return;
+    stop(true);say('This activity was deleted from My files, so it was closed for everyone.');
+  }
+  async function checkFile(){
+    const file=active()?state.saved:'';if(!file)return;
+    try{const who=await me();await firebase.storage().ref(who.prefix+SWC().objectName(file,'json')).getMetadata()}
+    catch(error){if(error&&error.code==='storage/object-not-found')fileGone(file)}
+  }
+  try{new BroadcastChannel('ftt-my-files').addEventListener('message',event=>{if(event.data&&event.data.type==='deleted')fileGone(String(event.data.id||''))})}catch(_){}
+  // Every way of deleting a file in My files ends in store.remove: a lesson that has this activity open, here or in another tab, hears it.
+  function tellWhenDeleted(){
+    const store=window.FTTSavedWork?.store,remove=store?.remove;if(!remove||remove.tells)return;
+    store.remove=async function(file){
+      const done=await remove.apply(this,arguments);
+      if(file&&file.kind==='interactive')try{const channel=new BroadcastChannel('ftt-my-files');channel.postMessage({type:'deleted',id:file.id});channel.close()}catch(_){}
+      return done;
+    };
+    store.remove.tells=true;
+  }
+  // saved-work.js is loaded after this file; by DOMContentLoaded every script of the page has run.
+  document.addEventListener('DOMContentLoaded',tellWhenDeleted,{once:true});
 
   // ---------- Boys in the lesson ----------
   function entries(){
@@ -753,9 +784,10 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     }
     return {c:0,d:text};
   }
-  async function startOwn(html){
+  async function startOwn(html,id){
     const Bridge=window.B3LabBridge,Follow=window.B3LabFollow;
-    own={packed:await packText(html),seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0};
+    const packed=await packText(html);if(state.id!==id)return; // stopped meanwhile
+    own={packed,seen:{},seenCb:null,follow:null,bridge:null,memory:{},state:null,answersTimer:0};
     // The tool in the teacher's frame: his own tries are kept only on this page until he closes the activity.
     own.bridge=Bridge.attach({win:window,frame,ops:{
       me:()=>({role:'teacher',firstName:'',className:'',classId:'',test:false}),

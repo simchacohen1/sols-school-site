@@ -68,11 +68,12 @@
     if(b.presence)for(const m of b.presence().values())add(m,true);
     return out.slice(0,200);
   }
+  const watched=()=>window.ClassPointerWatchers?.viewing?.()===true;   // the principal is viewing (teacher-watch.js): both tabs show the tag
   function pushRoster(now){
     if(!companions.size)return;
-    if(now){clearTimeout(rosterTimer);rosterTimer=0;post({t:'roster',list:snapshot()});return}
+    if(now){clearTimeout(rosterTimer);rosterTimer=0;post({t:'roster',list:snapshot(),watched:watched()});return}
     if(rosterTimer)return;
-    rosterTimer=setTimeout(()=>{rosterTimer=0;if(companions.size)post({t:'roster',list:snapshot()})},150);
+    rosterTimer=setTimeout(()=>{rosterTimer=0;if(companions.size)post({t:'roster',list:snapshot(),watched:watched()})},150);
   }
   // A boy's Live Screens data and whiteboard messages, passed on to the companions. Untouched.
   function fromStudent(member,message){
@@ -82,7 +83,9 @@
   // What the companion has asked for a boy, if it asked recently: the owner's own Live Screens ask must not switch it off.
   function companionWant(id){
     const x=levels.get(id);
-    return x&&x.level!=='off'&&Date.now()-x.at<WANT_FRESH_MS?x.level:'';
+    const own=x&&x.level!=='off'&&Date.now()-x.at<WANT_FRESH_MS?x.level:'';
+    // A principal who is watching needs this boy's page too (teacher-watch.js).
+    return own==='full'?own:window.ClassPointerWatchers?.want?.(id)||own;
   }
   function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
   if(typeof setInterval==='function')setInterval(()=>{
@@ -119,7 +122,7 @@
     document.dispatchEvent(new CustomEvent('classpointer:roster'));
   }
   function onCompanion(m){
-    if(m.t==='roster'){applyRoster(m.list);return}
+    if(m.t==='roster'){applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
     if(m.t==='from'){
       const p=proxies.get(m.id);if(!p||!m.msg||typeof m.msg!=='object'||!RELAY_UP(m.msg.type))return;
       if(/^mirror-/.test(m.msg.type))window.ClassPointerLiveMirror?.fromStudent(p,m.msg);

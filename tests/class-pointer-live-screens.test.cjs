@@ -42,7 +42,7 @@ test('when the teacher asks, the page records with private things masked and sho
   assert.equal(o.recordCanvas,false,'canvases are sent as small pictures instead (picsOnce), not by the heavy canvas recording');
   assert.match(read('class-pointer-prototype/live-mirror-student.js'),/PIC_MS=\{light:600,full:160\}/,'small tiles: about 2 canvas pictures a second');
   const note=s.body.children.find(n=>n.id==='cpMirrorNote');
-  assert.ok(note&&/Your teacher can see your sols.tools screen/.test(note.textContent),'the boy sees the small note');
+  assert.ok(note&&/Your teacher or principal can see your sols\.tools screen/.test(note.textContent),'the boy sees the small note');
   await s.api.ask('off');
   assert.equal(s.stops.length,1,'recording stopped');
   assert.equal(note.removed,true,'the note goes away');
@@ -181,7 +181,7 @@ test('wiring: the boy\'s page only follows mirror-ctl from his admitted lesson c
   assert.doesNotMatch(share,/rrweb/,'the library loads only from live-mirror-student.js, only when asked');
 });
 test('wiring: the teacher page routes mirror data from admitted presence connections and loads the replay module',()=>{
-  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'(\|\|message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu')?\)\{(try\{window\.ClassPointerPresent\?\.relay\(member,message\)\}catch\{\})?window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
+  assert.match(read('class-pointer-prototype/classroom.js'),/message\.type==='mirror-data'(\|\|message\.type==='mirror-ptr'\|\|message\.type==='mirror-menu')?\)\{(try\{window\.ClassPointerPresent\?\.relay\(member,message\)\}catch\{\})?(try\{window\.ClassPointerWatchers\?\.relay\(member,message\)\}catch\{\})?window\.ClassPointerLiveMirror\?\.fromStudent\(member,message\)/);
   assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=/);
 });
 test('wiring: the teacher grid asks for streaming only while Student Screens is open and showing, and shows a boy sharing video as video',()=>{

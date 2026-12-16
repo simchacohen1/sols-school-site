@@ -97,6 +97,7 @@ const EXEMPT_PAGES = {
   "shorashim/revamp/teacher.html": "teacher",
   "activity-history/index.html": "teacher activity history (teacher sign-in)",
   "school-usage-report/index.html": "school usage report (owner and principal sign-in)",
+  "principal-watch/index.html": "principal watch-only view of live lessons (principal sign-in)",
   "bug-reports/index.html": "bug report inbox (teacher and owner sign-in)",
   "whats-new/index.html": "what's new for teachers (teacher, principal and owner sign-in)",
   "student-report/index.html": "teacher report (teacher sign-in)",

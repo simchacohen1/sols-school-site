@@ -67,7 +67,7 @@ test('every teacher / admin / student page that waits for sign-in loads the load
   const pages = ['index.html', 'teacher-home.html', 'admin.html', 'owner-admin.html', 'multiplayer/index.html', 'weekly-quiz/index.html', 'weekly-quiz/teacher.html', 'game-show/teacher.html',
     'class-dashboard/index.html', 'class-pointer-prototype/dashboard.html', 'class-pointer-prototype/classroom.html', 'class-activities/teacher.html', 'student-rewards/teacher.html',
     'chazara/teacher.html', 'gematria/teacher.html', 'halacha/teacher.html', 'record_pesukim/teacher.html', 'record_pesukim/progress.html', 'rashi-letters/teacher.html',
-    'shorashim/teacher.html', 'word-bank/teacher.html', 'yiddish/teacher.html', 'follow-teacher/teacher.html', 'student-report/index.html', 'school-usage-report/index.html',
+    'shorashim/teacher.html', 'word-bank/teacher.html', 'yiddish/teacher.html', 'follow-teacher/teacher.html', 'student-report/index.html', 'school-usage-report/index.html', 'principal-watch/index.html',
     'bug-reports/index.html', 'teacher-student-split.html', 'teacher-preview-tool.html', 'whats-new/index.html', 'name-picker/index.html', 'work-timer/index.html',
     'davening_student_app_et/index.html', 'davening_student_app_wt/index.html', 'assignment-center/teacher.html', 'sync-to-nigri/index.html', 'class-gallery/index.html',
     'activity-history/index.html', 'daily-checklist/index.html', 'chavrusa/index.html', 'chayus-meter/index.html', 'kriah-assessment/index.html', 'sefer-hamitzvos/index.html',

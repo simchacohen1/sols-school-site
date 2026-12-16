@@ -2975,6 +2975,8 @@ exports.studentReportChatGPTRead = require("./student-report-chatgpt-read").stud
 // Class-scoped, expiring permissions for embedded Classroom Pointer sharing.
 exports.classPointerShareAuth = require('./class-pointer-share-auth').classPointerShareAuth;
 exports.cleanupClassPointerShareTickets = require('./class-pointer-share-ticket-cleanup').cleanupClassPointerShareTickets;
+// Passes for the principal's watch-only Live Screens view (own school, own classes).
+exports.classPointerWatchAuth = require('./class-pointer-watch-auth').classPointerWatchAuth;
 exports.funTorahVocabularyBank = require('./vocabulary-bank').funTorahVocabularyBank;
 
 // Mishnayos Practice (issue #634): Silverstein answer key stays server-side.

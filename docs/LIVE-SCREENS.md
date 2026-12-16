@@ -24,8 +24,20 @@ Not video. The boys click nothing and get no share prompt.
 - Other pages: PDFs/worksheets and whiteboards drawn on canvas are recorded as canvas pictures; lesson web-page frames are same-origin so rrweb records them directly; My files (`my-files.html`) now joins the lesson so its tile shows too.
 - Masked on the boy's computer before sending: password fields, fields named or labelled passcode / PIN / e-mail / phone / address / secret / token,
   anything marked `data-private` or `.rr-mask`. Blocked entirely: login boxes, the passcode and PIN inputs, `.rr-block`.
-- The boy sees a small note, "Your teacher can see your sols.tools screen", while it is on.
-- Only his own teacher (and principal/owner) can see it: the boy's page answers only the lesson connection that the school server verified for his class.
+- The boy sees a small note, "Your teacher or principal can see your sols.tools screen", while it is on.
+- His page answers only the lesson connection that the school server verified for his class, so only the account that opened the lesson gets it directly.
+  A principal of the same school can watch through the teacher's page: see "Principal watch-only view".
+
+## Principal watch-only view (Live classes)
+- Principal Home → **👁 Live classes** (`principal-watch/`): his classes that have a lesson running; choosing one shows every boy's sols.tools page live, and a
+  click opens one large. Watch only. Live Screens only: a boy's own Share My Screen video is not passed on.
+- **Who:** the server function `classPointerWatchAuth` (rules in `class-pointer-watch-core.cjs`, the staging copy must stay identical) allows only an active principal, for a class
+  that is on his list AND has the same `schoolId` as his invitation. A class or a principal with no school set is refused. Owner "view as" cannot open it.
+- **How:** he gets a pass (90 seconds, one lesson, one connection); the teacher's lesson page has the server check it, then passes on the stream it already gets
+  (`teacher-watch.js`). The boys' pages never connect to him. The teacher's page asks again every minute; a removed principal is disconnected.
+- He is not a member of the lesson: not listed, not counted, not in the usage log. From his page only "is he looking" and "which boy is large" are read.
+- The teacher sees **👁 Principal is viewing** in the top bar while he looks (also in a second Student Screens tab). Nothing is stored except the hashed pass.
+- It works only while the teacher's lesson page is open. At most 5 watching connections per lesson.
 
 ## Boys' own Share My Screen
 Stays. It is for a boy to show something outside sols.tools. A boy who shares his whole screen shows as video in his tile instead of the mirror.

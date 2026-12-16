@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Live classes | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/principal-watch/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Live classes | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Live classes | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;font:15px/1.4 Arial,sans-serif;background:#f1f5f9;color:#172033;overflow:hidden}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;background:#172033;color:#fff;padding:8px 16px}
+header a{color:#c9d6f2;text-decoration:none;font-weight:700;white-space:nowrap}
+header h1{margin:0;font-size:20px;white-space:nowrap}
+.only{margin-left:auto;background:#fde68a;color:#172033;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px}
+#classes{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-height:104px;overflow:auto}
+.cls{border:2px solid #16a34a;background:#fff;color:#14532d;border-radius:999px;min-height:40px;padding:4px 14px;font-weight:700}
+.cls[aria-pressed=true]{background:#166534;border-color:#166534;color:#fff}
+.quiet{color:#526079;font-size:14px}
+#line{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:34px}
+#status{margin:0;color:#334155}
+#back{border:1px solid #94a3b8;background:#fff;border-radius:10px;min-height:34px;padding:0 14px;font-weight:700}
+#grid{flex:1;min-height:0;display:grid;gap:10px;align-content:start;justify-content:center;overflow:auto}
+.tile{display:flex;flex-direction:column;border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:0;overflow:hidden;text-align:left;color:inherit;min-width:0}
+.tile:focus-visible,.cls:focus-visible,#back:focus-visible{outline:3px solid #2563eb;outline-offset:1px}
+.name{flex:none;height:28px;padding:4px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small{color:#526079}
+.view{position:relative;flex:1;min-height:0;background:#e2e8f0;overflow:hidden}
+.wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;color:#526079;font-size:14px;text-align:center}
+</style>
+<!-- Watch only: the teacher's quick bar (class, lock, timer, Class Pointer) is never shown on this page. -->
+<script>window.__fttGlobalTeacherControls=true</script>
+<script src="../teacher-page-guard.js?v=20261209-guard1"></script>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
+<header><a href="../teacher-home.html">← Principal Home</a><h1>Live classes</h1><span class="only">👁 Watch only</span></header>
+<main>
+<div id="classes" role="group" aria-label="Classes with a lesson running"></div>
+<div id="line"><button id="back" type="button" hidden>← All students</button><p id="status" role="status">Looking for lessons…</p></div>
+<div id="grid" aria-label="Students’ screens"></div>
+</main>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261213-signin-fast"></script>
+<script src="../class-pointer-prototype/vendor/peerjs-1.5.5.min.js"></script>
+<script src="../class-pointer-prototype/peer-config.js?v=20261206-noflip1"></script>
+<script src="../class-pointer-prototype/watch-auth.js?v=20261216-watch1"></script>
+<script src="../class-pointer-prototype/live-mirror-teacher.js?v=20261213-hidepill1"></script>
+<script src="watch.js?v=20261216-watch3"></script>
+</body></html>

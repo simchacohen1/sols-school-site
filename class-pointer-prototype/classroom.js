@@ -379,9 +379,17 @@ function receiveStudent(connection){
       }
       clearTimeout(handshake);member={id:'student:'+connection.peer,parts:message.parts===true,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
   };
-  let joinPending=false;
+  let joinPending=false,watching=false;
   connection.on('data',message=>{
     if(!message||typeof message!=='object')return;
+    // A principal who only watches (teacher-watch.js). He is never a member: nothing he sends reaches the lesson.
+    if(watching){window.ClassPointerWatchers?.fromWatcher(connection,message);return}
+    if(message.type==='watch-join'){
+      if(member||joinPending||!window.ClassPointerWatchers){connection.close();return}
+      joinPending=true;
+      window.ClassPointerWatchers.admit(connection,message.ticket).then(ok=>{joinPending=false;if(!ok){connection.close();return}clearTimeout(handshake);watching=true}).catch(()=>{joinPending=false;connection.close()});
+      return;
+    }
     // A student's heartbeat: answer it, and remember when it came and how slow the link is (shown as a dot by their name).
     if(message.type==='ping'){
       if(member&&(member.presence?presence.get(member.id):members.get(member.id))===member){
@@ -403,7 +411,7 @@ function receiveStudent(connection){
       // Show to class: boys cannot ask to be shown, so an old cached page's present-request / present-cancel is dropped here.
       if(message.type==='present-request'||message.type==='present-cancel')return;
       if(message.type==='present-need'){window.ClassPointerPresent?.fromStudent(member,message);return}
-      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
+      if(message.type==='mirror-data'||message.type==='mirror-ptr'||message.type==='mirror-menu'){try{window.ClassPointerPresent?.relay(member,message)}catch{}try{window.ClassPointerWatchers?.relay(member,message)}catch{}window.ClassPointerLiveMirror?.fromStudent(member,message);return}
       // Interactive: a tap from the boy holding control (interactive-mode.js checks that it is his turn), or a request to resend the picture.
       if(message.type==='ia-tap'||message.type==='ia-resync'||message.type==='ia-page'||message.type==='ia-shown'){window.ClassPointerInteractive?.fromStudent(member,message);return}
       if(typeof message.type==='string'&&message.type.startsWith('board-')){window.ClassPointerBoards?.fromStudent(member,message);return}
@@ -457,8 +465,8 @@ function receiveStudent(connection){
       else if(!member.pointTimer)member.pointTimer=setTimeout(()=>commitStudentHover(member),delay);
     }
   });
-  connection.on('close',()=>{clearTimeout(handshake);if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
-  connection.on('error',()=>{if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
+  connection.on('close',()=>{clearTimeout(handshake);if(watching)window.ClassPointerWatchers?.left(connection);if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
+  connection.on('error',()=>{if(watching)window.ClassPointerWatchers?.left(connection);if(member?.presence)dropPresence(member);else if(member)removeMember(member)});
 }
 // A boy's page reports Class Pointer scripts it could not load even after retrying (for example polls). Kept on his entry so the dashboard and poll list can name him.
 function noteScriptFailures(member,message){
@@ -750,7 +758,7 @@ function endClass(){
   if(window.ClassPointerTeacherTabs?.isCompanion?.()){window.ClassPointerTeacherTabs.leave();return endPromise}
   window.ClassPointerPoll?.reset();
   if(!isTeacher||closingClass)return endPromise;
-  closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();
+  closingClass=true;window.ClassPointerTeacherTabs?.ownerEnded();window.ClassPointerWatchers?.endClass();
   // The Interactive lives on this page, not in the lesson: left open it went to the boys again as soon as another class was started.
   window.ClassPointerInteractive?.stop?.(true);
   window.ClassPointerActivityShares?.closeAll();

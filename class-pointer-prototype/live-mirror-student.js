@@ -38,8 +38,8 @@
     if(!on){if(note)note.remove();note=null;if(reserve){reserve.remove();reserve=null}return}
     if(note)return;
     note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block';note.setAttribute('role','status');
-    note.textContent='Your teacher can see your sols.tools screen';
-    note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;max-width:260px;padding:3px 9px;border-radius:999px;background:#1e293b;color:#fff;font:12px/1.4 system-ui,sans-serif;opacity:.88;pointer-events:none';
+    note.textContent='Your teacher or principal can see your sols.tools screen';
+    note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;max-width:calc(100vw - 12px);white-space:nowrap;padding:3px 9px;border-radius:999px;background:#1e293b;color:#fff;font:12px/1.4 system-ui,sans-serif;opacity:.88;pointer-events:none';
     // The note gets its own strip along the bottom edge: the page body is made 20px shorter so nothing sits under it.
     reserve=document.createElement('style');reserve.id='cpMirrorReserve';reserve.textContent='html{overflow:hidden!important;height:100%!important}body{height:calc(100% - 20px)!important;overflow:auto!important;box-sizing:border-box!important}';
     (document.head||document.documentElement).appendChild(reserve);

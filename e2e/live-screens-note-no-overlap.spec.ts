@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { pages, wire, BASE } from './helpers/synthetic-site';
 import { overlapsAtEverySize } from './helpers/overlap-detector';
 
-// Live Screens: while the teacher is viewing, every boy's page shows the small note "Your teacher can see your sols.tools screen".
+// Live Screens: while the teacher is viewing, every boy's page shows the small note "Your teacher or principal can see your sols.tools screen".
 // That note must never sit on top of other text or controls, on any student page, at any window size (AGENTS.md "Nothing may overlap").
 // The recorder itself is replaced by a stand-in here: only the note matters for this check.
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough');

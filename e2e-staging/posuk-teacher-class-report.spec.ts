@@ -69,7 +69,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   const gap = await page.evaluate(() => { const v = document.getElementById('b3ToolVersions')!.getBoundingClientRect(); const s = document.getElementById('fttTeacherQuickStrip'); return v.top - (s ? s.getBoundingClientRect().bottom : 0); });
   expect(gap, 'no empty strip between the class bar and the Teacher/Student version bar').toBeLessThanOrEqual(2);
   expect(await page.locator('#teacherSeferSelect option').count()).toBe(5);
-  await expect(page.locator('.tab-bar .tab-btn:visible')).toContainText(['Class Report', 'Marking', 'Roster', 'By Posuk', 'Chazara', 'Translations', 'Reports', /Access|Pesukim & Students/]);
+  await expect(page.locator('.tab-bar .tab-btn:visible')).toContainText(['Who did it?', 'Class Report', 'Marking', 'Roster', 'By Posuk', 'Chazara', 'Translations', 'Reports', /Access|Pesukim & Students/]);
   // Class Report: four stat cards, the Students table with a details panel, Needs Attention, Who recorded chips.
   await expect(page.locator('#crStats .cr-stat')).toHaveCount(4);
   await expect(page.locator('#crStats')).toContainText('Recorded this week');
@@ -82,11 +82,11 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   await expect(page.locator('#whoRecordedStrip')).toContainText('Who recorded', { timeout: 60000 });
   expect(await noPageScroll(page), 'the page itself must not scroll at 1366x768').toBe(true);
   await shot(page, '01-class-report-1366x768');
-  // A boy with no recording yet is overdue, and his details say so.
+  // The status goes by missing pesukim (most of the class recorded them), never by days.
   const name = (await page.locator('#crTbody tr.cr-row .cr-name').first().innerText()).trim();
   await page.locator('#crTbody tr.cr-row .cr-go').first().click();
   await expect(page.locator('#crDetail h2')).toContainText(name);
-  await expect(page.locator('#crDetail')).toContainText(/Overdue|Up to date|no recording/);
+  await expect(page.locator('#crDetail')).toContainText(/Missing|Up to date/);
   await shot(page, '02-boy-details');
   // "View this boy's recordings" goes to Marking with only him shown.
   await page.locator('#crViewRecs').click();
@@ -101,7 +101,7 @@ test('opens on the Class Report (nothing waiting), fits one screen, boy details 
   await expect(page.locator('.cr')).toBeVisible({ timeout: 60000 });
   await page.locator('#crMoreBtn').click();
   await expect(page.locator('#crMoreBody')).toBeVisible();
-  await expect(page.locator('#crMoreBody')).toContainText(/Disputes|Not practicing|Needs support|Latest/, { timeout: 60000 });
+  await expect(page.locator('#crMoreBody')).toContainText(/Disputes|Missing pesukim|Needs support|Latest/, { timeout: 60000 });
   expect(await noPageScroll(page)).toBe(true);
   await shot(page, '04-class-report-more-open');
   expect(problems, 'no script errors on the page').toEqual([]);

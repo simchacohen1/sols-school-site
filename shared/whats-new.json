@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New first tab, “Who did it?”: one grid of which boys did which pesukim. A red ✗ means most of the class recorded that pasuk and he did not. Tap a square to hear it, tap a boy for his list.",
+            "“Needs attention” now goes by those missing pesukim, not by how many days went by."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [

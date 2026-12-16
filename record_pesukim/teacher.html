@@ -775,6 +775,58 @@ body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:c
 .bp-chips{display:flex;flex-wrap:wrap;gap:5px}
 .bp-chip{background:#f1f5f9;border:1px solid #cbd5e1;color:#64748b;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
 @media(max-width:900px){.bp-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,45%)}}
+/* ---- Who did it?: boys down, pesukim across. The bar, the grid and the line under it each have their own row; only the grid scrolls. ---- */
+body.pp-who #dashboard .who-recorded{display:none}   /* its Today / This week chips would only take rows away from the grid */
+body.pp-who #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:column;padding:8px 12px;margin:8px 16px 10px}
+.wdi{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;height:100%;min-height:0}
+.wdi-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.wdi-bar h2{margin:0;font-size:20px;font-weight:800;color:#0f1f4a}
+.wdi-modes{display:inline-flex;gap:6px;flex-wrap:wrap}
+.wdi-modes button,.wdi-modes label{font:inherit;font-size:15px;font-weight:800;color:#1d4ed8;background:#fff;border:2px solid #cbd5e1;border-radius:12px;padding:3px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.wdi-modes button[aria-pressed=true],.wdi-modes label.on{background:#dbeafe;border-color:#1d4ed8}
+.wdi-bar select{font:inherit;font-size:15px;font-weight:800;color:#0f1f4a;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:1px 2px;cursor:pointer}
+.wdi-custom{font-size:15px;font-weight:700;color:#334155;display:inline-flex;align-items:center;gap:5px}
+.wdi-sp{flex:1 1 10px}
+.wdi-link{font:inherit;font-size:14px;font-weight:800;color:#1d4ed8;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+.wdi-grid{flex:1 1 0;min-height:0;overflow:auto;border:1px solid #dbe4f0;border-radius:10px;background:#f8fafd}
+.wdi-t{--rh:30px;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff}
+.wdi-t th,.wdi-t td{box-sizing:border-box;line-height:1;padding:0;text-align:center;border-right:1px solid #dbe4f0;border-bottom:1px solid #dbe4f0;overflow:hidden}
+.wdi-t thead th{position:sticky;top:0;z-index:2;height:24px;background:#eaf1fc;font-size:14px;font-weight:700;color:#64748b;white-space:nowrap}
+.wdi-t thead th.due{color:#0f1f4a;font-weight:800}
+.wdi-t.many .wdi-groups th{height:20px;font-size:12px;color:#0f1f4a;overflow:visible}
+.wdi-groups th span{position:sticky;left:140px}
+.wdi-t.many .wdi-nums th{top:20px}
+.wdi-t tbody tr{height:var(--rh)}
+.wdi-t tbody td,.wdi-t tbody th{height:var(--rh)}
+.wdi-t .wdi-n{position:sticky;left:0;z-index:1;background:#fff;border-right:2px solid #93c5fd;text-align:left}
+.wdi-t .wdi-m{position:sticky;right:0;z-index:1;background:#fff;border-left:2px solid #93c5fd;font-size:14px;font-weight:800;color:#15803d;white-space:nowrap;cursor:pointer}
+.wdi-t td.wdi-m.bad{color:#991b1b;background:#fee2e2}
+.wdi-t thead .wdi-n,.wdi-t thead .wdi-m{z-index:3;background:#eaf1fc;color:#0f1f4a;cursor:default}
+.wdi-t thead .wdi-n{padding-left:8px}
+.wdi-n button{display:block;width:100%;height:calc(var(--rh) - 1px);padding:0 6px 0 8px;border:0;background:none;font:inherit;font-size:15px;font-weight:800;color:#0f172a;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.wdi-n button:hover{color:#1d4ed8;text-decoration:underline}
+.wdi-t tr.sel .wdi-n{background:#dbeafe}
+td.wdi-done,i.wdi-done{background:#dcfce7;color:#15803d}
+td.wdi-wait,i.wdi-wait{background:#fef3c7;color:#92400e}
+td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
+.wdi-t td button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:calc(var(--rh) - 1px);padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer;line-height:1}
+.wdi-t td button span,.wdi-x span{font-size:14px;line-height:1}
+.wdi-t td button small{font-size:10px;line-height:1;font-weight:800;color:#14532d}
+.wdi-t td.wdi-wait button span{font-size:12px}
+.wdi-t td button:hover{box-shadow:inset 0 0 0 2px #1d4ed8}
+.wdi-t td button.playing{background:#1d4ed8;color:#fff}.wdi-t td button.playing small{color:#fff}
+.wdi-t.tight thead th:not(.wdi-n):not(.wdi-m){font-size:11px}
+.wdi-t.tight td button span,.wdi-t.tight .wdi-x span{font-size:12px}.wdi-t.tight td.wdi-wait button span{font-size:10px}
+.wdi-t.tiny thead th:not(.wdi-n):not(.wdi-m){font-size:10px;letter-spacing:-.5px}
+/* A big class: lower rows. The grade sits beside the ✓, or under it in very narrow squares. */
+.wdi-t.short .wdi-n button{font-size:14px}
+.wdi-t.short:not(.tight) td button{flex-direction:row;gap:1px}.wdi-t.short:not(.tight) td button span{font-size:11px}
+.wdi-t.short.tight td button span{font-size:10px}.wdi-t.short.tight td button small{font-size:8.5px}
+.wdi-foot{flex:0 0 auto;max-height:92px;min-height:28px;overflow:auto;display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;font-size:14px;font-weight:700;color:#334155}
+.wdi-key{display:inline-flex;align-items:center;gap:5px}
+.wdi-key i{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid #cbd5e1;border-radius:5px;font-style:normal;font-size:12px;font-weight:800}
+.wdi-tip{color:#475569}.wdi-who{font-size:16px;color:#0f1f4a}.wdi-warn{color:#991b1b}
+.wdi-chip{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;border-radius:999px;padding:1px 9px;font-weight:800}
 /* The shared "Teacher version / Student version" bar keeps its look; on this page it sits right under the class bar, with no empty strip above it. */
 #b3ToolVersions{margin-top:0!important}
 @media(max-width:1100px){.pp-top{flex-wrap:wrap}.pp-top h1{font-size:22px}}
@@ -819,6 +871,7 @@ body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:c
       <div class="main-panel">
         <div id="whoRecordedStrip" class="who-recorded" aria-label="Who recorded"></div>
         <div class="tab-bar">
+          <button class="tab-btn" id="whoTabBtn"><span class="tb-ico" aria-hidden="true">✅</span>Who did it?</button>
           <button class="tab-btn active" id="overviewTabBtn"><span class="tb-ico" aria-hidden="true">📊</span>Class Report<span class="tab-count" id="overviewDisputeCount"></span></button>
           <button class="tab-btn" id="gradeTabBtn"><span class="tb-ico" aria-hidden="true">🎙️</span>Marking<span class="tab-count" id="gradeTabCount"></span></button>
           <button class="tab-btn" id="rosterTabBtn"><span class="tb-ico" aria-hidden="true">👤</span>Roster</button>
@@ -848,6 +901,7 @@ body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:c
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261213-signin-fast"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
+<script src="who-did-it.js?v=20261216"></script>
 
 <script>
 /* Paste the SAME firebaseConfig used in student.html and your other B3 Games files */
@@ -1411,18 +1465,49 @@ async function requestTeacherMilestoneAward(studentId, source, evidencePosukKey)
 }
 
 const TAB_BUTTONS = {
-  grade: 'gradeTabBtn', overview: 'overviewTabBtn', student: 'studentTabBtn', roster: 'rosterTabBtn', summary: 'summaryTabBtn',
+  who: 'whoTabBtn', grade: 'gradeTabBtn', overview: 'overviewTabBtn', student: 'studentTabBtn', roster: 'rosterTabBtn', summary: 'summaryTabBtn',
   reports: 'reportsTabBtn', chazaraRecordings: 'chazaraRecordingsTabBtn', translations: 'translationsTabBtn', access: 'accessTabBtn'
 };
 Object.entries(TAB_BUTTONS).forEach(([tab, btnId]) => {
   document.getElementById(btnId).onclick = () => setTab(tab);
 });
 let currentTeacherTab = 'overview';
+/* "Who did it?" (who-did-it.js) and the one rule for being behind: a boy is missing a pasuk when more than half of the class
+   recorded it and he did not. The Class Report, Roster and More ask the same object, for the same pesukim the teacher picked there. */
+let whoDidIt = null;
+function whoDidItTab(){
+  if(!whoDidIt) whoDidIt = B3WhoDidIt.create({
+    students: () => studentsMap, sefer: () => teacherSefer, seferOfParsha, esc: escapeHtml, letters: hebrewLetters,
+    setSefer: name => { const sel = document.getElementById('teacherSeferSelect'); sel.value = name; sel.onchange(); },
+    parshiyos: () => Object.entries(PARSHA_CONFIG).map(([name, chapters]) => ({ name, slug: name.replace(/\s+/g, ''), perakim: chapters.map(c => c.num) })),
+    perakim: getAllPerekNums, perekRange: n => getPerekRange(n), slugFor: resolveParshaSlug,
+    load: async force => {
+      const [subs] = await Promise.all([scopedStudentData(B3PosukGradingQueue.submissionsPath, Object.keys(studentsMap)), loadAllAttempts(force)]);
+      return { subs: subs.val() || {} };
+    },
+    keysOf: s => submissionPosukKeys(s), isPending: s => B3PosukGradingQueue.isPending(s), gradeOf: gradeScoreOf,
+    // Older practice (before recordings were sent for marking) counts the same way as on By Posuk.
+    older: (sid, c) => {
+      const mine = allAttemptsCache && allAttemptsCache[sid];
+      const tries = Object.values((mine && mine[c.key]) || {}).concat(rangeAttemptsFor(mine, c.slug, c.perek, c.posuk));
+      const cell = readTranslateCell(tries, reviewOf(sid, c.key));
+      if(!cell) return null;
+      const a = tries.filter(x => x && (x.hebrewAudioStoragePath || x.hebrewAudioURL)).sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0))[0];
+      return { review: cell.review, audio: a ? { path: a.hebrewAudioStoragePath || '', url: a.hebrewAudioURL || '' } : null };
+    },
+    setSource: (audio, path, url) => B3PrivateMedia.setSource(audio, path, url),
+    openBoy: sid => openStudentAt(sid, null, 'readtranslate'),
+    isShown: () => currentTeacherTab === 'who'
+  });
+  return whoDidIt;
+}
 function markTab(tab){
   currentTeacherTab = tab;
   document.body.classList.toggle('pp-report', tab === 'overview');
   document.body.classList.toggle('pp-grade', tab === 'grade');
   document.body.classList.toggle('pp-bp', tab === 'summary');   // By Posuk: fixed frame, tiles left, side panel right
+  document.body.classList.toggle('pp-who', tab === 'who');
+  if(tab !== 'who' && whoDidIt) whoDidIt.stop();   // a recording does not go on playing after the tab is left
   document.getElementById('mainContent').onclick = null;   // the Class Report sets its own click handling
   Object.entries(TAB_BUTTONS).forEach(([t, btnId]) => document.getElementById(btnId).classList.toggle('active', t === tab));
   // The Student tab only matters once a boy is picked (from the left list); until then it is just clutter.
@@ -1454,6 +1539,9 @@ function setTab(tab){
   if(tab === 'grade'){
     [...document.querySelectorAll('.student-item')].forEach(e => e.classList.remove('active'));
     loadGradeTab();
+  }else if(tab === 'who'){
+    [...document.querySelectorAll('.student-item')].forEach(e => e.classList.remove('active'));
+    whoDidItTab().open(document.getElementById('mainContent'));
   }else if(tab === 'overview'){
     [...document.querySelectorAll('.student-item')].forEach(e => e.classList.remove('active'));
     loadOverview();
@@ -1535,15 +1623,11 @@ function openStudentAt(sid, posukKey, tab){
 }
 
 /* ---------- Class Report (landing tab) ----------
-   The numbers come from the boys' recordings (posukPractice/submissions) for the chosen class: who recorded, how long since the last
-   recording, the 0-10 grade the teacher gave. Click a boy for his details on the right; the details button goes to his recordings in Marking. */
-const CR_FEW_DAYS = 3, CR_OVERDUE_DAYS = 6;
-const crState = { period:'week', sel:'', q:'', sort:'status', subs:null, openMore:false };
-function crStatusOf(days){ return days === null || days >= CR_OVERDUE_DAYS ? 'over' : days >= CR_FEW_DAYS ? 'few' : 'ok'; }
-function crPillText(r){
-  if(r.status === 'over') return r.days === null ? 'Never recorded' : 'Overdue (' + CR_OVERDUE_DAYS + '+ days)';
-  return r.status === 'few' ? 'Few days (' + CR_FEW_DAYS + '–' + (CR_OVERDUE_DAYS - 1) + ')' : '✓ Up to date';
-}
+   The numbers come from the boys' recordings (posukPractice/submissions) for the chosen class: who recorded, who is missing pesukim that
+   most of the class recorded (the rule of "Who did it?"), the 0-10 grade the teacher gave. Click a boy for his details on the right; the details button goes to his recordings in Marking. */
+const crState = { period:'week', sel:'', q:'', sort:'status', subs:null, missing:{}, openMore:false };   // missing: boy -> the pesukim he is missing (who-did-it.js)
+function crStatusOf(missing){ return missing > 0 ? 'over' : 'ok'; }   // days never matter, only pesukim most of the class recorded
+function crPillText(r){ return r.missing.length ? 'Missing ' + r.missing.length : '✓ Up to date'; }
 function crDateText(ts){ return ts ? new Date(Number(ts)).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) : '—'; }
 function crRefText(s){
   if(!s) return '—';
@@ -1558,9 +1642,9 @@ function crRows(){
     let last = null;
     items.forEach(s => { if(!last || (Number(s.submittedAt) || 0) > (Number(last.submittedAt) || 0)) last = s; });
     const lastTs = last ? (Number(last.submittedAt) || null) : null, days = daysSince(lastTs);
-    const grades = items.map(gradeScoreOf).filter(v => v !== null);
+    const grades = items.map(gradeScoreOf).filter(v => v !== null), missing = crState.missing[sid] || [];
     return {
-      sid, name:studentsMap[sid], total:items.length, last, lastTs, days, status:crStatusOf(days), grades,
+      sid, name:studentsMap[sid], total:items.length, last, lastTs, days, missing, status:crStatusOf(missing.length), grades,
       inPeriod:items.filter(s => { const t = Number(s.submittedAt) || 0; return t >= r[0] && t < r[1]; }).length,
       avg:grades.length ? grades.reduce((x, y) => x + y, 0) / grades.length : null,
       pending:items.filter(s => B3PosukGradingQueue.isPending(s)).length
@@ -1568,10 +1652,9 @@ function crRows(){
   });
 }
 function crSorted(rows){
-  const rank = { over:0, few:1, ok:2 };
   return rows.slice().sort(crState.sort === 'name'
     ? (a, b) => a.name.localeCompare(b.name)
-    : (a, b) => rank[a.status] - rank[b.status] || (b.days === null ? 1e9 : b.days) - (a.days === null ? 1e9 : a.days) || a.name.localeCompare(b.name));
+    : (a, b) => b.missing.length - a.missing.length || a.name.localeCompare(b.name));
 }
 function crPaintStats(rows){
   const recorded = rows.filter(r => r.inPeriod > 0).length, need = rows.filter(r => r.status === 'over').length;
@@ -1597,24 +1680,24 @@ function crPaintTable(rows){
 }
 function crPaintNeed(rows){
   const need = crSorted(rows).filter(r => r.status === 'over');
-  document.getElementById('crNeedTitle').textContent = 'Needs Attention (' + need.length + ')';
+  document.getElementById('crNeedTitle').textContent = 'Needs Attention (' + need.length + ') · ' + whoDidItTab().rangeLabel();
   document.getElementById('crNeedBody').innerHTML = need.length
     ? '<table><tbody>' + need.map(r => `<tr class="cr-nrow" data-sid="${escapeHtml(r.sid)}"><td><span class="cr-dot over" aria-hidden="true"></span></td>
         <td><span class="cr-name">${escapeHtml(r.name)}</span></td><td><span class="cr-pill over">${crPillText(r)}</span></td>
-        <td>${r.lastTs ? 'Last recording: <b>' + escapeHtml(crDateText(r.lastTs)) + '</b> · ' + escapeHtml(crRefText(r.last)) : 'No recording yet'}</td>
+        <td>Missing: <b>${escapeHtml(B3WhoDidIt.refsText(r.missing, 8))}</b></td>
         <td><button type="button" class="cr-go" data-go="${escapeHtml(r.sid)}" aria-label="Show details for ${escapeHtml(r.name)}">›</button></td></tr>`).join('') + '</tbody></table>'
-    : `<div class="cr-empty">✅ Everyone has recorded in the last ${CR_OVERDUE_DAYS} days.</div>`;
+    : `<div class="cr-empty">✅ No boy is missing a pasuk that most of the class recorded.</div>`;
 }
 function crPaintDetail(rows){
   const r = rows.find(x => x.sid === crState.sel) || crSorted(rows)[0];
   const sec = document.getElementById('crDetail');
   if(!r){ sec.className = 'cr-sec cr-detail cr-blue'; sec.innerHTML = '<h2><span class="cr-h-ico" aria-hidden="true">👤</span>Details</h2><div class="cr-d-body"><div class="cr-empty">Pick a boy to see his details.</div></div>'; return; }
   crState.sel = r.sid;
-  const banner = r.status === 'ok' ? '✓ Up to date' : r.days === null ? 'Overdue — no recording yet'
-    : (r.status === 'over' ? 'Overdue — ' : '') + 'no recording for <b>' + r.days + (r.days === 1 ? ' day' : ' days') + '</b>';
-  sec.className = 'cr-sec cr-detail ' + (r.status === 'over' ? 'cr-red' : r.status === 'few' ? 'cr-amber' : 'cr-green');
+  const banner = r.status === 'ok' ? '✓ Up to date'
+    : '❗ Missing <b>' + r.missing.length + '</b> ' + (r.missing.length === 1 ? 'pasuk' : 'pesukim') + ': ' + escapeHtml(B3WhoDidIt.refsText(r.missing, 6));
+  sec.className = 'cr-sec cr-detail ' + (r.status === 'over' ? 'cr-red' : 'cr-green');
   sec.innerHTML = `<h2><span class="cr-h-ico" aria-hidden="true">👤</span>${escapeHtml(r.name)} — Details</h2><div class="cr-d-body">
-    <div class="cr-banner ${r.status}">${r.status === 'ok' ? banner : (r.status === 'over' ? '❗ ' : '⏳ ') + banner}</div>
+    <div class="cr-banner ${r.status}">${banner}</div>
     <div class="cr-facts">
       <div>Last recording:<b>${escapeHtml(crDateText(r.lastTs))}</b></div>
       <div>Last posuk:<b>${escapeHtml(crRefText(r.last))}</b></div>
@@ -1654,7 +1737,7 @@ function renderClassReport(){
       <section class="cr-sec cr-blue"><h2><span class="cr-h-ico" aria-hidden="true">👥</span>Students
         <label class="cr-find"><span aria-hidden="true">🔎</span><input id="crFind" type="search" placeholder="Find a boy…" aria-label="Find a boy"></label></h2>
         <div class="cr-tbl"><table><thead><tr><th></th><th><button type="button" data-sort="name" title="Sort A–Z">Boy</button></th>
-          <th><button type="button" data-sort="status" title="Sort by recording status">Recording status ▾</button></th><th>Last recording</th>
+          <th><button type="button" data-sort="status" title="Most missing pesukim first">Recording status ▾</button></th><th>Last recording</th>
           <th class="num" id="crThPeriod">This week</th><th class="num">Average</th><th></th></tr></thead><tbody id="crTbody"></tbody></table></div></section>
       <section class="cr-sec cr-detail cr-blue" id="crDetail"></section>
     </div>
@@ -1688,7 +1771,10 @@ async function loadOverview(){
   mainEl.innerHTML = '<div class="loading">Loading the class report…</div>';
   const ids = Object.keys(studentsMap);
   if(!ids.length){ mainEl.innerHTML = '<div class="empty-msg">No approved students yet — add some under 🔑 Access.</div>'; return; }
-  try{ crState.subs = (await scopedStudentData(B3PosukGradingQueue.submissionsPath, ids)).val() || {}; }
+  try{
+    crState.subs = (await whoDidItTab().load()).subs;
+    crState.missing = Object.fromEntries(ids.map(sid => [sid, whoDidIt.missingOf(sid)]));
+  }
   catch(err){ console.error(err); mainEl.innerHTML = '<div class="empty-msg">Could not load the class report.</div>'; return; }
   if(currentTeacherTab !== 'overview') return;   // the teacher moved to another tab while it loaded
   renderClassReport();
@@ -1710,7 +1796,7 @@ async function openStartTab(){
   setTab(waiting > 0 ? 'grade' : 'overview');
 }
 /* ---------- More (under the Class Report) ----------
-   What needs my ruling (disputes), who isn't practicing, who is struggling, and what just happened.
+   What needs my ruling (disputes), who is missing pesukim, who is struggling, and what just happened.
    Everything is clickable and jumps straight to the student / posuk. Loaded only when "More" is opened. */
 async function loadOverviewDetails(mainEl){
   mainEl.innerHTML = '<div class="loading">Loading…</div>';
@@ -1723,8 +1809,8 @@ async function loadOverviewDetails(mainEl){
     const stats = {};
     ids.forEach(id => { stats[id] = computeStudentStats(all[id], allReviewsCache && allReviewsCache[id]); stats[id].last = studentLastActive(id); });
     const activeToday = ids.filter(id => daysSince(stats[id].last) === 0).length;
-    const stale = ids.filter(id => { const d = daysSince(stats[id].last); return d === null || d >= STALE_DAYS; })
-      .sort((a,b) => (stats[a].last||0) - (stats[b].last||0));
+    const missingOf = id => (crState.missing[id] || []).length;   // the rule of "Who did it?", never days
+    const behind = ids.filter(missingOf).sort((a,b) => missingOf(b) - missingOf(a) || studentsMap[a].localeCompare(studentsMap[b]));
     const mean = arr => { const v = arr.filter(x => typeof x === 'number'); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
     // Read & Translate is one teacher-graded recording; the older reading / translation averages stay side by side, never mixed.
     const classReading = mean(ids.map(id => stats[id].avg));
@@ -1759,7 +1845,7 @@ async function loadOverviewDetails(mainEl){
     let html = `<div class="ov-cards">
       <div class="ov-card ${disputes.length ? 'alert clickable' : 'good'}" id="ovCardDisputes"><div class="num">${disputes.length}</div><div class="lbl">Disputes waiting</div></div>
       <div class="ov-card"><div class="num">${activeToday}<span class="muted"> / ${ids.length}</span></div><div class="lbl">Practiced today</div></div>
-      <div class="ov-card ${stale.length ? 'warn' : 'good'}"><div class="num">${stale.length}</div><div class="lbl">Inactive ${STALE_DAYS}+ days</div></div>
+      <div class="ov-card ${behind.length ? 'warn' : 'good'}"><div class="num">${behind.length}</div><div class="lbl">Missing pesukim</div></div>
       <div class="ov-card good"><div class="num">${totalGold}</div><div class="lbl">Gold standard · Read &amp; Translate</div></div>
       <div class="ov-card ${totalPending ? 'warn clickable' : 'good'}" id="ovCardGrade"><div class="num">${totalPending}</div><div class="lbl">Waiting for your grade</div></div>
       <div class="ov-card"><div class="num">${pctOrDash(classComp)}</div><div class="lbl">Class avg · Comprehension (Chumash חידון)</div></div>
@@ -1781,14 +1867,14 @@ async function loadOverviewDetails(mainEl){
     }
     html += '</div>';
 
-    // Not practicing
-    html += `<div class="ov-box"><h3>😴 Not practicing <small>no activity in ${STALE_DAYS}+ days</small></h3>`;
-    if(!stale.length) html += '<div class="ov-empty">Everyone has practiced in the last few days.</div>';
+    // Behind the class
+    html += `<div class="ov-box"><h3>📕 Missing pesukim <small>most of the class recorded them, he did not</small></h3>`;
+    if(!behind.length) html += '<div class="ov-empty">No one is missing a pasuk that most of the class recorded.</div>';
     else{
       html += '<div class="ov-scroll"><table class="ov-table"><tbody>';
-      stale.forEach(id => {
+      behind.forEach(id => {
         html += `<tr class="click" data-student="${id}"><td><strong>${escapeHtml(studentsMap[id])}</strong></td>
-          <td style="text-align:right"><span class="days-pill bad">${relDayLabel(stats[id].last)}</span></td></tr>`;
+          <td style="text-align:right"><span class="days-pill bad">Missing ${missingOf(id)}</span></td></tr>`;
       });
       html += '</tbody></table></div>';
     }
@@ -2253,6 +2339,7 @@ async function loadRoster(){
   mainEl.innerHTML = '<div class="loading">Building class roster…</div>';
   try{
     const allAttempts = await loadAllAttempts();
+    await whoDidItTab().load();   // who is missing pesukim most of the class recorded
     const rows = Object.entries(studentsMap).map(([id, name]) => {
       const stats = computeStudentStats(allAttempts[id], allReviewsCache && allReviewsCache[id]);
       const lastActive = studentsInfo[id] && studentsInfo[id].lastActive
@@ -2285,7 +2372,7 @@ async function loadRoster(){
     rows.forEach(r => {
       const last = studentLastActive(r.id);
       const nDays = daysSince(last);
-      const dCls = nDays === null || nDays >= STALE_DAYS ? 'bad' : (nDays === 0 ? 'ok' : '');
+      const dCls = nDays === 0 ? 'ok' : '', missing = whoDidIt.missingOf(r.id).length;
       const dc = disputeCounts[r.id] || 0;
       const vc = r.verdictCounts;
       const verdictParts = [];
@@ -2299,7 +2386,7 @@ async function loadRoster(){
         <td data-sort="${r.gold}">${r.gold} gold · ${r.pending} waiting · ${r.retry} not gold<br><span class="muted">older: ${pctPill(r.avg)} read · ${pctPill(r.avgTranslation)} translate</span></td>
         <td data-sort="${r.avgComprehension ?? ''}">${pctPill(r.avgComprehension)} <span class="muted" title="Best verdict per posuk">${verdictParts.join(' ')}</span></td>
         <td data-sort="${dc}">${dc ? `<span class="status-pill low">⚠️ ${dc}</span>` : '<span class="muted">—</span>'}</td>
-        <td data-sort="${last || 0}"><span class="days-pill ${dCls}">${relDayLabel(last)}</span></td>
+        <td data-sort="${last || 0}"><span class="days-pill ${dCls}">${relDayLabel(last)}</span>${missing ? ` <span class="days-pill bad" title="Most of the class recorded these">Missing ${missing}</span>` : ''}</td>
       </tr>`;
     });
     html += `</tbody></table></div>`;

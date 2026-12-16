@@ -25,7 +25,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Island | SOLS Tools</title>
-<link rel="stylesheet" href="island.css?v=20261215-away2">
+<link rel="stylesheet" href="island.css?v=20261215-trade2">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -50,6 +50,7 @@
 <main class="layout">
   <section class="sea" id="sea" aria-label="Your island">
     <div class="goal" id="goal" role="region" aria-label="Your goal"></div>
+    <div class="resbar" id="resBar" role="region" aria-label="My resources"></div>
     <div class="island" id="island" data-overlap-ok="island scene: buildings and the boy stand on their tiles"></div>
     <div class="hint" id="hint"><span id="hintText">Tap your island to walk there. Buy things in the shop.</span><button type="button" id="hintCancel" class="ghost" hidden>Place later</button></div>
   </section>
@@ -99,6 +100,12 @@
       <button type="button" class="ghost" id="avCancel">Cancel</button><button type="button" class="gold" id="avSave">Save</button></div>
   </div>
 </dialog>
+<dialog id="marketDlg" class="marketdlg" aria-labelledby="marketTitle">
+  <h2 id="marketTitle">🏪 Island Market</h2>
+  <p class="visit-note">Every resource, always in stock. ⛵ A classmate’s island sells it for half the price.</p>
+  <div class="mkt-list" id="marketList"></div>
+  <div class="mkt-foot"><span class="mkt-coins">🪙 <b id="marketCoins">0</b> coins</span><span class="mkt-msg" id="marketMsg" role="status"></span><button type="button" class="ghost" id="marketClose">Close</button></div>
+</dialog>
 <dialog id="visitDlg" class="visitdlg" aria-labelledby="visitTitle">
   <h2 id="visitTitle">⛵ Sail to a classmate’s island</h2>
   <p class="visit-note">You can walk around and look. Only he can change his island.</p>
@@ -106,10 +113,10 @@
   <div class="visit-foot"><button type="button" class="ghost" id="visitCancel">Cancel</button></div>
 </dialog>
 <div class="loading" id="loading">Loading your island…</div>
-<script src="island-layout.js?v=20261215-earn1"></script>
+<script src="island-layout.js?v=20261215-market1"></script>
 <script src="starter-art.js?v=20261214-people1"></script>
 <script src="avatar.js?v=20261214-people1"></script>
-<script src="island.js?v=20261215-away2"></script>
+<script src="island.js?v=20261215-trade2"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

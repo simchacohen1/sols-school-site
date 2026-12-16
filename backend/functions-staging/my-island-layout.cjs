@@ -148,6 +148,80 @@
     if (kind === 'upgrade' && toLevel > maxItemLevel(lv)) return 'Level ' + toLevel + ' opens at island level ' + toLevel + '. ' + grow;
     return '';
   }
+  // ---------- natural resources and trading ----------
+  // Every island has 2 or 3 natural resources (res.kinds), given once by the server when the island is first opened
+  // (older islands get theirs the same way). Each one regrows RES_REGROW a day (New York days) up to RES_CAP, so nobody
+  // can stockpile; he can never hold more than RES_CAP of any resource, his own or bought. Some buildings need resources
+  // (RES_NEEDS); a resource his island does not have he buys on a classmate's island, at the fixed price below, with
+  // island coins that go straight to that classmate. Saved on the island as res: { kinds: [ids], have: { id: n }, day }.
+  var RESOURCES = [
+    { id: 'wood', name: 'Wood', icon: '🪵', price: 30 },
+    { id: 'stone', name: 'Stone', icon: '🪨', price: 40 },
+    { id: 'fish', name: 'Fish', icon: '🐟', price: 30 },
+    { id: 'wheat', name: 'Wheat', icon: '🌾', price: 30 },
+    { id: 'wool', name: 'Wool', icon: '🧶', price: 40 }
+  ];
+  var RES_START = 4, RES_REGROW = 2, RES_CAP = 10, MAX_TRADE = 5;
+  // What an item needs at each level: RES_NEEDS[itemId][level - 1] (level 1 = buying it). The first House needs nothing,
+  // so the first goal never waits for a classmate.
+  var RES_NEEDS = {
+    'house': [null, { wood: 2 }, { wood: 2, stone: 2 }],
+    'bakery': [{ wheat: 3, stone: 2 }, { wheat: 3, fish: 2 }, { wheat: 4, stone: 3 }],
+    'beis-chabad': [{ stone: 3, wood: 3 }, { stone: 4, wool: 2 }, { stone: 5, wood: 4, wool: 2 }],
+    'trampoline': [{ wool: 2 }],
+    'swings': [{ wood: 2 }]
+  };
+  // His own island's Market sells every resource, always, at MARKET_TIMES the classmate price, so nobody is ever stuck when
+  // few classmates have opened My Island. Sailing to a classmate stays the cheaper way (and the coins help the classmate).
+  var MARKET_TIMES = 2;
+  function marketPrice(id) { var r = resource(id); return r ? r.price * MARKET_TIMES : 0; }
+  function resource(id) { return RESOURCES.filter(function (r) { return r.id === id; })[0] || null; }
+  function needsFor(itemId, toLevel) {
+    var list = RES_NEEDS[itemId], n = list && list[Math.max(1, Math.floor(Number(toLevel) || 1)) - 1], out = {};
+    if (n) Object.keys(n).forEach(function (k) { if (resource(k) && n[k] > 0) out[k] = n[k]; });
+    return out;
+  }
+  // The day number in New York (whole days since 1970), so the regrowth comes once a school day, not at UTC midnight.
+  function dayNumber(ms) {
+    var d = new Date(Number(ms) || 0), y, m, dd;
+    try {
+      var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d);
+      parts.forEach(function (p) { if (p.type === 'year') y = +p.value; if (p.type === 'month') m = +p.value; if (p.type === 'day') dd = +p.value; });
+    } catch (_) { /* no time zones: UTC */ }
+    if (!(y && m && dd)) { y = d.getUTCFullYear(); m = d.getUTCMonth() + 1; dd = d.getUTCDate(); }
+    return Math.floor(Date.UTC(y, m - 1, dd) / 864e5);
+  }
+  // A saved res made safe, with the regrowth up to today added. kinds = [] for an island that has none yet.
+  function cleanRes(raw, nowMs) {
+    var r = raw && typeof raw === 'object' ? raw : {}, kinds = [], have = {};
+    var rk = Array.isArray(r.kinds) ? r.kinds : r.kinds && typeof r.kinds === 'object' ? Object.keys(r.kinds).map(function (k) { return r.kinds[k]; }) : [];
+    rk.forEach(function (k) { if (resource(k) && kinds.indexOf(k) < 0 && kinds.length < 3) kinds.push(k); });
+    var rh = r.have && typeof r.have === 'object' ? r.have : {};
+    RESOURCES.forEach(function (x) { have[x.id] = Math.max(0, Math.min(99, Math.floor(Number(rh[x.id]) || 0))); });
+    var today = dayNumber(nowMs), day = Math.floor(Number(r.day) || 0);
+    if (!day || day > today) day = today;
+    var grow = (today - day) * RES_REGROW;
+    if (grow > 0) kinds.forEach(function (k) { if (have[k] < RES_CAP) have[k] = Math.min(RES_CAP, have[k] + grow); });
+    return { kinds: kinds, have: have, day: today };
+  }
+  // What he still lacks for these needs: [{ id, need, have, short }] (empty = he has it all).
+  function missingFor(res, needs) {
+    var have = (res && res.have) || {};
+    return Object.keys(needs || {}).map(function (k) { var h = Number(have[k]) || 0; return { id: k, need: needs[k], have: h, short: needs[k] - h }; })
+      .filter(function (m) { return m.short > 0; });
+  }
+  function needsText(needs) {
+    return Object.keys(needs || {}).map(function (k) { var x = resource(k); return needs[k] + ' ' + x.icon + ' ' + x.name; }).join(' + ');
+  }
+  function hashText(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  // The resources a new island gets: 2 or 3 (by its id), the ones fewest classmates have first, so a class has them all.
+  // counts = { resourceId: how many classmates' islands have it }.
+  function chooseResources(id, counts) {
+    var c = counts || {}, n = hashText(id + ':n') % 2 ? 3 : 2;
+    return RESOURCES.map(function (r) { return { id: r.id, c: Number(c[r.id]) || 0, h: hashText(id + ':' + r.id) }; })
+      .sort(function (a, b) { return a.c - b.c || a.h - b.h; }).slice(0, n).map(function (r) { return r.id; });
+  }
+
   // ---------- buildings earn coins ----------
   // Every business on his island earns coins by itself: House 10 a day (rent), Bakery 25 a day (bread), any other
   // building the owner adds DEFAULT_EARN unless he sets its own amount on the Add item page (item.earn, 0 = nothing).
@@ -293,7 +367,9 @@
     population: population, houseCount: houseCount, beisChabadOpen: beisChabadOpen, LAND_LIMIT: LAND_LIMIT, MAX_ISLAND_LEVEL: MAX_ISLAND_LEVEL,
     DAY_MS: DAY_MS, EARN_DAYS: EARN_DAYS, DEFAULT_EARN: DEFAULT_EARN, MAX_EARN: MAX_EARN, earnPerDay: earnPerDay, earned: earned,
     NEWCOMERS_PER_LEVEL: NEWCOMERS_PER_LEVEL, newcomers: newcomers,
-    beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key };
+    beisChabadLevel: beisChabadLevel, islandLevel: islandLevel, landLimit: landLimit, maxItemLevel: maxItemLevel, currentGoal: currentGoal, lockReason: lockReason, sizeOf: sizeOf, thingZ: thingZ, figureZ: figureZ, coverShare: coverShare, footprint: footprint, placeProblem: placeProblem, tilesFor: tilesFor, isOwnedTile: isOwnedTile, landLevel: landLevel, tileKey: key,
+    RESOURCES: RESOURCES, RES_START: RES_START, RES_REGROW: RES_REGROW, RES_CAP: RES_CAP, MAX_TRADE: MAX_TRADE, RES_NEEDS: RES_NEEDS,
+    MARKET_TIMES: MARKET_TIMES, marketPrice: marketPrice, resource: resource, needsFor: needsFor, dayNumber: dayNumber, cleanRes: cleanRes, missingFor: missingFor, needsText: needsText, chooseResources: chooseResources };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.MyIslandLayout = api;
 })(typeof window !== 'undefined' ? window : null);

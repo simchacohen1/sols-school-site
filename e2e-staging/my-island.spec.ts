@@ -40,6 +40,10 @@ async function db(method: 'PUT' | 'DELETE' | 'GET', at: string, body?: unknown) 
   if (!r.ok) throw new Error(`${method} ${at}: ${r.status} ${await r.text()}`);
   return r.json();
 }
+// Buildings need natural resources now (Bakery: wheat and stone, Beis Chabad: stone and wood...). Like the coins, the test
+// gives him plenty directly (admin, staging only) so the old path stays about the goals; trading has its own test below.
+const PLENTY = { wood: 10, stone: 10, fish: 10, wheat: 10, wool: 10 };
+const fillRes = (id: string) => db('PUT', `myIsland/islands/${id}/res/have`, PLENTY);
 let rewardId = '';
 test.afterAll(async () => {
   if (!TOKEN || !rewardId) return;
@@ -234,6 +238,10 @@ test('teacher gives points; the boy trades points for island coins in the Prize 
 
   // Points-to-coins trading is tested above; for the rest of the path the test gives him coins directly (admin, staging only).
   await db('PUT', `myIsland/islands/${rewardId}/coins`, 4000 + WELCOME + 600);
+  // His own resources were given on his first visit: 2 or 3 kinds.
+  const kinds = await db('GET', `myIsland/islands/${rewardId}/res/kinds`) as string[];
+  expect(kinds.length === 2 || kinds.length === 3, JSON.stringify(kinds)).toBe(true);
+  await fillRes(rewardId);
   await openIsland(page);
   await expect.poll(() => islandCoins(page), { timeout: 30000 }).toBe(5100);
   await expect(page.locator('#island .resident')).toHaveCount(8);
@@ -368,6 +376,7 @@ test('goal 4: with a Bakery and 24 people the Beis Chabad grows to level 2, and 
   test.setTimeout(300000);
   // Points-to-coins trading is tested above; here the test gives him coins directly (admin, staging only) to save time.
   await db('PUT', `myIsland/islands/${rewardId}/coins`, 400 + 9600);
+  await fillRes(rewardId);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   await signInBoy(page);
@@ -517,11 +526,124 @@ test('visiting: a classmate sails to the first boy\'s island, walks around, cann
   await ctx.close();
 });
 
+test('trading: the classmate buys the first boy\'s resources with island coins; the coins go to the first boy, who sees the sale', async ({ browser }) => {
+  test.setTimeout(240000);
+  test.skip(!visitor, 'NOT VERIFIED: needs a second fresh boy (students=5)');
+  const sellerKinds = await db('GET', `myIsland/islands/${rewardId}/res/kinds`) as string[];
+  const kind = sellerKinds[0];
+  const NAMES: Record<string, [string, string, number]> = { wood: ['Wood', '🪵', 30], stone: ['Stone', '🪨', 40], fish: ['Fish', '🐟', 30], wheat: ['Wheat', '🌾', 30], wool: ['Wool', '🧶', 40] };
+  const [name, icon, price] = NAMES[kind];
+  await db('PUT', `myIsland/islands/${rewardId}/res/have/${kind}`, 6);
+  const sellerCoins = Number(await db('GET', `myIsland/islands/${rewardId}/coins`));
+  const sellerItems = JSON.stringify(await db('GET', `myIsland/islands/${rewardId}/items`));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  let apiUrl = '';
+  page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
+  await signInBoy(page, visitor!);
+  await openIsland(page);
+  const visitorId = visitorIds[0];
+  expect(visitorId, 'the visiting test ran first').toBeTruthy();
+  // He has room for 2 more of it (whatever his own resources are), and coins.
+  await db('PUT', `myIsland/islands/${visitorId}/res/have/${kind}`, 0);
+  await db('PUT', `myIsland/islands/${visitorId}/coins`, 500);
+  await openIsland(page);
+  await expect(page.locator('#resBar')).toContainText('My resources');
+  await expect(page.locator('#resBar')).toContainText('Earned from trading');
+  await shot(page, 'trade-visitor-resource-bar');
+  // The classmates list shows what each island has.
+  await page.locator('#visitBtn').click();
+  const pick = page.locator(`#visitList [data-visit="${rewardId}"]`);
+  await expect(pick.locator('.visit-res')).toContainText(icon, { timeout: 30000 });
+  await pick.click();
+  const panel = page.locator('#visitPanel');
+  await expect(panel.locator('.market')).toContainText(name, { timeout: 30000 });
+  await expect(panel.locator('.market')).toContainText(`6 left · ${price} 🪙 each`);
+  await panel.locator(`[data-qty="${kind}"][data-d="1"]`).click();
+  await expect(panel.locator(`[data-trade="${kind}"]`)).toContainText(`Buy · ${2 * price} 🪙`);
+  await shot(page, 'trade-classmate-market');
+  await panel.locator(`[data-trade="${kind}"]`).click();
+  await page.locator('#confirmYes').click();
+  await expect(page.locator('#status')).toContainText(`You bought 2 ${icon} ${name}`, { timeout: 30000 });
+  await expect(page.locator('#points')).toHaveText(String(500 - 2 * price));
+  await expect(panel.locator('.market')).toContainText('4 left');
+  await expect(page.locator('#resBar')).toContainText(`${icon} 2`);
+  await shot(page, 'trade-bought-from-classmate');
+  // The server: coins moved to the seller, nothing else on his island changed; selling something he lacks is refused.
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(sellerCoins + 2 * price);
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/earned`))).toBe(2 * price);
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/res/have/${kind}`))).toBe(4);
+  expect(JSON.stringify(await db('GET', `myIsland/islands/${rewardId}/items`))).toBe(sellerItems);
+  const lacking = Object.keys(NAMES).find(k => !sellerKinds.includes(k))!;
+  const no = await callIsland(page, apiUrl, { action: 'trade', studentId: rewardId, resource: lacking, qty: 1, purchaseId: 'pwnotsold' + Date.now() });
+  expect(no.status, JSON.stringify(no.body)).toBe(409);
+  const move = await callIsland(page, apiUrl, { action: 'place', instanceId: Object.keys(JSON.parse(sellerItems))[0], x: 0, y: 0 });
+  expect(move.status, 'he still cannot change the classmate\'s island').toBeGreaterThanOrEqual(400);
+  await ctx.close();
+  // The seller opens his island: he is told who bought what, and sees his earnings.
+  const sctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const spage = await sctx.newPage();
+  await signInBoy(spage);
+  await openIsland(spage);
+  await expect(spage.locator('#status')).toContainText(`bought 2 ${icon} from you`, { timeout: 30000 });
+  // The whole notice can be read: it wraps in the top bar, never cut off.
+  expect(await spage.locator('#status').evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), 'the sale notice is not cut off').toBe(true);
+  await expect(spage.locator('#resBar')).toContainText(`Earned from trading: ${2 * price}`);
+  await spage.locator('#earnBtn').click();
+  await expect(spage.locator('#detail')).toContainText(`bought 2 ${icon} ${name}`);
+  const scroll = await spage.evaluate(() => ({ h: document.documentElement.scrollHeight, vh: innerHeight }));
+  expect(scroll.h, 'no page scrolling at 1366x768').toBeLessThanOrEqual(scroll.vh + 1);
+  await shot(spage, 'trade-seller-sees-earnings');
+  await sctx.close();
+});
+
+test('Market: with no classmate\'s help he buys a resource at double the price; the server sets the price and refuses tricks', async ({ browser }) => {
+  test.setTimeout(150000);
+  const coinsBefore = Number(await db('GET', `myIsland/islands/${rewardId}/coins`)) || 0;
+  const kinds = await db('GET', `myIsland/islands/${rewardId}/res/kinds`) as string[];
+  const PRICE: Record<string, number> = { wood: 60, stone: 80, fish: 60, wheat: 60, wool: 80 };
+  const kind = Object.keys(PRICE).find(k => !kinds.includes(k))!; // one his island does not make
+  await db('PUT', `myIsland/islands/${rewardId}/res/have/${kind}`, 0);
+  await db('PUT', `myIsland/islands/${rewardId}/coins`, 250);
+  const itemsBefore = await db('GET', `myIsland/islands/${rewardId}/items`);
+  expect(Object.keys(itemsBefore || {}).length, 'he has buildings').toBeGreaterThan(5);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage();
+  let apiUrl = '';
+  page.on('request', r => { if (/\/myIslandAction/.test(r.url())) apiUrl = r.url(); });
+  await signInBoy(page);
+  await openIsland(page);
+  await page.locator('#resBar [data-market]').click();
+  const market = page.locator('#marketDlg');
+  await expect(market.locator('.mkt-row')).toHaveCount(5);
+  await market.locator(`[data-qty="${kind}"][data-d="1"]`).click();
+  await expect(market.locator(`[data-trade="${kind}"]`)).toContainText(`Buy · ${2 * PRICE[kind]} 🪙`);
+  await shot(page, 'market-every-resource-double-price');
+  await market.locator(`[data-trade="${kind}"]`).click();
+  await page.locator('#confirmYes').click();
+  await expect(market.locator('#marketMsg')).toContainText('You bought 2', { timeout: 30000 });
+  const left = 250 - 2 * PRICE[kind];
+  await expect(page.locator('#points')).toHaveText(String(left));
+  await shot(page, 'market-bought');
+  await market.locator('#marketClose').click();
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/res/have/${kind}`))).toBe(2);
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(left);
+  const cheap = await callIsland(page, apiUrl, { action: 'market-buy', resource: kind, qty: 5, cost: 1, price: 1, purchaseId: 'pwcheap' + Date.now() });
+  expect(cheap.status, JSON.stringify(cheap.body)).toBe(402);
+  const many = await callIsland(page, apiUrl, { action: 'market-buy', resource: kind, qty: 50, purchaseId: 'pwmany' + Date.now() });
+  expect(many.status).toBe(409);
+  expect(await db('GET', `myIsland/islands/${rewardId}/items`), 'nothing on his island was lost').toEqual(itemsBefore);
+  expect(Number(await db('GET', `myIsland/islands/${rewardId}/coins`))).toBe(left);
+  await db('PUT', `myIsland/islands/${rewardId}/coins`, coinsBefore);
+  await ctx.close();
+});
+
 test('fun items: he buys a jumping block, trampoline and swings, and walking onto each makes his avatar jump, bounce or swing', async ({ browser }) => {
   test.setTimeout(300000);
   const startCoins = Number(await db('GET', `myIsland/islands/${rewardId}/coins`)) || 0;
   // Coins straight from the test (trading is tested above): 300 + 900 + 1,200 = 2,400.
   await db('PUT', `myIsland/islands/${rewardId}/coins`, startCoins + 2400);
+  await fillRes(rewardId);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
   await signInBoy(page);

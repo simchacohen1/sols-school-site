@@ -120,8 +120,9 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../yiddish/api.js"></script>
 <script src="../weekly-quiz/question-types.js?v=20261207-freetext"></script>
-<script src="quiz-history.js?v=20261201-livemarks"></script>
-<script src="quiz-export.js?v=20261206-school"></script>
+<script src="period.js?v=20261216-oneday"></script>
+<script src="quiz-history.js?v=20261216-oneday"></script>
+<script src="quiz-export.js?v=20261216-oneday"></script>
 <script src="school-export.js?v=20261206-school"></script>
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
@@ -140,6 +141,8 @@ button:disabled{opacity:.55;cursor:wait}
      <option value="30">Last 30 days</option>
      <option value="14">Last 14 days</option>
      <option value="7" selected>Last 7 days</option>
+     <option value="yesterday">Yesterday</option>
+     <option value="today">Today</option>
     </select>
    </label>
    <span class="status" id="status"></span>
@@ -147,7 +150,7 @@ button:disabled{opacity:.55;cursor:wait}
   <div class="stats" id="summary"></div>
   <div id="classView" class="card">
    <div class="tablebox"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
-   <div class="legend"><span class="dot dg"></span>active in last 3 days <span class="dot dy" style="margin-left:12px"></span>4–7 days <span class="dot dr" style="margin-left:12px"></span>more than a week <span class="dot dn" style="margin-left:12px"></span>never. Click a student's name for the full report. Period applies to Posuk Practice, Chazara, Shorashim and Quiz Center; the other tools show overall progress.</div>
+   <div class="legend"><span class="dot dg"></span>active in last 3 days <span class="dot dy" style="margin-left:12px"></span>4–7 days <span class="dot dr" style="margin-left:12px"></span>more than a week <span class="dot dn" style="margin-left:12px"></span>never. Click a student's name for the full report. <span id="periodNote"></span></div>
   </div>
   <div id="report" class="card"></div>
  </div>
@@ -158,15 +161,19 @@ button:disabled{opacity:.55;cursor:wait}
 const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database(),$=id=>document.getElementById(id);
-const DAY=86400000,LEGACY=['et','wt'];
+const P=window.B3ReportPeriod,DAY=86400000,LEGACY=['et','wt'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const obj=v=>v&&typeof v==='object'?v:{};
 const num=v=>{if(typeof v==='number'&&isFinite(v))return v;const n=parseFloat(String(v??'').replace('%',''));return isFinite(n)?n:null};
 const pctOf=(c,t)=>t?Math.round(c/t*100):null;
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
-function ago(t){if(!t)return'never';const d=(Date.now()-t)/1000;if(d<3600)return Math.max(1,Math.round(d/60))+' min ago';if(d<86400)return Math.round(d/3600)+' hr ago';const days=Math.round(d/86400);return days===1?'yesterday':days+' days ago'}
+function ago(t){if(!t)return'never';const d=(Date.now()-t)/1000;if(d<3600)return Math.max(1,Math.round(d/60))+' min ago';if(d<86400)return Math.round(d/3600)+' hr ago';const days=P.daysBetween(t,Date.now());return days===1?'yesterday':days+' days ago'}
 function dotFor(t){if(!t)return'dn';const d=(Date.now()-t)/DAY;return d<=3?'dg':d<=7?'dy':'dr'}
 function tone(p){return p===null?'':p>=80?'g':p>=60?'y':'r'}
+
+/* The chosen time period as real start and end times. One day ("Today", "Yesterday") also has an end. */
+const period=()=>P.range($('period').value,$('period').selectedOptions[0].text);
+const within=P.within;
 
 let access=null,user=null,classes=[],current='',loaded={},extras={},sortKey='name',sortDir=1,openId='';
 const openQuiz=new Set();
@@ -183,35 +190,45 @@ const transScore=a=>{if(!a)return null;const c=entries(a.translationChunkResults
 const compScore=a=>{if(!a)return null;const q=entries(a.questionResults);return q.length?verdictPct(q,'questionIndex',a.questionTotal):num(a.comprehensionScore??a.questionScore)};
 function posukLabel(key){const m=String(key).match(/(\d+)\D+(\d+)/);return m?('Perek '+m[1]+':'+m[2]):String(key)}
 
-function sumPosuk(attempts,info,since){
+/* For one chosen day every number below is only that day's. Other periods keep overall progress plus what was done in the period. */
+function sumPosuk(attempts,info,R){
  const units=obj(attempts);let tries=0,last=num(info&&info.lastActive)||0;const per=[];
  Object.entries(units).forEach(([key,map])=>{
-  const all=Object.values(obj(map)).filter(a=>a&&typeof a==='object');
-  all.forEach(a=>{const t=num(a.timestamp)||0;if(t>last)last=t;if(!since||t>=since)tries++});
+  let all=Object.values(obj(map)).filter(a=>a&&typeof a==='object');
+  if(R.day)all=all.filter(a=>within(R,num(a.timestamp)));
+  if(R.day&&!all.length)return;
+  all.forEach(a=>{const t=num(a.timestamp)||0;if(t>last)last=t;if(!R.since||t>=R.since)tries++});
   const best=f=>all.reduce((b,a)=>{const s=f(a);return typeof s==='number'&&(b===null||s>b)?s:b},null);
   per.push({key,read:best(readScore),trans:best(transScore),comp:best(compScore),n:all.length});
  });
- if(!per.length&&!last)return null;
+ if(!per.length&&(R.day||!last))return null;
  const mastered=per.filter(p=>p.read===100).length;
  const weak=per.filter(p=>(p.read!==null&&p.read<70)||(p.trans!==null&&p.trans<70)).map(p=>posukLabel(p.key));
  const scores=per.map(p=>p.read).filter(x=>x!==null);
  return {tries,pesukim:per.length,mastered,trans100:per.filter(p=>p.trans===100).length,comp100:per.filter(p=>p.comp===100).length,avgRead:scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length):null,weak,last};
 }
-function sumChazara(row,events,since){
+function sumChazara(row,events,R){
  row=obj(row);const reviews=obj(row.reviews);let total=0,last=0,due=0;const goal=+row.goal||10;let atGoal=0;
  Object.values(reviews).forEach(r=>{const c=+(r&&r.count)||0;total+=c;const t=+(r&&r.lastAt)||0;if(t>last)last=t;if(c>=goal)atGoal++;if(c>0&&t&&Date.now()-t>=14*DAY)due++});
  const ev=Object.values(obj(events)).filter(e=>e&&e.reviewApplied===true&&e.removed!==true&&e.teacherRejected!==true&&e.pointRequestStatus!=='rejected');
  ev.forEach(e=>{const t=+e.createdAt||0;if(t>last)last=t});
- const inPeriod=since?ev.filter(e=>(+e.createdAt||0)>=since).length:total;
+ const evIn=R.since?ev.filter(e=>within(R,e.createdAt)):ev,inPeriod=R.since?evIn.length:total;
+ if(R.day)return evIn.length?{total,inPeriod,reviewed:new Set(evIn.map(e=>e.perek&&e.posuk?e.perek+':'+e.posuk:e.posukKey)).size,atGoal:0,goal,due:0,last}:null;
  const reviewed=Object.values(reviews).filter(r=>(+(r&&r.count)||0)>0).length;
  if(!reviewed&&!ev.length)return null;
  return {total,inPeriod,reviewed,atGoal,goal,due,last};
 }
-function sumShorashim(s,since){
+function sumShorashim(s,R){
  s=obj(s);const cards=Object.values(obj(s.cards)).filter(c=>c&&c.learnedAt);
  if(!cards.length&&!s.gamesPlayed&&!s.totalActiveSeconds&&!s.lastActive)return null;
- const recent=since?cards.filter(c=>+c.learnedAt>=since).length:cards.length;
+ const recent=R.since?cards.filter(c=>within(R,c.learnedAt)).length:cards.length;
  let last=num(s.lastActive)||0;cards.forEach(c=>{if(+c.learnedAt>last)last=+c.learnedAt});
+ if(R.day){
+  // The Shorashim page also keeps each day's answers and active time.
+  const d=obj(obj(obj(s.stats).daily)[R.day]),answers=+d.a||0,secs=+d.s||0;
+  const use=recent||answers||secs?'used':P.dayUse(R,last);
+  return use==='none'?null:{cards:cards.length,recent,answers,right:+d.r||0,secs,use,last};
+ }
  return {cards:cards.length,recent,games:+s.gamesPlayed||0,secs:+s.totalActiveSeconds||0,last};
 }
 function sumRashi(p){
@@ -287,9 +304,13 @@ async function chayusEnabledFor(c,legacy){
   return window.B3StudentTools.granted(c,'chayus-meter');
  }catch(e){console.warn('Chayus Meter access',e);return false}
 }
-function sumChayus(d,id,since){
+function sumChayus(d,id,R){
  if(!d.chayus||d.chayus.error||!window.ChayusHistory)return null;
- return ChayusHistory.summarizeStudent(d.chayus,id,since?ChayusHistory.schoolDayOf(since):'');
+ if(R.day){
+  const entry=obj(obj(obj(d.chayus.students)[id]).days)[R.day];
+  return entry?ChayusHistory.summarizeStudent({students:{[id]:{days:{[R.day]:entry}}}},id,R.day):null;
+ }
+ return ChayusHistory.summarizeStudent(d.chayus,id,R.since?ChayusHistory.schoolDayOf(R.since):'');
 }
 async function loadClass(c){
  const legacy=LEGACY.includes(c.id);
@@ -318,17 +339,32 @@ async function loadClass(c){
  }));
  return {classId:c.id,enabled,chayusOn,chayus,quizRoot:quiz,students:students.sort((a,b)=>a.name.localeCompare(b.name)),yiddishOk:!!yid,rewardsOk:students.some(s=>s.raw.rew!==undefined&&s.raw.rew!==null)};
 }
-function summarize(s,d){
- const days=+$('period').value,since=days?Date.now()-days*DAY:0,r=s.raw,x=extras[d.classId+'/'+s.id]||{};
- const quizHist=B3QuizHistory.buildHistory({root:d.quizRoot,studentId:s.id,classId:d.classId,joinedAt:x.joinedAt||0,since});
- const t={
-  posuk:sumPosuk(r.att,r.pinfo,since),chazara:sumChazara(r.chz,r.chzEv,since),shorashim:sumShorashim(r.sh,since),
-  rashi:sumRashi(r.rashi),gematria:sumGematria(r.gem),yiddish:sumYiddish(r.yid),halacha:sumHalacha(r.hal),quiz:sumQuiz(quizHist),chayus:sumChayus(d,s.id,since)
+const ALL_TIME={since:0,until:0,day:''};
+/* These tools save only running totals and the last time used, so for one day the report can say whether he used them, not how much. */
+const TOTALS_ONLY=['rashi','gematria','yiddish','halacha'];
+function toolSums(s,d,R,quizHist){
+ const r=s.raw;
+ return {
+  posuk:sumPosuk(r.att,r.pinfo,R),chazara:sumChazara(r.chz,r.chzEv,R),shorashim:sumShorashim(r.sh,R),
+  rashi:sumRashi(r.rashi),gematria:sumGematria(r.gem),yiddish:sumYiddish(r.yid),halacha:sumHalacha(r.hal),quiz:sumQuiz(quizHist),chayus:sumChayus(d,s.id,R)
  };
+}
+const histFor=(s,d,R)=>B3QuizHistory.buildHistory({root:d.quizRoot,studentId:s.id,classId:d.classId,joinedAt:(extras[d.classId+'/'+s.id]||{}).joinedAt||0,since:R.since,until:R.until});
+function summarize(s,d,R){
+ const r=s.raw,quizHist=histFor(s,d,R),t=toolSums(s,d,R,quizHist);
  const rew=r.rew&&typeof r.rew==='object'?{balance:+(r.rew.rewardBalance||r.rew.currentBalance||0)}:null;
- const last=Math.max(0,...Object.values(t).map(v=>v&&v.last||0));
- const toolsUsed=d.enabled.filter(k=>t[k]&&(k!=='quiz'||t[k].attempts>0)).length;
- return {...s,t,rew,last,toolsUsed,toolsTotal:d.enabled.length,quizHist};
+ /* "Last active" is always his real last time, whatever day is chosen. */
+ const whole=R.day?toolSums(s,d,ALL_TIME,histFor(s,d,ALL_TIME)):t;
+ const last=Math.max(0,...Object.values(whole).map(v=>v&&v.last||0));
+ let toolsUsed,dayActive='';
+ if(R.day){
+  TOTALS_ONLY.forEach(k=>{if(t[k])t[k].use=P.dayUse(R,t[k].last)});
+  const useOf=k=>!t[k]?'none':k==='quiz'?(quizHist.worked||quizHist.unavailable.length?'used':'none'):t[k].use||'used';
+  const uses=d.enabled.map(useOf);
+  toolsUsed=uses.filter(u=>u==='used').length;
+  dayActive=toolsUsed||t.chayus||within(R,last)?'used':uses.includes('unknown')?'unknown':'none';
+ }else toolsUsed=d.enabled.filter(k=>t[k]&&(k!=='quiz'||t[k].attempts>0)).length;
+ return {...s,t,rew,last,toolsUsed,toolsTotal:d.enabled.length,dayActive,quizHist};
 }
 
 /* ---------- Class table ---------- */
@@ -336,15 +372,40 @@ const COLS=[
  ['name','Student'],['last','Last active'],['posuk','📜 Posuk Practice'],['chazara','🔁 Chazara'],['shorashim','🌳 Shorashim'],
  ['rashi','אב Rashi Letters'],['gematria','🔢 Gematria'],['yiddish','Yiddish'],['halacha','📔 Halacha'],['quiz','📝 Quiz Center'],['rewards','🌟 Points']
 ];
-function sortVal(s,k){const t=s.t;switch(k){
+function sortVal(s,k){const t=s.t;if(TOTALS_ONLY.includes(k)&&t[k]&&t[k].use&&t[k].use!=='used')return t[k].use==='unknown'?-0.5:-1;switch(k){
  case'name':return s.name.toLowerCase();case'last':return s.last||0;
  case'posuk':return t.posuk?t.posuk.mastered*1000+t.posuk.tries:-1;case'chazara':return t.chazara?t.chazara.inPeriod:-1;
- case'shorashim':return t.shorashim?t.shorashim.cards:-1;case'rashi':return t.rashi?t.rashi.unit*1000+(t.rashi.acc||0):-1;
+ case'shorashim':return t.shorashim?(t.shorashim.use?t.shorashim.recent*1000+t.shorashim.answers:t.shorashim.cards):-1;case'rashi':return t.rashi?t.rashi.unit*1000+(t.rashi.acc||0):-1;
  case'gematria':return t.gematria?t.gematria.stars:-1;case'yiddish':return t.yiddish?t.yiddish.learned:-1;
  case'halacha':return t.halacha?t.halacha.done:-1;case'quiz':return t.quiz&&t.quiz.avg!==null?t.quiz.avg:-1;
  case'rewards':return s.rew?s.rew.balance:-1;}return 0}
+/* One day: what he did that day. A dash means nothing that day. */
+const USE_TEXT={used:pl=>'✓ Used '+pl,unknown:pl=>'Not known '+pl,none:()=>'—'};
+const UNKNOWN_NOTE='used again after that day, and only the last time is saved';
+const plural=(n,one,many)=>n+' '+(n===1?one:many);
+const totalText={
+ rashi:x=>'unit '+x.unit+' / '+x.of+(x.acc===null?'':', '+x.acc+'% correct'),
+ gematria:x=>'⭐ '+x.stars+', level '+x.level+(x.acc===null?'':', '+x.acc+'% correct'),
+ yiddish:x=>x.learned+' words learned',
+ halacha:x=>x.done+' / '+x.of+' sections'
+};
+function dayCell(k,s,R){
+ const x=s.t[k],pl=R.phrase,none='<td class="none">—</td>';
+ if(k==='name')return '<td><button class="name" data-id="'+esc(s.id)+'">'+esc(s.name)+'</button><span class="m">'+s.toolsUsed+' of '+s.toolsTotal+' tools used '+esc(pl)+'</span></td>';
+ if(TOTALS_ONLY.includes(k))return x?'<td'+(x.use==='unknown'?' title="'+esc(UNKNOWN_NOTE)+'"':'')+'>'+esc(USE_TEXT[x.use](pl))+'<span class="m">all time: '+esc(totalText[k](x))+'</span></td>':none;
+ if(k==='posuk')return x?'<td>'+plural(x.tries,'try','tries')+' '+esc(pl)+'<span class="m">'+plural(x.pesukim,'posuk','pesukim')+(x.mastered?' · '+x.mastered+' read at 100%':'')+'</span></td>':none;
+ if(k==='chazara')return x?'<td>'+plural(x.inPeriod,'chazara','chazaras')+' '+esc(pl)+'<span class="m">'+plural(x.reviewed,'posuk','pesukim')+'</span></td>':none;
+ if(k==='shorashim'){
+  if(!x)return none;
+  if(x.use==='unknown')return '<td title="'+esc(UNKNOWN_NOTE)+'">Not known '+esc(pl)+'<span class="m">all time: '+plural(x.cards,'card','cards')+'</span></td>';
+  return '<td>'+plural(x.recent,'new card','new cards')+' '+esc(pl)+'<span class="m">'+[x.answers?plural(x.answers,'answer','answers'):'',x.secs?Math.max(1,Math.round(x.secs/60))+' min':''].filter(Boolean).join(' · ')+'</span></td>';
+ }
+ if(k==='rewards')return s.rew?'<td>'+s.rew.balance+'<span class="m">total now</span></td>':none;
+ return '';
+}
 function cell(k,s){
- const t=s.t,none='<td class="none">—</td>',pl=$('period').selectedOptions[0].text.toLowerCase();
+ const t=s.t,none='<td class="none">—</td>',R=period(),pl=R.phrase;
+ if(R.day){const c=dayCell(k,s,R);if(c)return c}
  switch(k){
   case'name':return '<td><button class="name" data-id="'+esc(s.id)+'">'+esc(s.name)+'</button><span class="m">'+s.toolsUsed+' of '+s.toolsTotal+' tools used</span></td>';
   case'last':return '<td><span class="dot '+dotFor(s.last)+'"></span>'+esc(ago(s.last))+'</td>';
@@ -362,7 +423,7 @@ function cell(k,s){
 function visibleCols(){const d=loaded[current]||{};return COLS.filter(([k])=>(!(k in TOOL_IDS)||(d.enabled||[]).includes(k))&&(k!=='rewards'||d.rewardsOk))}
 function drawTable(){
  const d=loaded[current];if(!d)return;
- const rows=d.students.map(s=>summarize(s,d));d.view=rows;
+ const R=period(),rows=d.students.map(s=>summarize(s,d,R));d.view=rows;
  const cols=visibleCols();
  $('thead').innerHTML='<tr>'+cols.map(([k,l])=>'<th data-k="'+k+'">'+esc(l)+(sortKey===k?(sortDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>';
  $('thead').querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortKey===k?-sortDir:(k==='name'?1:-1);sortKey=k;drawTable()});
@@ -372,17 +433,33 @@ function drawTable(){
  const week=Date.now()-7*DAY,active=rows.filter(s=>s.last>=week).length,quiet=rows.filter(s=>s.last<week);
  const qa=rows.map(s=>s.t.quiz&&s.t.quiz.avg).filter(x=>x!==null&&x!==undefined&&x!==false);
  const chz=rows.reduce((a,s)=>a+(s.t.chazara?s.t.chazara.inPeriod:0),0);
- const pl=$('period').selectedOptions[0].text.toLowerCase();
+ const pl=R.phrase,notKnown=rows.filter(s=>s.dayActive==='unknown').length;
+ const act=R.day?rows.filter(s=>s.dayActive==='used').length:active,idle=R.day?rows.filter(s=>s.dayActive==='none'):quiet;
+ $('periodNote').textContent=R.day?'Showing '+R.label+' only. Rashi Letters, Gematria, Yiddish and Halacha save only totals and the last time used, so they show if he used them that day, with the all time total below.':'Period applies to Posuk Practice, Chazara, Shorashim and Quiz Center; the other tools show overall progress.';
  $('summary').innerHTML=
-  '<div class="stat"><div class="v">'+active+' / '+rows.length+'</div><div class="l">Active in the last 7 days</div></div>'+
+  '<div class="stat"><div class="v">'+act+' / '+rows.length+'</div><div class="l">'+(R.day?'Active '+pl:'Active in the last 7 days')+'</div></div>'+
   '<div class="stat"><div class="v">'+chz+'</div><div class="l">Chazaras '+esc(pl)+'</div></div>'+
   '<div class="stat"><div class="v">'+(qa.length?Math.round(qa.reduce((a,b)=>a+b,0)/qa.length)+'%':'—')+'</div><div class="l">Class Quiz Center average, completed quizzes ('+esc(pl)+')</div></div>'+
-  '<div class="stat"><div class="v" style="font-size:16px">'+(quiet.length?quiet.slice(0,6).map(s=>esc(s.name.split(' ')[0])).join(', ')+(quiet.length>6?' +'+(quiet.length-6):''):'Everyone ✓')+'</div><div class="l">Not active this week</div></div>';
+  '<div class="stat"><div class="v" style="font-size:16px">'+(idle.length?idle.slice(0,6).map(s=>esc(s.name.split(' ')[0])).join(', ')+(idle.length>6?' +'+(idle.length-6):''):notKnown?'—':'Everyone ✓')+'</div><div class="l">'+(R.day?'Not active '+pl+(notKnown?' ('+notKnown+' more not known)':''):'Not active this week')+'</div></div>';
  if(openId)openReport(openId,true);
 }
 
 /* ---------- Single student report ---------- */
-function attention(s){
+/* One day: only what happened that day, no overall standings. */
+function dayAttention(s,R){
+ const t=s.t,a=[],g=[],pl=R.phrase;
+ if(s.dayActive==='none')a.push('Did not use any tool '+pl+'.');
+ if(t.posuk&&t.posuk.weak.length)a.push('Posuk Practice '+pl+': needs more work on '+t.posuk.weak.slice(0,5).join(', ')+(t.posuk.weak.length>5?' and '+(t.posuk.weak.length-5)+' more':'')+'.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg<70)a.push('Quiz Center average '+pl+' is '+t.quiz.avg+'%.');
+ if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Quiz Center '+pl+': '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
+ if(t.posuk&&t.posuk.mastered)g.push(plural(t.posuk.mastered,'posuk','pesukim')+' read at 100% '+pl+'.');
+ if(t.chazara)g.push(plural(t.chazara.inPeriod,'chazara','chazaras')+' '+pl+'.');
+ if(t.shorashim&&t.shorashim.recent)g.push(plural(t.shorashim.recent,'Shorashim card','Shorashim cards')+' learned '+pl+'.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Quiz Center average '+pl+': '+t.quiz.avg+'%.');
+ return {a,g};
+}
+function attention(s,R){
+ if(R.day)return dayAttention(s,R);
  const t=s.t,a=[],g=[];
  if(!s.last)a.push('Has not used any tool yet.');
  else if(Date.now()-s.last>7*DAY)a.push('Not active in any tool for '+Math.round((Date.now()-s.last)/DAY)+' days.');
@@ -400,7 +477,12 @@ function attention(s){
  if(t.yiddish&&t.yiddish.learned>=10)g.push(t.yiddish.learned+' Yiddish words learned.');
  return {a,g};
 }
-function box(title,data,body){return '<div class="tool"><h3>'+title+(data&&data.last?'<small>'+esc(ago(data.last))+'</small>':'')+'</h3>'+(data?body:'<div class="empty">Not started yet</div>')+'</div>'}
+function box(title,data,body){return '<div class="tool"><h3>'+title+(data&&data.last?'<small>'+esc(ago(data.last))+'</small>':'')+'</h3>'+(data?body:'<div class="empty">'+(period().day?'Nothing '+period().phrase:'Not started yet')+'</div>')+'</div>'}
+/* One day, for a tool with totals only: used or not, then the all time total in small text. */
+function totalsBox(k,title,x,R){
+ if(!x)return box(title,null,'');
+ return '<div class="tool"><h3>'+title+'</h3><ul>'+li(x.use==='none'?'Not used '+esc(R.phrase):x.use==='unknown'?'Not known for '+esc(R.phrase)+': '+esc(UNKNOWN_NOTE):'<b>✓ Used '+esc(R.phrase)+'</b>')+'</ul><div class="note">All time: '+esc(totalText[k](x))+'</div></div>';
+}
 function li(x){return '<li>'+x+'</li>'}
 /* 🔥 Chayus Meter: his level, counted voice minutes and points for each recorded day in the chosen period. */
 function chayusBox(d,c,pl){
@@ -415,23 +497,23 @@ function chayusBox(d,c,pl){
 }
 function openReport(id,silent){
  const d=loaded[current];const s=d&&d.view&&d.view.find(x=>x.id===id);if(!s)return;openId=id;
- const t=s.t,pl=$('period').selectedOptions[0].text.toLowerCase(),{a,g}=attention(s);
+ const R=period(),t=s.t,pl=R.phrase,{a,g}=attention(s,R);
  const cls=classes.find(c=>c.id===current);
- let h='<div class="rhead"><div><h2>'+esc(s.name)+'</h2><div class="status">'+esc(cls?cls.name:'')+' · Report for '+esc(pl)+' · '+new Date().toLocaleDateString()+' · Last active '+esc(ago(s.last))+'</div></div>'+
+ let h='<div class="rhead"><div><h2>'+esc(s.name)+'</h2><div class="status">'+esc(cls?cls.name:'')+' · Report for '+esc(R.day?R.label:pl)+' · '+new Date().toLocaleDateString()+' · Last active '+esc(ago(s.last))+'</div></div>'+
   '<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn blue" id="printBtn">🖨 Print Full Report</button><button class="btn light" id="quizOnlyBtn">📝 Quizzes Only</button><button class="btn" id="studentCsv">⬇ Download This Student CSV</button><button class="btn light" id="closeBtn">✕ Back to class</button></div></div>';
  if(a.length)h+='<div class="attn" style="margin-top:16px"><h3>⚠️ Needs attention</h3><ul>'+a.map(li).join('')+'</ul></div>';
  if(g.length)h+='<div class="good" style="margin-top:10px"><h3>✅ Going well</h3><ul>'+g.map(li).join('')+'</ul></div>';
  h+='<div class="rgrid">';
- h+=box('📜 Posuk Practice',t.posuk,t.posuk?'<ul>'+li('<b>'+t.posuk.mastered+'</b> of '+t.posuk.pesukim+' pesukim read at 100% (older results, before one recording)')+li(t.posuk.trans100+' translated at 100% (older) · '+t.posuk.comp100+' comprehension questions at 100%')+li('Average best reading score: '+(t.posuk.avgRead===null?'—':t.posuk.avgRead+'%'))+li(t.posuk.tries+' tries '+esc(pl))+'</ul>':'');
- h+=box('🔁 Chazara',t.chazara,t.chazara?'<ul>'+li('<b>'+t.chazara.inPeriod+'</b> chazaras '+esc(pl)+(+$('period').value?' ('+t.chazara.total+' all time)':''))+li(t.chazara.reviewed+' pesukim reviewed · '+t.chazara.atGoal+' at goal')+li(t.chazara.due?t.chazara.due+' due for review':'Nothing overdue')+'</ul>':'');
- h+=box('🌳 Shorashim',t.shorashim,t.shorashim?'<ul>'+li('<b>'+t.shorashim.cards+'</b> cards learned'+(+$('period').value?' (+'+t.shorashim.recent+' '+esc(pl)+')':''))+li(t.shorashim.games+' games played')+li(Math.round(t.shorashim.secs/60)+' minutes of study')+'</ul>':'');
- h+=box('<span class="he">אב</span> Rashi Letters',t.rashi,t.rashi?'<ul>'+li('On unit <b>'+t.rashi.unit+'</b> of '+t.rashi.of)+li('Accuracy: <span class="'+tone(t.rashi.acc)+'">'+(t.rashi.acc===null?'—':t.rashi.acc+'%')+'</span> over '+t.rashi.attempts+' answers')+(t.rashi.weak.length?li('Tricky: <span class="he">'+esc(t.rashi.weak.join(' '))+'</span>'):'')+'</ul>':'');
- h+=box('🔢 Gematria',t.gematria,t.gematria?'<ul>'+li('⭐ <b>'+t.gematria.stars+'</b> stars · level '+t.gematria.level)+li('Accuracy: <span class="'+tone(t.gematria.acc)+'">'+(t.gematria.acc===null?'—':t.gematria.acc+'%')+'</span>')+(t.gematria.tricky.length?li('Misses most: <span class="he">'+esc(t.gematria.tricky.join(' '))+'</span>'):'')+'</ul>':'');
+ h+=box('📜 Posuk Practice',t.posuk,t.posuk?R.day?'<ul>'+li('<b>'+t.posuk.tries+'</b> '+(t.posuk.tries===1?'try':'tries')+' '+esc(pl)+' on '+plural(t.posuk.pesukim,'posuk','pesukim'))+li(t.posuk.mastered+' read at 100%'+(t.posuk.avgRead===null?'':' · average best reading score '+t.posuk.avgRead+'%'))+'</ul>':'<ul>'+li('<b>'+t.posuk.mastered+'</b> of '+t.posuk.pesukim+' pesukim read at 100% (older results, before one recording)')+li(t.posuk.trans100+' translated at 100% (older) · '+t.posuk.comp100+' comprehension questions at 100%')+li('Average best reading score: '+(t.posuk.avgRead===null?'—':t.posuk.avgRead+'%'))+li(t.posuk.tries+' tries '+esc(pl))+'</ul>':'');
+ h+=box('🔁 Chazara',t.chazara,t.chazara?R.day?'<ul>'+li('<b>'+t.chazara.inPeriod+'</b> '+(t.chazara.inPeriod===1?'chazara':'chazaras')+' '+esc(pl)+' on '+plural(t.chazara.reviewed,'posuk','pesukim'))+'</ul><div class="note">All time: '+plural(t.chazara.total,'chazara','chazaras')+'</div>':'<ul>'+li('<b>'+t.chazara.inPeriod+'</b> chazaras '+esc(pl)+(R.since?' ('+t.chazara.total+' all time)':''))+li(t.chazara.reviewed+' pesukim reviewed · '+t.chazara.atGoal+' at goal')+li(t.chazara.due?t.chazara.due+' due for review':'Nothing overdue')+'</ul>':'');
+ h+=box('🌳 Shorashim',t.shorashim,t.shorashim?R.day?'<ul>'+(t.shorashim.use==='unknown'?li('Not known for '+esc(pl)+': '+esc(UNKNOWN_NOTE)):li('<b>'+t.shorashim.recent+'</b> '+(t.shorashim.recent===1?'card':'cards')+' learned '+esc(pl))+(t.shorashim.answers?li(plural(t.shorashim.answers,'answer','answers')+', '+t.shorashim.right+' right'):'')+(t.shorashim.secs?li(plural(Math.max(1,Math.round(t.shorashim.secs/60)),'minute','minutes')+' of study'):''))+'</ul><div class="note">All time: '+plural(t.shorashim.cards,'card','cards')+' learned</div>':'<ul>'+li('<b>'+t.shorashim.cards+'</b> cards learned'+(R.since?' (+'+t.shorashim.recent+' '+esc(pl)+')':''))+li(t.shorashim.games+' games played')+li(Math.round(t.shorashim.secs/60)+' minutes of study')+'</ul>':'');
+ h+=R.day?totalsBox('rashi','<span class="he">אב</span> Rashi Letters',t.rashi,R):box('<span class="he">אב</span> Rashi Letters',t.rashi,t.rashi?'<ul>'+li('On unit <b>'+t.rashi.unit+'</b> of '+t.rashi.of)+li('Accuracy: <span class="'+tone(t.rashi.acc)+'">'+(t.rashi.acc===null?'—':t.rashi.acc+'%')+'</span> over '+t.rashi.attempts+' answers')+(t.rashi.weak.length?li('Tricky: <span class="he">'+esc(t.rashi.weak.join(' '))+'</span>'):'')+'</ul>':'');
+ h+=R.day?totalsBox('gematria','🔢 Gematria',t.gematria,R):box('🔢 Gematria',t.gematria,t.gematria?'<ul>'+li('⭐ <b>'+t.gematria.stars+'</b> stars · level '+t.gematria.level)+li('Accuracy: <span class="'+tone(t.gematria.acc)+'">'+(t.gematria.acc===null?'—':t.gematria.acc+'%')+'</span>')+(t.gematria.tricky.length?li('Misses most: <span class="he">'+esc(t.gematria.tricky.join(' '))+'</span>'):'')+'</ul>':'');
  if(d.chayusOn||t.chayus)h+=chayusBox(d,t.chayus,pl);
- if(d.yiddishOk)h+=box('Yiddish',t.yiddish,t.yiddish?'<ul>'+li('<b>'+t.yiddish.learned+'</b> words learned')+li(t.yiddish.practicing+' words still practicing')+'</ul>':'');
- h+=box('📔 Halacha',t.halacha,t.halacha?'<ul>'+li('<b>'+t.halacha.done+'</b> of '+t.halacha.of+' scrapbook sections done')+'</ul>':'');
- h+=box('📝 Quiz Center',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+' assigned quizzes completed')+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'');
- if(d.rewardsOk)h+=box('🌟 Student Rewards',s.rew,s.rew?'<ul>'+li('Current points: <b>'+s.rew.balance+'</b>')+'</ul>':'');
+ if(d.yiddishOk)h+=R.day?totalsBox('yiddish','Yiddish',t.yiddish,R):box('Yiddish',t.yiddish,t.yiddish?'<ul>'+li('<b>'+t.yiddish.learned+'</b> words learned')+li(t.yiddish.practicing+' words still practicing')+'</ul>':'');
+ h+=R.day?totalsBox('halacha','📔 Halacha',t.halacha,R):box('📔 Halacha',t.halacha,t.halacha?'<ul>'+li('<b>'+t.halacha.done+'</b> of '+t.halacha.of+' scrapbook sections done')+'</ul>':'');
+ h+=box('📝 Quiz Center',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+(R.day?' quizzes given or worked on '+esc(pl)+' completed':' assigned quizzes completed'))+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'');
+ if(d.rewardsOk)h+=box('🌟 Student Rewards',s.rew,s.rew?'<ul>'+li((R.day?'Points now (total): <b>':'Current points: <b>')+s.rew.balance+'</b>')+'</ul>':'');
  h+='</div>';
  h+=quizSection(s,pl);
  $('report').innerHTML=h;$('report').style.display='block';$('classView').style.display='none';$('summary').style.display='none';
@@ -447,7 +529,7 @@ function openReport(id,silent){
  $('quizPdfBtn').onclick=async()=>{
    const b=$('quizPdfBtn');b.disabled=true;b.textContent='Preparing PDF…';
    try{
-     const item=await quizExportInput(s,current,pl,Number($('period').value),d.quizRoot);
+     const item=await quizExportInput(s,current,R.day?R.label:pl,R,d.quizRoot);
      await B3QuizExports.savePdf(item,B3QuizExports.safeName(s.name)+'-quizzes.pdf');
    }catch(e){alert('Could not download quiz PDF: '+e.message)}
    finally{if(b.isConnected){b.disabled=false;b.textContent='⬇ Download Quiz PDF'}}
@@ -485,12 +567,12 @@ function attemptHtml(a){
  return h+'</div>';
 }
 function quizSection(s,pl){
- const hist=s.quizHist,q=hist.summary,x=extras[current+'/'+s.id]||{},days=+$('period').value;
- const practice=x.practice?B3QuizHistory.practiceRows(x.practice,days?Date.now()-days*DAY:0):null;
- let h='<div class="qsec"><div class="qhead"><h3>📝 All Quizzes<small>'+esc(pl)+'</small></h3><div class="qactions noprint">'+(days?'<button class="btn light" id="qAllTime">Show all time</button>':'')+'<button class="btn light" id="quizPrintBtn">🖨 Print Quizzes</button><button class="btn blue" id="quizPdfBtn">⬇ Download Quiz PDF</button></div></div>';
- h+='<div class="qchips"><span class="qchip"><b>'+q.assigned+'</b>assigned</span><span class="qchip"><b>'+q.completed+'</b>completed</span><span class="qchip"><b>'+q.inProgress+'</b>in progress</span><span class="qchip"><b>'+q.notStarted+'</b>not started</span>'+
+ const hist=s.quizHist,q=hist.summary,x=extras[current+'/'+s.id]||{},R=period();
+ const practice=x.practice?B3QuizHistory.practiceRows(x.practice,R.since,R.until):null;
+ let h='<div class="qsec"><div class="qhead"><h3>📝 All Quizzes<small>'+esc(pl)+'</small></h3><div class="qactions noprint">'+(R.since?'<button class="btn light" id="qAllTime">Show all time</button>':'')+'<button class="btn light" id="quizPrintBtn">🖨 Print Quizzes</button><button class="btn blue" id="quizPdfBtn">⬇ Download Quiz PDF</button></div></div>';
+ h+='<div class="qchips"><span class="qchip"><b>'+q.assigned+'</b>'+(R.day?'given or worked on':'assigned')+'</span><span class="qchip"><b>'+q.completed+'</b>completed</span><span class="qchip"><b>'+q.inProgress+'</b>in progress</span><span class="qchip"><b>'+q.notStarted+'</b>not started</span>'+
   '<span class="qchip"><b class="'+tone(q.avg)+'">'+(q.avg===null?'—':q.avg+'%')+'</b>average of completed quizzes</span><span class="qchip"><b>'+q.pointsEarned+' / '+q.pointsPossible+'</b>points on completed quizzes</span></div>';
- if(!hist.quizzes.length&&!hist.unavailable.length)h+='<div class="empty">No Quizzes were given to him '+esc(pl)+'.</div>';
+ if(!hist.quizzes.length&&!hist.unavailable.length)h+='<div class="empty">No Quizzes were given to him '+(R.day?'or worked on ':'')+esc(pl)+'.</div>';
  else{
   h+='<div class="tablebox"><table><thead><tr><th>Quiz</th><th>Date</th><th>Status</th><th>Points</th><th>Percent</th><th>Tried / given</th><th></th></tr></thead><tbody>';
   hist.quizzes.forEach(z=>{
@@ -505,7 +587,7 @@ function quizSection(s,pl){
   hist.unavailable.forEach(u=>{h+='<tr><td><b>Quiz record no longer available</b><span class="note">He has saved answers, but the quiz itself was removed, so the score cannot be worked out.</span></td><td>'+esc(qday(u.date))+'</td><td><span class="pill n">Data unavailable</span></td><td>—</td><td>—</td><td>—</td><td></td></tr>'});
   h+='</tbody></table></div>';
  }
- h+='<div class="note" style="margin-top:8px">Points = questions answered correctly (1 point per question). The average counts only completed quizzes; unfinished and not-started quizzes are not counted as zero. When a quiz was retaken, the newest completed attempt counts, as in the Quiz Center Results screen.</div>';
+ h+='<div class="note" style="margin-top:8px">Points = questions answered correctly (1 point per question). The average counts only completed quizzes; unfinished and not-started quizzes are not counted as zero. When a quiz was retaken, the newest completed attempt counts, as in the Quiz Center Results screen.'+(R.day?' For one day, only quizzes given or worked on that day are listed, with the score as it stands now.':'')+'</div>';
  h+='<h3 style="font-size:15px;margin:18px 0 6px">🎯 Practice quizzes <small style="font-weight:400;color:#64748b;font-size:12px">he chose these himself; not assigned and not in the average</small></h3>';
  if(x.loading||!('practice' in x))h+='<div class="empty">Loading practice quizzes…</div>';
  else if(!practice)h+='<div class="empty">Practice quiz history could not be loaded.</div>';
@@ -514,38 +596,45 @@ function quizSection(s,pl){
  return h+'</div>';
 }
 /* What is behind each total in the class CSV, one row per posuk / card / unit / word / section. */
-function toolDetailRows(s,pl){
- const r=s.raw,days=+$('period').value,since=days?Date.now()-days*DAY:0,D=t=>t?new Date(+t).toLocaleDateString():'',P=v=>v===null||v===undefined?'':v+'%';
+function toolDetailRows(s,pl,R){
+ const r=s.raw,since=R.since,D=t=>t?new Date(+t).toLocaleDateString():'',P=v=>v===null||v===undefined?'':v+'%';
  const rows=[['Tool','Item','Result','Count','Correct','Percent','Date','Notes']];
  // Posuk Practice
  Object.entries(obj(r.att)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).forEach(([key,map])=>{
-  const all=Object.values(obj(map)).filter(a=>a&&typeof a==='object');
+  const all=Object.values(obj(map)).filter(a=>a&&typeof a==='object'&&(!R.day||within(R,num(a.timestamp))));
+  if(R.day&&!all.length)return;
   const best=f=>all.reduce((b,a)=>{const v=f(a);return typeof v==='number'&&(b===null||v>b)?v:b},null);
-  const last=Math.max(0,...all.map(a=>num(a.timestamp)||0)),inP=since?all.filter(a=>(num(a.timestamp)||0)>=since).length:all.length;
+  const last=Math.max(0,...all.map(a=>num(a.timestamp)||0)),inP=since?all.filter(a=>within(R,num(a.timestamp))).length:all.length;
   const read=best(readScore);
   rows.push(['Posuk Practice',posukLabel(key),read===100?'Read at 100%':read===null?'No reading score':'Best reading '+read+'%',all.length,'',P(read),D(last),inP+' tries '+pl+' · best translation '+(P(best(transScore))||'—')+' · best questions '+(P(best(compScore))||'—')]);
  });
  // Chazara
  const chz=obj(r.chz),goal=+chz.goal||10;
- Object.entries(obj(chz.reviews)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).forEach(([key,v])=>{
+ if(!R.day)Object.entries(obj(chz.reviews)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).forEach(([key,v])=>{
   const c=+(v&&v.count)||0,t=+(v&&v.lastAt)||0;if(!c)return;
   rows.push(['Chazara',posukLabel(key),c>=goal?'At goal ('+goal+'×)':'Below goal ('+goal+'×)',c,'','',D(t),t&&Date.now()-t>=14*DAY?'Due for review (2+ weeks)':'']);
  });
- Object.values(obj(r.chzEv)).filter(e=>e&&e.reviewApplied===true&&e.removed!==true&&e.teacherRejected!==true&&e.pointRequestStatus!=='rejected'&&(!since||(+e.createdAt||0)>=since))
+ Object.values(obj(r.chzEv)).filter(e=>e&&e.reviewApplied===true&&e.removed!==true&&e.teacherRejected!==true&&e.pointRequestStatus!=='rejected'&&(!since||within(R,e.createdAt)))
   .sort((a,b)=>(+a.createdAt||0)-(+b.createdAt||0)).forEach(e=>rows.push(['Chazara (each one '+pl+')',e.perek&&e.posuk?'Perek '+e.perek+':'+e.posuk:posukLabel(e.posukKey||''),'Chazara saved','1','','',D(e.createdAt),e.reviewNumber?'chazara #'+e.reviewNumber+' of this posuk':'']));
  // Shorashim
- Object.entries(obj(obj(r.sh).cards)).filter(([,c])=>c&&c.learnedAt).sort(([,a],[,b])=>a.learnedAt-b.learnedAt)
-  .forEach(([key,c])=>rows.push(['Shorashim',String(c.word||c.hebrew||c.root||c.itemId||c.wordId||key),'Card learned','','','',D(c.learnedAt),[c.itemType,since&&c.learnedAt>=since?'learned '+pl:''].filter(Boolean).join(' · ')]));
+ Object.entries(obj(obj(r.sh).cards)).filter(([,c])=>c&&c.learnedAt&&(!R.day||within(R,c.learnedAt))).sort(([,a],[,b])=>a.learnedAt-b.learnedAt)
+  .forEach(([key,c])=>rows.push(['Shorashim',String(c.word||c.hebrew||c.root||c.itemId||c.wordId||key),'Card learned','','','',D(c.learnedAt),[c.itemType,since&&within(R,c.learnedAt)?'learned '+pl:''].filter(Boolean).join(' · ')]));
+ if(R.day){
+  const sh=s.t.shorashim;
+  if(sh&&(sh.answers||sh.secs))rows.push(['Shorashim','Practice '+pl,'',sh.answers,sh.right,P(pctOf(sh.right,sh.answers)),R.day,Math.round(sh.secs/60)+' minutes of study']);
+  // Tools with totals only: used that day or not, then the all time total, named as such.
+  [['rashi','Rashi Letters'],['gematria','Gematria'],['yiddish','Yiddish'],['halacha','Halacha']].forEach(([k,name])=>{const x=s.t[k];if(x)rows.push([name,'Used '+pl+'?',USE_CSV[x.use],'','','',x.use==='used'?R.day:'','All time: '+totalText[k](x)])});
+ }
  // Rashi Letters
- if(r.rashi){const u=obj(obj(r.rashi).units);RASHI_UNITS.forEach(([id,label],i)=>['_letter','_word'].forEach(sfx=>{const x=obj(u[id+sfx]);const a=+x.attempts||0,c=+x.correct||0;if(a)rows.push(['Rashi Letters','Unit '+(i+1)+' '+label+(sfx==='_word'?' (words)':' (letters)'),'',a,c,P(pctOf(c,a)),'',a>=5&&c/a<0.6?'Tricky':''])}))}
+ if(!R.day&&r.rashi){const u=obj(obj(r.rashi).units);RASHI_UNITS.forEach(([id,label],i)=>['_letter','_word'].forEach(sfx=>{const x=obj(u[id+sfx]);const a=+x.attempts||0,c=+x.correct||0;if(a)rows.push(['Rashi Letters','Unit '+(i+1)+' '+label+(sfx==='_word'?' (words)':' (letters)'),'',a,c,P(pctOf(c,a)),'',a>=5&&c/a<0.6?'Tricky':''])}))}
  // Gematria
- const g=r.gem;if(g){['learn','words','numbers'].forEach(k=>{const a=+(g[k]&&g[k].attempts)||0,c=+(g[k]&&g[k].correct)||0;if(a)rows.push(['Gematria',k,'',a,c,P(pctOf(c,a)),'',''])});
+ const g=R.day?null:r.gem;if(g){['learn','words','numbers'].forEach(k=>{const a=+(g[k]&&g[k].attempts)||0,c=+(g[k]&&g[k].correct)||0;if(a)rows.push(['Gematria',k,'',a,c,P(pctOf(c,a)),'',''])});
   ['speed','match','race'].forEach(k=>{const n=+(g[k]&&g[k].plays)||0;if(n)rows.push(['Gematria',k+' game','Played',n,'','','',''])});
   Object.entries(obj(g.missed)).filter(([,n])=>n>0).sort((x,y)=>y[1]-x[1]).forEach(([h,n])=>rows.push(['Gematria','Missed letter '+h,'Missed',n,'','','','']))}
  // Yiddish
- Object.entries(obj(r.yid&&r.yid.words)).filter(([,w])=>w).forEach(([id,w])=>rows.push(['Yiddish',String(w.word||w.yiddish||id),(+w.credits||0)>=2?'Learned':'Practicing',+w.credits||0,'','','','credits']));
+ if(!R.day)Object.entries(obj(r.yid&&r.yid.words)).filter(([,w])=>w).forEach(([id,w])=>rows.push(['Yiddish',String(w.word||w.yiddish||id),(+w.credits||0)>=2?'Learned':'Practicing',+w.credits||0,'','','','credits']));
  // Halacha
- if(r.hal&&r.hal.state){const st=r.hal.state,todo=HALACHA_IDS.filter(id=>!st[id+'_done']);
+ if(!R.day&&r.hal&&r.hal.state){const st=r.hal.state,todo=HALACHA_IDS.filter(id=>!st[id+'_done']);
   HALACHA_IDS.filter(id=>st[id+'_done']).forEach(id=>rows.push(['Halacha','Section '+id,'Done','','','','','']));
   if(todo.length)rows.push(['Halacha','Not done yet ('+todo.length+')','Not done','','','','',todo.join(' ')])}
  // Chayus Meter
@@ -554,15 +643,15 @@ function toolDetailRows(s,pl){
  return rows;
 }
 function studentCsv(s){
- const cls=classes.find(c=>c.id===current),x=extras[current+'/'+s.id]||{},days=+$('period').value;
+ const cls=classes.find(c=>c.id===current),x=extras[current+'/'+s.id]||{},R=period();
  // Same summary line he has in the class CSV, then his quizzes.
- const pl=$('period').selectedOptions[0].text;
- const rows=[classCsvHead(pl),classCsvRow(s),[],...toolDetailRows(s,pl.toLowerCase()),[],...B3QuizHistory.studentCsvRows({name:s.name,className:cls?cls.name:current,periodLabel:$('period').selectedOptions[0].text,history:s.quizHist,practice:x.practice?B3QuizHistory.practiceRows(x.practice,days?Date.now()-days*DAY:0):[]})];
+ const pl=R.label;
+ const rows=[classCsvHead(pl,R),classCsvRow(s,R),[],...toolDetailRows(s,R.phrase,R),[],...B3QuizHistory.studentCsvRows({name:s.name,className:cls?cls.name:current,periodLabel:pl,history:s.quizHist,practice:x.practice?B3QuizHistory.practiceRows(x.practice,R.since,R.until):[]})];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+B3QuizHistory.toCsv(rows)],{type:'text/csv'}));
- a.download='quiz-history-'+s.name.replace(/\W+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+ a.download='quiz-history-'+s.name.replace(/\W+/g,'-')+'-'+R.fileDay+'.csv';a.click();
 }
 function closeReport(){openId='';quizOnlyView=false;document.body.classList.remove('quiz-only-view','quiz-print-only');$('report').style.display='none';$('classView').style.display='';$('summary').style.display=''}
-async function quizExportInput(s,classId,period,days,quizRoot){
+async function quizExportInput(s,classId,periodLabel,R,quizRoot){
  const key=classId+'/'+s.id;let x=extras[key];
  if(!x||x.loading||!Object.prototype.hasOwnProperty.call(x,'practice')){
    const [created,practice]=await Promise.all([
@@ -572,29 +661,28 @@ async function quizExportInput(s,classId,period,days,quizRoot){
    x={joinedAt:num(created)||0,practice:practice===undefined?undefined:obj(practice)};
    extras[key]=x;
  }
- const since=days?Date.now()-days*DAY:0;
  return {
-   id:s.id,name:s.name,period,
+   id:s.id,name:s.name,period:periodLabel,
    className:(classes.find(c=>c.id===classId)||{}).name||classId,
-   history:B3QuizHistory.buildHistory({root:quizRoot,studentId:s.id,classId,joinedAt:x.joinedAt||0,since}),
-   practice:x.practice===undefined?null:B3QuizHistory.practiceRows(x.practice,since)
+   history:B3QuizHistory.buildHistory({root:quizRoot,studentId:s.id,classId,joinedAt:x.joinedAt||0,since:R.since,until:R.until}),
+   practice:x.practice===undefined?null:B3QuizHistory.practiceRows(x.practice,R.since,R.until)
  };
 }
 async function classQuizzesZip(){
  const b=$('classQuizzesZip'),d=loaded[current],c=classes.find(c=>c.id===current);
  if(!d||!d.view||!c){alert('Load a class before downloading.');return}
- const selectedClass=current,days=Number($('period').value),period=$('period').selectedOptions[0].text;
+ const selectedClass=current,R=period(),label=R.label;
  b.disabled=true;
  try{
    const reports=[];
    for(let i=0;i<d.view.length;i++){
      $('zipStatus').textContent='Reading '+(i+1)+' of '+d.view.length+'…';
-     reports.push(await quizExportInput(d.view[i],selectedClass,period,days,d.quizRoot));
+     reports.push(await quizExportInput(d.view[i],selectedClass,label,R,d.quizRoot));
    }
    $('zipStatus').textContent='Creating PDFs…';
-   await B3QuizExports.saveZip(reports,c.name,period,(n,total)=>{
+   await B3QuizExports.saveZip(reports,c.name,label,(n,total)=>{
      $('zipStatus').textContent='PDF '+n+' of '+total+'…';
-   });
+   },R.fileDay);
    $('zipStatus').textContent='ZIP downloaded.';
  }catch(e){$('zipStatus').textContent='Download failed.';alert('Could not download class quiz ZIP: '+e.message)}
  finally{b.disabled=false}
@@ -602,7 +690,7 @@ async function classQuizzesZip(){
 
 /* Whole school export: every class this person may see, for the selected time period. Reads only; builds the ZIP in the browser. */
 async function schoolExport(){
- const b=$('schoolExport'),days=Number($('period').value),period=$('period').selectedOptions[0].text,pl=period;
+ const b=$('schoolExport'),R=period(),pl=R.label;
  b.disabled=true;
  try{
   const out=[];
@@ -610,14 +698,14 @@ async function schoolExport(){
    const c=classes[i];
    $('zipStatus').textContent='Reading '+c.name+' ('+(i+1)+' of '+classes.length+')…';
    if(!loaded[c.id])loaded[c.id]=await loadClass(c);
-   const d=loaded[c.id],students=[],view=d.students.map(s=>summarize(s,d)); /* rows for the chosen period, even for classes never drawn */
+   const d=loaded[c.id],students=[],view=d.students.map(s=>summarize(s,d,R)); /* rows for the chosen period, even for classes never drawn */
    for(let k=0;k<view.length;k++){
     $('zipStatus').textContent=c.name+': quizzes '+(k+1)+' of '+view.length+'…';
-    students.push({id:view[k].id,name:view[k].name,report:await quizExportInput(view[k],c.id,period,days,d.quizRoot)});
+    students.push({id:view[k].id,name:view[k].name,report:await quizExportInput(view[k],c.id,pl,R,d.quizRoot)});
    }
-   out.push({id:c.id,name:c.name,head:classCsvHead(pl),rows:view.map(classCsvRow),students});
+   out.push({id:c.id,name:c.name,head:classCsvHead(pl,R),rows:view.map(s=>classCsvRow(s,R)),students});
   }
-  const plan=B3SchoolExport.plan({classes:out,periodLabel:period});
+  const plan=B3SchoolExport.plan({classes:out,periodLabel:pl,date:R.fileDay});
   await B3QuizExports.saveEntries(plan.entries,plan.zipName,(n,t)=>{$('zipStatus').textContent='Building ZIP '+n+' of '+t+'…'});
   $('zipStatus').textContent='ZIP downloaded: '+out.length+' classes, '+plan.students+' students.';
  }catch(e){$('zipStatus').textContent='Download failed.';alert('Could not build the whole school export: '+(e.message||e))}
@@ -625,13 +713,20 @@ async function schoolExport(){
 }
 
 /* ---------- CSV ---------- */
-function classCsvHead(pl){return ['Student','Last active','Tools used','Posuk pesukim at 100%','Posuk pesukim tried','Posuk tries ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed','Shorashim cards','Rashi unit','Rashi accuracy %','Gematria stars','Gematria accuracy %','Yiddish words learned','Halacha sections','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes assigned ('+pl+')','Points']}
-function classCsvRow(s){const t=s.t;return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.mastered??'',t.posuk?.pesukim??'',t.posuk?.tries??'',t.chazara?.inPeriod??'',t.chazara?.reviewed??'',t.shorashim?.cards??'',t.rashi?.unit??'',t.rashi?.acc??'',t.gematria?.stars??'',t.gematria?.acc??'',t.yiddish?.learned??'',t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??'',t.quiz?.assigned??'',s.rew?.balance??'']}
+const USE_CSV={used:'Yes',none:'No',unknown:'Not known'};
+/* One day: that day's numbers, and for tools with totals only a Yes / No / Not known, then the total named "all time". */
+function dayCsvHead(pl){return ['Student','Last active','Tools used ('+pl+')','Posuk tries ('+pl+')','Posuk pesukim tried ('+pl+')','Posuk pesukim at 100% ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed ('+pl+')','Shorashim cards learned ('+pl+')','Shorashim answers ('+pl+')','Shorashim minutes ('+pl+')','Rashi used ('+pl+')','Rashi unit (all time)','Rashi accuracy % (all time)','Gematria used ('+pl+')','Gematria stars (all time)','Gematria accuracy % (all time)','Yiddish used ('+pl+')','Yiddish words learned (all time)','Halacha used ('+pl+')','Halacha sections (all time)','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes given or worked on ('+pl+')','Points (total now)']}
+function dayCsvRow(s){
+ const t=s.t,use=x=>USE_CSV[x?x.use:'none'],known=!t.shorashim||t.shorashim.use==='used',sh=t.shorashim||{},shv=v=>known?v||0:'Not known';
+ return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.tries??0,t.posuk?.pesukim??0,t.posuk?.mastered??0,t.chazara?.inPeriod??0,t.chazara?.reviewed??0,shv(sh.recent),shv(sh.answers),shv(Math.round((sh.secs||0)/60)),use(t.rashi),t.rashi?.unit??'',t.rashi?.acc??'',use(t.gematria),t.gematria?.stars??'',t.gematria?.acc??'',use(t.yiddish),t.yiddish?.learned??'',use(t.halacha),t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??0,t.quiz?.assigned??0,s.rew?.balance??''];
+}
+function classCsvHead(pl,R){if(R.day)return dayCsvHead(pl);return ['Student','Last active','Tools used','Posuk pesukim at 100%','Posuk pesukim tried','Posuk tries ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed','Shorashim cards','Rashi unit','Rashi accuracy %','Gematria stars','Gematria accuracy %','Yiddish words learned','Halacha sections','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes assigned ('+pl+')','Points']}
+function classCsvRow(s,R){if(R.day)return dayCsvRow(s);const t=s.t;return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.mastered??'',t.posuk?.pesukim??'',t.posuk?.tries??'',t.chazara?.inPeriod??'',t.chazara?.reviewed??'',t.shorashim?.cards??'',t.rashi?.unit??'',t.rashi?.acc??'',t.gematria?.stars??'',t.gematria?.acc??'',t.yiddish?.learned??'',t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??'',t.quiz?.assigned??'',s.rew?.balance??'']}
 function csv(){
- const d=loaded[current];if(!d||!d.view)return;const pl=$('period').selectedOptions[0].text;
- const text=[classCsvHead(pl),...d.view.map(classCsvRow)].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const d=loaded[current];if(!d||!d.view)return;const R=period(),pl=R.label;
+ const text=[classCsvHead(pl,R),...d.view.map(s=>classCsvRow(s,R))].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv'}));
- const cls=classes.find(c=>c.id===current);a.download='student-report-'+(cls?cls.name:current).replace(/\W+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+ const cls=classes.find(c=>c.id===current);a.download='student-report-'+(cls?cls.name:current).replace(/\W+/g,'-')+'-'+R.fileDay+'.csv';a.click();
 }
 
 /* ---------- Wiring ---------- */

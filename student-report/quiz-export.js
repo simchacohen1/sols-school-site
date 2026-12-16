@@ -174,7 +174,7 @@
     const data=makePdf(input);
     saveBlob(new Blob([data],{type:'application/pdf'}),filename);
   }
-  async function saveZip(students,className,period,onProgress){
+  async function saveZip(students,className,period,onProgress,fileDay){
     await ensureLibraries(true);
     if(!zipReady())throw new Error('ZIP library is unavailable. Check your internet connection and try again.');
     if(!pdfReady())throw new Error('PDF library is unavailable. Check your internet connection and try again.');
@@ -191,7 +191,7 @@
       if(onProgress)onProgress(i+1,students.length);
     }
     const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
-    saveBlob(blob,'quiz-reports-'+safeName(className)+'-'+new Date().toISOString().slice(0,10)+'.zip');
+    saveBlob(blob,'quiz-reports-'+safeName(className)+'-'+(fileDay||new Date().toISOString().slice(0,10))+'.zip');
   }
   /* Whole school export: entries are {path,kind:'csv',text} or {path,kind:'pdf',report}. Built entirely in the browser. */
   async function saveEntries(entries,zipName,onProgress){

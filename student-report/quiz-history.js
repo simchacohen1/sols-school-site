@@ -33,10 +33,10 @@ function pointsOf(r){if(r&&r.points!=null&&isFinite(Number(r.points)))return Num
 function attemptFor(id,l,responses,completion,joinedAt){
  const qs=list(l.quizSnapshot&&l.quizSnapshot.questions).filter(q=>q&&typeof q==='object');
  const sr=obj(responses),comp=completion&&typeof completion==='object'?completion:null;
- let answered=0,correct=0,lastAnswerAt=0;
+ let answered=0,correct=0,lastAnswerAt=0;const workedAt=[];
  const questions=qs.map((q,i)=>{
   const r=answerAt(sr,i),choices=list(q.choices).map(String);
-  if(r){answered++;correct+=pointsOf(r);if(num(r.submittedAt)>lastAnswerAt)lastAnswerAt=num(r.submittedAt)}
+  if(r){answered++;correct+=pointsOf(r);if(num(r.submittedAt)>lastAnswerAt)lastAnswerAt=num(r.submittedAt);if(!r.noAnswer&&num(r.submittedAt))workedAt.push(num(r.submittedAt))}
   const T=globalThis.WQTypes,special=!!(T&&T.typeOf(q)!=='mc'),view=special?T.publicQuestion(q,{reveal:true,seed:id}):null;
   return {n:i+1,q:String(q.q||''),answer:r?(r.noAnswer?'(no answer — teacher graded)':(special?(T.answerText(view,T.answerOf(r))||'(no answer)'):(choices[Number(r.choiceIndex)]??'(unknown choice)'))):'',
    key:special?T.keyText(view):(choices[Number(q.correctIndex)]??''),result:r?(r.correct===true?'correct':'incorrect'):'unanswered',adjusted:!!(r&&r.adjusted)};
@@ -44,6 +44,7 @@ function attemptFor(id,l,responses,completion,joinedAt){
  correct=Math.round(correct*100)/100;
  let total=qs.length,source='answers';
  if(!answered&&comp&&num(comp.total)){total=num(comp.total);correct=Number(comp.correct)||0;answered=Number(comp.answered)||total;source='completion'}
+ if(comp&&num(comp.completedAt))workedAt.push(num(comp.completedAt));
  const closed=!!l.endedAt,date=num(l.startedAt)||num(l.createdAt);
  let status='not_started',completedHow='';
  if(comp){status='completed';completedHow='submitted'}
@@ -57,7 +58,7 @@ function attemptFor(id,l,responses,completion,joinedAt){
   attemptNumber:Number(l.attemptNumber)||1,status,completedHow,closed,answered,correct,total,
   pct:status==='completed'?pctOf(correct,total):null,
   partialPct:status==='in_progress'?pctOf(correct,answered):null,
-  completedAt:comp?num(comp.completedAt):0,lastAnswerAt,questions:source==='answers'?questions:[],
+  completedAt:comp?num(comp.completedAt):0,lastAnswerAt,workedAt,questions:source==='answers'?questions:[],
   questionsAvailable:source==='answers'&&questions.length>0,
   wholeClass:!l.targetStudents,beforeJoined:!!(joinedAt&&date&&date<joinedAt&&!l.targetStudents)
  };
@@ -65,8 +66,11 @@ function attemptFor(id,l,responses,completion,joinedAt){
 
 /* root = {launches,responses,completions} for the class's quiz space.
    joinedAt (optional) = when the student's account was created; a whole-class quiz
-   given before that is still listed, but marked, never hidden. */
-function buildHistory({root,studentId,classId,joinedAt=0,since=0}){
+   given before that is still listed, but marked, never hidden.
+   until (optional) = one chosen day, [since, until): only the times a quiz was given or worked on that day are kept,
+   so a quiz given last week and finished that day is listed, and other days' retakes do not change its score. */
+function buildHistory({root,studentId,classId,joinedAt=0,since=0,until=0}){
+ const inDay=t=>t>=since&&t<until;
  root=obj(root);const launches=obj(root.launches),responses=obj(root.responses),completions=obj(root.completions);
  const mine=lid=>obj(responses[lid])[studentId],myComp=lid=>obj(completions[lid])[studentId];
  const attempts=[],unavailable=[];
@@ -93,7 +97,8 @@ function buildHistory({root,studentId,classId,joinedAt=0,since=0}){
  const groups={};
  attempts.forEach(a=>{const g=find(a.group);(groups[g]||(groups[g]={key:g,attempts:[]})).attempts.push(a)});
  let quizzes=Object.values(groups).map(g=>{
-  const at=g.attempts.sort((a,b)=>(a.date-b.date)||(a.attemptNumber-b.attemptNumber));
+  const at=g.attempts.filter(a=>!until||inDay(a.date)||a.workedAt.some(inDay)).sort((a,b)=>(a.date-b.date)||(a.attemptNumber-b.attemptNumber));
+  if(!at.length)return null;
   const done=at.filter(a=>a.status==='completed'),started=at.filter(a=>a.status==='in_progress');
   const best=done.length?done[done.length-1]:null; // newest finished attempt counts, like the Weekly Quiz Results screen
   const latest=at[at.length-1];
@@ -102,13 +107,15 @@ function buildHistory({root,studentId,classId,joinedAt=0,since=0}){
    counted:best,closed:at.every(a=>a.closed),beforeJoined:at.every(a=>a.beforeJoined),
    correct:best?best.correct:null,total:best?best.total:(latest.total||null),pct:best?best.pct:null,
    partial:!best&&started.length?started[started.length-1]:null};
- });
- if(since)quizzes=quizzes.filter(q=>q.attempts.some(a=>a.date>=since)||(!q.date));
+ }).filter(Boolean);
+ if(since&&!until)quizzes=quizzes.filter(q=>q.attempts.some(a=>a.date>=since)||(!q.date));
  quizzes.sort((a,b)=>b.date-a.date);
  const names={};quizzes.forEach(q=>{const n=q.title.trim().toLowerCase();names[n]=(names[n]||0)+1});
  quizzes.forEach(q=>{q.sameNameOther=names[q.title.trim().toLowerCase()]>1});
- const unav=since?unavailable.filter(u=>!u.date||u.date>=since):unavailable;
- return {quizzes,unavailable:unav,summary:summarize(quizzes)};
+ const unav=until?unavailable.filter(u=>inDay(u.date)):since?unavailable.filter(u=>!u.date||u.date>=since):unavailable;
+ // worked = he really answered or finished something in the chosen day (not only: a quiz was given).
+ const worked=quizzes.some(q=>q.attempts.some(a=>until?a.workedAt.some(inDay):a.status!=='not_started'));
+ return {quizzes,unavailable:unav,worked,summary:summarize(quizzes)};
 }
 function summarize(quizzes){
  const done=quizzes.filter(q=>q.status==='completed'),prog=quizzes.filter(q=>q.status==='in_progress');
@@ -123,12 +130,12 @@ function summarize(quizzes){
  };
 }
 /* b3Quiz/practiceAttempts/<studentId>: self-chosen practice, saved only when finished. */
-function practiceRows(raw,since=0){
+function practiceRows(raw,since=0,until=0){
  return Object.entries(obj(raw)).map(([id,p])=>{p=obj(p);const total=Number(p.questionCount)||list(p.results).length,correct=Number(p.correct)||0;
   return {id,date:num(p.createdAt),title:'Practice quiz'+(p.quizType?' — '+p.quizType:'')+(p.perek?' (Perek '+p.perek+(list(p.pesukim).length?': '+list(p.pesukim).join(', '):'')+')':''),
    correct,total,pct:p.percent!=null&&isFinite(Number(p.percent))?Number(p.percent):pctOf(correct,total),
    questions:list(p.results).filter(r=>r&&typeof r==='object').map((r,i)=>({n:i+1,q:String(r.question||''),result:r.correct===true?'correct':'incorrect'}))};
- }).filter(p=>!since||p.date>=since).sort((a,b)=>b.date-a.date);
+ }).filter(p=>(!since||p.date>=since)&&(!until||p.date<until)).sort((a,b)=>b.date-a.date);
 }
 
 const STATUS={completed:'Completed',in_progress:'In Progress',not_started:'Not Started'};

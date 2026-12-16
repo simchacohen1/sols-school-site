@@ -93,7 +93,7 @@ test('page scripts parse (a stray quote once broke Teacher Home)',()=>{
 
 test('Whole school export builds each class rows itself (a class never opened has no view)',()=>{
  const s=read('student-report/index.html');
- assert.match(s,/view=d\.students\.map\(s=>summarize\(s,d\)\)/);
+ assert.match(s,/view=d\.students\.map\(s=>summarize\(s,d(?:,R)?\)\)/);
  const i=s.indexOf('async function schoolExport'),j=s.indexOf('/* ---------- CSV');
  assert.doesNotMatch(s.slice(i,j),/d\.view/);
 });

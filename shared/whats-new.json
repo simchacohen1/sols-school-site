@@ -31,6 +31,13 @@
           ]
         },
         {
+          "title": "Student Report",
+          "icon": "📈",
+          "items": [
+            "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
+          ]
+        },
+        {
           "title": "Homework",
           "icon": "📚",
           "items": [

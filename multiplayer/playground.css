@@ -8,6 +8,12 @@
 .pg-mode span:last-child{font-size:14px;line-height:1.35;color:#475569}
 .pg-mode-icon{font-size:34px}
 .pg-mode[aria-checked="true"]{border-color:#2f9e44;background:#effbe8;box-shadow:0 0 0 3px #2f9e4430}
+.pg-worldrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:12px 0}
+.pg-worlds{display:flex;flex-wrap:wrap;gap:8px}
+.pg-worlds[hidden]{display:none}
+.pg-world{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:700;font-size:15px;padding:6px 14px 6px 10px;border-radius:999px;border:2px solid #d6dfef;background:#f9fbff;color:#1e293b;cursor:pointer}
+.pg-world-icon{font-size:20px;line-height:1}
+.pg-world[aria-checked="true"]{border-color:#2f9e44;background:#effbe8;box-shadow:0 0 0 2px #2f9e4430}
 .pg-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
 .pg-big{font-size:18px;padding:12px 26px;border-radius:16px}
 .pg-rooms,.pg-online,.pg-roster{display:flex;flex-wrap:wrap;gap:10px}

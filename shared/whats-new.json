@@ -62,6 +62,13 @@
           ]
         },
         {
+          "title": "Multiplayer Arcade",
+          "icon": "🎮",
+          "items": [
+            "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [

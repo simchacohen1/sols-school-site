@@ -26,7 +26,7 @@
 <meta name="theme-color" content="#d9f2c4">
 <title>Playground Games | SOLS Tools</title>
 <link rel="stylesheet" href="center.css">
-<link rel="stylesheet" href="playground.css?v=playground-20261215-keys">
+<link rel="stylesheet" href="playground.css?v=playground-20261215-worlds5">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script>
 <script>window.firebase||document.write('<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script>
@@ -38,7 +38,8 @@
 <script src="../game-gate.js?v=20261215-slow1" data-game-id="multiplayer-center"></script>
 <script src="../student-class.js"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
-<script defer src="playground.js?v=playground-20261215-owntime2"></script>
+<script defer src="playground-worlds.js?v=playground-20261215-worlds5"></script>
+<script defer src="playground.js?v=playground-20261215-worlds5"></script>
 <script defer src="../student-lock.js?v=20261215-allow1" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
@@ -63,6 +64,7 @@
         <span>Seekers hunt, hiders hide behind the slide, trees and bushes. Every hider that gets tagged joins the seekers!</span>
       </button>
     </div>
+    <div class="pg-worldrow"><strong id="pgWorldLabel">World:</strong><div id="pgWorlds" class="pg-worlds" role="radiogroup" aria-labelledby="pgWorldLabel"></div></div>
     <div class="pg-actions"><button type="button" id="pgCreate" class="btn pg-big">Start a new game</button></div>
     <h2>2. Or join classmates</h2>
     <p id="pgRoomsEmpty" class="muted">No open games right now. Start one and invite your classmates!</p>
@@ -74,6 +76,7 @@
   <section id="pgRoom" class="pg-panel" hidden aria-label="Game room">
     <h2 id="pgRoomTitle">Game room</h2>
     <p id="pgRoomHint" class="muted"></p>
+    <div class="pg-worldrow"><strong id="pgRoomWorld">World:</strong><div id="pgRoomWorlds" class="pg-worlds" role="radiogroup" aria-labelledby="pgRoomWorld" hidden></div></div>
     <div id="pgRoster" class="pg-roster" aria-label="Players in this game"></div>
     <div id="pgInvitePanel" hidden>
       <h3 class="pg-sub">Invite classmates</h3>

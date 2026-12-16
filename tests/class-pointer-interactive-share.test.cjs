@@ -12,12 +12,12 @@ const annotate = read('class-pointer-prototype/classroom-annotate.js');
 const html = read('class-pointer-prototype/classroom.html');
 
 test('opening an Interactive shares it with the boys at once', () => {
-  assert.match(mode, /teacher:ownMode&&file\?uid:'',shared:true\};/);
+  assert.match(mode, /teacher:ownMode&&file\?uid:'',shared:true,copyId\};/);
 });
 
 test('nothing reaches a boy while it is not shared (picture stream, own copies, resync)', () => {
   assert.match(mode, /if\(!state\.shared\)\{pending=\[\];return\}/);
-  assert.match(mode, /!own\.packed\|\|!state\.shared\)return;/);
+  assert.match(mode, /!own\.packed\|\|!state\.shared\|\|preparing\(\)\)return;/);
   assert.match(mode, /if\(message\.type==='ia-resync'\)\{\r?\n\s*if\(!state\.shared\)return;/);
 });
 

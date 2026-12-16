@@ -151,8 +151,10 @@ test('1. the teacher starts a lesson, two boys join, and he chooses "Each boy ge
   await expect(t.locator('.cpia-bar')).toContainText('Own copies');
   await expect(teacherTool().locator('#pageNum')).toHaveText('Page 1 of 4', { timeout: 30000 });
   expect(await t.locator('#cpInteractive iframe').getAttribute('sandbox')).toBe('allow-scripts');
-  // The one-boy-at-a-time names are not shown in this mode; the count, Follow me and Answers are.
-  await expect(t.locator('.cpia-names')).toBeHidden();
+  // Since 14 Dec 2026 the names show in this mode too (who sees it), but there is no control to give or take back.
+  await expect(t.locator('.cpia-names')).toHaveAttribute('aria-label', 'Who sees it');
+  await expect(t.locator('.cpia-names button')).toHaveCount(2);
+  await expect(t.locator('.cpia-bar').getByRole('button', { name: /Take back/ })).toBeHidden();
   await expect(t.locator('#cpiaFollow')).toHaveText('Follow me: Off');
   await expect(t.locator('#cpiaAnswersBtn')).toBeEnabled();
   expect(await t.evaluate(() => (window as any).ClassPointerInteractive.state().file)).toMatch(/^[A-Za-z0-9_-]{1,64}$/);

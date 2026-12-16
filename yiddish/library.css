@@ -248,7 +248,17 @@ body.lib #toolbar .activity-card .activity-icon{border:0;border-bottom:2px solid
   body.lib .story-feedback{min-height:24px;margin:4px 0}
   body.lib .story-next{margin-top:0;vertical-align:middle}
   body.lib #storyquiz{padding-bottom:8px}
-  body.lib #storyquiz .story-feedback{display:inline-block;vertical-align:middle;margin:0 12px}
+  /* After an answer app.js swaps the class story-feedback for feedback-correct / feedback-wrong: all three stay on the Next button's line. */
+  body.lib #storyquiz :is(.story-feedback,.feedback-correct,.feedback-wrong){display:inline-block;vertical-align:middle;margin:0 12px;min-height:24px;font-size:18px;line-height:1.3}
+  body.lib #storyquiz .story-next{padding:8px 18px}
+  /* A wider clue box and wider answers wrap onto fewer lines, so the fullest paragraph still fits 1366x768. */
+  body.lib #storyquiz .story-reading-layout{grid-template-columns:minmax(0,1fr) 410px}
+  body.lib #storyquiz .story-glossary{padding:6px 14px}
+  body.lib #storyquiz .story-glossary-row{padding:1px 0}
+  body.lib #storyquiz .story-glossary-speak{padding:1px 8px;min-height:28px;font-size:15px}
+  body.lib #storyquiz .story-answers{max-width:1000px}
+  body.lib #storyquiz .story-speak{min-width:46px;padding:6px 8px}
+  body.lib #storyquiz .story-answer{min-height:52px;line-height:1.25;padding-left:14px;padding-right:14px;font-size:15.5px}
   body.lib #storyquiz .story-directions{display:inline-block;vertical-align:middle;margin:0 8px 0 0}
   body.lib #storyquiz .story-hint{display:inline-block;vertical-align:middle;margin:0}
   body.lib .sentence-hint{margin:2px auto 8px}

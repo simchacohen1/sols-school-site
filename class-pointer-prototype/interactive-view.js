@@ -10,13 +10,18 @@
    labs/follow.js): while it is on his copy is locked to the teacher's page but he can answer; he tells the teacher only his own
    page number (ia-page). Only messages from the teacher's connection reach this file.
    Who really sees it (2026-12-14): every few seconds his page tells the teacher's page whether the activity is really on his
-   screen, and if not, why, as one code (ia-shown; interactive-core.js SHOW_CODES). A page that was sent the activity but has no
-   copy open (it closed or broke) asks for it again (ia-resync). The same codes go to the live log, with no name or student id. */
+   screen, and if not, why, as one code (ia-shown; interactive-core.js SHOW_CODES).
+   A big activity comes as a file (2026-12-15): ia-start / ia-own then carry its address and fingerprint (link); he downloads it from
+   the school's own storage, and if that fails or stalls he asks for it over the lesson instead (ia-resync nofile).
+   A page that was sent the activity but has no copy open (it closed or broke) asks for it again (ia-resync). The same codes go to the
+   live log, with no name or student id. */
 (function(){
   if(window.ClassPointerInteractiveView)return;
   const here=document.currentScript?.src||location.href;
   let Core=window.ClassPointerInteractiveCore;
-  const SILENT_MS=16000,MAX_MESSAGE=12000000,REPORT_MS=4000,VERSION='20261214-seen1';
+  // SILENT_MS: nothing from the teacher's page for this long = he is gone, close it. While it is still on its way to him a slow connection
+  // gets much longer (GETTING_MS): closing then threw away what had come and started it all again (B3 ET, 15 Dec 2026).
+  const SILENT_MS=16000,GETTING_MS=60000,STALL_MS=10000,MAX_MESSAGE=12000000,REPORT_MS=4000,VERSION='20261215-parts1';
   const LOG='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const anon=(()=>{try{return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('')}catch(_){return Math.random().toString(16).slice(2,14)}})();
   let view=null,libPromise=null;
@@ -33,7 +38,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261214-seen1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261215-parts1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){
@@ -45,13 +50,61 @@
     if(typeof message.d==='string'&&message.d.length<=MAX_MESSAGE)return message.d;
     return null;
   }
-  async function unpack(message){const text=await unpackText(message);return text==null?null:JSON.parse(text)}
   const sendTeacher=message=>{try{return !!window.ClassPointerBridge?.sendTeacher?.(message)}catch(_){return false}};
+
+  // ---------- The file ----------
+  let kept=null;   // {h,text}: the last one, so showing it again on this page needs nothing
+  // His browser keeps the last few activities by their fingerprint, so the same one comes up at once in the next lesson, also when the
+  // teacher added it again. Only the teacher's activity is kept, nothing of the boy's.
+  const STORE='ftt-activities',KEEP=5,storeKey=h=>new URL('kept-activity/'+h,here).href;
+  async function fromStore(h){
+    try{
+      const r=await(await caches.open(STORE)).match(storeKey(h));if(!r)return null;
+      const text=await unpackText({c:1,d:new Uint8Array(await r.arrayBuffer())});
+      return typeof text==='string'&&await Core.fingerprint(text)===h?text:null;
+    }catch(_){return null}
+  }
+  async function toStore(h,text){
+    try{
+      const bytes=await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+      const store=await caches.open(STORE);await store.put(storeKey(h),new Response(bytes));
+      const keys=await store.keys();for(const k of keys.slice(0,Math.max(0,keys.length-KEEP)))await store.delete(k);
+    }catch(_){}
+  }
+  async function getFile(v,link){
+    if(kept&&kept.h===link.h)return kept.text;
+    const had=await fromStore(link.h);if(had!=null){kept={h:link.h,text:had};return had}
+    if(typeof DecompressionStream!=='function'||typeof AbortController!=='function'||!window.crypto||!crypto.subtle)throw Error('browser');
+    const stop=new AbortController();let last=Date.now();
+    const timer=setInterval(()=>{if(view!==v||Date.now()-last>STALL_MS)stop.abort()},500);
+    try{
+      v.pct=0;
+      const r=await fetch(link.u,{signal:stop.signal,cache:'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!r.ok||!r.body)throw Error('file');
+      const reader=r.body.getReader(),list=[];let got=0;
+      for(;;){
+        const {done,value}=await reader.read();if(done)break;
+        got+=value.byteLength;if(got>link.n)throw Error('size');
+        list.push(value);last=v.lastAt=Date.now();
+        const pct=Math.floor(100*got/link.n);
+        if(pct!==v.pct){v.pct=pct;if(!v.shown)v.waiting.textContent='📺 Your teacher is sharing\n'+v.name+'\n'+pct+'%'}
+      }
+      const all=new Uint8Array(got);let at=0;for(const x of list){all.set(x,at);at+=x.byteLength}
+      const text=link.saved?(Core.parseSaved(new TextDecoder().decode(all))||{}).html:await unpackText({c:1,d:all});
+      if(typeof text!=='string'||await Core.fingerprint(text)!==link.h)throw Error('fingerprint');
+      kept={h:link.h,text};void toStore(link.h,text);return text;
+    }finally{clearInterval(timer);v.pct=undefined}
+  }
+  // No file for him: the teacher's page sends it over the lesson connection instead.
+  function noFile(v){if(view!==v)return;v.link=null;v.file=null;v.waiting.textContent='📺 Your teacher is sharing\n'+v.name+'\nLoading…';v.askPieces=true;askPieces(v)}
+  // Asked until it gets through: his lesson connection may be down at the very moment the download fails.
+  function askPieces(v){if(v.askPieces&&sendTeacher({type:'ia-resync',id:v.id,nofile:true}))v.askPieces=false}
 
   // ---------- Does he really see it? ----------
   function status(v){
     if(v.failed)return v.failed;
     if(typeof document.hidden==='boolean'&&document.hidden)return 'tab-hidden';
+    if((v.parts||v.pct!==undefined)&&!v.shown)return 'loading';
     if(!v.shown)return !v.own&&v.awaitFull&&Date.now()-v.startAt>10000?'no-picture':'loading';
     // Something on top of the copy (a lock screen, another full-screen layer) hides it from him.
     try{
@@ -64,8 +117,9 @@
   }
   function report(v,force){
     if(view!==v)return;
+    askPieces(v);
     const why=status(v),now=Date.now();
-    if(force||why!==v.sentWhy||now-v.sentAt>=REPORT_MS){if(sendTeacher({type:'ia-shown',id:v.id,why})){v.sentWhy=why;v.sentAt=now}}
+    if(force||why!==v.sentWhy||now-v.sentAt>=REPORT_MS){if(sendTeacher({type:'ia-shown',id:v.id,why,...(v.pct!==undefined?{pct:v.pct}:{})})){v.sentWhy=why;v.sentAt=now}}
     log(v,why);
   }
   // The live log (classPointerShareAuth iaLog): when it came up for him and how long it took, or the first real problem, or a
@@ -76,7 +130,7 @@
     if(!kind||v.logged[kind]||Object.keys(v.logged).length>=3)return;
     v.logged[kind]=true;
     try{fetch(LOG,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
-      body:JSON.stringify({action:'iaLog',who:'boy',mode:v.own?'own':'watch',why,ms,cls:v.cls,v:VERSION,anon})}).catch(()=>{})}catch(_){}
+      body:JSON.stringify({action:'iaLog',who:'boy',mode:v.own?'own':'watch',why,ms,cls:v.cls,v:VERSION+(v.link?'-f':''),anon})}).catch(()=>{})}catch(_){}
   }
   const cleanCls=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value)?value:'';
   let askedAt=0;
@@ -96,8 +150,8 @@
     const catcher=document.createElement('div');catcher.className='cpia-catch';
     catcher.setAttribute('data-overlap-ok','invisible layer that takes the boy’s taps while it is his turn');
     catcher.style.cssText='position:absolute;inset:0;display:none;cursor:pointer;touch-action:manipulation';
-    const waiting=document.createElement('div');waiting.textContent='Loading your teacher’s activity…';
-    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px system-ui,sans-serif;color:#33465f';
+    const waiting=document.createElement('div');waiting.textContent='📺 Your teacher is sharing\nLoading…';
+    waiting.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;line-height:1.5;padding:20px;font:800 clamp(24px,4vw,44px) system-ui,sans-serif;color:#14324f';
     stageBox.append(waiting,host,catcher);root.append(banner,stageBox);
     (document.body||document.documentElement).append(root);
     const v={id,name:String(name||'Interactive').slice(0,100),root,banner,host,catcher,waiting,replayer:null,frameRoot:null,w:0,h:0,pending:[],chain:Promise.resolve(),control:false,lastAt:Date.now(),ro:null,pics:null,awaitFull:true,
@@ -106,7 +160,7 @@
     catcher.addEventListener('pointerdown',event=>event.preventDefault());
     if(typeof ResizeObserver==='function'){v.ro=new ResizeObserver(()=>fit(v));v.ro.observe(stageBox)}
     paintBanner(v);
-    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>SILENT_MS){close();return}report(v)},2000);
+    v.watch=setInterval(()=>{if(Date.now()-v.lastAt>(v.shown?SILENT_MS:GETTING_MS)){close();return}report(v)},2000);
     return v;
   }
   function paintBanner(v){
@@ -206,7 +260,16 @@
       if(view!==v)return;
       if(!window.rrweb||!window.rrweb.Replayer){try{await loadLib()}catch(_){v.failed='load-failed';report(v,true);return}}
       if(message.c===1&&typeof DecompressionStream!=='function'){v.failed='old-browser';report(v,true);return}
-      let events;try{events=Core.scrubEvents(await unpack(message))}catch(_){events=[];if(!v.shown){v.failed='unpack-failed';report(v,true)}}
+      let pictures=null;
+      if(message.a===1){
+        const html=v.file?await v.file:null;if(view!==v)return;
+        if(html==null)return;   // he could not download it: the whole picture is on its way instead
+        pictures=v.pictures||(v.pictures=Core.picturesOf(html));
+      }
+      let events;try{
+        const text=await unpackText(message);
+        events=Core.scrubEvents(text==null?null:JSON.parse(pictures?Core.unsqueeze(text,pictures,v.id):text));
+      }catch(_){events=[];if(!v.shown){v.failed='unpack-failed';report(v,true)}}
       if(view!==v)return;
       try{apply(v,events)}catch(_){v.awaitFull=true;sendTeacher({type:'ia-resync',id:v.id})}
     }).catch(()=>{});
@@ -246,11 +309,13 @@
   function ownStart(message){
     if(!Core){void loadCore().then(c=>{Core=c;if(c)ownStart(message)}).catch(()=>{});return}
     const s=Core.cleanOwnStart(message);if(!s)return;
+    const link=Core.cleanLink(message.link);
     // He still has this activity (his connection came back): keep his copy and what he typed in it.
     if(view&&view.id===s.id&&view.own&&message.again!==true){view.lastAt=Date.now();report(view,true);return}
+    const began=view&&view.id===s.id&&!view.own?view.startAt:0;
     close();
-    const v=build(s.id,s.name);view=v;
-    Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null,cls:cleanCls(message.cls)});
+    const v=build(s.id,s.name);view=v;if(began)v.startAt=began;
+    Object.assign(v,{own:true,save:s.save,teacher:s.teacher,file:s.file,locked:false,paused:false,frame:null,bridge:null,follow:null,followCb:null,followState:null,cls:cleanCls(message.cls),link});
     report(v,true);
     v.catcher.style.display='none';v.root.setAttribute('aria-label','Your own copy of your teacher’s activity');
     v.root.setAttribute('data-overlap-ok','the boy’s own copy of the activity takes over the whole screen, like the lesson video');
@@ -258,7 +323,12 @@
     v.chain=v.chain.then(async()=>{
       try{await labsCode()}catch(_){v.failed='load-failed';report(v,true);throw _}
       if(message.c===1&&typeof DecompressionStream!=='function'){v.failed='old-browser';v.waiting.textContent='Your teacher’s activity needs a newer browser.';report(v,true);return}
-      let html=null;try{html=await unpackText(message)}catch(_){html=null}
+      let html=null;
+      if(message.link){
+        try{if(link)html=await getFile(v,link)}catch(_){html=null}
+        if(view!==v)return;
+        if(html==null){noFile(v);return}
+      }else{try{html=await unpackText(message)}catch(_){html=null}}
       if(view!==v)return;
       if(typeof html!=='string'||Core.sizeProblem(html)){v.failed=typeof html==='string'?'too-big':'unpack-failed';report(v,true);v.waiting.textContent='Your teacher’s activity could not be opened.';sendTeacher({type:'ia-resync',id:v.id});return}
       startOwnFrame(v,html);
@@ -292,16 +362,51 @@
       now:Date.now
     });
   }
+  // A big activity arrives in small pieces (interactive-core.js splitParts). Every piece shows that the line is alive, and he sees how
+  // much has come. The last one makes the whole message, which is then used exactly as if it had come in one.
+  function part(message,id){
+    if(!Core){void loadCore().then(c=>{Core=c}).catch(()=>{});return}
+    const head=message.i===0&&message.head&&typeof message.head==='object'?message.head:null;
+    if(head&&head.type==='ia-own'){
+      // He still has this activity (his connection came back): his copy and what he typed stay; the pieces are not needed.
+      if(view&&view.id===id&&view.own&&head.again!==true){view.lastAt=Date.now();view.skip=message.t;report(view,true);return}
+      close();view=build(id,Core.cleanName(head.name)||'Interactive');
+      view.cls=cleanCls(head.cls);view.banner.textContent='📘 '+view.name;
+    }
+    const v=view;
+    if(!v||v.id!==id){askAgain(id);return}
+    v.lastAt=Date.now();
+    if(v.skip===message.t)return;
+    const got=Core.joinPart(v.parts||null,message);
+    if(!got){v.parts=null;if(!v.shown||head)askAgain(id);return}
+    v.parts=got.state;
+    if(!v.shown)v.waiting.textContent='📺 Your teacher is sharing\n'+v.name+'\n'+got.pct+'%';
+    if(!got.message){report(v,message.i===0);return}
+    if(got.message.type==='ia-own')ownStart(got.message);else data(v,got.message);
+  }
+  // Watching: the download starts at once; the live pictures that follow wait for it (data).
+  function startFile(v,raw){
+    if(v.file)return;
+    v.file=(async()=>{
+      try{
+        if(!Core)Core=await loadCore();
+        const link=Core.cleanLink(raw);if(!link)throw Error('link');
+        v.link=link;return await getFile(v,link);
+      }catch(_){noFile(v);return null}
+    })();
+  }
   function fromTeacher(message){
     if(!message||typeof message!=='object'||typeof message.type!=='string'||!message.type.startsWith('ia-'))return false;
     const id=typeof message.id==='string'&&message.id.length<=80?message.id:'';
     if(!id)return true;
     if(message.type==='ia-stop'){if(view&&view.id===id)close();return true}
     if(message.type==='ia-own'){ownStart(message);return true}
+    if(message.type==='ia-part'){part(message,id);return true}
     if(message.type==='ia-start'){
       if(!view||view.id!==id){close();view=build(id,message.name)}
       view.lastAt=Date.now();view.control=message.control===true;view.cls=cleanCls(message.cls)||view.cls;paintBanner(view);
       void loadLib().catch(()=>{});
+      if(message.link)startFile(view,message.link);
       report(view,true);
       return true;
     }

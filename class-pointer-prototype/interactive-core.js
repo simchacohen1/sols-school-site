@@ -53,6 +53,18 @@
     const name=cleanName(member.name,60).toLowerCase();
     return name?'name:'+name:'';
   }
+  // The sols.tools page a boy is on when it is not Class Pointer ('' = Class Pointer, or not known). Several tabs: the one he looks at.
+  function pageOf(entries,key){
+    const mine=(entries||[]).filter(m=>m&&m.admitted===true&&m.connection&&m.connection.open===true&&studentKey(m)===key&&cleanName(m.activity,40)&&m.activity!=='Screen sharing window')
+      .sort((a,b)=>(b.lookAt||0)-(a.lookAt||0));
+    const page=mine.length?cleanName(mine[0].activity,40):'';
+    return /^(presentation|class pointer)\b/i.test(page)?'':page;
+  }
+  // A tab he is not looking at waits while he has another tab in front: the activity is not sent to him twice over.
+  function waitsBehind(entry,entries){
+    const key=studentKey(entry);
+    return entry.lookAt===0&&(entries||[]).some(o=>o!==entry&&studentKey(o)===key&&o.lookAt>0);
+  }
   // The boys who are in the lesson right now, once each, by name: [{key,name}]. Only admitted boys with an open connection.
   function roster(entries){
     const seen=new Map();
@@ -60,6 +72,7 @@
       if(!m||m.admitted!==true||!m.connection||m.connection.open!==true)continue;
       const key=studentKey(m);if(!key||seen.has(key))continue;
       seen.set(key,{key,name:cleanName(m.name,40)||'Student'});
+      const page=pageOf(entries,key);if(page)seen.get(key).page=page;
     }
     return Array.from(seen.values()).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
   }
@@ -205,7 +218,68 @@
     'load-failed':'his page could not load the viewer','old-browser':'his browser is too old for it','too-big':'too big for his page',
     covered:'something on his screen covers it','tab-hidden':'he is on another tab or window','no-answer':'no answer from his page',sending:'sending…'};
   const REPORT_STALE_MS=13000,ANSWER_WAIT_MS=9000;
+
+  // ---------- A big activity goes in small pieces (2026-12-15) ----------
+  // B3 ET, 15 Dec 2026: 9 boys connected, 0 saw it. A workbook was ONE message of about 3 MB, and nothing else could reach a boy until
+  // all of it was through. On a slow connection his page heard nothing for 16 seconds and closed the activity, or nothing for 20 and
+  // dropped the lesson, and then it was sent again from the start, for ever. So anything bigger than one piece is cut up (ia-part), and
+  // the next piece is handed over only when the line has room (SEND_AHEAD), so keep-alives and heartbeat answers get through in between.
+  // Teacher -> boy: ia-part {id, t (which sending), i, n, d, head (on piece 0: the message this will be, without its data)}.
+  const PART_BYTES=48*1024,SEND_AHEAD=128*1024,MAX_PARTS=400;
+  const cuts=new WeakMap();
+  const isBig=message=>!!message&&message.d instanceof Uint8Array&&message.d.byteLength>PART_BYTES;
+  function splitParts(message,t){
+    const {d,...head}=message;
+    let list=cuts.get(d);
+    if(!list){list=[];for(let at=0;at<d.byteLength;at+=PART_BYTES)list.push(d.slice(at,at+PART_BYTES));cuts.set(d,list)}
+    return list.map((piece,i)=>({type:'ia-part',id:message.id,t,i,n:list.length,d:piece,...(i===0?{head}:{})}));
+  }
+  // The boy's side. state: null or what came back last time. -> {state, pct, message} (message: complete) or null (a piece is missing).
+  function joinPart(state,part){
+    if(!part||!Number.isInteger(part.i)||!Number.isInteger(part.n)||part.n<1||part.n>MAX_PARTS||part.i<0||part.i>=part.n)return null;
+    const d=part.d instanceof Uint8Array?part.d:part.d instanceof ArrayBuffer?new Uint8Array(part.d):null;
+    if(!d||d.byteLength>PART_BYTES)return null;
+    let s=state;
+    if(part.i===0){
+      if(!part.head||typeof part.head!=='object'||!['ia-data','ia-own'].includes(part.head.type)||part.head.id!==part.id)return null;
+      s={t:part.t,n:part.n,head:part.head,list:[]};
+    }
+    if(!s||s.t!==part.t||s.n!==part.n||part.i!==s.list.length)return null;
+    s.list.push(d);
+    const pct=Math.floor(100*s.list.length/s.n);
+    if(s.list.length<s.n)return {state:s,pct,message:null};
+    const all=new Uint8Array(s.list.reduce((sum,x)=>sum+x.byteLength,0));let at=0;for(const x of s.list){all.set(x,at);at+=x.byteLength}
+    return {state:null,pct:100,message:{...s.head,d:all}};
+  }
   // A boy's report -> 'shown' | other code | null (anything else is ignored).
+  // ---------- A big activity comes as a file (2026-12-15) ----------
+  // In pieces, the teacher's computer sends the whole activity once for EVERY boy. As a file it goes up once, or not at all: what is
+  // already in the teacher's My files is downloaded from there, and something new gets a compressed copy beside it. Each boy downloads it like any web page, and his browser keeps it for the next lesson. The boys
+  // get its address and fingerprint over the lesson; a boy who cannot download it gets it in pieces, as before.
+  // Watching, what is sent is the live page, not the file, but nearly all of its size is the same pictures: each picture that is in
+  // the file is sent as a short mark (squeeze) and put back on the boy's page (unsqueeze).
+  const FILE_START='https://firebasestorage.googleapis.com/v0/b/',MAX_FILE_BYTES=9*1024*1024;
+  function cleanLink(link){
+    if(!link||typeof link!=='object'||typeof link.u!=='string'||link.u.length>1500||!link.u.startsWith(FILE_START))return null;
+    if(typeof link.h!=='string'||!/^[0-9a-f]{64}$/.test(link.h)||!Number.isInteger(link.n)||link.n<1||link.n>MAX_FILE_BYTES)return null;
+    // saved: it is the teacher's My files copy itself (parseSaved), not the compressed one.
+    return {u:link.u,h:link.h,n:link.n,...(link.saved===true?{saved:true}:{})};
+  }
+  const PICTURE=/data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[a-z0-9=.+-]+)*,[A-Za-z0-9+\/=%_-]{2000,}/gi;
+  const picturesOf=html=>Array.from(new Set(String(html).match(PICTURE)||[]));
+  const mark=(id,i)=>'b3pic:'+id+':'+i+':';
+  function squeeze(text,pictures,id){
+    const at=new Map(pictures.map((p,i)=>[p,i]));
+    return text.replace(PICTURE,m=>at.has(m)?mark(id,at.get(m)):m);
+  }
+  function unsqueeze(text,pictures,id){
+    if(!/^[A-Za-z0-9-]{1,80}$/.test(id))return text;
+    return text.replace(new RegExp('b3pic:'+id+':(\\d{1,5}):','g'),(m,i)=>pictures[i]===undefined?m:pictures[i]);
+  }
+  async function fingerprint(text){
+    const d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)));
+    return Array.from(d,b=>b.toString(16).padStart(2,'0')).join('');
+  }
   function cleanShowReport(state,message){
     if(!state||!state.active||!message||message.type!=='ia-shown'||message.id!==state.id)return null;
     return SHOW_CODES.includes(message.why)?message.why:null;
@@ -213,15 +287,18 @@
   // present: [{key,name}] (roster). reports: key -> {why,at}. sentAt: key -> when his page was (last) sent the activity.
   // -> {total, seeing, notYet:[{key,name,why,text}]}: a boy is counted only by his own page's report from the last few seconds;
   // a page that never answers is "no answer" (it does not have the activity running at all).
-  function seeSummary(present,reports,sentAt,now){
+  // getting (optional): key -> how much of it has gone to him so far (0-100), while it is still on its way.
+  function seeSummary(present,reports,sentAt,now,getting){
     let seeing=0;const notYet=[];
     for(const p of present||[]){
-      const r=reports&&reports[p.key],sent=sentAt&&sentAt[p.key]||0;
-      let why;
+      const r=reports&&reports[p.key],sent=sentAt&&sentAt[p.key]||0,pct=getting?getting[p.key]:undefined;
+      let why,text='';
       if(r&&now-r.at<=REPORT_STALE_MS)why=r.why;
       else if(sent&&now-sent<ANSWER_WAIT_MS)why='sending';
       else why='no-answer';
-      if(why==='shown')seeing++;else notYet.push({key:p.key,name:p.name,why,text:WHY_TEXT[why]||why});
+      if(pct!==undefined&&why!=='shown'&&why!=='tab-hidden'){why='loading';text='getting it now, '+pct+'%'}
+      else if(why==='no-answer'&&p.page)text='on another page: '+p.page;
+      if(why==='shown')seeing++;else notYet.push({key:p.key,name:p.name,why,text:text||WHY_TEXT[why]||why});
     }
     return {total:(present||[]).length,seeing,notYet};
   }
@@ -234,6 +311,6 @@
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
     studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
     MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText,
-    SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
+    pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,cleanLink,picturesOf,squeeze,unsqueeze,fingerprint,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,seeSummary,seeText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;
 })(typeof window==='undefined'?globalThis:window);

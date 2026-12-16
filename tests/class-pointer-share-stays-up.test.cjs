@@ -408,7 +408,12 @@ test('a student\'s own page tells the teacher when he stops and hears Stop viewi
   // lastSeenAt (the teacher page's "I am alive" stamp) may only RANK competing lessons for a boy in two classes; it never ends a lesson.
   assert.match(share,/const teacherGone=v=>Number\.isFinite\(v\.teacherOfflineAt\)&&serverNow\(\)-v\.teacherOfflineAt>=TEACHER_GRACE_MS;/);
   // The only other use is the retry nudge (a waiting boy tries sooner when the stamp changes); it never ends or hides a lesson.
-  const withoutNudge=share.split('\n').filter(line=>!/lastStampAt/.test(line)).join('\n');
+  // And the "Tap to join" card (15 Dec 2026): it reads the stamp only to decide whether to show itself; it never ends or hides a lesson.
+  const cardLine='const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;';
+  const cardCode=share.slice(share.indexOf('function checkJoinCard()'),share.indexOf('function schedulePresence('));
+  assert.ok(cardCode.includes(cardLine));
+  assert.doesNotMatch(cardCode,/latestSession\s*=[^=]|rebuildPresence|\.close\(\)|endLesson/);
+  const withoutNudge=share.replace(cardLine,'').split('\n').filter(line=>!/lastStampAt/.test(line)).join('\n');
   assert.equal((withoutNudge.match(/lastSeenAt/g)||[]).length,2,'only the frozen() ranking helper mentions the stamp');
   assert.doesNotMatch(read('class-pointer-prototype/activity-screen-teacher.js'),/presenting/);
 });

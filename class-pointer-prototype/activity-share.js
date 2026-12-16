@@ -255,14 +255,14 @@
     await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-textsize1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261214-seen1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261214-fill1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261215-parts1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261215-parts1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261215-noask1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
-    await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261201-myfiles2',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261205-myfiles1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});
     reportScriptFailures();
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------
@@ -583,6 +583,8 @@
     window.B3PointerAssignedUI={allowsEvent(target){
       if(!sameStudent())return false;
       if(window.FTTAnnotate?.owns?.(target))return true;
+      // "Tap to join" and its ✕ also work on a page the teacher locked (it only opens Class Pointer; the page behind stays locked).
+      if(document.getElementById('fttJoinCard')?.contains?.(target))return true;
       if(holder.contains?.(target) && ((active && permissionReady && permission.screenSharingDenied!==true) || holderState?.open))return true;
       return admitted && ((lessonActive && lessonOverlay.contains?.(target)) ||
         document.getElementById('fttEmbeddedPointerStage')?.contains?.(target) ||
@@ -1243,7 +1245,8 @@
     // Show to class (see student-present.js): the boy the teacher is showing, drawn large on this page (boys cannot ask to be shown).
     // Never on the sharing window, the classroom page or the teacher's own presentation view.
     async function presentStudent(message,conn){
-      if(persistentShareWindow||presentationView||!conn)return;
+      // (The Class Pointer page shows it too: a boy who tapped “join” lands there. It only never offers to show itself.)
+      if(persistentShareWindow||(presentationView&&!message)||!conn)return;
       try{
         if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261215-stop2',root).href);
         const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
@@ -1295,6 +1298,45 @@
       if(!latestSession||persistentShareWindow||presenceTimer||!connectingSince)return;
       if(Date.now()-connectingSince>30000&&!(presenceConn&&presenceConn.open&&admitted))rebuildPresence();
     },10000);watchdog?.unref?.()}
+    // ---------- "Your teacher is sharing. Tap to join" (2026-12-15) ----------
+    // A boy whose page is connected sees whatever the teacher shares (Interactive, whiteboard, PDF, Show to class) right on the page he
+    // is on. A boy whose page has not been able to connect for JOIN_CARD_MS would see nothing and know nothing: he gets one big card, on
+    // any sols.tools page, that opens the Class Pointer page with a fresh connection. It goes away by itself when he is connected; ✕ keeps
+    // it away for this lesson on this page.
+    const JOIN_CARD_MS=20000;
+    let teacherSharing=false,joinCard=null,joinSince=0,joinClosed='';
+    function noteSharing(message){
+      const type=message.type;
+      if(type==='ia-start'||type==='ia-own'||type==='ia-part'||type==='present-start'||(type==='lesson-presentation'&&message.active===true))teacherSharing=true;
+      else if(type==='ia-stop'||type==='present-stop'||type==='ended'||(type==='lesson-presentation'&&message.active===false))teacherSharing=false;
+    }
+    function closeJoinCard(){if(joinCard){joinCard.remove();joinCard=null}}
+    function checkJoinCard(){
+      const s=latestSession,connected=admitted&&presenceConn?.open;
+      // Only a live lesson (the teacher's page stamped it in the last 3 minutes) that this page is trying to join and cannot.
+      const live=!!s&&sameStudent()&&Number.isFinite(s.lastSeenAt)&&serverNow()-s.lastSeenAt<180000;
+      const wanted=!connected&&live&&!!connectingSince&&!window.ClassPointerInteractiveView?.active?.();
+      if(!wanted){joinSince=0;if(connected||!live)closeJoinCard();return}
+      if(!joinSince)joinSince=Date.now();
+      if(joinCard||joinClosed===s.roomId||Date.now()-joinSince<JOIN_CARD_MS)return;
+      const say=teacherSharing?'Your teacher is sharing':'Your teacher’s lesson is on',room=s.roomId;
+      joinCard=document.createElement('div');joinCard.id='fttJoinCard';joinCard.setAttribute('role','dialog');joinCard.setAttribute('aria-modal','true');joinCard.setAttribute('aria-label',say);
+      joinCard.setAttribute('data-overlap-ok','a real dialog: the boy joins his teacher’s lesson or closes it');
+      joinCard.style.cssText='position:fixed;inset:0;z-index:2147483641;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(15,23,42,.6);font-family:system-ui,sans-serif';
+      const box=document.createElement('div');box.style.cssText='box-sizing:border-box;width:min(560px,100%);padding:20px 24px 28px;border-radius:22px;background:#fff;color:#14324f;text-align:center;box-shadow:0 18px 50px #0007';
+      const top=document.createElement('div');top.style.cssText='display:flex;justify-content:flex-end';
+      const x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label','Close and stay on this page');
+      x.style.cssText='width:40px;height:40px;border:0;border-radius:50%;background:#e2e8f0;color:#14324f;font:800 18px system-ui;cursor:pointer';
+      x.addEventListener('click',()=>{joinClosed=room;closeJoinCard()});top.append(x);
+      const h=document.createElement('h2');h.textContent='📺 '+say;h.style.cssText='margin:4px 0 8px;font:900 clamp(26px,4vw,36px)/1.2 system-ui,sans-serif;color:#14324f';
+      const p=document.createElement('p');p.textContent='This page is not connected to the class.';p.style.cssText='margin:0 0 20px;font:600 18px/1.4 system-ui,sans-serif;color:#33465f';
+      const go=document.createElement('button');go.type='button';go.id='fttJoinGo';go.textContent='Tap to join';
+      go.style.cssText='min-height:64px;padding:0 44px;border:0;border-radius:999px;background:#15803d;color:#fff;font:900 26px system-ui,sans-serif;cursor:pointer';
+      go.addEventListener('click',()=>{location.href=new URL('class-pointer-prototype/student-view.html',root).href});
+      box.append(top,h,p,go);joinCard.append(box);document.body.append(joinCard);go.focus();
+    }
+    // Not on the Class Pointer page itself (he is there already: it keeps trying by itself) and never in the sharing window.
+    if(!persistentShareWindow&&!presentationView&&typeof setInterval==='function'&&typeof document.body?.append==='function'){const joinTimer=setInterval(()=>{try{checkJoinCard()}catch{}},2000);joinTimer?.unref?.()}
     function schedulePresence(ms){cancelLater(presenceTimer);presenceTimer=later(connectPresence,ms)}
     // Give up after repeated failures until the teacher's lesson changes; never retry in a tight loop.
     // Never retry in a tight loop, and never give up for good: a poor connection keeps trying, slowly, while the lesson is on.
@@ -1353,11 +1395,12 @@
         // PeerJS never reports a connection that simply does not open (ICE that fails right after the internet returns, a teacher page that
         // is busy): without a time limit that left the boy waiting for good. Give it OPEN_WAIT_MS, then try again like any other failure.
         const openTimer=later(()=>{if(presenceConn===conn&&!conn.open){presenceConn=null;try{conn.close()}catch{}classLink('bad','Can’t connect – your teacher’s page did not answer in time. Trying again.');retryPresence()}},OPEN_WAIT_MS);
-        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName});startHeartbeat(conn);
+        conn.on('open',()=>{cancelLater(openTimer);if(presenceConn===conn){conn.send({type:'join',presence:true,ticket:ticket.token,activity:activityName(),name:ticket.studentName,parts:true});startHeartbeat(conn);
           // Open but never admitted (no 'present' answer): same thing.
           later(()=>{if(presenceConn===conn&&!admitted){presenceConn=null;try{conn.close()}catch{}retryPresence()}},ADMIT_WAIT_MS)}});
         conn.on('data',message=>{
           if(presenceConn!==conn||!sameStudent()||!message||typeof message!=='object')return;
+          noteSharing(message);
           if(message.type==='pong'){if(Number.isFinite(message.t)){rtt=Math.max(0,Date.now()-message.t);lastPong=Date.now()}return}
           if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}
           if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}

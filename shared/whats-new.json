@@ -6,6 +6,21 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Interactive: a big workbook now reaches every boy on a slow internet connection too, on whatever page he is, and you see how much has come (for example 40%). Next time it opens much faster.",
+            "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on."
+          ]
+        },
+        {
+          "title": "Yiddish Library",
+          "icon": "📚",
+          "items": [
+            "Story Detective fits on one screen, so the boys no longer scroll down to find the Next button."
+          ]
+        },
+        {
           "title": "Games",
           "icon": "🎮",
           "items": [

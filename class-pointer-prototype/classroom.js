@@ -366,7 +366,7 @@ function receiveStudent(connection){
         send(duplicate.connection,{type:'replaced'});
         setTimeout(()=>duplicate.connection.close(),300);
       }
-      clearTimeout(handshake);member={id:'student:'+connection.peer,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
+      clearTimeout(handshake);member={id:'student:'+connection.peer,parts:message.parts===true,peerId:connection.peer,name,studentId:window.ClassPointerDashboardCore?.validId(message.studentId)?message.studentId:(previousAccess?.studentId||null),color:previousAccess?.color||C.colors[colorIndex++%C.colors.length],allowed:previousAccess?.allowed||false,writeAllowed:previousAccess?.writeAllowed||false,tools:previousAccess?.tools||null,admitted:true,connection,lastPoint:0};if(!previousAccess)applyLevel(member,savedLevel(name));members.set(member.id,member);try{window.B3UsageLog?.join(member.studentId||String(name).toLowerCase())}catch{}publish();send(connection,{type:'highlights',strokes:highlightStore.strokes});roster();if(screen)callStudent(member);window.ClassPointerPdf?.studentJoined(member);sendZones(member);window.ClassPointerBoards?.studentJoined(member);return;
   };
   let joinPending=false;
   connection.on('data',message=>{
@@ -406,7 +406,7 @@ function receiveStudent(connection){
         // Background connection from another Fun Torah Tools page. Always needs a server-verified ticket.
         if(!gate?.required||joinPending){connection.close();return}
         joinPending=true;
-        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity)}).catch(()=>{joinPending=false;connection.close()});
+        gate.verify(message.ticket,connection.peer).then(verified=>{joinPending=false;if(!verified||member||!connection.open||!started){console.info('[Class Pointer] teacher: ticket for '+tag+' rejected or connection gone ('+(!verified?'not verified':!connection.open?'closed':'other')+')');connection.close();return}clearTimeout(handshake);member=admitPresence(connection,verified,message.activity,message.parts===true)}).catch(()=>{joinPending=false;connection.close()});
         return;
       }
       if(gate&&gate.required){
@@ -456,13 +456,13 @@ function noteScriptFailures(member,message){
   member.scriptsFailed=list.length?list:null;roster();
 }
 function cleanActivity(value){return String(typeof value==='string'?value:'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40)}
-function admitPresence(connection,verified,activity){
+function admitPresence(connection,verified,activity,parts){
   const studentId=verified.studentId,name=C.cleanName(verified.studentName)||'Student';
   if(removedStudents.has(studentId)){send(connection,{type:'removed'});setTimeout(()=>connection.close(),300);return null}
   // A boy may have several tabs open: each keeps its own connection (closing one never disconnects
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
-  const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now()};
+  const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now(),parts:parts===true};
   applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
   sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
@@ -824,7 +824,7 @@ function joinClass(event){
         // Network trouble: try again. A real refusal (not in this class, signed out): stop and explain.
         if(autoJoin&&!(error.status>=400&&error.status<500)){scheduleReconnect();return}
         stopReconnecting=true;leaveClass();fail(error.message||'The school could not confirm you for this class.')}return}}
-      if(teacherConnection!==connection)return;send(connection,{type:'join',name,studentId,ticket})});
+      if(teacherConnection!==connection)return;send(connection,{type:'join',name,studentId,ticket,parts:true})});
     connection.on('data',message=>{
       if(teacherConnection!==connection||!message)return;
       if(message.type==='poll-state'){if(admitted)window.ClassPointerPoll?.fromTeacher(message);return}

@@ -181,3 +181,35 @@ test('teacher page: open Story 2 steps per class and see who has finished Story 
  await shot(page,'9-teacher-story2-steps');
  assert.deepEqual(errors,[]);await ctx.close();
 });
+
+// The paragraph and the answers are picked at random, so the test above only sees one of them. This one goes through every
+// paragraph of both stories with the longest answers it can get, before an answer, after wrong ones and after the right one.
+test('Story Detective fits 1366x768 for every paragraph with its longest answers',async()=>{
+ const tooTall=[];let seen=0;
+ for(const story of [1,2]){
+  const svc=backend({finished:true,story2Steps:8});const {page,ctx,errors}=await openPage(browser,svc,'student');
+  if(story===1)await page.click('#storyPath button.story-chip >> text=Story 1');
+  await page.click('#storyQuizStart');await page.waitForSelector('.story-para');
+  const rows=await page.evaluate(()=>{
+   const out=[],over=()=>document.scrollingElement.scrollHeight-window.innerHeight;
+   const groups=config.sections.map((s,i)=>i).filter(i=>storyParagraphs(i).length);
+   for(const g of groups)for(const p of storyParagraphs(g)){
+    const right=sd().summaries[p];if(!right)continue;
+    const others=[...new Set(storyParagraphs(g).filter(i=>i!==p).map(i=>sd().summaries[i]).filter(t=>t&&t!==right))].sort((a,b)=>b.length-a.length).slice(0,3);
+    storyQuiz={group:g,ids:[p],idx:0,score:0,answered:false,wrong:new Set(),choices:[right,...others],choiceFor:p};storyQuizRender();
+    const r={p,before:over()},btn=t=>[...document.querySelectorAll('.story-answer')].find(b=>b.textContent===t);
+    if(others[0]){btn(others[0]).click();r.wrong=over()}
+    btn(right).click();r.right=over();
+    const para=document.querySelector('.story-para');r.paraHidden=para.scrollHeight-para.clientHeight;r.clues=document.querySelectorAll('.story-glossary-row').length;
+    out.push(r);
+   }
+   return out;
+  });
+  seen+=rows.length;
+  for(const r of rows)if(Math.max(r.before,r.wrong??0,r.right)>0)tooTall.push(`Story ${story} paragraph ${r.p}: ${JSON.stringify(r)}`);
+  if(SHOTS){const worst=rows.slice().sort((a,b)=>b.clues-a.clues||b.right-a.right)[0].p;await page.evaluate(p=>{const g=config.sections.findIndex((x,i)=>storyParagraphs(i).includes(p)),right=sd().summaries[p];const others=[...new Set(storyParagraphs(g).filter(i=>i!==p).map(i=>sd().summaries[i]).filter(t=>t&&t!==right))].sort((a,b)=>b.length-a.length).slice(0,3);storyQuiz={group:g,ids:[p],idx:0,score:0,answered:false,wrong:new Set(),choices:[right,...others],choiceFor:p};storyQuizRender();[...document.querySelectorAll('.story-answer')].find(b=>b.textContent===right).click()},worst);await shot(page,'9-story'+story+'-detective-fullest')}
+  assert.deepEqual(await overlaps(page),[]);assert.deepEqual(errors,[]);await ctx.close();
+ }
+ assert.ok(seen>20,'went through the paragraphs of both stories: '+seen);
+ assert.deepEqual(tooTall,[],'every paragraph fits 1366x768');
+});

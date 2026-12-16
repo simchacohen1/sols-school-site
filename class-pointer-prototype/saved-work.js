@@ -71,7 +71,7 @@
   // Firebase rules cannot count files, so the limit on how many files one person keeps is checked here.
   async function checkRoom(me){
     const limit=me.teacher?Core.LIMITS.teacherBoards:Core.LIMITS.studentFiles;
-    const items=(await firebase.storage().ref(me.prefix).listAll()).items.filter(ref=>!ref.name.endsWith('.png')&&ref.name!==Core.PREFS_ID+'.json');
+    const items=(await firebase.storage().ref(me.prefix).listAll()).items.filter(ref=>!ref.name.endsWith('.png')&&!Core.isHidden(ref.name));
     if(items.length>=limit)throw Core.plain('You already have '+limit+' saved files. Delete one, then save again.');
   }
   async function patch(file,changes){
@@ -113,7 +113,7 @@
   const store={
     async list(){
       const me=await who(),found=await firebase.storage().ref(me.prefix).listAll();
-      const metas=await Promise.all(found.items.filter(ref=>!ref.name.endsWith('.png')).map(ref=>ref.getMetadata()));
+      const metas=await Promise.all(found.items.filter(ref=>!ref.name.endsWith('.png')&&!Core.isHidden(ref.name)).map(ref=>ref.getMetadata()));
       return metas.map(Core.fileFromMetadata).filter(Boolean);
     },
     async folders(){
@@ -186,6 +186,8 @@
       const me=await who(),folder=firebase.storage().ref(me.prefix);
       await folder.child(Core.objectName(file.id,file.ext)).delete();
       if(file.kind==='whiteboard')await folder.child(Core.objectName(file.id,'png')).delete().catch(()=>{});
+      // The copy the boys download goes with it.
+      if(file.kind==='interactive')await folder.child(Core.objectName(Core.copyId(file.id),'json')).delete().catch(()=>{});
       // The other page pictures of a filled-in worksheet.
       if(file.worksheet){
         const found=await folder.listAll().catch(()=>({items:[]}));
@@ -1034,7 +1036,7 @@
   async function snapshot(){
     const me=await who();
     const [found,sheets]=await Promise.all([firebase.storage().ref(me.prefix).listAll(),worksheets.list().catch(()=>null)]);
-    const names=found.items.map(ref=>ref.name).filter(name=>!name.endsWith('.png')&&name!==Core.PREFS_ID+'.json').sort();
+    const names=found.items.map(ref=>ref.name).filter(name=>!name.endsWith('.png')&&!Core.isHidden(name)).sort();
     return{sig:names.join(',')+'|'+(sheets?sheets.map(sheet=>sheet.id).sort().join(','):'-'),sheets:sheets||[]};
   }
   function watch(onTick,every=30000){

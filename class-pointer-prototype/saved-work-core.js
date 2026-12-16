@@ -113,6 +113,10 @@
   // ---------- What is written beside each file ----------
   // The student's own settings (their folders and stars) live in one small saved file with this name.
   const PREFS_ID='ftt-prefs';
+  // A compressed copy of an Interactive, kept beside it so the boys can download it fast (interactive-mode.js). Never shown as a file.
+  const COPY='ftt-copy-';
+  const copyId=id=>COPY+id;
+  const isHidden=name=>name===PREFS_ID+'.json'||String(name).startsWith(COPY);
   function fileMetadata(file){
     return{
       displayName:cleanName(file.name)||'My work',
@@ -140,7 +144,7 @@
   function fileFromMetadata(meta){
     const parsed=parseObjectName(meta?.name);
     // The small file of a student's own settings (folders, stars) is not one of their files.
-    if(!parsed||parsed.ext==='png'||parsed.id===PREFS_ID)return null;
+    if(!parsed||parsed.ext==='png'||isHidden(meta.name))return null;
     const custom=meta.customMetadata||{},kind=parsed.ext==='pdf'?'pdf':parsed.ext==='json'&&custom.kind==='interactive'?'interactive':'whiteboard';
     return{
       id:parsed.id,ext:parsed.ext,kind,
@@ -309,7 +313,7 @@
   // An error whose words are already safe and plain enough to show.
   function plain(message){const error=Error(message);error.plain=true;return error}
 
-  const api={PREFS_ID,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,contentTitle,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
+  const api={PREFS_ID,copyId,isHidden,LIMITS,EXTENSIONS,NOT_ON,validId,newId,cleanName,hebrewNumber,hebrewDay,autoName,contentTitle,studentPrefix,teacherPrefix,foldersPath,objectName,parseObjectName,sizeProblem,
     fileMetadata,fileFromMetadata,parseBoard,cleanFolders,folderTree,folderLabel,folderOptions,addFolder,renameFolder,removeFolder,setSaveTarget,groupFiles,groupBySubject,subjectsOf,
     fingerprint,cleanPosition,readPosition,savePosition,errorText,plain};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.FTTSavedWorkCore=api;

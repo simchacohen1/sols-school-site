@@ -185,7 +185,7 @@ test('the lesson page refuses unverified joins and the student page asks for a t
   assert.match(classroom, /ClassPointerJoinGate\.watch\(\(\)=>Array\.from\(members\.values\(\)\)/);
   // student: ticket requested with the student's own connection id before the join message is sent
   assert.match(classroom, /ClassPointerJoinAuth\.issue\(\{room,classId,studentId,peerId:current\.id\}\)/);
-  assert.match(classroom, /send\(connection,\{type:'join',name,studentId,ticket\}\)/);
+  assert.match(classroom, /send\(connection,\{type:'join',name,studentId,ticket,parts:true\}\)/);
   assert.ok(html.indexOf('join-auth.js') > 0 && html.indexOf('join-auth.js') < html.indexOf('classroom.js'));
 });
 

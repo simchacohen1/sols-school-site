@@ -74,7 +74,7 @@ test('boy: an own copy sent again (Send again) is opened afresh, not kept broken
 
 test('boy: the live log sends codes, times, the class id and a random tab id only', () => {
   const log = view.slice(view.indexOf('function log(v,why)'), view.indexOf('const cleanCls'));
-  assert.match(log, /action:'iaLog',who:'boy',mode:v\.own\?'own':'watch',why,ms,cls:v\.cls,v:VERSION,anon/);
+  assert.match(log, /action:'iaLog',who:'boy',mode:v\.own\?'own':'watch',why,ms,cls:v\.cls,v:VERSION\+\(v\.link\?'-f':''\),anon/);
   assert.doesNotMatch(log, /name|studentId|firebase|getIdToken/);
   assert.match(log, /Object\.keys\(v\.logged\)\.length>=3/, 'a few records per activity at most');
 });

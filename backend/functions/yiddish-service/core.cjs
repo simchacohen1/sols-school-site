@@ -4,6 +4,7 @@ const words=require('./words.json');
 // Story 2 (Living Dream): stages, words and known Story 1 words, built by scripts/yiddish-story2-build.cjs.
 const story2=require('./story2.json');const words2=story2.words;
 const studentTools=require('../student-tool-policy.js');
+const lockAllow=require('../lock-allow-server.cjs');
 const vm=require('node:vm'),fs=require('node:fs');
 const sandbox={window:{},Intl,Date,console};vm.runInNewContext(fs.readFileSync(__dirname+'/site-policy.js','utf8'),sandbox);const policy=sandbox.window.B3SiteSettings;
 const fail=(code,message,details)=>{throw Object.assign(new Error(message),{code},details?{details}:{})};
@@ -75,10 +76,13 @@ async function identity(body){
  const session=await get('yiddishPrivate/sessions/'+hash(t));if(!session||session.expires<now())fail(401,'Please sign in again.');
  const row=await studentRecord(session.studentId,session.classId),classId=row.classId;
  if(row.profile&&session.passcodeHash!==hash(await passcodeFor(session.studentId,row.profile,classId)))fail(401,'Your passcode changed. Sign in again.');
+ // "Allow now": the teacher let Yiddish through the class lock for a while. The page (game-gate.js) lets the boy in, so the server must too.
+ // Read only when the class is locked; the emergency lock and the tool switches still win.
+ const allowNow=async settings=>lockAllow.allowedThroughLock({item:'yiddish',classId,settings,classRow:row.classRecord,itemAccess:await get('multiplayerCenter/workspaces/'+WORKSPACE+'/classes/'+classId+'/itemAccess')||{},date:new Date(now())});
  if(legacy(classId)){
   const settings=await get('b3Games/siteSettings')||{};
-  if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(policy.isClassOpen(settings,classId,new Date(now()))||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))))fail(403,'Yiddish is closed for your class right now.');
- }else if(row.classRecord.toolGrants?.yiddish!==true||(!(Number(row.classRecord.access?.openUntil)>now()||Number(row.classRecord.access?.stars?.yiddish)>now())&&(row.classRecord.siteEnabled===false||row.classRecord.access?.mode==='locked')))fail(403,'Yiddish is closed for your class right now.');
+  if(!policy.isGameEnabledForClass(settings,classId,'yiddish')||!(policy.isClassOpen(settings,classId,new Date(now()))||policy.studentHasGameOverride(settings,session.studentId,'yiddish')||(String(settings.classLockedGameOverride?.[classId]||'').split(',').map(v=>v.trim()).includes('yiddish')&&!(Number(settings.classLockedGameOverrideUntil?.[classId]?.yiddish)>0&&Number(settings.classLockedGameOverrideUntil[classId].yiddish)<=now()))||await allowNow(settings)))fail(403,'Yiddish is closed for your class right now.');
+ }else if(row.classRecord.toolGrants?.yiddish!==true||(!(Number(row.classRecord.access?.openUntil)>now()||Number(row.classRecord.access?.stars?.yiddish)>now())&&(row.classRecord.siteEnabled===false||row.classRecord.access?.mode==='locked')&&!await allowNow(await get('b3Games/siteSettings')||{})))fail(403,'Yiddish is closed for your class right now.');
  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
 }
 

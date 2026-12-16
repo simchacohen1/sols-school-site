@@ -55,3 +55,26 @@ test('Yiddish follows a locked class timed unlock and starred tool, and closes a
  cls.access={mode:'locked',stars:{yiddish:Date.now()+60000}};
  assert.ok(await x.service({action:'status',token}),'a starred tool stays open while the class is locked');
 });
+// 16 Dec 2026, B3 ET: the teacher pressed "Allow now" on Yiddish during the class lock. The page let the boys in, but this server refused every one of them.
+test('Allow now lets Yiddish through the class lock on the server too (B3 ET class times and a platform class)',async()=>{
+ const always=Object.fromEntries(['sun','mon','tue','wed','thu','fri','sat'].map(d=>[d,[{start:'00:00',end:'12:00'},{start:'12:00',end:'00:00'}]]));
+ for(const classId of ['et','alpha']){
+  const x=setup(classId),{token}=await login(x,classId),cls=x.data['b3Games/workspaces/b3-2026/classes/'+classId],item='multiplayerCenter/workspaces/b3-2026/classes/'+classId+'/itemAccess';
+  const settings=x.data['b3Games/siteSettings'],status=()=>x.service({action:'status',token});
+  if(classId==='et')settings.classAccess.et={mode:'auto',lockWindows:always};else{cls.siteEnabled=false;cls.access={mode:'locked'}}
+  await assert.rejects(status(),/closed for your class/,classId+': locked, nothing allowed');
+  x.data[item]={allowUntil:{halacha:Date.now()+60000},openUntil:{yiddish:Date.now()+60000}};
+  await assert.rejects(status(),/closed for your class/,classId+': another tool allowed, or the normal open list, does not open Yiddish');
+  x.data[item]={allowUntil:{yiddish:Date.now()+60000}};
+  assert.ok((await status()).student,classId+': allowed');
+  assert.ok((await x.service({action:'start',token,group:0})).round,classId+': he can practice, not only look');
+  settings.siteEnabled=false;
+  await assert.rejects(status(),/closed for your class/,classId+': the emergency lock still wins');
+  delete settings.siteEnabled;
+  if(classId==='et')settings.classGames={et:{yiddish:false}};else cls.toolGrants.yiddish=false;
+  await assert.rejects(status(),/closed for your class/,classId+': a tool switched off for the class still wins');
+  if(classId==='et')delete settings.classGames;else cls.toolGrants.yiddish=true;
+  x.data[item]={allowUntil:{yiddish:Date.now()-1000}};
+  await assert.rejects(status(),/closed for your class/,classId+': closed again when the time is up');
+ }
+});

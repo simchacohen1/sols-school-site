@@ -14,10 +14,10 @@ function fixture({teacher=false,profile={name:'Synthetic Student',active:true},p
     isAuthorizedTeacher:teacher,isStudentPreview:false,isGuest:()=>false,previewStudentId:'',settingsApi:{getActingStudent:()=>null},
     sessionStorage:{getItem:key=>saved.get(key)||null,removeItem:key=>saved.delete(key)},
     db:{ref:path=>({once:async()=>{reads++;return{exists:()=>!!profile,val:()=>profile};}})},
-    studentAuthCall:async body=>{calls.push(body);if(body.action==='verify'&&verifyError)throw verifyError;if(body.action==='login')return{ok:true,id:'synthetic_student',name:'Synthetic Student',classId:'alpha',classChoices:[{id:'alpha',name:'Alpha'}]};return{ok:true};},
+    studentAuthCall:async body=>{calls.push(body);if(verifyError)throw verifyError;if(body.action==='login')return{ok:true,id:'synthetic_student',name:'Synthetic Student',classId:'alpha',customToken:'synthetic-token',classChoices:[{id:'alpha',name:'Alpha'}]};return{ok:true};},
     studentClassChoices:[],resolvedStudentClass:async()=>'',enterStudent:async identity=>entered.push(identity),
     showChecking(){},showLogin(){loginShown++;},setLoginMsg:message=>messages.push(message),
-    el:id=>({value:''}),console
+    el:id=>({value:''}),console,setTimeout:()=>1,clearTimeout(){},document:{documentElement:{classList:{remove(){}}}}
   };
   vm.runInNewContext(html.slice(start,end)+';this.restore=restoreStudent;',ctx);
   return{run:()=>ctx.restore(),saved,calls,entered,messages,get reads(){return reads;},get loginShown(){return loginShown;}};
@@ -26,10 +26,9 @@ function fixture({teacher=false,profile={name:'Synthetic Student',active:true},p
 test('saved student session is verified server-side and restored into its active class',async()=>{
   const f=fixture();await f.run();
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[
-    {action:'verify',studentId:'synthetic_student',pin:'synthetic-pin'},
-    {action:'login',name:'Synthetic Student',pin:'synthetic-pin'}
+    {action:'login',name:'synthetic_student',pin:'synthetic-pin',classId:'alpha'}
   ]);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.entered)),[{id:'synthetic_student',name:'Synthetic Student',classId:'alpha'}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.entered)),[{id:'synthetic_student',name:'Synthetic Student',classId:'alpha',customToken:'synthetic-token'}]);
   assert.equal(f.saved.get('b3Games_classPin'),'synthetic-pin');
 });
 
@@ -42,7 +41,8 @@ test('expired saved passcode is cleared and never restores student access',async
 });
 
 test('blocked student profile is refused before class access is restored',async()=>{
-  const f=fixture({profile:{name:'Synthetic Student',active:false}});await f.run();
+  // The server does not let a switched-off boy in (student-auth-core.cjs); the page must not either.
+  const f=fixture({verifyError:{status:403}});await f.run();
   assert.equal(f.entered.length,0);
   assert.equal(f.loginShown,1);
 });

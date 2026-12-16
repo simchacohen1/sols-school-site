@@ -95,6 +95,7 @@
           "title": "For every class",
           "icon": "🏫",
           "items": [
+            "Home page: a boy who is already signed in gets in faster. If his internet is slow or drops, the page tells him and keeps trying, and he does not have to sign in again.",
             "Opening and closing now always follow New York school time, even when a boy's computer clock is wrong, so a tool you open really opens for him."
           ]
         }

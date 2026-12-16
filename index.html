@@ -1767,6 +1767,8 @@ document.addEventListener("DOMContentLoaded",function(){
 
     if(isGuest()){renderGuest();return;}
     el("teacherToolsSection").classList.add("hidden");
+    // A boy whose saved sign-in is still being opened is not signed out: never show him the sign-in form meanwhile.
+    if(!myStudentId&&globalThis.__b3RestoringStudent)return;
     if(studentAccessRevoked||!myStudentId||!myClassId){showLogin();return;}
     el("loginCard").classList.add("hidden");
     el("studentBar").classList.remove("hidden");
@@ -1885,11 +1887,11 @@ document.addEventListener("DOMContentLoaded",function(){
     if(stagingProject==='fun-torah-tools-staging'||stagingHost)return `https://us-central1-${stagingProject||'fun-torah-tools-staging'}.cloudfunctions.net/funTorahStudentAuth`;
     return "https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth";
   }
-  async function studentAuthCall(body){
+  async function studentAuthCall(body,timeoutMs=30000){
     // Retry temporary function failures, never rejected credentials.
     for(let attempt=0;attempt<2;attempt++){
       try{
-        const response=await fetch(studentAuthUrl(),{method:"POST",signal:AbortSignal.timeout(30000),headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const response=await fetch(studentAuthUrl(),{method:"POST",signal:AbortSignal.timeout(timeoutMs),headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
         const data=await response.json().catch(()=>({}));
         if(!response.ok){
           const error=Object.assign(new Error(data.error||(response.status>=500?"Sign-in service is temporarily unavailable. Please try again.":"Could not check your login. Try again.")),{status:response.status});
@@ -1989,18 +1991,21 @@ document.addEventListener("DOMContentLoaded",function(){
         }
       }
     }
+    // Read the class before anything on the page changes. Without it the page cannot know what is open, so a failed read is
+    // reported (and tried again when his saved sign-in is being opened), never shown as a half-empty page.
+    let classRecord;
+    try{
+      const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+r.classId;
+      const fields=["name","active","siteEnabled","access","toolGrants"];
+      const snapshots=await Promise.all([...fields.map(field=>readOnce(classPath+"/"+field,8000)),readOnce(classPath+"/members/"+r.id,8000)]);
+      classRecord=Object.fromEntries(fields.map((field,i)=>[field,snapshots[i].val()]));
+      classRecord.members={[r.id]:snapshots[fields.length].val()};
+    }catch(e){console.warn("Could not read the class",e);throw new Error("Your internet is slow, so your class could not open. Please try again.");}
     if(studentClassWatch)studentClassWatch.off();
     if(studentProfileWatch)studentProfileWatch.off();
     if(studentMembershipWatch)studentMembershipWatch.off();
     studentAccessRevoked=false;
-    myStudentId=r.id;myStudentName=r.name;myClassId=r.classId;myClassRecord=null;
-    try{
-      const classPath="b3Games/workspaces/"+workspaceId+"/classes/"+myClassId;
-      const fields=["name","active","siteEnabled","access","toolGrants"];
-      const snapshots=await Promise.all([...fields.map(field=>readOnce(classPath+"/"+field,8000)),readOnce(classPath+"/members/"+myStudentId,8000)]);
-      myClassRecord=Object.fromEntries(fields.map((field,i)=>[field,snapshots[i].val()]));
-      myClassRecord.members={[myStudentId]:snapshots[fields.length].val()};
-    }catch(e){}
+    myStudentId=r.id;myStudentName=r.name;myClassId=r.classId;myClassRecord=classRecord;
     if(!isStudentPreview){
       sessionStorage.setItem("b3Games_studentId",myStudentId);
       sessionStorage.setItem("b3Games_studentName",myStudentName);
@@ -2142,6 +2147,7 @@ document.addEventListener("DOMContentLoaded",function(){
   let actingStudentRestoreInFlight=false;
   async function restoreStudent(){
     if(isAuthorizedTeacher)return;
+    clearTimeout(globalThis.__b3RestoreRetry);globalThis.__b3RestoreRetry=0;
     if(isGuest()&&!isStudentPreview){renderStudentAccess();return;}
     const actingStudent=settingsApi.getActingStudent?.();
     const id=isStudentPreview?previewStudentId:(actingStudent?.id||sessionStorage.getItem("b3Games_studentId")||sessionStorage.getItem("posukPractice_studentId"));
@@ -2173,6 +2179,8 @@ document.addEventListener("DOMContentLoaded",function(){
         return;
         } finally { actingStudentRestoreInFlight=false; }
       }
+      // A boy coming back to this page: one server call checks his saved passcode, his access and his class, and returns his sign-in.
+      if(!actingStudent&&!isStudentPreview){await restoreSavedStudent(id);return;}
       let snap=await db.ref("b3Games/students/"+id+"/profile").once("value");
       let d=snap.val()||{};
       if(!snap.exists()){
@@ -2194,19 +2202,6 @@ document.addEventListener("DOMContentLoaded",function(){
         await enterStudent({id,name:String(d.name||actingStudent.name),classId});
         return;
       }
-      // Every activity reuses the passcode saved at homepage sign-in. If it is
-      // missing or out of date, ask once here instead of inside each activity.
-      if(!isStudentPreview){
-        const saved=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
-        let stale=!saved;
-        if(saved){try{const verified=await studentAuthCall({action:"verify",studentId:id,pin:saved});stale=false;}catch(e){stale=e.status===401||e.status===403;}}
-        if(isAuthorizedTeacher)return;
-        if(stale){
-          sessionStorage.removeItem("b3Games_classPin");
-          el("studentNameInput").value=d.name?String(d.name):"";
-          showLogin();setLoginMsg("Please sign in once more so all your activities open automatically.");return;
-        }
-      }
       const identity=await studentAuthCall({action:"login",name:d.name||sessionStorage.getItem("b3Games_studentName")||id,pin:String(sessionStorage.getItem("b3Games_classPin")||"")});
       studentClassChoices=Array.isArray(identity.classChoices)?identity.classChoices:[];
       const storedClassId=sessionStorage.getItem("b3Games_studentClass");
@@ -2215,6 +2210,49 @@ document.addEventListener("DOMContentLoaded",function(){
       if(!restoredClassId){showLogin();return;}
       await enterStudent({id:id,name:d.name?String(d.name):(sessionStorage.getItem("b3Games_studentName")||"Student"),classId:restoredClassId});
     }catch(e){console.warn(e);showLogin();}
+  }
+  // Opens the sign-in saved in this tab. It always ends in one of three ways: he is in, he is asked for his passcode (only when the
+  // server really refused it), or he is told the connection failed, with a Try again button and automatic retries.
+  async function restoreSavedStudent(id){
+    const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();
+    const savedName=sessionStorage.getItem("b3Games_studentName")||"";
+    const askAgain=()=>{
+      if(isAuthorizedTeacher)return;
+      sessionStorage.removeItem("b3Games_classPin");
+      el("studentNameInput").value=savedName;
+      showLogin();setLoginMsg("Please sign in once more so all your activities open automatically.");
+    };
+    if(!pin){askAgain();return;}
+    globalThis.__b3RestoringStudent=true;
+    // The plain "Loading…" is enough for a few seconds. After that, say what is happening.
+    const slowNote=setTimeout(()=>{if(isAuthorizedTeacher)return;setLoginMsg("Your internet is slow. Please wait, you do not need to sign in again.");document.documentElement.classList.remove("b3-home-auth-pending");},5000);
+    try{
+      const stored=sessionStorage.getItem("b3Games_studentClass")||"";
+      // His id is used as the name: it stays right when a teacher corrects the spelling of his name.
+      const login=classId=>studentAuthCall({action:"login",name:id,pin,...(classId?{classId}:{})},12000);
+      let identity;
+      try{identity=await login(stored);}
+      catch(e){if(e.status!==403||!stored)throw e;identity=await login("");} // moved out of the saved class: start in one he is still in
+      if(isAuthorizedTeacher)return;
+      if(identity.id!==id||!identity.classId){askAgain();return;}
+      studentClassChoices=Array.isArray(identity.classChoices)&&identity.classChoices.length?identity.classChoices:[{id:identity.classId,name:identity.classId}];
+      await enterStudent({id,name:String(identity.name||savedName||"Student"),classId:identity.classId,customToken:identity.customToken});
+    }catch(e){
+      console.warn("Could not open the saved sign-in",e);
+      if(isAuthorizedTeacher)return;
+      if(e.status===401||e.status===403){askAgain();return;}
+      showReconnect(e.status===429?60000:8000,/identitytoolkit/.test(String(e.message))?e.message:"");
+    }finally{clearTimeout(slowNote);if(!globalThis.__b3RestoreRetry)globalThis.__b3RestoringStudent=false;}
+  }
+  function showReconnect(waitMs,reason){
+    showChecking();
+    el("loginCard").querySelector("h2").textContent="Can't reach the server";
+    setLoginMsg(reason||"Check your internet. This page keeps trying by itself, and you do not need to sign in again.");
+    const again=document.createElement("button");again.type="button";again.id="restoreRetryBtn";again.textContent="Try again";
+    const retry=()=>{clearTimeout(globalThis.__b3RestoreRetry);globalThis.__b3RestoreRetry=0;restoreStudent();};
+    again.onclick=retry;el("loginMsg").appendChild(again);
+    document.documentElement.classList.remove("b3-home-auth-pending");
+    globalThis.__b3RestoreRetry=setTimeout(retry,waitMs);
   }
 
   async function switchStudent(){

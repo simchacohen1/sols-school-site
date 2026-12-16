@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  // Opening, closing and timers use the school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
   var GAMES = [
     { key: "shorashim", name: "Shorashim Race", icon: "🔤", description: "Race classmates on the class shorashim.", url: "../shorashim/revamp/index.html", mode: "start" },
     { key: "yiddish", name: "Yiddish Race", icon: "🗣️", description: "Match Yiddish words with your classmates.", url: "../yiddish/index.html", mode: "start" },
@@ -134,7 +136,7 @@
         document.body.appendChild(pageEl);
         document.documentElement.classList.add("boys-panel-page");
       } else document.body.appendChild(dialog);
-      var itemOpen = function (id) { return policy.evaluate(state, id, Date.now()).open; };
+      var itemOpen = function (id) { return policy.evaluate(state, id, schoolNow()).open; };
       var ICONS = { "chazara": "🔁", "class-gallery": "🖼️", "class-pointer": "👆", "daily-checklist": "✅", "halacha": "📔", "mishnayos-practice": "📚", "posuk-practice-scroll": "📖", "sefer-hamitzvos": "⚖️", "student-rewards": "🏆", "class-activities": "🎯", "my-island": "🏝️", "game-show": "🎤", "shorashim": "🌱", "yiddish": "🔤", "gematria": "🔢", "weekly-quiz": "📝", "rashi-letters": "אב", "connect-four": "🔴", "tic-tac-toe": "❌", "memory-match": "🃏", "checkers": "♟️", "reversi": "⚫", "bingo": "🎱", "math-race": "➕", "set": "🔷", "ludo": "🎲", "dominoes": "🁣", "go-fish": "🐟", "uno-style": "🂡", "tag": "🏃", "manhunt": "🔍" };
       var IMG = ["class-pointer","game-show","posuk-practice-scroll","mishnayos-practice","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","daily-checklist","student-rewards","weekly-quiz","class-gallery","chayus-meter","davening","homework","chavrusa","word-bank","work-timer","class-activities","my-island"];
       var itemIcon = function (item) { return item.lab ? (item.icon || "🧪") : ICONS[item.id] || (item.id.indexOf("dreidel") === 0 ? "🪀" : "🎮"); };
@@ -216,16 +218,16 @@
         var locked = false, known = false;
         if (cid === "et" || cid === "wt") {
           if (classLock.site && window.B3ClassLockBar) {
-            var sum = window.B3ClassLockBar.summarize(classLock.site, cid, Date.now());
+            var sum = window.B3ClassLockBar.summarize(classLock.site, cid, schoolNow());
             known = sum.state !== "unknown"; locked = known && !sum.open && sum.state !== "site-off";
           }
         } else if (allowCore && classLock.row.answered >= 2) {
-          known = true; locked = allowCore.platformLocked({ siteEnabled: classLock.row.siteEnabled, access: classLock.row.access }, Date.now());
+          known = true; locked = allowCore.platformLocked({ siteEnabled: classLock.row.siteEnabled, access: classLock.row.access }, schoolNow());
         }
         var changed = known !== classLock.known || locked !== classLock.locked;
         classLock.known = known; classLock.locked = locked;
         // Unlocking the class goes back to the normal list: the allowances are removed (the boys' pages ignore them while open anyway).
-        if (known && classLock.was === true && !locked && allowCore && allowCore.allowedIds(state.itemAccess, Date.now()).length) send(allowCore.stopAllWrites(state.itemAccess));
+        if (known && classLock.was === true && !locked && allowCore && allowCore.allowedIds(state.itemAccess, schoolNow()).length) send(allowCore.stopAllWrites(state.itemAccess));
         if (known) classLock.was = locked;
         if (changed && panelShown() && panelDataReady()) drawChooser();
       };
@@ -249,8 +251,8 @@
         }
         setInterval(recomputeClassLock, 15000);   // a scheduled lock and a timed unlock end by the clock
       })();
-      var allowedUntilOf = function (id) { return allowCore ? allowCore.allowedUntil(state.itemAccess, id, Date.now()) : 0; };
-      var allowLabel = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+      var allowedUntilOf = function (id) { return allowCore ? allowCore.allowedUntil(state.itemAccess, id, schoolNow()) : 0; };
+      var allowLabel = function (ms) { return new Date(ms).toLocaleTimeString([], { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }); };
       var drawChooser = function () {
         if (!panelDataReady()) {
           var wait = document.createElement("div"); wait.style.cssText = "padding:40px;text-align:center"; wait.innerHTML = window.B3Loading ? B3Loading.spinnerHTML() : "";
@@ -286,7 +288,7 @@
           var minutes = timerMinutes();
           if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
           note.textContent = "";
-          send(policy.openWrites(ids, Date.now(), minutes));
+          send(policy.openWrites(ids, schoolNow(), minutes));
         };
         var list = groupBlocks(function (item) {
           var isOpen = itemOpen(item.id);
@@ -302,7 +304,7 @@
           sw.style.background = isOpen ? "#16a34a" : "#8b95a5";
           sw.addEventListener("click", function () {
             note.textContent = "";
-            if (isOpen) send(policy.closeWrites([item.id], Date.now()));
+            if (isOpen) send(policy.closeWrites([item.id], schoolNow()));
             else openFor([item.id]);
           });
           card.append(ic, nm);
@@ -319,7 +321,7 @@
               if (allowedTill) { send(allowCore.stopWrites([item.id])); return; }
               var minutes = timerMinutes();
               if (isNaN(minutes)) { note.textContent = "Type how many minutes (Custom) first."; var box = document.getElementById("itemTimerDlgCustom"); if (box) box.focus(); return; }
-              send(allowCore.allowWrites([item.id], Date.now(), minutes));
+              send(allowCore.allowWrites([item.id], schoolNow(), minutes));
             });
             card.appendChild(al);
           }
@@ -334,7 +336,7 @@
           o.addEventListener("click", function () { openFor(ids); });
           var c = document.createElement("button");
           c.type = "button"; c.id = "chooserCloseGroup-" + sec.sid; c.textContent = "Close all"; c.setAttribute("aria-label", "Close all " + sec.name);
-          c.addEventListener("click", function () { send(policy.closeWrites(ids, Date.now())); });
+          c.addEventListener("click", function () { send(policy.closeWrites(ids, schoolNow())); });
           pair.append(o, c);
           return pair;
         });
@@ -360,7 +362,7 @@
         if (!classLock.locked || !allowCore) return null;
         var box = document.createElement("div");
         box.id = "allowStrip"; box.setAttribute("role", "status");
-        var ids = allowCore.allowedIds(state.itemAccess, Date.now());
+        var ids = allowCore.allowedIds(state.itemAccess, schoolNow());
         var text = document.createElement("span"); text.className = "bp-allow-text";
         if (!ids.length) { text.textContent = "\uD83D\uDD12 Class is locked. Press \u201cAllow now\u201d on a tool or game to let only that one through (for the time below)."; box.appendChild(text); return box; }
         var nameOf = function (id) { var hit = policy.ITEMS.concat(labItems).filter(function (i) { return i.id === id; })[0]; return hit ? hit.name : id; };
@@ -379,15 +381,15 @@
         if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); } else dialog.setAttribute("open", "");
       };
 
-      var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+      var clock = function (ms) { return new Date(ms).toLocaleTimeString([], { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }); };
       var applyTeacherLockUI = function () {
         if (!panelDataReady()) { lockStatus.textContent = ""; return; }
         var openIds = allIds.filter(itemOpen), soonest = 0;
-        openIds.forEach(function (id) { var r = policy.evaluate(state, id, Date.now()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
+        openIds.forEach(function (id) { var r = policy.evaluate(state, id, schoolNow()); if (r.until > 0 && (!soonest || r.until < soonest)) soonest = r.until; });
         var text = "🔴 Everything is closed. Boys see “closed right now”.";
         if (openIds.length) {
           text = "🟢 " + openIds.length + " of " + allIds.length + " open";
-          if (soonest) { var left = Math.max(0, Math.round((soonest - Date.now()) / 1000)); text += left < 3600 ? " · next closes in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : " · until " + clock(soonest); }
+          if (soonest) { var left = Math.max(0, Math.round((soonest - schoolNow()) / 1000)); text += left < 3600 ? " · next closes in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : " · until " + clock(soonest); }
         } else if (state.gamesLocked === true) text = "🔒 Games are locked. Press Open all or Choose what to open.";
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
@@ -462,7 +464,7 @@
       });
       db.ref("multiplayerCenter/workspaces/" + wid + "/schoolDefaults").on("value", function (snap) { itemState.school = snap.val() || {}; answerItem("school"); }, function () { answerItem("school"); });
       (function watchUsage() {
-        var day = window.B3ArcadeOpen.dayKey(Date.now());
+        var day = window.B3ArcadeOpen.dayKey(schoolNow());
         db.ref(studentBase + "/gameTime/" + day + "/" + sessionId).on("value", function (snap) { itemUsage = snap.val() || {}; redrawForItemState(); }, function () {});
       })();
       setInterval(redrawForItemState, 5000);
@@ -669,13 +671,13 @@
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).
     var allow = window.B3LockAllow;
     if (allow && allow.locked) return allow.ids.indexOf(key) > -1;
-    return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(itemState, key, sessionId, itemUsage[key] || 0, Date.now()).open);
+    return !!(window.B3ArcadeOpen && itemStateLoaded && window.B3ArcadeOpen.evaluateFor(itemState, key, sessionId, itemUsage[key] || 0, schoolNow()).open);
   };
   window.addEventListener("b3lock:allow", function () { if (!isTeacherView()) redrawForItemState(); });
   // "⏱ 12 min left today": shown on a boy's game card when the game has a daily limit (the teacher's +5 minutes counts too).
   var timeLeftLabel = function (game) {
     if (isTeacherView() || !window.B3ArcadeOpen || !itemStateLoaded) return "";
-    var left = window.B3ArcadeOpen.timeLeftSeconds(itemState, game.key, sessionId, itemUsage[game.key] || 0, Date.now());
+    var left = window.B3ArcadeOpen.timeLeftSeconds(itemState, game.key, sessionId, itemUsage[game.key] || 0, schoolNow());
     if (left === null || left <= 0) return "";
     return "⏱ " + Math.max(1, Math.ceil(left / 60)) + " min left today";
   };
@@ -777,7 +779,7 @@
       // The server already leaves out rooms that ended, closed or sat idle; this keeps the page right between two refreshes.
       return room && room.roomCode && gameFor(room.gameKey) && gameVisible(gameFor(room.gameKey)) &&
         (room.state === "lobby" || startedAndJoinable(room) || (room.allowSpectators && room.state === "playing")) &&
-        Date.now() - Number(room.updatedAt || room.createdAt || 0) < 10 * 60 * 1000 + 15000;
+        schoolNow() - Number(room.updatedAt || room.createdAt || 0) < 10 * 60 * 1000 + 15000;
     };
     var visible = Object.entries(all || {}).filter(function (entry) {
       var id = entry[0], room = entry[1];

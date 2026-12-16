@@ -86,6 +86,18 @@
     (document.head || document.documentElement).appendChild(audioScript);
   }
 
+  // The school's clock (school-clock.js): every open / closed decision here uses the server's time, never this computer's own clock.
+  var clockLoaded = null;
+  if (!window.B3SchoolClock) {
+    var clockScript = document.createElement("script");
+    clockScript.src = new URL("school-clock.js?v=20261215-1", rootBase).href;
+    clockLoaded = new Promise(function (resolve) { clockScript.onload = clockScript.onerror = resolve; setTimeout(resolve, 2500); });
+    (document.head || document.documentElement).appendChild(clockScript);
+  }
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
+  async function schoolClockReady() { if (clockLoaded) await clockLoaded; if (window.B3SchoolClock) await window.B3SchoolClock.ready; }
+  window.addEventListener("b3:school-clock", function () { if (lastSettings) checkNow(); });
+
   // Guest Mode (see guest-mode.js): one shared flag, loaded here so every page
   // that has this gate also gets the no-saving protection and the banner.
   function isGuestPreview() {
@@ -209,7 +221,7 @@
     gateLocked = value;
     try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
   }
-  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; } };
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay };
 
   // Usage log (see usage-log.js): one tiny who/when/which-class record when a STUDENT opens a game or Class Activities.
   // Best effort: it runs after the page is already open, never waits for anything, shows nothing and swallows every error.
@@ -262,7 +274,7 @@
     var key = "";
     try { key = itemKey(); } catch (e) { key = ""; }
     if (!key || !studentActive || isGuestPreview() || !window.B3ArcadeOpen || !arcadeState || arcadeState.unreadable || !window.B3ArcadeOpen.isGame(key) || overlay) { removeTimeTag(); return; }
-    var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now());
+    var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
     if (left === null) { removeTimeTag(); return; }
     // Between the 5-second counting steps, show the seconds that have really passed while he plays.
     if (Date.now() - arcadeCountedAt < 6000) left -= Math.min(4, (Date.now() - arcadeCountedAt) / 1000);
@@ -565,13 +577,13 @@
   var ARCADE_LEAVES = ["gamesLocked", "itemAccess", "schedule"];
   // Daily minutes: this boy's play time today per game (seconds), counted only while he is really playing (this page open, visible,
   // and touched within the last minute). Saved in small steps at multiplayerCenter/.../classes/<c>/gameTime/<day>/<studentId>/<game>.
-  var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = 0, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
+  var arcadeStudentId = "", arcadeDay = "", arcadeUsage = {}, arcadePending = {}, arcadeClock = null, arcadeLastActive = Date.now(), arcadeLastVerdict = null;
   // Class Pointer opens by itself while the teacher has a live lesson for the class, and closes when it ends (same "live" test as the
   // lesson page: not older than 4 hours, heartbeat within 3 minutes, teacher not offline for 2+ minutes).
   var lessonRows = null, lessonTimer = null;
   function lessonIsLive() {
     if (!lessonRows || typeof lessonRows !== "object") return false;
-    var now = Date.now();
+    var now = schoolNow();
     return Object.keys(lessonRows).some(function (key) {
       var row = lessonRows[key];
       if (!row || typeof row !== "object" || row.roomId !== key || !isFinite(row.createdAt)) return false;
@@ -631,10 +643,45 @@
       arcadeWatch.offs.push(function () { schoolRef.off("value", schoolCb); });
     } catch (e) { arcadeWatch.id = ""; }
   }
+  // A timer ran out or the game changed: decide again with what is known. While a check is reading (it starts by forgetting who he
+  // is) nothing is decided here, that check decides when it is done: deciding in between covered an open page for a moment.
+  function redecide() { if (lastSettings && !requestInFlight) decide(lastSettings); }
+  // One page can hold several games (the Playground: Regular Tag, Reverse Tag, Manhunt). It says which game he is really in, and
+  // when a round is going: only that game's own daily minutes run, and only during its rounds. The lobby, waiting for players and
+  // the other games on the page never use up a game's minutes. Pages that never say anything count as before.
+  var playingNow = null;
+  function setPlaying(game, inRound) {
+    var key = String(game || ""), known = !!(window.B3ArcadeOpen && window.B3ArcadeOpen.isKnown(key) && window.B3ArcadeOpen.isGame(key));
+    var was = playingNow;
+    playingNow = { key: key, known: known, counts: known && inRound === true };
+    if ((!was || was.key !== key || was.known !== known)) redecide();
+  }
+  // The game he is in has closed for him (its minutes are used up, or the teacher closed it). The page takes him out of that game
+  // itself and says why, instead of a cover that comes and goes; the other games on the page stay open to him. However it was
+  // noticed: this page's own count, the live copy of his minutes, or the regular check. True when the page did it (it has then
+  // told us through setPlaying, and that decided again).
+  function endedThatGame() {
+    var was = playingNow;
+    if (!was || !was.known) return false;
+    try { window.dispatchEvent(new CustomEvent("b3gate:time-up", { detail: canPlay(was.key) })); } catch (e) {}
+    return playingNow !== was;
+  }
+  // May he start or join this game on this page right now? { open, message }. A game with no entry of its own is not stopped here.
+  function canPlay(game) {
+    var policy = window.B3ArcadeOpen, key = String(game || ""), yes = { open: true, message: "" };
+    if (!studentActive || isGuestPreview() || !policy || !policy.isKnown(key) || !arcadeState || arcadeState.unreadable) return yes;
+    var r = policy.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
+    if (r.open) return yes;
+    var name = policy.ITEMS.filter(function (i) { return i.id === key; })[0].name;
+    if (r.reason === "time-used") return { open: false, message: "You've used your " + r.limitMinutes + (r.limitMinutes === 1 ? " minute" : " minutes") + " of " + name + " today. Pick another game." };
+    if (teacherOverrideOpen() || followActivityOpen || (window.B3LockAllow && window.B3LockAllow.ids.indexOf(key) !== -1)) return yes;
+    return { open: false, message: name + " is closed right now. Pick another game." };
+  }
   // The item this page is about: its gate id, or for the Games pages the game being opened (game.html?game=x), or "" for the
   // Games hub itself (it is open while at least one game is).
   function itemKey() {
     if (gameId !== "multiplayer-center") return gameId;
+    if (playingNow && playingNow.known) return playingNow.key;
     var game = new URLSearchParams(location.search).get("game") || "";
     return window.B3ArcadeOpen && window.B3ArcadeOpen.isKnown(game) && window.B3ArcadeOpen.isGame(game) ? game : "";
   }
@@ -673,19 +720,19 @@
     if (!window.B3ArcadeOpen) return { open: false, reason: "unloaded" };
     var key = itemKey();
     if (key && !window.B3ArcadeOpen.isKnown(key)) return { open: true, reason: "not-gated" };
-    if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
+    if (key === "class-pointer" && lessonIsLive()) { clearTimeout(lessonTimer); lessonTimer = setTimeout(redecide, 30000); return { open: true, until: 0, reason: "lesson-live", key: key }; }
     if (!arcadeState || arcadeState.unreadable) return { open: false, reason: "unreadable" };
-    var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, Date.now()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, Date.now()), until: 0 };
+    var r = key ? window.B3ArcadeOpen.evaluateFor(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) : { open: window.B3ArcadeOpen.anyGameOpen(arcadeState, schoolNow()), until: 0 };
     clearTimeout(arcadeTimer);
     // A timer ends by the clock: look again the moment it runs out.
-    if (r.open && r.until > 0) arcadeTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(r.until - Date.now(), 0) + 300, 2147000000));
+    if (r.open && r.until > 0) arcadeTimer = setTimeout(redecide, Math.min(Math.max(r.until - schoolNow(), 0) + 300, 2147000000));
     r.key = key;
     return r;
   }
   // Is this boy's class outside its meeting times right now? Not loaded or unreadable data is handled by arcadeVerdict (closed).
   function scheduleVerdict() {
     if (!window.B3ClassSchedule || !arcadeState || arcadeState.unreadable) return { closed: false };
-    var s = window.B3ClassSchedule.status(arcadeState.schedule, Date.now());
+    var s = window.B3ClassSchedule.status(arcadeState.schedule, schoolNow());
     return s.restricted && !s.inSession ? { closed: true, title: s.text } : { closed: false };
   }
   // Pages with no class tool switch of their own (Chayus Meter, Davening, Homework, Chavrusa, Name Picker, Word Bank): only the teacher's open/closed counts.
@@ -697,7 +744,7 @@
   // Also tells the Games hub which games are let through (window.B3LockAllow + the "b3lock:allow" event).
   var allowTimer = null;
   function allowedDuringLock() {
-    var core = window.B3LockAllowCore, now = Date.now(), info = { locked: false, ids: [] }, through = false;
+    var core = window.B3LockAllowCore, now = schoolNow(), info = { locked: false, ids: [] }, through = false;
     if (core && studentActive && studentClassId && arcadeState && !arcadeState.unreadable && lastSettings) {
       var emergency = lastSettings.siteEnabled === false;
       var siteClass = studentClassId === "et" || studentClassId === "wt";
@@ -709,7 +756,7 @@
       clearTimeout(allowTimer);
       if (info.ids.length) {
         var soonest = core.allowedUntil(arcadeState.itemAccess, info.ids[0], now);
-        allowTimer = setTimeout(function () { if (lastSettings) decide(lastSettings); }, Math.min(Math.max(soonest - now, 0) + 300, 2147000000));
+        allowTimer = setTimeout(redecide, Math.min(Math.max(soonest - now, 0) + 300, 2147000000));
       }
     }
     var sig = JSON.stringify(info), old = window.B3LockAllow ? JSON.stringify(window.B3LockAllow) : "";
@@ -723,28 +770,34 @@
     var touch = function () { arcadeLastActive = Date.now(); };
     ["pointerdown", "pointermove", "keydown", "touchstart", "wheel"].forEach(function (name) { window.addEventListener(name, touch, { passive: true }); });
     var flush = function () {
-      if (!arcadePending || !arcadeLastVerdict || !arcadeLastVerdict.key) return;
-      var add = arcadePending; arcadePending = 0;
-      try {
-        window.firebase.database().ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/gameTime/" + arcadeDay + "/" + arcadeStudentId + "/" + arcadeLastVerdict.key)
-          .transaction(function (v) { return Math.min(86400, (Number(v) || 0) + add); }, function () {}, false);
-      } catch (e) { arcadePending += add; }
+      // Every second is saved under the game it was played in, also when he has gone to another game since.
+      Object.keys(arcadePending).forEach(function (game) {
+        var add = arcadePending[game]; delete arcadePending[game];
+        try {
+          window.firebase.database().ref("multiplayerCenter/workspaces/" + WORKSPACE_ID + "/classes/" + classId + "/gameTime/" + arcadeDay + "/" + arcadeStudentId + "/" + game)
+            .transaction(function (v) { return Math.min(86400, (Number(v) || 0) + add); }, function () {}, false);
+        } catch (e) { arcadePending[game] = (arcadePending[game] || 0) + add; }
+      });
     };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
     window.addEventListener("pagehide", flush);
     arcadeClock = setInterval(function () {
-      var today = window.B3ArcadeOpen.dayKey(Date.now());
-      if (arcadeDay && today !== arcadeDay) { flush(); arcadeDay = today; arcadeUsage = {}; if (lastSettings) decide(lastSettings); return; }
+      var today = window.B3ArcadeOpen.dayKey(schoolNow());
+      if (arcadeDay && today !== arcadeDay) { flush(); arcadeDay = today; arcadeUsage = {}; redecide(); return; }
       var key = itemKey();
       if (!key || !window.B3ArcadeOpen.isGame(key) || !arcadeState || arcadeState.unreadable) return;
       if (!window.B3ArcadeOpen.limitMinutes(arcadeState, key)) return;
       var v = arcadeLastVerdict;
-      if (!v || !v.open || document.visibilityState !== "visible" || Date.now() - arcadeLastActive > 60000) return;
-      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending += 5; arcadeCountedAt = Date.now();
+      if (playingNow && !playingNow.counts) return;   // the lobby, waiting for players, or a game with no minutes of its own
+      if (!v || !v.open || v.key !== key || document.visibilityState !== "visible" || Date.now() - arcadeLastActive > 60000) return;
+      arcadeUsage[key] = (arcadeUsage[key] || 0) + 5; arcadePending[key] = (arcadePending[key] || 0) + 5; arcadeCountedAt = Date.now();
       updateTimeTag();
-      if (arcadePending >= 15) flush();
-      var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], Date.now());
-      if (left !== null && left <= 0) { flush(); if (lastSettings) decide(lastSettings); }
+      if (arcadePending[key] >= 15) flush();
+      var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key], schoolNow());
+      if (left !== null && left <= 0) {
+        flush();
+        redecide();
+      }
     }, 5000);
   }
   function watchClassLive(classId, classPath) {
@@ -826,13 +879,13 @@
         // "Allow now" rules: loaded without waiting, so a slow or failed load never holds up the gate (no allowance until it is here).
         // Look again only for a signed-in boy whose class has something allowed, so pages do not redraw for nothing (the floating
         // "Report a bug" pill picks its spot once the page settles).
-        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,Date.now()).length)decide(lastSettings);},function(){});
+        if(!window.B3LockAllowCore)loadOneScript(new URL("lock-allow-core.js?v=20261213-allow1",rootBase).href).then(function(){if(lastSettings&&studentActive&&arcadeState&&!arcadeState.unreadable&&window.B3LockAllowCore.allowedIds(arcadeState.itemAccess,schoolNow()).length)decide(lastSettings);},function(){});
         arcadeStudentId=studentId;
         var arcadeRows=await Promise.all(ARCADE_LEAVES.map(function(leaf){return fetchJson(arcadeBase(studentClassId)+"/"+leaf+".json");}));
         arcadeState={};ARCADE_LEAVES.forEach(function(leaf,i){arcadeState[leaf]=arcadeRows[i];});
         // The owner's school-wide defaults (open by default, daily minutes) and this boy's play time today (daily minutes).
         try{arcadeState.school=await fetchJson(databaseUrl()+"/multiplayerCenter/workspaces/"+encodeURIComponent(WORKSPACE_ID)+"/schoolDefaults.json");}catch(schoolError){arcadeState.school=null;}
-        try{arcadeDay=window.B3ArcadeOpen.dayKey(Date.now());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
+        try{arcadeDay=window.B3ArcadeOpen.dayKey(schoolNow());arcadeUsage=(await fetchJson(arcadeBase(studentClassId)+"/gameTime/"+arcadeDay+"/"+encodeURIComponent(studentId)+".json"))||{};}catch(usageError){arcadeUsage={};}
         if(gameId==="class-pointer"){try{lessonRows=await fetchJson(databaseUrl()+"/"+lessonPath(studentClassId)+".json");}catch(lessonError){lessonRows=null;}}
         watchArcadeLive(studentClassId);
         startArcadeClock(studentClassId);
@@ -860,7 +913,7 @@
       hourCycle: "h23"
     });
     var parts = {};
-    f.formatToParts(new Date()).forEach(function (p) { if (p.type !== "literal") parts[p.type] = p.value; });
+    f.formatToParts(new Date(schoolNow())).forEach(function (p) { if (p.type !== "literal") parts[p.type] = p.value; });
     var map = {Sun:"sun",Mon:"mon",Tue:"tue",Wed:"wed",Thu:"thu",Fri:"fri",Sat:"sat"};
     return { day: map[parts.weekday] || "sun", minutes: (Number(parts.hour)||0)*60 + (Number(parts.minute)||0) };
   }
@@ -876,7 +929,7 @@
     var access = settings && settings.classAccess && settings.classAccess[classId] ? settings.classAccess[classId] : null;
     var mode = access && (access.mode === "open" || access.mode === "locked" || access.mode === "auto") ? access.mode : "auto";
 
-    if (access && Number(access.openUntil) > Date.now()) return { open:true, reason:"Timed unlock" };
+    if (access && Number(access.openUntil) > schoolNow()) return { open:true, reason:"Timed unlock" };
     if (mode === "open") return { open:true, reason:"Manual override: OPEN" };
     if (mode === "locked") return { open:false, reason:"Manual override: LOCKED" };
 
@@ -904,7 +957,7 @@
     // Stars switch themselves off after their saved time (see site-settings.js).
     var until = settings.classLockedGameOverrideUntil && settings.classLockedGameOverrideUntil[classId];
     var ms = until && typeof until === "object" ? Number(until[gameId]) : 0;
-    return !(ms > 0 && ms <= Date.now());
+    return !(ms > 0 && ms <= schoolNow());
   }
 
   // Match the B3 homepage's ET/WT activity switches.
@@ -992,7 +1045,7 @@
     // Every other tool stays as it is. When the lesson ends Class Pointer goes back to what those settings say (nothing is written).
     // The emergency lock and the class's Class Pointer switch (tool grant) still win.
     if(lessonOpensPointer()){
-      clearTimeout(lessonTimer);lessonTimer=setTimeout(function(){if(lastSettings)decide(lastSettings);},30000);
+      clearTimeout(lessonTimer);lessonTimer=setTimeout(redecide,30000);
       showOpen();return;
     }
     // The class's own meeting times (class-schedule.js): outside them the class is fully closed to its boys, every tool and game,
@@ -1008,6 +1061,7 @@
     // the class). A temporary unlock from the Locks panel is the teacher opening it too, and so is homework or an activity the
     // teacher is leading right now. Every other lock below still applies.
     var allowLock=allowedDuringLock();
+    if(!arcadeIsOpen()&&!allowLock&&!followActivityOpen&&!homeworkLink()&&(arcadeLastVerdict.reason==="time-used"||!teacherOverrideOpen())&&endedThatGame())return;
     if(!arcadeIsOpen()&&!allowLock&&arcadeLastVerdict&&arcadeLastVerdict.reason==="time-used"&&!followActivityOpen&&!homeworkLink()){
       var usedItem=window.B3ArcadeOpen.ITEMS.filter(function(i){return i.id===arcadeLastVerdict.key;})[0];
       showClosed("You've used your "+arcadeLastVerdict.limitMinutes+(arcadeLastVerdict.limitMinutes===1?" minute of ":" minutes of ")+(usedItem?usedItem.name:"this game")+" today","Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.",true);
@@ -1032,8 +1086,8 @@
         var sp=new URLSearchParams(location.search),quizTile=sp.get("mode")==="quiz"||sp.get("tool")==="test-me",mishTile=location.pathname.indexOf("record-mishnayos")!==-1;
         starKey=mishTile?(quizTile?"record-mishnayos-quiz":"record-mishnayos"):(quizTile?"chumash-quiz":"posuk-practice-scroll");
       }
-      var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>Date.now();
-      if(!allowLock&&!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>Date.now())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
+      var starOpen=Number(assignedClass.access&&assignedClass.access.stars&&assignedClass.access.stars[starKey])>schoolNow();
+      if(!allowLock&&!starOpen&&!followActivityOpen&&!teacherOverrideOpen()&&!(Number(assignedClass.access&&assignedClass.access.openUntil)>schoolNow())&&(assignedClass.siteEnabled===false||assignedClass.access?.mode==="locked")){showClosed("Your class is locked", "Your teacher can reopen your class.", true);return;}
       showOpen();return;
     }
 
@@ -1118,7 +1172,7 @@
     // turn a boy who was already let in into "Having trouble checking access" (a brief network blip in class).
     var lastGood = { active: studentActive, classId: studentClassId, assigned: assignedClass };
 
-    Promise.resolve().then(async function () {
+    schoolClockReady().then(async function () {
       if(!window.B3StudentTools)await loadOneScript(new URL('backend/functions/student-tool-policy.js',rootBase).href);
       if(storedTeacherBypass())return;
       if(verifiedTeacherAccess?.authorized){

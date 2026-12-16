@@ -3,6 +3,8 @@
    Nothing here can be changed: the badges are disabled and a "Read-only preview" note says so. Keep the CSS in step with center.js. */
 (function (root) {
   'use strict';
+  // The school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow() { return root.B3SchoolClock ? root.B3SchoolClock.now() : new Date().getTime(); }
   var IMG = ['class-pointer', 'game-show', 'posuk-practice-scroll', 'mishnayos-practice', 'rashi-letters', 'shorashim', 'chazara', 'gematria', 'halacha', 'yiddish', 'sefer-hamitzvos', 'daily-checklist', 'student-rewards', 'weekly-quiz', 'class-gallery', 'chayus-meter', 'davening', 'homework', 'chavrusa', 'word-bank', 'work-timer', 'class-activities', 'my-island'];
   var ICONS = { 'connect-four': '🔴', 'tic-tac-toe': '❌', 'memory-match': '🃏', 'checkers': '♟️', 'reversi': '⚫', 'bingo': '🎱', 'math-race': '➕', 'set': '🔷', 'ludo': '🎲', 'dominoes': '🁣', 'go-fish': '🐟', 'uno-style': '🂡', 'tag': '🏃', 'manhunt': '🔍', 'rashi-letters': 'אב' };
   var SECTIONS = [['tool', 'Student tools', '#2f80ed'], ['learning', 'Learning Games', '#8b5cf6'], ['recess', 'Recess Games', '#22a447']];
@@ -27,7 +29,7 @@
       root.B3SiteSettings.readOnce().then(function (s) { settings = s; if (rerender) rerender(); }, function () {});
     }
     if (!settings) return null;
-    var s = core.summarize(settings, classId, Date.now());
+    var s = core.summarize(settings, classId, schoolNow());
     var open = s.open && s.state !== 'site-off';
     var box = el('div', null, 'background:' + (s.open ? '#dcfce7' : '#fee2e2') + ';border-color:' + (s.open ? '#86efac' : '#fca5a5'));
     box.className = 'bpv-banner'; box.id = 'classLockBar'; box.setAttribute('data-state', s.state);

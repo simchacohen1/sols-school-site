@@ -4,6 +4,8 @@
 (function () {
   'use strict';
   var policy = window.B3ArcadeOpen;
+  // The school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
   var params = new URLSearchParams(location.search);
   var SCHOOL = params.get('scope') === 'school';
   if (params.get('embedded') === '1') document.body.classList.add('embedded');
@@ -142,7 +144,7 @@
     if (!picked) { $('sideTitle').textContent = 'Boys today'; return; }
     $('sideTitle').textContent = 'Boys today';
     var pk = el('div', null, 'picked'); pk.appendChild(icon(picked)); pk.appendChild(el('span', NAME[picked])); $('picked').appendChild(pk);
-    var now = Date.now(), day = policy.dayKey(now), state = policyState(), limit = policy.limitMinutes(state, picked);
+    var now = schoolNow(), day = policy.dayKey(now), state = policyState(), limit = policy.limitMinutes(state, picked);
     $('sideHint').textContent = limit ? 'Daily allowance: ' + limit + ' min. “+5 min” gives that boy 5 more minutes for today only.' : 'No daily limit set for this game, so extra minutes do nothing yet. Set a daily limit on its card.';
     var ids = Object.keys(members).filter(function (sid) { return members[sid] && members[sid].active !== false; })
       .sort(function (a, b) { return String(members[a].name || a).localeCompare(String(members[b].name || b)); });
@@ -156,11 +158,11 @@
       row.appendChild(el('span', txt, over ? 'over' : ''));
       var plus = function (label, add) {
         var b = el('button', label); b.type = 'button'; b.disabled = !limit;
-        b.addEventListener('click', function () { write(policy.extraWrites(sid, picked, extra + add, Date.now()), (members[sid].name || sid) + ': +' + add + ' min of ' + NAME[picked] + ' today.'); });
+        b.addEventListener('click', function () { write(policy.extraWrites(sid, picked, extra + add, schoolNow()), (members[sid].name || sid) + ': +' + add + ' min of ' + NAME[picked] + ' today.'); });
         row.appendChild(b);
       };
       plus('+5 min', 5);
-      if (extra) { var c = el('button', '✕', 'grey'); c.type = 'button'; c.title = 'Remove the extra minutes'; c.addEventListener('click', function () { write(policy.extraWrites(sid, picked, 0, Date.now()), 'Extra minutes removed.'); }); row.appendChild(c); }
+      if (extra) { var c = el('button', '✕', 'grey'); c.type = 'button'; c.title = 'Remove the extra minutes'; c.addEventListener('click', function () { write(policy.extraWrites(sid, picked, 0, schoolNow()), 'Extra minutes removed.'); }); row.appendChild(c); }
       list.appendChild(row);
     });
   }
@@ -186,7 +188,7 @@
         });
         db.ref('b3Games/workspaces/' + wid + '/classes/' + cid + '/members').once('value').then(function (s) { members = s.val() || {}; renderBoys(); }).catch(function () { say('Could not load the boys of this class.'); });
         db.ref(classPath() + '/itemAccess').on('value', function (s) { access = s.val() || {}; renderAll(); }, function () { say('Could not read this class’s settings.'); });
-        db.ref(classPath() + '/gameTime/' + policy.dayKey(Date.now())).on('value', function (s) { usage = s.val() || {}; renderBoys(); }, function () {});
+        db.ref(classPath() + '/gameTime/' + policy.dayKey(schoolNow())).on('value', function (s) { usage = s.val() || {}; renderBoys(); }, function () {});
       }
       db.ref(base() + '/schoolDefaults').on('value', function (s) { school = s.val() || {}; renderAll(); }, function () { say('Could not read the school defaults.'); });
       db.ref(base() + '/gameGroups').on('value', function (s) { groups = s.val() || {}; renderAll(); }, function () {});

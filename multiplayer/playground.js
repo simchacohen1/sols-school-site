@@ -244,6 +244,27 @@
   // ---------- locks: the teacher's "games locked" switch AND the site / class lock (game-gate.js) ----------
   // Tag and Manhunt run in the browsers with no server in between, so nothing else would ever stop them: when either lock
   // is on, the student is taken out of his room and off the online list, and the page shows the "locked" message.
+  // Which game he is in (and whether its round is going): the gate runs that game's own daily minutes only, never the lobby's.
+  var toldGate = '';
+  function tellGate() {
+    var gate = window.B3GameGate; if (!gate || !gate.setPlaying) return;
+    var inRound = !!(L && !L.over), say = roomMode + '|' + inRound;
+    if (say !== toldGate) { toldGate = say; gate.setPlaying(roomMode, inRound); }
+  }
+  // His daily minutes of this game are used up, or the teacher closed it: he is told why, and can pick another game here.
+  function mayPlay(mode) {
+    var gate = window.B3GameGate, r = gate && gate.canPlay ? gate.canPlay(mode) : null;
+    if (!r || r.open) return true;
+    notice(r.message, true); return false;
+  }
+  tellGate();
+  setInterval(tellGate, 500);
+  window.addEventListener('b3gate:time-up', function (e) {
+    if (!roomRef) return;
+    leaveRoom(true); tellGate();
+    if (!locked) { show('pgLobby', true); drawLobby(); }
+    notice(e.detail && e.detail.message || 'Your time for this game is up for today.', true);
+  });
   function applyLock() {
     var was = locked;
     locked = (teacherLocked || gateLocked) && !me.teacher;
@@ -382,6 +403,7 @@
   function randomCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
   function createRoom() {
     if (locked || duplicateTab) return;
+    if (!mayPlay(pickedMode)) return;
     $('pgCreate').disabled = true;
     var mode = pickedMode, code = randomCode(), ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
@@ -393,6 +415,7 @@
   }
   function joinRoom(mode, code) {
     if (locked || duplicateTab) return;
+    if (!mayPlay(mode)) { drawLobby(); return; }
     var ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
       var v = s.val();

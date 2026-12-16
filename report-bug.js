@@ -255,6 +255,9 @@
   function place() {
     placeTimer = 0;
     if (!root_ || dialogOpen || !allowed()) return;
+    // The page is hidden while the access check runs (game-gate.js): nothing can be found at any spot then, so every spot looks free
+    // and the button landed on the page's own home button. Choose a spot when the page is really shown.
+    if (win.getComputedStyle(doc.documentElement).visibility === 'hidden') { schedulePlace(100); return; }
     textRectCache = new WeakMap();
     var vw = win.innerWidth, vh = win.innerHeight;
     // Stay where we are while that spot is still free.

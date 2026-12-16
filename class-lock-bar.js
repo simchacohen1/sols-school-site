@@ -5,6 +5,8 @@
    updateClassMode), so the boys' pages obey it as before. Only B3 ET / B3 WT have these site-wide settings: other classes get no banner. */
 (function (root) {
   'use strict';
+  // The school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow() { return root.B3SchoolClock ? root.B3SchoolClock.now() : new Date().getTime(); }
   var core = root.B3ClassLockBar;
   var MAX_MINUTES = 1440; // a timed unlock can last up to a day (the server allows the same)
   var UNLOCK_OPTIONS = [['keep', 'Until I lock it'], ['today', 'Rest of today'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['custom', 'Custom…']];
@@ -14,8 +16,11 @@
   function unlockChoice(value, customText, now) {
     if (value === 'keep') return { keep: true };
     if (value === 'today') {
-      var midnight = new Date(now); midnight.setHours(24, 0, 0, 0);
-      return { minutes: Math.min(MAX_MINUTES, Math.max(1, Math.ceil((midnight.getTime() - now) / 60000))), today: true };
+      // Midnight in New York (school time), wherever the teacher's computer thinks it is.
+      var ny = {};
+      new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(now)).forEach(function (p) { ny[p.type] = Number(p.value); });
+      return { minutes: Math.min(MAX_MINUTES, Math.max(1, 1440 - (ny.hour * 60 + ny.minute))), today: true };
     }
     if (value === 'custom') {
       var t = String(customText == null ? '' : customText).trim(), m = Number(t);
@@ -69,7 +74,7 @@
     var customInput = document.createElement('input');
     var unlock = pill('classLockUnlock', '#16a34a', function (e) {
       if (e.target === minutes) return;
-      var choice = unlockChoice(minutes.value, customInput.value, Date.now());
+      var choice = unlockChoice(minutes.value, customInput.value, schoolNow());
       if (choice.error) { msg.textContent = choice.error; msg.style.color = '#b91c1c'; customInput.focus(); return; }
       if (choice.keep) run(root.B3SiteSettings.updateClassMode(classId, 'open'), 'Unlocked until you lock it.');
       else run(root.B3SiteSettings.updateClassTimedOpen(classId, choice.minutes), choice.today ? 'Unlocked for the rest of today.' : 'Unlocked for ' + choice.minutes + ' minutes.');
@@ -114,14 +119,14 @@
     }
     function render() {
       if (!settings) return;
-      var s = core.summarize(settings, classId, Date.now());
+      var s = core.summarize(settings, classId, schoolNow());
       paint(s.open);
       wrap.setAttribute('data-state', s.state);
       var until = s.until ? core.clock(s.until) : '';
       if (s.state === 'site-off') { state.textContent = 'The whole school is locked right now'; sub.textContent = 'Only the owner can lift this.'; }
       else if (s.state === 'locked-schedule') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(schedule until ' + (s.headline.indexOf('midnight') > -1 ? 'midnight' : until) + ')'; }
       else if (s.state === 'locked-manual') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(locked by a teacher)'; }
-      else if (s.state === 'timed-open') { var u = new Date(s.until); state.textContent = 'Class is open until ' + (u.getHours() === 0 && u.getMinutes() === 0 ? 'midnight' : until); sub.textContent = 'Boys can use what is switched on below.'; }
+      else if (s.state === 'timed-open') { state.textContent = 'Class is open until ' + (/^12:00\sam$/.test(until) ? 'midnight' : until); sub.textContent = 'Boys can use what is switched on below.'; }
       else if (s.state === 'open') { state.textContent = 'Class is open'; sub.textContent = '(kept open by a teacher)'; }
       else { state.textContent = 'Class is open'; sub.textContent = s.detail || ''; }
       var off = s.state === 'site-off';

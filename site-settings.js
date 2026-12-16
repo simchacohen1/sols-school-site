@@ -912,8 +912,14 @@
     return value > 0 ? value : 0;
   }
 
+  // Locks, stars and timers use the school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolDate() {
+    const clock = typeof window !== "undefined" && window.B3SchoolClock;
+    return clock ? new Date(clock.now()) : new Date();
+  }
+
   function activeLockedGameList(settings, classId, date) {
-    const nowMs = (date instanceof Date ? date : new Date()).getTime();
+    const nowMs = (date instanceof Date ? date : schoolDate()).getTime();
     const raw = settings && settings.classLockedGameOverride ? settings.classLockedGameOverride[classId] : "";
     return lockedGameList(raw).filter(function (id) {
       const until = lockedGameExpiry(settings, classId, id);
@@ -924,7 +930,7 @@
   // When a new star should switch itself off: at the end of the lock that is
   // happening now, or of the next lock later today; otherwise at midnight.
   function lockedGameExpiryFor(settings, classId, date) {
-    const d = date instanceof Date ? date : new Date();
+    const d = date instanceof Date ? date : schoolDate();
     const now = getNewYorkNow(d);
     const startOfMinute = d.getTime() - (d.getTime() % 60000);
     const at = function (minutesAhead) { return startOfMinute + minutesAhead * 60000; };
@@ -947,7 +953,7 @@
 
   // When a star on a new class switches itself off: the next New York midnight (a manual lock has no end time).
   function newYorkMidnightMs() {
-    const d = new Date(), now = getNewYorkNow(d);
+    const d = schoolDate(), now = getNewYorkNow(d);
     return d.getTime() - (d.getTime() % 60000) + (1440 - now.minutes) * 60000;
   }
 
@@ -958,7 +964,7 @@
 
   // Rewrites one class's stars: drops expired ones, then adds/removes gameId.
   function writeLockedGames(settings, classId, ids, addId) {
-    const date = new Date();
+    const date = schoolDate();
     settings.classLockedGameOverride = settings.classLockedGameOverride || { et: "", wt: "" };
     settings.classLockedGameOverrideUntil = settings.classLockedGameOverrideUntil || {};
     const oldUntil = settings.classLockedGameOverrideUntil[classId] || {};
@@ -1011,7 +1017,7 @@
     if (!["et", "wt"].includes(classId)) return Promise.reject(new Error("Unknown class."));
     minutes = Math.round(Number(minutes));
     if (!(minutes >= 0 && minutes <= 1440)) return Promise.reject(new Error("Choose up to 1440 minutes (a whole day)."));
-    const until = minutes ? Date.now() + minutes * 60000 : 0;
+    const until = minutes ? schoolDate().getTime() + minutes * 60000 : 0;
     if (currentAccess.role === "teacher") return saveTeacherClassAccess(classId,{action:"timedOpen",minutes:minutes});
     return readOnce().then(function (settings) {
       if (until) settings.classAccess[classId].openUntil = until; else delete settings.classAccess[classId].openUntil;
@@ -1042,7 +1048,7 @@
   }
 
   function getNewYorkNow(date) {
-    const d = date instanceof Date ? date : new Date();
+    const d = date instanceof Date ? date : schoolDate();
     const formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: TIME_ZONE,
       weekday: "short",
@@ -1081,7 +1087,7 @@
     if (!["et", "wt"].includes(classId)) return false;
 
     const access = normalized.classAccess[classId];
-    if (access.openUntil && access.openUntil > (date instanceof Date ? date : new Date()).getTime()) return true;
+    if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return true;
     if (access.mode === "open") return true;
     if (access.mode === "locked") return false;
     return !isInLockedPeriod(access.lockWindows, date);
@@ -1093,7 +1099,7 @@
     if (!["et", "wt"].includes(classId)) return { open: false, reason: "Class not assigned" };
 
     const access = normalized.classAccess[classId];
-    if (access.openUntil && access.openUntil > (date instanceof Date ? date : new Date()).getTime()) return { open: true, reason: "Timed unlock", openUntil: access.openUntil };
+    if (access.openUntil && access.openUntil > (date instanceof Date ? date : schoolDate()).getTime()) return { open: true, reason: "Timed unlock", openUntil: access.openUntil };
     if (access.mode === "open") return { open: true, reason: "Manual override: OPEN" };
     if (access.mode === "locked") return { open: false, reason: "Manual override: LOCKED" };
     const locked = isInLockedPeriod(access.lockWindows, date);

@@ -6,7 +6,7 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.match(c, /setAttribute\("role", "switch"\)/);
   assert.match(c, /isOpen \? "Open" : "Closed"/);
   assert.match(c, /if \(isOpen\) send\(policy\.closeWrites\(\[item\.id\]/);
-  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /send\(policy\.openWrites\(ids, Date\.now\(\), minutes\)\)/);
+  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /send\(policy\.openWrites\(ids, schoolNow\(\), minutes\)\)/);
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
 test('three coloured sections, each with its own Open all / Close all', () => {

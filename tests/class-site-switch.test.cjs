@@ -72,7 +72,7 @@ test('a class schedule closes the switch outside class time (when class schedule
 test('wired on Teacher Home: in the class bar, own space, loaded with a fresh version, hidden in previews', () => {
   const html = fs.readFileSync(path.join(root, 'teacher-home.html'), 'utf8');
   assert.match(html, /<div id="fttQuickHost"[^>]*><\/div><div id="thSiteSwitch" class="th-site-switch" hidden><\/div><\/div>/);
-  assert.match(html, /<script src="class-site-switch\.js\?v=20261214-site-switch3"><\/script>/);
+  assert.match(html, /<script src="class-site-switch\.js\?v=20261215-clock"><\/script>/);
   assert.match(html, /B3ClassSiteSwitch\.mount\(q\('thSiteSwitch'\)/);
   assert.match(html, /!previewActive&&!principalHome\)window\.__thSiteSwitch=/);
   const css = fs.readFileSync(path.join(root, 'teacher-home.css'), 'utf8');

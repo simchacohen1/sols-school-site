@@ -8,6 +8,8 @@
    The pure parts (state(), etwtModeFor()) have no page or network, so tests can run them. */
 (function (root) {
   'use strict';
+  // The school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow() { return root.B3SchoolClock ? root.B3SchoolClock.now() : Date.now(); }
   var VALID = /^[A-Za-z0-9_-]{1,100}$/;
   function isEtWt(id) { return id === 'et' || id === 'wt'; }
 
@@ -16,7 +18,7 @@
   // 'closed-schedule' (outside its class schedule), 'unknown'.
   // input: { classId, settings (site settings), access, siteEnabled (the class record's own leaves), schedule (optional) }.
   function state(input, now) {
-    now = now || Date.now();
+    now = now || schoolNow();
     var id = input && input.classId, settings = (input && input.settings) || null;
     var out;
     if (isEtWt(id)) {
@@ -51,7 +53,7 @@
     if (!core || !settings || !settings.classAccess || !settings.classAccess[classId]) return 'open';
     var copy = JSON.parse(JSON.stringify(settings));
     copy.classAccess[classId].mode = 'auto'; delete copy.classAccess[classId].openUntil;
-    return core.summarize(copy, classId, now || Date.now()).open ? 'auto' : 'open';
+    return core.summarize(copy, classId, now || schoolNow()).open ? 'auto' : 'open';
   }
 
   function words(st) {
@@ -128,7 +130,7 @@
     }
     function current() {
       if (!settings || !recAnswered) return { open: false, reason: 'unknown', until: 0 };
-      return state({ classId: classId, settings: settings, access: rec.access, siteEnabled: rec.siteEnabled, schedule: schedule }, Date.now());
+      return state({ classId: classId, settings: settings, access: rec.access, siteEnabled: rec.siteEnabled, schedule: schedule }, schoolNow());
     }
     function paint() {
       if (!alive) return;
@@ -144,15 +146,15 @@
       var locked = st.reason === 'site-off' || st.reason === 'closed-schedule';
       btn.disabled = busy || !known || locked;
       btn.setAttribute('aria-disabled', String(btn.disabled));
-      if (Date.now() < failUntil) word.textContent = failText;
+      if (schoolNow() < failUntil) word.textContent = failText;
       else word.textContent = !known ? '…' : busy ? (on ? 'ON' : 'OFF') : on ? 'ON' : 'OFF';
       sub.textContent = short(st, on);
-      btn.title = Date.now() < failUntil ? 'That did not save. Please try again.' : words(st);
+      btn.title = schoolNow() < failUntil ? 'That did not save. Please try again.' : words(st);
       btn.setAttribute('aria-label', 'Boys can use the site: ' + (known ? (on ? 'ON' : 'OFF') : 'checking') + '. ' + words(st));
     }
     function save(on) {
       var api = root.B3SiteSettings, id = classId;
-      if (isEtWt(id)) return api.updateClassMode(id, etwtModeFor(on, settings, id, Date.now()));
+      if (isEtWt(id)) return api.updateClassMode(id, etwtModeFor(on, settings, id, schoolNow()));
       var role = api.getCurrentAccess ? api.getCurrentAccess().role : '';
       var p;
       if (role === 'teacher') p = api.manageClassAccessAction(id, 'platform', { mode: on ? 'open' : 'locked' });
@@ -179,7 +181,7 @@
         paint();
       }, function (e) {
         console.warn('Boys can use the site: did not save', e);
-        busy = false; pending = null; failText = 'Not saved'; failUntil = Date.now() + 4000; paint();
+        busy = false; pending = null; failText = 'Not saved'; failUntil = schoolNow() + 4000; paint();
         setTimeout(paint, 4100);
       });
     });

@@ -469,6 +469,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="shared/redo-notice.js?v=20261203-grades" defer></script>
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
+<script defer src="school-clock.js?v=20261215-1"></script>
 <script defer src="student-lock.js?v=20261209-lesson1" data-feature="home"></script>
 <script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
@@ -1420,7 +1421,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(typeof settingsApi.classHasLockedGameOverride==="function")return settingsApi.classHasLockedGameOverride(currentSettings,classId,gameId);
     if(!String(currentSettings.classLockedGameOverride?.[classId]||"").split(",").map(v=>v.trim()).includes(String(gameId)))return false;
     const until=Number(currentSettings.classLockedGameOverrideUntil?.[classId]?.[gameId])||0;
-    return !(until>0&&until<=Date.now());
+    return !(until>0&&until<=schoolNow());
   }
 
   function studentNudgeVisitKey(gameId){
@@ -1675,6 +1676,10 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
 
+  // Open, closed and timers use the school's clock (school-clock.js, the server's time), never this computer's own clock.
+  function schoolNow(){return window.B3SchoolClock?window.B3SchoolClock.now():Date.now();}
+  window.addEventListener("b3:school-clock",()=>renderStudentAccess());
+
   // The scheduled-open windows come from student-lock.js (it follows the class's locks live). Draw again the moment a window
   // starts or ends, so a page that is already open does not wait for the 15-second refresh.
   function scheduledOpenNow(gameId){try{return window.B3StudentLock?.scheduledOpen?.(gameId,myClassId)===true;}catch(e){return false;}}
@@ -1731,9 +1736,9 @@ document.addEventListener("DOMContentLoaded",function(){
       document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
     // The class's meeting times (class-schedule.js): outside them the whole class is closed to its boys, with a friendly line.
-    if(window.B3ClassSchedule&&myClassScheduleLoaded&&window.B3ClassSchedule.closedNow(myClassSchedule,Date.now())){
+    if(window.B3ClassSchedule&&myClassScheduleLoaded&&window.B3ClassSchedule.closedNow(myClassSchedule,schoolNow())){
       el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");
-      el("lockedTitle").textContent=window.B3ClassSchedule.status(myClassSchedule,Date.now()).text;
+      el("lockedTitle").textContent=window.B3ClassSchedule.status(myClassSchedule,schoolNow()).text;
       el("lockedMessage").textContent="Your tools open again when your class meets. You can come back then!";
       return;
     }
@@ -1741,7 +1746,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!legacyB3Class){
       // A timed unlock (access/openUntil) opens a locked class until it runs out; a starred tool (access/stars/<tool> = the time the
       // star ends) stays open while the class is locked. Same rules as the shared page gate.
-      const accessNow=myClassRecord?.access||{},nowMs=Date.now();
+      const accessNow=myClassRecord?.access||{},nowMs=schoolNow();
       const timedOpen=Number(accessNow.openUntil)>nowMs;
       const classLocked=!timedOpen&&(myClassRecord?.siteEnabled===false||accessNow.mode==="locked");
       const starOpen=id=>Number((accessNow.stars||{})[id==="class-gallery"?"gallery":id])>nowMs;
@@ -1773,7 +1778,7 @@ document.addEventListener("DOMContentLoaded",function(){
       return;
     }
 
-    const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date());
+    const info=settingsApi.describeClassAccess(currentSettings,myClassId,new Date(schoolNow()));
     watchScheduledOpen();
     let visible=0;
     gameDefinitions.forEach(game=>{
@@ -2217,7 +2222,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   function classCardHtml(classId){
     const access=currentSettings.classAccess[classId];
-    const info=settingsApi.describeClassAccess(currentSettings,classId,new Date());
+    const info=settingsApi.describeClassAccess(currentSettings,classId,new Date(schoolNow()));
     const editableDays=["mon","tue","wed","thu","fri"];
     const rows=editableDays.map(day=>{
       const ranges=Array.isArray(access.lockWindows[day])?access.lockWindows[day]:[];

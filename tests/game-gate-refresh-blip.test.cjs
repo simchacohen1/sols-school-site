@@ -17,7 +17,7 @@ function makeGate(){
     location:{search:''},sessionStorage:{getItem(){return '';}},
     window:{B3StudentTools:{},FTTFollowStudent:{allowsLockedActivity:async()=>false}},
     setTimeout(){return 1;},clearTimeout(){},
-    isGuestPreview:()=>false,storedTeacherBypass:()=>false,verifiedTeacherAccess:null,
+    schoolClockReady:async()=>{},isGuestPreview:()=>false,storedTeacherBypass:()=>false,verifiedTeacherAccess:null,
     loadOneScript:async()=>{},startFollowTeacherListener:()=>{},getStoredStudentId:()=>'boy1',
     databaseUrl:()=>'https://db',SETTINGS_PATH:'s',gameId:'davening',
     requestInFlight:false,refreshRequested:false,followActivityOpen:false,recheckPending:false,

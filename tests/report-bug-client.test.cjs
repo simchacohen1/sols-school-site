@@ -137,3 +137,13 @@ test('a tap never records visible text, aria-label or title (they carry names): 
   const odd = fake('a', { id: 'x "Moshe Levi"' }, 'Moshe Levi');
   assert.equal(R.describeTarget(odd), 'a');
 });
+
+test('REGRESSION: while the access check hides the page, the button picks no spot (every spot looked free, and it landed on the home button)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'report-bug.js'), 'utf8').replace(/\r\n/g, '\n');
+  const a = src.indexOf('  function place() {'), body = src.slice(a, src.indexOf('\n  }\n', a) + 4), again = [], picked = [];
+  let visibility = 'hidden';
+  const place = new Function('win', 'doc', 'schedulePlace', 'pickSpot', `let placeTimer=0,dialogOpen=false,spot=null,textRectCache=null;const SIZES=[],isFree=()=>true,btn={},root_={style:{}},allowed=()=>true;${body}return place;`)(
+    { getComputedStyle: () => ({ visibility }), innerWidth: 1366, innerHeight: 768 }, { documentElement: {} }, ms => again.push(ms), () => { picked.push(1); return { x: 1, y: 1, w: 9, h: 9 }; });
+  place(); assert.deepEqual([again.length, picked.length], [1, 0]);
+  visibility = 'visible'; place(); assert.deepEqual([again.length, picked.length], [1, 1]);
+});

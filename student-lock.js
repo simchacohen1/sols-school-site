@@ -33,6 +33,10 @@
       var s = document.createElement('script'); s.src = url; s.onload = resolve; s.onerror = reject; document.head.appendChild(s);
     });
   }
+  // The school's clock (school-clock.js): locks, stars and timed openings follow the server's time, never this computer's own clock.
+  if (!window.B3SchoolClock && !document.querySelector('script[src*="school-clock.js"]')) load(new URL('school-clock.js?v=20261215-1', base).href).catch(function () { /* own clock */ });
+  function schoolNow() { return window.B3SchoolClock ? window.B3SchoolClock.now() : Date.now(); }
+  window.addEventListener('b3:school-clock', function () { if (core && lockReady) evaluate(); });
   // My files opens in a new tab, where no lesson is running, so that tab does not know which class the boy is in right now. The page
   // that opens it adds ?liveClass=<class> (saved-work.js) and the lock check uses that class, as the lesson page does. Without it a
   // boy in several classes was covered by "Locked by your teacher" when ANY other class had Class Pointer locked.
@@ -140,7 +144,7 @@
     if (!core) return;
     // The locks come from the class the student is in right now (live lesson's class, else the class in session);
     // only when neither applies is a tool locked because ANY of his classes locks it.
-    var now = Date.now(), live = String(window.ClassPointerLiveClass || openerClass()),
+    var now = schoolNow(), live = String(window.ClassPointerLiveClass || openerClass()),
       current = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
@@ -343,7 +347,7 @@
     scheduledOpen: function (id, classId) {
       if (classId && core && locksByClass[classId] && core.FEATURES) {
         var f = core.FEATURES.filter(function (x) { return x.id === id; })[0];
-        return !!f && core.featureState(locksByClass[classId], f, Date.now()).kind === 'scheduled-open';
+        return !!f && core.featureState(locksByClass[classId], f, schoolNow()).kind === 'scheduled-open';
       }
       return !!(states[id] && states[id].kind === 'scheduled-open');
     },

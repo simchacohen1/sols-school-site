@@ -26,6 +26,13 @@
           ]
         },
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "Posuk Marking: a recording plays only when you press Play or are in Start marking, never by itself. Student Screens stay silent when a boy listens to his own recording."
+          ]
+        },
+        {
           "title": "Yiddish Library",
           "icon": "📚",
           "items": [

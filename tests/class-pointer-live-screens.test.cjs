@@ -154,6 +154,23 @@ test('teacher: each boy has his own replay and a boy who reconnects starts clean
   assert.equal(t.created.length,3,'arik\'s new page got a new replay');
 });
 
+test('teacher: a replay is always silent, also when the boy plays a recording on his own screen',async()=>{
+  const t=teacherContext(),m={id:'presence:a',studentId:'arik'};
+  t.api.attach(m,t.host(),true);
+  const audio=id=>({type:2,id,tagName:'audio',attributes:{src:'https://x/rec.webm',rr_mediaState:'played',rr_mediaMuted:false},childNodes:[]});
+  const page={type:0,id:1,childNodes:[{type:2,id:2,tagName:'body',attributes:{},childNodes:[audio(3)]}]};
+  t.api.fromStudent(m,msg([FULL[0],{type:2,timestamp:2,data:{node:page}}]));
+  t.api.fromStudent(m,msg([
+    {type:3,timestamp:3,data:{source:0,adds:[{parentId:2,nextId:null,node:audio(4)}],attributes:[],removes:[],texts:[]}},
+    {type:3,timestamp:4,data:{source:7,type:0,id:3,currentTime:0}},
+    {type:3,timestamp:5,data:{source:7,type:3,id:3,muted:false,volume:1}}]));
+  await sleep(400);
+  const ev=t.created[0].events,full=ev.find(e=>e.type===2),inc=ev.filter(e=>e.type===3);
+  assert.equal(full.data.node.childNodes[0].childNodes[0].attributes.rr_mediaMuted,true,'a recording already playing in his first picture');
+  assert.equal(inc[0].data.adds[0].node.attributes.rr_mediaMuted,true,'a recording added later');
+  assert.deepEqual(inc.slice(1).map(e=>e.data.muted),[true,true],'his play and volume taps');
+});
+
 // ---------- wiring (source-level guards so a later change cannot silently undo these) ----------
 test('wiring: the boy\'s page only follows mirror-ctl from his admitted lesson connection, and stops with the lesson connection',()=>{
   const share=read('class-pointer-prototype/activity-share.js');

@@ -1505,6 +1505,7 @@ function whoDidItTab(){
   return whoDidIt;
 }
 function markTab(tab){
+  if(typeof leaveGradeTab === 'function') leaveGradeTab(tab);   // no sound and no Start marking keys after the Marking tab is left
   currentTeacherTab = tab;
   document.body.classList.toggle('pp-report', tab === 'overview');
   document.body.classList.toggle('pp-grade', tab === 'grade');
@@ -3821,6 +3822,7 @@ function renderTranslationControls(row, key, have, audio){
       if(!player.paused){ player.pause(); return; }
       const src = await loadAudio();
       if(!src){ msg.textContent = 'Could not load the recording.'; return; }
+      if(!play.isConnected) return;   // the teacher left this page while it was loading
       try{ await player.play(); }catch(err){ console.warn(err); msg.textContent = 'Could not play the recording.'; }
     });
     play.setAttribute('aria-label', 'Play your recording');
@@ -5357,10 +5359,12 @@ function classPosukRecording(sid, posukKey, latest){
 
 /* ▶ plays the boy's recording (all parts in a row); tapping again stops it. A real <audio> element is used, so the
    "one recording at a time" rule keeps working. */
+let classPosukWanted = null;   // the recording the teacher pressed last; one that loads late never starts by itself
 async function classPosukPlay(btn, posukKey){
   const row = btn.closest('.bp-row');
   let audio = row.querySelector('audio');
-  if(audio && !audio.paused){ audio.pause(); return; }
+  if(audio && !audio.paused){ audio.pause(); classPosukWanted = null; return; }
+  const stillWanted = () => classPosukWanted === audio && audio.isConnected;
   if(!audio){
     const sid = btn.dataset.bpplay;
     const entry = (classPosukData[posukKey] || { doneList: [] }).doneList.find(d => d.studentId === sid);
@@ -5370,19 +5374,22 @@ async function classPosukPlay(btn, posukKey){
     audio.preload = 'none';
     audio.hidden = true;
     row.appendChild(audio);
+    classPosukWanted = audio;
     let i = 0;
     const load = async n => { const p = parts[n]; await B3PrivateMedia.setSource(audio, p.path || '', p.url || ''); };
     audio.addEventListener('play', () => { btn.textContent = '⏸'; btn.classList.add('playing'); });
     audio.addEventListener('pause', () => { btn.textContent = '▶'; btn.classList.remove('playing'); });
     audio.addEventListener('ended', async () => {
-      if(i + 1 < parts.length){ i++; await load(i); audio.play().catch(() => {}); }
+      if(i + 1 < parts.length){ i++; await load(i); if(stillWanted()) audio.play().catch(() => {}); }
       else { i = 0; btn.textContent = '▶'; btn.classList.remove('playing'); if(parts.length > 1) load(0); }
     });
     btn.disabled = true;
     try{ await load(0); }
     catch(err){ btn.disabled = false; btn.title = 'Recording unavailable: ' + err.message; btn.textContent = '⚠'; audio.remove(); return; }
     btn.disabled = false;
+    if(!stillWanted()) return;   // he left, or pressed another boy, while this one was loading
   }
+  classPosukWanted = audio;
   audio.play().catch(err => { btn.title = 'Could not play: ' + err.message; });
 }
 </script>
@@ -5711,6 +5718,49 @@ function renderGradeList(){
    (1 then 0 within a moment = 10, or G = 10). */
 let gradeMarking = null;     // { queue, idx, total, graded, skipped, failed, saves, lastText, card, oneTimer }
 let gradeOnDeleted = null;   // set while marking, so a Delete moves on instead of reloading the list
+/* RULE: a recording plays only when the teacher presses Play, or while he is in Start marking. Never by itself.
+   The sound link of a recording is fetched after its card opens, so Play has to wait for it. That wait belongs to the one card he
+   pressed: closing it, opening another one, leaving the tab or a slow connection ends it. Otherwise the recording would start
+   later by itself, from a card that is no longer on the screen. Every start that is not a tap on the player goes through here. */
+const GRADE_PLAY_WAIT_MS = 10000;
+let gradePlayWait = null;    // { audio, go, timer, done }
+function cancelGradePlayWait(){
+  const w = gradePlayWait;
+  if(!w) return;
+  gradePlayWait = null;
+  clearTimeout(w.timer);
+  w.audio.removeEventListener('canplay', w.go);
+  if(w.done) w.done();
+}
+function playWhenLoaded(card, audio, start, done){
+  cancelGradePlayWait();
+  if(!card.isConnected) return;
+  if(audio.readyState >= 2){ start(); return; }
+  const w = { audio, done, timer:null, go:null };
+  w.go = () => {
+    if(gradePlayWait !== w) return;
+    cancelGradePlayWait();
+    if(card.isConnected) start();
+  };
+  gradePlayWait = w;
+  audio.addEventListener('canplay', w.go);
+  const clock = card.querySelector('[data-clock]'); if(clock) clock.textContent = 'Loading…';   // so he does not think the tap was missed
+  // Start marking keeps waiting (he is sitting in front of it). A pressed Play gives up, so it cannot surprise him much later.
+  if(!gradeMarking) w.timer = setTimeout(() => { if(gradePlayWait === w) cancelGradePlayWait(); }, GRADE_PLAY_WAIT_MS);
+}
+function stopGradeSound(){
+  cancelGradePlayWait();
+  document.querySelectorAll('#gradeList audio, #gradeMarking audio').forEach(a => { try{ a.pause(); }catch(_e){} });
+}
+/* Called on every tab change. Start marking ends when the teacher goes to another tab: its keys (Space = play, 0-9 = grade)
+   must not keep working on a card he cannot see. Grades already tapped are still saved. */
+function leaveGradeTab(nextTab){
+  stopGradeSound();
+  if(!gradeMarking || nextTab === 'grade') return;   // loadGradeTab ends it itself, after the saves
+  clearTimeout(gradeMarking.oneTimer);
+  gradeMarking = null; gradeOnDeleted = null;
+  document.body.classList.remove('gm-marking');
+}
 function gradeDaysOf(rows){
   const days = new Map();
   rows.slice().sort((a, b) => (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0)).forEach(s => {
@@ -5727,6 +5777,7 @@ function gradeWaitingInOrder(){
 function markingKeysHint(){ return 'Space = play / pause · 0–9 = grade (1 then 0 = 10) · G = 10 · R = redo (press R, then a grade to give a mark with it, or tap “Send redo (no mark)”) · or tap a number'; }
 async function startMarking(){
   await closeGradeOpen();
+  if(!document.getElementById('gradeMarking')) return;   // he left the tab while the last grade was saving
   const queue = gradeWaitingInOrder();
   if(!queue.length) return;
   gradeView.openKey = '';
@@ -5782,6 +5833,7 @@ function renderMarking(){
   if(card._player) card._player.autoplay();
 }
 function markingPause(){
+  cancelGradePlayWait();
   document.querySelectorAll('#gradeMarking audio').forEach(a => { try{ a.pause(); }catch(_e){} });
 }
 function markingPicked(card, s, points){
@@ -5865,6 +5917,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keyup', e => markingKey(e, false));
 async function closeGradeOpen(){
+  cancelGradePlayWait();
   await flushGradeSaves();   // never lose a tap when a recording is closed
   document.querySelectorAll('.gm-item.is-open').forEach(item => {
     item.querySelectorAll('audio').forEach(a => { try{ a.pause(); }catch(_e){} });
@@ -6037,6 +6090,7 @@ function wireChainedPlayer(card, s, box){
     ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange'].forEach(ev => a.addEventListener(ev, paint));
     a.addEventListener('loadedmetadata', () => { a.playbackRate = gradeSpeed; });
     a.addEventListener('ended', () => {
+      if(!card.isConnected) return;
       if(i < audios.length - 1){ cur = i + 1; audios[cur].currentTime = 0; start(); }
       else { cur = 0; audios[0].currentTime = 0; }
       paint();
@@ -6051,7 +6105,11 @@ function wireChainedPlayer(card, s, box){
     if(wasPlaying) start();
     paint();
   };
-  play.onclick = () => { if(audios[cur].paused) start(); else audios[cur].pause(); };
+  play.onclick = () => {
+    if(!audios[cur].paused){ cancelGradePlayWait(); audios[cur].pause(); }
+    else if(audios[cur].getAttribute('src')) start();
+    else playWhenLoaded(card, audios[cur], start, paint);   // the sound link has not arrived yet
+  };
   scrub.addEventListener('pointerdown', () => { dragging = true; });
   scrub.addEventListener('input', () => { const t = total(); if(t) seek(Number(scrub.value) / 1000 * t); });
   const done = () => { dragging = false; paint(); };
@@ -6061,7 +6119,7 @@ function wireChainedPlayer(card, s, box){
   paint();
   card._player = {
     toggle: () => play.click(),
-    autoplay: () => { if(audios[cur].readyState >= 2) start(); else audios[cur].addEventListener('canplay', start, { once:true }); }
+    autoplay: () => playWhenLoaded(card, audios[cur], start, paint)
   };
 }
 function wirePlayer(card, s){
@@ -6086,7 +6144,12 @@ function wirePlayer(card, s){
   ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'durationchange'].forEach(ev => audio.addEventListener(ev, paint));
   audio.addEventListener('loadedmetadata', () => { audio.playbackRate = gradeSpeed; });
   audio.addEventListener('play', () => { audio.playbackRate = gradeSpeed; });
-  play.onclick = () => { if(audio.paused){ const p = audio.play(); if(p && p.catch) p.catch(() => {}); } else audio.pause(); };
+  const start = () => { const p = audio.play(); if(p && p.catch) p.catch(() => {}); };
+  play.onclick = () => {
+    if(!audio.paused){ cancelGradePlayWait(); audio.pause(); }
+    else if(audio.getAttribute('src')) start();
+    else playWhenLoaded(card, audio, start, paint);   // the sound link has not arrived yet
+  };
   scrub.addEventListener('pointerdown', () => { dragging = true; });
   scrub.addEventListener('input', () => { const t = total(); if(t) audio.currentTime = Number(scrub.value) / 1000 * t; clock.textContent = fmt(audio.currentTime) + ' / ' + fmt(t); });
   const done = () => { dragging = false; paint(); };
@@ -6097,10 +6160,7 @@ function wirePlayer(card, s){
   // Used by Start marking: start playing as soon as the recording has loaded (the sound link is fetched a moment after the card appears).
   card._player = {
     toggle: () => play.click(),
-    autoplay: () => {
-      const go = () => { const pr = audio.play(); if(pr && pr.catch) pr.catch(() => {}); };
-      if(audio.readyState >= 2) go(); else audio.addEventListener('canplay', go, { once:true });
-    }
+    autoplay: () => playWhenLoaded(card, audio, start, paint)
   };
 }
 async function flushGradeSaves(){
@@ -6278,7 +6338,7 @@ function wireGradeCard(card, s){
     try{
       const data = await postGradeAction({ action:'posuk-delete', studentId:s.sid, submissionId:s.id });
       msg.textContent = '🗑️ Deleted. ' + (data.refunded ? data.refunded + ' points refunded.' : 'Nothing had been charged, so nothing to refund.') + (data.refunded && !data.refundPosted ? ' (Refund could not be posted.)' : '');
-      if(gradeOnDeleted) gradeOnDeleted(s); else setTimeout(loadGradeTab, 900);
+      if(gradeOnDeleted) gradeOnDeleted(s); else setTimeout(() => { if(currentTeacherTab === 'grade') loadGradeTab(); }, 900);
     }catch(err){
       console.error(err);
       msg.textContent = '⚠️ ' + (err.message || 'Could not delete the recording.');

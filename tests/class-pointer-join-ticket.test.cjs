@@ -11,7 +11,7 @@ const ROOM_WT = 'class-pointer-aaaaaaaa-1234-1234-1234-123456789abc';
 const ROOM_NEW = 'class-pointer-bbbbbbbb-1234-1234-1234-123456789abc';
 const PEER = 'student-peer-0001', PEER2 = 'attacker-peer-0002';
 
-function fixture() {
+function fixture(ownPasscodes = {}) {
   const now = Date.now();
   const cls = (name, extra) => ({ name, active: true, ...extra });
   const rows = new Map([
@@ -32,7 +32,7 @@ function fixture() {
   ]);
   // legacy has a class member row but no passcode of its own (only the old shared default would match)
   rows.get('b3Games/workspaces/b3-2026/classes/et').members.legacy = { active: true };
-  const passcodes = { avi: '1111', benny: '2222', wes: '3333', nate: '4444', olly: '5555', gone: '6666' };
+  const passcodes = { avi: '1111', benny: '2222', wes: '3333', nate: '4444', olly: '5555', gone: '6666', ...ownPasscodes };
   const ref = path => ({
     once: async () => ({ val: () => { const v = rows.get(path); return v === undefined ? null : JSON.parse(JSON.stringify(v)); } }),
     set: async value => { if (value === null) rows.delete(path); else rows.set(path, JSON.parse(JSON.stringify(value))); },
@@ -73,15 +73,17 @@ function fixture() {
 }
 
 test('a verified class member gets a ticket and the teacher learns who they are from the server', async () => {
-  const f = fixture();
-  const t = await f.issue('avi', '1111');
+  // Tickets and database keys are random hex, so a digits-only passcode such as 1111 turns up in them by chance.
+  // This fictional passcode has letters that hex never uses: finding it anywhere means it really leaked.
+  const secret = 'synth-pin-xyz', f = fixture({ avi: secret });
+  const t = await f.issue('avi', secret);
   assert.equal(t.statusCode, 200, JSON.stringify(t.body));
   assert.match(t.body.token, /^[a-f0-9]{64}$/);
   const v = await f.verify(t.body.token);
   assert.equal(v.statusCode, 200, JSON.stringify(v.body));
   assert.equal(v.body.studentId, 'avi'); assert.equal(v.body.studentName, 'Avi Synthetic');
-  assert.equal([...f.rows.keys()].some(k => k.includes('1111')), false);
-  assert.equal(JSON.stringify(t.body).includes('1111'), false);
+  assert.equal(JSON.stringify([...f.rows]).includes(secret), false, 'no passcode in any stored key or value');
+  assert.equal(JSON.stringify([t.body, v.body]).includes(secret), false, 'no passcode in either response');
 });
 
 test('unauthorized: wrong passcode, shared default passcode, not in class, inactive, class without Pointer', async () => {

@@ -129,26 +129,28 @@ test('Multiplayer Center: games list and panel wait for all the answers before d
   assert.doesNotMatch(js, /snap.val\(\); itemStateLoaded = true;/);   // the old "first answer is enough"
   // every error path still shows the real message
   assert.ok((js.match(/markCatalogReady\(\);/g) || []).length >= 5);
-  // the teacher panel and its status text wait for the three answers
-  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school\); \};/);
+  // the teacher panel and its status text wait for all the answers
+  assert.match(js, /var panelDataReady = function \(\) \{ return !!\(panelAnswered\.gamesLocked && panelAnswered\.itemAccess && panelAnswered\.school && panelAnswered\.schoolTools\); \};/);
   assert.match(js, /if \(!panelDataReady\(\)\) \{ lockStatus\.textContent = ""; return; \}/);
   assert.match(js, /B3Loading\.release\("panel"\)/);
 });
 
-test('🔒 status ("46 open" / "All closed"): nothing is reported until all three places have answered', () => {
+test('🔒 status ("46 open" / "All closed"): nothing is reported until all the places have answered', () => {
   const calls = [], handlers = {};
   const db = { ref: p => ({ on: (ev, ok, err) => { handlers[p] = { ok, err }; return ok; }, off: () => {} }) };
   const policy = { ITEMS: [{ id: 'a' }, { id: 'b' }], evaluate: (st, id) => ({ open: !!(st.itemAccess && st.itemAccess[id] === 'open') }) };
   const stop = status.watch(db, policy, 'w', 'c', s => calls.push(s.text));
   const paths = Object.keys(handlers);
-  assert.equal(paths.length, 4);
+  assert.equal(paths.length, 5);
   handlers[paths[0]].ok({ val: () => false });          // gamesLocked answers first: still nothing to say
   assert.deepEqual(calls, []);
   handlers[paths[1]].ok({ val: () => ({ a: 'open', b: 'open' }) });   // itemAccess answers: still waiting for the rest
   assert.deepEqual(calls, []);
   handlers[paths[2]].ok({ val: () => null });
   assert.deepEqual(calls, []);
-  handlers[paths[3]].err();                              // a failed read counts as answered
+  handlers[paths[3]].ok({ val: () => null });
+  assert.deepEqual(calls, []);
+  handlers[paths[4]].err();                              // a failed read counts as answered
   assert.deepEqual(calls, ['2 open']);                   // never "All closed" first
   stop();
 });

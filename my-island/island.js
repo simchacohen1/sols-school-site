@@ -29,6 +29,19 @@
     try { a = firebase.app(name); } catch (_) { a = firebase.initializeApp(window.B3_FIREBASE_CONFIG, name); }
     return a;
   }
+  // The owner's school-wide switch (Owner Admin, Tools ON / OFF). While it is OFF this page never talks to the island server,
+  // not even behind the "Coming soon" cover: loading an island there can add coins to it. Resolves true when My Island is ON.
+  var switchedOff = false;
+  function ownerSwitchOn() {
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error('Could not open My Island. Check the internet and try again.')); }, 15000);
+      app().database().ref('b3Games/siteSettings/games/my-island').on('value', function (s) {
+        var was = switchedOff; switchedOff = s.val() === false;
+        if (was && !switchedOff) location.reload(); else resolve(!switchedOff);
+      }, reject);
+    });
+  }
+  function boySignedIn() { return !!(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId')); }
   async function signIn() {
     var id = sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId') || '';
     var name = sessionStorage.getItem('b3Games_studentName') || sessionStorage.getItem('posukPractice_studentName') || '';
@@ -46,6 +59,7 @@
   }
   async function api(action, payload) {
     if (state.preview) return previewApi(action, payload || {});
+    if (switchedOff) throw new Error('My Island is not open yet.');
     var user = state.auth && state.auth.currentUser;
     if (!user) throw new Error('Please sign in again.');
     var token = await user.getIdToken();
@@ -1146,7 +1160,7 @@
     // The island's area can also change size without a window resize (a banner or bar added above the page).
     if (window.ResizeObserver) { var lastH = 0; new ResizeObserver(function (e) { var h = Math.round(e[0].contentRect.height); if (h !== lastH) { lastH = h; renderIsland(); } }).observe($('island')); }
     try {
-      var signedIn = await signIn();
+      var signedIn = boySignedIn() && await ownerSwitchOn() && await signIn();   // switched OFF: the sample preview, nothing saved
       if (signedIn) {
         await reload();
         await locksKnown();

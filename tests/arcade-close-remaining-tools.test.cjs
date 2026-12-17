@@ -53,7 +53,8 @@ test('the new tools are in the catalog, closed by default, and feed the teacher 
     assert.equal(policy.isArcadeOnly(id), true);
   }
   // The checklist (multiplayer/center.js) and the settings page (games-tools-settings.js) build their rows from policy.ITEMS.
-  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /policy\.ITEMS\.filter\(function \(item\) \{ return item\.group === "tool"/);
+  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /shownItems\(\)\.filter\(function \(item\) \{ return item\.group === "tool"/);
+  assert.match(fs.readFileSync('multiplayer/center.js', 'utf8'), /shownItems = function \(\) \{ return policy\.ITEMS\.filter/);
   assert.match(fs.readFileSync('games-tools-settings.js', 'utf8'), /policy\.ITEMS\.filter/);
 });
 test('backend copies of the policy stay equal', () => {

@@ -25,11 +25,21 @@ test('regular teacher receives icon tiles with selected-class links',async()=>{
  assert.equal(t.yiddish.iconKind,'img');assert.match(t.yiddish.icon,/yiddish-icon-v2\.png/);
  assert.ok(!t['weekly-quiz'],'a tool the class does not have is never offered');
  assert.ok(t['class-activities']&&t['activity-history'],'tools every class has');
- assert.deepEqual(x.reads,['b3Games/workspaces/b3-2026/classes/mine']);
+ assert.deepEqual(x.reads,['b3Games/siteSettings/games','b3Games/workspaces/b3-2026/classes/mine']);
  assert.equal(c.canEdit,true,'a signed-in teacher can edit her own home');
  assert.equal(c.admin,null,'no Admin section for a teacher');
  assert.ok(!c.sideItems['nigri-sync'],'owner-only tools never reach a teacher');
  assert.ok(c.sideItems['manage-class']&&c.sideItems.approvals&&c.sideItems['follow-teacher']&&c.sideItems['bug-reports']);
+});
+test('a tool the owner hid from everyone has no tile for a teacher, and comes back when it is ON',async()=>{
+ const cls={name:'Mine',active:true,toolGrants:{chazara:true,'my-island':true}};
+ for(const [value,shown] of [[false,false],[true,true],[undefined,true]]){
+  const x=dashboard({'b3Games/workspaces/b3-2026/classes/mine':cls,'b3Games/siteSettings/games':{'my-island':value}});
+  await x.run({authorized:true,role:'teacher',classIds:['mine']});
+  const t=x.calls.at(-1).tiles;
+  assert.equal(!!t['my-island'],shown,'my-island = '+value);
+  assert.ok(t.chazara,'other tools are not touched');
+ }
 });
 test('disabled classes produce no teacher tiles',async()=>{
  const x=dashboard({'b3Games/workspaces/b3-2026/classes/mine':{active:false,toolGrants:{chazara:true}}});
@@ -40,7 +50,7 @@ test('administrator student tool entry lists active classes without using wildca
  const root='b3Games/workspaces/b3-2026/classes',row={name:'ET',active:true,members:{child:{active:true}}};
  const x=dashboard({[root]:{et:row,off:{active:false}},[root+'/et']:row},'?manageStudentTools=1');
  await x.run({authorized:true,role:'admin',classIds:['*']});
- assert.deepEqual(x.reads,[root,root+'/et']);assert.match(x.nodes.homeClassPick.innerHTML,/ET/);assert.doesNotMatch(x.nodes.homeClassPick.innerHTML,/off/);
+ assert.deepEqual(x.reads,[root,'b3Games/siteSettings/games',root+'/et']);assert.match(x.nodes.homeClassPick.innerHTML,/ET/);assert.doesNotMatch(x.nodes.homeClassPick.innerHTML,/off/);
 });
 test('teacher entry waits for auth before showing Google sign-in to signed-out visitors',async()=>{
  const x=dashboard({});

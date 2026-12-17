@@ -436,8 +436,11 @@ function cpGrantOf(tool){return CP_TILE_KEYS.includes(tool)?"posuk-practice-scro
 // tool follows its normal lock; a teacher can still lock or open it by hand any time (the server makes that win).
 let cpOsDraft=null;
 const CP_OS_DAYS=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sun","Sun"],["sat","Sat"]];
-function cpOsFeatures(){return (typeof B3StudentLockCore!=="undefined"&&B3StudentLockCore.FEATURES)||[]}
-function cpOsLabel(id){const f=cpOsFeatures().find(x=>x.id===id);return f?(f.icon+" "+f.label):id}
+// Without My Island while the owner hides it from everyone (Owner Admin > Tools ON / OFF).
+function cpHiddenByOwner(id){return id==="my-island"&&cpSettings?.games?.[id]===false}
+function cpOsFeatures(){return cpAllFeatures().filter(f=>!cpHiddenByOwner(f.id))}
+function cpAllFeatures(){return (typeof B3StudentLockCore!=="undefined"&&B3StudentLockCore.FEATURES)||[]}
+function cpOsLabel(id){const f=cpAllFeatures().find(x=>x.id===id);return f?(f.icon+" "+f.label):id}
 function cpOsWhen(sched){
   if(!sched||sched.off===true)return "Off (follows the normal lock)";
   const rules=B3StudentLockCore.rulesOf(sched);
@@ -500,7 +503,7 @@ function renderOwnerPlatformClass(panel){
  const lockedOv=lockOverrides.filter(k=>row.locks.overrides[k].state==="locked");
  // One state for the whole class: open means class access, feature locks and timed feature locks all agree.
  const mixed=isOpen&&(lockedFeatures>0||lockedOv.length>0),bigState=mixed?"mixed":isOpen?"open":"locked";
- const tools=cpGames().map(t=>({id:t.id==="class-gallery"?"gallery":t.id,name:t.name}));
+ const tools=cpGames().filter(t=>!cpHiddenByOwner(t.id)).map(t=>({id:t.id==="class-gallery"?"gallery":t.id,name:t.name}));
  tools.push({id:"tag",name:"Tag Game"});
  const known=new Set(),distinct=tools.filter(t=>{if(known.has(t.id))return false;known.add(t.id);return true});
  const rows=distinct.map(t=>{

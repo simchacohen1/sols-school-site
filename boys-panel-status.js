@@ -18,9 +18,14 @@
     });
     return Object.keys(seen);
   }
-  // state: { gamesLocked, itemAccess, school } as stored for the class. Returns { open, total, text }.
+  // The items a teacher sees: all of them, except tools the owner hid from everyone (siteSettings.games.<id> = false).
+  function shownItems(policy, state) {
+    var games = (state && state.schoolTools) || {};
+    return ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt && games[item.id] !== false; });
+  }
+  // state: { gamesLocked, itemAccess, school, schoolTools } as stored for the class. Returns { open, total, text }.
   function summarize(policy, state, now) {
-    var ids = ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) { return item.id; });
+    var ids = shownItems(policy, state).map(function (item) { return item.id; });
     ids = ids.concat(labIds(policy, state));
     var open = ids.filter(function (id) { return policy.evaluate(state || {}, id, now || schoolNow()).open; }).length;
     var text = open ? open + ' open' : 'All closed';
@@ -28,7 +33,7 @@
   }
   // Every tool and game with its open/closed answer, for the read-only view in a teacher preview ("View as teacher").
   function describe(policy, state, now) {
-    return ((policy && policy.ITEMS) || []).filter(function (item) { return !item.exempt; }).map(function (item) {
+    return shownItems(policy, state).map(function (item) {
       var tool = item.group !== 'game' && !item.category;
       var section = tool ? 'tool' : policy.groupOf(item.id, (state || {}).groups || {}, ((state || {}).itemAccess || {}).group);
       return { id: item.id, name: item.name || item.id, section: section, open: !!policy.evaluate(state || {}, item.id, now || schoolNow()).open };
@@ -39,7 +44,7 @@
   // Nothing is reported until ALL the places have answered once (a failed read counts as answered), so a half-loaded state
   // can never flash "All closed" before the real count (no-flash rule).
   function watch(db, policy, workspace, classId, cb) {
-    var state = {}, refs = [], timer = 0, any = false, waiting = 4;   // one per listen() below
+    var state = {}, refs = [], timer = 0, any = false, waiting = 5;   // one per listen() below
     var classPath = 'multiplayerCenter/workspaces/' + workspace + '/classes/' + classId;
     function emit() { if (any) cb(summarize(policy, state, schoolNow()), describe(policy, state, schoolNow())); }
     function listen(path, apply) {
@@ -53,6 +58,7 @@
     listen(classPath + '/itemAccess', function (v) { state.itemAccess = v; });
     listen('multiplayerCenter/workspaces/' + workspace + '/gameGroups', function (v) { state.groups = v || {}; });
     listen('multiplayerCenter/workspaces/' + workspace + '/schoolDefaults', function (v) { state.school = v || {}; });
+    listen('b3Games/siteSettings/games', function (v) { state.schoolTools = v || {}; });
     timer = setInterval(emit, 15000); // a timed opening ends by itself
     return function () { refs.forEach(function (stop) { stop(); }); clearInterval(timer); };
   }

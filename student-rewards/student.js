@@ -95,7 +95,8 @@ async function myIslandApi(action,payload={}){
 function loadIslandCoins(){
   if(teacherPreview||state.islandCoinsLoading||!auth?.currentUser)return;
   state.islandCoinsLoading=true;
-  myIslandApi('coin-info').then(j=>{state.islandCoins=j}).catch(()=>{state.islandCoins={open:false}}).finally(()=>{state.islandCoinsLoading=false;if(state.tab==='Rewards')renderTab()});
+  // Hidden from everyone by the owner (Owner Admin > Tools ON / OFF): no Island coins here either, and the server is not asked.
+  db.ref('b3Games/siteSettings/games/my-island').once('value').then(s=>s.val()===false?{open:false}:myIslandApi('coin-info')).then(j=>{state.islandCoins=j}).catch(()=>{state.islandCoins={open:false}}).finally(()=>{state.islandCoinsLoading=false;if(state.tab==='Rewards')renderTab()});
 }
 function islandCoinsHTML(balance){
   const ic=state.islandCoins;

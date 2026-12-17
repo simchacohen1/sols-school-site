@@ -1047,6 +1047,10 @@ document.addEventListener("DOMContentLoaded",function(){
 
 
   let currentSettings=settingsApi.defaultSettings;
+  // Tools the owner hid from everyone (Owner Admin > Tools ON / OFF): no tile for boys, guests or teachers. Until the saved
+  // settings arrive My Island stays hidden, so its tile never flashes.
+  let siteSettingsLoaded=false;
+  const hiddenByOwner=id=>id==="my-island"&&(!siteSettingsLoaded||currentSettings.games?.[id]===false);
   let currentUser=null;
   let isAuthorizedTeacher=false;
   let isAuthorizedAdmin=false;
@@ -1624,6 +1628,7 @@ document.addEventListener("DOMContentLoaded",function(){
     el("disabledMessage").classList.add("hidden");
     gameDefinitions.forEach(game=>{
       game.element.classList.remove("hidden","activity-closed");
+      game.element.classList.toggle("hidden",hiddenByOwner(game.id));
       if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile is not for guests
       game.element.querySelector(".activity-closed-badge")?.remove();
     });
@@ -1759,6 +1764,7 @@ document.addEventListener("DOMContentLoaded",function(){
       document.querySelector("#teacherToolsSection .teacher-tools-subtitle").classList.add("hidden");
       gameDefinitions.forEach(game=>{
         game.element.classList.remove("hidden","activity-closed");
+        game.element.classList.toggle("hidden",!isAuthorizedAdmin&&hiddenByOwner(game.id));
         if(B3HomeToolRegistry.classTile(game.id))game.element.classList.add("hidden"); // one class's own tile: opened from Teacher Home
         game.element.querySelector(".activity-closed-badge")?.remove();
       });
@@ -1799,7 +1805,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const tileKeyOf=card=>card.dataset.tileKey||card.dataset.gameId;
       const familyStar=gameId=>gameCards.some(card=>card.dataset.gameId===gameId&&starOpen(tileKeyOf(card)));
       const anyStar=classLocked&&gameDefinitions.some(game=>familyStar(game.id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&window.B3StudentTools.granted(myClassRecord,game.id));
-      const allow=allowedDuringLock(classLocked),allowTile=id=>allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
+      const allow=allowedDuringLock(classLocked),allowTile=id=>!hiddenByOwner(id)&&allow.tile(id)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,id)&&allow.granted(id);
       const anyAllowed=allow.ids.length>0&&(allowShows(allow)||gameDefinitions.some(game=>allowTile(game.id)));
       if(myClassRecord?.active===false||(classLocked&&!anyStar&&!anyAllowed)){
         el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");el("lockedTitle").textContent="Your class is locked";el("lockedMessage").textContent=String(myClassRecord?.name||myClassId)+" is locked right now. Your teacher can reopen it."+(studentClassChoices.length>1?" In a different class now? Press “Change class” above.":"");return;
@@ -1809,7 +1815,7 @@ document.addEventListener("DOMContentLoaded",function(){
       const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):window.B3StudentTools.granted(myClassRecord,id);
       let visible=0;
       gameDefinitions.forEach(game=>{
-        const show=allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(!classLocked||familyStar(game.id)));
+        const show=!hiddenByOwner(game.id)&&(allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(!classLocked||familyStar(game.id))));
         game.element.classList.toggle("hidden",!show);
         game.element.classList.remove("activity-closed");
         game.element.querySelector(".activity-closed-badge")?.remove();
@@ -1835,7 +1841,7 @@ document.addEventListener("DOMContentLoaded",function(){
     renderAllowNote(allow.ids);daveningTileFor(allow.ids);
     let visible=0;
     gameDefinitions.forEach(game=>{
-      const globallyActive=currentSettings.games?.[game.id]!==false;
+      const globallyActive=currentSettings.games?.[game.id]!==false&&!hiddenByOwner(game.id);
       const classOpen=currentSettings.classGames?.[myClassId]?.[game.id]!==false;
       // A tool inside its own weekly open window (Locks panel, "Opens by itself": Davening / Chayus Meter) stays open while
       // the class lock hours are on, like a star. An activity switched off for the class or the site still wins (above).
@@ -3041,7 +3047,7 @@ document.addEventListener("DOMContentLoaded",function(){
     }else{overrideRoster=[];renderStudentOverrideControls();stopApprovalCenter();}
   });
   el("actAsStudentCard").addEventListener("click",()=>settingsApi.openActAsStudentPicker());
-  settingsApi.subscribe(settings=>{currentSettings=settings;renderStudentAccess();renderAdminPanel();});
+  settingsApi.subscribe(settings=>{currentSettings=settings;siteSettingsLoaded=true;renderStudentAccess();renderAdminPanel();});
   setInterval(()=>{renderStudentAccess();},15000);
   Promise.resolve().then(restoreStudent).catch(console.warn).finally(()=>{
     homepageStudentChecked=true;

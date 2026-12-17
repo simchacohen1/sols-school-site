@@ -25,10 +25,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Shorashim · Approve pictures · Owner only | SOLS Tools</title>
-<link rel="stylesheet" href="style.css?v=20261215-vocab3d">
+<link rel="stylesheet" href="style.css?v=20261216-upload">
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"><\/script>')</script>
 <script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/12.15.0/firebase-storage-compat.js"></script><script>window.firebase&&firebase.storage||document.write('<script src="../../vendor/firebase/12.15.0/firebase-storage-compat.js"><\/script>')</script>
 <script src="../../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../../site-settings.js?v=20261216-keep-classes"></script>
 </head>
@@ -51,7 +52,7 @@
       <input id="pSearch" type="search" autocomplete="off" placeholder="Find a word" aria-label="Find a word (Hebrew or English)">
       <button type="button" class="btn primary small" id="pAll">Approve all shown</button>
     </div>
-    <p class="p2note">Boys see a picture only after you press <b>Approve</b>. Until then the word has no picture. <b>Replace</b> lets you pick another one, type any emoji, or paste a picture link.</p>
+    <p class="p2note">Boys see a picture only after you press <b>Approve</b>. Until then the word has no picture. <b>Replace</b> lets you pick another one, type any emoji, paste a picture link, or upload a picture.</p>
     <div class="p2grid" id="pGrid" data-bug-avoid aria-label="Words and their pictures"></div>
     <div class="p2pager"><button type="button" class="btn ghost small" id="pPrev">&larr; Back</button><span id="pPage"></span><button type="button" class="btn ghost small" id="pNext">Next &rarr;</button></div>
   </section>
@@ -66,6 +67,12 @@
     <input class="linkbox" id="pEmoji" type="text" autocomplete="off" placeholder="e.g. 📮">
     <label class="rule" for="pUrl">Or paste a picture link (must start with https://)</label>
     <input class="linkbox" id="pUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://...">
+    <div class="p2up hidden" id="pUpRow">
+      <img class="p2upimg hidden" id="pUpImg" alt="The picture you chose">
+      <div><button type="button" class="btn ghost small" id="pUpBtn">📁 Upload picture</button> <span class="rule">or press Ctrl+V to paste one</span>
+        <p class="p2upmsg" id="pUpMsg" role="status" aria-live="polite"></p></div>
+      <input type="file" id="pUpFile" hidden aria-label="Choose a picture file">
+    </div>
     <div class="row"><button type="button" class="btn primary" id="pUse">Use this picture</button><button type="button" class="btn ghost" id="pNone">No picture for this word</button><button type="button" class="btn ghost" id="pCancel">Cancel</button></div>
     <p class="rule">The new picture still waits for your Approve.</p>
   </div>
@@ -75,6 +82,7 @@
 <script src="lists.js?v=20261215-vocab3"></script>
 <script src="store.js?v=20261215-vocab3"></script>
 <script src="pics.js?v=20261215-vocab3d"></script>
-<script src="pictures.js?v=20261215-vocab3"></script>
+<script src="../teacher-screenshot.js?v=20261216-shared-upload"></script>
+<script src="pictures.js?v=20261216-upload2"></script>
 </body>
 </html>

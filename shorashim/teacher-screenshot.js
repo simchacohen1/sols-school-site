@@ -17,13 +17,14 @@
         url.pathname.startsWith('/v0/b/' + BUCKET + '/o/' + encodeURIComponent(PREFIX));
     } catch (_) { return false; }
   }
-  function allowedTeacher() {
+  function ownerSignedIn() {
     const user = firebase.auth().currentUser;
     // Matches the narrowly scoped proposed Storage rule. A student or an
     // ordinary signed-in Google user cannot acquire teacher upload access.
-    return !!(activeTeacherAccess?.authorized && user?.emailVerified &&
+    return !!(user?.emailVerified &&
       user.email === 'simcha5770@gmail.com');
   }
+  const allowedTeacher = () => !!(activeTeacherAccess?.authorized && ownerSignedIn());
   function picturePreview(button) {
     const src = button.dataset.art;
     if (!screenshotURL(src)) return;
@@ -64,6 +65,21 @@
       image.src = objectURL;
     });
   }
+  /* Store a prepared picture and return its link. Files are never overwritten or deleted (Storage rule). */
+  async function storePicture(blob) {
+    const user = firebase.auth().currentUser;
+    if (!user || !ownerSignedIn()) throw Error('Sign in as the approved teacher again.');
+    const filename = Date.now() + '-' + Math.random().toString(36).slice(2) + '.webp';
+    const ref = firebase.storage().ref(PREFIX + user.uid + '/' + filename);
+    await ref.put(blob, {contentType: 'image/webp'});
+    const url = await ref.getDownloadURL();
+    if (!screenshotURL(url)) throw Error('Could not verify the picture link.');
+    return url;
+  }
+  // The owner's Picture Suggestions page (revamp/pictures.html) uses the same uploader, without the word catalog below.
+  window.ShorashimPictureUpload = { INPUT_TYPES, ownerSignedIn, prepare: prepareScreenshot, store: storePicture };
+  if (typeof renderCatalog !== 'function') return;
+
   async function upload(id, file, row) {
     const item = (state.catalog.shorashim || []).find(x => x.id === id);
     if (!item || !allowedTeacher()) return;
@@ -76,14 +92,9 @@
         throw Error('First unselect one of the four pictures for this word.');
       message.textContent = 'Preparing screenshot…';
       const blob = await prepareScreenshot(file);
-      const user = firebase.auth().currentUser;
-      if (!user || !allowedTeacher()) throw Error('Sign in as the approved teacher again.');
-      const filename = Date.now() + '-' + Math.random().toString(36).slice(2) + '.webp';
-      const ref = firebase.storage().ref(PREFIX + user.uid + '/' + filename);
+      if (!allowedTeacher()) throw Error('Sign in as the approved teacher again.');
       message.textContent = 'Uploading screenshot…';
-      await ref.put(blob, {contentType: 'image/webp'});
-      const url = await ref.getDownloadURL();
-      if (!screenshotURL(url)) throw Error('Could not verify the picture link.');
+      const url = await storePicture(blob);
       // Persist only the URL in the class catalog, not image bytes.
       const previousArt = item.art;
       const previousPool = item.artPool;

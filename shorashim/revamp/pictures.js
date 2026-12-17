@@ -2,11 +2,12 @@
    - A word's picture here is: the one the owner picked with Replace (shorashimPictures/proposed/<wordId>, owner-only), else the first
      suggestion in picture-suggestions.json (emoji, made for this page; boys never load that file).
    - Approve writes shorashimPictures/approved/<wordId> = { url, at }. Only an approved picture is ever shown to a boy; until then a word has none.
-   - Replace: another suggestion, any emoji he types, a picture link, or "no picture". It still waits for Approve.
+   - Replace: another suggestion, any emoji he types, a picture link, an uploaded picture, or "no picture". It still waits for Approve.
+   - Upload picture: the same owner-only uploader as the Shorashim teacher page (../teacher-screenshot.js). The file is stored only when he presses Use.
    Words: the main path (Vocab 1 to 3), the 3rd grade booklet, Perek 18 and Perek 19, by level, 12 to a page (no long list). */
 (function () {
   'use strict';
-  const S = window.ShorashimStore, P = window.ShorashimPics, L = window.ShorashimLists;
+  const S = window.ShorashimStore, P = window.ShorashimPics, L = window.ShorashimLists, U = window.ShorashimPictureUpload;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const msg = t => { $('pmsg').textContent = t; $('p-msg').classList.remove('hidden'); $('p-body').classList.add('hidden'); };
@@ -100,9 +101,37 @@
       if (approved[id] && !alts.includes(approved[id].url)) alts.push(approved[id].url);
       $('pAlts').innerHTML = alts.map(u => '<button type="button" class="p2alt' + (u === ui.dlg.pick ? ' on' : '') + '" data-url="' + esc(u) + '">' + P.html(u, 'choice') + '</button>').join('') || '<p class="rule">No other suggestions.</p>';
       $('pEmoji').value = ''; $('pUrl').value = '';
+      clearUpload(); $('pUpRow').classList.toggle('hidden', !(U && U.ownerSignedIn()));
       $('pDlg').classList.remove('hidden'); (($('pAlts').querySelector('.p2alt')) || $('pEmoji')).focus();
     }
-    const closeDlg = () => { $('pDlg').classList.add('hidden'); ui.dlg = null; };
+    const closeDlg = () => { clearUpload(); $('pDlg').classList.add('hidden'); ui.dlg = null; };
+    /* ---- Upload picture: choose or paste a file, see it, then Use stores it and proposes it (never approves it) */
+    const upMsg = (t, err) => { $('pUpMsg').textContent = t || ''; $('pUpMsg').classList.toggle('err', !!err); };
+    const clearUpload = () => {
+      const img = $('pUpImg'); if (img.src) URL.revokeObjectURL(img.src);
+      img.removeAttribute('src'); img.classList.add('hidden'); $('pUse').disabled = false; upMsg('');
+      if (ui.dlg) ui.dlg.blob = null;
+    };
+    async function chooseFile(file) {
+      const dlg = ui.dlg; if (!dlg || !file || !U || !U.ownerSignedIn()) return;
+      clearUpload(); upMsg('Getting the picture ready…');
+      try {
+        const blob = await U.prepare(file); if (ui.dlg !== dlg) return;
+        dlg.blob = blob; $('pUpImg').src = URL.createObjectURL(blob); $('pUpImg').classList.remove('hidden');
+        $('pEmoji').value = ''; $('pUrl').value = ''; $('pAlts').querySelectorAll('.p2alt').forEach(x => x.classList.remove('on'));
+        upMsg('Press “Use this picture” to upload it.');
+      } catch (e) { if (ui.dlg === dlg) upMsg(e && e.message || 'Could not read that picture.', true); }
+    }
+    async function useUpload() {
+      const dlg = ui.dlg; $('pUse').disabled = true; upMsg('Uploading…');
+      try {
+        const url = await U.store(dlg.blob); if (ui.dlg !== dlg) return;   // cancelled meanwhile: nothing is proposed
+        await useDlg(url);
+        if (ui.dlg === dlg) upMsg('Uploaded, but the choice was not saved. Press Use this picture to try again.', true);
+      } catch (e) {
+        if (ui.dlg === dlg) upMsg(/unauthorized|denied/i.test(String(e && e.code)) ? 'This account may not upload pictures.' : 'Could not upload: ' + (e && e.message || 'error'), true);
+      } finally { if (ui.dlg === dlg) $('pUse').disabled = false; }
+    }
     async function useDlg(url, none) {
       const id = ui.dlg.id;
       try {
@@ -135,8 +164,18 @@
         draw();
       } catch (e) { status('Could not do that: ' + (e && e.code || 'error'), true); }
     };
-    $('pAlts').onclick = ev => { const b = ev.target.closest('[data-url]'); if (!b) return; ui.dlg.pick = b.dataset.url; $('pAlts').querySelectorAll('.p2alt').forEach(x => x.classList.toggle('on', x === b)); };
+    $('pAlts').onclick = ev => { const b = ev.target.closest('[data-url]'); if (!b) return; clearUpload(); ui.dlg.pick = b.dataset.url; $('pAlts').querySelectorAll('.p2alt').forEach(x => x.classList.toggle('on', x === b)); };
+    if (U) $('pUpFile').accept = U.INPUT_TYPES.join(',');
+    $('pUpBtn').onclick = () => $('pUpFile').click();
+    $('pUpFile').onchange = () => { const f = $('pUpFile').files[0]; $('pUpFile').value = ''; chooseFile(f); };
+    document.addEventListener('paste', ev => {   // on the page: with no text box focused, the browser does not send the paste to the window
+      if (!ui.dlg) return;
+      const it = Array.from(ev.clipboardData && ev.clipboardData.items || []).find(x => x.kind === 'file' && x.type.startsWith('image/'));
+      if (it) { ev.preventDefault(); chooseFile(it.getAsFile()); }
+    });
+    $('pEmoji').oninput = $('pUrl').oninput = () => { if (ui.dlg && ui.dlg.blob) clearUpload(); };
     $('pUse').onclick = () => {
+      if (ui.dlg.blob) return useUpload();
       const em = $('pEmoji').value.trim(), link = $('pUrl').value.trim();
       if (em) { const u = P.emojiUrl(em); if (!u) return status('Only emoji there please (up to 3).', true); return useDlg(u); }
       if (link) { if (!P.HTTPS.test(link)) return status('The link must start with https://', true); return useDlg(link); }

@@ -551,6 +551,11 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .p2word{font-size:20px;margin:0}
 .p2alts{display:flex;flex-wrap:wrap;gap:8px}
 .p2alt{width:78px;height:78px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;padding:0;overflow:hidden}
+.p2up{display:flex;gap:10px;align-items:center;min-height:64px}
+.p2up.hidden,.p2upimg.hidden{display:none}
+.p2upimg{width:64px;height:64px;object-fit:cover;border:2px solid var(--primary);border-radius:10px;flex:none}
+.p2upmsg{margin:2px 0 0;font-size:13px;color:#475569;min-height:18px}
+.p2upmsg.err{color:#b91c1c}
 .p2alt.on{border-color:var(--primary);box-shadow:0 0 0 3px #93c5fd}
 .p2alt .picemoji{font-size:40px}
 .p2alt .picimg{width:100%;height:100%;object-fit:cover}

@@ -1274,7 +1274,7 @@
     function sendTabState(){
       if(persistentShareWindow||!admitted||!presenceConn?.open)return;
       const now=Date.now();
-      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null})}catch{}
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true})}catch{}
     }
     function looked(){if(tabVisible()){lookFrom=Date.now();lookEnd=0}else if(lookFrom&&!lookEnd)lookEnd=Date.now();sendTabState()}
     if(!persistentShareWindow){

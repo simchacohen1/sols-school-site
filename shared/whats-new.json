@@ -25,7 +25,10 @@
             "👁 A principal can watch the boys’ sols.tools screens in his own school’s live lessons. Watch only: you see a “Principal is viewing” tag, and the boys’ note now says “Your teacher or principal”.",
             "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
             "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
-            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
+            "Class Pointer in two tabs: share an Interactive or whiteboard from one and watch Student Screens in the other. The boys always follow the tab that shares, whichever you opened first.",
+            "Interactive: “Not seeing it” now says when a boy’s page is closed and he only sees the lock.",
+            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”).",
+            "Student Screens in its own tab: the tiles stay up to date by themselves, also after that tab was in the background or the lesson tab was refreshed. No need to refresh."
           ]
         },
         {

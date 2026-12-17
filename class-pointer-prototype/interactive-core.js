@@ -58,7 +58,8 @@
     const mine=(entries||[]).filter(m=>m&&m.admitted===true&&m.connection&&m.connection.open===true&&studentKey(m)===key&&cleanName(m.activity,40)&&m.activity!=='Screen sharing window')
       .sort((a,b)=>(b.lookAt||0)-(a.lookAt||0));
     const page=mine.length?cleanName(mine[0].activity,40):'';
-    return /^(presentation|class pointer)\b/i.test(page)?'':page;
+    // Closed: he sees the lock (or "Coming soon") there, not the page. Only its name was shown before, as if he was in it (17 Dec 2026).
+    return !page||/^(presentation|class pointer)\b/i.test(page)?'':page+(mine[0].closed===true?' (closed, he sees the lock)':'');
   }
   // A tab he is not looking at waits while he has another tab in front: the activity is not sent to him twice over.
   function waitsBehind(entry,entries){

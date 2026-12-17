@@ -175,5 +175,6 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
   fs.writeFileSync(path.join(SHOTS, 'follow-log.json'), JSON.stringify(log, null, 1));
   // Real classes: a page change must show within a few seconds (the limit allows for GitHub's slow machines).
   for (const r of log) if (r.secs > 12 && r.ok) problems.push(r.step + ': took ' + r.secs + ' seconds');
+  console.log('lesson tab link:', JSON.stringify(await t.evaluate(() => (window as any).ClassPointerTeacherDebug?.())), 'slow or wrong:', JSON.stringify(problems));
   expect(problems, 'every tile showed the page the boy was looking at').toEqual([]);
 });

@@ -121,3 +121,39 @@ test('home: no "Change class" while a class of his is meeting, and a pick cannot
   const home = read('index.html');
   assert.match(home, /filter\(c=>c\.id!==myClassId&&!meets\)/); assert.match(home, /studentClassChoices\.length<2\|\|!!meets/); assert.match(home, /if\(!manualClassPick\|\|meets\)autoPickCurrentClass\(\)/);
 });
+
+// 17 Dec 2026: B5 ET Afternoon was Locked but had no class times, so it never counted as meeting. Its boys stayed signed in to B5 ET Morning,
+// which was over and open, and played all afternoon.
+const thu = t => Date.parse('2026-12-17T' + t + ':00-05:00');
+const week = (...times) => ({ enabled: true, days: Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri'].map(d => [d, Object.fromEntries(times.map(([start, end], i) => ['abc'[i], { start, end }]))])) });
+const at = async (time, schedules, signedIn) => {
+  const ids = Object.keys(schedules), real = Date.now;
+  M.reset(); Date.now = () => thu(time);
+  try { await M.refresh(ids, async id => schedules[id]); return M.known(ids, signedIn); } finally { Date.now = real; M.reset(); }
+};
+const B5 = { b5_et_morning: week(['08:45', '10:30'], ['10:45', '12:00']), b5_et_afternoon: null };
+test('an afternoon class with no class times still counts as meeting in its usual hours', async () => {
+  for (const t of ['12:45', '13:50', '14:00', '15:14']) assert.equal(await at(t, B5, 'b5_et_morning'), 'b5_et_afternoon', t);
+  for (const t of ['12:30', '15:15', '20:00']) assert.equal(await at(t, B5, 'b5_et_morning'), '', t + ': nobody meets, the signed-in class decides');
+  assert.equal(await at('11:00', B5, 'b5_et_afternoon'), 'b5_et_morning', 'its lock does not reach into the morning class');
+  assert.equal(await at('10:35', B5, 'b5_et_morning'), '', 'nor into the morning recess');
+});
+test('times saved but not in use count as none; a class\'s own times in use are the only ones that count for it', async () => {
+  assert.equal(await at('14:30', { ...B5, b5_et_afternoon: { ...week(['09:00', '09:30']), enabled: false } }, 'b5_et_morning'), 'b5_et_afternoon');
+  assert.equal(await at('14:30', { ...B5, b5_et_afternoon: week(['13:00', '14:00']) }, 'b5_et_morning'), '');
+});
+test('a class\'s own times win over another class\'s usual hours, also when he is signed in to the other', async () => {
+  assert.equal(await at('14:30', { b5_et_morning: week(['14:00', '15:00']), b5_et_afternoon: null }, 'b5_et_afternoon'), 'b5_et_morning');
+});
+test('usual hours need an id that says which class and which half of the day', () => {
+  assert.deepEqual(M.usualHours('b5_et_afternoon').days.thu, { a: { start: '12:45', end: '15:15' } });
+  assert.deepEqual(M.usualHours('b4_et_1_2_afternoon').days.thu, { a: { start: '12:45', end: '15:15' } });
+  for (const id of ['b6_wt_boys', 'b7_wt', 'b8_combined_afternoon', 'ygoodman', 'et', '']) assert.equal(M.usualHours(id), null, id);
+});
+test('times he may not read still change nothing for that class', async () => {
+  const real = Date.now; M.reset(); Date.now = () => thu('14:30');
+  try {
+    await M.refresh(Object.keys(B5), async id => { if (id === 'b5_et_afternoon') throw new Error('HTTP 401'); return B5[id]; });
+    assert.equal(M.known(Object.keys(B5), 'b5_et_morning'), '');
+  } finally { Date.now = real; M.reset(); }
+});

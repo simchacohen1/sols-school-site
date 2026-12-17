@@ -93,6 +93,7 @@
           "items": [
             "“Games are closed” now shows only when they really are. A boy with slow internet sees “Checking… (slow connection)” while the page keeps trying, then “Can’t reach the server”.",
             "A lock now counts only for the class a boy is signed in to. A boy in two classes is no longer blocked by a lock in the other one, and the locked screen says which class is locked.",
+            "A locked morning or afternoon class now stays locked for its boys during its usual hours, even when you never saved class times. They can no longer play by staying in their other class.",
             "“Allow now” works after you lock the whole class: the boys’ home page shows just the tool you allowed, and it opens. Everything else stays locked.",
             "“Unlock class for 15 min” now really opens the games and tools for the boys, not only shows them. What you closed yourself stays closed, and when the time is up it all goes back by itself."
           ]

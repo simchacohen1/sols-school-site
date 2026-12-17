@@ -3,7 +3,10 @@
  * afternoon class, and "Change class" used to get them around a lock.
  *
  * Meeting = inside a class time of the timetable the class keeps to (class-day.js; saved times nobody switched on do not count): B3's own times for ET and WT, the Class times page for
- * every other class. Outside every class time nothing here applies: the class he is signed in to decides, as before.
+ * every other class. A class that keeps to no times of its own, with "morning" or "afternoon" in its id (b5_et_afternoon), meets in the usual
+ * hours of that half day (master-schedule.js, first class to last, recess included). Those hours only say WHICH class he is in now: they
+ * never close or open anything, the class's own lock does. Without them a Locked afternoon class did not count (17 Dec 2026): its boys
+ * played in their morning class, which was over and open. Outside every class time nothing here applies: the class he is signed in to decides, as before.
  *
  * On a boy's page the answer is carried out by signing him in to the meeting class (the same sign-in "Change class" does) and loading the
  * page again, so the page gate, the server and the saved work all see that one class. Used by game-gate.js, student-lock.js and the home page.
@@ -15,6 +18,8 @@
   'use strict';
   var WS = 'b3-2026', FRESH_MS = 60 * 1000, REFUSED_MS = 5 * 60 * 1000;
   var day = function () { return root.B3ClassDay || (typeof require === 'function' ? require('./class-day.js') : null); };
+  var base = typeof document !== 'undefined' && document.currentScript && document.currentScript.src || '';
+  var master = function () { return root.B3MasterSchedule || (typeof require === 'function' ? require('./master-schedule.js') : null); };
   // The school's clock when the page has it (school-clock.js), so a boy's own computer clock cannot hide a meeting.
   function now() { return root.B3SchoolClock && typeof root.B3SchoolClock.now === 'function' ? root.B3SchoolClock.now() : Date.now(); }
 
@@ -22,9 +27,20 @@
   function meetingOf(schedule, at) {
     return day() && schedule && typeof schedule === 'object' && schedule.enabled === true && schedule.days ? day().running(schedule.days, at) : null;
   }
-  // Which class is meeting now: '' when none. Two at once: the one he is signed in to if it is one of them, else the one that began last.
+  // The usual hours of a class that keeps to no times of its own: one block a day. null when its id does not say which class and half day.
+  function usualHours(classId) {
+    var name = String(classId || '').replace(/[_-]+/g, ' ');
+    var found = /\b(morning|afternoon)\b/i.test(name) && master() ? master().suggest(name) : null;
+    if (!found) return null;
+    var times = master().timesOf(found.key, found.part), days = {};
+    Object.keys(times).forEach(function (d) { days[d] = { a: { start: times[d][0].start, end: times[d][times[d].length - 1].end } }; });
+    return { enabled: true, usual: true, days: days };
+  }
+  // Which class is meeting now: '' when none. A class's own times win over another class's usual hours. Two at once: the one he is signed
+  // in to if it is one of them, else the one that began last.
   function pick(byClass, signedIn, at) {
-    var meeting = Object.keys(byClass || {}).map(function (id) { var m = meetingOf(byClass[id], at); return m ? { id: id, start: m.start } : null; }).filter(Boolean);
+    var meeting = Object.keys(byClass || {}).map(function (id) { var m = meetingOf(byClass[id], at); return m ? { id: id, start: m.start, usual: byClass[id].usual === true } : null; }).filter(Boolean);
+    if (meeting.some(function (m) { return !m.usual; })) meeting = meeting.filter(function (m) { return !m.usual; });
     if (meeting.some(function (m) { return m.id === signedIn; })) return signedIn;
     meeting.sort(function (a, b) { return a.start < b.start ? 1 : a.start > b.start ? -1 : a.id < b.id ? -1 : 1; });
     return meeting.length ? meeting[0].id : '';
@@ -36,9 +52,20 @@
   // Where a class's times are, and the same { days } shape from both places.
   function pathOf(classId) { return day().isB3(classId) ? 'b3Games/siteSettings/classAccess/' + classId : 'multiplayerCenter/workspaces/' + WS + '/classes/' + encodeURIComponent(classId) + '/schedule'; }
   function timesFrom(classId, value) {
-    if (!day().isB3(classId)) return value;
+    if (!day().isB3(classId)) return day().follows(classId, value) ? value : usualHours(classId) || value;
     var access = {}; access[classId] = value;
     return { enabled: true, days: day().timesOf(classId, { settings: { classAccess: access } }) };
+  }
+  // The usual hours are a file of their own, loaded once. No file is no answer, so refresh() throws and it is tried again.
+  var loading = null;
+  function loadMaster() {
+    if (master() || typeof document === 'undefined') return Promise.resolve();
+    return loading || (loading = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = new URL('master-schedule.js?v=20261216-1', base || document.baseURI).href; s.onload = resolve;
+      s.onerror = function () { loading = null; s.remove(); reject(new Error('The usual class hours did not load')); };
+      document.head.appendChild(s);
+    }));
   }
   async function read(classId, path) {
     var app = root.firebase.app(), user = root.firebase.auth().currentUser, url = new URL(app.options.databaseURL), ns = url.searchParams.get('ns');
@@ -49,6 +76,7 @@
   // Reads what is missing or old. Throws when a class's times were never read and there is no answer now (no answer is not "no meeting").
   async function refresh(classIds, reader) {
     var failed = null;
+    await loadMaster();
     await Promise.all(classIds.map(async function (id) {
       var have = saved[id];
       if (have && Date.now() - have.at < (have.refused ? REFUSED_MS : FRESH_MS)) return;
@@ -123,7 +151,7 @@
     return moving;
   }
 
-  var api = { meetingOf: meetingOf, pick: pick, refresh: refresh, known: known, current: current, isBoy: isBoy, move: move, address: address,
+  var api = { meetingOf: meetingOf, usualHours: usualHours, pick: pick, refresh: refresh, known: known, current: current, isBoy: isBoy, move: move, address: address,
     reset: function () { saved = {}; moving = null; } };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3ClassMeeting = api;

@@ -23,7 +23,7 @@ Applies to all AI sessions working in this repository.
 The owner teaches from the same computer the sessions run on, so heavy local work slows his lesson.
 
 - During school hours, New York time (Monday–Thursday 8:45 am – 3:35 pm, Friday 8:45 am – 12:00 pm), sessions on his computer must **not** run heavy local work:
-  no `npm install` / `npm ci`, no full test suites, no builds, no emulators (Firebase emulators included), and no browser (Playwright) runs.
+  no `npm install` / `npm ci`, no full test suites, no builds, no emulators (Firebase emulators included), and no local browser (Playwright) runs. Staging browser tests on GitHub Actions do not use his computer, so they are fine.
 - Light work is fine in school hours: reading and editing files, `git`, a single small unit test file, `gh`, and lint on the files you changed.
 - Do the heavy work after school (or on Sunday), and have the PR ready and waiting. Check the time with PowerShell `Get-Date` (plain `date` in Git Bash is UTC).
 - Applies to every session and assistant, including scripts and scheduled tasks.
@@ -115,14 +115,18 @@ Several sessions (the owner's and Shmully's) work at once. These rules stop one 
 - If anything fails, fix it, redeploy the preview and test again. Say plainly what was and was not verified.
 - Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, `playwright.staging.config.ts`) so they can be rerun.
-- Run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
+- For local debugging only: run Playwright only from the shared install at `D:\GitHub\_pwtools` (the browsers and `@playwright/test` live there). If it is missing, install it there once. Never link to, copy, or borrow another worktree's `node_modules`, and do not run `npm install` in a worktree just for Playwright.
 - Only ask me to test what needs a teacher's judgment (how it looks, teaching content, stroke order).
 
 ### Browser tests run on GitHub Actions, not on the owner's computer
 
 Sessions trigger the workflow **"Staging browser tests"** and wait for its result, instead of running staging browser
-tests locally. Runs are parallel, so sessions never queue on one machine, and the school-hours rule below does not apply
-to them (GitHub's machines, fictional staging accounts only).
+tests locally. This is the default for every session: start the workflow, or add the label `staging-browser-tests` to the PR
+(see "Alternative" below). It does not need the owner's computer or its D: drive, so a missing D: drive is never a reason to
+skip or delay them. Runs are parallel, so sessions never queue on one machine.
+
+**School hours:** these runs may go at any time, school hours included, because they use neither the owner's computer nor the
+live site (GitHub's machines, staging previews and fictional staging accounts only). Local browser tests stay outside school hours.
 1. Push your branch. You do not need to merge `main` first: the run tests (and deploys the preview from) a copy of
    your branch merged with the latest `main`, and says which main commit it used. If your branch conflicts with
    `main` the run stops with a clear message: merge `origin/main` into the branch yourself, keeping both sides.
@@ -150,7 +154,7 @@ to them (GitHub's machines, fictional staging accounts only).
 
 ### Playwright run rules (every session, every assistant)
 - These rules apply to local Playwright runs (quick debugging).
-- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+- Never run **local** browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Git Bash's plain `date` shows UTC, not
   New York time, so never use it to decide whether it is school hours before scheduling or running anything tied to them.

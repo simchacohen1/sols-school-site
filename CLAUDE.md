@@ -81,17 +81,19 @@ He often cannot test, so "ready" means you already tested it. For every fix or f
 - If anything fails, fix it, redeploy the preview and test again. Do not report a failing or partly tested change as done; say plainly what was and was not verified.
 - Use your OWN temporary fictional test class, never the shared `TEST-ALEF` / `TEST-BEIS`. Create it before the run and delete it after, also when the run fails: `node scripts/staging-test-class.mjs create [--name <slug>] [--student <id>] [--teacher <uid>]` prints the class id (`TEST-<BRANCH>`, staging only); `node scripts/staging-test-class.mjs delete <classId>` removes it and everything it wrote. It refuses the shared fixtures and any class it did not create.
 - Keep the browser tests in the repo (`e2e-staging/`, run with `playwright.staging.config.ts`) so they can be rerun later. Reuse the helpers in `e2e-staging/staging-common.ts`. Never commit credentials or screenshots of passcodes.
-- For Playwright, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
+- For local Playwright debugging, always use the shared install at `D:\GitHub\_pwtools` (install there if it is missing). Never link to, copy, or borrow another worktree's `node_modules`, and do not `npm install` in a worktree just for Playwright.
 - Only ask him to test what needs a teacher's judgment: how it looks, teaching content, stroke order and the like. Do not ask him to check whether it works.
 - The PR description lists what the browser tests covered and what is left for his judgment.
 
 ### Browser tests go to GitHub Actions
-Do not run staging browser tests locally. Trigger the workflow "Staging browser tests" and wait for it:
-`gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="x.spec.ts" -f preview_url=<your preview address>`,
-then `gh run watch`. Full steps in [AGENTS.md](AGENTS.md). Local Playwright is only for quick debugging, still through the lock below.
+Staging browser tests run on GitHub Actions by default, not on his computer, so they do not need the D: drive. They use neither
+his computer nor the live site, so they may run during school hours. Local browser tests stay outside school hours.
+Start the workflow "Staging browser tests" (or add the label `staging-browser-tests` to the PR, with a `staging-specs:` line in its description) and wait for it:
+`gh workflow run staging-browser-tests.yml --ref <branch> -f branch=<branch> -f specs="x.spec.ts"`,
+then `gh run watch`. Leave `preview_url` out: the run then deploys your branch first, otherwise it tests an old build. Full steps in [AGENTS.md](AGENTS.md). Local Playwright is only for quick debugging, still through the lock below.
 
 ### Playwright run rules (every session, every assistant)
-- Never run browser (Playwright) tests during school hours, New York time: Monday–Thursday
+- Never run **local** browser (Playwright) tests during school hours, New York time: Monday–Thursday
   8:45 am – 3:35 pm, and Friday 8:45 am – 12:00 pm. Wait until after. Sundays are fine.
 - Check the time with PowerShell `Get-Date` (or `TZ=America/New_York date` in Git Bash). Git Bash's plain `date` shows UTC, not
   New York time, so never use it to decide whether it is school hours before scheduling or running anything tied to them.

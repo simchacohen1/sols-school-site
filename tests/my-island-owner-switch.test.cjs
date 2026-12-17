@@ -26,7 +26,7 @@ function gate(tool, { classId = 'c1', teacher = null, pending = false } = {}) {
     const parent = Object.keys(data).find(k => p.startsWith(k + '/'));
     return parent ? p.slice(parent.length + 1).split('/').reduce((v, k) => v && v[k], data[parent]) ?? null : null;
   };
-  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3LockAllowCore: require('../lock-allow-core.js'), B3ClassSchedule: require('../class-schedule.js'), addEventListener: noop, dispatchEvent: noop };
+  const win = { firebase, B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3LockAllowCore: require('../lock-allow-core.js'), B3ClassDay: require('../class-day.js'), addEventListener: noop, dispatchEvent: noop };
   const store = { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) };
   const ctx = { document, window: win, firebase, location: { search: '?class=' + classId, pathname: '/' }, sessionStorage: store, localStorage: store, URL, URLSearchParams, AbortController, Intl, Date, console, Event: function Event(t) { this.type = t; }, CustomEvent: function CustomEvent(t) { this.type = t; }, JSON, setTimeout: () => 1, clearTimeout: noop, setInterval: noop, fetch: async url => ({ ok: true, json: async () => rest(url) }) };
   const start = /  (?:if \(!isGuestPreview\(\)\) )?watchTeacherAccess\(\);\s*checkNow\(\);/, source = read('game-gate.js');

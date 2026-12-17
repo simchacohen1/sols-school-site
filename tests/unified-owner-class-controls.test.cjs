@@ -6,8 +6,9 @@ const vm=require('node:vm');
 
 function harness(classId='testing') {
   const html=fs.readFileSync('admin.html','utf8');
-  const start=html.indexOf('function cpFeatureOf(tool)');
+  const start=html.indexOf('function cpFeatureOf(tool)'),times=html.indexOf('// The times of every class outside B3 (class-day.js)');
   const end=html.indexOf('async function cpSave(',start);
+  const B3ClassDay=require('../class-day.js');
   assert.ok(start>0&&end>start,'Owner class editor must exist');
   const controls={
     lock:{dataset:{cpBig:'locked'}},
@@ -30,11 +31,12 @@ function harness(classId='testing') {
       return [];
     }
   };
-  const writes=[],lockCalls=[];
+  const writes=[],lockCalls=[],choices=[];
   const db={ref(path=''){
     return {
       async set(value){writes.push({path,method:'set',value})},
       async update(value){writes.push({path,method:'update',value})},
+      on(){},
       async once(){return {val:()=>null}}
     };
   }};
@@ -45,6 +47,7 @@ function harness(classId='testing') {
     family_and_friends:{name:'Family and Friends',active:true,toolGrants:{halacha:false}}
   };
   const ctx={
+    B3ClassDay,currentTab:'access',renderOwnerControl:()=>{},
     cpClass:classId,cpRecords:classes,cpSettings:{siteEnabled:true},
     cpBusy:false,cpMsg:'',frame:{contentWindow:{
       firebase:{database:()=>db},B3SiteSettings:{workspaceId:'b3-2026'}
@@ -52,26 +55,24 @@ function harness(classId='testing') {
     document:{getElementById:()=>null},
     cpGames:()=>[{id:'halacha',name:'Halacha'},{id:'posuk-practice-scroll',name:'Posuk Practice'}],
     cpClassTabs:()=>'',cpBindClassTabs:()=>{},cpEsc:String,
-    cpApi:()=>({newYorkMidnightMs:()=>1900000000000,updateSiteEnabled:async()=>{throw Error('Unexpected global update')},manageStudentLocks:async(id,body)=>{lockCalls.push({id,...body});return {ok:true}}}),
+    cpApi:()=>({setClassChoice:async(id,choice)=>{choices.push([id,choice])},newYorkMidnightMs:()=>1900000000000,updateSiteEnabled:async()=>{throw Error('Unexpected global update')},manageStudentLocks:async(id,body)=>{lockCalls.push({id,...body});return {ok:true}}}),
     cpSave:async(fn)=>await fn(),console
   };
   vm.createContext(ctx);
-  vm.runInContext(html.slice(start,end),ctx);
-  return {ctx,panel,controls,writes,lockCalls,render:()=>ctx.renderOwnerPlatformClass(panel)};
+  vm.runInContext(html.slice(times,html.indexOf('function cpEsc(',times))+html.slice(start,end),ctx);
+  return {ctx,panel,controls,writes,lockCalls,choices,render:()=>ctx.renderOwnerPlatformClass(panel)};
 }
 const ROOT='b3Games/workspaces/b3-2026/classes';
 
-test('the big LOCK switch locks the class and every feature of that class only',async()=>{
+test('Locked is the one choice of that class only: no feature is locked one by one (that would outlast the lock)',async()=>{
   const x=harness('testing');
   x.render();
   assert.match(x.panel.innerHTML,/Testing/);
   await x.controls.lock.onclick();
-  assert.equal(x.writes.length,1);
-  assert.deepEqual(JSON.parse(JSON.stringify(x.writes[0].value)),{[ROOT+'/testing/access/mode']:'locked',[ROOT+'/testing/access/openUntil']:null});
-  assert.deepEqual(JSON.parse(JSON.stringify(x.lockCalls)),[{id:'testing',action:'setAll',locked:true}]);
+  assert.deepEqual(x.choices,[['testing','locked']]);assert.deepEqual(x.writes,[]);assert.deepEqual(x.lockCalls,[]);
 });
 
-test('the big OPEN switch opens class access, every feature lock and every tool of that class in one press',async()=>{
+test('Open is the one choice, and it also switches every tool of that class on and clears the Arcade own lock',async()=>{
   const x=harness('testing');
   x.render();
   await x.controls.open.onclick();
@@ -81,13 +82,10 @@ test('the big OPEN switch opens class access, every feature lock and every tool 
   x.writes.splice(0,x.writes.length,...x.writes.filter(w=>!/\/gamesLocked$/.test(w.path)));
   assert.equal(x.writes.length,1);
   const update=x.writes[0].value;
-  assert.equal(update[ROOT+'/testing/access/mode'],'open');
-  assert.equal(update[ROOT+'/testing/siteEnabled'],true);
-  assert.equal(update[ROOT+'/testing/access/openUntil'],null);
+  assert.deepEqual(x.choices,[['testing','open']]);
   assert.equal(update[ROOT+'/testing/toolGrants/halacha'],true);
   assert.equal(update[ROOT+'/testing/toolGrants/posuk-practice-scroll'],true);
   assert.ok(Object.keys(update).every(k=>k.startsWith(ROOT+'/testing/')),'only the selected class is written');
-  assert.deepEqual(JSON.parse(JSON.stringify(x.lockCalls)),[{id:'testing',action:'setAll',locked:false}]);
 });
 
 test('15 min after LOCK opens the features first, then sets the class open-until time',async()=>{
@@ -130,23 +128,22 @@ test('each Chumash Cheder tile has its own star and its own lock',async()=>{
   assert.deepEqual(JSON.parse(JSON.stringify(x.lockCalls)),[{id:'testing',action:'setFeature',featureId:'record-mishnayos',locked:true}],'locking one tile locks only that tile');
 });
 
-test('LOCK keeps a starred tool open and OPEN clears every star',async()=>{
+test('Class Access shows the same three choices as Teacher Home, with what the class is doing now',()=>{
   const x=harness('testing');
-  x.ctx.cpRecords.testing.access={stars:{halacha:Date.now()+3600000}};
   x.render();
-  await x.controls.lock.onclick();
-  assert.deepEqual(JSON.parse(JSON.stringify(x.lockCalls)),[{id:'testing',action:'setAll',locked:true},{id:'testing',action:'setFeature',featureId:'halacha',locked:false}]);
-  x.writes.length=0;
-  await x.controls.open.onclick();
-  assert.equal(JSON.parse(JSON.stringify(x.writes[0].value))[ROOT+'/testing/access/stars'],null);
+  for(const word of ['Keep to schedule','Locked','Open'])assert.ok(x.panel.innerHTML.includes(word),word);
+  for(const id of ['auto','locked','open'])assert.match(x.panel.innerHTML,new RegExp('data-cp-big="'+id+'"'));
+  x.ctx.cpRecords.testing.access={mode:'locked',modeUntil:Date.now()-1000};
+  x.render();
+  assert.match(x.panel.innerHTML,/Testing is OPEN/,'a Locked that ended keeps to the schedule again');
 });
 
 test('student pages honour the timed unlock and stars: game gate, student home page, Arcade server rule',()=>{
   const gate=fs.readFileSync('game-gate.js','utf8'),home=fs.readFileSync('index.html','utf8');
   assert.match(gate,/access\.stars\[starKey\]/);
   assert.match(gate,/record-mishnayos-quiz/);assert.match(gate,/chumash-quiz/);
-  assert.match(gate,/assignedClass\.access&&assignedClass\.access\.openUntil/);
-  assert.match(home,/accessNow\.openUntil/);
+  assert.match(gate,/access: assignedClass && assignedClass\.access/);
+  assert.match(home,/access:myClassRecord\?\.access/);
   assert.match(home,/accessNow\.stars/);
   const policy=require('../backend/functions/multiplayer-lock-policy.cjs'),t=new Date('2026-11-23T16:00:00Z');
   const ok=(access)=>policy.allowsMultiplayer({actorRole:'student',classId:'testing',studentId:'x',settings:{siteEnabled:true},classRow:{siteEnabled:true,access},date:t});

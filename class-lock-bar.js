@@ -1,6 +1,6 @@
 /* The whole-class lock banner at the top of the 🔒 "What can the boys use?" panel (multiplayer/center.js puts it above the items).
    Red when the class is locked ("Class is locked — boys can't use anything right now (schedule until 2:47 pm)") with a green
-   "Unlock class for [15 min ▾]" button (Until I lock it, Rest of today, 15/30/45/60 min or Custom minutes); green when it is open, with "Lock class now". "Follow the schedule" appears when a teacher
+   "Unlock class for [15 min ▾]" button (Until next class time, Rest of today, 15/30/45/60 min or Custom minutes); green when it is open, with "Lock class now". "Keep to schedule" appears when a teacher
    has overridden the schedule. Same data and same teacher function as Class Access (B3SiteSettings.updateClassTimedOpen /
    updateClassMode), so the boys' pages obey it as before. Only B3 ET / B3 WT have these site-wide settings: other classes get no banner. */
 (function (root) {
@@ -9,9 +9,9 @@
   function schoolNow() { return root.B3SchoolClock ? root.B3SchoolClock.now() : new Date().getTime(); }
   var core = root.B3ClassLockBar;
   var MAX_MINUTES = 1440; // a timed unlock can last up to a day (the server allows the same)
-  var UNLOCK_OPTIONS = [['keep', 'Until I lock it'], ['today', 'Rest of today'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['custom', 'Custom…']];
+  var UNLOCK_OPTIONS = [['keep', 'Until next class time'], ['today', 'Rest of today'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['custom', 'Custom…']];
 
-  // What the chosen "Unlock class for" option means right now: {keep} = stay open until a teacher locks it,
+  // What the chosen "Unlock class for" option means right now: {keep} = the choice "Open" (class-day.js: until the next class time starts),
   // {minutes, today} = a timed unlock, {error} = Custom without a whole number of minutes (1 to a day).
   function unlockChoice(value, customText, now) {
     if (value === 'keep') return { keep: true };
@@ -25,7 +25,7 @@
     if (value === 'custom') {
       var t = String(customText == null ? '' : customText).trim(), m = Number(t);
       if (t === '' || !Number.isFinite(m) || Math.round(m) < 1) return { error: 'Type how many minutes (Custom) first.' };
-      if (Math.round(m) > MAX_MINUTES) return { error: 'Custom can be at most ' + MAX_MINUTES + ' minutes (a whole day). For longer, pick Until I lock it.' };
+      if (Math.round(m) > MAX_MINUTES) return { error: 'Custom can be at most ' + MAX_MINUTES + ' minutes (a whole day). For longer, pick Until next class time.' };
       return { minutes: Math.round(m) };
     }
     var n = Number(value);
@@ -35,7 +35,7 @@
   function loadSiteSettings(cb) {
     if (root.B3SiteSettings) return cb();
     var s = document.createElement('script');
-    s.src = '../site-settings.js?v=20261216-keep-classes';
+    s.src = '../site-settings.js?v=20261215-day1';
     s.onload = cb; s.onerror = function () {};
     document.head.appendChild(s);
   }
@@ -68,7 +68,7 @@
       b.addEventListener('click', fn); btns.appendChild(b); return b;
     }
     // "Unlock class for [15 min ▾]": the whole green pill unlocks; the little list inside it sets how long.
-    // Until I lock it = kept open (mode "open"); Rest of today = until midnight; Custom = the teacher types any number of minutes.
+    // Until next class time = the choice "Open"; Rest of today = until midnight; Custom = the teacher types any number of minutes.
     var minutes = document.createElement('select');
     var custom = document.createElement('span');
     var customInput = document.createElement('input');
@@ -76,7 +76,7 @@
       if (e.target === minutes) return;
       var choice = unlockChoice(minutes.value, customInput.value, schoolNow());
       if (choice.error) { msg.textContent = choice.error; msg.style.color = '#b91c1c'; customInput.focus(); return; }
-      if (choice.keep) run(root.B3SiteSettings.updateClassMode(classId, 'open'), 'Unlocked until you lock it.');
+      if (choice.keep) run(root.B3SiteSettings.setClassChoice(classId, 'open'), 'Unlocked until the next class time.');
       else run(root.B3SiteSettings.updateClassTimedOpen(classId, choice.minutes), choice.today ? 'Unlocked for the rest of today.' : 'Unlocked for ' + choice.minutes + ' minutes.');
     });
     var unlockText = document.createElement('span'); unlockText.textContent = 'Unlock class for ';
@@ -99,10 +99,10 @@
     customInput.addEventListener('input', function () { msg.textContent = ''; });
     customInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); unlock.click(); } });
     minutes.addEventListener('change', function () { msg.textContent = ''; render(); if (minutes.value === 'custom') customInput.focus(); });
-    var lockNow = pill('classLockNow', '#dc2626', function () { run(root.B3SiteSettings.updateClassMode(classId, 'locked'), 'Locked now.'); });
+    var lockNow = pill('classLockNow', '#dc2626', function () { run(root.B3SiteSettings.setClassChoice(classId, 'locked'), 'Locked now.'); });
     lockNow.textContent = '🔒 Lock class now';
-    var follow = pill('classLockFollow', '#1d4ed8', function () { run(root.B3SiteSettings.updateClassMode(classId, 'auto'), 'Back on the schedule.'); });
-    follow.textContent = '📅 Follow the schedule';
+    var follow = pill('classLockFollow', '#1d4ed8', function () { run(root.B3SiteSettings.setClassChoice(classId, 'auto'), 'Back on the schedule.'); });
+    follow.textContent = '🕒 Keep to schedule';
     follow.style.fontSize = '15px';
     // The box has its own display style, so hide it with display (the hidden attribute alone would not win).
     function showCustom(on) { custom.hidden = !on; custom.style.display = on ? 'inline-flex' : 'none'; }
@@ -124,10 +124,9 @@
       wrap.setAttribute('data-state', s.state);
       var until = s.until ? core.clock(s.until) : '';
       if (s.state === 'site-off') { state.textContent = 'The whole school is locked right now'; sub.textContent = 'Only the owner can lift this.'; }
-      else if (s.state === 'locked-schedule') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(schedule until ' + (s.headline.indexOf('midnight') > -1 ? 'midnight' : until) + ')'; }
-      else if (s.state === 'locked-manual') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = '(locked by a teacher)'; }
+      else if (s.state === 'locked-schedule') { state.textContent = 'It’s class time: the boys’ tools are closed'; sub.textContent = s.detail; }
+      else if (s.state === 'locked-manual') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = s.detail; }
       else if (s.state === 'timed-open') { state.textContent = 'Class is open until ' + (/^12:00\sam$/.test(until) ? 'midnight' : until); sub.textContent = 'Boys can use what is switched on below.'; }
-      else if (s.state === 'open') { state.textContent = 'Class is open'; sub.textContent = '(kept open by a teacher)'; }
       else { state.textContent = 'Class is open'; sub.textContent = s.detail || ''; }
       var off = s.state === 'site-off';
       unlock.hidden = s.open || off;

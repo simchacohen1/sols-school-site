@@ -101,7 +101,7 @@ test('the page gate\'s closed cover names the class; waiting, the emergency lock
   assert.match(gate, /nameClosedClass\(title, isLock, waiting\);\n  \}/);
 });
 test('the home page\'s locked card names the class', () => {
-  assert.match(read('index.html'), /"Your class is locked";el\("lockedMessage"\)\.textContent=String\(myClassRecord\?\.name\|\|myClassId\)\+" is locked right now/);
+  assert.match(read('index.html'), /"Your class is locked";el\("lockedMessage"\)\.textContent=\(inClassText\|\|String\(myClassRecord\?\.name\|\|myClassId\)\+" is locked right now/);
 });
 
 // Allow now after the big LOCK button (15 Dec 2026): it locks the class AND every tool, and the cover stayed up over the allowed tool.

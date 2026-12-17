@@ -243,7 +243,7 @@
     }
     // A teacher or admin signs in with Google; the site's own settings say what the account may do.
     try {
-      await load(abs('../site-settings.js?v=20261216-keep-classes'), () => root.B3SiteSettings);
+      await load(abs('../site-settings.js?v=20261215-day1'), () => root.B3SiteSettings);
       const result = await new Promise(resolve => {
         let done = false;
         const finish = v => { if (!done) { done = true; resolve(v); } };

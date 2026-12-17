@@ -143,8 +143,11 @@
   function isArcadeOnly(id) { return known(id) && entry(id).arcadeOnly === true; }
   function isTeacherOnly(id) { return known(id) && entry(id).teacherOnly === true; }
   function isGame(id) { return known(id) && entry(id).group === 'game'; }
+  // What closes by itself in class (class-day.js, status({ game })): every game, the Games hub, and My Island (a reward, not a lesson).
+  function closesInClass(id) { return id === 'multiplayer-center' || id === 'my-island' || isGame(id); }
 
-  // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} } } (any part may be missing)
+  // state: { gamesLocked, itemAccess: { openUntil:{}, closedUntil:{}, defaultOn:{} }, free } (any part may be missing)
+  // free = outside the class's school day (class-day.js status().free): everything is open except what the teacher closed.
   function evaluate(state, id, now) {
     state = state || {};
     now = Number(now) || Date.now();
@@ -160,6 +163,7 @@
     if (closedUntil > now) return { open: false, reason: 'closed-today', until: closedUntil };
     var classDefault = own(access.defaultOn, id);
     if (classDefault === true) return { open: true, reason: 'default-on', until: 0 };
+    if (state.free === true) return { open: true, reason: 'free-time', until: 0 };
     if (classDefault === false) return { open: false, reason: 'default-off', until: 0 };
     if (own((state.school || {}).defaultOn, id) === true) return { open: true, reason: 'default-on', until: 0 };
     return { open: false, reason: 'default-off', until: 0 };
@@ -219,13 +223,17 @@
 
   // What "Open selected" / "Open all" write (a flat update at the class path). minutes = 0 (or none) means: open until the
   // end of the day. Opening any game also clears the old "Lock Games" flag, because the teacher is choosing to open it.
-  function openWrites(ids, now, minutes) {
+  // closesAt (ms) = when the class's next class time starts (class-day.js): the games left open close then; the learning tools too
+  // when the class's whole site closes in class (wholeSite).
+  function openWrites(ids, now, minutes, closesAt, wholeSite) {
     now = Number(now) || Date.now();
-    var day = endOfNewYorkDay(now);
-    var until = minutes > 0 ? Math.min(now + Math.round(minutes) * 60000, day) : day;
+    function untilFor(id) {
+      var day = closesAt > now && (closesInClass(id) || wholeSite !== false) ? Math.min(endOfNewYorkDay(now), closesAt) : endOfNewYorkDay(now);
+      return minutes > 0 ? Math.min(now + Math.round(minutes) * 60000, day) : day;
+    }
     var w = {};
     clean(ids).forEach(function (id) {
-      w['itemAccess/openUntil/' + id] = until;
+      w['itemAccess/openUntil/' + id] = untilFor(id);
       w['itemAccess/closedUntil/' + id] = null;
       if (isGame(id)) w.gamesLocked = false;
     });
@@ -320,7 +328,7 @@
   }
 
   var api = {
-    ITEMS: ITEMS, GROUPS: GROUPS, isLabItem: isLabItem, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, isGame: isGame, isArcadeOnly: isArcadeOnly, isTeacherOnly: isTeacherOnly,
+    ITEMS: ITEMS, GROUPS: GROUPS, isLabItem: isLabItem, SUGGESTED: SUGGESTED, groupOf: groupOf, idsInGroup: idsInGroup, evaluate: evaluate, anyGameOpen: anyGameOpen, isKnown: known, closesInClass: closesInClass, isGame: isGame, isArcadeOnly: isArcadeOnly, isTeacherOnly: isTeacherOnly,
     openWrites: openWrites, closeWrites: closeWrites, openOnlyWrites: openOnlyWrites, defaultWrites: defaultWrites,
     presetWrites: presetWrites, endOfNewYorkDay: endOfNewYorkDay,
     dayKey: dayKey, limitMinutes: limitMinutes, extraMinutes: extraMinutes, timeLeftSeconds: timeLeftSeconds, evaluateFor: evaluateFor,

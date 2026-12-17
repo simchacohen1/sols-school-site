@@ -5,8 +5,8 @@ test('every item is an icon + name + Open/Closed toggle (green / gray) that flip
   assert.match(c, /setAttribute\("data-switch", item\.id\)/);
   assert.match(c, /setAttribute\("role", "switch"\)/);
   assert.match(c, /isOpen \? "Open" : "Closed"/);
-  assert.match(c, /if \(isOpen\) send\(policy\.closeWrites\(\[item\.id\]/);
-  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /send\(policy\.openWrites\(ids, schoolNow\(\), minutes\)\)/);
+  assert.match(c, /if \(isOpen\) closeNow\(\[item\.id\]\)/); assert.match(c, /var writes = policy\.closeWrites\(ids, schoolNow\(\)\);/);
+  assert.match(c, /else openFor\(\[item\.id\]\)/); assert.match(c, /var writes = policy\.openWrites\(ids, schoolNow\(\), minutes, closesAt\(\), classLock\.whole\);/);   // a game never past the start of the next class time; a tool too when the whole site closes
   assert.doesNotMatch(c, /"Tick all"|"Open selected"|"Close selected"/); assert.doesNotMatch(c, /className = "bp-item"[\s\S]{0,300}checkbox/);
 });
 test('three coloured sections, each with its own Open all / Close all', () => {
@@ -63,8 +63,8 @@ test('real item icons: each exists as a small WebP in the repo; other games keep
   assert.ok(ids.length >= 12);
   for (const id of ids) { const f = 'assets/item-icons/' + id + '.webp'; assert.ok(fs.existsSync(f), f); assert.ok(fs.statSync(f).size < 20000, f + ' is small'); }
 });
-test('banner: red locked / green open, Unlock class for [minutes], Lock class now, Follow the schedule', () => {
-  for (const t of ['Unlock class for ', 'Lock class now', 'Follow the schedule', "Class is locked — boys can't use anything right now", '(schedule until ', '#fee2e2', '#dcfce7']) assert.ok(b.includes(t), t);
+test('banner: red locked / green open, Unlock class for [minutes], Lock class now, Keep to schedule', () => {
+  for (const t of ['Unlock class for ', 'Lock class now', 'Keep to schedule', "Class is locked — boys can't use anything right now", '(schedule until ', '#fee2e2', '#dcfce7']) assert.ok(b.includes(t), t);
   for (const id of ['classLockState', 'classLockUnlock', 'classLockMinutes', 'classLockNow', 'classLockFollow']) assert.ok(b.includes(id), id);
 });
 test('Multiplayer Center page keeps its own title text', () => { assert.match(c, /title\.textContent = "What can the boys use\?"/); });

@@ -41,9 +41,10 @@
     return p.isKnown(id) && !(p.isTeacherOnly && p.isTeacherOnly(id));
   }
   // The flat update (relative to the class record) for "Allow now". minutes 0 (or none) = for the rest of today.
-  function allowWrites(ids, now, minutes) {
+  // closesAt (ms) = when the next class time starts: everything left open closes then.
+  function allowWrites(ids, now, minutes, closesAt) {
     now = Number(now) || Date.now();
-    var day = endOfDay(now);
+    var day = closesAt > now ? Math.min(endOfDay(now), closesAt) : endOfDay(now);
     var until = minutes > 0 ? Math.min(now + Math.round(minutes) * 60000, day) : day;
     var w = {};
     (Array.isArray(ids) ? ids : [ids]).map(String).forEach(function (id) { if (usable(id)) w['itemAccess/allowUntil/' + id] = until; });
@@ -62,9 +63,12 @@
     return w;
   }
 
-  // Is a platform class (not B3 ET / WT) locked right now? classRecord = {siteEnabled, access:{mode, openUntil}}.
+  // Is a platform class (not B3 ET / WT) locked right now? classRecord = {siteEnabled, access:{mode, modeUntil, openUntil}, schedule}:
+  // the one timetable per class (class-day.js) answers. Without that file only a hand lock counts.
   function platformLocked(classRecord, now) {
     now = Number(now) || Date.now();
+    var day = root.B3ClassDay || (typeof require === 'function' ? require('./class-day.js') : null);
+    if (classRecord && day) return !day.isOpen({ classId: '', access: classRecord.access, siteEnabled: classRecord.siteEnabled, schedule: classRecord.schedule }, now);
     var access = (classRecord && classRecord.access) || {};
     if (Number(access.openUntil) > now) return false;
     return !!classRecord && (classRecord.siteEnabled === false || access.mode === 'locked');

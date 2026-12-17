@@ -14,7 +14,9 @@ test('Class Access panel uses the whole width: panel mode makes the shell ONE co
 test('Class Access tool list agrees with the banner: a locked class never shows its tools as Open', () => {
   const html = read('admin.html');
   // The effective state: the game's own switch AND (class open, or the game is starred to stay open during the lock).
-  assert.match(html, /const eff=open&&\(info\.open\|\|starred\),lockedNow=open&&!eff;/);
+  // In class only the games are closed: a learning tool still shows Open then, unless the class closes the whole site.
+  assert.match(html, /const eff=open&&\(info\.open\|\|starred\|\|\(cpGamesOnly\(st\)&&!B3ArcadeOpen\.closesInClass\(g\.id\)\)\),lockedNow=open&&!eff;/);
+  assert.match(html, /const cpGamesOnly=st=>st\.reason==="class"&&!st\.wholeSite;/);
   const row = html.match(/class="cp-toggle '\+\(eff\?"open":"closed"\)\+'"/);
   assert.ok(row, 'the toggle colour follows the effective state, not the raw switch');
   assert.match(html, /\(eff\?"✅ "\+CL\+" Open":lockedNow\?"🔒 "\+CL\+" Locked":"⛔ "\+CL\+" Closed"\)/);
@@ -84,6 +86,6 @@ test('teacher buttons move to the shared class when it changes, so Class Pointer
   const fn = js.match(/function onClassChanged\(e\) \{[\s\S]*?\n  \}/)[0];
   assert.match(fn, /if \(id && id !== 'all' && ID\.test\(id\)\) selected = id;/);
   assert.ok(fn.indexOf("selected = id") < fn.indexOf('e.detail.remote'), 'applies to this tab\'s own and to other tabs\' changes');
-  assert.match(read('teacher-global-bootstrap.js'), /teacher-global-controls\.js\?v=20261216-peek/, 'new script version so browsers fetch it');
+  assert.match(read('teacher-global-bootstrap.js'), /teacher-global-controls\.js\?v=20261216-peek2/, 'new script version so browsers fetch it');
   assert.match(js, /function openPointer\(\) \{\s*var id = currentClass\(\);/, 'the Class Pointer button opens the class the buttons are on');
 });

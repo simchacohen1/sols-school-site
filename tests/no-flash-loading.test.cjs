@@ -135,22 +135,22 @@ test('Multiplayer Center: games list and panel wait for all the answers before d
   assert.match(js, /B3Loading\.release\("panel"\)/);
 });
 
-test('🔒 status ("46 open" / "All closed"): nothing is reported until all the places have answered', () => {
+test('🔒 status ("46 open" / "All closed"): nothing is reported until every place has answered', () => {
   const calls = [], handlers = {};
   const db = { ref: p => ({ on: (ev, ok, err) => { handlers[p] = { ok, err }; return ok; }, off: () => {} }) };
   const policy = { ITEMS: [{ id: 'a' }, { id: 'b' }], evaluate: (st, id) => ({ open: !!(st.itemAccess && st.itemAccess[id] === 'open') }) };
   const stop = status.watch(db, policy, 'w', 'c', s => calls.push(s.text));
   const paths = Object.keys(handlers);
-  assert.equal(paths.length, 5);
+  assert.equal(paths.length, 8);                         // 4 for what is switched on, 4 for the class's own lock and times
   handlers[paths[0]].ok({ val: () => false });          // gamesLocked answers first: still nothing to say
   assert.deepEqual(calls, []);
   handlers[paths[1]].ok({ val: () => ({ a: 'open', b: 'open' }) });   // itemAccess answers: still waiting for the rest
   assert.deepEqual(calls, []);
   handlers[paths[2]].ok({ val: () => null });
   assert.deepEqual(calls, []);
-  handlers[paths[3]].ok({ val: () => null });
+  for (const p of paths.slice(3, 7)) handlers[p].ok({ val: () => null });
   assert.deepEqual(calls, []);
-  handlers[paths[4]].err();                              // a failed read counts as answered
+  handlers[paths[7]].err();                              // a failed read counts as answered
   assert.deepEqual(calls, ['2 open']);                   // never "All closed" first
   stop();
 });

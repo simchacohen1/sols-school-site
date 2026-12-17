@@ -228,6 +228,30 @@ test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons
   }
 });
 
+// The bar is centered, so anything that joined it late (the ⏱ button, "3 open") used to slide 🔒 sideways: a click made at that moment
+// landed beside it and did nothing (seen once on class-schedule.html, 15 Dec 2026).
+test('the 🔒 button stays where it is while the rest of the bar loads, and a click aimed before that opens its panel', async ({ context }) => {
+  await wire(context, 'teacher');
+  let letTimer: () => void = () => {}, letStatus: () => void = () => {};
+  const timer = new Promise<void>(r => { letTimer = r; }), status = new Promise<void>(r => { letStatus = r; });
+  await context.route('**/class-timer-teacher.js*', async route => { await timer; await route.fallback(); });
+  await context.route('**/boys-panel-status.js*', async route => { await status; await route.fallback(); });
+  const page = await context.newPage();
+  await page.goto(BASE + '/class-schedule.html?class=et', { waitUntil: 'commit' });
+  expect((await waitForBar(page, BAR)).shown).toBe(true);
+  await page.waitForTimeout(1200);
+  const middle = async () => { const b = (await page.locator(BUTTONS.lock).boundingBox())!; return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }; };
+  const aimed = await middle();
+  letTimer();
+  await expect(page.locator(BAR + ' #fttTeacherQuickTimer')).toBeVisible({ timeout: 15_000 });
+  expect(await middle(), 'after the ⏱ button came in').toEqual(aimed);
+  letStatus();
+  await expect(page.locator('#fttBoysStatus')).toHaveText(/open|closed/i, { timeout: 15_000 });
+  expect(await middle(), 'after "3 open" came in').toEqual(aimed);
+  await page.mouse.click(aimed.x, aimed.y);
+  await expect(page.locator(MODAL)).toBeVisible();
+});
+
 test('owner home page: Class Pointer button in the home class bar works, no 👣 Follow button', async ({ context }) => {
   await wire(context, 'admin');
   const page = await context.newPage();

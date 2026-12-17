@@ -76,14 +76,14 @@ async function authorizeStudent({get,identity}){
 }
 // Is Class Activities open for this class right now? (Class Access switches/schedules and the teacher's own locks.)
 async function lockedFor({get,classId,studentId,now}){
-  const [settings,access,siteEnabled,grant]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${base}classes/${classId}/toolGrants/${FEATURE}`)]);
+  const [settings,access,siteEnabled,schedule,grant]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/schedule`),get(`${base}classes/${classId}/toolGrants/${FEATURE}`)]);
   // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
   if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;
-  const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined},date:new Date(now())});
+  const open=allowsTool({tool:FEATURE,actorRole:'student',classId,studentId,settings:settings||{},classRow:{access:access||{},siteEnabled:siteEnabled===false?false:undefined,schedule},date:new Date(now())});
   if(open&&(await featureLockedForClass({get},classId,FEATURE,now(),WS)).locked!==true)return false;
   // "Allow now": the class is locked but the teacher let Class Activities through (the grant above still has to be on). The big LOCK
   // button locks the class AND every tool, so the allowance opens both locks. It counts only while the class is locked.
-  return!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())});
+  return!lockAllow.allowedThroughLock({item:FEATURE,classId,settings:settings||{},classRow:{access:access||{},siteEnabled,schedule},itemAccess:await get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/itemAccess`),date:new Date(now())});
 }
 
 async function loadRecord({get,id}){

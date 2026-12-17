@@ -8,7 +8,7 @@ const at = (h, m) => Date.UTC(2026, 11, 9, h + 5, m);
 test('scheduled lock is shown as locked, with when it ends', () => {
   const s = core.summarize(base(), 'wt', at(13, 41));
   assert.equal(s.state, 'locked-schedule'); assert.equal(s.open, false);
-  assert.match(s.headline, /Locked by the schedule until 1:52 pm/);
+  assert.match(s.headline, /Class time until 1:52 pm/);
   assert.equal(s.until, at(13, 52));
 });
 test('a timed unlock wins over the scheduled lock', () => {
@@ -41,18 +41,18 @@ test('the 🔒 What can the boys use? panel shows the class lock bar above its i
   assert.match(h, /class-lock-bar-core\.js/); assert.match(h, /class-lock-bar\.js/);
   assert.match(c, /B3ClassLockBar/); assert.match(c, /top\.concat\(lockBar \? \[lockBar\] : \[\]/);
   for (const id of ['classLockState', 'classLockUnlock', 'classLockMinutes', 'classLockNow', 'classLockFollow']) assert.ok(b.includes(id), id);
-  for (const fn of ['updateClassTimedOpen', 'updateClassMode']) assert.ok(b.includes(fn), fn);
+  for (const fn of ['updateClassTimedOpen', 'setClassChoice']) assert.ok(b.includes(fn), fn);
   assert.match(b, /\['et', 'wt'\]/);
 });
-test('"Unlock class for" offers Until I lock it, Rest of today, 15/30/45/60 min and Custom (like Opened tools stay open)', () => {
+test('"Unlock class for" offers Until next class time, Rest of today, 15/30/45/60 min and Custom (like Opened tools stay open)', () => {
   require('../class-lock-bar.js');
   const ui = globalThis.B3ClassLockBarUI;
-  assert.deepEqual(ui.UNLOCK_OPTIONS.map(o => o[1]), ['Until I lock it', 'Rest of today', '15 min', '30 min', '45 min', '60 min', 'Custom…']);
+  assert.deepEqual(ui.UNLOCK_OPTIONS.map(o => o[1]), ['Until next class time', 'Rest of today', '15 min', '30 min', '45 min', '60 min', 'Custom…']);
   const b = fs.readFileSync('class-lock-bar.js', 'utf8');
   assert.match(b, /minutes\.value = '15';/, '15 min stays the default');
-  // Until I lock it keeps the class open (mode "open") until a teacher presses Lock class now.
+  // Until next class time is the choice "Open" (class-day.js).
   assert.deepEqual(ui.unlockChoice('keep', '', Date.now()), { keep: true });
-  assert.match(b, /if \(choice\.keep\) run\(root\.B3SiteSettings\.updateClassMode\(classId, 'open'\)/);
+  assert.match(b, /if \(choice\.keep\) run\(root\.B3SiteSettings\.setClassChoice\(classId, 'open'\)/);
   // Rest of today = minutes left until midnight in New York, whatever the teacher's computer says.
   assert.deepEqual(ui.unlockChoice('today', '', Date.parse('2026-12-14T14:00:00Z')), { minutes: 900, today: true });
   assert.deepEqual(ui.unlockChoice('today', '', Date.parse('2026-12-15T04:59:30Z')), { minutes: 1, today: true });
@@ -74,8 +74,8 @@ test('a timed unlock may last up to a whole day (1440 min), on the page and in t
   const s = fs.readFileSync('site-settings.js', 'utf8');
   assert.match(s, /if \(!\(minutes >= 0 && minutes <= 1440\)\)/);
   assert.doesNotMatch(s, /minutes <= 180\)/);
-  assert.match(fs.readFileSync('class-lock-bar.js', 'utf8'), /site-settings\.js\?v=20261216-keep-classes/, 'new site-settings version (1440-minute cap, fast sign-in, owner class list kept) so no old copy with the 3-hour cap is used');
-  assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261215-clock/);
+  assert.match(fs.readFileSync('class-lock-bar.js', 'utf8'), /site-settings\.js\?v=20261215-day1/, 'new site-settings version (1440-minute cap + fast sign-in) so no old copy with the 3-hour cap is used');
+  assert.match(fs.readFileSync('multiplayer/index.html', 'utf8'), /class-lock-bar\.js\?v=20261215-day1/);
 });
 test('the items below are untouched: the chooser still builds the same list and buttons', () => {
   const c = fs.readFileSync('multiplayer/center.js', 'utf8');

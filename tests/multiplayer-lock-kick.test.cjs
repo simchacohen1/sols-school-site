@@ -11,8 +11,9 @@ test('game-gate announces real locks (and only real locks) to the page', () => {
   const gate = read('game-gate.js');
   assert.match(gate, /b3gate:state/);
   assert.match(gate, /window\.B3GameGate = \{[^}]*isLocked/);
-  for (const message of ['The administrator has activated the emergency lock.', 'Your teacher can reopen your class.', 'is locked right now'])
+  for (const message of ['The administrator has activated the emergency lock.', 'is locked right now'])
     assert.ok(gate.split(/\r?\n/).some(line => line.includes(message) && /,\s*true\)/.test(line)), message);
+  assert.match(gate, /var said=classClosedText\(own\);showClosed\(said\[0\],said\[1\],true\)/);   // class time, or a locked class
   // A sign-in problem or a slow check is not a lock: nobody is thrown out of a game because of those.
   assert.doesNotMatch(gate, /Please sign in again[^\n]*true\)/);
   assert.doesNotMatch(gate, /Still checking access[^\n]*true\)/);

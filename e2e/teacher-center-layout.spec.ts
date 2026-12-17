@@ -14,7 +14,7 @@ for (const role of ['admin', 'teacher']) {
       const path = new URL(route.request().url()).pathname;
       let html = '';
       if (path === '/admin.html') {
-        html = withoutScripts(admin) + '<script>window.B3TeacherPreview={list:async()=>[]};</script><script>' + main + '</script><script>' + read('admin-teacher-preview.js') + '</script>';
+        html = withoutScripts(admin) + '<script>window.B3TeacherPreview={list:async()=>[]};</script><script>' + read('class-day.js') + '</script><script>' + main + '</script><script>' + read('admin-teacher-preview.js') + '</script>';
       } else if (path === '/index.html') {
         html = withoutScripts(read('index.html')) + `<script>
           const access={authorized:true,role:${JSON.stringify(role)},classIds:${JSON.stringify(role === 'admin' ? ['*'] : ['mine'])}};

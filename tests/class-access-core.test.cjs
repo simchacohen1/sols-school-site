@@ -29,8 +29,11 @@ test('assigned teacher can set schedule and stars only for assigned class',async
 });
 test('owner admin retains access across classes while platform writes remain class-scoped',async()=>{
  const s=store({assigned:['et'],admin:{active:true}});
- await manageClassAccess(s,identity,{classId:'wt',action:'platform',mode:'locked'});
- assert.deepEqual(s.data.writes,[{'b3Games/workspaces/b3-2026/classes/wt/access/mode':'locked','b3Games/workspaces/b3-2026/classes/wt/siteEnabled':false,'b3Games/workspaces/b3-2026/classes/wt/access/openUntil':null}]);
+ s.data.classes.wt={active:true};
+ await manageClassAccess(s,identity,{classId:'wt',action:'platform',mode:'locked'},Date.parse('2026-12-14T21:00:00-05:00'));
+ const w=s.data.writes.find(x=>'b3Games/workspaces/b3-2026/classes/wt/access/mode' in x);
+ assert.equal(w['b3Games/workspaces/b3-2026/classes/wt/access/mode'],'locked');assert.equal(w['b3Games/workspaces/b3-2026/classes/wt/siteEnabled'],true,'the choice itself locks; the older flag would keep the class locked after it ends');
+ assert.ok(s.data.writes.every(x=>Object.keys(x).every(k=>k.includes('/classes/wt/'))));
 });
 test('teacher grant allowlist matches every classroom tool and excludes owner-only keys',async()=>{
  const expected=["sefer-hamitzvos","halacha","yiddish","posuk-practice-scroll","rashi-letters","gematria","shorashim","chazara","game-show","student-rewards","weekly-quiz","multiplayer-center","homework","gallery","tag","davening","chayus-meter","chavrusa","name-picker","daily-checklist","class-activities","class-pointer","sync-to-nigri"];
@@ -77,11 +80,16 @@ test('timed unlock accepts Rest of today and Custom: any whole number of minutes
  for(const dir of ['functions','functions-staging']){
   const {manageClassAccess:m}=require(`../backend/${dir}/class-access-core.cjs`);
   const s=store();s.data.settings.classAccess={et:{mode:'locked',lockWindows:{}},wt:{mode:'locked',lockWindows:{}}};
-  const now=1000000;
+  const now=1000000,none=Object.fromEntries(['sun','mon','tue','wed','thu','fri','sat'].map(d=>[d,'none']));
+  s.data.settings.classAccess.et.lockWindows=none;   // no class times: nothing cuts it short
   for(const minutes of [181,600,1440]){
    await m(s,identity,{classId:'et',action:'timedOpen',minutes},now);
    assert.equal(s.data.settings.classAccess.et.openUntil,now+minutes*60000,dir+' '+minutes);
   }
+  s.data.settings.classAccess.et.lockWindows={};   // the standard timetable: never past the next class time
+  const night=Date.parse('2026-12-14T21:00:00-05:00');
+  await m(s,identity,{classId:'et',action:'timedOpen',minutes:1440},night);
+  assert.equal(s.data.settings.classAccess.et.openUntil,Date.parse('2026-12-15T08:45:00-05:00'));
   for(const minutes of [1441,-1,2.5,'90'])await assert.rejects(m(s,identity,{classId:'et',action:'timedOpen',minutes},now),{code:400},dir+' '+minutes);
  }
 });
@@ -92,7 +100,7 @@ test('timed unlock opens a locked class until it runs out (server rules, game ga
  assert.equal(open(undefined),false);
  assert.equal(open(t.getTime()+60000),true,'timed unlock opens a manually locked class');
  assert.equal(open(t.getTime()-60000),false,'and it locks again when the time is up');
- assert.match(fs.readFileSync(__dirname+'/../game-gate.js','utf8'),/Number\(access\.openUntil\) > schoolNow\(\)/);
+ assert.match(fs.readFileSync(__dirname+'/../game-gate.js','utf8'),/day\.status\(\{ classId: classId/);
  assert.match(fs.readFileSync(__dirname+'/../site-settings.js','utf8'),/openUntil > \(date instanceof Date/);
 });
 test('platformStar saves and clears a star under access/stars, and opening the class clears every star',async()=>{
@@ -106,6 +114,42 @@ test('platformStar saves and clears a star under access/stars, and opening the c
  assert.equal(s.data.writes.at(-1)[root+'stars'],null);
  await manageClassAccess(s,identity,{classId:'et',action:'platform',mode:'locked'},now);
  assert.equal(Object.hasOwn(s.data.writes.at(-1),root+'stars'),false,'locking keeps the stars');
+});
+test('the three choices last until the next class time starts, for B3 and for every other class',async()=>{
+ const monday=Date.parse('2026-12-14T10:20:00-05:00'),next=Date.parse('2026-12-14T10:25:00-05:00'),root='b3Games/workspaces/b3-2026/classes/et/access/';
+ for(const dir of ['functions','functions-staging']){
+  const {manageClassAccess:m}=require(`../backend/${dir}/class-access-core.cjs`),s=store();
+  s.data.settings.classAccess.et.lockWindows={};
+  for(const mode of ['locked','open']){await m(s,identity,{classId:'et',action:'mode',mode},monday);assert.equal(s.data.settings.classAccess.et.mode,mode);assert.equal(s.data.settings.classAccess.et.modeUntil,next,dir);}
+  await m(s,identity,{classId:'et',action:'mode',mode:'auto'},monday);assert.equal(s.data.settings.classAccess.et.modeUntil,undefined);
+  const days={mon:{a:{start:'10:25',end:'11:00'}}},flag='multiplayerCenter/workspaces/b3-2026/classes/et/schedule/enabled',prior=s.get;let schedule={enabled:true,days};
+  s.get=async p=>p.endsWith('/classes/et/schedule')?schedule:prior(p);
+  const press=async mode=>{await m(s,identity,{classId:'et',action:'platform',mode},monday);return s.data.writes.filter(x=>root+'mode' in x).at(-1);};
+  for(const [mode,until] of [['locked',next],['open',next],['auto',null]]){const w=await press(mode);assert.equal(w[root+'mode'],mode);assert.equal(w[root+'modeUntil'],until,dir+' '+mode);}
+  // Times that are only saved do nothing: Open and Locked stay until changed, and only "Keep to schedule" starts them (owner, 16 Dec 2026).
+  // A class outside B3: B3 ET and WT always keep to their times.
+  const o=store({assigned:['c1']}),c1=k=>k.replace('/classes/et/','/classes/c1/');o.data.classes.c1={active:true};
+  const own=o.get;o.get=async p=>p.endsWith('/classes/c1/schedule')?{enabled:false,days}:own(p);
+  const pick=async mode=>{await m(o,identity,{classId:'c1',action:'platform',mode},monday);return o.data.writes.filter(x=>c1(root)+'mode' in x).at(-1);};
+  for(const mode of ['locked','open']){const w=await pick(mode);assert.equal(w[c1(root)+'modeUntil'],null,dir+' '+mode);assert.equal(c1(flag) in w,false,dir+' '+mode);}
+  assert.equal((await pick('auto'))[c1(flag)],true,dir);
+ }
+});
+test('"Close until recess" ends when the next recess starts, and the whole-site switch is kept by every other change',async()=>{
+ const inClass=Date.parse('2026-12-14T09:00:00-05:00'),recess=Date.parse('2026-12-14T10:17:00-05:00'),root='b3Games/workspaces/b3-2026/classes/et/access/';
+ for(const dir of ['functions','functions-staging']){
+  const {manageClassAccess:m}=require(`../backend/${dir}/class-access-core.cjs`),s=store(),row=()=>s.data.settings.classAccess.et;
+  row().lockWindows={};
+  await m(s,identity,{classId:'et',action:'wholeSite',enabled:true},inClass);assert.equal(row().wholeSite,true);
+  await m(s,identity,{classId:'et',action:'mode',mode:'locked',until:'recess'},inClass);
+  assert.deepEqual([row().mode,row().modeUntil,row().wholeSite],['locked',recess,true],dir);
+  await m(s,identity,{classId:'et',action:'wholeSite',enabled:false},inClass);assert.equal('wholeSite' in row(),false);
+  await assert.rejects(m(s,identity,{classId:'et',action:'wholeSite',enabled:'yes'},inClass),{code:400});
+  await assert.rejects(m(s,identity,{classId:'wt',action:'wholeSite',enabled:true},inClass),{code:403});
+  const prior=s.get;s.get=async p=>p.endsWith('/classes/et/schedule')?{enabled:true,days:{mon:{a:{start:'08:45',end:'10:17'}}}}:prior(p);
+  await m(s,identity,{classId:'et',action:'platform',mode:'locked',until:'recess'},inClass);
+  assert.equal(s.data.writes.filter(x=>root+'mode' in x).at(-1)[root+'modeUntil'],recess,dir);
+ }
 });
 test('invalid schedule and action are rejected without writes',async()=>{
  const s=store();await assert.rejects(manageClassAccess(s,identity,{classId:'et',action:'lockWindows',lockWindows:{mon:[{start:'99:99',end:'10:00'}]}}),{code:400});

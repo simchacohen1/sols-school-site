@@ -6,6 +6,6 @@
     if(!['et','wt'].includes(classId))return true; // Membership/tool grants remain checked by game-gate.
     if(!api.isGameEnabledForClass(settings,classId,'class-gallery'))return false;
     if(api.studentHasGameOverride(settings,studentId,'class-gallery') || api.classHasLockedGameOverride(settings,classId,'class-gallery'))return true;
-    return api.isClassOpen(settings,classId,date);
+    return api.isClassOpen(settings,classId,date,false); // a learning tool: it stays open in class
   };
 })(window);

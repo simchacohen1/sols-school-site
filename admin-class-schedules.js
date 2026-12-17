@@ -1,5 +1,5 @@
 /* Admin > Activities: the owner sets each class's meeting days and times (New York time). Pick a class, then the same editor the
-   class's teacher uses (class-schedule.html) opens below it. Outside its times a class is closed to its boys (class-schedule.js).
+   class's teacher uses (class-schedule.html) opens below it. During its times a class is closed to its boys, in the breaks it is open (class-day.js).
    Owner only: the database rules decide who may write multiplayerCenter/workspaces/<w>/classes/<c>/schedule. */
 (function (root) {
   'use strict';
@@ -15,7 +15,7 @@
     h.style.margin = '0 0 4px';
     var help = doc.createElement('p');
     help.className = 'admin-message';
-    help.textContent = 'Set the days and times each class meets (New York time). Each teacher can also set their own classes’ times from Teacher Home. To see which classes have no times yet, ';
+    help.textContent = 'Set the days and times each class is in class (New York time): closed during class, open in the breaks. Each teacher can also set their own classes’ times from Teacher Home. To see which classes have no times yet, ';
     var all = doc.createElement('a');
     all.href = 'class-schedule.html'; all.target = '_top'; all.textContent = 'open Class times';
     help.appendChild(all);

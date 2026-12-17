@@ -14,7 +14,7 @@
   var BASE = (function () {
     try { return new URL('.', document.currentScript.src).href; } catch (e) { return ''; }
   })();
-  var SETTINGS_VERSION = '20261216-keep-classes';
+  var SETTINGS_VERSION = '20261215-day1';
 
   function load(src) {
     return new Promise(function (resolve, reject) {

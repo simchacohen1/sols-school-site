@@ -69,6 +69,21 @@ for (const file of ['firebase-rules.json', 'firebase-rules.hardened.json']) {
         await assertFails(set(ref(as('boss'), at('am')), { enabled: 'yes' }));
         await assertFails(set(ref(as('exboss'), at('am')), times));
       });
+      // The one choice, "Close until recess" (locked + modeUntil) and the whole-site switch live in the class's access record.
+      await t.test('the class choice and the whole-site switch: the teacher of the class, owner and admins; never a boy', async () => {
+        const access = (c) => `${W}/classes/${c}/access`, choice = { mode: 'locked', modeUntil: Date.now() + 600000, wholeSite: true };
+        for (const who of ['t_am', 'boss']) { await assertSucceeds(set(ref(as(who), access('am')), choice)); await assertSucceeds(set(ref(as(who), access('am') + '/wholeSite'), null)); }
+        await assertSucceeds(get(ref(boy('both', 'am'), access('am'))));
+        await assertFails(get(ref(boy('both', 'pm'), access('am'))));
+        for (const db of [boy('both', 'am'), boy('both', 'pm'), as('t_pm'), as('t_off'), as('exboss'), visitor]) {
+          await assertFails(set(ref(db, access('am')), { mode: 'open' }));
+          await assertFails(set(ref(db, access('am') + '/wholeSite'), null));
+          await assertFails(set(ref(db, access('am') + '/modeUntil'), 1));
+        }
+        // B3 ET and B3 WT keep theirs in the site settings: a teacher's change goes through the class access server function.
+        for (const db of [boy('both', 'am'), as('t_am'), visitor]) await assertFails(set(ref(db, 'b3Games/siteSettings/classAccess/et/wholeSite'), true));
+        await assertFails(set(ref(boy('both', 'am'), 'b3Games/siteSettings/siteEnabled'), true));
+      });
       await t.test('a boy never saves times', async () => {
         for (const c of ['am', 'pm']) await assertFails(set(ref(boy('both'), at(c)), times));
         await assertFails(set(ref(visitor, at('am')), times));

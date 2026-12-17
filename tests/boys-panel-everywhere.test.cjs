@@ -39,7 +39,7 @@ test('status uses the same rule as the Multiplayer Center panel (the shared poli
 test('the lock button in the class bar opens the "What can the boys use?" panel, with the status beside it', () => {
   const s = read('teacher-global-controls.js');
   assert.match(s, /lock\.addEventListener\('click', function\(\)\{ act\('boys'\); \}\)/);
-  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, pointer\)/);
+  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, timerSlot, pointer\)/);
   assert.match(s, /classUrl\('multiplayer\/index\.html', id, \{embed:'boys-panel'\}\)/, 'the pop-up is the Multiplayer Center panel itself');
   assert.match(s, /id = 'fttBoysStatus'/);
   assert.match(s, /boys-panel-status\.js/);

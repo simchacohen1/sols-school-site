@@ -49,7 +49,7 @@ test('owner class controls discover the registry and change only a selected clas
  assert.match(src,/cpRecords=snapshot\.val\(\)/);
  assert.match(src,/data-cp-big/);
  assert.match(src,/base\+"\/toolGrants\/"\+tool/);
- assert.match(src,/base\+"\/access\/mode"/);
+ assert.match(src,/api\.setClassChoice\(id,choice\)/);
 });
 test('new classes honor emergency lock but use independent activity grants',()=>{
  const src=fs.readFileSync('game-gate.js','utf8');
@@ -59,5 +59,5 @@ test('new classes honor emergency lock but use independent activity grants',()=>
  const branch=src.slice(start,end);
  assert.match(branch,/lastSettings\.siteEnabled===false/);
  assert.doesNotMatch(branch,/lastSettings\.games\?\.\[gameId\]===false/);
- assert.match(branch,/assignedClass\.access\?\.mode==="locked"/);
+ assert.match(branch,/classStatus\(lastSettings,studentClassId\)/);
 });

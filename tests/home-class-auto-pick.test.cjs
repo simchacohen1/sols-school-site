@@ -12,7 +12,7 @@ test('the class dropdown is gone from the home page', () => {
   assert.match(home, /id="changeClassLink"/);
 });
 test('the control is hidden unless the boy has two or more classes', () => {
-  assert.match(home, /wrap\.classList\.toggle\("hidden",studentClassChoices\.length<2\)/);
+  assert.match(home, /wrap\.classList\.toggle\("hidden",studentClassChoices\.length<2\|\|!!meets\)/);
 });
 test('the lock check publishes the current class and the home page follows it', () => {
   assert.match(lock, /window\.B3CurrentClassId = nowClass/);
@@ -20,9 +20,9 @@ test('the lock check publishes the current class and the home page follows it', 
   assert.match(home, /addEventListener\("b3:current-class"/);
   assert.match(home, /studentClassChoices\.some\(c=>c\.id===now\)/);
 });
-test('a class he picks by hand is kept until the class in session changes', () => {
+test('a class he picks by hand is kept until the class in session changes (but never against a class of his that is meeting now)', () => {
   assert.match(home, /manualClassPick=true/);
-  assert.match(home, /if\(!manualClassPick\)autoPickCurrentClass\(\)/);
+  assert.match(home, /if\(!manualClassPick\|\|meets\)autoPickCurrentClass\(\)/);
   assert.match(home, /"b3:current-class",\(\)=>\{manualClassPick=false;/);
 });
 test('Switch student is untouched', () => {

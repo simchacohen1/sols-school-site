@@ -70,9 +70,9 @@ iframe{display:block;width:100%;height:100%;border:0;background:#f1f5f9}
 .cp-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
 .cp-modes button{border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:13px 6px;font-size:15px;font-weight:900;cursor:pointer;color:#334155}
 .cp-row.cp-sub{padding-left:22px;background:#f8fafc}
-.cp-bigswitch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-.cp-bigswitch button{border:3px solid #cbd5e1;background:#fff;border-radius:18px;padding:26px 8px;font-size:28px;font-weight:900;letter-spacing:.04em;cursor:pointer;color:#475569}
-.cp-bigswitch button.open.on{background:#16a34a;border-color:#16a34a;color:#fff}.cp-bigswitch button.lock.on{background:#dc2626;border-color:#dc2626;color:#fff}
+.cp-bigswitch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.cp-bigswitch button{border:3px solid #cbd5e1;background:#fff;border-radius:18px;padding:14px 10px;font-size:20px;font-weight:900;cursor:pointer;color:#475569}
+.cp-bigswitch button small{display:block;margin-top:4px;font-size:13px;font-weight:700}.cp-bigswitch button.auto.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.cp-bigswitch button.open.on{background:#16a34a;border-color:#16a34a;color:#fff}.cp-bigswitch button.lock.on{background:#dc2626;border-color:#dc2626;color:#fff}
 .cp-bigswitch button:disabled{opacity:.5;cursor:wait}
 .cp-timed{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));align-items:center}.cp-timed-label{font-weight:900;color:#334155;grid-column:1/-1}
 .cp-modes button.on{background:#172033;border-color:#172033;color:#fff}
@@ -116,7 +116,7 @@ html.panelmode aside,html.panelmode .topbar{display:none!important}
 html.panelmode .workspace{height:100vh!important}
 </style>
 <script defer src="teacher-global-bootstrap.js?v=20261020"></script>
-<script src="student-lock-core.js?v=20261130-openwin"></script>
+<script src="student-lock-core.js?v=20261130-openwin"></script><script src="class-day.js?v=20261215-day1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <div class="shell">
@@ -347,23 +347,25 @@ function cpGames(){
   }).filter(Boolean);
 }
 function cpFmt(mins){let h=Math.floor(mins/60)%24,m=mins%60;const ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+String(m).padStart(2,"0")+" "+ap}
-function cpNow(){
-  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
-  const get=t=>parts.find(p=>p.type===t)?.value||"";
-  return {day:get("weekday").slice(0,3).toLowerCase(),mins:(Number(get("hour"))%24)*60+Number(get("minute"))};
-}
 function cpToMin(t){const [h,m]=String(t||"0:0").split(":").map(Number);return (h||0)*60+(m||0)}
-// Next schedule change today, e.g. "locks at 12:15 PM" / "opens at 12:25 PM".
-function cpNextChange(lockWindows,isLockedNow){
-  const now=cpNow(),ranges=(lockWindows&&lockWindows[now.day])||[];
-  if(isLockedNow){
-    const r=ranges.find(r=>{const s=cpToMin(r.start),e=cpToMin(r.end);return s===e||(s<e?now.mins>=s&&now.mins<e:now.mins>=s||now.mins<e)});
-    if(!r||cpToMin(r.start)===cpToMin(r.end))return "locked all day";
-    return "opens at "+cpFmt(cpToMin(r.end));
-  }
-  const next=ranges.map(r=>cpToMin(r.start)).filter(s=>s>now.mins).sort((a,b)=>a-b)[0];
-  return next==null?"no more locks today":"locks at "+cpFmt(next);
+// The times of every class outside B3 (class-day.js), for the class being shown.
+const cpTimes={};
+function cpWatchTimes(id){
+  if(cpTimes[id])return cpTimes[id].value;
+  const w=frame.contentWindow,db=w?.firebase?.database?.(),ws=w?.B3SiteSettings?.workspaceId||"b3-2026";
+  if(!db)return null;
+  const row=cpTimes[id]={value:null};
+  db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/schedule").on("value",snap=>{row.value=snap.val();if(currentTab==="access"&&cpClass===id)renderOwnerControl()},()=>{});
+  return row.value;
 }
+// What a class is doing now: the one timetable and the one choice (class-day.js).
+function cpStatus(id){
+  const row=cpRecords[id]||{};
+  return B3ClassDay.status({classId:id,settings:cpSettings||{},access:row.access,siteEnabled:row.siteEnabled,schedule:["et","wt"].includes(id)?null:cpWatchTimes(id)},Date.now());
+}
+// In class only the games close, unless the class closes its whole site.
+const cpGamesOnly=st=>st.reason==="class"&&!st.wholeSite;
+const CP_CHOICE_DONE={auto:" keeps to its schedule ✓",open:" is open ✓",locked:" is locked ✓"};
 function cpEsc(v){const d=document.createElement("div");d.textContent=String(v==null?"":v);return d.innerHTML}
 function startOwnerControl(){
   cpWatchClasses();
@@ -382,21 +384,16 @@ function renderOwnerControl(){
   const s=cpSettings,cls=cpClass,info=api.describeClassAccess(s,cls),access=s.classAccess?.[cls]||{mode:"auto"};
   const stars=api.activeLockedGameList?api.activeLockedGameList(s,cls):String(s.classLockedGameOverride?.[cls]||"").split(",").map(v=>v.trim()).filter(Boolean);
   const starUntil=id=>{const ms=api.lockedGameExpiry?api.lockedGameExpiry(s,cls,id):0;return ms?" · until "+new Date(ms).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}):""};
-  let detail;
-  if(s.siteEnabled===false)detail="Emergency lock is on";
-  else if(info.openUntil)detail="Timed unlock · closes again at "+new Date(info.openUntil).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
-  else if(access.mode==="open")detail="Opened by you · stays open until you press Automatic";
-  else if(access.mode==="locked")detail="Locked by you · stays locked until you press Automatic";
-  else detail="Following recess schedule · "+cpNextChange(access.lockWindows,!info.open);
+  const st=cpStatus(cls),detail=B3ClassDay.words(st,Date.now());
   const tabsHtml=cpClassTabs();
   const CL=cls.toUpperCase(),badge='<span class="cp-cls '+cls+'">'+CL+'</span>';
-  const modes=[["auto","⏰ "+CL+" Automatic"],["open","🔓 Open "+CL+" now"],["locked","🔒 Lock "+CL+" now"]].map(([m,l])=>'<button type="button" data-cp-mode="'+m+'" class="'+(access.mode===m?"on":"")+'"'+(cpBusy?" disabled":"")+'>'+l+'</button>').join("");
+  const modes=B3ClassDay.CHOICES.map(c=>[c.id,c.icon+" "+c.name,c.line]).map(([m,l,line])=>'<button type="button" data-cp-mode="'+m+'" title="'+line+'" class="'+(st.choice===m?"on":"")+'"'+(cpBusy?" disabled":"")+'>'+l+'</button>').join("");
   const games=cpGames().filter(g=>s.games?.[g.id]!==false);
   const rows=games.map(g=>{
     const open=s.classGames?.[cls]?.[g.id]!==false,starred=stars.includes(g.id);
     // What students really get right now: the class lock beats a game's own switch (a starred game stays open during the lock).
     // The tool list must never say "Open" while the banner above says the class is locked.
-    const eff=open&&(info.open||starred),lockedNow=open&&!eff;
+    const eff=open&&(info.open||starred||(cpGamesOnly(st)&&!B3ArcadeOpen.closesInClass(g.id))),lockedNow=open&&!eff;
     const note=lockedNow?"Switched on, but "+cls.toUpperCase()+" is locked right now":starred?(info.open?"⭐ stays open during lock":"⭐ open now even though class is locked")+starUntil(g.id):"";
     return '<div class="cp-row"><button type="button" class="cp-star'+(starred?" on":"")+'" data-cp-star="'+cpEsc(g.id)+'" title="'+(starred?"Remove "+CL+" star":"Keep this game open for "+CL+" while "+CL+" is locked")+'" aria-label="Star '+cpEsc(g.name)+' for '+CL+'"'+(cpBusy?" disabled":"")+'>⭐</button>'
       +'<div class="cp-name">'+badge+cpEsc(g.name)+(note?'<small>'+note+'</small>':"")+'</div>'
@@ -404,7 +401,7 @@ function renderOwnerControl(){
   }).join("");
   panel.innerHTML='<div class="cp-wrap cls-'+cls+'"><div class="cp-switch">'+tabsHtml+'</div>'
     +(s.siteEnabled===false?'<div class="cp-emergency"><span>🚨 Emergency lock is ON — every class is locked.</span><button type="button" id="cpEmergencyOff">Turn emergency lock off</button></div>':"")
-    +'<div class="cp-status '+(info.open?"open":"locked")+'"><div>'+(info.open?"✅ "+cls.toUpperCase()+" is OPEN":"🔒 "+cls.toUpperCase()+" is LOCKED")+'<small>'+cpEsc(detail)+'</small></div></div>'
+    +'<div class="cp-status '+(info.open?"open":"locked")+'"><div>'+(info.open?"✅ "+cls.toUpperCase()+" is OPEN":cpGamesOnly(st)?"🕒 "+cls.toUpperCase()+" is in class":"🔒 "+cls.toUpperCase()+" is LOCKED")+'<small>'+cpEsc(detail)+'</small></div></div>'
     +'<div class="cp-modes">'+modes+'</div>'
     +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock '+CL+' for</span>'+[15,30,45].map(m=>'<button type="button" data-cp-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(info.openUntil?'<button type="button" data-cp-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
     +'<div class="cp-games"><div class="cp-games-head">Games for '+cls.toUpperCase()+'<span>Tap to open/close · ⭐ = stays open during lock (turns itself off when the lock ends)</span></div>'+(games.length?'<div class="cp-bulk"><button type="button" class="all-open" data-cp-all="open"'+(cpBusy?" disabled":"")+'>✅ Open ALL</button><button type="button" class="all-closed" data-cp-all="closed"'+(cpBusy?" disabled":"")+'>⛔ Close ALL</button></div>':"")+(rows||'<div class="cp-row"><div></div><div class="cp-name">No games yet.</div><div></div></div>')+'</div>'
@@ -412,7 +409,7 @@ function renderOwnerControl(){
     +cpOsHtml(cls)
     +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
   cpBindClassTabs(panel);cpOsBind(panel,cls);
-  panel.querySelectorAll("[data-cp-mode]").forEach(b=>b.onclick=()=>cpSave(()=>api.updateClassMode(cls,b.dataset.cpMode),{auto:"Back on the recess schedule ✓",open:cls.toUpperCase()+" opened ✓",locked:cls.toUpperCase()+" locked ✓"}[b.dataset.cpMode]));
+  panel.querySelectorAll("[data-cp-mode]").forEach(b=>b.onclick=()=>cpSave(()=>api.setClassChoice(cls,b.dataset.cpMode),CL+CP_CHOICE_DONE[b.dataset.cpMode]));
   panel.querySelectorAll("[data-cp-timed]").forEach(b=>b.onclick=()=>{const m=Number(b.dataset.cpTimed);cpSave(()=>api.updateClassTimedOpen(cls,m),m?CL+" unlocked for "+m+" minutes ✓":"Timed unlock ended ✓")});
   panel.querySelectorAll("[data-cp-game]").forEach(b=>b.onclick=()=>{const id=b.dataset.cpGame,open=s.classGames?.[cls]?.[id]!==false,name=games.find(g=>g.id===id)?.name||id;
     cpSave(async()=>{await api.updateClassGameEnabled(cls,id,!open);if(open&&stars.includes(id))await api.setClassLockedGame(cls,id,false);},name+(open?" closed":" opened")+" for "+(/^(et|wt)$/.test(cls)?"B3 ":"")+cls.toUpperCase()+" ✓")});
@@ -494,7 +491,7 @@ function cpOsBind(panel,cls){
 function renderOwnerPlatformClass(panel){
  const id=cpClass,row=cpRecords[id],w=frame.contentWindow,teacherMode=w?.B3SiteSettings?.getCurrentAccess?.().role==="teacher";
  if(!row){panel.innerHTML='<div class="cp-wrap"><div class="ta-card">Loading class settings…</div></div>';return}
- const name=String(row.name||id),mode=row.access?.mode==="locked"?"locked":"open",openUntil=Number(row.access?.openUntil)||0,isOpen=cpSettings?.siteEnabled!==false&&(openUntil>Date.now()||(row.siteEnabled!==false&&mode!=="locked"));
+ const name=String(row.name||id),st=cpStatus(id),openUntil=Number(row.access?.openUntil)||0,isOpen=st.open;
  // Per-feature locks from the retired Class Locks panel: classes/<id>/locks, written only by the studentLocks function.
  const lockedFeatures=Object.entries(row.locks?.features||{}).filter(([k,f])=>f&&f.locked===true&&!CP_TILE_KEYS.includes(k)).length,
    lockOverrides=Object.entries(row.locks?.overrides||{}).filter(([,o])=>o&&Number(o.until)>Date.now()).map(([k])=>k),
@@ -519,8 +516,8 @@ function renderOwnerPlatformClass(panel){
  }).join("");
  panel.innerHTML='<div class="cp-wrap"><div class="cp-switch">'+cpClassTabs()+'</div>'
   +(cpSettings?.siteEnabled===false&&!teacherMode?'<div class="cp-emergency">🚨 The global emergency lock is on for all classes. <button type="button" id="cpEmergencyOffNew">Turn emergency lock off</button></div>':"")
-  +'<div class="cp-status '+(bigState==="open"?"open":"locked")+'"><div>'+(bigState==="open"?"✅ ":bigState==="mixed"?"⚠️ ":"🔒 ")+cpEsc(name)+(bigState==="open"?" is OPEN":bigState==="mixed"?" is PARTLY LOCKED":" is LOCKED")+'<small>'+(mixed?'Class is open but '+(lockedFeatures?lockedFeatures+' feature'+(lockedFeatures===1?' is':'s are')+' still locked':'a timed feature lock is active')+' — press OPEN to clear it. ':'Only this class is affected by the controls below. ')+(starCount&&!isOpen?'⭐ '+starCount+' starred tool'+(starCount===1?' is':'s are')+' open while locked. ':'')+(lockSchedules?lockSchedules+' weekly lock schedule(s) from a teacher still apply (that teacher clears it). ':'')+'</small></div></div>'
-  +'<div class="cp-bigswitch"><button type="button" data-cp-big="open" class="open'+(bigState==="open"?" on":"")+'"'+(cpBusy?" disabled":"")+'>🔓 OPEN</button><button type="button" data-cp-big="locked" class="lock'+(bigState==="locked"?" on":"")+'"'+(cpBusy?" disabled":"")+'>🔒 LOCK</button></div>'
+  +'<div class="cp-status '+(bigState==="open"?"open":"locked")+'"><div>'+(bigState==="open"?"✅ ":bigState==="mixed"?"⚠️ ":cpGamesOnly(st)?"🕒 ":"🔒 ")+cpEsc(name)+(bigState==="open"?" is OPEN":bigState==="mixed"?" is PARTLY LOCKED":cpGamesOnly(st)?" is in class":" is LOCKED")+'<small>'+cpEsc(B3ClassDay.words(st,Date.now()))+' '+(mixed?'Class is open but '+(lockedFeatures?lockedFeatures+' feature'+(lockedFeatures===1?' is':'s are')+' still locked':'a timed feature lock is active')+' — press OPEN to clear it. ':'Only this class is affected by the controls below. ')+(starCount&&!isOpen?'⭐ '+starCount+' starred tool'+(starCount===1?' is':'s are')+' open while locked. ':'')+(lockSchedules?lockSchedules+' weekly lock schedule(s) from a teacher still apply (that teacher clears it). ':'')+'</small></div></div>'
+  +'<div class="cp-bigswitch">'+B3ClassDay.CHOICES.map(c=>'<button type="button" data-cp-big="'+c.id+'" class="'+(c.id==="locked"?"lock":c.id)+(st.choice===c.id?" on":"")+'"'+(cpBusy?" disabled":"")+'>'+c.icon+' '+c.name+'<small>'+c.line+'</small></button>').join("")+'</div>'
   +'<div class="cp-modes cp-timed"><span class="cp-timed-label">⏱ Unlock this class for'+(openUntil>Date.now()?' · open until '+new Date(openUntil).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}):'')+'</span>'+[15,30,45].map(m=>'<button type="button" data-cp-new-timed="'+m+'"'+(cpBusy?" disabled":"")+'>'+m+' min</button>').join("")+(openUntil>Date.now()?'<button type="button" data-cp-new-timed="0"'+(cpBusy?" disabled":"")+'>End now</button>':"")+'</div>'
   +'<div class="cp-games"><div class="cp-games-head">Tools for '+cpEsc(name)+'<span>Each tool is enabled or disabled for this class independently. Only enabled tools are available to students and teachers.</span></div>'
   +(rows||'<div class="cp-row">No class activities found.</div>')+'</div>'
@@ -529,37 +526,32 @@ function renderOwnerPlatformClass(panel){
   +'<div class="cp-msg" id="cpMsg">'+cpEsc(cpMsg)+'</div></div>';
  cpBindClassTabs(panel);cpOsBind(panel,id);
  const db=w?.firebase?.database?.(),ws=w?.B3SiteSettings?.workspaceId||"b3-2026",base="b3Games/workspaces/"+ws+"/classes/"+id;
- // ONE switch sets every layer, so they cannot disagree: class access (access/mode, siteEnabled, openUntil),
- // per-feature locks (locks/features, timed locks) and, on OPEN, every tool grant.
+ // The same three choices as Teacher Home (setClassChoice). Open and Keep to schedule also clear every older lock layer
+ // (per-feature locks, timed locks, the Arcade's own lock), so they cannot disagree; Open switches every tool grant on, as before.
  panel.querySelectorAll("[data-cp-big]").forEach(b=>b.onclick=()=>{
-   const open=b.dataset.cpBig==="open",api=cpApi();let grantFailed=[];
+   const choice=b.dataset.cpBig,open=choice==="open",api=cpApi();let grantFailed=[];
    return Promise.resolve(cpSave(async()=>{
+     await api.setClassChoice(id,choice);
      if(open){
        if(teacherMode){
-         await api.manageClassAccessAction(id,"platform",{mode:"open"});
          // One tool the server refuses must never stop OPEN before the locks are cleared (it did: "Invalid tool setting").
          const grantResults=await Promise.allSettled(distinct.map(t=>api.manageClassAccessAction(id,"grant",{toolId:t.id,enabled:true})));
          grantFailed=distinct.filter((t,i)=>grantResults[i].status==="rejected").map(t=>t.name||t.id);
        }else{
-         const u={[base+"/access/mode"]:"open",[base+"/siteEnabled"]:true,[base+"/access/openUntil"]:null,[base+"/access/stars"]:null};
+         const u={};
          distinct.forEach(t=>{u[base+"/toolGrants/"+t.id]=true});
          await db.ref().update(u);
        }
-       await api.manageStudentLocks(id,{action:"setAll",locked:false});
+     }
+     if(choice!=="locked"){
        // The Arcade's own "Lock Games" button is one more layer: OPEN clears it too, or the boys stay out of the games.
        try{await db.ref("multiplayerCenter/workspaces/"+ws+"/classes/"+id+"/gamesLocked").set(null)}catch(e){console.warn("Could not clear the Arcade's own lock",e)}
        // Timed feature settings are read fresh, not from the panel's last picture (which can be a moment behind right after LOCK).
        let ov=lockOverrides;
        try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
        if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
-     }else{
-       if(teacherMode)await api.manageClassAccessAction(id,"platform",{mode:"locked"});
-       else await db.ref().update({[base+"/access/mode"]:"locked",[base+"/access/openUntil"]:null});
-       await api.manageStudentLocks(id,{action:"setAll",locked:true});
-       // Starred tools stay open: put their feature lock back to open after locking everything.
-       for(const [k,v] of Object.entries(row.access?.stars||{})){if(Number(v)>Date.now()){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:cpFeatureOf(k),locked:false})}catch(e){console.warn("Could not keep starred tool open",k,e)}}}
      }
-   },open?name+" is OPEN: class, features and all tools ✓":name+" is LOCKED ✓")).then(()=>{
+   },name+CP_CHOICE_DONE[choice])).then(()=>{
      if(open&&grantFailed.length){cpMsg=name+" is OPEN and every lock is cleared, but these tools could not be switched on: "+grantFailed.join(", ")+".";renderOwnerControl()}
    });
  });
@@ -576,7 +568,7 @@ function renderOwnerPlatformClass(panel){
        try{ov=Object.keys((await db.ref(base+"/locks/overrides").once("value")).val()||{})}catch(e){}
        if(ov.length){try{await api.manageStudentLocks(id,{action:"clearOverride",targets:ov})}catch(e){console.warn("Could not end timed feature settings",e)}}
      }
-     await (teacherMode?api.manageClassAccessAction(id,"platformTimedOpen",{minutes:m}):db.ref(base+"/access/openUntil").set(m?Date.now()+m*60000:null));
+     await (teacherMode?api.manageClassAccessAction(id,"platformTimedOpen",{minutes:m}):db.ref(base+"/access/openUntil").set(m?B3ClassDay.cap(Date.now()+m*60000,B3ClassDay.timesOf(id,{schedule:cpWatchTimes(id)}),Date.now()):null));
    },m?name+" unlocked for "+m+" minutes ✓":"Timed unlock ended ✓")});
  const emergency=document.getElementById("cpEmergencyOffNew");
  if(emergency)emergency.onclick=()=>{
@@ -588,10 +580,9 @@ function renderOwnerPlatformClass(panel){
  panel.querySelectorAll("[data-cp-newstar]").forEach(b=>b.onclick=()=>{
    const tool=b.dataset.cpNewstar,api=cpApi(),starred=Number(row.access?.stars?.[tool])>Date.now(),fid=cpFeatureOf(tool);
    return cpSave(async()=>{
-     const write=keep=>teacherMode?api.manageClassAccessAction(id,"platformStar",{toolId:tool,keepOpen:keep,expiresAt:api.newYorkMidnightMs()}):db.ref(base+"/access/stars/"+tool).set(keep?api.newYorkMidnightMs():null);
+     const write=keep=>teacherMode?api.manageClassAccessAction(id,"platformStar",{toolId:tool,keepOpen:keep,expiresAt:api.newYorkMidnightMs()}):db.ref(base+"/access/stars/"+tool).set(keep?B3ClassDay.cap(api.newYorkMidnightMs(),B3ClassDay.timesOf(id,{schedule:cpWatchTimes(id)}),Date.now()):null);
      if(starred){
        await write(false);
-       if(!isOpen){try{await api.manageStudentLocks(id,{action:"setFeature",featureId:fid,locked:true})}catch(e){console.warn("Could not relock the tool",e)}}
        return;
      }
      // Like ET/WT: starring a switched-off tool switches it on first.
@@ -767,7 +758,7 @@ frame.addEventListener("load",()=>{
 #teacherPreviewPicker{width:min(520px,92vw);border:1px solid #d7deeb;border-radius:18px;padding:24px;color:#202b42;box-shadow:0 20px 60px #17203340}#teacherPreviewPicker::backdrop{background:#17203380}#teacherPreviewPicker h2{font-size:24px;margin:0}#teacherPreviewPicker p{color:#58677e;line-height:1.5}.teacher-preview-choice{display:flex;flex-direction:column;gap:5px;width:100%;padding:16px;margin:10px 0;border:1px solid #cbd5e1;border-radius:12px;background:#f4f6fc;color:#263e78;text-align:left;cursor:pointer;font:inherit}.teacher-preview-choice:hover{background:#e8edfb}.teacher-preview-choice span{font-size:14px;color:#58677e}
 </style>
 <dialog id="teacherPreviewPicker" aria-labelledby="teacherPreviewPickerTitle"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="teacherPreviewPickerTitle">View as teacher</h2><button id="closeTeacherPreviewPicker" type="button">Close</button></div><p>Preview a teacher’s classes and tools. You stay signed in as the owner; this preview is read-only.</p><div id="teacherPreviewList"></div></dialog>
-<script src="arcade-open-policy.js?v=20261209-allitems"></script><script src="admin-game-groups.js?v=20261209-groups"></script><script src="admin-class-schedules.js?v=20261215-times1"></script>
+<script src="arcade-open-policy.js?v=20261215-day1"></script><script src="admin-game-groups.js?v=20261209-groups"></script><script src="admin-class-schedules.js?v=20261215-times1"></script>
 <script src="owner-teacher-view.js?v=20261110-switch"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="admin-teacher-preview.js?v=20261206-school3"></script>

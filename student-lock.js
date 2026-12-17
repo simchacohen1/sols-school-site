@@ -3,8 +3,9 @@
  *     <script defer src="../student-lock.js?v=..." data-feature="gematria"></script>
  * (data-feature="home" is the student home page: it never covers itself, it puts a lock on the locked tiles.)
  *
- * It follows the locks of ALL the student's classes (so of all his teachers) live, but only ONE class decides: the class of the live
- * lesson he is in, else the class he is signed in to, else the class meeting now by its schedule. A lock in his other classes does
+ * It follows the locks of ALL the student's classes (so of all his teachers) live, but only ONE class decides: the class
+ * that is meeting now by its class times (class-meeting.js), else the class of the live lesson he is in, else the class he is signed in to,
+ * else the class meeting now by its lock schedule. A lock in his other classes does
  * not cover him, and the cover names the class that locked it. The moment a feature is locked, even
  * for a student already inside the page, the page is covered by "Locked by your teacher" (within about a second of the
  * change reaching the browser); when it opens again the cover goes away. The rules are in student-lock-core.js.
@@ -85,7 +86,7 @@
       }
       document.documentElement.appendChild(cover);
     }
-    var byText = lockedBy ? 'Locked for class: ' + classLabel(lockedBy) : '', hintText = lockedBy && Object.keys(locksByClass).length > 1 ? 'In a different class now? Go back to home and press “Change class”.' : '';
+    var byText = lockedBy ? 'Locked for class: ' + classLabel(lockedBy) : '', hintText = lockedBy && lockedBy === meetingClass() ? 'This class is meeting now.' : lockedBy && Object.keys(locksByClass).length > 1 ? 'In a different class now? Go back to home and press “Change class”.' : '';
     var byEl = cover.querySelector('#b3StudentLockClass'), hintEl = cover.querySelector('#b3StudentLockHint');
     if (byEl && byEl.textContent !== byText) byEl.textContent = byText;
     if (hintEl && hintEl.textContent !== hintText) hintEl.textContent = hintText;
@@ -163,6 +164,21 @@
     try { new MutationObserver(function () { decorateTiles(); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* tiles are still decorated on every check */ }
   }
 
+  // ---------- the class that is meeting now (class-meeting.js) ----------
+  function meetingClass() { return meetingOn && window.B3ClassMeeting ? window.B3ClassMeeting.known(myClassIds, signedInClass()) : ''; }
+  var meetingOn = false, meetingBusy = false;
+  async function checkMeeting() {
+    if (meetingBusy || !myClassIds || myClassIds.length < 2) return;
+    meetingBusy = true;
+    try {
+      if (!window.B3ClassDay) await load(new URL('class-day.js?v=20261215-day1', base).href);
+      if (!window.B3ClassMeeting) await load(new URL('class-meeting.js?v=20261215-day1', base).href);
+      meetingOn = await window.B3ClassMeeting.isBoy(studentId);
+      if (meetingOn) { await window.B3ClassMeeting.refresh(myClassIds); evaluate(); }
+    } catch (e) { /* no answer: what is known stays, and it is asked again */ }
+    meetingBusy = false;
+  }
+
   // ---------- deciding ----------
   // "Allow now": while the class is LOCKED the teacher let a tool through for a while. The big LOCK button locks the class AND every
   // tool here, so the allowance has to open this lock too, or the boy stays under the dark blue cover. The page gate (game-gate.js; on
@@ -183,7 +199,8 @@
 
   function evaluate() {
     if (!core) return;
-    // The locks come from the class the student is in right now: the live lesson's class, else the class he is signed in to, else the
+    // A class of his that is meeting now by its class times decides, whatever class he picked. Otherwise the
+    // locks come from the class the student is in right now: the live lesson's class, else the class he is signed in to, else the
     // class in session by its schedule. A lock in his OTHER classes does not count (most boys are in two or more classes, so one
     // locked class used to cover them in all of them). Only when none of these is known is a tool locked because ANY class locks it.
     var has = function (cid) { return !!cid && Object.prototype.hasOwnProperty.call(locksByClass, cid); };
@@ -191,7 +208,7 @@
     // His own class's locks are still on the way: wait for them (they are read again by themselves), never judge by another class.
     if (!has(live) && signedIn && !has(signedIn) && (!myClassIds || myClassIds.indexOf(signedIn) >= 0)) return;
     var meeting = typeof core.contextClass === 'function' ? core.contextClass(locksByClass, live, now) : null,
-      current = !has(live) && has(signedIn) ? signedIn : meeting,
+      classNow = meetingClass(), current = has(classNow) ? classNow : !has(live) && has(signedIn) ? signedIn : meeting,
       list = current ? [locksByClass[current]] : Object.keys(locksByClass).map(function (k) { return locksByClass[k]; });
     states = core.evaluateStudent(list, now);
     // A live lesson opens Class Pointer for the class's boys by itself, through every lock (owner, 14 Dec 2026), like "Allow now"
@@ -206,11 +223,13 @@
     }
     // Tell the home page which class is teaching right now (live lesson or schedule, not just the one he is signed in to), so it can
     // sign him in to that class (see index.html).
-    var nowClass = meeting || '';
+    var nowClass = classNow || meeting || '';
     if ((window.B3CurrentClassId || '') !== nowClass) {
       window.B3CurrentClassId = nowClass;
       try { window.dispatchEvent(new Event('b3:current-class')); } catch (e) { /* ignore */ }
     }
+    // Any page but home: go into the meeting class now (the home page does it by itself, see index.html).
+    if (classNow && feature !== 'home' && signedIn && classNow !== signedIn) void window.B3ClassMeeting.move(classNow);
     var mine = states[feature];
     if (feature && feature !== 'home' && mine && mine.locked) {
       var lockFeature = core.FEATURES.filter(function (x) { return x.id === feature; })[0];
@@ -307,10 +326,12 @@
     startClassTimer(db);
     Object.keys(locksByClass).forEach(function (k) { if (ids.indexOf(k) < 0) delete locksByClass[k]; });
     ids.forEach(attachLive);
+    void checkMeeting();
     if (!ids.length) { lockReady = true; locksRead = true; }
     evaluate();
     if (wired) return;   // a retry must not stack a second set of timers and listeners
     wired = true;
+    setInterval(function () { if (document.visibilityState !== 'hidden') void checkMeeting(); }, 15000);
     setInterval(function () { if (document.visibilityState !== 'hidden') refreshLocks(); }, 5000);   // a visible tab reads every 5 s on top of the live stream
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshLocks(); });
     window.addEventListener('focus', refreshLocks);

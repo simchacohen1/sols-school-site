@@ -39,7 +39,7 @@ function boot({ net, open = true, sdk = () => true, signedIn = true }) {
     [WS + '/active']: true, [WS + '/siteEnabled']: true, [WS + '/access']: { mode: 'open' }, [WS + '/toolGrants']: { 'multiplayer-center': true }, [WS + '/members/child']: { active: true },
     [ARC + '/itemAccess']: open ? { openUntil: { checkers: now + 36e5 } } : {}, '/b3Games/siteSettings': {}
   };
-  win = { B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3LockAllowCore: allowCore, B3ClassSchedule: require('../class-schedule.js'), B3_FIREBASE_CONFIG: {}, B3SiteSettings: { onAuthStateChanged: cb => cb(null, false, null) },
+  win = { B3StudentTools: require('../backend/functions/student-tool-policy.js'), B3ArcadeOpen: policy, B3LockAllowCore: allowCore, B3ClassDay: require('../class-day.js'), B3_FIREBASE_CONFIG: {}, B3SiteSettings: { onAuthStateChanged: cb => cb(null, false, null) },
     B3UsageLog: { record: noop }, FTTFollowStudent: { start: noop, allowsLockedActivity: async () => false }, addEventListener: (type, fn) => { handlers[type] = fn; }, dispatchEvent: noop };
   if (sdk(0)) win.firebase = firebase;
   const fetch = (url, opts) => new Promise((resolve, reject) => {

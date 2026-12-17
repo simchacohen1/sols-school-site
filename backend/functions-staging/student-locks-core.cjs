@@ -2,6 +2,7 @@
 // Teacher actions on a class's locks. Every write goes through here (the database rules forbid direct writes), so a
 // student can never forge a lock, an override or a schedule. The rules themselves are in student-lock-core.js.
 const lockCore = require('./student-lock-core.js');
+const classDay = require('./class-day.cjs');
 
 const WS = 'b3-2026';
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
@@ -150,6 +151,12 @@ async function manageLocks(store, identity, body, options = {}, now = Date.now()
       const minutes = Number(body.minutes);
       if (!Number.isFinite(minutes) || minutes < MIN_OVERRIDE_MINUTES || minutes > MAX_OVERRIDE_MINUTES) fail(400, `Choose between ${MIN_OVERRIDE_MINUTES} and ${MAX_OVERRIDE_MINUTES} minutes.`);
       until = now + Math.round(minutes) * 60000; label = `${Math.round(minutes)} min`;
+    }
+    // Everything a teacher opened closes again when the next class time starts (class-day.cjs).
+    if (body.state === 'open') {
+      const [settings, schedule] = await Promise.all([store.get('b3Games/siteSettings'), store.get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/schedule`)]);
+      const ends = classDay.cap(until, classDay.timesOf(classId, { settings, schedule }), now);
+      if (ends < until) { until = ends; label = 'until the next class starts'; }
     }
     const names = await teacherNames(store, [identity.uid]);
     for (const t of targets) updates[`${root}/overrides/${t}`] = { state: body.state, until, by: identity.uid, byName: names[0].name || auth.name, label, at: now };

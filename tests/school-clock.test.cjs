@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createClock } = require('../school-clock.js');
 const policy = require('../arcade-open-policy.js');
-const schedule = require('../class-schedule.js');
+const day = require('../class-day.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const HOUR = 3600000, REAL = Date.parse('2026-12-14T15:30:00Z'); // Monday 10:30 am in New York
 
@@ -40,7 +40,7 @@ test('REGRESSION: a tool the teacher opened for 30 minutes is open for a boy who
 test('the class schedule follows New York school time, not his clock', async () => {
   const c = computer(-6 * HOUR); await c.clock.ready;
   const s = { enabled: true, days: { mon: [{ start: '10:00', end: '11:00' }] } };
-  assert.equal(schedule.closedNow(s, c.clock.now()), schedule.closedNow(s, REAL));
+  assert.equal(day.isOpen({ classId: 'c1', access: {}, schedule: s }, c.clock.now()), day.isOpen({ classId: 'c1', access: {}, schedule: s }, REAL));
 });
 
 test('changing the computer clock while the page is open changes nothing', async () => {
@@ -68,7 +68,7 @@ test('no open or closed decision uses the computer clock any more', () => {
   const gate = read('game-gate.js');
   assert.match(gate, /schoolClockReady\(\)\.then\(async function \(\)/, 'the first decision waits for the school time');
   for (const bad of [/(evaluateFor|anyGameOpen|timeLeftSeconds|dayKey|allowedIds|status)\([^;\n]*Date\.now\(\)/, /openUntil\) ?> ?Date\.now\(\)/, /formatToParts\(new Date\(\)\)/]) {
-    for (const f of ['game-gate.js', 'student-lock.js', 'multiplayer/center.js', 'games-tools-settings.js', 'index.html', 'boys-panel-status.js', 'class-site-switch.js']) assert.doesNotMatch(read(f), bad, f);
+    for (const f of ['game-gate.js', 'student-lock.js', 'multiplayer/center.js', 'games-tools-settings.js', 'index.html', 'boys-panel-status.js', 'class-choice.js']) assert.doesNotMatch(read(f), bad, f);
   }
   assert.doesNotMatch(read('class-lock-bar.js'), /setHours/, 'rest of today ends at New York midnight');
   for (const f of ['index.html', 'teacher-home.html', 'games-tools-settings.html']) assert.match(read(f), /school-clock\.js\?v=/, f);

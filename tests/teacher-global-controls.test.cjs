@@ -70,7 +70,7 @@ test('a button press is never silent: with no class chosen it asks which class (
 });
 
 test('pages fetch the fixed toolbar, not a cached older copy', () => {
-  const version = /teacher-global-controls\.js\?v=20261216-peek/;
+  const version = /teacher-global-controls\.js\?v=20261216-peek2/;
   assert.match(read('gallery-share.js'), version);
   assert.match(read('teacher-global-bootstrap.js'), version);
   assert.match(read('firebase-config.js'), /gallery-share\.js\?v=20261213-slot1/);
@@ -92,7 +92,7 @@ test('quick buttons: inside the Class Pointer top bar there, in their own reserv
 test('the old 👣 Follow the Teacher button is not in the teacher bar or the owner home bar (2026-12-12)', () => {
   const s = read('teacher-global-controls.js');
   // Tool-page bar: class, 🔒 (with its "N open" tag) and 👆 only.
-  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, pointer\);/);
+  assert.match(s, /bar\.append\(classBtn, lock, boysStatus, timerSlot, pointer\);/);
   assert.doesNotMatch(s, /bar\.append\([^)]*\bfollow\b/, 'the 👣 button is never put in the bar');
   // Owner home bar: 🔒 and 👆, no 👣.
   assert.doesNotMatch(s, /el\('button','ftt-home-follow','👣'\)/);

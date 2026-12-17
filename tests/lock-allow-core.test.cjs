@@ -65,7 +65,7 @@ test('the teacher panel has Allow now / Stop allowing while locked, and the hub 
   assert.match(center, /"Allow now"/);
   assert.match(center, /"Stop allowing"/);
   assert.match(center, /Stop allowing all/);
-  assert.match(center, /allowCore\.allowWrites\(\[item\.id\], schoolNow\(\), minutes\)/);   // the "Opened tools stay open" time
+  assert.match(center, /allowCore\.allowWrites\(\[item\.id\], schoolNow\(\), minutes, closesAt\(\)\)/);   // the "Opened tools stay open" time
   assert.match(center, /classLock\.was === true && !locked/);   // unlocking goes back to the normal list
   assert.match(center, /if \(allow && allow\.locked\) return allow\.ids\.indexOf\(key\) > -1;/);
   assert.match(read('multiplayer/index.html'), /lock-allow-core\.js\?v=[^"]+"><\/script><script defer src="center\.js/);

@@ -242,28 +242,39 @@ a.th-tile:hover,button.th-tile:hover{transform:translateY(-2px);box-shadow:0 7px
 .th-grid{grid-template-columns:repeat(var(--cols,4),minmax(0,1fr))}
 .th-tile .th-name{hyphens:none;overflow-wrap:normal;word-break:normal}
 
-/* "Boys can use the site: ON / OFF" (class-site-switch.js): one big switch on the class bar, in its own space beside the
-   class controls. Green ON / red OFF; the small line under the words says why (schedule, timed unlock, emergency lock).
-   The bar must fit at 1366 wide with everything in it: the class name shrinks (with …) instead of pushing over the logo or
-   the buttons on the right, and the switch never shrinks. */
+/* The bar must fit at 1366 wide: a long class name shrinks (with …) instead of pushing over the logo or the buttons on the right. */
 .th-mid>.th-classpick{flex:0 1 auto;min-width:90px}
 .th-classpick select{max-width:100%;text-overflow:ellipsis}
-.th-site-switch{display:flex;align-items:center;flex:none}
-.th-site-switch[hidden],.th-site-switch.hidden{display:none}
-.csw{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:14px;padding:4px 5px 4px 10px;background:#fff;color:#0b2a5b;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.2);font:800 13px 'Fredoka',Arial,sans-serif;line-height:1.1;text-align:left}
-.csw:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
-.csw-label{display:flex;flex-direction:column;min-width:0}
-.csw-label b{white-space:nowrap}
-.csw-sub{font:700 10px Arial,sans-serif;color:#475569;white-space:nowrap;min-height:12px}
-.csw-pill{display:inline-flex;align-items:center;justify-content:space-between;gap:4px;width:70px;height:34px;border-radius:999px;background:#dc2626;color:#fff;font:900 16px Arial,sans-serif;padding:0 9px 0 4px;box-sizing:border-box;transition:background .2s}
-.csw-knob{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-.csw[data-state=on] .csw-pill{background:#16a34a;flex-direction:row-reverse;padding:0 4px 0 10px}
-.csw[data-state=loading] .csw-pill{background:#94a3b8;justify-content:center}
-.csw[data-state=loading] .csw-knob{display:none}
-.csw:disabled{cursor:default}
-.csw:disabled:not([data-state=loading]) .csw-pill{opacity:.85}
+/* Keep to schedule / Locked / Open (class-choice.js): its own row at the top of the page. The choice in force is filled in. */
+.th-choice{flex:none}
+.th-choice[hidden],.th-choice.hidden{display:none}
+body.th.editing .th-choice{display:none}
+.cch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cch-one{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left;border:2px solid #cbd5e1;border-radius:14px;background:#fff;color:#1f2a44;padding:6px 12px;cursor:pointer;font-family:'Nunito',Arial,sans-serif}
+.cch-one b{font:700 17px/1.2 'Fredoka',Arial,sans-serif}
+.cch-one small{font-size:13px;line-height:1.25;color:#475569}
+.cch-one:hover:not(:disabled){border-color:#1d6fd6}
+.cch-one:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.cch-one:disabled{cursor:default}
+.cch-one[aria-checked=true]{color:#fff}.cch-one[aria-checked=true] small{color:#fff}
+.cch-one[aria-checked=true] b::after{content:" ✓"}
+.cch-one[data-choice=auto][aria-checked=true]{background:#1d4ed8;border-color:#1d4ed8}
+.cch-one[data-choice=locked][aria-checked=true]{background:#b91c1c;border-color:#b91c1c}
+.cch-one[data-choice=open][aria-checked=true]{background:#15803d;border-color:#15803d}
+.cch-now{display:flex;flex-wrap:wrap;gap:2px 14px;margin:4px 4px 0;font:700 14px/1.3 'Nunito',Arial,sans-serif;color:#1f2a44}
+.th-choice[data-state=open] .cch-now span{color:#166534}.th-choice[data-state=closed] .cch-now span{color:#991b1b}.cch-now span.bad{color:#b91c1c}
+.cch-now a{color:#12407a}
+.cch-now{align-items:center}
+.cch-whole{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.cch-whole input{width:17px;height:17px;margin:0}
+.cch-recess{border:2px solid #b91c1c;border-radius:10px;background:#fff;color:#b91c1c;font:800 13px/1.2 'Nunito',Arial,sans-serif;padding:3px 10px;cursor:pointer}
+.cch-recess:hover:not(:disabled){background:#fee2e2}.cch-recess:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}.cch-recess:disabled{opacity:.6;cursor:default}
+.cch-whole[hidden],.cch-recess[hidden]{display:none}
+html[data-th-colors=dark] .cch-recess{background:#1b2740;border-color:#ffa3a8;color:#ffa3a8}
+html[data-th-colors=dark] .cch-one:not([aria-checked=true]){background:#1b2740;border-color:#3b4d70;color:#e6ecf8}
+html[data-th-colors=dark] .cch-one:not([aria-checked=true]) small{color:#b9c6df}
+html[data-th-colors=dark] .cch-now{color:#e6ecf8}html[data-th-colors=dark] .cch-now a{color:#a9cdff}
+html[data-th-colors=dark] .th-choice[data-state=open] .cch-now span{color:#86efac}html[data-th-colors=dark] .th-choice[data-state=closed] .cch-now span{color:#ffa3a8}
 @media(max-width:1440px){.th-top .th-btn{padding:7px 10px}.th-top{gap:10px}.th-classpick select{max-width:150px}}
-@media(max-width:1300px){.csw-long,.csw-sub{display:none}.csw{padding-left:8px}}
 /* Chromebook widths: the buttons on the right show just their icons (their names stay in the tooltip and for screen readers). */
 @media(max-width:1100px) and (min-width:761px){.th-actions{gap:6px}.th-actions .th-btn{font-size:0;gap:0;padding:7px 9px}.th-actions .th-btn>span[aria-hidden]{font-size:18px}.th-classpick select{max-width:110px}}
 

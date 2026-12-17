@@ -12,15 +12,15 @@ const member = (name: string) => ({ name, active: true });
 const progress = (id: string) => ({
   posukPractice: {
     attempts: { [id]: { perek18_posuk1: { a1: { timestamp: now - DAY, hebrewFinalScore: 100 } } } },
-    chazara: { students: { [id]: { goal: 10, reviews: { '18:1': { count: 3, lastAt: now - DAY } } } } },
+    chazara: { students: { [id]: { goal: 10, reviews: { '18:1': { count: 3, lastAt: now - DAY } } } }, events: { [id]: { e1: { reviewApplied: true, perek: 18, posuk: 1, createdAt: now - DAY } } } },
   },
-  rashiLetters: { progress: { [id]: { currentUnitIndex: 0, units: { zayin_letter: { attempts: 6, correct: 5 } } } } },
+  rashiLetters: { progress: { [id]: { currentUnitIndex: 0, lastActive: now - DAY, units: { zayin_letter: { attempts: 6, correct: 5 } } } } },
 });
 const a = progress('avi_test'), b = progress('eli_test');
 const DB = {
   posukPractice: {
     attempts: { ...a.posukPractice.attempts, ...b.posukPractice.attempts },
-    chazara: { students: { ...a.posukPractice.chazara.students, ...b.posukPractice.chazara.students } },
+    chazara: { students: { ...a.posukPractice.chazara.students, ...b.posukPractice.chazara.students }, events: { ...a.posukPractice.chazara.events, ...b.posukPractice.chazara.events } },
   },
   rashiLetters: { progress: { ...a.rashiLetters.progress, ...b.rashiLetters.progress } },
   b3Games: { workspaces: { 'b3-2026': { classes: {

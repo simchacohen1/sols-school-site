@@ -30,10 +30,13 @@ function range(value,text,now=Date.now()){
  const days=Number(value)||0;
  return {since:days?now-days*DAY:0,until:0,day:'',phrase:String(text||'').toLowerCase(),label:String(text||''),fileDay:new Date(now).toISOString().slice(0,10)};
 }
+/* For tools that save one entry per New York school day ('YYYY-MM-DD'). The day a rolling period starts in counts in full,
+   the same way the Chayus Meter shows it. */
+const inDays=(r,day)=>r.day?day===r.day:!r.since||String(day)>=dayOf(r.since);
 const within=(r,t)=>{t=Number(t)||0;return !!t&&t>=r.since&&(!r.until||t<r.until)};
 /* For tools that save only running totals and the last time used:
    'used' that day, 'none' (not used), or 'unknown' (used again after that day, which replaced the older time). */
 function dayUse(r,last){last=Number(last)||0;return within(r,last)?'used':last&&r.until&&last>=r.until?'unknown':'none'}
 
-return {range,within,dayUse,dayOf,startOf,shiftDay,daysBetween};
+return {range,within,inDays,dayUse,dayOf,startOf,shiftDay,daysBetween};
 });

@@ -90,6 +90,8 @@ td.none{color:#cbd5e1}
 .linkbtn{background:none;border:0;color:#1d4ed8;font-weight:700;cursor:pointer;padding:0;font:inherit;white-space:nowrap}
 .linkbtn:hover{text-decoration:underline}
 .note{font-size:12px;color:#64748b;margin-top:3px;display:block}
+#classView table{min-width:0}#classView td,#classView th{white-space:normal;padding-left:8px;padding-right:8px}#classView td .m{overflow-wrap:break-word}
+.alltime{margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;color:#64748b}.alltime b{color:#475569}.alltime>b{font-size:12px}.alltime li{font-size:13px}
 body.quiz-only-view #report>.attn,body.quiz-only-view #report>.good,body.quiz-only-view #report>.rgrid{display:none}
 body.quiz-only-view #report>.qsec{margin-top:18px}
 .qactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -120,7 +122,8 @@ button:disabled{opacity:.55;cursor:wait}
 <script src="../backend/functions/student-tool-policy.js"></script>
 <script src="../yiddish/api.js"></script>
 <script src="../weekly-quiz/question-types.js?v=20261207-freetext"></script>
-<script src="period.js?v=20261216-oneday"></script>
+<script src="period.js?v=20261216-period1"></script>
+<script src="shorashim.js?v=20261216-period1"></script>
 <script src="quiz-history.js?v=20261216-oneday"></script>
 <script src="quiz-export.js?v=20261216-oneday"></script>
 <script src="school-export.js?v=20261206-school"></script>
@@ -190,18 +193,19 @@ const transScore=a=>{if(!a)return null;const c=entries(a.translationChunkResults
 const compScore=a=>{if(!a)return null;const q=entries(a.questionResults);return q.length?verdictPct(q,'questionIndex',a.questionTotal):num(a.comprehensionScore??a.questionScore)};
 function posukLabel(key){const m=String(key).match(/(\d+)\D+(\d+)/);return m?('Perek '+m[1]+':'+m[2]):String(key)}
 
-/* For one chosen day every number below is only that day's. Other periods keep overall progress plus what was done in the period. */
+/* With a chosen period (a day or the last 7/14/30 days) every number below is only from that period; overall progress comes from the same
+   functions with ALL_TIME, and is always shown under the words "all time". */
 function sumPosuk(attempts,info,R){
  const units=obj(attempts);let tries=0,last=num(info&&info.lastActive)||0;const per=[];
  Object.entries(units).forEach(([key,map])=>{
   let all=Object.values(obj(map)).filter(a=>a&&typeof a==='object');
-  if(R.day)all=all.filter(a=>within(R,num(a.timestamp)));
-  if(R.day&&!all.length)return;
-  all.forEach(a=>{const t=num(a.timestamp)||0;if(t>last)last=t;if(!R.since||t>=R.since)tries++});
+  if(R.since)all=all.filter(a=>within(R,num(a.timestamp)));
+  if(R.since&&!all.length)return;
+  all.forEach(a=>{const t=num(a.timestamp)||0;if(t>last)last=t;tries++});
   const best=f=>all.reduce((b,a)=>{const s=f(a);return typeof s==='number'&&(b===null||s>b)?s:b},null);
   per.push({key,read:best(readScore),trans:best(transScore),comp:best(compScore),n:all.length});
  });
- if(!per.length&&(R.day||!last))return null;
+ if(!per.length&&(R.since||!last))return null;
  const mastered=per.filter(p=>p.read===100).length;
  const weak=per.filter(p=>(p.read!==null&&p.read<70)||(p.trans!==null&&p.trans<70)).map(p=>posukLabel(p.key));
  const scores=per.map(p=>p.read).filter(x=>x!==null);
@@ -213,23 +217,10 @@ function sumChazara(row,events,R){
  const ev=Object.values(obj(events)).filter(e=>e&&e.reviewApplied===true&&e.removed!==true&&e.teacherRejected!==true&&e.pointRequestStatus!=='rejected');
  ev.forEach(e=>{const t=+e.createdAt||0;if(t>last)last=t});
  const evIn=R.since?ev.filter(e=>within(R,e.createdAt)):ev,inPeriod=R.since?evIn.length:total;
- if(R.day)return evIn.length?{total,inPeriod,reviewed:new Set(evIn.map(e=>e.perek&&e.posuk?e.perek+':'+e.posuk:e.posukKey)).size,atGoal:0,goal,due:0,last}:null;
+ if(R.since)return evIn.length?{total,inPeriod,reviewed:new Set(evIn.map(e=>e.perek&&e.posuk?e.perek+':'+e.posuk:e.posukKey)).size,atGoal:0,goal,due:0,last}:null;
  const reviewed=Object.values(reviews).filter(r=>(+(r&&r.count)||0)>0).length;
  if(!reviewed&&!ev.length)return null;
  return {total,inPeriod,reviewed,atGoal,goal,due,last};
-}
-function sumShorashim(s,R){
- s=obj(s);const cards=Object.values(obj(s.cards)).filter(c=>c&&c.learnedAt);
- if(!cards.length&&!s.gamesPlayed&&!s.totalActiveSeconds&&!s.lastActive)return null;
- const recent=R.since?cards.filter(c=>within(R,c.learnedAt)).length:cards.length;
- let last=num(s.lastActive)||0;cards.forEach(c=>{if(+c.learnedAt>last)last=+c.learnedAt});
- if(R.day){
-  // The Shorashim page also keeps each day's answers and active time.
-  const d=obj(obj(obj(s.stats).daily)[R.day]),answers=+d.a||0,secs=+d.s||0;
-  const use=recent||answers||secs?'used':P.dayUse(R,last);
-  return use==='none'?null:{cards:cards.length,recent,answers,right:+d.r||0,secs,use,last};
- }
- return {cards:cards.length,recent,games:+s.gamesPlayed||0,secs:+s.totalActiveSeconds||0,last};
 }
 function sumRashi(p){
  if(!p)return null;p=obj(p);const u=obj(p.units);let a=0,c=0;const weak=[];
@@ -327,25 +318,25 @@ async function loadClass(c){
  const chayus=chayusOn?await loadChayus(c):null;
  const students=await Promise.all(ids.map(async id=>{
   const m=obj(c.members[id]);
-  const [profile,att,pinfo,chz,chzEv,sh,rashi,hal,rew]=await Promise.all([
+  const [profile,att,pinfo,chz,chzEv,sh,shNew,rashi,hal,rew]=await Promise.all([
    m.name?null:get('b3Games/students/'+id+'/profile'),
    get('posukPractice/attempts/'+id),get('posukPractice/students/'+id),
    get('posukPractice/chazara/students/'+id),get('posukPractice/chazara/events/'+id),
-   get(shRoot+id),get('rashiLetters/progress/'+id),get('b3Games/students/'+id+'/halacha/siman1'),
+   get(shRoot+id),get('shorashimPath/'+WS+'/'+c.id+'/students/'+id),get('rashiLetters/progress/'+id),get('b3Games/students/'+id+'/halacha/siman1'),
    get('studentRewards/students/'+id)
   ]);
   const name=String(m.name||(profile&&profile.name)||(pinfo&&pinfo.name)||id);
-  return {id,name,raw:{att,pinfo,chz,chzEv,sh,rashi,hal,gem:obj(gem)[id],yid:yid?yid[id]:null,rew}};
+  return {id,name,raw:{att,pinfo,chz,chzEv,sh,shNew,rashi,hal,gem:obj(gem)[id],yid:yid?yid[id]:null,rew}};
  }));
  return {classId:c.id,enabled,chayusOn,chayus,quizRoot:quiz,students:students.sort((a,b)=>a.name.localeCompare(b.name)),yiddishOk:!!yid,rewardsOk:students.some(s=>s.raw.rew!==undefined&&s.raw.rew!==null)};
 }
 const ALL_TIME={since:0,until:0,day:''};
-/* These tools save only running totals and the last time used, so for one day the report can say whether he used them, not how much. */
+/* These tools save only running totals and the last time used, so for a chosen period the report can say whether he used them, not how much. */
 const TOTALS_ONLY=['rashi','gematria','yiddish','halacha'];
 function toolSums(s,d,R,quizHist){
  const r=s.raw;
  return {
-  posuk:sumPosuk(r.att,r.pinfo,R),chazara:sumChazara(r.chz,r.chzEv,R),shorashim:sumShorashim(r.sh,R),
+  posuk:sumPosuk(r.att,r.pinfo,R),chazara:sumChazara(r.chz,r.chzEv,R),shorashim:B3ReportShorashim.sum(r.sh,r.shNew,R),
   rashi:sumRashi(r.rashi),gematria:sumGematria(r.gem),yiddish:sumYiddish(r.yid),halacha:sumHalacha(r.hal),quiz:sumQuiz(quizHist),chayus:sumChayus(d,s.id,R)
  };
 }
@@ -353,18 +344,19 @@ const histFor=(s,d,R)=>B3QuizHistory.buildHistory({root:d.quizRoot,studentId:s.i
 function summarize(s,d,R){
  const r=s.raw,quizHist=histFor(s,d,R),t=toolSums(s,d,R,quizHist);
  const rew=r.rew&&typeof r.rew==='object'?{balance:+(r.rew.rewardBalance||r.rew.currentBalance||0)}:null;
- /* "Last active" is always his real last time, whatever day is chosen. */
- const whole=R.day?toolSums(s,d,ALL_TIME,histFor(s,d,ALL_TIME)):t;
- const last=Math.max(0,...Object.values(whole).map(v=>v&&v.last||0));
+ /* "Last active" is always his real last time, and all = his overall progress, whatever period is chosen. */
+ const allHist=R.since?histFor(s,d,ALL_TIME):quizHist,all=R.since?toolSums(s,d,ALL_TIME,allHist):t;
+ const last=Math.max(0,...Object.values(all).map(v=>v&&v.last||0));
  let toolsUsed,dayActive='';
- if(R.day){
+ if(R.since){
   TOTALS_ONLY.forEach(k=>{if(t[k])t[k].use=P.dayUse(R,t[k].last)});
-  const useOf=k=>!t[k]?'none':k==='quiz'?(quizHist.worked||quizHist.unavailable.length?'used':'none'):t[k].use||'used';
+  const quizUsed=allHist.quizzes.some(q=>q.attempts.some(a=>a.workedAt.some(x=>within(R,x))))||quizHist.unavailable.length;
+  const useOf=k=>k==='quiz'?(quizUsed?'used':'none'):!t[k]?'none':t[k].use||'used';
   const uses=d.enabled.map(useOf);
   toolsUsed=uses.filter(u=>u==='used').length;
   dayActive=toolsUsed||t.chayus||within(R,last)?'used':uses.includes('unknown')?'unknown':'none';
  }else toolsUsed=d.enabled.filter(k=>t[k]&&(k!=='quiz'||t[k].attempts>0)).length;
- return {...s,t,rew,last,toolsUsed,toolsTotal:d.enabled.length,dayActive,quizHist};
+ return {...s,t,all,rew,last,toolsUsed,toolsTotal:d.enabled.length,dayActive,quizHist};
 }
 
 /* ---------- Class table ---------- */
@@ -375,43 +367,53 @@ const COLS=[
 function sortVal(s,k){const t=s.t;if(TOTALS_ONLY.includes(k)&&t[k]&&t[k].use&&t[k].use!=='used')return t[k].use==='unknown'?-0.5:-1;switch(k){
  case'name':return s.name.toLowerCase();case'last':return s.last||0;
  case'posuk':return t.posuk?t.posuk.mastered*1000+t.posuk.tries:-1;case'chazara':return t.chazara?t.chazara.inPeriod:-1;
- case'shorashim':return t.shorashim?(t.shorashim.use?t.shorashim.recent*1000+t.shorashim.answers:t.shorashim.cards):-1;case'rashi':return t.rashi?t.rashi.unit*1000+(t.rashi.acc||0):-1;
+ case'shorashim':return t.shorashim?(t.shorashim.use?(t.shorashim.recent+t.shorashim.mastered)*1000+t.shorashim.answers:t.shorashim.cards+t.shorashim.mastered):-1;case'rashi':return t.rashi?t.rashi.unit*1000+(t.rashi.acc||0):-1;
  case'gematria':return t.gematria?t.gematria.stars:-1;case'yiddish':return t.yiddish?t.yiddish.learned:-1;
  case'halacha':return t.halacha?t.halacha.done:-1;case'quiz':return t.quiz&&t.quiz.avg!==null?t.quiz.avg:-1;
  case'rewards':return s.rew?s.rew.balance:-1;}return 0}
-/* One day: what he did that day. A dash means nothing that day. */
+/* A chosen period: what he did in it. A dash means nothing in that period. Small "all time" text is his overall progress. */
 const USE_TEXT={used:pl=>'✓ Used '+pl,unknown:pl=>'Not known '+pl,none:()=>'—'};
+const PARTIAL_NOTE='Shorashim minutes and answers for each day are saved since Nov 29.';
 const UNKNOWN_NOTE='used again after that day, and only the last time is saved';
 const plural=(n,one,many)=>n+' '+(n===1?one:many);
+const mins=B3ReportShorashim.minutes;
+const shWords=x=>[x.mastered||!x.cards?plural(x.mastered,'word','words')+' mastered':'',x.cards?plural(x.cards,'card','cards'):''].filter(Boolean).join(', ');
 const totalText={
+ posuk:x=>x.mastered+' of '+plural(x.pesukim,'posuk','pesukim')+' read at 100%',
+ chazara:x=>plural(x.total,'chazara','chazaras')+', '+plural(x.reviewed,'posuk','pesukim'),
+ shorashim:x=>shWords(x.all)+(x.all.secs?', '+mins(x.all.secs)+' min':''),
  rashi:x=>'unit '+x.unit+' / '+x.of+(x.acc===null?'':', '+x.acc+'% correct'),
  gematria:x=>'⭐ '+x.stars+', level '+x.level+(x.acc===null?'':', '+x.acc+'% correct'),
  yiddish:x=>x.learned+' words learned',
  halacha:x=>x.done+' / '+x.of+' sections'
 };
-function dayCell(k,s,R){
- const x=s.t[k],pl=R.phrase,none='<td class="none">—</td>';
+function periodCell(k,s,R){
+ const x=s.t[k],pl=R.phrase,all=s.all[k],none='<td class="none">—</td>';
+ /* One day shows the overall total only where it always did; a longer period always adds it. */
+ const allTime=!R.day&&all&&totalText[k]?'<span class="m">all time: '+esc(totalText[k](all))+'</span>':'';
+ const nothing=allTime?'<td>—'+allTime+'</td>':none;
  if(k==='name')return '<td><button class="name" data-id="'+esc(s.id)+'">'+esc(s.name)+'</button><span class="m">'+s.toolsUsed+' of '+s.toolsTotal+' tools used '+esc(pl)+'</span></td>';
  if(TOTALS_ONLY.includes(k))return x?'<td'+(x.use==='unknown'?' title="'+esc(UNKNOWN_NOTE)+'"':'')+'>'+esc(USE_TEXT[x.use](pl))+'<span class="m">all time: '+esc(totalText[k](x))+'</span></td>':none;
- if(k==='posuk')return x?'<td>'+plural(x.tries,'try','tries')+' '+esc(pl)+'<span class="m">'+plural(x.pesukim,'posuk','pesukim')+(x.mastered?' · '+x.mastered+' read at 100%':'')+'</span></td>':none;
- if(k==='chazara')return x?'<td>'+plural(x.inPeriod,'chazara','chazaras')+' '+esc(pl)+'<span class="m">'+plural(x.reviewed,'posuk','pesukim')+'</span></td>':none;
+ if(k==='posuk')return x?'<td>'+plural(x.tries,'try','tries')+' '+esc(pl)+'<span class="m">'+plural(x.pesukim,'posuk','pesukim')+(x.mastered?' · '+x.mastered+' read at 100%':'')+'</span>'+allTime+'</td>':nothing;
+ if(k==='chazara')return x?'<td>'+plural(x.inPeriod,'chazara','chazaras')+' '+esc(pl)+'<span class="m">'+plural(x.reviewed,'posuk','pesukim')+'</span>'+allTime+'</td>':nothing;
  if(k==='shorashim'){
-  if(!x)return none;
-  if(x.use==='unknown')return '<td title="'+esc(UNKNOWN_NOTE)+'">Not known '+esc(pl)+'<span class="m">all time: '+plural(x.cards,'card','cards')+'</span></td>';
-  return '<td>'+plural(x.recent,'new card','new cards')+' '+esc(pl)+'<span class="m">'+[x.answers?plural(x.answers,'answer','answers'):'',x.secs?Math.max(1,Math.round(x.secs/60))+' min':''].filter(Boolean).join(' · ')+'</span></td>';
+  if(!x)return nothing;
+  if(x.use==='unknown')return '<td title="'+esc(UNKNOWN_NOTE)+'">Not known '+esc(pl)+'<span class="m">all time: '+esc(totalText.shorashim(x))+'</span></td>';
+  const learned=[x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered&&x.all.cards?plural(x.recent,'new card','new cards'):x.mastered?'':'0 words mastered'].filter(Boolean).join(', ');
+  return '<td>'+learned+' '+esc(pl)+'<span class="m">'+[x.answers?plural(x.answers,'answer','answers'):'',x.secs?mins(x.secs)+' min':''].filter(Boolean).join(' · ')+'</span>'+allTime+'</td>';
  }
  if(k==='rewards')return s.rew?'<td>'+s.rew.balance+'<span class="m">total now</span></td>':none;
  return '';
 }
 function cell(k,s){
  const t=s.t,none='<td class="none">—</td>',R=period(),pl=R.phrase;
- if(R.day){const c=dayCell(k,s,R);if(c)return c}
+ if(R.since){const c=periodCell(k,s,R);if(c)return c}
  switch(k){
   case'name':return '<td><button class="name" data-id="'+esc(s.id)+'">'+esc(s.name)+'</button><span class="m">'+s.toolsUsed+' of '+s.toolsTotal+' tools used</span></td>';
   case'last':return '<td><span class="dot '+dotFor(s.last)+'"></span>'+esc(ago(s.last))+'</td>';
   case'posuk':return t.posuk?'<td>'+t.posuk.mastered+' of '+t.posuk.pesukim+' pesukim read at 100% (older results)<span class="m">'+t.posuk.tries+' tries '+esc(pl)+'</span></td>':none;
   case'chazara':return t.chazara?'<td>'+t.chazara.inPeriod+' chazaras <span class="m">'+esc(pl)+' · '+t.chazara.reviewed+' pesukim reviewed</span></td>':none;
-  case'shorashim':return t.shorashim?'<td>'+t.shorashim.cards+' cards<span class="m">+'+t.shorashim.recent+' '+esc(pl)+' · '+Math.round(t.shorashim.secs/60)+' min</span></td>':none;
+  case'shorashim':return t.shorashim?'<td>'+esc(shWords(t.shorashim))+'<span class="m">'+mins(t.shorashim.secs)+' min '+esc(pl)+'</span></td>':none;
   case'rashi':return t.rashi?'<td>Unit '+t.rashi.unit+' / '+t.rashi.of+'<span class="m '+tone(t.rashi.acc)+'">'+(t.rashi.acc===null?'—':t.rashi.acc+'% correct')+'</span></td>':none;
   case'gematria':return t.gematria?'<td>⭐ '+t.gematria.stars+' · level '+t.gematria.level+'<span class="m '+tone(t.gematria.acc)+'">'+(t.gematria.acc===null?'—':t.gematria.acc+'% correct')+'</span></td>':none;
   case'yiddish':return t.yiddish?'<td>'+t.yiddish.learned+' words learned<span class="m">'+t.yiddish.practicing+' practicing</span></td>':none;
@@ -434,13 +436,15 @@ function drawTable(){
  const qa=rows.map(s=>s.t.quiz&&s.t.quiz.avg).filter(x=>x!==null&&x!==undefined&&x!==false);
  const chz=rows.reduce((a,s)=>a+(s.t.chazara?s.t.chazara.inPeriod:0),0);
  const pl=R.phrase,notKnown=rows.filter(s=>s.dayActive==='unknown').length;
- const act=R.day?rows.filter(s=>s.dayActive==='used').length:active,idle=R.day?rows.filter(s=>s.dayActive==='none'):quiet;
- $('periodNote').textContent=R.day?'Showing '+R.label+' only. Rashi Letters, Gematria, Yiddish and Halacha save only totals and the last time used, so they show if he used them that day, with the all time total below.':'Period applies to Posuk Practice, Chazara, Shorashim and Quiz Center; the other tools show overall progress.';
+ const act=R.since?rows.filter(s=>s.dayActive==='used').length:active,idle=R.since?rows.filter(s=>s.dayActive==='none'):quiet;
+ $('periodNote').textContent=(R.day?'Showing '+R.label+' only. ':R.since?'Every number is for the '+pl+', unless it says “all time”. ':'Showing all time. ')+
+  (R.since?'Rashi Letters, Gematria, Yiddish and Halacha save only totals and the last time used, so they show if he used them '+(R.day?'that day':'in that time')+', with the all time total below.':'')+
+  (rows.some(s=>s.t.shorashim&&s.t.shorashim.partial)?' '+PARTIAL_NOTE:'');
  $('summary').innerHTML=
-  '<div class="stat"><div class="v">'+act+' / '+rows.length+'</div><div class="l">'+(R.day?'Active '+pl:'Active in the last 7 days')+'</div></div>'+
+  '<div class="stat"><div class="v">'+act+' / '+rows.length+'</div><div class="l">'+(R.since?'Active '+pl:'Active in the last 7 days')+'</div></div>'+
   '<div class="stat"><div class="v">'+chz+'</div><div class="l">Chazaras '+esc(pl)+'</div></div>'+
   '<div class="stat"><div class="v">'+(qa.length?Math.round(qa.reduce((a,b)=>a+b,0)/qa.length)+'%':'—')+'</div><div class="l">Class Quiz Center average, completed quizzes ('+esc(pl)+')</div></div>'+
-  '<div class="stat"><div class="v" style="font-size:16px">'+(idle.length?idle.slice(0,6).map(s=>esc(s.name.split(' ')[0])).join(', ')+(idle.length>6?' +'+(idle.length-6):''):notKnown?'—':'Everyone ✓')+'</div><div class="l">'+(R.day?'Not active '+pl+(notKnown?' ('+notKnown+' more not known)':''):'Not active this week')+'</div></div>';
+  '<div class="stat"><div class="v" style="font-size:16px">'+(idle.length?idle.slice(0,6).map(s=>esc(s.name.split(' ')[0])).join(', ')+(idle.length>6?' +'+(idle.length-6):''):notKnown?'—':'Everyone ✓')+'</div><div class="l">'+(R.since?'Not active '+pl+(notKnown?' ('+notKnown+' more not known)':''):'Not active this week')+'</div></div>';
  if(openId)openReport(openId,true);
 }
 
@@ -454,34 +458,59 @@ function dayAttention(s,R){
  if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Quiz Center '+pl+': '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
  if(t.posuk&&t.posuk.mastered)g.push(plural(t.posuk.mastered,'posuk','pesukim')+' read at 100% '+pl+'.');
  if(t.chazara)g.push(plural(t.chazara.inPeriod,'chazara','chazaras')+' '+pl+'.');
+ if(t.shorashim&&t.shorashim.mastered)g.push(plural(t.shorashim.mastered,'Shorashim word','Shorashim words')+' mastered '+pl+'.');
  if(t.shorashim&&t.shorashim.recent)g.push(plural(t.shorashim.recent,'Shorashim card','Shorashim cards')+' learned '+pl+'.');
  if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Quiz Center average '+pl+': '+t.quiz.avg+'%.');
  return {a,g};
 }
 function attention(s,R){
  if(R.day)return dayAttention(s,R);
- const t=s.t,a=[],g=[];
+ /* al = overall progress: those lines say "all time" when a shorter period is chosen. */
+ const t=s.t,al=s.all,a=[],g=[],at=R.since?' (all time)':'',pl=R.since?' '+R.phrase:'';
  if(!s.last)a.push('Has not used any tool yet.');
  else if(Date.now()-s.last>7*DAY)a.push('Not active in any tool for '+Math.round((Date.now()-s.last)/DAY)+' days.');
- if(t.posuk&&t.posuk.weak.length)a.push('Posuk Practice: needs more work on '+t.posuk.weak.slice(0,5).join(', ')+(t.posuk.weak.length>5?' and '+(t.posuk.weak.length-5)+' more':'')+'.');
- if(t.chazara&&t.chazara.due)a.push('Chazara: '+t.chazara.due+(t.chazara.due===1?' posuk':' pesukim')+' not reviewed in 2+ weeks.');
- if(t.rashi&&t.rashi.weak.length)a.push('Rashi Letters: mixing up <span class="he">'+esc(t.rashi.weak.join(' '))+'</span>.');
- if(t.gematria&&t.gematria.tricky.length&&t.gematria.acc!==null&&t.gematria.acc<80)a.push('Gematria: often misses <span class="he">'+esc(t.gematria.tricky.join(' '))+'</span>.');
- if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg<70)a.push('Quiz Center average (completed quizzes) is '+t.quiz.avg+'%.');
- if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Quiz Center: '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
- if(t.posuk&&t.posuk.mastered)g.push(t.posuk.mastered+(t.posuk.mastered===1?' posuk':' pesukim')+' read at 100% (older results).');
- if(t.chazara&&t.chazara.atGoal)g.push(t.chazara.atGoal+(t.chazara.atGoal===1?' posuk':' pesukim')+' reached the chazara goal ('+t.chazara.goal+'×).');
- if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Quiz Center average: '+t.quiz.avg+'%.');
- if(t.shorashim&&t.shorashim.cards>=10)g.push(t.shorashim.cards+' Shorashim cards learned.');
- if(t.rashi&&t.rashi.acc!==null&&t.rashi.acc>=85)g.push('Rashi Letters accuracy '+t.rashi.acc+'%.');
- if(t.yiddish&&t.yiddish.learned>=10)g.push(t.yiddish.learned+' Yiddish words learned.');
+ if(al.posuk&&al.posuk.weak.length)a.push('Posuk Practice'+at+': needs more work on '+al.posuk.weak.slice(0,5).join(', ')+(al.posuk.weak.length>5?' and '+(al.posuk.weak.length-5)+' more':'')+'.');
+ if(al.chazara&&al.chazara.due)a.push('Chazara: '+al.chazara.due+(al.chazara.due===1?' posuk':' pesukim')+' not reviewed in 2+ weeks.');
+ if(al.rashi&&al.rashi.weak.length)a.push('Rashi Letters'+at+': mixing up <span class="he">'+esc(al.rashi.weak.join(' '))+'</span>.');
+ if(al.gematria&&al.gematria.tricky.length&&al.gematria.acc!==null&&al.gematria.acc<80)a.push('Gematria'+at+': often misses <span class="he">'+esc(al.gematria.tricky.join(' '))+'</span>.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg<70)a.push('Quiz Center average'+pl+' (completed quizzes) is '+t.quiz.avg+'%.');
+ if(t.quiz&&t.quiz.notStarted+t.quiz.inProgress)a.push('Quiz Center'+pl+': '+[t.quiz.notStarted?t.quiz.notStarted+' not started':'',t.quiz.inProgress?t.quiz.inProgress+' not finished':''].filter(Boolean).join(', ')+'. See All Quizzes below.');
+ if(al.posuk&&al.posuk.mastered)g.push(al.posuk.mastered+(al.posuk.mastered===1?' posuk':' pesukim')+' read at 100% (older results)'+at+'.');
+ if(al.chazara&&al.chazara.atGoal)g.push(al.chazara.atGoal+(al.chazara.atGoal===1?' posuk':' pesukim')+' reached the chazara goal ('+al.chazara.goal+'×)'+at+'.');
+ if(t.quiz&&t.quiz.avg!==null&&t.quiz.avg>=85)g.push('Strong Quiz Center average'+pl+': '+t.quiz.avg+'%.');
+ if(al.shorashim&&al.shorashim.cards+al.shorashim.mastered>=10)g.push('Shorashim: '+shWords(al.shorashim)+at+'.');
+ if(al.rashi&&al.rashi.acc!==null&&al.rashi.acc>=85)g.push('Rashi Letters accuracy '+al.rashi.acc+'%'+at+'.');
+ if(al.yiddish&&al.yiddish.learned>=10)g.push(al.yiddish.learned+' Yiddish words learned'+at+'.');
  return {a,g};
 }
-function box(title,data,body){return '<div class="tool"><h3>'+title+(data&&data.last?'<small>'+esc(ago(data.last))+'</small>':'')+'</h3>'+(data?body:'<div class="empty">'+(period().day?'Nothing '+period().phrase:'Not started yet')+'</div>')+'</div>'}
-/* One day, for a tool with totals only: used or not, then the all time total in small text. */
-function totalsBox(k,title,x,R){
- if(!x)return box(title,null,'');
- return '<div class="tool"><h3>'+title+'</h3><ul>'+li(x.use==='none'?'Not used '+esc(R.phrase):x.use==='unknown'?'Not known for '+esc(R.phrase)+': '+esc(UNKNOWN_NOTE):'<b>✓ Used '+esc(R.phrase)+'</b>')+'</ul><div class="note">All time: '+esc(totalText[k](x))+'</div></div>';
+function box(title,data,body,empty){return '<div class="tool"><h3>'+title+(data&&data.last?'<small>'+esc(ago(data.last))+'</small>':'')+'</h3>'+(data?body:'<div class="empty">'+esc(empty||(period().day?'Nothing '+period().phrase:'Not started yet'))+'</div>')+'</div>'}
+const list=rows=>'<ul>'+rows.filter(Boolean).map(li).join('')+'</ul>';
+/* What he did in the chosen period (a day, or the last 7/14/30 days). Nothing here is an overall total. */
+const useRows=(x,R)=>[x.use==='none'?'Not used '+esc(R.phrase):x.use==='unknown'?'Not known for '+esc(R.phrase)+': '+esc(UNKNOWN_NOTE):'<b>✓ Used '+esc(R.phrase)+'</b>'];
+const periodRows={
+ posuk:(x,R)=>['<b>'+x.tries+'</b> '+(x.tries===1?'try':'tries')+' '+esc(R.phrase)+' on '+plural(x.pesukim,'posuk','pesukim'),x.mastered+' read at 100%'+(x.avgRead===null?'':' · average best reading score '+x.avgRead+'%')],
+ chazara:(x,R)=>['<b>'+x.inPeriod+'</b> '+(x.inPeriod===1?'chazara':'chazaras')+' '+esc(R.phrase)+' on '+plural(x.reviewed,'posuk','pesukim')],
+ shorashim:(x,R)=>x.use==='unknown'?useRows(x,R):['<b>'+plural(mins(x.secs),'minute','minutes')+'</b> of practice '+esc(R.phrase),
+  x.answers?plural(x.answers,'answer','answers')+', '+x.right+' right':'',
+  [x.mastered?plural(x.mastered,'word','words')+' mastered':'',x.recent||!x.mastered&&x.all.cards?plural(x.recent,'card','cards')+' learned':x.mastered?'':'0 words mastered'].filter(Boolean).join(' · ')+' '+esc(R.phrase)],
+ rashi:useRows,gematria:useRows,yiddish:useRows,halacha:useRows
+};
+/* Overall progress. Shown alone for "All time", else under the words "All time". */
+const allRows={
+ posuk:x=>['<b>'+x.mastered+'</b> of '+x.pesukim+' pesukim read at 100% (older results, before one recording)',x.trans100+' translated at 100% (older) · '+x.comp100+' comprehension questions at 100%','Average best reading score: '+(x.avgRead===null?'—':x.avgRead+'%'),plural(x.tries,'try','tries')],
+ chazara:x=>['<b>'+x.total+'</b> '+(x.total===1?'chazara':'chazaras'),x.reviewed+' pesukim reviewed · '+x.atGoal+' at goal',x.due?x.due+' due for review':'Nothing overdue'],
+ shorashim:x=>[x.mastered?'<b>'+x.mastered+'</b> '+(x.mastered===1?'word':'words')+' mastered':'',x.cards?'<b>'+x.cards+'</b> '+(x.cards===1?'card':'cards')+' learned':'',x.games?plural(x.games,'game','games')+' played on the older page':'',plural(mins(x.secs),'minute','minutes')+' of practice'],
+ rashi:x=>['On unit <b>'+x.unit+'</b> of '+x.of,'Accuracy: <span class="'+tone(x.acc)+'">'+(x.acc===null?'—':x.acc+'%')+'</span> over '+x.attempts+' answers',x.weak.length?'Tricky: <span class="he">'+esc(x.weak.join(' '))+'</span>':''],
+ gematria:x=>['⭐ <b>'+x.stars+'</b> stars · level '+x.level,'Accuracy: <span class="'+tone(x.acc)+'">'+(x.acc===null?'—':x.acc+'%')+'</span>',x.tricky.length?'Misses most: <span class="he">'+esc(x.tricky.join(' '))+'</span>':''],
+ yiddish:x=>['<b>'+x.learned+'</b> words learned',x.practicing+' words still practicing'],
+ halacha:x=>['<b>'+x.done+'</b> of '+x.of+' scrapbook sections done']
+};
+/* One tool's card: the chosen period first, then his overall progress, always named "All time". */
+function toolBox(k,title,s,R){
+ const x=s.t[k],all=s.all[k];
+ if(!R.since)return box(title,all,all?list(allRows[k](all)):'');
+ if(R.day)return box(title,x,x?list(periodRows[k](x,R))+(totalText[k]&&k!=='posuk'?'<div class="note">All time: '+esc(totalText[k](all))+'</div>':''):'');
+ return box(title,all,all?(x?list(periodRows[k](x,R)):'<div class="empty">Nothing '+esc(R.phrase)+'</div>')+(x&&x.partial?'<div class="note">'+PARTIAL_NOTE+'</div>':'')+'<div class="alltime"><b>All time</b>'+list(allRows[k](all))+'</div>':'');
 }
 function li(x){return '<li>'+x+'</li>'}
 /* 🔥 Chayus Meter: his level, counted voice minutes and points for each recorded day in the chosen period. */
@@ -504,16 +533,16 @@ function openReport(id,silent){
  if(a.length)h+='<div class="attn" style="margin-top:16px"><h3>⚠️ Needs attention</h3><ul>'+a.map(li).join('')+'</ul></div>';
  if(g.length)h+='<div class="good" style="margin-top:10px"><h3>✅ Going well</h3><ul>'+g.map(li).join('')+'</ul></div>';
  h+='<div class="rgrid">';
- h+=box('📜 Posuk Practice',t.posuk,t.posuk?R.day?'<ul>'+li('<b>'+t.posuk.tries+'</b> '+(t.posuk.tries===1?'try':'tries')+' '+esc(pl)+' on '+plural(t.posuk.pesukim,'posuk','pesukim'))+li(t.posuk.mastered+' read at 100%'+(t.posuk.avgRead===null?'':' · average best reading score '+t.posuk.avgRead+'%'))+'</ul>':'<ul>'+li('<b>'+t.posuk.mastered+'</b> of '+t.posuk.pesukim+' pesukim read at 100% (older results, before one recording)')+li(t.posuk.trans100+' translated at 100% (older) · '+t.posuk.comp100+' comprehension questions at 100%')+li('Average best reading score: '+(t.posuk.avgRead===null?'—':t.posuk.avgRead+'%'))+li(t.posuk.tries+' tries '+esc(pl))+'</ul>':'');
- h+=box('🔁 Chazara',t.chazara,t.chazara?R.day?'<ul>'+li('<b>'+t.chazara.inPeriod+'</b> '+(t.chazara.inPeriod===1?'chazara':'chazaras')+' '+esc(pl)+' on '+plural(t.chazara.reviewed,'posuk','pesukim'))+'</ul><div class="note">All time: '+plural(t.chazara.total,'chazara','chazaras')+'</div>':'<ul>'+li('<b>'+t.chazara.inPeriod+'</b> chazaras '+esc(pl)+(R.since?' ('+t.chazara.total+' all time)':''))+li(t.chazara.reviewed+' pesukim reviewed · '+t.chazara.atGoal+' at goal')+li(t.chazara.due?t.chazara.due+' due for review':'Nothing overdue')+'</ul>':'');
- h+=box('🌳 Shorashim',t.shorashim,t.shorashim?R.day?'<ul>'+(t.shorashim.use==='unknown'?li('Not known for '+esc(pl)+': '+esc(UNKNOWN_NOTE)):li('<b>'+t.shorashim.recent+'</b> '+(t.shorashim.recent===1?'card':'cards')+' learned '+esc(pl))+(t.shorashim.answers?li(plural(t.shorashim.answers,'answer','answers')+', '+t.shorashim.right+' right'):'')+(t.shorashim.secs?li(plural(Math.max(1,Math.round(t.shorashim.secs/60)),'minute','minutes')+' of study'):''))+'</ul><div class="note">All time: '+plural(t.shorashim.cards,'card','cards')+' learned</div>':'<ul>'+li('<b>'+t.shorashim.cards+'</b> cards learned'+(R.since?' (+'+t.shorashim.recent+' '+esc(pl)+')':''))+li(t.shorashim.games+' games played')+li(Math.round(t.shorashim.secs/60)+' minutes of study')+'</ul>':'');
- h+=R.day?totalsBox('rashi','<span class="he">אב</span> Rashi Letters',t.rashi,R):box('<span class="he">אב</span> Rashi Letters',t.rashi,t.rashi?'<ul>'+li('On unit <b>'+t.rashi.unit+'</b> of '+t.rashi.of)+li('Accuracy: <span class="'+tone(t.rashi.acc)+'">'+(t.rashi.acc===null?'—':t.rashi.acc+'%')+'</span> over '+t.rashi.attempts+' answers')+(t.rashi.weak.length?li('Tricky: <span class="he">'+esc(t.rashi.weak.join(' '))+'</span>'):'')+'</ul>':'');
- h+=R.day?totalsBox('gematria','🔢 Gematria',t.gematria,R):box('🔢 Gematria',t.gematria,t.gematria?'<ul>'+li('⭐ <b>'+t.gematria.stars+'</b> stars · level '+t.gematria.level)+li('Accuracy: <span class="'+tone(t.gematria.acc)+'">'+(t.gematria.acc===null?'—':t.gematria.acc+'%')+'</span>')+(t.gematria.tricky.length?li('Misses most: <span class="he">'+esc(t.gematria.tricky.join(' '))+'</span>'):'')+'</ul>':'');
+ h+=toolBox('posuk','📜 Posuk Practice',s,R);
+ h+=toolBox('chazara','🔁 Chazara',s,R);
+ h+=toolBox('shorashim','🌳 Shorashim',s,R);
+ h+=toolBox('rashi','<span class="he">אב</span> Rashi Letters',s,R);
+ h+=toolBox('gematria','🔢 Gematria',s,R);
  if(d.chayusOn||t.chayus)h+=chayusBox(d,t.chayus,pl);
- if(d.yiddishOk)h+=R.day?totalsBox('yiddish','Yiddish',t.yiddish,R):box('Yiddish',t.yiddish,t.yiddish?'<ul>'+li('<b>'+t.yiddish.learned+'</b> words learned')+li(t.yiddish.practicing+' words still practicing')+'</ul>':'');
- h+=R.day?totalsBox('halacha','📔 Halacha',t.halacha,R):box('📔 Halacha',t.halacha,t.halacha?'<ul>'+li('<b>'+t.halacha.done+'</b> of '+t.halacha.of+' scrapbook sections done')+'</ul>':'');
- h+=box('📝 Quiz Center',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+(R.day?' quizzes given or worked on '+esc(pl)+' completed':' assigned quizzes completed'))+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'');
- if(d.rewardsOk)h+=box('🌟 Student Rewards',s.rew,s.rew?'<ul>'+li((R.day?'Points now (total): <b>':'Current points: <b>')+s.rew.balance+'</b>')+'</ul>':'');
+ if(d.yiddishOk)h+=toolBox('yiddish','Yiddish',s,R);
+ h+=toolBox('halacha','📔 Halacha',s,R);
+ h+=box('📝 Quiz Center',t.quiz,t.quiz?'<ul>'+li('Average of completed quizzes '+esc(pl)+': <b class="'+tone(t.quiz.avg)+'">'+(t.quiz.avg===null?'—':t.quiz.avg+'%')+'</b>')+li(t.quiz.completed+' of '+t.quiz.assigned+(R.day?' quizzes given or worked on '+esc(pl)+' completed':' quizzes assigned '+(R.since?esc(pl)+' ':'')+'completed'))+li(t.quiz.inProgress+' in progress · '+t.quiz.notStarted+' not started')+li('Points on completed quizzes: '+t.quiz.pointsEarned+' of '+t.quiz.pointsPossible)+'</ul><div class="note">Every quiz is listed in All Quizzes below.</div>':'',R.since?'Nothing '+pl:'');
+ if(d.rewardsOk)h+=box('🌟 Student Rewards',s.rew,s.rew?'<ul>'+li((R.since?'Points now (total): <b>':'Current points: <b>')+s.rew.balance+'</b>')+'</ul>':'');
  h+='</div>';
  h+=quizSection(s,pl);
  $('report').innerHTML=h;$('report').style.display='block';$('classView').style.display='none';$('summary').style.display='none';
@@ -597,6 +626,8 @@ function quizSection(s,pl){
 }
 /* What is behind each total in the class CSV, one row per posuk / card / unit / word / section. */
 function toolDetailRows(s,pl,R){
+ /* With the last 7/14/30 days chosen, rows that are overall progress say "(all time)" in the Tool column. */
+ const AT=R.since&&!R.day?' (all time)':'';
  const r=s.raw,since=R.since,D=t=>t?new Date(+t).toLocaleDateString():'',P=v=>v===null||v===undefined?'':v+'%';
  const rows=[['Tool','Item','Result','Count','Correct','Percent','Date','Notes']];
  // Posuk Practice
@@ -606,37 +637,38 @@ function toolDetailRows(s,pl,R){
   const best=f=>all.reduce((b,a)=>{const v=f(a);return typeof v==='number'&&(b===null||v>b)?v:b},null);
   const last=Math.max(0,...all.map(a=>num(a.timestamp)||0)),inP=since?all.filter(a=>within(R,num(a.timestamp))).length:all.length;
   const read=best(readScore);
-  rows.push(['Posuk Practice',posukLabel(key),read===100?'Read at 100%':read===null?'No reading score':'Best reading '+read+'%',all.length,'',P(read),D(last),inP+' tries '+pl+' · best translation '+(P(best(transScore))||'—')+' · best questions '+(P(best(compScore))||'—')]);
+  rows.push(['Posuk Practice'+AT,posukLabel(key),read===100?'Read at 100%':read===null?'No reading score':'Best reading '+read+'%',all.length,'',P(read),D(last),inP+' tries '+pl+' · best translation '+(P(best(transScore))||'—')+' · best questions '+(P(best(compScore))||'—')]);
  });
  // Chazara
  const chz=obj(r.chz),goal=+chz.goal||10;
  if(!R.day)Object.entries(obj(chz.reviews)).sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).forEach(([key,v])=>{
   const c=+(v&&v.count)||0,t=+(v&&v.lastAt)||0;if(!c)return;
-  rows.push(['Chazara',posukLabel(key),c>=goal?'At goal ('+goal+'×)':'Below goal ('+goal+'×)',c,'','',D(t),t&&Date.now()-t>=14*DAY?'Due for review (2+ weeks)':'']);
+  rows.push(['Chazara'+AT,posukLabel(key),c>=goal?'At goal ('+goal+'×)':'Below goal ('+goal+'×)',c,'','',D(t),t&&Date.now()-t>=14*DAY?'Due for review (2+ weeks)':'']);
  });
  Object.values(obj(r.chzEv)).filter(e=>e&&e.reviewApplied===true&&e.removed!==true&&e.teacherRejected!==true&&e.pointRequestStatus!=='rejected'&&(!since||within(R,e.createdAt)))
   .sort((a,b)=>(+a.createdAt||0)-(+b.createdAt||0)).forEach(e=>rows.push(['Chazara (each one '+pl+')',e.perek&&e.posuk?'Perek '+e.perek+':'+e.posuk:posukLabel(e.posukKey||''),'Chazara saved','1','','',D(e.createdAt),e.reviewNumber?'chazara #'+e.reviewNumber+' of this posuk':'']));
  // Shorashim
  Object.entries(obj(obj(r.sh).cards)).filter(([,c])=>c&&c.learnedAt&&(!R.day||within(R,c.learnedAt))).sort(([,a],[,b])=>a.learnedAt-b.learnedAt)
-  .forEach(([key,c])=>rows.push(['Shorashim',String(c.word||c.hebrew||c.root||c.itemId||c.wordId||key),'Card learned','','','',D(c.learnedAt),[c.itemType,since&&within(R,c.learnedAt)?'learned '+pl:''].filter(Boolean).join(' · ')]));
+  .forEach(([key,c])=>rows.push(['Shorashim'+AT,String(c.word||c.hebrew||c.root||c.itemId||c.wordId||key),'Card learned','','','',D(c.learnedAt),[c.itemType,since&&within(R,c.learnedAt)?'learned '+pl:''].filter(Boolean).join(' · ')]));
  if(R.day){
   const sh=s.t.shorashim;
-  if(sh&&(sh.answers||sh.secs))rows.push(['Shorashim','Practice '+pl,'',sh.answers,sh.right,P(pctOf(sh.right,sh.answers)),R.day,Math.round(sh.secs/60)+' minutes of study']);
+  if(sh&&(sh.answers||sh.secs))rows.push(['Shorashim','Practice '+pl,'',sh.answers,sh.right,P(pctOf(sh.right,sh.answers)),R.day,mins(sh.secs)+' minutes of practice']);
   // Tools with totals only: used that day or not, then the all time total, named as such.
   [['rashi','Rashi Letters'],['gematria','Gematria'],['yiddish','Yiddish'],['halacha','Halacha']].forEach(([k,name])=>{const x=s.t[k];if(x)rows.push([name,'Used '+pl+'?',USE_CSV[x.use],'','','',x.use==='used'?R.day:'','All time: '+totalText[k](x)])});
  }
+ else if(s.t.shorashim)s.t.shorashim.days.forEach(x=>rows.push(['Shorashim (each day '+pl+')',x.day,'Practice',x.answers,x.right,P(pctOf(x.right,x.answers)),x.day,mins(x.secs)+' minutes of practice']));
  // Rashi Letters
- if(!R.day&&r.rashi){const u=obj(obj(r.rashi).units);RASHI_UNITS.forEach(([id,label],i)=>['_letter','_word'].forEach(sfx=>{const x=obj(u[id+sfx]);const a=+x.attempts||0,c=+x.correct||0;if(a)rows.push(['Rashi Letters','Unit '+(i+1)+' '+label+(sfx==='_word'?' (words)':' (letters)'),'',a,c,P(pctOf(c,a)),'',a>=5&&c/a<0.6?'Tricky':''])}))}
+ if(!R.day&&r.rashi){const u=obj(obj(r.rashi).units);RASHI_UNITS.forEach(([id,label],i)=>['_letter','_word'].forEach(sfx=>{const x=obj(u[id+sfx]);const a=+x.attempts||0,c=+x.correct||0;if(a)rows.push(['Rashi Letters'+AT,'Unit '+(i+1)+' '+label+(sfx==='_word'?' (words)':' (letters)'),'',a,c,P(pctOf(c,a)),'',a>=5&&c/a<0.6?'Tricky':''])}))}
  // Gematria
- const g=R.day?null:r.gem;if(g){['learn','words','numbers'].forEach(k=>{const a=+(g[k]&&g[k].attempts)||0,c=+(g[k]&&g[k].correct)||0;if(a)rows.push(['Gematria',k,'',a,c,P(pctOf(c,a)),'',''])});
-  ['speed','match','race'].forEach(k=>{const n=+(g[k]&&g[k].plays)||0;if(n)rows.push(['Gematria',k+' game','Played',n,'','','',''])});
-  Object.entries(obj(g.missed)).filter(([,n])=>n>0).sort((x,y)=>y[1]-x[1]).forEach(([h,n])=>rows.push(['Gematria','Missed letter '+h,'Missed',n,'','','','']))}
+ const g=R.day?null:r.gem;if(g){['learn','words','numbers'].forEach(k=>{const a=+(g[k]&&g[k].attempts)||0,c=+(g[k]&&g[k].correct)||0;if(a)rows.push(['Gematria'+AT,k,'',a,c,P(pctOf(c,a)),'',''])});
+  ['speed','match','race'].forEach(k=>{const n=+(g[k]&&g[k].plays)||0;if(n)rows.push(['Gematria'+AT,k+' game','Played',n,'','','',''])});
+  Object.entries(obj(g.missed)).filter(([,n])=>n>0).sort((x,y)=>y[1]-x[1]).forEach(([h,n])=>rows.push(['Gematria'+AT,'Missed letter '+h,'Missed',n,'','','','']))}
  // Yiddish
- if(!R.day)Object.entries(obj(r.yid&&r.yid.words)).filter(([,w])=>w).forEach(([id,w])=>rows.push(['Yiddish',String(w.word||w.yiddish||id),(+w.credits||0)>=2?'Learned':'Practicing',+w.credits||0,'','','','credits']));
+ if(!R.day)Object.entries(obj(r.yid&&r.yid.words)).filter(([,w])=>w).forEach(([id,w])=>rows.push(['Yiddish'+AT,String(w.word||w.yiddish||id),(+w.credits||0)>=2?'Learned':'Practicing',+w.credits||0,'','','','credits']));
  // Halacha
  if(!R.day&&r.hal&&r.hal.state){const st=r.hal.state,todo=HALACHA_IDS.filter(id=>!st[id+'_done']);
-  HALACHA_IDS.filter(id=>st[id+'_done']).forEach(id=>rows.push(['Halacha','Section '+id,'Done','','','','','']));
-  if(todo.length)rows.push(['Halacha','Not done yet ('+todo.length+')','Not done','','','','',todo.join(' ')])}
+  HALACHA_IDS.filter(id=>st[id+'_done']).forEach(id=>rows.push(['Halacha'+AT,'Section '+id,'Done','','','','','']));
+  if(todo.length)rows.push(['Halacha'+AT,'Not done yet ('+todo.length+')','Not done','','','','',todo.join(' ')])}
  // Chayus Meter
  if(s.t.chayus)s.t.chayus.days.forEach(x=>rows.push(['Chayus Meter',x.day,x.level?'Level '+x.level+' · '+x.levelName:'No level reached','','','',x.day,x.minutes+' counted voice minutes · '+x.points+(x.points===1?' point':' points')]));
  if(s.rew)rows.push(['Student Rewards','Current points',String(s.rew.balance),'','','','','Only the current total is stored in this report']);
@@ -715,13 +747,16 @@ async function schoolExport(){
 /* ---------- CSV ---------- */
 const USE_CSV={used:'Yes',none:'No',unknown:'Not known'};
 /* One day: that day's numbers, and for tools with totals only a Yes / No / Not known, then the total named "all time". */
-function dayCsvHead(pl){return ['Student','Last active','Tools used ('+pl+')','Posuk tries ('+pl+')','Posuk pesukim tried ('+pl+')','Posuk pesukim at 100% ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed ('+pl+')','Shorashim cards learned ('+pl+')','Shorashim answers ('+pl+')','Shorashim minutes ('+pl+')','Rashi used ('+pl+')','Rashi unit (all time)','Rashi accuracy % (all time)','Gematria used ('+pl+')','Gematria stars (all time)','Gematria accuracy % (all time)','Yiddish used ('+pl+')','Yiddish words learned (all time)','Halacha used ('+pl+')','Halacha sections (all time)','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes given or worked on ('+pl+')','Points (total now)']}
+function dayCsvHead(pl){return ['Student','Last active','Tools used ('+pl+')','Posuk tries ('+pl+')','Posuk pesukim tried ('+pl+')','Posuk pesukim at 100% ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed ('+pl+')','Shorashim cards learned ('+pl+')','Shorashim words mastered ('+pl+')','Shorashim answers ('+pl+')','Shorashim minutes ('+pl+')','Rashi used ('+pl+')','Rashi unit (all time)','Rashi accuracy % (all time)','Gematria used ('+pl+')','Gematria stars (all time)','Gematria accuracy % (all time)','Yiddish used ('+pl+')','Yiddish words learned (all time)','Halacha used ('+pl+')','Halacha sections (all time)','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes given or worked on ('+pl+')','Points (total now)']}
 function dayCsvRow(s){
  const t=s.t,use=x=>USE_CSV[x?x.use:'none'],known=!t.shorashim||t.shorashim.use==='used',sh=t.shorashim||{},shv=v=>known?v||0:'Not known';
- return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.tries??0,t.posuk?.pesukim??0,t.posuk?.mastered??0,t.chazara?.inPeriod??0,t.chazara?.reviewed??0,shv(sh.recent),shv(sh.answers),shv(Math.round((sh.secs||0)/60)),use(t.rashi),t.rashi?.unit??'',t.rashi?.acc??'',use(t.gematria),t.gematria?.stars??'',t.gematria?.acc??'',use(t.yiddish),t.yiddish?.learned??'',use(t.halacha),t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??0,t.quiz?.assigned??0,s.rew?.balance??''];
+ return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.tries??0,t.posuk?.pesukim??0,t.posuk?.mastered??0,t.chazara?.inPeriod??0,t.chazara?.reviewed??0,shv(sh.recent),shv(sh.mastered),shv(sh.answers),shv(mins(sh.secs)),use(t.rashi),t.rashi?.unit??'',t.rashi?.acc??'',use(t.gematria),t.gematria?.stars??'',t.gematria?.acc??'',use(t.yiddish),t.yiddish?.learned??'',use(t.halacha),t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??0,t.quiz?.assigned??0,s.rew?.balance??''];
 }
-function classCsvHead(pl,R){if(R.day)return dayCsvHead(pl);return ['Student','Last active','Tools used','Posuk pesukim at 100%','Posuk pesukim tried','Posuk tries ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed','Shorashim cards','Rashi unit','Rashi accuracy %','Gematria stars','Gematria accuracy %','Yiddish words learned','Halacha sections','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes assigned ('+pl+')','Points']}
-function classCsvRow(s,R){if(R.day)return dayCsvRow(s);const t=s.t;return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.mastered??'',t.posuk?.pesukim??'',t.posuk?.tries??'',t.chazara?.inPeriod??'',t.chazara?.reviewed??'',t.shorashim?.cards??'',t.rashi?.unit??'',t.rashi?.acc??'',t.gematria?.stars??'',t.gematria?.acc??'',t.yiddish?.learned??'',t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??'',t.quiz?.assigned??'',s.rew?.balance??'']}
+/* The last 7/14/30 days: the same columns, then his overall progress, named "all time". */
+const ALL_HEAD=['Posuk pesukim at 100% (all time)','Posuk pesukim tried (all time)','Chazaras (all time)','Chazara pesukim reviewed (all time)','Shorashim cards (all time)','Shorashim words mastered (all time)','Shorashim minutes (all time)'];
+const allCsv=s=>{const a=s.all,sh=a.shorashim;return [a.posuk?.mastered??'',a.posuk?.pesukim??'',a.chazara?.total??'',a.chazara?.reviewed??'',sh?.cards??'',sh?.mastered??'',sh?mins(sh.secs):'']};
+function classCsvHead(pl,R){if(R.since)return R.day?dayCsvHead(pl):[...dayCsvHead(pl),...ALL_HEAD];return ['Student','Last active','Tools used','Posuk pesukim at 100%','Posuk pesukim tried','Posuk tries ('+pl+')','Chazaras ('+pl+')','Chazara pesukim reviewed','Shorashim cards','Shorashim words mastered','Shorashim minutes','Rashi unit','Rashi accuracy %','Gematria stars','Gematria accuracy %','Yiddish words learned','Halacha sections','Quiz average %, completed quizzes only ('+pl+')','Quizzes completed ('+pl+')','Quizzes assigned ('+pl+')','Points']}
+function classCsvRow(s,R){if(R.since)return R.day?dayCsvRow(s):[...dayCsvRow(s),...allCsv(s)];const t=s.t;return [s.name,s.last?new Date(s.last).toLocaleDateString():'',s.toolsUsed,t.posuk?.mastered??'',t.posuk?.pesukim??'',t.posuk?.tries??'',t.chazara?.inPeriod??'',t.chazara?.reviewed??'',t.shorashim?.cards??'',t.shorashim?.mastered??'',t.shorashim?mins(t.shorashim.secs):'',t.rashi?.unit??'',t.rashi?.acc??'',t.gematria?.stars??'',t.gematria?.acc??'',t.yiddish?.learned??'',t.halacha?.done??'',t.quiz?.avg??'',t.quiz?.completed??'',t.quiz?.assigned??'',s.rew?.balance??'']}
 function csv(){
  const d=loaded[current];if(!d||!d.view)return;const R=period(),pl=R.label;
  const text=[classCsvHead(pl,R),...d.view.map(s=>classCsvRow(s,R))].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');

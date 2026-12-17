@@ -54,6 +54,8 @@
           "title": "Student Report",
           "icon": "📈",
           "items": [
+            "Every number now follows the time period you pick. Totals from the whole year are still there, and always say “all time”.",
+            "Shorashim now also counts the boys’ practice on the new Shorashim page: minutes, answers and words mastered. Minutes count only while a boy is really practicing, not when the page is just left open.",
             "Time period now has Today and Yesterday. The class table, a boy’s report, the CSV files and the quiz PDFs all show just that day."
           ]
         },

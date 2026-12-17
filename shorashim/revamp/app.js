@@ -13,9 +13,10 @@
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
+  const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, startedAt: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, lastTick: 0, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
 
   function speak(text) {
     try {
@@ -173,7 +174,7 @@
   function speedBegin(count) {
     const ids = E.speedQueue({ bank: st.bank, words: st.words, day: st.day, count, rand: Math.random });
     if (!ids.length) return speedPick();
-    st.mode = 'speed'; st.hist = []; st.round = null; st.startedAt = Date.now(); st.lastTick = Date.now();
+    st.mode = 'speed'; st.hist = []; st.round = null; clock.reset();
     st.speed = { ids, i: 0, right: 0, answered: 0, mastered: 0, missed: [], startPts: st.pointsTotal, locked: false, unlocks: [] };
     speedNext();
   }
@@ -317,7 +318,7 @@
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
     const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
     st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
-    st.startedAt = Date.now(); st.lastTick = Date.now();
+    clock.reset();
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
     next();
   }
@@ -558,10 +559,9 @@
     else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
   }
 
-  /* time counts only between answers shorter than 2 minutes (a boy who walks away does not add hours) */
-  function elapsed() { return Math.min(86400, Math.round((Date.now() - st.startedAt) / 1000)); }
+  /* only time he was really practising counts (active-time.js): a tab left open, or a boy who walks away, adds nothing */
   function tick() {
-    const n = Date.now(), d = Math.min(120, Math.round((n - st.lastTick) / 1000)); st.lastTick = n; st.tot.seconds = Math.min(86400, st.tot.seconds + d);
+    const d = clock.take(); st.tot.seconds = Math.min(86400, st.tot.seconds + d);
     // tick() runs once per answer: homework.js counts it toward a Shorashim homework item (does nothing outside homework mode)
     try { window.dispatchEvent(new CustomEvent('shorashim-practice', { detail: { seconds: d } })); } catch (e) { /* old browser */ }
   }
@@ -608,7 +608,7 @@
     const R0 = st.round; tick(); saveProfile(); if (R0 && R0.asked) countRound();
     if (R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
     if (!st.readOnly) { savePoints(); saveDaily(); }
-    st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1, totalMinutes: ((st.summary && st.summary.totalMinutes) || 0) + elapsed() / 60 });
+    st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1 });
     const n = Rd.stars(R0.right, R0.asked), gained = st.pointsTotal - R0.startPts;
     $('doneStars').innerHTML = [1, 2, 3].map(i => '<span class="star' + (i <= n ? ' on' : '') + '">' + (i <= n ? '★' : '☆') + '</span>').join(''); $('doneStars').setAttribute('aria-label', n + ' of 3 stars');
     $('doneTitle').textContent = !R0.asked ? 'See you next time!' : (n === 3 ? 'Excellent work!' : (n === 2 ? 'Great job!' : 'Good try!'));
@@ -630,7 +630,7 @@
 
   /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
   function placeBegin(from) {
-    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); st.startedAt = Date.now(); st.lastTick = Date.now(); st.round = null;
+    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); clock.reset(); st.round = null;
     $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
@@ -653,9 +653,9 @@
     if (st.retest) return retestFinish(fresh, known.length);
     delete st.profile.startSaved;   // a new first test (or the teacher's retake) gives a new start
     st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
-    st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
+    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
-    st.mode = 'learn'; st.startedAt = Date.now();
+    st.mode = 'learn';
     st.main.needTest = false;
     saveProfile();
     $('pdoneText').textContent = 'You start at Level ' + st.profile.level + '.';
@@ -691,12 +691,12 @@
     const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
     st.retest = 0; st.unlocked[key] = at;
     if (to > from) st.profile = E.raiseStart(st.profile, to);
-    st.tot.seconds = Math.min(86400, st.tot.seconds + Math.min(1800, elapsed()));
+    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly) {
       st.store.saveRetest(key, at).catch(() => status('Could not save. Check your connection.', true));
       if (Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
     }
-    st.mode = 'learn'; st.startedAt = Date.now();
+    st.mode = 'learn';
     saveProfile();
     const n = to - from;
     $('pdoneText').textContent = n ? '🎉 You moved up ' + n + (n === 1 ? ' level!' : ' levels!') : 'You stay on Level ' + from + '.';
@@ -779,7 +779,7 @@
       st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       const td = (data.daily || {})[st.day];
       if (td) st.tot = { planned: td.planned || 0, done: td.done || 0, right: td.right || 0, seconds: td.seconds || 0, points: td.points || 0 };
-      st.startedAt = Date.now(); st.lastTick = Date.now(); st.secSaved = st.tot.seconds;
+      clock.reset(); st.secSaved = st.tot.seconds;
       applyTheme(st.profile.theme);
       if (res.changed) saveProfile();   // the level the teacher set is now his
       if (res.needTest) { show('v-pintro'); return; }

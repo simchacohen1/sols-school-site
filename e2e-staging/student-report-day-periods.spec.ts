@@ -42,6 +42,10 @@ test('Today and Yesterday: class table, one boy, CSV and PDF', async ({ page }) 
     [`rashiLetters/progress/${a.id}`]: { currentUnitIndex: 2, lastActive: recent, units: { zayin_letter: { attempts: 10, correct: 9 } } },
     [`rashiLetters/progress/${b.id}`]: { currentUnitIndex: 1, lastActive: yNoon, units: { zayin_letter: { attempts: 8, correct: 4 } } },
     [`rashiLetters/progress/${c.id}`]: { currentUnitIndex: 0, lastActive: old, units: { zayin_letter: { attempts: 5, correct: 5 } } },
+    // b = the reported case: 126 minutes and 17 games altogether on the older Shorashim page, nothing for 8 days
+    [`posukPractice/shorashimLearning/classes/${made.classId}/students/${b.id}`]: { lastActive: now - 8 * 86400000, totalActiveSeconds: 7560, gamesPlayed: 17, cards: { x: { learnedAt: now - 8 * 86400000 } }, stats: { daily: { [day(now - 8 * 86400000)]: { a: 30, r: 20, s: 900 } } } },
+    // a = practises on the new Shorashim page
+    [`shorashimPath/b3-2026/${made.classId}/students/${a.id}`]: { profile: { level: 1, lastActive: recent, totalActiveSeconds: 1500 }, daily: { [day(now)]: { planned: 20, done: 20, right: 15, seconds: 600, points: 10 } } },
     [Q]: {
       launches: { tq: quiz('Today Test Quiz', recent), yq: quiz('Yesterday Test Quiz', yNoon) },
       responses: { tq: { [a.id]: { 0: ans(0, true, recent), 1: ans(1, true, recent) } }, yq: { [a.id]: { 0: ans(0, true, yNoon), 1: ans(1, false, yNoon) } } },
@@ -94,6 +98,22 @@ test('Today and Yesterday: class table, one boy, CSV and PDF', async ({ page }) 
     await expect(page.locator('.qsec')).toContainText('Yesterday Test Quiz');
     await expect(page.locator('.qsec')).not.toContainText('Today Test Quiz');
     await page.screenshot({ path: path.join(SHOTS, '4-one-boy-yesterday.png'), fullPage: true });
+    // Last 7 days: nothing that is all time may look like this week
+    await page.locator('#closeBtn').click();
+    await page.locator('#period').selectOption('7');
+    await expect(row(b.name)).toContainText('tools used last 7 days');
+    await noOverflow();
+    expect(await page.locator('#classView .tablebox').evaluate(b => b.scrollWidth - b.clientWidth), 'the class table fits without side-scrolling').toBeLessThanOrEqual(1);
+    await page.screenshot({ path: path.join(SHOTS, '5-class-last-7-days.png') });
+    const card = page.locator('#report .tool', { hasText: 'Shorashim' });
+    await page.getByRole('button', { name: b.name }).click();
+    await expect(card).toContainText('Nothing last 7 days');
+    await expect(card.locator('.alltime')).toContainText(/All time.*17 games.*126 minutes/);
+    await page.screenshot({ path: path.join(SHOTS, '6-reported-case-last-7-days.png'), fullPage: true });
+    await page.locator('#closeBtn').click();
+    await page.getByRole('button', { name: a.name }).click();
+    await expect(card).toContainText('10 minutes of practice last 7 days');
+    await page.screenshot({ path: path.join(SHOTS, '7-new-shorashim-page-last-7-days.png'), fullPage: true });
     expect(watch.productionRequests).toEqual([]);
     expect(watch.pageErrors).toEqual([]);
   } finally {

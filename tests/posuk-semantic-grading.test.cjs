@@ -30,7 +30,7 @@ const html=fs.readFileSync('record_pesukim/student.html','utf8');
 function browser(fetch){
  const nodes=new Map();const node=id=>{if(!nodes.has(id))nodes.set(id,{disabled:false,textContent:'',classList:{add(){},toggle(){}}});return nodes.get(id);};
  const c={generatedQuestionCacheKey:()=>'Bereishis_1_1_phrases_v7',comprehensionQIndex:0,comprehensionQuestions:[{question:base.question,posukNum:1}],questionSelectionDrafts:{0:[2]},currentSelectionParts:[{posukNum:1,translation:base.posukTranslation}],currentPosukTranslation:'',comprehensionQResults:{},questionTryCounts:{},getQuestionPosukWords:()=>base.posukText.split(' '),document:{getElementById:node},B3PaidApi:{fetch},GRADE_QUESTION_ANSWER_URL:'test',renderQuestionResult(){},renderQuestionWordChoices(){},renderAnsweredQuestionHistory(){},renderQuestionFinalScore(){},speakText(){},setTimeout(){},autosaveComprehensionQuestions:async()=>{c.saved=true;}};
- vm.runInNewContext(html.slice(html.indexOf('async function gradeCurrentQuestionAnswer(){'),html.indexOf('function matchesAnyAnswerWordSet(')),c);return c;
+ vm.runInNewContext(html.slice(html.indexOf('async function gradeCurrentQuestionAnswer(){'),html.indexOf('function matchesAnyAnswerWordSet('))+html.slice(html.indexOf('function wordsInThisPosuk('),html.indexOf('function getQuestionPosukWords(')),c);return c;
 }
 test('browser uses AI verdict for alternative selections and saves existing record format',async()=>{
  const c=browser(async()=>({ok:true,json:async()=>({verdict:'correct',feedback:'Great!',answerWordSets:[[2]],gradingVersion:'semantic-v1'})}));

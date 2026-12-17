@@ -2208,8 +2208,8 @@ let currentSelectionParts = []; // [{posukNum, text, translation, key}] for tran
 let comprehensionQuestions = [];
 let comprehensionQIndex = 0;
 let comprehensionQResults = {};
-let questionTryCounts = {};
-let questionSelectionDrafts = {}; // question index -> how many graded tries this visit
+let questionTryCounts = {}; // question index -> how many graded tries this visit
+let questionSelectionDrafts = {}; // question index -> words tapped so far; belongs to the questions now loaded, so clear it whenever they change
 function questionDisputeUnlocked(i){ const r = comprehensionQResults[i]; return !!r && (r.tries || 0) >= 2; }
 let comprehensionMode = 'freehand-only';
 
@@ -4039,6 +4039,7 @@ async function completeGeneratedComprehensionQuestions(loadToken){
     comprehensionQIndex = 0;
     comprehensionQResults = {};
     questionTryCounts = {};
+    questionSelectionDrafts = {};
     comprehensionMode = 'questions';
     renderComprehensionQuestionUI();
     await restoreSavedQuestionResults();
@@ -4269,6 +4270,7 @@ function resetComprehensionQuestionState(){
   comprehensionQIndex = 0;
   comprehensionQResults = {};
   questionTryCounts = {};
+  questionSelectionDrafts = {};
   comprehensionMode = 'questions';
   renderComprehensionQuestionUI();
   // Understand questions live only in Chumash חידון now (#694); do not
@@ -5169,9 +5171,9 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
 async function gradeCurrentQuestionAnswer(){
   const idx=comprehensionQIndex, current=comprehensionQuestions[idx];
   if(!current)return;
-  const selected=(questionSelectionDrafts[idx]||[]).map(Number).sort((a,b)=>a-b);
-  if(!selected.length){document.getElementById('comprehensionGradingMsg').textContent='Tap one or more words first.';return;}
   const words=getQuestionPosukWords(current);
+  const selected=wordsInThisPosuk(questionSelectionDrafts[idx],words).sort((a,b)=>a-b);
+  if(!selected.length){document.getElementById('comprehensionGradingMsg').textContent='Tap one or more words first.';return;}
   const part=(currentSelectionParts||[]).find(p=>Number(p.posukNum)===Number(current.posukNum));
   const gradingMsg=document.getElementById('comprehensionGradingMsg');
   const check=document.getElementById('checkWordSelectionBtn');
@@ -5214,7 +5216,7 @@ async function gradeCurrentQuestionAnswer(){
   renderAnsweredQuestionHistory();renderQuestionFinalScore();renderQuestionWordChoices(current,comprehensionQResults[idx]);
   await autosaveComprehensionQuestions();
   if(!allAnswered)setTimeout(()=>{
-    if(comprehensionMode!=='questions')return;
+    if(comprehensionMode!=='questions'||comprehensionQuestions[idx]!==current)return; // he already moved to another posuk
     const next=comprehensionQuestions.findIndex((_,i)=>i>idx&&(!comprehensionQResults[i]||comprehensionQResults[i].verdict!=='correct'));
     if(next>=0){comprehensionQIndex=next;renderComprehensionQuestionUI();}
   },1300);
@@ -5226,6 +5228,10 @@ function matchesAnyAnswerWordSet(selected,question){
     const target=[...new Set((Array.isArray(set)?set:[]).map(Number))].sort((a,b)=>a-b);
     return target.length>0&&chosen.length===target.length&&chosen.every((value,index)=>value===target[index]);
   });
+}
+// Keep only positions that exist in this posuk: the server refuses the whole answer if even one is past its last word.
+function wordsInThisPosuk(indices,words){
+  return [...new Set((Array.isArray(indices)?indices:[]).map(Number))].filter(i=>Number.isInteger(i)&&i>=0&&i<words.length);
 }
 function getQuestionPosukWords(question){
   const part=(currentSelectionParts||[]).find(p=>Number(p.posukNum)===Number(question&&question.posukNum));
@@ -5243,7 +5249,7 @@ function renderQuestionWordChoices(question,existing){
   const locked=!!existing&&existing.verdict==='correct';
   const saved=questionSelectionDrafts[comprehensionQIndex]||
     (existing&&Array.isArray(existing.selectionIndices)?existing.selectionIndices:[]);
-  const selected=new Set(saved.map(Number));host.innerHTML='';
+  const selected=new Set(wordsInThisPosuk(saved,words));host.innerHTML='';
   words.forEach((word,index)=>{
     const button=document.createElement('button');button.type='button';
     button.className='word-choice'+(selected.has(index)?' selected':'');button.textContent=word;
@@ -7179,6 +7185,7 @@ async function deleteAttempt(attempt, btnEl){
       Object.values(comprehensionQResults).forEach(releaseQuestionObjectURL);
       comprehensionQResults = {};
       questionTryCounts = {};
+      questionSelectionDrafts = {};
       translationSegments = {};
       translationGradedResults = {};
       translationGradingPromises = {};

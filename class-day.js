@@ -8,6 +8,8 @@
  * During a class time the GAMES are closed and the learning tools stay open; with the class's "whole site" switch on (wholeSite, saved
  * beside the choice) everything is closed. At recess the boys can use what their teacher has switched on. Before and after the school
  * day and on a day off (out.free) everything is open except what the teacher closed. Owner, 16 Dec 2026.
+ * A timed unlock ("Unlock class for 15 min", openUntil) is free time too: without it the boys saw the games but each one stayed closed
+ * by its own switch (live bug, 17 Dec 2026).
  * A caller says what it asks about: o.game = true (a game) or false (a learning tool). Without it the answer is the strict one (a game).
  *
  * The choice, saved as { mode, modeUntil } beside the class's lock (classAccess/<et|wt>, or classes/<c>/access):
@@ -174,7 +176,7 @@
   //    reason: 'emergency' | 'timed' (a timed unlock) | 'locked' | 'open' | 'class' (a class time is running) | 'break' | 'no-times'
   //    until: when this ends by itself (ms), 0 = it does not
   //    unused: the class has saved times, but nobody chose "Keep to schedule" yet
-  //    inClass: a class time is running; free: outside the school day; wholeSite: the class's switch
+  //    inClass: a class time is running; free: outside the school day, or a timed unlock; wholeSite: the class's switch
   function status(o, now) {
     o = o || {}; now = Number(now) || Date.now();
     var id = o.classId, settings = o.settings || {};
@@ -184,7 +186,7 @@
       unused: !following && hasTimes(o.schedule && o.schedule.days) };
     function be(open, reason, until) { out.open = open; out.reason = reason; out.until = until || 0; return out; }
     if (settings.siteEnabled === false) return be(false, 'emergency');
-    if (Number(access.openUntil) > now) return be(true, 'timed', Number(access.openUntil));
+    if (Number(access.openUntil) > now) { out.free = true; return be(true, 'timed', Number(access.openUntil)); }
     if (choice === 'locked') return be(false, 'locked', Number(access.modeUntil));
     if (choice === 'open') return be(true, 'open', Number(access.modeUntil));
     if (run) return be(o.game === false && !out.wholeSite, 'class', run.until);

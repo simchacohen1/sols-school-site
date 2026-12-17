@@ -126,7 +126,7 @@
       if (s.state === 'site-off') { state.textContent = 'The whole school is locked right now'; sub.textContent = 'Only the owner can lift this.'; }
       else if (s.state === 'locked-schedule') { state.textContent = 'It’s class time: the boys’ tools are closed'; sub.textContent = s.detail; }
       else if (s.state === 'locked-manual') { state.textContent = "Class is locked — boys can't use anything right now"; sub.textContent = s.detail; }
-      else if (s.state === 'timed-open') { state.textContent = 'Class is open until ' + (/^12:00\sam$/.test(until) ? 'midnight' : until); sub.textContent = 'Boys can use what is switched on below.'; }
+      else if (s.state === 'timed-open') { state.textContent = 'Class is open until ' + (/^12:00\sam$/.test(until) ? 'midnight' : until); sub.textContent = 'Everything is open for the boys, except what you close below.'; }
       else { state.textContent = 'Class is open'; sub.textContent = s.detail || ''; }
       var off = s.state === 'site-off';
       unlock.hidden = s.open || off;

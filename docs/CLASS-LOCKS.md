@@ -12,7 +12,8 @@ student page) read `siteSettings`, so a lock made in the Locks panel never reach
 ## Timed unlocks
 Class Access has **15 / 30 / 45 min** unlock buttons (and *End now*). They set `classAccess/<class>/openUntil` (ms). While
 `openUntil` is in the future the class is OPEN even if it is locked or in a scheduled lock; when it passes, the class goes
-back to its mode/schedule by itself. Choosing Automatic / Open / Lock now clears it. The owner's emergency lock still wins.
+back to its mode/schedule by itself. During a timed unlock every tool and game is open except what the teacher closed himself
+(`class-day.js` `free`), not only the ones switched on in the panel. Choosing Automatic / Open / Lock now clears it. The owner's emergency lock still wins.
 The lock bar in 🔒 "What can the boys use?" (`class-lock-bar.js`) offers **Until I lock it** (mode `open`), **Rest of today**
 (minutes until midnight), 15 / 30 / 45 / 60 min and **Custom** (any whole number of minutes). A timed unlock can be at most
 1440 minutes (a whole day), checked in `site-settings.js` and the function.

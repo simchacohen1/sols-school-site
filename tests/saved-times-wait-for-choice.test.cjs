@@ -32,7 +32,8 @@ for (const [name, row] of Object.entries(ROWS)) test('saved times alone change n
     const itemAccess = { allowUntil: { halacha: now + 60000 } };
     assert.equal(L.allowedThroughLock({ item: 'halacha', classId: 'c1', settings: {}, classRow, itemAccess, date }), oldLocked(row, now), at);
     const st = D.status({ classId: 'c1', ...classRow }, now);
-    assert.deepEqual([st.inClass, st.free, st.next, st.times], [false, false, 0, false], 'no class time, no free evening, nothing that closes by itself: ' + at);
+    // A timed unlock is free time (everything is open except what the teacher closed); saved times never are.
+    assert.deepEqual([st.inClass, st.free, st.next, st.times], [false, Number(row.access?.openUntil) > now, 0, false], 'no class time, no free evening, nothing that closes by itself: ' + at);
   }
 });
 test('"Keep to schedule" is what starts them, and B3 needs no switch', () => {

@@ -60,8 +60,16 @@ test('an allowance that ran out no longer lets it through', async () => {
 });
 test('class open (not locked): the normal list decides, an allowance opens nothing', async () => {
   assert.equal(await opens('chayus-meter', { access: { mode: 'open' }, itemAccess: { allowUntil: { 'chayus-meter': soon(600000) } } }), false);
-  assert.equal(await opens('chayus-meter', { access: { mode: 'locked', openUntil: soon(600000) }, itemAccess: { allowUntil: { 'chayus-meter': soon(600000) } } }), false);
+  assert.equal(await opens('chayus-meter', { access: { mode: 'locked', openUntil: soon(-1000) }, itemAccess: {} }), false, 'a timed unlock that ran out');
   assert.equal(await opens('chayus-meter', { access: { mode: 'open' }, itemAccess: { openUntil: { 'chayus-meter': soon(600000) } } }), true);
+});
+// Live bug, 17 Dec 2026: the boys saw the games during "Unlock class for 15 min", but the page itself stayed closed.
+test('a timed unlock opens the page itself, except what the teacher closed and during the emergency lock', async () => {
+  const access = { mode: 'locked', openUntil: soon(600000) };
+  assert.equal(await opens('chayus-meter', { access, itemAccess: {} }), true);
+  assert.equal(await opens('chayus-meter', { access, itemAccess: { allowUntil: { 'chayus-meter': soon(600000) } } }), true);
+  assert.equal(await opens('chayus-meter', { access, itemAccess: { closedUntil: { 'chayus-meter': soon(600000) } } }), false);
+  assert.equal(await opens('chayus-meter', { access, itemAccess: {} }, { siteEnabled: false }), false);
 });
 test('the owner emergency lock still wins over an allowance', async () => {
   assert.equal(await opens('chayus-meter', { access: LOCKED, itemAccess: { allowUntil: { 'chayus-meter': soon(600000) } } }, { siteEnabled: false }), false);

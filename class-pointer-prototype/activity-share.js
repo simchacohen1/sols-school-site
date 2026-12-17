@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261215-noask1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261216-follow1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -259,7 +259,7 @@
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261216-fit6',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261215-noask1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261216-follow1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});
@@ -1194,6 +1194,7 @@
         else if(rtt>2000||age>7000)showConn('weak');
         else showConn('ok');
         try{if(conn.open)conn.send({type:'ping',t:Date.now(),rtt,weak:connState!=='ok'})}catch{}
+        sendTabState();
         pingTimer=later(tick,4000);
       };
       tick();
@@ -1258,20 +1259,27 @@
     async function liveMirror(level,conn){
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261216-own1watch1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261216-both2',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open)conn.send(message)};
         const alive=()=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>1000000)};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive);
       }catch{}
     }
     // Which of his sols.tools tabs the boy is looking at: the teacher's Student Screens shows that tab on his tile (and "2 tabs open").
+    // Sent when it changes and again with every heartbeat (4 seconds), so one lost or early message can never leave his tile on the wrong tab.
+    // ago: how long ago he last turned to this tab. left: how long ago he left it. They are the same after a reconnect, so a hidden tab
+    // that joins again is never taken for the one he is looking at.
+    const tabVisible=()=>document.visibilityState==='visible';
+    let lookFrom=tabVisible()?Date.now():0,lookEnd=0;
     function sendTabState(){
       if(persistentShareWindow||!admitted||!presenceConn?.open)return;
-      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus()})}catch{}
+      const now=Date.now();
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null})}catch{}
     }
+    function looked(){if(tabVisible()){lookFrom=Date.now();lookEnd=0}else if(lookFrom&&!lookEnd)lookEnd=Date.now();sendTabState()}
     if(!persistentShareWindow){
-      document.addEventListener?.('visibilitychange',()=>sendTabState());
-      window.addEventListener?.('focus',()=>sendTabState());window.addEventListener?.('blur',()=>sendTabState());
+      document.addEventListener?.('visibilitychange',looked);
+      window.addEventListener?.('focus',looked);window.addEventListener?.('blur',()=>sendTabState());
     }
     function stopPresence(keepPollVote){
       if(!keepPollVote)connectingSince=0;

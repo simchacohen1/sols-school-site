@@ -23,7 +23,8 @@
             "A boy whose page is not connected to your lesson gets a big “Tap to join” message on whatever page he is on.",
             "👁 A principal can watch the boys’ sols.tools screens in his own school’s live lessons. Watch only: you see a “Principal is viewing” tag, and the boys’ note now says “Your teacher or principal”.",
             "Interactive: a boy with two tabs open now counts as seeing it when the workbook is in front of him. His name is red only when none of his tabs shows it.",
-            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page."
+            "Student Screens: when every boy has his own copy of a workbook, his tile now shows the workbook and follows him from page to page.",
+            "Student Screens: each tile follows the boy to the page and tab he is on now, also in Halacha and the Chayus Meter. If a picture is old, the tile says so (for example “2 min ago”)."
           ]
         },
         {

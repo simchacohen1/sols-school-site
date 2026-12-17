@@ -16,9 +16,11 @@ const SHOTS = process.env.FTT_LIVESCR_SHOTS || path.join('staging-results', 'liv
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
+// On GitHub Actions (students=12) FTT_LIVESCR_BOYS is the run's own boys file, with its own temporary class.
+const CI_BOYS = /\.json$/.test(process.env.FTT_LIVESCR_BOYS || '') ? JSON.parse(fs.readFileSync(process.env.FTT_LIVESCR_BOYS!, 'utf8')) : null;
 const BOYS_FILE = path.join('staging-results', 'livescr-boys.local.json');
-const boys: { id: string; name: string; passcode: string }[] = fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
-const HOW_MANY = Number(process.env.FTT_LIVESCR_BOYS || 12);
+const boys: { id: string; name: string; passcode: string }[] = CI_BOYS ? CI_BOYS.boys : fs.existsSync(BOYS_FILE) ? JSON.parse(fs.readFileSync(BOYS_FILE, 'utf8')).boys : [];
+const HOW_MANY = CI_BOYS ? CI_BOYS.boys.length : Number(process.env.FTT_LIVESCR_BOYS || 12);
 test.skip(!SITE || !teacher?.uid || boys.length < HOW_MANY, 'Needs FTT_LIVESCR_PREVIEW, the staging credentials file and the fictional boys.');
 test.setTimeout(900000);
 test.use({ actionTimeout: 60000 });
@@ -29,12 +31,13 @@ const shot = async (page: Page, name: string) => { n += 1; await page.screenshot
 const contexts: BrowserContext[] = [];
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 test.beforeAll(() => {
+  if (CI_BOYS) { if (!/^TEST-[A-Z0-9-]+$/.test(CI_BOYS.classId) || ['TEST-ALEF', 'TEST-BEIS'].includes(CI_BOYS.classId)) throw new Error('Use the temporary class only.'); CLASS = CI_BOYS.classId; return; }
   const ids = boys.slice(0, HOW_MANY).flatMap(b => ['--student', b.id]);
   CLASS = helper('create', '--name', 'live-screens', '--teacher', teacher.uid, ...ids).split(/\s+/).pop()!;
 });
 test.afterAll(async () => {
   for (const c of contexts) await c.close().catch(() => undefined);
-  if (CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
+  if (CLASS && !CI_BOYS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
 
 // Main-thread busy time of one page, from the browser's own counters (seconds of work).
@@ -109,7 +112,7 @@ test(`Student Screens shows ${HOW_MANY} boys' sols.tools pages live, masked, lig
   expect(note, 'the boy sees the small note while the teacher is viewing').not.toBeNull();
   await shot(pages[0], 'boy-sees-note-while-viewed');
   const notes = await Promise.all(pages.map(p => p.locator('#cpMirrorNote').textContent()));
-  expect(notes.every(x => /Your teacher can see your sols.tools screen/.test(x || ''))).toBe(true);
+  expect(notes.every(x => /Your teacher or principal can see your sols.tools screen/.test(x || ''))).toBe(true);
 
   // Privacy: the secret strings are nowhere in the teacher's replay.
   const leaked = await t.evaluate(() => {

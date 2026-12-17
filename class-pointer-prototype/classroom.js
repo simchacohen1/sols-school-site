@@ -404,7 +404,7 @@ function receiveStudent(connection){
       if(message.type==='lesson-retry'&&message.id===activityPresentationId&&Date.now()-(member.lastLessonRetry||0)>2000){member.lastLessonRetry=Date.now();sendActivityLesson(member)}
       if(message.type==='where'){member.activity=cleanActivity(message.activity);roster()}
       // Which sols.tools tab this boy is looking at (Student Screens shows that tab on his tile): visible and focused = looking now.
-      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;return}
+      if(message.type==='tab-state'){member.lookAt=message.visible===true?(message.focused===true?Date.now():(member.lookAt||1)):0;noteTabLook(member,message);return}
       if(message.type==='poll-vote'){window.ClassPointerPoll?.fromStudent(member,message);return}
       if(message.type==='scripts-failed'){noteScriptFailures(member,message);return}
       // Live Screens: the boy's page streams its own changes while the teacher has the Student Screens grid open.
@@ -473,6 +473,16 @@ function noteScriptFailures(member,message){
   if(!member?.admitted)return;
   const list=Array.isArray(message.scripts)?message.scripts.filter(n=>typeof n==='string'&&/^[a-z0-9.-]{1,60}\.js$/.test(n)).slice(0,8):[];
   member.scriptsFailed=list.length?list:null;roster();
+}
+// His page also says how long ago he turned to this tab (ago) and how long ago he left it (left): exact times that survive a reconnect.
+// lookAt = when he turned to a tab that is showing now (0 = hidden); lookedAt = when he was last on it. An old cached page sends neither.
+function noteTabLook(member,message){
+  const since=v=>Number.isFinite(v)&&v>=0?Date.now()-Math.min(v,86400000):0,ago=since(message.ago),visible=message.visible===true,was=member.tabVisible;
+  if(visible&&ago){member.lookAt=ago;member.lookExact=true}
+  member.lookedAt=visible?Date.now():(since(message.left)||(was===true?Date.now():member.lookedAt||0));
+  member.tabVisible=visible;
+  if(was!==visible||visible&&message.focused===true&&member.tabFocused!==true)window.ClassPointerTeacherTabs?.pushRoster();
+  member.tabFocused=message.focused===true;
 }
 function cleanActivity(value){return String(typeof value==='string'?value:'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40)}
 function admitPresence(connection,verified,activity,parts){

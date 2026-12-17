@@ -206,7 +206,8 @@ test('the student Chayus page has the meter but no Davening player, audio or con
   assert.ok(html.indexOf('chayus-meter/core.js') < html.indexOf('chayus-meter/panel.js'));
   assert.match(html, /student-lock\.js[^>]*data-feature="chayus-meter"/);
   for (const banned of ['<audio', '<video', 'playBtn', 'davening_student_app', 'class-pointer', 'firebase']) {
-    assert.equal(html.includes(banned), false, `index.html must not contain ${banned}`);
+    // The one allowed Class Pointer script connects this page to the class, so his tile in Student Screens shows it (16 Dec 2026).
+    assert.equal(html.replace(/<script defer src="\.\.\/class-pointer-prototype\/activity-share\.js\?v=[^"]+"><\/script>/, '').includes(banned), false, `index.html must not contain ${banned}`);
   }
   // The home tile exists and opens that page. It has its own class permission, its own per-student block and its own lock.
   const registry = fs.readFileSync(path.join(root, 'shared', 'home-tool-registry.js'), 'utf8');

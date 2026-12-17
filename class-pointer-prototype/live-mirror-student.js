@@ -7,12 +7,15 @@
 (function(){
   if(window.ClassPointerLiveMirrorStudent)return;
   const here=document.currentScript?.src||'';
-  const FLUSH_MS={light:500,full:60},STALE_MS=20000,CHECKOUT_MS=45000;
-  const MAX_BUFFER=4000,MAX_BUFFERED_BYTES=1500000;
+  const FLUSH_MS={light:500,full:60},STALE_MS=20000,CHECKOUT_MS=45000,BIG_CHECKOUT_MS=180000;
+  // MAX_BUFFERED_BYTES is for a backlog of CHANGES only. The page's full picture is never counted in it: a big page (Halacha is about
+  // 6 MB before it is compressed to about 0.6 MB) used to go over this limit at once, start over, and go over it again for ever, so
+  // nothing was ever sent and the teacher's tile stayed on the boy's previous page (16 Dec 2026).
+  const MAX_BUFFER=4000,MAX_BUFFERED_BYTES=1500000,BIG_PAGE=1500000,MAX_FULL=40000000;
   const BLOCK='.rr-block,[data-private-block],#cpMirrorNote,#loginCard,#loginView,#loginGate,#login,#classPinInput,#passcodeInput,#managedStudentPasscode,#password,#adminPasswordInput';
   const MASK_TEXT='[data-private],.rr-mask,[data-passcode],.student-passcode';
   const SENSITIVE=/pass|secret|ssn|social|card|cvv|e-?mail|phone|address|birth|token|key|(?:^|[^a-z])pin(?:[^a-z]|$)/i,CAMEL_PIN=/[a-z]Pin(?:[^a-z]|$)/;
-  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,connAlive=null,flushing=false,frameTimer=0;
+  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0;
 
   function sensitive(el){
     try{
@@ -87,9 +90,23 @@
   }
   function emit(event){
     slim(event);
+    if(event.type===2){
+      // A full picture makes every change waiting before it pointless: only its own page note (type 4) and canvas pictures (type 5) stay.
+      fullAt=Date.now();try{fullSize=JSON.stringify(event).length}catch{fullSize=0}
+      if(fullSize>MAX_FULL){buf=[];bytes=0;return}
+      const last=buf[buf.length-1],pics=buf.filter(e=>e.type===5);
+      buf=last&&last.type===4?[last,event,...pics]:[event,...pics];bytes=0;
+      schedule();return;
+    }
     buf.push(event);
-    try{bytes+=(event.type===2||(event.type===3&&event.data&&event.data.source===9))?JSON.stringify(event).length:80}catch{}
+    try{bytes+=event.type===3&&event.data&&event.data.source===9?JSON.stringify(event).length:80}catch{}
+    if(event.type===3)freshLater();
     schedule();
+  }
+  // A fresh full picture now and then while the page is changing (a big page less often: it costs his computer more).
+  function freshLater(){
+    if(fullTimer||!fullAt||Date.now()-fullAt<(fullSize>BIG_PAGE?BIG_CHECKOUT_MS:CHECKOUT_MS))return;
+    fullTimer=setTimeout(()=>{fullTimer=0;try{if(stopFn&&level!=='off')window.rrweb.record.takeFullSnapshot(true)}catch{}},0);
   }
   // Class Activity frames (sandboxed, so this page cannot see inside) record themselves when asked and send their changes up here
   // by postMessage, where rrweb merges them into this stream. The ask carries only the level; '*' because a sandboxed frame has no origin.
@@ -209,7 +226,7 @@
     if(stopFn||!window.rrweb||!window.rrweb.record)return;
     buf=[];bytes=0;
     stopFn=window.rrweb.record({
-      emit,checkoutEveryNms:CHECKOUT_MS,
+      emit,
       blockClass:'rr-block',blockSelector:BLOCK,maskTextClass:'rr-mask',maskTextSelector:MASK_TEXT,
       maskInputOptions:MASK_ALL,maskInputFn:(text,el)=>sensitive(el)?'•'.repeat(Math.min(String(text||'').length,12)):text,
       inlineStylesheet:true,inlineImages:false,collectFonts:false,
@@ -231,7 +248,7 @@
     clearInterval(frameTimer);frameTimer=0;
     try{document.removeEventListener('load',onFrameLoad,true)}catch{}
     listen(false);
-    stopFn=null;buf=[];bytes=0;clearTimeout(timer);timer=0;
+    stopFn=null;buf=[];bytes=0;fullAt=0;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
   function off(){level='off';send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}

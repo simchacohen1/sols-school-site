@@ -14,14 +14,15 @@
   const classId=params.get('class')||'',ws=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||'';
   const NAME='cp-teacher-tabs:'+ws+':'+classId;
   const tab='t'+Math.random().toString(36).slice(2,10);
-  const HB_MS=5000,GONE_MS=15000,WANT_FRESH_MS=12000,PROBE_MS=700;
+  const HB_MS=3000,GONE_MS=15000,WANT_FRESH_MS=12000,PROBE_MS=700;
   // What a companion may make the owner send to a boy, and which dashboard calls it may make the owner do.
   const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-ask'||type==='share-stop'||type==='board-share-stop'||/^board-[a-z-]{1,30}$/.test(type));
   const DASH_OK=['setStudentScreenSharing','requestScreenSharing','requestStudentDestination','setShareMayBeLeftOn','updateActivityPermissions'];
   const RELAY_UP=type=>typeof type==='string'&&(/^mirror-(data|ptr|menu)$/.test(type)||/^board-[a-z-]{1,30}$/.test(type));
-  let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='';
+  let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='',rosterKey='';
   const companions=new Map(); // owner side: companion tab -> last heartbeat
   const levels=new Map();     // owner side: boy id -> {level,at} asked for by a companion
+  const fed=new Set();        // owner side: companion tab + boy -> it already has his whole picture
   const proxies=new Map();    // companion side: boy id -> stand-in for his connection
   const waiting=[];           // probe resolvers
   const B=()=>window.ClassPointerBridge;
@@ -44,11 +45,19 @@
   // ---------- owner side ----------
   function onOwner(m){
     const b=B();
-    if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());if(m.t==='attach')pushRoster(true);return}
-    if(m.t==='detach'){companions.delete(m.from);if(!companions.size)levels.clear();return}
+    // Each heartbeat is answered with the boys' list, so the second tab also knows which of his tabs each boy is looking at and who has gone quiet.
+    if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());pushRoster(true);return}
+    if(m.t==='detach'){companions.delete(m.from);for(const k of fed)if(k.startsWith(m.from+'|'))fed.delete(k);if(!companions.size)levels.clear();return}
     if(!companions.has(m.from))return;
     if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
       const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
+      if(m.msg.type==='mirror-ctl'){
+        // A boy who is already streaming (to this tab, or to another one) sends only changes. A second tab that starts watching him needs a
+        // whole picture first, or its tile stays on "Connecting to their page…": off and on again makes his page send one.
+        const k=m.from+'|'+entry.id,start=['light','full'].includes(m.msg.level);
+        if(start&&!fed.has(k)&&(companionWant(entry.id)||entry.mirrorLevel&&entry.mirrorLevel!=='off'))b.send(entry.connection,{type:'mirror-ctl',level:'off'});
+        if(start)fed.add(k);else fed.delete(k);
+      }
       if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',at:Date.now()});
       b.send(entry.connection,m.msg);return;
     }
@@ -63,7 +72,7 @@
   }
   function snapshot(){
     const b=B(),out=[];if(!b)return out;
-    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0})};
+    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible})};
     for(const m of b.members().values())add(m,false);
     if(b.presence)for(const m of b.presence().values())add(m,true);
     return out.slice(0,200);
@@ -102,12 +111,13 @@
       p={id,admitted:true,proxy:true,connection:{open:true,peer:id,close(){},send(msg){if(msg&&SEND_OK(msg.type))post({t:'send',id,msg})}}};
       proxies.set(id,p);
     }
-    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:0});
+    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible});
     return p;
   }
   function applyRoster(list){
     const b=B();if(!b||!b.presence)return;
     const map=b.presence(),seen=new Set();
+    const key=JSON.stringify((Array.isArray(list)?list:[]).map(r=>r&&[r.id,r.name,r.activity,r.weak]));
     for(const row of Array.isArray(list)?list:[]){
       if(!row||typeof row.id!=='string')continue;
       seen.add(row.id);
@@ -119,7 +129,8 @@
       proxies.delete(id);map.delete(id);
       try{window.ClassPointerBoards?.studentLeft(p)}catch{}
     }
-    document.dispatchEvent(new CustomEvent('classpointer:roster'));
+    // The list comes every few seconds: the boys' table is only drawn again when something in it changed.
+    if(key!==rosterKey){rosterKey=key;document.dispatchEvent(new CustomEvent('classpointer:roster'))}
   }
   function onCompanion(m){
     if(m.t==='roster'){applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}

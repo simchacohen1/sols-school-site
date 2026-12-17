@@ -206,7 +206,7 @@ test('the tile drops its "Connecting to their page…" words as soon as the page
   const boards = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'student-boards.js'), 'utf8');
   const teacher = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'class-pointer-prototype', 'live-mirror-teacher.js'), 'utf8');
   assert.match(teacher, /classpointer:mirror-ready/);
-  assert.match(boards, /addEventListener\('classpointer:mirror-ready',\(\)=>\{if\(on\)dirtyAll\(\)\}\)/);
+  assert.match(boards, /addEventListener\('classpointer:mirror-ready',\(\)=>\{if\(on\)\{dirtyAll\(\);showAges\(\)\}\}\)/);
 });
 
 // ---------- tiles must not drop (regression: boys' tiles kept vanishing and coming back during class) ----------

@@ -1666,7 +1666,8 @@
   // Focus bar: one student large.
   const focusBar=el('div','boards-bar'),who=el('strong','boards-title'),drawGroup=el('span','boards-group');focusBar.hidden=true;
   const focusBlock=button('','',()=>{const m=focusMember();if(m)toggleBlock(m)});
-  focusBar.append(button('◀ Back to gallery','Back to all students (sharing continues)',()=>setFocus(null)),who,focusBlock,drawGroup);
+  const focusAge=el('span','board-age-large');focusAge.hidden=true;focusAge.setAttribute('role','status');
+  focusBar.append(button('◀ Back to gallery','Back to all students (sharing continues)',()=>setFocus(null)),who,focusAge,focusBlock,drawGroup);
   const focus=el('div','boards-focus'),surface=el('div','board-fit'),canvas=el('canvas');focus.hidden=true;
   canvas.setAttribute('aria-label','Student board. Your marks appear on the student’s screen.');
   surface.appendChild(canvas);
@@ -1702,10 +1703,11 @@
   // and a tab that is visible counts from the moment it connected at the latest, so a page he just opened beats the one he left
   // even if the new one has not reported focus yet. Otherwise his tile would stay on the old page ("Reconnecting", sign-in page).
   const STALE_PING_MS=12000;
-  const lookScore=m=>m.lookAt>0?Math.max(m.lookAt,m.connectedAt||0):0;
+  // (a page that says exactly when he turned to it, lookExact, needs no such guess; when every tab is hidden, the last one he was on wins)
+  const lookScore=m=>m.lookAt>0?(m.lookExact?m.lookAt:Math.max(m.lookAt,m.connectedAt||0)):0;
   function repOrder(a,b){
     const now=Date.now(),stale=m=>m.lastPing&&now-m.lastPing>STALE_PING_MS?1:0;
-    return Number(a.activity==='Screen sharing window')-Number(b.activity==='Screen sharing window')||stale(a)-stale(b)||lookScore(b)-lookScore(a)||(b.connectedAt||0)-(a.connectedAt||0);
+    return Number(a.activity==='Screen sharing window')-Number(b.activity==='Screen sharing window')||stale(a)-stale(b)||lookScore(b)-lookScore(a)||(lookScore(a)?0:(b.lookedAt||0)-(a.lookedAt||0))||(b.connectedAt||0)-(a.connectedAt||0);
   }
   const admitted=()=>{
     const joined=Array.from(B.members().values()).filter(m=>m.admitted);
@@ -1855,8 +1857,7 @@
       if(tile&&!grid.hidden){
         tile.node.classList.toggle('blocked',paused);tile.node.classList.toggle('screen',screens);
         tile.block.textContent=paused?'✅ Allow':'🚫 Pause';tile.block.title=(paused?'Allow ':'Pause ')+m.name;tile.block.setAttribute('aria-label',tile.block.title);
-        tile.tag.hidden=!holding;
-        tile.note.textContent=holding&&mirrorOn?'':holding?'🔄 Reconnecting…':disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live&&mirrorOn?(LM&&LM.ready(m)?'':'Connecting to their page…'):screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
+        tile.note.textContent=holding?'':disabled?'Not selected for '+(screens?'screen sharing':'whiteboard'):paused?'⏸ Paused':screens&&!live&&mirrorOn?(LM&&LM.ready(m)?'':'Connecting to their page…'):screens&&!live?'Waiting for their screen…':screens&&stoppedOf(m)?'⏸ Sharing stopped. Waiting for them to resume…':'';
         tile.canvas.hidden=screens;tile.video.hidden=!screens||paused||!live;tile.mirror.hidden=!mirrorOn||id===focusId;tile.node.classList.toggle('held',holding);
         if(LM){if(mirrorOn&&id!==focusId)LM.attach(m,tile.mirror,false);else LM.detach(m,tile.mirror)}
         tile.stopX.hidden=!screens||paused||(!live&&!stoppedOf(m));
@@ -1882,8 +1883,8 @@
 
   // ---------- Grid: one tile per student, as large as the lesson area allows ----------
   function makeTile(unit){
-    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),mirror=el('div','board-mirror'),note=el('span','board-note'),label=el('span','board-name',unit.name),tag=el('span','board-held-tag','🔄 Reconnecting…');
-    const tile={node,canvas:c,video:v,mirror,note,tag,block:null,label,unit,heldAt:0,heldKey:heldKeyOf(unit.rep),gone:false};mirror.hidden=true;tag.hidden=true;
+    const node=el('div','board-tile'),c=el('canvas'),v=el('video'),mirror=el('div','board-mirror'),note=el('span','board-note'),label=el('span','board-name',unit.name),tag=el('span','board-held-tag','');
+    const tile={node,canvas:c,video:v,mirror,note,tag,block:null,label,unit,goodAt:0,heldAt:0,heldKey:heldKeyOf(unit.rep),gone:false};mirror.hidden=true;tag.hidden=true;
     tag.setAttribute('data-overlap-ok','small status tag over the held last picture, in the tile corner');
     node.tabIndex=0;node.setAttribute('role','button');node.title='Open '+unit.name+'’s tile large';
     v.muted=true;v.autoplay=true;v.playsInline=true;v.hidden=true;
@@ -1953,6 +1954,33 @@
     }
     waiting.replaceChildren(head,chips);
   }
+  // How old is the picture on this tile? '' = it is the page he is looking at now. Otherwise the tile says why it is not, and how old it is.
+  const agoText=ms=>ms<60000?Math.max(5,Math.floor(ms/5000)*5)+' sec ago':ms<3600000?Math.floor(ms/60000)+' min ago':Math.floor(ms/3600000)+' hr ago';
+  const OLD_MS=5000;
+  function pictureAge(tile,m,now){
+    const LM=window.ClassPointerLiveMirror;
+    if(!m||isBlocked(m)||excluded(m,'screens')||streamOf(m)){tile.goodAt=now;return ''}
+    const from=LM?.pictureFrom?LM.pictureFrom(m):'',held=tile.heldAt>0,quiet=!!m.lastPing&&now-m.lastPing>STALE_PING_MS,away=m.tabVisible===false;
+    if(from&&from===m.id&&!held&&!quiet&&!away){tile.goodAt=now;return ''}
+    if(!from)return held?'🔄 Reconnecting…':'';                      // nothing on show yet: the tile says "Connecting to their page…"
+    const age=now-(away&&from===m.id&&m.lookedAt?m.lookedAt:tile.goodAt||now);
+    if(!tile.goodAt)tile.goodAt=now;
+    if(held||quiet)return '🔄 Reconnecting…'+(age>=OLD_MS?' · '+agoText(age):'');
+    if(age<OLD_MS)return '';
+    return (away?'👀 On another tab or app · ':'🕒 Old picture · ')+agoText(age);
+  }
+  function showAges(){
+    const now=Date.now();let large='';
+    for(const [id,tile] of tiles){
+      const text=mode==='screens'?pictureAge(tile,repOf(id),now):'';
+      if(tile.tag.textContent!==text)tile.tag.textContent=text;
+      if(tile.tag.hidden!==!text)tile.tag.hidden=!text;
+      tile.node.classList.toggle('old',!!text);
+      if(id===focusId)large=text;
+    }
+    if(focusAge.textContent!==large)focusAge.textContent=large;
+    if(focusAge.hidden!==!large)focusAge.hidden=!large;
+  }
   function syncTiles(){
     const present=admitted();
     // Screen tiles exist only for streams that are actually live. One stream
@@ -1992,6 +2020,7 @@
     empty.textContent=mode==='screens'?'Waiting for students to share their screens…':'Waiting for students to join their whiteboards…';
     if(focusId&&!ids.has(focusId)&&!held.has(focusId)){setFocus(null);return}
     grid.hidden=!!focusId||!total;empty.hidden=!!focusId||!!total;
+    showAges();
     renderWaiting();
     layoutGrid();
   }
@@ -2376,7 +2405,7 @@
   // A boy sharing from Shorashim (or another activity) connected, changed or stopped: refresh the tiles and the large viewer.
   document.addEventListener('classpointer:activity-screens',()=>{if(on){syncTiles();dirtyAll()}syncQuality()});
   // A boy's page has just appeared in his tile: drop the 'Connecting to their page…' words.
-  document.addEventListener('classpointer:mirror-ready',()=>{if(on)dirtyAll()});
+  document.addEventListener('classpointer:mirror-ready',()=>{if(on){dirtyAll();showAges()}});
   window.ClassPointerPresent?.onChange(()=>{if(on)dirtyAll()});window.ClassPointerPresent?.render?.();
   toggle?.addEventListener('click',()=>setOn(!on));
   // ---------- Light grid: ask each student's computer to send less ----------

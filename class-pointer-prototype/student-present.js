@@ -18,7 +18,7 @@
     if(window.ClassPointerLiveMirror&&window.ClassPointerLiveMirror.attach)return Promise.resolve();
     if(libPromise)return libPromise;
     libPromise=new Promise((resolve,reject)=>{
-      const s=document.createElement('script');s.src=new URL('live-mirror-teacher.js?v=20261213-hidepill1',here).href;
+      const s=document.createElement('script');s.src=new URL('live-mirror-teacher.js?v=20261216-follow1',here).href;
       s.onload=resolve;s.onerror=()=>{libPromise=null;reject(new Error('mirror'))};document.head.appendChild(s);
     });
     return libPromise;

@@ -103,6 +103,20 @@ async function verifyPublishedFiles() {
   }
 }
 
+// True once the tab is on the home page. A page can move twice in a row (the old Shorashim address goes to the new page, which
+// goes to the home page). waitForURL gives up at once when the first move is interrupted, so keep looking until the time is up.
+async function reachesHome(tab, ms) {
+  const atHome = u => u.pathname === '/' || u.pathname === '/index.html';
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    try {
+      await tab.waitForURL(atHome, { timeout: Math.max(1, deadline - Date.now()), waitUntil: 'domcontentloaded' });
+      return true;
+    } catch { await pause(250); }
+  }
+  return atHome(new URL(tab.url()));
+}
+
 async function checkPages() {
   const browser = await chromium.launch();
   try {
@@ -142,8 +156,7 @@ async function checkPages() {
             // On sols.tools a visitor who is not signed in is sent back to the home page from any page
             // outside the front door (home, teacher sign-in, Class Pointer). That is the page staying
             // locked, so it counts as a pass. If the page stays instead, its own checks run below.
-            const sentHome = await tab.waitForURL(u => u.pathname === '/' || u.pathname === '/index.html', { timeout: 20000 })
-              .then(() => true, () => false);
+            const sentHome = await reachesHome(tab, 20000);
             if (sentHome) {
               const homeTitle = await tab.title();
               if (homeTitle !== solsTitle('Fun Torah Tools')) {

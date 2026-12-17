@@ -51,13 +51,22 @@
     if (path.charAt(0) !== '/') path = '/' + path.replace(/^(\.\/)+/, '');
     return path.indexOf(POINTER_DIR) === 0;
   }
+  // The tool page a signed-out boy wanted, in the form the home page accepts after his sign-in (folder/page.html?query).
+  // Same rule as signInReturnPath() in game-gate.js. Anything else: ''.
+  function returnPath(pathname, search) {
+    var rel = String(pathname || '').replace(/^\//, '');
+    if (/\/$/.test(rel)) rel += 'index.html';
+    var ok = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/;
+    if (ok.test(rel + String(search || ''))) return rel + String(search || '');
+    return ok.test(rel) ? rel : '';
+  }
   // 'limited' (nobody signed in), 'full' (somebody is signed in: the whole site, with every page's own checks), '' (not known yet).
   function viewerKind(authKnown, user) {
     if (!authKnown) return '';
     return user ? 'full' : 'limited';
   }
 
-  var api = { FULL_KEY: FULL_KEY, allowedPath: allowedPath, isPointerHref: isPointerHref, viewerKind: viewerKind };
+  var api = { FULL_KEY: FULL_KEY, allowedPath: allowedPath, returnPath: returnPath, isPointerHref: isPointerHref, viewerKind: viewerKind };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   if (!root || !root.document || root.__solsPointerOnly) return;
   root.__solsPointerOnly = api;
@@ -188,13 +197,21 @@
     hookRemembered();
     return true;
   }
+  // Only the boys' tool pages (the ones with the open/closed check) are remembered, never a teacher page.
+  function rememberReturn() {
+    try {
+      if (!doc.querySelector('script[src*="game-gate.js"][data-game-id]')) return;
+      var back = returnPath(root.location.pathname, root.location.search);
+      if (back) root.sessionStorage.setItem('b3StudentReturnTo', back);
+    } catch (e) {}
+  }
   function check() {
     hookAuth();
     // Signed in on this page, or (once the remembered login has answered) signed in as the remembered teacher.
     var known = authKnown && (!!user || rememberedKnown);
     var kind = viewerKind(known, user || rememberedUser);
     if (!kind) return;
-    if (pendingBounce && kind === 'limited') { pendingBounce = false; root.location.replace('/'); return; }
+    if (pendingBounce && kind === 'limited') { pendingBounce = false; rememberReturn(); root.location.replace('/'); return; }
     var wantFull = kind === 'full';
     if (wantFull === full) return;
     // A student sign-in is still being finished (the page sets this flag, see studentSignIn in index.html). Firebase reports the

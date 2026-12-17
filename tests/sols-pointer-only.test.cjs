@@ -38,7 +38,7 @@ test('anyone signed in gets the whole site; a visitor who is not signed in does 
 
 test('the rule never grants access itself: it does not read roles, and a not-signed-in visitor is still sent home',()=>{
  assert.ok(!/\.role\b|authorized/.test(source.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'')),'no role or authorization logic');
- assert.match(source,/if \(pendingBounce && kind === 'limited'\) \{ pendingBounce = false; root\.location\.replace\('\/'\); return; \}/);
+ assert.match(source,/if \(pendingBounce && kind === 'limited'\) \{ pendingBounce = false; rememberReturn\(\); root\.location\.replace\('\/'\); return; \}/);
  // The page stays hidden until sign-in has answered, and is shown anyway if it never does (its own checks still apply).
  assert.match(source,/root\.setTimeout\(function \(\) \{ if \(pendingBounce\) \{ pendingBounce = false; showPage\(\); \} \}, 8000\);/);
 });
@@ -89,16 +89,16 @@ test('the sols.tools build puts the rule first in the one script every page load
 
 // A teacher opens a deeper page (e.g. /daily-checklist/teacher.html) in a NEW tab. The page's own sign-in first says "nobody"
 // and only afterwards receives the teacher's remembered Google login. That first answer must not send the teacher home.
-function runGate({path='/daily-checklist/teacher.html',full=false,session={},defaultUser=null,remembered='never',busy=false,laterUser=null}={}){
+function runGate({path='/daily-checklist/teacher.html',full=false,session={},defaultUser=null,remembered='never',busy=false,laterUser=null,gated=false,search=''}={}){
  const vm=require('node:vm');
  const log={replaced:null,reloaded:0,visible:'unset'},timers=[],intervals=[],store={solsFullSite:full?'1':null};
  let defaultCb=null,remCb=null;
  const style={};
  const win={
-  document:{documentElement:{style},head:null,readyState:'complete',getElementById:()=>null,addEventListener(){}},
-  location:{pathname:path,replace(u){log.replaced=u},reload(){log.reloaded++}},
+  document:{documentElement:{style},head:null,readyState:'complete',getElementById:()=>null,querySelector:()=>gated?{}:null,addEventListener(){}},
+  location:{pathname:path,search,replace(u){log.replaced=u},reload(){log.reloaded++}},
   localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v},removeItem:k=>{delete store[k]}},
-  sessionStorage:{getItem:k=>session[k]||null},
+  sessionStorage:{getItem:k=>session[k]||null,setItem:(k,v)=>{session[k]=v}},
   setTimeout:(f,ms)=>{timers.push({f,ms});return timers.length},setInterval:(f)=>{intervals.push(f);return intervals.length},clearInterval(){},MutationObserver:function(){this.observe=()=>{}},
  };
  const apps=[{options:{}}];
@@ -165,4 +165,33 @@ test('the home page raises the sign-in-busy flag for the whole student sign-in a
  assert.match(fn,/finally\{[^}]*globalThis.__b3SignInBusy=false/,'lowered in finally');
  assert.match(fn,/setLoginMsg\("Signing in…"\)/,'shows Signing in…');
  assert.match(source,/__b3SignInBusy\)\s*return/,'the gate honours the flag');
+});
+
+// A signed-out boy opens a tool: after the sign-in on the home page he must land back on that tool. This file sends him home
+// before game-gate.js does, so it has to remember the page too (seen on the live site, 16 Dec 2026).
+test('a signed-out boy sent home from a tool page comes back to it after signing in; a teacher page is never remembered',()=>{
+ const session={};
+ const boy=runGate({path:'/chazara-cycle/index.html',gated:true,remembered:'nobody',session});
+ assert.equal(boy.replaced,'/');assert.equal(session.b3StudentReturnTo,'chazara-cycle/index.html');
+ const teacher={};
+ assert.equal(runGate({path:'/chazara-cycle/teacher.html',remembered:'nobody',session:teacher}).replaced,'/');
+ assert.equal(teacher.b3StudentReturnTo,undefined);
+ const signedIn={};
+ runGate({path:'/chazara-cycle/index.html',gated:true,defaultUser:{},session:signedIn});
+ assert.equal(signedIn.b3StudentReturnTo,undefined);
+});
+
+test('the remembered page always has the form the home page accepts',()=>{
+ const home=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const rule=home.match(/returnTo&&\/(.+?)\/\.test\(returnTo\)/);assert.ok(rule);
+ const accepts=new RegExp(rule[1]);
+ for(const [p,q,want] of [['/chazara/index.html','','chazara/index.html'],['/chazara/','','chazara/index.html'],['/quiz-center/index.html','?quiz=a1','quiz-center/index.html?quiz=a1'],['/chazara/index.html','?x=<b>','chazara/index.html'],['/index.html','',''],['//evil.example/a.html','','']]){
+  const got=P.returnPath(p,q);assert.equal(got,want,p+q);if(got)assert.match(got,accepts);
+ }
+});
+
+test('the live smoke check keeps waiting when a page moves twice on its way to the home page',()=>{
+ const smoke=fs.readFileSync(path.join(root,'scripts/site-live-smoke.cjs'),'utf8');
+ assert.match(smoke,/const sentHome = await reachesHome\(tab, 20000\);/);
+ assert.match(smoke,/while \(Date\.now\(\) < deadline\)/);
 });

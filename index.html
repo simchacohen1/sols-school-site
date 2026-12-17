@@ -1611,7 +1611,6 @@ document.addEventListener("DOMContentLoaded",function(){
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
     "my-island/index.html":"Boys grow their own island with their Student Rewards points: land, buildings and upgrades.",
-    "my-island/add-item.html":"Owner page: add and edit the items in the My Island shop.",
     "name-picker/index.html":"Teachers spin a wheel to pick a student fairly."
   };
   function renderGuest(){
@@ -1654,7 +1653,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(sub)sub.textContent="Preview only: these tools are for signed-in teachers.";
     document.querySelectorAll("#teacherToolsSection .teacher-tool-card").forEach(card=>{
       const base=(card.getAttribute("href")||"").split("?")[0];
-      const hide=card.id==="actAsStudentCard"||/^(sync-to-nigri|student-report)\//.test(base)||/^(admin|owner-admin|teacher-home)\.html$/.test(base);
+      const hide=card.id==="actAsStudentCard"||base==="my-island/add-item.html"||/^(sync-to-nigri|student-report)\//.test(base)||/^(admin|owner-admin|teacher-home)\.html$/.test(base);
       card.classList.toggle("hidden",hide);
       if(hide||card.dataset.guestWired)return;
       card.dataset.guestWired="1";

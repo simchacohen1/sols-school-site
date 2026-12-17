@@ -117,3 +117,16 @@ test('the panel keeps a class\'s own tools (Shakla v\'Tarya) when the owner\'s O
   assert.equal(lists.length, 2);
   for (const l of lists) assert.match(l, /\.concat\(classOnly\)/);
 });
+
+test('guests never see the owner\'s "My Island — shop items" tile; the other teacher tools stay in their preview', () => {
+  const home = read('index.html');
+  const rule = home.match(/const hide=(card\.id==="actAsStudentCard"[^;]+);/);
+  assert.ok(rule, 'renderGuest decides which teacher tiles are hidden');
+  const hide = href => vm.runInNewContext(rule[1], { card: { id: '' }, base: href.split('?')[0] });
+  const w = {}; w.window = w; vm.runInNewContext(read('shared/home-tool-registry.js'), w);
+  const tools = w.B3HomeToolRegistry.teacherTools.filter(t => t.audiences.includes('admin') && t.href);
+  const shop = tools.find(t => t.id === 'my-island-shop');
+  assert.equal(hide(shop.href), true);
+  assert.equal(tools.filter(t => /my-island/.test(t.href) && !hide(t.href)).length, 0);
+  for (const id of ['rewards-dash', 'gematria-dash', 'name-picker', 'class-dashboard']) assert.equal(hide(tools.find(t => t.id === id).href), false, id);
+});

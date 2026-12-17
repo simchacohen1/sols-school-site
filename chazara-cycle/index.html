@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/chazara.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Chazara | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/chazara-cycle/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chazara | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chazara | SOLS Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Noto+Serif+Hebrew:wght@500;700&display=swap">
+<link rel="stylesheet" href="chazara-cycle.css?v=20261216-fit1">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script><script>window.firebase||document.write('<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script><script>window.firebase&&firebase.auth||document.write('<script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"><\/script>')</script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script><script>window.firebase&&firebase.database||document.write('<script src="../vendor/firebase/10.7.1/firebase-database-compat.js"><\/script>')</script>
+<script src="../firebase-config.js"></script>
+<script src="../guest-mode.js?v=20261011-guest"></script>
+<!-- Closed by default, exactly like the Chazara page: same tool id for the gate, the lesson lock and the server. -->
+<script src="../game-gate.js?v=20261217-signin3" data-game-id="chazara" data-back-href="../index.html"></script>
+<script defer src="../student-lock.js?v=20261215-three1" data-feature="chazara"></script>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span aria-hidden="true">📖</span> SOLS Tools · Chazara</div>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <div class="who"><span id="studentName" class="who-name"></span><a class="back" href="../index.html" data-b3-home>← Back to SOLS Tools</a></div>
+</header>
+
+<main id="loading" class="screen"><p class="loading-note">Loading…</p></main>
+
+<main id="signedOut" class="screen" hidden>
+  <section class="card narrow"><h1 class="title">Chazara</h1><p class="hint">Sign in on the SOLS Tools home page first, then open Chazara.</p><a class="btn primary" href="../index.html" onclick="try{sessionStorage.setItem('b3StudentReturnTo','chazara-cycle/index.html')}catch(e){}">Go to sign in</a></section>
+</main>
+
+<!-- 1. Start -->
+<main id="start" class="screen" hidden>
+  <h1 class="title"><span class="spark" aria-hidden="true">✦</span> Start Chazara <span class="spark" aria-hidden="true">✦</span></h1>
+  <section class="card">
+    <div class="cycle-box" id="startCycle">
+      <div class="cycle-text"><b id="startPlace">My cycle</b><div class="cycle-bar"><div class="bar"><i id="startBar"></i></div><b id="startFrac"></b></div><span id="reviewStats" class="review-stats" title="Pesukim you ticked after your Chazara sessions (cycle and extra practice)"></span></div>
+      <div class="start-at" id="startAt" hidden>
+        <span class="start-at-label">You'll start at <small id="startAtNote"></small></span>
+        <b id="startAtRef" class="start-at-ref" lang="he" dir="rtl"></b>
+        <button type="button" id="changeStart" class="btn small outline">Change</button>
+      </div>
+    </div>
+    <div class="extra-tag" id="extraTag" hidden><span id="extraText"></span><button type="button" id="extraClear" class="x" aria-label="Stop extra practice">✕</button></div>
+    <h2 class="q">How long do you want to review?</h2>
+    <div class="minutes" id="minuteButtons" role="group" aria-label="Minutes"></div>
+    <div class="custom-row">
+      <button type="button" id="customBtn" class="chip small">Custom</button>
+      <label id="customWrap" class="custom" hidden><input id="customMinutes" type="number" min="1" max="20" step="1" inputmode="numeric" aria-label="Minutes"> minutes <span class="muted">(1 to 20)</span></label>
+    </div>
+    <!-- One big bar: clicking anywhere on it opens the browser's mic prompt. -->
+    <div class="mic" id="micBox" data-state="off" role="button" tabindex="0" aria-label="Turn on the mic">
+      <span class="mic-icon" aria-hidden="true">🎤</span>
+      <div class="mic-text"><b id="micTitle">Turn on the mic</b><span id="micSub">The mic must be on to start. Your voice stays on this computer.</span></div>
+      <div class="mic-level" aria-hidden="true"><i id="micLevel"></i></div>
+      <button type="button" id="micBtn" class="btn small">Turn on mic</button>
+    </div>
+    <button type="button" id="startBtn" class="btn primary big" disabled>▶&nbsp; Start</button>
+    <div class="empty-start" id="emptyStart" hidden>
+      <b>Add pesukim to your cycle first</b>
+      <button type="button" id="emptyToPesukim" class="btn primary">📖 Go to My pesukim</button>
+    </div>
+    <div class="bottom-row">
+      <button type="button" id="extraBtn" class="btn outline">📖 Choose a pasuk (extra practice)</button>
+      <button type="button" id="myPesukimBtn" class="btn outline">📖 My pesukim</button>
+    </div>
+  </section>
+</main>
+
+<!-- 2. Live -->
+<main id="live" class="screen" hidden>
+  <section class="strip">
+    <div class="live-pill"><span class="dot" aria-hidden="true"></span> LIVE Chazara</div>
+    <div class="strip-left"><b id="livePlace">My cycle</b><div class="bar green"><i id="liveBar"></i></div></div>
+    <div class="strip-next" id="liveNext"></div>
+  </section>
+  <section class="card live-card">
+    <!-- A small, calm timer (the rules are unchanged) and one steady sound bar that moves with his voice. No changing words. -->
+    <div class="listen-row"><div class="timer"><span class="timer-label">Review time</span><span id="timer">00:00</span><small id="timerOf"></small></div><div class="listen" id="listen" data-state="quiet" data-heard="0"><span aria-hidden="true">🎤</span><span class="listen-label">Your voice</span><span class="listen-bar" role="meter" aria-label="Your voice" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="listenLevel"></i></span></div></div>
+    <div class="points"><span>⭐ <b id="livePoints">0 points</b> earned so far</span><span class="sep"></span><span id="nextPoint">Next point at 01:00</span></div>
+    <div class="pasuk-card">
+      <div class="pasuk-head">
+        <button type="button" id="prevPasuk" class="nav" aria-label="Previous pasuk">‹ Previous</button>
+        <span class="ref" id="liveRef"></span>
+        <button type="button" id="nextPasuk" class="nav" aria-label="Next pasuk">Next ›</button>
+      </div>
+      <p class="hebrew big" id="liveHebrew" lang="he" dir="rtl"></p>
+      <div class="ref soft">Read and translate this pasuk aloud.</div>
+    </div>
+    <div class="live-actions">
+      <button type="button" id="pauseBtn" class="btn outline">⏸ Pause</button>
+      <button type="button" id="finishBtn" class="btn green">✔ Finish review</button>
+    </div>
+    <p class="muted center italic" id="liveFoot">You'll choose the pesukim you reviewed after you finish.</p>
+  </section>
+</main>
+
+<!-- 3. After -->
+<main id="after" class="screen" hidden>
+  <div class="after-top">
+    <section class="card mini">
+      <h2 class="h2">📘 My Chazara Cycle</h2>
+      <div class="muted" id="afterPlace"></div>
+      <div class="bar green"><i id="afterBar"></i></div>
+      <div class="pill-blue" id="afterNext"></div>
+      <div class="muted small">When you reach the end, your cycle starts again.</div>
+    </section>
+    <section class="card mini">
+      <h2 class="h2">🕒 Session Summary</h2>
+      <div class="summary">
+        <div class="sum-box"><span>Review time</span><b id="sumTime">00:00</b></div>
+        <div class="sum-box" id="sumSound"><span class="mic-icon" aria-hidden="true">🎤</span><b id="sumSoundText">Sound detected</b></div>
+        <div class="sum-box gold"><span aria-hidden="true">⭐</span><b id="sumPoints">0 points earned</b></div>
+      </div>
+      <div class="muted small center" id="sumNote">(one point per completed minute)</div>
+    </section>
+  </div>
+  <section class="card">
+    <h2 class="h2">📖 Which pesukim did you review?</h2>
+    <div class="muted">Tap every pasuk you reviewed. The full pasuk is shown so you can recognize it.</div>
+    <div class="list" id="reviewList"></div>
+    <div class="save-row">
+      <button type="button" id="saveReviewed" class="btn primary">Save reviewed pesukim ›</button>
+    </div>
+    <div class="muted small center">Extra practice is welcome and won't move your place in the cycle.</div>
+  </section>
+</main>
+
+<!-- 4. My pesukim -->
+<main id="pesukim" class="screen" hidden>
+  <section class="card tall">
+    <h1 class="title inline">My pesukim</h1>
+    <!-- Right to left like a chumash: ספר on the right, פרק on the left. -->
+    <div class="pickers" dir="rtl">
+      <label class="pick" lang="he" dir="rtl">ספר: <select id="seferPick" aria-label="Sefer"></select></label>
+      <label class="pick" lang="he" dir="rtl">פרק: <select id="perekPick" aria-label="Perek"></select></label>
+    </div>
+    <div class="hint-pill">Tap ‘I know this’ for each pasuk you can read and translate.<span id="teacherChoice" hidden></span></div>
+    <div class="list" id="pesukimList"></div>
+    <div class="footer-row">
+      <b id="cycleCount">0 pesukim in my cycle</b>
+      <button type="button" id="pesukimDone" class="btn primary">Done</button>
+    </div>
+  </section>
+</main>
+
+<!-- Choose a pasuk (extra practice) -->
+<main id="choose" class="screen" hidden>
+  <section class="card tall">
+    <h1 class="title inline" id="chooseTitle">Choose a pasuk</h1>
+    <div class="hint-pill" id="chooseHint">Extra practice: pick any pasuk from your cycle. Your place in the cycle stays where it is.</div>
+    <div class="list" id="chooseList"></div>
+    <div class="footer-row"><span></span><button type="button" id="chooseBack" class="btn outline">Back</button></div>
+  </section>
+</main>
+
+<div id="confirm" class="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="confirm-card"><p id="confirmText"></p><div class="confirm-actions"><button type="button" id="confirmNo" class="btn outline">No</button><button type="button" id="confirmYes" class="btn primary">Yes</button></div></div>
+</div>
+
+<script src="../chayus-meter/core.js?v=20261215-fullminute"></script>
+<script src="cycle-core.js?v=20261216-breath1"></script>
+<script src="pesukim-text.js?v=20261210-cycle1"></script>
+<script src="app.js?v=20261216-breath1"></script>
+<script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
+</body>
+</html>

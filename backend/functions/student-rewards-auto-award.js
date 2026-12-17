@@ -7,6 +7,7 @@ const teacherClassScope=require("./teacher-class-scope");
 const rewardsStore=require('./rewards-store.cjs');
 const balanceCore=require('./rewards-balance-core.cjs');
 const chayusPoints=require('./chayus-points-core.cjs');
+const chazaraLive=require('./chazara-live-core.cjs');
 const shorashimWords=require('./shorashim-words-core.cjs');
 const studentTools=require('./student-tool-policy.js');
 const {authorizePracticeStudent}=require('./student-practice-auth.cjs');
@@ -140,7 +141,7 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
@@ -157,6 +158,7 @@ async function authorizeChazaraAction(teacher,body){
  const scope=teacher.scope,action=body.action;
  if(action==='list-chazara-pending')return;
  if(String(action).startsWith('chayus-'))return; // read-only; the handler uses the selected class roster
+ if(action==='chazara-live-class-week')return; // read-only; the handler uses the selected class roster
  if(String(action).startsWith('rashi-'))return; // the Rashi handlers check class scope themselves
  if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks')return; // posuk-review-core checks the student against this scope
  if(action==='repair-shorashim-recording'){
@@ -1323,6 +1325,32 @@ async function chayusMeter(req,res,body,action){
   return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
 }
 
+// Live Chazara (the new Chazara cycle page): 1 point per completed minute of detected speaking, at most
+// chazaraLive.MAX_POINTS_PER_DAY a day (chazara-live-core.cjs holds the rules). The page reports one number per
+// session, its counted speaking seconds; no audio is ever sent. Gated by the Chazara tool like the Chazara page.
+// Quick off-switch: studentRewards/settings/chazaraLivePointsEnabled=false.
+async function chazaraLivePoints(req,res,body,action){
+  const practice=await requirePracticeStudent(req,chazaraLive.SOURCE);
+  if(!practice.ok)return res.status(practice.status||401).json({error:practice.error});
+  const enabled=(await rtdb.ref(`${SR_ROOT}/settings/chazaraLivePointsEnabled`).get()).val()!==false;
+  const sessionId=String(body.sessionId||'');
+  if(action==='chazara-live-start'){
+    const result=await chazaraLive.start({enabled,store:chayusStore,studentId:practice.studentId,sessionId});
+    return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
+  }
+  const rewardStudentId=await chayusRewardStudentId(practice.studentId);
+  const result=await chazaraLive.report({
+    enabled,noRewardRow:!rewardStudentId,store:chayusStore,studentId:practice.studentId,sessionId,
+    reportedSeconds:body.countedSeconds,
+    award:({requestId,minute,day})=>awardMilestoneImmediately({
+      requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:1,
+      reason:`Chazara — minute ${minute} of reviewing aloud`,
+      record:{chazaraLiveDay:day,chazaraLiveMinute:minute,chazaraLiveSession:sessionId},reviewedBy:'Chazara (automatic)'
+    })
+  });
+  return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
+}
+
 // Shorashim review points: 1 point per 100 words reviewed (review and games together), at most 10 a day
 // (shorashim-words-core.cjs holds the rules). Quick off-switch: studentRewards/settings/shorashimWordPointsEnabled=false.
 async function shorashimWordPoints(req,res,body,action){
@@ -1905,6 +1933,7 @@ exports.studentRewardsAutoAward = onRequest(
           return res.status(200).json(result);
         }
         if(action==="chayus-report"||action==="chayus-status")return await chayusMeter(req,res,body,action);
+        if(action==="chazara-live-start"||action==="chazara-live-report")return await chazaraLivePoints(req,res,body,action);
         if(action==="shorashim-words-report"||action==="shorashim-words-status")return await shorashimWordPoints(req,res,body,action);
         if(action==="posuk-submit"){
           const practice=await requirePracticeStudent(req,posukReviewCore.SOURCES.submit);
@@ -1943,6 +1972,12 @@ exports.studentRewardsAutoAward = onRequest(
           return res.status(200).json(result);
         }
         await authorizeChazaraAction(teacher,body);
+        if(action==="chazara-live-class-week"){
+          // Read only: each student's Chazara cycle (size, place) and this week's live Chazara minutes and points.
+          if(!teacher.scope||!teacher.scope.selected)return res.status(400).json({error:'Choose a class.'});
+          const week=await chazaraLive.classWeek({get:async p=>(await rtdb.ref(p).get()).val(),students:teacher.scope.students,nowMs:Date.now()});
+          return res.status(200).json({ok:true,classId:teacher.scope.selected,...week});
+        }
         if(action==="chayus-class-history"){
           // Read only: each student's recorded Chayus Meter days (level, counted minutes, points) for the selected class.
           if(!teacher.scope||!teacher.scope.selected)return res.status(400).json({error:'Choose a class.'});

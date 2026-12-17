@@ -157,6 +157,24 @@ function summarize(code, cleaned) {
   }
   console.log('Temporary test class: ' + CLASS_ID + ' (' + COUNT + ' boys)');
 
+  // Spec marker "ci:reset-chazara-today=<id>,<id>": clear those fictional boys' Chazara daily-points counter for today
+  // (studentRewards/chazaraLive/<boy>/<New York day>), so a points check is never blocked by the 20-a-day limit that
+  // earlier runs used up. Staging database only; their points balances are not touched.
+  // Only the boys the spec names, and only boys of this run (so a boy left for the owner's own tries is never touched).
+  const resetIds = ((/ci:reset-chazara-today=([a-z0-9_,]+)/.exec(specText) || [])[1] || '').split(',').filter(id => STUDENTS.includes(id));
+  if (resetIds.length && !MANY) {
+    const t = spawnSync(process.execPath, ['scripts/staging-admin-token.cjs'], { env: process.env, encoding: 'utf8' });
+    const token = t.status === 0 ? t.stdout.trim() : '';
+    if (token) console.log('::add-mask::' + token);
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const DB = 'https://' + STAGING_PROJECT + '-default-rtdb.firebaseio.com';
+    for (const id of resetIds) {
+      if (!token) { console.log('::warning title=Chazara day not reset::no staging database token'); break; }
+      const r = await fetch(DB + '/studentRewards/chazaraLive/' + id + '/' + day + '.json?access_token=' + encodeURIComponent(token), { method: 'DELETE' });
+      console.log('Chazara daily points reset for ' + id + ' (' + day + '): ' + (r.ok ? 'done' : 'failed ' + r.status));
+    }
+  }
+
   // Every spec names its own FTT_<X>_PREVIEW / _SITE / _CLASS / _SHOTS variables; set them all from this run.
   const env = { ...process.env, CI: 'true', FTT_CI_HTML: '1', FTT_SHOT_DIR: SHOTS, FTT_STAGING_CREDENTIALS_JSON: JSON.stringify(creds) };
   const text = SPECS.map(s => fs.readFileSync(path.join('e2e-staging', path.basename(s)), 'utf8')).join('\n');

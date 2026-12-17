@@ -41,6 +41,8 @@ test('Student Rewards reads its public access switch with the emulator namespace
     page.on('response',response=>{
       if(response.url().includes('/studentRewards/settings/studentWebsiteEnabled.json'))responses.push(response.status());
     });
+    // A visitor with nobody signed in is sent to the home page sign-in first (game-gate.js); a remembered student stays here.
+    await page.addInitScript(()=>sessionStorage.setItem('b3Games_studentId','synthetic-student'));
     await page.goto(`${origin}/student-rewards/student.html`);
     await expect.poll(()=>responses.length,{timeout:15000}).toBe(1);
     expect(responses).toEqual([200]);

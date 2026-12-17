@@ -65,7 +65,7 @@ test('Firebase-direct mode: owner, active admin or active teacher in; students, 
 
 // Every teacher page. 'settings' pages wait for B3SiteSettings; 'firebase' pages (no B3SiteSettings) check their own token and records.
 const GUARDED={
-  settings:['admin.html','shorashim/revamp/teacher.html','teacher-home.html','teacher-preview-tool.html','teacher-student-split.html','chayus-meter/teacher.html','chazara/teacher.html','class-activities/teacher.html','daily-checklist/teacher.html','follow-teacher/teacher.html','game-show/teacher.html','gematria/teacher.html','halacha/teacher.html','mishnayos/teacher.html','rashi-letters/teacher.html','record-mishnayos/teacher.html','record_pesukim/teacher.html','shorashim/teacher.html','weekly-quiz/teacher.html','word-bank/teacher.html','yiddish/teacher.html'],
+  settings:['admin.html','shorashim/revamp/teacher.html','teacher-home.html','teacher-preview-tool.html','teacher-student-split.html','chayus-meter/teacher.html','chazara/teacher.html','chazara-cycle/teacher.html','class-activities/teacher.html','daily-checklist/teacher.html','follow-teacher/teacher.html','game-show/teacher.html','gematria/teacher.html','halacha/teacher.html','mishnayos/teacher.html','rashi-letters/teacher.html','record-mishnayos/teacher.html','record_pesukim/teacher.html','shorashim/teacher.html','weekly-quiz/teacher.html','word-bank/teacher.html','yiddish/teacher.html'],
   firebase:['student-rewards/teacher.html','class-dashboard/index.html','assignment-center/teacher.html'],
 };
 test('every teacher page carries the guard, first in <head>, in the right mode',()=>{

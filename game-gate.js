@@ -504,6 +504,28 @@
     }
   }
 
+  // The page to return to after the home page's student sign-in, in the form the home page accepts (folder/page.html?query).
+  function signInReturnPath() {
+    if (location.origin !== rootBase.origin || location.pathname.indexOf(rootBase.pathname) !== 0) return "";
+    var rel = location.pathname.slice(rootBase.pathname.length);
+    if (/\/$/.test(rel)) rel += "index.html";
+    var ok = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.html(\?[A-Za-z0-9_=&%.-]*)?$/;
+    if (ok.test(rel + location.search)) return rel + location.search;
+    return ok.test(rel) ? rel : "";
+  }
+  // Signed-out visitor on a tool page: go to the normal student sign-in on the home page (top window only).
+  var sentToSignIn = false;
+  function sendToStudentSignIn() {
+    var top = false; try { top = window.top === window.self; } catch (e) { top = false; }
+    if (!top) return false;
+    if (sentToSignIn) return true;
+    sentToSignIn = true;
+    var back = signInReturnPath();
+    try { if (back) sessionStorage.setItem("b3StudentReturnTo", back); } catch (e) {}
+    location.replace(new URL("index.html", rootBase).href);
+    return true;
+  }
+
   function getStoredStudentId() {
     return sessionStorage.getItem("b3Games_studentId") || sessionStorage.getItem("posukPractice_studentId") || "";
   }
@@ -1054,6 +1076,9 @@
       // teacher check before displaying a misleading "sign in again" message.
       // The existing fail-safe shows a neutral checking message if this is slow.
       if(teacherCheckPending)return;
+      // Nobody is signed in on this tab: show the normal student sign-in first (he comes straight back here after),
+      // and only then check whether the tool is open. A stored student that could not be verified still gets the message.
+      if(!getStoredStudentId()&&sendToStudentSignIn())return;
       showClosed("Please sign in again", "Your student access or class membership could not be verified.");
       return;
     }

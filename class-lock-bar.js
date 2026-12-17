@@ -35,7 +35,7 @@
   function loadSiteSettings(cb) {
     if (root.B3SiteSettings) return cb();
     var s = document.createElement('script');
-    s.src = '../site-settings.js?v=20261213-signin-fast';
+    s.src = '../site-settings.js?v=20261216-keep-classes';
     s.onload = cb; s.onerror = function () {};
     document.head.appendChild(s);
   }

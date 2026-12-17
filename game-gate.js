@@ -522,7 +522,7 @@
       if(!window.firebase.database) await loadAuthScript(base+"database"+suffix);
       if(!window.B3_FIREBASE_CONFIG) await loadAuthScript(new URL("firebase-config.js",rootBase).href);
       if(!window.firebase.apps.length) window.firebase.initializeApp(window.B3_FIREBASE_CONFIG);
-      if(!window.B3SiteSettings) await loadAuthScript(new URL("site-settings.js?v=20261008-owner-demo",rootBase).href);
+      if(!window.B3SiteSettings) await loadAuthScript(new URL("site-settings.js?v=20261216-keep-classes",rootBase).href);
       await waitForFirebaseAuthState(window.firebase.auth());
       markAuthReady();
       window.B3SiteSettings.onAuthStateChanged(function(user,authorized,access){

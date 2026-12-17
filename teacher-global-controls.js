@@ -903,7 +903,7 @@
     }
     // Most tools already import site-settings.js. Load it only where missing.
     if (!window.B3SiteSettings && !Array.from(document.scripts).some(function(s){return /(?:^|\/)site-settings\.js(?:\?|$)/.test(s.src||'');})) {
-      var script=el('script');script.src=new URL('site-settings.js?v=20261020-quickbar',base).href;
+      var script=el('script');script.src=new URL('site-settings.js?v=20261216-keep-classes',base).href;
       document.head.appendChild(script);
     }
     // The open/closed rule and the status counter for the "What can the boys use?" button.

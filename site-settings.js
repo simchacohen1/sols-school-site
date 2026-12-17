@@ -718,15 +718,21 @@
       const updates = {};
       const now = new Date().toISOString();
 
-      updates["b3Games/admins/" + user.uid] = {
+      // Only these fields are written, one path each. Writing a whole record here
+      // erased everything else saved in it: the owner's class list (classIds) and
+      // the owner's own Halacha lesson copy (b3Games/teachers/<uid>/halacha).
+      const keepRecord = function (path, fields) {
+        Object.keys(fields).forEach(function (field) { updates[path + "/" + field] = fields[field]; });
+      };
+      keepRecord("b3Games/admins/" + user.uid, {
         uid: user.uid, email: user.email || "", displayName: user.displayName || "Administrator",
         role: "admin", active: true, updatedAt: now
-      };
-      updates["b3Games/teachers/" + user.uid] = {
+      });
+      keepRecord("b3Games/teachers/" + user.uid, {
         uid: user.uid, email: user.email || "", displayName: user.displayName || "Teacher",
         role: "teacher", active: true, updatedAt: now
-      };
-      updates[WORKSPACE_ROOT_KEY + "/teachers/" + user.uid] = { role: "owner", active: true };
+      });
+      keepRecord(WORKSPACE_ROOT_KEY + "/teachers/" + user.uid, { role: "owner", active: true });
 
       ["et", "wt"].forEach(function (classId) {
         updates[WORKSPACE_ROOT_KEY + "/classes/" + classId + "/id"] = classId;

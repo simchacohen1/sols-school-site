@@ -19,7 +19,7 @@
     .then(function () { return load(abs(V + 'firebase-auth-compat.js'), function () { return window.firebase.auth; }); })
     .then(function () { return load(abs(V + 'firebase-database-compat.js'), function () { return window.firebase.database; }); })
     .then(function () { return load(abs('../firebase-config.js'), function () { return window.B3_FIREBASE_CONFIG; }); })
-    .then(function () { return load(abs('../site-settings.js?v=20261020-demo-student'), function () { return window.B3SiteSettings; }); })
+    .then(function () { return load(abs('../site-settings.js?v=20261216-keep-classes'), function () { return window.B3SiteSettings; }); })
     .then(function () {
       window.B3SiteSettings.onAuthStateChanged(function (user, authorized, access) {
         var ok = !!(user && authorized && access && (access.role === 'admin' || access.role === 'teacher'));

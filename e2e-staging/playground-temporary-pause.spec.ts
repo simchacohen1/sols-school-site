@@ -13,7 +13,7 @@ test('signed-in Playground links show the pause and reopen Monday at 8 a.m. East
   const student = loadCredentials()?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
   if (!student) throw new Error('Missing fictional staging student.');
   await signInStudent(page, { ...student, classId }, SITE);
-  for (const game of ['tag', 'manhunt']) {
+  for (const game of ['tag', 'reverse', 'manhunt']) {
     await page.clock.setFixedTime(new Date());
     await page.goto(SITE + '/multiplayer/playground.html?game=' + game + '&classId=' + encodeURIComponent(classId), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#pgTitle')).toBeVisible({ timeout: 30000 });
@@ -22,7 +22,7 @@ test('signed-in Playground links show the pause and reopen Monday at 8 a.m. East
     await expect(page.locator('#pgTemporaryPause')).toBeVisible();
     await expect(page.locator('button[data-mode=tag]')).toBeDisabled();
     await expect(page.locator('button[data-mode=manhunt]')).toBeDisabled();
-    await expect(page.locator('button[data-mode=reverse]')).toBeEnabled();
+    await expect(page.locator('button[data-mode=reverse]')).toBeDisabled();
     await expect(page.locator('#pgCreate')).toBeDisabled();
   }
   await page.screenshot({ path: shots ? path.join(shots, 'playground-pause.png') : testInfo.outputPath('playground-pause.png') });
@@ -30,4 +30,5 @@ test('signed-in Playground links show the pause and reopen Monday at 8 a.m. East
   await expect(page.locator('#pgTemporaryPause')).toBeHidden();
   await expect(page.locator('button[data-mode=tag]')).toBeEnabled();
   await expect(page.locator('button[data-mode=manhunt]')).toBeEnabled();
+  await expect(page.locator('button[data-mode=reverse]')).toBeEnabled();
 });

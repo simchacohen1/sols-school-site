@@ -239,7 +239,7 @@
   var PAUSE_UNTIL = Date.parse('2026-12-21T13:00:00Z');
   var pauseActive;
   function modePaused(mode, at) {
-    return (mode === 'tag' || mode === 'manhunt') && at < PAUSE_UNTIL;
+    return (mode === 'tag' || mode === 'reverse' || mode === 'manhunt') && at < PAUSE_UNTIL;
   }
   function syncPause() {
     var paused = modePaused('tag', now());

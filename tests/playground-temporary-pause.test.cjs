@@ -25,17 +25,18 @@ function setup(game) {
   return { ...api, ui, modes, setTime: t => { time = t; } };
 }
 
-test('only Regular Tag and Manhunt are paused, through the weekend until exactly Monday 8 a.m. Eastern', () => {
+test('only the three Playground modes are paused, through the weekend until exactly Monday 8 a.m. Eastern', () => {
   const p = setup('tag');
   for (const t of [Date.parse('2026-12-17T23:00:00Z'), Date.parse('2026-12-20T23:59:59Z'), end - 1]) {
-    assert.deepEqual(['tag','reverse','manhunt','ludo'].map(g => p.modePaused(g, t)), [true, false, true, false]);
+    assert.deepEqual(['tag','reverse','manhunt','ludo'].map(g => p.modePaused(g, t)), [true, true, true, false]);
   }
   assert.equal(p.modePaused('tag', end), false);
   assert.equal(p.modePaused('manhunt', end), false);
+  assert.equal(p.modePaused('reverse', end), false);
 });
 
-test('an already-open paused game is left, and a direct link cannot select either paused mode', () => {
-  for (const game of ['tag','manhunt']) {
+test('an already-open paused game is left, and a direct link cannot select any paused mode', () => {
+  for (const game of ['tag','reverse','manhunt']) {
     const p = setup(game);
     p.withRoom(game);
     p.syncPause();
@@ -43,13 +44,12 @@ test('an already-open paused game is left, and a direct link cannot select eithe
     assert.equal(p.ui.pgTemporaryPause.hidden, false);
     assert.equal(p.ui.pgLobby.hidden, false);
     assert.equal(p.ui.pgCreate.disabled, true);
-    for (const blocked of ['tag','manhunt']) p.pickMode(blocked);
+    for (const blocked of ['tag','reverse','manhunt']) p.pickMode(blocked);
     assert.equal(p.selected(), '');
-    p.pickMode('reverse');
-    assert.equal(p.ui.pgCreate.disabled, false);
-    assert.equal(p.selected(), 'reverse');
     p.setTime(end);
     p.syncPause();
+    p.pickMode('reverse');
+    assert.equal(p.ui.pgCreate.disabled, false);
     assert.equal(p.ui.pgTemporaryPause.hidden, true);
     assert.ok(p.modes.every(x => !x.disabled));
     assert.equal(p.selected(), 'reverse');

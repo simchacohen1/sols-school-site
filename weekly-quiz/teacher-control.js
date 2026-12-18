@@ -175,8 +175,18 @@ function rosterRowsForLaunch(launch = liveLaunch) {
   const targets = launch.targetStudents && Object.keys(launch.targetStudents).filter(k => launch.targetStudents[k]);
   // Quizzes ended from now on remember who the class was (expectedStudents); older ones use the class list as it is today.
   const expected = !(targets && targets.length) && launch.expectedStudents && Object.keys(launch.expectedStudents).filter(k => launch.expectedStudents[k]);
-  const allowed = targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id));
-  return allowed.map(id => ({ id, name: nameOf(id) })).filter(x => !isHiddenStudent(x.id, launch.classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const allowed = (targets && targets.length ? targets : expected && expected.length ? expected : ((CLASS_ROSTERS[launch.classId] || {}).students || (giveRosterCache[launch.classId] || []).map(x => x.id))).slice();
+  // A boy who saved answers in this quiz is always listed, even when he is missing from the class list
+  // (his answers were hidden, never lost: Berel Raichik, 18 Dec 2026). His name comes from his own answers.
+  const lid = launch === liveLaunch ? activeLaunchId : Object.keys(allLaunches || {}).find(k => allLaunches[k] === launch) || '';
+  // The quiz that is out uses its live answers (the freshest copy); any other quiz uses the loaded history.
+  const resp = (lid && (lid === activeLaunchId ? liveResponses : allResponses[lid])) || {}, comp = (lid && completions[lid]) || {};
+  const savedName = {};
+  Object.keys(resp).forEach(id => { const r = resp[id]; if (!r || typeof r !== 'object' || !Object.keys(r).length) return; const first = Object.values(r).find(x => x && x.name); savedName[id] = (first && first.name) || ''; });
+  Object.keys(comp).forEach(id => { if (comp[id]) savedName[id] = savedName[id] || comp[id].name || ''; });
+  Object.keys(savedName).forEach(id => { if (!allowed.includes(id)) allowed.push(id); });
+  return allowed.map(id => { const n = nameOf(id); return { id, name: n !== id ? n : (String(savedName[id] || '').replace(/\s+/g, ' ').trim() || id) }; })
+    .filter(x => !isHiddenStudent(x.id, launch.classId, x.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
 function questionOptions(n, selected) { let s = ''; for (let i = 0; i < n; i++) s += '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>Question ' + (i + 1) + '</option>'; return s; }
 function renderLive() {

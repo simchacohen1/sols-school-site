@@ -32,7 +32,7 @@ test('the Weekly marks page shows the class title but still sends the Nigri clas
 });
 
 // ---- the Weekly Quiz button, run with the real file and fake page parts ----
-function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id, dialogAnswer = true, liveExtra = {} }) {
+function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host = 'sols.tools', label = id => id, dialogAnswer = true, liveExtra = {}, b3 = null }) {
   const alerts = [], sent = [], status = { textContent: '', className: '' }, dialogs = [], updates = [];
   // A tiny fake page so the split dialog can open: it records what the teacher is shown and presses Send (or Cancel).
   const el = () => ({ style: {}, children: [], setAttribute() {}, addEventListener() {}, focus() {}, remove() {}, append(...a) { this.children.push(...a); this.lastChild = a[a.length - 1]; }, appendChild(c) { this.append(c); return c; } });
@@ -44,7 +44,7 @@ function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host =
   const sandbox = {
     window: {
       WEEKLY_NIGRI_ROSTER: roster, B3NigriGate: { ready: new Promise(() => {}) },
-      B3QuizNigri: { nigriName: id => (id === 'berel_raichik' ? 'Raichik Berel' : '') },
+      B3QuizNigri: b3 || { nigriName: id => (id === 'berel_raichik' ? 'Raichik Berel' : '') },
       NigriConnect: { ensureConnected: async () => '', sendMarks: async body => { sent.push(body); return { response: ok }; } },
       NigriAuth: { request: async () => ({ response: null }) },
     },
@@ -92,6 +92,20 @@ test('Quiz: B3 ET and B3 WT behave as before (fixed names, unlisted boys fall ba
   assert.deepEqual([...r.sent[0].students.map(s => s.name)], ['Raichik Berel', 'Some One']);
   const w = await runQuiz({ classId: 'wt', boys: [{ id: 'berel_raichik', name: 'Berel Raichik' }] });
   assert.equal(w.sent[0].class_section, 'B3 WT');
+});
+
+test('Quiz: B3 ET sends only boys on the morning Nigri list; an afternoon-only boy who answered (Nissan Eber) is never sent', async () => {
+  const BEREL = 'student_a01a530c7b964c89acc0395e83104410', NISSAN = 'student_1940a6f742b84938b8d97d7904a51f12';
+  const src = fs.readFileSync(root + '/weekly-quiz/nigri-sync.js', 'utf8');
+  const et = src.slice(src.indexOf('    et: ['), src.indexOf('\n', src.indexOf('    et: [')));
+  const morning = [...et.matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.ok(morning.includes('berel_raichik') && !morning.includes(NISSAN));
+  // Same rule as B3QuizNigri.onList: on the list by id, or by the real account of a boy on the list.
+  const accounts = { berel_raichik: BEREL };
+  const b3 = { nigriName: id => (id === BEREL ? 'Raichik Berel' : ''), onList: (c, id) => c === 'et' && morning.some(s => s === id || accounts[s] === id) };
+  const r = await runQuiz({ classId: 'et', b3, boys: [{ id: BEREL, name: 'Berel Raichik' }, { id: NISSAN, name: 'Nissan Eber' }] });
+  assert.deepEqual([...r.sent[0].students.map(s => s.name)], ['Raichik Berel']);
+  assert.ok(!JSON.stringify(r.sent).includes('Eber') && !JSON.stringify(r.sent).includes(NISSAN));
 });
 
 test('Quiz: other classes are still stopped, and the message lists the classes that can send', async () => {

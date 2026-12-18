@@ -13,6 +13,13 @@
           ]
         },
         {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "A boy added to the class later (like Berel Raichik) now shows on the quiz dashboard. A boy who answered is never left off."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [

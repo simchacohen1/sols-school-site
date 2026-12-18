@@ -1091,7 +1091,9 @@ const firebaseConfig={
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG||firebaseConfig);const db=firebase.database();
 
 const CLASS_ROSTERS={
-  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
+  // Morning B3 ET only. Berel Raichik's real account is student_a01a… (18 Dec 2026). Afternoon-only boys on the same class
+  // record (Nissan Eber) are NOT on this list: they are never expected here and never sent to Nigri from these quizzes.
+  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','student_a01a530c7b964c89acc0395e83104410','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
   wt:{label:'B3 WT',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
 };
 const SKILL_LABELS={general:'Any subject',shorashim:'Shoroshim',translation:'Chumash Translation',comprehension:'Chumash Comprehension',integrated:'Chumash',mixed:'Chumash'};
@@ -1132,6 +1134,18 @@ function isHiddenStudent(id,classId,name){
   if(id==='simcha_cohen')return true;
   if(isTestClass(classId))return false;
   return looksTestAccount(id,name||(roster[id]&&roster[id].name));
+}
+// B3 ET / B3 WT: the class list above is the morning class and stays as it is. The real class record
+// (b3Games/workspaces/b3-2026/classes/<et|wt>/members) gives only NAMES, for boys whose account is a student_… id
+// (Berel Raichik). It never adds a boy to the list: that record also has afternoon-only boys (Nissan Eber).
+// Names: the old posukPractice list first, then the class record.
+let legacyRoster={},classMemberNames={};
+function rebuildRoster(){const r={};Object.keys(classMemberNames).forEach(id=>{r[id]={name:classMemberNames[id]};});Object.keys(legacyRoster).forEach(id=>{r[id]=legacyRoster[id];});roster=r;}
+function mergeClassMembers(classId,members){
+  if(!CLASS_ROSTERS[classId])return false;
+  members=members&&typeof members==='object'?members:{};
+  Object.keys(members).forEach(id=>{const m=members[id];if(m&&m.name)classMemberNames[id]=String(m.name);});
+  rebuildRoster();return true;
 }
 function asArray(v){if(!v)return[];if(Array.isArray(v))return v;return Object.keys(v).sort((a,b)=>Number(a)-Number(b)).map(k=>v[k]);}
 function slugTitle(s){return String(s||'quiz').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,35)||'quiz';}
@@ -1300,7 +1314,7 @@ if(CLASS_SPACE){
     if(typeof attachQuizListeners==='function')attachQuizListeners();
   });
 }else{
-  db.ref('posukPractice/allowedStudents').on('value',snap=>{roster=snap.val()||{};renderLiveGrid();renderResults();populateProgressStudents();});
+  db.ref('posukPractice/allowedStudents').on('value',snap=>{legacyRoster=snap.val()||{};rebuildRoster();renderLiveGrid();renderResults();populateProgressStudents();});
 }
 // The shared quiz data is private to signed-in teachers, so these listeners start only after the
 // teacher is verified (starting them earlier would be refused and never retried).
@@ -1312,6 +1326,11 @@ var studentAssignmentQueue={},legacyStudentPointers={};
 var quizListenersAttached=false;
 function attachQuizListeners(){
   if(quizListenersAttached)return;quizListenersAttached=true;
+  // B3 ET / B3 WT: names from the real class records (private to signed-in teachers, so read only now). A class this
+  // teacher cannot read is skipped quietly. The boys on each list never change from here.
+  if(!CLASS_SPACE)['et','wt'].forEach(c=>db.ref('b3Games/workspaces/b3-2026/classes/'+c+'/members').on('value',snap=>{
+    if(!mergeClassMembers(c,snap.val()))return;renderLiveGrid();renderResults();populateProgressStudents();
+  },()=>{}));
   db.ref(QROOT+'/quizzes').on('value',snap=>{quizzes=snap.val()||{};renderQuizList();});
   // Load the School Library up front so its tab count is right on first load (it redraws the tabs when it arrives).
   if(window.WQLibrary&&typeof window.WQLibrary.ensure==='function')window.WQLibrary.ensure();

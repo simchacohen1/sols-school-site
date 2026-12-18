@@ -48,7 +48,10 @@
     });
     return hits.length && new Set(hits.map(h => h.section)).size === 1 && hits[0].nigriName ? hits[0] : { section: '', nigriName: '' };
   }
+  // B3 ET / B3 WT: a boy who is not on that morning class's Nigri list (an afternoon-only boy who answered) is not sent: '' = unlisted.
+  const offB3List = (classId, id) => (classId === 'et' || classId === 'wt') && !!(window.B3QuizNigri && typeof window.B3QuizNigri.onList === 'function') && !window.B3QuizNigri.onList(classId, id);
   const nigriNameFor = (id, fallback, classId) => splitKey(classId) ? splitHome(classId, id, fallback).nigriName : isRosterClass(classId) ? rosterNigriName(classId, id, fallback)
+    : offB3List(classId, id) ? ''
     : ((window.B3QuizNigri && window.B3QuizNigri.nigriName && window.B3QuizNigri.nigriName(id)) || fallback);
   const sectionFor = classId => splitKey(classId) ? '' : classId === 'wt' ? 'B3 WT' : classId === 'et' ? 'B3 ET' : isRosterClass(classId) ? ROSTER.classSections[rosterKey(classId)] : classLabel(classId);
   function topicFor(skill) {

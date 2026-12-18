@@ -28,11 +28,17 @@
   const NIGRI_NAMES = {
     chaim_chaikin: 'Chaikin Mayer Chaim', yossi_gourarie: 'Gourarie Yossi', sholom_huebner: 'Huebner Sholom DovBer',
     moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel', berel_raichik: 'Raichik Berel',
+    student_a01a530c7b964c89acc0395e83104410: 'Raichik Berel',
     moshe_raichman: 'Raichman Moshe Tuvia', avrohom_rosenfeld: 'Rosenfeld Avrohom', levi_rozmarin: 'Rozmarin Levi',
     arik_traxler: 'Traxler Arik', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
     levi_schtroks: 'Schtroks Levi', yisroel_aryeh_simmonds: 'Simmonds Yisroel Aryeh', leibel_vogel: 'Vogel Leibel',
     leib_wolf: 'Wolf Yisroel Arye Leib'
   };
+
+  // A boy on the list above whose quiz answers are saved under a different (real) account id. berel_raichik never existed
+  // as an account: Berel Raichik answers as student_a01a… (18 Dec 2026), so without this his mark came out 0%.
+  const NIGRI_ACCOUNTS = { berel_raichik: 'student_a01a530c7b964c89acc0395e83104410' };
+  const acct = (sid) => NIGRI_ACCOUNTS[sid] || sid;
 
   const skillTopic = Topic.skillTopic;   // the quiz's subject -> its Nigri topic
   const topicStore = () => { try { return window.localStorage; } catch (e) { return null; } };
@@ -100,9 +106,9 @@
     Object.keys(allLaunches).forEach((lid) => {
       if (!relatedToBase(lid, baseId)) return;
       const l = allLaunches[lid] || {}, targets = l.targetStudents ? Object.keys(l.targetStudents).filter((k) => l.targetStudents[k]) : [];
-      if (targets.length && !targets.includes(sid)) return;
+      if (targets.length && !targets.includes(sid) && !targets.includes(acct(sid))) return;
       if (!targets.length && !((NIGRI_ROSTERS[l.classId] || []).includes(sid))) return;
-      const sc = rawScore(lid, sid); if (sc && sc.answered) candidates.push({ lid, l, sc });
+      const sc = rawScore(lid, acct(sid)); if (sc && sc.answered) candidates.push({ lid, l, sc });
     });
     if (!candidates.length) return { mark: null, done: false, source: 'No completed attempt', lid: null };
     const finished = candidates.filter((x) => x.sc.done);
@@ -287,7 +293,7 @@
     let n = 0;
     [...document.querySelectorAll('#nigriStudents tr')].forEach((tr) => {
       const lid = tr.dataset.lid, sid = tr.dataset.sid; if (!lid || !allLaunches[lid]) return;
-      n += WQMarks.pendingCount(questionsOf(allLaunches[lid]).length, { [sid]: ((allResponses[lid] || {})[sid]) || {} });
+      n += WQMarks.pendingCount(questionsOf(allLaunches[lid]).length, { [sid]: ((allResponses[lid] || {})[acct(sid)]) || {} });
     });
     return n;
   }
@@ -416,6 +422,8 @@
   window.B3QuizNigri = {
     open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },
     nigriName(studentId) { return NIGRI_NAMES[studentId] || ''; },
+    // Only boys on this morning class's Nigri list get marks from its quizzes (afternoon-only boys, like Nissan Eber, never do).
+    onList(classId, studentId) { return (NIGRI_ROSTERS[classId] || []).some((sid) => sid === studentId || acct(sid) === studentId); },
     sentInfo(launchId) { const b = allLaunches[rootLaunchId(launchId)]; return (b && b.nigriSync) || null; }
   };
 })();

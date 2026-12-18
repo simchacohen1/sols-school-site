@@ -8,7 +8,8 @@
 // Run: node tests/class-pointer-give-control.test.cjs
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..');
-const read=file=>fs.readFileSync(path.join(root,'class-pointer-prototype',file),'utf8');
+// Windows checkouts have CRLF line endings: the tests cut functions out of the source by their lines, so read every file as LF.
+const read=file=>fs.readFileSync(path.join(root,'class-pointer-prototype',file),'utf8').replace(/\r\n/g,'\n');
 const Core=require('../class-pointer-prototype/interactive-core.js');
 const mode=read('interactive-mode.js'),view=read('interactive-view.js'),agent=read('interactive-agent.js'),classroom=read('classroom.js');
 

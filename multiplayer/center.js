@@ -721,6 +721,7 @@
     document.querySelectorAll(".game-launch").forEach(function (btn) { btn.disabled = !readyToPlay || gamesAreLocked || panelLocked; });
   }
   var categoriesEl = document.getElementById("gameCategories");
+  var WIDE_CATEGORY_MIN = 5;   // more games than this: the category spans both columns
   var gameResultsSummary = document.getElementById("gameResultsSummary");
   function drawGameCard(game) {
     var category = GAME_CATEGORIES[game.key];
@@ -758,7 +759,10 @@
     CATEGORIES.filter(function (category) { return category.key !== "all"; }).forEach(function (category) {
       var games = GAMES.filter(function (game) { return GAME_CATEGORIES[game.key] === category.key && gameVisible(game); });
       if (!games.length) return;
-      var group = make("section", "category-group category-" + category.key);
+      // A big category (the 10 Dreidel games) takes the full width, more games to a row. In one column of two it grew
+      // thousands of pixels tall and stretched the box beside it into a huge empty white panel: B3 ET, 18 Dec 2026,
+      // "when we scroll down the games the screen turns white".
+      var group = make("section", "category-group category-" + category.key + (games.length > WIDE_CATEGORY_MIN ? " category-wide" : ""));
       var heading = make("h3", "category-heading");
       var gameGrid = make("div", "category-game-grid");
       var groupId = "category-games-" + category.key;

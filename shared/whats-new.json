@@ -117,7 +117,8 @@
           "title": "Multiplayer Arcade",
           "icon": "🎮",
           "items": [
-            "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world."
+            "Playground Games: Tag, Reverse Tag and Manhunt can now be played in five worlds: Playground, Space, Desert, Underwater and City. The boy who starts the game picks the world.",
+            "Scrolling down the Arcade no longer turns half the screen white: the 10 Dreidel games now fill the full width, and every category box is only as tall as its own games."
           ]
         },
         {

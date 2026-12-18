@@ -169,3 +169,13 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 
 /* A boy's game card: how much of today's allowance is left (only when the game has a daily limit) */
 .game-time-left{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13px;font-weight:800;line-height:1.3}
+
+/* No empty white panels (B3 ET, 18 Dec 2026: "scrolling down the games, the screen turns white"). Each category box is
+   only as tall as its own games (a grid row used to stretch the box beside a long category into a blank white panel
+   thousands of pixels tall), and a big category spans both columns with more games to a row, so it is not one long
+   column either. Regression test: tests/arcade-category-layout.test.cjs and e2e-staging/games-scroll-white.spec.ts. */
+.category-shelf{align-items:start}
+.category-shelf>.category-wide{grid-column:1/-1}
+#gameCategories .category-group.category-wide .category-game-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+#gameCategories .category-group.category-wide .category-game-grid>.game:nth-child(n){grid-column:auto}
+@media(max-width:600px){#gameCategories .category-group.category-wide .category-game-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}

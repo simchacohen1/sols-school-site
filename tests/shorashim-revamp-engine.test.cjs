@@ -235,10 +235,10 @@ test('placement: a boy who knows every word below level T and none from T on sta
   }
 });
 
-test('placement: a boy who knows nothing finishes after 2 questions and starts at level 1', () => {
+test('placement: a boy who knows nothing gets a fair 5 words, not 2, and starts at level 1', () => {
   const r = runPlacement(bank, () => false);
   assert.equal(r.s.start, 1);
-  assert.equal(r.n, 2);
+  assert.equal(r.n, 5);
 });
 
 test('placement: a boy who knows everything ends at the last level', () => {
@@ -246,38 +246,48 @@ test('placement: a boy who knows everything ends at the last level', () => {
   assert.equal(r.s.start, bank.levels.length);
 });
 
-test('placement: starts easy and jumps ahead while he is right (levels 1, 2, 4, 7, 11...), 2 words per level when both are right', () => {
+test('placement: starts easy and jumps ahead while he is right (levels 1, 2, 4, 7, 11...), 5 words per level when he knows them', () => {
   const r = runPlacement(bank, () => true);
   const firsts = []; for (const l of r.levelsAsked) if (!firsts.includes(l)) firsts.push(l);
   assert.deepEqual(firsts.slice(0, 5), [1, 2, 4, 7, 11]);
-  assert.equal(r.levelsAsked.filter(l => l === 1).length, 2);
+  for (const l of firsts) assert.equal(r.levelsAsked.filter(x => x === l).length, 5, 'level ' + l);
 });
 
-test('placement: a split on a level is decided by a third word; "most" of the words means 2 of 3', () => {
-  const bankT = bank;
-  let s = E.placementStart(bankT), rand = E.mulberry32(3);
-  let q = E.placementNext(s, bankT, rand); s = E.placementAnswer(s, q, true);
-  q = E.placementNext(s, bankT, rand); s = E.placementAnswer(s, q, false);
-  assert.equal(s.level, 1, 'still on level 1 for a third word');
-  q = E.placementNext(s, bankT, rand); assert.equal(q.level, 1); s = E.placementAnswer(s, q, true);
-  assert.equal(s.level, 2, 'two of three right: passed, moves ahead');
+/* Answers level 1 in this order; returns how many words it took and whether he went up. */
+function levelOne(answers) {
+  const rand = E.mulberry32(3); let s = E.placementStart(bank), n = 0;
+  for (const ok of answers) { const q = E.placementNext(s, bank, rand); assert.equal(q.level, 1); s = E.placementAnswer(s, q, !!ok); n++; if (s.done || s.level !== 1) break; }
+  return { n, up: s.level > 1, done: s.done, start: s.start };
+}
+
+test('placement: the pass mark on one level: 4 of 5 goes up, 2 of 5 stops, 3 of 5 gets more words and needs 6 of 8', () => {
+  assert.deepEqual(levelOne([0, 1, 1, 1, 1]), { n: 5, up: true, done: false, start: 1 });   // one slip, even on the first word, is fine
+  assert.deepEqual(levelOne([0, 0, 1, 1, 1, 1, 1, 1]), { n: 8, up: true, done: false, start: 1 });   // the old test stopped him after these first 2 misses
+  assert.deepEqual(levelOne([1, 1, 0, 0, 0]), { n: 5, up: false, done: true, start: 1 });   // 2 right words (the old pass) are not enough
+  assert.deepEqual(levelOne([1, 1, 1, 0, 0, 0]), { n: 6, up: false, done: true, start: 1 });
+  assert.deepEqual(levelOne([1, 1, 1, 0, 0, 1, 1, 0]), { n: 8, up: false, done: true, start: 1 });
+});
+
+test('placement: whatever he answers, his level is never set on fewer than 5 words (or all of a smaller level), and the safety stop is never reached', () => {
+  const small = { levels: [10, 1, 2, 3, 4, 5, 6, 7, 10].map((n, L) => ({ ids: Array.from({ length: n }, (_, i) => L + '-' + i) })) };
+  for (const b of [bank, small]) for (let seed = 1; seed <= 600; seed++) {
+    const rand = E.mulberry32(seed), p = rand(), top = b.levels.length, from = seed % 3 ? 1 : 1 + Math.floor(rand() * top);
+    let s = E.placementStart(b, from);
+    while (!s.done) { const q = E.placementNext(s, b, rand); assert.ok(q, 'a question while the test is running'); s = E.placementAnswer(s, q, rand() < p); }
+    assert.ok(s.asked.length < E.PLACEMENT.maxQuestions, 'seed ' + seed + ' asked ' + s.asked.length);
+    for (const [L, res] of Object.entries(s.results)) { const size = b.levels[L - 1].ids.length; assert.ok(res.length >= Math.min(5, size) && res.length <= 8, `seed ${seed} level ${L}: ${res.length} words`); }
+    const share = L => s.results[L].filter(x => x.ok).length / s.results[L].length;
+    if (s.start > from) assert.ok(share(s.results[s.start - 1] ? s.start - 1 : s.start) > 0.6, 'he knew most of the level before');
+    if (s.start < top) assert.ok(share(s.start) < 0.75, 'and missed on the level he starts at');
+    assert.ok(s.start >= from);
+  }
 });
 
 test('placement: once he misses a level it only searches between his last passed level and the missed one, so it ends quickly', () => {
   const r = runPlacement(bank, q => q.level <= 2, 5);
   assert.equal(r.s.start, 3);
-  assert.ok(r.n <= 10, 'questions ' + r.n);
+  assert.ok(r.n <= 20, 'questions ' + r.n);
   assert.ok(r.levelsAsked.every(l => l <= 4), 'never asked above the missed level');
-});
-
-test('placement: 6 misses in a row (an unsure boy) end the test at the level after the last one he passed', () => {
-  let s = E.placementStart(bank), rand = E.mulberry32(5);
-  const ans = [true, true, true, true, true, true, false, false, true, false, false, false, false, false, false];
-  let i = 0;
-  while (!s.done && i < ans.length) { const q = E.placementNext(s, bank, rand); s = E.placementAnswer(s, q, ans[i++]); }
-  assert.ok(s.done);
-  assert.ok(s.start >= 1 && s.start <= bank.levels.length);
-  assert.ok(i <= E.PLACEMENT.maxQuestions);
 });
 
 test('placement: words he got right count as known, words he missed or was "not sure" about do not', () => {
@@ -288,14 +298,16 @@ test('placement: words he got right count as known, words he missed or was "not 
   assert.equal(new Set(known).size, known.length, 'each word only once');
 });
 
-test('placement: real boys (a few slips, a few lucky guesses) land within 2 levels almost always, in about 3 minutes of questions', () => {
-  let near = 0, total = 0, qs = 0;
+test('placement: real boys (a few slips, a few lucky guesses) land within 2 levels almost always, most on the exact level, and the test stays a sensible length', () => {
+  let near = 0, exact = 0, total = 0, qs = 0, lowQs = 0, low = 0;
   for (let T = 1; T <= bank.levels.length; T++) for (let seed = 1; seed <= 25; seed++) {
     const r = runPlacement(bank, (q, rand) => (q.level < T ? rand() < 0.95 : rand() < 0.08), seed * 31 + T);
-    total++; qs += r.n; if (Math.abs(r.s.start - T) <= 2) near++;
+    total++; qs += r.n; if (Math.abs(r.s.start - T) <= 2) near++; if (r.s.start === T) exact++; if (T <= 10) { low++; lowQs += r.n; }
   }
-  assert.ok(near / total >= 0.9, `within 2 levels: ${near}/${total}`);
-  assert.ok(qs / total <= 26, 'average questions ' + qs / total);
+  assert.ok(near / total >= 0.95, `within 2 levels: ${near}/${total}`);
+  assert.ok(exact / total >= 0.9, `exact level: ${exact}/${total}`);
+  assert.ok(lowQs / low <= 35, 'average questions for levels 1 to 10: ' + lowQs / low);
+  assert.ok(qs / total <= 62, 'average questions ' + qs / total);
 });
 
 /* ---------- what comes next: no plan, no daily limit ---------- */
@@ -588,7 +600,8 @@ test('retest: on a level he is in the middle of, the words he has not mastered a
   const ids = bank.levels[9].ids, words = {};
   ids.slice(0, 8).forEach(id => { words[id] = E.placedWord('2026-12-01'); });
   const r = runRetest(10, q => q.level < 12, words);
-  assert.deepEqual(r.asked.filter(q => q.level === 10).map(q => q.id).sort(), ids.slice(8).slice().sort());
+  assert.deepEqual(r.asked.filter(q => q.level === 10).map(q => q.id).slice(0, 2).sort(), ids.slice(8).slice().sort());
+  assert.equal(r.asked.filter(q => q.level === 10).length, 5, 'and then words he knows, so the level still gets 5 words');
 });
 
 test('retest record: dated, in the shape the database rules allow, one a day, and it counts as the day as soon as he starts', () => {

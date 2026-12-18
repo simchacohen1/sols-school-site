@@ -6,7 +6,7 @@
    - No daily limits. A session never ends by itself while there is something to learn; new words keep coming while he is doing well.
    - A word is MASTERED when he gets it right several times, SPACED OUT (other words in between, never in a row), in different question types.
    - A mastered word still comes back in later reviews; one wrong answer drops it back to "learning".
-   - A placement test (first time, about 5 minutes) finds his starting level. Words he got right count as known but come back once
+   - A placement test (first time, 5 to 8 words at each level it tries) finds his starting level. Words he got right count as known but come back once
      in review to confirm (so a lucky guess cannot skip a word).
 
    A word's saved state (one per bank entry id):
@@ -47,7 +47,7 @@
     gameEvery: 6,            // a quick match game about every this many questions
     keepRightDays: 12,
   });
-  const PLACEMENT = Object.freeze({ perLevel: 3, jumpMax: 6, missStreak: 6, maxQuestions: 40 });
+  const PLACEMENT = Object.freeze({ minPerLevel: 5, perLevel: 8, passShare: 0.75, jumpMax: 8, maxQuestions: 130 });   // maxQuestions is a safety stop only: no test can reach it, so it never decides a level
 
   const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
   // practice only: tracing the word and turning its flashcard do not test the meaning. They are never a right or wrong answer; finishing one gives practice credit (see practice())
@@ -241,18 +241,19 @@
   function savedProfile(profile) { const p = Object.assign({}, profile); if (p.startSaved) p.start = p.startSaved; delete p.startSaved; return p; }
 
   /* The test is a small state machine, so it can be run (and tested) without a page.
-     It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 4, 7, 11, ...), tests 2 or 3 words per level, and when a level
-     is missed it searches back between his last passed level and the missed one. It stops after 6 misses in a row. "Not sure" counts as a miss.
-     He starts at the first level where he does not know most of the words. */
-  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], streak: 0, done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
-  /* 2 right = pass, 2 wrong = fail, a split decides with a third word (2 of 3 is "most"). A level with fewer words is decided by what it has. */
+     It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 4, 7, 11, ...), and when a level is missed
+     it searches back between his last passed level and the missed one. "Not sure" counts as a miss.
+     No level is ever decided on fewer than 5 words (owner 2026-12-17: 2 words were far too few to be fair), and nothing ends the test in the middle of a level.
+     He starts at the first level where he does not know most (3 out of 4) of the words. */
+  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
+  /* 5 words: 4 or 5 right = pass, 0 to 2 right = fail. 3 right is too close to call, so he gets up to 3 more words and needs 6 of 8.
+     A level with fewer words is decided by what it has. */
+  const passMark = n => Math.round(n * PLACEMENT.passShare);
   const levelVerdict = (res, size) => {
-    const n = res.length, r = res.filter(x => x.ok).length;
-    if (size <= 1) return n >= 1 ? (r ? 'pass' : 'fail') : null;
-    if (n === 2 && r === 2) return 'pass';
-    if (n === 2 && r === 0) return 'fail';
-    if (n >= Math.min(PLACEMENT.perLevel, size)) return r >= 2 ? 'pass' : 'fail';
-    return null;
+    const n = res.length, r = res.filter(x => x.ok).length, first = Math.min(PLACEMENT.minPerLevel, size), most = Math.min(PLACEMENT.perLevel, size);
+    if (n < first) return null;
+    if ((n === first && r >= passMark(first)) || r >= passMark(most)) return 'pass';
+    return n >= most || r + (most - n) < passMark(most) ? 'fail' : null;   // fail as soon as the words left cannot save it
   };
   /* The next question: { id, level, activity } or null when the test is over. words (a retest): his words, so the ones he has not mastered yet are asked first. */
   function placementNext(state, bank, rand, words) {
@@ -269,11 +270,7 @@
     const s = clone(prev);
     s.asked.push({ id: q.id, level: q.level, ok: !!ok });
     (s.results[q.level] = s.results[q.level] || []).push({ id: q.id, ok: !!ok });
-    s.streak = ok ? 0 : s.streak + 1;
-    if (s.streak >= PLACEMENT.missStreak || s.asked.length >= PLACEMENT.maxQuestions) {
-      // too many misses: the safe start is the level right after the last one he passed
-      return placementFinish(s, s.lo + 1);
-    }
+    if (s.asked.length >= PLACEMENT.maxQuestions) return placementFinish(s, s.lo + 1);   // the safe start: right after the last level he passed
     const v = levelVerdict(s.results[s.level], s.sizes[s.level - 1]);
     if (!v) return s;
     if (v === 'pass') {

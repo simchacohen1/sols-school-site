@@ -132,7 +132,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await expect(s.locator('#unsureBtn')).toBeVisible();
     await expect(s.locator('#side')).toBeHidden();
     await shot(s, 'placement-question-no-side-panel');
-    for (let g = 0; g < 40; g++) {
+    for (let g = 0; g < 150; g++) {
       if (await s.locator('#v-pdone:not(.hidden)').count()) break;
       if (!(await s.locator('#v-q:not(.hidden)').count())) { await s.waitForTimeout(150); continue; }
       const before = await s.locator('#choices .choice').first().textContent();

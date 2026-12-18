@@ -75,12 +75,12 @@ const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
   if (O) (window as any).SpeechSynthesisUtterance = function (t: string) { (window as any).__spoken = t; return new O(t); };
 });
 
-/* the placement test with "Not sure" every time (it ends after 2 questions), checking every question */
+/* the placement test with "Not sure" every time (it ends after one level: 5 words), checking every question */
 async function takeTest(p: Page, allowed: Set<string>, what: string) {
   await expect(p.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
   await p.locator('#pstartBtn').click();
   let asked = 0;
-  for (let g = 0; g < 40; g++) {
+  for (let g = 0; g < 120; g++) {
     if (await p.locator('#v-pdone:not(.hidden)').count()) break;
     if (!(await p.locator('#v-q:not(.hidden)').count())) { await p.waitForTimeout(150); continue; }
     await expect(p.locator('#unsureBtn')).toBeEnabled();
@@ -91,7 +91,7 @@ async function takeTest(p: Page, allowed: Set<string>, what: string) {
     await p.waitForTimeout(450);
   }
   await expect(p.locator('#v-pdone')).toBeVisible({ timeout: 20000 });
-  expect(asked).toBeGreaterThanOrEqual(2);
+  expect(asked).toBeGreaterThanOrEqual(5);
   await p.locator('#pgoBtn').click();
   await expect(p.locator('#v-home')).toBeVisible();
 }

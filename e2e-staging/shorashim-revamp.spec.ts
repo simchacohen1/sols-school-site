@@ -95,7 +95,7 @@ async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: bool
   if (shots) await shot(p, 'placement-test-intro');
   await p.locator('#pstartBtn').click();
   let asked = 0, sure = 0;
-  for (let guard = 0; guard < 40; guard++) {
+  for (let guard = 0; guard < 150; guard++) {
     if (await p.locator('#v-pdone:not(.hidden)').count()) break;
     const q = p.locator('#v-q:not(.hidden)');
     if (!(await q.count())) { await p.waitForTimeout(150); continue; }
@@ -273,12 +273,12 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#boysBody tr', { hasText: nameA })).toContainText('not tested yet');
     await noScroll(t, 'teacher page before the tests');
 
-    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after 2 questions
+    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after one level (5 words)
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 3');
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
-    expect(a.asked).toBe(2);
+    expect(a.asked).toBe(5);
     await expect(s.locator('#pdoneText')).toHaveText('You start at Level 1.');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
@@ -292,7 +292,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await signInBoy(s2, alef[1], CLASS);
     await s2.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     const b = await takePlacement(s2, bank, 6, true);
-    expect(b.asked).toBeLessThanOrEqual(24);
+    expect(b.asked).toBeLessThanOrEqual(30);
     expect(b.sure).toBeGreaterThanOrEqual(8);
     await expect(s2.locator('#pdoneText')).toHaveText('You start at Level 6.');
     await expect(s2.locator('#pdoneSub')).toContainText('come back once in review');

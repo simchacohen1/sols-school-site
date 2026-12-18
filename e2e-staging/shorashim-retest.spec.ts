@@ -52,7 +52,7 @@ const openShorashim = async (p: Page) => { await p.goto(`${SITE}/shorashim/revam
 /* Answers the test: right on every word below level `below`, "Not sure" from there on. Returns the levels that were asked. */
 async function takeTest(p: Page, bank: any, below: number, shotName?: string) {
   const byHe = new Map<string, any>(bank.entries.map((e: any) => [e.he, e])), levels: number[] = [];
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 130; i++) {
     await p.waitForFunction(() => !!document.querySelector('#v-pdone:not(.hidden)') || (!!document.querySelector('#v-q:not(.hidden)') && !!document.querySelector('#choices .choice:not([disabled])')), null, { timeout: 20000 });
     if (await p.locator('#v-pdone:not(.hidden)').count()) break;
     const he = await p.locator('#qPrompt .he').allTextContents(), en = await p.locator('#qPrompt .en').allTextContents(), labels = await p.locator('#choices .choice').allTextContents();
@@ -101,6 +101,7 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
     await s.locator('#retestBtn').click(); await s.locator('#rstartBtn').click();
     const asked = await takeTest(s, bank, 30, 'boy-test-question');
     expect(asked[0], 'the test starts at his level').toBe(10); expect(Math.min(...asked)).toBe(10); expect(Math.max(...asked)).toBeGreaterThanOrEqual(30);
+    for (const L of new Set(asked)) expect(asked.filter(x => x === L).length, `level ${L} is decided on 5 to 8 words, never 2`).toBeGreaterThanOrEqual(5);
     await expect(s.locator('#pdoneText')).toContainText('You moved up 20 levels!'); await expect(s.locator('#pdoneSub')).toContainText('From Level 10 to Level 30');
     await noScroll(s, 'result'); await shot(s, 'boy-moved-up-20-levels');
     await s.locator('#pgoBtn').click();
@@ -120,7 +121,8 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
 
     // ---- a boy who misses everything stays on level 10 (never down), and quitting in the middle uses up the day too
     const b = await s2.newPage(); await signInBoy(b, boyA2!, CLASS); await openShorashim(b);
-    await b.locator('#retestBtn').click(); await b.locator('#rstartBtn').click(); await takeTest(b, bank, 1);
+    await b.locator('#retestBtn').click(); await b.locator('#rstartBtn').click(); const missed = await takeTest(b, bank, 1);
+    expect(missed, 'even a boy who misses everything gets 5 words on his level').toEqual([10, 10, 10, 10, 10]);
     await expect(b.locator('#pdoneText')).toHaveText('You stay on Level 10.'); await shot(b, 'second-boy-stays-on-level-10');
     await b.locator('#pgoBtn').click(); await expect(b.locator('#lvlTag')).toHaveText('Level 10'); await expect(b.locator('#retestBtn')).toBeDisabled();
 

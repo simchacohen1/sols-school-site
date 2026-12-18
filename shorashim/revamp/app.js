@@ -639,8 +639,9 @@
     if (!q) { st.pl.done = true; return placeFinish(); }
     st.plQ = q;
     $('qBarWrap').classList.remove('hidden'); $('segs').classList.add('hidden'); $('roundNo').textContent = '';
-    $('qBar').style.width = Math.min(95, Math.round(100 * st.pl.asked.length / 24)) + '%';
-    $('qCount').textContent = 'Quick word check';
+    const n = st.pl.asked.length;
+    $('qBar').style.width = Math.min(95, Math.round(100 * n / (n + 15))) + '%';   // how long the test is depends on him, so the bar slows down and never looks finished too early
+    $('qCount').textContent = 'Word check: word ' + (n + 1);
     ask({ id: q.id, activity: q.activity, reason: 'place' });
   }
   function placeAnswered(ok) {

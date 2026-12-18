@@ -157,7 +157,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(bar).toContainText('Interactive · Control: You');
   await expect(bar.getByRole('button', { name: 'Take back' })).toBeDisabled();
   await expect(bar.getByRole('button', { name: 'Stop' })).toBeVisible();
-  for (const boy of boys.slice(0, 2)) await expect(bar.getByRole('button', { name: boy.name, exact: true })).toBeVisible({ timeout: 30000 });
+  for (const boy of boys.slice(0, 2)) await expect(bar.locator('.cpia-names button').filter({ hasText: boy.name })).toBeVisible({ timeout: 30000 });
   const frame = t.frameLocator('#cpInteractive iframe');
   await expect(frame.locator('h1')).toContainText('which letter is Beis');
   expect(await t.locator('#cpInteractive iframe').getAttribute('sandbox')).toBe('allow-scripts');
@@ -191,7 +191,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(frame.locator('#result')).toHaveText('Picked Alef (1)');
 
   // 4. Give boy A control: big banner for him only; his tap goes in and everyone sees it.
-  await bar.getByRole('button', { name: boys[0].name, exact: true }).click();
+  await bar.locator('.cpia-names button').filter({ hasText: boys[0].name }).click();
   await expect(bar).toContainText('Control: ' + boys[0].name);
   await expect(bar.getByRole('button', { name: 'Take back' })).toBeEnabled();
   await expect.poll(() => banner(a), { timeout: 20000 }).toContain('Your turn — tap your answer');
@@ -225,7 +225,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await shot(a, 'boy-A-after-Take-back-watching-again');
 
   // 7. Give boy B a turn, then Stop: everyone's copy closes.
-  await bar.getByRole('button', { name: boys[1].name, exact: true }).click();
+  await bar.locator('.cpia-names button').filter({ hasText: boys[1].name }).click();
   await expect.poll(() => banner(b), { timeout: 20000 }).toContain('Your turn');
   expect(await banner(a)).toContain('watch your teacher');
   await bar.getByRole('button', { name: 'Stop' }).click();

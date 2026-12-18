@@ -50,7 +50,7 @@ test('the bottom bar’s Share place belongs to an open Interactive', () => {
 });
 
 test('the page loads the new files', () => {
-  assert.match(html, /interactive-mode\.js\?v=(20261214-(share1|autoopen1|names1|names2)|2026121[56]-\w+)/);
+  assert.match(html, /interactive-mode\.js\?v=(20261214-(share1|autoopen1|names1|names2)|2026121[5-8]-\w+)/);
   assert.match(html, /classroom-annotate\.js\?v=20261215-\w+/);
 });
 

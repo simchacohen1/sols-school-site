@@ -103,6 +103,36 @@
     }
     return {x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000};
   }
+  // Typing and scrolling from the boy holding control (B3 ET 16 Dec 2026: he could click but not type; B3 WT 17 Dec: he could not
+  // turn the workbook pages). The same rule as a tap: only while Interactive is open, only this activity, only the ONE boy with
+  // control. Text is a few plain characters (no control characters), a key is one of KEYS, a scroll is a position and a distance.
+  const KEYS=['Backspace','Delete','Enter','Tab','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'];
+  const MAX_TEXT=40,KEYS_PER_10S=300,WHEEL_GAP_MS=30,MAX_WHEEL=3000;
+  function limit(rate,now,gap,per10){
+    if(!rate)return true;
+    if(gap&&now-(rate.last||0)<gap)return false;
+    rate.times=(rate.times||[]).filter(t=>now-t<10000);
+    if(rate.times.length>=per10)return false;
+    rate.times.push(now);rate.last=now;return true;
+  }
+  function cleanInput(state,member,message,now,rate){
+    if(!state||!state.active||!state.controller||!message||!/^ia-(text|key|wheel)$/.test(message.type||''))return null;
+    if(message.id!==state.id||studentKey(member)!==state.controller)return null;
+    if(message.type==='ia-text'){
+      const text=typeof message.text==='string'?message.text.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,MAX_TEXT):'';
+      if(!text||!limit(rate,now,0,KEYS_PER_10S))return null;
+      return {type:'text',text};
+    }
+    if(message.type==='ia-key'){
+      if(!KEYS.includes(message.key)||!limit(rate,now,0,KEYS_PER_10S))return null;
+      return {type:'key',key:message.key,shift:message.shift===true};
+    }
+    const x=Number(message.x),y=Number(message.y),dx=Number(message.dx||0),dy=Number(message.dy||0);
+    if(![x,y,dx,dy].every(Number.isFinite)||x<0||x>1||y<0||y>1||(!dx&&!dy))return null;
+    if(!limit(rate,now,WHEEL_GAP_MS,400))return null;
+    const c=v=>Math.round(Math.max(-MAX_WHEEL,Math.min(MAX_WHEEL,v)));
+    return {type:'wheel',x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000,dx:c(dx),dy:c(dy)};
+  }
   // Teacher -> boy: whether this boy may tap now (sent to every boy, so a boy whose turn ended knows at once).
   const controlFor=(state,key)=>!!state&&!!state.active&&!!key&&state.controller===key;
 
@@ -323,7 +353,7 @@
   }
 
   const api={MAX_HTML_BYTES,MAX_EVENTS,CSP,SANDBOX,TAP_GAP_MS,TAPS_PER_10S,cleanName,nameFromFile,isHtmlFile,sizeProblem,inlineScript,buildSrcdoc,
-    studentKey,roster,giveControl,keepControl,cleanTap,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
+    studentKey,roster,giveControl,keepControl,cleanTap,cleanInput,KEYS,MAX_TEXT,controlFor,cleanEvents,lastFull,historyAfter,scrubEvents,parseSaved,savedFile,
     MODES,cleanOwnStart,cleanFollow,cleanPageReport,answersByBoy,answerText,
     pageOf,waitsBehind,PART_BYTES,SEND_AHEAD,isBig,splitParts,joinPart,cleanLink,picturesOf,squeeze,unsqueeze,fingerprint,SHOW_CODES,WHY_TEXT,REPORT_STALE_MS,ANSWER_WAIT_MS,cleanShowReport,reportsByBoy,seeSummary,seeText};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerInteractiveCore=api;

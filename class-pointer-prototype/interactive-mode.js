@@ -393,7 +393,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   async function code(){
     if(!libText||!agentText){
       const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
-      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261210-ia2')]);
+      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261218-ctl1')]);
     }
   }
   // Own copies use the Teacher Labs helper (put inside the frame), its bridge and Follow me (on this page).
@@ -567,8 +567,13 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       const b=h('button',!ownMode&&p.key===state.controller?'cpia-on':'',p.name);b.type='button';b.dataset.key=p.key;b.dataset.name=p.name;
       if(!ownMode)b.setAttribute('aria-pressed',String(p.key===state.controller));
       b.addEventListener('click',()=>{
-        if(b.classList.contains('cpia-nosee')){sendAgain([p.key]);return}
-        if(!ownMode)setController(p.key===state.controller?'':p.key);
+        const nosee=b.classList.contains('cpia-nosee');
+        if(ownMode){if(nosee)sendAgain([p.key]);return}
+        // A red name (his page did not say it shows the activity) used to ONLY send it again, so the teacher could never give that
+        // boy control (B3 WT, 17 Dec 2026: Leibel's name). Now it sends it again to him AND gives him control: his copy arrives
+        // with his turn already on (ia-start carries control). Tapping the boy who has control takes it back, red or green.
+        if(nosee&&p.key!==state.controller)sendAgain([p.key]);
+        setController(p.key===state.controller?'':p.key);
       });
       names.append(b);
     }
@@ -577,7 +582,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   // What hovering a boy's name says.
   function nameTitle(b,why){
     const name=b.dataset.name||'This boy',ownMode=state.mode==='own',ctl=!ownMode&&b.dataset.key===state.controller;
-    if(why!=null)return name+' does not see it: '+(why||'no answer from his page')+'. Tap to send it again to just him.';
+    if(why!=null)return name+' does not see it: '+(why||'no answer from his page')+'.'+(ownMode?' Tap to send it again to just him.':ctl?' He has control now. Tap again to take it back':' Tap to send it again to just him and give him control.');
     if(!state.shared)return ctl?name+' has control now. Tap again to take it back':ownMode?name:'Give '+name+' control: his taps go into the activity';
     return name+' sees it.'+(ownMode?'':ctl?' He has control now. Tap again to take it back':' Tap to give him control: his taps go into the activity');
   }
@@ -670,7 +675,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     state=Core.giveControl(state,key,present);
     rates.clear();lastRosterSig='';tellControl();renderBar();
     const holder=present.find(p=>p.key===state.controller);
-    say(holder?holder.name+' has control. Everyone sees what he taps.':'You have control again.');
+    say(holder?holder.name+' has control: he can tap, type and scroll. Everyone sees it. Tap ↩ Take back to have it back.':'You have control again.');
   }
   // Every boy is told whether he may tap now; the boy whose turn ended is told at once.
   function tellControl(){
@@ -746,7 +751,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   }
 
   // ---------- From the boys ----------
-  // classroom.js passes only 'ia-tap', 'ia-resync', 'ia-page' and 'ia-shown' here, with the boy's verified connection (member).
+  // classroom.js passes only 'ia-tap', 'ia-text', 'ia-key', 'ia-wheel', 'ia-resync', 'ia-page' and 'ia-shown' here, with the boy's verified connection (member).
   function fromStudent(member,message){
     if(!active()||!member||!message||message.id!==state.id)return;
     if(message.type==='ia-shown'){
@@ -769,6 +774,15 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
       // His copy broke (or he reloaded): send him the whole picture again.
       const r=rates.get('resync:'+Core.studentKey(member))||0;if(!noFile&&Date.now()-r<5000)return;
       rates.set('resync:'+Core.studentKey(member),Date.now());dropLine(member.connection);synced.delete(member.connection);seen.again.add(Core.studentKey(member));schedule();return;
+    }
+    if(message.type==='ia-text'||message.type==='ia-key'||message.type==='ia-wheel'){
+      // Typing and scrolling from the boy holding control (Core.cleanInput checks it is his turn, this activity, plain values only).
+      const key=Core.studentKey(member),slot=(message.type==='ia-wheel'?'wheel:':'keys:')+key;
+      let rate=rates.get(slot);if(!rate){rate={};rates.set(slot,rate)}
+      const input=Core.cleanInput(state,member,message,Date.now(),rate);
+      if(!input||!frame)return;
+      try{frame.contentWindow.postMessage({...input,type:'b3-ia-'+input.type,session:state.id},'*')}catch(_){}
+      return;
     }
     if(message.type!=='ia-tap')return;
     const key=Core.studentKey(member);

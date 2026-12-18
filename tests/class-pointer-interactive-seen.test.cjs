@@ -166,19 +166,21 @@ test('every boy code is accepted by the function (page and server lists match)',
 
 // Each boy's name in the bar (owner, 14 Dec 2026): green with ✓ when he really sees it, red when not (hover: the reason), a small
 // count at the end, and tapping a red name sends it again to just him. Names wrap, never scroll sideways or get cut off.
-test('teacher: every name is green ✓ or red with the reason; tapping a red name resends to just him; count at the end', () => {
+test('teacher: every name is green ✓ or red with the reason; tapping a red name resends to just him (and gives him control); count at the end', () => {
   assert.match(mode, /b\.classList\.toggle\('cpia-nosee',no\);b\.classList\.toggle\('cpia-sees',!no\)/);
   assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-sees\{background:#15803d/);
   assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-sees::before\{content:'✓ '\}/);
   assert.match(mode, /\.cpia-bar \.cpia-names button\.cpia-nosee\{background:#b91c1c/);
-  assert.match(mode, /if\(b\.classList\.contains\('cpia-nosee'\)\)\{sendAgain\(\[p\.key\]\);return\}/);
+  // A red name sends it again to just him AND gives him control (B3 WT, 17 Dec 2026: see class-pointer-give-control.test.cjs).
+  assert.match(mode, /if\(nosee&&p\.key!==state\.controller\)sendAgain\(\[p\.key\]\);/);
   assert.match(mode, /bar\.append\(title,names,seePill,/, 'the count comes after the names');
   assert.match(mode, /\.cpia-names\{[^}]*flex-wrap:wrap[^}]*overflow:visible/, 'names wrap: none hidden behind a sideways scroll');
   // the hover text
   const start = mode.indexOf('function nameTitle(b,why)'), body = mode.slice(start, mode.indexOf('\n  }', start) + 4);
   const nameTitle = new Function('state', body + ';return nameTitle');
   const b = { dataset: { name: 'Avi', key: 'k1' } };
-  assert.equal(nameTitle({ shared: true, mode: 'watch', controller: '' })(b, 'on another tab or window'), 'Avi does not see it: on another tab or window. Tap to send it again to just him.');
+  assert.equal(nameTitle({ shared: true, mode: 'watch', controller: '' })(b, 'on another tab or window'), 'Avi does not see it: on another tab or window. Tap to send it again to just him and give him control.');
+  assert.equal(nameTitle({ shared: true, mode: 'own', controller: '' })(b, 'on another tab or window'), 'Avi does not see it: on another tab or window. Tap to send it again to just him.');
   assert.match(nameTitle({ shared: true, mode: 'watch', controller: '' })(b, null), /^Avi sees it\. Tap to give him control/);
   assert.equal(nameTitle({ shared: true, mode: 'own', controller: '' })(b, null), 'Avi sees it.');
 });

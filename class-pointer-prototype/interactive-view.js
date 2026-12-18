@@ -38,7 +38,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261215-parts1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261218-ctl1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){
@@ -158,6 +158,8 @@
       startAt:Date.now(),shown:false,failed:'',sentWhy:'',sentAt:0,logged:{},cls:'',mode:'watch'};
     catcher.addEventListener('pointerup',event=>tap(v,event));
     catcher.addEventListener('pointerdown',event=>event.preventDefault());
+    // His turn: his mouse wheel scrolls the teacher's activity (B3 WT 17 Dec 2026: he could not turn the workbook pages himself).
+    catcher.tabIndex=-1;catcher.addEventListener('wheel',event=>wheel(v,event),{passive:false});
     if(typeof ResizeObserver==='function'){v.ro=new ResizeObserver(()=>fit(v));v.ro.observe(stageBox)}
     paintBanner(v);
     v.watch=setInterval(()=>{if(Date.now()-v.lastAt>(v.shown?SILENT_MS:GETTING_MS)){close();return}report(v)},2000);
@@ -166,9 +168,11 @@
   function paintBanner(v){
     const b=v.banner;
     if(v.control){
-      b.textContent='👆 Your turn — tap your answer';
+      b.textContent='👆 Your turn — tap your answer, type or scroll';
       b.style.cssText='flex:none;padding:14px 18px;background:#f59e0b;color:#1f2937;font:900 clamp(22px,3.6vw,38px) system-ui,sans-serif;text-align:center;letter-spacing:.01em;box-shadow:0 3px 0 #b45309';
       v.catcher.style.display='block';
+      // Keys go to his copy at once (keydown below), without a tap first.
+      try{v.catcher.focus({preventScroll:true})}catch(_){}
     }else{
       b.textContent='👀 '+v.name+' — watch your teacher';
       b.style.cssText='flex:none;padding:6px 14px;background:#14324f;color:#fff;font:700 16px system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
@@ -210,10 +214,49 @@
     const x=(event.clientX-r.left-f.ox)/f.w,y=(event.clientY-r.top-f.oy)/f.h;
     if(!(x>=0&&x<=1&&y>=0&&y<=1))return;
     sendTeacher({type:'ia-tap',id:v.id,x,y});
+    try{v.catcher.focus({preventScroll:true})}catch(_){}
     // A quick ring where he tapped, on his own screen, until the teacher's copy shows the result.
     const d=document.createElement('div');d.setAttribute('aria-hidden','true');
     d.style.cssText='position:absolute;left:'+(event.clientX-r.left-20)+'px;top:'+(event.clientY-r.top-20)+'px;width:40px;height:40px;border:4px solid #f59e0b;border-radius:50%;box-sizing:border-box;pointer-events:none;transition:opacity .5s ease .3s';
     v.catcher.append(d);requestAnimationFrame(()=>{d.style.opacity='0'});setTimeout(()=>d.remove(),1000);
+  }
+
+  // ---------- His typing and scrolling while it is his turn (B3 ET 16 Dec 2026: he could click but not type) ----------
+  // Only plain letters, a few editing keys (Core.KEYS) and the wheel; the teacher's page checks each again (Core.cleanInput).
+  const KEYS=['Backspace','Delete','Enter','Tab','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'];
+  const ownBox=(v,a)=>!!a&&a!==v.catcher&&!v.root.contains(a)&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable===true);
+  function onKey(event){
+    const v=view;if(!v||!v.control||v.own||event.defaultPrevented||event.isComposing)return;
+    if(event.ctrlKey||event.metaKey||event.altKey)return;   // his browser's own shortcuts (copy, paste, zoom) stay his
+    if(ownBox(v,document.activeElement))return;              // a box on his own page keeps its typing
+    const key=String(event.key||'');
+    if(Array.from(key).length===1)sendTeacher({type:'ia-text',id:v.id,text:key});
+    else if(KEYS.includes(key))sendTeacher({type:'ia-key',id:v.id,key,shift:event.shiftKey===true});
+    else return;
+    event.preventDefault();event.stopPropagation();
+  }
+  function onPaste(event){
+    const v=view;if(!v||!v.control||v.own||ownBox(v,document.activeElement))return;
+    const text=String(event.clipboardData?.getData('text')||'').replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,400);if(!text)return;
+    event.preventDefault();
+    for(let i=0;i<text.length;i+=40)sendTeacher({type:'ia-text',id:v.id,text:text.slice(i,i+40)});
+  }
+  try{document.addEventListener('keydown',onKey,true);document.addEventListener('paste',onPaste,true)}catch(_){}
+  let roll={dx:0,dy:0,x:0,y:0,timer:0};
+  function wheel(v,event){
+    if(!v.control||view!==v)return;
+    event.preventDefault();
+    const f=frameBox(v);if(!f)return;
+    const r=v.host.getBoundingClientRect();
+    const x=(event.clientX-r.left-f.ox)/f.w,y=(event.clientY-r.top-f.oy)/f.h;
+    if(!(x>=0&&x<=1&&y>=0&&y<=1))return;
+    // His copy is scaled to fit his window: a turn of his wheel moves the teacher's page as far as it moves what he sees.
+    const k=(event.deltaMode===1?40:event.deltaMode===2?600:1)/(f.scale||1);
+    roll.dx+=event.deltaX*k;roll.dy+=event.deltaY*k;roll.x=x;roll.y=y;
+    if(!roll.timer)roll.timer=setTimeout(()=>{
+      const w=roll;roll={dx:0,dy:0,x:0,y:0,timer:0};
+      if(view===v&&v.control&&(Math.round(w.dx)||Math.round(w.dy)))sendTeacher({type:'ia-wheel',id:v.id,x:w.x,y:w.y,dx:Math.round(w.dx),dy:Math.round(w.dy)});
+    },50);
   }
 
   // ---------- The copy ----------

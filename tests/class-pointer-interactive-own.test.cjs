@@ -97,7 +97,7 @@ test('the count, the unsupported note and Answers are in the teacher\'s bar; con
   assert.match(mode,/v\.following\+' \/ '\+v\.present\+' following'/);
   assert.match(mode,/action:'iaWork',file:state\.file/);
   assert.match(mode,/names\.hidden=false;backBtn\.hidden=ownMode/,'own copies show the names too (who sees it), with no Take back');
-  assert.match(mode,/if\(!ownMode\)setController\(/,'own copies: a name gives no turn');
+  assert.match(mode,/if\(ownMode\)\{if\(nosee\)sendAgain\(\[p\.key\]\);return\}/,'own copies: a name gives no turn');
   assert.match(mode,/const tap=Core\.cleanTap\(state,member,message,Date\.now\(\),rate\)/,'one-boy-at-a-time control is still there');
   assert.match(mode,/if\(!active\(\)\|\|state\.mode==='own'\)return;/,'the picture stream is not sent in own-copy mode');
 });

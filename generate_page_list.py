@@ -12,7 +12,8 @@ OUTPUT = ROOT / "all-pages.html"
 # index.html inside its own folder (e.g. chumash-quiz/index.html) still
 # shows up here. Also exclude old-path redirect stubs kept alive for
 # bookmarked links, so they don't show up as duplicate cards.
-EXCLUDED = {"index.html", "all-pages.html", "work_timer_v4/index.html"}
+# one-lock.html: the owner's settings page for the one lock, kept out of sight until the site obeys it (owner, 18 Dec 2026).
+EXCLUDED = {"index.html", "all-pages.html", "work_timer_v4/index.html", "one-lock.html"}
 
 def get_title(path: Path) -> str:
     try:

@@ -24,6 +24,7 @@ exports.classActivities = require('./class-activities').classActivities;
 exports.classActivityServe = require('./class-activities').classActivityServe;
 exports.teacherLabs = require('./teacher-labs').teacherLabs;
 exports.bugReport = require('./bug-report').bugReport;
+exports.oneLockSave = require('./one-lock-save').oneLockSave;
 exports.gameShowStudentQuestions = require('./game-show-student-questions').gameShowStudentQuestions;
 exports.gameShowStudentAction = require('./game-show-student-questions').gameShowStudentAction;
 exports.myIslandAction = require('./my-island').myIslandAction;

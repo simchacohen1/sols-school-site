@@ -129,10 +129,10 @@ test('the read rule needs a real class: boys by membership, teachers by both tea
   ]) assert.ok(r.includes(piece), piece);
   assert.ok(!/\btrue\s*$|^\s*true\b|auth != null\s*\)?\s*$/.test(r), 'no open read');
 });
-test('nothing on the site uses the new place yet (step 3 must change this test on purpose)', () => {
+test('only the teacher\'s settings page and its save use the new place; nothing a boy uses (switch day must change this test on purpose)', () => {
   const { spawnSync } = require('node:child_process');
   const r = spawnSync('git', ['grep', '-l', '-e', 'oneLock/', '-e', '/oneLock', '--', '*.js', '*.cjs', '*.html', '*.mjs'], { encoding: 'utf8' });
   assert.ok(r.status === 0 || r.status === 1, 'git grep failed: ' + r.stderr);
   const hits = r.stdout.split('\n').filter(Boolean).filter(p => !p.startsWith('tests/'));
-  assert.deepEqual(hits, []);
+  assert.deepEqual(hits.sort(), ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions/one-lock-save-core.cjs', 'one-lock-editor.js']);
 });

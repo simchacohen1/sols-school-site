@@ -66,6 +66,7 @@ const EXEMPT_PAGES = {
   "admin.html": "teacher/admin",
   "games-tools-settings.html": "teacher/owner settings page (teacher or owner sign-in only, no student data)",
   "class-schedule.html": "teacher/owner class schedule editor (teacher or owner sign-in only, no student data)",
+  "one-lock.html": "teacher/owner settings for the one lock, not in use yet (teacher or owner sign-in only; saves only through oneLockSave)",
   "all-pages.html": "index of every page (links only)",
   "davening_student_app/index.html": "old Davening address: only forwards to the home page",
   "assignment-center/prototype.html": "design prototype",

@@ -1,6 +1,7 @@
 /*
  * THE ONE LOCK: "is this item open for this boy right now?" (docs/ONE-LOCK-PLAN.md, step 1; owner's decisions of 17 Dec 2026.)
- * NOT IN USE YET: no page and no server function loads this file. Until switch day class-day.js, arcade-open-policy.js and
+ * NOT IN USE YET: only the teacher's settings page (one-lock.html) and its save (oneLockSave) load this file, to show and save settings.
+ * Nothing obeys it: until switch day class-day.js, arcade-open-policy.js and
  * game-gate.js decide. Pure functions: no page, no network, no clock of its own (the caller passes the school's time).
  *
  * Everything is LOCKED unless a teacher opened it. Order for one item:

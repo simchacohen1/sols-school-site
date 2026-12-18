@@ -1,0 +1,182 @@
+import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCredentials, signInAdult, signInStudent } from './staging-common';
+
+// One lock, step 3: the settings page "What's open, when" (one-lock.html) and its save (oneLockSave). NOT IN USE YET, so for now
+// ONLY THE OWNER may open it or save (owner, 18 Dec 2026): teachers see "This page is not open yet." and the save refuses them.
+// The fictional staging owner fills in the run's temporary class: school-day times with whole groups and an exception, Friday
+// with no class, an after-school Homework slot, a days-off slot, and Open now for one boy. Everything is read back from the staging
+// database, survives a reload, and fits a 1366x768 screen. A boy can read his class's settings but not change them, and the page
+// is not for him. The class's own teacher sees nothing of the page and cannot save, even for his own class. Staging only. FTT_ONELOCK_PREVIEW = the preview address.
+// The run's staging database token (process.env.ACCESS_TOKEN) clears this class's oneLock record before and after, because the
+// rules let nobody else write there.
+const SITE = String(process.env.FTT_ONELOCK_PREVIEW || '').replace(/\/$/, '');
+if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_ONELOCK_PREVIEW must be a fun-torah-tools-staging address.');
+const CLASS = String(process.env.FTT_ONELOCK_CLASS || '');
+const SHOTS = process.env.FTT_ONELOCK_SHOTS || path.join('staging-results', 'one-lock-page-shots');
+const TOKEN = String(process.env.ACCESS_TOKEN || '');
+const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
+const AT = `b3Games/workspaces/b3-2026/oneLock/${CLASS}`;
+fs.mkdirSync(SHOTS, { recursive: true });
+const credentials = loadCredentials();
+const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
+const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
+const boy = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
+test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !owner || !teacher || !boy, 'NOT VERIFIED: run on GitHub (Staging browser tests) with the preview address.');
+test.setTimeout(8 * 60 * 1000);
+
+let n = 0;
+const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+const contexts: BrowserContext[] = [];
+async function newPage(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  contexts.push(ctx);
+  const page = await ctx.newPage();
+  page.on('dialog', d => d.accept().catch(() => undefined));
+  return page;
+}
+const saved = async () => { const r = await fetch(`${DB}/${AT}.json?access_token=${encodeURIComponent(TOKEN)}`); expect(r.ok).toBe(true); return (await r.json()) as any; };
+const clear = async () => { if (TOKEN && CLASS.startsWith('TEST-')) await fetch(`${DB}/${AT}.json?access_token=${encodeURIComponent(TOKEN)}`, { method: 'DELETE' }); };
+test.beforeAll(clear);
+test.afterAll(async () => { await clear(); for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
+
+const rows = (page: Page) => page.locator('#pane tbody tr');
+async function setRow(page: Page, i: number, from: string, to: string) {
+  const r = rows(page).nth(i);
+  await r.locator('input[type=time]').nth(0).fill(from);
+  await r.locator('input[type=time]').nth(1).fill(to);
+}
+async function save(page: Page) {
+  await page.locator('#save').click();
+  await expect(page.locator('#status')).toHaveText(/^Saved\./, { timeout: 60000 });
+}
+const slotsByStart = (day: any) => Object.values(day || {}).sort((a: any, b: any) => a.start.localeCompare(b.start)) as any[];
+
+test('the owner sets the times once, with groups, exceptions, after school and Open now; teachers and boys cannot', async ({ browser }) => {
+  const page = await newPage(browser);
+  await signInAdult(page, owner!, SITE);
+  await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#notYet')).toContainText('Not in use yet');
+  await expect(page.locator('#list button[aria-current=true]')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#pane')).toContainText('No times yet, so everything is locked');
+  await shot(page, 'empty-class-everything-locked');
+
+  await test.step('School days: three times, a whole group each, one exception', async () => {
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '+ Add a time' }).click();
+    await setRow(page, 0, '08:45', '09:15');
+    await setRow(page, 1, '09:15', '10:15');
+    await setRow(page, 2, '10:15', '10:30');
+    await page.getByRole('button', { name: 'Davening 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Tools 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Learning games 3', exact: true }).click();
+    await page.getByRole('button', { name: 'Recess games 3', exact: true }).click();
+    await page.getByRole('button', { name: 'Exceptions 3', exact: true }).click();
+    await page.locator('#exCats').getByRole('tab', { name: 'Recess games' }).click();
+    await page.locator('#exItems').getByRole('button', { name: /^Checkers/ }).click();
+    await expect(page.locator('#exItems').getByRole('button', { name: /^Checkers/ })).toHaveText('Checkers ✕ locked');
+    await shot(page, 'exceptions-recess-open-except-checkers');
+    await page.locator('#exDone').click();
+    await expect(page.getByRole('button', { name: 'Exceptions 3', exact: true })).toHaveText('Checkers ✕');
+    await save(page);
+    await expect(page.locator('#changed')).toContainText('Last changed by');
+    await shot(page, 'school-days-saved');
+    const s = slotsByStart((await saved()).class.every);
+    expect(s.map(x => x.start + '-' + x.end)).toEqual(['08:45-09:15', '09:15-10:15', '10:15-10:30']);
+    expect(Object.keys(s[0].open)).toEqual(['davening']);
+    expect(Object.keys(s[1].open)).toEqual(['tools']);
+    expect(Object.keys(s[2].open).sort()).toEqual(['learning', 'recess']);
+    expect(s[2].items.checkers.on).toBe(false);
+    expect(typeof s[2].items.checkers.by).toBe('string');
+  });
+
+  await test.step('Friday with no class, Homework after school, recess on days off', async () => {
+    await page.getByRole('tab', { name: 'Friday' }).click();
+    await page.getByLabel('No class on Friday').check();
+    await page.getByRole('tab', { name: /^After school/ }).click();
+    await page.getByRole('button', { name: '+ Add a time' }).click();
+    await setRow(page, 0, '17:00', '20:00');
+    await page.getByRole('button', { name: 'Exceptions 1', exact: true }).click();
+    await page.locator('#exCats').getByRole('tab', { name: 'Tools' }).click();
+    await page.locator('#exItems').getByRole('button', { name: /^Homework/ }).click();
+    await expect(page.locator('#exItems').getByRole('button', { name: /^Homework/ })).toHaveText('Homework ✓ open');
+    await page.locator('#exDone').click();
+    await expect(page.getByRole('button', { name: 'Exceptions 1', exact: true })).toHaveText('Homework ✓');
+    await page.getByRole('tab', { name: /^Days off/ }).click();
+    await page.getByRole('button', { name: '+ Add a time' }).click();
+    await setRow(page, 0, '10:00', '12:00');
+    await page.getByRole('button', { name: 'Recess games 1', exact: true }).click();
+    await page.getByRole('tab', { name: /^After school/ }).click();
+    await save(page);
+    await shot(page, 'after-school-homework-saved');
+    const r = await saved();
+    expect(r.class.fri).toBe('none');
+    expect(slotsByStart(r.free.every)[0]).toMatchObject({ start: '17:00', end: '20:00', items: { homework: { on: true } } });
+    expect(slotsByStart(r.free.off)[0]).toMatchObject({ start: '10:00', end: '12:00', open: { recess: { on: true } } });
+  });
+
+  await test.step('Open now for one boy, then End now', async () => {
+    await page.getByRole('tab', { name: /Open now/ }).click();
+    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
+    await page.locator('#pane .chips').getByRole('button', { name: 'Tic Tac Toe', exact: true }).click();
+    await page.getByLabel('Some boys').check();
+    const firstBoy = page.locator('#boys .chip').first();
+    await expect(firstBoy).toBeVisible({ timeout: 30000 });
+    await firstBoy.click();
+    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
+    await expect(page.locator('#nowList')).toContainText('Tic Tac Toe');
+    await expect(page.locator('#pane')).not.toContainText('12:00 AM');   // midnight is said as midnight
+    await shot(page, 'open-now-for-one-boy');
+    const now = Object.values((await saved()).now || {}) as any[];
+    expect(now.length).toBe(1);
+    expect(now[0].who).toBe('boys');
+    expect(Object.keys(now[0].boys).length).toBe(1);
+    expect(now[0].items).toEqual({ 'tic-tac-toe': true });
+    expect(now[0].until).toBeGreaterThan(Date.now());
+    await page.getByRole('button', { name: 'End now' }).click();
+    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    expect((await saved()).now).toBeFalsy();
+  });
+
+  await test.step('Set once: still there after a reload, and the page fits a 1366x768 screen', async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
+    await expect(page.getByRole('button', { name: 'Recess games 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1);
+    expect(fits).toBe(true);
+    await shot(page, 'after-reload-still-set');
+  });
+
+  await test.step('Not open to teachers yet: the class\'s own teacher sees nothing of the page and the save refuses him', async () => {
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#status')).toHaveText('This page is not open yet.', { timeout: 45000 });
+    for (const hidden of ['#classes', '.tabs', '#pane', '#save', '#notYet']) await expect(t.locator(hidden)).toBeHidden();
+    await shot(t, 'teacher-sees-page-not-open-yet');
+    const status = await t.evaluate(async c => {
+      const w = window as any, token = await w.firebase.auth().currentUser.getIdToken();
+      const url = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/oneLockSave';
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ classId: c, action: 'openNow', who: 'class', items: ['checkers'] }) });
+      return r.status;
+    }, CLASS);
+    expect(status).toBe(403);
+    const direct = await t.evaluate(async at => { try { await (window as any).firebase.database().ref(at + '/now/x').set({ who: 'class' }); return 'written'; } catch (e: any) { return String(e && e.code || e); } }, AT);
+    expect(direct).toMatch(/PERMISSION_DENIED|permission/i);
+    expect((await saved()).now).toBeFalsy();
+  });
+
+  await test.step('A boy reads his class\'s settings but cannot change them, and the page is not for him', async () => {
+    const kid = await newPage(browser);
+    await signInStudent(kid, boy!, SITE);
+    const read = await kid.evaluate(async at => { try { const s = await (window as any).firebase.database().ref(at).once('value'); return s.exists() ? 'read' : 'empty'; } catch (e: any) { return String(e && e.code || e); } }, AT);
+    expect(read).toBe('read');
+    const write = await kid.evaluate(async at => { try { await (window as any).firebase.database().ref(at + '/free').set(null); return 'written'; } catch (e: any) { return String(e && e.code || e); } }, AT);
+    expect(write).toMatch(/PERMISSION_DENIED|permission/i);
+    await kid.goto(`${SITE}/one-lock.html`, { waitUntil: 'domcontentloaded' });
+    await expect(kid.locator('#status')).toHaveText('This page is not open yet.', { timeout: 45000 });
+    await expect(kid.locator('.tabs')).toBeHidden();
+    await shot(kid, 'boy-cannot-use-the-page');
+  });
+});

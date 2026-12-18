@@ -243,7 +243,9 @@ function givenNigriApplies(l) { return l.classId === 'et' || l.classId === 'wt' 
 function givenNigriInfo(id) {
   let cur = id;
   for (let i = 0; i < 10; i++) { const l = (allLaunches || {})[cur] || {}, p = l.retakeOf || l.makeupOf; if (!p || !(allLaunches || {})[p]) break; cur = p; }
-  return ((allLaunches || {})[cur] || {}).nigriSync || null;
+  const l = (allLaunches || {})[cur] || {};
+  // Sent either way: "Send marks to Nigri" (nigriMarksEntry) or the older Results screen (nigriSync).
+  return (window.nigriQuizSentInfo && window.nigriQuizSentInfo(id)) || (l.nigriSync ? { at: l.nigriSync.at } : null);
 }
 async function hideGivenQuiz(id, hidden) {
   try { await db.ref(QROOT + '/launches/' + id + '/hiddenFromList').set(hidden ? true : null); } catch (e) { alert('Could not ' + (hidden ? 'hide' : 'show') + ' this quiz: ' + (e.message || e)); }
@@ -270,7 +272,8 @@ function renderGivenList(box, rows, search, subj) {
   list.forEach(({ id, l }) => {
     const snap = l.quizSnapshot, n = asArray(snap.questions).length, ended = launchIsEnded(l), kind = launchKindLabel(l), name = snap.title || 'Untitled';
     const info = givenNigriApplies(l) ? givenNigriInfo(id) : null, st = givenStats(id, l);
-    const sendNigri = () => window.B3QuizNigri && window.B3QuizNigri.open(id);
+    // Opens the quiz in Results and sends from there: only boys not in Nigri yet go, never a second mark for the same boys.
+    const sendNigri = () => { showTab('results'); openResultsLaunch(id); if (window.sendQuizMarksToNigri) window.sendQuizMarksToNigri(id, 'resultsNigriStatus'); };
     box.appendChild(h('div', { class: 'quiz-item qrow given subj-' + givenSubject(l), 'data-launch-id': id },
       subjectTagEl(givenSubject(l), true),
       h('div', { class: 'qrow-name' }, h('span', { class: 'quiz-item-title', title: name + ' · ' + n + ' question' + (n === 1 ? '' : 's') + ' · given ' + fmtDate(l.createdAt), text: name })),
@@ -279,13 +282,13 @@ function renderGivenList(box, rows, search, subj) {
         kind ? h('span', { class: 'chip', text: kind }) : null,
         givenNigriApplies(l) ? (info
           ? h('span', { class: 'chip qrow-nigri sent', title: 'Sent to Nigri ✓ on ' + new Date(Number(info.at)).toLocaleDateString(), text: 'Nigri ✓' })
-          : h('button', { type: 'button', class: 'chip qrow-nigri not-sent', title: 'Not sent to Nigri. Click to send these marks.', 'aria-label': 'Not sent to Nigri. Send: ' + name, disabled: !window.B3QuizNigri, text: 'Not sent', onclick: sendNigri })) : null,
+          : h('button', { type: 'button', class: 'chip qrow-nigri not-sent', title: 'Not sent to Nigri. Click to send these marks.', 'aria-label': 'Not sent to Nigri. Send: ' + name, disabled: !window.sendQuizMarksToNigri, text: 'Not sent', onclick: sendNigri })) : null,
         h('span', { class: 'qrow-finished', title: st.expected ? st.done + ' of ' + st.expected + ' boys finished' : st.done + ' finished', text: st.expected ? st.done + ' of ' + st.expected + ' boys finished' : st.done + ' boys finished' }),
         h('span', { class: 'qrow-avg' + (st.avg === null ? ' none' : ''), title: st.avg === null ? 'Nobody has finished yet.' : 'Class average of the boys who finished' + (st.pending ? ' (so far: ' + WQMarks.pendingText(st.pending) + ')' : ''), text: st.avg === null ? 'Avg –' : 'Avg ' + st.avg + '%' + (st.pending ? '*' : '') })),
       h('div', { class: 'quiz-item-actions' },
         h('button', { type: 'button', class: 'primary qrow-results', text: 'Results', 'aria-label': 'Results: ' + name, onclick: () => { showTab('results'); openResultsLaunch(id); } }),
         rowMenu(name, [
-          givenNigriApplies(l) ? menuItem({ class: 'qrow-mi-nigri', text: info ? 'Send to Nigri again' : 'Send to Nigri', disabled: !window.B3QuizNigri, title: window.B3QuizNigri ? (info ? 'Already saved to Nigri. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: sendNigri }) : null,
+          givenNigriApplies(l) ? menuItem({ class: 'qrow-mi-nigri', text: 'Send marks to Nigri', disabled: !window.sendQuizMarksToNigri, title: window.sendQuizMarksToNigri ? (info ? 'Already in Nigri. Sends only boys who are not in Nigri yet (never a second mark for the same boys).' : 'Save these marks to the Nigri gradebook.') : 'Nigri sending is off here.', onclick: sendNigri }) : null,
           menuItem({ text: givenShowHidden ? 'Show in list' : 'Hide', title: givenShowHidden ? 'Put this quiz back in the Assigned list.' : 'Take this quiz off the list. Nothing is deleted.', onclick: () => hideGivenQuiz(id, !givenShowHidden) }),
           menuItem({ class: 'danger-text', text: 'Delete', title: 'Delete this quiz and its results. Nigri is not touched.', onclick: () => deleteGivenQuiz(id) })]))));
   });

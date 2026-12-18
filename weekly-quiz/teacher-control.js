@@ -196,7 +196,15 @@ function renderLive() {
   byId('liveLaunchMeta').textContent = liveLaunch ? (launchWho(liveLaunch) + ' • ' + skillLabel(snap.skillType) + ' • given ' + fmtDate(liveLaunch.createdAt) + (launchKindLabel(liveLaunch) ? ' • ' + launchKindLabel(liveLaunch) : '')) : '';
   byId('liveStatus').textContent = out ? 'Out — students can answer' : (liveLaunch && liveLaunch.endedAt ? 'Ended' : 'Not out'); byId('liveStatus').classList.toggle('live', out);
   byId('liveLinkBox').value = activeLaunchId ? getLaunchLink(activeLaunchId) : '';
-  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) { scoreBtn.disabled = !liveLaunch; scoreBtn.textContent = liveLaunch && liveLaunch.showScore === true ? 'Score & review: shown' : 'Score & review: hidden'; }
+  // Score & review: hidden is shown in amber with a lock and says what to tap, so the teacher knows the boys cannot see their score.
+  const scoreBtn = byId('scoreReleaseBtn'); if (scoreBtn) {
+    const shown = !!(liveLaunch && liveLaunch.showScore === true);
+    scoreBtn.disabled = !liveLaunch;
+    scoreBtn.classList.toggle('score-hidden', !!liveLaunch && !shown); scoreBtn.classList.toggle('score-shown', shown);
+    scoreBtn.textContent = shown ? '\u{1F441} Boys see scores \u00B7 Hide' : '\u{1F512} Scores hidden \u00B7 Show to boys';
+    scoreBtn.setAttribute('aria-label', shown ? 'Score & review: shown to the boys. Tap to hide.' : 'Score & review: hidden from the boys. Tap to show them their scores.');
+    scoreBtn.title = shown ? 'The boys can see their score and review their answers. Tap to hide them.' : 'The boys cannot see their score or review their answers. Tap once to show them.';
+  }
   // move-to selects keep their choice across refreshes
   const all = byId('moveAllSelect'), one = byId('moveOneSelect'), who = byId('moveOneStudent');
   if (all && one && who) {

@@ -251,6 +251,10 @@
   details.paste-panel .paste-body{padding:0 14px 14px}
   details.paste-panel .paste-help{background:#fff}
   #setupMsg{font-weight:600;color:var(--good)}
+  .results-nigri-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid #e3ecf4}
+  .results-nigri-row:not(:has(button:not([hidden]))){display:none}
+  .nigri-last-sent{font-weight:700;color:#1d4f86}
+  .nigri-changes{color:#a1303c;font-weight:700}
   .not-taken-banner{background:#fff6e0;border:1px solid #f0d58a;color:#6b4b00;border-radius:10px;padding:10px 12px;margin:0 0 10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .not-taken-banner.hidden{display:none}
   .not-taken-tag{display:inline-block;background:#fff6e0;color:#7a5200;border:1px solid #f0d58a;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
@@ -447,7 +451,7 @@
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
 <link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
-<link rel="stylesheet" href="teacher-redesign.css?v=20261214-qc3">
+<link rel="stylesheet" href="teacher-redesign.css?v=20261218-qc4">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -631,6 +635,10 @@
                     <input type="text" id="liveLinkBox" readonly aria-label="Student link" placeholder="The student link appears here">
                   </div>
                 </div>
+                <div class="control-group wq-nigri-group">
+                  <div class="cg-title">Nigri</div>
+                  <div class="controls"><button type="button" class="good" id="nigriMarksMoreBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button></div>
+                </div>
                 <div class="control-group wq-settings-group">
                   <div class="cg-title">Quiz settings <span class="small">— changes reach the boys right away</span></div>
                   <div id="liveSettings"></div>
@@ -712,6 +720,7 @@
         <div class="summary-row" id="liveSummary"></div>
         <span data-nigri-connect="link" hidden></span>
         <span id="nigriMarksStatus" class="small nigri-status" role="status"></span>
+        <span id="nigriLastSent" class="small nigri-last-sent" hidden></span>
         <div class="wq-bar-buttons">
           <button id="scoreReleaseBtn" class="primary" onclick="toggleScoreRelease()">Score & review: hidden</button>
           <button class="secondary" onclick="openMakeupDialog()">&#9998; Make-up…</button>
@@ -1015,12 +1024,15 @@
               <button id="allTableCsvBtn" class="secondary" onclick="downloadAllStudentsCSV()">Download CSV</button>
             </div>
             <div class="controls results-actions">
+              <button id="resultsNigriTopBtn" type="button" class="good" onclick="sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
               <button id="assignMakeupBtn" class="secondary" onclick="openMakeupFromResults()">Assign make-up</button>
               <details class="menu" id="resultsMenu">
                 <summary>More ▾</summary>
                 <div class="menu-list">
                   <button id="resultsScoreBtn" onclick="toggleResultsScoreRelease()">Score & review hidden</button>
                   <button onclick="copyLaunchLink(resultsLaunchId)">Copy direct link to this test</button>
+                  <button id="resultsNigriMoreBtn" type="button" onclick="this.closest('details').open=false;sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
+                  <button id="resultsNigriPdfBtn" type="button" onclick="this.closest('details').open=false;window.B3QuizNigri&amp;&amp;B3QuizNigri.open(resultsLaunchId)" hidden title="The older screen that also attaches a PDF report for each boy. Only for a quiz not sent to Nigri yet.">Send with PDF reports…</button>
                   <hr>
                   <button onclick="downloadCSV()">Download CSV</button>
                   <button onclick="copyResultsTSV()">Copy for Google Sheets</button>
@@ -1032,8 +1044,17 @@
           </div>
           <div id="notTakenBanner" class="not-taken-banner hidden" role="status"></div>
           <div id="markLeftBanner" class="not-taken-banner hidden" role="status"></div>
+          <div id="scoreHiddenBanner" class="not-taken-banner score-hidden-banner hidden" role="status"></div>
           <div class="grid-wrap"><table id="resultsTable"></table></div>
           <div class="small" style="margin-top:10px">Click a ✓ or × to review or adjust that answer. Parents only see the final adjusted result; the change history stays teacher-only.</div>
+          <!-- Nigri, for this quiz (ended or older too): send, when it was last sent, and marks that changed since -->
+          <div class="results-nigri-row" id="resultsNigriRow">
+            <button type="button" class="good" id="resultsNigriBtn" onclick="sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
+            <span id="resultsNigriInfo" class="small nigri-last-sent" hidden></span>
+            <span id="resultsNigriStatus" class="small nigri-status" role="status"></span>
+            <span id="resultsNigriChanges" class="small nigri-changes" hidden></span>
+            <button type="button" class="secondary" id="resultsNigriChangesAck" onclick="nigriMarksAcknowledgeAll(resultsLaunchId)" hidden>I changed them in Nigri</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1934,7 +1955,8 @@ function renderResults(){
   const qs=launchQuestions(l),students=launchStudentRows(l),rr=allResponses[resultsLaunchId]||{},snap=l.quizSnapshot||{},retake=l.retakeOf?' • Retake '+(l.attemptNumber||2):'';
   document.getElementById('resultsQuizTitle').textContent=snap.title||'Results';document.getElementById('resultsMeta').textContent=classLabel(l.classId)+' • '+skillLabel(snap.skillType)+' • '+fmtDate(l.createdAt)+retake+(l.note?' • '+l.note:'');
   const resultsScoreBtn=document.getElementById('resultsScoreBtn');
-  if(resultsScoreBtn)resultsScoreBtn.textContent=l.showScore===true?'Score & review shown':'Score & review hidden';
+  if(resultsScoreBtn)resultsScoreBtn.textContent=l.showScore===true?'Score & review: shown to boys (tap to hide)':'Score & review: hidden from boys (tap to show)';
+  renderScoreHiddenBanner(l);
   const endBtn=document.getElementById('endSelectedBtn');endBtn.classList.toggle('hidden',!l.started);
   const missed=notTakenStudents(resultsLaunchId),banner=document.getElementById('notTakenBanner');
   if(banner){banner.classList.toggle('hidden',!missed.length);banner.innerHTML=missed.length?'<span><b>Not taken ('+missed.length+'):</b> '+missed.map(s=>esc(s.name)).join(', ')+'</span><button class="primary" onclick="openMakeupDialog(\''+esc(resultsLaunchId)+'\',['+missed.map(s=>"\'"+esc(s.id)+"\'").join(',')+'])">Make-up for these boys</button>':'';}
@@ -1962,10 +1984,21 @@ function renderResults(){
   });
   table.innerHTML=html+'</tbody>';
 }
-async function toggleResultsScoreRelease(){
+// Score & review hidden: say it plainly above the results, with one tap to show the boys their scores (18 Dec 2026: boys could not
+// see their score after the quiz and the teacher did not know why).
+function renderScoreHiddenBanner(l){
+  const box=document.getElementById('scoreHiddenBanner');if(!box)return;
+  const hidden=!!l&&l.showScore!==true;box.classList.toggle('hidden',!hidden);
+  if(!hidden){box.innerHTML='';return;}
+  const comp=completions[resultsLaunchId]||{},done=launchStudentRows(l).filter(st=>comp[st.id]).length;   // the boys listed in the table who pressed Finish
+  box.innerHTML='<span><b>&#128274; Scores are hidden from the boys.</b> '+(done?esc(done+' boy'+(done===1?' has':'s have')+' finished and cannot see '+(done===1?'his':'their')+' score or review'):'When they finish, they will not see their score or review')+' until you show them.</span><button class="primary" id="showScoresBtn" onclick="toggleResultsScoreRelease(true)">Show scores to boys</button>';
+}
+async function toggleResultsScoreRelease(show){
   const l=allLaunches[resultsLaunchId];
   if(!l)return;
-  await db.ref(QROOT+'/launches/'+resultsLaunchId+'/showScore').set(!(l.showScore===true));
+  const next=typeof show==='boolean'?show:!(l.showScore===true);
+  await db.ref(QROOT+'/launches/'+resultsLaunchId+'/showScore').set(next);
+  l.showScore=next;renderResults();
 }
 async function endSelectedLaunch(){const l=allLaunches[resultsLaunchId];if(!l)return;if(!confirm('End this launch? Data will remain saved.'))return;const endFields={started:false,endedAt:firebase.database.ServerValue.TIMESTAMP,showScore:true},exp=expectedStudentsUpdate(l);if(exp)endFields.expectedStudents=exp;await db.ref(QROOT+'/launches/'+resultsLaunchId).update(endFields);if(l.targetStudents){await db.ref().update(WeeklyQuizAssignments.clearUpdates(QROOT,resultsLaunchId,WeeklyQuizAssignments.targetsOf(l),{}));for(const sid of Object.keys(l.targetStudents)){const snap=await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).once('value');if(snap.val()===resultsLaunchId)await db.ref(QROOT+'/settings/studentActiveLaunch/'+sid).remove();}}else if(activeLaunchByClass[l.classId]===resultsLaunchId)await db.ref(QROOT+'/settings/activeLaunchByClass/'+l.classId).remove();}
 async function launchRetake(studentId){
@@ -2095,16 +2128,16 @@ populateProgressStudents();
 <div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="quiz-subjects.js?v=20261214-qc3"></script>
-<script src="teacher-builder.js?v=20261214-qc3"></script>
+<script src="teacher-builder.js?v=20261218-qc4"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
-<script src="teacher-control.js?v=20261210-qc1"></script>
+<script src="teacher-control.js?v=20261218-qc4"></script>
 <script src="teacher-live.js?v=20261206-grid1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261206-ids"></script>
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261206-ids"></script>
-<script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261207-freetext"></script>
+<script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261218-qc4"></script>
 <script src="../record_pesukim/weekly-nigri-roster.js?v=20261206-b4split"></script>
-<script src="nigri-quiz-marks.js?v=20261207-freetext"></script>
+<script src="nigri-quiz-marks.js?v=20261218-qc4"></script>
 <script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>
 </html>

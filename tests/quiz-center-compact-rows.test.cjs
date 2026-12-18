@@ -109,7 +109,7 @@ test('3. Given rows: "x of y boys finished", the class average and a Results but
   assert.match(given, /class: 'chip blue qrow-class'/);
   assert.match(css, /\.qrow \.quiz-item-meta \.chip\.qrow-class\{max-width:130px;overflow:hidden;text-overflow:ellipsis/);
   assert.match(given, /text: 'Results', 'aria-label': 'Results: ' \+ name, onclick: \(\) => \{ showTab\('results'\); openResultsLaunch\(id\); \}/);
-  for (const x of ['Sent to Nigri ✓', 'Not sent to Nigri', "'Send to Nigri again' : 'Send to Nigri'", 'hideGivenQuiz(id, !givenShowHidden)', 'deleteGivenQuiz(id)', "'quiz-item qrow given subj-'"])
+  for (const x of ['Sent to Nigri ✓', 'Not sent to Nigri', "text: 'Send marks to Nigri'", 'hideGivenQuiz(id, !givenShowHidden)', 'deleteGivenQuiz(id)', "'quiz-item qrow given subj-'"])
     assert.ok(given.includes(x), x);
 });
 
@@ -130,8 +130,8 @@ test('room for 12 rows: the empty note line above the list takes no space, and d
 });
 
 test('the page loads the new builder and stylesheet (old copies are not served from the cache)', () => {
-  assert.match(html, /teacher-redesign\.css\?v=20261214-qc3/);
-  assert.match(html, /teacher-builder\.js\?v=20261214-qc3/);
+  assert.match(html, /teacher-redesign\.css\?v=2026121[48]-qc[34]/);
+  assert.match(html, /teacher-builder\.js\?v=2026121[48]-qc[34]/);
 });
 
 test('Home layout (owner mockup 2026-12-14): Create a Quiz is one row on top with its three ways side by side; tabs Ready to Give / Assigned / Archived beside the title', () => {

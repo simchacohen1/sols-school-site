@@ -23,8 +23,9 @@ test('weekly marks left Posuk Practice and the reminder opens the new page', () 
 test('Weekly Quiz Given list: sent / not sent, Send to Nigri, Hide and Delete; no Sync to Nigri link to School Marks', () => {
   const b = read('weekly-quiz/teacher-builder.js'), t = read('weekly-quiz/teacher.html'), n = read('weekly-quiz/nigri-sync.js');
   assert.match(b, /Sent to Nigri ✓/); assert.match(b, /Not sent to Nigri/);
-  assert.match(b, /B3QuizNigri\.open\(id\)/); assert.match(b, /hiddenFromList/); assert.match(b, /deleteGivenQuiz/);
-  assert.match(n, /window\.B3QuizNigri = /); assert.match(n, /Not sent to Nigri/);
+  // Since 18 Dec 2026 the Home list sends with "Send marks to Nigri" (never a second mark), from the quiz's Results page.
+  assert.match(b, /window\.sendQuizMarksToNigri\(id, 'resultsNigriStatus'\)/); assert.match(b, /hiddenFromList/); assert.match(b, /deleteGivenQuiz/);
+  assert.match(n, /window\.B3QuizNigri = /); assert.match(n, /would make a second mark/);
   assert.doesNotMatch(t, /openSyncToNigri|school-marks/);
   assert.match(t, /Marks already sent to Nigri are not touched/);
   // Deleting never writes to Nigri.

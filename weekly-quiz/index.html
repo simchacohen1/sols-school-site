@@ -119,12 +119,22 @@
   .status.good{background:var(--good-bg);color:#17683d}
   .status.bad{background:var(--bad-bg);color:#a3333a}
   .status.part{background:#fff3d6;color:#7a5200}
+  /* "Answered" (saved, not marked) is blue with an arrow, never green with a tick: boys read a green tick as "right" (18 Dec 2026). */
+  .status.sent{background:var(--light);color:var(--blue2)}
   .review-question.partial{border-color:#e7cd88;background:#fffaf0}
   .review-result.part{color:#8a5a00}
   .review-key{margin:6px 0;overflow-wrap:anywhere}
   .nav{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
   .nav button{width:44px;height:44px;padding:0;background:#fff;border:1.5px solid var(--line2);color:var(--ink);border-radius:12px}
-  .nav button.answered{background:var(--good-bg);border-color:#8fd0ac;color:#17683d}
+  .nav button{position:relative}
+  .nav button.answered{background:var(--light);border-color:#9bb8dd;color:var(--blue2)}
+  .nav button.answered::after,.nav button.right::after,.nav button.wrong::after{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;font-size:12px;line-height:18px;font-weight:900;color:#fff}
+  .nav button.answered::after{content:'\2022';background:var(--blue)}
+  .nav button.right::after{content:'\2713';background:var(--good)}
+  .nav button.wrong::after{content:'\2717';background:var(--bad)}
+  .nav-key{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;color:var(--muted);font-size:13px}
+  .nav-key[hidden]{display:none}
+  .nav-key b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:3px}
   .nav button.active{background:var(--blue);border-color:var(--blue);color:#fff}
   .nav button.right{background:var(--good-bg);border-color:#4fb27c;color:#17683d}
   .nav button.wrong{background:var(--bad-bg);border-color:#e08a90;color:#a3333a}
@@ -278,6 +288,7 @@
       <div id="answerStatus" class="status hidden"></div>
       <div id="questionNav" class="nav hidden"></div>
       <div id="progressText" class="progress"></div>
+      <div id="navKey" class="nav-key" hidden></div>
     </div>
 
     <div id="reviewCard" class="card hidden">
@@ -1136,7 +1147,7 @@ function render(){
   questionTextEl.dataset.fullText=q.q||'';
 
   renderAnswer(q,resp,st);renderNav(mode,questions);renderFinish(allDone,S);ensureTimerStarted(displayedQuestion);updateTimerText();
-  document.getElementById('progressText').textContent=answeredCount+' of '+questions.length+' answered';
+  renderProgressKey(answeredCount,questions.length);
   const fill=document.getElementById('progressFill');if(fill)fill.style.width=Math.round(answeredCount/questions.length*100)+'%';
   renderPastQuizzes();
 }
@@ -1242,24 +1253,36 @@ function renderAnswer(q,resp,st){
     status.classList.remove('hidden');
     const wait=S.pacing==='teacher'?'Waiting for your teacher':'',edit=canChange?' (you can still change your answer)':'';
     if(kindNow==='pending'){
-      status.classList.add('good');
-      status.textContent=(flash?'✓ Sent — ':'✓ Sent — ')+'your teacher will mark this one'+(wait?' · '+wait:'')+edit;
+      status.classList.add('sent');
+      status.textContent='➤ Sent — your teacher will mark this one'+(wait?' · '+wait:'')+edit;
     }else if(S.showCorrect==='now'&&kindNow){
       status.classList.add(kindNow==='correct'?'good':(kindNow==='partial'?'part':'bad'));
-      status.textContent=(flash?'✓ Sent — ':'')+(kindNow==='correct'?'✓ Right!':kindNow==='partial'?'◐ Partly right':'✗ Not right')+(wait?' · '+wait:'')+edit;
+      status.textContent=(flash?'➤ Sent — ':'')+(kindNow==='correct'?'✓ Right!':kindNow==='partial'?'◐ Partly right':'✗ Not right')+(wait?' · '+wait:'')+edit;
     }else{
-      status.classList.add('good');
-      status.textContent=wait?wait+edit:'✓ Sent'+edit;
+      // Saved, not marked: blue arrow, never a green tick (a tick means "right").
+      status.classList.add('sent');
+      status.textContent=(wait?'➤ Sent · '+wait:'➤ Sent — answer saved')+edit;
     }
   }else if(up&&!resp){status.classList.remove('hidden');status.classList.add('bad');status.textContent="Time's up for this question.";}
   if(st.reveal){
     status.classList.remove('hidden');status.classList.remove('good','bad','part');
     const kind=resp?WQTypes.status(resp):'none';
-    status.classList.add(kind==='correct'||kind==='pending'?'good':(kind==='partial'?'part':'bad'));
+    status.classList.add(kind==='correct'?'good':kind==='pending'?'sent':(kind==='partial'?'part':'bad'));
     status.textContent=kind==='pending'?'Your answer is waiting for your teacher to mark it.':kind==='correct'?'Correct!':kind==='partial'?'Partly correct — '+WQTypes.fmtPoints(WQTypes.pointsOf(resp))+' of 1 point. The correct answer is shown.':resp?'Your answer is marked. The correct answer is shown.':'The correct answer is shown.';
   }
 }
 
+// "3 of 5 answered" plus a small key, so a boy never reads "answered" as "right".
+function renderProgressKey(answeredCount,total){
+  const el=document.getElementById('progressText');if(el)el.textContent=answeredCount+' of '+total+' answered';
+  // The key has its own line, so "x of y answered" stays exactly that.
+  const key=document.getElementById('navKey');if(!key)return;
+  key.innerHTML='';key.hidden=!answeredCount;if(!answeredCount)return;
+  const nowMarks=quizSettings().showCorrect==='now';
+  const item=(color,text)=>{const s=document.createElement('span'),dot=document.createElement('b');dot.style.background=color;s.append(dot,document.createTextNode(text));return s;};
+  key.appendChild(item('var(--blue)',nowMarks?'answered, not marked yet':'answered (not marked yet)'));
+  if(nowMarks){key.appendChild(item('var(--good)','✓ right'));key.appendChild(item('var(--bad)','✗ not right'));}
+}
 function renderNav(mode,questions){
   const nav=document.getElementById('questionNav');nav.innerHTML='';nav.classList.remove('hidden');
   if(quizSettings().pacing==='teacher'&&!teacherPreview){nav.classList.add('hidden');return;}
@@ -1290,7 +1313,7 @@ async function submitAnswer(){
     await callStudentQuiz('answer',payload);
     const from=displayedQuestion;sentFlashKey=activeLaunchId+':'+from;sentFlashUntil=Date.now()+1000;
     if(refreshActiveLaunch)await refreshActiveLaunch();
-    // Show "✓ Sent" for about a second, then take him to the next open question (teacher-paced: he waits for the teacher).
+    // Show "➤ Sent" for about a second, then take him to the next open question (teacher-paced: he waits for the teacher).
     if(quizSettings().pacing!=='teacher'){
       setTimeout(()=>{
         if(displayedQuestion!==from||!activeLaunchId)return;

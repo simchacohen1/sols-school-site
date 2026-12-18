@@ -173,7 +173,10 @@ body:has(#stepAssign:not(.hidden)) #currentQuizBar{display:none}
 .wq-bar{border-radius:16px}
 .wq-bar .summary{background:#fff;border:1px solid #c5d5ea;color:#33456a}
 .wq-bar .summary b{color:var(--qc-navy)}
-#scoreReleaseBtn::before{content:"\1F4CA\00a0"}
+/* Score & review: amber while hidden from the boys, plain while shown (the text carries its own icon). */
+#scoreReleaseBtn.score-hidden{background:#fff4d6;color:#7a4b00;border:1.5px solid #e2b54a}
+#scoreReleaseBtn.score-shown{background:#fff;color:#1d6b2f;border:1.5px solid #9fd3b0}
+.score-hidden-banner{background:#fff4d6;border-color:#e2b54a;color:#5c3a00}
 .wq-bar-buttons button{font-weight:700;padding:8px 16px;border-radius:11px}
 .wq-bar-buttons .danger{border-color:#e7a5aa}
 @media(min-width:1101px){.wq-qstrip,.wq-qpages{flex-wrap:nowrap}}

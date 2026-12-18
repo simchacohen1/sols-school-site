@@ -37,9 +37,13 @@ test('every page that talks to the Nigri sync server is covered by the gate', ()
 
 test('Weekly Quiz "Send to Nigri" starts hidden and appears only when the check allows it', () => {
   assert.match(read('weekly-quiz/teacher.html'), /nigri-school-gate\.js[^"]*" data-mode="panel"><\/script><script src="\.\.\/sync-to-nigri\/nigri-auth\.js"/);
-  const js = read('weekly-quiz/nigri-sync.js');
-  assert.match(js, /btn\.hidden = true;/);
-  assert.match(js, /B3NigriGate\.ready\.then\(r => \{ btn\.hidden = !\(r && r\.allowed\); \}\)/);
+  // Since 18 Dec 2026 every Send button of the Quiz Center is "Send marks to Nigri" (nigri-quiz-marks.js): hidden in the page,
+  // shown only once the school check allows it.
+  const t = read('weekly-quiz/teacher.html'), js = read('weekly-quiz/nigri-quiz-marks.js');
+  for (const id of ['nigriMarksBtn', 'nigriMarksMoreBtn', 'resultsNigriTopBtn', 'resultsNigriMoreBtn', 'resultsNigriBtn']) assert.match(t, new RegExp('id="' + id + '"[^>]*hidden>'), id);
+  assert.match(js, /let gateAllowed = false;/);
+  assert.match(js, /B3NigriGate\.ready\.then\(r => \{ gateAllowed = !!\(r && r\.allowed\); refreshButton\(\); \}\)/);
+  assert.match(js, /b\.hidden = !gateAllowed;/);
 });
 
 test('home page Sync to Nigri card is hidden by default with a class the card filter cannot undo', () => {

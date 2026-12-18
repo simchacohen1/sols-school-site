@@ -256,6 +256,12 @@
     if (!resultsLaunchId || !allLaunches[resultsLaunchId]) { alert('Choose a test from Quiz History first.'); return; }
     nigriBaseId = rootLaunchId(resultsLaunchId);
     const l = allLaunches[nigriBaseId] || {}, snap = l.quizSnapshot || {}, skill = snap.skillType || 'comprehension';
+    // This screen always creates a NEW Nigri mark. A quiz already in Nigri (sent here or with "Send marks to Nigri") is never sent a
+    // second time: "Send marks to Nigri" adds only boys not sent yet.
+    if (l.nigriSync || l.nigriMarksEntry || l.nigriFollowUp) {
+      alert('This quiz is already in Nigri' + (window.nigriLastSentText ? ' (' + window.nigriLastSentText(nigriBaseId) + ')' : '') + '. This screen would make a second mark, so it is closed for this quiz. Use "Send marks to Nigri": it sends only boys who are not in Nigri yet.');
+      return;
+    }
     if (!NIGRI_ROSTERS[l.classId]) { alert('Nigri sync is only set up for East Track and West Track.'); return; }
     $('nigriBaseNote').textContent = (snap.title || 'Quiz') + ' • ' + gradeLabel(l.classId) +
       (nigriBaseId !== resultsLaunchId ? ' • Using the original test; each boy\'s latest retake / make-up is counted automatically.' : ' • Each boy\'s latest retake / make-up is counted automatically.');
@@ -276,7 +282,7 @@
       tr.dataset.lid = f.lid || ''; tr.dataset.attempt = f.source || '';
       tr.innerHTML =
         '<td><b>' + h(NIGRI_NAMES[sid] || displayName(sid)) + '</b><div class="small">' + h(displayName(sid)) + '</div></td>' +
-        '<td class="' + (missing ? 'ng-missing' : 'ng-ok') + '">' + (missing ? '0% — missing' : f.mark + '%') + '</td>' +
+        '<td class="' + (missing ? 'ng-missing' : 'ng-ok') + '">' + (missing ? 'No mark — did not take it' : f.mark + '%') + '</td>' +
         '<td>' + h(f.source) + '</td>' +
         '<td><select>' + (f.done
           ? '<option value="present" selected>Present</option><option value="absent">Absent</option><option value="review">Leave unchanged</option>'
@@ -347,7 +353,8 @@
       students: withReports.map((s) => {
         let comment = packet.comment || undefined;
         if (s.missing) comment = 'Did not take this quiz yet. Take it here: ' + quizLinkFor(nigriBaseId) + (packet.comment ? ' — ' + packet.comment : '');
-        return { name: s.nigriName, mark: s.mark, attendance: s.attendance, comment, report_base64: s.report_base64, report_filename: s.report_filename };
+        // A boy who did not take the quiz gets no mark (empty), never 0.
+        return { name: s.nigriName, mark: s.missing ? null : s.mark, attendance: s.attendance, comment, report_base64: s.report_base64, report_filename: s.report_filename };
       })
     };
 
@@ -388,36 +395,8 @@
   $('nigriClose').addEventListener('click', () => modal.classList.add('hidden'));
   $('nigriSyncBtn').addEventListener('click', syncNigri);
 
-  // Button next to Download CSV in the Results tab.
-  const controls = document.querySelector('#panelResults .controls');
-  if (controls && !$('nigriOpenBtn')) {
-    const btn = document.createElement('button');
-    btn.id = 'nigriOpenBtn'; btn.type = 'button'; btn.className = 'good'; btn.textContent = 'Send to Nigri';
-    btn.addEventListener('click', openNigri);
-    // Hidden until the school check says this teacher's school syncs to Nigri (the owner always passes).
-    btn.hidden = true;
-    controls.insertBefore(btn, controls.firstChild);
-    if (window.B3NigriGate) window.B3NigriGate.ready.then(r => { btn.hidden = !(r && r.allowed); });
-  }
-
-  // Show "Already sent to Nigri" on the button when this test was synced before.
-  function refreshNigriButton() {
-    const btn = $('nigriOpenBtn'); if (!btn) return;
-    let tag = $('nigriSentTag');
-    if (!tag) { tag = document.createElement('span'); tag.id = 'nigriSentTag'; tag.className = 'small'; tag.style.cssText = 'font-weight:700;align-self:center;margin-right:6px'; btn.insertAdjacentElement('afterend', tag); }
-    const sent = resultsLaunchId ? ((allLaunches[rootLaunchId(resultsLaunchId)] || {}).nigriSync) : null;
-    tag.hidden = btn.hidden || !resultsLaunchId;
-    tag.textContent = sent ? '✓ Sent to Nigri ' + new Date(Number(sent.at)).toLocaleDateString() + (sent.testId ? ' (mark #' + sent.testId + ')' : '') : 'Not sent to Nigri';
-    tag.style.color = sent ? '#1d6b2f' : '#a1303c';
-    const base = resultsLaunchId ? allLaunches[rootLaunchId(resultsLaunchId)] : null, s = base && base.nigriSync;
-    btn.textContent = s ? 'Send to Nigri again' : 'Send to Nigri';
-    btn.title = s ? 'Already saved to Nigri on ' + new Date(Number(s.at)).toLocaleDateString() + ' as ' + (s.topic || '') + '. Sending again creates another mark.' : 'Save these marks to the Nigri gradebook.';
-  }
-  if (typeof renderResults === 'function') {
-    const original = renderResults;
-    renderResults = function () { const r = original.apply(this, arguments); try { refreshNigriButton(); } catch (e) {} return r; };
-  }
-  refreshNigriButton();
+  // The Results tab's buttons are in teacher.html and nigri-quiz-marks.js ("Send marks to Nigri", which never makes a second mark).
+  // This screen (with PDF reports) opens only from Results > More > "Send with PDF reports…", for a quiz not in Nigri yet.
   // The Given list (teacher-builder.js) sends and shows sent / not sent through this.
   window.B3QuizNigri = {
     open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },

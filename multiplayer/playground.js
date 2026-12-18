@@ -234,6 +234,31 @@
     });
   }
 
+  // Temporary schoolwide gameplay pause. Expires at 8:00 a.m. New York time on Mon Dec 21.
+  // Use the database's time offset when available; no class configuration or new listeners.
+  var PAUSE_UNTIL = Date.parse('2026-12-21T13:00:00Z');
+  var pauseActive;
+  function modePaused(mode, at) {
+    return (mode === 'tag' || mode === 'manhunt') && at < PAUSE_UNTIL;
+  }
+  function syncPause() {
+    var paused = modePaused('tag', now());
+    if (pauseActive === paused) return;
+    pauseActive = paused;
+    show('pgTemporaryPause', paused);
+    document.querySelectorAll('.pg-mode').forEach(function (b) {
+      b.disabled = modePaused(b.getAttribute('data-mode'), now());
+    });
+    if (paused && modePaused(pickedMode, now())) pickMode('');
+    if (!paused && !pickedMode) pickMode(MODES[params.get('game')] ? params.get('game') : 'tag');
+    if (roomRef && modePaused(roomMode, now())) {
+      leaveRoom(true);
+      tellGate();
+      if (!locked && !duplicateTab) show('pgLobby', true);
+    }
+    if (hubRef && !roomRef && !locked) drawLobby();
+  }
+
   // ---------- locks: the teacher's "games locked" switch AND the site / class lock (game-gate.js) ----------
   // Tag and Manhunt run in the browsers with no server in between, so nothing else would ever stop them: when either lock
   // is on, the student is taken out of his room and off the online list, and the page shows the "locked" message.
@@ -246,12 +271,15 @@
   }
   // His daily minutes of this game are used up, or the teacher closed it: he is told why, and can pick another game here.
   function mayPlay(mode) {
+    if (!Object.prototype.hasOwnProperty.call(MODES, mode)) return false;
+    if (modePaused(mode, now())) { syncPause(); return false; }
     var gate = window.B3GameGate, r = gate && gate.canPlay ? gate.canPlay(mode) : null;
     if (!r || r.open) return true;
     notice(r.message, true); return false;
   }
   tellGate();
-  setInterval(tellGate, 500);
+  setInterval(function () { syncPause(); tellGate(); }, 500);
+  document.addEventListener('visibilitychange', syncPause);
   window.addEventListener('b3gate:time-up', function (e) {
     if (!roomRef) return;
     leaveRoom(true); tellGate();
@@ -354,7 +382,9 @@
     } else NQ.badSince = 0;
   }
   function pickMode(m) {
+    if (modePaused(m, now())) return;
     pickedMode = m;
+    $('pgCreate').disabled = !m;
     document.querySelectorAll('.pg-mode').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-mode') === m ? 'true' : 'false'); });
   }
   // ---------- picking the world ----------
@@ -396,7 +426,7 @@
       online.appendChild(chip);
       var g = p.gm;
       // A game that has already started stays in the list: a late boy jumps straight into the round that is going.
-      if (g && (g.s === 'lobby' || g.s === 'playing') && MODES[g.m] && (g.k || 1) < MAX_PLAYERS && !roomRef) {
+      if (g && (g.s === 'lobby' || g.s === 'playing') && MODES[g.m] && !modePaused(g.m, t) && (g.k || 1) < MAX_PLAYERS && !roomRef) {
         any = true;
         var inv = g.i && g.i[me.id], card = text('div', 'pg-room' + (inv ? ' invited' : ''));
         var going = g.s === 'playing';
@@ -419,10 +449,11 @@
     var mode = pickedMode, code = randomCode(), ref = db.ref(base + '/' + mode + '/rooms/' + code);
     ref.once('value').then(function (s) {
       if (s.exists()) throw new Error('retry');
+      if (modePaused(mode, now())) return;
       return ref.set({ host: me.id, hostName: me.name, state: 'lobby', createdAt: TS(), m: { mode: mode, round: 0, world: pickedWorld } });
     }).then(function () { invited = {}; enterRoom(mode, code, true); })
       .catch(function (e) { notice(e && e.message === 'retry' ? 'Please try again.' : 'Could not start a game right now. Check that the Arcade is open for your class.', true); })
-      .then(function () { $('pgCreate').disabled = false; });
+      .then(function () { $('pgCreate').disabled = !pickedMode; });
   }
   function joinRoom(mode, code) {
     if (locked || duplicateTab) return;
@@ -437,6 +468,7 @@
   }
   function listen(ref, ev, fn) { ref.on(ev, fn, function () {}); listeners.push([ref, ev, fn]); }
   function enterRoom(mode, code, isHost) {
+    if (modePaused(mode, now())) { syncPause(); return; }
     roomMode = mode; roomCode = code; roomRef = db.ref(base + '/' + mode + '/rooms/' + code);
     P = new Map(); S = ''; M = {}; L = null; hostId = isHost ? me.id : '';
     clearTimeout(lateJoinTimer); lateJoinTimer = null;
@@ -565,6 +597,7 @@
 
   // ---------- starting a round (host) ----------
   function hostStart() {
+    if (modePaused(roomMode, now())) { syncPause(); return; }
     if (!roomRef || hostId !== me.id || S !== 'lobby') return;
     var ids = []; P.forEach(function (p) { if (active(p) || p.id === me.id) ids.push(p.id); });
     if (ids.length < MIN_PLAYERS) return;
@@ -1402,5 +1435,6 @@
   function tri(c, x, y, w, h) { c.beginPath(); c.moveTo(x - w, y); c.lineTo(x, y - h); c.lineTo(x + w, y); c.closePath(); c.fill(); }
   function lighten(h6) { var n = parseInt(h6.slice(1), 16), r = Math.min(255, (n >> 16) + 38), g = Math.min(255, ((n >> 8) & 255) + 38), b = Math.min(255, (n & 255) + 38); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
 
+  syncPause();
   start();
 })();

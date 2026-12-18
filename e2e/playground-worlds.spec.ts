@@ -22,6 +22,11 @@ async function openPage(page: Page, view: '2d' | '3d', errors: string[]) {
     return fs.existsSync(file) ? route.fulfill({ contentType: type + '; charset=utf-8', body: fs.readFileSync(file) }) : route.fulfill({ status: 404, body: '' });
   });
   await page.addInitScript(v => {
+    // This offline fixture exercises normal matches after the Dec. 21 pause.
+    // Keep time advancing for countdowns, movement, and heartbeat checks.
+    const realNow = Date.now.bind(Date);
+    const shift = Math.max(0, Date.parse('2026-12-21T13:01:00Z') - realNow());
+    Date.now = () => realNow() + shift;
     localStorage.setItem('pgViewPrefV1', v);
     const tree: any = {}, subs: any[] = [], parts = (p: string) => p.split('/').filter(Boolean);
     const get = (p: string) => parts(p).reduce((o, k) => (o == null ? undefined : o[k]), tree);

@@ -91,8 +91,8 @@ for (const dir of ['backend/functions', 'backend/functions-staging']) {
   test(dir + ': the Arcade opens for an allowed game after the big LOCK, not otherwise', async () => {
     const src = read(dir + '/multiplayer-games.js'), from = src.indexOf('async function classGamesLocked('), to = src.indexOf('// Classes of the actor\'s lobby');
     const r = n => require(`../${dir}/${n}`);
-    const locked = new Function('SAFE_ID', 'readSchoolDefaults', 'featureLockedForClass', 'arcadeOpen', 'lockAllow', 'allowsMultiplayer', 'dayStatus', src.slice(from, to) + ';return classGamesLocked;')(
-      /^[A-Za-z0-9_-]+$/, async () => ({ defaultOn: {}, dailyMinutes: {}, groups: {} }), r('student-locks-core.cjs').featureLockedForClass, r('arcade-open-policy.cjs'), r('lock-allow-server.cjs'), () => false, r('multiplayer-lock-policy.cjs').dayStatus);
+    const locked = new Function('SAFE_ID', 'readSchoolDefaults', 'featureLockedForClass', 'arcadeOpen', 'lockAllow', 'allowsMultiplayer', 'dayStatus', 'readLightClass', src.slice(from, to) + ';return classGamesLocked;')(
+      /^[A-Za-z0-9_-]+$/, async () => ({ defaultOn: {}, dailyMinutes: {}, groups: {} }), r('student-locks-core.cjs').featureLockedForClass, r('arcade-open-policy.cjs'), r('lock-allow-server.cjs'), () => false, r('multiplayer-lock-policy.cjs').dayStatus, r('class-light-read.cjs').readLightClass);
     const ask = opt => { const get = store('c1', opt); return locked({ ref: p => ({ get: async () => { const v = await get(p); return { val: () => v }; } }) }, 'b3-2026', 'c1'); };
     assert.equal(await ask({ allow: { 'connect-four': soon() } }), false);
     assert.equal(await ask({}), true);

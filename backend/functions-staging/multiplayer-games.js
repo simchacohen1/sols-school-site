@@ -12,6 +12,7 @@ const { allowsMultiplayer, dayStatus } = require('./multiplayer-lock-policy.cjs'
 const lockAllow = require('./lock-allow-server.cjs');
 const { featureLockedForClass } = require('./student-locks-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
+const { readLightClass, readLightClassFromDb } = require('./class-light-read.cjs'); // never the boys' saved words etc. (download size)
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -116,7 +117,7 @@ async function classGamesLocked(db, workspaceId, classId, { settings, classRow, 
     const arcadeBase = `multiplayerCenter/workspaces/${workspaceId}/classes/${classId}`;
     const [siteSettings, row, flag, itemAccess, school, lock, schedule] = await Promise.all([
       settings !== undefined ? settings : store.get('b3Games/siteSettings'),
-      classRow !== undefined ? classRow : store.get(`b3Games/workspaces/${workspaceId}/classes/${classId}`),
+      classRow !== undefined ? classRow : readLightClass(store.get, workspaceId, classId),
       store.get(`${arcadeBase}/gamesLocked`),
       store.get(`${arcadeBase}/itemAccess`),
       readSchoolDefaults(store, workspaceId),
@@ -166,12 +167,12 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
     if (!SAFE_ID.test(studentId)) throw new HttpsError('permission-denied', 'Your active class membership is required.');
     const membershipKey = `${requestedWorkspace}_${classId}`;
     if (String(token?.b3ClassId || '') !== classId) throw new HttpsError('permission-denied', 'Your active class membership is required.');
-    const [membershipSnap, classSnap] = await Promise.all([
+    const [membershipSnap, classRow] = await Promise.all([
       db.ref(`b3Games/students/${studentId}/memberships/${membershipKey}`).get(),
-      db.ref(`b3Games/workspaces/${requestedWorkspace}/classes/${classId}`).get(),
+      readLightClassFromDb(db, requestedWorkspace, classId),
     ]);
     const membership = membershipSnap.val();
-    cls = classSnap.val();
+    cls = classRow;
     member = cls?.members?.[studentId];
     if (!membership || membership.active === false || membership.classId !== classId || membership.workspaceId !== requestedWorkspace ||
         !cls || cls.active === false || !member || member.active === false) {
@@ -181,9 +182,9 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
   } else {
     const uid = String(request.auth?.uid || '');
     if (!uid || !SAFE_ID.test(uid)) throw new HttpsError('permission-denied', 'Sign in with an authorized teacher account.');
-    const [teacherSnap, classSnap] = await Promise.all([
+    const [teacherSnap, classRow] = await Promise.all([
       db.ref(`b3Games/workspaces/${requestedWorkspace}/teachers/${uid}`).get(),
-      db.ref(`b3Games/workspaces/${requestedWorkspace}/classes/${classId}`).get(),
+      readLightClassFromDb(db, requestedWorkspace, classId),
     ]);
     const teacher = teacherSnap?.val();
     const ownerMode = teacher?.role === 'owner';
@@ -199,7 +200,7 @@ async function authorizeActor(request, db, requestedWorkspace, requestedClassId)
     if (!SAFE_ID.test(participantId)) throw new HttpsError('permission-denied', 'This teacher account cannot join the game.');
     actorRole = 'teacher';
     name = safeName(teacher.displayName || token?.name || 'Teacher');
-    cls = classSnap.val();
+    cls = classRow;
   }
   const legacySettingsSnap = await db.ref('b3Games/siteSettings').get();
   if (!cls || cls.active === false) throw new HttpsError('permission-denied', 'Your active class membership is required.');
@@ -552,7 +553,7 @@ async function linkableClasses(db, actor) {
   }
   if (!ids.includes(actor.classId)) ids.push(actor.classId);
   const rows = await Promise.all(ids.map(async id => {
-    const row = (await db.ref(`${base}/classes/${id}`).get()).val();
+    const row = await readLightClassFromDb(db, actor.workspaceId, id, ['active', 'name']);
     return row && row.active !== false ? { id, name: safeName(row.name || id) } : null;
   }));
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));

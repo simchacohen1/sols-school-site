@@ -4,6 +4,8 @@ const admin=require('firebase-admin');
 const {studentAuth}=require('./student-auth-core.cjs');
 const crypto=require('node:crypto');
 const studentTools=require('./student-tool-policy.js');
+// Class records are read without the boys' saved words, resources and audit log (download size, 18 Dec 2026).
+const {readLightClass}=require('./class-light-read.cjs');
 if(!admin.apps.length)admin.initializeApp();
 const authOrigins=['https://simchacohen1.github.io','https://sols.tools','https://www.sols.tools'];
 if((process.env.GCLOUD_PROJECT||admin.app().options.projectId)==='fun-torah-tools-staging')authOrigins.push('https://fun-torah-tools-staging.web.app');
@@ -31,7 +33,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:authOrigins,max
    const [memberships,profile,cls]=await Promise.all([
     store.get('b3Games/students/'+studentId+'/memberships'),
     store.get('b3Games/students/'+studentId+'/profile'),
-    store.get('b3Games/workspaces/b3-2026/classes/'+classId)
+    readLightClass(store.get,'b3-2026',classId)
    ]);
    const member=cls?.members?.[studentId];
    const enrolled=Object.values(memberships||{}).some(m=>m&&m.active!==false&&m.workspaceId==='b3-2026'&&m.classId===classId)
@@ -56,7 +58,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:authOrigins,max
     const rows=await store.get('b3Games/students/'+studentId+'/memberships')||{};
     const candidates=[String(result.classId||''),...Object.values(rows).filter(m=>m&&m.active!==false&&m.workspaceId==='b3-2026').map(m=>String(m.classId||''))].filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id));
     for(const id of new Set(candidates)){
-     const row=await store.get('b3Games/workspaces/b3-2026/classes/'+id);
+     const row=await readLightClass(store.get,'b3-2026',id);
      if(row&&row.active!==false&&row.members?.[studentId]&&row.members[studentId].active!==false){requestedClassId=id;break;}
     }
     if(!requestedClassId)requestedClassId=String(result.classId||'');
@@ -66,7 +68,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:authOrigins,max
    const [memberships,profile,cls]=await Promise.all([
     store.get('b3Games/students/'+studentId+'/memberships'),
     store.get('b3Games/students/'+studentId+'/profile'),
-    store.get('b3Games/workspaces/b3-2026/classes/'+requestedClassId)
+    readLightClass(store.get,'b3-2026',requestedClassId)
    ]);
    const member=cls?.members?.[studentId];
    const enrolled=Object.values(memberships||{}).some(m=>m&&m.active!==false&&m.workspaceId==='b3-2026'&&m.classId===requestedClassId)
@@ -78,7 +80,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:authOrigins,max
    if(!classIds.length&&/^[A-Za-z0-9_-]{1,100}$/.test(String(profile?.classId||'')))classIds.push(String(profile.classId));
    if(!classIds.length)classIds.push(requestedClassId);
    const classChoices=(await Promise.all(classIds.map(async id=>{
-    const row=await store.get('b3Games/workspaces/b3-2026/classes/'+id);
+    const row=await readLightClass(store.get,'b3-2026',id);
     return row&&row.active!==false&&row.members?.[studentId]&&row.members[studentId].active!==false?{id,name:String(row.name||id)}:null;
    }))).filter(Boolean);
    if(!classChoices.some(c=>c.id===requestedClassId))return res.status(403).json({error:'This student is not active in the selected class.'});

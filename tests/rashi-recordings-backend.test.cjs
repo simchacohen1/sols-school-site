@@ -17,6 +17,11 @@ function makeDb(seed){
   const snap=v=>{const c=v===undefined?null:JSON.parse(JSON.stringify(v));return {val:()=>c,exists:()=>c!==null,forEach:f=>{if(c&&typeof c==='object')Object.keys(c).forEach(k=>f({key:k,val:()=>c[k]}));}};};
   const ref=path=>({
     get:async()=>snap(getAt(path)),
+    // Key-range reads (orderByKey().startAt(a).endAt(b)), as the real database does them: the teacher lists read only
+    // their boys' "rashi_<boy>_" keys (download size, 18 Dec 2026).
+    orderByKey(){const q={a:'',b:'',startAt(v){q.a=v;return q;},endAt(v){q.b=v;return q;},get:async()=>{
+      const all=getAt(path)||{},out={};Object.keys(all).sort().forEach(k=>{if(k>=q.a&&k<=q.b)out[k]=all[k];});
+      return snap(Object.keys(out).length?out:null);}};return q;},
     set:async v=>setAt(path,v),
     update:async v=>{for(const [k,x] of Object.entries(v))setAt(path+'/'+k,x);},
     transaction:async fn=>{

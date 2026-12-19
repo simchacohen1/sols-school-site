@@ -112,6 +112,20 @@ const chazaraCapStore={
   tx:(path,fn)=>rtdb.ref(path).transaction(fn),
   range:async prefix=>(await rtdb.ref(`${SR_ROOT}/pointRequests`).orderByKey().startAt(prefix).endAt(prefix+"\uf8ff").get()).val()||{}
 };
+// A teacher's lists only need the point requests of the boys in the class, and every request key starts with
+// "<type>_<boy>_" (milestones: "milestone_<source>_<boy>_"; checked against all 3,829 live keys on 18 Dec 2026). So read one
+// small key range per boy and type, never the whole pointRequests (about 2.5 MB, read on every approval-panel load before).
+// The callers still filter every row exactly as before. Above MAX_PREFIX_READS ranges the whole list is cheaper to read.
+const MAX_PREFIX_READS=400;
+function reviewablePrefixes(studentId){
+  return [`chazara_${studentId}_`,`shorashim_${studentId}_`,...['reading100','translation100','understand100'].map(source=>`milestone_${source}_${studentId}_`)];
+}
+async function pointRequestsForStudents(studentIds,prefixesFor){
+  const prefixes=[...new Set(studentIds.flatMap(id=>prefixesFor(id)).map(safeKey).filter(Boolean))];
+  if(prefixes.length>MAX_PREFIX_READS)return (await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+  const parts=await Promise.all(prefixes.map(prefix=>chazaraCapStore.range(prefix)));
+  return Object.assign({},...parts);
+}
 // Marks an event whose points were refused by the daily cap, so the page stops
 // counting it and stops retrying it.
 function markChazaraEventOverLimit(eventRef){
@@ -352,7 +366,10 @@ async function rashiStudentLetters(req,res){
 }
 async function rashiTeacherList(teacher){
   const scope=teacher.scope;
-  const all=(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+  // A class view: only its boys' "rashi_<boy>_" key ranges. The owner's all-classes view (no scope) reads the whole list.
+  const all=scope
+    ?await pointRequestsForStudents(Object.keys(scope.students||{}),studentId=>[`rashi_${studentId}_`])
+    :(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
   const bucket=rashiBucket(),pending=[],decided=[];
   // Is each recording for an item that is open for sending right now? (Sent recordings always stay on the list.)
   const openConfigs=new Map();
@@ -1172,8 +1189,8 @@ async function listPendingChazaraRequests(scope){
     // pending requests before returning the list.
     await repairMissingChazaraPointRequests(scope);
     const rows=[];
-    // Read once and filter in code (no ".indexOn": "practiceStudentId" rule).
-    const allRequests=(await rtdb.ref(`${SR_ROOT}/pointRequests`).get()).val()||{};
+    // Only this class's boys' key ranges, then filter in code (no ".indexOn": "practiceStudentId" rule).
+    const allRequests=await pointRequestsForStudents(Object.keys(scope.students||{}),reviewablePrefixes);
     for(const studentId of Object.keys(scope.students)){
       for(const [id,item] of Object.entries(allRequests))if(item?.practiceStudentId===studentId&&item.status==='pending'&&isReviewableRequest(item)&&teacherClassScope.recordAllowed(scope,studentId,item))rows.push({id,...item});
     }

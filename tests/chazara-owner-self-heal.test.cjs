@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync('backend/functions/student-rewards-auto-award.js','utf8');
 const slice=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b));
-const code=slice('async function repairMissingChazaraPointRequests','async function approvePendingRequest')+slice('async function resolveRewardStudentId','async function verifyMilestone');
+const code=slice('const MAX_PREFIX_READS','// Marks an event whose points')+slice('async function repairMissingChazaraPointRequests','async function approvePendingRequest')+slice('async function resolveRewardStudentId','async function verifyMilestone');
 function setup(){
  const tree={posukPractice:{chazara:{events:{simcha_cohen:{e1:{reviewApplied:true,recorded:true,perek:1,posuk:2,workspaceClassId:'et'},e2:{reviewApplied:true,pointRequestStatus:'approved'}}}},allowedStudents:{}},studentRewards:{students:{rw1:{name:'Simcha',b3StudentId:'simcha_cohen'}},pointRequests:{}}};
  const at=p=>p.split('/').reduce((o,k)=>o?.[k],tree),created=[],updates=[];
  const snap=v=>({val:()=>v??null,exists:()=>v!=null,forEach(f){Object.entries(v||{}).forEach(([key,x])=>f({key,val:()=>x}))}});
  const rtdb={ref:p=>({get:async()=>snap(at(p)),update:async v=>{updates.push([p,v])},orderByChild(){throw new Error('Index not defined')}})};
- const ctx={rtdb,SR_ROOT:'studentRewards',chazaraCap:require('../backend/functions/chazara-cap-core.cjs'),chazaraCapStore:{get:async p=>at(p)??null,tx:async()=>({committed:true}),range:async()=>({})},POINTS:{chazara:1,'chazara-recording':2},safeKey:v=>String(v).replace(/[^A-Za-z0-9_-]/g,'-'),reasonFor:()=>'r',normalizeName:v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,''),
+ const ctx={rtdb,SR_ROOT:'studentRewards',chazaraCap:require('../backend/functions/chazara-cap-core.cjs'),chazaraCapStore:{get:async p=>at(p)??null,tx:async()=>({committed:true}),range:async prefix=>Object.fromEntries(Object.entries(tree.studentRewards.pointRequests||{}).filter(([k])=>k.startsWith(prefix)))},POINTS:{chazara:1,'chazara-recording':2},safeKey:v=>String(v).replace(/[^A-Za-z0-9_-]/g,'-'),reasonFor:()=>'r',normalizeName:v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,''),
   teacherClassScope:{recordAllowed:(s,id,r)=>s.owner&&!s.selected?!!s.students[id]:s.students[id]&&(r.workspaceClassId||'et')===s.students[id].classId},verifyChazara:async()=>({ok:true}),
   createPendingRequest:async r=>{created.push(r);tree.studentRewards.pointRequests[r.requestId]={status:'pending',practiceStudentId:r.studentId,source:r.source};return {status:'pending'}},
   isChazaraRequest:item=>['chazara','chazara-recording'].includes(String(item?.source||'')),

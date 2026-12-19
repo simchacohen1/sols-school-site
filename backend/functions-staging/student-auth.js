@@ -4,6 +4,8 @@ const admin=require('firebase-admin');
 const {studentAuth,studentClassBootstrap}=require('./student-auth-core.cjs');
 const crypto=require('node:crypto');
 const studentTools=require('./student-tool-policy.js');
+// Class records are read without the boys' saved words, resources and audit log (download size, 18 Dec 2026).
+const {readLightClass}=require('./class-light-read.cjs');
 const {corsForProductionOrigins}=require('./staging-cors.cjs');
 if(!admin.apps.length)admin.initializeApp();
 exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:corsForProductionOrigins(['https://simchacohen1.github.io','https://funtorahtools.com','https://www.funtorahtools.com']),maxInstances:10},async(req,res)=>{
@@ -30,7 +32,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:corsForProducti
    const [memberships,profile,cls]=await Promise.all([
     store.get('b3Games/students/'+studentId+'/memberships'),
     store.get('b3Games/students/'+studentId+'/profile'),
-    store.get('b3Games/workspaces/b3-2026/classes/'+classId)
+    readLightClass(store.get,'b3-2026',classId)
    ]);
    const member=cls?.members?.[studentId];
    const enrolled=Object.values(memberships||{}).some(m=>m&&m.active!==false&&m.workspaceId==='b3-2026'&&m.classId===classId)
@@ -55,7 +57,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:corsForProducti
     const rows=await store.get('b3Games/students/'+studentId+'/memberships')||{};
     const candidates=[String(result.classId||''),...Object.values(rows).filter(m=>m&&m.active!==false&&m.workspaceId==='b3-2026').map(m=>String(m.classId||''))].filter(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id));
     for(const id of new Set(candidates)){
-     const row=await store.get('b3Games/workspaces/b3-2026/classes/'+id);
+     const row=await readLightClass(store.get,'b3-2026',id);
      if(row&&row.active!==false&&row.members?.[studentId]&&row.members[studentId].active!==false){requestedClassId=id;break;}
     }
     if(!requestedClassId)requestedClassId=String(result.classId||'');
@@ -65,7 +67,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:corsForProducti
    const [memberships,profile,cls]=await Promise.all([
     store.get('b3Games/students/'+studentId+'/memberships'),
     store.get('b3Games/students/'+studentId+'/profile'),
-    store.get('b3Games/workspaces/b3-2026/classes/'+requestedClassId)
+    readLightClass(store.get,'b3-2026',requestedClassId)
    ]);
    const member=cls?.members?.[studentId];
    const enrolled=Object.values(memberships||{}).some(m=>m&&m.active!==false&&m.workspaceId==='b3-2026'&&m.classId===requestedClassId)
@@ -80,7 +82,7 @@ exports.funTorahStudentAuth=onRequest({region:'us-central1',cors:corsForProducti
     // The requested class was already fetched and validated above. Reuse it
     // and include a minimal snapshot so the homepage needn't block on a
     // second set of class reads before showing the student's activities.
-    const row=id===requestedClassId?cls:await store.get('b3Games/workspaces/b3-2026/classes/'+id);
+    const row=id===requestedClassId?cls:await readLightClass(store.get,'b3-2026',id);
     const bootstrap=row&&studentClassBootstrap(row,studentId);
     return bootstrap&&row.active!==false&&row.members?.[studentId]&&row.members[studentId].active!==false
      ?{id,name:String(row.name||id),bootstrap}:null;

@@ -1,4 +1,6 @@
 'use strict';
+// The function reads small class fields (class-light-read.cjs): answer a sub-path from the stored parent row.
+const nestedData=(data,p)=>{if(data[p]!==undefined)return data[p];const k=String(p).split('/');for(let i=k.length-1;i>0;i--){const q=k.slice(0,i).join('/');if(data[q]!==undefined&&data[q]!==null)return k.slice(i).reduce((o,x)=>o==null?undefined:o[x],data[q]);}return undefined;};
 // A student can be in several classes. When the homepage signs in without
 // naming a class, the server must start them in a class they are still active
 // in, not simply the first membership (which may be an inactive class).
@@ -6,7 +8,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const C='b3Games/workspaces/b3-2026/classes/';
 function load(file,data,coreResult){
  const tokens=[];
- const admin={apps:[{}],initializeApp(){},app:()=>({options:{projectId:'test'}}),database:()=>({ref:p=>({once:async()=>({val:()=>data[p]??null}),transaction:async()=>({committed:true})})}),auth:()=>({createCustomToken:async(uid,claims)=>{tokens.push(claims);return 'token'}})};
+ const admin={apps:[{}],initializeApp(){},app:()=>({options:{projectId:'test'}}),database:()=>({ref:p=>({once:async()=>({val:()=>nestedData(data,p)??null}),transaction:async()=>({committed:true})})}),auth:()=>({createCustomToken:async(uid,claims)=>{tokens.push(claims);return 'token'}})};
  const ctx={exports:{},process:{env:{}},Buffer,console,require:n=>{
   if(n==='firebase-functions/v2/https')return {onRequest:(o,fn)=>fn};
   if(n==='firebase-admin')return admin;

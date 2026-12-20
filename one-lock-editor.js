@@ -317,9 +317,13 @@
       box.appendChild(b);
     });
   }
+  // When an Open now ends: the end of the class time or break running now. Worked out with the class's times from the Class times
+  // page, exactly as the server does (withTimes), so the button, the message and the row all say the same time (owner, 20 Dec 2026:
+  // the page said "until midnight tonight" while the row said the class's real end).
+  function endsNow() { return L.openNowEnds(L.withTimes(rec || null, times || {}), Date.now()); }
   // One tap switches the whole group, for the whole class, until this class or break ends.
   function tapGroup(cat, g) {
-    var on = g.state !== 'open', ends = L.openNowEnds(rec || {}, Date.now());
+    var on = g.state !== 'open', ends = endsNow();
     notes([]);
     send({ action: 'openNow', who: 'class', items: idsOf(cat), on: on }, nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(ends) + '.', true);
   }
@@ -354,7 +358,7 @@
     }
     var go = $('oneGo'), ready = picked.length && (nowWho === 'class' || Object.keys(nowBoys).length);
     go.textContent = '';
-    go.appendChild(el('button', { type: 'button', text: 'Open until ' + when(L.openNowEnds(rec || {}, Date.now())), disabled: saving || !ready, onclick: openOne }));
+    go.appendChild(el('button', { type: 'button', text: 'Open until ' + when(endsNow()), disabled: saving || !ready, onclick: openOne }));
     go.appendChild(el('button', { type: 'button', className: 'light', text: 'Cancel', onclick: function () { $('one').close(); } }));
     // What is open for some boys now, each with End now (they also end by themselves).
     var mine = $('oneNow'); mine.textContent = '';

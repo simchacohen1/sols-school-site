@@ -252,3 +252,24 @@ test('one source: the boys\' pages use the one lock only through the server\'s a
   const rules = files.filter(f => /\.html$/.test(f) && !f.startsWith('backend/') && fs.existsSync(path.join(root, f)) && /shared\/one-lock\.js/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   assert.deepEqual(rules, ['one-lock.html']);
 });
+
+// Owner, 20 Dec 2026: the "What's open, when" page said "Open until midnight tonight" (button and message) while the row said the
+// class's real end. The end of an Open now comes from the Class times page's times, so the page must work it out with them too.
+test('Open now ends with the class time or break from Class times, on the page as on the server', () => {
+  const times = { mon: { a: { start: '09:00', end: '10:00' }, b: { start: '10:30', end: '12:00' } } };
+  const plan = { class: { every: { p1: { open: { recess: on() } } } } };
+  // With the times: in class time 1 it ends at 10:00, in the break at 10:30, in class time 2 at noon.
+  for (const [t, end] of [['09:20', '10:00'], ['10:10', '10:30'], ['11:00', '12:00']]) {
+    assert.equal(L.openNowEnds(L.withTimes(plan, times), ny(t)), ny(end), t);
+    assert.equal(L.openNowEnds(L.withTimes(null, times), ny(t)), ny(end), 'no plan saved yet, ' + t);
+  }
+  // Without them every moment looks like free time and it would say midnight: the bug.
+  assert.equal(L.openNowEnds(plan, ny('09:20')), ny('00:00', '15'));
+  // The page: the button, the message after a tap, and nothing else, all use endsNow(), which adds the class times like the server.
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  assert.match(js, /function endsNow\(\) \{ return L\.openNowEnds\(L\.withTimes\(rec \|\| null, times \|\| \{\}\), Date\.now\(\)\); \}/);
+  assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
+  assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
+  assert.match(js, /ends = endsNow\(\);/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261220-ends1/);
+});

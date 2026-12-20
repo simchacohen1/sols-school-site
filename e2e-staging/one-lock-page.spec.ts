@@ -210,6 +210,30 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect((await saved()).now).toBeFalsy();
   });
 
+  // Owner, 20 Dec 2026: the button and the message said "until midnight tonight" while the row said the class's real end.
+  await test.step('During a class time: the row, the message and the button all say when that class time ends', async () => {
+    const now = nyNow(), end = Math.min(now.minute + 40, 1439);
+    const label = `${((Math.floor(end / 60) + 11) % 12) + 1}:${String(end % 60).padStart(2, '0')} ${end < 720 ? 'AM' : 'PM'}`;
+    expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify({ days: { [now.day]: { a: { start: hhmm(now.minute - 10), end: hhmm(end) } } } }) })).ok).toBe(true);
+    await rest(AT + '/now', { method: 'DELETE' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
+    await group(page, 'recess').click();
+    await expect(page.locator('#status')).toHaveText(`Recess games is open until ${label}.`, { timeout: 60000 });
+    await expect(group(page, 'recess')).toContainText(`until ${label}`, { timeout: 60000 });
+    await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await page.locator('#oneCats').getByRole('tab', { name: 'Learning games' }).click();
+    await expect(page.locator('#oneGo').getByRole('button', { name: `Open until ${label}`, exact: true })).toBeVisible({ timeout: 30000 });
+    await shot(page, 'end-time-is-the-class-end');
+    await page.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
+    await group(page, 'recess').click();
+    await expect(page.locator('#status')).toHaveText(`Recess games is closed until ${label}.`, { timeout: 60000 });
+    await rest(AT + '/now', { method: 'DELETE' });
+    expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify(MY_TIMES) })).ok).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
+  });
+
   await test.step('Step 4: a boy in two classes. Open now does not reach him in the other class\'s hours, and a clash gets a heads-up', async () => {
     expect(CLASS2.startsWith('TEST-')).toBe(true);
     const members = await (await rest(`b3Games/workspaces/b3-2026/classes/${CLASS2}/members`)).json() as any;

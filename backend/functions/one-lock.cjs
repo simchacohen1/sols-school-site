@@ -237,8 +237,45 @@
     return found;
   }
 
+  // This class's hours today, as ms: { from, to } while or before they run, or null (no class today, or already over).
+  function hoursLeft(record, ms) {
+    var m = moment(ms), h = dayOf(record, m).hours;
+    return h && h.end > m.minute ? { from: msAt(m, h.start), to: msAt(m, h.end) } : null;
+  }
+
+  // Every clash this class's own settings make for ONE boy (o.studentId), from now through the next `days` days (default 7):
+  // its free-time slots, day by day, and the Open now that is running for him. Same answer shape as clashes(), each one once.
+  function clashesOf(o, classId, ms, days) {
+    var record = o && o.classes && o.classes[classId], found = [], seen = {};
+    if (!isObject(record) || !(number(ms) > 0)) return found;
+    function add(list) { list.forEach(function (c) { var k = c.classId + ' ' + c.item + ' ' + c.on; if (!seen[k]) { seen[k] = true; found.push(c); } }); }
+    function each(slot, fn) {
+      Object.keys(isObject(slot.open) ? slot.open : {}).forEach(function (c) { var v = choice(slot.open[c]); if (v) fn({ category: c }, v.on); });
+      Object.keys(isObject(slot.items) ? slot.items : {}).forEach(function (i) { var v = choice(slot.items[i]); if (v) fn({ item: i }, v.on); });
+    }
+    var noon = msAt(moment(ms), 720);
+    for (var d = 0; d < (days || 7); d++) {
+      var m = moment(noon + d * 1440 * MINUTE), day = dayOf(record, m);
+      day.freeSlots.forEach(function (s) {
+        var from = Math.max(msAt(m, s.start), ms), to = msAt(m, s.end);
+        if (to <= from) return;
+        each(s.slot, function (key, on) {
+          var list = clashes(o, Object.assign({ classId: classId, on: on, from: from, to: to, early: day.dayOff || s.slot.early === true }, key));
+          // A whole category does not speak for an item this slot has its own exception for.
+          add(key.category ? list.filter(function (c) { return !choice(own(s.slot.items, c.item)); }) : list);
+        });
+      });
+    }
+    values(record.now).forEach(function (n) {
+      var his = n.who === 'class' || (n.who === 'boys' && own(n.boys, o.studentId) === true);
+      if (!his || !(number(n.until) > ms)) return;
+      Object.keys(isObject(n.items) ? n.items : {}).forEach(function (i) { add(clashes(o, { classId: classId, item: i, on: true, from: Math.max(number(n.at), ms), to: number(n.until), early: true })); });
+    });
+    return found;
+  }
+
   var api = { DAYS: DAYS, CATEGORIES: CATEGORIES, categoryOf: categoryOf, decides: decides, evaluate: evaluate, isOpen: isOpen, openItems: openItems,
-    nextChange: nextChange, closesAt: closesAt, openNowEnds: openNowEnds, clashes: clashes };
+    nextChange: nextChange, closesAt: closesAt, openNowEnds: openNowEnds, clashes: clashes, hoursLeft: hoursLeft, clashesOf: clashesOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3OneLock = api;
 })(typeof window !== 'undefined' ? window : globalThis);

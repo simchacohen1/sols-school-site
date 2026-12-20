@@ -119,7 +119,8 @@ test('it reads only small fields, never the whole class record', async () => {
   const s = world();
   await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: recess });
   await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] });
-  for (const p of s.reads) assert.ok(!/\/classes\/am$/.test(p) && !/\/members$/.test(p), p);
+  // The class's members list (name, active: small) is read for the clash warning; never the whole class record or a boy's own record.
+  for (const p of s.reads) assert.ok(!/\/classes\/[^/]+$/.test(p) && !/^b3Games\/students\/[^/]+$/.test(p), p);
 });
 
 test('bad times, categories and items are refused, and nothing is saved', async () => {
@@ -232,7 +233,72 @@ test('owner only for now: the page shows nothing to anyone else, and the page in
   assert.match(js, /var OWNER_EMAIL = '[^']+@[^']+';/);
   assert.match(js, /claims\.b3StudentId \|\| String\(user\.email \|\| ''\)\.toLowerCase\(\) !== OWNER_EMAIL \|\| user\.emailVerified !== true\) return notOpen\(\)/);
   assert.match(html, /<body class="closed">/);
-  assert.match(html, /body\.closed #classes,body\.closed \.tabs,body\.closed #explain,body\.closed #pane,body\.closed #save,body\.closed #changed,body\.closed #notYet\{display:none\}/);
+  assert.match(html, /body\.closed #classes,body\.closed \.tabs,body\.closed #explain,body\.closed #pane,body\.closed #save,body\.closed #changed,body\.closed #notYet,body\.closed #notes\{display:none\}/);
   assert.match(fs.readFileSync('generate_page_list.py', 'utf8'), /EXCLUDED = \{[^}]*"one-lock\.html"/);
   assert.ok(!fs.readFileSync('all-pages.html', 'utf8').includes('one-lock.html'));
+});
+
+// Step 4: b1 is in Am and in Pm. Pm has class 10:00–11:00 on school days and keeps Checkers locked after school, 17:00–20:00.
+function twoClasses() {
+  const s = world(), m = c => ({ workspaceId: 'b3-2026', classId: c, active: true });
+  s.data.b3Games.students = { b1: { memberships: { 'b3-2026_am': m('am'), 'b3-2026_pm': m('pm') } }, b2: { memberships: { 'b3-2026_am': m('am') } } };
+  s.data.b3Games.workspaces['b3-2026'].oneLock = { pm: {
+    class: { every: { s1: { start: '10:00', end: '11:00', open: { tools: { on: true, at: 1, by: 'Rabbi Pm' } } } } },
+    free: { every: { s1: { start: '17:00', end: '20:00', items: { checkers: { on: false, at: 1, by: 'Rabbi Pm' } } } } },
+  } };
+  return s;
+}
+
+test('whose hours: Open now does not reach a boy during his other class\'s time, and is refused if it reaches nobody', async () => {
+  const s = twoClasses();
+  await assert.rejects(save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }),
+    e => e.code === 409 && e.message === 'A boy has class in Pm until 11:00 AM, so Open now would not reach him. During its own class time, Pm decides.');
+  assert.equal(record(s), undefined, 'nothing saved');
+  const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] });
+  assert.ok(record(s).now[r.id], 'saved for the class: b2 is reached');
+  assert.deepEqual(r.notReached, ['A boy: not reached. He has class in Pm until 11:00 AM.']);
+  const o = { emergency: false, studentId: 'b1', classes: { am: record(s), pm: s.data.b3Games.workspaces['b3-2026'].oneLock.pm } };
+  assert.equal(oneLock.isOpen(o, 'checkers', MON_1020), false, 'the one lock agrees: Pm decides now');
+  // After Pm's hours the same Open now would reach him: at 11:05 nobody is missed.
+  const late = await save(twoClasses(), 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, MON_1020 + 45 * 60000);
+  assert.deepEqual(late.notReached, []);
+});
+
+test('clash warning: the same free time, the other teacher chose the opposite; the save still goes through', async () => {
+  const s = twoClasses();
+  const evening = { s1: { start: '17:00', end: '20:00', open: { recess: true } } };
+  const r = await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: evening });
+  assert.ok(record(s).free.every.s1, 'saved');
+  assert.deepEqual(r.clashes, ['A boy: in Pm, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
+  // No clash when both agree, and none for a class time (that class decides then).
+  const agree = { s1: { start: '17:00', end: '20:00', open: { recess: true }, items: { checkers: false } } };
+  assert.deepEqual((await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: agree, seen: MON_1020 }, LATER)).clashes, []);
+  const classTime = { s1: { start: '17:00', end: '20:00', open: { recess: true } } };
+  assert.deepEqual((await save(twoClasses(), 't_am', { action: 'slots', part: 'class', day: 'every', slots: classTime })).clashes, []);
+});
+
+test('clash warning: an Open now in free time against a lock of the other class', async () => {
+  const s = twoClasses(), at1730 = MON_1020 + (7 * 60 + 10) * 60000;
+  const r = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, at1730);
+  assert.deepEqual(r.notReached, []);
+  assert.deepEqual(r.clashes, ['A boy: in Pm, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
+});
+
+test('a boy in one class only, or a class with no other classes: no warnings and no extra reads of other classes', async () => {
+  const s = world();
+  const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] });
+  assert.deepEqual(r.notReached, []);
+  assert.deepEqual(r.clashes, []);
+  assert.ok(!s.reads.some(p => /oneLock\/pm|classes\/pm/.test(p)), 'no other class was read');
+});
+
+test('wording with real class names: no possessive, the boy is named, and several boys get one plain line', async () => {
+  const s = twoClasses();
+  s.data.b3Games.students.b2.memberships['b3-2026_pm'] = { workspaceId: 'b3-2026', classId: 'pm', active: true };
+  s.data.b3Games.workspaces['b3-2026'].classes.pm.name = 'B3 WT';
+  await assert.rejects(save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] }),
+    e => e.code === 409 && e.message === 'All of these boys have class in B3 WT right now, so Open now would not reach any of them. During its own class time, that class decides.');
+  const r = await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: { s1: { start: '17:00', end: '20:00', open: { recess: true } } } });
+  assert.deepEqual(r.clashes, ['A boy, A boy: in B3 WT, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
+  for (const line of r.clashes) assert.ok(!/'s |\(\(|\)\)/.test(line), line);
 });

@@ -18,6 +18,9 @@ const SHOTS = process.env.FTT_ONELOCK_SHOTS || path.join('staging-results', 'one
 const TOKEN = String(process.env.ACCESS_TOKEN || '');
 const DB = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com';
 const AT = `b3Games/workspaces/b3-2026/oneLock/${CLASS}`;
+// Step 4: a second temporary class (the CI run makes it, with the first boy only), so one boy is in two classes.
+const CLASS2 = String(process.env.FTT_ONELOCK_CLASS2 || '');
+const AT2 = `b3Games/workspaces/b3-2026/oneLock/${CLASS2}`;
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
@@ -37,7 +40,17 @@ async function newPage(browser: Browser) {
   return page;
 }
 const saved = async () => { const r = await fetch(`${DB}/${AT}.json?access_token=${encodeURIComponent(TOKEN)}`); expect(r.ok).toBe(true); return (await r.json()) as any; };
-const clear = async () => { if (TOKEN && CLASS.startsWith('TEST-')) await fetch(`${DB}/${AT}.json?access_token=${encodeURIComponent(TOKEN)}`, { method: 'DELETE' }); };
+const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
+const clear = async () => {
+  if (TOKEN && CLASS.startsWith('TEST-')) await rest(AT, { method: 'DELETE' });
+  if (TOKEN && CLASS2.startsWith('TEST-')) await rest(AT2, { method: 'DELETE' });
+};
+// New York now: { day: 'sun'..'sat', minute }, and HH:MM for a minute of today (kept inside the day).
+const nyNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { day: String(p.weekday).toLowerCase().slice(0, 3), minute: Number(p.hour) * 60 + Number(p.minute) };
+};
+const hhmm = (m: number) => { m = Math.max(0, Math.min(1439, m)); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 test.beforeAll(clear);
 test.afterAll(async () => { await clear(); for (const c of contexts.splice(0)) await c.close().catch(() => undefined); });
 
@@ -137,6 +150,54 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await page.getByRole('button', { name: 'End now' }).click();
     await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
     expect((await saved()).now).toBeFalsy();
+  });
+
+  await test.step('Step 4: a boy in two classes. Open now does not reach him in the other class\'s hours, and a clash gets a heads-up', async () => {
+    expect(CLASS2.startsWith('TEST-')).toBe(true);
+    const members = await (await rest(`b3Games/workspaces/b3-2026/classes/${CLASS2}/members`)).json() as any;
+    const both = Object.values(members || {}).map((m: any) => String(m && m.name || ''))[0];
+    expect(both).toBeTruthy();
+    const now = nyNow(), by = { at: 1, by: 'Rabbi Second' };
+    // The second class meets right now (today only), and keeps Checkers locked in free time today, all day long.
+    const hours = { s1: { start: hhmm(now.minute - 5), end: hhmm(now.minute + 30), open: { tools: Object.assign({ on: true }, by) } } };
+    const put = (v: unknown) => rest(AT2, { method: 'PUT', body: JSON.stringify(v) }).then(r => expect(r.ok).toBe(true));
+    await put({ class: { [now.day]: hours } });
+    await page.getByRole('tab', { name: /Open now/ }).click();
+    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
+    await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
+    await page.getByLabel('Some boys').check();
+    await page.locator('#boys .chip', { hasText: both }).click();
+    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await expect(page.locator('#status')).toHaveText(new RegExp(`^${both} has class in .+ until .+, so Open now would not reach him\\. During its own class time, .+ decides\\.$`), { timeout: 60000 });
+    await shot(page, 'open-now-refused-other-class-time');
+    expect((await saved()).now).toBeFalsy();
+    await page.getByLabel('The whole class').check();
+    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
+    await expect(page.locator('#notes')).toBeVisible();
+    await expect(page.locator('#notesList')).toContainText(`${both}: not reached. He has class in `);
+    await shot(page, 'open-now-heads-up-one-boy-not-reached');
+    await page.getByRole('button', { name: 'End now' }).click();
+    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    // Clash: the second class no longer meets today; it keeps Checkers locked all day as free time.
+    await put({ free: { [now.day]: { s1: { start: '00:00', end: '23:59', early: true, items: { checkers: Object.assign({ on: false }, by) } } } } });
+    const inMyHours = !['sat', 'sun'].includes(now.day) && now.minute >= 8 * 60 + 45 && now.minute < 10 * 60 + 30;
+    if (inMyHours) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'clash heads-up: this class meets now (8:45–10:30), rerun outside those hours' }); await rest(AT2, { method: 'DELETE' }); return; }
+    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
+    await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
+    await page.getByLabel('The whole class').check();
+    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
+    await expect(page.locator('#notesList')).toContainText(`${both}: `);
+    await expect(page.locator('#notesList')).toContainText(', Rabbi Second has Checkers locked at that same free time. The newest choice wins.');
+    const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1);
+    expect(fits).toBe(true);
+    await shot(page, 'clash-heads-up-other-class-locked-checkers');
+    await page.locator('#notesClose').click();
+    await expect(page.locator('#notes')).toBeHidden();
+    await page.getByRole('button', { name: 'End now' }).click();
+    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    await rest(AT2, { method: 'DELETE' });
   });
 
   await test.step('Set once: still there after a reload, and the page fits a 1366x768 screen', async () => {

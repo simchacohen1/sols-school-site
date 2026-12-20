@@ -27,6 +27,14 @@
   var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
+  // Heads-up after a save: boys an Open now does not reach (another class's time), and clashes with another class's free time.
+  function notes(list) {
+    var seenLine = {}, lines = (list || []).filter(function (l) { if (!l || seenLine[l]) return false; seenLine[l] = true; return true; });
+    var ul = $('notesList'); ul.textContent = '';
+    lines.forEach(function (l) { var li = document.createElement('li'); li.textContent = l; ul.appendChild(li); });
+    $('notes').hidden = !lines.length;
+  }
+  $('notesClose').addEventListener('click', function () { notes([]); });
   function el(tag, props, kids) {
     var e = document.createElement(tag);
     Object.keys(props || {}).forEach(function (k) { if (k === 'text') e.textContent = props[k]; else if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); });
@@ -84,7 +92,7 @@
     return '';
   }
   function loadDrafts(force) { KEYS.forEach(function (k) { if (force || !dirty[k]) { drafts[k] = draftOf(k); dirty[k] = false; } }); }
-  function touch(key) { dirty[key] = true; $('save').disabled = saving; say(''); }
+  function touch(key) { dirty[key] = true; $('save').disabled = saving; say(''); notes([]); }
 
   // ---------- drawing ----------
   function drawTabs() {
@@ -247,7 +255,7 @@
   function openNow() {
     var body = { action: 'openNow', who: nowWho, items: Object.keys(nowPick) };
     if (nowWho === 'boys') body.boys = Object.keys(nowBoys);
-    send(body, 'Opened.').then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; draw(); } });
+    send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; draw(); } });
   }
 
   // ---------- saving (only through the server) ----------
@@ -257,9 +265,9 @@
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not save. Try again.'); return j; }); });
   }
   function took(record) { rec = record || null; seen = rec && rec.changed ? Number(rec.changed.at) || 0 : seen; showChanged(); }
-  function send(body, done) {
-    saving = true; say('Saving…'); draw();
-    return post(body).then(function (j) { saving = false; took(j.record); say(done); draw(); return true; },
+  function send(body, done, warn) {
+    saving = true; say('Saving…'); notes([]); draw();
+    return post(body).then(function (j) { saving = false; took(j.record); say(done); if (warn) notes((j.notReached || []).concat(j.clashes || [])); draw(); return true; },
       function (e) { saving = false; say(e.message, true); draw(); return false; });
   }
   $('save').addEventListener('click', function () {
@@ -269,16 +277,16 @@
       var bad = keys[i] === 'fri' && d.mode === 'own' && !d.rows.length ? 'Friday: add a time, or choose No class on Friday.' : (keys[i] !== 'fri' || d.mode === 'own') ? problem(d.rows) : '';
       if (bad) { tab = keys[i]; draw(); say(bad, true); return; }
     }
-    saving = true; say('Saving…'); draw();
-    var forClass = cid;
+    saving = true; say('Saving…'); notes([]); draw();
+    var forClass = cid, heads = [];
     keys.reduce(function (chain, k) {
       return chain.then(function () {
         var d = drafts[k], t = TABS[k];
         var slots = k === 'fri' && d.mode === 'same' ? null : k === 'fri' && d.mode === 'none' ? 'none' : d.rows.length ? slotsOf(d.rows) : null;
-        return post({ action: 'slots', part: t.part, day: t.day, slots: slots, seen: seen }).then(function (j) { if (forClass === cid) { took(j.record); dirty[k] = false; } });
+        return post({ action: 'slots', part: t.part, day: t.day, slots: slots, seen: seen }).then(function (j) { if (forClass === cid) { took(j.record); dirty[k] = false; heads = heads.concat(j.clashes || []); } });
       });
     }, Promise.resolve()).then(function () {
-      saving = false; loadDrafts(true); say('Saved. Nothing follows it yet: boys see no change.'); draw();
+      saving = false; loadDrafts(true); say('Saved. Nothing follows it yet: boys see no change.'); if (forClass === cid) notes(heads); draw();
     }, function (e) { saving = false; say(e.message, true); draw(); });
   });
   function showChanged() { $('changed').textContent = rec && rec.changed ? 'Last changed by ' + rec.changed.by + ', ' + when(rec.changed.at) : ''; }
@@ -298,7 +306,7 @@
   $('find').addEventListener('input', drawList);
   function choose(id) {
     if (stopWatch) stopWatch();
-    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; say('Loading…');
+    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; notes([]); say('Loading…');
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
     drawList(); loadDrafts(true); draw();
     var ref = db.ref('b3Games/workspaces/' + wid + '/oneLock/' + id), first = true;

@@ -8,6 +8,12 @@
  * OWNER ONLY FOR NOW (owner, 18 Dec 2026): until a later step makes the site obey these settings, only the owner may save, so
  * teachers never set times that do nothing. Not admins either. The wrapper passes the owner's e-mail (live or staging owner).
  * The teacher rules below stay as they are and are tested with { ownerOnly: false }, for the step that opens the page to teachers.
+ * Whose hours (step 4): Open now does not reach a boy while another class of his is in class time (that class decides then). The
+ * save tells the teacher which boys it misses, and refuses an Open now that would reach none of them.
+ * Clash warning (step 4): after a save, the boys of this class who are also in another class are checked for the next 7 days. Where
+ * the other teacher chose the opposite for the same free time, the save still goes through (in free time the newest choice wins) and
+ * the teacher is told who and what. Only small fields are read: the class's members, each boy's memberships, the other classes'
+ * oneLock records and names.
  * The same file is in backend/functions-staging (tests/one-lock-save.test.cjs keeps them equal).
  */
 const oneLock = require('./one-lock.cjs');
@@ -97,6 +103,52 @@ function cleanSlots(slots, before, now, by, free) {
   return out;
 }
 
+const clock = ms => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+const MAX_LINES = 6;
+
+// The boys of this class (all, or the ones chosen) with their other classes in this workspace, and those classes' settings and names.
+// -> [{ id, name, others: [classId] }], plus records and names of the other classes.
+async function otherClasses(store, classId, boyIds) {
+  const members = boyIds ? null : await store.get(`b3Games/workspaces/${W}/classes/${classId}/members`);
+  const ids = (boyIds || Object.keys(isObject(members) ? members : {}).filter(id => isObject(members[id]) && members[id].active !== false)).filter(validId).slice(0, 200);
+  const lists = await Promise.all(ids.map(id => store.get(`b3Games/students/${id}/memberships`)));
+  const records = {}, names = {}, boys = [];
+  ids.forEach((id, i) => {
+    const list = isObject(lists[i]) ? lists[i] : {};
+    const others = Object.values(list).filter(m => isObject(m) && m.workspaceId === W && m.active !== false && validId(m.classId) && m.classId !== classId).map(m => m.classId);
+    boys.push({ id, others: [...new Set(others)] });
+  });
+  const wanted = [...new Set(boys.flatMap(b => b.others))];
+  await Promise.all(wanted.map(async c => {
+    const [record, name, active] = await Promise.all([store.get(pathOf(c)), store.get(`b3Games/workspaces/${W}/classes/${c}/name`), store.get(`b3Games/workspaces/${W}/classes/${c}/active`)]);
+    if (active === false) return;
+    records[c] = isObject(record) ? record : null;   // null: that teacher set nothing yet
+    names[c] = String(name || c);
+  }));
+  const boyNames = boyIds || ids;
+  const named = await Promise.all(boys.map(b => b.others.some(c => c in records) ? store.get(`b3Games/workspaces/${W}/classes/${classId}/members/${b.id}/name`) : null));
+  boys.forEach((b, i) => { b.others = b.others.filter(c => c in records); b.name = String(named[i] || b.id); });
+  return { boys: boys.filter(b => b.others.length), records, names, all: boyNames };
+}
+const lens = (classId, record, ctx, boy) => ({ emergency: false, studentId: boy.id, classes: Object.assign({ [classId]: record }, Object.fromEntries(boy.others.map(c => [c, ctx.records[c]]))) });
+const itemName = id => (policy.ITEMS.find(i => i.id === id) || {}).name || id;
+const listBoys = list => list.length <= 3 ? list.join(', ') : list.slice(0, 3).join(', ') + ` and ${list.length - 3} more`;
+const lines = list => list.length > MAX_LINES ? list.slice(0, MAX_LINES - 1).concat([`…and ${list.length - MAX_LINES + 1} more.`]) : list;
+
+// The clash warning: one line per other class and item, with the boys it is about.
+function clashLines(classId, record, ctx, now) {
+  const by = new Map();
+  for (const boy of ctx.boys) {
+    for (const c of oneLock.clashesOf(lens(classId, record, ctx, boy), classId, now, 7)) {
+      const key = c.classId + ' ' + c.item + ' ' + c.on;
+      if (!by.has(key)) by.set(key, Object.assign({ boys: [] }, c));
+      by.get(key).boys.push(boy.name);
+    }
+  }
+  // "Test Student A1: in B3 WT, Rabbi X has Checkers locked at that same free time. The newest choice wins."
+  return lines([...by.values()].map(c => `${listBoys(c.boys)}: in ${ctx.names[c.classId]}, ${c.by ? `${c.by} has ${itemName(c.item)}` : `${itemName(c.item)} is`} ${c.on ? 'open' : 'locked'} at that same free time. The newest choice wins.`));
+}
+
 const dropEnded = (record, now) => {
   if (!isObject(record) || !isObject(record.now)) return;
   for (const id of Object.keys(record.now)) if (!isObject(record.now[id]) || !(Number(record.now[id].until) > now)) delete record.now[id];
@@ -134,7 +186,8 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { record };
     });
     if (result.refuse) fail(409, `${result.refuse.by || 'Someone'} changed this page after you opened it. Reload the page to see the change, then make yours.`);
-    return { ok: true, record: result.record };
+    const ctx = await otherClasses(store, classId, null);
+    return { ok: true, record: result.record, clashes: clashLines(classId, result.record, ctx, now) };
   }
 
   if (action === 'openNow') {
@@ -148,6 +201,23 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       if (members.some(m => !isObject(m) || m.active === false)) fail(400, 'One of these boys is not in this class.');
       boys = Object.fromEntries(ids.map(id => [id, true]));
     } else if (body.who !== 'class') fail(400, 'Choose the whole class or some boys.');
+    // Whose hours: a boy whose other class is in class time now is not reached (that class decides then).
+    const ctx = await otherClasses(store, classId, boys ? Object.keys(boys) : null);
+    const mine = await store.get(pathOf(classId));
+    const missed = ctx.boys.map(b => {
+      const d = oneLock.decides(lens(classId, isObject(mine) ? mine : null, ctx, b), now);
+      if (d.kind !== 'class' || d.classIds.includes(classId)) return null;
+      const c = d.classIds[0], h = oneLock.hoursLeft(ctx.records[c], now);
+      return { boy: b.name, classId: c, until: h ? h.to : 0 };
+    }).filter(Boolean);
+    const total = boys ? Object.keys(boys).length : ctx.all.length;
+    // "has class in B3 WT until 5:00 PM" (no possessive, so any class name reads well)
+    const missedText = m => `has class in ${ctx.names[m.classId]} ${m.until ? `until ${clock(m.until)}` : 'now'}`;
+    if (total > 0 && missed.length >= total) {
+      const where = [...new Set(missed.map(m => ctx.names[m.classId]))].join(' and ');
+      fail(409, total === 1 ? `${missed[0].boy} ${missedText(missed[0])}, so Open now would not reach him. During its own class time, ${where} decides.`
+        : `All of these boys have class in ${where} right now, so Open now would not reach any of them. During its own class time, that class decides.`);
+    }
     const result = await store.change(pathOf(classId), current => {
       const record = isObject(current) ? current : {};
       dropEnded(record, now);
@@ -160,7 +230,8 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { record, id, until };
     });
     if (result.problem) fail(400, result.problem);
-    return { ok: true, record: result.record, id: result.id, until: result.until };
+    const notReached = lines(missed.map(m => `${m.boy}: not reached. He ${missedText(m)}.`));
+    return { ok: true, record: result.record, id: result.id, until: result.until, notReached, clashes: clashLines(classId, result.record, ctx, now) };
   }
 
   // endNow

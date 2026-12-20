@@ -33,7 +33,7 @@
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
 <script src="shared/home-tool-registry.js?v=20261216-shakla1"></script>
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/submission-open-core.js?v=20261129-ofs"></script><script src="shared/waiting-rules.js?v=20261215-waitall"></script><script src="shared/approval-counts.js?v=20261215-waitall"></script><script src="shared/teacher-home-waiting.js?v=20261215-waitall"></script>
-<script src="shared/teacher-home-icons.js?v=20261216-shakla1"></script><script src="shared/teacher-home-layout.js?v=20261216-shakla1"></script>
+<script src="shared/teacher-home-icons.js?v=20261220-ol6"></script><script src="shared/teacher-home-layout.js?v=20261220-ol6"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261215-waitall"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-choice.js?v=20261215-day1"></script>
@@ -131,6 +131,8 @@ function classCatalog(id,row,siteSettings,user){
   tiles[key]={title:TITLE[key]||(t.teacherTitle||t.title).replace(/ — Teacher Lesson$/,' lesson'),icon:t.icon,iconKind:t.iconKind,href:R.teacherTileHref(t,id,row.name)};
  });
  const side={};
+ // The new lock (owner, 20 Dec 2026): every teacher sets what is open for his own class, and uses ⚡ Open now, on one page.
+ if(!previewActive)side['whats-open']={title:"What's open, when",icon:'⚡',href:R.withClass('one-lock.html',id)};
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
  if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:ownOnly(R.withClass('assignment-center/teacher.html',id)),attrs:{id:'homeworkCenterCard'}};
@@ -393,7 +395,7 @@ async function render(user,access){
   if(homeState)homeState.catalog=catalog;
   if(!cur&&homeState&&homeState.rows.length>1&&q('homeClassPick').value==='all'){
    // "All classes": one card per class, each opening that class. The sidebar keeps only the Admin side (owner) until a class is opened.
-   home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem('')},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
+   home.setClass({tiles:{},sideItems:previewActive?{}:{'class-times':classTimesItem(''),'whats-open':{title:"What's open, when",icon:'⚡',href:'one-lock.html'}},canEdit:false,admin:adminCfg,layout:undefined,deepLink:null});
    home.setOverview(homeState.rows.map(x=>{const cat=catalog(x);return{id:x.id,name:G0.label(x.id,x.row.name),open:()=>homeState.openOne(x.id),tools:Object.keys(cat.tiles).map(k=>Object.assign({id:k},cat.tiles[k]))};}));
    q('thLock').href=R.withClass('admin.html?tab=access','');q('thScreens').href='class-pointer-prototype/classroom.html?dashboard=teacher&view=screens';q('thStopAll').hidden=true;
    setWaitingClasses(user,ownRows());

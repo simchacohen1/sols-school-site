@@ -152,6 +152,20 @@ test('switch ON, the old whole-site lock is on but the teacher opened Checkers n
   await assert.rejects(asAvi(action, { action: 'respond-invite', fromStudentId: 'benny', accept: true }), /Dreidel Battle is closed right now/, 'accepting an invite to a closed game');
 });
 
+// Owner, 20 Dec 2026: opening one item opens only that item. Shorashim is an Arcade game, so the Arcade page opens with it,
+// but no other Arcade game does.
+test('switch ON, the teacher opened only Shorashim: the Arcade page opens, but Dreidel Battle, Checkers and every other game stay closed', async () => {
+  const action = loadArcade(arcadeData({ on: true, record: openNow({ shorashim: true }) }));
+  assert.ok(Array.isArray((await asAvi(action, { action: 'classmates' })).classmates), 'the Arcade page is open: Shorashim is open for him');
+  const s = await asAvi(action, { action: 'create', gameKey: 'shorashim' }).then(() => null, e => e);
+  assert.ok(!s || !CLOSED.test(s.message), 'Shorashim is not refused by a lock: ' + (s && s.message));
+  for (const game of ['dreidel-battle', 'dreidel-classic', 'checkers', 'connect-four', 'uno-style', 'tag', 'game-show']) {
+    for (const a of ['create', 'join', 'quick-play', 'send-invite']) {
+      await assert.rejects(asAvi(action, { action: a, gameKey: game, roomCode: 'ROOM1', toStudentId: 'benny' }), CLOSED, game + ' ' + a);
+    }
+  }
+});
+
 test('switch ON: the per-game "Lock game for students" switch still closes a game the one lock opened', async () => {
   const action = loadArcade(arcadeData({ on: true, record: openNow({ checkers: true }), arcade: { disabledGames: { checkers: true } } }));
   await assert.rejects(asAvi(action, { action: 'create', gameKey: 'checkers' }), /turned this game off/);

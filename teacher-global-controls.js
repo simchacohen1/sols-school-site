@@ -455,13 +455,16 @@
     if (chooser) chooser.hidden = true;
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
-    modalTitle.textContent = which === 'boys' ? '🔒 What can the boys use?' : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
+    modalTitle.textContent = which === 'boys' ? (oneLockOn() ? "⚡ What's open, when" : '🔒 What can the boys use?') : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
     boysFrame.hidden = which !== 'boys';
     if (which !== 'boys') setBoysLoading(false);
-    if (which === 'boys') {
+    if (which === 'boys' && oneLockOn()) {
+      setBoysLoading(false);
+      applySource(boysFrame, classUrl('one-lock.html', id, {embed:'1', tab:'now'}));   // the one lock: the class's page, on ⚡ Open now
+    } else if (which === 'boys') {
       var boysSrc = classUrl('multiplayer/index.html', id, {embed:'boys-panel'});
       if (boysFrame.getAttribute('src') !== boysSrc) setBoysLoading(true);   // hidden behind a spinner until the panel says it is drawn
       applySource(boysFrame, boysSrc);   // the one open/close panel, same as Multiplayer Center
@@ -481,26 +484,52 @@
     if (homeBoys) homeBoys.setAttribute('aria-expanded', String(which === 'boys'));
   }
   // ---- The status next to the button ----
+  // THE ONE LOCK (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the button opens "What's open, when" for the class
+  // (with ⚡ Open now) and the line next to it says what is open right now and until when: the server's answer for the class.
+  var oneLock = { id: '', watch: null, state: null };
+  function oneLockOn() { return !!(oneLock.state && oneLock.state.ready && oneLock.state.on === true && oneLock.id === boysWatched); }
+  function oneLockText() {
+    var st = oneLock.state, c = window.B3OneLockClient, p = window.B3ArcadeOpen;
+    if (st.emergency) return 'Everything closed (emergency)';
+    var openIds = (st.open || []).filter(function (i) { return i !== 'class-pointer' && i !== 'multiplayer-center'; });
+    if (!openIds.length) return 'Nothing open now';
+    var nameOf = function (i) { var it = p && p.ITEMS.filter(function (x) { return x.id === i; })[0]; return it ? it.name : i; };
+    var ends = openIds.map(function (i) { return Number(st.closes && st.closes[i]) || 0; }).filter(Boolean).sort(function (a, b) { return a - b; })[0];
+    var names = openIds.length > 2 ? openIds.slice(0, 2).map(nameOf).join(', ') + ' +' + (openIds.length - 2) : openIds.map(nameOf).join(', ');
+    return 'Open: ' + names + (ends && c ? ' ' + c.untilText(ends) : '');
+  }
+  function syncOneLockWatch(id) {
+    if (oneLock.id === id) return;
+    if (oneLock.watch && oneLock.watch.stop) oneLock.watch.stop();
+    oneLock = { id: id, watch: null, state: null };
+    var auth = window.firebase && window.firebase.auth && window.firebase.auth();
+    if (!id || !window.B3OneLockClient || !auth || !auth.currentUser) { oneLock.id = ''; return; }
+    oneLock.watch = window.B3OneLockClient.watch({ classId: id,
+      token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(''); },
+      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); } });
+  }
   function paintBoysStatus() {
-    var text = boysSummary ? boysSummary.text : '';
+    var one = oneLockOn();
+    var text = one ? oneLockText() : boysSummary ? boysSummary.text : '';
     [boysStatus, homeBoysStatus].forEach(function(node) {
       if (!node) return;
       // In the strip its place is kept (empty) while the count of a chosen class is on its way.
       var waiting = !text && node === boysStatus && authorized && classIsValid(currentClass()) && node.parentNode && node.parentNode.parentNode === strip;
       node.setAttribute('data-waiting', waiting ? '1' : '');
       node.textContent = text; node.hidden = !text && !waiting;
-      node.setAttribute('data-open', boysSummary ? String(boysSummary.open) : '');
+      node.setAttribute('data-open', one ? String(text.indexOf('Open:') === 0) : boysSummary ? String(boysSummary.open) : '');
     });
-    var title = 'What can the boys use? Open or close tools and games' + (text ? ' (' + text + ')' : '');
-    [lock, homeBoys].forEach(function(node) { if (node) node.title = title; });
+    var title = (one ? "What's open, when, and ⚡ Open now" : 'What can the boys use? Open or close tools and games') + (text ? ' (' + text + ')' : '');
+    [lock, homeBoys].forEach(function(node) { if (node) { node.title = title; node.setAttribute('aria-label', title); node.textContent = one ? '⚡' : '🔒'; } });
   }
   // Follows the selected class: one listener, restarted when the class changes.
   function syncBoysWatch() {
     var id = authorized ? currentClass() : '';
     if (!classIsValid(id)) id = '';
-    if (id === boysWatched) return;
+    if (id === boysWatched) { if (id && oneLock.id !== id) syncOneLockWatch(id); return; }
     if (boysStop) { boysStop(); boysStop = null; }
     boysWatched = id; boysSummary = null; paintBoysStatus();
+    syncOneLockWatch(id);
     if (!id) return;
     if (!window.B3BoysPanelStatus || !window.B3ArcadeOpen || !window.B3ClassDay || !window.B3LockAllowCore || !window.firebase) { boysWatched = ''; return; }   // scripts still loading: try again
     try {
@@ -919,7 +948,7 @@
       document.head.appendChild(script);
     }
     // The open/closed rule and the status counter for the "What can the boys use?" button.
-    [['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassDay','class-day.js'],['B3LockAllowCore','lock-allow-core.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
+    [['B3OneLockClient','shared/one-lock-client.js'],['B3ArcadeOpen','arcade-open-policy.js'],['B3BoysPanelStatus','boys-panel-status.js'],['B3ClassDay','class-day.js'],['B3LockAllowCore','lock-allow-core.js'],['B3ClassLockBar','class-lock-bar-core.js'],['B3BoysPanelView','boys-panel-view.js']].forEach(function(pair){
       if (window[pair[0]] || Array.from(document.scripts).some(function(s){return (s.src||'').indexOf(pair[1])!==-1;})) return;
       var ls=el('script');ls.src=new URL(pair[1]+'?v=20261215-day1',base).href;document.head.appendChild(ls);
     });

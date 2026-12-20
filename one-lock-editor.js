@@ -1,11 +1,12 @@
 /* What's open, when (one-lock.html): the teacher's ONE settings page for the new lock (docs/ONE-LOCK-PLAN.md).
-   NOT IN USE YET: nothing on the site follows it. It saves to b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave);
-   the database rules let nobody write there from a browser.
+   The site follows it once the owner's switch is on (oneLockSwitch); the tag at the top says which. It saves to
+   b3Games/workspaces/<w>/oneLock/<class> through the server (oneLockSave); the database rules let nobody write there from a browser.
    Set once, repeats every day: School days (Monday to Friday), Friday (same / its own / no class), After school, Days off.
    In each time a whole group opens with one tap (Davening, Tools, Learning games, Recess games), and Exceptions open or lock one item.
    Open now: chosen items for the whole class or some boys; it ends with the time that is running.
-   OWNER ONLY FOR NOW (owner, 18 Dec 2026): everyone else sees only "This page is not open yet", and the server refuses them too,
-   until a later step makes the site obey it. The staging build swaps the owner's e-mail for the staging owner's. */
+   OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
+   The owner also gets the switch for the whole site ("Turn off the new lock": one tap back to the old locks).
+   The staging build swaps the owner's e-mail for the staging owner's. */
 (function () {
   'use strict';
   var L = window.B3OneLock, P = window.B3ArcadeOpen;
@@ -13,6 +14,8 @@
   var params = new URLSearchParams(location.search);
   var wid = params.get('workspace') || 'b3-2026', VALID = /^[A-Za-z0-9_-]{1,100}$/;
   var SAVE_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockSave';
+  var STATUS_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockStatus';
+  var liveOn = null, switchOn = null, isOwner = false;   // is the new lock in charge for this class / the whole site? null = not known yet
   var OWNER_EMAIL = 'simcha5770@gmail.com';
   var TABS = {
     every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. The times come from the Class times page; tap what is open in each one. Set it once: it repeats every day. Nothing ticked = locked.' },
@@ -22,7 +25,7 @@
     now: { text: 'Open one or a few items right away, for the whole class or some boys. It ends by itself when the time that is running ends.' }
   };
   var KEYS = ['every', 'fri', 'free', 'off'];
-  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = 'every', times = null;
+  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = ({ every: 1, fri: 1, free: 1, off: 1, now: 1 })[params.get('tab')] ? params.get('tab') : 'every', times = null;
   var D = window.B3ClassDay;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
@@ -348,7 +351,7 @@
         return post({ action: 'slots', part: t.part, day: t.day, slots: slots, seen: seen }).then(function (j) { if (forClass === cid) { took(j.record); dirty[k] = false; heads = heads.concat(j.clashes || []); } });
       });
     }, Promise.resolve()).then(function () {
-      saving = false; loadDrafts(true); say('Saved. Nothing follows it yet: boys see no change.'); if (forClass === cid) notes(heads); draw();
+      saving = false; loadDrafts(true); say(liveOn ? 'Saved. Boys follow it now.' : 'Saved. Nothing follows it yet: boys see no change.'); if (forClass === cid) notes(heads); draw();
     }, function (e) { saving = false; say(e.message, true); draw(); });
   });
   function showChanged() { $('changed').textContent = rec && rec.changed ? 'Last changed by ' + rec.changed.by + ', ' + when(rec.changed.at) : ''; }
@@ -368,6 +371,7 @@
   $('find').addEventListener('input', drawList);
   function choose(id) {
     if (stopWatch) stopWatch();
+    if (user && liveOn !== null) checkLive(id);
     cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; notes([]); say('Loading…');
     loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
@@ -403,13 +407,55 @@
       return fetch(String(window.B3_FIREBASE_CONFIG.databaseURL).replace(/\/$/, '') + '/b3Games/workspaces/' + encodeURIComponent(wid) + '/classes.json?shallow=true&auth=' + encodeURIComponent(token));
     }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (ids) { return Object.keys(ids || {}); });
   }
-  // Everyone but the owner: nothing of the page, one plain line.
-  function notOpen() { document.body.classList.add('closed'); say('This page is not open yet.'); }
+  // A boy, or nobody signed in: nothing of the page, one plain line.
+  function notOpen(text) { document.body.classList.add('closed'); say(text || 'This page is for teachers. Sign in on Teacher Home first.'); }
+  // Is the new lock in charge? The tag at the top says it plainly; the owner also gets the switch.
+  function status(body) {
+    return user.getIdToken().then(function (token) {
+      return fetch(STATUS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body || {}) });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }); });
+  }
+  function showLive() {
+    var tag = $('notYet');
+    tag.hidden = liveOn === null;
+    tag.className = liveOn ? 'live' : '';
+    tag.textContent = liveOn ? 'In use: boys see exactly what is open here' : 'Not in use yet: you can fill it in, nothing follows it yet';
+    tag.title = liveOn ? 'The site follows this page now.' : 'Boys see no change from this page yet.';
+    var box = $('switchBox');
+    if (!box) return;
+    box.hidden = !isOwner || switchOn === null;
+    $('switchBtn').textContent = switchOn ? 'Turn off the new lock' : 'Turn on the new lock';
+    $('switchBtn').className = switchOn ? 'off' : 'on';
+  }
+  function checkLive(forClass) {
+    return status({ classId: forClass }).then(function (j) {
+      liveOn = j.on === true; if (j.owner && j.switch) { isOwner = true; switchOn = j.switch.on === true; } showLive();
+    }, function () { /* the tag stays as it was */ });
+  }
+  $('switchBtn') && $('switchBtn').addEventListener('click', function () {
+    var turnOn = !switchOn;
+    var ask = turnOn ? 'Turn on the new lock for EVERY class now?\n\nEverything is closed for boys except what teachers opened on this page. Class Pointer stays open.'
+      : 'Turn off the new lock for the whole site now?\n\nEvery class goes back to the old locks at once. What teachers set here is kept.';
+    if (!window.confirm(ask)) return;
+    $('switchBtn').disabled = true; say(turnOn ? 'Turning on…' : 'Turning off…');
+    post({ action: 'switch', on: turnOn }).then(function (j) {
+      switchOn = j.on === true; liveOn = switchOn; showLive(); say(switchOn ? 'The new lock is on for every class.' : 'The new lock is off. The whole site is back on the old locks.');
+    }, function (e) { say(e.message, true); }).then(function () { $('switchBtn').disabled = false; });
+  });
+  // The classes this teacher teaches (his own list); the owner and admins: every class.
+  function teacherClassIds() {
+    return value('b3Games/workspaces/' + wid + '/teachers/' + user.uid + '/classIds').then(function (m) {
+      return Object.keys(m && typeof m === 'object' ? m : {}).filter(function (k) { return m[k] === true; });
+    });
+  }
   async function start() {
     var claims = (await user.getIdTokenResult()).claims || {};
-    if (claims.b3StudentId || String(user.email || '').toLowerCase() !== OWNER_EMAIL || user.emailVerified !== true) return notOpen();
+    if (claims.b3StudentId) return notOpen('This page is for teachers.');
+    isOwner = String(user.email || '').toLowerCase() === OWNER_EMAIL && user.emailVerified === true;
+    var admin = isOwner ? null : await value('b3Games/admins/' + user.uid).catch(function () { return null; });
+    var seesAll = isOwner || !!(admin && admin.active !== false);
     document.body.classList.remove('closed');
-    var ids = await allClassIds();
+    var ids = seesAll ? await allClassIds() : await teacherClassIds();
     var found = await Promise.all(ids.filter(function (id) { return VALID.test(id); }).map(function (id) {
       var base = 'b3Games/workspaces/' + wid + '/classes/' + id;
       return Promise.all([value(base + '/name'), value(base + '/active')]).then(function (r) { return r[1] === false ? null : { id: id, name: label(id, r[0]) }; }, function () { return null; });
@@ -419,7 +465,10 @@
     var asked = params.get('class') || '', saved = '';
     try { saved = localStorage.getItem('b3OneLockClass') || ''; } catch (e) { /* none */ }
     var has = function (id) { return classes.some(function (c) { return c.id === id; }); };
-    choose([asked, saved, classes[0].id].filter(has)[0]);
+    var first = [asked, saved, classes[0].id].filter(has)[0];
+    choose(first);
+    checkLive(first);
+    setInterval(function () { if (document.visibilityState !== 'hidden' && cid) checkLive(cid); }, 60000);
   }
 
   if (!window.firebase || !window.B3_FIREBASE_CONFIG || !L || !P) { say('This page could not load. Open it again.', true); return; }

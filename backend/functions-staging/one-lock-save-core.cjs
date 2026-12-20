@@ -21,7 +21,8 @@ const policy = require('./arcade-open-policy.cjs');
 const { classTimes } = require('./one-lock-server.cjs');
 
 const W = 'b3-2026';
-const OWNER_ONLY = true;
+// Open to every teacher for his own classes (owner, 20 Dec 2026: the new lock goes on for every class).
+const OWNER_ONLY = false;
 const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
 const validId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -171,7 +172,20 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
   options = Object.assign({ ownerOnly: OWNER_ONLY }, options);
   body = isObject(body) ? body : {};
   const classId = String(body.classId || ''), action = body.action;
-  if (!['slots', 'openNow', 'endNow'].includes(action)) fail(400, 'Unknown action.');
+  if (!['slots', 'openNow', 'endNow', 'switch'].includes(action)) fail(400, 'Unknown action.');
+
+  // The owner's switch for the whole site (owner, 20 Dec 2026): on = the new lock is in charge everywhere; off = one tap back to the
+  // old locks. Only the owner, never an admin or a teacher. testClasses (staging tests) are kept as they are.
+  if (action === 'switch') {
+    const ownerEmail = String(options.ownerEmail || '').toLowerCase();
+    const isOwner = !!identity && !identity.b3StudentId && !!ownerEmail && String(identity.email || '').toLowerCase() === ownerEmail && identity.email_verified === true;
+    if (!isOwner) fail(403, 'Only the owner can turn the new lock on or off.');
+    if (typeof body.on !== 'boolean') fail(400, 'Choose on or off.');
+    const on = body.on;
+    await store.change(`b3Games/workspaces/${W}/oneLockSwitch`, current => ({ record: Object.assign({}, isObject(current) ? current : {}, { on, at: now, by: 'Owner' }) }));
+    return { ok: true, on };
+  }
+
   const { name } = await who(store, identity, classId, options);
 
   if (action === 'slots') {
@@ -257,4 +271,4 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
   return { ok: true, record: result.record };
 }
 
-module.exports = { saveOneLock, cleanSlots, pathOf, W };
+module.exports = { saveOneLock, cleanSlots, pathOf, who, W };

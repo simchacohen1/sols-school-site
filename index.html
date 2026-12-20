@@ -472,7 +472,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="grade-alerts.js?v=20261208-rashi-quiet" defer></script>
 <script defer src="audio-mode.js?v=20261116-no-audio-button"></script>
 <script defer src="school-clock.js?v=20261215-1"></script>
-<script defer src="student-lock.js?v=20261215-three1" data-feature="home"></script>
+<script defer src="student-lock.js?v=20261220-ol6" data-feature="home"></script>
 <script src="/b3-loading.js?v=20261213-label" data-label="Loading…" data-hold="page" data-until='html:not(.b3-home-auth-pending)'></script></head>
 <body>
   <h1>Fun Torah Tools</h1>
@@ -1787,6 +1787,35 @@ document.addEventListener("DOMContentLoaded",function(){
     {const kind=myClassId==="wt"||(myClassId!=="et"&&/WT/i.test(String(myClassRecord?.name||"")))?"wt":"et";
       document.querySelectorAll('.game-card[data-game-id="chayus-meter"][data-class-href-'+kind+']').forEach(a=>a.setAttribute("href",a.getAttribute("data-class-href-"+kind)));}
 
+    // THE ONE LOCK (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the home page shows exactly the tiles the server says
+    // are open for this boy (all his classes, each in its own time). Nothing else shows. Class Pointer is always open.
+    const oneLockNow=window.B3StudentLock?.oneLock?.();
+    if(oneLockNow&&window.B3OneLockClient){
+      const isOpenNow=id=>window.B3OneLockClient.isOpen(oneLockNow,id);
+      let visible=0;
+      gameDefinitions.forEach(game=>{
+        const show=!hiddenByOwner(game.id)&&B3HomeToolRegistry.classHasTile(game.id,myClassId)&&window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&gameCards.some(card=>card.dataset.gameId===game.id&&isOpenNow(card.dataset.tileKey||card.dataset.gameId));
+        game.element.classList.toggle("hidden",!show);
+        game.element.classList.remove("activity-closed");
+        game.element.querySelector(".activity-closed-badge")?.remove();
+        if(show)visible++;
+      });
+      gameCards.forEach(card=>card.classList.toggle("tile-locked-out",!isOpenNow(card.dataset.tileKey||card.dataset.gameId)));
+      daveningTileFor([]);
+      updateGameGroupVisibility();
+      renderAllowNote([],"");
+      el("specialAccessNote")?.classList.add("hidden");
+      el("studentClassLabel").textContent=String(myClassRecord?.name||classLabels[myClassId]||myClassId||"Class");
+      if(!visible){
+        el("gamesArea").classList.add("hidden");el("lockedCard").classList.remove("hidden");
+        el("lockedTitle").textContent=oneLockNow.emergency?"Everything is closed right now":"Nothing is open right now";
+        el("lockedMessage").textContent=oneLockNow.emergency?"Check back soon!":"Your teacher opens things when it is time. Check back soon!";
+        return;
+      }
+      el("lockedCard").classList.add("hidden");el("gamesArea").classList.remove("hidden");
+      el("disabledMessage").classList.add("hidden");
+      return;
+    }
     // Open or closed right now: one timetable and one choice per class (class-day.js). It is still loading for a moment: nothing yet.
     const dayRules=window.B3ClassDay;
     if(!dayRules||!myClassScheduleLoaded)return;
@@ -1987,6 +2016,8 @@ document.addEventListener("DOMContentLoaded",function(){
     autoPicking=false;
   }
   window.addEventListener("b3:current-class",()=>{manualClassPick=false;autoPickCurrentClass();});
+  // The one lock answered or changed (student-lock.js): draw the tiles again.
+  window.addEventListener("b3:one-lock",()=>{try{renderStudentAccess();}catch(e){console.error(e);}});
   async function enterStudent(r){
     if(!isStudentPreview){
       const pin=String(sessionStorage.getItem("b3Games_classPin")||"").trim();

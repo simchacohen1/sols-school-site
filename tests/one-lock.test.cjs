@@ -237,13 +237,18 @@ test('clash warning: closing what another teacher opened warns too; class hours 
   assert.deepEqual(L.clashes(o, { ...closing, from: ny('09:00'), to: ny('12:00') }), [], 'his own class hours');
 });
 
-// Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it only through
-// one-lock-server.cjs, which they ask only while the switch is on (tests/one-lock-server.test.cjs). No boys' page loads it before step 6.
-const SETTINGS_ONLY = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock.cjs',
-  'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock.cjs', 'one-lock-editor.js', 'one-lock.html'];
-test('not in use yet: only the teacher\'s settings page and its save load it; no boys\' page and no lock check', () => {
+// Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it through
+// one-lock-server.cjs, only while the switch is on. Step 6: the boys' pages, the Arcade and the teacher bar never decide by themselves:
+// they ask the server (oneLockStatus, one-lock-status-core.cjs) through shared/one-lock-client.js, so they show what the server checks.
+const USERS = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions-staging/one-lock.cjs',
+  'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock-status-core.cjs', 'backend/functions/one-lock.cjs',
+  'game-gate.js', 'index.html', 'multiplayer/center.js', 'one-lock-editor.js', 'one-lock.html', 'shared/one-lock-client.js', 'student-lock.js', 'teacher-global-controls.js'];
+test('one source: the boys\' pages use the one lock only through the server\'s answer (one-lock-client.js), never their own copy of the rules', () => {
   const root = path.join(__dirname, '..');
   const files = execFileSync('git', ['ls-files', '*.html', '*.js', '*.cjs', '*.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(f => f && !f.startsWith('tests/') && f !== 'shared/one-lock.js');
   const using = files.filter(f => fs.existsSync(path.join(root, f)) && /one-lock\.(c?js)|B3OneLock/.test(fs.readFileSync(path.join(root, f), 'utf8')));
-  assert.deepEqual(using.sort(), SETTINGS_ONLY);
+  assert.deepEqual(using.sort(), USERS);
+  // Only the teacher's page loads the rules themselves in a browser; every other page loads the client, which asks the server.
+  const rules = files.filter(f => /\.html$/.test(f) && !f.startsWith('backend/') && fs.existsSync(path.join(root, f)) && /shared\/one-lock\.js/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+  assert.deepEqual(rules, ['one-lock.html']);
 });

@@ -216,32 +216,31 @@ test('the live and staging copies stay the same; the server copy of the one lock
   assert.ok(/exports\.oneLockSave\s*=\s*require\('\.\/one-lock-save'\)\.oneLockSave;/.test(read('backend/functions-staging/index.js')));
 });
 
-test('owner only for now: teachers and admins are refused, even for their own class; only the owner may save, any class', async () => {
+// Owner, 20 Dec 2026: the new lock goes on for every class, so every teacher may now save for his own classes (it was owner only).
+test('open to teachers: a teacher saves for his own class; another class is refused; a boy never', async () => {
   const body = { classId: 'am', action: 'slots', part: 'class', day: 'every', slots: recess };
-  for (const who of [teacher('t_am'), teacher('boss')]) {
-    const s = world();
-    await assert.rejects(saveOneLock(s, who, body, MON_1020, OWNER_ONLY), e => e.code === 403 && e.message === 'This page is not open to teachers yet.');
-    await code(saveOneLock(s, who, { classId: 'am', action: 'openNow', who: 'class', items: ['set'] }, MON_1020, OWNER_ONLY), 403);
-    assert.equal(record(s), undefined);
-  }
-  await code(saveOneLock(world(), { uid: 'x', email: OWNER, email_verified: false }, body, MON_1020, OWNER_ONLY), 403);
-  await code(saveOneLock(world(), { uid: 'x', email: OWNER, email_verified: true }, body, MON_1020, {}), 403);   // no owner given: nobody
   const s = world();
-  await saveOneLock(s, { uid: 'x', email: OWNER.toUpperCase(), email_verified: true }, Object.assign({}, body, { classId: 'pm' }), MON_1020, OWNER_ONLY);
-  assert.ok(record(s, 'pm').class.every.b1);
+  await saveOneLock(s, teacher('t_am'), body, MON_1020, OWNER_ONLY);
+  assert.ok(record(s).class.every.b1, 'Rabbi Am saved his own class');
+  await code(saveOneLock(world(), teacher('t_am'), Object.assign({}, body, { classId: 'pm' }), MON_1020, OWNER_ONLY), 403);
+  await code(saveOneLock(world(), { uid: 'b1', b3StudentId: 'b1' }, body, MON_1020, OWNER_ONLY), 403);
   const read = f => fs.readFileSync(f, 'utf8');
-  assert.match(read('backend/functions/one-lock-save-core.cjs'), /^const OWNER_ONLY = true;$/m, 'owner only stays on until a later step');
-  // Both servers pass an owner address (live: the owner; staging: the fictional staging owner).
-  for (const f of ['backend/functions/one-lock-save.js', 'backend/functions-staging/one-lock-save.js'])
-    assert.match(read(f), /saveOneLock\(store,identity,req\.body\|\|\{\},Date\.now\(\),\{ownerEmail:'[^']+@[^']+'\}\)/, f);
+  assert.match(read('backend/functions/one-lock-save-core.cjs'), /^const OWNER_ONLY = false;$/m, 'open to teachers');
+  // Both servers pass an owner address (live: the owner; staging: the fictional staging owner), for the owner's switch.
+  assert.match(read('backend/functions/one-lock-save.js'), /saveOneLock\(store,identity,req\.body\|\|\{\},Date\.now\(\),\{ownerEmail:'[^']+@[^']+'\}\)/);
+  assert.match(read('backend/functions-staging/one-lock-save.js'), /const OWNER_EMAIL='[^']+@[^']+';/);
 });
 
-test('owner only for now: the page shows nothing to anyone else, and the page index leaves it out', () => {
+test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his own classes; only the owner gets the site switch', () => {
   const js = fs.readFileSync('one-lock-editor.js', 'utf8'), html = fs.readFileSync('one-lock.html', 'utf8');
   assert.match(js, /var OWNER_EMAIL = '[^']+@[^']+';/);
-  assert.match(js, /claims\.b3StudentId \|\| String\(user\.email \|\| ''\)\.toLowerCase\(\) !== OWNER_EMAIL \|\| user\.emailVerified !== true\) return notOpen\(\)/);
+  assert.match(js, /if \(claims\.b3StudentId\) return notOpen\('This page is for teachers\.'\);/);
+  assert.match(js, /var ids = seesAll \? await allClassIds\(\) : await teacherClassIds\(\);/);
+  assert.match(js, /box\.hidden = !isOwner \|\| switchOn === null;/);
   assert.match(html, /<body class="closed">/);
-  assert.match(html, /body\.closed #classes,body\.closed \.tabs,body\.closed #explain,body\.closed #pane,body\.closed #save,body\.closed #changed,body\.closed #notYet,body\.closed #notes\{display:none\}/);
+  assert.match(html, /body\.closed #classes,body\.closed \.tabs,body\.closed #explain,body\.closed #pane,body\.closed #save,body\.closed #changed,body\.closed #notYet,body\.closed #switchBox,body\.closed #notes\{display:none\}/);
+  // Teacher Home links it, pinned first in the sidebar for every teacher.
+  assert.match(fs.readFileSync('teacher-home.html', 'utf8'), /side\['whats-open'\]=\{title:"What's open, when",icon:'⚡',href:R\.withClass\('one-lock\.html',id\)\}/);
   assert.match(fs.readFileSync('generate_page_list.py', 'utf8'), /EXCLUDED = \{[^}]*"one-lock\.html"/);
   assert.ok(!fs.readFileSync('all-pages.html', 'utf8').includes('one-lock.html'));
 });

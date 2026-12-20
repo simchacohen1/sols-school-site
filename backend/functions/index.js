@@ -2993,3 +2993,4 @@ exports.classActivityServe=require('./class-activities').classActivityServe;
 exports.teacherLabs=require('./teacher-labs').teacherLabs;
 exports.bugReport=require('./bug-report').bugReport;
 exports.oneLockSave=require('./one-lock-save').oneLockSave;
+exports.oneLockStatus=require('./one-lock-save').oneLockStatus;

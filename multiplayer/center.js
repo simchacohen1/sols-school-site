@@ -689,7 +689,20 @@
   // Closed items are hidden from the boys (arcade-open-policy.js). Until the state has loaded nothing is shown (unreadable = closed).
   // itemUsage = the seconds this boy has played each game today; a game whose daily minutes he has used up is hidden from him too.
   var itemState = {}, itemUsage = {}, itemStateLoaded = false, lastOpenKeys = "";
+  // The one lock (docs/ONE-LOCK-PLAN.md, step 6): once the owner's switch is on, the server's answer for this boy decides (the gate
+  // or the page lock keeps it), and daily minutes still count. Switch off: the old rules below.
+  var oneLockNow = function () {
+    var g = window.B3GameGate, l = window.B3StudentLock;
+    return (g && g.oneLock && g.oneLock()) || (l && l.oneLock && l.oneLock()) || null;
+  };
+  window.addEventListener("b3:one-lock", function () { if (!isTeacherView()) redrawForItemState(); });
   var itemIsOpen = function (key) {
+    var one = oneLockNow();
+    if (one && window.B3OneLockClient) {
+      if (!window.B3OneLockClient.isOpen(one, key)) return false;
+      var left = window.B3ArcadeOpen && itemStateLoaded ? window.B3ArcadeOpen.timeLeftSeconds(itemState, key, sessionId, itemUsage[key] || 0, schoolNow()) : null;
+      return left !== 0;
+    }
     // "Allow now": while the class is locked, only the games the teacher let through are shown (the gate tells us which).
     var allow = window.B3LockAllow;
     if (allow && allow.locked) return allow.ids.indexOf(key) > -1;

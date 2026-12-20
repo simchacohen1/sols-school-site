@@ -84,7 +84,7 @@ test('Owner Admin has the switch, it writes only its own value, and its tools ar
 });
 test('every list that shows My Island reads the same switch', () => {
   const home = read('index.html');
-  assert.equal((home.match(/hiddenByOwner\(game\.id\)/g) || []).length, 4, 'guest, teacher, ET/WT and other classes');
+  assert.equal((home.match(/hiddenByOwner\(game\.id\)/g) || []).length, 5, 'guest, teacher, ET/WT, other classes and the new lock');
   assert.match(home, /allowTile=id=>!hiddenByOwner\(id\)&&/, '"Allow now" in a locked class does not bring a hidden tool back');
   assert.match(read('multiplayer/center.js'), /b3Games\/siteSettings\/games/);
   assert.match(read('games-tools-settings.js'), /if \(isHidden\(item\.id\)\) return false/);

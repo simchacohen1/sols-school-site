@@ -102,10 +102,20 @@ async function boyLens(store, { workspaceId, studentId, classId }) {
   }
 }
 
+// The class-wide picture (a teacher's view: no boy, only this class). Never throws: a failure gives a picture where everything is locked.
+async function lensForClass(store, { workspaceId, classId }) {
+  try {
+    if (!SAFE.test(String(classId || ''))) return { emergency: undefined, classes: {} };
+    return await lens(store, { workspaceId, classIds: [classId] });
+  } catch (error) {
+    return { emergency: undefined, classes: {} };
+  }
+}
+
 // One plain line for a boy who is refused.
 function refusal(verdict, name) {
   if (verdict && verdict.reason === 'emergency') return 'Everything is closed right now.';
   return `${name || 'This'} is closed right now. Ask your teacher.`;
 }
 
-module.exports = { isOn, forBoy, forClass, boyLens, evaluate: oneLock.evaluate, classTimes, refusal, switchPath };
+module.exports = { isOn, forBoy, forClass, boyLens, lensForClass, evaluate: oneLock.evaluate, classTimes, refusal, switchPath };

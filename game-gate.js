@@ -177,7 +177,9 @@
     gateLocked = value;
     try { window.dispatchEvent(new CustomEvent("b3gate:state", { detail: { locked: gateLocked, gameId: gameId } })); } catch (err) {}
   }
-  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay };
+  window.B3GameGate = { gameId: gameId, isLocked: function () { return gateLocked; }, setPlaying: setPlaying, canPlay: canPlay,
+    // The one lock's answer while the owner's switch is on (else null): the Arcade lists only the games that are open.
+    oneLock: function () { return oneLockOn() ? oneLockState : null; } };
 
   // Usage log (see usage-log.js): one tiny who/when/which-class record when a STUDENT opens a game or Class Activities.
   // Best effort: it runs after the page is already open, never waits for anything, shows nothing and swallows every error.
@@ -619,6 +621,67 @@
   // Class Pointer opens by itself while the teacher has a live lesson for the class, and closes when it ends (same "live" test as the
   // lesson page: not older than 4 hours, heartbeat within 3 minutes, teacher not offline for 2+ minutes).
   var lessonRows = null, lessonTimer = null;
+  // THE ONE LOCK (docs/ONE-LOCK-PLAN.md, step 6). Once the owner's switch is on, what is open comes from the server (oneLockStatus),
+  // the same answer the server checks: shared/one-lock-client.js. Switch off, or no answer yet: the old locks below decide, as before.
+  var oneLockWatch = null, oneLockState = null, oneLockWarned = "";
+  // Started once the boy's Firebase sign-in is ready, without holding up the gate. While the first answer is on its way the page stays
+  // covered (decide() waits); a failed answer lets the old locks decide.
+  function startOneLock() {
+    if (oneLockWatch || isGuestPreview()) return;
+    var auth = window.firebase && window.firebase.auth && window.firebase.auth();
+    if (!auth || !auth.currentUser) return;
+    oneLockWatch = true;
+    (window.B3OneLockClient ? Promise.resolve() : loadOneScript(new URL("shared/one-lock-client.js?v=20261220-ol6", rootBase).href)).then(function () {
+      if (!window.B3OneLockClient) { oneLockWatch = null; return; }
+      oneLockWatch = window.B3OneLockClient.watch({
+        token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(""); },
+        items: [gameId],
+        listen: function (path, cb) {
+          var db = window.firebase.database && window.firebase.database(), ref = db && db.ref(path);
+          if (!ref) return function () {};
+          var h = ref.on("value", cb, function () {});
+          return function () { ref.off("value", h); };
+        },
+        onChange: function (state) { oneLockState = state; if (lastSettings && !requestInFlight) decide(lastSettings); try { window.dispatchEvent(new Event("b3:one-lock")); } catch (e) {} }
+      });
+    }).catch(function () { oneLockWatch = null; oneLockState = { ready: false, failed: true }; if (lastSettings) redecide(); /* the old locks decide */ });
+  }
+  // The new lock's first answer is on its way: wait for it (the page stays as it is) instead of judging by the old locks.
+  function oneLockPending() { return !!oneLockWatch && typeof oneLockWatch === "object" && (!oneLockState || (!oneLockState.ready && !oneLockState.failed)); }
+  function oneLockOn() { return !!(oneLockState && oneLockState.ready && oneLockState.on === true && window.B3OneLockClient); }
+  // The page under the new lock: open exactly when the server says so (daily minutes still count); closed with one plain line.
+  function decideByOneLock() {
+    // The item: this page's own, or in the Arcade the game being played (game.html?game=x), or the Arcade hub itself.
+    var page = itemKey() || gameId, client = window.B3OneLockClient, open = client.isOpen(oneLockState, page);
+    // An assigned homework task opens its own page while Homework itself is open (plan, decision 6).
+    if (!open && homeworkLink() && client.isOpen(oneLockState, "homework")) open = true;
+    if (!open) {
+      oneLockWarned = "";
+      if (oneLockState.emergency) showClosed("Everything is closed right now", "Check back soon!", true);
+      else showClosed((page === "multiplayer-center" ? "Games are" : "This is") + " closed right now", "Ask your teacher.", true);
+      closePagePopups();
+      return;
+    }
+    var key = itemKey();
+    if (key && arcadeState && !arcadeState.unreadable && window.B3ArcadeOpen) {
+      var left = window.B3ArcadeOpen.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
+      if (left === 0) {
+        var usedItem = window.B3ArcadeOpen.ITEMS.filter(function (i) { return i.id === key; })[0], mins = window.B3ArcadeOpen.limitMinutes ? window.B3ArcadeOpen.limitMinutes(arcadeState, key) : 0;
+        showClosed("You've used your " + (mins ? mins + (mins === 1 ? " minute of " : " minutes of ") : "time for ") + (usedItem ? usedItem.name : "this game") + " today", "Your time is up for today. You can play again tomorrow, or ask your teacher for a little more time.", true);
+        return;
+      }
+    }
+    // One minute before it closes by the clock: a friendly warning (plan, decision 10); the next check closes it.
+    var closes = client.closesAt(oneLockState, page), mark = page + ":" + closes;
+    if (closes && closes - Date.now() <= 60000 && closes > Date.now() && oneLockWarned !== mark) {
+      oneLockWarned = mark;
+      showTimeWarning("This closes in 1 minute. Save your work.");
+    } else if (closes && closes - Date.now() > 60000) {
+      clearTimeout(oneLockWarnTimer); oneLockWarnTimer = setTimeout(redecide, Math.min(closes - Date.now() - 59000, 2147000000));
+    }
+    showOpen();
+  }
+  var oneLockWarnTimer = null;
   function lessonIsLive() {
     if (!lessonRows || typeof lessonRows !== "object") return false;
     var now = schoolNow();
@@ -709,6 +772,12 @@
   function canPlay(game) {
     var policy = window.B3ArcadeOpen, key = String(game || ""), yes = { open: true, message: "" };
     if (!studentActive || isGuestPreview() || !policy || !policy.isKnown(key) || !arcadeState || arcadeState.unreadable) return yes;
+    if (oneLockOn()) {
+      var gameName = policy.ITEMS.filter(function (i) { return i.id === key; })[0].name;
+      if (!window.B3OneLockClient.isOpen(oneLockState, key)) return { open: false, message: gameName + " is closed right now. Pick another game." };
+      if (policy.timeLeftSeconds(arcadeState, key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow()) === 0) return { open: false, message: "You've used your time for " + gameName + " today. Pick another game." };
+      return yes;
+    }
     var r = policy.evaluateFor(listNow(), key, arcadeStudentId, arcadeUsage[key] || 0, schoolNow());
     if (r.open) return yes;
     var name = policy.ITEMS.filter(function (i) { return i.id === key; })[0].name;
@@ -970,6 +1039,8 @@
       }
       await verifyHomework(studentId);
     }
+    // The boy's Firebase sign-in is needed to ask the server about the new lock: started when it is ready, never waited for here.
+    authReadyPromise.then(startOneLock);
     watchClassLive(watchedClassId, classPath);
     // Follow Teacher is an optional, class-scoped navigation listener.
     // It starts only after the shared gate has resolved an active student.
@@ -1090,6 +1161,8 @@
     if(!window.B3StudentTools || !window.B3StudentTools.allowed(assignedClass,getStoredStudentId(),gameId)){
       showClosed("This activity is turned off for you", "Your teacher can change your tool access.");return;
     }
+    if(oneLockOn()){decideByOneLock();return;}
+    if(oneLockPending())return;
     // A live lesson opens Class Pointer for the class's boys by itself (owner, 14 Dec 2026), with no question to the teacher: it
     // gets through the class lock, the class's meeting times and "What can the boys use?", like "Allow now" for Class Pointer only.
     // Every other tool stays as it is. When the lesson ends Class Pointer goes back to what those settings say (nothing is written).

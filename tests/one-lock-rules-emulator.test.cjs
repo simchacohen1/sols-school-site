@@ -135,5 +135,6 @@ test('only the teacher\'s settings page, its save and the server lock checks (sw
   const r = spawnSync('git', ['grep', '-l', '-e', 'oneLock/', '-e', '/oneLock', '--', '*.js', '*.cjs', '*.html', '*.mjs'], { encoding: 'utf8' });
   assert.ok(r.status === 0 || r.status === 1, 'git grep failed: ' + r.stderr);
   const hits = r.stdout.split('\n').filter(Boolean).filter(p => !p.startsWith('tests/'));
-  assert.deepEqual(hits.sort(), ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'one-lock-editor.js']);
+  // Step 6: a boy's pages only watch the "changed" mark of his own classes (shared/one-lock-client.js) to ask the server again at once.
+  assert.deepEqual(hits.sort(), ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock-status-core.cjs', 'one-lock-editor.js', 'shared/one-lock-client.js']);
 });

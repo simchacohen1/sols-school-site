@@ -225,6 +225,8 @@
     var l = normalize(layoutIn) || defaultLayout(), have = {};
     (availableSide || []).forEach(function (id) { have[id] = 1; });
     var top = l.pinned.filter(function (id) { return have[id]; });
+    // "What's open, when" (the new lock, 20 Dec 2026) always sits first on top, also in a layout saved before it existed.
+    if (have['whats-open']) { top = top.filter(function (id) { return id !== 'whats-open'; }); top.unshift('whats-open'); }
     var more = SIDE.filter(function (id) { return have[id] && top.indexOf(id) < 0; });
     (availableSide || []).forEach(function (id) { if (top.indexOf(id) < 0 && more.indexOf(id) < 0) more.push(id); });
     return { top: top, more: more };

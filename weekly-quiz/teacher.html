@@ -1032,7 +1032,6 @@
                   <button id="resultsScoreBtn" onclick="toggleResultsScoreRelease()">Score & review hidden</button>
                   <button onclick="copyLaunchLink(resultsLaunchId)">Copy direct link to this test</button>
                   <button id="resultsNigriMoreBtn" type="button" onclick="this.closest('details').open=false;sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
-                  <button id="resultsNigriPdfBtn" type="button" onclick="this.closest('details').open=false;window.B3QuizNigri&amp;&amp;B3QuizNigri.open(resultsLaunchId)" hidden title="The older screen that also attaches a PDF report for each boy. Only for a quiz not sent to Nigri yet.">Send with PDF reports…</button>
                   <hr>
                   <button onclick="downloadCSV()">Download CSV</button>
                   <button onclick="copyResultsTSV()">Copy for Google Sheets</button>
@@ -1052,6 +1051,7 @@
             <button type="button" class="good" id="resultsNigriBtn" onclick="sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
             <span id="resultsNigriInfo" class="small nigri-last-sent" hidden></span>
             <span id="resultsNigriStatus" class="small nigri-status" role="status"></span>
+            <button type="button" class="secondary" id="resultsNigriPdfFix" onclick="addMissingNigriPdfs(resultsLaunchId,'resultsNigriStatus')" hidden></button>
             <span id="resultsNigriChanges" class="small nigri-changes" hidden></span>
             <button type="button" class="secondary" id="resultsNigriChangesAck" onclick="nigriMarksAcknowledgeAll(resultsLaunchId)" hidden>I changed them in Nigri</button>
           </div>
@@ -2133,11 +2133,11 @@ populateProgressStudents();
 <script src="teacher-control.js?v=20261218-qc4"></script>
 <script src="teacher-live.js?v=20261206-grid1"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-<script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261206-ids"></script>
+<script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261218-wake"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261218-pdf2"></script>
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261206-ids"></script>
 <script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261218-qc4"></script>
 <script src="../record_pesukim/weekly-nigri-roster.js?v=20261206-b4split"></script>
-<script src="nigri-quiz-marks.js?v=20261218-qc4"></script>
+<script src="nigri-quiz-marks.js?v=20261218-pdf3"></script>
 <script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>
 </html>

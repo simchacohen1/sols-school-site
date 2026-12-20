@@ -396,7 +396,8 @@
   $('nigriSyncBtn').addEventListener('click', syncNigri);
 
   // The Results tab's buttons are in teacher.html and nigri-quiz-marks.js ("Send marks to Nigri", which never makes a second mark).
-  // This screen (with PDF reports) opens only from Results > More > "Send with PDF reports…", for a quiz not in Nigri yet.
+  // This older screen has no button any more (18 Dec): "Send marks to Nigri" is the one way to send, and it attaches each boy's PDF.
+  // open() stays only for the topic test; B3QuizNigri still gives the Nigri names and lists.
   // The Given list (teacher-builder.js) sends and shows sent / not sent through this.
   window.B3QuizNigri = {
     open(launchId) { if (!allLaunches[launchId]) return; resultsLaunchId = launchId; openNigri(); },

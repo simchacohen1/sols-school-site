@@ -222,22 +222,29 @@
     if (!state.saved) await openDialog();
     return state.saved ? null : 'Nigri sign-in was cancelled. Nothing was sent.';
   }
-  async function sendMarks(body, ownerSend) {
+  // onWaiting (optional): called once if the sync service has to wake up first, so the page can say so.
+  async function sendMarks(body, ownerSend, onWaiting) { return postToService('/sync-marks', body, ownerSend, onWaiting); }
+  // The same for another write: '/attach-reports' (PDFs onto a mark that already exists).
+  async function postToService(path, body, ownerSend, onWaiting) {
+    if (!/^\/(sync-marks|attach-reports)$/.test(path)) throw new Error('Unknown Nigri action.');
     await ready;
-    if (state.role === 'owner') return { response: await ownerSend(), via: 'owner' };
+    if (state.role === 'owner') return { response: await ownerSend(onWaiting), via: 'owner' };
     const reason = await cannotSync();
     if (reason) throw new Error(reason);
-    await wakeService();
     const token = window.NigriAuth && await window.NigriAuth.getToken();
     if (!token) throw new Error('Please sign in with your teacher Google account first.');
     // Teacher: his sign-in only, never the old shared key. Same server as his login box.
-    const response = await fetch(base() + '/sync-marks', {
+    // Waits for the service to wake and retries only when the marks surely never arrived (never a blind resend).
+    const init = {
       method: 'POST', cache: 'no-store', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(body)
-    });
+    };
+    const response = window.NigriAuth && window.NigriAuth.fetchWhenAwake
+      ? await window.NigriAuth.fetchWhenAwake(base() + path, init, onWaiting)
+      : await fetch(base() + path, init);
     return { response, via: 'teacher' };
   }
 
-  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, onChange: fn => { listeners.push(fn); } };
+  window.NigriConnect = { ready, state, cannotSync, ensureConnected, openDialog, sendMarks, postToService, onChange: fn => { listeners.push(fn); } };
 })();

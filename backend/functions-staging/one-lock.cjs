@@ -160,7 +160,9 @@
     values(record && record.now).forEach(function (n) {
       // "boys" without this boy's name in it is never for him, also when the list of boys is empty or was not saved.
       var his = n.who === 'class' || (n.who === 'boys' && !!studentId && own(n.boys, studentId) === true);
-      if (his && own(n.items, id) === true && number(n.until) > ms && (!best || number(n.at) > best.at)) best = { on: true, at: number(n.at), by: String(n.by || ''), reason: 'open-now' };
+      // true = opened now, false = closed now (one tap on the page, owner 20 Dec 2026); the newest wins, until it ends.
+      var on = own(n.items, id);
+      if (his && typeof on === 'boolean' && number(n.until) > ms && (!best || number(n.at) > best.at)) best = { on: on, at: number(n.at), by: String(n.by || ''), reason: on ? 'open-now' : 'closed-now' };
     });
     return best;
   }

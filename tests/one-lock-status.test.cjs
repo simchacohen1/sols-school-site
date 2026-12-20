@@ -48,10 +48,14 @@ const teacher = { uid: 'rabbiA', email: 'a@example.test', email_verified: true }
 const owner = { uid: 'own', email: OWNER, email_verified: true };
 const opts = { ownerEmail: OWNER };
 
-test('switch off: the pages are told the old locks are in charge, and nothing else', async () => {
+test('switch off: the pages are told the old locks are in charge; the teacher\'s page also gets a preview of what it would say', async () => {
   const { store } = school({ on: false });
   assert.deepEqual(await statusOf(store, boy, {}, at(9, 30), opts), { on: false });
-  assert.deepEqual(await statusOf(store, teacher, { classId: 'grade3' }, at(9, 30), opts), { on: false });
+  const t = await statusOf(store, teacher, { classId: 'grade3' }, at(9, 30), opts);
+  assert.equal(t.on, false);
+  assert.deepEqual(Object.keys(t).sort(), ['on', 'preview']);
+  assert.equal(t.preview.on, true, 'the preview is what the new lock would say');
+  assert.deepEqual(t.preview.open, ['class-pointer'], 'nothing chosen yet: everything closed except Class Pointer');
 });
 
 test('everything is closed by default; Class Pointer is always open', async () => {

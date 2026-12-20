@@ -166,14 +166,18 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });
     await shot(t, 'teacher-home-link-and-teacher-bar');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#notYet')).toHaveText('In use: boys see exactly what is open here', { timeout: 60000 });
     await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
+    // The simple page's one line and group buttons show what the server says is open right now.
+    await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });
+    await expect(t.locator('#bannerPreview')).toBeHidden();   // in use: no "not in use yet" line
+    await expect(t.locator('#rows .grow')).toHaveCount(4);
     await shot(t, 'teacher-page-in-use');
     // The owner sees his switch for the whole site (off on staging); it is never pressed here.
     const o = await newPage(browser);
     await signInAdult(o, owner!, SITE);
     await o.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-    await expect(o.locator('#notYet')).toHaveText('In use: boys see exactly what is open here', { timeout: 60000 });
+    await expect(o.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });
+    await expect(o.locator('#bannerPreview')).toBeHidden();
     await expect(o.locator('#switchBtn')).toHaveText('Turn on the new lock');
     await shot(o, 'owner-page-with-site-switch');
   });

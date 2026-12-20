@@ -66,6 +66,23 @@ async function setRow(page: Page, i: number, from: string, to: string) {
   await r.locator('input[type=time]').nth(0).fill(from);
   await r.locator('input[type=time]').nth(1).fill(to);
 }
+// Schedules is its own page, reached by a small link.
+const plan = async (page: Page) => { await page.locator('#planLink').click(); await expect(page.locator('#title')).toHaveText('🗓 Schedules', { timeout: 45000 }); };
+const back = async (page: Page) => { await page.locator('#backLink').click(); await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 }); };
+const group = (page: Page, cat: string) => page.locator(`#rows [data-cat=${cat}]`);
+// "Open one game for some boys…": one item, for some boys (or the whole class), until the time that is running ends.
+async function pickOne(page: Page, cat: string, item: string, boyName?: string) {
+  await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+  await page.locator('#oneCats').getByRole('tab', { name: cat }).click();
+  await page.locator('#oneItems').getByRole('button', { name: item, exact: true }).click();
+  if (boyName === undefined) await page.getByLabel('The whole class').check();
+  else {
+    const chip = boyName ? page.locator('#oneBoys .chip', { hasText: boyName }) : page.locator('#oneBoys .chip').first();
+    await expect(chip).toBeVisible({ timeout: 30000 });
+    await chip.click();
+  }
+  await page.locator('#oneGo').getByRole('button', { name: /^Open until / }).click();
+}
 async function save(page: Page) {
   await page.locator('#save').click();
   await expect(page.locator('#status')).toHaveText(/^Saved\./, { timeout: 60000 });
@@ -76,8 +93,19 @@ test('the owner sets the times once, with groups, exceptions, after school and O
   const page = await newPage(browser);
   await signInAdult(page, owner!, SITE);
   await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#notYet')).toContainText('Not in use yet');
-  await expect(page.locator('#list button[aria-current=true]')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#pick')).toHaveValue(CLASS, { timeout: 45000 });
+  // The main screen: one big answer (red: closed), four rows, all closed. The switch is off, so it says this is what boys WILL get.
+  await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now', { timeout: 45000 });
+  await expect(page.locator('#banner')).toHaveAttribute('data-state', 'closed');
+  await expect(page.locator('#bannerPreview')).toContainText('Not in use yet');
+  await expect(page.locator('#notYet')).toBeHidden();   // said once only, in the big answer
+  await expect(page.locator('#rows .grow')).toHaveCount(4);
+  await expect(page.locator('#rows .grow b')).toHaveText(['Davening', 'Learning', 'Learning games', 'Recess games']);
+  for (const cat of ['davening', 'tools', 'learning', 'recess']) await expect(group(page, cat)).toHaveAttribute('data-state', 'closed');
+  await expect(page.locator('.days')).toBeHidden();
+  await shot(page, 'main-screen-site-closed');
+  await plan(page);
+  await expect(page.locator('#notYet')).toContainText('Not in use yet');   // on Schedules, the top tag says it
   await expect(page.locator('#pane')).toContainText('This class has no class times yet. Set them on the Class times page');
   await expect(page.getByRole('link', { name: 'Change the times on the Class times page' })).toHaveAttribute('href', `class-schedule.html?class=${encodeURIComponent(CLASS)}`);
   await shot(page, 'no-class-times-yet-link-to-class-times');
@@ -91,7 +119,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(rows(page).nth(2)).toContainText('Class time 2 9:30');
     await expect(page.locator('#pane input[type=time]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Davening 1', exact: true }).click();
-    await page.getByRole('button', { name: 'Tools 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Learning 2', exact: true }).click();
     await page.getByRole('button', { name: 'Learning games 3', exact: true }).click();
     await page.getByRole('button', { name: 'Recess games 3', exact: true }).click();
     await page.getByRole('button', { name: 'Exceptions 3', exact: true }).click();
@@ -108,7 +136,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect(Object.keys(s).sort()).toEqual(['b1', 'p1', 'p2']);
     expect(s.p1.start).toBeUndefined();
     expect(Object.keys(s.p1.open)).toEqual(['davening']);
-    expect(Object.keys(s.b1.open)).toEqual(['tools']);
+    expect(Object.keys(s.b1.open)).toEqual(['tools']);   // shown as Learning on the page
     expect(Object.keys(s.p2.open).sort()).toEqual(['learning', 'recess']);
     expect(s.p2.items.checkers.on).toBe(false);
     expect(typeof s.p2.items.checkers.by).toBe('string');
@@ -117,11 +145,13 @@ test('the owner sets the times once, with groups, exceptions, after school and O
   await test.step('Friday follows the school days, Homework after school, recess on days off', async () => {
     await page.getByRole('tab', { name: 'Friday' }).click();
     await expect(page.getByLabel('Same choices as other school days')).toBeChecked();
+    await expect(page.getByRole('tab', { name: /^After school/ })).toBeHidden();   // under More
+    await page.locator('#more').click();
     await page.getByRole('tab', { name: /^After school/ }).click();
     await page.getByRole('button', { name: '+ Add a time' }).click();
     await setRow(page, 0, '17:00', '20:00');
     await page.getByRole('button', { name: 'Exceptions 1', exact: true }).click();
-    await page.locator('#exCats').getByRole('tab', { name: 'Tools' }).click();
+    await page.locator('#exCats').getByRole('tab', { name: 'Learning', exact: true }).click();
     await page.locator('#exItems').getByRole('button', { name: /^Homework/ }).click();
     await expect(page.locator('#exItems').getByRole('button', { name: /^Homework/ })).toHaveText('Homework ✓ open');
     await page.locator('#exDone').click();
@@ -139,27 +169,44 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect(slotsByStart(r.free.off)[0]).toMatchObject({ start: '10:00', end: '12:00', open: { recess: { on: true } } });
   });
 
-  await test.step('Open now for one boy, then End now', async () => {
-    await page.getByRole('tab', { name: /Open now/ }).click();
-    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
-    await page.locator('#pane .chips').getByRole('button', { name: 'Tic Tac Toe', exact: true }).click();
-    await page.getByLabel('Some boys').check();
-    const firstBoy = page.locator('#boys .chip').first();
-    await expect(firstBoy).toBeVisible({ timeout: 30000 });
-    await firstBoy.click();
-    await page.getByRole('button', { name: '⚡ Open now' }).click();
+  await test.step('Main screen: one tap opens a whole group until this time ends, one tap closes it; one game for one boy', async () => {
+    await back(page);
+    await expect(page.locator('#planView')).toBeHidden();
+    await group(page, 'recess').click();
+    await expect(page.locator('#status')).toHaveText(/^Recess games is open until /, { timeout: 60000 });
+    await expect(group(page, 'recess')).toHaveAttribute('data-state', 'open', { timeout: 60000 });
+    await expect(page.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now');
+    await expect(page.locator('#bannerList')).toContainText('Recess games');
+    await shot(page, 'one-tap-recess-games-open');
+    let now = Object.values((await saved()).now || {}) as any[];
+    expect(now.length).toBe(1);
+    expect(now[0].who).toBe('class');
+    expect(Object.keys(now[0].items).length).toBeGreaterThan(12);   // the whole group, more than the old limit of 12
+    expect(now[0].items.checkers).toBe(true);
+    await group(page, 'recess').click();
+    await expect(page.locator('#status')).toHaveText(/^Recess games is closed until /, { timeout: 60000 });
+    await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
+    await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now');
+    now = Object.values((await saved()).now || {}) as any[];
+    expect(now.length).toBe(1);   // the newer tap replaced the older one
+    expect(now[0].items.checkers).toBe(false);
+    await rest(AT + '/now', { method: 'DELETE' });
+    await pickOne(page, 'Recess games', 'Tic Tac Toe', '');
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
-    await expect(page.locator('#nowList')).toContainText('Tic Tac Toe');
-    await expect(page.locator('#pane')).not.toContainText('12:00 AM');   // midnight is said as midnight
-    await shot(page, 'open-now-for-one-boy');
-    const now = Object.values((await saved()).now || {}) as any[];
+    await expect(page.locator('#bannerList')).not.toContainText('12:00 AM');
+    now = Object.values((await saved()).now || {}) as any[];
     expect(now.length).toBe(1);
     expect(now[0].who).toBe('boys');
     expect(Object.keys(now[0].boys).length).toBe(1);
     expect(now[0].items).toEqual({ 'tic-tac-toe': true });
     expect(now[0].until).toBeGreaterThan(Date.now());
-    await page.getByRole('button', { name: 'End now' }).click();
-    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    // Its End now is in the same small window.
+    await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await expect(page.locator('#oneNow')).toContainText('Tic Tac Toe');
+    await shot(page, 'one-game-for-one-boy-listed');
+    await page.locator('#oneNow').getByRole('button', { name: 'End now' }).click();
+    await expect(page.locator('#status')).toHaveText('Ended.', { timeout: 60000 });
+    await page.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
     expect((await saved()).now).toBeFalsy();
   });
 
@@ -175,30 +222,20 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect((await rest(SCHED(CLASS2), { method: 'PUT', body: JSON.stringify({ days: { [now.day]: { a: { start: hhmm(now.minute - 5), end: hhmm(now.minute + 30) } } } }) })).ok).toBe(true);
     const put = (v: unknown) => rest(AT2, { method: 'PUT', body: JSON.stringify(v) }).then(r => expect(r.ok).toBe(true));
     await put({ class: { [now.day]: { p1: { open: { tools: Object.assign({ on: true }, by) } } } } });
-    await page.getByRole('tab', { name: /Open now/ }).click();
-    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
-    await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
-    await page.getByLabel('Some boys').check();
-    await page.locator('#boys .chip', { hasText: both }).click();
-    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await pickOne(page, 'Recess games', 'Checkers', both);
     await expect(page.locator('#status')).toHaveText(new RegExp(`^${both} has class in .+ until .+, so Open now would not reach him\\. During its own class time, .+ decides\\.$`), { timeout: 60000 });
     await shot(page, 'open-now-refused-other-class-time');
     expect((await saved()).now).toBeFalsy();
-    await page.getByLabel('The whole class').check();
-    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await pickOne(page, 'Recess games', 'Checkers');
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
     await expect(page.locator('#notes')).toBeVisible();
     await expect(page.locator('#notesList')).toContainText(`${both}: not reached. He has class in `);
     await shot(page, 'open-now-heads-up-one-boy-not-reached');
-    await page.getByRole('button', { name: 'End now' }).click();
-    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    await rest(AT + '/now', { method: 'DELETE' });
     // Clash: the second class no longer meets today; it keeps Checkers locked all day as free time.
     await rest(SCHED(CLASS2), { method: 'DELETE' });
     await put({ free: { [now.day]: { s1: { start: '00:00', end: '23:59', early: true, items: { checkers: Object.assign({ on: false }, by) } } } } });
-    await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
-    await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
-    await page.getByLabel('The whole class').check();
-    await page.getByRole('button', { name: '⚡ Open now' }).click();
+    await pickOne(page, 'Recess games', 'Checkers');
     await expect(page.locator('#status')).toHaveText('Opened.', { timeout: 60000 });
     await expect(page.locator('#notesList')).toContainText(`${both}: `);
     await expect(page.locator('#notesList')).toContainText(', Rabbi Second has Checkers locked at that same free time. The newest choice wins.');
@@ -207,13 +244,14 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await shot(page, 'clash-heads-up-other-class-locked-checkers');
     await page.locator('#notesClose').click();
     await expect(page.locator('#notes')).toBeHidden();
-    await page.getByRole('button', { name: 'End now' }).click();
-    await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
+    await rest(AT + '/now', { method: 'DELETE' });
     await rest(AT2, { method: 'DELETE' });
   });
 
   await test.step('Set once: still there after a reload, and the page fits a 1366x768 screen', async () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 });
+    await plan(page);
     await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
     await expect(page.getByRole('button', { name: 'Recess games 3', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const fits = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -225,10 +263,32 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     const t = await newPage(browser);
     await signInAdult(t, teacher!, SITE);
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#list')).toContainText(/Temp Test/, { timeout: 45000 });
-    await expect(t.locator('.tabs')).toBeVisible();
+    await expect(t.locator('#pickBox')).toContainText(/Temp Test/, { timeout: 45000 });
+    await expect(t.locator('#rows .grow')).toHaveCount(4);
+    await expect(t.locator('#bannerTitle')).toHaveText(/The site is (CLOSED|OPEN) for your boys right now/, { timeout: 45000 });
     await expect(t.locator('#switchBox')).toBeHidden();   // the owner's switch is the owner's only
     await shot(t, 'teacher-opens-the-page-for-his-class');
+    // What a teacher sees, step by step: one tap on a row, the small window for some boys, and Schedules.
+    await group(t, 'recess').click();
+    await expect(group(t, 'recess')).toHaveAttribute('data-state', 'open', { timeout: 60000 });
+    await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now');
+    await shot(t, 'teacher-tapped-recess-games-site-open');
+    await group(t, 'recess').click();
+    await expect(group(t, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
+    await rest(AT + '/now', { method: 'DELETE' });
+    await t.getByRole('button', { name: 'Open one game for some boys…' }).click();
+    await t.locator('#oneCats').getByRole('tab', { name: 'Recess games' }).click();
+    await t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true }).click();
+    await expect(t.locator('#oneBoys .chip').first()).toBeVisible({ timeout: 30000 });
+    await t.locator('#oneBoys .chip').first().click();
+    await shot(t, 'teacher-one-game-for-some-boys');
+    await t.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
+    await expect(t.locator('#one')).toBeHidden();
+    await plan(t);
+    await expect(rows(t)).toHaveCount(3, { timeout: 45000 });
+    await shot(t, 'teacher-schedules-page');
+    await back(t);
+    expect((await saved()).now).toBeFalsy();
     const status = await t.evaluate(async c => {
       const w = window as any, token = await w.firebase.auth().currentUser.getIdToken();
       const url = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/oneLockSave';
@@ -251,7 +311,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     expect(write).toMatch(/PERMISSION_DENIED|permission/i);
     await kid.goto(`${SITE}/one-lock.html`, { waitUntil: 'domcontentloaded' });
     await expect(kid.locator('#status')).toHaveText('This page is for teachers.', { timeout: 45000 });
-    await expect(kid.locator('.tabs')).toBeHidden();
+    await expect(kid.locator('#rows')).toBeHidden();
     await shot(kid, 'boy-cannot-use-the-page');
   });
 });

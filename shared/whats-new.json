@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "What's open, when",
+          "icon": "⚡",
+          "items": [
+            "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
+            "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page."
+          ]
+        },
+        {
           "title": "Sefer HaMitzvos",
           "icon": "📖",
           "items": [

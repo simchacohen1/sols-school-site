@@ -63,8 +63,8 @@ test('"What\'s open, when" is first in the sidebar for every teacher, also in vi
     expect(href).toMatch(/one-lock\.html\?class=/);
     await firstClassItem(page).click();
     await expect(page).toHaveURL(/one-lock\.html\?class=/, { timeout: 30000 });
-    await expect(page.locator('.tabs')).toBeVisible({ timeout: 45000 });
-    await expect(page.locator('#list button[aria-current="true"]')).toHaveCount(1, { timeout: 30000 });
+    await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 });   // the simple page (PR 1466): four rows
+    await expect(page.locator('#pick')).toHaveValue(/.+/, { timeout: 30000 });
     await shot(page, 'view-as-link-opens-the-page-on-his-class');
   });
 
@@ -87,14 +87,16 @@ test('"What\'s open, when" is first in the sidebar for every teacher, also in vi
     await expect(page.locator('#thClassChoice .cch-one').first()).toBeEnabled({ timeout: 45000 });   // his own: he can use them
     await shot(page, 'teacher-own-sidebar-and-lock-controls');
     await firstClassItem(page).click();
-    await expect(page.locator('.tabs')).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('#rows .grow')).toHaveCount(4, { timeout: 45000 });
     await expect(page.locator('#switchBox')).toBeHidden();
     const mine = await page.evaluate(async () => {
       const w = window as any, uid = w.firebase.auth().currentUser.uid;
       const m = (await w.firebase.database().ref('b3Games/workspaces/b3-2026/teachers/' + uid + '/classIds').once('value')).val() || {};
       return Object.keys(m).filter(k => m[k] === true).length;
     });
-    await expect(page.locator('#list button')).toHaveCount(mine, { timeout: 30000 });
+    // Only his classes: a picker with exactly his classes, or just the name when he has one.
+    if (mine > 1) await expect(page.locator('#pick option')).toHaveCount(mine, { timeout: 30000 });
+    else await expect(page.locator('#className')).toBeVisible({ timeout: 30000 });
     await shot(page, 'teacher-page-lists-only-his-classes');
   });
 });

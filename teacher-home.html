@@ -36,7 +36,7 @@
 <script src="shared/teacher-home-icons.js?v=20261220-ol6"></script><script src="shared/teacher-home-layout.js?v=20261220-ol6"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261215-waitall"></script>
-<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-choice.js?v=20261215-day1"></script>
+<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-choice.js?v=20261220-viewas"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
@@ -132,7 +132,8 @@ function classCatalog(id,row,siteSettings,user){
  });
  const side={};
  // The new lock (owner, 20 Dec 2026): every teacher sets what is open for his own class, and uses ⚡ Open now, on one page.
- if(!previewActive)side['whats-open']={title:"What's open, when",icon:'⚡',href:R.withClass('one-lock.html',id)};
+ // Also in "view as teacher" (owner, 20 Dec 2026): the owner sees it where the teacher does, and it opens the real page for that class.
+ side['whats-open']={title:"What's open, when",icon:'⚡',href:R.withClass('one-lock.html',id)};
  side['manage-class']={title:'Manage Class',icon:'👥',href:previewActive?previewHref('manage-class',id):R.withClass('admin.html?tab=students',id)};
  if(!previewActive)side['act-as-student']={title:'Sign in as Student',icon:'🙋',action:()=>api.openActAsStudentPicker()};
  if(isOn('homework'))side['homework']={title:'Homework & Assignments',icon:'📝',href:ownOnly(R.withClass('assignment-center/teacher.html',id)),attrs:{id:'homeworkCenterCard'}};
@@ -359,7 +360,7 @@ async function render(user,access){
  q("gate").classList.add("hidden");q("thShell").classList.remove("hidden");
  q("signOut").classList.toggle("hidden",previewActive);
  q("who").textContent=user?.email||"Teacher";
- q('fttQuickHost').classList.toggle('hidden',previewActive||principalHome);if(window.B3ClassChoice&&!window.__thClassChoice&&!previewActive&&!principalHome)window.__thClassChoice=window.B3ClassChoice.mount(q('thClassChoice'),{classId:()=>{const v=q('homeClassPick').value;return v==='all'?'':v||(window.B3ClassGate&&window.B3ClassGate.current?window.B3ClassGate.current():'')},timesHref:id=>R.withClass('class-schedule.html',id)});if(window.__thClassChoice&&(previewActive||principalHome)){window.__thClassChoice.destroy();window.__thClassChoice=null;q('thClassChoice').hidden=true;q('thClassChoice').classList.add('hidden');}q('thLock').classList.toggle('hidden',previewActive||principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
+ q('fttQuickHost').classList.toggle('hidden',principalHome);if(window.__thClassChoice&&window.__thClassChoice.readOnly!==previewActive){window.__thClassChoice.destroy();window.__thClassChoice=null;}if(window.B3ClassChoice&&!window.__thClassChoice&&!principalHome)window.__thClassChoice=window.B3ClassChoice.mount(q('thClassChoice'),{readOnly:previewActive,classId:()=>{const v=q('homeClassPick').value;return v==='all'?'':v||(window.B3ClassGate&&window.B3ClassGate.current?window.B3ClassGate.current():'')},timesHref:id=>R.withClass('class-schedule.html',id)});if(window.__thClassChoice&&principalHome){window.__thClassChoice.destroy();window.__thClassChoice=null;q('thClassChoice').hidden=true;q('thClassChoice').classList.add('hidden');}q('thLock').classList.toggle('hidden',principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
  q('app').classList.toggle('hidden',!principal&&!access.claimPending);
  if(access.claimPending&&!principal){q('principalSummary').innerHTML='<p>Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.</p>';}
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}

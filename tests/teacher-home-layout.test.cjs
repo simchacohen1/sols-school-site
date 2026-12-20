@@ -102,3 +102,16 @@ test('titles are trimmed and limited; reset is just the default layout', () => {
   assert.equal(L.renameSection(L.defaultLayout(), 'live', '   ').sections[0].title, 'Teach Live');
   assert.deepEqual(ids(L.resolve(null, ALL)), ids(L.resolve(L.defaultLayout(), ALL)));
 });
+
+// Owner, 20 Dec 2026: "What's open, when" is at the top of the sidebar for every teacher, also in an old saved layout and in
+// "view as teacher" (it was left out there, so the owner viewing Rabbi Kosofsky's home did not see it).
+test('"What\'s open, when" is always first in the sidebar, whatever the saved layout, and also in view-as', () => {
+  const side = ['manage-class', 'approvals', 'student-report', 'whats-open'];
+  assert.equal(L.sidebarSplit(null, side).top[0], 'whats-open');
+  const old = { sections: [], hidden: [], pinned: ['manage-class', 'approvals'] };
+  assert.equal(L.sidebarSplit(old, side).top[0], 'whats-open', 'a layout saved before the link existed');
+  const unpinned = L.setPinned(L.defaultLayout(), 'whats-open', false);
+  assert.equal(L.sidebarSplit(unpinned, side).top[0], 'whats-open');
+  const home = require('fs').readFileSync(require('path').join(__dirname, '..', 'teacher-home.html'), 'utf8');
+  assert.match(home, /\n side\['whats-open'\]=\{title:"What's open, when"/, 'no "if(!previewActive)" in front of it');
+});

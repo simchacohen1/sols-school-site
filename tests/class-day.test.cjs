@@ -160,7 +160,11 @@ test('Teacher Home: three choices in their own row, with the current one marked;
   const html = read('teacher-home.html'), js = read('class-choice.js'), css = read('teacher-home.css');
   assert.match(html, /<main class="th-main" id="thMain">\n   <div id="thClassChoice"/);
   assert.match(html, /class-day\.js\?v=[^"]+"><\/script><script src="class-choice\.js/);
-  assert.match(html, /!previewActive&&!principalHome\)window\.__thClassChoice=/);
+  // Owner, 20 Dec 2026: teachers always see their lock controls, also in "View as teacher", where they are view only.
+  assert.match(html, /if\(window\.B3ClassChoice&&!window\.__thClassChoice&&!principalHome\)window\.__thClassChoice=window\.B3ClassChoice\.mount\(q\('thClassChoice'\),\{readOnly:previewActive,/);
+  assert.match(html, /q\('fttQuickHost'\)\.classList\.toggle\('hidden',principalHome\)/, 'the top-bar lock button shows in view-as too');
+  const choice = fs.readFileSync(path.join(__dirname, '..', 'class-choice.js'), 'utf8');
+  assert.match(choice, /function usable\(\) \{ return !opts\.readOnly && /, 'view only: nothing can be pressed');
   assert.doesNotMatch(html + css, /thSiteSwitch|\.csw/);
   assert.match(js, /'role', 'radio'/); assert.match(js, /setClassChoice\(id, choice\)/); assert.doesNotMatch(js, /confirm\(|alert\(/);
   assert.doesNotMatch(css.slice(css.indexOf('.th-choice'), css.indexOf('.cch-now a')), /position:(fixed|absolute)|z-index/);

@@ -134,9 +134,19 @@ test('Open now ends with the slot; with no slot running when the next one starts
   assert.equal(L.openNowEnds(MORNING, ny('14:00')), ny('00:00', '15'));
   assert.equal(L.openNowEnds(null, ny('14:00')), ny('00:00', '15'));
 });
-test('the emergency lock beats everything, Class Pointer, Open now and one boy too', () => {
+test('the emergency lock beats everything but Class Pointer: Open now and one boy too', () => {
   const o = boy({ am: { ...MORNING, now: { n: { who: 'boys', boys: { s1: true }, items: { checkers: true }, at: 9, until: ny('20:00') } } } }, { emergency: true, leading: { am: { item: 'chazara', at: 1 } }, homeworkTask: true });
-  for (const t of ['09:00', '10:20', '18:00']) assert.deepEqual(L.openItems(o, ny(t)), []);
+  for (const t of ['09:00', '10:20', '18:00']) assert.deepEqual(L.openItems(o, ny(t)), ['class-pointer']);
+});
+// Owner, 20 Dec 2026: Class Pointer stays open for boys even in the emergency lock; the teacher controls it himself.
+test('Class Pointer stays open in the emergency lock, at every hour and with nothing set', () => {
+  for (const t of ['00:30', '09:00', '10:20', '18:00', '23:30']) {
+    for (const o of [boy({ am: MORNING }, { emergency: true }), boy({ am: null }, { emergency: true }), boy({ am: undefined }, { emergency: true })]) {
+      assert.equal(L.evaluate(o, 'class-pointer', ny(t)).open, true, t);
+      assert.equal(L.evaluate(o, 'class-pointer', ny(t)).reason, 'class-pointer');
+      assert.equal(L.isOpen(o, 'davening', ny(t)), false, 'everything else stays closed');
+    }
+  }
 });
 test('what could not be read is locked, never open; Class Pointer still works', () => {
   for (const o of [undefined, {}, boy({}), boy({ am: undefined, b: MORNING }), boy({ am: 'x' }), { classes: { am: MORNING } }]) {
@@ -227,8 +237,10 @@ test('clash warning: closing what another teacher opened warns too; class hours 
   assert.deepEqual(L.clashes(o, { ...closing, from: ny('09:00'), to: ny('12:00') }), [], 'his own class hours');
 });
 
-// Step 3 (the teacher's settings page) loads it to show and save settings. Nothing a boy uses, and no lock check, loads it before switch day.
-const SETTINGS_ONLY = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock.cjs', 'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock.cjs', 'one-lock-editor.js', 'one-lock.html'];
+// Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it only through
+// one-lock-server.cjs, which they ask only while the switch is on (tests/one-lock-server.test.cjs). No boys' page loads it before step 6.
+const SETTINGS_ONLY = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock.cjs',
+  'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock.cjs', 'one-lock-editor.js', 'one-lock.html'];
 test('not in use yet: only the teacher\'s settings page and its save load it; no boys\' page and no lock check', () => {
   const root = path.join(__dirname, '..');
   const files = execFileSync('git', ['ls-files', '*.html', '*.js', '*.cjs', '*.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(f => f && !f.startsWith('tests/') && f !== 'shared/one-lock.js');

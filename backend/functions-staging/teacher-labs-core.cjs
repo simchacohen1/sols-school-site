@@ -30,6 +30,7 @@ const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {allowsTool,dayStatus}=require('./multiplayer-lock-policy.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const arcadeOpen=require('./arcade-open-policy.cjs');
+const oneLockServer=require('./one-lock-server.cjs');
 const {checkHtml,cleanText}=require('./class-activities-core.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 
@@ -101,13 +102,16 @@ async function loadTool(get,id){
 // A tool boys may see: not switched off, and its builder is still a builder.
 async function live(get,tool){return!!tool&&!tool.disabled&&!!await builderOf(get,tool.owner)}
 
-async function classState(get,classId){
+async function classState(get,classId,studentId){
+  // The one lock (step 5), once switched on: each tool must be open for this boy (all his classes asked). Off: as before.
+  if(await oneLockServer.isOn({get},WS,classId))return{oneLock:await oneLockServer.boyLens({get},{workspaceId:WS,studentId,classId})};
   const arcade=`multiplayerCenter/workspaces/${WS}/classes/${classId}`;
   const [settings,access,siteEnabled,itemAccess,defaults,schedule]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`${arcade}/itemAccess`),get(`multiplayerCenter/workspaces/${WS}/schoolDefaults`),get(`${arcade}/schedule`)]);
   return{settings:settings||{},access:access||{},siteEnabled,schedule,itemAccess:itemAccess||{},school:{defaultOn:(defaults&&defaults.defaultOn)||{}}};
 }
 // Is this tool open for this boy right now? The site / class lock (Class Access), then the teacher's 🔒 panel switch for the tool.
 function openNow(state,{classId,studentId,id,now}){
+  if(state.oneLock)return oneLockServer.evaluate(state.oneLock,itemOf(id),now()).open===true;
   const ok=allowsTool({tool:'labs',actorRole:'student',classId,studentId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled===false?false:undefined,schedule:state.schedule},date:new Date(now())});
   // "Allow now": while the class is locked only the tools the teacher let through are open (whatever the normal list says).
   if(!ok)return lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
@@ -180,7 +184,7 @@ async function saveWork({store,get,identity,body,now}){
   try{JSON.parse(value)}catch(_){throw fail('That value cannot be saved (it is not plain data).',400)}
   const {classId,studentId}=await authorizeStudent(get,identity);
   const tool=await loadTool(get,id);
-  if(!tool||tool.classIds[classId]!==true||!await live(get,tool)||!openNow(await classState(get,classId),{classId,studentId,id,now}))
+  if(!tool||tool.classIds[classId]!==true||!await live(get,tool)||!openNow(await classState(get,classId,studentId),{classId,studentId,id,now}))
     throw fail('Your teacher has not opened this tool right now.',403);
   const t=now(),day=nyDay(t);
   let reason='';
@@ -375,7 +379,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     let classId,studentId=null;
     if(student)({classId,studentId}=await authorizeStudent(get,identity));
     else{classId=body?.classId;await authorize({get,identity,classId,ownerEmail,stagingPassword})}
-    const state=student?await classState(get,classId):null;
+    const state=student?await classState(get,classId,studentId):null;
     const rows=[];
     for(const id of await idsForClass(get,classId)){
       const t=await loadTool(get,id);
@@ -397,7 +401,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const tools=[];
     if(student){
       const {classId,studentId}=await authorizeStudent(get,identity);
-      const state=await classState(get,classId);
+      const state=await classState(get,classId,studentId);
       for(const id of ids){const t=await loadTool(get,id);if(t&&!t.disabled&&t.classIds[classId]===true)tools.push(row(t,{open:openNow(state,{classId,studentId,id,now})}))}
       if(!tools.length)throw fail('This lab has no tools for your class.',404);
       return{lab,teacher:b.name,role:'student',tools};
@@ -427,10 +431,10 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const tool=await loadTool(get,id);
     if(student){
       const {classId,studentId}=await authorizeStudent(get,identity);
-      const state=await classState(get,classId);
+      const state=await classState(get,classId,studentId);
       const ok=!!tool&&tool.classIds[classId]===true&&await live(get,tool)&&openNow(state,{classId,studentId,id,now});
       // Open only by "Allow now" during a class lock: the tool's page then also lifts the per-tool lock the big LOCK button set.
-      const allowed=ok&&lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
+      const allowed=ok&&!state.oneLock&&lockAllow.allowedThroughLock({item:itemOf(id),classId,settings:state.settings,classRow:{access:state.access,siteEnabled:state.siteEnabled,schedule:state.schedule},itemAccess:state.itemAccess,date:new Date(now())});
       if(action==='check')return allowed?{open:ok,allowed}:{open:ok};
       if(!ok)throw fail(tool&&tool.classIds[classId]===true?'Your teacher has not opened this tool right now.':'That tool is not available.',tool?403:404);
       const profile=await get(`b3Games/students/${studentId}/profile`);
@@ -569,7 +573,7 @@ async function serve({id,token,store,bucket,now=Date.now,fetchDest=''}){
     if(await get(`${base}classes/${classId}/active`)===false)return{status:404};
     const member=await get(`${base}classes/${classId}/members/${studentId}`);
     if(!member||member.active===false)return{status:404};
-    if(!openNow(await classState(get,classId),{classId,studentId,id,now}))return{status:404};
+    if(!openNow(await classState(get,classId,studentId),{classId,studentId,id,now}))return{status:404};
   }
   const [data]=await bucket.file(`teacherLabs/${id}.html`).download().catch(()=>[null]);
   if(!data)return{status:404};

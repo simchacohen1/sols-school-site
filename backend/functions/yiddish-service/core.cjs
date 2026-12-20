@@ -6,6 +6,7 @@ const story2=require('./story2.json');const words2=story2.words;
 const studentTools=require('../student-tool-policy.js');
 const classDay=require('../class-day.cjs');
 const lockAllow=require('../lock-allow-server.cjs');
+const oneLockServer=require('../one-lock-server.cjs');
 const vm=require('node:vm'),fs=require('node:fs');
 const sandbox={window:{},Intl,Date,console};vm.runInNewContext(fs.readFileSync(__dirname+'/site-policy.js','utf8'),sandbox);const policy=sandbox.window.B3SiteSettings;
 const fail=(code,message,details)=>{throw Object.assign(new Error(message),{code},details?{details}:{})};
@@ -77,6 +78,11 @@ async function identity(body){
  const session=await get('yiddishPrivate/sessions/'+hash(t));if(!session||session.expires<now())fail(401,'Please sign in again.');
  const row=await studentRecord(session.studentId,session.classId),classId=row.classId;
  if(row.profile&&session.passcodeHash!==hash(await passcodeFor(session.studentId,row.profile,classId)))fail(401,'Your passcode changed. Sign in again.');
+ // The one lock (step 5), once switched on: Yiddish must be open for this boy (all his classes asked). Off: the checks below, as before.
+ if(await oneLockServer.isOn({get},WORKSPACE,classId)){
+  if((await oneLockServer.forBoy({get},{workspaceId:WORKSPACE,studentId:session.studentId,classId,item:'yiddish',now:now()})).open!==true)fail(403,'Yiddish is closed right now.');
+  return {id:session.studentId,name:row.profile?.name||row.classRecord.members[session.studentId].name||session.studentId,classId};
+ }
  const settings=await get('b3Games/siteSettings')||{};
  if(settings.siteEnabled===false)fail(403,'Yiddish is closed for your class right now.');   // the owner's emergency lock beats everything
  // Yiddish is a learning game: it closes in class with the other games (owner, 16 Dec 2026). A class outside B3 that does not keep to its times

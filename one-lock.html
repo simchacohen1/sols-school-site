@@ -34,7 +34,8 @@
 <script>window.firebase&&firebase.database||document.write('<script src="vendor/firebase/12.15.0/firebase-database-compat.js"><\/script>')</script>
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
-<script src="shared/one-lock.js?v=20261218-ol1"></script>
+<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script>
+<script src="shared/one-lock.js?v=20261220-ol5"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
   *{box-sizing:border-box}
@@ -43,6 +44,7 @@
   header{display:flex;align-items:center;gap:12px;flex:none;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
   header h1{white-space:nowrap;flex:none;font-size:18px;margin:0}
   header a{font-size:14px;padding:6px 12px;border-radius:16px;background:#475569;color:#fff;text-decoration:none;white-space:nowrap}
+  td.when{white-space:nowrap;font-size:14px}td.when.brk{color:#475569}td.when b{margin-right:4px}
   #notYet{font-size:13px;font-weight:700;color:var(--amber);background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:3px 10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   main{flex:1 1 auto;min-height:0;display:flex;gap:12px;padding:12px 14px}
   .box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -144,6 +146,6 @@
   <div class="chips" id="exItems"></div>
   <div class="actions"><button type="button" id="exDone">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261220-ol4"></script>
+<script src="one-lock-editor.js?v=20261220-ol5"></script>
 </body>
 </html>

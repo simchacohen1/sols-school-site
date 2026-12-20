@@ -15,14 +15,15 @@
   var SAVE_URL = 'https://us-central1-b3-games.cloudfunctions.net/oneLockSave';
   var OWNER_EMAIL = 'simcha5770@gmail.com';
   var TABS = {
-    every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. Add each part of the day and tap what is open in it. Set it once: it repeats every day. Nothing ticked = locked.' },
-    fri: { part: 'class', day: 'fri', text: 'Friday can follow the other school days, have its own times, or have no class.' },
+    every: { part: 'class', day: 'every', text: 'Class time, Monday to Friday. The times come from the Class times page; tap what is open in each one. Set it once: it repeats every day. Nothing ticked = locked.' },
+    fri: { part: 'class', day: 'fri', text: 'Friday\'s times come from the Class times page. Its choices can follow the other school days or be its own.' },
     free: { part: 'free', day: 'every', text: 'After all of a boy\'s classes are over, for example Homework in the evening. Set it once: it repeats every day. Nothing ticked = locked.' },
     off: { part: 'free', day: 'off', text: 'Days with no school. Nothing ticked = locked all day.' },
     now: { text: 'Open one or a few items right away, for the whole class or some boys. It ends by itself when the time that is running ends.' }
   };
   var KEYS = ['every', 'fri', 'free', 'off'];
-  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = 'every';
+  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = 'every', times = null;
+  var D = window.B3ClassDay;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
 
@@ -65,14 +66,49 @@
       return { id: id, start: s.start || '', end: s.end === '24:00' ? '23:59' : s.end || '', open: open, items: items, early: s.early === true };
     }).sort(function (a, b) { return minute(a.start) - minute(b.start); });
   }
+  // Class time (step 5): ONE place for times, the Class times page. Each class time is a row (p1, p2 ...) and each gap between two
+  // of them a break (b1 = the break after class time 1). The teacher only chooses what is open in each.
+  function dayWindows(day) {
+    var v = times && times[day], list = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }) : [];
+    return list.filter(function (w) { return w && minute(w.start) >= 0 && minute(w.end) > minute(w.start); })
+      .sort(function (a, b) { return minute(a.start) - minute(b.start); });
+  }
+  // The weekday whose times the School days tab shows: the first of Monday to Thursday that has class.
+  function schoolDay() { return ['mon', 'tue', 'wed', 'thu'].filter(function (d) { return dayWindows(d).length; })[0] || 'mon'; }
+  function linkedRows(day, saved) {
+    var out = [], list = dayWindows(day);
+    function row(id, start, end, name) {
+      var s = (saved && saved[id]) || {}, open = {}, items = {};
+      Object.keys(s.open || {}).forEach(function (c) { if (s.open[c] && s.open[c].on === true) open[c] = true; });
+      Object.keys(s.items || {}).forEach(function (i) { if (s.items[i] && typeof s.items[i].on === 'boolean') items[i] = s.items[i].on; });
+      return { id: id, start: start, end: end, name: name, open: open, items: items, linked: true };
+    }
+    list.forEach(function (w, i) {
+      out.push(row('p' + (i + 1), w.start, w.end, 'Class time ' + (i + 1)));
+      var next = list[i + 1];
+      if (next && minute(next.start) > minute(w.end)) out.push(row('b' + (i + 1), w.end, next.start, 'Break'));
+    });
+    return out;
+  }
   function draftOf(key) {
     var t = TABS[key], part = rec && rec[t.part], v = part ? part[t.day] : null;
-    if (key === 'fri') return { mode: v === 'none' ? 'none' : v ? 'own' : 'same', rows: v && v !== 'none' ? rowsOf(v) : [] };
+    if (key === 'every') return { rows: linkedRows(schoolDay(), v) };
+    if (key === 'fri') {
+      var own = !!v && typeof v === 'object';
+      return { mode: own ? 'own' : 'same', rows: linkedRows('fri', own ? v : part && part.every) };
+    }
     return { rows: rowsOf(v) };
   }
   function slotsOf(rows) {
     var out = {};
     rows.forEach(function (r) {
+      if (r.linked) {
+        var c = {};
+        if (Object.keys(r.open).length) c.open = r.open;
+        if (Object.keys(r.items).length) c.items = r.items;
+        if (c.open || c.items) out[r.id] = c;
+        return;
+      }
       var s = { start: r.start, end: r.end === '23:59' ? '24:00' : r.end };
       if (Object.keys(r.open).length) s.open = r.open;
       if (Object.keys(r.items).length) s.items = r.items;
@@ -82,6 +118,7 @@
     return out;
   }
   function problem(rows) {
+    if (rows.some(function (r) { return r.linked; })) return '';
     var sorted = rows.slice().sort(function (a, b) { return minute(a.start) - minute(b.start); });
     for (var i = 0; i < sorted.length; i++) {
       var r = sorted[i];
@@ -113,9 +150,10 @@
     var d = drafts[tab];
     if (tab === 'fri') {
       var box = el('div', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
-      [['same', 'Same as other school days'], ['own', 'Its own times'], ['none', 'No class on Friday']].forEach(function (o) {
+      if (times && !dayWindows('fri').length) { pane.appendChild(el('p', { className: 'empty', text: 'No class on Friday on the Class times page, so Friday is a day off.' })); pane.appendChild(timesLink()); return; }
+      [['same', 'Same choices as other school days'], ['own', 'Its own choices']].forEach(function (o) {
         var r = el('input', { type: 'radio', name: 'fri', value: o[0], checked: d.mode === o[0] });
-        r.addEventListener('change', function () { d.mode = o[0]; if (o[0] === 'own' && !d.rows.length) d.rows = drafts.every.rows.map(function (x) { return JSON.parse(JSON.stringify(x)); }); touch('fri'); draw(); });
+        r.addEventListener('change', function () { d.mode = o[0]; d.rows = linkedRows('fri', o[0] === 'own' ? rowsToSaved(d.rows) : rec && rec.class && rec.class.every); touch('fri'); draw(); });
         box.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
       });
       pane.appendChild(box);
@@ -123,16 +161,39 @@
     }
     drawGrid(pane, d, tab);
   }
+  // Saved shape of linked rows, to start Friday's own choices from what the tab shows.
+  function rowsToSaved(rows) {
+    var out = {};
+    rows.forEach(function (r) {
+      var c = { open: {}, items: {} };
+      Object.keys(r.open).forEach(function (k) { c.open[k] = { on: true }; });
+      Object.keys(r.items).forEach(function (k) { c.items[k] = { on: r.items[k] }; });
+      out[r.id] = c;
+    });
+    return out;
+  }
+  function timesLink() {
+    var a = el('a', { href: 'class-schedule.html?class=' + encodeURIComponent(cid), className: 'small light timesLink', text: 'Change the times on the Class times page' });
+    a.style.display = 'inline-block'; a.style.marginTop = '8px';
+    return a;
+  }
   function drawGrid(pane, d, key) {
+    var linked = key === 'every' || key === 'fri';
+    if (linked && !times) { pane.appendChild(el('p', { className: 'empty', text: 'Loading the class times…' })); return; }
+    if (linked && !d.rows.length) { pane.appendChild(el('p', { className: 'empty', text: 'This class has no class times yet. Set them on the Class times page, then choose what is open in each one here.' })); pane.appendChild(timesLink()); return; }
     if (!d.rows.length) pane.appendChild(el('p', { className: 'empty', text: 'No times yet, so everything is locked. Add a time below.' }));
     else {
       var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: c.name }); })).concat([el('th', { text: 'Exceptions' }), el('th', {})]));
       var body = el('tbody');
       d.rows.forEach(function (r, i) {
-        var from = el('input', { type: 'time', value: r.start, 'aria-label': 'Starts' }), to = el('input', { type: 'time', value: r.end, 'aria-label': 'Ends' });
-        from.addEventListener('change', function () { r.start = from.value; touch(key); drawTabs(); });
-        to.addEventListener('change', function () { r.end = to.value; touch(key); drawTabs(); });
-        var cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
+        var cells;
+        if (r.linked) cells = [el('td', { className: r.id.charAt(0) === 'b' ? 'when brk' : 'when' }, [el('b', { text: r.name }), document.createTextNode(' ' + show12(r.start) + ' – ' + show12(r.end))])];
+        else {
+          var from = el('input', { type: 'time', value: r.start, 'aria-label': 'Starts' }), to = el('input', { type: 'time', value: r.end, 'aria-label': 'Ends' });
+          from.addEventListener('change', function () { r.start = from.value; touch(key); drawTabs(); });
+          to.addEventListener('change', function () { r.end = to.value; touch(key); drawTabs(); });
+          cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
+        }
         L.CATEGORIES.forEach(function (c) {
           var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': c.name + ' ' + (i + 1) });
           b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
@@ -144,11 +205,12 @@
         ex.addEventListener('click', function () { openExceptions(r, key); });
         var del = el('button', { type: 'button', className: 'small grey', text: '✕', title: 'Remove this time', 'aria-label': 'Remove time ' + (i + 1) });
         del.addEventListener('click', function () { d.rows.splice(i, 1); touch(key); draw(); });
-        cells.push(el('td', {}, [ex]), el('td', {}, [del]));
+        cells.push(el('td', {}, [ex]), el('td', {}, r.linked ? [] : [del]));
         body.appendChild(el('tr', {}, cells));
       });
       pane.appendChild(el('table', { 'aria-label': 'Times' }, [el('thead', {}, [head]), body]));
     }
+    if (linked) { pane.appendChild(timesLink()); return; }
     var add = el('button', { type: 'button', className: 'small light', text: '+ Add a time' });
     add.style.marginTop = '8px';
     add.addEventListener('click', function () {
@@ -282,7 +344,7 @@
     keys.reduce(function (chain, k) {
       return chain.then(function () {
         var d = drafts[k], t = TABS[k];
-        var slots = k === 'fri' && d.mode === 'same' ? null : k === 'fri' && d.mode === 'none' ? 'none' : d.rows.length ? slotsOf(d.rows) : null;
+        var slots = k === 'fri' && d.mode === 'same' ? null : d.rows.length ? slotsOf(d.rows) : null;
         return post({ action: 'slots', part: t.part, day: t.day, slots: slots, seen: seen }).then(function (j) { if (forClass === cid) { took(j.record); dirty[k] = false; heads = heads.concat(j.clashes || []); } });
       });
     }, Promise.resolve()).then(function () {
@@ -306,7 +368,8 @@
   $('find').addEventListener('input', drawList);
   function choose(id) {
     if (stopWatch) stopWatch();
-    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; notes([]); say('Loading…');
+    cid = id; rec = null; seen = 0; boys = null; nowPick = {}; nowBoys = {}; dirty = {}; times = null; notes([]); say('Loading…');
+    loadTimes(id);
     try { localStorage.setItem('b3OneLockClass', id); } catch (e) { /* not needed */ }
     drawList(); loadDrafts(true); draw();
     var ref = db.ref('b3Games/workspaces/' + wid + '/oneLock/' + id), first = true;
@@ -323,6 +386,17 @@
   window.addEventListener('beforeunload', function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   function value(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }
+  // The class times, from the ONE place they are set: the Class times page (B3 ET and WT: their own timetable).
+  function loadTimes(id) {
+    var b3 = D && D.isB3(id), path = b3 ? 'b3Games/siteSettings/classAccess/' + id : 'multiplayerCenter/workspaces/' + wid + '/classes/' + id + '/schedule';
+    value(path).then(function (v) {
+      if (id !== cid) return;
+      var access = {}; access[id] = v;
+      times = b3 ? D.timesOf(id, { settings: { classAccess: access } }) : (v && v.days && typeof v.days === 'object' ? v.days : {});
+      ['every', 'fri'].forEach(function (k) { if (!dirty[k]) drafts[k] = draftOf(k); });
+      if (!$('ex').open) draw();
+    }, function () { if (id === cid) { times = {}; say('Could not load the class times. Check your internet and open this page again.', true); draw(); } });
+  }
   // Only the ids of all classes (for the owner), never the whole class records.
   function allClassIds() {
     return user.getIdToken().then(function (token) {

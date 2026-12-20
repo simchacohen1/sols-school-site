@@ -13,6 +13,7 @@ const crypto=require('node:crypto');
 const {authorize,validId,roster}=require('./teacher-student-files-core.cjs');
 const {featureLockedForClass}=require('./student-locks-core.cjs');
 const {allowsTool}=require('./multiplayer-lock-policy.cjs');
+const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 
@@ -76,6 +77,8 @@ async function authorizeStudent({get,identity}){
 }
 // Is Class Activities open for this class right now? (Class Access switches/schedules and the teacher's own locks.)
 async function lockedFor({get,classId,studentId,now}){
+  // The one lock (step 5), once switched on: Class Activities must be open for this boy (all his classes asked). Off: as before.
+  if(await oneLockServer.isOn({get},WS,classId))return(await oneLockServer.forBoy({get},{workspaceId:WS,studentId,classId,item:FEATURE,now:now()})).open!==true;
   const [settings,access,siteEnabled,schedule,grant]=await Promise.all([get('b3Games/siteSettings'),get(`${base}classes/${classId}/access`),get(`${base}classes/${classId}/siteEnabled`),get(`multiplayerCenter/workspaces/${WS}/classes/${classId}/schedule`),get(`${base}classes/${classId}/toolGrants/${FEATURE}`)]);
   // Like every other tool, a class other than the two original ones needs the teacher's Class Access grant for it.
   if(classId!=='et'&&classId!=='wt'&&grant!==true)return true;

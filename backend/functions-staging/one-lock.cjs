@@ -5,8 +5,8 @@
  * game-gate.js decide. Pure functions: no page, no network, no clock of its own (the caller passes the school's time).
  *
  * Everything is LOCKED unless a teacher opened it. Order for one item:
- *   1. the owner's emergency lock            locked, Class Pointer too
- *   2. Class Pointer                         open
+ *   1. Class Pointer                         open, always: the teacher controls it himself (owner, 20 Dec 2026), also in the emergency lock
+ *   2. the owner's emergency lock            locked
  *   3. a teacher-only page, an unknown item, or a tool that is off for this boy (o.off)      locked
  *   4. whose time is it? Inside the hours of one or more of his classes only those classes are asked, and with two at once the item
  *      is open only if BOTH say open. Outside all of them it is free time: every class of his is asked, the newest choice wins.
@@ -87,13 +87,42 @@
     if (mine === 'none') return [];
     return slotsOf(isObject(mine) ? mine : weekend(day) ? null : own(lists, 'every'));
   }
+  // ---------- class times from the Class times page (step 5: ONE place to set times) ----------
+  // record.times (never saved: the caller adds it, see withTimes) = the class's class times, { mon: [{start,end}] or { a:{start,end} } }.
+  // With it the class's own slots carry no times: record.class.<day or every> = { p1: {open, items}, b1: {...} }, where p1 is the day's
+  // first class time and b1 the break after it. A day without its own choices uses "every". The hours stay where the times page says.
+  function windowsOf(times, day) {
+    var v = own(times, day), list = Array.isArray(v) ? v : values(v);
+    return list.filter(isObject).map(function (w) { return { start: minuteOf(w.start), end: minuteOf(w.end) }; })
+      .filter(function (w) { return w.start >= 0 && w.end > w.start; }).sort(function (a, b) { return a.start - b.start; });
+  }
+  function linkedSlots(record, day) {
+    var lists = record.class, mine = own(lists, day), choices = isObject(mine) ? mine : own(lists, 'every'), out = [];
+    windowsOf(record.times, day).forEach(function (w, i, all) {
+      out.push({ start: w.start, end: w.end, key: 'p' + (i + 1), slot: own(choices, 'p' + (i + 1)) || {} });
+      var next = all[i + 1];
+      if (next && next.start > w.end) out.push({ start: w.end, end: next.start, key: 'b' + (i + 1), slot: own(choices, 'b' + (i + 1)) || {} });
+    });
+    return out;
+  }
+  // The record with its class times added (undefined stays undefined: not read).
+  function withTimes(record, times) {
+    if (record === undefined) return undefined;
+    var out = {};
+    Object.keys(isObject(record) ? record : {}).forEach(function (k) { out[k] = record[k]; });
+    out.times = isObject(times) ? times : {};
+    return out;
+  }
+
   // -> { hours: {start, end} | null, classSlots, freeSlots, dayOff }
   function dayOf(record, m) {
     record = record || {};
+    var linked = isObject(record.times);
     var noSchool = record.noSchool === m.date, lists = record.class, free = record.free;
-    var classSlots = noSchool ? [] : daySlots(lists, m.day);
+    var classSlots = noSchool ? [] : linked ? linkedSlots(record, m.day) : daySlots(lists, m.day);
     // A class with no class slots at all has ordinary weekdays, not a week of days off.
-    var hasClass = Object.keys(isObject(lists) ? lists : {}).some(function (d) { return slotsOf(lists[d]).length > 0; });
+    var hasClass = linked ? DAYS.some(function (d) { return windowsOf(record.times, d).length > 0; })
+      : Object.keys(isObject(lists) ? lists : {}).some(function (d) { return slotsOf(lists[d]).length > 0; });
     var dayOff = noSchool || (!classSlots.length && (weekend(m.day) || hasClass));
     var freeSlots = dayOff ? (!noSchool && own(free, m.day) !== undefined ? daySlots(free, m.day) : slotsOf(own(free, 'off'))) : daySlots(free, m.day);
     var hours = classSlots.length ? { start: classSlots[0].start, end: Math.max.apply(null, classSlots.map(function (s) { return s.end; })) } : null;
@@ -152,8 +181,8 @@
   //    when locked: 'emergency' | 'unknown' (not read) | 'not-an-item' | 'off' | 'closed' (a teacher closed it) | 'not-opened'
   function evaluate(o, id, ms) {
     o = o || {}; id = String(id || '');
-    if (o.emergency === true) return be(false, 'emergency');
     if (id === POINTER) return be(true, 'class-pointer');
+    if (o.emergency === true) return be(false, 'emergency');
     var p = policy();
     if (!p || o.emergency !== false || !(number(ms) > 0)) return be(false, 'unknown');
     if (id !== HUB && !categoryOf(id, null, null)) return be(false, 'not-an-item');
@@ -275,7 +304,8 @@
   }
 
   var api = { DAYS: DAYS, CATEGORIES: CATEGORIES, categoryOf: categoryOf, decides: decides, evaluate: evaluate, isOpen: isOpen, openItems: openItems,
-    nextChange: nextChange, closesAt: closesAt, openNowEnds: openNowEnds, clashes: clashes, hoursLeft: hoursLeft, clashesOf: clashesOf };
+    nextChange: nextChange, closesAt: closesAt, openNowEnds: openNowEnds, clashes: clashes, hoursLeft: hoursLeft, clashesOf: clashesOf,
+    withTimes: withTimes, classSlotsOf: function (record, ms) { return dayOf(record, moment(ms)).classSlots; } };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3OneLock = api;
 })(typeof window !== 'undefined' ? window : globalThis);

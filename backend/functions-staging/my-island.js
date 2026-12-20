@@ -23,6 +23,7 @@ const core = require('./my-island-core.cjs');
 const arcadeOpen = require('./arcade-open-policy.cjs');
 const { dayStatus } = require('./multiplayer-lock-policy.cjs');
 const lockAllow = require('./lock-allow-server.cjs');
+const oneLockServer = require('./one-lock-server.cjs');
 
 const OWNER_EMAIL = 'owner@funtorahtools-staging.test';
 const WORKSPACE = 'b3-2026';
@@ -60,8 +61,12 @@ async function isOwner(decoded) {
   return !!(row && row.active !== false);
 }
 // My Island is closed by default: it must be open for the boy's class right now.
-async function isOpen(classId) {
+async function isOpen(classId, studentId) {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(String(classId || ''))) return false;
+  // The one lock (step 5), once switched on: My Island must be open for this boy (all his classes asked). Off: as before.
+  if (await oneLockServer.isOn(store, WORKSPACE, classId)) {
+    return (await oneLockServer.forBoy(store, { workspaceId: WORKSPACE, studentId, classId, item: 'my-island' })).open === true;
+  }
   const base = `multiplayerCenter/workspaces/${WORKSPACE}/classes/${classId}`;
   const [flag, itemAccess, defaults, groups] = await Promise.all([store.get(`${base}/gamesLocked`), store.get(`${base}/itemAccess`),
     store.get(`multiplayerCenter/workspaces/${WORKSPACE}/schoolDefaults`).catch(() => null), store.get(`multiplayerCenter/workspaces/${WORKSPACE}/gameGroups`).catch(() => null)]);
@@ -76,8 +81,8 @@ async function isOpen(classId) {
   const state = { gamesLocked: flag, itemAccess, free: day.free, school: { defaultOn: defaults?.defaultOn || {}, dailyMinutes: defaults?.dailyMinutes || {}, groups: groups || {} } };
   return arcadeOpen.evaluate(state, 'my-island', Date.now()).open === true || through();
 }
-async function assertOpen(classId) {
-  if (!await isOpen(classId)) throw fail(403, 'Your teacher has not opened My Island yet.');
+async function assertOpen(classId, studentId) {
+  if (!await isOpen(classId, studentId)) throw fail(403, 'Your teacher has not opened My Island yet.');
 }
 async function savePicture(dataUrl) {
   const m = /^data:image\/(png|webp|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
@@ -116,10 +121,10 @@ exports.myIslandAction = onRequest({ region: 'us-central1', maxInstances: 10, me
     if (action === 'load') return res.json(await core.load(store, ctx));
     if (action === 'coin-info') {
       // The welcome coins are given here too (once), but only where My Island is open, so the Prize Store card shows them.
-      const open = await isOpen(decoded.b3ClassId);
+      const open = await isOpen(decoded.b3ClassId, decoded.b3StudentId);
       return res.json({ ...(await core.coinInfo(store, { ...ctx, giveWelcome: open })), open });
     }
-    await assertOpen(decoded.b3ClassId);
+    await assertOpen(decoded.b3ClassId, decoded.b3StudentId);
     if (action === 'exchange') {
       const result = await core.exchange(store, { ...ctx, purchaseId: String(body.purchaseId || '') }, { points: body.points });
       if (result.ok && !result.repeated) console.log('MY_ISLAND_COINS', JSON.stringify({ studentId, points: result.points, coins: result.coins, balance: result.balance }));

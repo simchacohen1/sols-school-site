@@ -41,10 +41,15 @@ async function newPage(browser: Browser) {
 }
 const saved = async () => { const r = await fetch(`${DB}/${AT}.json?access_token=${encodeURIComponent(TOKEN)}`); expect(r.ok).toBe(true); return (await r.json()) as any; };
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
+// Class times live on the Class times page (step 5: the one place they are set).
+const SCHED = (c: string) => `multiplayerCenter/workspaces/b3-2026/classes/${c}/schedule`;
 const clear = async () => {
-  if (TOKEN && CLASS.startsWith('TEST-')) await rest(AT, { method: 'DELETE' });
-  if (TOKEN && CLASS2.startsWith('TEST-')) await rest(AT2, { method: 'DELETE' });
+  if (TOKEN && CLASS.startsWith('TEST-')) { await rest(AT, { method: 'DELETE' }); await rest(SCHED(CLASS), { method: 'DELETE' }); }
+  if (TOKEN && CLASS2.startsWith('TEST-')) { await rest(AT2, { method: 'DELETE' }); await rest(SCHED(CLASS2), { method: 'DELETE' }); }
 };
+const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri'];
+// This class: 8:45–9:15 and 9:30–10:15 every school day, so 9:15–9:30 is its break.
+const MY_TIMES = { days: Object.fromEntries(WEEK.map(d => [d, { a: { start: '08:45', end: '09:15' }, b: { start: '09:30', end: '10:15' } }])) };
 // New York now: { day: 'sun'..'sat', minute }, and HH:MM for a minute of today (kept inside the day).
 const nyNow = () => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -72,14 +77,18 @@ test('the owner sets the times once, with groups, exceptions, after school and O
   await page.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#notYet')).toContainText('Not in use yet');
   await expect(page.locator('#list button[aria-current=true]')).toBeVisible({ timeout: 45000 });
-  await expect(page.locator('#pane')).toContainText('No times yet, so everything is locked');
-  await shot(page, 'empty-class-everything-locked');
+  await expect(page.locator('#pane')).toContainText('This class has no class times yet. Set them on the Class times page');
+  await expect(page.getByRole('link', { name: 'Change the times on the Class times page' })).toHaveAttribute('href', `class-schedule.html?class=${encodeURIComponent(CLASS)}`);
+  await shot(page, 'no-class-times-yet-link-to-class-times');
 
-  await test.step('School days: three times, a whole group each, one exception', async () => {
-    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '+ Add a time' }).click();
-    await setRow(page, 0, '08:45', '09:15');
-    await setRow(page, 1, '09:15', '10:15');
-    await setRow(page, 2, '10:15', '10:30');
+  await test.step('School days: the class times come from the Class times page; a whole group each, one exception', async () => {
+    expect((await rest(SCHED(CLASS), { method: 'PUT', body: JSON.stringify(MY_TIMES) })).ok).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(rows(page)).toHaveCount(3, { timeout: 45000 });
+    await expect(rows(page).nth(0)).toContainText('Class time 1 8:45');
+    await expect(rows(page).nth(1)).toContainText('Break 9:15');
+    await expect(rows(page).nth(2)).toContainText('Class time 2 9:30');
+    await expect(page.locator('#pane input[type=time]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Davening 1', exact: true }).click();
     await page.getByRole('button', { name: 'Tools 2', exact: true }).click();
     await page.getByRole('button', { name: 'Learning games 3', exact: true }).click();
@@ -94,18 +103,19 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await save(page);
     await expect(page.locator('#changed')).toContainText('Last changed by');
     await shot(page, 'school-days-saved');
-    const s = slotsByStart((await saved()).class.every);
-    expect(s.map(x => x.start + '-' + x.end)).toEqual(['08:45-09:15', '09:15-10:15', '10:15-10:30']);
-    expect(Object.keys(s[0].open)).toEqual(['davening']);
-    expect(Object.keys(s[1].open)).toEqual(['tools']);
-    expect(Object.keys(s[2].open).sort()).toEqual(['learning', 'recess']);
-    expect(s[2].items.checkers.on).toBe(false);
-    expect(typeof s[2].items.checkers.by).toBe('string');
+    const s = (await saved()).class.every;
+    expect(Object.keys(s).sort()).toEqual(['b1', 'p1', 'p2']);
+    expect(s.p1.start).toBeUndefined();
+    expect(Object.keys(s.p1.open)).toEqual(['davening']);
+    expect(Object.keys(s.b1.open)).toEqual(['tools']);
+    expect(Object.keys(s.p2.open).sort()).toEqual(['learning', 'recess']);
+    expect(s.p2.items.checkers.on).toBe(false);
+    expect(typeof s.p2.items.checkers.by).toBe('string');
   });
 
-  await test.step('Friday with no class, Homework after school, recess on days off', async () => {
+  await test.step('Friday follows the school days, Homework after school, recess on days off', async () => {
     await page.getByRole('tab', { name: 'Friday' }).click();
-    await page.getByLabel('No class on Friday').check();
+    await expect(page.getByLabel('Same choices as other school days')).toBeChecked();
     await page.getByRole('tab', { name: /^After school/ }).click();
     await page.getByRole('button', { name: '+ Add a time' }).click();
     await setRow(page, 0, '17:00', '20:00');
@@ -123,7 +133,7 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await save(page);
     await shot(page, 'after-school-homework-saved');
     const r = await saved();
-    expect(r.class.fri).toBe('none');
+    expect(r.class.fri).toBeUndefined();
     expect(slotsByStart(r.free.every)[0]).toMatchObject({ start: '17:00', end: '20:00', items: { homework: { on: true } } });
     expect(slotsByStart(r.free.off)[0]).toMatchObject({ start: '10:00', end: '12:00', open: { recess: { on: true } } });
   });
@@ -158,10 +168,12 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     const both = Object.values(members || {}).map((m: any) => String(m && m.name || ''))[0];
     expect(both).toBeTruthy();
     const now = nyNow(), by = { at: 1, by: 'Rabbi Second' };
-    // The second class meets right now (today only), and keeps Checkers locked in free time today, all day long.
-    const hours = { s1: { start: hhmm(now.minute - 5), end: hhmm(now.minute + 30), open: { tools: Object.assign({ on: true }, by) } } };
+    const inMyHours = WEEK.includes(now.day) && now.minute >= 8 * 60 + 45 && now.minute < 10 * 60 + 15;
+    if (inMyHours) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'step 4: this class meets now (8:45–10:15), rerun outside those hours' }); return; }
+    // The second class meets right now (today only, on its Class times page), and keeps Checkers locked in free time today, all day long.
+    expect((await rest(SCHED(CLASS2), { method: 'PUT', body: JSON.stringify({ days: { [now.day]: { a: { start: hhmm(now.minute - 5), end: hhmm(now.minute + 30) } } } }) })).ok).toBe(true);
     const put = (v: unknown) => rest(AT2, { method: 'PUT', body: JSON.stringify(v) }).then(r => expect(r.ok).toBe(true));
-    await put({ class: { [now.day]: hours } });
+    await put({ class: { [now.day]: { p1: { open: { tools: Object.assign({ on: true }, by) } } } } });
     await page.getByRole('tab', { name: /Open now/ }).click();
     await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
     await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
@@ -180,9 +192,8 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await page.getByRole('button', { name: 'End now' }).click();
     await expect(page.locator('#nowList')).toContainText('Nothing is opened with Open now.', { timeout: 60000 });
     // Clash: the second class no longer meets today; it keeps Checkers locked all day as free time.
+    await rest(SCHED(CLASS2), { method: 'DELETE' });
     await put({ free: { [now.day]: { s1: { start: '00:00', end: '23:59', early: true, items: { checkers: Object.assign({ on: false }, by) } } } } });
-    const inMyHours = !['sat', 'sun'].includes(now.day) && now.minute >= 8 * 60 + 45 && now.minute < 10 * 60 + 30;
-    if (inMyHours) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'clash heads-up: this class meets now (8:45–10:30), rerun outside those hours' }); await rest(AT2, { method: 'DELETE' }); return; }
     await page.locator('#pane .subtabs').getByRole('tab', { name: 'Recess games' }).click();
     await page.locator('#pane .chips').getByRole('button', { name: 'Checkers', exact: true }).click();
     await page.getByLabel('The whole class').check();

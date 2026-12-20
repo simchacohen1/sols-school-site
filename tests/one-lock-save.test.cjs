@@ -9,6 +9,11 @@ const oneLock = require('../shared/one-lock.js');
 const W = 'b3Games/workspaces/b3-2026';
 const MON_1020 = Date.UTC(2026, 11, 21, 15, 20);   // Monday 21 Dec 2026, 10:20 am New York
 const LATER = MON_1020 + 60000;
+// Class times come from the Class times page (step 5). Am: 9:00–10:15 and 10:30–11:00, so 10:15–10:30 is its break (b1).
+// Pm: 10:00–11:00. Monday to Friday.
+const week = list => Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri'].map(d => [d, Object.fromEntries(list.map((w, i) => ['abcdef'[i], { start: w[0], end: w[1] }]))]));
+const AM_TIMES = week([['09:00', '10:15'], ['10:30', '11:00']]), PM_TIMES = week([['10:00', '11:00']]);
+const timed = (rec, times = AM_TIMES) => oneLock.withTimes(rec, times);
 
 function world() {
   const on = { active: true, name: 'A boy' };
@@ -29,6 +34,7 @@ function world() {
         },
       } },
     },
+    multiplayerCenter: { workspaces: { 'b3-2026': { classes: { am: { schedule: { days: AM_TIMES } }, pm: { schedule: { days: PM_TIMES } } } } } },
   };
   const walk = p => p.split('/').reduce((o, k) => (o == null ? undefined : o[k]), data);
   const reads = [];
@@ -48,7 +54,7 @@ function world() {
 }
 const teacher = uid => ({ uid, email: uid + '@example.test', email_verified: true });
 const record = (s, c = 'am') => s.data.b3Games.workspaces['b3-2026'].oneLock?.[c];
-const recess = { s1: { start: '10:15', end: '10:30', open: { recess: true }, items: { checkers: false } } };
+const recess = { b1: { open: { recess: true }, items: { checkers: false } } };
 // A made-up owner address for these tests; the live and staging functions pass the real one.
 const OWNER = 'owner@example.test';
 // The teacher rules, for the later step that opens the page to teachers. Today only the owner may save (see the owner-only tests).
@@ -61,9 +67,9 @@ test('a teacher saves a time slot once; it repeats every school day and the one 
   const s = world();
   const r = await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: recess });
   assert.deepEqual(record(s), r.record);
-  assert.deepEqual(record(s).class.every.s1, { start: '10:15', end: '10:30', open: { recess: { on: true, at: MON_1020, by: 'Rabbi Am' } }, items: { checkers: { on: false, at: MON_1020, by: 'Rabbi Am' } } });
+  assert.deepEqual(record(s).class.every.b1, { open: { recess: { on: true, at: MON_1020, by: 'Rabbi Am' } }, items: { checkers: { on: false, at: MON_1020, by: 'Rabbi Am' } } });
   assert.deepEqual(record(s).changed, { at: MON_1020, by: 'Rabbi Am' });
-  const o = { emergency: false, classes: { am: record(s) }, studentId: 'b1' };
+  const o = { emergency: false, classes: { am: timed(record(s)) }, studentId: 'b1' };
   for (const week of [0, 1, 2]) {        // Monday 10:20 this week and the next two: still open, nothing redone
     assert.equal(oneLock.isOpen(o, 'tic-tac-toe', MON_1020 + week * 7 * 86400000), true);
     assert.equal(oneLock.isOpen(o, 'checkers', MON_1020 + week * 7 * 86400000), false, 'the exception');
@@ -74,32 +80,34 @@ test('a teacher saves a time slot once; it repeats every school day and the one 
 test('an unchanged choice keeps who chose it and when; a changed one is the new teacher\'s', async () => {
   const s = world();
   await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: recess });
-  const changed = { s1: { start: '10:15', end: '10:30', open: { recess: true, learning: true }, items: { checkers: true } } };
+  const changed = { b1: { open: { recess: true, learning: true }, items: { checkers: true } } };
   await saveOneLock(s, { uid: 'boss', email: 'x@example.test' }, { classId: 'am', action: 'slots', part: 'class', day: 'every', slots: changed, seen: MON_1020 }, LATER, TEACHERS_TOO);
-  const slot = record(s).class.every.s1;
+  const slot = record(s).class.every.b1;
   assert.deepEqual(slot.open.recess, { on: true, at: MON_1020, by: 'Rabbi Am' });
   assert.equal(slot.open.learning.at, LATER);
   assert.deepEqual(slot.items.checkers.on, true);
   assert.equal(slot.items.checkers.at, LATER);
 });
 
-test('after school, days off, Friday of its own, and a day with no class', async () => {
+test('after school, days off, and Friday choices of its own; days without class come from the Class times page', async () => {
   const s = world();
   const evening = { s1: { start: '17:00', end: '20:00', items: { homework: true } } };
   await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: evening });
   const lunch = { s1: { start: '12:00', end: '12:30', open: { recess: true }, early: true } };
   await save(s, 't_am', { action: 'slots', part: 'free', day: 'off', slots: lunch, seen: MON_1020 }, LATER);
-  await save(s, 't_am', { action: 'slots', part: 'class', day: 'fri', slots: 'none', seen: LATER }, LATER + 1);
+  await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'fri', slots: 'none', seen: LATER }, LATER + 1), 400);
+  await save(s, 't_am', { action: 'slots', part: 'class', day: 'fri', slots: { p1: { open: { tools: true } } }, seen: LATER }, LATER + 1);
   const r = record(s);
   assert.equal(r.free.every.s1.items.homework.on, true);
   assert.equal(r.free.off.s1.early, true);
-  assert.equal(r.class.fri, 'none');
+  assert.equal(r.class.fri.p1.open.tools.on, true);
   await save(s, 't_am', { action: 'slots', part: 'class', day: 'fri', slots: null, seen: LATER + 1 }, LATER + 2);
   assert.equal(record(s).class, undefined, 'Friday follows every school day again; nothing else was set');
   await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: 'none', seen: LATER + 2 }, LATER + 3), 400);
   await code(save(s, 't_am', { action: 'slots', part: 'free', day: 'fri', slots: 'none', seen: LATER + 2 }, LATER + 3), 400);
   await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'off', slots: recess, seen: LATER + 2 }, LATER + 3), 400);
-  await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { s1: { start: '10:00', end: '11:00', early: true } }, seen: LATER + 2 }, LATER + 3), 400);
+  await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { early: true } }, seen: LATER + 2 }, LATER + 3), 400);
+  await code(save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { s1: { start: '10:00', end: '11:00' } }, seen: LATER + 2 }, LATER + 3), 400, 'class time has no times of its own');
 });
 
 test('only the teachers of the class (both lists), admins and the owner; never a boy, a stranger or a switched-off account', async () => {
@@ -130,7 +138,7 @@ test('bad times, categories and items are refused, and nothing is saved', async 
     { s1: { start: '10:00', end: '11:00', open: { games: true } } }, { s1: { start: '10:00', end: '11:00', open: { recess: 'yes' } } },
     { s1: { start: '10:00', end: '11:00', items: { 'not-a-game': true } } }, { s1: { start: '10:00', end: '11:00', items: { 'class-pointer': false } } },
     { '../x': { start: '10:00', end: '11:00' } }, Object.fromEntries(Array.from({ length: 13 }, (_, i) => ['s' + i, { start: String(i + 8).padStart(2, '0') + ':00', end: String(i + 8).padStart(2, '0') + ':30' }])),
-    'all', [],
+    'all', [], { p7: {} }, { b6: {} }, { p1: { open: { games: true } } }, { b1: { items: { 'class-pointer': true } } },
   ];
   for (const slots of bad) {
     const s = world();
@@ -159,12 +167,12 @@ test('a teacher\'s save is refused if someone else saved after he opened the pag
 
 test('Open now for the whole class ends with the slot that is running', async () => {
   const s = world();
-  await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { s1: { start: '09:00', end: '10:15', open: { tools: true } }, s2: { start: '10:15', end: '10:30' } } });
+  await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { tools: true } }, b1: {} } });
   const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers', 'set'] });
   const ends = Date.UTC(2026, 11, 21, 15, 30);
   assert.equal(r.until, ends);
   assert.deepEqual(record(s).now[r.id], { who: 'class', items: { checkers: true, set: true }, at: MON_1020, until: ends, by: 'Rabbi Am' });
-  const o = { emergency: false, classes: { am: record(s) }, studentId: 'b2' };
+  const o = { emergency: false, classes: { am: timed(record(s)) }, studentId: 'b2' };
   assert.equal(oneLock.isOpen(o, 'checkers', MON_1020), true);
   assert.equal(oneLock.isOpen(o, 'checkers', ends), false, 'it ran out with the slot');
   assert.equal(record(s).changed.at, MON_1020, 'Open now does not count as changing the page');
@@ -174,7 +182,7 @@ test('Open now for one boy or a few boys; only boys of this class', async () => 
   const s = world();
   const r = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['homework'] });
   assert.deepEqual(record(s).now[r.id].boys, { b1: true });
-  const o = id => ({ emergency: false, classes: { am: record(s) }, studentId: id });
+  const o = id => ({ emergency: false, classes: { am: timed(record(s)) }, studentId: id });
   assert.equal(oneLock.isOpen(o('b1'), 'homework', MON_1020), true);
   assert.equal(oneLock.isOpen(o('b2'), 'homework', MON_1020), false);
   for (const boys of [['b3'], ['gone'], ['nobody'], [], ['../x']]) await code(save(world(), 't_am', { action: 'openNow', who: 'boys', boys, items: ['homework'] }), 400);
@@ -220,7 +228,7 @@ test('owner only for now: teachers and admins are refused, even for their own cl
   await code(saveOneLock(world(), { uid: 'x', email: OWNER, email_verified: true }, body, MON_1020, {}), 403);   // no owner given: nobody
   const s = world();
   await saveOneLock(s, { uid: 'x', email: OWNER.toUpperCase(), email_verified: true }, Object.assign({}, body, { classId: 'pm' }), MON_1020, OWNER_ONLY);
-  assert.ok(record(s, 'pm').class.every.s1);
+  assert.ok(record(s, 'pm').class.every.b1);
   const read = f => fs.readFileSync(f, 'utf8');
   assert.match(read('backend/functions/one-lock-save-core.cjs'), /^const OWNER_ONLY = true;$/m, 'owner only stays on until a later step');
   // Both servers pass an owner address (live: the owner; staging: the fictional staging owner).
@@ -238,12 +246,14 @@ test('owner only for now: the page shows nothing to anyone else, and the page in
   assert.ok(!fs.readFileSync('all-pages.html', 'utf8').includes('one-lock.html'));
 });
 
-// Step 4: b1 is in Am and in Pm. Pm has class 10:00–11:00 on school days and keeps Checkers locked after school, 17:00–20:00.
+// Step 4: b1 is in Am and in Pm. Pm has class 10:00–11:00 (its Class times) on school days and keeps Checkers locked after school, 17:00–20:00.
 function twoClasses() {
   const s = world(), m = c => ({ workspaceId: 'b3-2026', classId: c, active: true });
+  // Am has no class times here, so at 10:20 only Pm is in class.
+  delete s.data.multiplayerCenter.workspaces['b3-2026'].classes.am.schedule;
   s.data.b3Games.students = { b1: { memberships: { 'b3-2026_am': m('am'), 'b3-2026_pm': m('pm') } }, b2: { memberships: { 'b3-2026_am': m('am') } } };
   s.data.b3Games.workspaces['b3-2026'].oneLock = { pm: {
-    class: { every: { s1: { start: '10:00', end: '11:00', open: { tools: { on: true, at: 1, by: 'Rabbi Pm' } } } } },
+    class: { every: { p1: { open: { tools: { on: true, at: 1, by: 'Rabbi Pm' } } } } },
     free: { every: { s1: { start: '17:00', end: '20:00', items: { checkers: { on: false, at: 1, by: 'Rabbi Pm' } } } } },
   } };
   return s;
@@ -257,7 +267,7 @@ test('whose hours: Open now does not reach a boy during his other class\'s time,
   const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] });
   assert.ok(record(s).now[r.id], 'saved for the class: b2 is reached');
   assert.deepEqual(r.notReached, ['A boy: not reached. He has class in Pm until 11:00 AM.']);
-  const o = { emergency: false, studentId: 'b1', classes: { am: record(s), pm: s.data.b3Games.workspaces['b3-2026'].oneLock.pm } };
+  const o = { emergency: false, studentId: 'b1', classes: { am: timed(record(s)), pm: timed(s.data.b3Games.workspaces['b3-2026'].oneLock.pm, PM_TIMES) } };
   assert.equal(oneLock.isOpen(o, 'checkers', MON_1020), false, 'the one lock agrees: Pm decides now');
   // After Pm's hours the same Open now would reach him: at 11:05 nobody is missed.
   const late = await save(twoClasses(), 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, MON_1020 + 45 * 60000);
@@ -273,7 +283,7 @@ test('clash warning: the same free time, the other teacher chose the opposite; t
   // No clash when both agree, and none for a class time (that class decides then).
   const agree = { s1: { start: '17:00', end: '20:00', open: { recess: true }, items: { checkers: false } } };
   assert.deepEqual((await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: agree, seen: MON_1020 }, LATER)).clashes, []);
-  const classTime = { s1: { start: '17:00', end: '20:00', open: { recess: true } } };
+  const classTime = { p1: { open: { recess: true } } };
   assert.deepEqual((await save(twoClasses(), 't_am', { action: 'slots', part: 'class', day: 'every', slots: classTime })).clashes, []);
 });
 

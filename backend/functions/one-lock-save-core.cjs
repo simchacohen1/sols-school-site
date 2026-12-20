@@ -18,6 +18,7 @@
  */
 const oneLock = require('./one-lock.cjs');
 const policy = require('./arcade-open-policy.cjs');
+const { classTimes } = require('./one-lock-server.cjs');
 
 const W = 'b3-2026';
 const OWNER_ONLY = true;
@@ -65,19 +66,24 @@ function choice(on, before, now, by) {
   return { on, at: now, by };
 }
 // The slots of one day, checked. before: the same day as saved now (to keep at/by of unchanged choices).
-function cleanSlots(slots, before, now, by, free) {
+// Class time (linked = true, step 5): its times come from the Class times page, so a slot is only choices, named p1..p6 (the day's
+// class times in order) and b1..b5 (the break after each one).
+function cleanSlots(slots, before, now, by, free, linked) {
   if (!isObject(slots)) fail(400, 'The times could not be read.');
   const ids = Object.keys(slots);
   if (ids.length > MAX_SLOTS) fail(400, `Up to ${MAX_SLOTS} times a day.`);
   const out = {}, spans = [];
   for (const id of ids) {
     const s = slots[id];
-    if (!/^s[0-9a-z]{1,12}$/.test(id) || !isObject(s)) fail(400, 'The times could not be read.');
-    const start = minute(s.start), end = minute(s.end);
-    if (start < 0 || start >= 1440 || end <= start) fail(400, `A time must end after it starts (${s.start || '?'}–${s.end || '?'}).`);
-    spans.push([start, end, s.start, s.end]);
+    if (!(linked ? /^(p[1-6]|b[1-5])$/ : /^s[0-9a-z]{1,12}$/).test(id) || !isObject(s)) fail(400, 'The times could not be read.');
     const old = isObject(before) && isObject(before[id]) ? before[id] : {};
-    const row = { start: s.start, end: s.end };
+    let row = {};
+    if (!linked) {
+      const start = minute(s.start), end = minute(s.end);
+      if (start < 0 || start >= 1440 || end <= start) fail(400, `A time must end after it starts (${s.start || '?'}–${s.end || '?'}).`);
+      spans.push([start, end, s.start, s.end]);
+      row = { start: s.start, end: s.end };
+    }
     if (s.open != null) {
       if (!isObject(s.open)) fail(400, 'The times could not be read.');
       for (const c of Object.keys(s.open)) {
@@ -119,6 +125,10 @@ async function otherClasses(store, classId, boyIds) {
     boys.push({ id, others: [...new Set(others)] });
   });
   const wanted = [...new Set(boys.flatMap(b => b.others))];
+  // Each class's class times, from the Class times page (the one place they are set).
+  const settings = await store.get('b3Games/siteSettings');
+  const times = {};
+  await Promise.all([classId].concat(wanted).map(async c => { times[c] = classTimes(c, settings, await store.get(`multiplayerCenter/workspaces/${W}/classes/${c}/schedule`)); }));
   await Promise.all(wanted.map(async c => {
     const [record, name, active] = await Promise.all([store.get(pathOf(c)), store.get(`b3Games/workspaces/${W}/classes/${c}/name`), store.get(`b3Games/workspaces/${W}/classes/${c}/active`)]);
     if (active === false) return;
@@ -128,9 +138,10 @@ async function otherClasses(store, classId, boyIds) {
   const boyNames = boyIds || ids;
   const named = await Promise.all(boys.map(b => b.others.some(c => c in records) ? store.get(`b3Games/workspaces/${W}/classes/${classId}/members/${b.id}/name`) : null));
   boys.forEach((b, i) => { b.others = b.others.filter(c => c in records); b.name = String(named[i] || b.id); });
-  return { boys: boys.filter(b => b.others.length), records, names, all: boyNames };
+  return { boys: boys.filter(b => b.others.length), records, names, all: boyNames, times };
 }
-const lens = (classId, record, ctx, boy) => ({ emergency: false, studentId: boy.id, classes: Object.assign({ [classId]: record }, Object.fromEntries(boy.others.map(c => [c, ctx.records[c]]))) });
+const timed = (ctx, c, record) => oneLock.withTimes(record, ctx.times[c]);
+const lens = (classId, record, ctx, boy) => ({ emergency: false, studentId: boy.id, classes: Object.assign({ [classId]: timed(ctx, classId, record) }, Object.fromEntries(boy.others.map(c => [c, timed(ctx, c, ctx.records[c])]))) });
 const itemName = id => (policy.ITEMS.find(i => i.id === id) || {}).name || id;
 const listBoys = list => list.length <= 3 ? list.join(', ') : list.slice(0, 3).join(', ') + ` and ${list.length - 3} more`;
 const lines = list => list.length > MAX_LINES ? list.slice(0, MAX_LINES - 1).concat([`…and ${list.length - MAX_LINES + 1} more.`]) : list;
@@ -168,8 +179,8 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     if (part !== 'class' && part !== 'free') fail(400, 'Choose class time or free time.');
     if (!(part === 'class' ? CLASS_DAYS : FREE_DAYS).includes(day)) fail(400, 'Choose a day.');
     const seen = Number(body.seen) || 0;
-    if (body.slots === 'none' && (part !== 'class' || day === 'every')) fail(400, 'Only a single day can have no class.');
-    if (body.slots !== null && body.slots !== 'none') cleanSlots(body.slots, null, now, name, part === 'free');   // refuse bad input before saving
+    if (body.slots === 'none') fail(400, 'Days without class are set on the Class times page.');
+    if (body.slots !== null && body.slots !== 'none') cleanSlots(body.slots, null, now, name, part === 'free', part === 'class');   // refuse bad input before saving
     const result = await store.change(pathOf(classId), current => {
       const record = isObject(current) ? current : {};
       if (isObject(record.changed) && Number(record.changed.at) > seen) return { refuse: record.changed };
@@ -177,7 +188,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       let value;
       if (body.slots === null) value = null;                                    // the day follows "every" again (or has nothing)
       else if (body.slots === 'none') value = 'none';
-      else value = cleanSlots(body.slots, before, now, name, part === 'free');
+      else value = cleanSlots(body.slots, before, now, name, part === 'free', part === 'class');
       if (value && typeof value === 'object' && !Object.keys(value).length) value = null;
       if (value == null) { if (isObject(record[part])) { delete record[part][day]; if (!Object.keys(record[part]).length) delete record[part]; } }
       else record[part] = Object.assign(isObject(record[part]) ? record[part] : {}, { [day]: value });
@@ -207,7 +218,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     const missed = ctx.boys.map(b => {
       const d = oneLock.decides(lens(classId, isObject(mine) ? mine : null, ctx, b), now);
       if (d.kind !== 'class' || d.classIds.includes(classId)) return null;
-      const c = d.classIds[0], h = oneLock.hoursLeft(ctx.records[c], now);
+      const c = d.classIds[0], h = oneLock.hoursLeft(timed(ctx, c, ctx.records[c]), now);
       return { boy: b.name, classId: c, until: h ? h.to : 0 };
     }).filter(Boolean);
     const total = boys ? Object.keys(boys).length : ctx.all.length;
@@ -221,7 +232,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
     const result = await store.change(pathOf(classId), current => {
       const record = isObject(current) ? current : {};
       dropEnded(record, now);
-      const until = oneLock.openNowEnds(record, now);
+      const until = oneLock.openNowEnds(timed(ctx, classId, record), now);
       if (!(until > now)) return { problem: 'Open now could not find when to end.' };
       record.now = isObject(record.now) ? record.now : {};
       if (Object.keys(record.now).length >= MAX_NOW) return { problem: 'Too many Open now at once. End one first.' };

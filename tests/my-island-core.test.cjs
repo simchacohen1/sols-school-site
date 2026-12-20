@@ -646,7 +646,7 @@ test('visiting: an empty island can be visited (a starter island)', async () => 
 test('visiting: the server routes classmates and visit after the open check, so a closed class cannot visit', () => {
   for (const f of ['backend/functions/my-island.js', 'backend/functions-staging/my-island.js']) {
     const src = read(f);
-    const open = src.indexOf('await assertOpen(decoded.b3ClassId);');
+    const open = src.indexOf('await assertOpen(decoded.b3ClassId, decoded.b3StudentId);');
     assert.ok(open > 0);
     assert.ok(src.indexOf("action === 'classmates'") > open, f);
     assert.ok(src.indexOf("action === 'visit'") > open, f);

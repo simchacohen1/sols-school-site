@@ -149,7 +149,7 @@
                   "$day": {
                     ".validate": "$day.matches(/^(sun|mon|tue|wed|thu|fri|sat)$/)",
                     "$slot": {
-                      ".validate": "$slot.matches(/^[abc]$/) && newData.hasChildren(['start', 'end'])",
+                      ".validate": "$slot.matches(/^[a-f]$/) && newData.hasChildren(['start', 'end'])",
                       "start": {
                         ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
                       },

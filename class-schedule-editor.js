@@ -4,7 +4,7 @@
    database rules decide who may really save. Class names only: no student is ever read here.
    These times ARE the class's schedule: closed during them, open in the breaks and after (class-day.js). Saved in one place per class:
    B3 ET / WT in b3Games/siteSettings classAccess/<et|wt>/lockWindows (up to 6 a day, through B3SiteSettings.updateClassLockWindows),
-   every other class in multiplayerCenter/workspaces/<w>/classes/<c>/schedule (class-schedule.js, up to 3 a day). */
+   every other class in multiplayerCenter/workspaces/<w>/classes/<c>/schedule (class-schedule.js, up to 6 a day too). */
 (function () {
   'use strict';
   var S = window.B3ClassSchedule, D = window.B3ClassDay, M = window.B3MasterSchedule;
@@ -18,7 +18,7 @@
   var classes = [];            // [{ id, name, state: 'loading'|'times'|'none'|'hidden', schedule }]
   var tab = 'all', dirty = false, ready = false, saving = false;
   var ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-  var perDay = function (id) { return D.isB3(id) ? 6 : 3; };
+  var perDay = function () { return S.MAX_PER_DAY; };   // 6 a day for every class
   // B3's times come from the site settings, in the same { days } shape as every other class.
   var timesFrom = function (id, value) { if (!D.isB3(id)) return value; var access = {}; access[id] = value; return { days: D.timesOf(id, { settings: { classAccess: access } }) }; };
   var path = function (id) { return D.isB3(id) ? 'b3Games/siteSettings/classAccess/' + id : 'multiplayerCenter/workspaces/' + wid + '/classes/' + id + '/schedule'; };

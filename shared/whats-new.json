@@ -98,6 +98,7 @@
           "title": "Teacher Home",
           "icon": "🏠",
           "items": [
+            "Class times: every class can now have up to 6 times a day (it was 3), so the whole Master Schedule fits.",
             "Class timer: click it at any time, even when time is up, to start a new one, add a minute or stop. Time’s up now clears by itself after 1 minute.",
             "👁 Peek: in the class box at the top, press Peek to look at another class in one tab only. Your other tabs stay on your class. Press Back, or close the tab, when you are done.",
             "Teacher Home shows what is waiting for you in all of your classes, whichever class is picked: red numbers on the tools, and a line on top like Posuk ET 3 · WT 1. Tap one to open that class.",

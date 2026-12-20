@@ -69,7 +69,9 @@ testEmulator('class schedule (#1282): the class\'s own teacher and the owner wri
   await denied(set(ref(as('anon', {}), `${M}/alpha/schedule`), sched));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { mon: { a: { start: '25:00', end: '10:00' } } } }));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { xyz: { a: { start: '09:00', end: '10:00' } } } }));
-  await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { mon: { d: { start: '09:00', end: '10:00' } } } }));
+  // Up to six class times a day (a to f, 17 Dec 2026); a seventh slot is refused.
+  await ok(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { mon: { a: { start: '08:00', end: '08:40' }, b: { start: '09:00', end: '09:40' }, c: { start: '10:00', end: '10:40' }, d: { start: '11:00', end: '11:40' }, e: { start: '12:00', end: '12:40' }, f: { start: '13:00', end: '13:40' } } } }));
+  await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, days: { mon: { g: { start: '09:00', end: '10:00' } } } }));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: 'yes' }));
   await denied(set(ref(tAlpha(), `${M}/alpha/schedule`), { enabled: true, extra: 1 }));
 });

@@ -34,12 +34,12 @@ test('both rules files have the same schedule rule', () => {
   assert.deepEqual(hard.rules.multiplayerCenter.workspaces.$workspaceId.classes.$classId.schedule, node);
 });
 
-test('shape: enabled boolean, days sun..sat, slots a/b/c with HH:MM start and end, nothing else', () => {
+test('shape: enabled boolean, days sun..sat, slots a to f (six a day) with HH:MM start and end, nothing else', () => {
   assert.match(node['.validate'], /enabled/);
   assert.match(node.enabled['.validate'], /isBoolean/);
   const day = node.days.$day;
   assert.match(day['.validate'], /sun\|mon\|tue\|wed\|thu\|fri\|sat/);
-  assert.match(day.$slot['.validate'], /\^\[abc\]\$/);
+  assert.match(day.$slot['.validate'], /\^\[a-f\]\$/);
   const hhmm = new RegExp(day.$slot.start['.validate'].match(/matches\(\/(.*)\/\)/)[1]);
   for (const ok of ['00:00', '09:05', '13:00', '23:59']) assert.ok(hhmm.test(ok), ok);
   for (const bad of ['24:00', '9:00', '13:60', '1300', '', '13:00:00']) assert.ok(!hhmm.test(bad), bad);

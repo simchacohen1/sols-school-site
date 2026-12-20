@@ -5,7 +5,7 @@
  * Every class except B3 ET / WT is saved in its Multiplayer Center record (the owner and the class's own teacher may write it):
  *   multiplayerCenter/workspaces/<w>/classes/<c>/schedule = {
  *     enabled: false,    // true = the class keeps to these times. Only choosing "Keep to schedule" turns it on; saving times never does
- *     days: { mon: { a: {start:"13:00", end:"14:00"}, b: {...} }, tue: {...}, ... }   // up to 3 class times a day: a, b, c
+ *     days: { mon: { a: {start:"13:00", end:"14:00"}, b: {...} }, tue: {...}, ... }   // up to 6 class times a day: a to f
  *   }
  * B3 ET / WT keep theirs in the site settings, up to 6 a day (class-schedule-editor.js). Times are "HH:MM", 24 hour, start before end.
  */
@@ -13,7 +13,9 @@
   'use strict';
   var DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   var DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
-  var SLOTS = ['a', 'b', 'c'];
+  var SLOTS = ['a', 'b', 'c', 'd', 'e', 'f'];
+  // Most class times in one day, for every class (was 3 for classes outside B3 until 17 Dec 2026).
+  var MAX_PER_DAY = 6;
 
   function own(map, key) { return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined; }
 
@@ -44,7 +46,7 @@
       if (s >= 0 && e > s) out.push({ start: s, end: e });
     });
     out.sort(function (x, y) { return x.start - y.start; });
-    return out.slice(0, max || 3);
+    return out.slice(0, max || MAX_PER_DAY);
   }
 
   // A plain line for a teacher: "Mon 1:00 pm – 2:00 pm, Wed ..." (or "No times yet").
@@ -65,7 +67,7 @@
     for (var i = 0; i < DAYS.length; i++) {
       var raw = own(days, DAYS[i]);
       var list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? SLOTS.map(function (s) { return own(raw, s); }).filter(Boolean) : [];
-      if (list.length > (max || 3)) return DAY_NAMES[DAYS[i]] + ' can have at most ' + (max || 3) + ' class times.';
+      if (list.length > (max || MAX_PER_DAY)) return DAY_NAMES[DAYS[i]] + ' can have at most ' + (max || MAX_PER_DAY) + ' class times.';
       var seen = [];
       for (var j = 0; j < list.length; j++) {
         var s = toMinutes(list[j] && list[j].start), e = toMinutes(list[j] && list[j].end);
@@ -106,7 +108,7 @@
   }
 
   var api = {
-    DAYS: DAYS, DAY_NAMES: DAY_NAMES, SLOTS: SLOTS, formatTime: formatTime, windowsOf: windowsOf,
+    DAYS: DAYS, DAY_NAMES: DAY_NAMES, SLOTS: SLOTS, MAX_PER_DAY: MAX_PER_DAY, formatTime: formatTime, windowsOf: windowsOf,
     summary: summary, problem: problem, toRecord: toRecord, toDraft: toDraft
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

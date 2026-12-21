@@ -121,7 +121,7 @@ test('wiring: the page loads jsPDF and the PDF drawer, and every send and retry 
   assert.match(ui, /C\.retryBody\(item\.body, prior\.failed\);\s*if \(b\) attachReports\(b, kind\);/);
   assert.match(ui, /report_base64: pdf, report_filename: rep\.filename/);
   assert.match(ui, /missed: missed\.byBoy\[p\.id\] \|\| \[\]/);
-  assert.match(ui, /C\.missedPesukim\(bySub, attendance\.presence, range\)/);
+  assert.match(ui, /C\.missedPesukim\(bySub, attendance\.presence, range[,)]/);
   // reading attendance never writes anything
   const load = ui.slice(ui.indexOf('async function loadPresence'), ui.indexOf('async function attendanceFor'));
   assert.ok(!/\)\s*\.(set|update|remove|push|transaction)\(/.test(load.replace(/\b(att|aw)\.push\(/g, '')), 'no database writes');

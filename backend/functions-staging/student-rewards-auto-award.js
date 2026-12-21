@@ -164,7 +164,7 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-excuse','posuk-excuse-missed','posuk-excusals'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
@@ -183,7 +183,7 @@ async function authorizeChazaraAction(teacher,body){
  if(String(action).startsWith('chayus-'))return; // read-only; the handler uses the selected class roster
  if(action==='chazara-live-class-week')return; // read-only; the handler uses the selected class roster
  if(String(action).startsWith('rashi-'))return; // the Rashi handlers check class scope themselves
- if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks')return; // posuk-review-core checks the student against this scope
+ if(action==='posuk-grade'||action==='posuk-delete'||action==='posuk-word-marks'||action==='posuk-excuse'||action==='posuk-excuse-missed'||action==='posuk-excusals')return; // posuk-review-core checks the student against this scope
  if(action==='repair-shorashim-recording'){
    if(!scope.students?.[body.studentId])throw Object.assign(new Error('Student is outside your class.'),{code:403});
    return;
@@ -1995,6 +1995,18 @@ exports.studentRewardsAutoAward = onRequest(
             studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),
             readWrong:body.readWrong,translationWrong:body.translationWrong});
           return res.status(200).json(result);
+        }
+        // Absent / Excused: a recording, a missed pasuk or a whole day is left out of the weekly Nigri mark (posuk-review-core).
+        if(action==="posuk-excuse"){
+          return res.status(200).json(await posukReview.excuse({teacherEmail:teacher.email,scope:teacher.scope,
+            studentId:String(body.studentId||''),submissionId:String(body.submissionId||''),why:body.why}));
+        }
+        if(action==="posuk-excuse-missed"){
+          return res.status(200).json(await posukReview.excuseMissed({teacherEmail:teacher.email,scope:teacher.scope,
+            studentId:String(body.studentId||''),day:body.day,posukKey:body.posukKey,why:body.why}));
+        }
+        if(action==="posuk-excusals"){
+          return res.status(200).json(await posukReview.listExcusals({scope:teacher.scope,studentIds:body.studentIds,from:body.from,to:body.to}));
         }
         if(action==="posuk-delete"){
           const result=await posukReview.discard({teacherEmail:teacher.email,scope:teacher.scope,

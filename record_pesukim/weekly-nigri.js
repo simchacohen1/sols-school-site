@@ -35,7 +35,9 @@
       '#wpnBox .wpn-weeks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}#wpnBox .wpn-weeks button[aria-pressed="true"]{background:#1d4f7c;outline:3px solid #9cc7e8}#wpnBox .wpn-weektitle{font-weight:800;font-size:18px;margin:4px 0 8px}' +
       '#wpnBox .wpn-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 12px;margin:6px 0;padding:10px;border:1px solid #d5e0e9;border-radius:10px;background:#f7fafc}#wpnBox .wpn-form label{display:block;margin:0;font-size:13px}#wpnBox .wpn-form input,#wpnBox .wpn-form select{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:7px;border:1px solid #b9cbdb;border-radius:8px;font:inherit}#wpnBox .wpn-form h4{grid-column:1/-1;margin:0}' +
       '#wpnBox button.wpn-score{background:none;color:#18324a;border:0;border-bottom:2px dotted #2d6ea3;border-radius:0;padding:0 2px;margin:0;font-weight:700;cursor:pointer}#wpnBox #wpnBreakdown{border:2px solid #2d6ea3;border-radius:10px;background:#f4faff;padding:10px 12px;margin:8px 0}#wpnBox #wpnBreakdown table{margin:6px 0}' +
-      '#wpnBox button{padding:8px 14px;border-radius:9px;border:0;background:#2d6ea3;color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}#wpnBox button:disabled{opacity:.45;cursor:not-allowed}#wpnBox button.wpn-x{background:#6b7785}';
+      '#wpnBox button{padding:8px 14px;border-radius:9px;border:0;background:#2d6ea3;color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}#wpnBox button:disabled{opacity:.45;cursor:not-allowed}#wpnBox button.wpn-x{background:#6b7785}' +
+      '#wpnBox .wpn-exc{color:#5b4a8a;font-weight:700}#wpnBox tr.wpn-excrow td{background:#f3effa;color:#4a3d72}#wpnBox button.wpn-exc-btn{padding:3px 9px;margin:1px 3px 1px 0;font-size:13px;background:#fff;color:#4a3d72;border:1.5px solid #8a78bd}#wpnBox button.wpn-exc-btn[aria-pressed="true"]{background:#5b4a8a;color:#fff}' +
+      '#wpnBox .wpn-dayexc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}#wpnBox .wpn-dayexc select{padding:3px 6px;border-radius:7px}';
     document.head.appendChild(style);
     const btn = document.createElement('button');
     btn.id = 'wpnBtn'; btn.type = 'button'; btn.textContent = '📤 Weekly marks to Nigri'; btn.hidden = true;
@@ -90,6 +92,22 @@
       if (!res.ok) throw new Error(data.error || 'Could not load the Rashi grades.');
       return { byStudent: data.students || {}, error: '' };
     } catch (e) { return { byStudent: {}, error: e.message || String(e) }; }
+  }
+
+  // ---------- Absent / Excused (a recording, a missed pasuk, or a whole day: not counted at all) ----------
+  // Saved and read through the same server as the Posuk Practice grades (posuk-excuse, posuk-excuse-missed, posuk-excusals).
+  async function rewardsPost(body) {
+    const user = firebase.auth().currentUser; if (!user) throw new Error('Please sign in again.');
+    const token = await user.getIdToken();
+    const res = await fetch(REWARDS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(Object.assign({ classId: new URLSearchParams(location.search).get('class') || '' }, body)) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('Could not save (' + res.status + ').'));
+    return data;
+  }
+  async function excusalsForWeek(ids, range) {
+    try { return { byStudent: (await rewardsPost({ action: 'posuk-excusals', studentIds: ids, from: range.start, to: range.end })).students || {}, error: '' }; }
+    catch (e) { return { byStudent: {}, error: e.message || String(e) }; }
   }
 
   // ---------- matching practice students to Nigri names ----------
@@ -267,27 +285,31 @@
       });
       const { pending, unmatched } = await matchNames(cls, people, leftover);
       const ids = people.map(p => p.id);
-      const [subs, atts, rashi, sent] = await Promise.all([
+      const [subs, atts, rashi, sent, excusals] = await Promise.all([
         scopedStudentData('posukPractice/submissions', ids), scopedStudentData('posukPractice/attempts', ids),
-        rashiForWeek(ids, range, cls), db.ref(MARKS_ROOT + '/' + cls + '/' + range.start).once('value').catch(() => null)]);
+        rashiForWeek(ids, range, cls), db.ref(MARKS_ROOT + '/' + cls + '/' + range.start).once('value').catch(() => null),
+        excusalsForWeek(ids, range)]);
       const subVal = subs.val() || {}, attVal = atts.val() || {};
       // Missed pesukim: a pasuk the class recorded on a day he was marked present, which he never recorded.
       const attendance = await attendanceFor(cls, people, subVal, range);
       const bySub = {}; people.forEach(p => { bySub[p.id] = subVal[p.id] || {}; });
-      const missed = C.missedPesukim(bySub, attendance.presence, range);
+      const missed = C.missedPesukim(bySub, attendance.presence, range, C.excusedDaysOf(excusals.byStudent));
       const rows = people.map(p => ({ sid: p.sid, id: p.id, name: nigriNames[p.sid] || studentsMap[p.id] || p.id,
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
-          rashiPending: (rashi.byStudent[p.id] || {}).pending, missed: missed.byBoy[p.id] || [] }, range,
+          rashiPending: (rashi.byStudent[p.id] || {}).pending, missed: missed.byBoy[p.id] || [], excusals: excusals.byStudent[p.id] || {} }, range,
           typeof effComprehensionScore === 'function' ? { chidonScore: effComprehensionScore } : {}) }));
       const fields = {}; C.KIND_ORDER.forEach(k => { fields[k] = Object.assign(C.defaultFields(k, range, classLabel(cls)), recalled(cls, k)); });
       const attendanceDays = new Set(); Object.values(attendance.presence).forEach(d => Object.keys(d).forEach(x => attendanceDays.add(x)));
-      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, fields,
+      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, excusalsError: excusals.error, fields,
         attendance: { error: attendance.error, days: attendanceDays.size, classPesukim: missed.classPesukim } };
       render();
     } catch (e) { out.innerHTML = '<p class="wpn-err">Could not build the preview: ' + esc(e.message || e) + '</p>'; }
   }
 
-  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>' + (r.missed ? ' <span class="wpn-err" title="Pesukim the class recorded on a day he was present, and he did not: each counts as 0">' + r.missed + ' missed</span>' : '') + (r.redoZero ? ' <span class="wpn-err" title="Sent back for a redo and not recorded again: each counts as 0">' + r.redoZero + ' redo</span>' : ''); }
+  function cell(r, i, kind) {
+    // Everything he had this week was marked Absent / Excused: no mark, but the breakdown still opens (to see or undo them).
+    if (r.mark === null && r.excused) return '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="Marked Absent or Excused: not counted">–</button> <span class="wpn-exc">' + r.excused + ' excused</span>';
+    return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>' + (r.missed ? ' <span class="wpn-err" title="Pesukim the class recorded on a day he was present, and he did not: each counts as 0">' + r.missed + ' missed</span>' : '') + (r.redoZero ? ' <span class="wpn-err" title="Sent back for a redo and not recorded again: each counts as 0">' + r.redoZero + ' redo</span>' : '') + (r.excused ? ' <span class="wpn-exc" title="Marked Absent or Excused: not counted at all">' + r.excused + ' excused</span>' : ''); }
   const nyDay = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
   // Small panel under the table: every result that went into one boy's average, and how many were counted.
   // The class the page itself was opened on (the teacher pages we link to need it), and a link that works from this page's folder.
@@ -298,15 +320,62 @@
     const res = row.result[kind], items = ((row.result.details || {})[kind] || []).slice().sort((a, b) => a.at - b.at);
     const host = $('wpnBreakdown'); if (!host) return;
     const how = kind === 'rashi' ? 'Each reading counts by how many letters it had, so the mark is the average over all the letters read.' : 'The mark is the plain average of these scores, rounded.';
-    const missedLine = kind === 'posuk' && (res.missed || res.redoZero) ? '<div class="wpn-warn" style="margin:6px 0">' + esc(C.markComment('posuk', res)) + ' (Attendance from Student Rewards: only days he was marked present count.)</div>' : '';
-    host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><button type="button" class="wpn-x" id="wpnBdPdf" style="float:right" title="The PDF parents will see in Nigri with this mark">📄 Parents\u2019 PDF</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
+    const posuk = kind === 'posuk';
+    const missedLine = posuk && (res.missed || res.redoZero || res.excused) ? '<div class="wpn-warn" style="margin:6px 0">' + esc(C.markComment('posuk', res)) + ' (Attendance from Student Rewards: only days he was marked present count.)</div>' : '';
+    host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><button type="button" class="wpn-x" id="wpnBdPdf" style="float:right" title="The PDF parents will see in Nigri with this mark">📄 Parents\u2019 PDF</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + (res.mark === null ? '–' : res.mark + '%') + '</b>' +
       '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' + missedLine +
-      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + esc(d.scoreText || d.score + '%') + '</td></tr>'; }).join('') : '<tr><td colspan="3">No details available.</td></tr>') +
-      '</tbody></table>';
+      (posuk ? excuseHelpHtml(s.range) : '') +
+      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th>' + (posuk ? '<th>Not counted?</th>' : '') + '</tr></thead><tbody>' + (items.length ? items.map((d, j) => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr' + (d.excused ? ' class="wpn-excrow"' : '') + '><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + esc(d.scoreText || d.score + '%') + '</td>' + (posuk ? '<td>' + excuseButtons(d, j) + '</td>' : '') + '</tr>'; }).join('') : '<tr><td colspan="' + (posuk ? 4 : 3) + '">No details available.</td></tr>') +
+      '</tbody></table><div id="wpnExcMsg" class="small" aria-live="polite"></div>';
     host.hidden = false;
     $('wpnBdClose').onclick = () => { host.hidden = true; host.innerHTML = ''; };
     $('wpnBdPdf').onclick = () => openReport(i, kind);
+    host.querySelectorAll('button[data-exc]').forEach(b => { b.onclick = () => tapExcuse(i, items, b); });
+    openBd = { i, kind, id: row.id };
     host.scrollIntoView && host.scrollIntoView({ block: 'nearest' });
+  }
+  // ---------- Absent / Excused taps in the breakdown (one tap per boy per item; tap the lit one again to undo) ----------
+  let openBd = null; // the breakdown on screen, so it opens again on the same boy after the numbers are worked out again
+  const WHY = [['absent', 'Absent'], ['excused', 'Excused']];
+  const KEY_OK = k => /^[A-Za-z0-9_-]{1,120}$/.test(String(k || ''));
+  // Lines the teacher can mark: a recording, a missed pasuk, a whole day. A line left out only because its whole day is marked
+  // is undone on the day's own line.
+  function excuseButtons(d, j) {
+    const t = d.excuse; if (!t || d.byDay) return d.byDay ? '<span class="wpn-none">whole day</span>' : '';
+    if (!t.sub && !t.day) return '';
+    if (t.key !== undefined && !t.sub && !KEY_OK(t.key)) return '<span class="wpn-none" title="This pasuk has no saved key, so it cannot be marked here">–</span>';
+    return WHY.map(([w, label]) => '<button type="button" class="wpn-exc-btn" data-exc="' + j + '" data-why="' + w + '" aria-pressed="' + (d.excused === w) + '" title="' + (d.excused === w ? 'Tap again to count it again' : label + ': not counted at all (not a 0)') + '">' + label + '</button>').join('');
+  }
+  // A whole day: one tap marks every 0 that day Absent / Excused (work he did that day still counts).
+  function excuseHelpHtml(range) {
+    const days = []; for (let k = 0; k < 6; k++) days.push(C.addDays(range.start, k));
+    return '<div class="wpn-dayexc"><span class="small">Absent / Excused is not a 0: it is left out of the mark.</span> <label class="small">Whole day <select id="wpnExcDay">' + days.map(d => '<option value="' + d + '">' + esc(C.niceDate(d)) + '</option>').join('') + '</select></label>' +
+      WHY.map(([w, label]) => '<button type="button" class="wpn-exc-btn" data-exc="day" data-why="' + w + '">' + label + ' all day</button>').join('') + '</div>';
+  }
+  async function tapExcuse(i, items, b) {
+    const row = state && state.rows[i]; if (!row) return;
+    const msg = $('wpnExcMsg'), why = b.dataset.why;
+    let body;
+    if (b.dataset.exc === 'day') {
+      const day = ($('wpnExcDay') || {}).value; if (!day) return;
+      body = { action: 'posuk-excuse-missed', studentId: row.id, day, why };
+    } else {
+      const d = items[Number(b.dataset.exc)], t = d && d.excuse; if (!t) return;
+      const w = d.excused === why ? '' : why;  // tapping the lit one again undoes it
+      body = t.sub ? { action: 'posuk-excuse', studentId: row.id, submissionId: t.sub, why: w }
+        : { action: 'posuk-excuse-missed', studentId: row.id, day: t.day, posukKey: t.key || undefined, why: w };
+    }
+    b.closest('#wpnBreakdown').querySelectorAll('button[data-exc]').forEach(x => { x.disabled = true; });
+    if (msg) { msg.className = 'small'; msg.textContent = 'Saving…'; }
+    try { await rewardsPost(body); }
+    catch (e) {
+      if (msg) { msg.className = 'wpn-err'; msg.textContent = 'Could not save: ' + (e.message || e) + ' Nothing changed.'; }
+      b.closest('#wpnBreakdown').querySelectorAll('button[data-exc]').forEach(x => { x.disabled = false; });
+      return;
+    }
+    const keep = openBd; await preview(true);
+    const k = keep && state ? state.rows.findIndex(r => r.id === keep.id) : -1;
+    if (k >= 0) { showBreakdown(k, keep.kind); const m = $('wpnExcMsg'); if (m) m.textContent = '✔ Saved. The mark above is worked out again.'; }
   }
   const dateOf = rec => (rec && rec.at ? new Date(Number(rec.at)).toLocaleDateString() : '');
 
@@ -362,7 +431,7 @@
     let html = '<div class="wpn-kind" data-state="' + esc(st || 'none') + '">';
     if (!rec) {
       html += formHtml(k);
-      const disabled = STAGING_OFF || !count || (k === 'rashi' && s.rashiError);
+      const disabled = STAGING_OFF || !count || (k === 'rashi' && s.rashiError) || (k === 'posuk' && s.excusalsError);
       html += '<button type="button" data-kind="' + k + '" ' + (disabled ? 'disabled' : '') + '>Send ' + esc(label) + ' (' + count + ' boy' + (count === 1 ? '' : 's') + ')</button>' +
         '<span id="wpnS_' + k + '" class="small">' + (!count ? 'Nothing to send this week.' : '') + '</span>';
     } else if (st === 'partial') {
@@ -394,6 +463,7 @@
     const out = $('wpnOut'), s = state, unmatched = s.unmatched, ungraded = s.rows.reduce((n, r) => n + r.result.ungraded, 0);
     let html = '<h3>' + esc(classTitle(s.cls)) + ' · week ' + esc(C.weekLabel(s.range)) + ' · dated ' + esc(s.range.friday) + '</h3>';
     if (ungraded) html += '<div class="wpn-warn">⚠️ ' + ungraded + ' recording' + (ungraded === 1 ? ' is' : 's are') + ' still waiting to be graded this week. Ungraded work is left out of the averages. Grade it first if you want it counted.</div>';
+    if (s.excusalsError) html += '<div class="wpn-warn">⚠️ Absent / Excused marks could not be loaded (' + esc(s.excusalsError) + '), so they are not left out this time. Do not send Posuk Practice until this works.</div>';
     if (s.rashiError) html += '<div class="wpn-warn">⚠️ Rashi grades could not be loaded (' + esc(s.rashiError) + '). Rashi marks cannot be sent until this works.</div>';
     const A = s.attendance || {};
     if (A.error) html += '<div class="wpn-warn">⚠️ Attendance could not be read (' + esc(A.error) + '), so missed Posuk Practice recordings are not counted this time.</div>';

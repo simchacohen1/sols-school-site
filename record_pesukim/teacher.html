@@ -5416,6 +5416,10 @@ async function classPosukPlay(btn, posukKey){
   .grade-pts button:hover{ border-color:#d4a514; }
   .grade-pts button.on{ background:#fff3c4; border-color:#d4a514; }
   .grade-pts button.gold-btn{ border-color:#d4a514; }
+  .grade-excuse{ display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin-top:8px; width:100%; }
+  .grade-excuse .exc-btn{ border:2px solid #b9acd9; background:#fff; border-radius:10px; padding:5px 12px; font-weight:800; cursor:pointer; color:#4a3d72; }
+  .grade-excuse .exc-btn.on{ background:#5b4a8a; border-color:#5b4a8a; color:#fff; }
+  .gm-chip.exc{ background:#efe9fb; color:#4a3d72; }
   .grade-redo{ display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; margin-top:8px; width:100%; }
   .grade-redo .redo-btn{ border:2px solid #cfc3a6; background:#fff; border-radius:10px; padding:6px 12px; font-weight:800; cursor:pointer; color:#8c2f39; }
   .grade-redo .redo-btn:hover{ border-color:#b3261e; }
@@ -5597,6 +5601,7 @@ function gradeCardHtml(s, id, graded){
           <input type="text" class="redo-note" data-field="redoNote" maxlength="300" placeholder="Short note for him (optional)" aria-label="Short note for the redo" hidden>
           <button type="button" class="redo-voice" data-redovoice="1" title="Record a short voice note that goes to his Messages" hidden>🎙 Voice note</button>
           <button type="button" class="redo-nomark" data-redonomark="1" title="Ask him to record this again without giving a mark. Or tap a number to give a mark with the redo." hidden>Send redo (no mark)</button><span class="grade-hint" data-field="redoVoiceMsg"></span></div>
+        <div class="grade-excuse"><span class="grade-hint">Not counted in the weekly mark (not a 0):</span>${EXCUSE_WHYS.map(([w, l]) => `<button type="button" class="exc-btn${excusedWhy(s) === w ? ' on' : ''}" data-excuse="${w}" aria-pressed="${excusedWhy(s) === w}" title="${l}: this recording is left out of the weekly Nigri mark. Tap again to count it.">${l}</button>`).join('')}<span class="grade-hint" data-field="excuseMsg"></span></div>
         ${B3PosukWordMarks.splitWords(s.hebrewText).length ? '<span class="grade-suggested" data-field="suggested" title="Only a suggestion, worked out from the word marks. It never changes the 0-10 grade or the points."></span>' : ''}
       </div>
       <div class="grade-msg" data-field="msg">${saved === null ? '' : 'Saved: ' + saved + '/10. You can still change it.'}</div>
@@ -5633,7 +5638,15 @@ function gradeDayKey(ts){
 }
 /* A redo is "requested" from the grade until he sends the posuk again (the server then marks it resolved). */
 function redoRequested(s){ return !!s && s.redo === true && !s.redoResolvedAt; }
+/* Absent / Excused: the recording is left out of the weekly Nigri mark (not a 0). Saved by the server (posuk-excuse). */
+const EXCUSE_WHYS = [['absent', 'Absent'], ['excused', 'Excused']];
+function excusedWhy(s){ const w = s && s.excused && s.excused.why; return w === 'absent' || w === 'excused' ? w : ''; }
+function excusedText(s){ const w = excusedWhy(s); return w ? (w === 'absent' ? 'Absent' : 'Excused') : ''; }
 function gradeChipText(s){
+  if(excusedWhy(s)) return gradeChipBase(s) + ' · ' + excusedText(s) + ' (not counted)';
+  return gradeChipBase(s);
+}
+function gradeChipBase(s){
   if(B3PosukGradingQueue.isPending(s)) return '⏳ Needs grading';
   const score = gradeScoreOf(s);
   if(score === null && redoRequested(s)) return '↩ Redo requested · no mark';
@@ -5686,7 +5699,7 @@ function gradeRowHtml(s, showBoy){
     (showBoy ? `<span class="gm-who">${escapeHtml(gradeNameOf(s.sid))}</span>` : '') +
     (cls && gradeData.scope.length > 1 ? `<span class="gm-cls">${escapeHtml(cls)}</span>` : '') +
     `<span class="gm-ref">${escapeHtml(gradeRefLabel(s))}</span><span class="gm-time">${escapeHtml(time)}</span>` +
-    `<span class="gm-chip${pending ? ' wait' : redoRequested(s) ? ' redo' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
+    `<span class="gm-chip${excusedWhy(s) ? ' exc' : pending ? ' wait' : redoRequested(s) ? ' redo' : ''}">${escapeHtml(gradeChipText(s))}</span></button><div class="gm-open" hidden></div></div>`;
 }
 function renderGradeList(){
   const waitEl = document.getElementById('gradeWaiting'), earlEl = document.getElementById('gradeEarlier');
@@ -6222,9 +6235,27 @@ function wireWordMarks(card, s){
     if(w) flip(readWrong, Number(w.dataset.w)); else if(t) flip(translationWrong, Number(t.dataset.t));
   });
 }
+function wireExcuse(card, s){
+  const msg = card.querySelector('[data-field="excuseMsg"]');
+  card.querySelectorAll('[data-excuse]').forEach(b => b.addEventListener('click', async () => {
+    const why = excusedWhy(s) === b.dataset.excuse ? '' : b.dataset.excuse;   // tap the lit one again = count it again
+    card.querySelectorAll('[data-excuse]').forEach(x => { x.disabled = true; });
+    msg.textContent = 'Saving…';
+    try{
+      await postGradeAction({ action:'posuk-excuse', studentId:s.sid, submissionId:s.id, why });
+      s.excused = why ? { why, at: Date.now() } : null;
+      msg.textContent = why ? '✔ Marked ' + excusedText(s) + ': left out of the weekly mark.' : '✔ Counts again.';
+      card.querySelectorAll('[data-excuse]').forEach(x => { const on = x.dataset.excuse === why; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      const chip = card.closest('.gm-item') && card.closest('.gm-item').querySelector('.gm-chip');
+      if(chip){ chip.textContent = gradeChipText(s); chip.classList.toggle('exc', !!why); }
+    }catch(err){ console.error(err); msg.textContent = '⚠️ Could not save: ' + (err.message || 'try again') + '.'; }
+    card.querySelectorAll('[data-excuse]').forEach(x => { x.disabled = false; });
+  }));
+}
 function wireGradeCard(card, s){
   if(!card) return;
   wireWordMarks(card, s);
+  wireExcuse(card, s);
   let shown = gradeScoreOf(s);      // the number highlighted on screen
   let saved = shown;                // the number the server has
   let timer = null, busy = null;

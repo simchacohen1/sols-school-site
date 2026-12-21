@@ -88,7 +88,10 @@ function ctxFor(classId, studentId, actorId, role) {
 const scopeOf = (classId, studentId) => ({ workspaceId: WS, classId, studentId });
 const recordPath = (classId, sid, aid) => policy.assignmentPath(scopeOf(classId, sid), aid);
 const newRecord = (def, now) => ({ assignmentId: def.id, status: 'assigned', draft: '', progress: 0, createdAt: now, updatedAt: now });
-const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['submitted', 'approved'].includes(rec.status);
+// A boy the teacher marked Absent or Excused for this assignment is never late or missing: it just does not count for him.
+const EXCUSE_WHY = ['absent', 'excused'];
+const excusedWhy = rec => (rec && rec.excused && EXCUSE_WHY.includes(rec.excused.why) ? rec.excused.why : '');
+const isLate = (def, rec, now) => def.dueAt != null && now > def.dueAt && !['submitted', 'approved'].includes(rec.status) && !excusedWhy(rec);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const targets = (def, members) => def.audience === 'all' ? Object.keys(members) : (def.audience || []).filter(s => has(members, s));
 const publicationState = def => def.publicationState || 'published'; // older definitions stay visible
@@ -153,7 +156,7 @@ function present(def, rec, now) {
     id: def.id, type: def.type, title: def.title, details: def.details, subject: def.subject || '', assignedAt: def.assignedAt ?? def.createdAt,
     dueAt: def.dueAt ?? null, targetAmount: def.targetAmount ?? def.targetMinutes ?? null,
     targetUnit: def.targetUnit || (def.targetMinutes ? 'minutes' : ''),
-    status: rec.status, late: isLate(def, rec, now),
+    status: rec.status, late: isLate(def, rec, now), excused: excusedWhy(rec) || null,
     draft: rec.draft || '', progress: rec.progress || 0, answer: rec.answer || '',
     submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
     updatedAt: rec.updatedAt || null, teacherId: def.createdBy || null,
@@ -295,18 +298,20 @@ async function teacherDo(store, identity, body, now, newId) {
     const rows = [];
     for (const def of Object.values(defs).sort((a, b) => b.createdAt - a.createdAt)) {
       const students = {};
-      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0, waiting: 0 };
+      const counts = { assigned: 0, in_progress: 0, submitted: 0, approved: 0, returned: 0, missing: 0, waiting: 0, excused: 0 };
       for (const sid of targets(def, members)) {
         const rec = allRecords[sid]?.assignments?.[def.id] || newRecord(def, now);
         counts[rec.status]++;
         if (isWaiting(def, rec)) counts.waiting++;
         const late = isLate(def, rec, now);
         if (late) counts.missing++;
+        if (excusedWhy(rec)) counts.excused++;
         students[sid] = { name: members[sid].name, status: rec.status, late, answer: rec.answer || '',
           progress: rec.progress || 0, submittedAt: rec.submittedAt || null, feedback: rec.feedback || '', stars: rec.stars ?? null,
           itemsDone: hwItems.doneMap(def, rec), completedAt: rec.completedAt || null, updatedAt: rec.updatedAt || null,
           messages: publicMessages(rec, 'teacher'), files: HF.publicFiles(rec), newFiles: HF.newFilesSinceDone(rec), handIns: publicHandIns(rec),
-          teacherDone: rec.teacherDone ? { at: rec.teacherDone.at || null, note: rec.teacherDone.note || '' } : null };
+          teacherDone: rec.teacherDone ? { at: rec.teacherDone.at || null, note: rec.teacherDone.note || '' } : null,
+          excused: excusedWhy(rec) || null };
       }
       rows.push({ id: def.id, type: def.type, label: labelOf(def), title: def.title, details: def.details, subject: def.subject || '',
         assignedAt: def.assignedAt ?? def.createdAt, dueAt: def.dueAt ?? null,
@@ -561,6 +566,21 @@ async function teacherDo(store, identity, body, now, newId) {
     if (!tx || tx.committed === false || !result) fail(409, 'Could not save. Please try again.');
     return { ok: true, status: result.status };
   }
+  if (body.action === 'markExcused') {
+    // One tap per boy: Absent or Excused for this assignment (why ''/missing = undo). Nothing else about his work changes;
+    // he is just not late or missing for it, and the teacher's screen shows it.
+    const sid = body.studentId, why = String(body.why || '');
+    if (!key(sid) || !has(members, sid) || !targets(def, members).includes(sid)) fail(404, 'That student is not assigned this assignment.');
+    if (why && !EXCUSE_WHY.includes(why)) fail(400, 'Choose Absent or Excused.');
+    let result = null;
+    const tx = await store.tx(recordPath(classId, sid, def.id), cur => {
+      const rec = { ...(cur || newRecord(def, now)), updatedAt: now };
+      if (why) rec.excused = { why, at: now, by: actorId }; else delete rec.excused;
+      result = rec; return rec;
+    });
+    if (!tx || tx.committed === false || !result) fail(409, 'Could not save. Please try again.');
+    return { ok: true, excused: excusedWhy(result) || null };
+  }
   if (body.action === 'markDone') {
     // The teacher ticks (or un-ticks) one part for one boy, e.g. an "Other" item the site cannot see being finished.
     const sid = body.studentId;
@@ -749,7 +769,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return authorizedClasses(store, auth.identity);
   }
-  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete'].includes(a)) {
+  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete', 'markExcused'].includes(a)) {
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return teacherDo(store, auth.identity, body, now, newId);
   }

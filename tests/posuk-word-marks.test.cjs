@@ -120,8 +120,8 @@ test('a later grade change keeps the word marks', async () => {
 test('the function routes posuk-word-marks for teachers (production and staging copies) and the page uses it', () => {
   for (const f of ['backend/functions/student-rewards-auto-award.js', 'backend/functions-staging/student-rewards-auto-award.js']) {
     const s = read(f);
-    assert.match(s, /'posuk-grade','posuk-delete','posuk-word-marks'\]/);
-    assert.match(s, /action==='posuk-grade'\|\|action==='posuk-delete'\|\|action==='posuk-word-marks'\)return;/);
+    assert.match(s, /'posuk-grade','posuk-delete','posuk-word-marks'[,\]]/);
+    assert.match(s, /action==='posuk-grade'\|\|action==='posuk-delete'\|\|action==='posuk-word-marks'(\)|\|\|)/);
     assert.match(s, /if\(action==="posuk-word-marks"\)\{\s*const result=await posukReview\.saveWordMarks\(/);
   }
   const page = read('record_pesukim/teacher.html');

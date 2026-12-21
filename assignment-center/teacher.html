@@ -367,6 +367,11 @@ button.waiting-group-title.open{box-shadow:0 0 0 3px var(--navy)}
 .track-tile.k-returned{background:#ffdfbf;color:#8a3f00;border-color:#ef8a2b}
 .boy-grid .track-tile.overdue{border-color:#e05252;border-style:dashed}
 .boy-grid .track-tile.open{box-shadow:0 0 0 3px var(--navy)}
+.track-tile.k-excused{background:#efe9fb;color:#4a3d72;border-color:#b9acd9}
+.excuse-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.excuse-row .exc-btn{padding:5px 12px;border-radius:9px;border:2px solid #b9acd9;background:#fff;color:#4a3d72;font-weight:800;cursor:pointer}
+.excuse-row .exc-btn[aria-pressed="true"]{background:#5b4a8a;border-color:#5b4a8a;color:#fff}
+.status.excused{background:#efe9fb;color:#4a3d72}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;font-weight:700;color:var(--muted);margin:8px 0}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:2px solid transparent}
@@ -663,8 +668,11 @@ function givenAt(a){return a.assignedAt!=null?a.assignedAt:a.createdAt}
 function plural(n,one,many){return n+' '+(n===1?one:(many||one+'s'))}
 // Plain, per-student status. "Past due" is shown separately so it is never mixed into the status itself.
 var STATUS_TEXT={assigned:['Not started',''],in_progress:['Working on it','working'],submitted:['Waiting for your check','waiting'],returned:['Sent back','returned'],approved:['Done ✓','done']};
-function isPastDue(s){return !!s.late&&s.status!=='submitted'&&s.status!=='approved'}
-function statusCell(s){var t=STATUS_TEXT[s.status]||[s.status,''],box=el('span');box.append(el('span',t[0],'status '+t[1]));if(isPastDue(s))box.append(el('span','Past due','status-past'));return box}
+// Absent / Excused (one tap per boy per assignment): not counted for him, never late or missing.
+var EXCUSE_TEXT={absent:'Absent',excused:'Excused'};
+function excusedOf(s){return s&&EXCUSE_TEXT[s.excused]?s.excused:''}
+function isPastDue(s){return !!s.late&&s.status!=='submitted'&&s.status!=='approved'&&!excusedOf(s)}
+function statusCell(s){var t=STATUS_TEXT[s.status]||[s.status,''],box=el('span');if(excusedOf(s)&&s.status!=='approved'){box.append(el('span',EXCUSE_TEXT[excusedOf(s)]+' · not counted','status excused'));return box}box.append(el('span',t[0],'status '+t[1]));if(isPastDue(s))box.append(el('span','Past due','status-past'));return box}
 function gradeCell(s){if(s.stars==null||s.stars==='')return el('span','—','muted');var n=Number(s.stars),w=el('span');w.append(el('span','★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n),'stars'),document.createTextNode(' '+n+'/5'));w.setAttribute('aria-label',n+' out of 5 stars');return w}
 function commentCell(s){return s.feedback?el('span',s.feedback):el('span','—','muted')}
 // Work waiting for the teacher: handed in (older hand-in homework), or, on a simple assignment where there is nothing to
@@ -673,7 +681,7 @@ function commentCell(s){return s.feedback?el('span',s.feedback):el('span','—',
 function sentWork(s){var now=H.handIns(s);return !!(now.files.length||now.messages.some(function(m){return m&&m.role==='student'&&m.voice}))}
 function isWaiting(a,s){return !!s&&pubOf(a)!=='draft'&&(s.status==='submitted'||s.newFiles===true||(a.autoDone===true&&s.status!=='approved'&&sentWork(s)))}
 function sentAt(s){var t=s.submittedAt||0;(s.files||[]).forEach(function(f){t=Math.max(t,Number(f.createdAt)||0)});(s.messages||[]).forEach(function(m){if(m.role==='student'&&m.voice)t=Math.max(t,Number(m.createdAt)||0)});return t||s.updatedAt||0}
-function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];c.total++;if(isWaiting(a,s)){c.waiting++;if(s.status!=='approved')c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(kindOf(a,s)==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
+function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,pastDue:0,returned:0,excused:0};Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(kindOf(a,s)==='excused'){c.excused++;return}c.total++;if(isWaiting(a,s)){c.waiting++;if(s.status!=='approved')c.handedIn++}if(s.status==='approved'){c.approved++;c.handedIn++}if(kindOf(a,s)==='returned')c.returned++;if(isPastDue(s))c.pastDue++});return c}
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 // Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
 // Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
@@ -690,10 +698,10 @@ function sortedAssignments(list){list=list.slice();var k=state.reportSort;
     return newest(a,b)});
   return list}
 // Tracking: Done (green ✓), Handed in and waiting for a check (green, orange edge), Started (yellow), Not yet (grey).
-var KIND_TEXT={done:'Done ✓',handed:'Handed in · waiting for your check',returned:'Sent back · he still has to fix it',started:'Started',not:'Not handed in yet'};
+var KIND_TEXT={excused:'Absent or Excused · not counted',done:'Done ✓',handed:'Handed in · waiting for your check',returned:'Sent back · he still has to fix it',started:'Started',not:'Not handed in yet'};
 function trackOf(a,s){var n=a.items&&a.items.length?HI.doneCount(a.items,s.itemsDone):0;if(s.status==='approved')return 'done';if(s.status!=='assigned'||n>0)return 'started';return 'not'}
-function kindOf(a,s){if(s.status==='approved'&&!isWaiting(a,s))return 'done';if(isWaiting(a,s))return 'handed';if(s.status==='returned')return 'returned';return trackOf(a,s)}
-function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&s.status!=='approved'&&!isWaiting(a,s)}
+function kindOf(a,s){if(s.status==='approved'&&!isWaiting(a,s))return 'done';if(excusedOf(s)&&!isWaiting(a,s))return 'excused';if(isWaiting(a,s))return 'handed';if(s.status==='returned')return 'returned';return trackOf(a,s)}
+function isOverdue(a,s){return a.dueAt!=null&&Date.now()>a.dueAt&&s.status!=='approved'&&!isWaiting(a,s)&&!excusedOf(s)}
 var LIST_TABS=[['current','Current'],['drafts','Drafts'],['archived','Archived']];
 function tabOf(a){var p=pubOf(a);return p==='draft'?'drafts':p==='archived'?'archived':'current'}
 function findAssignment(id){return (state.data&&state.data.assignments||[]).find(function(a){return a.id===id})}
@@ -749,22 +757,22 @@ function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,ca
   if(a.subject)top.append(el('span',a.subject,'badge'));if(p==='draft')top.append(el('span','Draft · boys can’t see it','badge state'));if(p==='archived')top.append(el('span','Archived','badge state'));
   top.append(el('span',dateLine(a),'asg-dates'));
   var c=assignmentCounts(a);if(c.waiting)top.append(el('span','⏳ '+c.waiting+' waiting','badge wait'));var fresh=newNotesIn(a);if(fresh)top.append(el('span','💬 '+fresh+' new','badge new-msg'));
-  var ids=Object.keys(a.students||{}),kinds={done:0,handed:0,returned:0,started:0,not:0};ids.forEach(function(id){kinds[kindOf(a,a.students[id])]++});
-  if(p!=='draft'){var tally=el('span',null,'asg-tally');tally.append(el('span','✓ '+(kinds.done+kinds.handed),'t-done'));if(kinds.returned)tally.append(el('span','↩ '+kinds.returned,'t-returned'));tally.append(el('span','● '+kinds.started,'t-started'),el('span','○ '+kinds.not,'t-not'));tally.title=(kinds.done+kinds.handed)+' handed in or done · '+(kinds.returned?kinds.returned+' sent back · ':'')+kinds.started+' started · '+kinds.not+' not yet';top.append(tally)}
+  var ids=Object.keys(a.students||{}),kinds={done:0,handed:0,returned:0,started:0,not:0,excused:0};ids.forEach(function(id){kinds[kindOf(a,a.students[id])]++});
+  if(p!=='draft'){var tally=el('span',null,'asg-tally');tally.append(el('span','✓ '+(kinds.done+kinds.handed),'t-done'));if(kinds.returned)tally.append(el('span','↩ '+kinds.returned,'t-returned'));tally.append(el('span','● '+kinds.started,'t-started'),el('span','○ '+kinds.not,'t-not'));if(kinds.excused)tally.append(el('span','⊘ '+kinds.excused,'t-excused'));tally.title=(kinds.done+kinds.handed)+' handed in or done · '+(kinds.returned?kinds.returned+' sent back · ':'')+kinds.started+' started · '+kinds.not+' not yet'+(kinds.excused?' · '+kinds.excused+' absent or excused (not counted)':'');top.append(tally)}
   card.append(top);
   if(p==='draft'){card.append(el('p','Boys can’t see this yet. Open it to send it.','count-detail'));return card}
   if(!ids.length){card.append(el('p','No boys are assigned.','count-detail'));return card}
   var grid=el('div',null,'boy-grid'),order={handed:0,started:1,not:2,done:3};
   ids.sort(function(x,y){return String(a.students[x].name).localeCompare(String(a.students[y].name))}).forEach(function(id){
     var s=a.students[id],k=kindOf(a,s),late=isOverdue(a,s),open=sel&&state.sel.kind==='boy'&&state.sel.sid===id,tile=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(open?' open':''));tile.type='button';tile.dataset.boy=id;
-    var mark=k==='done'?'✓':k==='handed'?'⏳':k==='returned'?'↩':'',markCls=k==='handed'?'mk wait':'mk';var nm=el('span',s.name,'nm');tile.append(nm);
+    var mark=k==='done'?'✓':k==='handed'?'⏳':k==='returned'?'↩':k==='excused'?'⊘':'',markCls=k==='handed'?'mk wait':'mk';var nm=el('span',s.name,'nm');tile.append(nm);
     var sentNow=H.handIns(s).files.length;if(sentNow)tile.append(el('span','📎 '+sentNow,'mk'));if(H.unreadCount(s.messages,'teacher'))tile.append(el('span','💬','mk'));if(mark)tile.append(el('span',mark,markCls));
-    tile.title=s.name+': '+KIND_TEXT[k]+(late?' · overdue':'')+(s.teacherDone?' · marked done by you':'');tile.setAttribute('aria-label',s.name+': '+KIND_TEXT[k]+(late?', overdue':''));
+    tile.title=s.name+': '+(k==='excused'?EXCUSE_TEXT[excusedOf(s)]+' · not counted':KIND_TEXT[k])+(late?' · overdue':'')+(s.teacherDone?' · marked done by you':'');tile.setAttribute('aria-label',s.name+': '+KIND_TEXT[k]+(late?', overdue':''));
     tile.onclick=function(){selectBoy(a.id,id)};grid.append(tile)});
   card.append(grid);return card}
 // One row per student across every assignment they were given (drafts are not counted: students never saw them).
 function studentSummaries(){var map={},d=state.data;Object.keys(d.students||{}).forEach(function(id){map[id]={id:id,name:d.students[id].name,given:0,done:0,handedIn:0,returned:0,pastDue:0}});
-  d.assignments.forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id],m=map[id]||(map[id]={id:id,name:s.name,given:0,done:0,handedIn:0,returned:0,pastDue:0});m.given++;if(s.status==='approved')m.done++;if(s.status==='approved'||s.status==='submitted')m.handedIn++;if(kindOf(a,s)==='returned')m.returned++;if(isPastDue(s))m.pastDue++})});
+  d.assignments.forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id],m=map[id]||(map[id]={id:id,name:s.name,given:0,done:0,handedIn:0,returned:0,pastDue:0});if(kindOf(a,s)==='excused')return;m.given++;if(s.status==='approved')m.done++;if(s.status==='approved'||s.status==='submitted')m.handedIn++;if(kindOf(a,s)==='returned')m.returned++;if(isPastDue(s))m.pastDue++})});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name))})}
 function renderStudentList(box){var rows=studentSummaries();
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
@@ -792,7 +800,7 @@ function renderSide(){var side=$('sidePanel');side.replaceChildren();var sel=sta
   }catch(e){console.error('side panel',e);side.append(el('p','Could not show this. Please tap it again.','err'))}
   state.sel=null;
   side.append(el('h2','Tap a boy’s name'),el('p','See his work, check it, or mark it done. Tap an assignment’s name to change, send, archive or delete it.','side-sub'));
-  var lg=el('div',null,'legend');[['k-done','Handed in or done (✓ done, ⏳ check it)'],['k-returned','Sent back, he has to fix it (↩)'],['k-started','Started'],['k-not','Not handed in yet'],['overdue','Past the due date']].forEach(function(x){var s=el('span');s.append(el('i',null,x[0]),document.createTextNode(x[1]));lg.append(s)});side.append(lg)}
+  var lg=el('div',null,'legend');[['k-done','Handed in or done (✓ done, ⏳ check it)'],['k-excused','Absent or Excused, not counted (⊘)'],['k-returned','Sent back, he has to fix it (↩)'],['k-started','Started'],['k-not','Not handed in yet'],['overdue','Past the due date']].forEach(function(x){var s=el('span');s.append(el('i',null,x[0]),document.createTextNode(x[1]));lg.append(s)});side.append(lg)}
 function closeButton(){var x=el('button','✕ Close','sec side-close');x.type='button';x.setAttribute('aria-label','Close details');x.onclick=function(){state.sel=null;renderReports()};return x}
 function assignmentPanel(a){var root=el('div');root.id='oneAssignment';var p=pubOf(a);root.append(closeButton(),el('h2',a.title));
   var badges=el('div');if(a.subject)badges.append(el('span',a.subject,'badge'));badges.append(el('span',p==='published'?'Sent':p==='archived'?'Archived':'Draft · students can’t see it','badge '+(p==='published'?'ok':'state')));root.append(badges);
@@ -811,8 +819,9 @@ function assignmentPanel(a){var root=el('div');root.id='oneAssignment';var p=pub
 // What one boy did on this assignment: check it if he handed it in, or mark it done if he gave it in another way.
 function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'card track-panel');box.id='boyPanel';
   box.append(closeButton(),el('h2',s.name),el('p',a.title,'side-sub'));
-  var st=el('span',KIND_TEXT[k],'status-line k-'+k);box.append(st);
+  var st=el('span',k==='excused'?EXCUSE_TEXT[excusedOf(s)]+' · not counted for him':KIND_TEXT[k],'status-line k-'+k);box.append(st);
   if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
+  if(pubOf(a)!=='draft'&&s.status!=='approved')box.append(excuseBox(a,id));
   var earlier=historyBox(a,id),round=(s.handIns||[]).length;
   if(round&&isWaiting(a,s))box.append(el('p',H.nth(round+1)+' hand-in. You sent it back before.','side-sub'));
   // A simple assignment that comes back a second time is checked exactly like the first time.
@@ -834,6 +843,15 @@ function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'ca
   if((s.messages||[]).length)box.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+id,title:'Earlier notes on this assignment',messages:s.messages||[],send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))},onSent:load,onRead:function(){markSeen(s)}}));
   var dm=el('button','💬 Message '+s.name,'sec');dm.type='button';dm.onclick=function(){showScreen('screenMessages');Msgs.compose({assignmentId:a.id,assignmentTitle:a.title,contactId:id,classId:state.classId})};box.append(dm);
   return box}
+// One tap: Absent or Excused for this assignment. He is then never late or missing for it. Tap the lit one again to undo.
+function excuseBox(a,id){var s=a.students[id],row=el('div',null,'excuse-row'),msg=el('span',null,'muted');msg.setAttribute('role','status');
+  row.append(el('span','Not counted:','muted'));
+  [['absent','Absent'],['excused','Excused']].forEach(function(x){var on=excusedOf(s)===x[0],b=el('button',x[1],'exc-btn');b.type='button';b.dataset.excuse=x[0];b.setAttribute('aria-pressed',String(on));
+    b.title=on?'Tap again to count it for him':x[1]+': not counted for '+s.name+' (not late, not missing)';
+    b.onclick=async function(){row.querySelectorAll('button').forEach(function(y){y.disabled=true});say(msg,'Saving…',true);
+      try{await api({action:'markExcused',assignmentId:a.id,studentId:id,why:on?'':x[0]});notice(on?s.name+' counts again on “'+a.title+'”.':'Marked '+s.name+' '+x[1]+' on “'+a.title+'” (not counted).',true);await load()}
+      catch(e){say(msg,e.message);row.querySelectorAll('button').forEach(function(y){y.disabled=false})}};row.append(b)});
+  row.append(msg);return row}
 // What he wrote, recorded and sent (photos, files).
 function workBox(a,id){var s=a.students[id],w=el('div'),now=H.handIns(s);
   if(s.answer&&s.status!=='returned')w.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
@@ -918,8 +936,8 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
 function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;root.replaceChildren();if(!d)return;
   var rows=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
   var name=(d.students&&d.students[id]&&d.students[id].name)||(rows[0]&&rows[0].students[id].name)||'Student';$('oneStudentHeading').textContent=name;
-  var done=0,past=0;rows.forEach(function(a){var s=a.students[id];if(s.status==='approved')done++;if(isPastDue(s))past++});
-  var head=el('div',null,'card');head.append(el('strong','Done: '+done+' of '+plural(rows.length,'assignment')));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));root.append(head);
+  var done=0,past=0,excused=0;rows.forEach(function(a){var s=a.students[id];if(kindOf(a,s)==='excused'){excused++;return}if(s.status==='approved')done++;if(isPastDue(s))past++});
+  var head=el('div',null,'card');head.append(el('strong','Done: '+done+' of '+plural(rows.length-excused,'assignment')));if(excused)head.append(el('p',plural(excused,'assignment')+' marked Absent or Excused (not counted)','count-detail'));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));root.append(head);
   if(!rows.length){root.append(el('div','This boy has no assignments yet.','card muted'));return}
   var card=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),hr=el('tr');['Assignment','Given','Due','Status','Grade','Your comment'].forEach(function(x){hr.append(el('th',x))});var thead=el('thead');thead.append(hr);t.append(thead);var tb=el('tbody');
   rows.forEach(function(a){var s=a.students[id],tr=el('tr'),nt=el('td'),b=el('button',a.title,'link');b.onclick=function(){openAssignment(a.id);selectBoy(a.id,id)};nt.append(b);var st=el('td');st.append(statusCell(s));if(s.teacherDone)st.append(el('small',' (marked by you)','muted'));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));tr.append(nt,el('td',H.when(givenAt(a))),el('td',a.dueAt!=null?H.when(a.dueAt):'—'),st,g,cm);tb.append(tr)});

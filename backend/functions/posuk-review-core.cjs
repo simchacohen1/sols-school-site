@@ -43,6 +43,10 @@ const SOURCES = Object.freeze({ submit: 'posuk-submit', gold: 'posuk-gold', refu
 const validKey = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
 const validSelectionKey = v => typeof v === 'string' && /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*_\d{1,3}_\d{1,3}(?:-\d{1,3})?$/.test(v) && v.length <= 120;
 const fail = (message, code = 400) => { throw Object.assign(new Error(message), { code }); };
+const EXCUSE_WHY = Object.freeze(['absent', 'excused']);
+const validDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+// A missed pasuk's key ("ChayeiSarah_23_2", or a range "ChayeiSarah_23_2-4"): a database key, no dots or slashes.
+const validExcuseKey = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(v);
 
 // "Vayeitzei_29_5-7" → ["Vayeitzei_29_5","Vayeitzei_29_6","Vayeitzei_29_7"]
 function posukKeysForSelection(selectionKey){
@@ -403,8 +407,67 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return keys.some(key => rows[key] && rows[key].redo === true);
   }
 
-  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo };
+  // ---------- Absent / Excused (the weekly Nigri marks leave these out: not a 0, not counted at all) ----------
+  // One recording: excused = { why: 'absent'|'excused', at, by } on the submission. why '' takes it off. Grades, points,
+  // the lock and the redo are never touched.
+  async function excuse({ teacherEmail, scope, studentId, submissionId, why }){
+    const w = String(why || '');
+    if(w && !EXCUSE_WHY.includes(w)) fail('Choose Absent or Excused.');
+    const { ref, before } = await loadForTeacher({ scope, studentId, submissionId });
+    if(before.status === 'deleted') fail('This recording was deleted.', 409);
+    const t = now();
+    const tx = await ref.transaction(cur => {
+      if(cur === null) return null;
+      if(cur.status === 'deleted') return;
+      const next = { ...cur };
+      if(w) next.excused = { why: w, at: t, by: String(teacherEmail || '').slice(0, 200) }; else delete next.excused;
+      return next;
+    });
+    if(!tx.committed) fail('Could not save. Please try again.', 409);
+    return { ok: true, excused: w ? { why: w, at: t } : null };
+  }
+  // A pasuk he missed (no recording to tap), or a whole day: posukPractice/excusals/<student>/<YYYY-MM-DD>/day or
+  // .../pesukim/<posukKey> = { why, at, by }. Written only here (no browser rule); read back with listExcusals.
+  const excusalsPath = sid => `posukPractice/excusals/${sid}`;
+  function checkStudent(scope, studentId){
+    if(!validKey(studentId)) fail('Missing student.');
+    if(scope && !scope.students?.[studentId]) fail('This student does not belong to your selected class.', 403);
+  }
+  async function excuseMissed({ teacherEmail, scope, studentId, day, posukKey, why }){
+    checkStudent(scope, studentId);
+    const w = String(why || ''), d = String(day || ''), k = posukKey == null ? '' : String(posukKey);
+    if(w && !EXCUSE_WHY.includes(w)) fail('Choose Absent or Excused.');
+    if(!validDay(d)) fail('Choose a day.');
+    if(k && !validExcuseKey(k)) fail('That pasuk cannot be marked here.');
+    const ref = rtdb.ref(excusalsPath(studentId) + '/' + d + '/' + (k ? 'pesukim/' + k : 'day'));
+    const t = now();
+    if(w) await ref.set({ why: w, at: t, by: String(teacherEmail || '').slice(0, 200) }); else await ref.remove();
+    return { ok: true, excused: w ? { why: w, at: t } : null };
+  }
+  // { studentId: { 'YYYY-MM-DD': { day: why, pesukim: { key: why } } } } for days from..to (at most 8 days), only the
+  // teacher's own students.
+  async function listExcusals({ scope, studentIds, from, to }){
+    const a = String(from || ''), b = String(to || '');
+    if(!validDay(a) || !validDay(b) || b < a || (Date.parse(b) - Date.parse(a)) > 8 * 86400000) fail('Choose a one-week window.');
+    const out = {};
+    for(const sid of (Array.isArray(studentIds) ? studentIds.slice(0, 80) : [])){
+      if(!validKey(sid) || (scope && !scope.students?.[sid])) continue;
+      const rows = (await rtdb.ref(excusalsPath(sid)).get()).val() || {};   // a few short entries per boy: read them all, keep the week
+      const days = {};
+      Object.entries(rows).forEach(([d, row]) => {
+        if(!validDay(d) || d < a || d > b || !row) return;
+        const day = row.day && EXCUSE_WHY.includes(row.day.why) ? row.day.why : '';
+        const pesukim = {};
+        Object.entries(row.pesukim || {}).forEach(([k, v]) => { if(v && EXCUSE_WHY.includes(v.why)) pesukim[k] = v.why; });
+        if(day || Object.keys(pesukim).length) days[d] = { day, pesukim };
+      });
+      out[sid] = days;
+    }
+    return { ok: true, students: out };
+  }
+
+  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo, excuse, excuseMissed, listExcusals };
 }
 
-module.exports = { createPosukReview, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,
+module.exports = { createPosukReview, EXCUSE_WHY, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,
   SUBMIT_COST, GOLD_POINTS, LOCK_MS, SOURCES };

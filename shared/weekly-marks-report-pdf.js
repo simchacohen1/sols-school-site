@@ -46,13 +46,15 @@
       const lines = doc.splitTextToSize(plain(r.item), colItem - 8), scoreLines = doc.splitTextToSize(plain(r.score), width - colDate - colItem - 8);
       const h = Math.max(1, lines.length, scoreLines.length) * 13 + 8;
       if (y + h > pageH - 46) { doc.addPage(); header(); tableHead(); }
+      // Absent / Excused rows (not counted) are lavender with a bold "Absent" / "Excused".
       if (r.missed) { doc.setFillColor(255, 240, 236); doc.rect(margin, y - 4, width, h, 'F'); }
+      else if (r.excused) { doc.setFillColor(243, 239, 250); doc.rect(margin, y - 4, width, h, 'F'); }
       else if (i % 2 === 1) { doc.setFillColor(247, 251, 254); doc.rect(margin, y - 4, width, h, 'F'); }
       doc.setTextColor(24, 50, 74);
       doc.text(plain(r.date), margin + 4, y + 9);
       doc.text(lines, margin + colDate + 4, y + 9);
-      if (r.missed) doc.setTextColor(170, 50, 30); else if (r.info) doc.setTextColor(100, 115, 130);
-      doc.setFont('helvetica', r.missed ? 'bold' : r.info ? 'italic' : 'normal');
+      if (r.missed) doc.setTextColor(170, 50, 30); else if (r.excused) doc.setTextColor(74, 61, 114); else if (r.info) doc.setTextColor(100, 115, 130);
+      doc.setFont('helvetica', r.missed || r.excused ? 'bold' : r.info ? 'italic' : 'normal');
       doc.text(scoreLines, margin + colDate + colItem + 4, y + 9);
       doc.setFont('helvetica', 'normal');
       y += h;

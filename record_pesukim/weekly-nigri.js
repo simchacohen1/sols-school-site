@@ -234,12 +234,14 @@
       const v = JSON.parse(localStorage.getItem(memKey(cls, kind)) || 'null') || {};
       const ok = {};
       ['class_section', 'topic'].forEach(k => { if (typeof v[k] === 'string' && v[k].trim()) ok[k] = v[k].trim().slice(0, 200); });
-      if (typeof v.type === 'string' && C.TYPES.some(t => t[1] === v.type)) ok.type = v.type;
+      // A type remembered before 20 Dec 2026 (v missing) was just the old Classwork default for every tool: ignore it, so Posuk
+      // Practice goes as a Quiz. A type the teacher picks from now on is remembered (v: 2).
+      if (v.v === 2 && typeof v.type === 'string' && C.TYPES.some(t => t[1] === v.type)) ok.type = v.type;
       return ok;
     } catch (e) { return {}; }
   }
   function remember(cls, kind, f) {
-    try { localStorage.setItem(memKey(cls, kind), JSON.stringify({ class_section: f.class_section, topic: f.topic, type: f.type })); } catch (e) { /* not remembered */ }
+    try { localStorage.setItem(memKey(cls, kind), JSON.stringify({ v: 2, class_section: f.class_section, topic: f.topic, type: f.type })); } catch (e) { /* not remembered */ }
   }
   // The lists the fields offer. Built in until Nigri's own lists for the class are connected (window.NigriLists.forClass).
   function listsFor(classSection) {
@@ -350,7 +352,7 @@
       '<label>Class / grade<input data-f="class_section" list="' + id('c') + '" value="' + esc(f.class_section) + '"></label>' +
       '<label>Topic<input data-f="topic" list="' + id('t') + '" value="' + esc(f.topic) + '"></label>' +
       '<label>Type<select data-f="type">' + L.types.map(t => '<option value="' + esc(t[1]) + '"' + (t[1] === f.type ? ' selected' : '') + '>' + esc(t[0]) + '</option>').join('') + '</select></label>' +
-      '<label>Mark name<input data-f="test_name" value="' + esc(f.test_name) + '"></label>' +
+      '<label>Mark name <span class="wpn-none">(Nigri keeps 30 letters)</span><input data-f="test_name" maxlength="' + C.NAME_MAX + '" value="' + esc(f.test_name) + '"></label>' +
       '<label>Date<input type="date" data-f="date" value="' + esc(f.date) + '"></label>' +
       dl('c', L.classes) + dl('t', L.topics) + '</div>';
   }
@@ -476,7 +478,8 @@
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
     if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
     const b = item.body, noPdf = attachReports(b, kind);
-    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\n' +
+    const typeLabel = (C.TYPES.find(t => t[1] === b.type) || [b.type])[0];
+    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ', type ' + typeLabel + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\n' +
       (noPdf.length ? 'No PDF could be made for: ' + noPdf.join(', ') + ' (their mark and comment still go).' : 'Each boy\u2019s PDF for parents is attached.') +
       '\n\nThe week stays locked once it is saved. If some boys fail to save you can retry just those.')) return;
     btn.disabled = true;
@@ -526,12 +529,13 @@
     if (!b.topic) return 'Choose the topic.';
     if (!C.TYPES.some(t => t[1] === b.type)) return 'Choose the type (Quiz, Test / Project, Classwork or Homework).';
     if (!b.test_name) return 'Give the mark a name.';
+    if (b.test_name.length > C.NAME_MAX) return 'The mark name is too long: Nigri keeps only ' + C.NAME_MAX + ' letters. Shorten it (for example "' + C.markName('posuk', state.range) + '").';
     if (!C.parseIso(b.date)) return 'Choose a valid date.';
     return '';
   }
 
   // Retry only the boys that did not save. Nigri's sync cannot add rows to a mark that already exists, so this saves a small
-  // extra mark (name + " (retry)") for them.
+  // extra mark (name + " #2", kept within Nigri's 30 letters) for them.
   async function retry(kind) {
     const s = state, prior = s.sent[kind], status = $('wpnS_' + kind);
     if (STAGING_OFF) { status.textContent = 'Nigri sending is off on staging.'; return; }

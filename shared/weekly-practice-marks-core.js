@@ -7,7 +7,8 @@
               Reading + translation is ONE combined grade. Topic "Chumash".
      chidon - Chumash chidon: average of that week's comprehension scores. Topic "Chumash Comprehension".
      rashi  - Rashi reading: average over all the letters he read that week (0-100): letters read correctly out of letters read. Topic "Chumash-Rashi".
-   A tool the student did not use that week gives no mark for that tool. Every mark is type "classwork".
+   A tool the student did not use that week gives no mark for that tool. Posuk Practice is sent as type "quiz", Chidon and Rashi as
+   "classwork". Mark names are short ("Posuk Practice Dec 13-19") because Nigri keeps only 30 characters.
 
    A week is Sunday 00:00 to Saturday 23:59:59, New York time. The mark is dated the Friday of that week. */
 (function (root, factory) {
@@ -18,12 +19,15 @@
   'use strict';
   const TZ = 'America/New_York';
   const KINDS = Object.freeze({
-    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice' },
-    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon' },
-    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading' }
+    // type: the Nigri mark type sent by default (the owner, 20 Dec 2026: Posuk Practice is a Quiz; Chidon and Rashi stay Classwork).
+    posuk:  { key: 'posuk',  topic: 'Chumash Translation',   label: 'Posuk Practice', mark: 'Posuk Practice', type: 'quiz' },
+    chidon: { key: 'chidon', topic: 'Chumash Comprehension', label: 'Chidon',         mark: 'Chumash Chidon', type: 'classwork' },
+    rashi:  { key: 'rashi',  topic: 'Chumash-Rashi',         label: 'Rashi reading',  mark: 'Rashi Reading',  type: 'classwork' }
   });
   const KIND_ORDER = Object.freeze(['posuk', 'chidon', 'rashi']);
-  const TYPE = 'classwork';
+  const TYPE = 'classwork';            // the old single default; each kind now has its own (KINDS[kind].type)
+  // Nigri cuts a mark name at 30 characters ("Posuk Practice - week of 2026-12-13" became "Posuk Practice - week of 2026-").
+  const NAME_MAX = 30;
   // Nigri's mark types (label, value sent). The page uses these lists as the fallback when Nigri's own lists are not available.
   const TYPES = Object.freeze([['Quiz', 'quiz'], ['Test / Project', 'test'], ['Classwork', 'classwork'], ['Homework', 'homework']]);
   const TOPICS = Object.freeze(['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash', 'Chumash-Rashi', 'Halacha-Yahadus', 'Parsha']);
@@ -293,10 +297,16 @@
     FIELD_KEYS.forEach(k => { const v = o && typeof o[k] === 'string' ? o[k].trim() : ''; if (v) out[k] = v.slice(0, 200); });
     return out;
   }
-  const markName = (kind, range) => KINDS[kind].mark + ' - week of ' + range.start;
+  // "Dec 13-19", or "Dec 27-Jan 2" when the week crosses a month: the week (Sunday to Saturday) in few letters.
+  function shortWeek(range) {
+    const a = parseIso(range.start), b = parseIso(range.end);
+    return MON[a.mo - 1] + ' ' + a.d + '-' + (b.mo === a.mo ? '' : MON[b.mo - 1] + ' ') + b.d;
+  }
+  // "Posuk Practice Dec 13-19": at most 27 characters, so it fits Nigri's 30 even with " #2" for a retry.
+  const markName = (kind, range) => KINDS[kind].mark + ' ' + shortWeek(range);
   // What the page shows before sending (and the teacher can edit): every field of the mark that will be created on Nigri.
   function defaultFields(kind, range, classSection) {
-    return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
+    return { class_section: classSection, topic: KINDS[kind].topic, type: KINDS[kind].type, test_name: markName(kind, range), date: range.friday };
   }
   // The comment on a boy's Nigri mark. With missed recordings: "Did 1 of 3 recordings (70%). The 2 missed recordings count as 0."
   // "Did 2 of 5 recordings, which averaged 85%. The 3 missed recordings count as 0, so this week's mark is 34%."
@@ -401,12 +411,14 @@
   }
 
   // The retry body: the same mark, only the boys that did not save. Nigri's sync cannot add rows to an existing mark,
-  // so the retry is a small extra mark with " (retry)" in its name.
+  // so the retry is a small extra mark with " #2" at the end of its name (within Nigri's 30 letters).
+  // The retry mark's name: the same name + " #2", shortened first if needed so the whole name fits in 30 characters.
+  function retryName(name) { return String(name || '').slice(0, NAME_MAX - 3).trimEnd() + ' #2'; }
   function retryBody(body, failedNames) {
     const want = new Set(failedNames || []);
-    return Object.assign({}, body, { test_name: body.test_name + ' (retry)', students: body.students.filter(s => want.has(s.name)) });
+    return Object.assign({}, body, { test_name: retryName(body.test_name), students: body.students.filter(s => want.has(s.name)) });
   }
 
-  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
+  return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, NAME_MAX, shortWeek, retryName, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
     posukGrade10, posukPercent, avg, collectStudent, recordingDays, presenceFrom, missedRecordings, MISSED_SCORE_TEXT, markComment, parentReport, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

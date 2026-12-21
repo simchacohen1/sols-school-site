@@ -57,6 +57,8 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
       (window as any).eval('studentsMap = ' + JSON.stringify(boys));
     }, { boys: BOYS, cls: CLASS });
 
+    // This browser remembers the OLD default for Posuk Practice (Classwork, saved before 20 Dec 2026): it must not win over Quiz.
+    await page.evaluate(() => { const u = (window as any).firebase.auth().currentUser.uid; localStorage.setItem('b3WeeklyNigriChoice:' + u + ':test:posuk', JSON.stringify({ class_section: 'Staging test class', topic: 'Chumash Translation', type: 'classwork' })); });
     // The real page path: choose the week, the page reads the recordings and the attendance.
     await page.locator('#wpnDate').fill(WEEK);
     await page.locator('#wpnDate').dispatchEvent('change');
@@ -94,6 +96,17 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const bodies = await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies());
     const posuk = bodies.find((x: any) => x.kind === 'posuk').body;
     const beis = posuk.students.find((s: any) => s.name === 'Testboy Beis');
+    // Posuk Practice goes as a Quiz, with a short name that fits Nigri's 30 letters; the form shows the same.
+    expect(posuk.type).toBe('quiz');
+    expect(posuk.test_name).toBe('Posuk Practice Dec 13-19');
+    const form = page.locator('.wpn-form[data-kind="posuk"]');
+    await expect(form.locator('select[data-f="type"]')).toHaveValue('quiz');
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Practice Dec 13-19');
+    await expect(form.locator('input[data-f="test_name"]')).toHaveAttribute('maxlength', '30');
+    await expect(page.locator('.wpn-form[data-kind="chidon"] select[data-f="type"]')).toHaveValue('classwork');
+    await expect(page.locator('.wpn-form[data-kind="rashi"] select[data-f="type"]')).toHaveValue('classwork');
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, '4-posuk-practice-quiz-short-name.png') });
     expect(beis.mark).toBe(23);
     expect(beis.comment).toBe("Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
     expect(posuk.students.map((s: any) => s.name).sort()).toEqual(['Testboy Alef', 'Testboy Beis', 'Testboy Daled', 'Testboy Gimmel']);

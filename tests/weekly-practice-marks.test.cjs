@@ -36,7 +36,7 @@ test('averages every graded item of the week, skips other weeks, and counts ungr
     attempts: { k1: { x: { timestamp: mid, comprehensionScore: 80 }, y: { timestamp: mid, comprehensionScore: 100 }, z: { timestamp: range.to, comprehensionScore: 0 }, n: { timestamp: mid } } },
     rashi: [{ grade: 90, gradedAt: mid }, { grade: 70, gradedAt: mid }, { grade: 10, gradedAt: range.to + 5 }], rashiPending: 2
   }, range);
-  assert.deepEqual(res.posuk, { n: 2, mark: 80, done: 2, missed: 0, doneMark: 80 });
+  assert.deepEqual(res.posuk, { n: 2, mark: 80, done: 2, missed: 0, redoZero: 0, doneMark: 80 });
   assert.deepEqual(res.chidon, { n: 2, mark: 90 });
   assert.deepEqual(res.rashi, { n: 2, mark: 80 });
   assert.equal(res.ungraded, 3);
@@ -239,7 +239,7 @@ test('breakdown: a Posuk Practice line names the sefer, perek and posuk (a range
     c: { id: 'sub3', status: 'scored', score: 10, gradedAt: at + 2, posukKeys: ['ChayeiSarah_24_10'] }
   } }, r);
   const items = res.details.posuk.map(d => d.item);
-  assert.deepEqual(items, ['Bereishis · Perek 24 · Posuk 3–5', 'Perek 12 · Posuk 7', 'Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.deepEqual(items, ['Bereishis · Perek 24 · Pasuk 3–5', 'Perek 12 · Pasuk 7', 'Chayei Sarah · Perek 24 · Pasuk 10']);
   assert.ok(items.every(i => !/^Posuk Practice recording$/.test(i)));
   assert.deepEqual(res.details.posuk.map(d => d.ref), [{ type: 'posuk', id: 'sub1' }, { type: 'posuk', id: 'sub2' }, { type: 'posuk', id: 'sub3' }]);
 });
@@ -251,7 +251,7 @@ test('breakdown: a recording with no posuk on it says so instead of pretending',
 test('breakdown: a Chidon line says which Chidon (parsha, perek, posuk or range)', () => {
   const r = C.weekRange('2026-11-18'), at = r.from + 1000;
   const res = C.collectStudent({ attempts: { ChayeiSarah_24_10: { x: { comprehensionScore: 90, timestamp: at } }, 'Bereishis_1_3-5': { y: { comprehensionScore: 70, timestamp: at } } } }, r);
-  assert.deepEqual(res.details.chidon.map(d => d.item).sort(), ['Chidon · Bereishis · Perek 1 · Posuk 3–5', 'Chidon · Chayei Sarah · Perek 24 · Posuk 10']);
+  assert.deepEqual(res.details.chidon.map(d => d.item).sort(), ['Chidon · Bereishis · Perek 1 · Pasuk 3–5', 'Chidon · Chayei Sarah · Perek 24 · Pasuk 10']);
   assert.deepEqual(res.details.chidon.map(d => d.ref.posukKey).sort(), ['Bereishis_1_3-5', 'ChayeiSarah_24_10']);
 });
 test('breakdown: a Rashi line says which Rashi (section) and keeps the letters count', () => {

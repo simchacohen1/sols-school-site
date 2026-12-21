@@ -44,5 +44,5 @@ test('page: a name over 30 is refused before sending, the box stops at 30, and a
   assert.match(ui, /JSON\.stringify\(\{ v: 2, class_section/);
   assert.match(ui, /type ' \+ typeLabel/, 'the Save question says which type');
   const page = fs.readFileSync(__dirname + '/../sync-to-nigri/weekly-marks.html', 'utf8');
-  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261220-quiz') && page.includes('weekly-nigri.js?v=20261220-quiz'), 'new versions so no old copy runs');
+  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261221-pasuk') && page.includes('weekly-nigri.js?v=20261221-pasuk'), 'new versions so no old copy runs');
 });

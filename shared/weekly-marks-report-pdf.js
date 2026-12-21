@@ -42,16 +42,18 @@
     y += 4; tableHead();
     (report.rows || []).forEach((r, i) => {
       doc.setFontSize(10);
-      const lines = doc.splitTextToSize(plain(r.item), colItem - 8), h = Math.max(1, lines.length) * 13 + 8;
+      // The score column wraps too: a redo row can say which recording counts instead.
+      const lines = doc.splitTextToSize(plain(r.item), colItem - 8), scoreLines = doc.splitTextToSize(plain(r.score), width - colDate - colItem - 8);
+      const h = Math.max(1, lines.length, scoreLines.length) * 13 + 8;
       if (y + h > pageH - 46) { doc.addPage(); header(); tableHead(); }
       if (r.missed) { doc.setFillColor(255, 240, 236); doc.rect(margin, y - 4, width, h, 'F'); }
       else if (i % 2 === 1) { doc.setFillColor(247, 251, 254); doc.rect(margin, y - 4, width, h, 'F'); }
       doc.setTextColor(24, 50, 74);
       doc.text(plain(r.date), margin + 4, y + 9);
       doc.text(lines, margin + colDate + 4, y + 9);
-      if (r.missed) doc.setTextColor(170, 50, 30);
-      doc.setFont('helvetica', r.missed ? 'bold' : 'normal');
-      doc.text(plain(r.score), margin + colDate + colItem + 4, y + 9);
+      if (r.missed) doc.setTextColor(170, 50, 30); else if (r.info) doc.setTextColor(100, 115, 130);
+      doc.setFont('helvetica', r.missed ? 'bold' : r.info ? 'italic' : 'normal');
+      doc.text(scoreLines, margin + colDate + colItem + 4, y + 9);
       doc.setFont('helvetica', 'normal');
       y += h;
     });

@@ -44,13 +44,18 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
       const C = (window as any).WeeklyPracticeMarks, db = (window as any).firebase.database();
       const at = (day: string, h: number) => C.nyMidnightMs(day) + h * 3600000, rid = (b: string) => b + '_sr';
       const ids = Object.keys(boys), [a, b, c, d] = ids, u: any = {};
-      const rec = (boy: string, key: string, day: string, score: number, posuk: number) => {
-        u['posukPractice/submissions/' + boy + '/' + key] = { id: key, studentId: boy, rewardStudentId: rid(boy), status: 'scored', score, submittedAt: at(day, 10), gradedAt: at(day, 18), sefer: 'Bereishis', perek: 23, startPosuk: posuk, endPosuk: posuk };
+      // score null = sent back for a redo with no grade
+      const rec = (boy: string, key: string, day: string, score: number | null, posuk: number, status?: string, hour?: number) => {
+        u['posukPractice/submissions/' + boy + '/' + key] = Object.assign({ id: key, studentId: boy, rewardStudentId: rid(boy), status: status || 'scored', submittedAt: at(day, hour || 10), gradedAt: at(day, 18),
+          sefer: 'Bereishis', perek: 23, startPosuk: posuk, endPosuk: posuk, posukKeys: ['ChayeiSarah_23_' + posuk] }, score === null ? {} : { score });
       };
       rec(a, 'r1', '2026-12-15', 9, 1); rec(a, 'r2', '2026-12-16', 10, 2); rec(a, 'r3', '2026-12-16', 8, 3);
-      rec(b, 'r1', '2026-12-15', 7, 1);
-      rec(c, 'r1', '2026-12-15', 10, 1);
-      rec(d, 'r1', '2026-12-15', 10, 1); rec(d, 'r2', '2026-12-16', 10, 2); rec(d, 'r3', '2026-12-16', 10, 3);
+      // Beis: Tuesday's pasuk, then on Wednesday only an extra pasuk no one else did: Wednesday's 2 pesukim are still missed.
+      rec(b, 'r1', '2026-12-15', 7, 1); rec(b, 'r2', '2026-12-16', 10, 9);
+      // Gimmel: Tuesday's pasuk sent back for a redo, never recorded again: 0. (Absent Wednesday.)
+      rec(c, 'r1', '2026-12-15', null, 1, 'redo');
+      // Daled: Tuesday's pasuk sent back for a redo, recorded again on Wednesday (90%): the new one counts.
+      rec(d, 'r1', '2026-12-15', null, 1, 'redo'); rec(d, 'r4', '2026-12-16', 9, 1, 'scored', 9); rec(d, 'r2', '2026-12-16', 10, 2); rec(d, 'r3', '2026-12-16', 10, 3);
       const days: any = { [d]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [a]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [b]: { '2026-12-15': 'present', '2026-12-16': 'present' }, [c]: { '2026-12-15': 'present', '2026-12-16': 'absent' } };
       ids.forEach(boy => Object.entries(days[boy]).forEach(([d, st]) => { u['studentRewards/dailyAttendance/' + rid(boy) + '/' + cls + '/' + d] = { status: st, teacherEmail: 'staging-test', savedAt: Date.now() }; }));
       await db.ref().update(u);
@@ -64,28 +69,33 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     await page.locator('#wpnDate').dispatchEvent('change');
     const table = page.locator('#wpnOut table').first();
     await expect(table).toContainText('Testboy Beis', { timeout: 60000 });
-    await expect(page.locator('#wpnOut')).toContainText('Class usually did: Tue Dec 15 1, Wed Dec 16 2.');
+    await expect(page.locator('#wpnOut')).toContainText('Class recorded: Tue Dec 15 1, Wed Dec 16 2');
     const row = (name: string) => page.locator('#wpnOut tr', { hasText: name });
-    // A: 90, 100, 80 -> 90%, nothing missed.  B: 70 + two missed on Wednesday -> 23%.  C: absent Wednesday -> 100%, nothing missed.
+    // A: 90, 100, 80 -> 90%.  B: 70, extra 100, two missed Wednesday -> 43%.  C: redo never redone -> 0%.  D: redo redone (90), 100, 100 -> 97%.
     await expect(row('Testboy Alef')).toContainText('90%');
     await expect(row('Testboy Alef')).not.toContainText('missed');
-    await expect(row('Testboy Beis')).toContainText('23%');
+    await expect(row('Testboy Beis')).toContainText('43%');
     await expect(row('Testboy Beis')).toContainText('2 missed');
-    await expect(row('Testboy Gimmel')).toContainText('100%');
+    await expect(row('Testboy Gimmel')).toContainText('0% (1)');
+    await expect(row('Testboy Gimmel')).toContainText('1 redo');
     await expect(row('Testboy Gimmel')).not.toContainText('missed');
+    await expect(row('Testboy Daled')).toContainText('97%');
+    await expect(row('Testboy Daled')).not.toContainText('redo');
     await page.screenshot({ path: path.join(SHOTS, '1-table-missed-recordings-from-attendance.png') });
     // Nothing may overlap (AGENTS.md): the page with the new notes and "missed" tags, at laptop, small laptop and Chromebook sizes.
     const overlapTable = await overlapsAtEverySize(page);
     expect(overlapTable, 'Things overlap on Weekly marks (table):\n  ' + overlapTable.join('\n  ')).toEqual([]);
     await page.setViewportSize({ width: 1366, height: 768 });
 
-    // Breakdown: the missed ones are shown clearly as 0 (present, didn't record), with the comment.
+    // Breakdown: each missed pasuk is named and shown as 0, with the comment. The extra pasuk does not make up for them.
     const i = await page.evaluate(() => [...document.querySelectorAll('#wpnOut tbody tr')].findIndex(tr => /Testboy Beis/.test(tr.textContent || '')));
     await page.locator('button.wpn-score[data-bd="' + i + ':posuk"]').click();
     const bd = page.locator('#wpnBreakdown');
-    await expect(bd).toContainText("Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
-    await expect(bd.locator('tr', { hasText: 'Missed recording' })).toHaveCount(2);
-    await expect(bd).toContainText('0 (present, didn\u2019t record)');
+    await expect(bd).toContainText("Did 2 of 4 recordings, which averaged 85%. The 2 missed recordings count as 0, so this week's mark is 43%.");
+    await expect(bd.locator('tr', { hasText: "Missed (present, didn't record)" })).toHaveCount(2);
+    await expect(bd).toContainText("Bereishis · Perek 23 · Pasuk 2: Missed (present, didn't record)");
+    await expect(bd).toContainText("Bereishis · Perek 23 · Pasuk 3: Missed (present, didn't record)");
+    await expect(bd).toContainText('Bereishis · Perek 23 · Pasuk 9');
     await page.screenshot({ path: path.join(SHOTS, '2-breakdown-shows-missed-as-zero.png') });
     // ...and with the breakdown open (the new note and the "Parents' PDF" button next to Close).
     const overlapBreakdown = await overlapsAtEverySize(page);
@@ -107,8 +117,8 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     await expect(page.locator('.wpn-form[data-kind="rashi"] select[data-f="type"]')).toHaveValue('classwork');
     await form.scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(SHOTS, '4-posuk-practice-quiz-short-name.png') });
-    expect(beis.mark).toBe(23);
-    expect(beis.comment).toBe("Did 1 of 3 recordings, which scored 70%. The 2 missed recordings count as 0, so this week's mark is 23%.");
+    expect(beis.mark).toBe(43);
+    expect(beis.comment).toBe("Did 2 of 4 recordings, which averaged 85%. The 2 missed recordings count as 0, so this week's mark is 43%.");
     expect(posuk.students.map((s: any) => s.name).sort()).toEqual(['Testboy Alef', 'Testboy Beis', 'Testboy Daled', 'Testboy Gimmel']);
     for (const s of posuk.students) {
       expect(Buffer.from(s.report_base64, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
@@ -116,7 +126,15 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     }
     fs.writeFileSync(path.join(SHOTS, '3-parents-pdf-Testboy-Beis.pdf'), Buffer.from(beis.report_base64, 'base64'));
     const report = await page.evaluate(i => (window as any).__WEEKLY_NIGRI_TEST__.reportOf(i, 'posuk'), i);
-    expect(report.rows.filter((r: any) => r.missed).map((r: any) => r.score)).toEqual(['0 (present, didn\u2019t record)', '0 (present, didn\u2019t record)']);
+    expect(report.rows.filter((r: any) => r.missed).map((r: any) => [r.item, r.score])).toEqual([
+      ["Bereishis · Perek 23 · Pasuk 2: Missed (present, didn't record)", '0'], ["Bereishis · Perek 23 · Pasuk 3: Missed (present, didn't record)", '0']]);
+    // Redos, in the PDF too: Gimmel's never redone (0), Daled's recorded again (the new 90% counts).
+    const idx = (n: string) => page.evaluate(n => [...document.querySelectorAll('#wpnOut tbody tr')].findIndex(tr => tr.textContent!.includes(n)), n);
+    const gim = await page.evaluate(i => (window as any).__WEEKLY_NIGRI_TEST__.reportOf(i, 'posuk'), await idx('Testboy Gimmel'));
+    expect(gim.rows.map((r: any) => [r.item, r.score])).toEqual([['Bereishis · Perek 23 · Pasuk 1: Sent back for a redo, not redone', '0']]);
+    expect(gim.summary[1]).toBe("The 1 recording sent back for a redo and not redone counts as 0, so this week's mark is 0%.");
+    const dal = await page.evaluate(i => (window as any).__WEEKLY_NIGRI_TEST__.reportOf(i, 'posuk'), await idx('Testboy Daled'));
+    expect(dal.rows.find((r: any) => r.info).score).toBe('Not counted: the new recording counts (90%, Wed Dec 16)');
 
     // The teacher can open the parents' PDF from the breakdown.
     await page.evaluate(() => { const w = window as any; w.__opened = []; w.open = (u: string) => { w.__opened.push(String(u)); return null; }; });

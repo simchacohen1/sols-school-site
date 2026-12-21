@@ -271,10 +271,10 @@
         scopedStudentData('posukPractice/submissions', ids), scopedStudentData('posukPractice/attempts', ids),
         rashiForWeek(ids, range, cls), db.ref(MARKS_ROOT + '/' + cls + '/' + range.start).once('value').catch(() => null)]);
       const subVal = subs.val() || {}, attVal = atts.val() || {};
-      // Missed recordings: days he was marked present but recorded less than the class usually did that day.
+      // Missed pesukim: a pasuk the class recorded on a day he was marked present, which he never recorded.
       const attendance = await attendanceFor(cls, people, subVal, range);
-      const classDays = {}; people.forEach(p => { classDays[p.id] = C.recordingDays(subVal[p.id], range); });
-      const missed = C.missedRecordings(classDays, attendance.presence, range);
+      const bySub = {}; people.forEach(p => { bySub[p.id] = subVal[p.id] || {}; });
+      const missed = C.missedPesukim(bySub, attendance.presence, range);
       const rows = people.map(p => ({ sid: p.sid, id: p.id, name: nigriNames[p.sid] || studentsMap[p.id] || p.id,
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
           rashiPending: (rashi.byStudent[p.id] || {}).pending, missed: missed.byBoy[p.id] || [] }, range,
@@ -282,12 +282,12 @@
       const fields = {}; C.KIND_ORDER.forEach(k => { fields[k] = Object.assign(C.defaultFields(k, range, classLabel(cls)), recalled(cls, k)); });
       const attendanceDays = new Set(); Object.values(attendance.presence).forEach(d => Object.keys(d).forEach(x => attendanceDays.add(x)));
       state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, fields,
-        attendance: { error: attendance.error, days: attendanceDays.size, usual: missed.usual } };
+        attendance: { error: attendance.error, days: attendanceDays.size, classPesukim: missed.classPesukim } };
       render();
     } catch (e) { out.innerHTML = '<p class="wpn-err">Could not build the preview: ' + esc(e.message || e) + '</p>'; }
   }
 
-  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>' + (r.missed ? ' <span class="wpn-err" title="Missed recordings on days he was present, counted as 0">' + r.missed + ' missed</span>' : ''); }
+  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>' + (r.missed ? ' <span class="wpn-err" title="Pesukim the class recorded on a day he was present, and he did not: each counts as 0">' + r.missed + ' missed</span>' : '') + (r.redoZero ? ' <span class="wpn-err" title="Sent back for a redo and not recorded again: each counts as 0">' + r.redoZero + ' redo</span>' : ''); }
   const nyDay = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
   // Small panel under the table: every result that went into one boy's average, and how many were counted.
   // The class the page itself was opened on (the teacher pages we link to need it), and a link that works from this page's folder.
@@ -298,7 +298,7 @@
     const res = row.result[kind], items = ((row.result.details || {})[kind] || []).slice().sort((a, b) => a.at - b.at);
     const host = $('wpnBreakdown'); if (!host) return;
     const how = kind === 'rashi' ? 'Each reading counts by how many letters it had, so the mark is the average over all the letters read.' : 'The mark is the plain average of these scores, rounded.';
-    const missedLine = kind === 'posuk' && res.missed ? '<div class="wpn-warn" style="margin:6px 0">' + esc(C.markComment('posuk', res)) + ' (Attendance from Student Rewards: only days he was marked present count.)</div>' : '';
+    const missedLine = kind === 'posuk' && (res.missed || res.redoZero) ? '<div class="wpn-warn" style="margin:6px 0">' + esc(C.markComment('posuk', res)) + ' (Attendance from Student Rewards: only days he was marked present count.)</div>' : '';
     host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><button type="button" class="wpn-x" id="wpnBdPdf" style="float:right" title="The PDF parents will see in Nigri with this mark">📄 Parents\u2019 PDF</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
       '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' + missedLine +
       '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + esc(d.scoreText || d.score + '%') + '</td></tr>'; }).join('') : '<tr><td colspan="3">No details available.</td></tr>') +
@@ -398,7 +398,7 @@
     const A = s.attendance || {};
     if (A.error) html += '<div class="wpn-warn">⚠️ Attendance could not be read (' + esc(A.error) + '), so missed Posuk Practice recordings are not counted this time.</div>';
     else if (!A.days) html += '<div class="wpn-warn">No attendance was saved in Student Rewards for this week, so missed Posuk Practice recordings are not counted.</div>';
-    else { const u = Object.entries(A.usual || {}); html += '<p class="small">Missed recordings: on days a boy was marked present (Student Rewards attendance) and made fewer Posuk Practice recordings than the class usually did, each missing one counts as 0. ' + (u.length ? 'Class usually did: ' + esc(u.map(([d, n]) => C.niceDate(d) + ' ' + n).join(', ')) + '.' : 'No day this week had recordings to miss.') + '</p>'; }
+    else { const u = Object.entries(A.classPesukim || {}); html += '<p class="small">Missed pesukim: a pasuk the class recorded on a day a boy was marked present (Student Rewards attendance), and he did not record, counts as 0. Extra pesukim do not make up for it. A recording sent back for a redo and never recorded again also counts as 0. ' + (u.length ? 'Class recorded: ' + esc(u.map(([d, l]) => C.niceDate(d) + ' ' + l.length).join(', ')) + ' (click a boy\u2019s score to see which).' : 'No day this week had pesukim to miss.') + '</p>'; }
     html += pendingHtml();
     if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classTitle(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +

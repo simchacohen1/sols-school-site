@@ -44,8 +44,8 @@ test('breakdown lines name the perek/posuk, the Chidon and the Rashi, and open t
     await page.locator('button.wpn-score[data-bd="0:posuk"]').click();
     const bd = page.locator('#wpnBreakdown');
     await expect(bd).toBeVisible();
-    await expect(bd).toContainText('Bereishis · Perek 24 · Posuk 3–5');
-    await expect(bd).toContainText('Bereishis · Perek 25 · Posuk 1');
+    await expect(bd).toContainText('Bereishis · Perek 24 · Pasuk 3–5');
+    await expect(bd).toContainText('Bereishis · Perek 25 · Pasuk 1');
     await expect(bd).not.toContainText('Posuk Practice recording');
     const posukLinks = bd.locator('a.wpn-open');
     await expect(posukLinks).toHaveCount(2);
@@ -54,8 +54,8 @@ test('breakdown lines name the perek/posuk, the Chidon and the Rashi, and open t
 
     // Chidon: which Chidon
     await page.locator('button.wpn-score[data-bd="0:chidon"]').click();
-    await expect(bd).toContainText('Chidon · Chayei Sarah · Perek 24 · Posuk 10');
-    await expect(bd).toContainText('Chidon · Toldos · Perek 25 · Posuk 20');
+    await expect(bd).toContainText('Chidon · Chayei Sarah · Perek 24 · Pasuk 10');
+    await expect(bd).toContainText('Chidon · Toldos · Perek 25 · Pasuk 20');
     expect(await bd.locator('a.wpn-open').first().getAttribute('href')).toMatch(/^\.\.\/record_pesukim\/teacher\.html\?class=TEST-DETAIL&student=studentX&posuk=[A-Za-z]+_\d+_\d+&tab=comprehension$/);
     await page.screenshot({ path: path.join(SHOTS, '2-chidon-lines-say-which-chidon.png') });
 

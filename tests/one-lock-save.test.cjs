@@ -212,6 +212,48 @@ test('one tap closes a group the plan opened, until the time that is running end
   await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], on: 'no' }), 400);
 });
 
+// Owner, 21 Dec 2026 (live bug): opening "Recess games" left most of its games shut, because the Arcade's old per-game
+// "Lock game for students" switches (disabledGames) still had them off. Opening games here now takes those per-game locks off.
+test('opening a group opens every game in it: the old per-game Arcade locks on those games come off', async () => {
+  const policy = require('../arcade-open-policy.js');
+  const switches = require('../backend/functions/multiplayer-game-switches-core.cjs');
+  const games = cat => policy.ITEMS.map(i => i.id).filter(id => policy.isGame(id) && oneLock.categoryOf(id, null, null) === cat);
+  const ids = cat => policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === cat);
+  const s = world(), base = s.data.multiplayerCenter = { workspaces: { 'b3-2026': { classes: { am: {}, pm: {} } } } };
+  // Like Firebase: a transaction first runs on an empty copy; giving up there means it never sees the real data (the bug staging found).
+  const change = s.change;
+  s.change = async (p, mutate) => { const first = mutate(null) || {}; return first.record === undefined ? first : change(p, mutate); };
+  const locks = c => base.workspaces['b3-2026'].classes[c].disabledGames;
+  const allOff = () => Object.fromEntries(games('recess').concat(games('learning')).map(g => [g, true]));
+  base.workspaces['b3-2026'].classes.am.disabledGames = allOff();
+  base.workspaces['b3-2026'].classes.pm.disabledGames = allOff();
+  // Closing a group leaves the per-game locks alone.
+  const shut = await save(s, 't_am', { action: 'openNow', who: 'class', items: ids('recess'), on: false });
+  assert.deepEqual(shut.unlocked, []);
+  assert.deepEqual(locks('am'), allOff());
+  // One tap on Recess games: every recess game comes off; the learning games and the other class keep theirs.
+  const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ids('recess') });
+  assert.deepEqual(r.unlocked.sort(), games('recess').sort());
+  for (const g of games('recess')) assert.equal(switches.isDisabled(switches.normalize(locks('am')), g), false, g + ' is on again');
+  for (const g of games('learning').filter(g => switches.ALL_GAME_KEYS.includes(g))) assert.equal(switches.isDisabled(switches.normalize(locks('am')), g), true, g + ' stays off');
+  assert.equal(locks('am').gematria, true);
+  assert.deepEqual(locks('pm'), allOff(), 'another class is never touched');
+  // Learning games too: then nothing is left and the switch list is removed.
+  await save(s, 't_am', { action: 'openNow', who: 'class', items: ids('learning') });
+  assert.equal(locks('am'), null);
+  // A plan that opens a group, or one game as an exception, takes their per-game locks off as well.
+  base.workspaces['b3-2026'].classes.am.disabledGames = allOff();
+  const plan = await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { learning: true } }, b1: { items: { checkers: true } } } });
+  assert.deepEqual(plan.unlocked.sort(), games('learning').concat(['checkers']).sort());
+  assert.equal(locks('am').checkers, undefined);
+  assert.equal(locks('am').tag, true, 'a game the plan does not open keeps its lock');
+  // One game for some boys: that game only.
+  const one = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['tag'] });
+  assert.deepEqual(one.unlocked, ['tag']);
+  // No per-game locks at all: nothing to do.
+  assert.deepEqual((await save(world(), 't_am', { action: 'openNow', who: 'class', items: ids('recess') })).unlocked, []);
+});
+
 test('Open now for one boy or a few boys; only boys of this class', async () => {
   const s = world();
   const r = await save(s, 't_am', { action: 'openNow', who: 'boys', boys: ['b1'], items: ['homework'] });

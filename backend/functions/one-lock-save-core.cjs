@@ -37,6 +37,38 @@ const itemOk = id => typeof id === 'string' && policy.isKnown(id) && oneLock.cat
 // { record } to save it, or anything without record to save nothing. change() resolves to mutate's last result.
 const pathOf = classId => `b3Games/workspaces/${W}/oneLock/${classId}`;
 
+// Opening a group opens every game in it (owner, 21 Dec 2026). The Arcade's old per-game "Lock game for students" switch
+// (multiplayerCenter/.../disabledGames) is an extra lock the new lock does not show: four classes had almost every game switched off
+// there, so "Recess games" looked open but the games stayed shut. So when a teacher opens games here (Open now, or a plan that opens
+// them), the per-game locks on those games in this class come off. A teacher can still switch a game off again in the Arcade later.
+const switchesPath = classId => `multiplayerCenter/workspaces/${W}/classes/${classId}/disabledGames`;
+const gamesIn = (category, record) => policy.ITEMS.map(i => i.id).filter(id => policy.isGame(id) && oneLock.categoryOf(id, record, null) === category);
+async function unlockGames(store, classId, ids) {
+  const games = [...new Set(ids)].filter(id => policy.isGame(id));
+  if (!games.length) return [];
+  let removed = [];
+  // A database transaction often runs first on an empty copy: it must never give up then (that would skip the real data), so it
+  // always returns a value; Firebase runs it again with the real one (found on staging, 21 Dec 2026).
+  await store.change(switchesPath(classId), current => {
+    removed = [];
+    if (!isObject(current)) return { record: null };
+    const next = Object.assign({}, current);
+    games.forEach(g => { if (Object.prototype.hasOwnProperty.call(next, g)) { delete next[g]; removed.push(g); } });
+    return { record: Object.keys(next).length ? next : null };
+  });
+  return removed;
+}
+// The games a saved day of slots opens: every game of a category it opens, and every game it opens as an exception.
+function gamesOpenedBy(value, record) {
+  const out = [];
+  Object.values(isObject(value) ? value : {}).forEach(s => {
+    if (!isObject(s)) return;
+    Object.keys(isObject(s.open) ? s.open : {}).forEach(c => { if (isObject(s.open[c]) && s.open[c].on === true) out.push(...gamesIn(c, record)); });
+    Object.keys(isObject(s.items) ? s.items : {}).forEach(id => { if (isObject(s.items[id]) && s.items[id].on === true) out.push(id); });
+  });
+  return out;
+}
+
 // Who is asking, and may he change this class? -> { name }
 async function who(store, identity, classId, options) {
   if (!identity || !identity.uid) fail(401, 'Google sign-in required.');
@@ -211,8 +243,10 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { record };
     });
     if (result.refuse) fail(409, `${result.refuse.by || 'Someone'} changed this page after you opened it. Reload the page to see the change, then make yours.`);
+    const saved = isObject(result.record) && isObject(result.record[part]) ? result.record[part][day] : null;
+    const unlocked = await unlockGames(store, classId, gamesOpenedBy(saved, result.record));
     const ctx = await otherClasses(store, classId, null);
-    return { ok: true, record: result.record, clashes: clashLines(classId, result.record, ctx, now) };
+    return { ok: true, record: result.record, unlocked, clashes: clashLines(classId, result.record, ctx, now) };
   }
 
   if (action === 'openNow') {
@@ -269,8 +303,9 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       return { record, id, until };
     });
     if (result.problem) fail(400, result.problem);
+    const unlocked = on ? await unlockGames(store, classId, items) : [];
     const notReached = lines(missed.map(m => `${m.boy}: not reached. He ${missedText(m)}.`));
-    return { ok: true, record: result.record, id: result.id, until: result.until, notReached, clashes: clashLines(classId, result.record, ctx, now) };
+    return { ok: true, record: result.record, id: result.id, until: result.until, unlocked, notReached, clashes: clashLines(classId, result.record, ctx, now) };
   }
 
   // endNow

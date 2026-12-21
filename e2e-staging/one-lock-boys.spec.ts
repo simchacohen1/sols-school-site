@@ -25,6 +25,7 @@ const WS = 'b3-2026';
 const SWITCH = `b3Games/workspaces/${WS}/oneLockSwitch/testClasses/${CLASS}`;
 const REC = (c: string) => `b3Games/workspaces/${WS}/oneLock/${c}`;
 const SCHED = (c: string) => `multiplayerCenter/workspaces/${WS}/classes/${c}/schedule`;
+const GAME_SWITCHES = (c: string) => `multiplayerCenter/workspaces/${WS}/classes/${c}/disabledGames`;
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const owner = credentials?.adultAccounts.find(a => a.role === 'owner');
@@ -40,7 +41,7 @@ const put = async (p: string, v: unknown) => expect((await rest(p, { method: 'PU
 const del = (p: string) => rest(p, { method: 'DELETE' });
 const clear = async () => {
   if (!TOKEN || !CLASS.startsWith('TEST-') || !CLASS2.startsWith('TEST-')) return;
-  for (const p of [SWITCH, REC(CLASS), REC(CLASS2), SCHED(CLASS), SCHED(CLASS2)]) await del(p);
+  for (const p of [SWITCH, REC(CLASS), REC(CLASS2), SCHED(CLASS), SCHED(CLASS2), GAME_SWITCHES(CLASS)]) await del(p);
 };
 const contexts: BrowserContext[] = [];
 async function newPage(browser: Browser) {
@@ -180,6 +181,30 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(o.locator('#bannerPreview')).toBeHidden();
     await expect(o.locator('#switchBtn')).toHaveText('Turn on the new lock');
     await shot(o, 'owner-page-with-site-switch');
+  });
+
+  // Owner, 21 Dec 2026 (live bug): the Arcade's old per-game "Lock game for students" switches kept games shut after a group was opened.
+  await test.step('Opening Recess games opens every game in it, also games switched off one by one in the Arcade', async () => {
+    await put(GAME_SWITCHES(CLASS), { checkers: true, 'dreidel-battle': true, 'connect-four': true, gematria: true });
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    const recess = t.locator('#rows [data-cat=recess]');
+    await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
+    await recess.click();
+    await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
+    await shot(t, 'teacher-opens-recess-games');
+    // The recess games' per-game locks are off; Gematria (a learning game) keeps its lock.
+    await expect.poll(async () => (await rest(GAME_SWITCHES(CLASS))).json(), { timeout: 30000 }).toEqual({ gematria: true });
+    for (const game of ['checkers', 'dreidel-battle', 'connect-four']) {
+      const r = await arcadeCall(page, { action: 'create', gameKey: game });
+      expect(r.message, game).not.toMatch(/turned this game off|closed right now|not opened/i);
+      await arcadeCall(page, { action: 'cleanup' }).catch(() => undefined);
+    }
+    await page.goto(SITE + '/multiplayer/index.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Dreidel Battle', { exact: true }).first()).toBeVisible({ timeout: 60000 });
+    await shot(page, 'arcade-shows-every-recess-game');
+    await del(REC(CLASS) + '/now');
   });
 
   await test.step('3. A boy in two classes: during his other class\'s time only that class decides', async () => {

@@ -77,7 +77,6 @@ main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 54px;display:gri
 .events{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px;font-weight:800;color:var(--green);font-size:18px}
 
 @media (max-width:900px){
-  .home{grid-template-columns:1fr;grid-template-rows:auto 1fr}
   .top{grid-template-columns:1fr auto;grid-template-areas:"back status" "title who"}
   .btn.huge{font-size:26px;padding:16px 40px}
 }
@@ -315,7 +314,7 @@ body[data-theme=forest]{--primary:#15803d;--primary2:#dcfce7;background:linear-g
 .pbtns{display:flex;gap:6px}
 
 /* ===== mockup look: tabs, side panel, segmented round bar, answer cards, finish screen ===== */
-.tabs{flex:none;display:flex;gap:10px;align-items:center;padding:10px 20px 0}
+.tabs{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px 0}
 .tab{border:2px solid var(--line);background:#fff;border-radius:12px;padding:7px 18px;font-size:16px;font-weight:800;color:var(--ink);cursor:default}
 .tab.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .tab:not(.on){opacity:.6}
@@ -560,3 +559,26 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .p2alt .picemoji{font-size:40px}
 .p2alt .picimg{width:100%;height:100%;object-fit:cover}
 @media (max-width:1100px){.p2grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* pictures on the English answers (owner 2026-12-20): the same picture box on every answer, beside its meaning; the 🔊 stays its own button */
+.choices .choice.withpic{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;text-align:left}
+.choices .choice.withpic::before{margin-right:0;flex:none}
+.choices .choice.withpic::after{flex-basis:100%}
+.choice.withpic .cpic{flex:none;width:56px;height:56px;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-size:40px}
+.cpic.picemoji::before{content:attr(data-e);display:block;line-height:1}
+.cpic.picemoji.n2::before{font-size:.56em}.cpic.picemoji.n3::before{font-size:.4em}
+.cpic .picimg{width:100%;height:100%;object-fit:contain}
+.choice.withpic .ctext{flex:1 1 0;min-width:0}
+.choices.rc .choice.withpic .cpic{width:44px;height:44px;font-size:32px}
+@media (max-height:700px){.choice.withpic .cpic{width:44px;height:44px;font-size:32px}}
+
+/* ===== home fits the space it really has (boys' report 2026-12-16/17: "Play a round" and the top tabs cut off or on top of each other) =====
+   The home used to size itself by the WINDOW height. A zoomed-in Chromebook, a short window, the homework bar or a notice above
+   the page leaves less room than the window: the left card then spilled its buttons below the screen or over the word tiles.
+   Now the home sizes itself by the room the page area (main) really has, and only below 700px wide do the two cards stack
+   (then the page area scrolls; the cards never sit on top of each other). */
+#stage{container:stage / size}
+.home .start{container:startcard / inline-size;min-height:0}
+.home .btn.huge{max-width:100%;white-space:nowrap}
+@media (max-width:700px){.home{grid-template-columns:1fr;grid-template-rows:auto auto}}
+@media (min-width:701px) and (max-width:900px){.home{grid-template-columns:minmax(280px,2fr) 3fr;gap:14px}}

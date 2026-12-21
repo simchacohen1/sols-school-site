@@ -15,7 +15,7 @@ test('the boy page loads look.css and wears body.boy; the teacher and picture pa
 
 test('every rule in look.css is scoped to body.boy, so nothing else changes', () => {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const rules = stripped.split('}').map(s => s.trim()).filter(Boolean).map(s => s.replace(/^@media[^{]*\{/, '').trim()).filter(Boolean);
+  const rules = stripped.split('}').map(s => s.trim()).filter(Boolean).map(s => s.replace(/^(@(media|container)[^{]*\{\s*)+/, '').trim()).filter(Boolean);
   for (const r of rules) { const sel = r.split('{')[0].trim(); if (!sel) continue; for (const part of sel.split(',')) assert.ok(/^(html\.b3-chanukah )?body\.boy/.test(part.trim()), 'unscoped selector: ' + part.trim()); }
 });
 

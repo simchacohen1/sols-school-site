@@ -61,8 +61,10 @@
   /* ----- Word race: answer before the robot finishes (either direction). A right answer is right even when the robot wins. ----- */
   function race(box, q, o) {
     const he = q.type === 'meaning_to_heb', T = timers(); let mistakes = 0, done = false; const t0 = Date.now(), LIMIT = 9000;
+    const pics = !he && o.choicePics ? o.choicePics(q) : null;   // English answers: each with its own word's picture, or none at all (app.js)
     box.innerHTML = `${prompt(q, o)}<div class="racetrack"><div class="lane"><span class="racer you" id="rcYou">🏎️</span></div><div class="lane"><span class="racer bot" id="rcBot">🤖</span></div></div>`
-      + '<div class="choices rc">' + q.choices.map(c => `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
+      + '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
+    if (!he && o.markPics) o.markPics(box.querySelector('.choices.rc'), pics);
     const bot = box.querySelector('#rcBot'), you = box.querySelector('#rcYou'), msg = box.querySelector('.tfmsg');
     const frame = () => { if (done) return; const p = Math.min(1, (Date.now() - t0) / LIMIT); bot.style.left = (1 + p * 86) + '%'; if (p < 1) T.raf = requestAnimationFrame(frame); else msg.textContent = 'The robot is at the finish, but you can still answer.'; };
     frame();

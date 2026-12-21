@@ -210,3 +210,74 @@ html.b3-chanukah body.boy .menorah + .tabhome{margin-left:0}
 /* Test my level again, already used today: plainly switched off, on one line */
 body.boy .homeacts .act.used{font-size:13.5px;padding:6px 4px;gap:5px;color:#5b6b8c;background:#eef2f7;border-color:#d5deea;box-shadow:none;opacity:1;cursor:default}
 body.boy .homeacts .act.used span{font-size:18px;filter:grayscale(1)}
+
+/* ===== home in a short page area (see style.css: the room main really has, not the window) ===== */
+@container startcard (max-width:390px){
+  body.boy .home .btn.huge{font-size:30px;padding:12px 28px}
+}
+@container startcard (max-width:320px){
+  body.boy .home .btn.huge{font-size:26px;padding:10px 18px}
+  body.boy .home .scrolltitle{padding:3px 10px 5px}
+}
+/* step 1: smaller boy, title and button; the six buttons in 2 rows of 3 when the card is wide enough.
+   A narrow card (a zoomed-in or small window) wraps its button words, so it takes this step sooner (the same rules, twice:
+   one container cannot ask about the other's size). */
+@container stage (max-height:540px){
+  body.boy .home .start{gap:6px;padding-top:12px;padding-bottom:12px}
+  body.boy .home .start .eyebrow{display:none}
+  body.boy .home .start .mascot{width:54px;height:58px}
+  body.boy .home .scrolltitle .he{font-size:26px;line-height:1.25}
+  body.boy .home .scrolltitle .learn{font-size:11px}
+  body.boy .home .btn.huge{font-size:26px;padding:8px 34px;box-shadow:0 6px 0 #1f8a2c,0 0 0 4px #ffffff88,inset 0 0 0 3px #d5fbbd}
+  body.boy .home .plan{font-size:16px;line-height:1.2}
+  body.boy .home .mywords{padding:4px 10px;gap:4px 8px;border-width:2px}
+  body.boy .home .mywords .chip{font-size:14px;padding:2px 10px}
+  body.boy .home .mwstars{font-size:16px}
+  body.boy .home .homeacts{gap:6px}
+  body.boy .home .homeacts .act{font-size:14px;line-height:1.1;padding:4px 6px;min-height:36px;gap:5px}
+  body.boy .home .homeacts .act span{font-size:18px}
+  body.boy .home .homeacts .act.used{font-size:12.5px}
+  body.boy .home .nextopen:empty{display:none}
+  body.boy .home .levelcard{gap:8px;padding-top:12px;padding-bottom:12px}
+  body.boy .home .tiles{gap:8px}
+  @container startcard (min-width:430px){
+    body.boy .home .homeacts{grid-template-columns:repeat(3,1fr)}
+    body.boy .home .homeacts .act.wide{grid-column:auto}
+  }
+}
+@container stage (max-height:660px){
+  @container startcard (max-width:400px){
+    /* (the card's own gap and padding cannot be set from inside it: only what is in the card) */
+    body.boy .home .start .eyebrow{display:none}
+    body.boy .home .start .mascot{width:54px;height:58px}
+    body.boy .home .scrolltitle .he{font-size:26px;line-height:1.25}
+    body.boy .home .scrolltitle .learn{font-size:11px}
+    body.boy .home .btn.huge{font-size:26px;padding:8px 34px;box-shadow:0 6px 0 #1f8a2c,0 0 0 4px #ffffff88,inset 0 0 0 3px #d5fbbd}
+    body.boy .home .plan{font-size:16px;line-height:1.2}
+    body.boy .home .mywords{padding:4px 10px;gap:4px 8px;border-width:2px}
+    body.boy .home .mywords .chip{font-size:14px;padding:2px 10px}
+    body.boy .home .mwstars{font-size:16px}
+    body.boy .home .homeacts{gap:6px}
+    body.boy .home .homeacts .act{font-size:14px;line-height:1.1;padding:4px 6px;min-height:36px;gap:5px}
+    body.boy .home .homeacts .act span{font-size:18px}
+    body.boy .home .homeacts .act.used{font-size:12.5px}
+    body.boy .home .nextopen:empty{display:none}
+}
+}
+/* step 2: no boy and no scroll title (the top bar already says Shorashim); "My words" on one line */
+@container stage (max-height:400px){
+  body.boy .home .start .scrollrow{display:none}
+  body.boy .home .mwhead small,body.boy .home .mwstars{display:none}
+  body.boy .home .btn.huge{font-size:24px;padding:6px 30px}
+  body.boy .home .plan{font-size:14px}
+  body.boy .home .homeacts .act{min-height:32px;padding:3px 6px}
+  body.boy .home .lvmap{display:none}
+  body.boy .home .levelcard{grid-template-rows:auto minmax(0,1fr)}
+  body.boy .home .tiles{gap:6px}
+  body.boy .home .tile{padding:2px}
+  body.boy .home .tile .he{font-size:24px}
+}
+/* step 3 (a very zoomed-in screen): the line under the button goes too */
+@container stage (max-height:300px){
+  body.boy .home .plan{display:none}
+}

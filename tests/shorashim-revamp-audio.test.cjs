@@ -9,7 +9,7 @@ test('every place that prints an English word also has its 🔊 button', () => {
   for (const [name, src] of [['app', app], ['games', games]]) {
     const printers = src.split('\n').filter(l => /esc\((get\(id\)\.en|e\.en|q\.prompt\.en|c\.label|p\.en|r\.en|d\.en)\)/.test(l));
     assert.ok(printers.length >= 3, name);
-    for (const l of printers.filter(x => !/fben|class="arena/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
+    for (const l of printers.filter(x => !/fben|class="arena|class="choice he" data-id="\$\{esc\(c\.id\)\}" dir="rtl"/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
   }
   assert.ok(app.includes("say(e.en, 'tiny')"), 'the feedback after an answer has its Hear it button');
   assert.match(app, /closest\('\[data-say\]'\)[\s\S]{0,120}speak\(b\.dataset\.say\)/, 'one handler speaks what a button carries');

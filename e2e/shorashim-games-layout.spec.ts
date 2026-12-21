@@ -114,6 +114,37 @@ for (const size of SIZES) {
   });
 }
 
+// Boys' report (16-17 Dec 2026): "Play a round" and the top tabs cut off or on top of each other. The home sized itself by the
+// WINDOW height, so a zoomed-in Chromebook, a short window or the homework bar above the page made the left card spill its buttons
+// below the screen or over the word tiles. It must fit the room the page really has, at every one of these.
+const SHORT = [
+  { width: 1093, height: 526, hw: false },   // 1366x768 Chromebook at 125% zoom
+  { width: 910, height: 438, hw: false },    // the same at 150%
+  { width: 1280, height: 600, hw: false },
+  { width: 800, height: 600, hw: false },    // the two cards stay side by side, never on top of each other
+  { width: 1366, height: 768, hw: true },
+  { width: 1366, height: 600, hw: true },
+  { width: 1093, height: 614, hw: true },
+  { width: 960, height: 800, hw: true },     // a narrow card: its button words wrap, so it shrinks sooner
+  { width: 1920, height: 1080, hw: true },
+];
+for (const s of SHORT) {
+  test(`home fits a short page area: ${s.width}x${s.height}${s.hw ? ' under the homework bar' : ''}`, async ({ context, page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height }); await setUp(page, context, 'mc');
+    await page.goto(BASE + '/shorashim/revamp/index.html' + (s.hw ? '?hw=a1&hwItem=i1' : ''), { waitUntil: 'domcontentloaded' });
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(500);
+    if (s.hw) await expect(page.locator('#b3-homework-bar')).toBeVisible();
+    await page.evaluate(() => document.getElementById('retestBtn')!.classList.remove('hidden'));   // all six buttons
+    const bad = await problems(page);
+    await page.screenshot({ path: path.join(SHOTS, `home-short-${s.width}x${s.height}${s.hw ? '-hw' : ''}.png`) });
+    expect(bad, `home at ${s.width}x${s.height}${s.hw ? ' + homework bar' : ''}: ` + bad.join(' | ')).toEqual([]);
+    // the whole Play a round button is on screen, inside its card, below the tabs
+    const r = await page.evaluate(() => { const q = (x: string) => document.querySelector(x)!.getBoundingClientRect(); return { b: q('#startBtn'), c: q('.home .start'), t: q('#tabs') }; });
+    expect(r.b.top, 'Play a round below the tabs').toBeGreaterThanOrEqual(r.t.bottom);
+    expect(r.b.left).toBeGreaterThanOrEqual(r.c.left); expect(r.b.right).toBeLessThanOrEqual(r.c.right); expect(r.b.bottom).toBeLessThanOrEqual(r.c.bottom);
+  });
+}
+
 test('a real round: 2 game styles, each 5 questions in a row, then the finish screen', async ({ context, page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'round');

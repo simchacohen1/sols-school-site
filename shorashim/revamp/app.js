@@ -187,7 +187,8 @@
     $('speedCount').textContent = 'Word ' + (sp.i + 1) + ' of ' + sp.ids.length;
     $('speedBar').style.width = Math.round(100 * sp.i / sp.ids.length) + '%';
     $('speedPrompt').innerHTML = '<span class="he" dir="rtl" lang="he">' + esc(ent(id).he) + '</span>';
-    $('speedChoices').innerHTML = q.choices.map(c => '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>').join('');
+    const pics = choicePics(q);
+    $('speedChoices').innerHTML = q.choices.map(c => enChoice(c, pics)).join(''); markPics($('speedChoices'), pics);
     $('speedChoices').querySelectorAll('.choice').forEach(b => { b.onclick = () => speedAnswer(b.dataset.id); });
     $('v-speed').dataset.game = 'speed';
     show('v-speed');
@@ -338,7 +339,32 @@
   const Pics = window.ShorashimPics;
   const pictureOf = id => Pics ? Pics.approvedOf(st.pictures, id) : '';   // only an owner-approved picture; a word without one shows none
   const flashData = (id, buttons) => { const e = ent(id); return { he: e.he, en: e.en, deco: st.deco[id] || '', pic: pictureOf(id), onDeco: url => { st.deco[id] = url; }, buttons }; };
-  const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal });
+  const gameCtx = onDone => ({ say, onDone, B, points: () => st.pointsTotal, choicePics, enChoice, markPics });
+
+  /* Pictures on the English answers (owner 2026-12-20): in every Hebrew-to-English multiple choice (word check, rounds, word race, speed run)
+     each answer shows the approved picture of ITS OWN word beside the meaning, all the same size, with its own 🔊 that only speaks (never answers).
+     All or nothing: one answer without an approved picture, or one picture that does not load, and the whole question shows none,
+     so a picture can never give the answer away. The English and the 🔊 always stay. Nothing about the words asked or the scoring changes. */
+  function choicePics(q) { return Pics && q && q.type === 'heb_to_meaning' && Array.isArray(q.choices) ? Pics.choicePics(st.pictures, q.choices.map(c => c.id)) : null; }
+  function enChoice(c, pics) {
+    const pic = pics && pics[c.id] ? Pics.choicePicHTML(pics[c.id]) : '';
+    if (!pic) return '<div class="cw hasSay"><button type="button" class="choice" data-id="' + esc(c.id) + '">' + esc(c.label) + '</button>' + say(c.label) + '</div>';
+    return '<div class="cw hasSay hasPic"><button type="button" class="choice withpic" data-id="' + esc(c.id) + '">' + pic + '<span class="ctext">' + esc(c.label) + '</span></button>' + say(c.label) + '</div>';
+  }
+  /* box = the answers' box. data-pics says what he sees ("on" or "off", for the browser tests); a picture that fails takes them all away */
+  function markPics(box, pics) {
+    if (!box) return;
+    box.dataset.pics = pics ? 'on' : 'off';
+    if (!pics) return;
+    const drop = () => {
+      if (box.dataset.pics !== 'on') return;
+      box.dataset.pics = 'off';
+      box.querySelectorAll('.cpic').forEach(x => x.remove());
+      box.querySelectorAll('.withpic').forEach(x => x.classList.remove('withpic'));
+      box.querySelectorAll('.hasPic').forEach(x => x.classList.remove('hasPic'));
+    };
+    box.querySelectorAll('.cpic img').forEach(img => { img.addEventListener('error', drop, { once: true }); if (img.complete && !img.naturalWidth) drop(); });
+  }
 
   /* turning the flashcard of a new word counts as its first type ('flash'); it is not spaced out, so it never counts as a spaced answer */
   function introCounted(item) {
@@ -359,10 +385,12 @@
   }
 
   const hebrewPrompt = q => q.prompt.he ? `<span class="he" dir="rtl" lang="he">${esc(q.prompt.he)}</span>` : `<span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" id="again" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button>`;
-  const choiceHTML = q => { const heb = q.type !== 'heb_to_meaning'; return q.choices.map(c => `<div class="cw${heb ? '' : ' hasSay'}"><button type="button" class="choice${heb ? ' he' : ''}" data-id="${esc(c.id)}" ${heb ? 'dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${heb ? '' : say(c.label)}</div>`).join(''); };
+  const hebChoice = c => `<div class="cw"><button type="button" class="choice he" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}</button></div>`;   // a Hebrew answer: no 🔊, no picture
+  const choiceHTML = (q, pics) => q.choices.map(c => q.type !== 'heb_to_meaning' ? hebChoice(c) : enChoice(c, pics)).join('');
   function showChoices(q, label) {
     st.q = q; st.act = q.activity; $('qText').textContent = label + q.text;
-    $('qPrompt').innerHTML = hebrewPrompt(q); $('choices').innerHTML = choiceHTML(q);
+    const pics = choicePics(q);
+    $('qPrompt').innerHTML = hebrewPrompt(q); $('choices').innerHTML = choiceHTML(q, pics); markPics($('choices'), pics);
     $('choices').querySelectorAll('.choice').forEach(b => b.onclick = () => choose(b.dataset.id));
     ['choices', 'qPrompt'].forEach(id => $(id).classList.remove('hidden'));
   }

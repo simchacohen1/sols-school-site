@@ -49,5 +49,24 @@
   /* the approved address of a word, or '' (only an approved https picture is ever shown to a boy) */
   const approvedOf = (approved, id) => { const p = approved && approved[id]; return p && parse(p.url) ? p.url : ''; };
 
-  return { HOME, EMOJI, NONE, HTTPS, count, isEmojiText, emojiUrl, parse, html, approvedOf };
+  /* Pictures on the English answers of a Hebrew-to-English question (owner 2026-12-20): every answer shows the picture of ITS OWN word.
+     All or nothing: if even one answer has no approved picture, the question shows none, so a picture can never point at the right answer.
+     Returns { <wordId>: url } for every id, or null. */
+  function choicePics(approved, ids) {
+    const list = Array.isArray(ids) ? ids : [];
+    if (list.length < 2) return null;
+    const out = {};
+    for (const id of list) { const u = approvedOf(approved, id); if (!u) return null; out[id] = u; }
+    return out;
+  }
+  /* The picture inside an answer button. Decorative (aria-hidden) and without text inside, so the button's text and its spoken name stay
+     exactly the English meaning: an emoji is drawn by CSS from data-e (.cpic::before), a drawing is an <img>. Every answer gets the same box. */
+  function choicePicHTML(url) {
+    const p = parse(url);
+    if (!p) return '';
+    if (p.emoji) return '<span class="cpic picemoji n' + Math.min(3, count(p.emoji)) + '" aria-hidden="true" data-e="' + escAttr(p.emoji) + '"></span>';
+    return '<span class="cpic" aria-hidden="true"><img class="picimg" alt="" src="' + escAttr(p.src) + '" referrerpolicy="no-referrer" decoding="async"></span>';
+  }
+
+  return { HOME, EMOJI, NONE, HTTPS, count, isEmojiText, emojiUrl, parse, html, approvedOf, choicePics, choicePicHTML };
 });

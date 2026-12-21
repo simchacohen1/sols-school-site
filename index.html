@@ -128,27 +128,24 @@
     }
     body.admin-panel-open .admin-panel{width:min(360px,calc(100vw - 24px))}
   }
-  /* Friendly student nudges for important daily practice tools. */
+  /* Friendly student nudges for important daily practice tools. The message has its own spot at the right of the
+     place's heading row (it never floats over a tile or a heading); its tile gets a glow ring in the gap around it. */
   .game-card{position:relative;overflow:visible}
+  .game-group-head > div:not(.student-nudge){flex:1 1 auto;min-width:0}
   .student-nudge{
-    position:absolute;z-index:20;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);
-    width:max-content;max-width:180px;margin:0;padding:9px 11px;
+    flex:0 1 200px;margin:0 0 0 auto;align-self:center;padding:6px 10px;
     border:2px solid #93c5fd;border-radius:14px;
     background:#fff;color:#1e3a8a;font-size:13px;font-weight:800;line-height:1.25;
-    text-align:left;box-shadow:0 8px 20px rgba(15,23,42,.16);
-    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both,nudgeFloat .8s ease-in-out .55s 3;
+    text-align:left;box-shadow:0 6px 16px rgba(15,23,42,.12);
+    pointer-events:none;animation:nudgeHello .5s cubic-bezier(.2,.8,.2,1) both;
   }
-  .student-nudge::after{
-    content:"";position:absolute;right:26px;bottom:-8px;width:14px;height:14px;
-    background:#fff;border-right:2px solid #93c5fd;border-bottom:2px solid #93c5fd;
-    transform:rotate(45deg);
-  }
+  .game-card.nudge-target{outline:3px solid #93c5fd;outline-offset:3px;animation:nudgeGlow 1.2s ease-in-out 3}
   .student-nudge-wave{display:inline-block;margin-right:3px;animation:nudgeWave 1.4s ease-in-out 2;transform-origin:70% 70%}
-  @keyframes nudgeHello{from{opacity:0;transform:translate(-50%,8px) scale(.88)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
-  @keyframes nudgeFloat{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
+  @keyframes nudgeHello{from{opacity:0;transform:translateY(6px) scale(.92)}to{opacity:1;transform:none}}
+  @keyframes nudgeGlow{0%,100%{outline-color:#93c5fd}50%{outline-color:#2563eb}}
   @keyframes nudgeWave{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}50%{transform:rotate(-10deg)}75%{transform:rotate(14deg)}}
   @media(max-width:560px){
-    .student-nudge{max-width:150px;font-size:12px;padding:8px 9px}
+    .student-nudge{flex-basis:150px;font-size:12px;padding:5px 8px}
   }
 
   .version-modal{position:fixed;inset:0;background:rgba(15,23,42,.48);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px}
@@ -1396,10 +1393,16 @@ document.addEventListener("DOMContentLoaded",function(){
   function setLoginMsg(t){el("loginMsg").textContent=t||"";}
 
   function showChecking(){if(isAuthorizedTeacher){renderStudentAccess();return;}el("loginCard").classList.add("checking");el("loginCard").querySelector("h2").textContent="Opening Fun Torah Tools…";setLoginMsg("");}
+  // The reminder lives in its place's heading row, and its tile wears a glow ring: clear both together.
+  // Kept next to showLogin, which uses it (tests run this part of the page on its own).
+  function clearStudentNudges(){
+    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    document.querySelectorAll(".game-card.nudge-target").forEach(c=>c.classList.remove("nudge-target"));
+  }
   function showLogin(){
     if(isAuthorizedTeacher){renderStudentAccess();return;}
     el("loginCard").classList.remove("checking");el("loginCard").querySelector("h2").textContent="Student Sign In";
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    clearStudentNudges();
     el("loginCard").classList.remove("hidden");
     el("studentBar").classList.add("hidden");
     el("lockedCard").classList.add("hidden");
@@ -1456,8 +1459,7 @@ document.addEventListener("DOMContentLoaded",function(){
   function markStudentToolVisited(gameId){
     if(!myStudentId||!studentNudgeMessages[gameId])return;
     try{localStorage.setItem(studentNudgeVisitKey(gameId),String(Date.now()));}catch(e){}
-    const card=gameDefinitions.find(g=>g.id===gameId)?.element;
-    card?.querySelector(".student-nudge")?.remove();
+    if(document.querySelector('.student-nudge[data-for="'+gameId+'"]'))clearStudentNudges();
   }
   function updateGameGroupVisibility(){
     document.querySelectorAll(".game-group").forEach(group=>{
@@ -1473,7 +1475,7 @@ document.addEventListener("DOMContentLoaded",function(){
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){
       if(studentNudgeRotationTimer){clearTimeout(studentNudgeRotationTimer);studentNudgeRotationTimer=null}
-      document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+      clearStudentNudges();
     }else renderStudentNudges();
   });
   function renderStudentNudges(){
@@ -1481,7 +1483,7 @@ document.addEventListener("DOMContentLoaded",function(){
       clearTimeout(studentNudgeRotationTimer);
       studentNudgeRotationTimer=null;
     }
-    document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+    clearStudentNudges();
     if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
 
     const eligibleGames=gameDefinitions.filter(game=>
@@ -1493,7 +1495,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
     let index=0;
     const showNext=()=>{
-      document.querySelectorAll(".student-nudge").forEach(n=>n.remove());
+      clearStudentNudges();
       if(document.hidden)return;
       if(isAuthorizedTeacher||!myStudentId||!myClassId)return;
 
@@ -1507,12 +1509,17 @@ document.addEventListener("DOMContentLoaded",function(){
       const game=stillEligible[index++];
       const bubble=document.createElement("span");
       bubble.className="student-nudge";
+      bubble.dataset.for=game.id;
       bubble.setAttribute("aria-hidden","true");
       bubble.innerHTML='<span class="student-nudge-wave">👋</span>'+studentNudgeMessage(game.id);
-      game.element.appendChild(bubble);
+      // Its own spot at the right of the place's heading row, never on top of a tile or a heading.
+      const head=game.element.closest(".game-group")?.querySelector(".game-group-head");
+      if(!head)return;
+      head.appendChild(bubble);
+      game.element.classList.add("nudge-target");
 
       studentNudgeRotationTimer=setTimeout(()=>{
-        bubble.remove();
+        clearStudentNudges();
         studentNudgeRotationTimer=setTimeout(showNext,700);
       },4500);
     };

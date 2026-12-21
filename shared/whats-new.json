@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Boys' home page",
+          "icon": "👋",
+          "items": [
+            "The 👋 reminder (\"time for a quick Chazara\") now shows beside the place's name and makes its button glow, instead of covering other buttons."
+          ]
+        },
+        {
           "title": "What's open, when",
           "icon": "⚡",
           "items": [

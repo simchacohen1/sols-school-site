@@ -36,6 +36,7 @@
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script>
 <script src="shared/one-lock.js?v=20261220-close1"></script>
+<script src="shared/home-tool-registry.js?v=20261216-shakla1"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
   *{box-sizing:border-box}
@@ -80,6 +81,19 @@
   .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
   .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
   #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
+  /* Open one game for some boys: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
+  #one{width:min(1180px,96vw)}
+  #oneItems{display:flex;flex-wrap:wrap;gap:6px 22px}
+  #oneItems .grp{min-width:0}
+  #oneItems h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:4px 0 3px}
+  #oneItems .tiles{display:flex;flex-wrap:wrap;gap:5px}
+  .tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;width:86px;height:74px;padding:4px 3px;border-radius:10px;background:#f8fafc;color:var(--ink);border:2px solid var(--line)}
+  .tile .ic{font-size:22px;line-height:24px;height:24px}
+  .tile img.ic{width:24px;object-fit:contain}
+  .tile .ic.rashi{font-family:"Noto Rashi Hebrew",serif;font-weight:600;direction:rtl}
+  .tile .nm{font-size:11px;line-height:1.1;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:break-word}
+  .tile[aria-pressed=true]{background:#dcfce7;border-color:#16a34a;color:var(--green);font-weight:700}
+  #oneBoys{max-height:18vh;overflow:auto}
   #oneNow div{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid #e2e8f0}
   #oneNow div span{flex:1 1 auto;min-width:0}
   /* Set the plan: the day choice, then the class times with the same four groups. */
@@ -170,14 +184,13 @@
 </dialog>
 <dialog id="one" aria-labelledby="oneTitle">
   <h2 id="oneTitle">Open one game for some boys</h2>
-  <div class="subtabs" id="oneCats" role="tablist"></div>
-  <div class="chips" id="oneItems"></div>
+  <div id="oneItems"></div>
   <h3>For whom</h3>
   <div class="choice" id="oneWho" role="radiogroup" aria-label="For whom"></div>
   <div class="chips" id="oneBoys" hidden></div>
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261220-ends1"></script>
+<script src="one-lock-editor.js?v=20261221-icons2"></script>
 </body>
 </html>

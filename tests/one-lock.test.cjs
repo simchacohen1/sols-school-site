@@ -271,5 +271,5 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
   assert.match(js, /ends = endsNow\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261220-ends1/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-icons2/);
 });

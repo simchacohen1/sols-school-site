@@ -73,8 +73,8 @@ const group = (page: Page, cat: string) => page.locator(`#rows [data-cat=${cat}]
 // "Open one game for some boys…": one item, for some boys (or the whole class), until the time that is running ends.
 async function pickOne(page: Page, cat: string, item: string, boyName?: string) {
   await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
-  await page.locator('#oneCats').getByRole('tab', { name: cat }).click();
-  await page.locator('#oneItems').getByRole('button', { name: item, exact: true }).click();
+  // Every item is on one screen, under its group's small heading: no tabs.
+  await page.locator(`#oneItems .grp`, { has: page.getByRole('heading', { name: cat, exact: true }) }).getByRole('button', { name: item, exact: true }).click();
   if (boyName === undefined) await page.getByLabel('The whole class').check();
   else {
     const chip = boyName ? page.locator('#oneBoys .chip', { hasText: boyName }) : page.locator('#oneBoys .chip').first();
@@ -186,7 +186,16 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await group(page, 'recess').click();
     await expect(page.locator('#status')).toHaveText(/^Recess games is closed until /, { timeout: 60000 });
     await expect(group(page, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
-    await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now');
+    // The plan saved above opens Homework every day 5–8 pm (after school) and Recess games 10–12 on days off. The answer at the
+    // top follows that plan, so what it should say depends on the time this test runs (it failed at 5:38 pm on 21 Dec 2026).
+    const at = nyNow();
+    if (at.minute >= 17 * 60 && at.minute < 20 * 60) {
+      await expect(page.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now');
+      await expect(page.locator('#bannerList')).toContainText('Homework');
+      await expect(page.locator('#bannerList')).not.toContainText('Recess games');
+    } else if (!((at.day === 'sat' || at.day === 'sun') && at.minute >= 600 && at.minute < 720)) {
+      await expect(page.locator('#bannerTitle')).toHaveText('The site is CLOSED for your boys right now');
+    }
     now = Object.values((await saved()).now || {}) as any[];
     expect(now.length).toBe(1);   // the newer tap replaced the older one
     expect(now[0].items.checkers).toBe(false);
@@ -222,7 +231,6 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(page.locator('#status')).toHaveText(`Recess games is open until ${label}.`, { timeout: 60000 });
     await expect(group(page, 'recess')).toContainText(`until ${label}`, { timeout: 60000 });
     await page.getByRole('button', { name: 'Open one game for some boys…' }).click();
-    await page.locator('#oneCats').getByRole('tab', { name: 'Learning games' }).click();
     await expect(page.locator('#oneGo').getByRole('button', { name: `Open until ${label}`, exact: true })).toBeVisible({ timeout: 30000 });
     await shot(page, 'end-time-is-the-class-end');
     await page.locator('#oneGo').getByRole('button', { name: 'Cancel' }).click();
@@ -301,8 +309,17 @@ test('the owner sets the times once, with groups, exceptions, after school and O
     await expect(group(t, 'recess')).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
     await rest(AT + '/now', { method: 'DELETE' });
     await t.getByRole('button', { name: 'Open one game for some boys…' }).click();
-    await t.locator('#oneCats').getByRole('tab', { name: 'Recess games' }).click();
+    // Every item on one screen as the boys' own tile icon and name, a small heading per group, no tabs and no search box.
+    await expect(t.locator('#oneItems h3')).toHaveText(['Davening', 'Learning', 'Learning games', 'Recess games']);
+    await expect(t.locator('#oneItems [role=tab], #oneItems input')).toHaveCount(0);
+    for (const name of ['Shorashim', 'Chazara Chart', 'Gematria', 'Dreidel Battle', 'Checkers']) {
+      const tile = t.locator('#oneItems .tile', { hasText: name }).first();
+      await expect(tile).toBeInViewport();
+      await expect(tile.locator('.ic')).toBeVisible();
+    }
+    await shot(t, 'teacher-picker-every-item-as-icons');
     await t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true }).click();
+    await expect(t.locator('#oneItems').getByRole('button', { name: 'Checkers', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(t.locator('#oneBoys .chip').first()).toBeVisible({ timeout: 30000 });
     await t.locator('#oneBoys .chip').first().click();
     await shot(t, 'teacher-one-game-for-some-boys');

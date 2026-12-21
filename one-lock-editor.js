@@ -33,7 +33,7 @@
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
   var pic = null, asking = '';
-  var nowPick = {}, nowWho = 'class', nowBoys = {}, nowCat = 'tools', exRow = null, exCat = 'tools';
+  var nowPick = {}, nowWho = 'class', nowBoys = {}, exRow = null, exCat = 'tools';
 
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; }
   // Heads-up after a save: boys an Open now does not reach (another class's time), and clashes with another class's free time.
@@ -63,6 +63,8 @@
   };
   var itemsOf = function (cat) { return P.ITEMS.filter(function (i) { return L.categoryOf(i.id, rec, null) === cat; }); };
   var nameOf = function (id) { var i = P.ITEMS.filter(function (x) { return x.id === id; })[0]; return i ? i.name : id; };
+  // The icon and name the boys see on their own tiles (shared/one-lock-icons.js).
+  var shown = function (item) { return window.B3ItemIcons ? window.B3ItemIcons.iconFor(item) : { icon: '', kind: '', name: item.name }; };
 
   // ---------- record <-> draft ----------
   function rowsOf(slots) {
@@ -330,16 +332,26 @@
 
   // ---------- Open one game for some boys… ----------
   function drawOne() {
-    var cats = $('oneCats'), chips = $('oneItems');
-    subtabs(cats, nowCat, function (c) { nowCat = c; drawOne(); });
-    chips.textContent = '';
-    itemsOf(nowCat).forEach(function (i) {
-      var b = el('button', { type: 'button', className: 'chip', text: i.name, 'aria-pressed': String(!!nowPick[i.id]) });
-      b.addEventListener('click', function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawOne(); });
-      chips.appendChild(b);
+    // Every item on one screen, as the icon and name the boys see on their own tiles, under a small heading per group. No tabs, no search.
+    var box = $('oneItems');
+    box.textContent = '';
+    L.CATEGORIES.forEach(function (c) {
+      var items = itemsOf(c.id);
+      if (!items.length) return;
+      var tiles = el('div', { className: 'tiles' });
+      items.forEach(function (i) {
+        var look = shown(i), icon;
+        if (look.kind === 'img') icon = el('img', { className: 'ic', src: look.icon, alt: '' });
+        else icon = el('span', { className: 'ic' + (look.kind === 'rashi' ? ' rashi' : ''), text: look.icon });
+        icon.setAttribute('aria-hidden', 'true');
+        var b = el('button', { type: 'button', className: 'tile', 'aria-pressed': String(!!nowPick[i.id]), 'data-item': i.id }, [icon, el('span', { className: 'nm', text: look.name })]);
+        b.addEventListener('click', function () { if (nowPick[i.id]) delete nowPick[i.id]; else nowPick[i.id] = true; drawOne(); });
+        tiles.appendChild(b);
+      });
+      box.appendChild(el('section', { className: 'grp', 'data-cat': c.id }, [el('h3', { text: nameOfCat(c.id) }), tiles]));
     });
     var picked = Object.keys(nowPick);
-    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(nameOf).join(', ') : 'Open one game for some boys';
+    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game for some boys';
     var who = $('oneWho'); who.textContent = '';
     [['boys', 'Some boys'], ['class', 'The whole class']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });

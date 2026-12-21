@@ -36,7 +36,7 @@ test('averages every graded item of the week, skips other weeks, and counts ungr
     attempts: { k1: { x: { timestamp: mid, comprehensionScore: 80 }, y: { timestamp: mid, comprehensionScore: 100 }, z: { timestamp: range.to, comprehensionScore: 0 }, n: { timestamp: mid } } },
     rashi: [{ grade: 90, gradedAt: mid }, { grade: 70, gradedAt: mid }, { grade: 10, gradedAt: range.to + 5 }], rashiPending: 2
   }, range);
-  assert.deepEqual(res.posuk, { n: 2, mark: 80 });
+  assert.deepEqual(res.posuk, { n: 2, mark: 80, done: 2, missed: 0, doneMark: 80 });
   assert.deepEqual(res.chidon, { n: 2, mark: 90 });
   assert.deepEqual(res.rashi, { n: 2, mark: 80 });
   assert.equal(res.ungraded, 3);

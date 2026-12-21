@@ -2,7 +2,8 @@
    Used by record_pesukim/weekly-nigri.js and by tests/weekly-practice-marks.test.cjs.
 
    Three marks per student per week:
-     posuk  - Posuk Practice Scroll: average of the teacher's grades (0-10, x10 = %) for psukim graded that week.
+     posuk  - Posuk Practice Scroll: average of the teacher's grades (0-10, x10 = %) for psukim RECORDED that week, plus a 0 for
+              each recording missed on a day he was marked present (see missedRecordings).
               Reading + translation is ONE combined grade. Topic "Chumash".
      chidon - Chumash chidon: average of that week's comprehension scores. Topic "Chumash Comprehension".
      rashi  - Rashi reading: average over all the letters he read that week (0-100): letters read correctly out of letters read. Topic "Chumash-Rashi".
@@ -129,8 +130,76 @@
     return String(sub.posukLabel || sub.title || sub.name || sub.posuk || sub.ref || 'Posuk Practice recording (which posuk is not recorded)');
   }
 
+  // ---------- missed Posuk Practice recordings (from the site's attendance) ----------
+  // On a day a boy was marked present, the class "usually" makes some number of recordings: the middle count (median, the
+  // lower middle when even) of the boys marked present that day. Each recording he is short of that, that day, is a missed
+  // recording and counts as 0 in his Posuk Practice mark. A day he was absent, or a day with no attendance, never counts.
+  // Recordings count on the day he recorded them (deleted ones do not count; ones still waiting for a grade, and ones sent back
+  // for a redo, do count). Each pasuk counts ONCE, on the first day he recorded it: re-recording an earlier pasuk (after a redo,
+  // or again the next day) is not a new recording, so it cannot cover a pasuk he skipped that day. (Fixed 20 Dec 2026: Levi's
+  // re-recordings of Tuesday's and Wednesday's pesukim were counted as new ones.)
+  const recordingKey = sub => {
+    const keys = Array.isArray(sub.posukKeys) && sub.posukKeys.length ? sub.posukKeys.map(String) : (sub.selectionKey ? [String(sub.selectionKey)] : []);
+    if (keys.length) return keys.join('+');
+    const ref = perekPosukLabel(sub.perek, sub.startPosuk, sub.endPosuk);
+    return ref ? (sub.sefer || '') + ' ' + ref : '';
+  };
+  function recordingDays(subs, range) {
+    const first = {};                     // pasuk -> earliest time he recorded it (any week)
+    let n = 0;
+    Object.values(subs || {}).forEach(sub => {
+      if (!sub || String(sub.status || '') === 'deleted' || !Number.isFinite(Number(sub.submittedAt))) return;
+      const k = recordingKey(sub) || ('#' + (n++)), t = Number(sub.submittedAt);
+      if (!(k in first) || t < first[k]) first[k] = t;
+    });
+    const days = {};
+    Object.values(first).forEach(t => { if (inWeek(t, range)) { const d = nyDateIso(t); days[d] = (days[d] || 0) + 1; } });
+    return days;
+  }
+  // One boy's attendance for the week from Student Rewards: dailyAttendance/<rewardsId>/<classId>/<date> = {status} and
+  // dailyAwards/<rewardsId>/<classId>/<date> (a saved day with no attendance record shows as Present on the site).
+  // `att` and `awards` are the records of his Student Rewards ids, `classIds` the Student Rewards classes that are this class
+  // (empty = any). Absent anywhere wins over present. -> { 'YYYY-MM-DD': 'present' | 'absent' }
+  function presenceFrom(att, awards, classIds, range) {
+    const out = {}, ok = cid => !classIds || !classIds.length || classIds.includes(cid);
+    const inRange = d => parseIso(d) && d >= range.start && d <= range.end;
+    (Array.isArray(awards) ? awards : [awards]).forEach(byClass => Object.entries(byClass || {}).forEach(([cid, days]) => {
+      if (ok(cid)) Object.keys(days || {}).forEach(d => { if (inRange(d) && !out[d]) out[d] = 'present'; });
+    }));
+    (Array.isArray(att) ? att : [att]).forEach(byClass => Object.entries(byClass || {}).forEach(([cid, days]) => {
+      if (!ok(cid)) return;
+      Object.entries(days || {}).forEach(([d, rec]) => {
+        if (!inRange(d)) return;
+        const st = String((rec && rec.status) || 'present');
+        if (st === 'absent') out[d] = 'absent'; else if (out[d] !== 'absent') out[d] = 'present';
+      });
+    }));
+    return out;
+  }
+  // classDays: { boy: {day: recordings} }, presence: { boy: {day: 'present'|'absent'} }
+  // -> { usual: {day: n}, byBoy: { boy: [{ day, usual, did, missed }] } }  (only days with something missed are listed)
+  function missedRecordings(classDays, presence, range) {
+    const boys = Object.keys(presence || {}), usual = {}, byBoy = {};
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(range.start, i);
+      const here = boys.filter(b => (presence[b] || {})[day] === 'present');
+      if (!here.length) continue;
+      const counts = here.map(b => Number(((classDays || {})[b] || {})[day]) || 0).sort((a, b) => a - b);
+      const u = counts[Math.floor((counts.length - 1) / 2)];
+      if (!(u > 0)) continue;
+      usual[day] = u;
+      here.forEach(b => {
+        const did = Number(((classDays || {})[b] || {})[day]) || 0;
+        if (did < u) (byBoy[b] = byBoy[b] || []).push({ day, usual: u, did, missed: u - did });
+      });
+    }
+    return { usual, byBoy };
+  }
+  const MISSED_SCORE_TEXT = '0 (present, didn\u2019t record)';
+
   // ---------- collect one student ----------
-  // input: { submissions: {id: sub}, attempts: {posukKey: {attemptId: attempt}}, rashi: [{grade, gradedAt}], rashiPending: n }
+  // input: { submissions: {id: sub}, attempts: {posukKey: {attemptId: attempt}}, rashi: [{grade, gradedAt}], rashiPending: n,
+  //          missed: [{ day, usual, did, missed }] (from missedRecordings) }
   // options: range, chidonScore(attempt) -> 0..100 | null, chidonTime(attempt) -> ms
   function collectStudent(input, range, options) {
     const o = options || {};
@@ -143,10 +212,12 @@
       if (!sub) return;
       const st = String(sub.status || '');
       if (st === 'pending') { if (inWeek(sub.submittedAt, range)) ungraded++; return; }
-      const pct = posukPercent(sub);
-      if (pct !== null && inWeek(sub.gradedAt, range)) {
+      // A graded recording counts in the week he RECORDED it (the same days the missed recordings are counted on), even when
+      // the teacher grades it later. Older records with no recording time use the grading time.
+      const pct = posukPercent(sub), when = Number.isFinite(Number(sub.submittedAt)) && Number(sub.submittedAt) > 0 ? Number(sub.submittedAt) : Number(sub.gradedAt);
+      if (pct !== null && inWeek(when, range)) {
         posuk.push(pct);
-        details.posuk.push({ at: Number(sub.gradedAt), item: posukItemLabel(sub), score: pct, ref: { type: 'posuk', id: sub.id ? String(sub.id) : '' } });
+        details.posuk.push({ at: when, item: posukItemLabel(sub), score: pct, ref: { type: 'posuk', id: sub.id ? String(sub.id) : '' } });
       }
     });
     Object.entries((input && input.attempts) || {}).forEach(([posukKey, byAttempt]) => {
@@ -171,8 +242,21 @@
       }
     });
     ungraded += Number(input && input.rashiPending) || 0;
+    // Missed recordings: each one is a 0 in the Posuk Practice average.
+    let missed = 0;
+    ((input && input.missed) || []).forEach(m => {
+      const k = Math.max(0, Math.round(Number(m && m.missed) || 0));
+      if (!k || !parseIso(m.day)) return;
+      for (let j = 0; j < k; j++) {
+        missed++;
+        details.posuk.push({ at: nyMidnightMs(m.day) + 12 * 3600000 + j, item: 'Missed recording (' + niceDate(m.day) + ': class did ' + m.usual + ', he did ' + m.did + ')',
+          score: 0, scoreText: MISSED_SCORE_TEXT, missed: true, ref: null });
+      }
+    });
+    const doneMark = avg(posuk);
     return {
-      posuk: { n: posuk.length, mark: avg(posuk) },
+      posuk: missed ? { n: posuk.length + missed, mark: avg(posuk.concat(new Array(missed).fill(0))), done: posuk.length, missed, doneMark }
+        : { n: posuk.length, mark: doneMark, done: posuk.length, missed: 0, doneMark },
       chidon: { n: chidon.length, mark: avg(chidon) },
       rashi: { n: rashi.length, mark: rashiWeightSum ? Math.round(rashiWeighted / rashiWeightSum) : null },
       ungraded, details
@@ -214,14 +298,60 @@
   function defaultFields(kind, range, classSection) {
     return { class_section: classSection, topic: KINDS[kind].topic, type: TYPE, test_name: markName(kind, range), date: range.friday };
   }
+  // The comment on a boy's Nigri mark. With missed recordings: "Did 1 of 3 recordings (70%). The 2 missed recordings count as 0."
+  // "Did 2 of 5 recordings, which averaged 85%. The 3 missed recordings count as 0, so this week's mark is 34%."
+  function missedSentences(res) {
+    const total = res.done + res.missed;
+    const did = 'Did ' + res.done + ' of ' + total + ' recording' + (total === 1 ? '' : 's') +
+      (res.done && res.doneMark !== null ? (res.done === 1 ? ', which scored ' : ', which averaged ') + res.doneMark + '%' : '') + '.';
+    const zero = (res.missed === 1 ? 'The 1 missed recording counts as 0' : 'The ' + res.missed + ' missed recordings count as 0') + ', so this week\'s mark is ' + res.mark + '%.';
+    return [did, zero];
+  }
+  function markComment(kind, res) {
+    const n = res.n, s = x => (x === 1 ? '' : 's');
+    if (kind === 'posuk' && res.missed > 0) return missedSentences(res).join(' ');
+    return kind === 'posuk' ? n + ' graded posuk' + (n === 1 ? '' : 'im') + ' averaged' : n + ' ' + KINDS[kind].label + ' result' + s(n) + ' averaged';
+  }
+  // ---------- the parents' PDF (what it says; shared/weekly-marks-report-pdf.js draws it) ----------
+  // One short page per boy per mark, in plain words: each pasuk (or Chidon, or Rashi reading) with its score, and every missed
+  // recording as "0 (present, didn't record)".
+  const ABOUT = {
+    posuk: 'In Posuk Practice your son records himself reading and translating a pasuk. The teacher listens and gives each recording a score out of 10 (shown here as a percent).',
+    chidon: 'In the Chidon your son answers questions on the pesukim he learned. Each score is the percent of questions he got right.',
+    rashi: 'Your son reads Rashi aloud and the teacher marks each letter he reads. Each score is the percent of letters read correctly; a longer reading counts more.'
+  };
+  function parentReport(opts) {
+    const o = opts || {}, kind = o.kind, res = o.result || {}, range = o.range;
+    const items = ((o.details || []).slice()).sort((a, b) => a.at - b.at);
+    const rows = items.map(d => ({ date: nyDateIso(d.at) ? niceDate(nyDateIso(d.at)) : '',
+      item: d.missed ? 'Missed recording' : String(d.item || '').replace(/^(Chidon|Rashi reading) · /, ''),
+      score: d.missed ? MISSED_SCORE_TEXT : d.score + '%', missed: !!d.missed }));
+    const lines = [];
+    if (kind === 'posuk') {
+      if (res.missed > 0) {
+        // Same words as the comment on his mark in Nigri, with "He" in front; then where the missed ones come from.
+        const [did, zero] = missedSentences(res);
+        lines.push('He d' + did.slice(1), zero);
+        lines.push('A missed recording is one the class made on a day he was in class, but he did not.');
+      } else lines.push('His ' + res.n + ' recording' + (res.n === 1 ? '' : 's') + ' averaged ' + res.mark + '%. He did not miss any recordings on days he was in class.');
+      lines.push('Days he was absent do not count.');
+    } else lines.push('His mark is the average of ' + (kind === 'rashi' ? 'these readings' : 'these scores') + ': ' + res.mark + '%.');
+    return {
+      title: KINDS[kind].mark + ' - weekly report',
+      week: range ? weekTitle(range) : '',
+      student: String(o.name || ''), classTitle: String(o.classTitle || ''), mark: res.mark,
+      about: ABOUT[kind] || '', columns: ['Date', kind === 'posuk' ? 'Pasuk' : kind === 'chidon' ? 'Chidon on' : 'Rashi', 'Score'],
+      rows, summary: lines,
+      filename: (String(o.name || 'student').replace(/[^A-Za-z0-9 _-]/g, '').trim() || 'student') + ' - ' + KINDS[kind].mark + ' week of ' + (range ? range.start : '') + '.pdf'
+    };
+  }
   // overrides: { [kind]: partial fields }. A blank value falls back to the default. (Nigri has no subject field, so none is sent.)
   function nigriBodies(rows, range, classSection, nigriNames, overrides) {
     const bodies = [];
     KIND_ORDER.forEach(kind => {
       const students = rows.filter(r => r.result[kind].mark !== null).map(r => ({
         name: nigriNames[r.sid], student_id: r.id || r.sid, mark: r.result[kind].mark, attendance: 'present',
-        comment: kind === 'posuk' ? r.result[kind].n + ' graded posuk' + (r.result[kind].n === 1 ? '' : 'im') + ' averaged'
-          : r.result[kind].n + ' ' + KINDS[kind].label + ' result' + (r.result[kind].n === 1 ? '' : 's') + ' averaged'
+        comment: markComment(kind, r.result[kind])
       }));
       if (!students.length) return;
       const f = Object.assign(defaultFields(kind, range, classSection), cleanFields((overrides || {})[kind]));
@@ -278,5 +408,5 @@
   }
 
   return { TZ, KINDS, KIND_ORDER, TYPE, TYPES, TOPICS, FIELD_KEYS, cleanFields, defaultFields, niceDate, weekTitle, weekPresets, parseIso, addDays, nyDateIso, nyMidnightMs, sundayOf, weekRange, inWeek, weekLabel,
-    posukGrade10, posukPercent, avg, collectStudent, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
+    posukGrade10, posukPercent, avg, collectStudent, recordingDays, presenceFrom, missedRecordings, MISSED_SCORE_TEXT, markComment, parentReport, posukItemLabel, posukKeyLabel, perekPosukLabel, detailLink, matchRosterId, markName, nigriBodies, parseSendOutcome, retryBody };
 });

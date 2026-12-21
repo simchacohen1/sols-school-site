@@ -24,6 +24,8 @@ test('breakdown lines name the perek/posuk, the Chidon and the Rashi, and open t
     await signInAdult(page, owner!, SITE);
     await page.goto(SITE + '/sync-to-nigri/weekly-marks.html?class=TEST-DETAIL', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#wpnBox button[data-week]', { timeout: 60000 });
+    // The page opens last week by itself; wait for that first preview to finish so it cannot replace the sample below.
+    await page.waitForSelector('#wpnOut table', { timeout: 90000 });
     await page.evaluate(() => {
       const C = (window as any).WeeklyPracticeMarks, t = (window as any).__WEEKLY_NIGRI_TEST__;
       const range = C.weekRange('2026-11-18'), at = range.from + 3600000;

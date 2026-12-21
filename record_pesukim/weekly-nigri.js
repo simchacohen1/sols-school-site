@@ -142,6 +142,49 @@
     } catch (e) { central[cls] = null; }
     return central[cls];
   }
+  // ---------- the site's attendance (Student Rewards), for missed Posuk Practice recordings ----------
+  // Each practice boy's Student Rewards ids: the ones his recordings carry (rewardStudentId), else the boy with the same name in
+  // the class. His days come from dailyAttendance (and dailyAwards: a saved day with no attendance shows as Present).
+  // Returns { presence: { practiceId: {day: 'present'|'absent'} }, error }. Nothing is written.
+  let rewardsRootCache = null;
+  async function teacherRewardsRoot() { if (!rewardsRootCache) rewardsRootCache = rewardsCall('load').then(d => d.root || {}).catch(e => { rewardsRootCache = null; throw e; }); return rewardsRootCache; }
+  async function loadPresence(cls, people, subVal, range) {
+    const key = s => (window.NigriNameMatch ? window.NigriNameMatch.nameKey(s) : String(s || '').toLowerCase().split(/\s+/).filter(Boolean).sort().join(' '));
+    const pageCls = pageClassId(), section = ROSTER ? ROSTER.classSections[cls] : '';
+    const isThisClass = (id, c) => !!c && (String(c.b3ClassId || '').toLowerCase() === cls || String(id).toLowerCase() === cls || (pageCls && id === pageCls) || (section && key(c.name) === key(section)));
+    const owner = isOwnerNow();
+    const root = owner ? null : await teacherRewardsRoot();
+    const classes = owner ? ((await db.ref('studentRewards/classes').once('value')).val() || {}) : (root.classes || {});
+    const classIds = Object.keys(classes).filter(id => isThisClass(id, classes[id]));
+    // Students enrolled in those classes, for the name match.
+    const enrolled = {};
+    await Promise.all(classIds.map(async cid => {
+      const e = owner ? ((await db.ref('studentRewards/enrollments/' + cid).once('value')).val() || {}) : ((root.enrollments || {})[cid] || {});
+      await Promise.all(Object.keys(e).filter(i => e[i] === true).map(async sid => {
+        const name = owner ? (await db.ref('studentRewards/students/' + sid + '/name').once('value')).val() : ((root.students || {})[sid] || {}).name;
+        if (name) enrolled[sid] = name;
+      }));
+    }));
+    const presence = {};
+    await Promise.all(people.map(async p => {
+      const rids = new Set(Object.values(subVal[p.id] || {}).map(s => s && s.rewardStudentId).filter(x => typeof x === 'string' && /^[A-Za-z0-9_-]+$/.test(x)));
+      if (!rids.size) { const nk = key(studentsMap[p.id] || ''); Object.keys(enrolled).forEach(sid => { if (nk && key(enrolled[sid]) === nk) rids.add(sid); }); }
+      const att = [], aw = [];
+      await Promise.all([...rids].map(async rid => {
+        if (owner) {
+          const [a, w] = await Promise.all([db.ref('studentRewards/dailyAttendance/' + rid).once('value'), db.ref('studentRewards/dailyAwards/' + rid).once('value')]);
+          att.push(a.val() || {}); aw.push(w.val() || {});
+        } else { att.push((root.dailyAttendance || {})[rid] || {}); aw.push((root.dailyAwards || {})[rid] || {}); }
+      }));
+      presence[p.id] = C.presenceFrom(att, aw, classIds, range);
+    }));
+    return { presence, classIds };
+  }
+  async function attendanceFor(cls, people, subVal, range) {
+    try { return Object.assign({ error: '' }, await loadPresence(cls, people, subVal, range)); }
+    catch (e) { return { presence: {}, classIds: [], error: (e && e.message) || String(e) }; }
+  }
+
   // Student Rewards student -> Posuk Practice student (same id, else same name), and back.
   function practiceFor(rs, list) { const NM = window.NigriNameMatch; return list.find(p => p.id === rs.id) || list.find(p => NM.nameKey(p.name) === NM.nameKey(rs.name)) || null; }
   function rewardsFor(p, students) { const NM = window.NigriNameMatch; return students[p.id] || Object.values(students).find(r => NM.nameKey(r.name) === NM.nameKey(p.name)) || null; }
@@ -226,17 +269,23 @@
         scopedStudentData('posukPractice/submissions', ids), scopedStudentData('posukPractice/attempts', ids),
         rashiForWeek(ids, range, cls), db.ref(MARKS_ROOT + '/' + cls + '/' + range.start).once('value').catch(() => null)]);
       const subVal = subs.val() || {}, attVal = atts.val() || {};
+      // Missed recordings: days he was marked present but recorded less than the class usually did that day.
+      const attendance = await attendanceFor(cls, people, subVal, range);
+      const classDays = {}; people.forEach(p => { classDays[p.id] = C.recordingDays(subVal[p.id], range); });
+      const missed = C.missedRecordings(classDays, attendance.presence, range);
       const rows = people.map(p => ({ sid: p.sid, id: p.id, name: nigriNames[p.sid] || studentsMap[p.id] || p.id,
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
-          rashiPending: (rashi.byStudent[p.id] || {}).pending }, range,
+          rashiPending: (rashi.byStudent[p.id] || {}).pending, missed: missed.byBoy[p.id] || [] }, range,
           typeof effComprehensionScore === 'function' ? { chidonScore: effComprehensionScore } : {}) }));
       const fields = {}; C.KIND_ORDER.forEach(k => { fields[k] = Object.assign(C.defaultFields(k, range, classLabel(cls)), recalled(cls, k)); });
-      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, fields };
+      const attendanceDays = new Set(); Object.values(attendance.presence).forEach(d => Object.keys(d).forEach(x => attendanceDays.add(x)));
+      state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, fields,
+        attendance: { error: attendance.error, days: attendanceDays.size, usual: missed.usual } };
       render();
     } catch (e) { out.innerHTML = '<p class="wpn-err">Could not build the preview: ' + esc(e.message || e) + '</p>'; }
   }
 
-  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>'; }
+  function cell(r, i, kind) { return r.mark === null ? '<span class="wpn-none">–</span>' : '<button type="button" class="wpn-score" data-bd="' + i + ':' + kind + '" title="How this was worked out">' + r.mark + '%</button> <span class="wpn-none">(' + r.n + ')</span>' + (r.missed ? ' <span class="wpn-err" title="Missed recordings on days he was present, counted as 0">' + r.missed + ' missed</span>' : ''); }
   const nyDay = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
   // Small panel under the table: every result that went into one boy's average, and how many were counted.
   // The class the page itself was opened on (the teacher pages we link to need it), and a link that works from this page's folder.
@@ -247,15 +296,49 @@
     const res = row.result[kind], items = ((row.result.details || {})[kind] || []).slice().sort((a, b) => a.at - b.at);
     const host = $('wpnBreakdown'); if (!host) return;
     const how = kind === 'rashi' ? 'Each reading counts by how many letters it had, so the mark is the average over all the letters read.' : 'The mark is the plain average of these scores, rounded.';
-    host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
-      '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' +
-      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + d.score + '%</td></tr>'; }).join('') : '<tr><td colspan="3">No details available.</td></tr>') +
+    const missedLine = kind === 'posuk' && res.missed ? '<div class="wpn-warn" style="margin:6px 0">' + esc(C.markComment('posuk', res)) + ' (Attendance from Student Rewards: only days he was marked present count.)</div>' : '';
+    host.innerHTML = '<button type="button" class="wpn-x" id="wpnBdClose" style="float:right">✕ Close</button><button type="button" class="wpn-x" id="wpnBdPdf" style="float:right" title="The PDF parents will see in Nigri with this mark">📄 Parents\u2019 PDF</button><b>' + esc(row.name) + ' · ' + esc(C.KINDS[kind].label) + ': ' + res.mark + '%</b>' +
+      '<div class="small">' + res.n + ' result' + (res.n === 1 ? '' : 's') + ' counted, ' + esc(C.weekTitle(s.range)) + '. ' + how + '</div>' + missedLine +
+      '<table><thead><tr><th>Date</th><th>Item</th><th>Score</th></tr></thead><tbody>' + (items.length ? items.map(d => { const href = C.detailLink(kind, d.ref, row.id, pageClassId()); return '<tr><td>' + esc(nyDay(d.at)) + '</td><td>' + (href ? '<a class="wpn-open" target="_blank" rel="noopener" href="' + esc(sitePath(href)) + '" title="Open this recording or result">' + esc(d.item) + ' ↗</a>' : esc(d.item)) + '</td><td>' + esc(d.scoreText || d.score + '%') + '</td></tr>'; }).join('') : '<tr><td colspan="3">No details available.</td></tr>') +
       '</tbody></table>';
     host.hidden = false;
     $('wpnBdClose').onclick = () => { host.hidden = true; host.innerHTML = ''; };
+    $('wpnBdPdf').onclick = () => openReport(i, kind);
     host.scrollIntoView && host.scrollIntoView({ block: 'nearest' });
   }
   const dateOf = rec => (rec && rec.at ? new Date(Number(rec.at)).toLocaleDateString() : '');
+
+  // ---------- the parents' PDF (attached to each boy's mark in Nigri, like the Quiz Center report) ----------
+  function reportOf(row, kind) {
+    const s = state, res = row && row.result[kind];
+    if (!res || res.mark === null) return null;
+    return C.parentReport({ kind, result: res, details: (row.result.details || {})[kind] || [], range: s.range, name: row.name, classTitle: classTitle(s.cls) });
+  }
+  // { report_base64, report_filename } or null when the PDF cannot be made (the mark still goes; the teacher is told).
+  function reportFile(row, kind) {
+    try {
+      const rep = reportOf(row, kind), pdf = rep && window.WeeklyMarksReportPDF && window.WeeklyMarksReportPDF.build(rep);
+      return pdf ? { report_base64: pdf, report_filename: rep.filename } : null;
+    } catch (e) { console.error('Weekly marks PDF failed for', row && row.name, e); return null; }
+  }
+  // Adds each boy's PDF to a body about to be sent. Returns the names that got no PDF.
+  function attachReports(body, kind) {
+    const noPdf = [];
+    body.students = body.students.map(st => {
+      const row = state.rows.find(r => (r.id || r.sid) === st.student_id), f = row && reportFile(row, kind);
+      if (!f) noPdf.push(st.name);
+      return Object.assign({}, st, f || {});
+    });
+    return noPdf;
+  }
+  function openReport(i, kind) {
+    const row = state && state.rows[i], f = row && reportFile(row, kind);
+    if (!f) { alert('The PDF could not be made here (the PDF tool did not load). Refresh the page and try again.'); return; }
+    const bytes = Uint8Array.from(atob(f.report_base64), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
 
   // What the week's record for one kind says, and which buttons go with it.
   // States: (none) -> sending -> sent | partial | unconfirmed.  partial -> retrying -> sent | partial.
@@ -310,6 +393,10 @@
     let html = '<h3>' + esc(classTitle(s.cls)) + ' · week ' + esc(C.weekLabel(s.range)) + ' · dated ' + esc(s.range.friday) + '</h3>';
     if (ungraded) html += '<div class="wpn-warn">⚠️ ' + ungraded + ' recording' + (ungraded === 1 ? ' is' : 's are') + ' still waiting to be graded this week. Ungraded work is left out of the averages. Grade it first if you want it counted.</div>';
     if (s.rashiError) html += '<div class="wpn-warn">⚠️ Rashi grades could not be loaded (' + esc(s.rashiError) + '). Rashi marks cannot be sent until this works.</div>';
+    const A = s.attendance || {};
+    if (A.error) html += '<div class="wpn-warn">⚠️ Attendance could not be read (' + esc(A.error) + '), so missed Posuk Practice recordings are not counted this time.</div>';
+    else if (!A.days) html += '<div class="wpn-warn">No attendance was saved in Student Rewards for this week, so missed Posuk Practice recordings are not counted.</div>';
+    else { const u = Object.entries(A.usual || {}); html += '<p class="small">Missed recordings: on days a boy was marked present (Student Rewards attendance) and made fewer Posuk Practice recordings than the class usually did, each missing one counts as 0. ' + (u.length ? 'Class usually did: ' + esc(u.map(([d, n]) => C.niceDate(d) + ' ' + n).join(', ')) + '.' : 'No day this week had recordings to miss.') + '</p>'; }
     html += pendingHtml();
     if (unmatched && unmatched.length) html += '<div class="wpn-warn">Not in the ' + esc(classTitle(s.cls)) + ' roster and skipped: ' + esc(unmatched.join(', ')) + '</div>';
     html += '<table><thead><tr><th>Boy</th><th>Posuk Practice</th><th>Chidon</th><th>Rashi reading</th></tr></thead><tbody>' +
@@ -388,8 +475,10 @@
     remember(s.cls, kind, s.fields[kind]);
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
     if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
-    const b = item.body;
-    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\nThe week stays locked once it is saved. If some boys fail to save you can retry just those.')) return;
+    const b = item.body, noPdf = attachReports(b, kind);
+    if (!confirm('Save "' + b.test_name + '" to Nigri as ' + b.topic + ' (' + b.class_section + ', ' + b.date + ') for ' + b.students.length + ' boys?\n\n' +
+      (noPdf.length ? 'No PDF could be made for: ' + noPdf.join(', ') + ' (their mark and comment still go).' : 'Each boy\u2019s PDF for parents is attached.') +
+      '\n\nThe week stays locked once it is saved. If some boys fail to save you can retry just those.')) return;
     btn.disabled = true;
     if (!(await wakeNigri(status))) { status.className = 'wpn-err'; status.textContent = 'The Nigri service did not wake up. Nothing was sent. Try again in a minute.'; btn.disabled = false; return; }
     status.className = 'small'; status.textContent = 'Checking this week was not already sent…';
@@ -449,6 +538,7 @@
     if (!prior || prior.state !== 'partial' || !(prior.failed || []).length) return;
     const item = C.nigriBodies(s.rows, s.range, ROSTER.classSections[s.cls], s.nigriNames, Object.assign({}, s.fields, { [kind]: Object.assign({}, s.fields[kind], prior.name ? { test_name: prior.name } : {}) })).find(x => x.kind === kind);
     const b = item && C.retryBody(item.body, prior.failed);
+    if (b) attachReports(b, kind);
     if (!b || !b.students.length) { status.className = 'wpn-err'; status.textContent = 'Those boys have no ' + C.KINDS[kind].label + ' mark in this preview any more.'; return; }
     const blocked = isOwnerNow() ? null : (window.NigriConnect ? await window.NigriConnect.cannotSync() : 'The Nigri sync helper did not load. Refresh the page.');
     if (blocked) { status.className = 'wpn-err'; status.textContent = blocked; return; }
@@ -512,7 +602,8 @@
     if (want || INLINE) preview(true); // the Sync to Nigri page opens straight on last week
   }
 
-  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome, loadState: st => { state = st; render(); } }; // lets tests check which route a send takes
+  if (window.__WEEKLY_NIGRI_TEST__) window.__WEEKLY_NIGRI_TEST__ = { sendToNigri, isOwnerNow, wakeNigri, matchNames, parse: C.parseSendOutcome, loadState: st => { state = st; render(); },
+    reportOf: (i, k) => reportOf(state.rows[i], k), reportFile: (i, k) => reportFile(state.rows[i], k), bodies: () => C.nigriBodies(state.rows, state.range, classLabel(state.cls), state.nigriNames, state.fields).map(x => (attachReports(x.body, x.kind), x)) }; // lets tests check which route a send takes
   injectUi();
   autoOpen();
 })();

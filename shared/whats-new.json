@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Nigri attendance",
+          "icon": "📋",
+          "items": [
+            "After a refresh, attendance shows what you saved for that class and day (absent boys stay Absent), plus any changes you had not saved yet."
+          ]
+        },
+        {
           "title": "Boys' home page",
           "icon": "👋",
           "items": [

@@ -51,6 +51,6 @@ test('Attendance: Dav / Cl 1-3 boxes start unticked and each class + date keeps 
   assert.match(html, /cb\.addEventListener\("change", \(\) => \{ updateButtons\(\); saveCurrentDraft\(\); \}\)/);
   // Ratings carry over only from this class + date's own draft.
   assert.match(html, /ratings: Object\.assign\(\{\}, dp\.ready \? r\.rating : r\.draftRating\)/);
-  assert.match(html, /r\.draftRating && r\.draftRating\[cat\.name\]/);
-  assert.match(html, /rows\[idx\]\.rating\[t\.dataset\.cat\] = t\.value;\s*saveCurrentDraft\(\)/);
+  assert.match(html, /R\.restoreRow\(r, r\.changedAt, savedDay, dp\.cats\.map/);
+  assert.match(html, /rows\[idx\]\.rating\[t\.dataset\.cat\] = t\.value;\s*rows\[idx\]\.changedAt = Date\.now\(\);\s*saveCurrentDraft\(\)/);
 });

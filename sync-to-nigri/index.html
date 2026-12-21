@@ -329,7 +329,7 @@
   <div class="card">
     <div class="row-header">
       <h2>Students</h2>
-      <button class="bulk-btn" id="resetBtn" type="button">Reset all to Present / Good</button>
+      <button class="bulk-btn" id="resetBtn" type="button" title="Drop unsaved changes and show what is saved for this class and date">Reset to saved</button>
     </div>
     <div class="sync-hint">Tick only the attendance columns you want to send to Nigri.</div>
     <div class="sync-actions">
@@ -360,7 +360,7 @@
   </div>
 </div>
 
-<script src="nigri-name-match.js?v=20261129-match"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
+<script src="nigri-name-match.js?v=20261129-match"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
@@ -456,7 +456,9 @@ const dp = { teacherClasses: [], token: 0, ready: false, loading: false, error: 
 // --- Draft autosave -------------------------------------------------
 // Every attendance change is saved to localStorage as you go, keyed by class + date, so an accidental refresh
 // (or closed tab) doesn't lose what you'd entered. Nothing here talks to Nigri or Student Rewards; it is purely a
-// local, per-browser scratchpad. Ratings are not drafted: they always show what Student Rewards has saved.
+// local, per-browser scratchpad. Each boy's entry has changedAt (when he was last changed on screen; 0 once his day
+// is saved to Student Rewards). After a refresh his unsaved changes come back; otherwise what Student Rewards saved
+// for him wins (saved absent = Absent in every period, and his saved ratings). See attendance-restore-core.js.
 const DRAFTS_KEY = "syncToNigriDrafts";
 const LAST_CLASS_KEY = "syncToNigriLastClass";
 
@@ -487,11 +489,12 @@ function saveCurrentDraft() {
   rows.forEach(r => {
     const lateMinutes = {};
     PERIOD_KEYS.forEach(key => { if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") lateMinutes[key] = String(r.late[key]).trim(); });
-    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes, ratings: Object.assign({}, dp.ready ? r.rating : r.draftRating) };
+    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes, ratings: Object.assign({}, dp.ready ? r.rating : r.draftRating), changedAt: r.changedAt || 0 };
   });
   const drafts = loadAllDrafts();
+  const key = draftKey(section, dateInput.value), before = drafts[key];
   // The ticked Dav / Cl 1-3 boxes are saved with the class + date too, so each class keeps its own.
-  drafts[draftKey(section, dateInput.value)] = { savedAt: Date.now(), students, sync: getSelectedSyncFields() };
+  drafts[key] = { savedAt: Date.now(), students, sync: getSelectedSyncFields(), syncedAt: (before && before.syncedAt) || 0 };
   saveAllDrafts(drafts);
 }
 // Boxes start unticked; a class + date that has a saved draft gets back exactly the boxes it had ticked.
@@ -499,6 +502,19 @@ function applySyncDraft(draft) {
   const ticked = new Set(draft && Array.isArray(draft.sync) ? draft.sync : []);
   document.querySelectorAll(".sync-field").forEach(cb => { cb.checked = ticked.has(cb.dataset.syncKey); });
 }
+// After a Nigri sync the draft stays (it is the only place the per-period detail lives), marked as sent.
+function markCurrentDraftSynced() {
+  saveCurrentDraft();
+  const drafts = loadAllDrafts(), d = drafts[draftKey(classSelect.value, dateInput.value)];
+  if (d) { d.syncedAt = Date.now(); saveAllDrafts(drafts); }
+}
+// Whether the draft holds a change the teacher has not sent anywhere yet (not to Nigri, not to Student Rewards).
+function draftHasUnsent(draft) {
+  if (!draft || !draft.students) return false;
+  const R = window.NigriAttendanceRestore, synced = Number(draft.syncedAt) || 0;
+  return Object.values(draft.students).some(e => { const t = R ? R.changedAtOf(e, draft) : 1; return t > synced; });
+}
+const RESTORED_MSG = "Restored your unsaved changes for this class and date.";
 function clearCurrentDraft() {
   const drafts = loadAllDrafts();
   delete drafts[draftKey(classSelect.value, dateInput.value)];
@@ -654,9 +670,9 @@ function renderStudents(options) {
 
   applySyncDraft(draft);
   rows = makeRows(names, draft);
-  if (draft && draft.students) {
+  if (draftHasUnsent(draft)) {
     statusEl.className = "pending";
-    statusEl.textContent = "Restored your unsaved attendance for this class and date.";
+    statusEl.textContent = RESTORED_MSG;
   }
   dp.draft = draft;
   // A new class or date starts a fresh Daily Points load (the first one is started once sign-in is known).
@@ -677,7 +693,9 @@ function makeRows(names, draft) {
       if (att[key] === "late" && saved.lateMinutes && saved.lateMinutes[key]) late[key] = saved.lateMinutes[key];
     });
     const draftRating = (saved && saved.ratings && typeof saved.ratings === "object") ? Object.assign({}, saved.ratings) : {};
-    return { name, att, late, sid: "", rating: {}, saved: null, draftRating };
+    const R = window.NigriAttendanceRestore;
+    const changedAt = saved ? (R ? R.changedAtOf(saved, draft) : Number(draft.savedAt) || 0) : 0;
+    return { name, att, late, sid: "", rating: {}, saved: null, draftRating, changedAt };
   });
 }
 
@@ -696,11 +714,13 @@ studentList.addEventListener("change", e => {
   if (!(idx >= 0) || !rows[idx]) return;
   if (t.classList.contains("period-select")) {
     rows[idx].att[t.dataset.period] = t.value;
+    rows[idx].changedAt = Date.now();
     if (t.value !== "late") delete rows[idx].late[t.dataset.period];
     saveCurrentDraft();
     drawRow(idx);
   } else if (t.classList.contains("rating")) {
     rows[idx].rating[t.dataset.cat] = t.value;
+    rows[idx].changedAt = Date.now();
     saveCurrentDraft();
     drawRow(idx);
   }
@@ -709,7 +729,7 @@ studentList.addEventListener("input", e => {
   const t = e.target;
   if (!t.classList.contains("late-minutes-input")) return;
   const idx = Number(t.dataset.idx);
-  if (rows[idx]) { rows[idx].late[t.dataset.period] = t.value; saveCurrentDraft(); }
+  if (rows[idx]) { rows[idx].late[t.dataset.period] = t.value; rows[idx].changedAt = Date.now(); saveCurrentDraft(); }
 });
 
 document.querySelectorAll(".sync-field").forEach(cb => cb.addEventListener("change", () => { updateButtons(); saveCurrentDraft(); }));
@@ -775,8 +795,9 @@ syncBtn.addEventListener("click", async () => {
     if (res.ok && data.status === "success") {
       statusEl.className = "success";
       statusEl.textContent = `✓ Synced successfully: ${selectedLabel}\n\n` + (data.detail || []).join("\n");
-      // Submitted — clear the local draft so reopening this class/date later starts fresh.
-      clearCurrentDraft();
+      // Sent: keep the draft (Nigri's per-period marks live only here) but mark it sent, so a refresh still shows
+      // these periods without calling them unsaved.
+      markCurrentDraftSynced();
     } else {
       statusEl.className = "error";
       statusEl.textContent = "Sync failed:\n" + JSON.stringify(data, null, 2);
@@ -892,20 +913,30 @@ async function dpLoad(keepMessage) {
     dp.students = details.map(d => ({ id: d.sid, name: d.stu.name, detail: d }));
     dp.matchRows = window.NigriNameMatch.resolve(rows.map(r => r.name), dp.students, saved);
     const byId = new Map(details.map(d => [d.sid, d]));
+    const R = window.NigriAttendanceRestore;
     rows.forEach((r, i) => {
       const m = dp.matchRows[i];
       r.sid = m.studentId; r.rating = {}; r.saved = null;
       const d = m.studentId && byId.get(m.studentId);
       if (!d) return;
-      if (d.award) {
-        r.saved = { points: Number(d.award.points || 0), absent: !!(d.att && d.att.status === "absent") };
-        const by = Object.values(d.award.byCategory || {});
-        dp.cats.forEach(cat => { const found = by.find(x => x && x.category === cat.name); if (found && found.rating) r.rating[cat.name] = found.rating; });
-      } else {
-        // Not saved in Student Rewards yet: bring back the ratings this class + date had picked (never another class's).
-        dp.cats.forEach(cat => { const v = r.draftRating && r.draftRating[cat.name]; if (RATINGS.includes(v)) r.rating[cat.name] = v; });
+      // What Student Rewards saved for this boy, class and date (never another class's).
+      let savedDay = null;
+      if (d.award || d.att) {
+        const savedRatings = {};
+        const by = Object.values((d.award && d.award.byCategory) || {});
+        dp.cats.forEach(cat => { const found = by.find(x => x && x.category === cat.name); if (found && found.rating) savedRatings[cat.name] = found.rating; });
+        const stamps = [d.award && d.award.savedAt, d.att && d.att.savedAt].filter(Boolean).sort();
+        savedDay = { status: (d.att && d.att.status) || (d.award ? "present" : null), savedAt: stamps[stamps.length - 1] || "", ratings: savedRatings };
       }
+      if (d.award) r.saved = { points: Number(d.award.points || 0), absent: !!(d.att && d.att.status === "absent") };
+      // Unsaved changes on screen win; otherwise the saved day (absent = Absent in every period, saved ratings).
+      const out = R.restoreRow(r, r.changedAt, savedDay, dp.cats.map(c => c.name), RATINGS);
+      r.att = out.att; r.rating = out.ratings;
+      PERIOD_KEYS.forEach(key => { if (r.att[key] !== "late") delete r.late[key]; });
+      if (!out.unsaved) r.changedAt = 0; // a later save replaced his older change
     });
+    const sentAt = (dp.draft && Number(dp.draft.syncedAt)) || 0;
+    if (statusEl.textContent === RESTORED_MSG && !rows.some(r => r.changedAt > sentAt)) { statusEl.className = ""; statusEl.textContent = ""; }
     dp.ready = true; dp.loading = false;
     drawRows();
     renderMatchBox();
@@ -1035,6 +1066,9 @@ dpBtn.addEventListener("click", async () => {
         db.ref(`${DP_ROOT}/students/${x.sid}/rewardBalance`).transaction(cur => Math.max(0, Number(cur || 0) + x.delta))));
     }
     dp.saving = false;
+    // These boys' days are saved now: their entries are no longer unsaved (the per-period detail stays in the draft).
+    targets.forEach(t => { t.row.changedAt = 0; });
+    saveCurrentDraft();
     // Show exactly what Student Rewards now holds (the ratings stay as they were chosen).
     const keep = rows.map(r => Object.assign({}, r.rating));
     await dpLoad(true);

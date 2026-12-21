@@ -113,8 +113,8 @@
   });
   function rashiLabel(id) {
     if (RASHI_LABELS[id]) return RASHI_LABELS[id];
-    const m = /^vayeira-(\d+)-(\d+)$/.exec(String(id));
-    return m ? 'Parshas Vayeira ' + m[1] + ':' + m[2] : 'Rashi reading';
+    const m = /^(vayeira|chayeisarah)-(\d+)-(\d+)$/.exec(String(id));
+    return m ? (m[1] === 'chayeisarah' ? 'Parshas Chayei Sarah ' : 'Parshas Vayeira ') + m[2] + ':' + m[3] : 'Rashi reading';
   }
 
   // sections: the "sections" of the rashi-student-status answer. LM: B3RashiLetterMarks.

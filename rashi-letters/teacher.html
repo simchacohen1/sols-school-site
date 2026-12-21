@@ -612,7 +612,7 @@ function renderRecordings(allRows,recent){
   const midnight=new Date();midnight.setHours(0,0,0,0);
   recState={allCount:allRows.length,onlyOpen,waiting:rows,marked:recent.filter(r=>Number(r.gradedAt)>=midnight.getTime())};
   // Older recordings (sent before letter marking) can be approved all at once: +2 points, no letter data.
-  pendingLegacyIds=rows.filter(r=>!r.v2&&!String(r.sectionId||'').startsWith('vayeira-')).map(r=>r.id);
+  pendingLegacyIds=rows.filter(r=>!r.v2&&!/^[a-z]+-\d+-\d+$/.test(String(r.sectionId||''))).map(r=>r.id);
   const bulk=document.getElementById('approveLegacyAllBtn');
   bulk.classList.toggle('hidden',!pendingLegacyIds.length);
   bulk.textContent='✅ Approve All Legacy Readings ('+pendingLegacyIds.length+')';

@@ -3,8 +3,12 @@
 // studentRewardsAutoAward function and its tests: which sections exist, how
 // many points they are worth, and how a submission may replace an earlier one.
 const RASHI_SOURCE='rashi-recording';
-const VAYEIRA=require('./vayeira-rashi.json');
-const PASSAGES=Object.freeze(Object.fromEntries(VAYEIRA.passages.map(p=>[p.id,Object.freeze(p)])));
+// Whole-Rashi passages, one catalog per parsha (2026-12-21: Chayei Sarah added next to Vayeira).
+// Passage ids are <parsha>-<perek>-<pasuk>, e.g. vayeira-18-8, chayeisarah-23-9.
+const CATALOGS=Object.freeze([require('./vayeira-rashi.json'),require('./chayei-sarah-rashi.json')]);
+const PASSAGES=Object.freeze(Object.fromEntries(CATALOGS.flatMap(c=>c.passages.map(p=>[p.id,Object.freeze(p)]))));
+// The parsha name for each id prefix: vayeira -> Vayeira, chayeisarah -> Chayei Sarah.
+const PARSHA_NAMES=Object.freeze(Object.fromEntries(CATALOGS.map(c=>[c.passages[0].id.split('-')[0],c.parsha])));
 
 const RASHI_POINTS=2;
 const MIN_BYTES=1000;
@@ -17,7 +21,13 @@ const SECTIONS=Object.freeze({
   finalreview:'Final review words',words2:'2-letter words',words3:'3-letter words',words4:'4-letter words'
 });
 const isSection=id=>typeof id==='string'&&(Object.prototype.hasOwnProperty.call(SECTIONS,id)||Object.prototype.hasOwnProperty.call(PASSAGES,id));
-const sectionLabel=id=>SECTIONS[id]||(PASSAGES[id]?`Vayeira ${PASSAGES[id].perek}:${PASSAGES[id].pasuk}`:String(id||''));
+const sectionLabel=id=>SECTIONS[id]||(PASSAGES[id]?`${PARSHA_NAMES[id.split('-')[0]]} ${PASSAGES[id].perek}:${PASSAGES[id].pasuk}`:groupLabel(id));
+// A whole perek or parsha of passages (an open-for-sending rule such as chayeisarah-23 or chayeisarah).
+function groupLabel(id){
+  const m=/^([a-z]+)(?:-(\d+))?$/.exec(String(id||''));
+  if(!m||!Object.prototype.hasOwnProperty.call(PARSHA_NAMES,m[1]))return String(id||'');
+  return m[2]?`${PARSHA_NAMES[m[1]]} · Perek ${m[2]} (all)`:`${PARSHA_NAMES[m[1]]} (all)`;
+}
 const sectionText=id=>PASSAGES[id]?.text||null;
 const readingWords=(id,untrusted)=>PASSAGES[id]?[PASSAGES[id].text]:cleanWords(untrusted);
 // Words are shown to the teacher only; keep Hebrew letters, points and spaces.
@@ -67,4 +77,4 @@ function publicReview(record){
   return {words:record.words.map(w=>String(w)).slice(0,200),total:Number(r.total)||0,missed:r.missed.filter(Number.isInteger),
     partsClean:Array.isArray(r.partsClean)?r.partsClean.map(Boolean):[],points:Number(r.points)||0,markedAt:r.markedAt||record.gradedAt||null};
 }
-module.exports={SUBMIT_COST,MAX_POINTS,canRerecord,canSendAgain,RASHI_SOURCE,RASHI_POINTS,MIN_BYTES,MAX_BYTES,MIN_DURATION_MS,MAX_WORDS,SECTIONS,PASSAGES,isSection,sectionLabel,sectionText,readingWords,cleanWords,claim,requestIdFor,publicStatus};
+module.exports={SUBMIT_COST,MAX_POINTS,canRerecord,canSendAgain,RASHI_SOURCE,RASHI_POINTS,MIN_BYTES,MAX_BYTES,MIN_DURATION_MS,MAX_WORDS,SECTIONS,PASSAGES,PARSHA_NAMES,isSection,sectionLabel,sectionText,readingWords,cleanWords,claim,requestIdFor,publicStatus};

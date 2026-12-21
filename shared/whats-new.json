@@ -203,6 +203,13 @@
             "Shorashim: a boy who feels ready can press “Test my level again” on My Path, once a day. He can only move up. The Shorashim teacher page shows when he tested and how many levels he jumped.",
             "Shorashim: the test that finds a boy’s level is fairer. It asks 5 to 8 words at each level it tries (not just 2), and stops where he starts missing."
           ]
+        },
+        {
+          "title": "Rashi",
+          "icon": "📖",
+          "items": [
+            "Rashi Letters has a new \"רש\"י פרשת חיי שרה\" button: boys can read and record the 8 Rashis from Chayei Sarah Perek 23, just like the Vayeira Rashis."
+          ]
         }
       ]
     },

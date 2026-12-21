@@ -213,8 +213,9 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 /* Look-alike letters */
 .letter-pick-btn.mic-tile{grid-column:1/-1;background:linear-gradient(135deg,#ffe3e3,#fff1d6)!important;border:3px solid #d93b3b;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
 .letter-pick-btn.mic-tile span{font-size:40px}.letter-pick-btn.mic-tile small{font-size:17px;font-weight:800;color:#8a1f1f}
-.letter-pick-btn.vayeira-reading-tile{grid-column:1/-1;background:linear-gradient(135deg,#ede9ff,#fff1d6)!important;border:3px solid #8877e6;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
-.letter-pick-btn.vayeira-reading-tile span{font-size:40px}.letter-pick-btn.vayeira-reading-tile small{font-family:'Mekorot Rashi',serif;font-size:34px;font-weight:400;line-height:1.1;color:#342773}
+.parsha-tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.letter-pick-btn.vayeira-reading-tile,.letter-pick-btn.chayei-sarah-reading-tile{grid-column:auto;min-width:0;background:linear-gradient(135deg,#ede9ff,#fff1d6)!important;border:3px solid #8877e6;display:flex;align-items:center;justify-content:center;gap:12px;padding:14px}
+.letter-pick-btn.vayeira-reading-tile span,.letter-pick-btn.chayei-sarah-reading-tile span{font-size:40px}.letter-pick-btn.vayeira-reading-tile small,.letter-pick-btn.chayei-sarah-reading-tile small{font-family:'Mekorot Rashi',serif;font-size:34px;font-weight:400;line-height:1.1;color:#342773}
 .letter-pick-btn.similar-tile{background:linear-gradient(135deg,#ede9ff,#e3f7f1)!important;border-style:dashed;border-color:#8877e6}
 .letter-pick-btn.similar-tile span{font-size:32px;letter-spacing:3px}
 #similarScreen{display:none}
@@ -829,7 +830,8 @@ let teacherPreview = false;
 function openGradeAlertFromUrl(){
   const id=new URLSearchParams(location.search).get('gradeAlert');
   if(!id||!window.RashiRecordings)return;
-  const sec=allRecSections().find(s=>s.id===id)||{id,label:id.startsWith('vayeira-')?'Parshas Vayeira · '+id.slice(8).replace('-',':'):'Rashi reading',words:[]};
+  const book=window.RashiRecordings.isPassageId(id)?window.RashiRecordings.PARSHA_HUBS[id.split('-')[0]]:null;
+  const sec=allRecSections().find(s=>s.id===id)||{id,label:book?book.name+' · '+id.split('-').slice(1).join(':'):'Rashi reading',words:[]};
   window.RashiRecordings.open(sec,null,()=>showModeGate());
 }
 
@@ -876,12 +878,21 @@ function renderLetterGrid(){
     mic.setAttribute('aria-label','Reading with Mic: record yourself reading Rashi words');
     mic.onclick=()=>window.RashiRecordings.openHub(allRecSections());
     grid.appendChild(mic);
+    // One tile per parsha of whole Rashis, side by side in their own row at the top.
+    const parshaRow=document.createElement('div');
+    parshaRow.className='parsha-tiles';
     const vayeira=document.createElement('button');
     vayeira.className='letter-pick-btn vayeira-reading-tile';
     vayeira.innerHTML='<span>📖</span><small dir="rtl" lang="he">רש"י פרשת וירא</small>';
     vayeira.setAttribute('aria-label','Parshas Vayeira Rashi readings: record yourself reading a Rashi');
     vayeira.onclick=()=>window.RashiRecordings.openVayeiraHub();
-    grid.prepend(vayeira);
+    const chayei=document.createElement('button');
+    chayei.className='letter-pick-btn chayei-sarah-reading-tile';
+    chayei.innerHTML='<span>📖</span><small dir="rtl" lang="he">רש"י פרשת חיי שרה</small>';
+    chayei.setAttribute('aria-label','Parshas Chayei Sarah Rashi readings: record yourself reading a Rashi');
+    chayei.onclick=()=>window.RashiRecordings.openParshaHub('chayeisarah');
+    parshaRow.append(vayeira,chayei);
+    grid.prepend(parshaRow);
   }
 }
 

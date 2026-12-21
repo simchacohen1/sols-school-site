@@ -41,7 +41,13 @@
   const sendOpen=id=>openMap[id]===true;
   const todayNY=()=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const dailyFull=()=>dailyCount>=dailyLimit;
-  let vayeiraCatalogPromise=null;
+  // Whole-Rashi passages, one catalog per parsha. Passage ids are <key>-<perek>-<pasuk> (same as the server's rashi-recording-core.cjs).
+  const PARSHA_HUBS={
+    vayeira:{file:'data/vayeira-rashi.json',name:'Parshas Vayeira'},
+    chayeisarah:{file:'data/chayei-sarah-rashi.json',name:'Parshas Chayei Sarah'}
+  };
+  const isPassageId=id=>/^([a-z]+)-\d+-\d+$/.test(String(id||''))&&Object.prototype.hasOwnProperty.call(PARSHA_HUBS,String(id).split('-')[0]);
+  const catalogPromises={};
   let ui=null;                       // screen elements
   const openedNotes={};              // graded readings already marked as seen on this page
   let session=null;                  // the section currently on screen
@@ -75,7 +81,7 @@
 
   async function sendRecording(sectionId,words,blob,durationMs){
     if(STAGING())throw new Error('Recording rewards are disabled on staging.');
-    const sentWords=sectionId.startsWith('vayeira-')?'':(words||[]).join('|');
+    const sentWords=isPassageId(sectionId)?'':(words||[]).join('|');
     const qs='rashi=submit&section='+encodeURIComponent(sectionId)+'&durationMs='+Math.round(durationMs)+'&words='+encodeURIComponent(sentWords);
     const res=await fetch(API_URL+'?'+qs,{method:'POST',headers:{'Content-Type':(blob.type||'audio/webm').split(';')[0],'Authorization':'Bearer '+await idToken()},body:blob});
     const data=await res.json().catch(()=>({}));
@@ -183,11 +189,11 @@
     const u=ensureScreen(),s=session;if(!s)return;
     const status=effStatus(s.id),b=bannerFor(status,statusMap&&statusMap[s.id]);
     u.sub.textContent=s.label||'';
-    u.title.textContent=s.id.startsWith('vayeira-')?'🎤 Read This Rashi!':'🎤 Read Your Words!';
+    u.title.textContent=isPassageId(s.id)?'🎤 Read This Rashi!':'🎤 Read Your Words!';
     u.quota.textContent=sendOpen(s.id)?'Readings sent today: '+dailyCount+' / '+dailyLimit:'';
     u.openNote.className='rr-open '+(sendOpen(s.id)?'rr-open-yes':'rr-open-no');
     u.openNote.textContent=cfg.isPreview()?'':sendOpen(s.id)?'✅ Open for sending — you can send this reading to your teacher':'🎧 Practice only — your teacher has not opened this for sending yet. You can still record and listen as much as you like.';
-    u.words.replaceChildren(...s.words.map(w=>el('span',s.id.startsWith('vayeira-')?'rr-passage':'rr-word',w)));
+    u.words.replaceChildren(...s.words.map(w=>el('span',isPassageId(s.id)?'rr-passage':'rr-word',w)));
     u.banner.className='rr-banner '+b.cls;u.banner.textContent=b.icon+' '+b.text;
     const result=statusMap?.[s.id];
     // Opening a graded reading counts as seeing it: clear its badge on the home page.
@@ -197,7 +203,7 @@
     }
     if(result&&result.grade!=null&&status==='approved')u.banner.textContent+=' · Grade: '+result.grade+'/100';
     if(result?.feedback)u.banner.textContent+=' · Teacher feedback: '+result.feedback;
-    const passage=s.id.startsWith('vayeira-'),block=(status==='approved'||status==='rerecord')?reviewBlock(result&&result.review,passage):null;
+    const passage=isPassageId(s.id),block=(status==='approved'||status==='rerecord')?reviewBlock(result&&result.review,passage):null;
     u.review.replaceChildren(...(block?[block]:[]));
     u.words.style.display=block?'none':'';
     u.letters.replaceChildren();
@@ -351,8 +357,10 @@
     });
   }
   
-  // A standalone passage browser. Each source Rashi has its own record ID and status.
-  async function openVayeiraHub(){
+  // A standalone passage browser for one parsha. Each source Rashi has its own record ID and status.
+  const openVayeiraHub=()=>openParshaHub('vayeira');
+  async function openParshaHub(key){
+    const book=PARSHA_HUBS[key];if(!book)return;
     if(root.B3Guest&&root.B3Guest.isGuest&&root.B3Guest.isGuest()){
       root.B3Guest.unlock?.('Sign in to unlock','Sign in to record your Rashi reading.');return;
     }
@@ -362,11 +370,11 @@
     cfg.hideOthers();
     if(!hub){hub=el('div','card');hub.id='recordHub';hub.style.textAlign='center';ui.card.parentNode.insertBefore(hub,ui.card);}
     hub.style.display='block';
-    hub.replaceChildren(el('h2','rr-vayeira-title','📖 Parshas Vayeira — Rashi Readings'),el('p','rr-sub','Pick a perek and a Rashi, then record yourself reading it.'));
+    hub.replaceChildren(el('h2','rr-vayeira-title','📖 '+book.name+' — Rashi Readings'),el('p','rr-sub','Pick a perek and a Rashi, then record yourself reading it.'));
     const msg=el('p','rr-note','Loading passages…');hub.append(msg);
     try{
-      if(!vayeiraCatalogPromise)vayeiraCatalogPromise=fetch('data/vayeira-rashi.json').then(r=>{if(!r.ok)throw Error('Could not load Rashis.');return r.json();}).catch(e=>{vayeiraCatalogPromise=null;throw e;});
-      const data=await vayeiraCatalogPromise;
+      if(!catalogPromises[key])catalogPromises[key]=fetch(book.file).then(r=>{if(!r.ok)throw Error('Could not load Rashis.');return r.json();}).catch(e=>{catalogPromises[key]=null;throw e;});
+      const data=await catalogPromises[key];
       if(!hub||hub.style.display==='none')return;
       const map=cfg.isPreview()?{}:await loadStatus(false);
       const sections=data.passages||[];
@@ -384,7 +392,7 @@
           preview.setAttribute('dir','rtl');preview.setAttribute('lang','he');details.append(name,preview);
           if(!cfg.isPreview()){const isOpen=sendOpen(p.id);details.append(el('span','rr-chip '+(isOpen?'rr-open-yes':'rr-open-no'),isOpen?'✅ Open for sending':'🎧 Practice only'));}
           if(redo)details.prepend(el('span','rr-chip rr-redo-tag','↩ Redo'));
-          const go=button(status==='pending'?'⏳ Waiting':redo?'↩ Redo — record again':status==='approved'?'✅ View':'🎤 Record Reading','',()=>open({id:p.id,label:'Parshas Vayeira · '+p.perek+':'+p.pasuk,words:[p.text]},()=>openVayeiraHub(),()=>openVayeiraHub()));
+          const go=button(status==='pending'?'⏳ Waiting':redo?'↩ Redo — record again':status==='approved'?'✅ View':'🎤 Record Reading','',()=>open({id:p.id,label:book.name+' · '+p.perek+':'+p.pasuk,words:[p.text]},()=>openParshaHub(key),()=>openParshaHub(key)));
           if(dailyFull()&&sendOpen(p.id)&&status!=='pending'&&status!=='approved')go.disabled=true;
           row.append(details,go);list.append(row);shown.push({el:row,rule:'r:'+p.id});
         });
@@ -399,5 +407,5 @@
   function hideHub(){if(hub)hub.style.display='none';}
   function init(options){cfg=Object.assign(cfg,options||{});}
   function reset(){statusMap=null;statusAt=0;dailyCount=0;dailyDate='';letterScores=null;}
-  return {init,open,offer,openHub,openVayeiraHub,hideHub,loadStatus,reset,canRecord,bannerFor,formatTime,POINTS,MAX_MS,MIN_MS};
+  return {init,open,offer,openHub,openVayeiraHub,openParshaHub,isPassageId,PARSHA_HUBS,hideHub,loadStatus,reset,canRecord,bannerFor,formatTime,POINTS,MAX_MS,MIN_MS};
 });

@@ -47,15 +47,16 @@ test('each Vayeira reading maintains a distinct pending/approved/rejected attemp
 test('student tile, passage browser and teacher scoring are wired',()=>{
   const student=read('rashi-letters/student.html'),mic=read('rashi-letters/recordings.js'),teacher=read('rashi-letters/teacher.html'),backend=read('backend/functions/student-rewards-auto-award.js');
   assert.match(student,/openVayeiraHub\(\)/);
-  assert.match(mic,/fetch\('data\/vayeira-rashi\.json'\)/);
-  assert.match(mic,/sectionId\.startsWith\('vayeira-'\)/);
+  assert.match(mic,/vayeira:\{file:'data\/vayeira-rashi\.json'/);
+  assert.match(mic,/fetch\(book\.file\)/);
+  assert.match(mic,/isPassageId\(sectionId\)\?'':/);
   assert.match(mic,/dailyFull\(\)/);
   assert.match(teacher,/data-l="/);
   assert.match(teacher,/rashi-letter-marks/);
   assert.match(teacher,/rashi-letter-stats/);
   assert.doesNotMatch(teacher,/class="rashi-grade"|class="rashi-feedback"|data-pts=/);
   assert.match(teacher,/approveLegacyAllBtn/);
-  assert.match(teacher,/pendingLegacyIds=rows\.filter\(r=>!r\.v2&&!String\(r\.sectionId/);
+  assert.match(teacher,/pendingLegacyIds=rows\.filter\(r=>!r\.v2&&!\/\^\[a-z\]\+-\\d\+-\\d\+\$\/\.test\(String\(r\.sectionId/);
   assert.match(backend,/rashiCore\.readingWords\(sectionId,req\.query\.words\)/);
   assert.match(backend,/rashiReserveDaily\(studentId,dailyDate\)/);
   assert.match(backend,/rashiReleaseDaily\(studentId,dailyDate\)/);

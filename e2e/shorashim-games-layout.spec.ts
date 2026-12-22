@@ -598,6 +598,28 @@ test('home fits under a top banner at 1366x768: every button stays inside its ca
   await page.screenshot({ path: path.join(SHOTS, 'home-under-banner-1366x768.png') });
 });
 
+// owner 2026-12-22: on a short page the hint line under the field landed behind "Skip this activity" / "I'm done for now"
+test('whack-a-word: on a short page the hint line keeps its own space above the buttons', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'whack');
+  await toGame(page, 'whack', SIZES[0]);
+  const check = async (what: string) => {
+    await page.waitForTimeout(400);
+    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `whack-short-${what}.png`) });
+    expect(bad, `${what}:\n  ` + bad.join('\n  ')).toEqual([]);
+    const r = await page.evaluate(() => { const b = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { field: b('#gameBoard .wkfield'), msg: b('#gameBoard .tfmsg'), skip: b('#skipBtn') }; });
+    expect(r.msg.top, what + ': the line is under the field').toBeGreaterThanOrEqual(r.field.bottom - 1);
+    expect(r.msg.bottom, what + ': the line ends above the buttons').toBeLessThanOrEqual(r.skip.top + 1);
+    expect(r.field.height, what + ': the field stays big enough to play').toBeGreaterThanOrEqual(190);
+  };
+  // the longest hint the game shows
+  await page.evaluate(() => { document.querySelector('#gameBoard .tfmsg')!.textContent = '✗ Not that one. Try another.'; });
+  for (const z of [...SIZES, { width: 1366, height: 650 }, { width: 1280, height: 600 }]) { await page.setViewportSize(z); await check(`${z.width}x${z.height}`); }
+  // a notice bar above the page (like the one on staging) makes the page shorter without the window getting shorter
+  await page.evaluate(() => { const n = document.createElement('div'); n.style.cssText = 'flex:none;height:45px'; document.body.prepend(n); });
+  for (const z of SIZES) { await page.setViewportSize(z); await check(`notice-${z.width}x${z.height}`); }
+});
+
 /* ---------- the Shoresh games: a mode of their own (owner 2026-12-22) ---------- */
 const done23 = (skip = 0) => { const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'perakim.json'), 'utf8')), w: any = Object.values(masteredLevels(1))[0]; return Object.fromEntries(d.perakim['23'].slice(skip).map((id: string) => [id, w])); };
 const HOME_SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 1093, height: 526 }, { width: 910, height: 438 }, { width: 800, height: 600 }];

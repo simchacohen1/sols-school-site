@@ -195,8 +195,10 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 /* Whack-a-word: the owner's art (img/whack/*.webp): the field fills the game area, a hole for each word, the wooden sign pops up out of it,
    and the mallet follows the mouse. Everything scales with the game area (container units), as big as fits 1366x768 with no page scrolling. */
 #v-q[data-game="whack"] #qText{display:none}   /* the banner says what to do */
-.wk{display:grid;gap:4px;width:100%}
-.wk .arena.whack.wkfield{position:relative;display:block;height:clamp(300px,calc(100vh - 318px),560px);padding:0;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #3f9b3a;overflow:hidden;
+/* The field gives up height when the page is short, so the message line under it always keeps its own space above the buttons */
+#v-q[data-game="whack"] .question>.gamebox{display:flex;flex-direction:column;align-items:center}
+.wk{display:flex;flex-direction:column;gap:4px;width:100%;flex:0 1 auto;min-height:0}
+.wk .arena.whack.wkfield{position:relative;display:block;flex:0 1 clamp(300px,calc(100vh - 318px),560px);height:auto;min-height:190px;padding:0;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #3f9b3a;overflow:hidden;
   background:#7cc95a url(img/whack/background.webp) center 72%/cover no-repeat;container-type:size;cursor:none;touch-action:manipulation}
 .wktop{position:absolute;left:10px;right:10px;top:8px;z-index:5;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
 .wkscore{display:flex;align-items:center;gap:6px;background:linear-gradient(#1e4fa8,#173d85);color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px #1e4fa8;border-radius:14px;padding:3px 12px 3px 8px;font-size:22px}
@@ -245,7 +247,7 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .wkstars{position:absolute;width:0;height:0;z-index:7;pointer-events:none}
 .wkstars i{position:absolute;left:-.5em;top:-.5em;font-style:normal;font-size:clamp(18px,3.2cqw,34px);color:#ffd23f;text-shadow:0 0 6px #fff,0 2px 0 #c98a00;animation:wkstar .7s ease-out forwards}
 @keyframes wkstar{0%{transform:rotate(var(--a)) translateY(0) scale(.4);opacity:1}70%{opacity:1}100%{transform:rotate(var(--a)) translateY(-9cqh) scale(1.1);opacity:0}}
-.wk .tfmsg{min-height:22px;margin:0}
+.wk .tfmsg{flex:none;min-height:22px;margin:0}
 /* memory + true/false */
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(96px,1fr);gap:12px}
 .mcell{display:grid;grid-template-columns:1fr auto;gap:6px;min-height:0}.mcell:not(.faceup){grid-template-columns:1fr}

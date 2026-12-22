@@ -29,7 +29,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261220-ol6" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261222-shoresh">
+<link rel="stylesheet" href="style.css?v=20261222-whack2">
 <link rel="stylesheet" href="look.css?v=20261222-shoresh">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -159,7 +159,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 
   <section id="v-q" class="view qview hidden">
     <div class="progress"><span class="roundno" id="roundNo"></span><span class="count" id="qCount"></span><div class="segs" id="segs" aria-hidden="true"></div><span class="bar hidden" id="qBarWrap" aria-hidden="true"><i id="qBar"></i></span><span class="hud" id="hud"><span class="streak" id="hudStreak" data-hint="🔥 Streak: answers right in a row." tabindex="0"></span><span class="ptsbadge" id="hudPts" data-hint="⭐ Points: right answers earn more." tabindex="0"></span></span></div>
-    <div class="card question">
+    <div class="card question" data-bug-avoid>
       <p class="qtext" id="qText"></p>
       <div class="prompt" id="qPrompt"></div>
       <div class="choices" id="choices"></div>

@@ -311,18 +311,45 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   const seferBox = await boy1.locator('#seferPick').boundingBox(), perekBox = await boy1.locator('#perekPick').boundingBox();
   expect(seferBox!.x, 'ספר is to the right of פרק').toBeGreaterThan(perekBox!.x);
   await shot(boy1, 'boy1-my-pesukim-teacher-perakim');
-  // The teacher closes perek א: his pesukim from perek א stay in his cycle, and his page updates by itself.
+  // He adds פרק ב׳ פסוק א׳ too, so his cycle has pesukim in two perakim.
+  await boy1.locator('#perekPick').selectOption('2');
+  await expect(boy1.locator('#pesukimList .prow').nth(5)).toBeVisible({ timeout: 45000 });
+  await boy1.locator('#pesukimList .prow').nth(0).locator('.know').click();
+  await expect.poll(async () => Object.keys((await readCycle(boy1))?.items || {}).sort(), { timeout: 20000 })
+    .toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3', 'Bereishis_2_1']);
+  // The teacher closes perek א: his perek א pesukim are HIDDEN from him everywhere (owner, 21 Dec 2026), but kept saved.
   await teacher.locator('#choiceBtn').click();
+  await expect(teacher.locator('#choiceDlg')).toContainText('hidden from him');
   await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
   await teacher.locator('#choiceSave').click();
   await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית ב׳');
   await expect(boy1.locator('#perekPick option')).toHaveText(['ב׳'], { timeout: 20000 });
-  expect(Object.keys((await readCycle(boy1)).items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
-  await shot(boy1, 'boy1-perek-closed-cycle-kept');
-  // "Show every perek": no choice, every perek again.
+  await boy1.locator('#pesukimDone').click();
+  // Start: only the one open pasuk, and he starts there.
+  await expect(boy1.locator('#startPlace')).toHaveText(/of 1$/, { timeout: 20000 });
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק ב׳ פסוק א׳');
+  await shot(boy1, 'boy1-start-only-open-perek');
+  // Choose a pasuk (extra practice) and "Change" list only the open pasuk.
+  await boy1.locator('#extraBtn').click();
+  await expect(boy1.locator('#chooseList .row')).toHaveCount(1);
+  await expect(boy1.locator('#chooseList')).toContainText('א׳');
+  await shot(boy1, 'boy1-choose-pasuk-only-open-perek');
+  await boy1.locator('#chooseBack').click();
+  await boy1.locator('#changeStart').click();
+  await expect(boy1.locator('#chooseList .row')).toHaveCount(1);
+  await boy1.locator('#chooseBack').click();
+  // After a reload too.
+  await openPage(boy1);
+  await expect(boy1.locator('#startPlace')).toHaveText(/of 1$/, { timeout: 20000 });
+  // Nothing was deleted: all four pesukim are still saved in his cycle.
+  expect(Object.keys((await readCycle(boy1)).items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3', 'Bereishis_2_1']);
+  // "Show every perek": no choice, every perek again, and his perek א pesukim are back.
   await teacher.locator('#choiceBtn').click();
   await teacher.locator('#choiceAll').click();
   await expect(teacher.locator('#choiceLabel')).toHaveText('All perakim');
+  await expect(boy1.locator('#startPlace')).toHaveText(/of 4$/, { timeout: 20000 });
+  await shot(boy1, 'boy1-every-perek-again-all-back');
+  await boy1.locator('#myPesukimBtn').click();
   await expect(boy1.locator('#perekPick option')).toHaveCount(50, { timeout: 20000 });
   await expect(boy1.locator('#seferPick option')).toHaveCount(5);
   await boy1.locator('#pesukimDone').click();

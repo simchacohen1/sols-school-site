@@ -420,3 +420,55 @@ test('the page settles the last breath at time up and at Pause, and sends the to
   assert.match(app, /live\.speak\.settle\(\);\s*live\.paused = true;/);
   assert.match(app, /Number\(r\.sessionCountedSeconds\) < finishedMinutes/);
 });
+
+// ---- Perakim the teacher turned off are hidden from the boy everywhere, but kept in his cycle (owner, 21 Dec 2026) ----
+function mixedCycle() {
+  let c = CC.normalize(null);
+  for (const key of [k(1, 1), k(1, 2), k(2, 1), k(2, 2), k(3, 1)]) c = CC.add(c, key, 1);
+  return CC.setPlace(c, k(1, 2), 2);   // his place is in perek 1
+}
+const onlyPerek2 = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p2: true } });
+
+test('hidden perakim: the boy sees only the chosen perakim; his place moves to the next open pasuk', () => {
+  const v = CC.visibleCycle(mixedCycle(), onlyPerek2);
+  assert.deepEqual(CC.sortedKeys(v), [k(2, 1), k(2, 2)]);
+  assert.equal(v.next, k(2, 1), 'next pasuk after his hidden place');
+  assert.equal(CC.position(v).size, 2);
+  assert.deepEqual(CC.fromPlace(v), [k(2, 1), k(2, 2)]);
+  // Past the end of the open pesukim: round to the first open one.
+  assert.equal(CC.visibleCycle(CC.setPlace(mixedCycle(), k(3, 1), 3), onlyPerek2).next, k(2, 1));
+  // No choice: the whole cycle, unchanged.
+  assert.deepEqual(CC.sortedKeys(CC.visibleCycle(mixedCycle(), null)), CC.sortedKeys(mixedCycle()));
+  // Every pasuk in a closed perek: nothing to see, empty cycle on his screen.
+  const none = CC.perakimChoice({ sefer: 'Shemos', perakim: { p1: true } });
+  assert.equal(CC.position(CC.visibleCycle(mixedCycle(), none)).size, 0);
+});
+
+test('hidden perakim: his changes keep the hidden pesukim saved, and they come back when the perek opens again', () => {
+  const full = mixedCycle();
+  const view = c => CC.visibleCycle(c, onlyPerek2);
+  // He reviews perek 2 pasuk 1 (his visible next): his place moves to 2:2; the hidden pesukim are untouched.
+  const r = CC.applyReviewed(view(full), [k(2, 1)], 10);
+  assert.deepEqual(r.moved, [k(2, 1)]);
+  const saved = CC.mergeVisible(full, r.cycle, onlyPerek2);
+  assert.deepEqual(Object.keys(saved.items).sort(CC.compareKeys), [k(1, 1), k(1, 2), k(2, 1), k(2, 2), k(3, 1)]);
+  assert.equal(saved.next, k(2, 2));
+  assert.equal(view(saved).next, k(2, 2));
+  // He takes 2:2 out: only that pasuk goes, hidden ones stay.
+  const removed = CC.mergeVisible(saved, CC.remove(view(saved), k(2, 2), 11), onlyPerek2);
+  assert.deepEqual(Object.keys(removed.items).sort(CC.compareKeys), [k(1, 1), k(1, 2), k(2, 1), k(3, 1)]);
+  // The teacher shows every perek again: everything is back.
+  assert.equal(CC.position(CC.visibleCycle(removed, null)).size, 4);
+  // No choice: the change is saved as it is.
+  assert.deepEqual(CC.mergeVisible(full, CC.remove(full, k(3, 1), 12), null).items[k(3, 1)], undefined);
+});
+
+test('hidden perakim: the boy page shows and saves only through visibleCycle / mergeVisible', () => {
+  const app = read('chazara-cycle/app.js');
+  assert.match(app, /state\.cycle = CC\.visibleCycle\(state\.full, state\.choice\)/);
+  assert.match(app, /CC\.mergeVisible\(cur, fn\(CC\.visibleCycle\(cur, choice\)\), choice\)/);
+  // Every assignment of the cycle goes through setFull, so nothing shows a hidden pasuk.
+  assert.equal((app.match(/state\.cycle = /g) || []).length, 1);
+  // When the teacher changes the choice, his screen is redrawn.
+  assert.match(app, /function choiceChanged\(\) \{\s*setFull\(state\.full\);/);
+});

@@ -596,7 +596,7 @@
   async function startFollowTeacherListener(classId,studentId) {
     if (!classId || !studentId || isGuestPreview() || verifiedTeacherAccess?.authorized) return;
     if (!followLoader) {
-      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261214-shorashim-new",rootBase).href)
+      followLoader = loadOneScript(new URL("follow-teacher/core.js?v=20261221-chazara-cycle",rootBase).href)
         .then(()=>loadOneScript(new URL("follow-teacher/student.js?v=20261206-follow-reattach1",rootBase).href))
         .catch(error=>{followLoader=null;throw error;});
     }

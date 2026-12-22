@@ -16,7 +16,7 @@
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
   const state = {
-    sid: '', name: '', preview: false, db: null, cycle: CC.normalize(null), minutes: 5, extraKey: null,
+    sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
     mic: null, live: null, lastSession: null, choice: null
   };
 
@@ -65,13 +65,20 @@
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const cycleRef = () => state.db.ref('posukPractice/chazara/students/' + state.sid + '/cycle');
 
-  // Changes the cycle with one transaction (two tabs never overwrite each other). fn(cur) returns the new cycle.
+  // His whole saved cycle is state.full; state.cycle is what he SEES: only the perakim his teacher chose (CC.visibleCycle).
+  // Pesukim from perakim the teacher turned off stay saved but are never shown, and come back if the perek is opened again.
+  function setFull(raw) {
+    state.full = CC.normalize(raw); state.cycle = CC.visibleCycle(state.full, state.choice);
+    if (state.extraKey && !state.cycle.items[state.extraKey]) state.extraKey = null;   // his extra-practice pick was in a closed perek
+  }
+  // Changes the cycle with one transaction (two tabs never overwrite each other). fn(cur) gets and returns what he SEES;
+  // the change is put back into his whole cycle with hidden pesukim kept as they were (CC.mergeVisible).
   async function changeCycle(fn) {
-    if (state.preview) { state.cycle = fn(state.cycle); paintAll(); return state.cycle; }
-    let out = null;
-    const result = await cycleRef().transaction(cur => { out = fn(cur); return out; });
+    const apply = cur => { const choice = state.choice; return CC.mergeVisible(cur, fn(CC.visibleCycle(cur, choice)), choice); };
+    if (state.preview) { setFull(apply(state.full)); paintAll(); return state.cycle; }
+    const result = await cycleRef().transaction(cur => apply(cur));
     if (!result.committed) throw new Error('Could not save. Please try again.');
-    state.cycle = CC.normalize(result.snapshot.val());
+    setFull(result.snapshot.val());
     paintAll();
     return state.cycle;
   }
@@ -512,7 +519,7 @@
   };
 
   // ---------- My pesukim ----------
-  // The perakim his teacher opened for the class (null = all). Pesukim already in his cycle stay either way.
+  // The perakim his teacher opened for the class (null = all). Pesukim of other perakim in his cycle are hidden (see setFull).
   function allowedPick(pick) {
     const c = state.choice;
     if (!c || CC.perekAllowed(c, pick.sefer, pick.perek)) return pick;
@@ -538,6 +545,8 @@
   }
   // Teacher changed the choice while My pesukim is open: show the new perakim right away.
   function choiceChanged() {
+    setFull(state.full);
+    if (!state.live) paintAll();
     if ($('pesukim').hidden) return;
     const before = $('seferPick').value + '_' + $('perekPick').value;
     fillPickers({ sefer: $('seferPick').value, perek: Number($('perekPick').value) });
@@ -662,7 +671,7 @@
     const account = await waitForAccount();
     const acting = window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent();
     if (account.guest || (account.user && account.authorized && !acting)) {
-      state.preview = true; state.sid = ''; state.cycle = previewCycle();
+      state.preview = true; state.sid = ''; setFull(previewCycle());
       state.name = account.guest ? 'Guest preview' : 'Teacher preview';
       $('studentName').title = 'Sample cycle. Nothing is saved and no points are given.';
       if (!account.guest) {
@@ -684,9 +693,9 @@
       }
       try {
         const snap = await cycleRef().once('value');
-        state.cycle = CC.normalize(snap.val());
+        setFull(snap.val());
         // Another tab (or the teacher's device) may change the cycle: keep this screen up to date.
-        cycleRef().on('value', s => { state.cycle = CC.normalize(s.val()); if (!state.live) paintAll(); }, () => {});
+        cycleRef().on('value', s => { setFull(s.val()); if (!state.live) paintAll(); }, () => {});
       } catch (e) {
         console.error(e); notice('Your cycle could not be loaded. Please refresh the page.', true);
       }

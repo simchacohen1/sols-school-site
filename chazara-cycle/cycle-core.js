@@ -229,6 +229,35 @@
   function perekAllowed(choice, sefer, perek) {
     return !choice || (choice.sefer === sefer && choice.perakim.includes(Number(perek)));
   }
+  // What the boy SEES of his cycle when his teacher chose perakim: only pesukim in those perakim. Pesukim from other perakim
+  // stay saved in his cycle (nothing is deleted) and come back if the teacher opens their perek again. His place: if his next
+  // pasuk is hidden, the next open pasuk after it (round and round in Torah order). No choice = his whole cycle.
+  function visibleCycle(cycle, choice) {
+    const c = normalize(cycle);
+    if (!choice) return c;
+    const all = Object.keys(c.items).sort(compareKeys);
+    const open = k => perekAllowed(choice, c.items[k].sefer, c.items[k].perek);
+    const items = {};
+    all.filter(open).forEach(k => { items[k] = c.items[k]; });
+    let next = c.next && items[c.next] ? c.next : null;
+    if (!next && all.length) {
+      const i = Math.max(0, all.indexOf(c.next));
+      next = all.slice(i).concat(all.slice(0, i)).find(open) || null;
+    }
+    return Object.assign({}, c, { items, next });
+  }
+  // Puts a change he made to what he sees (visible, from visibleCycle) back into his whole saved cycle (full): pesukim of hidden
+  // perakim are kept exactly as they were; the open ones, his place and round come from the change (his place stays where it
+  // was when nothing is visible). No choice = the change itself.
+  function mergeVisible(full, visible, choice) {
+    const v = normalize(visible);
+    if (!choice) return v;
+    const f = normalize(full);
+    const items = Object.assign({}, v.items);
+    for (const [k, item] of Object.entries(f.items)) if (!perekAllowed(choice, item.sefer, item.perek)) items[k] = item;
+    if (Object.keys(items).length > MAX_ITEMS) throw new Error('Your cycle is full (' + MAX_ITEMS + ' pesukim).');
+    return { items, next: v.next || f.next, round: v.round, started: v.started || f.started, updatedAt: v.updatedAt || f.updatedAt, log: v.log };
+  }
   // Minutes a boy may choose. Custom is 1 to MAX_MINUTES whole minutes.
   const PRESET_MINUTES = Object.freeze([1, 2, 5, 10]);
   const MAX_MINUTES = 20;
@@ -291,5 +320,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

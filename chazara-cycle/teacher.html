@@ -79,7 +79,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
 </style>
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
-<script src="cycle-core.js?v=20261216-breath1"></script>
+<script src="cycle-core.js?v=20261221-hide1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
 </head>
 <body>
@@ -89,10 +89,10 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
  <div id="status" class="status">Checking teacher access…</div>
  <div id="classTabs" class="classTabs"></div>
  <div class="toolbar"><button type="button" id="refresh">↻ Refresh</button><span class="muted" id="weekLabel"></span><span class="muted" id="updated"></span>
-  <span class="choice" id="choiceBar" hidden>📖 Boys can add from: <b id="choiceLabel">All perakim</b><button type="button" id="choiceBtn">Choose perakim</button></span></div>
+  <span class="choice" id="choiceBar" hidden>📖 Boys see: <b id="choiceLabel">All perakim</b><button type="button" id="choiceBtn">Choose perakim</button></span></div>
  <div class="pdlg" id="choiceDlg" hidden role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="pcard">
-  <h2 id="choiceTitle">Which perakim can the boys add from?</h2>
-  <div class="muted">Boys see only these perakim in "My pesukim". Choose none to show every perek. Pesukim already in a boy's cycle stay in his cycle.</div>
+  <h2 id="choiceTitle">Which perakim can the boys see?</h2>
+  <div class="muted">Boys see only these perakim, everywhere in Chazara. Choose none to show every perek. Pesukim a boy already added from other perakim are hidden from him, and come back if you open that perek again.</div>
   <div class="row"><label for="choiceSefer"><b>Sefer</b></label><select id="choiceSefer"></select><span class="muted">Tap each perek to open or close it.</span></div>
   <div class="pgrid" id="choiceGrid"></div>
   <div class="pmsg" id="choiceMsg"></div>

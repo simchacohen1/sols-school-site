@@ -85,5 +85,29 @@
     return { key, error: 'The list your teacher chose could not be found.' };
   }
 
-  return { ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
+  /* Perakim: the words of our lists that appear in one perek (perakim.json), as a bank. A word the class list already has keeps THAT card (its id), so it is the
+     same word with the same progress. `same` = the ids of its other cards (Booklet, Perek 18 / 19). */
+  function perekBank(data, n, mainEntries) {
+    const main = new Map((mainEntries || []).map(e => [e.id, e])), same = {}, used = new Set();
+    const entries = ((data && data.perakim && data.perakim[n]) || []).map(id => {
+      const w = data.words[id], all = [id].concat(w.same || []), own = all.find(x => main.has(x)), use = own || id;
+      same[use] = all.filter(x => x !== use);
+      return own ? main.get(own) : { id, he: w.he, en: w.en };
+    }).filter(e => !used.has(e.id) && used.add(e.id));
+    const bank = toBank(entries, { key: 'b' + n, name: 'Perek ' + n });
+    bank.entries.forEach(e => { e.same = same[e.id] || []; });
+    return bank;
+  }
+  /* his progress on a perek's words. A word he only did on another card shows that progress (`borrowed`), until he answers it here. rank: higher is better */
+  function perekWords(bank, all, rank) {
+    const words = {}, borrowed = {};
+    bank.entries.forEach(e => {
+      if (all[e.id]) { words[e.id] = all[e.id]; return; }
+      const best = (e.same || []).map(id => all[id]).filter(Boolean).sort((a, b) => rank(b) - rank(a))[0];
+      if (best) words[e.id] = borrowed[e.id] = best;
+    });
+    return { words, borrowed };
+  }
+
+  return { perekBank, perekWords, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
 });

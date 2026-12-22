@@ -123,11 +123,12 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
   assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
 });
 
-test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perek opens Perek 18 or 19, My Path is the class list; nothing new is saved', () => {
+test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perakim opens any perek of Bereishis, My Path is the class list; nothing new is saved', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
-  assert.ok(app.includes("const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');"));
-  assert.ok(app.includes('const meta = (await loadBuiltin()).find(l => l.key === want);'));
-  assert.ok(html.includes('data-perek="18"') && html.includes('data-perek="19"'));
+  assert.ok(app.includes("const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : '')"));
+  assert.ok(app.includes('(await loadBuiltin()).find(l => l.key === want);'));
+  assert.equal((html.match(/data-tab="perek"/g) || []).length, 1, 'one Perakim button');
+  assert.ok(/data-tab="perek">&#9635; Perakim</.test(html) && html.includes('id="perakimBox"') && !html.includes('perekPick'));
   // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
   const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
   assert.ok(sp.indexOf('if (st.side)') < sp.indexOf('saveSummary'), 'the summary is only written on My Path');

@@ -40,6 +40,6 @@ test('the top tabs wrap to a second row instead of being cut off', () => {
 });
 
 test('the new CSS is loaded (cache bust)', () => {
-  assert.ok(html.includes('style.css?v=20261220-homefit'));
-  assert.ok(html.includes('look.css?v=20261220-homefit'));
+  assert.ok(/style\.css\?v=2026122\d-/.test(html));
+  assert.ok(/look\.css\?v=2026122\d-/.test(html));
 });

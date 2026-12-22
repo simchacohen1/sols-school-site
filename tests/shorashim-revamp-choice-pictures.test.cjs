@@ -153,6 +153,7 @@ test('the same picture box on every answer, and the new files are loaded (cache 
   assert.match(css, /\.choice\.withpic \.cpic\{flex:none;width:56px;height:56px;/);
   assert.match(css, /\.cpic\.picemoji::before\{content:attr\(data-e\)/);
   assert.match(css, /\.cpic \.picimg\{width:100%;height:100%;object-fit:contain\}/);
-  for (const f of ['pics.js', 'games.js', 'app.js']) assert.ok(html.includes(f + '?v=20261220-choicepics'), f);
-  assert.match(html, /style\.css\?v=20261220-(choicepics|homefit)/);   // a later CSS change may bump it again
+  for (const f of ['pics.js', 'games.js']) assert.ok(html.includes(f + '?v=20261220-choicepics'), f);
+  assert.match(html, /app\.js\?v=2026122\d-/);
+  assert.match(html, /style\.css\?v=2026122\d-/);   // a later CSS change may bump it again
 });

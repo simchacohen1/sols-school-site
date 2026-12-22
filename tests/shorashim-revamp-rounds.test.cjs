@@ -228,7 +228,7 @@ test('the picture ids and urls the store accepts are checked', () => {
 
 test('badges count only words he mastered himself, not ones the word check placed as known (first-word badge was wrongly given after a placement)', () => {
   // every tab counts (2026-12-15): his words on My Path, Booklet and Perek together
-  assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words))"));
+  assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words))"));
 });
 test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
   assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
@@ -296,8 +296,8 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
   assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
   assert.ok(!/id="skipped"[^]*?<\/section>/.test(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').split('tmissed')[1] || ''), 'the skip list is not inside the small scrolling missed-words card');
 });
-test('every button does something: tabs (My Path, Booklet, Perek with 18 / 19), word cards, level squares, cards and badges all have a handler', () => {
-  assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perekPick').onclick"));
+test('every button does something: tabs (My Path, Booklet, Perakim with its 50 perakim), word cards, level squares, cards and badges all have a handler', () => {
+  assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perakimBox').onclick"));
   assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
   assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');

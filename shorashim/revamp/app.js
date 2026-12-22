@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-perakim'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -16,7 +16,7 @@
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
 
   function speak(text) {
     try {
@@ -37,47 +37,62 @@
     if (s === 'new') return status('🌱 A new word. You will meet it in a round.', false, 4000);
     status(e.he + ' = ' + e.en + (s === 'mastered' ? ' ✓ mastered' : (s === 'needs' ? ' (needs practice)' : ' (still learning)')), false, 4000);   // sound only from a 🔊 button
   }
-  const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perek' };
+  const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perakim' };
   /* The tabs (owner 2026-12-15): My Path is the class list (the main path, Vocab 1 to 3, unless the teacher chose another list);
-     Booklet is the 3rd grade booklet's roots; Perek is the Perek 18 or 19 words (he picks which). Each has its own levels, worked out from
+     Booklet is the 3rd grade booklet's roots; Perakim (owner 2026-12-21) is any perek of Bereishis he picks: the words of our lists that are in it. Each has its own levels, worked out from
      the words he mastered in it, so nothing new is saved for them: his words, points and day are the same as on My Path.
      The placement test and the level the teacher sees are for My Path only. */
-  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^perek/.test(key) ? 'perek' : 'vocab1');
+  const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^b\d+$/.test(key) ? 'perek' : 'vocab1');
   function tabClick(b) {
     const tab = b.dataset.tab, name = TAB_NAME[tab] || 'This tab';
     if (st.mode === 'speed') return status('You are on a speed run. Finish, or press Stop.', false, 4000);
     if (st.mode === 'place' || st.round) return status('You are playing. Finish, or press "I\'m done for now".', false, 4000);
+    if (tab === 'perek') return openPerakim().catch(e => { console.error(e); status('Could not open Perakim. Please try again.', true); });
     if (b.classList.contains('on')) { if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000); return renderHome(); }
     useTab(tab).catch(e => { console.error(e); status('Could not open ' + name + '. Please try again.', true); });
   }
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
+  let perakimData = null;
+  const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261221-perakim'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
+  const RANK = { mastered: 3, learning: 2, needs: 1 }, rank = w => RANK[E.statusOf(w)] || 0;
+  const lastPerek = () => { try { return localStorage.getItem('shorashimPerek') || ''; } catch (e) { return ''; } };
+  /* the Perakim screen: all 50 perakim at a glance, each with how many of its words he mastered */
+  async function openPerakim() {
+    const data = await loadPerakim();
+    if (st.mode === 'speed' || st.mode === 'place' || st.round) return;   // he started playing while it loaded
+    keepWords();
+    const on = st.side ? st.side.slice(1) : '', last = on || lastPerek();
+    $('perakimBox').innerHTML = Object.keys(data.perakim).map(n => {
+      const bank = L.perekBank(data, n, st.main.bank.entries), w = L.perekWords(bank, st.allWords, rank).words, all = bank.entries.length, m = bank.entries.filter(e => E.statusOf(w[e.id]) === 'mastered').length;
+      return '<button type="button" class="pkb' + (n === last ? ' last' : '') + (m === all ? ' full' : '') + '" data-perek="' + n + '" aria-label="Perek ' + n + ', ' + m + ' of ' + all + ' words mastered"><b>' + n + '</b><small>' + (m === all ? '✓ ' : '') + m + ' of ' + all + '</small><i style="width:' + Math.round(100 * m / all) + '%"></i></button>';
+    }).join('');
+    show('v-perakim');
+  }
   /* every word he ever answered, on any tab (st.words holds only the words of the tab he is on) */
   function keepWords() {
     if (!st.bank) return;
-    st.bank.entries.forEach(e => { if (st.words[e.id]) st.allWords[e.id] = st.words[e.id]; else delete st.allWords[e.id]; });
+    st.bank.entries.forEach(e => { if (st.words[e.id] && st.words[e.id] === st.borrowed[e.id]) return; /* shown from his other card, never counted twice */ if (st.words[e.id]) st.allWords[e.id] = st.words[e.id]; else delete st.allWords[e.id]; });
   }
   const wordsOf = bank => { const o = {}, ids = new Set(bank.entries.map(e => e.id)); Object.keys(st.allWords).forEach(id => { if (ids.has(id)) o[id] = st.allWords[id]; }); return o; };
-  const perekNum = () => { try { return localStorage.getItem('shorashimPerek') === '19' ? '19' : '18'; } catch (e) { return '18'; } };
   function markTabs() {
     const tab = st.side ? tabOfKey(st.side) : tabOfKey(st.main.key);
     document.querySelectorAll('#tabs .tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.removeAttribute('aria-disabled'); b.title = on ? '' : 'Open ' + (TAB_NAME[b.dataset.tab] || ''); });
-    const pk = st.side ? (/^perek/.test(st.side) ? st.side.slice(5) : '') : (/^perek/.test(st.main.key) ? st.main.key.slice(5) : '');
-    $('perekPick').classList.toggle('hidden', !pk);
-    $('perekPick').querySelectorAll('[data-perek]').forEach(b => { const on = b.dataset.perek === pk; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('perekNow').textContent = tab === 'perek' ? ': ' + st.side.slice(1) : '';
   }
   async function useTab(tab, perek) {
-    const want = tab === 'perek' ? 'perek' + (perek || perekNum()) : (tab === 'booklet' ? 'booklet' : '');
-    keepWords();
+    const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : ''), perakim = tab === 'perek' ? await loadPerakim() : null;
+    if (perakim && !perakim.perakim[perek]) throw new Error('no perek ' + perek);
+    keepWords(); st.borrowed = {};
     if (st.side) st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme });
-    if (!want || tabOfKey(st.main.key) === tab && (tab !== 'perek' || st.main.key === want)) {   // back to the class list
+    if (!want || st.main.key === want) {   // back to the class list
       st.side = ''; st.bank = st.main.bank; st.words = wordsOf(st.bank); st.profile = st.main.profile;
     } else {
-      const meta = (await loadBuiltin()).find(l => l.key === want);
-      if (!meta || !meta.entries) throw new Error('no list ' + want);
-      const sideBank = L.toBank(meta.entries, { key: want, name: meta.name });
+      const meta = perakim ? null : (await loadBuiltin()).find(l => l.key === want);
+      if (!perakim && (!meta || !meta.entries)) throw new Error('no list ' + want);
+      const sideBank = perakim ? L.perekBank(perakim, perek, st.main.bank.entries) : L.toBank(meta.entries, { key: want, name: meta.name });
       if (B) sideBank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });
-      st.side = want; st.bank = sideBank; st.words = wordsOf(sideBank);
+      st.side = want; st.bank = sideBank; if (perakim) { const pw = L.perekWords(sideBank, st.allWords, rank); st.words = pw.words; st.borrowed = pw.borrowed; } else st.words = wordsOf(sideBank);
       st.profile = E.updateProfile(sideBank, st.words, { start: 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     }
     if (tab === 'perek' && perek) { try { localStorage.setItem('shorashimPerek', perek); } catch (e) { /* no storage */ } }
@@ -115,7 +130,7 @@
   }
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
-  const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
+  const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
   function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
   /* items he has just earned: remembered (never taken back) and announced */
   function checkUnlocks() {
@@ -606,7 +621,7 @@
     up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
     if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
     if (st.readOnly) return;
-    if (st.side) {   // Booklet / Perek: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
+    if (st.side) {   // Booklet / Perakim: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
       const main = st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
       const keep = E.savedProfile(main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
       st.store.saveProfile(keep).catch(() => status('Could not save.', true));
@@ -744,7 +759,8 @@
     $('unsureBtn').onclick = () => unsure();
     $('skipBtn').onclick = () => skip();
     document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
-    $('perekPick').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (!b || b.classList.contains('on')) return; if (st.mode === 'speed' || st.mode === 'place' || st.round) return status('Finish what you are playing first.', false, 4000); useTab('perek', b.dataset.perek).catch(() => status('Could not open that Perek. Please try again.', true)); };
+    $('perakimBox').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (b) useTab('perek', b.dataset.perek).catch(e => { console.error(e); status('Could not open that perek. Please try again.', true); }); };
+    $('perakimBack').onclick = () => { if (!st.side && st.main.needTest) show('v-pintro'); else renderHome(); };
     $('tiles').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.tile[data-id]'); if (t) wordHint(t.dataset.id); };
     $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
     $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };

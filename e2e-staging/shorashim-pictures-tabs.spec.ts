@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
-// Shorashim (new page), owner 2026-12-15: the main path goes on after Vocab 1 (Vocab 2 and 3, 70 levels); the Booklet and Perek tabs open the
-// 3rd grade booklet and Perek 18 / 19 lists; every word has a suggested picture the OWNER approves or replaces on pictures.html, and a boy
+// Shorashim (new page), owner 2026-12-15: the main path goes on after Vocab 1 (Vocab 2 and 3, 70 levels); the Booklet and Perakim tabs open the
+// 3rd grade booklet and any perek of Bereishis; every word has a suggested picture the OWNER approves or replaces on pictures.html, and a boy
 // sees a word's picture (Meet screen, cards) only once it is approved.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -160,19 +160,17 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await expect(s.locator('#tiles .tile .he').first()).toHaveText('א.כ.ל');
     await noScroll(s, 'booklet tab'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
     await shot(s, 'boy-booklet-tab-3rd-grade-booklet-roots');
-    // Perek tab: Perek 18 first, 19 on its button
+    // Perakim: one button opens all 50 perakim (its own test: shorashim-perakim.spec.ts)
     await s.locator('.tab[data-tab="perek"]').click();
-    await expect(s.locator('#perekPick')).toBeVisible();
-    await expect(s.locator('#perekPick [data-perek="18"]')).toHaveClass(/on/);
-    await shot(s, 'boy-perek-tab-perek-18');
-    await s.locator('#perekPick [data-perek="19"]').click();
-    await expect(s.locator('#perekPick [data-perek="19"]')).toHaveClass(/on/);
-    await noScroll(s, 'perek 19'); expect(await overlaps(s), 'nothing overlaps with the Perek buttons').toEqual([]);
-    await shot(s, 'boy-perek-tab-perek-19');
+    await expect(s.locator('#perakimBox .pkb')).toHaveCount(50);
+    await s.locator('#perakimBox [data-perek="19"]').click();
+    await expect(s.locator('.tab.on')).toContainText('Perakim: 19');
+    await noScroll(s, 'perek 19'); expect(await overlaps(s), 'nothing overlaps in a perek').toEqual([]);
+    await shot(s, 'boy-perakim-perek-19');
     // back to My Path: still level 25
     await s.locator('.tab[data-tab="vocab1"]').click();
     await expect(s.locator('#lvlTag')).toHaveText('Level 25');
-    await expect(s.locator('#perekPick')).toBeHidden();
+    await expect(s.locator('.tab[data-tab="perek"]')).not.toContainText('19');
     // play: the first new word is met on the Meet screen, with its approved picture
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 });

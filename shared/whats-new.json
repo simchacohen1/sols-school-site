@@ -6,6 +6,13 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "New Perakim button: a boy picks any perek of Bereishis and practices the Shorashim words that are in it. What he masters counts on My Path too."
+          ]
+        },
+        {
           "title": "Assignments",
           "icon": "▣",
           "items": [

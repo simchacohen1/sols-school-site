@@ -309,7 +309,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await takeTest(s, pSet, 'perek 18');
     await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13)
-    await expect(s.locator('.tab.on')).toContainText('Perek');
+    await expect(s.locator('.tab.on')).toHaveText('My Path');   // the class list is always My Path
     await noScroll(s, 'boy home on perek 18');
     // the old list of the teacher is kept: it is still there to pick again, and the boys' words of earlier lists are kept in their record
 

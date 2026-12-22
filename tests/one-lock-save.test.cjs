@@ -324,7 +324,7 @@ test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his
   assert.match(js, /'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now'/);
   assert.match(js, /var GROUP_NAME = \{ tools: 'Learning' \};/);
   // Teacher Home links it, pinned first in the sidebar for every teacher.
-  assert.match(fs.readFileSync('teacher-home.html', 'utf8'), /side\['whats-open'\]=\{title:"What's open, when",icon:'⚡',href:R\.withClass\('one-lock\.html',id\)\}/);
+  assert.match(fs.readFileSync('teacher-home.html', 'utf8'), /side\['whats-open'\]=\{title:"What's open, when",icon:'🔒',href:R\.withClass\('one-lock\.html',id\)\}/);
   assert.match(fs.readFileSync('generate_page_list.py', 'utf8'), /EXCLUDED = \{[^}]*"one-lock\.html"/);
   assert.ok(!fs.readFileSync('all-pages.html', 'utf8').includes('one-lock.html'));
 });
@@ -394,4 +394,17 @@ test('wording with real class names: no possessive, the boy is named, and severa
   const r = await save(s, 't_am', { action: 'slots', part: 'free', day: 'every', slots: { s1: { start: '17:00', end: '20:00', open: { recess: true } } } });
   assert.deepEqual(r.clashes, ['A boy, A boy: in B3 WT, Rabbi Pm has Checkers locked at that same free time. The newest choice wins.']);
   for (const line of r.clashes) assert.ok(!/'s |\(\(|\)\)/.test(line), line);
+});
+
+// Owner, 22 Dec 2026: "What's open, when" has the lock icon everywhere teachers see it. The bolt stays only for an Open now on the page.
+test('"What\'s open, when" has the lock icon in the teacher bar, the sidebar and the page title', () => {
+  const read = f => fs.readFileSync(f, 'utf8');
+  assert.match(read('one-lock.html'), /<h1 id="title">🔒 What's open, when<\/h1>/);
+  const bar = read('teacher-global-controls.js');
+  assert.match(bar, /"🔒 What's open, when"/);
+  assert.match(bar, /node\.textContent = '🔒';/);
+  for (const f of ['one-lock.html', 'teacher-global-controls.js', 'teacher-home.html', 'shared/whats-new.json']) assert.doesNotMatch(read(f), /⚡ What's open|What's open, when",\s*("icon": |icon:')"?⚡/, f);
+  const icons = read('shared/teacher-home-icons.js'), of = id => icons.match(new RegExp("'" + id + "': (.*),\\n".replace('\\n', '\\r?\\n')))[1];
+  assert.match(of('whats-open'), /stroke="#dbe6f7".*rect\(8, 21, 32, 23, Y, 4\)/, 'a yellow padlock with a light hoop, seen on the dark sidebar');
+  assert.match(read('one-lock-editor.js'), /'⚡ ' \+ Object\.keys\(n\.items/, 'an Open now keeps its bolt');
 });

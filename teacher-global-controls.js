@@ -455,7 +455,7 @@
     if (chooser) chooser.hidden = true;
     if (popoutBtn) popoutBtn.hidden = false;
     modal.hidden = false;
-    modalTitle.textContent = which === 'boys' ? (oneLockOn() ? "⚡ What's open, when" : '🔒 What can the boys use?') : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
+    modalTitle.textContent = which === 'boys' ? (oneLockOn() ? "🔒 What's open, when" : '🔒 What can the boys use?') : which === 'access' ? '🔑 Class Access' : '👣 Follow the Teacher';
     if (modalClassSelect) modalClassSelect.value = id;
     accessFrame.hidden = which !== 'access';
     followFrame.hidden = which !== 'follow';
@@ -520,7 +520,7 @@
       node.setAttribute('data-open', one ? String(text.indexOf('Open:') === 0) : boysSummary ? String(boysSummary.open) : '');
     });
     var title = (one ? "What's open, when, and ⚡ Open now" : 'What can the boys use? Open or close tools and games') + (text ? ' (' + text + ')' : '');
-    [lock, homeBoys].forEach(function(node) { if (node) { node.title = title; node.setAttribute('aria-label', title); node.textContent = one ? '⚡' : '🔒'; } });
+    [lock, homeBoys].forEach(function(node) { if (node) { node.title = title; node.setAttribute('aria-label', title); node.textContent = '🔒'; } });
   }
   // Follows the selected class: one listener, restarted when the class changes.
   function syncBoysWatch() {

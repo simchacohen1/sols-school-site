@@ -7,7 +7,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 // teacher bar follow the new lock, and show exactly what the server checks.
 //   1. Nothing set: everything is closed for the boy (Class Pointer is not a tile), a tool page is covered.
 //   2. His teacher opens Chazara and Checkers in this class time: the home page shows Chazara and the Arcade, the Chazara page opens,
-//      the Arcade lists Checkers only, and the server lets him start Checkers but not Dreidel Battle. The teacher bar shows ⚡ and
+//      the Arcade lists Checkers only, and the server lets him start Checkers but not Dreidel Battle. The teacher bar shows 🔒 and
 //      what is open; Teacher Home links "What's open, when"; the page says "In use" and shows the owner his switch.
 //   3. A boy in TWO classes: during his other class's time only that class decides. It opened Shorashim: he sees Shorashim, and this
 //      class's Open now for Checkers does not reach him.
@@ -171,7 +171,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await arcadeCall(page, { action: 'cleanup' }).catch(() => undefined);
   });
 
-  await test.step('The teacher side: ⚡ on the teacher bar with what is open, the link on Teacher Home, "In use" on the page', async () => {
+  await test.step('The teacher side: 🔒 on the teacher bar with what is open, the link on Teacher Home, "In use" on the page', async () => {
     const t = await newPage(browser);
     await signInAdult(t, teacher!, SITE);
     await t.goto(`${SITE}/teacher-home.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
@@ -180,11 +180,18 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(pick.locator(`option[value="${CLASS}"]`)).toHaveCount(1, { timeout: 60000 });
     await pick.selectOption(CLASS);
     await expect(t.getByRole('link', { name: /What's open, when/ }).first()).toBeVisible({ timeout: 60000 });
-    const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '⚡' }).first();
+    const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '🔒' }).first();
     await expect(bolt).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });
+    await expect(t.locator('#thSide [data-side="whats-open"] svg rect')).toHaveCount(1);   // the padlock drawing, not the bolt
     await shot(t, 'teacher-home-link-and-teacher-bar');
+    // The panel the button opens has the lock in its title too.
+    await bolt.click();
+    await expect(t.locator('#fttTeacherQuickModal')).toContainText("🔒 What's open, when", { timeout: 30000 });
+    await expect(t.frameLocator('#fttTeacherQuickModal iframe[src*="one-lock.html"]').locator('#rows .grow')).toHaveCount(4, { timeout: 60000 });
+    await shot(t, 'teacher-bar-panel-with-the-lock');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    await expect(t.locator('#title')).toHaveText("🔒 What's open, when", { timeout: 60000 });
     await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
     // The simple page's one line and group buttons show what the server says is open right now.
     await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });

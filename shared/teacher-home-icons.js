@@ -67,7 +67,8 @@
     'homework': rect(10, 6, 28, 36, W, 4) + line('M16 16h16M16 23h16M16 30h10') + path('M30 42l2-8 12-12 6 6-12 12z', Y) + line('M42 22l6 6'),
     'approvals': circ(24, 24, 17, G) + line('M15 24l7 7 12-14', 4),
     'class-times': circ(24, 24, 17, L) + line('M24 13v11l8 5'),
-    'whats-open': path('M27 4L11 27h11l-3 17 18-25H25z', Y),
+    /* a light hoop: the sidebar is dark blue in every look, and a dark one disappears on it */
+    'whats-open': '<path d="M15 23v-7a9 9 0 0 1 18 0v7" fill="none" stroke="#dbe6f7" stroke-width="4.5"/>' + rect(8, 21, 32, 23, Y, 4) + circ(24, 31, 3, K) + line('M24 32v6', 3),
     'follow-teacher': rect(5, 8, 38, 26, B, 4) + rect(9, 12, 30, 18, L, 2) + line('M17 40h14M24 34v6') + circ(24, 20, 3, R),
     'act-as-student': person(24, 24, O) + path('M13 12l11-6 11 6-11 6z', K),
     'send-share': path('M5 22L43 6 31 42 22 28z', B) + line('M22 28L43 6'),

@@ -16,9 +16,10 @@
         },
         {
           "title": "What's open, when",
-          "icon": "⚡",
+          "icon": "🔒",
           "items": [
-            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class."
+            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class.",
+            "What's open, when has its lock icon back, in the bar at the top, on Teacher Home and on the page itself."
           ]
         },
         {
@@ -96,7 +97,7 @@
         },
         {
           "title": "What's open, when",
-          "icon": "⚡",
+          "icon": "🔒",
           "items": [
             "Much simpler: at the top it says in big letters whether the site is open or closed for your boys right now, and what is open.",
             "Tap Davening, Learning, Learning games or Recess games to open or close it until this class or break ends. Schedules have their own page.",

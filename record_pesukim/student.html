@@ -27,6 +27,7 @@
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
+<script src="posuk-smaller-parts.js?v=20261222-smaller"></script>
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
@@ -1331,6 +1332,22 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .split-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
   .split-ctl audio{ height:34px; max-width:100%; }
   .split-ctl .status-tag{ flex:1 1 100%; }
+  /* Smaller parts: many short pieces, so they sit two in a row, read from the right like the posuk. A piece not recorded yet
+     is one line (button and words side by side); once recorded, its player and buttons go under the words. */
+  #smallOnBtn{ margin-left:8px; }
+  #splitList.small{ display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; direction:rtl; }
+  #splitList.small .split-row{ direction:ltr; margin:0; padding:7px 10px; gap:4px 10px; grid-template-columns:30px auto minmax(0,1fr); align-items:center; }
+  #splitList.small .split-num{ grid-area:1 / 1; }
+  #splitList.small .split-ctl{ grid-area:1 / 2; gap:6px 10px; }
+  #splitList.small .split-he{ grid-area:1 / 3; line-height:1.5; }
+  #splitList.small .split-ctl .seal-btn{ width:46px; height:46px; font-size:1.2rem; }
+  #splitList.small .split-ctl audio{ flex:1 1 130px; min-width:0; width:130px; }
+  #splitList.small .split-ctl .status-tag{ flex:0 1 auto; max-width:150px; }
+  #splitList.small .split-ctl .status-tag:empty{ display:none; }
+  #splitList.small .split-row.recorded .split-ctl, #splitList.small .split-row.is-recording .split-ctl{ grid-area:2 / 1 / auto / -1; }
+  #splitList.small .split-row.recorded .split-he, #splitList.small .split-row.is-recording .split-he{ grid-area:1 / 2 / auto / -1; }
+  #splitList.small .split-row.recorded .status-tag, #splitList.small .split-row.is-recording .status-tag{ flex:1 1 100%; max-width:none; }
+  @media(max-width:640px){ #splitList.small{ grid-template-columns:minmax(0,1fr); } }
   #newGrades:empty{ display:none; }
   .ng-box{ margin:0 0 14px; padding:14px; border-radius:16px; background:#ecfdf3; border:3px solid #16a34a; }
   .ng-box h2{ margin:0 0 4px; font-size:1.4rem; color:#14532d; }
@@ -1455,6 +1472,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
         </div>
         <div class="split-toggle-row hidden" id="splitToggleRow">
           <button class="btn" id="splitOnBtn" type="button" title="Divide a long posuk into short sections and record one at a time">✂️ Split into parts</button>
+          <button class="btn hidden" id="smallOnBtn" type="button" title="Divide this posuk into even smaller pieces, the way it is translated, and record one at a time">🧩 Smaller parts</button>
         </div>
         <div class="record-stage hidden" id="splitPanel">
           <div class="split-help" id="splitHelp">Record one section at a time. You can record any section again. Your sections are saved, and you send them all together at the end.</div>
@@ -3929,7 +3947,7 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   updateNavArrows();
   resetRecordingUI();
   loadTeacherTranslationHelp();
-  if(window.POSUK_TOOL_MODE === 'practice') loadCombinedState();
+  if(window.POSUK_TOOL_MODE === 'practice'){ loadSmallerParts(); loadCombinedState(); }
   else loadHistory();
 }
 
@@ -7567,9 +7585,12 @@ async function submitCombinedRecording(){
    (esnachta, zakef...), each with its own record button. He records one section at a time and can redo any of them. Every
    finished section is saved to his account right away as part of ONE unsent draft, so nothing is lost if he leaves.
    One Send puts all the sections in front of the teacher: one 5-point fee, one grade. The normal one-recording way stays
-   the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest. */
+   the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest.
+   "Smaller parts" is a second level with smaller pieces. They come from a stored list per posuk (posuk-smaller-parts.js),
+   and the button only shows when the posuk has one. From there on both levels are the same: saved right away, one Send. */
 const SPLIT_PART_MAX_MS = 3 * 60 * 1000;
 let splitOn = false, splitKey = null, splitTexts = [], splitRecs = [], splitDraft = null, splitDraftPromise = null;
+let splitLevel = '';   // 'small' while the sections on screen are the Smaller parts
 let splitRecorder = null, splitRecIdx = -1, splitStream = null, splitChunks = [], splitStartedAt = 0, splitMaxTimer = null;
 
 function splitRecordedCount(){ return splitRecs.filter(Boolean).length; }
@@ -7577,11 +7598,33 @@ function splitAllRecorded(){ return splitOn && splitRecs.length >= 2 && splitRec
 function splitAllSaved(){ return splitRecs.every(r => r && r.saved); }
 function wholeRecordingExists(){ return !!(combinedBlob || combinedUploaded || combinedRecorder); }
 function canSendNow(){ return splitOn ? splitAllRecorded() : hasCombinedRecording(); }
-// Shows the Split button, or the sections, or the normal single recorder, whichever fits right now.
+/* Smaller parts of what is on screen: { key, texts }, or null while loading and when the posuk has no stored list. */
+let smallerNow = null, smallerListPromise = null;
+const smallerEdits = {};   // 'Bereishis/23' -> promise of the teacher edits of that perek
+function smallerTexts(){ return smallerNow && smallerNow.key === currentPosukKey ? smallerNow.texts : null; }
+async function loadSmallerParts(){
+  const key = currentPosukKey, items = currentSelectionParts, sefer = currentSefer, perek = currentPerekNum;
+  smallerNow = null;
+  if(!window.B3SmallerParts || !key) return;
+  if(!smallerListPromise) smallerListPromise = fetch('smaller-parts-list.json?v=20261222-smaller').then(r => { if(!r.ok) throw new Error('list ' + r.status); return r.json(); }).then(d => d.lists || {})
+    .catch(err => { console.warn('Smaller parts list not available', err); smallerListPromise = null; return {}; });
+  const at = sefer + '/' + perek;
+  if(!smallerEdits[at]) smallerEdits[at] = promiseWithTimeout(db.ref('posukPractice/settings/smallerParts/' + at).once('value'), 10000, 'Smaller parts').then(s => s.val() || {})
+    .catch(err => { console.warn('Smaller parts edits not available', err); delete smallerEdits[at]; return {}; });
+  const [list, edits] = await Promise.all([smallerListPromise, smallerEdits[at]]);
+  if(key !== currentPosukKey) return;   // he moved on meanwhile
+  const texts = B3SmallerParts.partsForSelection(items, list, edits, sefer, perek);
+  smallerNow = texts ? { key, texts } : null;
+  applySplitUi();
+}
+// Shows the Split buttons, or the sections, or the normal single recorder, whichever fits right now.
 function applySplitUi(){
   const S = window.B3PosukSplit;
-  const canToggle = !combinedLocked && !splitOn && !!currentPosukKey && !!S && S.canSplit(currentPosukText) && !wholeRecordingExists();
-  combinedEl('splitToggleRow').classList.toggle('hidden', !canToggle);
+  const free = !combinedLocked && !splitOn && !!currentPosukKey && !wholeRecordingExists();
+  const canSplit = free && !!S && S.canSplit(currentPosukText), canSmall = free && !!smallerTexts();
+  combinedEl('splitToggleRow').classList.toggle('hidden', !canSplit && !canSmall);
+  combinedEl('splitOnBtn').classList.toggle('hidden', !canSplit);
+  combinedEl('smallOnBtn').classList.toggle('hidden', !canSmall);
   combinedEl('splitPanel').classList.toggle('hidden', combinedLocked || !splitOn);
   combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked || splitOn);
 }
@@ -7606,11 +7649,12 @@ function drawSplitRow(i){
   del.classList.toggle('hidden', !r || !!recording);
   if(recording) st.textContent = '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
   else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
-  else st.textContent = 'Not recorded yet';
+  else st.textContent = splitLevel === 'small' ? '' : 'Not recorded yet';
 }
 function drawAllSplitRows(){ splitRecs.forEach((_r, n) => drawSplitRow(n)); }
 function renderSplitRows(){
   const list = combinedEl('splitList');
+  list.classList.toggle('small', splitLevel === 'small');
   list.innerHTML = splitTexts.map((text, i) =>
     '<div class="split-row" data-part="' + i + '">' +
       '<div class="split-num">' + (i + 1) + '</div>' +
@@ -7640,7 +7684,7 @@ function resetSplitParts(){
   if(splitRecorder && splitRecorder.state === 'recording'){ splitRecorder.onstop = null; try{ splitRecorder.stop(); }catch(_e){} }
   splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
   splitRecs.forEach(r => { if(r && r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} } });
-  splitOn = false; splitKey = null; splitTexts = []; splitRecs = []; splitDraft = null; splitDraftPromise = null;
+  splitOn = false; splitLevel = ''; splitKey = null; splitTexts = []; splitRecs = []; splitDraft = null; splitDraftPromise = null;
   const list = document.getElementById('splitList'); if(list) list.innerHTML = '';
   if(document.getElementById('splitPanel')) applySplitUi();
 }
@@ -7648,7 +7692,15 @@ function startSplit(){
   if(combinedLocked || combinedBusy || splitOn || wholeRecordingExists() || !window.B3PosukSplit) return;
   const parts = B3PosukSplit.splitPosuk(currentPosukText);
   if(!parts || parts.length < 2) return;
-  splitOn = true; splitKey = currentPosukKey; splitTexts = parts; splitRecs = parts.map(() => null); splitDraft = null; splitDraftPromise = null;
+  openSplit(parts, '');
+}
+function startSmaller(){
+  const parts = smallerTexts();
+  if(combinedLocked || combinedBusy || splitOn || wholeRecordingExists() || !parts) return;
+  openSplit(parts, 'small');
+}
+function openSplit(parts, level){
+  splitOn = true; splitLevel = level; splitKey = currentPosukKey; splitTexts = parts; splitRecs = parts.map(() => null); splitDraft = null; splitDraftPromise = null;
   combinedEl('combinedMsg').textContent = '';
   renderSplitRows(); applySplitUi(); refreshSplitSend();
 }
@@ -7664,11 +7716,11 @@ function ensureSplitDraft(key){
   if(splitDraft && splitDraft.key === key) return Promise.resolve(splitDraft);
   if(splitDraftPromise && splitDraftPromise.key === key) return splitDraftPromise;
   const ref = db.ref('posukPractice/attempts/' + studentId + '/' + key).push();
-  const texts = splitTexts.slice();
+  const texts = splitTexts.slice(), level = splitLevel;
   const p = ref.set({
     timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null,
     perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukEndNum || currentPosukNum,
-    isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, combinedSubmitted: false
+    isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, ...(level ? { splitLevel: level } : {}), combinedSubmitted: false
   }).then(() => { splitDraft = { key, id: ref.key, ref }; return splitDraft; });
   p.key = key; splitDraftPromise = p;
   return p;
@@ -7726,7 +7778,7 @@ async function toggleSplitRecording(i){
       const elapsed = Date.now() - splitStartedAt;
       splitStreamStop(); splitRecorder = null; splitRecIdx = -1;
       if(key !== splitKey) return;
-      if(elapsed < 1500 || blob.size < RECORDING_MIN_BLOB_BYTES){
+      if(elapsed < (splitLevel === 'small' ? 800 : 1500) || blob.size < RECORDING_MIN_BLOB_BYTES){
         drawAllSplitRows();
         splitRowEl(i).querySelector('.status-tag').textContent = 'That recording was too short — please try again.';
         return;
@@ -7775,7 +7827,7 @@ async function restoreSplitDraft(key, subs, token){
   const [id, a] = drafts[0];
   const texts = Array.isArray(a.partTexts) ? a.partTexts.map(t => String(t || '')) : [];
   const norm = t => String(t || '').trim().split(/\s+/).join(' ');
-  if(texts.length < 2 || texts.length > 4 || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
+  if(texts.length < 2 || texts.length > B3SmallerParts.MAX_PARTS || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
   const restored = [];
   for(const [n, v] of Object.entries(a.partAudio || {})){
     const idx = Number(n) - 1;
@@ -7785,7 +7837,7 @@ async function restoreSplitDraft(key, subs, token){
   }
   if(token !== combinedLoadToken || key !== currentPosukKey || splitOn || wholeRecordingExists() || combinedLocked) return;
   if(!restored.length) return;
-  splitOn = true; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
+  splitOn = true; splitLevel = a.splitLevel === 'small' ? 'small' : ''; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
   splitDraft = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
   restored.forEach(([idx, v, url]) => { splitRecs[idx] = { blob: null, mime: v.mime || '', ext: mimeTypeToExtension(v.mime || 'audio/webm'), durationMs: Number(v.durationMs) || 0, url, path: v.path, saved: true }; });
   renderSplitRows(); applySplitUi();
@@ -8068,6 +8120,7 @@ combinedEl('combinedDeleteBtn').onclick = () => {
 };
 combinedEl('combinedSubmitBtn').onclick = submitCombinedRecording;
 combinedEl('splitOnBtn').onclick = startSplit;
+combinedEl('smallOnBtn').onclick = startSmaller;
 combinedEl('splitOffBtn').onclick = stopSplit;
 </script>
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>

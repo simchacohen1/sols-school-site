@@ -737,6 +737,27 @@ body.pp-report #dashboard #mainContent{margin:6px 16px 8px}
 .tr-classes-h{color:#475569}
 .tr-classes label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 @media(max-width:700px){.tr-text{font-size:1.7rem}}
+/* Translations tab: Recordings | Smaller parts, and the smaller-parts editor */
+.tr-switch{display:inline-flex;gap:4px;padding:3px;border-radius:12px;background:#e8eef7}
+.tr-switch button{font:inherit;font-weight:800;font-size:15px;padding:6px 14px;border:0;border-radius:10px;background:transparent;color:#334155;cursor:pointer}
+.tr-switch button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px #0f172a33}
+.sp-pick{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:0 0 8px}
+.sp-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:112px;overflow:auto;margin:0 0 8px}
+.sp-chips:empty{display:none}
+.sp-chip{font:inherit;font-weight:800;font-size:15px;min-width:36px;padding:5px 6px;border:2px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;cursor:pointer}
+.sp-chip.has{background:#dcfce7;border-color:#86c79a;color:#14532d}
+.sp-chip.on{border-color:#1d4ed8;box-shadow:0 0 0 2px #93c5fd}
+.sp-words{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;padding:12px 16px;border:1px solid #dbe4f0;border-radius:12px;background:#fff;font-family:"Noto Serif Hebrew",serif;font-size:2rem;font-weight:700;line-height:1.6;color:#0f172a}
+.sp-gap{flex:0 0 auto;width:34px;height:48px;padding:0;border:0;border-radius:8px;background:linear-gradient(#cbd5e1,#cbd5e1) center/2px 22px no-repeat;cursor:pointer}
+.sp-gap:hover{background-color:#eaf1fc}
+.sp-gap.on{background:linear-gradient(#dc2626,#dc2626) center/6px 42px no-repeat}
+.sp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.sp-bar .sp-plain{background:#fff;color:#1d4ed8;border:1px solid #cbd5e1;box-shadow:none}
+.sp-bar .btn:disabled{opacity:.45;cursor:default}
+.sp-see{font-size:14px;color:#334155}
+.sp-parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sp-part{display:inline-flex;align-items:center;gap:7px;padding:2px 10px;border:1px solid #eadfc2;border-radius:10px;background:#fffaf0;font-family:"Noto Serif Hebrew",serif;font-size:1.2rem;font-weight:700;color:#0f172a}
+.sp-part i{font:800 12px system-ui,sans-serif;color:#64748b}
 /* ---- By Posuk: header on top, small pasuk tiles (a whole perek without scrolling) on the left, the tapped pasuk in a side panel ---- */
 body.pp-bp #dashboard #mainContent{overflow:hidden;display:flex;flex-direction:column;padding:10px 14px}
 .bp{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;height:100%;min-height:0}
@@ -902,6 +923,7 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
 <script src="who-did-it.js?v=20261216"></script>
+<script src="posuk-smaller-parts.js?v=20261222-smaller"></script><script src="smaller-parts-editor.js?v=20261222-smaller"></script>
 
 <script>
 /* Paste the SAME firebaseConfig used in student.html and your other B3 Games files */
@@ -3704,13 +3726,50 @@ async function loadTranslationsTab(){
   trClasses = await trLoadClasses(classId);
   if(currentTeacherTab !== 'translations') return;
   const many = trClasses.length > 1;
-  mainEl.innerHTML = '<div class="tr-head"><h2>🎙️ Translation recordings</h2><select id="trPerek" class="tr-perek" aria-label="Perek"></select>' +
+  mainEl.innerHTML = trSwitchHtml('recordings') + '<div class="tr-head"><h2>🎙️ Translation recordings</h2><select id="trPerek" class="tr-perek" aria-label="Perek"></select>' +
     '<span class="tr-note">' + (many ? 'Record once: it is used in all your classes (' + trClasses.length + '). ' : '') +
     'Boys who get stuck can tap “Need help? Hear it”.</span></div>' +
     '<div id="trList"><div class="empty-msg">Choose a perek.</div></div>';
   const perekSel = document.getElementById('trPerek');
   fillChumashPerekOptions(perekSel);
   perekSel.onchange = () => renderTranslationList(classId, perekSel.value);
+  wireTrSwitch(mainEl);
+}
+
+/* The second page of this tab: "Smaller parts" (smaller-parts-editor.js), where each posuk is cut into its smallest parts. */
+let smallerEditor = null;
+function trSwitchHtml(on){
+  return '<div class="tr-head"><span class="tr-switch" role="group" aria-label="Translations">' + [['recordings', '🎙️ Recordings'], ['smaller', '🧩 Smaller parts']].map(([id, label]) =>
+    '<button type="button" data-trview="' + id + '" class="' + (id === on ? 'on' : '') + '" aria-pressed="' + (id === on) + '">' + label + '</button>').join('') + '</span></div>';
+}
+function wireTrSwitch(mainEl){
+  mainEl.querySelectorAll('[data-trview]').forEach(b => { b.onclick = () => {
+    if(b.classList.contains('on')) return;
+    if(b.dataset.trview === 'recordings'){ if(smallerEditor.leaveOk()) loadTranslationsTab(); }
+    else openSmallerPartsEditor(mainEl);
+  }; });
+}
+function openSmallerPartsEditor(mainEl){
+  trStopActive();
+  if(!smallerEditor) smallerEditor = B3SmallerPartsEditor.create({
+    esc: escapeHtml, fillPerek: fillChumashPerekOptions, parsePerek: parseChumashPerek, setPerek: setChumashPerek,
+    loadText: fetchPerekWithTrop,
+    loadEdits: async (sefer, perek) => {
+      const v = (await db.ref('posukPractice/settings/smallerParts/' + sefer + '/' + perek).once('value')).val();
+      return v ? { ...v } : {};
+    },
+    save: body => postGradeAction({ action: 'posuk-smaller-parts', ...body })
+  });
+  mainEl.innerHTML = trSwitchHtml('smaller') + '<div id="spMount"></div>';
+  wireTrSwitch(mainEl);
+  smallerEditor.open(document.getElementById('spMount'));
+}
+// The perek the way the boys' page shows it (nekudos and trop kept, Hashem's name as ה׳), one text per posuk.
+async function fetchPerekWithTrop(sefer, perek){
+  const res = await fetch('https://www.sefaria.org/api/texts/' + sefariaBook(sefer) + '.' + perek + '?context=0&pad=0');
+  if(!res.ok) throw new Error('text ' + res.status);
+  const P = '[\u0591-\u05C7]*', shem = new RegExp(['י', 'ה', 'ו', 'ה'].join(P) + P, 'g');
+  return ((await res.json()).he || []).map(html => (new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '').replace(shem, 'ה\u05F3').replace(/\u05BD/g, ''));
 }
 
 async function renderTranslationList(classId, perekValue){

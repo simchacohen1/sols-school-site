@@ -164,7 +164,7 @@ async function requireTeacher(req){
     }
     const row=await get('b3Games/workspaces/b3-2026/teachers/'+decoded.uid);
     if(!row||row.active===false)return {ok:false,error:'This teacher account is not active.'};
-    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-excuse','posuk-excuse-missed','posuk-excusals'];
+    const actions=['rashi-list-pending','rashi-week-grades','rashi-approve','rashi-reject','rashi-letter-marks','rashi-letter-stats','chayus-class-history','chazara-live-class-week','rashi-delete','list-chazara-pending','approve-point-request','reject-point-request','teacher-add-chazara','teacher-delete-chazara','teacher-reject-chazara-recording','teacher-set-recording-full-review','posuk-grade','posuk-delete','posuk-word-marks','posuk-excuse','posuk-excuse-missed','posuk-excusals','posuk-smaller-parts'];
     if(!actions.includes(req.body?.action))return {ok:false,error:'This action is available only to the owner.'};
     const classIds=Object.keys(row.classIds||{}).filter(id=>id!=='*'&&row.classIds[id]===true);
     const act=String(req.body?.action||'');
@@ -2007,6 +2007,11 @@ exports.studentRewardsAutoAward = onRequest(
         }
         if(action==="posuk-excusals"){
           return res.status(200).json(await posukReview.listExcusals({scope:teacher.scope,studentIds:body.studentIds,from:body.from,to:body.to}));
+        }
+        // "Smaller parts": the stored breaks of one posuk, set by any active teacher who has Posuk Practice in the class.
+        if(action==="posuk-smaller-parts"){
+          return res.status(200).json(await posukReview.saveSmallerParts({teacherEmail:teacher.email,
+            sefer:String(body.sefer||''),perek:body.perek,posuk:body.posuk,words:body.words,breaks:body.breaks}));
         }
         if(action==="posuk-delete"){
           const result=await posukReview.discard({teacherEmail:teacher.email,scope:teacher.scope,

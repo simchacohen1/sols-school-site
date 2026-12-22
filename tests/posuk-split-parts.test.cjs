@@ -109,8 +109,8 @@ test('a send with a part missing is refused and nothing is charged', async () =>
   assert.equal(s.db.root.posukPractice.submissions, undefined);
 });
 
-test('more than 4 parts, or a part outside the student\'s own folder, is refused', async () => {
-  await assert.rejects(() => send(setup({ partsCount: 5, partAudio: { 1: part(1) } })), /not saved/);
+test('more than 40 parts, or a part outside the student\'s own folder, is refused', async () => {
+  await assert.rejects(() => send(setup({ partsCount: 41, partAudio: { 1: part(1) } })), /not saved/);
   await assert.rejects(() => send(setup({ partsCount: 2, partAudio: { 1: part(1), 2: { path: 'posukPractice/someoneElse/x.webm' } } })), /does not belong to you/);
 });
 

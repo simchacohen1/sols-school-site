@@ -32,7 +32,8 @@
 const wordMarks = require('./posuk-word-marks-core.cjs');
 
 const SUBMIT_COST = 5;
-const MAX_SPLIT_PARTS = 4;
+const MAX_SPLIT_PARTS = 40;   // "Split into parts" makes 2-4; "Smaller parts" (a stored list per posuk) can be many more
+const SEFORIM = Object.freeze(['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim']);
 const GOLD_POINTS = 10;
 const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RANGE = 40;
@@ -135,7 +136,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       }
       lineAudio.sort((a, b) => a.line - b.line);
     }
-    // Posuk Practice "Split into parts": one recording per section (2-4), all sent together with one 5-point fee.
+    // Posuk Practice "Split into parts" and "Smaller parts": one recording per section, all sent together with one 5-point fee.
     // The attempt holds partAudio/<part number>, partsCount and partTexts. Every section must be there, in order.
     const partAudio = [];
     let partTexts = [];
@@ -466,7 +467,23 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return { ok: true, students: out };
   }
 
-  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo, excuse, excuseMissed, listExcusals };
+  // "Smaller parts": a teacher adds, moves or removes the breaks of one posuk, for every class. words = how many words the
+  // posuk has, breaks = a part ends after these words (none = the boys do not see "Smaller parts" there). The boys' page reads
+  // posukPractice/settings/smallerParts; who changed what stays in smallerPartsLog, which they cannot read.
+  async function saveSmallerParts({ teacherEmail, sefer, perek, posuk, words, breaks }){
+    const p = Number(perek), n = Number(posuk), total = Number(words);
+    if(!SEFORIM.includes(sefer) || !Number.isInteger(p) || p < 1 || p > 60 || !Number.isInteger(n) || n < 1 || n > 200) fail('Choose a posuk.');
+    if(!Number.isInteger(total) || total < 2 || total > 200) fail('This posuk is too short to split.');
+    if(!Array.isArray(breaks) || breaks.length >= MAX_SPLIT_PARTS || breaks.some((b, i) => !Number.isInteger(b) || b < 1 || b >= total || (i > 0 && b <= breaks[i - 1])))
+      fail('Those breaks do not fit this posuk. Please reload the page and try again.');
+    const ref = rtdb.ref(`posukPractice/settings/smallerParts/${sefer}/${p}/${n}`), t = now();
+    const before = (await ref.get()).val() || null, entry = { words: total, breaks, at: t };
+    await ref.set(entry);
+    await rtdb.ref(`posukPractice/smallerPartsLog/${sefer}_${p}_${n}/${t}`).set({ before, after: entry, by: String(teacherEmail || '').slice(0, 200) });
+    return { ok: true, entry };
+  }
+
+  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo, excuse, excuseMissed, listExcusals, saveSmallerParts };
 }
 
 module.exports = { createPosukReview, EXCUSE_WHY, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,

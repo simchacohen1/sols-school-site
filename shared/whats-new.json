@@ -6,6 +6,14 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "Posuk Practice",
+          "icon": "📖",
+          "items": [
+            "New \"Smaller parts\" button: a boy can record a posuk in very small pieces, the way it is translated. Still one send and one grade. Ready for all of Bereishis 23.",
+            "Add or fix the smaller parts of any posuk: Translations, then Smaller parts. Tap between two words to add or remove a break."
+          ]
+        },
+        {
           "title": "What's open, when",
           "icon": "⚡",
           "items": [

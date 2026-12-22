@@ -1,0 +1,29 @@
+{
+  "note": "Posuk Practice, Smaller parts: where each posuk is cut, by meaning. words = how many words the posuk has; breaks = a part ends after these words. A teacher's edit (Translations > Smaller parts) wins over this file.",
+  "lists": {
+    "Bereishis": {
+      "23": {
+        "1": { "words": 12, "breaks": [3, 5, 7, 9, 10] },
+        "2": { "words": 13, "breaks": [2, 4, 6, 8, 10, 12] },
+        "3": { "words": 8, "breaks": [2, 5, 7] },
+        "4": { "words": 10, "breaks": [2, 3, 5, 6, 7, 9] },
+        "5": { "words": 5, "breaks": [2, 3] },
+        "6": { "words": 17, "breaks": [2, 5, 6, 8, 10, 12, 13, 15] },
+        "7": { "words": 5, "breaks": [2, 3, 4] },
+        "8": { "words": 12, "breaks": [2, 3, 5, 7, 8, 9, 10] },
+        "9": { "words": 13, "breaks": [1, 3, 4, 5, 6, 7, 9, 11, 12] },
+        "10": { "words": 14, "breaks": [2, 4, 7, 8, 10, 11, 12, 13] },
+        "11": { "words": 15, "breaks": [1, 2, 3, 5, 7, 9, 11, 13] },
+        "12": { "words": 5, "breaks": [2, 3] },
+        "13": { "words": 17, "breaks": [2, 4, 5, 6, 9, 10, 12, 14, 16] },
+        "14": { "words": 5, "breaks": [2, 3] },
+        "15": { "words": 11, "breaks": [1, 2, 3, 6, 8, 9] },
+        "16": { "words": 17, "breaks": [2, 3, 5, 6, 7, 9, 11, 15] },
+        "17": { "words": 17, "breaks": [3, 5, 8, 9, 11, 12, 14, 16] },
+        "18": { "words": 7, "breaks": [1, 2, 4, 5, 6] },
+        "19": { "words": 14, "breaks": [1, 3, 5, 6, 8, 10, 12] },
+        "20": { "words": 8, "breaks": [2, 4, 5, 6] }
+      }
+    }
+  }
+}

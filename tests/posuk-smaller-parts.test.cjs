@@ -1,5 +1,5 @@
 // Posuk Practice "Smaller parts": the stored breaks, how they are laid on the site's own words, one send for all of them
-// with one 5-point fee, and the teacher's save.
+// in one free send, and the teacher's save.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const S = require('../record_pesukim/posuk-smaller-parts.js');
 const core = require('../backend/functions/posuk-review-core.cjs');
@@ -92,16 +92,16 @@ function fakeDb(initial = {}){
 }
 const make = db => core.createPosukReview({ rtdb: db, now: () => 5_000_000, resolveRewardStudentId: async () => 'rw1', studentInfo: async () => ({}), fileExists: async () => true });
 
-test('23:9 sent in 10 smaller parts: every part, one 5-point fee, one grade', async () => {
+test('23:9 sent in 10 smaller parts: every part, one free send, one grade', async () => {
   const KEY = 'ChayeiSarah_23_9', texts = OWNER[9].split(' | ');
   const partAudio = Object.fromEntries(texts.map((_t, i) => [i + 1, { path: `posukPractice/s1/${KEY}_part${i + 1}.webm`, mime: 'audio/webm', durationMs: 2000 }]));
   const db = fakeDb({ studentRewards: { students: { rw1: { rewardBalance: 20 } } }, posukPractice: { attempts: { s1: { [KEY]: { a1: { partsCount: 10, partTexts: texts, splitLevel: 'small', partAudio } } } } } });
   const review = make(db);
   const r = await review.submit({ studentId: 's1', classId: 'c1', selectionKey: KEY, attemptId: 'a1', hebrewText: texts.join(' '), sefer: 'Bereishis' });
-  assert.equal(r.pointsCharged, 5);
+  assert.equal(r.pointsCharged, 0);
   assert.deepEqual(r.submission.partAudio.map(p => p.part), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(r.submission.partTexts, texts);
-  assert.equal(db.root.studentRewards.students.rw1.rewardBalance, 15);
+  assert.equal(db.root.studentRewards.students.rw1.rewardBalance, 20);
   const scope = { students: { s1: { classId: 'c1', classIds: ['c1'] } }, selected: 'c1', owner: false };
   assert.equal((await review.grade({ teacherEmail: 't@x', scope, studentId: 's1', submissionId: 'a1', points: 10 })).status, 'gold');
 });

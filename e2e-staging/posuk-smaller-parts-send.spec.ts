@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, partTexts, shooter, LAUNCH } from './posuk-smaller-common';
 
-// Posuk Practice "Smaller parts", the server side: 10 parts, one Send, one 5-point fee, one grade; and a teacher's saved
+// Posuk Practice "Smaller parts", the server side: 10 parts, one free Send, one grade; and a teacher's saved
 // breaks reach the boys. Needs the staging studentRewardsAutoAward of this branch (or of main once merged).
 const SITE = (process.env.FTT_SMALLER_SITE || '').replace(/\/$/, '');
 const CLASS = process.env.FTT_SMALLER_CLASS || '';
@@ -22,7 +22,7 @@ async function takeBackWaiting(page: Page) {
   if (ids.length) await page.reload({ waitUntil: 'domcontentloaded' });
 }
 
-for (const [level, btn, posuk, total] of [['smaller', '#smallOnBtn', 9, 10], ['split', '#splitOnBtn', 1, 3]] as const) test(`23:${posuk} in ${total} parts (${level}): one Send, one fee, one grade`, async ({ browser }) => {
+for (const [level, btn, posuk, total] of [['smaller', '#smallOnBtn', 9, 10], ['split', '#splitOnBtn', 1, 3]] as const) test(`23:${posuk} in ${total} parts (${level}): one free Send, one grade`, async ({ browser }) => {
   const tp = await teacherPage(browser, SITE, CLASS);
   const page = await studentPage(browser, SITE, CLASS);
   await page.goto(`${SITE}/record_pesukim/student.html?sefer=Bereishis&perek=23&posuk=${posuk}`, { waitUntil: 'domcontentloaded' });
@@ -41,7 +41,7 @@ for (const [level, btn, posuk, total] of [['smaller', '#smallOnBtn', 9, 10], ['s
   await page.locator('#combinedSubmitBtn').click();
   const body = await (await sent).json();
   expect(body.error).toBeUndefined();
-  expect(body.pointsCharged).toBe(5);
+  expect(body.pointsCharged).toBe(0);
   expect(body.submission.partAudio.map((p: any) => p.part)).toEqual(Array.from({ length: total }, (_, i) => i + 1));
   await expect(page.locator('#combinedStateBox')).toContainText(/sent this to your teacher/i, { timeout: 30000 });
 

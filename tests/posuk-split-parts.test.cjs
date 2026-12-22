@@ -1,4 +1,4 @@
-// Posuk Practice "Split into parts": where the posuk is cut, and that one send carries every part with ONE 5-point fee.
+// Posuk Practice "Split into parts": where the posuk is cut, and that one send carries every part in ONE free send.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const split = require('../record_pesukim/posuk-split-parts.js');
 const core = require('../backend/functions/posuk-review-core.cjs');
@@ -41,7 +41,7 @@ test('a lopsided cut is balanced: Bereishis 22:6 splits into 3 parts, not 11 + 3
   assert.deepEqual(words(parts.join(' ')), words(text));
 });
 
-// ---- the server: one send, every part, one fee ----
+// ---- the server: one free send, every part ----
 function fakeDb(initial = {}){
   const root = JSON.parse(JSON.stringify(initial));
   const parts = p => p.split('/').filter(Boolean);
@@ -75,22 +75,22 @@ function setup(attemptFields){
 const part = n => ({ path: `posukPractice/${SID}/${KEY}_part${n}_a1_1.webm`, mime: 'audio/webm', durationMs: 4000 });
 const send = s => s.review.submit({ studentId: SID, classId: 'et', selectionKey: KEY, attemptId: 'a1', hebrewText: BERESHIS_1_1, sefer: 'Bereishis' });
 
-test('one send carries every part in order, costs 5 points once (not per part), and waits for one grade', async () => {
+test('one send carries every part in order, is free, and waits for one grade', async () => {
   const texts = split.splitPosuk(BERESHIS_1_1);
   const s = setup({ combinedSubmitted: false, partsCount: 2, partTexts: texts, partAudio: { 2: part(2), 1: part(1) } });
   const r = await send(s);
-  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 5);
+  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 0);
   const sub = s.db.root.posukPractice.submissions[SID].a1;
   assert.deepEqual(sub.partAudio.map(p => p.part), [1, 2]);
   assert.equal(sub.partsCount, 2); assert.deepEqual(sub.partTexts, texts);
   assert.equal(sub.audioStoragePath, part(1).path);
   assert.equal(sub.durationMs, 8000);
-  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, -5);
+  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, 0);
   assert.equal(s.db.root.posukPractice.reviews[SID][KEY].status, 'pending');
-  // sending it again is a no-op: no second fee
+  // sending it again is a no-op: no second send
   const again = await send(s);
   assert.equal(again.alreadySubmitted, true);
-  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, -5);
+  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, 0);
 });
 
 test('grading a split send works like any other: 10 is gold and locks the posuk', async () => {
@@ -99,7 +99,7 @@ test('grading a split send works like any other: 10 is gold and locks the posuk'
   const scope = { students: { [SID]: { classId: 'et', classIds: ['et'] } }, selected: 'et', owner: false };
   const g = await s.review.grade({ teacherEmail: 't@x', scope, studentId: SID, submissionId: 'a1', points: 10 });
   assert.equal(g.status, 'gold');
-  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, 5);   // -5 to send, +10 gold
+  assert.equal(s.db.root.studentRewards.students.rw1.rewardBalance, 5);   // free send, 10 = 5 points
 });
 
 test('a send with a part missing is refused and nothing is charged', async () => {
@@ -117,7 +117,7 @@ test('more than 40 parts, or a part outside the student\'s own folder, is refuse
 test('a normal one-recording send is unchanged', async () => {
   const s = setup({ combinedSubmitted: false, combinedAudioStoragePath: part(1).path, combinedAudioMimeType: 'audio/webm', combinedDurationMs: 9000 });
   const r = await send(s);
-  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 5);
+  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 0);
   const sub = s.db.root.posukPractice.submissions[SID].a1;
   assert.equal(sub.partAudio, undefined); assert.equal(sub.durationMs, 9000);
 });

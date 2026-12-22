@@ -42,8 +42,8 @@ const grade = (s, id, extra) => s.review.grade({ teacherEmail: 't@x.test', scope
 test('gold 10 with redo: points paid, NOT locked, redo recorded', async () => {
   const s = setup(); await send(s, 'a1');
   const out = await grade(s, 'a1', { points: 10, redo: true, redoNote: 'Slower please' });
-  assert.equal(out.redo, true); assert.equal(out.points, 10);
-  assert.equal(s.balance(), 5);                       // -5 send, +10 grade
+  assert.equal(out.redo, true); assert.equal(out.points, 5);
+  assert.equal(s.balance(), 5);                       // free send, 10 = 5 points
   assert.equal(s.sub('a1').status, 'gold'); assert.equal(s.sub('a1').lockedUntil, null);
   assert.equal(s.sub('a1').redo, true); assert.equal(s.sub('a1').redoNote, 'Slower please');
   assert.equal(s.row().redo, true); assert.equal(s.row().redoNote, 'Slower please'); assert.equal(s.row().lockedUntil, null);
@@ -56,17 +56,17 @@ test('without redo a gold grade still locks for a month', async () => {
   await assert.rejects(send(s, 'a2'), /gold standard and locked/);
 });
 
-test('a redo opens a gold posuk: he re-sends (normal fee), the redo clears, only the difference is paid', async () => {
+test('a redo opens a gold posuk: he re-sends (free), the redo clears, only the difference is paid', async () => {
   const s = setup(); await send(s, 'a1'); await grade(s, 'a1', { points: 7, redo: true });
   s.tick(1000);
   assert.equal(await s.review.hasRedo({ studentId: SID, keys: [KEY] }), true);
   const r = await send(s, 'a2');
-  assert.equal(r.pointsCharged, 5);
+  assert.equal(r.pointsCharged, 0);
   assert.equal(s.row().status, 'pending'); assert.equal(s.row().redo, undefined);
   assert.equal(s.sub('a1').redoResolvedAt > 0, true); assert.equal(s.sub('a2').redoFrom.id, 'a1');
   assert.equal(await s.review.hasRedo({ studentId: SID, keys: [KEY] }), false);
   await grade(s, 'a2', { points: 10 });
-  assert.equal(s.balance(), -5 + 7 - 5 + 3);          // 7 earned, then only +3 more for reaching 10
+  assert.equal(s.balance(), 4 + 1);                   // 7 = 4 points, then only +1 more for reaching 10
 });
 
 test('toggling redo off again restores the gold lock; the note is saved and trimmed', async () => {
@@ -170,15 +170,15 @@ test('redo with no mark: no points, status "redo", posuk reopens, sending again 
   const s = setup(); await send(s, 'a1');
   const out = await grade(s, 'a1', { noMark: true, redo: true, redoNote: 'Slower please' });
   assert.equal(out.redo, true); assert.equal(out.points, 0); assert.equal(out.score, null); assert.equal(out.status, 'redo');
-  assert.equal(s.balance(), -5);                      // only the send fee, nothing paid
+  assert.equal(s.balance(), 0);                       // free send, nothing paid
   assert.equal(s.sub('a1').status, 'redo'); assert.equal(s.sub('a1').score, null); assert.equal(s.sub('a1').redoNote, 'Slower please');
   assert.equal(s.row().status, 'redo'); assert.equal(s.row().score, null); assert.equal(s.row().redo, true);
   assert.equal(await s.review.hasRedo({ studentId: SID, keys: [KEY] }), true);
   s.tick(1000);
-  const r = await send(s, 'a2');                      // not blocked, normal fee
-  assert.equal(r.pointsCharged, 5); assert.equal(s.sub('a1').redoResolvedAt > 0, true);
+  const r = await send(s, 'a2');                      // not blocked, free
+  assert.equal(r.pointsCharged, 0); assert.equal(s.sub('a1').redoResolvedAt > 0, true);
   await grade(s, 'a2', { points: 10 });
-  assert.equal(s.balance(), -5 - 5 + 10);
+  assert.equal(s.balance(), 5);
 });
 
 test('noMark needs redo: a plain grade or a missing number is never treated as a no-mark redo', async () => {
@@ -192,7 +192,7 @@ test('a no-mark redo is refused once the recording has a mark; a mark can follow
   await assert.rejects(grade(s, 'a1', { noMark: true, redo: true }), /already has a mark/);
   const t = setup(); await send(t, 'a1'); await grade(t, 'a1', { noMark: true, redo: true });
   const out = await grade(t, 'a1', { points: 8, redo: true });
-  assert.equal(out.score, 8); assert.equal(t.balance(), -5 + 8); assert.equal(t.sub('a1').status, 'scored');
+  assert.equal(out.score, 8); assert.equal(t.balance(), 4); assert.equal(t.sub('a1').status, 'scored');
 });
 
 test('alerts: a no-mark redo shows as "Redo" with its note, redos first, and unseen() drops what he has opened', () => {

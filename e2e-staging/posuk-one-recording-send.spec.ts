@@ -62,7 +62,7 @@ const POSUK = 5;
 const student = () => credentials!.studentAccounts.find(s => s.name === 'Test Student A3')!;
 const teacher = () => credentials!.adultAccounts.find(a => a.email === 'teacher.alef@funtorahtools-staging.test')!;
 
-test('normal one-recording send: record, send once for 5 points, teacher grades it', async ({ browser }) => {
+test('normal one-recording send: record, send once for free, teacher grades it', async ({ browser }) => {
   const tp = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   await relayFunctions(tp);
   await signInAdult(tp, teacher(), SITE);
@@ -84,14 +84,14 @@ test('normal one-recording send: record, send once for 5 points, teacher grades 
   await page.waitForTimeout(2600);
   await page.locator('#combinedRecordBtn').click();
   await expect(page.locator('#combinedStatus')).toContainText(/Recorded and saved/, { timeout: 40000 });
-  await expect(page.locator('#combinedSubmitBtn')).toHaveText(/Send to my teacher \(costs 5 points\)/);
+  await expect(page.locator('#combinedSubmitBtn')).toHaveText(/Send to my teacher \(free\)/);
   await shot(page, 'one-1-recorded-and-saved-ready-to-send');
   page.once('dialog', d => d.accept());
   const sent = page.waitForResponse(r => /studentrewardsautoaward/i.test(r.url()) && r.request().method() === 'POST' && /posuk-submit/.test(r.request().postData() || ''), { timeout: 60000 });
   await page.locator('#combinedSubmitBtn').click();
   const body = await (await sent).json();
   expect(body.ok).toBe(true);
-  expect(body.pointsCharged).toBe(5);
+  expect(body.pointsCharged).toBe(0);
   expect(body.submission.partAudio).toBeUndefined();
   expect(body.submission.audioStoragePath).toBeTruthy();
   await expect(page.locator('#combinedMsg')).toContainText(/Sent to your teacher/, { timeout: 30000 });

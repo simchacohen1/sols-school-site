@@ -1384,7 +1384,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
 
   <!-- Main app (hidden until name entered) -->
   <div id="app" class="hidden">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div id="whoRow" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       <div style="font-weight:700;">👋 <span id="studentNameLabel"></span></div>
       <div style="display:flex;gap:8px;">
         <a href="progress.html" class="btn small gold" style="text-decoration:none;display:inline-block;">📊 My Progress</a>
@@ -1480,7 +1480,7 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
           <div class="split-toggle-row"><button class="btn ghost-delete" id="splitOffBtn" type="button">↩️ Record it as one piece instead</button></div>
         </div>
         <div style="text-align:center;margin-top:10px;">
-          <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (costs 5 points)</button>
+          <button class="btn gold hidden" id="combinedSubmitBtn" type="button">📤 Send to my teacher (free)</button>
           <span class="status-tag hidden" id="combinedPracticeOnlyTag">🎧 Practice only</span>
         </div>
         <div class="comp-status" id="combinedMsg"></div>
@@ -7230,13 +7230,12 @@ async function deleteAttempt(attempt, btnEl){
 <script>
 /* ---------- Posuk Practice: one recording, graded by the teacher (Issue #694) ----------
    The student reads the Hebrew and translates it in ONE recording and sends
-   it to the teacher. Sending costs 5 points. Until the teacher grades it the
+   it to the teacher. Sending is free. Until the teacher grades it the
    posuk cannot be sent again. Gold standard: +10 points minus 1 per mistake
    (plus any teacher bonus) and the posuk is locked for a month. Not gold:
    the student may try again. The server (studentRewardsAutoAward) enforces
    all of this; the page only shows it. */
 const COMBINED_MAX_MS = 5 * 60 * 1000;
-const COMBINED_SUBMIT_COST = 5;
 // Sending a recording to the teacher. Same function as STUDENT_REWARDS_AUTO_AWARD_URL on the live site; written out in full
 // (not switched off on staging) so the staging build points it at the staging Functions host and a staging test really sends.
 const POSUK_SEND_URL = 'https://us-central1-b3-games.cloudfunctions.net/studentRewardsAutoAward';
@@ -7255,7 +7254,7 @@ function updateCombinedUnsent(){
   applySplitUi();
   const show = hasCombinedRecording() && !combinedLocked && !teacherPreview;
   btn.classList.toggle('needs-send', show && combinedSendOpen && !btn.classList.contains('hidden'));
-  btn.textContent = splitOn ? '📤 Send all ' + splitRecs.length + ' parts to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)' : '📤 Send to my teacher (costs ' + COMBINED_SUBMIT_COST + ' points)';
+  btn.textContent = splitOn ? '📤 Send all ' + splitRecs.length + ' parts to my teacher (free)' : '📤 Send to my teacher (free)';
   if(!show){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   const saved = !!combinedUploaded;
   box.classList.remove('hidden');
@@ -7539,7 +7538,7 @@ async function submitCombinedRecording(){
   if(teacherPreview){ msg.textContent = 'Preview only — nothing is sent to the teacher and no points change.'; return; }
   if(!POSUK_SEND_URL){ msg.textContent = 'Sending recordings to the teacher is not available on this site.'; return; }
   if(splitOn) return submitSplitParts();
-  if(!confirm('Send this recording to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send this recording to your teacher? It is free, and you can earn up to 5 points. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true;
   const key = currentPosukKey;
   msg.textContent = '📤 Sending…';
@@ -7584,7 +7583,7 @@ async function submitCombinedRecording(){
    For a long posuk the boy can tap "Split into parts". The posuk is divided into 2-4 short sections at its natural breaks
    (esnachta, zakef...), each with its own record button. He records one section at a time and can redo any of them. Every
    finished section is saved to his account right away as part of ONE unsent draft, so nothing is lost if he leaves.
-   One Send puts all the sections in front of the teacher: one 5-point fee, one grade. The normal one-recording way stays
+   One Send puts all the sections in front of the teacher: one free send, one grade. The normal one-recording way stays
    the default. The server (posuk-review-core submit) checks that every section is there and enforces the rest.
    "Smaller parts" is a second level with smaller pieces. They come from a stored list per posuk (posuk-smaller-parts.js),
    and the button only shows when the posuk has one. From there on both levels are the same: saved right away, one Send. */
@@ -7666,7 +7665,7 @@ function renderSplitRows(){
         '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record this part again">🗑️ Record again</button>' +
         '<span class="status-tag">Not recorded yet</span>' +
       '</div></div>').join('');
-  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end for ONE ' + COMBINED_SUBMIT_COST + ' point fee.';
+  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end. Sending is free.';
   list.querySelectorAll('.split-row').forEach(row => {
     const i = Number(row.dataset.part);
     row.querySelector('.seal-btn').onclick = () => toggleSplitRecording(i);
@@ -7849,7 +7848,7 @@ async function submitSplitParts(){
   const msg = combinedEl('combinedMsg'), btn = combinedEl('combinedSubmitBtn');
   if(!splitAllRecorded()){ msg.textContent = 'Record every part first, then send them all together.'; return; }
   const total = splitRecs.length, key = currentPosukKey;
-  if(!confirm('Send all ' + total + ' parts to your teacher? It costs ' + COMBINED_SUBMIT_COST + ' points in all, not per part. You cannot record this posuk again until your teacher grades it.')) return;
+  if(!confirm('Send all ' + total + ' parts to your teacher? It is free, and you can earn up to 5 points for the whole posuk. You cannot record this posuk again until your teacher grades it.')) return;
   combinedBusy = true; btn.disabled = true; drawAllSplitRows();
   msg.textContent = '📤 Sending…';
   try{
@@ -7920,12 +7919,13 @@ function combinedMarksHtml(x, open){
     '<div class="pm-legend">' + (none ? 'Every word was right. Great job!' :
       '<span class="pm-w pm-read">Read wrong</span><span class="pm-w pm-tr">Translated wrong</span><span class="pm-w pm-both">Both</span>') + '</div></details>';
 }
+const pointsWord = n => n + (n === 1 ? ' point' : ' points');
 function combinedStatusLabel(s){
   if(s.status === 'pending') return '⏳ Waiting for your teacher';
   const pts = Number(s.pointsAwarded) || 0;
-  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pts + ' points' +
+  if(s.status === 'gold') return '🏅 Gold standard ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) +
     (Number(s.bonus) ? ' · 🎉 ' + s.bonus + ' bonus' : '');
-  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pts + ' points — try again for gold';
+  if(s.status === 'scored') return '⭐ ' + combinedScoreOf(s) + '/10 · +' + pointsWord(pts) + ' — try again for gold';
   if(s.status === 'retry') return '🔁 0/10 — try again';
   if(s.status === 'redo') return '↩ Redo — your teacher asked you to record it again' + (s.redoResolvedAt ? ' (done)' : '');
   return '';
@@ -7970,15 +7970,15 @@ async function loadCombinedState(keepMessage){
     // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
     const rr = keys.map(k => reviews[k]).find(x => x && x.redo === true);
     box.className = 'combined-state retry redo';
-    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. ' + (Number.isFinite(Number(rr.score)) && rr.score != null ? 'Your grade of ' + Number(rr.score) + '/10 still counts. ' : '') + 'Record it again and send it (sending costs ' + COMBINED_SUBMIT_COST + ' points as usual).';
+    box.textContent = '↩ Your teacher asked you to record this again' + (rr.redoNote ? ' — “' + rr.redoNote + '”' : '') + '. ' + (Number.isFinite(Number(rr.score)) && rr.score != null ? 'Your grade of ' + Number(rr.score) + '/10 still counts. ' : '') + 'Record it again and send it (sending is free).';
   }else if(mine[0] && mine[0].status === 'retry' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
     box.textContent = '🔁 Your teacher gave your last try 0/10' +
       (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Practice and try again!';
   }else if(mine[0] && mine[0].status === 'scored' && mine[0].selectionKey === key){
     box.className = 'combined-state retry';
-    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + (Number(mine[0].pointsAwarded) || 0) +
-      ' points)' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
+    box.textContent = '⭐ Your teacher gave your last try ' + combinedScoreOf(mine[0]) + '/10 (+' + pointsWord(Number(mine[0].pointsAwarded) || 0) +
+      ')' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
   }else if(mine[0] && mine[0].status === 'gold'){
     box.className = 'combined-state gold';
     box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';
@@ -8002,10 +8002,10 @@ async function loadCombinedState(keepMessage){
         '<strong>' + combinedEscape(combinedStatusLabel(x)) + '</strong>' +
         (x.teacherNote && x.status !== 'pending' ? '<span>💬 ' + combinedEscape(x.teacherNote) + '</span>' : '') +
         '<button class="btn small" type="button" data-listen="1">▶️ Listen</button>' +
-        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '">🗑️ Delete</button>' : '') +
+        (x.status === 'pending' && x.id ? '<button class="btn small combined-delete-sub" type="button" data-delete-sub="' + combinedEscape(x.id) + '" data-paid="' + (x.submitCharged === true ? Number(x.submitCost) || 5 : 0) + '">🗑️ Delete</button>' : '') +
         combinedMarksHtml(x, n === firstMarked) +
       '</div>').join('');
-    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b));
+    hist.querySelectorAll('[data-delete-sub]').forEach(b => b.onclick = () => deleteSubmittedRecording(b.dataset.deleteSub, b, Number(b.dataset.paid)));
     if(wantAt >= 0){
       combinedMarksWanted = '';   // only the first time this posuk opens
       const row = hist.querySelector('.from-alert');
@@ -8027,10 +8027,10 @@ async function loadCombinedState(keepMessage){
 }
 
 // The student deletes a recording the teacher has not graded yet. The server decides: it refuses once graded.
-async function deleteSubmittedRecording(submissionId, btn){
+async function deleteSubmittedRecording(submissionId, btn, paid){
   const msg = combinedEl('combinedMsg');
   if(teacherPreview || !submissionId || combinedBusy) return;
-  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, your ' + COMBINED_SUBMIT_COST + ' points will be given back, and you can record this posuk again.')) return;
+  if(!confirm('Are you sure you want to delete this recording? Your teacher will not see it, ' + (paid ? 'your ' + paid + ' points will be given back, ' : '') + 'and you can record this posuk again.')) return;
   combinedBusy = true; if(btn) btn.disabled = true;
   const key = currentPosukKey;
   msg.textContent = 'Deleting…';

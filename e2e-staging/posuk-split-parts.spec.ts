@@ -164,7 +164,7 @@ test.describe.serial('posuk practice: split into parts', () => {
     await page.locator('#combinedSubmitBtn').click();
     const body = await (await sent).json();
     expect(body.ok).toBe(true);
-    expect(body.pointsCharged).toBe(5);                                  // one fee for the whole send
+    expect(body.pointsCharged).toBe(0);                                  // sending is free
     expect(body.submission.partAudio.map((p: any) => p.part)).toEqual([1, 2, 3]);
     await expect(page.locator('#combinedMsg')).toContainText(/All 3 parts sent/, { timeout: 30000 });
     await expect(page.locator('#combinedStateBox')).toContainText(/sent this to your teacher/i, { timeout: 30000 });

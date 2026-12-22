@@ -5610,7 +5610,8 @@ async function classPosukPlay(btn, posukKey){
 <script>
 /* ---------- To Grade (Issue #694) ----------
    Students send ONE recording (reading + translation). The teacher listens
-   and taps a number from 0 to 10: that number is the student's points.
+   and taps a number from 0 to 10. Posuk Practice pays half of it, rounded (10 and 9 = 5 points); Mishnayos, and
+   recordings a boy paid 5 points to send, pay the number itself (pointsRule on the submission).
    10 = gold standard (the posuk is locked for a month); 1-9 = points, no lock;
    0 = no points, the student may try again. There is no Save button: a few
    seconds after the last tap on a recording the grade is saved, and the
@@ -5624,10 +5625,11 @@ function gradeRefLabel(s){
   const perek = Number(s.perek), a = Number(s.startPosuk), b = Number(s.endPosuk || a);
   return (s.sefer ? s.sefer + ' · ' : '') + 'Perek ' + perek + (s.unit === 'mishnah' ? ' · Mishnah part ' : ' · Posuk ') + a + (b > a ? '–' + b : '');
 }
-function gradeOutcomeText(score){
+const gradePointsOf = (s, score) => s && s.pointsRule === 'half' ? Math.round(score / 2) : score;
+function gradeOutcomeText(score, s){
   return score === POSUK_GOLD_POINTS ? '🏅 Gold standard — the posuk is locked for a month'
     : score === 0 ? 'No points — the student may try again'
-    : score + ' points — the student may re-record for gold';
+    : gradePointsOf(s, score) + (gradePointsOf(s, score) === 1 ? ' point' : ' points') + ' — the student may re-record for gold';
 }
 const POSUK_MARKS_DELAY_MS = 1500;
 /* The posuk, one tappable word at a time. Tap a word = read wrong. The small T under it = translated wrong. Tap again to undo.
@@ -5664,7 +5666,7 @@ function gradeCardHtml(s, id, graded){
         ${B3PosukWordMarks.splitWords(s.hebrewText).length ? '<span class="grade-suggested" data-field="suggested" title="Only a suggestion, worked out from the word marks. It never changes the 0-10 grade or the points."></span>' : ''}
       </div>
       <div class="grade-msg" data-field="msg">${saved === null ? '' : 'Saved: ' + saved + '/10. You can still change it.'}</div>
-      ${graded ? '<div class="grade-card-foot grade-hint">Graded recordings cannot be deleted (the points were already paid). Tap a different number to change the grade.</div>' : '<div class="grade-card-foot"><button type="button" class="btn-delete-sub" data-delete="1" title="Remove without grading and refund the 5 points">Delete</button></div>'}
+      ${graded ? '<div class="grade-card-foot grade-hint">Graded recordings cannot be deleted (the points were already paid). Tap a different number to change the grade.</div>' : '<div class="grade-card-foot"><button type="button" class="btn-delete-sub" data-delete="1" title="Remove without grading' + (s.submitCharged === true ? ' and refund the 5 points' : '') + '">Delete</button></div>'}
     </div>`;
 }
 /* "Only items I've opened": a recording already sent stays on the list by default (the boy sent it while it was open).
@@ -6379,8 +6381,8 @@ function wireGradeCard(card, s){
           paint();
           return;
         }
-        msg.textContent = '✔️ Saved ' + sending + '/10 — ' + gradeOutcomeText(sending) + '. ' +
-          (moved > 0 ? '+' + moved + ' points added.' : moved < 0 ? Math.abs(moved) + ' points taken back.' : (Number(data.priorPoints) > 0 && sending > 0 ? 'No new points (already earned ' + data.priorPoints + ').' : '')) +
+        msg.textContent = '✔️ Saved ' + sending + '/10 — ' + gradeOutcomeText(sending, s) + '. ' +
+          (moved > 0 ? '+' + moved + (moved === 1 ? ' point' : ' points') + ' added.' : moved < 0 ? Math.abs(moved) + (moved === -1 ? ' point' : ' points') + ' taken back.' : (Number(data.priorPoints) > 0 && sending > 0 ? 'No new points (his best grade for this was already ' + data.priorPoints + '/10).' : '')) +
           (moved !== 0 && !data.pointsPosted ? ' ⚠️ The points could not be added (no Student Rewards profile).' : '');
         if(deleteBtn) deleteBtn.hidden = true;  // a graded recording can no longer be deleted
         card.classList.add('is-graded');
@@ -6422,7 +6424,7 @@ function wireGradeCard(card, s){
   noteEl.addEventListener('keydown', e => { e.stopPropagation(); });
   if(deleteBtn) deleteBtn.onclick = async () => {
     const who = gradeNameOf(s.sid) + ' · ' + gradeRefLabel(s);
-    if(!confirm('Delete this recording from ' + who + ' without grading it?\n\nThe student gets their 5 points back, no points are awarded, the posuk is not locked, and they can submit it again.')) return;
+    if(!confirm('Delete this recording from ' + who + ' without grading it?\n\n' + (s.submitCharged === true ? 'The student gets their 5 points back, no' : 'No') + ' points are awarded, the posuk is not locked, and they can submit it again.')) return;
     clearTimeout(timer); timer = null; gradeSavers.delete(send);
     card.querySelectorAll('[data-pts]').forEach(b => b.disabled = true); deleteBtn.disabled = true; msg.textContent = 'Deleting…';
     try{

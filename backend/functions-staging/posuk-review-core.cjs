@@ -4,10 +4,11 @@
 // The student makes ONE recording (reading + translation together) and
 // submits it. There is no AI grading: the teacher listens and grades it.
 //
-//   submit  : −5 points (the balance may go negative). The posuk is then
+//   submit  : free for Posuk Practice; −5 points for Mishnayos Practice (the balance may go negative). The posuk is then
 //             "pending" and cannot be submitted again until it is graded.
-//   grade   : the teacher taps a number from 0 to 10 and that number is the
-//             student's points (10 points for a 10). 10 = gold standard: the
+//   grade   : the teacher taps a number from 0 to 10. Posuk Practice pays half of it, rounded normally (10 and 9 = 5 points,
+//             8 and 7 = 4 ...). Mishnayos Practice, and Posuk recordings sent while sending still cost 5 points, pay the
+//             number itself (10 points for a 10): see pointsRule on the submission. 10 = gold standard: the
 //             posuk is locked for 30 days. 1-9 = points, no lock (the student
 //             may re-record for gold). 0 = no points, the student may retry.
 //             The teacher can change the number later: the server pays or
@@ -22,7 +23,7 @@
 //           Or a redo WITHOUT a mark (noMark): no grade and no points; the posuk
 //             just opens again and the student sees "Redo" with the note.
 //   discard : the teacher deletes a waiting recording without grading it.
-//             The 5-point charge is always refunded, nothing is awarded,
+//             A 5-point charge, if there was one, is refunded; nothing is awarded,
 //             the posuk is not locked and can be submitted again.
 //
 // Students can write their own attempt records, so nothing here trusts
@@ -31,7 +32,8 @@
 
 const wordMarks = require('./posuk-word-marks-core.cjs');
 
-const SUBMIT_COST = 5;
+const SUBMIT_COST = 5;        // Mishnayos Practice. Posuk Practice sends are free (pointsRule 'half').
+const HALF_RULE = 'half';
 const MAX_SPLIT_PARTS = 40;   // "Split into parts" makes 2-4; "Smaller parts" (a stored list per posuk) can be many more
 const SEFORIM = Object.freeze(['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim']);
 const GOLD_POINTS = 10;
@@ -64,8 +66,10 @@ function posukKeysForSelection(selectionKey){
 
 // Points to pay for one grade: only the part above the best score the student
 // already earned on this posuk before this recording.
-function pointsForGrade({ score, prior = 0 }){
-  return Math.max(0, score - prior);
+// rule 'half' = half the grade, rounded normally (at most 5). Both grades are turned into points by this recording's own rule.
+function pointsForGrade({ score, prior = 0, rule = null }){
+  const worth = n => rule === HALF_RULE ? Math.round(n / 2) : n;
+  return Math.max(0, worth(score) - worth(prior));
 }
 const statusForScore = score => score >= GOLD_POINTS ? 'gold' : score > 0 ? 'scored' : 'retry';
 
@@ -136,7 +140,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       }
       lineAudio.sort((a, b) => a.line - b.line);
     }
-    // Posuk Practice "Split into parts" and "Smaller parts": one recording per section, all sent together with one 5-point fee.
+    // Posuk Practice "Split into parts" and "Smaller parts": one recording per section, all sent together in one free send.
     // The attempt holds partAudio/<part number>, partsCount and partTexts. Every section must be there, in order.
     const partAudio = [];
     let partTexts = [];
@@ -186,6 +190,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       fail('Could not submit. Please try again.', 409);
     }
 
+    const cost = isMishnah ? SUBMIT_COST : 0;
     const submission = {
       id: attemptId, studentId, classId: validKey(classId) ? classId : null, selectionKey,
       sefer: validKey(String(sefer || '')) ? String(sefer) : null,
@@ -196,20 +201,22 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       ...(isMishnah ? { unit: 'mishnah', lineAudio } : {}),
       ...(partAudio.length ? { partAudio, partsCount: partAudio.length, partTexts } : {}),
       ...(redoFrom ? { redoFrom } : {}),
-      status: 'pending', submittedAt: t, submitCost: SUBMIT_COST
+      status: 'pending', submittedAt: t, submitCost: cost,
+      // Kept on the recording, so one that was paid for keeps the old points even when it is graded or changed later.
+      ...(isMishnah ? {} : { pointsRule: HALF_RULE })
     };
     await submissionRef(studentId, attemptId).set(submission);
     if(redoFrom) await submissionRef(studentId, redoFrom.id).update({ redoResolvedAt: t, redoResolvedBy: attemptId }).catch(() => {});
 
     let charge = { ok: false, error: 'No Student Rewards profile.' };
     const rewardStudentId = resolveRewardStudentId ? await resolveRewardStudentId(studentId) : null;
-    if(rewardStudentId){
+    if(rewardStudentId && cost){
       charge = await postPoints({ requestId: `posuksubmit_${studentId}_${attemptId}`.slice(0, 220), rewardStudentId, studentId,
-        source: SOURCES.submit, amount: -SUBMIT_COST, reason: `${isMishnah ? 'Mishnayos' : 'Posuk'} Practice submitted — ${sel.prefix} Perek ${sel.perek} · ${isMishnah ? 'Mishnah section' : 'Posuk'} ${sel.start}${sel.end > sel.start ? '–' + sel.end : ''}`,
+        source: SOURCES.submit, amount: -cost, reason: `${isMishnah ? 'Mishnayos' : 'Posuk'} Practice submitted — ${sel.prefix} Perek ${sel.perek} · ${isMishnah ? 'Mishnah section' : 'Posuk'} ${sel.start}${sel.end > sel.start ? '–' + sel.end : ''}`,
         record: { submissionId: attemptId, selectionKey, perek: sel.perek, posuk: sel.start } });
     }
     await submissionRef(studentId, attemptId).update({ submitCharged: !!charge.ok, rewardStudentId: rewardStudentId || null });
-    return { ok: true, submission: { ...submission, submitCharged: !!charge.ok }, pointsCharged: charge.ok ? SUBMIT_COST : 0, balanceAfter: charge.balanceAfter ?? null };
+    return { ok: true, submission: { ...submission, submitCharged: !!charge.ok }, pointsCharged: charge.ok ? cost : 0, balanceAfter: charge.balanceAfter ?? null };
   }
 
   // Shared by grade and discard: the teacher must own this student and class.
@@ -272,7 +279,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     // this recording's own score, so only trust it for a first grade.
     if(before.status !== 'pending' && !(before.priorPoints !== undefined && before.priorPoints !== null)) prior = 0;
     const status = markless ? 'redo' : statusForScore(score);
-    const target = markless ? 0 : pointsForGrade({ score, prior });
+    const target = markless ? 0 : pointsForGrade({ score, prior, rule: before.pointsRule });
     let delta = 0, seq = 0, paidBefore = 0;
     const tx = await ref.transaction(cur => {
       if(cur === null) return null;
@@ -328,7 +335,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
 
   // The teacher deletes a waiting recording without grading it. The record is
   // kept (status "deleted"), nothing is awarded, the posuk is not locked, and
-  // the 5-point submit charge is always refunded.
+  // a 5-point submit charge, if there was one, is refunded.
   // byStudent: the student deleting their own recording (same rule: only while it is still waiting for the teacher).
   async function discard({ teacherEmail, scope, studentId, submissionId, byStudent = false }){
     const t = now();

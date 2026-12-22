@@ -312,7 +312,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 20000}).toBe('pending');
   const savedAttempt: any = Object.values(await readFixture(attemptsPath) || {}).find((row: any) => row.combinedAudioStoragePath);
   expect(savedAttempt.combinedAudioStoragePath).toContain(`posukPractice/${ariId}/Vayeira_18_1_combined_`);
-  expect(await readFixture(rewardBalancePath)).toBe(-2); // 3 − 5: the charge may go below zero
+  expect(await readFixture(rewardBalancePath)).toBe(3); // sending is free
   // Locked until the teacher grades it, also after a reload.
   await expect(page.locator('#combinedStateBox')).toContainText('You sent this to your teacher');
   await expect(page.locator('#combinedRecordStage')).toBeHidden();
@@ -357,12 +357,12 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await gradeCard.locator('[data-pts="10"]').click();
   await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('gold');
   expect((await readFixture(reviewPath))?.score).toBe(10);
-  expect(await readFixture(rewardBalancePath)).toBe(8); // −2 + 10 points
+  expect(await readFixture(rewardBalancePath)).toBe(8); // 3 + 5 points: half of the 10
   await expect(gradeCard.locator('[data-field="msg"]')).toContainText('Saved 10/10',{timeout:15000});
-  // The teacher can change it again: 6 takes back 4 points and removes the one-month lock.
+  // The teacher can change it again: 6 takes back 2 points and removes the one-month lock.
   await gradeCard.locator('[data-pts="6"]').click();
   await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('scored');
-  expect(await readFixture(rewardBalancePath)).toBe(4);
+  expect(await readFixture(rewardBalancePath)).toBe(6);
   await gradeCard.locator('[data-pts="10"]').click();
   await expect.poll(async()=>(await readFixture(reviewPath))?.status, {timeout: 30000}).toBe('gold');
   expect(await readFixture(rewardBalancePath)).toBe(8);

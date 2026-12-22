@@ -46,7 +46,7 @@ export async function studentPage(browser: Browser, site: string, cls: string) {
 }
 export const openPosuk = async (page: Page, site: string, perek: number, posuk: number) => {
   await page.goto(`${site}/record_pesukim/student.html?sefer=Bereishis&perek=${perek}&posuk=${posuk}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#combinedRecordBtn').or(page.locator('#splitOffBtn')).first()).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('#combinedRecordBtn, #splitOffBtn').filter({ visible: true }).first()).toBeVisible({ timeout: 60000 });
 };
 /* A clean start: parts an earlier run left unsent come back on their own, so throw them away. */
 export async function wholePosuk(page: Page) {

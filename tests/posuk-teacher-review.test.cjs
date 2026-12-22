@@ -53,25 +53,29 @@ test('points: the grade is the points, minus what was already earned on the posu
   assert.equal(core.pointsForGrade({ score: 7 }), 7);
   assert.equal(core.pointsForGrade({ score: 10, prior: 6 }), 4);
   assert.equal(core.pointsForGrade({ score: 4, prior: 6 }), 0);
+  // Posuk Practice: half the grade, rounded normally (owner, 2026-12-22): 10 and 9 = 5, 8 and 7 = 4, 6 and 5 = 3 ...
+  assert.deepEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(score => core.pointsForGrade({ score, rule: 'half' })), [5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0]);
+  assert.equal(core.pointsForGrade({ score: 10, prior: 6, rule: 'half' }), 2);
+  assert.equal(core.pointsForGrade({ score: 10, prior: 9, rule: 'half' }), 0);
   assert.equal(core.statusForScore(10), 'gold'); assert.equal(core.statusForScore(3), 'scored'); assert.equal(core.statusForScore(0), 'retry');
 });
 
-test('submit charges 5 points and the balance may go negative', async () => {
+test('sending a Posuk Practice recording is free: no charge, no points entry', async () => {
   const s = setup({ balance: 2 });
   const r = await s.review.submit({ studentId: SID, classId: 'et', selectionKey: s.key, attemptId: 'a1', hebrewText: 'וַיְהִי' });
-  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 5);
-  assert.equal(s.balance(), -3);
+  assert.equal(r.ok, true); assert.equal(r.pointsCharged, 0);
+  assert.equal(s.balance(), 2);
   assert.equal(s.db.root.posukPractice.reviews[SID][KEY].status, 'pending');
   assert.equal(s.db.root.posukPractice.submissions[SID].a1.status, 'pending');
-  const pr = s.db.root.studentRewards.pointRequests[`posuksubmit_${SID}_a1`];
-  assert.equal(pr.status, 'approved'); assert.equal(pr.actualAmount, -5); assert.equal(pr.source, 'posuk-submit');
+  assert.equal(s.db.root.studentRewards.pointRequests, undefined);
+  assert.equal(s.db.root.posukPractice.submissions[SID].a1.submitCost, 0); assert.equal(s.db.root.posukPractice.submissions[SID].a1.submitCharged, false);
 });
 
-test('submitting the same attempt twice charges once', async () => {
+test('submitting the same attempt twice sends once', async () => {
   const s = setup({ balance: 10 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   const again = await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
-  assert.equal(again.alreadySubmitted, true); assert.equal(s.balance(), 5);
+  assert.equal(again.alreadySubmitted, true); assert.equal(s.balance(), 10);
 });
 
 test('no new submission while one is waiting for the teacher', async () => {
@@ -79,7 +83,7 @@ test('no new submission while one is waiting for the teacher', async () => {
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   s.db.root.posukPractice.attempts[SID][KEY].a2 = { combinedAudioStoragePath: `posukPractice/${SID}/${KEY}_combined_a2.webm` };
   await assert.rejects(s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a2' }), /waiting for your teacher/);
-  assert.equal(s.balance(), 5);
+  assert.equal(s.balance(), 10);
   // A range that overlaps the pending posuk is blocked too.
   s.db.root.posukPractice.attempts[SID]['Vayeitzei_29_4-6'] = { r1: { combinedAudioStoragePath: `posukPractice/${SID}/x_r1.webm` } };
   await assert.rejects(s.review.submit({ studentId: SID, selectionKey: 'Vayeitzei_29_4-6', attemptId: 'r1' }), /waiting/);
@@ -103,19 +107,19 @@ test('0: no points, student may retry', async () => {
   const s = setup({ balance: 10 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   const g = await grade(s, 'a1', 0);
-  assert.equal(g.points, 0); assert.equal(s.balance(), 5);
+  assert.equal(g.points, 0); assert.equal(s.balance(), 10);
   const sub = s.db.root.posukPractice.submissions[SID].a1;
   assert.equal(sub.score, 0); assert.equal(s.db.root.posukPractice.reviews[SID][KEY].status, 'retry');
   const again = await sendAttempt(s, 'a2');
-  assert.equal(again.ok, true); assert.equal(s.balance(), 0);
+  assert.equal(again.ok, true); assert.equal(s.balance(), 10);
 });
 
-test('10: +10 points from a negative balance, locked for a month', async () => {
-  const s = setup({ balance: 0 });
+test('10: +5 points from a negative balance, locked for a month', async () => {
+  const s = setup({ balance: -5 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   assert.equal(s.balance(), -5);
   const g = await grade(s, 'a1', 10);
-  assert.equal(g.points, 10); assert.equal(s.balance(), 5);
+  assert.equal(g.points, 5); assert.equal(s.balance(), 0);
   const row = s.db.root.posukPractice.reviews[SID][KEY];
   assert.equal(row.status, 'gold'); assert.equal(row.score, 10);
   assert.equal(row.lockedUntil, 1_000_000 + core.LOCK_MS);
@@ -124,39 +128,39 @@ test('10: +10 points from a negative balance, locked for a month', async () => {
   assert.equal((await sendAttempt(s, 'a2')).ok, true);
 });
 
-test('1-9: points equal the grade, no lock', async () => {
+test('1-9: points are half the grade, the grade itself is kept, no lock', async () => {
   const s = setup({ balance: 5 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   const g = await grade(s, 'a1', 7);
-  assert.equal(g.points, 7); assert.equal(g.status, 'scored'); assert.equal(s.balance(), 7);
+  assert.equal(g.points, 4); assert.equal(g.score, 7); assert.equal(g.status, 'scored'); assert.equal(s.balance(), 9);
   const row = s.db.root.posukPractice.reviews[SID][KEY];
-  assert.equal(row.status, 'scored'); assert.equal(row.lockedUntil, null);
+  assert.equal(row.status, 'scored'); assert.equal(row.lockedUntil, null); assert.equal(row.score, 7); assert.equal(row.bestPoints, 7); assert.equal(row.pointsAwarded, 4);
   assert.equal((await sendAttempt(s, 'a2')).ok, true);
 });
 
 test('the teacher can change a grade: only the difference moves, the lock follows', async () => {
   const s = setup({ balance: 5 });
-  await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });   // balance 0
-  await grade(s, 'a1', 6);  assert.equal(s.balance(), 6);
+  await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });   // balance 5
+  await grade(s, 'a1', 6);  assert.equal(s.balance(), 8);
   await grade(s, 'a1', 10); assert.equal(s.balance(), 10);
   assert.equal(s.db.root.posukPractice.reviews[SID][KEY].status, 'gold');
-  const lower = await grade(s, 'a1', 8); assert.equal(lower.points, -2); assert.equal(s.balance(), 8);
+  const lower = await grade(s, 'a1', 8); assert.equal(lower.points, -1); assert.equal(s.balance(), 9);
   const row = s.db.root.posukPractice.reviews[SID][KEY];
   assert.equal(row.status, 'scored'); assert.equal(row.lockedUntil, null);   // lock removed
-  const same = await grade(s, 'a1', 8); assert.equal(same.points, 0); assert.equal(s.balance(), 8);
-  await grade(s, 'a1', 0); assert.equal(s.balance(), 0);
+  const same = await grade(s, 'a1', 8); assert.equal(same.points, 0); assert.equal(s.balance(), 9);
+  await grade(s, 'a1', 0); assert.equal(s.balance(), 5);
   assert.equal(s.db.root.posukPractice.submissions[SID].a1.score, 0);
   assert.equal(s.db.root.posukPractice.submissions[SID].a1.pointsPaid, 0);
 });
 
 test('re-record pays only the difference from the best earlier grade', async () => {
   const s = setup({ balance: 20 });
-  await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });   // 15
-  await grade(s, 'a1', 6); assert.equal(s.balance(), 21);
-  await sendAttempt(s, 'a2'); assert.equal(s.balance(), 16);
-  const g = await grade(s, 'a2', 10); assert.equal(g.points, 4); assert.equal(s.balance(), 20);
-  await grade(s, 'a2', 5); assert.equal(s.balance(), 16);   // 5 is below the 6 already earned: nothing paid for this recording
-  await grade(s, 'a2', 9); assert.equal(s.balance(), 19);   // 9 - 6 = 3
+  await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
+  await grade(s, 'a1', 6); assert.equal(s.balance(), 23);
+  await sendAttempt(s, 'a2'); assert.equal(s.balance(), 23);
+  const g = await grade(s, 'a2', 10); assert.equal(g.points, 2); assert.equal(s.balance(), 25);   // 5 in all for this posuk
+  await grade(s, 'a2', 4); assert.equal(s.balance(), 23);   // below the best grade: nothing paid for this recording
+  await grade(s, 'a2', 8); assert.equal(s.balance(), 24);   // 4 - 3 = 1
 });
 
 test('grade checks: whole number 0-10, teacher must have the student, deleted cannot be graded', async () => {
@@ -166,14 +170,14 @@ test('grade checks: whole number 0-10, teacher must have the student, deleted ca
   await assert.rejects(grade(s, 'a1', -1), /0 to 10/);
   await assert.rejects(grade(s, 'a1', 7.5), /0 to 10/);
   await assert.rejects(s.review.grade({ scope: { students: {}, selected: 'wt' }, studentId: SID, submissionId: 'a1', points: 5 }), /does not belong/);
-  assert.equal(s.balance(), -5);
+  assert.equal(s.balance(), 0);
 });
 
-test('Delete: refunds the 5 points, no lock, only while ungraded', async () => {
+test('Delete: nothing was charged so nothing is refunded, no lock, only while ungraded', async () => {
   const s = setup({ balance: 5 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   const d = await s.review.discard({ teacherEmail: 't@x', scope: teacherScope, studentId: SID, submissionId: 'a1' });
-  assert.equal(d.refunded, 5); assert.equal(s.balance(), 5);
+  assert.equal(d.refunded, 0); assert.equal(s.balance(), 5);
   assert.equal(s.db.root.posukPractice.submissions[SID].a1.status, 'deleted');
   assert.equal(s.db.root.posukPractice.reviews && s.db.root.posukPractice.reviews[SID], undefined);
   await assert.rejects(grade(s, 'a1', 5), /deleted/);
@@ -182,12 +186,12 @@ test('Delete: refunds the 5 points, no lock, only while ungraded', async () => {
   await assert.rejects(s.review.discard({ scope: teacherScope, studentId: SID, submissionId: 'a2' }), /already graded/);
 });
 
-test('Student delete: own ungraded recording only; refunds 5, frees the posuk, refused once graded', async () => {
+test('Student delete: own ungraded recording only; frees the posuk, refused once graded', async () => {
   const s = setup({ balance: 5 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
-  assert.equal(s.balance(), 0);
+  assert.equal(s.balance(), 5);
   const d = await s.review.discard({ byStudent: true, studentId: SID, submissionId: 'a1' });
-  assert.equal(d.refunded, 5); assert.equal(s.balance(), 5);
+  assert.equal(d.refunded, 0); assert.equal(s.balance(), 5);
   const row = s.db.root.posukPractice.submissions[SID].a1;
   assert.equal(row.status, 'deleted'); assert.equal(row.deletedBy, 'student');
   assert.equal(s.db.root.posukPractice.reviews && s.db.root.posukPractice.reviews[SID], undefined);
@@ -226,7 +230,43 @@ test('old cached pages (gold + mistakes) still grade', async () => {
   const s = setup({ balance: 0 });
   await s.review.submit({ studentId: SID, selectionKey: s.key, attemptId: 'a1' });
   const g = await s.review.grade({ scope: teacherScope, studentId: SID, submissionId: 'a1', gold: true, mistakes: 2 });
-  assert.equal(g.points, 8); assert.equal(g.score, 8);
+  assert.equal(g.points, 4); assert.equal(g.score, 8);
+});
+
+// A recording sent while sending cost 5 points has no pointsRule and submitCharged true.
+function paidBefore(s, id = 'a1'){
+  s.db.root.posukPractice.submissions = { [SID]: { [id]: { id, studentId: SID, classId: 'et', selectionKey: KEY, posukKeys: [KEY], perek: 29, startPosuk: 5, endPosuk: 5, status: 'pending', submittedAt: 1, submitCost: 5, submitCharged: true, rewardStudentId: 'rw1' } } };
+  s.db.root.posukPractice.reviews = { [SID]: { [KEY]: { status: 'pending', submissionId: id, selectionKey: KEY, submittedAt: 1, bestPoints: 0 } } };
+}
+test('a recording he already paid 5 points to send keeps the old points, also when the grade changes later', async () => {
+  const s = setup({ balance: 0 }); paidBefore(s);
+  assert.equal((await grade(s, 'a1', 7)).points, 7); assert.equal(s.balance(), 7);
+  await grade(s, 'a1', 10); assert.equal(s.balance(), 10);
+});
+test('a recording he already paid 5 points to send still gives them back when it is deleted', async () => {
+  const s = setup({ balance: 0 }); paidBefore(s);
+  const d = await s.review.discard({ byStudent: true, studentId: SID, submissionId: 'a1' });
+  assert.equal(d.refunded, 5); assert.equal(s.balance(), 5);
+});
+
+test('halved points never halve a mark: weekly marks and grade alerts show the teacher\'s 0-10 grade', () => {
+  const W = require('../shared/weekly-practice-marks-core.js'), A = require('../shared/grade-alerts-core.js');
+  const sub = { id: 'a1', status: 'scored', score: 7, pointsAwarded: 4, pointsPaid: 4, pointsRule: 'half', gradedAt: 1000, perek: 29, startPosuk: 5, endPosuk: 5 };
+  assert.equal(W.posukGrade10(sub), 7); assert.equal(W.posukPercent(sub), 70);
+  const [item] = A.fromPosuk({ a1: sub });
+  assert.equal(item.gradeText, '7/10'); assert.equal(item.pointsText, '+4 points');
+});
+
+test('the Posuk Practice page says sending is free, Mishnayos Practice still says 5 points', () => {
+  const page = fs.readFileSync('record_pesukim/student.html', 'utf8'), mish = fs.readFileSync('record-mishnayos/student.html', 'utf8');
+  assert.doesNotMatch(page, /costs? 5 points|SUBMIT_COST|5 point fee/i);
+  assert.match(page, /Send to my teacher \(free\)/);
+  assert.match(mish, /COMBINED_SUBMIT_COST = 5/);
+  // The REDO and new-grades notices start below the My Progress / Not you? buttons, never on them.
+  assert.match(page, /id="whoRow" style="[^"]*margin-bottom:12px/);
+});
+test('both copies of the review code are the same', () => {
+  assert.equal(fs.readFileSync('backend/functions/posuk-review-core.cjs', 'utf8'), fs.readFileSync('backend/functions-staging/posuk-review-core.cjs', 'utf8'));
 });
 
 test('rules: students and the browser can never write submissions or reviews', () => {

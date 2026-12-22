@@ -75,7 +75,7 @@ async function recordAndSend(page: Page, posuk: number) {
   await page.locator('#combinedSubmitBtn').click();
   const body = await (await sent).json();
   expect(body.ok).toBe(true);
-  expect(body.pointsCharged).toBe(5);
+  expect(body.pointsCharged).toBe(0);
   return body;
 }
 
@@ -100,7 +100,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   const windowSet = await tp.evaluate(async cls => { try { await (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/classes/' + cls + '/posukPracticeLimit').set({ startSefer: 'Bereishis', startPerek: 1, startPosuk: 1, endSefer: 'Bereishis', endPerek: 1, endPosuk: 31 }); return true; } catch (e) { return String(e); } }, CLASS);
   expect(windowSet).toBe(true);
 
-  // ---- the boy records and sends posuk 6 (5 points), then waits on the home page
+  // ---- the boy records and sends posuk 6 (free), then waits on the home page
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const sp = await sctx.newPage();
   await signInStudent(sp, student());

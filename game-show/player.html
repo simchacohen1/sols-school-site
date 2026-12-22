@@ -260,7 +260,7 @@ const firebaseConfig = {
 };
 // --------------------------------------------------------------------
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig); // a shared script may have started it first
 const db = firebase.database();
 // Every class, including ET and WT, uses its own Game Show session and question set.
 const REQUESTED_GS_CLASS = (new URLSearchParams(location.search).get('class') || sessionStorage.getItem('b3Games_studentClass') || 'unassigned').trim();
@@ -557,17 +557,23 @@ document.addEventListener('keydown', e => {
 
 function mustSitOut(data, name) { return false; }
 
+// Boys cannot write the live game; the signed-in server action does it for them.
+async function postGameShowAction(body) {
+  const token = await gameShowAuth.currentUser.getIdToken();
+  const response = await fetch(GAME_SHOW_ACTION_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),cache:'no-store'});
+  return { ok: response.ok, result: await response.json().catch(() => ({})) };
+}
+
 function buzzIn() {
+  const pressedAt = serverNow(); // the server ranks buzzes by this, not by who arrives first
   if(teacherPreview){renderGameSnapshot({val:()=>({...lastData,buzzedBy:myName})});playBuzzSound();return;}
   if (masterBlocked || !myName) return;
   if (!lastData || lastData.roundActive !== true) return;
   if (lockedUntil && serverNow() < lockedUntil) return;
   if (lastData && (lastData.buzzedBy || lastData.narrationLocked || serverNow() < (lastData.buzzUnlockAt || 0))) return;
-  // The authenticated server action performs the transaction so students
-  // cannot write shared Game Show answer state directly.
-  gameShowAuth.currentUser?.getIdToken().then(token=>fetch(GAME_SHOW_ACTION_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'buzz'}),cache:'no-store'})).then(async response=>{
-    if(!response?.ok){const result=await response?.json().catch(()=>({}));document.getElementById('status').textContent=result?.error||'Could not buzz in. Please try again.';}
-    else if(!lastData?.revealDelayOn)playBuzzSound();
+  postGameShowAction({action:'buzz',pressedAt}).then(({ok,result})=>{
+    if(!ok){document.getElementById('status').textContent=result.error||'Could not buzz in. Please try again.';}
+    else if(!lastData?.revealDelayOn&&result.won!==false)playBuzzSound();
   }).catch(()=>{document.getElementById('status').textContent='Could not buzz in. Please try again.';});
 }
 
@@ -588,7 +594,7 @@ function updateBuzzAvailability() {
   }
   if (lastData.narrationLocked) {
     buzzBtn.disabled = true;
-    countdownEl.textContent = 'Listen to the question and colored choices…';
+    countdownEl.textContent = 'Listen to the question…';
     if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
   } else if (lockedUntil && now < lockedUntil) {
     buzzBtn.disabled = true;
@@ -716,7 +722,7 @@ function renderGameSnapshot(snapshot){
 }
 </script>
 
-<script src="team-modes.js?v=20261015-colored-choices1"></script>
+<script src="team-modes.js?v=20261222-buzz-reveal1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

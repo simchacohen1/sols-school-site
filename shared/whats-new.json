@@ -43,6 +43,15 @@
           "items": [
             "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim."
           ]
+        },
+        {
+          "title": "Game Show",
+          "icon": "🎤",
+          "items": [
+            "Multiple choice: boys see only the question at first. The colored choices appear on every screen, and are read aloud if you turned that on, once someone buzzes in.",
+            "Fair buzzer: the boy who pressed first wins, even if his internet is slower.",
+            "Multiple choice: when a boy taps a color, his answer and points are saved again. Picking a teammate to help and stealing work too."
+          ]
         }
       ]
     },

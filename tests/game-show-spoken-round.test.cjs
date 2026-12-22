@@ -80,10 +80,13 @@ function host() {
     setTimeout() { return 1; }, clearTimeout() {}
   });
   vm.runInContext(script, context, { filename: 'team-modes.js' });
-  return { window, document, get, spoken, state: () => state };
+  // What the server does to the live game; every screen sees it.
+  const live = values => { state = { ...state, ...values }; notify(); };
+  const board = () => stage.children.find(c => c.id === 'teacherColorChoices');
+  return { window, document, get, spoken, live, board, state: () => state };
 }
 
-test('host locks the buzzer during colored narration, then unlocks when reading completes', async () => {
+test('host locks the buzzer while the question is read, then unlocks when reading completes', async () => {
   const h = host();
   h.window.startGameShow();
   await Promise.resolve();
@@ -92,7 +95,8 @@ test('host locks the buzzer during colored narration, then unlocks when reading 
   assert.equal(h.state().narrationLocked, true);
   assert.equal(h.state().buzzUnlockAt, 0);
   assert.equal(h.spoken.length, 1);
-  assert.match(h.spoken[0].text, /Red: Two.*Blue: One.*Green: Three.*Yellow: Four/);
+  assert.match(h.spoken[0].text, /How many malochim came/);
+  assert.doesNotMatch(h.spoken[0].text, /Red|Blue|Green|Yellow/, 'choices are not read before a buzz');
   assert.doesNotMatch(h.spoken[0].text, /correctIndex|the correct answer|Answer: Three/i);
   h.spoken[0].onend();
   assert.equal(h.state().narrationLocked, false);
@@ -123,4 +127,57 @@ test('teacher can stop narration manually to unlock the active round', async () 
   assert.equal(h.state().narrationLocked, true);
   h.get('stopNarrationBtn').handlers.click();
   assert.equal(h.state().narrationLocked, false);
+});
+
+async function openRound(h) {
+  h.window.startGameShow();
+  await Promise.resolve();
+  h.spoken[0].onend();
+}
+
+test('teacher board hides the choices until a buzz, and hides them again if the buzzer is cleared', async () => {
+  const h = host();
+  h.live({ multipleChoice: true, readChoices: true });
+  assert.equal(h.board().hidden, true, 'before the show starts');
+  await openRound(h);
+  assert.equal(h.board().hidden, true, 'buzzers open, nobody buzzed');
+  assert.equal(h.board().children.length, 0, 'the choices are not even on the page');
+  h.live({ buzzedBy: 'Ari' });
+  assert.equal(h.board().hidden, false);
+  assert.deepEqual(h.board().children.map(c => c.textContent), ['Red: Two', 'Blue: One', 'Green: Three', 'Yellow: Four']);
+  h.live({ buzzedBy: null });
+  assert.equal(h.board().hidden, true);
+});
+
+test('choices are read once, right after a buzz, and again for the boy who steals', async () => {
+  const h = host();
+  await openRound(h);
+  assert.equal(h.spoken.length, 1);
+  h.live({ buzzedBy: 'Ari' });
+  assert.equal(h.spoken.length, 2);
+  assert.match(h.spoken[1].text, /Red: Two.*Blue: One.*Green: Three.*Yellow: Four/);
+  assert.doesNotMatch(h.spoken[1].text, /How many malochim|correct/i);
+  h.live({ selectedPlayer: 'Ari' });
+  assert.equal(h.spoken.length, 2, 'other live changes do not repeat the reading');
+  h.live({ teamMode: true, buzzedBy: null, stealTeam: 'B' });
+  assert.equal(h.board().hidden, false, 'a steal keeps the choices up');
+  assert.equal(h.spoken.length, 2);
+  h.live({ buzzedBy: 'Benny' });
+  assert.equal(h.spoken.length, 3);
+});
+
+test('choices are not read aloud when the setting is off', async () => {
+  const h = host();
+  h.get('readChoicesToggle').checked = false;
+  h.window.startGameShow();
+  await Promise.resolve();
+  h.live({ buzzedBy: 'Ari' });
+  assert.equal(h.spoken.length, 0);
+  assert.equal(h.board().hidden, false);
+});
+
+test('a second teacher screen does not read the choices too', () => {
+  const h = host();
+  h.live({ roundToken: 'opened-elsewhere', roundActive: true, multipleChoice: true, readChoices: true, buzzedBy: 'Ari' });
+  assert.equal(h.spoken.length, 0);
 });

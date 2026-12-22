@@ -1,7 +1,7 @@
 'use strict';
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
-const {safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz}=require('./game-show-student-questions-core.cjs');
+const {safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,recordBuzz,settleBuzz,answerChoice,chooseHelper}=require('./game-show-student-questions-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
 exports.safeQuestion=safeQuestion;
 exports.isActiveStudentAccess=isActiveStudentAccess;
@@ -46,7 +46,31 @@ exports.gameShowStudentAction=onRequest({region:'us-central1',cors:['https://sim
     if(identity.b3StudentRole!=='student'||!sid||!classId||!name)return res.status(403).json({error:'Student sign-in required.'});
     const rtdb=admin.database(),base=`b3Games/workspaces/b3-2026/classes/${classId}`,cls=await rtdb.ref(base).get(),membership=await rtdb.ref(`${base}/members/${sid}`).get();
     if(!cls.exists()||cls.child('active').val()!==true||!membership.exists()||membership.child('active').val()!==true||cls.child('toolGrants/game-show').val()!==true)return res.status(403).json({error:'Active Game Show class membership required.'});
-    if(req.body?.action!=='buzz')return res.status(400).json({error:'Unknown Game Show action.'});
+    const action=req.body?.action;
+    if(action==='answer'||action==='helper'){
+      const live=rtdb.ref(`questionSets/classes/${classId}/live`);
+      let correctIndex=null;
+      if(action==='answer'){
+        // The answer key is read here and never sent to a boy's page.
+        const qIndex=Number(req.body.qIndex);
+        const q=Number.isInteger(qIndex)&&qIndex>=0?(await rtdb.ref(`questionSets/classes/${classId}/set/questions/${qIndex}`).get()).val():null;
+        const count=Array.isArray(q?.choices)?q.choices.length:0;
+        if(!Number.isInteger(req.body.choice)||req.body.choice<0||req.body.choice>=count)return res.status(400).json({error:'Unknown answer choice.'});
+        if(!Number.isInteger(q.correctIndex))return res.status(409).json({error:'This question has no correct choice marked. Ask your teacher.'});
+        correctIndex=q.correctIndex;
+      }
+      let done=false;
+      const saved=await live.transaction(current=>{
+        done=false;
+        if(current===null)return null; // let Firebase fetch the real game and run this again
+        const next=action==='answer'?answerChoice(current,name,req.body,correctIndex,Date.now()):chooseHelper(current,name,req.body);
+        if(!next)return;
+        done=true;return next;
+      },undefined,false);
+      if(saved.committed&&done)return res.status(200).json({ok:true});
+      return res.status(409).json({error:action==='answer'?'It is not your turn to answer.':'That teammate cannot help now.'});
+    }
+    if(action!=='buzz')return res.status(400).json({error:'Unknown Game Show action.'});
     const game=rtdb.ref(`questionSets/classes/${classId}/live`),now=Date.now();let accepted=false;
     const result=await game.transaction(current=>{
       accepted=false;
@@ -54,22 +78,23 @@ exports.gameShowStudentAction=onRequest({region:'us-central1',cors:['https://sim
       // (current is null). Return null so Firebase fetches the real value
       // and runs this again, instead of rejecting the buzz.
       if(current===null)return null;
-      // Enforce the display/timing locks on the trusted writer as well as on
-      // the read-only student client.
-      if(!canAcceptStudentBuzz(current,now))return;
-      if(current.revealDelayOn){current.buzzPool=current.buzzPool||{};if(current.buzzPool[name])return;current.buzzPool[name]=now;}
-      else{
-        const round=String(current.buzzOpenAt||0)+':'+(current.qIndex||0);
-        if(current.lastWinnerRound!==round){current.lastWinnerStreak=current.lastWinner===name?(Number(current.lastWinnerStreak)||0)+1:1;current.lastWinner=name;current.lastWinnerRound=round;}
-        current.buzzedBy=name;current.selectedPlayer=name;current.answeredPlayers=current.answeredPlayers||{};current.answeredPlayers[name]=true;
-      }
-      accepted=true;return current;
+      // recordBuzz enforces the display/timing locks, the team turn and the
+      // claimed press time on the trusted writer.
+      const next=recordBuzz(current,name,req.body.pressedAt,now);
+      if(!next)return;
+      accepted=true;return next;
     },undefined,false);
-    if(result.committed&&accepted)return res.status(200).json({ok:true});
-    return res.status(409).json({error:'That round is no longer open for your buzz.'});
+    if(!result.committed||!accepted)return res.status(409).json({error:'That round is no longer open for your buzz.'});
+    const opened=result.snapshot.child('buzzWindow/openedAt').val();
+    if(opened===null)return res.status(200).json({ok:true}); // pool mode: the teacher's screen picks
+    // Give slower connections a moment to arrive, then the earliest press wins.
+    // Every accepted request tries to settle; the first one does it.
+    await new Promise(done=>setTimeout(done,Math.max(0,Math.min(BUZZ_WINDOW_MS,opened+BUZZ_WINDOW_MS-Date.now()))));
+    const settled=await game.transaction(current=>current===null?null:settleBuzz(current),undefined,false);
+    return res.status(200).json({ok:true,won:settled.snapshot.child('buzzedBy').val()===name});
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('gameShowStudentAction',error);
-    return res.status(code).json({error:code===500?'Game Show could not record your buzz.':error.message});
+    return res.status(code).json({error:code===500?'Game Show could not save that. Please try again.':error.message});
   }
 });

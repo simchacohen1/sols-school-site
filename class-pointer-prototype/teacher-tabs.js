@@ -67,7 +67,9 @@
         if(start&&!fed.has(k)&&(companionWant(entry.id)||entry.mirrorLevel&&entry.mirrorLevel!=='off'))b.send(entry.connection,{type:'mirror-ctl',level:'off'});
         if(start)fed.add(k);else fed.delete(k);
       }
-      if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',at:Date.now()});
+      if(m.msg.type==='mirror-ctl')levels.set(entry.id,{level:['light','full'].includes(m.msg.level)?m.msg.level:'off',slow:m.msg.slow===true,at:Date.now()});
+      // This tab (or the principal) is showing his small tile right now: he is not slowed down because of the other tab.
+      if(m.msg.type==='mirror-ctl'&&m.msg.slow===true&&(entry.mirrorLevel==='light'&&!entry.mirrorSlow||window.ClassPointerWatchers?.viewing?.())){b.send(entry.connection,{type:'mirror-ctl',level:m.msg.level});return}
       b.send(entry.connection,m.msg);return;
     }
     if(m.t==='dash'&&DASH_OK.includes(m.fn)&&Array.isArray(m.args)){
@@ -81,7 +83,7 @@
   }
   function snapshot(){
     const b=B(),out=[];if(!b)return out;
-    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible})};
+    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible,leavingAt:m.leavingAt||0})};
     for(const m of b.members().values())add(m,false);
     if(b.presence)for(const m of b.presence().values())add(m,true);
     return out.slice(0,200);
@@ -105,6 +107,8 @@
     // A principal who is watching needs this boy's page too (teacher-watch.js).
     return own==='full'?own:window.ClassPointerWatchers?.want?.(id)||own;
   }
+  // The companion shows another boy large, so it needs this one only every few seconds.
+  const companionSlow=id=>levels.get(id)?.slow===true;
   // A poll starts in this tab: any other tab of this class drops its own.
   function pollStarted(){pollTab='';post({t:'poll-here'})}
   function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
@@ -127,7 +131,7 @@
       p={id,admitted:true,proxy:true,connection:{open:true,peer:id,close(){},send(msg){if(msg&&SEND_OK(msg.type))post({t:'send',id,msg})}}};
       proxies.set(id,p);
     }
-    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible});
+    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible,leavingAt:row.leavingAt||0});
     return p;
   }
   function applyRoster(list){
@@ -147,6 +151,7 @@
       try{window.ClassPointerBoards?.studentLeft(p)}catch{}
     }
     // The list comes every few seconds: the boys' table is only drawn again when something in it changed.
+    try{window.ClassPointerBoards?.looked?.()}catch{}
     if(key!==rosterKey){rosterKey=key;document.dispatchEvent(new CustomEvent('classpointer:roster'))}
   }
   function onCompanion(m){
@@ -209,7 +214,7 @@
   window.addEventListener('pagehide',leave);
   for(const type of ['focus','online','pageshow'])window.addEventListener(type,back);
   for(const type of ['visibilitychange','resume'])document.addEventListener?.(type,back);
-  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,pollStarted,companionWant,ownerEnded,channelName:NAME,
+  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,pollStarted,companionWant,companionSlow,ownerEnded,channelName:NAME,
     stopCompanion,ownerClosed:()=>companion&&closed,state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
   open();
 })();

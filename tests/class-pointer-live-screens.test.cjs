@@ -49,10 +49,10 @@ test('when the teacher asks, the page records with private things masked and sho
   assert.equal(JSON.stringify(s.api.state()),JSON.stringify({level:'off',recording:false}));
 });
 
-test('changing light to full restarts the recorder with smoother canvas sampling',async()=>{
+test('changing light to full only changes the pace: no new recording, so no new whole picture',async()=>{
   const s=studentContext();
   await s.api.ask('light',()=>{});await s.api.ask('full',()=>{});
-  assert.equal(s.records.length,2);
+  assert.equal(s.records.length,1);assert.equal(s.stops.length,0);
   await s.api.ask('off');
 });
 

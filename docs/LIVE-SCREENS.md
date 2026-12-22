@@ -15,6 +15,12 @@ Not video. The boys click nothing and get no share prompt.
   `mirror-data`. It switches itself off if the teacher's asks stop for 20 s or the lesson connection closes.
 - Teacher page (`live-mirror-teacher.js`) replays each boy's events in his tile: small tiles update about 3 times a second, the opened boy about 20.
   A fresh full snapshot (every 45 s, or on light/full change) replaces the replay so memory does not grow.
+- **Slow lines (22 Dec 2026):** at most 64 KB (small tile) or 32 KB (large) waits on the boy's line; his page then holds back, and drops pictures, scrolls and mouse
+  moves that a newer one replaces. Before, 1 MB could wait, which was 20 to 50 seconds at half a megabit. Light and full only change the pace; the recording does not
+  start over. While one boy is open large, the others' small tiles (not on show) send every 3 seconds (`mirror-ctl` with `slow:true`).
+- Each `mirror-data` carries `t` (sent) and `q` (how long its oldest change waited); the teacher's page works out how late it is and the tile says "N sec behind" from 3 seconds.
+- A boy opening another page sends `leaving`, so his tile says "Opening next page"; a connection that has not opened after about 3 seconds gets a second try with the same pass.
+- Browser timing test: `e2e-staging/student-screens-latency.spec.ts` (students=8).
 - Canvas games: rrweb samples canvases as pictures (2 per second light, 8 full).
 
 ## Privacy

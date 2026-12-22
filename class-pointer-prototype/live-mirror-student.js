@@ -7,15 +7,19 @@
 (function(){
   if(window.ClassPointerLiveMirrorStudent)return;
   const here=document.currentScript?.src||'';
-  const FLUSH_MS={light:500,full:60},STALE_MS=20000,CHECKOUT_MS=45000,BIG_CHECKOUT_MS=180000;
+  const FLUSH_MS={light:500,full:60},SLOW_MS=3000,STALE_MS=20000,CHECKOUT_MS=45000,BIG_CHECKOUT_MS=180000;
   // MAX_BUFFERED_BYTES is for a backlog of CHANGES only. The page's full picture is never counted in it: a big page (Halacha is about
   // 6 MB before it is compressed to about 0.6 MB) used to go over this limit at once, start over, and go over it again for ever, so
   // nothing was ever sent and the teacher's tile stayed on the boy's previous page (16 Dec 2026).
+  // How much may wait on the line before this page holds its next changes back. While it waits, pictures and moves that a newer one replaces
+  // are dropped, so on a slow line the teacher sees what the boy does now and not a queue of what he did (1 MB used to wait: 16 seconds at half
+  // a megabit; 22 Dec 2026).
+  const MAX_WAITING={light:64000,full:32000};
   const MAX_BUFFER=4000,MAX_BUFFERED_BYTES=1500000,BIG_PAGE=1500000,MAX_FULL=40000000;
   const BLOCK='.rr-block,[data-private-block],#cpMirrorNote,#loginCard,#loginView,#loginGate,#login,#classPinInput,#passcodeInput,#managedStudentPasscode,#password,#adminPasswordInput';
   const MASK_TEXT='[data-private],.rr-mask,[data-passcode],.student-passcode';
   const SENSITIVE=/pass|secret|ssn|social|card|cvv|e-?mail|phone|address|birth|token|key|(?:^|[^a-z])pin(?:[^a-z]|$)/i,CAMEL_PIN=/[a-z]Pin(?:[^a-z]|$)/;
-  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0;
+  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0,slow=false,since=0;
 
   function sensitive(el){
     try{
@@ -60,19 +64,37 @@
     }
     return {type:'mirror-data',c:0,d:text};
   }
+  const clogged=()=>!!connAlive&&connAlive(MAX_WAITING[level])===false;
+  // Only what a later event replaces completely is dropped: an older picture of the same canvas, an older scroll of the same box, older mouse moves.
+  function thin(events){
+    const seen=new Set(),out=[];
+    for(let i=events.length-1;i>=0;i--){
+      let e=events[i];const d=e.data;
+      if(e.type===5&&d&&d.tag==='b3-canvas'&&d.payload&&Array.isArray(d.payload.pics)){
+        const pics=d.payload.pics.filter(p=>{const k='c'+d.payload.fr+':'+p.i;if(seen.has(k))return false;seen.add(k);return true});
+        if(!pics.length)continue;
+        if(pics.length<d.payload.pics.length)e={...e,data:{...d,payload:{...d.payload,pics}}};
+      }else if(e.type===3&&d&&(d.source===3||d.source===1||d.source===6)){
+        const k=d.source===3?'s'+d.id:'m';if(seen.has(k))continue;seen.add(k);
+      }
+      out.push(e);
+    }
+    return out.reverse();
+  }
   async function flush(){
     timer=0;
     if(flushing||level==='off'||!buf.length||!send)return;
     // The connection is backed up: keep collecting and send later. A very long backlog starts over from a fresh picture instead.
-    if(connAlive&&connAlive()===false){schedule();return}
+    if(clogged()){schedule();return}
     if(buf.length>MAX_BUFFER||bytes>MAX_BUFFERED_BYTES){restart();return}
     flushing=true;
-    const events=buf;buf=[];bytes=0;
-    try{const message=await pack(events);if(level!=='off'&&send)send(message)}catch{}
+    const events=thin(buf),from=since;buf=[];bytes=0;since=0;
+    // t = when it was sent, q = how long its oldest change waited here: the teacher's page works out how many seconds behind his tile is.
+    try{const message=await pack(events);if(level!=='off'&&send){const now=Date.now();message.t=now;message.q=from?now-from:0;send(message)}}catch{}
     flushing=false;
     if(buf.length)schedule();
   }
-  function schedule(){if(!timer)timer=setTimeout(flush,FLUSH_MS[level]||500)}
+  function schedule(){if(!timer)timer=setTimeout(flush,slow&&level==='light'?SLOW_MS:FLUSH_MS[level]||500)}
   // A frame's own file (srcdoc) is never sent: an Interactive workbook of 4 MB made the picture too big, so it started over for ever and
   // nothing was sent ("Connecting to their page…", 16 Dec 2026). What the boy sees in such a frame comes from the recorder inside it.
   function dropFrameFiles(node,depth){
@@ -89,14 +111,15 @@
     }
   }
   function emit(event){
-    slim(event);
+    slim(event);if(!since)since=Date.now();
     if(event.type===2){
       // A full picture makes every change waiting before it pointless: only its own page note (type 4) and canvas pictures (type 5) stay.
       fullAt=Date.now();try{fullSize=JSON.stringify(event).length}catch{fullSize=0}
       if(fullSize>MAX_FULL){buf=[];bytes=0;return}
       const last=buf[buf.length-1],pics=buf.filter(e=>e.type===5);
       buf=last&&last.type===4?[last,event,...pics]:[event,...pics];bytes=0;
-      schedule();return;
+      // A whole picture (he just opened this page, or the teacher just started looking) goes at once, not with the next round.
+      clearTimeout(timer);timer=setTimeout(flush,20);return;
     }
     buf.push(event);
     try{bytes+=event.type===3&&event.data&&event.data.source===9?JSON.stringify(event).length:80}catch{}
@@ -132,6 +155,7 @@
   function pointer(event,kind){
     const now=Date.now(),gap=level==='full'?40:200;
     const msg={type:'mirror-ptr',x:frac(event.clientX,window.innerWidth),y:frac(event.clientY,window.innerHeight),d:kind};
+    if(kind===0&&clogged())return;
     if(kind===0&&now-ptrAt<gap){
       ptrLast=msg;
       if(!ptrTrail)ptrTrail=setTimeout(()=>{ptrTrail=0;if(ptrLast){const m=ptrLast;ptrLast=null;ptrAt=Date.now();sendNow(m)}},gap);
@@ -248,24 +272,29 @@
     clearInterval(frameTimer);frameTimer=0;
     try{document.removeEventListener('load',onFrameLoad,true)}catch{}
     listen(false);
-    stopFn=null;buf=[];bytes=0;fullAt=0;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
+    stopFn=null;buf=[];bytes=0;since=0;fullAt=0;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
-  function off(){level='off';send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}
+  function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}
   // The teacher asks for 'light' (small tile), 'full' (the boy he opened large) or 'off'. His page repeats the ask every few seconds;
   // if the asking stops (he closed the page, the connection dropped) this page switches itself off.
-  async function ask(next,sendFn,aliveFn){
+  // nextSlow: another boy is open large, so this one's small tile is not on show and is sent only every few seconds.
+  async function ask(next,sendFn,aliveFn,nextSlow){
     if(!['light','full','off'].includes(next))next='off';
     if(next==='off'){off();return}
     send=sendFn;connAlive=aliveFn||null;
     clearTimeout(staleTimer);staleTimer=setTimeout(off,STALE_MS);
-    const changed=next!==level;
-    level=next;showNote(true);
+    const changed=next!==level||slow!==(nextSlow===true);
+    level=next;slow=nextSlow===true;showNote(true);
     if(!stopFn&&!starting){
       starting=true;
       try{await loadLib();if(level!=='off')startRecording()}catch{off()}
       starting=false;
-    }else if(changed&&stopFn){restart()}
+    }else if(changed&&stopFn){
+      // Only the pace changes; the recording goes on. It used to start over with a whole new picture (up to 0.6 MB) each time a boy was opened large.
+      clearTimeout(timer);timer=0;if(buf.length)schedule();
+      askFrames(false);picsStart();
+    }
   }
   window.addEventListener('pagehide',off);
   window.ClassPointerLiveMirrorStudent={ask,off,state:()=>({level,recording:!!stopFn}),sensitive};

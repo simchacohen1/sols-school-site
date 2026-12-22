@@ -262,6 +262,6 @@ test('the shown boy\'s own button is hidden outright in every replay (no dark em
   const lm=read('class-pointer-prototype/live-mirror-teacher.js');
   assert.match(lm,/new window\.rrweb\.Replayer\(\[\],\{[^}]*insertStyleRules:\['\.ftt-mirror-hide\{display:none!important\}'\]/);
   assert.match(read('class-pointer-prototype/student-present.js'),/pill\.className='rr-block ftt-mirror-hide'/);   // the "You are showing the class" tag
-  assert.match(read('class-pointer-prototype/student-present.js'),/live-mirror-teacher\.js\?v=20261216-follow1/);
-  assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=20261216-follow1/);
+  assert.match(read('class-pointer-prototype/student-present.js'),/live-mirror-teacher\.js\?v=20261222-fast1/);
+  assert.match(read('class-pointer-prototype/classroom.html'),/live-mirror-teacher\.js\?v=20261222-fast1/);
 });

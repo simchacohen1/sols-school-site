@@ -96,8 +96,8 @@ test('the boy\'s page records cross-origin frames, asks every frame to record, a
   p.docListeners.load({target:{tagName:'IFRAME'}});await sleep(10);
   assert.equal(got.length,2);assert.equal(got[1].m.restart,true);
   p.docListeners.load({target:{tagName:'IMG'}});await sleep(10);assert.equal(got.length,2,'only frames are asked');
-  await p.api.ask('full',()=>{});                       // level change restarts this page, and the frames with it
-  assert.equal(p.records.length,2);assert.equal(got.at(-1).m.level,'full');assert.equal(got.at(-1).m.restart,true);
+  await p.api.ask('full',()=>{});                       // only the pace changes; the frame starts over by itself on a new level
+  assert.equal(p.records.length,1);assert.equal(got.at(-1).m.level,'full');
   const before=got.length;p.api.off();
   assert.equal(got.at(-1).m.level,'off','frames are told to stop');assert.ok(got.length>before);
   assert.equal(p.docListeners.load,undefined);
@@ -108,7 +108,7 @@ test('the boy\'s page is not changed for an in-frame page whose parent is not th
 
 test('wiring: the Class Activities page, and My files (worksheets, PDFs, whiteboard files), run the mirror; a fresh version is requested',()=>{
   assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261215-parts1/);
-  assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261216-\w+/);
+  assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261222-\w+/);
   assert.match(read('class-pointer-prototype/my-files.html'),/<script defer src="activity-share\.js\?v=[^"]+"><\/script>/,'My files joins the lesson so its tile shows');
   assert.match(read('class-pointer-prototype/student-view.html'),/activity-share\.js/);
 });

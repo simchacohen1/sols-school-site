@@ -1956,18 +1956,19 @@
   }
   // How old is the picture on this tile? '' = it is the page he is looking at now. Otherwise the tile says why it is not, and how old it is.
   const agoText=ms=>ms<60000?Math.max(5,Math.floor(ms/5000)*5)+' sec ago':ms<3600000?Math.floor(ms/60000)+' min ago':Math.floor(ms/3600000)+' hr ago';
-  const OLD_MS=5000;
+  const OLD_MS=5000,LATE_MS=3000,LEAVING_MS=8000;
   function pictureAge(tile,m,now){
     const LM=window.ClassPointerLiveMirror;
     if(!m||isBlocked(m)||excluded(m,'screens')||streamOf(m)){tile.goodAt=now;return ''}
     const from=LM?.pictureFrom?LM.pictureFrom(m):'',held=tile.heldAt>0,quiet=!!m.lastPing&&now-m.lastPing>STALE_PING_MS,away=m.tabVisible===false;
-    if(from&&from===m.id&&!held&&!quiet&&!away){tile.goodAt=now;return ''}
+    if(from&&from===m.id&&!held&&!quiet&&!away){tile.goodAt=now;const late=LM.lagMs?LM.lagMs(m):0;return late>=LATE_MS?'⏳ '+Math.round(late/1000)+' sec behind':''}
     if(!from)return held?'🔄 Reconnecting…':'';                      // nothing on show yet: the tile says "Connecting to their page…"
     const age=now-(away&&from===m.id&&m.lookedAt?m.lookedAt:tile.goodAt||now);
     if(!tile.goodAt)tile.goodAt=now;
+    if(held&&m.leavingAt&&now-tile.heldAt<LEAVING_MS&&tile.heldAt-m.leavingAt<20000)return '➡️ Opening next page…';
     if(held||quiet)return '🔄 Reconnecting…'+(age>=OLD_MS?' · '+agoText(age):'');
     if(age<OLD_MS)return '';
-    return (away?'👀 On another tab or app · ':'🕒 Old picture · ')+agoText(age);
+    return (away?'👀 Left sols.tools · ':'🕒 Old picture · ')+agoText(age);
   }
   function showAges(){
     const now=Date.now();let large='';
@@ -1975,7 +1976,7 @@
       const text=mode==='screens'?pictureAge(tile,repOf(id),now):'';
       if(tile.tag.textContent!==text)tile.tag.textContent=text;
       if(tile.tag.hidden!==!text)tile.tag.hidden=!text;
-      tile.node.classList.toggle('old',!!text);
+      tile.node.classList.toggle('old',!!text&&!text.startsWith('⏳'));
       if(id===focusId)large=text;
     }
     if(focusAge.textContent!==large)focusAge.textContent=large;
@@ -2438,12 +2439,18 @@
       if(!p.connection||!p.connection.open)continue;
       let want=chosen.has(p)||window.ClassPointerPresent?.isPresenter(p)?wantedMirror(p):'off';
       // A second teacher tab (Student Screens window) may be the one watching: its ask must not be switched off by this tab.
-      const cw=window.ClassPointerTeacherTabs?.companionWant?.(p.id);if(cw&&(want==='off'||cw==='full'))want=cw;
+      const Tabs=window.ClassPointerTeacherTabs,cw=Tabs?.companionWant?.(p.id);
+      // Another boy is open large: this one's small tile is not on show, so he sends only every few seconds and the line is free for the large one.
+      let slow=want==='light'&&!!focusId&&!window.ClassPointerPresent?.isPresenter(p);
+      if(cw==='light')slow=(want==='off'||slow)&&!!Tabs?.companionSlow?.(p.id);
+      if(window.ClassPointerWatchers?.viewing?.())slow=false;
+      if(cw&&(want==='off'||cw==='full'))want=cw;
       if(want!=='off')any=true;
       if(want==='off'&&!p.mirrorLevel)continue;
-      if(p.mirrorLevel===want&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
-      p.mirrorLevel=want;p.mirrorSentAt=now;
-      try{B.send(p.connection,{type:'mirror-ctl',level:want})}catch(_){}
+      if(want!=='light')slow=false;
+      if(p.mirrorLevel===want&&!!p.mirrorSlow===slow&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
+      p.mirrorLevel=want;p.mirrorSlow=slow;p.mirrorSentAt=now;
+      try{B.send(p.connection,slow?{type:'mirror-ctl',level:want,slow:true}:{type:'mirror-ctl',level:want})}catch(_){}
     }
     if(any)LM.preload();
   }
@@ -2656,7 +2663,9 @@
       call.on('close',end);call.on('error',end);
       call.answer();return true;
     },
-    studentJoined(m){window.ClassPointerScreenMarks?.resend(m);clearDrafts(boardFor(m));renderPermissions();if(on){sendMode(m);syncTiles()}},
+    studentJoined(m){window.ClassPointerScreenMarks?.resend(m);clearDrafts(boardFor(m));renderPermissions();if(on){sendMode(m);syncTiles();syncMirror()}},
+    // His page says which tab he is on: his tile follows at once, without waiting for the next housekeeping round.
+    looked(){if(on){followTabs();syncMirror()}},
     studentLeft(m,removed){closeScreen(m);clearDrafts(boards.get(boardKeyOf(m)));if(removed)for(const t of tiles.values())if(t.heldKey&&t.heldKey===heldKeyOf(m))t.gone=true;if(on)syncTiles()},
     endClass(){
       if(Groups){gstate=Groups.empty();saveGroups()}

@@ -126,7 +126,7 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
   const says = async (view: Page, words: RegExp, wait: number) => { let text = ''; for (const end = Date.now() + wait; Date.now() < end;) { text = (await tileOf(view, boys[0].name)).text; if (words.test(text)) return { ok: true, shows: '', text }; await view.waitForTimeout(500); } return { ok: false, shows: '(label)', text }; };
   await one.goto(SITE + DAVENING, { waitUntil: 'domcontentloaded' }); await follow(t, boys[0].name, DAVENING);
   await look(one, false);
-  note('he is on another tab or app', await says(t, /On another tab or app · \d+ sec ago/, 30000));
+  note('he is on another tab or app', await says(t, /Left sols\.tools · \d+ sec ago/, 30000));
   await shot(t, 'label-on-another-tab-or-app');
   await look(one, true);
   await one.context().route('**/rrweb.umd.min.js*', r => r.abort());
@@ -143,7 +143,7 @@ test('the tile follows the boy from page to page and from tab to tab', async ({ 
   await t.getByRole('button', { name: /Back to gallery/ }).click();
   await one.context().unroute('**/rrweb.umd.min.js*');
   await one.goto(SITE + '/halacha/index.html', { waitUntil: 'domcontentloaded' });
-  note('the label goes away on the next page', await (async () => { const r = await follow(t, boys[0].name, '/halacha/index.html'); await t.waitForTimeout(1500); const { text } = await tileOf(t, boys[0].name); return { ...r, ok: r.ok && !/Old picture|another tab/.test(text), text }; })());
+  note('the label goes away on the next page', await (async () => { const r = await follow(t, boys[0].name, '/halacha/index.html'); await t.waitForTimeout(1500); const { text } = await tileOf(t, boys[0].name); return { ...r, ok: r.ok && !/Old picture|Left sols/.test(text), text }; })());
 
   // ---- 2. Two tabs (the teacher's first tab keeps showing Student Screens, so the second one joins while the boys are already streaming): the tile shows the one he is looking at (lesson tab, then a second Student Screens tab) ----
   const CHAZARA = '/chazara/index.html';

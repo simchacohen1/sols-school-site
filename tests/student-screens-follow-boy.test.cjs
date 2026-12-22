@@ -76,7 +76,7 @@ test('an old picture says how old it is; a current one says nothing',()=>{
   assert.equal(age('old',tile,{...m,lastPing:now+20000},now+20000),'🕒 Old picture · 20 sec ago');
   assert.equal(age('old',tile,{...m,lastPing:now+125000},now+125000),'🕒 Old picture · 2 min ago');
   assert.equal(age('new',tile,{...m,lastPing:now+130000},now+130000),'','the new page came');
-  assert.equal(age('new',tile,{...m,lastPing:now+250000,tabVisible:false,lookedAt:now+130000},now+250000),'👀 On another tab or app · 2 min ago');
+  assert.equal(age('new',tile,{...m,lastPing:now+250000,tabVisible:false,lookedAt:now+130000},now+250000),'👀 Left sols.tools · 2 min ago');
   assert.match(age('new',{...tile,heldAt:now+130000},m,now+190000),/^🔄 Reconnecting… · 1 min ago$/);
 });
 

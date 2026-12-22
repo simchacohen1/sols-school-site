@@ -46,7 +46,7 @@ test('the teacher shows one boy to the class: no ask button, Show on his tile, b
     if (!(await bar.isVisible().catch(() => false))) {
       await expect(p.locator('#studentSignInBtn')).toBeVisible({ timeout: 45000 });
       await p.locator('#studentNameInput').fill(boy.name); await p.locator('#classPinInput').fill(boy.passcode); await p.locator('#studentSignInBtn').click();
-      const pick = p.getByRole('button', { name: /Temp Test/ }).first();
+      const pick = p.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true });   // this run's own class: the shared boys may be in another run's class too
       await pick.or(bar).first().waitFor({ timeout: 60000 });
       if (await pick.isVisible().catch(() => false)) await pick.click();
     }

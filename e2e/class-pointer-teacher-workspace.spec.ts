@@ -525,7 +525,11 @@ async function studentActivity(browser: any, issue: (body: any) => { status: num
     return route.fulfill({ status: result.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(result.body) });
   });
   const page = await context.newPage();
+  // This stand-in school server refuses his lesson join, and a refusal clears any ask. In real life the ask comes only after he joined, so the
+  // refusal must be over before the test asks him.
+  const refused = page.waitForResponse(r => r.url().startsWith(SHARE_API) && /joinIssue/.test(r.request().postData() || ''));
   await page.goto(BASE + '/activity-test.html');
+  await (await refused).finished(); await page.waitForTimeout(100);
   // The teacher asked this boy to share (Student Screens > Ask to share): only then does he see the button.
   await askToShare(page);
   return { context, page, calls };
@@ -687,7 +691,9 @@ test('the Share button disappears for a student as soon as the teacher turns him
     return route.fulfill({ status: result.ok ? 200 : 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(result) });
   });
   const page = await context.newPage();
+  const refused = page.waitForResponse(r => r.url().startsWith(SHARE_API) && /joinIssue/.test(r.request().postData() || ''));   // see studentActivity
   await page.goto(BASE + '/activity-test.html');
+  await (await refused).finished(); await page.waitForTimeout(100);
   await askToShare(page);
   const share = page.locator('#fttActivityScreenShare button', { hasText: 'Share My Screen' });
   await expect(share).toBeVisible({ timeout: 15000 });

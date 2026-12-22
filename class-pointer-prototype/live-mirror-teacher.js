@@ -153,10 +153,21 @@
     }else s.menuState=cleanMenu(message);
     layerOf(s);drawOverlay(s);
   }
+  // How many ms behind this boy's picture is, or 0 when that is not known (nothing came lately). His clock and this one differ, so the fastest
+  // message so far counts as "no delay"; what is slower than that, plus the time a change waited on his computer, is how late it is.
+  const LAG_FRESH_MS=6000;
+  function noteLag(s,m,message){
+    if(!Number.isFinite(message.t))return;
+    const now=Date.now(),off=now-message.t,q=num(message.q,0,120000);
+    if(s.lagId!==m.id){s.lagId=m.id;s.minOff=off}
+    s.minOff=Math.min(s.minOff,off);
+    s.lag=Math.min(120000,Math.max(off-s.minOff,num(m.rtt,0,60000)/2)+q);s.lagAt=now;
+  }
+  function lagMs(m){const s=sessionOf(m,false);return s&&s.lagAt&&s.lagId===m.id&&Date.now()-s.lagAt<LAG_FRESH_MS+s.lag?s.lag:0}
   function fromStudent(m,message){
     if(message&&(message.type==='mirror-ptr'||message.type==='mirror-menu')&&m){overlayFromStudent(m,message);return}
     if(!message||message.type!=='mirror-data'||!m)return;
-    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;
+    const s=sessionOf(m,true);if(foreign(s,m))return;s.stat=s.stat||{msgs:0,events:0,added:0,rebuilds:0,err:''};s.stat.msgs++;noteLag(s,m,message);
     // A boy's page reconnected or moved to another page: keep his last picture on screen until his new page sends a fresh
     // full picture (the tile must never go blank or vanish for a blip). Anything older than that picture is thrown away.
     if(s.connId!==m.id){s.connId=m.id;s.pending=[];s.awaitFull=true;s.pics=null}
@@ -170,7 +181,8 @@
         // Too far behind (tile hidden for a long time): keep only from the newest full picture.
         const at=lastFull(s.pending);s.pending=at>=0?s.pending.slice(at):[];
       }
-      schedule(s);
+      if(s.awaitFull&&lastFull(s.pending)>=0){clearTimeout(s.timer);s.timer=0;flush(s)}   // his new page: draw it now
+      else schedule(s);
     });
   }
   // ---- Canvas pictures sent by the boy's page (see picsOnce in live-mirror-student.js): painted behind the replayed canvases (same order). ----
@@ -291,5 +303,5 @@
   function forgetAll(){for(const s of Array.from(sessions.values())){if(s.ro)s.ro.disconnect();reset(s);clearTimeout(s.timer)}sessions.clear()}
   // Start loading the library as soon as Live Screens is about to be used.
   function preload(){return loadLib().catch(()=>{})}
-  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,pictureFrom,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
+  window.ClassPointerLiveMirror={fromStudent,setRep,attach,detach,ready,pictureFrom,lagMs,forget,forgetAll,preload,count:()=>sessions.size,stats:()=>Array.from(sessions.values()).map(x=>({key:x.key,hasHost:!!x.host,pending:x.pending.length,hidden:document.hidden,...(x.stat||{})}))};
 })();

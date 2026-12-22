@@ -271,5 +271,16 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
   assert.match(js, /ends = endsNow\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-icons2/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-allrows1/);
+});
+
+// Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is
+// the key." Schedules is one table with every part on it; no tabs and no More.
+test('Schedules shows School days, Friday, After school and Days off at once, with no tabs and no More', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  assert.doesNotMatch(html, /id="more"|data-more|data-tab=|class="days"/);
+  assert.doesNotMatch(js, /moreOpen|\$\('more'\)|drawTabs/);
+  assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' \};/);
+  assert.match(js, /KEYS\.forEach\(function \(key\) \{ table\.appendChild\(section\(key, cols\)\); \}\);/);
 });

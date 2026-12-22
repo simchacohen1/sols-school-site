@@ -4,7 +4,8 @@
    SIMPLE (owner, 20 Dec 2026: "Simplicity is the key"). The page opens on Right now: one line saying what is open, and four big
    buttons (Davening, Tools, Learning games, Recess games). One tap on a closed group asks how long (15 min, 30 min, until the time
    ends) and opens it for the whole class; one tap on a group opened that way closes it again. One item, or some boys: "Pick one item…".
-   "Set the plan" holds what repeats every day: School days and Friday from the Class times page, After school and Days off under More.
+   "Set the plan" (Schedules) holds what repeats every day, all on one table: School days and Friday from the Class times page,
+   then After school and Days off. No tabs and no More (owner, 21 Dec 2026).
    In each time a whole group opens with one tap, and Exceptions open or lock one item.
    OPEN TO EVERY TEACHER (owner, 20 Dec 2026), for his own classes; the owner and admins see every class. Boys never.
    The owner also gets the switch for the whole site ("Turn off the new lock": one tap back to the old locks).
@@ -26,9 +27,9 @@
     off: { part: 'free', day: 'off' }
   };
   var KEYS = ['every', 'fri', 'free', 'off'];
-  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, tab = TABS[params.get('tab')] ? params.get('tab') : 'every', times = null;
+  var db = null, user = null, classes = [], cid = '', rec = null, seen = 0, times = null;
   // 'now' (the main screen) or 'plan' (Schedules: its own page, one-lock.html?page=plan, reached by a small link).
-  var view = params.get('page') === 'plan' || TABS[params.get('tab')] ? 'plan' : 'now', moreOpen = tab === 'free' || tab === 'off';
+  var view = params.get('page') === 'plan' || TABS[params.get('tab')] ? 'plan' : 'now';
   var D = window.B3ClassDay;
   var drafts = {}, dirty = {}, saving = false, stopWatch = null, boys = null;
   // pic: what is open right now for this class, from the server: the real answer while the new lock is in charge, else its preview.
@@ -83,7 +84,7 @@
     return list.filter(function (w) { return w && minute(w.start) >= 0 && minute(w.end) > minute(w.start); })
       .sort(function (a, b) { return minute(a.start) - minute(b.start); });
   }
-  // The weekday whose times the School days tab shows: the first of Monday to Thursday that has class.
+  // The weekday whose times the School days show: the first of Monday to Thursday that has class.
   function schoolDay() { return ['mon', 'tue', 'wed', 'thu'].filter(function (d) { return dayWindows(d).length; })[0] || 'mon'; }
   function linkedRows(day, saved) {
     var out = [], list = dayWindows(day);
@@ -142,39 +143,64 @@
   function touch(key) { dirty[key] = true; $('save').disabled = saving; say(''); notes([]); }
 
   // ---------- drawing ----------
-  function drawTabs() {
-    document.querySelectorAll('.days button[data-tab]').forEach(function (b) {
-      var k = b.dataset.tab;
-      b.setAttribute('aria-selected', String(k === tab));
-      b.textContent = b.textContent.replace(/ •$/, '') + (dirty[k] ? ' •' : '');
-      // After school and Days off stay under More, unless one of them is open or has unsaved changes.
-      if (b.hasAttribute('data-more')) b.hidden = !(moreOpen || k === tab || dirty[k]);
-    });
-    $('more').hidden = moreOpen || tab === 'free' || tab === 'off';
+  // Schedules shows every part at once, in one table (owner, 21 Dec 2026: "Show every row right away… Simplicity is the key"):
+  // School days (class times and breaks), Friday, After school, Days off. No tabs, no More.
+  var SECTION = { every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' };
+  // A dot after a part's name while it has unsaved changes.
+  function drawHeads() {
+    document.querySelectorAll('#pane [data-head]').forEach(function (h) { var k = h.getAttribute('data-head'); h.textContent = SECTION[k] + (dirty[k] ? ' •' : ''); });
   }
   function draw() {
     document.body.classList.toggle('plan', view === 'plan');
     $('planView').hidden = view !== 'plan';
     drawNow();
-    drawTabs();
     var pane = $('pane'); pane.textContent = '';
     $('save').disabled = saving || !isDirty();
     if (!cid || view !== 'plan') return;
-    var d = drafts[tab];
-    if (tab === 'fri') {
-      var box = el('div', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
-      if (times && !dayWindows('fri').length) { pane.appendChild(el('p', { className: 'empty', text: 'No class on Friday on the Class times page, so Friday is a day off.' })); pane.appendChild(timesLink()); return; }
-      [['same', 'Same choices as other school days'], ['own', 'Its own choices']].forEach(function (o) {
+    var cols = L.CATEGORIES.length + 3;
+    var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: nameOfCat(c.id) }); })).concat([el('th', { text: 'Exceptions' }), el('th', {})]));
+    var table = el('table', { 'aria-label': 'Schedules' }, [el('thead', {}, [head])]);
+    KEYS.forEach(function (key) { table.appendChild(section(key, cols)); });
+    pane.appendChild(table);
+    drawHeads();
+  }
+  // One part: a heading row, then its times (or a short line saying why there are none).
+  function section(key, cols) {
+    var d = drafts[key], body = el('tbody', { 'data-sec': key }), extra = [];
+    var linked = key === 'every' || key === 'fri';
+    var line = function (text, kids) { body.appendChild(el('tr', { className: 'note' }, [el('td', { colSpan: cols }, [text ? el('span', { className: 'empty', text: text }) : null].concat(kids || []))])); };
+    if (key === 'every') extra.push(timesLink());
+    var noFri = key === 'fri' && times && !dayWindows('fri').length;
+    if (key === 'fri' && times && !noFri && drafts.every.rows.length) {
+      var box = el('span', { className: 'choice', role: 'radiogroup', 'aria-label': 'Friday' });
+      [['same', 'Same as school days'], ['own', 'Its own choices']].forEach(function (o) {
         var r = el('input', { type: 'radio', name: 'fri', value: o[0], checked: d.mode === o[0] });
         r.addEventListener('change', function () { d.mode = o[0]; d.rows = linkedRows('fri', o[0] === 'own' ? rowsToSaved(d.rows) : rec && rec.class && rec.class.every); touch('fri'); draw(); });
         box.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
       });
-      pane.appendChild(box);
-      if (d.mode !== 'own') return;
+      extra.push(box);
     }
-    drawGrid(pane, d, tab);
+    body.appendChild(el('tr', { className: 'sec' }, [el('th', { colSpan: cols, scope: 'rowgroup' }, [el('span', { 'data-head': key, text: SECTION[key] })].concat(extra))]));
+    if (linked && !times) { line('Loading the class times…'); return body; }
+    if (key === 'every' && !d.rows.length) { line('This class has no class times yet. Set them on the Class times page, then choose what is open in each one here.'); return body; }
+    if (key === 'fri' && (noFri || !drafts.every.rows.length)) { if (noFri) line('No class on Friday on the Class times page, so Friday is a day off.'); return body; }
+    if (key === 'fri' && d.mode !== 'own') return body;
+    d.rows.forEach(function (r, i) { body.appendChild(slotRow(d, key, r, i)); });
+    if (!linked) {
+      var add = el('button', { type: 'button', className: 'small light', text: '+ Add a time', 'aria-label': SECTION[key] + ': add a time' });
+      add.addEventListener('click', function () {
+        var last = d.rows[d.rows.length - 1], start = last && minute(last.end) > 0 && minute(last.end) < 1410 ? last.end : (key === 'free' ? '17:00' : '09:00');
+        var m = minute(start) + 30, end = m >= 1440 ? '23:59' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+        var used = d.rows.map(function (x) { return x.id; }), id = 's1';
+        for (var k = 1; used.indexOf(id) >= 0; k++) id = 's' + k;
+        d.rows.push({ id: id, start: start, end: end, open: {}, items: {}, early: false });
+        touch(key); draw();
+      });
+      line(d.rows.length ? '' : 'No times yet, so everything is locked.', [add]);
+    }
+    return body;
   }
-  // Saved shape of linked rows, to start Friday's own choices from what the tab shows.
+  // Saved shape of linked rows, to start Friday's own choices from what the School days show.
   function rowsToSaved(rows) {
     var out = {};
     rows.forEach(function (r) {
@@ -185,56 +211,30 @@
     });
     return out;
   }
-  function timesLink() {
-    var a = el('a', { href: 'class-schedule.html?class=' + encodeURIComponent(cid), className: 'small light timesLink', text: 'Change the times on the Class times page' });
-    a.style.display = 'inline-block'; a.style.marginTop = '8px';
-    return a;
-  }
-  function drawGrid(pane, d, key) {
-    var linked = key === 'every' || key === 'fri';
-    if (linked && !times) { pane.appendChild(el('p', { className: 'empty', text: 'Loading the class times…' })); return; }
-    if (linked && !d.rows.length) { pane.appendChild(el('p', { className: 'empty', text: 'This class has no class times yet. Set them on the Class times page, then choose what is open in each one here.' })); pane.appendChild(timesLink()); return; }
-    if (!d.rows.length) pane.appendChild(el('p', { className: 'empty', text: 'No times yet, so everything is locked. Add a time below.' }));
+  function timesLink() { return el('a', { href: 'class-schedule.html?class=' + encodeURIComponent(cid), className: 'timesLink', text: 'Change the times on the Class times page' }); }
+  // One time: from – to (class times and breaks are named, from the Class times page), the four groups, exceptions, remove.
+  function slotRow(d, key, r, i) {
+    var cells, who = SECTION[key] + ': ';
+    if (r.linked) cells = [el('td', { className: r.id.charAt(0) === 'b' ? 'when brk' : 'when' }, [el('b', { text: r.name }), document.createTextNode(' ' + show12(r.start) + ' – ' + show12(r.end))])];
     else {
-      var head = el('tr', {}, [el('th', { text: 'From – to' })].concat(L.CATEGORIES.map(function (c) { return el('th', { text: nameOfCat(c.id) }); })).concat([el('th', { text: 'Exceptions' }), el('th', {})]));
-      var body = el('tbody');
-      d.rows.forEach(function (r, i) {
-        var cells;
-        if (r.linked) cells = [el('td', { className: r.id.charAt(0) === 'b' ? 'when brk' : 'when' }, [el('b', { text: r.name }), document.createTextNode(' ' + show12(r.start) + ' – ' + show12(r.end))])];
-        else {
-          var from = el('input', { type: 'time', value: r.start, 'aria-label': 'Starts' }), to = el('input', { type: 'time', value: r.end, 'aria-label': 'Ends' });
-          from.addEventListener('change', function () { r.start = from.value; touch(key); drawTabs(); });
-          to.addEventListener('change', function () { r.end = to.value; touch(key); drawTabs(); });
-          cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
-        }
-        L.CATEGORIES.forEach(function (c) {
-          var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': nameOfCat(c.id) + ' ' + (i + 1) });
-          b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
-          cells.push(el('td', {}, [b]));
-        });
-        // The exceptions are named on the button, so they show at a glance: "Homework ✓", "Checkers ✕".
-        var names = Object.keys(r.items).map(function (id) { return nameOf(id) + (r.items[id] ? ' ✓' : ' ✕'); });
-        var ex = el('button', { type: 'button', className: 'small light', text: names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') : 'Exceptions', title: names.join(', '), 'aria-label': 'Exceptions ' + (i + 1) });
-        ex.addEventListener('click', function () { openExceptions(r, key); });
-        var del = el('button', { type: 'button', className: 'small grey', text: '✕', title: 'Remove this time', 'aria-label': 'Remove time ' + (i + 1) });
-        del.addEventListener('click', function () { d.rows.splice(i, 1); touch(key); draw(); });
-        cells.push(el('td', {}, [ex]), el('td', {}, r.linked ? [] : [del]));
-        body.appendChild(el('tr', {}, cells));
-      });
-      pane.appendChild(el('table', { 'aria-label': 'Times' }, [el('thead', {}, [head]), body]));
+      var from = el('input', { type: 'time', value: r.start, 'aria-label': who + 'starts' }), to = el('input', { type: 'time', value: r.end, 'aria-label': who + 'ends' });
+      from.addEventListener('change', function () { r.start = from.value; touch(key); drawHeads(); });
+      to.addEventListener('change', function () { r.end = to.value; touch(key); drawHeads(); });
+      cells = [el('td', {}, [from, document.createTextNode(' – '), to])];
     }
-    if (linked) { pane.appendChild(timesLink()); return; }
-    var add = el('button', { type: 'button', className: 'small light', text: '+ Add a time' });
-    add.style.marginTop = '8px';
-    add.addEventListener('click', function () {
-      var last = d.rows[d.rows.length - 1], start = last && minute(last.end) > 0 && minute(last.end) < 1410 ? last.end : (key === 'free' ? '17:00' : '09:00');
-      var m = minute(start) + 30, end = m >= 1440 ? '23:59' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-      var used = d.rows.map(function (x) { return x.id; }), id = 's1';
-      for (var k = 1; used.indexOf(id) >= 0; k++) id = 's' + k;
-      d.rows.push({ id: id, start: start, end: end, open: {}, items: {}, early: false });
-      touch(key); draw();
+    L.CATEGORIES.forEach(function (c) {
+      var b = el('button', { type: 'button', className: 'cat', text: r.open[c.id] ? 'Open' : '—', 'aria-pressed': String(!!r.open[c.id]), 'aria-label': who + nameOfCat(c.id) + ' ' + (i + 1) });
+      b.addEventListener('click', function () { if (r.open[c.id]) delete r.open[c.id]; else r.open[c.id] = true; touch(key); draw(); });
+      cells.push(el('td', {}, [b]));
     });
-    pane.appendChild(add);
+    // The exceptions are named on the button, so they show at a glance: "Homework ✓", "Checkers ✕".
+    var names = Object.keys(r.items).map(function (id) { return nameOf(id) + (r.items[id] ? ' ✓' : ' ✕'); });
+    var ex = el('button', { type: 'button', className: 'small light', text: names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') : 'Exceptions', title: names.join(', '), 'aria-label': who + 'Exceptions ' + (i + 1) });
+    ex.addEventListener('click', function () { openExceptions(r, key); });
+    var del = el('button', { type: 'button', className: 'small grey', text: '✕', title: 'Remove this time', 'aria-label': who + 'remove time ' + (i + 1) });
+    del.addEventListener('click', function () { d.rows.splice(i, 1); touch(key); draw(); });
+    cells.push(el('td', {}, [ex]), el('td', {}, r.linked ? [] : [del]));
+    return el('tr', { className: 'slot' }, cells);
   }
 
   // ---------- exceptions ----------
@@ -400,7 +400,6 @@
     send(body, 'Opened.', true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
   $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
-  $('more').addEventListener('click', function () { moreOpen = true; drawTabs(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {
@@ -419,7 +418,7 @@
     for (var i = 0; i < keys.length; i++) {
       var d = drafts[keys[i]];
       var bad = keys[i] === 'fri' && d.mode === 'own' && !d.rows.length ? 'Friday: add a time, or choose No class on Friday.' : (keys[i] !== 'fri' || d.mode === 'own') ? problem(d.rows) : '';
-      if (bad) { tab = keys[i]; draw(); say(bad, true); return; }
+      if (bad) { say((keys[i] === 'fri' ? '' : SECTION[keys[i]] + ': ') + bad, true); return; }
     }
     saving = true; say('Saving…'); notes([]); draw();
     var forClass = cid, heads = [];
@@ -475,7 +474,6 @@
     }, function () { say('Could not load this class. Check your internet and open this page again.', true); });
     stopWatch = function () { ref.off('value', on); };
   }
-  document.querySelectorAll('.days button[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab = b.dataset.tab; draw(); }); });
   window.addEventListener('beforeunload', function (e) { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   function value(p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); }

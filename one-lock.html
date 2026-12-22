@@ -93,10 +93,13 @@
   #oneBoys{max-height:18vh;overflow:auto}
   #oneNow div{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid #e2e8f0}
   #oneNow div span{flex:1 1 auto;min-width:0}
-  /* Set the plan: the day choice, then the class times with the same four groups. */
-  .days{display:flex;gap:6px;flex:none;flex-wrap:wrap;align-items:center}
-  .days button{background:#e2e8f0;color:var(--ink)}
-  .days button[aria-selected=true]{background:var(--blue);color:#fff}
+  /* Schedules: one table, every part at once (School days, Friday, After school, Days off), each under a heading row. */
+  tr.sec th{background:#f1f5f9;color:var(--ink);font-size:14px;font-weight:700;padding:5px 8px;border-top:2px solid #cbd5e1}
+  tr.sec th>*{vertical-align:middle}
+  tr.sec .choice{display:inline-flex;margin:0 0 0 14px;font-weight:400;font-size:13px}
+  tr.sec .timesLink{margin-left:14px;font-weight:400;font-size:12px;color:var(--blue)}
+  tr.note td{height:auto;border-top:0;padding:2px 6px 6px}
+  tr.note .empty{margin:0 10px 0 0}
   #pane{flex:1 1 auto;min-height:0;overflow:auto}
   table{border-collapse:collapse;width:100%;font-size:14px}
   th{font-size:13px;color:var(--mut);text-align:left;font-weight:600;padding:4px 6px}
@@ -156,13 +159,6 @@
       </div>
     </div>
     <div id="planView" hidden style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0">
-      <div class="days" role="tablist" aria-label="Which days">
-        <button type="button" role="tab" data-tab="every">School days</button>
-        <button type="button" role="tab" data-tab="fri">Friday</button>
-        <button type="button" role="tab" data-tab="free" data-more>After school</button>
-        <button type="button" role="tab" data-tab="off" data-more>Days off</button>
-        <button type="button" class="light small" id="more">More ▾</button>
-      </div>
       <div id="pane"></div>
       <div class="actions">
         <button id="save" type="button" disabled>Save</button>
@@ -188,6 +184,6 @@
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261221-icons2"></script>
+<script src="one-lock-editor.js?v=20261221-allrows1"></script>
 </body>
 </html>

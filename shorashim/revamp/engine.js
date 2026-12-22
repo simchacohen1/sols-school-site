@@ -52,9 +52,13 @@
   const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
   // practice only: tracing the word and turning its flashcard do not test the meaning. They are never a right or wrong answer; finishing one gives practice credit (see practice())
   const PRACTICE_ONLY = Object.freeze(['trace', 'flash']);
-  const meaningKinds = o => Object.keys(o || {}).filter(k => !PRACTICE_ONLY.includes(k) && Number((o || {})[k]) > 0).length;
+  /* The separate "Shoresh" mode (owner 2026-12-22): these four are never asked in normal practice (My Path, Booklet, Perakim). He opens them himself, only after
+     he mastered the words (see shoreshMode). An answer there never changes a word: not a step toward mastery, not a meaning type, and never a drop back to learning. */
+  const SHORESH_MODE = Object.freeze(['shoresh', 'spot_base', 'word_family', 'fill_pasuk']);
+  const SHORESH_READY = Object.freeze(['shoresh']);   // the ones that have games today (rounds.js SHORESH_GAMES); the others wait for content
+  const meaningKinds = o => Object.keys(o || {}).filter(k => !PRACTICE_ONLY.includes(k) && !SHORESH_MODE.includes(k) && Number((o || {})[k]) > 0).length;
   // easiest first: used for a new word and after a mistake
-  const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'shoresh', 'spot_base', 'word_family', 'odd_one_out', 'fill_pasuk']);
+  const EASE = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'match', 'odd_one_out']);
 
   /* ---------- days ---------- */
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -103,7 +107,7 @@
   /* Practice credit: he finished a practice game with this word (memory flip, tracing, flashcard). It is NEVER a right or wrong answer and a
      mistake in it never counts against the word: no right/wrong counts, no streak, no accuracy. When it is spaced out (like a right answer)
      it moves the word one step forward, but only up to RULES.practiceCap, so a word still needs right answers in MEANING games
-     (in 3 meaning types, see meetsMastery) to be mastered. A mastered word is not changed. Returns a NEW state. p = { activity, day, gap } */
+     (in 2 meaning types, see meetsMastery) to be mastered. A mastered word is not changed. Returns a NEW state. p = { activity, day, gap } */
   function practice(word, p) {
     const w = word ? normalizeWord(word) : newWord(p.day);
     if (w.s === 'mastered') return w;
@@ -120,6 +124,7 @@
     const { activity, correct, day } = answer;
     if (!ACTIVITIES.includes(activity) && !/^legacy:/.test(activity)) throw new Error('unknown activity: ' + activity);
     if (PRACTICE_ONLY.includes(activity)) return practice(word, answer);   // practice: never right or wrong, only practice credit
+    if (SHORESH_MODE.includes(activity)) return word ? normalizeWord(word) : null;   // the Shoresh mode never changes a word
     const w = word ? normalizeWord(word) : newWord(day);
     const spaced = answer.gap === undefined || answer.gap === null || answer.gap >= RULES.minGap;
     w.last = day; w.lastAct = activity;
@@ -295,16 +300,39 @@
 
   /* ---------- what comes next (no plan, no limit: one question at a time) ---------- */
   const entryMap = bank => bank._byId || (bank._byId = new Map(bank.entries.map(e => [e.id, e])));
+  /* the types normal practice may ask for a word */
   function availableActivities(entry) {
-    const real = (entry.forms || []).filter(f => !f.base).length;
     return ACTIVITIES.filter(a => {
+      if (SHORESH_MODE.includes(a)) return false;   // only in the Shoresh mode he opens himself
       if (a === 'hear_to_heb') return false;   // no listening questions: sound only when he presses Hear it on the English meaning
-      if (a === 'shoresh') return !!entry.root;   // the page marks the words that have a shoresh in the shoresh bank
-      if (a === 'word_family' || a === 'spot_base') return real >= 2;
       if (a === 'odd_one_out') return !!((entry.look && entry.look.length) || (entry.same && entry.same.length));
-      if (a === 'fill_pasuk') return !!(entry.perek && entry.perek.length);
       return true;
     });
+  }
+  /* the types the Shoresh mode could ask for a word */
+  function shoreshActivities(entry) {
+    const real = (entry.forms || []).filter(f => !f.base).length;
+    return SHORESH_MODE.filter(a => (a === 'shoresh' ? !!entry.root   // the page marks the words that have a shoresh in the shoresh bank
+      : (a === 'fill_pasuk' ? !!(entry.perek && entry.perek.length) : real >= 2)));
+  }
+  /* The Shoresh mode's button: { show, open, left, ids }.
+       whole = true (a perek): opens when every word of the perek is mastered; ids = its words that have such a question; left = words still to master.
+       else (My Path, Booklet): he goes up a level the moment he masters one, so it opens with his first finished level that has such words;
+            ids = those words of all his finished levels; left = words still to master until it opens.
+       show is false when the list has no such words to open it with. */
+  function shoreshMode(bank, words, profile, whole) {
+    const E = entryMap(bank), has = id => shoreshActivities(E.get(id)).some(a => SHORESH_READY.includes(a));
+    const todo = ids => ids.filter(id => statusOf((words || {})[id]) !== 'mastered').length;
+    if (whole) {
+      const all = bank.entries.map(e => e.id), ids = all.filter(has), left = todo(all);
+      return { show: ids.length > 0, open: ids.length > 0 && !left, left, ids };
+    }
+    const done = list(profile && profile.completed), start = Math.max(1, Number(profile && profile.start) || 1);
+    const ids = bank.levels.filter(l => done.includes(l.n)).reduce((t, l) => t.concat(l.ids.filter(has)), []);
+    if (ids.length) return { show: true, open: true, left: 0, ids };
+    let left = 0;
+    for (const l of bank.levels) { if (l.n < start || done.includes(l.n)) continue; left += todo(l.ids); if (l.ids.some(has)) return { show: true, open: false, left, ids: [] }; }
+    return { show: false, open: false, left: 0, ids: [] };
   }
   /* The type he has used least for this word, never the one he just had; for a new word or after a mistake the easiest one first. */
   function chooseActivity(entry, word, rand, easy, skip, only) {
@@ -469,5 +497,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

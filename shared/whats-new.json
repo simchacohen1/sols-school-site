@@ -12,6 +12,13 @@
             "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
             "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
           ]
+        },
+        {
+          "title": "Shorashim",
+          "icon": "🌱",
+          "items": [
+            "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level."
+          ]
         }
       ]
     },

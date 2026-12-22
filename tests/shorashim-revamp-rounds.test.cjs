@@ -48,7 +48,7 @@ test('no listening question is ever offered, even for an old record that has hea
 /* ---------- rounds ---------- */
 test('a round is 2 game styles, each a stretch of 5 questions in a row (never more), all different', () => {
   for (let seed = 1; seed < 300; seed++) {
-    const plan = R.planRound({ total: seed % 2 ? 9999 : 0, hasShoresh: seed % 3 !== 0, rand: E.mulberry32(seed) });
+    const plan = R.planRound({ total: seed % 2 ? 9999 : 0, rand: E.mulberry32(seed) });
     assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
     for (const b of plan) { assert.ok(b.n === 5, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
@@ -56,7 +56,7 @@ test('a round is 2 game styles, each a stretch of 5 questions in a row (never mo
     const size = R.planSize(plan); assert.equal(size, 10, 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
-    if (seed % 3 === 0) assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'no shoresh style when no word has a shoresh');
+    assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'the shoresh games are only in the Shoresh mode');
   }
 });
 test('the next round starts on a different style than the last one ended on', () => {
@@ -82,7 +82,7 @@ test('inside a block the engine is asked for the types that style plays (so the 
 });
 test('every engine activity maps to games that exist, and every game maps back to an activity (or is an effort game)', () => {
   for (const [act, gs] of Object.entries(R.GAME_FOR)) for (const g of gs) { assert.ok(R.GAMES[g], g); assert.ok(R.ACTIVITY_OF[g] || g === 'race', g); }
-  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
+  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
 });
 test('all the games of the live tool are brought over: flashcard, tracing, multiple choice, match, target shoot, whack, race, find the shoresh, spot the words', () => {
   for (const g of ['flash', 'trace', 'mc', 'mc2', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords']) { assert.ok(R.GAMES[g] && R.GAMES[g].from === 'live', g); assert.match(games + app, new RegExp('\\b' + g + '\\b'), g); }
@@ -266,7 +266,7 @@ test('skipBlock: the style of that question ends, the rest of the block becomes 
     }
   }
 });
-test('skipBlock: never a locked game, never the quiet styles, never the shoresh games when the list has none', () => {
+test('skipBlock: never a locked game, never the quiet styles, never the shoresh games', () => {
   for (let seed = 1; seed <= 80; seed++) {
     const out = R.skipBlock([{ game: 'mc', n: 4 }, { game: 'match', n: 3 }], 2, { total: 0, hasShoresh: false, rand: E.mulberry32(seed) });
     const g = R.blockAt(out, 2).game;

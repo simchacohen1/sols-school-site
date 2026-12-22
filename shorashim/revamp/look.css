@@ -275,6 +275,7 @@ body.boy .homeacts .act.used span{font-size:18px;filter:grayscale(1)}
   body.boy .home .levelcard{grid-template-rows:auto minmax(0,1fr)}
   body.boy .home .tiles{gap:6px}
   body.boy .home .tile{padding:2px}
+  body.boy .home .tile.m::after{top:-5px;left:-5px;width:15px;height:15px;font-size:9px}   /* on the corner, never on the word */
   body.boy .home .tile .he{font-size:24px}
 }
 /* step 3 (a very zoomed-in screen): the line under the button goes too */

@@ -41,8 +41,8 @@ main{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 54px;display:gri
 .levelcard{display:grid;grid-template-rows:auto 1fr auto;gap:12px}
 .levelhead{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
 .levelhead h2{margin:0;font-size:24px}
-.tiles{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:1fr;gap:10px}
-.tile{border:2px solid var(--line);border-radius:14px;display:grid;grid-template-rows:1fr auto;place-items:center;padding:8px;text-align:center;background:#f8fafc;min-height:0}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
+.tile{border:2px solid var(--line);border-radius:14px;display:grid;grid-template-rows:1fr auto;place-items:center;padding:8px 4px;text-align:center;background:#f8fafc;min-height:0}
 .tile .he{font-size:clamp(24px,3.4vw,38px);line-height:1.15}
 .tile .en{font-size:13px;color:var(--muted);font-weight:600}
 .tile.m{background:var(--green2);border-color:#6ee7b7}.tile.l{background:var(--blue2);border-color:#93c5fd}.tile.n{background:var(--amber2);border-color:#fcd34d}.tile.new{opacity:.75}
@@ -517,7 +517,14 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .pkb:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 @media (max-width:700px){.pkgrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pkb b{font-size:17px}.pkb small{font-size:11px}}
 /* View all words: one row a word, the list scrolls inside its own box */
-.levelhead:has(.allbtn:not(.hidden)){grid-template-columns:auto 1fr auto auto}
+/* narrow windows: the longest word still fits inside its card */
+@media (max-width:1300px){body.boy .home .tile .he{font-size:34px}}@media (max-width:1100px){body.boy .home .tile .he{font-size:28px}}@media (max-width:900px){body.boy .home .tile .he{font-size:19px}}
+/* the buttons beside the level (Shoresh games, View all words): one row when there is room, else both go together under the title */
+.headbtns{display:flex;gap:10px}.headbtns:not(:has(.allbtn:not(.hidden))){display:none}
+.levelhead:has(.allbtn:not(.hidden)){display:flex;flex-wrap:wrap;gap:6px 12px}.levelhead:has(.allbtn:not(.hidden)) .bar{flex:1 1 60px}
+@container stage (max-height:400px){.levelhead:has(.allbtn:not(.hidden)) .count{display:none}}
+.shbtn small{font-size:12.5px;font-weight:800}
+body.boy .shbtn.locked{color:#4b5a78;background:#eef2f7;border-color:#d5deea;box-shadow:none}
 .allbtn{font-size:15px;padding:5px 12px;min-height:0;white-space:nowrap}
 .allcard{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
 .allbox{list-style:none;margin:0;padding:2px;overflow:auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-content:start}
@@ -526,7 +533,7 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 body.boy .allrow .wpic{border:0;background:none}
 .allrow .hear{font-size:14px;font-weight:800;padding:6px 8px;min-width:0;white-space:nowrap}
 .allrow .ktag{justify-self:end;white-space:nowrap}.ktag.w{background:#eef2f7;color:#475569}
-@media (max-width:1100px){.allbox{grid-template-columns:1fr}.levelhead:has(.allbtn:not(.hidden)) .bar{display:none}.levelhead:has(.allbtn:not(.hidden)){grid-template-columns:auto 1fr auto}}
+@media (max-width:1100px){.allbox{grid-template-columns:1fr}.levelhead:has(.allbtn:not(.hidden)) .bar{display:none}.home .lvmap{flex-wrap:wrap;height:38px;row-gap:12px;overflow:hidden}}
 @media (max-width:520px){.allrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto;gap:6px}.allrow .ktag{grid-column:1/-1;justify-self:start}.levelhead:has(.allbtn:not(.hidden)) .count{white-space:normal}}
 /* word pictures (owner-approved only): an emoji picture is big emoji text in the same spot an image would fill */
 .picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;white-space:nowrap}

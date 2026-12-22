@@ -16,7 +16,7 @@
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false };
+  const st = { bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
   function speak(text) {
     try {
@@ -168,6 +168,7 @@
     $('lvlTag').textContent = 'Level ' + lvl;
     $('levelTitle').textContent = 'Level ' + lvl;
     $('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek');
+    renderShoreshBtn();
     const ids = li.ids, stat = id => E.statusOf(st.words[id]);
     const mastered = li.m;
     $('levelCount').textContent = li.text;
@@ -188,6 +189,21 @@
     renderRetestBtn();
     hud(); applyTheme(st.profile.theme);
     show('v-home');
+  }
+  /* The Shoresh mode (owner 2026-12-22): his own choice, closed until he mastered every word of the perek (Perakim) or finished a level (My Path, Booklet). */
+  const shoreshNow = () => E.shoreshMode(st.bank, st.words, st.profile, tabOfKey(st.side) === 'perek');
+  const wordsLeft = n => n + (n === 1 ? ' word' : ' words') + ' to go';
+  function renderShoreshBtn() {
+    const m = shoreshNow(), b = $('shoreshBtn');
+    b.classList.toggle('hidden', !m.show); b.classList.toggle('locked', !m.open);
+    b.innerHTML = m.open ? '🔍 Shoresh games' : '🔒 Shoresh games <small>' + wordsLeft(m.left) + '</small>';
+  }
+  function beginShoresh() {
+    const m = shoreshNow();
+    if (!m.open) return status('🔒 Master ' + m.left + ' more ' + (m.left === 1 ? 'word' : 'words') + ' to open it.', false, 5000);
+    const items = Rd.planShoresh(m.ids.map(id => ({ id, root: ent(id).root })), { seen: st.shSeen, rand: Math.random });
+    items.forEach(x => { st.shSeen[x.root] = (st.shSeen[x.root] || 0) + 1; });
+    startRound(items.map(x => Object.assign({ activity: 'shoresh', reason: 'shoresh' }, x)), null);
   }
   const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.reachLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
 
@@ -345,9 +361,13 @@
 
   function begin() {
     if (reviewDue()) return review(() => begin());
+    startRound(null, Rd.planRound({ total: st.pointsTotal, last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) }));
+  }
+  /* sh = the questions of a Shoresh mode round (his words are never changed in it), or null for a normal round played by plan */
+  function startRound(sh, plan) {
+    st.again = sh ? beginShoresh : begin; if (sh) plan = Rd.planOf(sh);
     st.mode = 'learn'; st.hist = []; st.sinceMaint = 0; st.sinceGame = 0; st.answered = 0; st.right = 0; st.points = 0; st.masteredNow = 0; st.events = []; st.streak = 0;
-    const plan = Rd.planRound({ total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
-    st.round = { n: 0, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
+    st.round = { n: 0, sh, plan, size: Rd.planSize(plan), used: [], right: 0, asked: 0, newWords: 0, startPts: st.pointsTotal, mastered: [], unlocks: [], levelUps: [], best: 0, skipIds: [], skipped: [], skips: 0 };
     clock.reset();
     $('unsureBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden'); $('skipBtn').classList.remove('hidden');
     next();
@@ -358,7 +378,7 @@
     endGame();
     if (st.levelQueue.length) return levelUp(st.levelQueue.shift());
     if (st.round.n >= st.round.size) return finishRound();
-    const item = pick();
+    const item = st.round.sh ? st.round.sh[st.round.n] : pick();
     if (!item) return finishRound();
     st.item = item;
     if (!st.words[item.id] && item.reason === 'new' && !item.shown) return intro(item);   // a brand-new word: he meets it first (the whole batch, one after another)
@@ -442,17 +462,13 @@
       $('qCount').textContent = 'Question ' + bp.q + ' of ' + bp.n; $('qCount').dataset.n = String(R0.n);
       $('segs').innerHTML = Array.from({ length: bp.n }, (_, k) => { const i = first + k; return '<i class="' + (i < R0.n - 1 ? (R0.marks[i] === false ? 'miss' : 'ok') : (i === R0.n - 1 ? 'cur' : '')) + '"></i>'; }).join('');
     }
-    const total = st.pointsTotal, root = !!ent(item.id).root, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
-    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : Rd.gameFor({ style: styleNow2(), activity: item.activity, total, hasRoot: root });
+    const total = st.pointsTotal, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
+    let game = place ? (item.activity === 'meaning_to_heb' ? 'mc2' : 'mc') : (item.game && R0.sh ? item.game : Rd.gameFor({ style: styleNow2(), activity: item.activity, total }));
     const words = place ? {} : st.words, build = a => Q.build({ bank: st.bank, words, id: item.id, activity: a, rand: Math.random });
-    let shoresh = null;
-    if (game === 'findshoresh' || game === 'spotwords') {
-      const r = B && B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en });
-      shoresh = r ? (game === 'findshoresh' ? B.buildFindQuestion({ learned: [r.id], rand: Math.random }) : B.buildSpotRound({ rootId: r.id, rand: Math.random })) : null;
-      if (!shoresh) game = Rd.chooseGame({ activity: 'heb_to_meaning', used: R0.used, total });
-    }
+    // the Shoresh mode only: its questions already carry their game and shoresh
+    const shoresh = place || !R0.sh ? null : (game === 'findshoresh' ? B.buildFindQuestion({ learned: [item.root], rand: Math.random }) : B.buildSpotRound({ rootId: item.root, rand: Math.random }));
     // a shoresh game for a shoresh he has not met yet: the "Meet the shoresh" screen comes first
-    const rootNow = (game === 'findshoresh' || game === 'spotwords') && shoresh && B ? B.rootOfItem({ front: ent(item.id).he, english: ent(item.id).en }) : null;
+    const rootNow = shoresh ? B.BY_ID.get(item.root) : null;
     if (rootNow && !metRoot(rootNow.id)) return meet(item, rootNow, () => go());
     go();
     function go() {
@@ -559,8 +575,9 @@
     const style = $('v-q').dataset.game || '';
     endGame();
     R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
-    R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, hasShoresh: !!(B && st.bank.entries.some(e => e.root)), avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
-    R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length
+    if (R0.sh) { R0.sh = Rd.skipShoresh(R0.sh, R0.n); R0.plan = Rd.planOf(R0.sh); R0.size = R0.sh.length; }
+    else R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
+    R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length (a Shoresh round goes on to its other game, or ends)
     if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
     status('⏭ Skipped. Let\'s try something different.', false, 2500);
     next();
@@ -588,16 +605,16 @@
     const item = st.item, before = st.words[item.id], R0 = st.round, act = st.act; st.resolved = true; $('skipBtn').disabled = true;
     // the first question right after a word is introduced is never "spaced out", so it does not count toward mastery
     const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
-    const w = E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });
-    st.words[item.id] = w;
+    const w = R0.sh ? before : E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });   // the Shoresh mode never changes his words
+    if (!R0.sh) st.words[item.id] = w;
     st.hist.push({ id: item.id, ok });
     const lastGame = Rd.GAMES[R0.used[R0.used.length - 1]];
     st.sinceMaint = (item.reason === 'review' || item.reason === 'filler') ? 0 : st.sinceMaint + 1;
     st.sinceGame = (act === 'match' || (lastGame && lastGame.from === 'new')) ? 0 : st.sinceGame + 1;
     st.streak = ok ? st.streak + 1 : 0; st.bestStreak = Math.max(st.bestStreak, st.streak); R0.best = Math.max(R0.best, st.streak);
-    const nowMastered = E.statusOf(before) !== 'mastered' && w.s === 'mastered';
+    const nowMastered = !R0.sh && E.statusOf(before) !== 'mastered' && w.s === 'mastered';
     const ex = R.extras({ ok, streak: st.streak, nowMastered });
-    const pts = E.questionPoints(ok, 1, item.reason) + ex.bonus + ((res && res.bonus) || 0);
+    const pts = E.questionPoints(ok, 1, R0.sh ? 'review' : item.reason) + ex.bonus + ((res && res.bonus) || 0);
     st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts; R0.asked++;
     R0.marks = R0.marks || []; R0.marks[R0.n - 1] = !!ok;
     if (ok) { st.right++; st.tot.right++; R0.right++; }
@@ -610,7 +627,7 @@
       + (nowMastered ? ' <span class="mastered">⭐ Mastered! 🎉</span>' : '') + ex.notes.filter(n => !/Mastered/.test(n)).map(n => ' <span class="note">' + esc(n) + '</span>').join('') + unlockLine(fresh);
     $('feedback').className = 'feedback ' + (ok ? 'right celebrate' : 'wrong');
     hud();
-    if (!st.readOnly) { st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
+    if (!st.readOnly) { if (!R0.sh) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
     if (st.answered % 10 === 0) saveProfile();
     if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
     else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
@@ -662,8 +679,8 @@
   /* the end of a round: points, stars, new words learned; then Play another round or Stop */
   function finishRound() {
     endGame();
-    const R0 = st.round; tick(); saveProfile(); if (R0 && R0.asked) countRound();
-    if (R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
+    const R0 = st.round; tick(); saveProfile(); if (R0 && R0.asked && !R0.sh) countRound();
+    if (!R0.sh && R0.plan && R0.plan.length) st.lastStyle = R0.plan[R0.plan.length - 1].game;   // the next round starts on a different style
     if (!st.readOnly) { savePoints(); saveDaily(); }
     st.summary = Object.assign({}, st.summary, { sessions: ((st.summary && st.summary.sessions) || 0) + 1 });
     const n = Rd.stars(R0.right, R0.asked), gained = st.pointsTotal - R0.startPts;
@@ -680,7 +697,7 @@
     // at most 4 lines, so the card always fits on one screen (owner 2026-12-13)
     const MAXL = 4, shown = lines.length > MAXL ? lines.slice(0, MAXL - 1).concat('<li class="evmore">🎁 + ' + (lines.length - MAXL + 1) + ' more prizes: see My rewards</li>') : lines;
     $('doneEvents').innerHTML = shown.join('');
-    $('moreBtn').classList.toggle('hidden', !pick());
+    $('moreBtn').classList.toggle('hidden', !R0.sh && !pick());
     st.round = null; hud();
     show('v-done');
   }
@@ -780,7 +797,8 @@
     $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
     $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };
     document.querySelectorAll('[data-hint]').forEach(el => { el.onclick = () => status(el.dataset.hint, false, 4000); el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); status(el.dataset.hint, false, 4000); } }; });
-    $('moreBtn').onclick = () => begin();
+    $('moreBtn').onclick = () => (st.again || begin)();
+    $('shoreshBtn').onclick = () => beginShoresh();
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();
     $('retestBtn').onclick = () => retestIntro(); $('rstartBtn').onclick = () => retestBegin(); $('rbackBtn').onclick = () => renderHome();
@@ -826,7 +844,7 @@
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
       st.list = act; st.listKey = key; const bank = st.bank = act.bank;
-      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (Find the shoresh, Spot the words)
+      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (the Shoresh mode)
       st.store = S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));

@@ -20,6 +20,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(__dirname, '..');
 
 /* words the boy is already learning, so every game has what it needs (odd one out needs look-alikes, a shoresh game needs a word with a shoresh, match needs a pool) */
+/* the shoresh games are a mode of their own (owner 2026-12-22): he opens them with the Shoresh games button, after his levels are mastered */
+const isShoresh = (game: string) => game === 'findshoresh' || game === 'spotwords';
+const masteredLevels = (n: number) => { const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')); return Object.fromEntries(bank.levels.slice(0, n).flatMap((l: any) => l.ids).map((id: string) => [id, { s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 2 }, wrong: {}, rightDays: ['2020-01-01'], recheck: 0, sp: 4, due: '2099-01-01', gap: 30, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: 'match', m: 1, src: 'new' }])); };
 const hasRoot0 = (B: any) => (e: any) => !!B.rootOfItem({ front: e.he, english: e.en });
 function seedWords(game: string): string[] {
   const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
@@ -27,14 +30,14 @@ function seedWords(game: string): string[] {
   if (game === 'round') { const a: any[] = bank.entries; return Array.from(new Set([...bank.levels[0].ids.slice(0, 6), ...a.filter(hasRoot0(B)).slice(0, 4).map(e => e.id), ...a.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 3).map(e => e.id)])) as string[]; }
   if (game === 'intro') return [];   // a brand-new word: the flashcard intro comes first
   const all: any[] = bank.entries;
-  const hasRoot = (e: any) => !!B.rootOfItem({ front: e.he, english: e.en });
-  if (game === 'findshoresh' || game === 'spotwords') return all.filter(hasRoot).slice(0, 6).map(e => e.id);
+  if (isShoresh(game)) return [];   // see setUp
   if (game === 'odd') return all.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 6).map(e => e.id);
   return bank.levels[0].ids.slice(0, 8);
 }
 
 async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[] } = {}) {
   const seeds = seedWords(game);
+  if (isShoresh(game)) opts = { ...opts, words: { ...masteredLevels(4), ...(opts.words || {}) } };
   await wire(context, 'student');
   // the two helper scripts the page loads are replaced by what a signed-in boy would have
   await page.route('**/student-class.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FunTorahStudentClass={resolve:async function(){return{classId:"tc",workspaceId:"b3-2026"}}};' }));
@@ -64,8 +67,8 @@ async function setUp(page: Page, context: any, game = '', opts: { words?: Record
 async function toGame(page: Page, game: string, size: { width: number; height: number }) {
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-  await page.evaluate(g => { (window as any).ShorashimRounds.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; }, game);
-  await page.locator('#startBtn').click();
+  await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
+  await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();
   const seen: string[] = [];
   for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(250);
@@ -378,16 +381,16 @@ test('whack-a-word: the whole sign and room around it is the hit area; a right w
 
 /* Every game type, played through question 5 of 5, must go on to the next game (bug: Spot the words stopped after
    question 5 of 5 and never went on to Game 2). Plan: this game x5, then multiple choice x5. */
-const ROUND_GAMES = ['mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+const ROUND_GAMES = ['mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 for (const game of ROUND_GAMES) {
   test(`after question 5 of 5 of ${game}, it goes on to Game 2`, async ({ context, page }) => {
     test.setTimeout(240_000);
     const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
-    await page.setViewportSize(SIZES[0]); await setUp(page, context, game === 'odd' || game === 'findshoresh' || game === 'spotwords' ? game : 'round');
+    await page.setViewportSize(SIZES[0]); await setUp(page, context, game === 'odd' || isShoresh(game) ? game : 'round');
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
     await page.evaluate(g => { const R = (window as any).ShorashimRounds; R.planRound = () => [{ game: g, n: 5 }, { game: 'mc', n: 5 }]; }, game);
-    await page.locator('#startBtn').click();
+    await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();   // the Shoresh mode's own round: Find the shoresh x5, then Spot the words x5
     let last = '', reached = false, at5 = false;
     const t0 = Date.now(); let moved = Date.now();
     while (!reached && Date.now() - t0 < 200_000) {
@@ -476,8 +479,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size); await setUp(page, context, 'spotwords');
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'findshoresh', n: 5 }]; });
-    await page.locator('#startBtn').click();
+    await page.locator('#shoreshBtn').click();
     await page.locator('#v-meet:not(.hidden)').waitFor({ timeout: 20_000 });
     expect(await page.locator('#meetHe').innerText(), 'the word with nekudos').toMatch(/[\u05B0-\u05BC]/);
     await expect(page.locator('#meetRoot')).toHaveText(/^[\u05D0-\u05EA](־[\u05D0-\u05EA])+$/);
@@ -594,4 +596,56 @@ test('home fits under a top banner at 1366x768: every button stays inside its ca
   const out = await page.evaluate(() => { const c = document.querySelector('#v-home .start')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#v-home .start button')).filter(b => b.getBoundingClientRect().bottom > c.bottom - 2).map(b => b.id); });
   expect(out, 'buttons below the bottom of the left card').toEqual([]);
   await page.screenshot({ path: path.join(SHOTS, 'home-under-banner-1366x768.png') });
+});
+
+/* ---------- the Shoresh games: a mode of their own (owner 2026-12-22) ---------- */
+const done23 = (skip = 0) => { const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'perakim.json'), 'utf8')), w: any = Object.values(masteredLevels(1))[0]; return Object.fromEntries(d.perakim['23'].slice(skip).map((id: string) => [id, w])); };
+const HOME_SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 1093, height: 526 }, { width: 910, height: 438 }, { width: 800, height: 600 }];
+const headFits = (page: Page) => page.locator('.levelcard').evaluate(card => { const c = card.getBoundingClientRect(); return Array.from(card.querySelectorAll('.levelhead > *, .headbtns > *, .tile, .lvmap > *')).filter(e => { const r = e.getBoundingClientRect(), m = e.parentElement!.classList.contains('lvmap') && e.parentElement!.getBoundingClientRect(); if (m && r.top >= m.bottom) return false; /* the levels that do not fit are left out whole */ return r.width && (r.right > c.right + 1 || r.left < c.left - 1 || r.bottom > c.bottom + 1 || (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 2); }).map(e => (e.id || e.className) + ''); });
+for (const [name, words, my, perek] of [
+  ['closed', done23(1), '🔒 Shoresh games', '🔒 Shoresh games 1 word to go'],
+  ['open', { ...done23(), ...masteredLevels(2) }, '🔍 Shoresh games', '🔍 Shoresh games'],
+] as [string, Record<string, any>, string, string][]) {
+  test(`the Shoresh games button, ${name}: fits at every size on My Path and in Perakim`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    await setUp(page, context, 'intro', { words });
+    await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+    const btn = page.locator('#shoreshBtn'), bad: string[] = [];
+    const sweep = async (where: string) => { for (const s of HOME_SIZES) { await page.setViewportSize(s); await page.waitForTimeout(250); const at = `${where} ${s.width}x${s.height}: `; bad.push(...(await problems(page)).map(x => at + x), ...(await headFits(page)).map(x => at + 'does not fit ' + x)); await page.screenshot({ path: path.join(SHOTS, `shoresh-button-${name}-${where}-${s.width}x${s.height}.png`) }); } };
+    await expect(btn).toContainText(my); await sweep('my-path');
+    await page.setViewportSize(SIZES[0]);
+    await page.locator('.tab[data-tab="perek"]').click(); await page.locator('#perakimBox [data-perek="23"]').click();
+    await expect(btn).toHaveText(perek); await sweep('perek');
+    expect(bad, bad.join('\n')).toEqual([]);
+    await page.setViewportSize(SIZES[0]); await btn.click();
+    if (name === 'closed') { await expect(page.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await page.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(page.locator('#v-home')).toBeVisible(); }
+    else await expect(page.locator('#v-home')).toBeHidden();
+  });
+}
+
+test('a Shoresh round only gives points: right or wrong, his words stay exactly as they were', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.setViewportSize(SIZES[0]); await setUp(page, context, 'findshoresh');
+  await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+  await page.locator('#shoreshBtn').click();
+  const saved = () => page.evaluate(() => { const m = (window as any).__mem; return JSON.stringify(Object.keys(m).filter(k => k.includes('/words/')).sort().map(k => [k, m[k]])); });
+  const points = () => page.evaluate(() => { const m = (window as any).__mem; return m['shorashimPath/b3-2026/tc/students/s1/points/total'] ?? m['shorashimPath/b3-2026/tc/students/s1/points'].total; });
+  const before = await saved(), pts = await points(), games = new Set<string>(); let wrong = 0;
+  for (let i = 0; i < 400 && !(await page.locator('#v-done:not(.hidden)').count()); i++) {
+    await page.waitForTimeout(100);
+    if (await page.locator('#v-meet:not(.hidden)').count()) { await page.locator('#meetGo').click().catch(() => {}); continue; }
+    if (!(await page.locator('#v-q:not(.hidden)').count())) continue;
+    games.add((await page.locator('#v-q').getAttribute('data-game')) || '');
+    if (await page.locator('#nextBtn:not(.hidden)').count()) { wrong++; await page.locator('#nextBtn').click().catch(() => {}); continue; }
+    await page.evaluate(() => { const all = Array.from(document.querySelectorAll('#gameBoard .choice:not([disabled]), #gameBoard #spotCheck:not([disabled])')) as HTMLElement[]; if (all.length) all[Math.floor(Math.random() * all.length)].click(); });
+  }
+  await expect(page.locator('#v-done')).toBeVisible();
+  expect([...games].sort()).toEqual(['findshoresh', 'spotwords']); expect(wrong, 'some answers were wrong').toBeGreaterThan(0);
+  expect(await saved(), 'no word changed').toBe(before); expect(await points()).toBeGreaterThan(pts);
+  await page.locator('#moreBtn').click();   // Play another round stays in the Shoresh games
+  await expect(page.locator('#v-meet').or(page.locator('#v-q')).locator('visible=true').first()).toBeVisible();
+  if (await page.locator('#v-meet').isVisible()) await page.locator('#meetGo').click();
+  await expect(page.locator('#v-q')).toHaveAttribute('data-game', 'findshoresh');
+  expect(errors).toEqual([]);
 });

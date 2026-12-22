@@ -27,9 +27,10 @@ function page({ embedded = true, hasStage = false, throwModal = false } = {}) {
     return n;
   }
   const body = node('body'), stage = node('div'); stage.id = 'stage';
+  const rootEl = node('html'); rootEl.append(body);
   const docListeners = {};
   const doc = {
-    body, documentElement: body, head: node('head'), fullscreenElement: null, currentScript: { src: 'https://sols.tools/class-pointer-prototype/poll.js' },
+    body, documentElement: rootEl, head: node('head'), fullscreenElement: null, currentScript: { src: 'https://sols.tools/class-pointer-prototype/poll.js' },
     createElement: node, getElementById: id => (id === 'stage' && hasStage ? stage : null),
     addEventListener(t, f) { (docListeners[t] = docListeners[t] || []).push(f) },
     fire(t) { for (const f of docListeners[t] || []) f({}) }
@@ -41,7 +42,7 @@ function page({ embedded = true, hasStage = false, throwModal = false } = {}) {
   vm.createContext(sandbox);
   vm.runInContext(read('poll.js'), sandbox);
   const sent = c => { const p = Core.create('thumbs', 'Pick one', [], 'p-' + c); return { ...Core.view(p, 'a'), type: 'poll-state' } };
-  return { doc, body, stage, log, api: sandbox.window.ClassPointerPoll, message: sent, dialog: () => (hasStage && !embedded ? stage : body).children.find(c => c.tagName === 'DIALOG') || (function find(n) { for (const c of n.children) { if (c.tagName === 'DIALOG') return c; const f = find(c); if (f) return f } })(body) };
+  return { doc, body, stage, log, api: sandbox.window.ClassPointerPoll, message: sent, dialog: () => (hasStage && !embedded ? stage : rootEl).children.find(c => c.tagName === 'DIALOG') || (function find(n) { for (const c of n.children) { if (c.tagName === 'DIALOG') return c; const f = find(c); if (f) return f } })(body) };
 }
 
 test('a poll that needs an answer opens as a modal dialog on the boy’s page and is not inert', () => {
@@ -80,7 +81,7 @@ test('a video as the full-screen element cannot hold the poll: it stays on the p
   p.api.fromTeacher(p.message(4));
   const v = p.doc.createElement('video'); p.body.append(v); p.doc.fullscreenElement = v;
   p.doc.fire('fullscreenchange');
-  assert.equal(p.dialog().parentElement, p.body);
+  assert.equal(p.dialog().parentElement, p.doc.documentElement);
 });
 
 test('the poll style keeps answers tappable and the card on the screen (no fixed height, touch friendly, own cap on height, corner card unchanged)', () => {
@@ -100,4 +101,22 @@ test('the boy’s lesson picture lays the pointer and drawings out again when th
   // The overlay itself always fills the boy's own screen, whatever the teacher does.
   assert.match(share, /lessonOverlay\.style\.cssText='position:fixed;inset:0;/);
   assert.match(share, /lessonVideo\.style\.cssText='display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain/);
+});
+
+// Staging, 22 Dec 2026: a boy on a closed page saw the poll, pressed No, and nothing happened.
+test('the poll can be answered on a closed page: outside the dead body, and the page lock lets its buttons through', () => {
+  const p = page(); p.body.inert = true;
+  p.api.fromTeacher(p.message(5));
+  const d = p.dialog();
+  assert.equal(d.parentElement, p.doc.documentElement, 'not inside the body, which a class lock makes inert');
+  const share = read('activity-share.js'), gate = fs.readFileSync(dir + '../game-gate.js', 'utf8').replace(/\r\n/g, '\n');
+  const from = gate.indexOf('  ["click","pointerdown","keydown","submit"].forEach'), blocker = gate.slice(from, gate.indexOf('  if (!isGuestPreview()) watchTeacherAccess();', from));
+  const a = share.indexOf('window.B3PointerAssignedUI={'), hook = share.slice(a, share.indexOf('}};', a) + 3);
+  const answer = {}, behind = {}, handlers = {}, none = { contains: () => false };
+  const window = { ClassPointerPoll: { owns: x => x === answer } }, document = { addEventListener: (type, fn) => { handlers[type] = fn; }, getElementById: () => null };
+  new Function('window', 'document', 'sameStudent', 'holder', 'active', 'permissionReady', 'permission', 'holderState', 'admitted', 'lessonActive', 'lessonOverlay', 'reopen', hook)(window, document, () => true, none, null, false, {}, null, false, false, none, none);
+  new Function('window', 'document', 'overlay', blocker)(window, document, none);
+  const blocked = (type, target) => { let stopped = false; handlers[type]({ target, preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
+  for (const type of ['click', 'pointerdown', 'keydown']) { assert.equal(blocked(type, answer), false); assert.equal(blocked(type, behind), true, 'the closed page behind stays closed'); }
+  assert.match(read('poll.js'), /owns\(target\)\{return !!target&&dialog\.contains\(target\)\}/);
 });

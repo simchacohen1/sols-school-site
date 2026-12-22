@@ -254,7 +254,7 @@
     await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-fit4',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261208-retry1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261218-ctl1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261218-ctl1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
@@ -583,6 +583,8 @@
     window.B3PointerAssignedUI={allowsEvent(target){
       if(!sameStudent())return false;
       if(window.FTTAnnotate?.owns?.(target))return true;
+      // The teacher's poll shows on a closed page too, so its buttons must work there (22 Dec 2026: the boy pressed and nothing happened).
+      if(window.ClassPointerPoll?.owns?.(target))return true;
       // "Tap to join" and its ✕ also work on a page the teacher locked (it only opens Class Pointer; the page behind stays locked).
       if(document.getElementById('fttJoinCard')?.contains?.(target))return true;
       if(holder.contains?.(target) && ((active && permissionReady && permission.screenSharingDenied!==true) || holderState?.open))return true;

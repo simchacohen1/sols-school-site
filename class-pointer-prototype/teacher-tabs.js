@@ -6,6 +6,7 @@
    - the owner tells it who is connected (roster) and passes on each boy's Live Screens data;
    - what the companion sends to a boy (Live Screens on/off, Student Screens mode, pause) goes through the owner, which only
      passes on a short list of message types;
+   - a poll sent from the companion reaches the boys, and their answers come back to it (22 Dec 2026: it used to reach nobody);
    - the few class-record changes Student Screens makes (allow/deny sharing) are done by the owner.
    Nothing leaves this computer and nothing is stored. A boy's own video screen share still shows only in the owner tab. */
 (function(){
@@ -16,9 +17,10 @@
   const tab='t'+Math.random().toString(36).slice(2,10);
   const HB_MS=3000,GONE_MS=15000,WANT_FRESH_MS=12000,PROBE_MS=700;
   // What a companion may make the owner send to a boy, and which dashboard calls it may make the owner do.
-  const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-ask'||type==='share-stop'||type==='board-share-stop'||/^board-[a-z-]{1,30}$/.test(type));
+  const SEND_OK=type=>typeof type==='string'&&(type==='mirror-ctl'||type==='share-ask'||type==='share-stop'||type==='board-share-stop'||type==='poll-state'||/^board-[a-z-]{1,30}$/.test(type));
   const DASH_OK=['setStudentScreenSharing','requestScreenSharing','requestStudentDestination','setShareMayBeLeftOn','updateActivityPermissions'];
-  const RELAY_UP=type=>typeof type==='string'&&(/^mirror-(data|ptr|menu)$/.test(type)||/^board-[a-z-]{1,30}$/.test(type));
+  const RELAY_UP=type=>typeof type==='string'&&(type==='poll-vote'||/^mirror-(data|ptr|menu)$/.test(type)||/^board-[a-z-]{1,30}$/.test(type));
+  let pollTab='';               // owner side: the tab whose poll the boys have
   let chan=null,companion=false,leftIt=false,hb=0,rosterTimer=0,owner='',rosterKey='';
   const companions=new Map(); // owner side: companion tab -> last heartbeat
   const levels=new Map();     // owner side: boy id -> {level,at} asked for by a companion
@@ -38,6 +40,8 @@
   function onMessage(m){
     if(m.t==='probe'){if(isOwner())post({t:'owner',to:m.from});return}
     if(m.t==='owner'&&m.to===tab){owner=m.from;for(const r of waiting.splice(0))r(true);return}
+    // Another tab of this teacher asked a new poll: the one here is over, or its next update would replace the new one on the boys' screens.
+    if(m.t==='poll-here'){window.ClassPointerPoll?.otherTab?.();if(isOwner()){pollTab=m.from;try{window.B3UsageLog?.mark('po')}catch{}}return}
     if(isOwner())return onOwner(m);
     if(companion)return onCompanion(m);
   }
@@ -50,7 +54,8 @@
     // Each heartbeat is answered with the boys' list, so the second tab also knows which of his tabs each boy is looking at and who has gone quiet.
     if(m.t==='attach'||m.t==='hb'){companions.set(m.from,Date.now());pushRoster(true);return}
     if(m.t==='detach'){dropCompanion(m.from);if(!companions.size)levels.clear();return}
-    if(!companions.has(m.from))return;
+    // The tab with the poll is heard also when it went quiet or is just closing (its last word is "poll ended").
+    if(!companions.has(m.from)&&!(m.from===pollTab&&m.t==='send'&&m.msg?.type==='poll-state'))return;
     if(m.t==='send'&&m.msg&&typeof m.msg==='object'&&SEND_OK(m.msg.type)){
       const entry=find(m.id);if(!entry||!entry.admitted||!entry.connection)return;
       // This tab has the boys' own whiteboards open: a tab that only watches (Student Screens opened or closed there) never takes them away.
@@ -90,7 +95,7 @@
   }
   // A boy's Live Screens data and whiteboard messages, passed on to the companions. Untouched.
   function fromStudent(member,message){
-    if(!companions.size||!member||!message||!RELAY_UP(message.type))return;
+    if(!member||!message||!RELAY_UP(message.type)||!companions.size&&!(pollTab&&message.type==='poll-vote'))return;
     post({t:'from',id:member.id,msg:message});
   }
   // What the companion has asked for a boy, if it asked recently: the owner's own Live Screens ask must not switch it off.
@@ -100,6 +105,8 @@
     // A principal who is watching needs this boy's page too (teacher-watch.js).
     return own==='full'?own:window.ClassPointerWatchers?.want?.(id)||own;
   }
+  // A poll starts in this tab: any other tab of this class drops its own.
+  function pollStarted(){pollTab='';post({t:'poll-here'})}
   function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
   if(typeof setInterval==='function')setInterval(()=>{
     const now=Date.now();
@@ -146,7 +153,8 @@
     if(m.t==='roster'){heard();applyRoster(m.list);window.ClassPointerWatchers?.showTag(m.watched===true);return}
     if(m.t==='from'){
       const p=proxies.get(m.id);if(!p||!m.msg||typeof m.msg!=='object'||!RELAY_UP(m.msg.type))return;
-      if(/^mirror-/.test(m.msg.type))window.ClassPointerLiveMirror?.fromStudent(p,m.msg);
+      if(m.msg.type==='poll-vote')window.ClassPointerPoll?.fromStudent(p,m.msg);
+      else if(/^mirror-/.test(m.msg.type))window.ClassPointerLiveMirror?.fromStudent(p,m.msg);
       else window.ClassPointerBoards?.fromStudent(p,m.msg);
       return;
     }
@@ -201,7 +209,7 @@
   window.addEventListener('pagehide',leave);
   for(const type of ['focus','online','pageshow'])window.addEventListener(type,back);
   for(const type of ['visibilitychange','resume'])document.addEventListener?.(type,back);
-  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,companionWant,ownerEnded,channelName:NAME,
+  window.ClassPointerTeacherTabs={probe,becomeCompanion,isCompanion:()=>companion,leave,pushRoster,fromStudent,pollStarted,companionWant,ownerEnded,channelName:NAME,
     stopCompanion,ownerClosed:()=>companion&&closed,state:()=>({companion,owner:isOwner(),companions:companions.size,proxies:proxies.size})};
   open();
 })();

@@ -2,6 +2,20 @@
   "note": "Teacher-facing What's new. Newest week first. Plain English for teachers, no technical words. See AGENTS.md (What's new for teachers).",
   "weeks": [
     {
+      "id": "2026-12-22",
+      "label": "Dec 22–28",
+      "groups": [
+        {
+          "title": "Class Pointer & lessons",
+          "icon": "👆",
+          "items": [
+            "Poll now works from any of your Class Pointer tabs. Sent from the Student Screens tab, it used to reach no boy.",
+            "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing."
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026-12-15",
       "label": "Dec 15–21",
       "groups": [

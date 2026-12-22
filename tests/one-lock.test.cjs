@@ -288,9 +288,20 @@ test('Open now ends with the class time or break from Class times, on the page a
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.match(js, /function endsNow\(\) \{ return L\.openNowEnds\(L\.withTimes\(rec \|\| null, times \|\| \{\}\), Date\.now\(\)\); \}/);
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
-  assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
   assert.match(js, /ends = endsNow\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-times1/);
+  assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261222-minutes1/);
+});
+
+// Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
+test('opening asks how long: until this class or break ends, or 5, 10, 15 or 20 minutes, in the rows and in the small window', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'backend', 'functions', 'one-lock-save-core.cjs'), 'utf8');
+  assert.match(js, /var MINUTES = \[5, 10, 15, 20\];/);
+  assert.match(server, /const NOW_MINUTES = \[5, 10, 15, 20\];/);
+  assert.equal((js.match(/howLong\(/g) || []).length, 3, 'one list of choices, used by the rows and by the small window');
+  assert.match(js, /howLong\(openOne,/);
+  assert.match(js, /howLong\(function \(minutes\) \{ setGroup\(cat, true, minutes\); \}/);
 });
 
 // Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is

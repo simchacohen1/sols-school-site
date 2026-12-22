@@ -178,20 +178,20 @@ test('Open now for the whole class ends with the slot that is running', async ()
   assert.equal(record(s).changed.at, MON_1020, 'Open now does not count as changing the page');
 });
 
-test('simple page: Open now for 15 or 30 minutes, never past the time that is running; a whole group in one tap', async () => {
+test('simple page: Open now for 5, 10, 15 or 20 minutes, never past the time that is running; a whole group in one tap', async () => {
   const policy = require('../arcade-open-policy.js');
   const recess = policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === 'recess');
   assert.ok(recess.length > 12, 'the Recess games group is bigger than the old limit of 12');
   for (const at of [MON_1020 - 3600000, MON_1020, MON_1020 + 8 * 3600000]) {
     const plain = await save(world(), 't_am', { action: 'openNow', who: 'class', items: recess }, at);
-    for (const minutes of [15, 30]) {
+    for (const minutes of [5, 10, 15, 20]) {
       const s = world();
       const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: recess, minutes }, at);
       assert.equal(r.until, Math.min(plain.until, at + minutes * 60000), `${minutes} min at ${new Date(at).toISOString()}`);
       assert.equal(Object.keys(record(s).now[r.id].items).length, recess.length);
     }
   }
-  for (const minutes of [10, 60, '15', -15, 0.5]) await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], minutes }), 400);
+  for (const minutes of [3, 30, 60, '15', -15, 0.5]) await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], minutes }), 400);
 });
 
 test('one tap closes a group the plan opened, until the time that is running ends; the next tap opens it again; the record stays small', async () => {
@@ -210,6 +210,21 @@ test('one tap closes a group the plan opened, until the time that is running end
   assert.equal(oneLock.isOpen(o(), 'checkers', MON_1020 + 60001), true, 'open again');
   assert.deepEqual(Object.keys(record(s).now), [again.id], 'the newer tap replaced the older one');
   await code(save(world(), 't_am', { action: 'openNow', who: 'class', items: ['set'], on: 'no' }), 400);
+});
+
+test('open for 5 minutes what the teacher had closed: it closes again after 5 minutes, also when the plan has it open', async () => {
+  const s = world();
+  await save(s, 't_am', { action: 'slots', part: 'class', day: 'every', slots: { p1: { open: { recess: true } }, b1: { open: { recess: true } } } });
+  const open = ms => oneLock.isOpen({ emergency: false, classes: { am: timed(record(s)) }, studentId: 'b2' }, 'checkers', ms);
+  const shut = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'], on: false }, MON_1020);
+  const r = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'], minutes: 5 }, MON_1020 + 60000);
+  assert.equal(r.until, MON_1020 + 6 * 60000);
+  assert.equal(open(r.until - 1), true);
+  assert.equal(open(r.until), false, 'closed again');
+  assert.equal(open(shut.until - 1), false);
+  // Closing it, or opening it until the end, replaces both: the record stays small.
+  const last = await save(s, 't_am', { action: 'openNow', who: 'class', items: ['checkers'] }, MON_1020 + 120000);
+  assert.deepEqual(Object.keys(record(s).now), [last.id]);
 });
 
 // Owner, 21 Dec 2026 (live bug): opening "Recess games" left most of its games shut, because the Arcade's old per-game

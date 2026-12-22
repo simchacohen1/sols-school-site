@@ -75,6 +75,12 @@
   .grow[data-state=open]{border-color:#4ade80;background:#f0fdf4}
   .grow[data-state=open] .pill{background:#16a34a;color:#fff}
   .grow[data-state=some] .pill{background:#fef3c7;color:#92400e}
+  /* A closed group after a tap: how long? The big button is the usual answer. */
+  .grow.asking{gap:8px;flex-wrap:wrap;border-color:var(--blue);background:#eff6ff}
+  .grow.asking button{flex:none;font-size:16px;padding:7px 14px}
+  .toEnd{font-weight:700}
+  .grow button.mins,#oneGo button.mins{background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:700}
+  #oneGo .ask{font-size:14px;font-weight:600}
   .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
   .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
   #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
@@ -186,6 +192,6 @@
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261221-times1"></script>
+<script src="one-lock-editor.js?v=20261222-minutes1"></script>
 </body>
 </html>

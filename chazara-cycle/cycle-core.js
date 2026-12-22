@@ -225,6 +225,10 @@
     }
     return seferInfo(choice.sefer).hebrew + ' ' + runs.map(([a, b]) => a === b ? hebNum(a) : hebNum(a) + '–' + hebNum(b)).join(', ');
   }
+  // The perek his class is learning now: the newest (highest) perek the teacher opened. No choice = null.
+  function classPerek(choice) {
+    return choice && choice.perakim.length ? { sefer: choice.sefer, perek: choice.perakim[choice.perakim.length - 1] } : null;
+  }
   // Is this sefer + perek open to add from? (no choice = everything is open)
   function perekAllowed(choice, sefer, perek) {
     return !choice || (choice.sefer === sefer && choice.perakim.includes(Number(perek)));
@@ -320,5 +324,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, classPerek, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

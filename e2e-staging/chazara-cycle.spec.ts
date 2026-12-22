@@ -304,6 +304,10 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(boy1.locator('#seferPick option')).toHaveText(['בראשית']);
   await expect(boy1.locator('#perekPick option')).toHaveText(['א׳', 'ב׳']);
   await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳–ב׳');
+  // It opens on the perek the class is learning now: the newest one the teacher opened (owner, 22 Dec 2026).
+  await expect(boy1.locator('#perekPick')).toHaveValue('2');
+  await boy1.locator('#perekPick').selectOption('1');
+  await expect(boy1.locator('#pesukimList .prow').nth(20)).toBeAttached({ timeout: 45000 });
   // "×1" on the two pesukim he reviewed, nothing on the one he did not.
   await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
   await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();

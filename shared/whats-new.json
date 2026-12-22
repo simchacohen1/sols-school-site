@@ -26,6 +26,13 @@
           "items": [
             "Learning words is now only about the meaning. The shoresh games moved to their own \"Shoresh games\" button, which opens after a boy masters the words of his perek or finishes a level."
           ]
+        },
+        {
+          "title": "Chazara",
+          "icon": "🔁",
+          "items": [
+            "Chazara, My pesukim: the list now fills the screen so a boy sees many pesukim at once, and it opens on the newest perek you opened in Choose perakim."
+          ]
         }
       ]
     },

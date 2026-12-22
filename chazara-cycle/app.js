@@ -523,9 +523,14 @@
   function allowedPick(pick) {
     const c = state.choice;
     if (!c || CC.perekAllowed(c, pick.sefer, pick.perek)) return pick;
-    return { sefer: c.sefer, perek: c.perakim[0] };
+    return CC.classPerek(c);
   }
+  // Where My pesukim opens. His teacher chose perakim: the perek the class is learning now (the newest one she opened),
+  // unless he already moved to another open perek on this visit. No choice: where he was last time, or his next pasuk.
+  let pickThisVisit = null;
   function savedPick() {
+    const now = CC.classPerek(state.choice);
+    if (now) return pickThisVisit ? allowedPick(pickThisVisit) : now;
     try { const v = JSON.parse(localStorage.getItem('chazaraCycle_pick') || 'null'); if (v && CC.seferInfo(v.sefer)) return allowedPick(v); } catch (_) {}
     const next = CC.position(state.cycle).nextRef;
     return allowedPick(next ? { sefer: next.sefer, perek: next.perek } : { sefer: 'Bereishis', perek: 1 });
@@ -553,8 +558,10 @@
     if ($('seferPick').value + '_' + $('perekPick').value !== before) loadPesukimList();
   }
   function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
-  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); loadPesukimList(); };
-  $('perekPick').onchange = () => loadPesukimList();
+  // Only a perek HE picks is remembered for this visit (so a perek the teacher opens later still comes up next time).
+  const boyPicked = () => { pickThisVisit = { sefer: $('seferPick').value, perek: Number($('perekPick').value) }; };
+  $('seferPick').onchange = () => { fillPickers({ sefer: $('seferPick').value, perek: 1 }); boyPicked(); loadPesukimList(); };
+  $('perekPick').onchange = () => { boyPicked(); loadPesukimList(); };
   $('pesukimDone').onclick = () => { paintAll(); show('start'); };
   let listToken = 0;
   async function loadPesukimList() {

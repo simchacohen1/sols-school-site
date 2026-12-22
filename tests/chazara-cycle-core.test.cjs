@@ -472,3 +472,28 @@ test('hidden perakim: the boy page shows and saves only through visibleCycle / m
   // When the teacher changes the choice, his screen is redrawn.
   assert.match(app, /function choiceChanged\(\) \{\s*setFull\(state\.full\);/);
 });
+
+test('My pesukim opens on the perek the class is learning now: the newest perek the teacher opened (owner, 22 Dec 2026)', () => {
+  assert.equal(CC.classPerek(null), null);
+  assert.deepEqual(CC.classPerek(CC.perakimChoice({ sefer: 'Bereishis', perakim: { p3: true, p1: true, p2: true } })), { sefer: 'Bereishis', perek: 3 });
+  assert.deepEqual(CC.classPerek(CC.perakimChoice({ sefer: 'Shemos', perakim: { p12: true } })), { sefer: 'Shemos', perek: 12 });
+  const app = read('chazara-cycle/app.js');
+  // With a teacher choice, an old saved pick (say Perek א׳ from last week) does not win: only a perek he picks on this visit.
+  assert.match(app, /const now = CC\.classPerek\(state\.choice\);\s*if \(now\) return pickThisVisit \? allowedPick\(pickThisVisit\) : now;/);
+  // A closed perek falls back to the class's perek, not the first one.
+  assert.match(app, /return CC\.classPerek\(c\);/);
+  // Only his own picker changes are remembered for the visit.
+  assert.equal((app.match(/boyPicked\(\)/g) || []).length, 2);
+});
+
+test('My pesukim: the list gets the whole screen (wide page, one slim header row, compact rows), not a small box', () => {
+  const css = read('chazara-cycle/chazara-cycle.css'), html = read('chazara-cycle/index.html');
+  assert.match(html, /<div class="pesukim-head">\s*<h1 class="title inline">My pesukim<\/h1>[\s\S]*?id="perekPick"[\s\S]*?<\/div>\s*<\/div>/);
+  assert.match(css, /#pesukim\{max-width:1320px/);
+  assert.match(css, /#pesukim \.pesukim-head\{display:flex/);
+  assert.match(css, /#pesukim \.prow \.hebrew\{font-size:21px;line-height:1\.45\}/);
+  // The list itself still fills the tall card and is the only thing that scrolls.
+  assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
+  assert.match(html, /chazara-cycle\.css\?v=20261222-list1/);
+  assert.match(html, /app\.js\?v=20261222-list1/);
+});

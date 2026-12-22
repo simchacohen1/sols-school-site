@@ -26,7 +26,7 @@
 <title>Chazara | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Noto+Serif+Hebrew:wght@500;700&display=swap">
-<link rel="stylesheet" href="chazara-cycle.css?v=20261216-fit1">
+<link rel="stylesheet" href="chazara-cycle.css?v=20261222-list1">
 <script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
@@ -150,11 +150,14 @@
 <!-- 4. My pesukim -->
 <main id="pesukim" class="screen" hidden>
   <section class="card tall">
-    <h1 class="title inline">My pesukim</h1>
-    <!-- Right to left like a chumash: ספר on the right, פרק on the left. -->
-    <div class="pickers" dir="rtl">
-      <label class="pick" lang="he" dir="rtl">ספר: <select id="seferPick" aria-label="Sefer"></select></label>
-      <label class="pick" lang="he" dir="rtl">פרק: <select id="perekPick" aria-label="Perek"></select></label>
+    <!-- One slim header row (title, pickers, tip) so the list of pesukim gets almost the whole screen. -->
+    <div class="pesukim-head">
+      <h1 class="title inline">My pesukim</h1>
+      <!-- Right to left like a chumash: ספר on the right, פרק on the left. -->
+      <div class="pickers" dir="rtl">
+        <label class="pick" lang="he" dir="rtl">ספר: <select id="seferPick" aria-label="Sefer"></select></label>
+        <label class="pick" lang="he" dir="rtl">פרק: <select id="perekPick" aria-label="Perek"></select></label>
+      </div>
     </div>
     <div class="hint-pill">Tap ‘I know this’ for each pasuk you can read and translate.<span id="teacherChoice" hidden></span></div>
     <div class="list" id="pesukimList"></div>
@@ -180,9 +183,9 @@
 </div>
 
 <script src="../chayus-meter/core.js?v=20261215-fullminute"></script>
-<script src="cycle-core.js?v=20261221-hide1"></script>
+<script src="cycle-core.js?v=20261222-list1"></script>
 <script src="pesukim-text.js?v=20261210-cycle1"></script>
-<script src="app.js?v=20261221-hide1"></script>
+<script src="app.js?v=20261222-list1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

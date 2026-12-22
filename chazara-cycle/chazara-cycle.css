@@ -214,3 +214,25 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 .listen[data-state=paused] .listen-bar i,.listen[data-state=nomic] .listen-bar i{background:#c9d3e0}
 #start .q{margin:8px 0 8px}
 #start .title{margin:2px auto 6px}
+/* My pesukim (Dec 22): the list gets the whole screen. A wider page and smaller, tighter rows mean most pesukim take one or
+   two lines, so a boy sees many at once (was about 2 on a laptop). Title, pickers and tip share slim rows above it. */
+#pesukim{max-width:1320px;padding-top:6px;padding-bottom:8px}
+#pesukim .card.tall{padding:10px 18px 12px;min-height:420px}
+#pesukim .pesukim-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#pesukim .title.inline{font-size:28px;margin:0}
+#pesukim .pickers{gap:14px}
+#pesukim .pick{padding:1px 12px;font-size:18px;border-radius:14px}
+#pesukim .pick select{font-size:20px;padding:2px}
+#pesukim .hint-pill{margin-top:6px;padding:3px 16px;font-size:14px}
+#pesukim .list{gap:5px;margin:8px 0}
+#pesukim .prow{grid-template-columns:150px 1fr auto;gap:12px;padding:4px 12px;border-radius:14px}
+#pesukim .prow .hebrew{font-size:21px;line-height:1.45}
+#pesukim .know{font-size:15px;padding:5px 12px 5px 6px}
+#pesukim .know.in{padding:4px 12px}
+#pesukim .know .knob{width:20px;height:20px}
+#pesukim .pnum{min-width:52px}
+#pesukim .pnum b{font-size:26px}
+#pesukim .footer-row{padding:5px 14px;border-radius:16px}
+#pesukim .footer-row b{font-size:19px}
+#pesukim .footer-row .btn{min-width:160px;font-size:20px;padding:4px 18px}
+@media (max-width:760px){#pesukim .pesukim-head{justify-content:center}#pesukim .prow{grid-template-columns:1fr auto}}

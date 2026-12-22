@@ -21,3 +21,8 @@ for (const page of ['teacher.html', 'student.html']) {
     });
   }
 }
+
+test('teacher.html loads boy-progress.js with a version that matches its contents', () => {
+  const tag = '<script src="boy-progress.js?v=' + version('boy-progress.js') + '"></script>';
+  assert.ok(read('teacher.html').includes(tag), 'teacher.html needs ' + tag);
+});

@@ -6,6 +6,14 @@
       "label": "Dec 15–21",
       "groups": [
         {
+          "title": "Assignments",
+          "icon": "▣",
+          "items": [
+            "\"By boy\" is one line per boy, furthest behind first: a red, yellow or green bar, \"3 of 4\", and what he still has to do (past due in red).",
+            "\"By boy\" for B3 ET and B3 WT no longer lists boys who come only in the afternoon."
+          ]
+        },
+        {
           "title": "Nigri attendance",
           "icon": "📋",
           "items": [

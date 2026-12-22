@@ -314,6 +314,27 @@ main .screen[hidden],.wizard-step[hidden]{display:none!important}
 .status-past{display:inline-block;margin-left:4px;border-radius:20px;padding:3px 8px;font-size:12px;font-weight:800;background:var(--red-bg);color:var(--red);white-space:nowrap}
 button.link{background:none;border:0;padding:0;margin:0;color:var(--blue-dark);font-weight:800;text-decoration:underline;text-underline-offset:2px}
 button.link:hover{background:none;color:var(--navy)}
+/* By boy: one row per boy, worst first. */
+.boy-key{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.boy-rows{display:flex;flex-direction:column;gap:6px}
+.boy-row{display:grid;grid-template-columns:minmax(90px,150px) 130px minmax(0,1fr);align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-left:6px solid #c9d3e0;border-radius:10px;padding:7px 12px}
+.boy-row.open{box-shadow:0 0 0 2px var(--navy)}
+.boy-row.lv-behind{border-left-color:var(--red)}.boy-row.lv-some{border-left-color:#e0b100}.boy-row.lv-all{border-left-color:var(--green)}
+.boy-name{text-align:left;font-size:15px;overflow-wrap:anywhere}
+.boy-prog{display:flex;align-items:center;gap:8px}
+.boy-bar{flex:1;height:12px;border-radius:8px;background:#e6edf6;overflow:hidden}
+.boy-bar>i{display:block;height:100%;border-radius:8px;background:#c9d3e0}
+.lv-behind .boy-bar>i{background:var(--red)}.lv-some .boy-bar>i{background:#e8b800}.lv-all .boy-bar>i{background:var(--green)}
+.boy-count{font-weight:800;font-size:14px;white-space:nowrap;min-width:44px}
+.boy-info{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.miss{font-size:13px;font-weight:700;padding:3px 9px;border-radius:8px;background:#f1f4f9;color:var(--text);border:1px solid var(--border);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.miss.late{background:var(--red-bg);color:#a02020;border-color:#f0b4b4}
+.miss.more{background:none;color:var(--blue-dark);border-style:dashed}
+.boy-alldone{color:#1a7a47;font-weight:800;font-size:14px}
+.boy-tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.boy-tag.wait{background:var(--orange-bg);color:#9a5f00}
+.boy-tag.back{background:#fdf0e6;color:#9a4a00}
+@media(max-width:1100px){.boy-row{grid-template-columns:minmax(100px,1fr) 130px;}.boy-info{grid-column:1/-1}}
 .notes-row td{background:#fafcff}
 
 /* One Assignments view: waiting work on top, every assignment with its boys' names coloured by status, a side panel. */
@@ -487,6 +508,7 @@ button.send-back-go:hover{background:#a04a00}
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
 <script src="homework-files.js?v=5aa8d1fc"></script>
+<script src="boy-progress.js?v=2f675061"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -770,15 +792,31 @@ function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,ca
     tile.title=s.name+': '+(k==='excused'?EXCUSE_TEXT[excusedOf(s)]+' · not counted':KIND_TEXT[k])+(late?' · overdue':'')+(s.teacherDone?' · marked done by you':'');tile.setAttribute('aria-label',s.name+': '+KIND_TEXT[k]+(late?', overdue':''));
     tile.onclick=function(){selectBoy(a.id,id)};grid.append(tile)});
   card.append(grid);return card}
-// One row per student across every assignment they were given (drafts are not counted: students never saw them).
-function studentSummaries(){var map={},d=state.data;Object.keys(d.students||{}).forEach(function(id){map[id]={id:id,name:d.students[id].name,given:0,done:0,handedIn:0,returned:0,pastDue:0}});
-  d.assignments.forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id],m=map[id]||(map[id]={id:id,name:s.name,given:0,done:0,handedIn:0,returned:0,pastDue:0});if(kindOf(a,s)==='excused')return;m.given++;if(s.status==='approved')m.done++;if(s.status==='approved'||s.status==='submitted')m.handedIn++;if(kindOf(a,s)==='returned')m.returned++;if(isPastDue(s))m.pastDue++})});
-  return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){return String(a.name).localeCompare(String(b.name))})}
-function renderStudentList(box){var rows=studentSummaries();
+// By boy: one row per boy, worst first (boy-progress.js). A bar of how many he has done (red = behind, yellow = some missing,
+// green = all done), the names of the ones he is missing (past due in red), and a small tag for work waiting or sent back.
+// Only boys of this class: B3 ET / B3 WT leave out afternoon-only boys. Drafts are not counted (boys never saw them).
+var BOY_LEVEL={behind:'Behind',some:'Some missing',all:'All done',none:'Nothing given yet'};
+// Absent / Excused for an assignment: not counted for him at all (not given, not missing).
+function boyState(a,s){var k=kindOf(a,s);return k==='excused'?'excused':k==='done'?'done':k==='handed'?'waiting':k==='returned'?'returned':'open'}
+function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}});
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
-  var wrap=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),h=el('tr');['Boy','Done','Handed in','Sent back','Past due, not done'].forEach(function(x){h.append(el('th',x))});var thead=el('thead');thead.append(h);t.append(thead);var tb=el('tbody');
-  rows.forEach(function(m){var tr=el('tr'),td=el('td'),b=el('button',m.name,'link');b.onclick=function(){openStudent(m.id)};td.append(b);tr.append(td,el('td',m.done+' of '+plural(m.given,'assignment')),el('td',m.handedIn+' of '+plural(m.given,'assignment')),el('td',m.returned?plural(m.returned,'assignment'):'—'),el('td',m.pastDue?plural(m.pastDue,'assignment'):'—'));tb.append(tr)});
-  t.append(tb);wrap.append(t);box.append(wrap)}
+  box.append(el('p','Worst first. Red: past due. Yellow: some missing. Green: all done. Tap a name for everything he has.','boy-key'));
+  var list=el('div',null,'boy-rows');
+  var openId=state.sel&&state.sel.kind==='boy'?state.sel.sid:'';
+  rows.forEach(function(m){var r=el('div',null,'boy-row lv-'+m.level+(m.id===openId?' open':''));r.dataset.boy=m.id;r.dataset.level=m.level;
+    var nm=el('button',m.name,'link boy-name');nm.type='button';nm.onclick=function(){openStudent(m.id)};
+    var prog=el('div',null,'boy-prog'),bar=el('span',null,'boy-bar'),fill=el('i');fill.style.width=(m.given?Math.round(100*m.done/m.given):0)+'%';bar.append(fill);
+    bar.setAttribute('role','img');bar.setAttribute('aria-label',BOY_LEVEL[m.level]+': '+m.done+' of '+m.given+' done');bar.title=BOY_LEVEL[m.level];
+    prog.append(bar,el('span',m.given?m.done+' of '+m.given:'—','boy-count'));
+    var info=el('div',null,'boy-info');
+    if(m.level==='all')info.append(el('span','All done ✓','boy-alldone'));
+    if(m.level==='none')info.append(el('span','Nothing given yet','muted'));
+    var SHOW=3;m.missing.slice(0,SHOW).forEach(function(x){var c=el('button',x.title,'miss'+(x.late?' late':''));c.type='button';c.dataset.missing=x.id;c.title=x.title+(x.late?' · past due':' · not done yet');c.setAttribute('aria-label',m.name+' is missing '+x.title+(x.late?', past due':''));c.onclick=function(){selectBoy(x.id,m.id)};info.append(c)});
+    if(m.missing.length>SHOW){var more=el('button','+'+(m.missing.length-SHOW)+' more','miss more');more.type='button';more.title=m.missing.slice(SHOW).map(function(x){return x.title+(x.late?' (past due)':'')}).join('\n');more.onclick=function(){openStudent(m.id)};info.append(more)}
+    if(m.waiting.length)info.append(el('span','⏳ '+(m.waiting.length>1?m.waiting.length+' ':'')+'waiting for your check','boy-tag wait'));
+    if(m.returned.length)info.append(el('span','↩ sent back'+(m.returned.length>1?' ('+m.returned.length+')':''),'boy-tag back'));
+    r.append(nm,prog,info);list.append(r)});
+  box.append(list)}
 function openAssignmentsView(){$('listNotice').textContent='';renderReports();showScreen('screenAssignments');fitLayout();if(state.data)load()}
 // Teacher Home's "Waiting for you" line opens the right place: ?view=assignments or ?view=messages (once, when the page opens).
 var askedView=new URLSearchParams(location.search).get('view');

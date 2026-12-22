@@ -90,6 +90,25 @@ test('an after-school slot waits until all of his classes are done; between his 
   const lunch = { ...am, free: { every: { e: slot('12:00', '12:30', { recess: on() }, null, { early: true }) } } };
   assert.equal(open(boy({ am: lunch, pm: AFTERNOON }), 'checkers', '12:10'), true, 'a slot made for before and between classes');
 });
+// Owner, 22 Dec 2026 (live bug): B3 ET's "After school" time 6:30-8:45 AM was saved, and the site stayed closed before class.
+test('a free time before his first class counts (before school); between his classes it still waits', () => {
+  const times = { mon: { a: { start: '08:45', end: '10:17' }, b: { start: '12:44', end: '15:17' } } };
+  const plan = { class: { every: { p1: { items: { homework: on() } } } }, free: { every: {
+    s1: slot('15:18', '21:44', { learning: on(), tools: on() }), s2: slot('06:30', '08:45', { learning: on(), tools: on() }) } } };
+  const et = L.withTimes(plan, times), o = boy({ et });
+  for (const [t, want] of [['06:29', false], ['06:30', true], ['08:44', true], ['08:45', false], ['15:17', false], ['15:18', true], ['21:44', false]]) {
+    assert.equal(open(o, 'chazara', t), want, t);
+    assert.equal(open(o, 'shorashim', t), want, t);
+  }
+  assert.equal(open(o, 'checkers', '07:00'), false, 'only what the plan opened');
+  assert.equal(L.closesAt(o, 'chazara', ny('07:00')), ny('08:45'));
+  // An afternoon class's morning time (B3 WT, 6:01 AM-12:20 PM): open for its own boys until class, but it waits for a boy whose
+  // morning class has begun: that class decides during it, and between the two it is not before school any more.
+  const wt = { class: { every: { a: slot('12:20', '18:47') } }, free: { every: { s: slot('06:01', '12:20', { tools: on() }) } } };
+  for (const [t, want] of [['07:00', true], ['12:19', true], ['12:20', false]]) assert.equal(open(boy({ wt }), 'chazara', t), want, t);
+  const early = { class: { every: { a: slot('08:45', '11:00') } } }, two = boy({ early, wt });
+  for (const [t, want] of [['07:00', true], ['09:00', false], ['11:30', false]]) assert.equal(open(two, 'chazara', t), want, 'two classes ' + t);
+});
 test('free time: the newest choice wins for a boy in both classes, only for him; "never opened" is no choice', () => {
   const games = (choice) => ({ free: { every: { e: slot('17:00', '20:00', { recess: choice }) } } });
   assert.equal(open(boy({ a: games(on(5)), b: games(off(9)) }), 'checkers', '18:00'), false);

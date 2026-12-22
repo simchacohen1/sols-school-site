@@ -128,6 +128,24 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await shot(page, 'chazara-page-closed');
   });
 
+  // Owner, 22 Dec 2026 (live bug): B3 ET's 6:30-8:45 AM time in "After school" stayed closed, because it waited for the school day to end.
+  await test.step('Before school: a time before his first class opens what the plan says, on his page and on the teacher\'s', async () => {
+    const now = nyNow();
+    if (now.minute < 15 || now.minute > 1439 - 60) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'before school: too close to midnight' }); return; }
+    await put(SCHED(CLASS), { days: { [now.day]: { a: { start: hhmm(now.minute + 30), end: hhmm(now.minute + 55) } } } });
+    await put(REC(CLASS), { free: { every: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
+    await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+    await expect.poll(async () => { const o = (await homeLock(page))?.open || []; return [o.includes('chazara'), o.includes('shorashim'), o.includes('checkers')]; }, { timeout: 60000 }).toEqual([true, true, false]);
+    await expect(tile(page, 'chazara')).toBeVisible({ timeout: 30000 });
+    await shot(page, 'boy-before-school-learning-open');
+    const t = await newPage(browser);
+    await signInAdult(t, teacher!, SITE);
+    await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
+    for (const [cat, state] of [['tools', 'open'], ['learning', 'open'], ['recess', 'closed']]) await expect(t.locator(`#rows [data-cat=${cat}]`)).toHaveAttribute('data-state', state, { timeout: 60000 });
+    await shot(t, 'teacher-before-school-learning-open');
+    await meetsNow(CLASS);
+  });
+
   await test.step('2. His teacher opens Chazara and Checkers in this class time: the pages show exactly that', async () => {
     await put(REC(CLASS), { class: { [nyNow().day]: { p1: { items: { chazara: yes(), checkers: yes() } } } }, changed: changed() });
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });

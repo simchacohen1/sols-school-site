@@ -6,6 +6,13 @@
       "label": "Dec 22–28",
       "groups": [
         {
+          "title": "What's open, when",
+          "icon": "⚡",
+          "items": [
+            "On Schedules, a time before class (like 6:30–8:45 AM) under After school now really opens before the first class."
+          ]
+        },
+        {
           "title": "Class Pointer & lessons",
           "icon": "👆",
           "items": [

@@ -22,8 +22,8 @@
  *   groups: { <game>: 'learning'|'recess' }                  the class's own category for a game (as today)
  *   now:   { <id>: { who: 'class'|'boys', boys: {<studentId>: true}, items: {<item>: true}, at, until, by } }       Open now
  * SLOTS = { <id>: { start: '10:15', end: '10:30', open: {<category>: CHOICE}, items: {<item>: CHOICE}, early: true } }
- *   early (free slots only): also counts before school and between his classes. Without it the slot is an after-school slot: it waits
- *   until ALL of the boy's classes of that day are over.
+ *   Free slots count before the boy's first class of the day and after ALL of his classes of that day are over (owner, 22 Dec 2026:
+ *   B3 ET's 6:30-8:45 AM stayed closed). early (free slots only): also counts between his classes.
  * CHOICE = { on: true|false, at: ms, by: 'name' }            at and by say who chose it last (newest wins, and the clash warning)
  *
  * o = { emergency: false, classes: { <classId>: record, or null when the teacher set nothing yet }, studentId, off: {<item>: true},
@@ -143,8 +143,9 @@
       else days[id] = dayOf(record, m);
     });
     var meeting = ids.filter(function (id) { var h = days[id] && days[id].hours; return h && m.minute >= h.start && m.minute < h.end; });
-    // Classes still to come today: after-school slots wait for them.
-    var waiting = ids.some(function (id) { var h = days[id] && days[id].hours; return h && h.end > m.minute; });
+    // His day has begun and a class is still to come: free slots wait. Before his first class they count (before school).
+    var hours = ids.map(function (id) { return days[id] && days[id].hours; }).filter(Boolean);
+    var waiting = hours.some(function (h) { return h.start <= m.minute; }) && hours.some(function (h) { return h.end > m.minute; });
     return { m: m, days: days, readable: readable, kind: meeting.length ? 'class' : 'free', ids: meeting.length ? meeting : ids, waiting: waiting };
   }
   // { kind: 'class'|'free'|'unknown', classIds }: the classes that decide for this boy at this moment.

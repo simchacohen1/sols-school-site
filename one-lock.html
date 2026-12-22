@@ -31,7 +31,7 @@
 <script src="vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
-<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script>
+<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
 <script src="shared/one-lock.js?v=20261220-close1"></script>
 <script src="shared/home-tool-registry.js?v=20261216-shakla1"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
@@ -100,6 +100,8 @@
   tr.sec .timesLink{margin-left:14px;font-weight:400;font-size:12px;color:var(--blue)}
   tr.note td{height:auto;border-top:0;padding:2px 6px 6px}
   tr.note .empty{margin:0 10px 0 0}
+  td.when input[type=time]{margin-left:6px}td.when span+span input{margin-left:0}
+  td.same{text-align:left}
   #pane{flex:1 1 auto;min-height:0;overflow:auto}
   table{border-collapse:collapse;width:100%;font-size:14px}
   th{font-size:13px;color:var(--mut);text-align:left;font-weight:600;padding:4px 6px}
@@ -170,7 +172,7 @@
   </section>
 </main>
 <dialog id="ex" aria-labelledby="exTitle">
-  <h2 id="exTitle">Exceptions</h2>
+  <h2 id="exTitle">Just one item</h2>
   <div class="subtabs" id="exCats" role="tablist"></div>
   <div class="chips" id="exItems"></div>
   <div class="actions"><button type="button" id="exDone">Done</button></div>
@@ -184,6 +186,6 @@
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261221-allrows1"></script>
+<script src="one-lock-editor.js?v=20261221-times1"></script>
 </body>
 </html>

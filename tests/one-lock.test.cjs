@@ -271,7 +271,7 @@ test('Open now ends with the class time or break from Class times, on the page a
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
   assert.match(js, /'Open until ' \+ when\(endsNow\(\)\)/);
   assert.match(js, /ends = endsNow\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-allrows1/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261221-times1/);
 });
 
 // Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is
@@ -283,4 +283,29 @@ test('Schedules shows School days, Friday, After school and Days off at once, wi
   assert.doesNotMatch(js, /moreOpen|\$\('more'\)|drawTabs/);
   assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' \};/);
   assert.match(js, /KEYS\.forEach\(function \(key\) \{ table\.appendChild\(section\(key, cols\)\); \}\);/);
+});
+
+// Owner, 21 Dec 2026: add, remove and change class times and breaks right on Schedules, "Keep Class times and this page in sync: one
+// place stores the times." And "Exceptions" is called "Just one item…".
+test('Schedules saves class times where the Class times page keeps them, with the same code; Exceptions is "Just one item…"', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'one-lock.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'one-lock-editor.js'), 'utf8');
+  const classTimes = fs.readFileSync(path.join(root, 'class-schedule-editor.js'), 'utf8');
+  // The same record: both pages name the same place for a class's times.
+  const place = "D.isB3(id) ? 'b3Games/siteSettings/classAccess/' + id : 'multiplayerCenter/workspaces/' + wid + '/classes/' + id + '/schedule'";
+  assert.ok(classTimes.includes(place), 'the Class times page keeps the times here');
+  assert.ok(js.includes(place), 'Schedules saves them in the same place');
+  // The same shape, from the same file (class-schedule.js), keeping "Keep to schedule" as it is.
+  assert.match(html, /<script src="class-schedule\.js\?v=/);
+  assert.match(js, /S\.toRecord\(draft, D\.follows\(id, timesRaw\)\)/);
+  assert.match(classTimes, /S\.toRecord\(draft, D\.follows\(id, now && now\.schedule\)\)/);
+  // The times are saved first, then the choices keyed by the new times.
+  assert.match(js, /\}, first\)\.then\(function \(\) \{/);
+  // B3 ET / WT keep their times in the site settings: changed on the Class times page only.
+  assert.match(js, /if \(!times \|\| saving \|\| \(D && D\.isB3\(cid\)\)\) return false;/);
+  // No "Exceptions" left for a teacher to read.
+  assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), />Exceptions</);
+  assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), /'Exceptions[ ']/);
+  assert.match(js, /'Just one item…'/);
 });

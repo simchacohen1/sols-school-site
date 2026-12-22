@@ -229,6 +229,26 @@
   function classPerek(choice) {
     return choice && choice.perakim.length ? { sefer: choice.sefer, perek: choice.perakim[choice.perakim.length - 1] } : null;
   }
+  // The tap grid of pesukim (owner, 22 Dec 2026): pesukim grouped by perek in Torah order, and the perek it opens on:
+  // the perek his class is learning now if it is there, else the perek of preferKey (say his place), else the first.
+  function gridGroups(keys, choice, preferKey) {
+    const groups = [];
+    [...new Set(keys || [])].filter(k => parseKey(k)).sort(compareKeys).forEach(k => {
+      const p = parseKey(k), last = groups[groups.length - 1];
+      if (last && last.sefer === p.sefer && last.perek === p.perek) last.keys.push(k);
+      else groups.push({ sefer: p.sefer, perek: p.perek, keys: [k] });
+    });
+    const at = (s, n) => groups.findIndex(g => g.sefer === s && g.perek === n);
+    const now = classPerek(choice), pref = preferKey ? parseKey(preferKey) : null;
+    let start = now ? at(now.sefer, now.perek) : -1;
+    if (start < 0 && pref) start = at(pref.sefer, pref.perek);
+    return { groups, start: Math.max(0, start) };
+  }
+  // The first few words of a pasuk, for its box in the grid.
+  function firstWords(text, count = 3) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, count).join(' ') + (words.length > count ? '…' : '');
+  }
   // Is this sefer + perek open to add from? (no choice = everything is open)
   function perekAllowed(choice, sefer, perek) {
     return !choice || (choice.sefer === sefer && choice.perakim.includes(Number(perek)));
@@ -324,5 +344,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, classPerek, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

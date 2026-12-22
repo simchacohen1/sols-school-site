@@ -483,7 +483,7 @@ test('My pesukim opens on the perek the class is learning now: the newest perek 
   // A closed perek falls back to the class's perek, not the first one.
   assert.match(app, /return CC\.classPerek\(c\);/);
   // Only his own picker changes are remembered for the visit.
-  assert.equal((app.match(/boyPicked\(\)/g) || []).length, 2);
+  assert.equal((app.match(/boyPicked\(\)/g) || []).length, 3); // ספר menu, פרק menu, פרק buttons
 });
 
 test('My pesukim: the list gets the whole screen (wide page, one slim header row, compact rows), not a small box', () => {
@@ -494,6 +494,37 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /#pesukim \.prow \.hebrew\{font-size:21px;line-height:1\.45\}/);
   // The list itself still fills the tall card and is the only thing that scrolls.
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
-  assert.match(html, /chazara-cycle\.css\?v=20261222-list1/);
-  assert.match(html, /app\.js\?v=20261222-list1/);
+  assert.match(html, /chazara-cycle\.css\?v=20261222-grid1/);
+  assert.match(html, /app\.js\?v=20261222-grid1/);
+});
+
+test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
+  const k = (p, s) => CC.keyOf('Bereishis', p, s);
+  const keys = [k(3, 2), k(2, 5), k(3, 1), k(2, 1), k(2, 5)];
+  const choice = CC.perakimChoice({ sefer: 'Bereishis', perakim: { p2: true, p3: true } });
+  const g = CC.gridGroups(keys, choice, k(2, 5));
+  assert.deepEqual(g.groups.map(x => [x.perek, x.keys]), [[2, [k(2, 1), k(2, 5)]], [3, [k(3, 1), k(3, 2)]]]);
+  assert.equal(g.start, 1, 'class perek ג׳');
+  assert.equal(CC.gridGroups(keys, null, k(2, 5)).start, 0, 'no choice: the perek of his place');
+  assert.equal(CC.gridGroups(keys, null, k(3, 1)).start, 1);
+  // The class perek has none of these pesukim: his place decides.
+  assert.equal(CC.gridGroups([k(2, 1), k(3, 1)], CC.perakimChoice({ sefer: 'Bereishis', perakim: { p4: true } }), k(3, 1)).start, 1);
+  assert.deepEqual(CC.gridGroups([], choice, null), { groups: [], start: 0 });
+  assert.equal(CC.firstWords('אחת שתיים שלוש ארבע'), 'אחת שתיים שלוש…');
+  assert.equal(CC.firstWords('אחת שתיים'), 'אחת שתיים');
+  assert.equal(CC.firstWords(''), '');
+});
+
+test('tap grid: every place a boy picks a pasuk uses it (start, extra practice, which pesukim), no long lists of rows', () => {
+  const app = read('chazara-cycle/app.js'), html = read('chazara-cycle/index.html'), css = read('chazara-cycle/chazara-cycle.css');
+  assert.match(app, /function pasukGrid\(box, keys, opts\)/);
+  assert.match(app, /reviewGrid = pasukGrid\(list, keys, \{ multi: true/);
+  assert.match(app, /const ticked = reviewGrid \? reviewGrid\.picked\(\) : \[\];/);
+  assert.match(app, /if \(keys\.length\) pasukGrid\(list, keys, \{\s*preferKey: next, here: next,/);
+  assert.ok(!/className = 'row'/.test(app), 'no more long rows to pick from');
+  // My pesukim: perek buttons instead of the drop-downs when the teacher opened a few perakim.
+  assert.match(html, /id="perekChips"/);
+  assert.match(app, /useChips = !!c && perakim\.length <= 12/);
+  assert.match(css, /\.pgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
+  assert.match(html, /app\.js\?v=20261222-grid1/);
 });

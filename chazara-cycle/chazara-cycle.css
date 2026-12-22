@@ -236,3 +236,26 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 #pesukim .footer-row b{font-size:19px}
 #pesukim .footer-row .btn{min-width:160px;font-size:20px;padding:4px 18px}
 @media (max-width:760px){#pesukim .pesukim-head{justify-content:center}#pesukim .prow{grid-template-columns:1fr auto}}
+/* The tap grid for picking a pasuk (Dec 22): perek buttons on top, one big box per pasuk (number + first words). No long
+   lists, no drop-downs. Also the perek buttons that replace the drop-downs in My pesukim when the teacher opened a few perakim. */
+.perek-tabs,.perek-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;direction:rtl}
+.perek-tabs{flex:none;padding:2px 0 6px}
+.perek-tab{border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 18px;font:700 19px 'Noto Serif Hebrew','Times New Roman',serif;color:var(--navy);cursor:pointer;white-space:nowrap}
+.perek-tab:hover{border-color:var(--blue)}
+.perek-tab.on{background:linear-gradient(180deg,#2f86f3,var(--blue-d));border-color:var(--blue-d);color:#fff}
+.perek-tab .ticks{font:800 15px 'Nunito',Arial,sans-serif}
+.perek-tab:focus-visible,.pbox:focus-visible{outline:3px solid #f5b301;outline-offset:2px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;direction:rtl;padding:2px}
+.pbox{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:84px;padding:8px 8px 6px;border:2px solid #cfdcee;border-radius:18px;background:#fff;color:#0f2a5c;cursor:pointer;box-shadow:0 3px 8px #1f6fe514;font:inherit}
+.pbox:hover{border-color:var(--blue);background:#f5f9ff}
+.pbox-num{font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:34px;font-weight:700;line-height:1.05}
+.pbox-words{max-width:100%;font-family:'Noto Serif Hebrew','Times New Roman',serif;font-size:15px;color:#4b5b73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbox-tag{font:800 12px 'Nunito',Arial,sans-serif;color:#9a4a10;direction:ltr}
+.pbox-tag:empty{display:none}
+.pbox.here{border-color:#f3d27a;background:var(--gold-s)}
+.pbox.on{border-color:var(--green);background:var(--green-s)}
+.pbox.on::after{content:'✓';position:absolute;top:6px;left:8px;width:26px;height:26px;border-radius:8px;background:var(--green);color:#fff;font:900 17px/26px 'Nunito',Arial,sans-serif;text-align:center}
+#reviewList .pgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#reviewList .pbox{min-height:74px}
+#pesukim .perek-chips .perek-tab{font-size:18px;padding:3px 16px}
+@media (max-height:720px){.pbox{min-height:70px}.pbox-num{font-size:28px}}

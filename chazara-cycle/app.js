@@ -466,6 +466,7 @@
   }
 
   // ---------- After: which pesukim did you review? ----------
+  let reviewGrid = null;
   function openAfter() {
     const s = state.lastSession;
     const pos = CC.position(state.cycle);
@@ -485,22 +486,15 @@
       // Never a blank box: say why there is nothing to tick.
       list.innerHTML = '<div class="empty">There are no pesukim to tick: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
     }
-    keys.forEach(key => {
-      const row = document.createElement('button');
-      row.type = 'button'; row.className = 'row'; row.dataset.key = key; row.setAttribute('aria-pressed', 'false');
-      row.innerHTML = '<span class="check" aria-hidden="true">✓</span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.append(numColumn(key, key === state.extraKey));
-      fillHebrew(row.querySelector('.hebrew'), key);
-      row.onclick = () => { const on = !row.classList.contains('on'); row.classList.toggle('on', on); row.setAttribute('aria-pressed', on ? 'true' : 'false'); };
-      list.appendChild(row);
-    });
+    if (keys.length) reviewGrid = pasukGrid(list, keys, { multi: true, preferKey: keys[0], extraKey: state.extraKey });
+    else reviewGrid = null;
     $('saveReviewed').disabled = false;
     $('saveReviewed').textContent = keys.length ? 'Save reviewed pesukim ›' : 'Back to Start ›';
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
   $('saveReviewed').onclick = async () => {
-    const ticked = [...$('reviewList').querySelectorAll('.row.on')].map(r => r.dataset.key);
+    const ticked = reviewGrid ? reviewGrid.picked() : [];
     if (!ticked.length && !(await confirmBox("You didn't tick any pasuk. Go back without saving?"))) return;
     $('saveReviewed').disabled = true;
     try {
@@ -517,6 +511,59 @@
       $('saveReviewed').disabled = false;
     }
   };
+
+  // ---------- The tap grid ----------
+  // Picking a pasuk (owner, 22 Dec 2026): no long lists or drop-downs. Perek buttons on top (only perakim that have pesukim
+  // here, so only the ones his teacher opened), then one big box per pasuk with its number and first words. One tap picks it.
+  // multi: each tap ticks or unticks a box (Which pesukim did you review?). Returns picked() for the ticked keys.
+  function pasukGrid(box, keys, opts) {
+    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null } = opts || {};
+    const { groups, start } = CC.gridGroups(keys, state.choice, preferKey);
+    const picked = new Set(), many = new Set(groups.map(g => g.sefer)).size > 1;
+    box.innerHTML = '';
+    const tabs = document.createElement('div'); tabs.className = 'perek-tabs'; tabs.setAttribute('role', 'tablist');
+    const grid = document.createElement('div'); grid.className = 'pgrid';
+    let shown = -1;
+    const paintTabs = () => [...tabs.children].forEach((t, i) => {
+      t.classList.toggle('on', i === shown); t.setAttribute('aria-selected', i === shown ? 'true' : 'false');
+      const n = groups[i].keys.filter(k => picked.has(k)).length;
+      t.querySelector('.ticks').textContent = multi && n ? ' · ' + n + ' ✓' : '';
+    });
+    function showGroup(i) {
+      shown = i; grid.innerHTML = '';
+      groups[i].keys.forEach(key => {
+        const p = CC.parseKey(key);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pbox'; b.dataset.key = key;
+        b.innerHTML = '<b class="pbox-num" lang="he" dir="rtl"></b><span class="pbox-words" lang="he" dir="rtl">…</span><span class="pbox-tag"></span>';
+        b.querySelector('.pbox-num').textContent = CC.hebNum(p.pasuk);
+        const tag = key === here ? 'You are here' : key === extraKey ? 'extra practice' : '';
+        b.querySelector('.pbox-tag').textContent = tag;
+        b.classList.toggle('here', key === here);
+        b.setAttribute('aria-label', refFor(key) + (tag ? ' (' + tag + ')' : ''));
+        const words = b.querySelector('.pbox-words');
+        pasukText(key).then(t => { words.textContent = CC.firstWords(t); }).catch(() => { words.textContent = ''; });
+        const paint = () => { b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false'); };
+        paint();
+        b.onclick = () => {
+          if (!multi) { if (onPick) onPick(key); return; }
+          if (picked.has(key)) picked.delete(key); else picked.add(key);
+          paint(); paintTabs();
+        };
+        grid.appendChild(b);
+      });
+      paintTabs();
+    }
+    groups.forEach((g, i) => {
+      const t = document.createElement('button'); t.type = 'button'; t.className = 'perek-tab'; t.setAttribute('role', 'tab');
+      t.innerHTML = '<span lang="he" dir="rtl"></span><span class="ticks"></span>';
+      t.firstChild.textContent = (many ? CC.seferInfo(g.sefer).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(g.perek);
+      t.onclick = () => showGroup(i);
+      tabs.appendChild(t);
+    });
+    box.append(tabs, grid);
+    if (groups.length) showGroup(start);
+    return { picked: () => [...picked].sort(CC.compareKeys) };
+  }
 
   // ---------- My pesukim ----------
   // The perakim his teacher opened for the class (null = all). Pesukim of other perakim in his cycle are hidden (see setFull).
@@ -545,6 +592,18 @@
     pp.innerHTML = '';
     perakim.forEach(i => pp.add(new Option(CC.hebNum(i), String(i))));
     pp.value = String(perakim.includes(Number(pick.perek)) ? pick.perek : perakim[0]);
+    // His teacher opened a few perakim: big perek buttons instead of the drop-downs (owner, 22 Dec 2026). One sefer: no ספר menu.
+    const chips = $('perekChips'), useChips = !!c && perakim.length <= 12;
+    chips.innerHTML = ''; chips.hidden = !useChips;
+    $('perekPickLabel').hidden = useChips; $('seferPickLabel').hidden = useChips;
+    if (useChips) perakim.forEach(i => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'perek-tab' + (String(i) === pp.value ? ' on' : '');
+      b.lang = 'he'; b.dir = 'rtl'; b.dataset.perek = String(i);
+      b.textContent = (perakim.length < 5 ? CC.seferInfo(sp.value).hebrew + ' ' : '') + 'פרק ' + CC.hebNum(i);
+      b.setAttribute('aria-pressed', String(i) === pp.value ? 'true' : 'false');
+      b.onclick = () => { if (pp.value === String(i)) return; pp.value = String(i); paintChips(); boyPicked(); loadPesukimList(); };
+      chips.appendChild(b);
+    });
     $('teacherChoice').hidden = !c;
     $('teacherChoice').textContent = c ? ' · Your teacher chose ' + '\u2068' + CC.perakimLabel(c) + '\u2069' : '';
   }
@@ -556,6 +615,9 @@
     const before = $('seferPick').value + '_' + $('perekPick').value;
     fillPickers({ sefer: $('seferPick').value, perek: Number($('perekPick').value) });
     if ($('seferPick').value + '_' + $('perekPick').value !== before) loadPesukimList();
+  }
+  function paintChips() {
+    $('perekChips').querySelectorAll('.perek-tab').forEach(b => { const on = b.dataset.perek === $('perekPick').value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   }
   function openPesukim() { fillPickers(savedPick()); show('pesukim'); loadPesukimList(); }
   // Only a perek HE picks is remembered for this visit (so a perek the teacher opens later still comes up next time).
@@ -624,19 +686,15 @@
     $('chooseHint').textContent = place ? 'Tap the pasuk you want to start from. Your place in the cycle moves there.' : 'Extra practice: pick any pasuk from your cycle. Your place in the cycle stays where it is.';
     const keys = CC.sortedKeys(state.cycle), next = CC.position(state.cycle).next;
     if (!keys.length) list.innerHTML = '<div class="empty">Your cycle is empty. Add pesukim in My pesukim first.</div>';
-    keys.forEach(key => {
-      const row = document.createElement('button'); row.type = 'button'; row.className = 'row' + (place && key === next ? ' on' : '');
-      row.innerHTML = '<span class="check" aria-hidden="true">›</span><span class="hebrew" lang="he" dir="rtl"></span>';
-      row.append(numColumn(key, false));
-      fillHebrew(row.querySelector('.hebrew'), key);
-      row.onclick = async () => {
+    if (keys.length) pasukGrid(list, keys, {
+      preferKey: next, here: next,
+      onPick: async key => {
         if (!place) { state.extraKey = key; paintAll(); show('start'); return; }
         state.extraKey = null;
         try { await changeCycle(cur => CC.setPlace(cur, key, Date.now())); notice('✔ You will start at ' + refFor(key) + '.'); }
         catch (e) { console.error(e); notice(e.message || 'Could not save. Please try again.', true); }
         paintAll(); show('start');
-      };
-      list.appendChild(row);
+      }
     });
     show('choose');
   }

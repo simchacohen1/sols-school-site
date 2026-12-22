@@ -173,10 +173,10 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
 });
 
 test('boy 1: ticking the next pasuk moves his place; another pasuk is extra practice', async () => {
-  await expect(boy1.locator('#reviewList .row')).toHaveCount(3);
-  await expect(boy1.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('א׳');
-  await boy1.locator('#reviewList .row').nth(0).click();
-  await boy1.locator('#reviewList .row').nth(2).click();
+  await expect(boy1.locator('#reviewList .pbox')).toHaveCount(3);
+  await expect(boy1.locator('#reviewList .pbox').first().locator('.pbox-num')).toHaveText('א׳');
+  await boy1.locator('#reviewList .pbox').nth(0).click();
+  await boy1.locator('#reviewList .pbox').nth(2).click();
   expect(await boy1.evaluate(() => document.querySelector('.save-row + .muted')!.getBoundingClientRect().top - document.getElementById('saveReviewed')!.getBoundingClientRect().bottom), 'gap under Save').toBeGreaterThanOrEqual(6);
   await shot(boy1, 'boy1-which-pesukim-ticked-1-and-3');
   await boy1.locator('#saveReviewed').click();
@@ -194,7 +194,7 @@ test('boy 1: ticking the next pasuk moves his place; another pasuk is extra prac
   // He can change where he starts: Change, tap Pasuk ג, and his saved place moves there.
   await boy1.locator('#changeStart').click();
   await expect(boy1.locator('#chooseTitle')).toHaveText('Where do you want to start?');
-  await boy1.locator('#chooseList .row').nth(2).click();
+  await boy1.locator('#chooseList .pbox').nth(2).click();
   await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3');
   await shot(boy1, 'boy1-start-changed-to-pasuk-3');
@@ -216,7 +216,7 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await boy2.waitForTimeout(3000);
   await boy2.locator('#finishBtn').click();
   await expect(boy2.locator('#after')).toBeVisible();
-  await boy2.locator('#reviewList .row').nth(0).click();
+  await boy2.locator('#reviewList .pbox').nth(0).click();
   await boy2.locator('#saveReviewed').click();
   await expect(boy2.locator('#notice')).toContainText(/start|again|round/i);
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
@@ -306,17 +306,20 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳–ב׳');
   // It opens on the perek the class is learning now: the newest one the teacher opened (owner, 22 Dec 2026).
   await expect(boy1.locator('#perekPick')).toHaveValue('2');
-  await boy1.locator('#perekPick').selectOption('1');
+  // Big perek buttons instead of the drop-downs (owner, 22 Dec 2026), only the perakim the teacher opened.
+  await expect(boy1.locator('#perekChips .perek-tab')).toHaveText(['בראשית פרק א׳', 'בראשית פרק ב׳']);
+  await expect(boy1.locator('#perekPick')).toBeHidden();
+  await boy1.locator('#perekChips .perek-tab', { hasText: 'א׳' }).click();
   await expect(boy1.locator('#pesukimList .prow').nth(20)).toBeAttached({ timeout: 45000 });
   // "×1" on the two pesukim he reviewed, nothing on the one he did not.
   await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
   await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();
   await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toHaveText('×1');
-  const seferBox = await boy1.locator('#seferPick').boundingBox(), perekBox = await boy1.locator('#perekPick').boundingBox();
-  expect(seferBox!.x, 'ספר is to the right of פרק').toBeGreaterThan(perekBox!.x);
+  const aBox = await boy1.locator('#perekChips .perek-tab').nth(0).boundingBox(), bBox = await boy1.locator('#perekChips .perek-tab').nth(1).boundingBox();
+  expect(aBox!.x, 'פרק א׳ is to the right of פרק ב׳ (right to left)').toBeGreaterThan(bBox!.x);
   await shot(boy1, 'boy1-my-pesukim-teacher-perakim');
   // He adds פרק ב׳ פסוק א׳ too, so his cycle has pesukim in two perakim.
-  await boy1.locator('#perekPick').selectOption('2');
+  await boy1.locator('#perekChips .perek-tab', { hasText: 'ב׳' }).click();
   await expect(boy1.locator('#pesukimList .prow').nth(5)).toBeVisible({ timeout: 45000 });
   await boy1.locator('#pesukimList .prow').nth(0).locator('.know').click();
   await expect.poll(async () => Object.keys((await readCycle(boy1))?.items || {}).sort(), { timeout: 20000 })
@@ -335,12 +338,12 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await shot(boy1, 'boy1-start-only-open-perek');
   // Choose a pasuk (extra practice) and "Change" list only the open pasuk.
   await boy1.locator('#extraBtn').click();
-  await expect(boy1.locator('#chooseList .row')).toHaveCount(1);
+  await expect(boy1.locator('#chooseList .pbox')).toHaveCount(1);
   await expect(boy1.locator('#chooseList')).toContainText('א׳');
   await shot(boy1, 'boy1-choose-pasuk-only-open-perek');
   await boy1.locator('#chooseBack').click();
   await boy1.locator('#changeStart').click();
-  await expect(boy1.locator('#chooseList .row')).toHaveCount(1);
+  await expect(boy1.locator('#chooseList .pbox')).toHaveCount(1);
   await boy1.locator('#chooseBack').click();
   // After a reload too.
   await openPage(boy1);

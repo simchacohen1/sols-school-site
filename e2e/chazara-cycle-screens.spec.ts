@@ -106,9 +106,12 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
 
   // Choose a pasuk for extra practice: his place stays.
   await page.locator('#extraBtn').click();
-  await expect(page.locator('#chooseList .row')).toHaveCount(8);
+  await expect(page.locator('#chooseList .pbox')).toHaveCount(8);
+  // His place is marked in the grid.
+  await expect(page.locator('#chooseList .pbox.here .pbox-num')).toHaveText('ג׳');
+  await expect(page.locator('#chooseList .pbox.here .pbox-tag')).toHaveText('You are here');
   await check(page, '04-choose-pasuk');
-  await page.locator('#chooseList .row').nth(5).click();
+  await page.locator('#chooseList .pbox').nth(5).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ו׳');
   await expect(page.locator('#startAtNote')).toContainText('extra practice');
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 2 of 8');
@@ -120,11 +123,11 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await expect(page.locator('#chooseTitle')).toHaveText('Where do you want to start?');
   await check(page, '04b-change-start');
   await expect(page.locator('#b3HomeRow')).toBeHidden();
-  await page.locator('#chooseList .row').nth(1).click();
+  await page.locator('#chooseList .pbox').nth(1).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 1 of 8');
   await page.locator('#changeStart').click();
-  await page.locator('#chooseList .row').nth(2).click();
+  await page.locator('#chooseList .pbox').nth(2).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
 
   // Live: timer, next pasuk large, sound detected, points.
@@ -161,11 +164,19 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   // Which pesukim did you review?
   await expect(page.locator('#after')).toBeVisible();
   await expect(page.locator('#sumSoundText')).toHaveText('Sound detected');
-  await expect(page.locator('#reviewList .row')).toHaveCount(8);
-  await expect(page.locator('#reviewList .row').first().locator('.pnum b')).toHaveText('ג׳');
-  await page.locator('#reviewList .row').nth(0).click();
-  await page.locator('#reviewList .row').nth(1).click();
-  await page.locator('#reviewList .row').nth(4).click();
+  // A tap grid (owner, 22 Dec 2026): one box per pasuk in order, its number big; a tap ticks it, a second tap unticks it.
+  await expect(page.locator('#reviewList .perek-tab.on')).toHaveText('פרק א׳');
+  await expect(page.locator('#reviewList .pbox')).toHaveCount(8);
+  await expect(page.locator('#reviewList .pbox .pbox-num')).toHaveText(['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳']);
+  await expect(page.locator('#reviewList .pbox').first().locator('.pbox-words')).toHaveText('בְּרֵאשִׁית בָּרָא אֱלֹהִים…');
+  await page.locator('#reviewList .pbox').nth(0).click();
+  await expect(page.locator('#reviewList .pbox').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#reviewList .pbox').nth(0).click();
+  await expect(page.locator('#reviewList .pbox').nth(0)).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#reviewList .pbox').nth(2).click();
+  await page.locator('#reviewList .pbox').nth(3).click();
+  await page.locator('#reviewList .pbox').nth(6).click();
+  await expect(page.locator('#reviewList .perek-tab.on')).toContainText('3 ✓');
   // The note under Save is clear of the button and its 4 px lower edge.
   expect(await page.evaluate(() => { const b = document.getElementById('saveReviewed')!.getBoundingClientRect(), n = document.querySelector('.save-row + .muted')!.getBoundingClientRect(); return n.top - b.bottom; }), 'gap under Save').toBeGreaterThanOrEqual(6);
   await check(page, '06-which-pesukim');

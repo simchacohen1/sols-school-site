@@ -82,6 +82,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  // The class's perek choice goes, so later specs in the same run start with every perek open.
+  if (owner) await owner.evaluate(p => (window as any).firebase.database().ref(p + '/access/chazaraPerakim').remove(), CLASS_PATH(CLASS)).catch(() => undefined);
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
@@ -108,7 +110,7 @@ for (const [w, h, atLeast] of [[1366, 768, 7], [1920, 1080, 12]] as const) {
 test('a perek he picks himself stays for this visit; next visit opens on the class perek again', async () => {
   await boyPage.setViewportSize({ width: 1366, height: 768 });
   await openMyPesukim(boyPage);
-  await boyPage.locator('#perekPick').selectOption('2');
+  await boyPage.locator('#perekChips .perek-tab', { hasText: 'ב׳' }).click();
   await expect(boyPage.locator('#pesukimList .prow').nth(5)).toBeAttached({ timeout: 45000 });
   await boyPage.locator('#pesukimDone').click();
   await myPesukimButton(boyPage).click();

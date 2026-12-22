@@ -464,10 +464,10 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .meetform{display:grid;gap:2px;justify-items:center;background:var(--primary2);border-radius:14px;padding:8px}
 .meetform .he{font-size:30px}.meetform .mfen{font-size:14px;color:var(--muted);font-weight:700}
 /* Quick review */
-.card.review{display:grid;gap:12px;width:min(620px,100%)}
-.rvtop{display:flex;justify-content:space-between;align-items:center;gap:10px}.rvtop .eyebrow{margin:0}.rvtop .count{font-weight:800;color:var(--muted)}
-.rvword{display:grid;justify-items:center;gap:6px;padding:18px 0}
-.rvword .he{font-size:72px;line-height:1.2}.rven{font-size:28px;font-weight:800;color:var(--primary)}
+.rvtop .count{white-space:nowrap}
+.bar.rvtime i{transition:none}
+#v-review .prompt{margin-bottom:16px}#rvMiss{margin-bottom:14px}   /* the raised edges never touch what is under them */
+.rvpts{font-size:22px;font-weight:800;color:var(--muted)}.rvpts b{color:var(--primary);font-size:30px}
 /* new words of this round, Hebrew only */
 .sidenew .newwords{display:flex;flex-wrap:wrap;gap:6px;direction:rtl;width:100%}
 .sidenew .newwords .he{font-size:22px;background:var(--primary2);border-radius:10px;padding:1px 10px}

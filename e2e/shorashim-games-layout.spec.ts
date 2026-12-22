@@ -529,24 +529,37 @@ for (const size of SIZES) {
     }
   });
 
-  test(`quick review at ${size.width}x${size.height}: every 3 rounds, Hebrew with its meaning going by, Skip, counts nothing`, async ({ context, page }) => {
+  test(`quick review at ${size.width}x${size.height}: every 3 rounds, one tap each, a miss keeps the word mastered, the time runs out by itself, then his round`, async ({ context, page }) => {
     test.setTimeout(120_000);
-    const ids: string[] = BANK().levels[0].ids;
-    await page.setViewportSize(size); await setUp(page, context, 'mc', { rounds: 3, words: Object.fromEntries(ids.slice(0, 4).map(i => [i, MASTERED])) });
+    const ids: string[] = BANK().levels.slice(0, 2).flatMap((l: any) => l.ids).slice(0, 12), errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { rounds: 3, words: Object.fromEntries(ids.map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    const before = await page.evaluate(() => (window as any).firebase.database().ref('shorashimPath/b3-2026/tc/students/s1/words').once('value').then((s: any) => JSON.stringify(s.val())));
+    const word = (id: string) => page.evaluate(i => (window as any).__mem['shorashimPath/b3-2026/tc/students/s1/words/' + i], id);
+    const entries: any[] = BANK().entries, idOf = async () => { const he = await page.locator('#rvPrompt').innerText(); return ids.find(i => entries.find(e => e.id === i).he === he.trim())!; };
     await page.locator('#startBtn').click();
-    await page.locator('#v-review:not(.hidden)').waitFor({ timeout: 20_000 });
-    const first = await page.locator('#rvHe').innerText(); expect(first).toMatch(/[\u05D0-\u05EA]/); expect((await page.locator('#rvEn').innerText()).length).toBeGreaterThan(1);
-    await expect(page.locator('#rvCount')).toHaveText(/^1 of (\d+)$/);
-    await page.waitForTimeout(2100); expect(await page.locator('#rvHe').innerText(), 'goes on by itself').not.toBe(first);
+    await expect(page.locator('#rvCount')).toHaveText('1 of 12', { timeout: 20_000 });
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `quick-review-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);
-    await page.locator('#rvSkip').click();
+    const space = (a: string, b: string) => page.evaluate(([x, y]) => document.querySelector(y)!.getBoundingClientRect().top - document.querySelector(x)!.getBoundingClientRect().bottom, [a, b]);
+    expect(await space('#rvPrompt', '#rvChoices'), 'the word box does not touch the answers').toBeGreaterThanOrEqual(10);
+    // the time runs out on the first word: nothing is saved for it, and it goes on by itself
+    const late = await idOf(), was = JSON.stringify(await word(late));
+    await expect(page.locator('#rvCount')).toHaveText('2 of 12', { timeout: 9_000 });
+    expect(JSON.stringify(await word(late)), 'time running out changes nothing on the word').toBe(was);
+    // one wrong tap: still mastered, due again now
+    const missed = await idOf(); await page.locator(`#rvChoices .choice:not([data-id="${missed}"])`).first().click();
+    await expect(page.locator('#rvCount')).toHaveText('3 of 12', { timeout: 5_000 });
+    const m = await word(missed); expect(m.s).toBe('mastered'); expect(m.recent).toEqual([0]); expect(m.due < '2099').toBe(true);
+    for (let i = 3; i <= 12; i++) { await expect(page.locator('#rvCount')).toHaveText(i + ' of 12', { timeout: 5_000 }); await page.locator(`#rvChoices .choice[data-id="${await idOf()}"]`).click(); }
+    await expect(page.locator('#rvTitle')).toHaveText(/^10 of 12 in \d+ seconds!$/); await expect(page.locator('#rvPts')).toHaveText('+31 ⭐');   // 10 right x 3, 1 for the try
+    await expect(page.locator('#rvMiss span')).toHaveCount(2);
+    const end = await problems(page); await page.screenshot({ path: path.join(SHOTS, `quick-review-end-${size.width}x${size.height}.png`) });
+    expect(end, end.join('\n')).toEqual([]); expect(await space('#rvMiss', '#rvGo'), 'the missed words do not touch the button').toBeGreaterThanOrEqual(8);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shorashimQuick:s1')!).slow)).toEqual([late]);
+    await page.locator('#rvGo').click();
     await page.locator('#v-q:not(.hidden), #v-intro:not(.hidden), #v-meet:not(.hidden)').first().waitFor({ timeout: 20_000 });
-    const after = await page.evaluate(() => (window as any).firebase.database().ref('shorashimPath/b3-2026/tc/students/s1/words').once('value').then((s: any) => JSON.stringify(s.val())));
-    expect(after, 'the review changed no word').toBe(before);
+    expect(errors).toEqual([]);
   });
 }
 

@@ -29,7 +29,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261220-ol6" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261222-whack2">
+<link rel="stylesheet" href="style.css?v=20261222-quick2">
 <link rel="stylesheet" href="look.css?v=20261222-shoresh">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -140,13 +140,22 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     </div>
   </section>
 
-  <section id="v-review" class="view center hidden">
-    <div class="card narrow review">
-      <div class="rvtop"><p class="eyebrow">⚡ Quick review: your words</p><span class="count" id="rvCount"></span></div>
-      <span class="bar" aria-hidden="true"><i id="rvBar"></i></span>
-      <div class="rvword" aria-live="polite"><span class="he" dir="rtl" lang="he" id="rvHe"></span><span class="rven" id="rvEn"></span></div>
-      <p class="rule">Just read along. Nothing to answer. This does not count for or against your words.</p>
-      <div class="row"><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
+  <section id="v-review" class="view qview hidden">
+    <div class="card question speedq" data-bug-avoid>
+      <div class="speedtop rvtop"><span class="count">⚡ Quick review <b id="rvCount"></b></span><span class="bar rvtime" aria-hidden="true"><i id="rvBar"></i></span><button class="btn ghost" id="rvSkip" type="button">Skip review</button></div>
+      <div class="prompt" id="rvPrompt"></div>
+      <div class="choices" id="rvChoices"></div>
+    </div>
+  </section>
+
+  <section id="v-rvdone" class="view center hidden">
+    <div class="card narrow done">
+      <p class="eyebrow">⚡ Quick review</p>
+      <h2 id="rvTitle"></h2>
+      <div class="rvpts"><b id="rvPts"></b> points</div>
+      <ul class="events" id="rvEvents"></ul>
+      <div class="speedmiss" id="rvMiss"></div>
+      <button class="btn primary wide" id="rvGo" type="button">Back to new words →</button>
     </div>
   </section>
 
@@ -288,7 +297,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=race-lock-20261130"></script>
-<script src="engine.js?v=20261222-shoresh"></script>
+<script src="engine.js?v=20261222-quick"></script>
 <script src="quiz.js?v=20261213-avatar2"></script>
 <script src="store.js?v=20261216-retest"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
@@ -299,7 +308,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="games.js?v=20261220-choicepics"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
-<script src="app.js?v=20261222-shoresh"></script>
+<script src="app.js?v=20261222-quick2"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

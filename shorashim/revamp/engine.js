@@ -13,7 +13,7 @@
      s        'learning' | 'mastered' | 'needs'   (a word with no state is 'new')
      right    { activity: count }     wrong { activity: count }
      sp       spaced right answers counted toward mastery (a right answer counts only with >= minGap other questions since the word was last asked)
-     recent   last (up to 3) results while learning, 1 right / 0 wrong (two wrong among them = 'needs')
+     recent   last (up to 3) results while learning, 1 right / 0 wrong (two wrong among them = 'needs'); on a mastered word [0] = missed once in Quick review (see missedOnce)
      rightDays ['2026-12-04', ...]    days with at least one right answer
      due      day a mastered word is next reviewed     gap  its current review gap in days     m  reviews passed
      first / last  first and last day seen   lastAct  type of the latest question   masteredOn  day it was mastered
@@ -117,8 +117,12 @@
     return w;
   }
 
+  /* A mastered word he missed once in Quick review and has not got right since. The next wrong answer, in any later round, drops it back to learning. */
+  const missedOnce = w => statusOf(w) === 'mastered' && Array.isArray(w.recent) && w.recent.length > 0 && !w.recent[w.recent.length - 1];
+
   /* Record one answer. Returns a NEW state, the old one is never changed.
-     answer = { activity, correct, day, gap }
+     answer = { activity, correct, day, gap, quick }
+     quick = answered in Quick review: there ONE wrong tap on a mastered word only brings it back sooner (owner 2026-12-22); everywhere else nothing is different.
      gap = how many OTHER questions were asked since this word was last asked (undefined or Infinity = a long time ago, e.g. earlier today or yesterday). */
   function applyAnswer(word, answer) {
     const { activity, correct, day } = answer;
@@ -138,8 +142,10 @@
 
     if (w.s === 'mastered') {
       // A review. Right: it stays mastered and comes back later. Wrong: it drops back to learning.
+      if (!correct && answer.quick && !missedOnce(w)) { w.recent = [0]; w.m = 0; w.gap = 1; w.due = day; return w; }   // still mastered, asked again soon
       delete w.pk;
       if (correct) {
+        w.recent = [];   // a right answer clears a Quick review miss
         w.m = (w.m || 0) + 1;
         w.gap = RULES.maintenanceGaps[Math.min(w.m, RULES.maintenanceGaps.length - 1)];
         w.due = addDays(day, w.gap);
@@ -489,6 +495,18 @@
     const n = SPEED_SIZES.includes(Number(opts.count)) ? Number(opts.count) : SPEED_SIZES[0];
     return speedPool(opts.bank, opts.words, opts.day, opts.rand).slice(0, n);
   }
+  /* ---------- Quick review (owner 2026-12-22): 10 to 15 of his OLD words, fast, one tap each ---------- */
+  const QUICK = Object.freeze({ min: 10, max: 15, wordMs: 5000, slowMs: 3000, again: 7 });   // again = at most this many of the words he was slow or wrong on
+  /* The words of one Quick review, or [] when he does not have enough old words yet. Old = mastered, or already answered at least once.
+     First up to 7 he was slow on (slow = ids, kept by the page) or wrong on, then the ones he has not seen for the longest time; asked in a mixed order. */
+  function quickQueue(o) {
+    const have = entryMap(o.bank), r = o.rand || Math.random, slow = new Set(o.slow || []), w = {};
+    Object.keys(o.words || {}).forEach(id => { const x = have.has(id) && normalizeWord(o.words[id]); if (x && (statusOf(x) === 'mastered' || sum(x.right) + sum(x.wrong) > 0)) w[id] = x; });
+    const ids = shuffle(Object.keys(w), r); if (ids.length < QUICK.min) return [];
+    const oldest = ids.sort((a, b) => (w[a].last || '') < (w[b].last || '') ? -1 : (w[a].last || '') > (w[b].last || '') ? 1 : 0);
+    const hard = oldest.filter(id => slow.has(id) || statusOf(w[id]) === 'needs' || w[id].recent.some(x => !x)).slice(0, QUICK.again);
+    return shuffle(hard.concat(oldest.filter(id => !hard.includes(id))).slice(0, QUICK.max), r);
+  }
   /* The Words Wall: every word that is mastered right now (a word that slipped back to learning is not on it), newest first, with its level. */
   function wallWords(bank, words) {
     const lv = levelOfMap(bank), order = new Map(bank.entries.map((e, i) => [e.id, i]));
@@ -497,5 +515,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

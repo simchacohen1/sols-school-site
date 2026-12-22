@@ -182,7 +182,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await expect(t.getByRole('link', { name: /What's open, when/ }).first()).toBeVisible({ timeout: 60000 });
     const bolt = t.locator('#fttTeacherQuickLock, #fttHomeBoysBtn').filter({ hasText: '🔒' }).first();
     await expect(bolt).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });
+    await expect(t.locator('#thOpenNow')).toHaveText(/What's open now:.*Chazara.*Checkers.*Change/, { timeout: 60000 });   // Teacher Home says it in its own line
     await expect(t.locator('#thSide [data-side="whats-open"] svg rect')).toHaveCount(1);   // the padlock drawing, not the bolt
     await shot(t, 'teacher-home-link-and-teacher-bar');
     // The panel the button opens has the lock in its title too.
@@ -192,6 +192,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await shot(t, 'teacher-bar-panel-with-the-lock');
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#title')).toHaveText("🔒 What's open, when", { timeout: 60000 });
+    await expect(t.locator('#fttBoysStatus, #fttHomeBoysStatus').filter({ hasText: /Open: .*Chazara|Open: .*Checkers/ }).first()).toBeVisible({ timeout: 60000 });   // other pages keep the small tag
     await expect(t.locator('#switchBox')).toBeHidden();   // the teacher has no site switch
     // The simple page's one line and group buttons show what the server says is open right now.
     await expect(t.locator('#bannerTitle')).toHaveText('The site is OPEN for your boys right now', { timeout: 60000 });

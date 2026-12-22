@@ -313,3 +313,13 @@ html[data-th-colors=dark] .th-waiting button{color:#a9cdff}html[data-th-colors=d
 .approvals-card .ap-tabs button[aria-pressed=true]{background:#12407f;border-color:#12407f;color:#fff}
 .th-ov-open:has(.th-badge),.th-ov-more:has(.th-badge){display:inline-flex;align-items:center;gap:6px}
 .th-ov-chip>span:not(.th-ic):not(.th-badge){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* While the new lock is on: "What's open now: ... Change" instead of the old lock bar (shared/open-now-line.js). */
+.cch[hidden],.cch-now[hidden],.th-opennow[hidden]{display:none}
+.th-opennow{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0;padding:8px 14px;border:2px solid #cbd5e1;border-radius:14px;background:#fff;color:#1f2a44;font:700 17px/1.3 'Nunito',Arial,sans-serif}
+.th-opennow b{font:700 17px/1.3 'Fredoka',Arial,sans-serif}.th-opennow span{min-width:0;overflow-wrap:anywhere}.th-opennow a{color:#12407a;font-weight:800}
+.th-opennow[data-state=open]{border-color:#15803d}.th-opennow[data-state=open] span{color:#166534}.th-opennow[data-state=closed]{border-color:#b91c1c}.th-opennow[data-state=closed] span{color:#991b1b}
+html[data-th-colors=dark] .th-opennow{background:#1b2740;color:#e6ecf8}html[data-th-colors=dark] .th-opennow a{color:#a9cdff}
+html[data-th-colors=dark] .th-opennow[data-state=open] span{color:#86efac}html[data-th-colors=dark] .th-opennow[data-state=closed] span{color:#ffa3a8}
+/* The small "Open: ..." tag beside the ⚡ button says the same thing: not twice on one page. */
+body.th:has(#thOpenNow:not([hidden])) #fttQuickHost .ftt-boys-status{display:none}

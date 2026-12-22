@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Rashi+Hebrew:wght@600&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="teacher-home.css?v=20261216-day2"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
+<link rel="stylesheet" href="teacher-home.css?v=20261222-now1"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-database-compat.js"></script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261215-day1"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
 <script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
@@ -36,7 +36,7 @@
 <script src="shared/teacher-home-icons.js?v=20261222-lock1"></script><script src="shared/teacher-home-layout.js?v=20261220-ol6"></script>
 <script src="shared/teacher-home-store.js?v=20261208-redesign"></script>
 <script src="teacher-home-ui.js?v=20261215-waitall"></script>
-<script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-choice.js?v=20261220-viewas"></script>
+<script src="school-clock.js?v=20261215-1"></script><script src="arcade-open-policy.js?v=20261218-ol1"></script><script src="shared/open-now-line.js?v=20261222-now1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-choice.js?v=20261222-now1"></script>
 <script src="teacher-preview.js?v=20261206-school3"></script>
 <script src="backend/functions/student-tool-policy.js"></script>
 <script src="class-confirm-gate.js?v=20261203-siteclass"></script>
@@ -360,7 +360,7 @@ async function render(user,access){
  q("gate").classList.add("hidden");q("thShell").classList.remove("hidden");
  q("signOut").classList.toggle("hidden",previewActive);
  q("who").textContent=user?.email||"Teacher";
- q('fttQuickHost').classList.toggle('hidden',principalHome);if(window.__thClassChoice&&window.__thClassChoice.readOnly!==previewActive){window.__thClassChoice.destroy();window.__thClassChoice=null;}if(window.B3ClassChoice&&!window.__thClassChoice&&!principalHome)window.__thClassChoice=window.B3ClassChoice.mount(q('thClassChoice'),{readOnly:previewActive,classId:()=>{const v=q('homeClassPick').value;return v==='all'?'':v||(window.B3ClassGate&&window.B3ClassGate.current?window.B3ClassGate.current():'')},timesHref:id=>R.withClass('class-schedule.html',id)});if(window.__thClassChoice&&principalHome){window.__thClassChoice.destroy();window.__thClassChoice=null;q('thClassChoice').hidden=true;q('thClassChoice').classList.add('hidden');}q('thLock').classList.toggle('hidden',principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
+ q('fttQuickHost').classList.toggle('hidden',principalHome);if(window.__thClassChoice&&window.__thClassChoice.readOnly!==previewActive){window.__thClassChoice.destroy();window.__thClassChoice=null;}if(window.B3ClassChoice&&!window.__thClassChoice&&!principalHome)window.__thClassChoice=window.B3ClassChoice.mount(q('thClassChoice'),{readOnly:previewActive,classId:()=>{const v=q('homeClassPick').value;return v==='all'?'':v||(window.B3ClassGate&&window.B3ClassGate.current?window.B3ClassGate.current():'')},timesHref:id=>R.withClass('class-schedule.html',id),openNowHref:id=>R.withClass('one-lock.html',id)});if(window.__thClassChoice&&principalHome){window.__thClassChoice.destroy();window.__thClassChoice=null;q('thClassChoice').hidden=true;q('thClassChoice').classList.add('hidden');}q('thLock').classList.toggle('hidden',principalHome);q('thScreens').classList.toggle('hidden',previewActive||principalHome);
  q('app').classList.toggle('hidden',!principal&&!access.claimPending);
  if(access.claimPending&&!principal){q('principalSummary').innerHTML='<p>Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.</p>';}
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}

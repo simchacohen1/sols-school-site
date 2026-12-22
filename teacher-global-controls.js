@@ -419,6 +419,7 @@
     if (!modal) return;
     modal.hidden = true;
     if (activePanel === 'boys' && boysFrame) { boysFrame.removeAttribute('src'); setBoysLoading(false); }   // reopening shows a fresh panel
+    if (activePanel === 'boys' && oneLockOn() && oneLock.watch) oneLock.watch.refresh();   // he may have just opened or closed something
     activePanel = '';
     pending = '';
     if (chooser) chooser.hidden = true;
@@ -488,6 +489,8 @@
   // (with ⚡ Open now) and the line next to it says what is open right now and until when: the server's answer for the class.
   var oneLock = { id: '', watch: null, state: null };
   function oneLockOn() { return !!(oneLock.state && oneLock.state.ready && oneLock.state.on === true && oneLock.id === boysWatched); }
+  // Teacher Home's "What's open now" line uses this same answer (shared/open-now-line.js), so it needs no calls of its own.
+  window.B3TeacherOneLock = { stateFor: function (id) { return id && oneLock.id === id ? oneLock.state : null; } };
   function oneLockText() {
     var st = oneLock.state, c = window.B3OneLockClient, p = window.B3ArcadeOpen;
     if (st.emergency) return 'Everything closed (emergency)';
@@ -506,7 +509,7 @@
     if (!id || !window.B3OneLockClient || !auth || !auth.currentUser) { oneLock.id = ''; return; }
     oneLock.watch = window.B3OneLockClient.watch({ classId: id,
       token: function () { var u = auth.currentUser; return u ? u.getIdToken() : Promise.resolve(''); },
-      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); } });
+      onChange: function (st) { if (oneLock.id !== id) return; oneLock.state = st; paintBoysStatus(); window.dispatchEvent(new Event('b3-teacher-one-lock')); } });
   }
   function paintBoysStatus() {
     var one = oneLockOn();

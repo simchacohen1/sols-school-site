@@ -97,7 +97,7 @@ test('fictional student and teacher use standalone messages with a recording ind
     maya: [{ id: 'v1', role: 'student', text: '', voice: true, createdAt: Date.now() - 5000, unread: true }],
     noam: [],
   };
-  await teacherPage.route('https://www.gstatic.com/firebasejs/**', route => route.abort());
+  await teacherPage.route('https://www.gstatic.com/firebasejs/**', route => route.abort()); await teacherPage.route('**/vendor/firebase/**', route => route.abort()); // pages load our own copy first now
   await teacherPage.addInitScript(() => {
     const user = { uid: 'fictional-ui-teacher', email: 'teacher.ui@fictional-staging.test', getIdToken: async () => 'fixture-only-not-a-firebase-token' };
     const authInstance = { currentUser: user, onAuthStateChanged(cb: (u: typeof user) => void) { setTimeout(() => cb(user), 0); return () => undefined; },

@@ -31,8 +31,8 @@ test('Chazara teacher default view: Approve All present, Posuk milestones automa
   browser=await chromium.launch({executablePath:fs.existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined}).catch(()=>chromium.launch());
   const page=await browser.newPage(); await blockLiveNetwork(page);
   // Later routes win in Playwright, so register the catch-all first.
-  await page.route(/gstatic\.com\/firebasejs\//,r=>r.fulfill({contentType:'text/javascript',body:''}));
-  await page.route(/gstatic\.com\/firebasejs\/.*app-compat/,r=>r.fulfill({contentType:'text/javascript',body:FIREBASE_STUB}));
+  await page.route(/(?:gstatic\.com\/firebasejs|\/vendor\/firebase)\//,r=>r.fulfill({contentType:'text/javascript',body:''}));
+  await page.route(/(?:gstatic\.com\/firebasejs|\/vendor\/firebase)\/.*app-compat/,r=>r.fulfill({contentType:'text/javascript',body:FIREBASE_STUB}));
   await page.route(/site-settings\.js/,r=>r.fulfill({contentType:'text/javascript',body:SITE_STUB}));
   await page.route(/private-media\.js/,r=>r.fulfill({contentType:'text/javascript',body:'window.B3PrivateMedia={setSource:async()=>{}}'}));
   await page.route(/cloudfunctions\.net\/studentRewardsAutoAward/,async r=>{

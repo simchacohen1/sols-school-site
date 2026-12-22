@@ -14,7 +14,7 @@
   const params=new URL(location.href).searchParams;
   const teacherPage=params.get('dashboard')==='teacher'&&!!window.ClassPointerDashboard;
   const SDK='https://www.gstatic.com/firebasejs/12.15.0/firebase-';
-  const LOCAL_SDK=new URL('../vendor/firebase/12.15.0/firebase-',scriptUrl).href; // our own identical copy, used when gstatic.com cannot be reached
+  const LOCAL_SDK=new URL('../vendor/firebase/12.15.0/firebase-',scriptUrl).href; // our own identical copy, loaded first (home filters block gstatic.com); gstatic only if ours fails
   const OFFLINE='Could not reach Fun Torah. Check the internet and try again.';
   const SIGN_IN='To save your work, sign in on the Fun Torah home page first. Then come back and try again.';
   const NO_FOLDERS={folders:{},saveTarget:null};
@@ -24,7 +24,7 @@
     const script=document.createElement('script');script.src=url;script.onload=resolve;script.onerror=()=>reject(Core.plain(OFFLINE));
     document.head.appendChild(script);
   });
-  const loadFb=file=>load(SDK+file).catch(()=>load(LOCAL_SDK+file));
+  const loadFb=file=>load(LOCAL_SDK+file).catch(()=>load(SDK+file));
   let firebaseReady=null;
   // Activity pages only load the parts of Firebase they need, so fetch the rest the first time someone saves.
   function ensureFirebase(){

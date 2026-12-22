@@ -46,7 +46,7 @@ async function openStudentPage(page: Page, server: Server, progress: any = { cur
     return route.fulfill({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ ok: true, sections: server.sections, open: OPEN_FOR_SENDING }) });
   });
   // Everything that would reach the real internet is replaced.
-  await page.route(/gstatic\.com|googleapis\.com\/css|fonts\.g/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await page.route(/gstatic\.com|\/vendor\/firebase\/|googleapis\.com\/css|fonts\.g/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/game-gate.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/gallery-share.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/activity-share.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
@@ -261,7 +261,7 @@ test('teacher taps letters that were not recognized: auto-saves, points by 5 par
     if (body.action === 'rashi-approve') { pending = pending.filter(r => r.id !== body.requestId); return ok({ status: 'approved', actualAmount: 2 }); }
     return ok({});
   });
-  await page.route(/gstatic\.com|googleapis\.com\/css|fonts\.g/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await page.route(/gstatic\.com|\/vendor\/firebase\/|googleapis\.com\/css|fonts\.g/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/site-settings.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/back-nav.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.route('**/guest-mode.js*', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));

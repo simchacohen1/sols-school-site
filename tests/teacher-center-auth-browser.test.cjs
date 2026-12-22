@@ -31,7 +31,7 @@ const USER_STUB=`(()=>{
 function server(){return new Promise(resolve=>{const instance=http.createServer((req,res)=>{const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname),file=path.resolve(ROOT,'.'+pathname);if(!file.startsWith(ROOT)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8'});fs.createReadStream(file).pipe(res)}).listen(0,'127.0.0.1',()=>resolve(instance))})}
 async function signInRun(browser,port,settingsSource){
  const page=await browser.newPage();await blockLiveNetwork(page);
- await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
+ await page.route(/(?:gstatic\.com\/firebasejs|\/vendor\/firebase)\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
  await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));
  await page.route(/site-settings\.js/,route=>route.fulfill({contentType:'text/javascript',body:settingsSource}));
  await page.goto(`http://127.0.0.1:${port}/teacher-home.html?synthetic=teacher_new&signin=1&authDelay=10`);
@@ -49,7 +49,7 @@ test('Teacher Center waits for authorization, scopes synthetic identities, and m
   const results={};
   for(const [role,query] of Object.entries({teacher_et:'?synthetic=teacher_et&authDelay=90',teacher_wt:'?synthetic=teacher_wt&authDelay=35',teacher_new:'?synthetic=teacher_new&authDelay=35',teacher_return:'?synthetic=teacher_new&returning=1&authDelay=20',principal:'?synthetic=principal&authDelay=35&classes=1',principal_home:'?synthetic=principal&authDelay=35',owner:'?synthetic=owner&authDelay=35&manageStudentTools=1'})){
    const page=await browser.newPage();await blockLiveNetwork(page);
-   await page.route(/gstatic\.com\/firebasejs\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
+   await page.route(/(?:gstatic\.com\/firebasejs|\/vendor\/firebase)\//,route=>route.fulfill({contentType:'text/javascript',body:USER_STUB}));
    await page.route(/firebase-config\.js/,route=>route.fulfill({contentType:'text/javascript',body:"window.B3_FIREBASE_CONFIG={apiKey:'synthetic',authDomain:'localhost',databaseURL:'https://synthetic.invalid',projectId:'demo',storageBucket:'synthetic',messagingSenderId:'1',appId:'synthetic'};window.B3_APP_CONTEXT={workspaceId:'b3-2026'};"}));
    const start=Date.now();
    await page.goto(`http://127.0.0.1:${port}/teacher-home.html${query}`);

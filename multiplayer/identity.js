@@ -14,12 +14,13 @@
     var file = parseInt(version, 10) <= 8 ? 'firebase-functions.js' : 'firebase-functions-compat.js';
     functionsReady = new Promise(function (resolve, reject) {
       var script = root.document.createElement('script');
-      var triedLocal = false;
-      script.src = 'https://www.gstatic.com/firebasejs/' + version + '/' + file;
+      var GSTATIC = 'https://www.gstatic.com/firebasejs/' + version + '/' + file;
+      var triedGstatic = !SELF;
+      // Our own identical copy first (some home filters block gstatic.com, 21 Dec 2026); Firebase's own copy once if ours fails.
+      script.src = SELF ? new URL('../vendor/firebase/' + version + '/' + file, SELF).href : GSTATIC;
       script.onload = function () { typeof root.firebase.functions === 'function' ? resolve() : reject(new Error('The class access service is unavailable.')); };
-      // gstatic.com cannot be reached (a school filter, a bad connection): our own identical copy, once.
       script.onerror = function () {
-        if (!triedLocal && SELF) { triedLocal = true; script.remove(); var again = root.document.createElement('script'); again.src = new URL('../vendor/firebase/' + version + '/' + file, SELF).href; again.onload = script.onload; again.onerror = script.onerror; script = again; root.document.head.appendChild(again); return; }
+        if (!triedGstatic) { triedGstatic = true; script.remove(); var again = root.document.createElement('script'); again.src = GSTATIC; again.onload = script.onload; again.onerror = script.onerror; script = again; root.document.head.appendChild(again); return; }
         reject(new Error('The class access service is unavailable.'));
       };
       root.document.head.appendChild(script);

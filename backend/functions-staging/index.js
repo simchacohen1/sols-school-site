@@ -1,5 +1,6 @@
 'use strict';
 exports.funTorahStudentAuth = require('./student-auth').funTorahStudentAuth;
+exports.funTorahSignInRelay = require('./signin-relay').funTorahSignInRelay;
 exports.funTorahTeacherClaim = require('./teacher-claim').funTorahTeacherClaim;
 exports.funTorahManageStudents = require('./student-management').funTorahManageStudents;
 exports.weeklyQuizStudent = require('./weekly-quiz-student').weeklyQuizStudent;

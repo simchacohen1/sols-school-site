@@ -14,6 +14,13 @@
           ]
         },
         {
+          "title": "Signing in",
+          "icon": "🔑",
+          "items": [
+            "Boys whose home internet filter blocked the sign-in step can now sign in anyway, without changing their filter."
+          ]
+        },
+        {
           "title": "Nigri attendance",
           "icon": "📋",
           "items": [

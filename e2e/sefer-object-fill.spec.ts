@@ -18,7 +18,7 @@ async function openSefer(page: Page) {
   });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'www.gstatic.com' || url.pathname.endsWith('/game-gate.js') ||
+    if (url.hostname === 'www.gstatic.com' || url.pathname.includes('/vendor/firebase/') || url.pathname.endsWith('/game-gate.js') ||
         url.pathname.endsWith('/firebase-config.js') || url.pathname.endsWith('/gallery-share.js') ||
         url.pathname.includes('/word-bank/') || url.pathname.includes('/class-pointer-prototype/')) {
       await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });

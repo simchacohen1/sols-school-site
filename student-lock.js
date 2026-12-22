@@ -24,8 +24,8 @@
   if (featureQuiz) { try { var qp = new URLSearchParams(location.search); if (qp.get('mode') === 'quiz' || qp.get('tool') === 'test-me') feature = featureQuiz; } catch (e) { /* practice tile */ } }
   var base = new URL('./', script && script.src || location.href);
   var WS = 'b3-2026', FB = 'https://www.gstatic.com/firebasejs/12.15.0/';
-  // Firebase's own copy first; if gstatic.com cannot be reached (a school filter, a bad connection) our own identical copy.
-  function loadFb(file) { return load(FB + file).catch(function () { return load(new URL('vendor/firebase/12.15.0/' + file, base).href); }); }
+  // Our own identical copy first (school and home filters block gstatic.com, 21 Dec 2026); Firebase's own copy only if ours fails.
+  function loadFb(file) { return load(new URL('vendor/firebase/12.15.0/' + file, base).href).catch(function () { return load(FB + file); }); }
   // The cache only covers the moment between two pages (the cover shows at once, before the network answers). It is short on purpose:
   // a locked picture that lives for half an hour keeps the whole site shut after the teacher has unlocked it.
   var CACHE_KEY = 'b3StudentLockCache', CACHE_MS = 90 * 1000;

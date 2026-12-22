@@ -55,7 +55,7 @@ test('teacher records instructions; another teacher\'s assignment cannot be chan
     { id: 'other1', type: 'other', label: 'homework', title: 'Co-teacher assignment', details: 'Read page 3.', assignedAt: Date.now() - 86400000, dueAt: null,
       targetAmount: null, targetUnit: '', publicationState: 'published', createdAt: Date.now() - 86400000, instructionVoice: true, ownedByMe: false, students: {} },
   ];
-  await page.route('https://www.gstatic.com/firebasejs/**', route => route.abort());
+  await page.route('https://www.gstatic.com/firebasejs/**', route => route.abort()); await page.route('**/vendor/firebase/**', route => route.abort()); // pages load our own copy first now
   await fakeTeacherAuth(page);
   await page.route('**/homeworkPortal', async route => {
     const body = route.request().postDataJSON();

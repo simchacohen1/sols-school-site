@@ -28,6 +28,7 @@ async function openAdministration(page: Page, email: string, emailVerified: bool
   await page.route('https://www.gstatic.com/**', route => route.fulfill({ body: '' }));
   await page.route(origin + '/**', async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path.includes('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: '' }); // pages load our own copy first
     if (path === '/firebase-config.js') {
       // Run the real Owner Admin page against a fictional workspace. Writes are only recorded, never sent anywhere.
       return route.fulfill({ contentType: 'text/javascript', body: `

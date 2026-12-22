@@ -24,22 +24,33 @@ function pages() {
 }
 const TAG = /<script\b([^>]*)\bsrc=(["'])https:\/\/www\.gstatic\.com\/firebasejs\/([\d.]+)\/(firebase-[a-z]+(?:-compat)?\.js)\2([^>]*)><\/script>/g;
 
-test('every sync Firebase script from gstatic.com is followed by a fallback to our own copy of the same version and file', () => {
-  let tags = 0;
+// 21 Dec 2026: 43 of 403 bug reports showed gstatic.com blocked by a boy's home filter (each page then waited for the
+// failed load before using our copy). Pages now load our own copy first and never ask gstatic.com at all.
+test('no page loads a Firebase script from gstatic.com: every one loads our own copy, and that path really exists from the page', () => {
+  let ours = 0;
   for (const rel of pages()) {
     const s = fs.readFileSync(path.join(root, rel), 'utf8');
-    let m; TAG.lastIndex = 0;
-    while ((m = TAG.exec(s))) {
-      tags += 1;
-      const [whole, pre, , ver, file, post] = m;
-      const local = `vendor/firebase/${ver}/${file}`;
-      assert.ok(fs.existsSync(path.join(root, local)), `${rel}: our own copy ${local} is missing`);
-      if (/\b(defer|async)\b|type=["']module/.test(pre + post)) { assert.fail(`${rel}: a deferred script still loads ${file} from gstatic.com first (cannot fall back in order); load ${local} instead`); }
-      const after = s.slice(m.index + whole.length, m.index + whole.length + 400);
-      assert.match(after, new RegExp(`document\\.write\\('<script src="(?:\\.\\./)*${local.replace(/[.]/g, '\\.')}">`), `${rel}: ${file} (${ver}) has no fallback to ${local}`);
+    TAG.lastIndex = 0;
+    const m = TAG.exec(s);
+    assert.equal(m, null, `${rel}: loads ${m && m[4]} (${m && m[3]}) from gstatic.com; load vendor/firebase/${m && m[3]}/${m && m[4]} instead`);
+    for (const v of s.matchAll(/<script\b[^>]*\bsrc=["']((?:\.\.\/)*vendor\/firebase\/[\d.]+\/firebase-[a-z-]+\.js)["']/g)) {
+      ours += 1;
+      assert.ok(fs.existsSync(path.join(root, path.dirname(rel), v[1])), `${rel}: ${v[1]} does not exist from this page's folder`);
     }
   }
-  assert.ok(tags > 150, 'the check really looked at the pages');
+  assert.ok(ours > 150, 'the check really looked at the pages');
+});
+
+test('scripts that load Firebase by themselves try our own copy before gstatic.com', () => {
+  const order = {
+    'student-lock.js': /load\(new URL\('vendor\/firebase\/12\.15\.0\/' \+ file, base\)\.href\)\.catch\(function \(\) \{ return load\(FB \+ file\)/,
+    'teacher-global-bootstrap.js': /try \{ await add\(new URL\('vendor\/firebase\/12\.15\.0\/'\+filename,base\)\.href\); \}\s*catch \(_\) \{ await add\('https:\/\/www\.gstatic\.com/,
+    'game-gate.js': /loadOneScript\(new URL\("vendor\/firebase\/"\+m\[1\]\+"\/"\+m\[2\],rootBase\)\.href\)\.catch\(function\(\)\{ return loadOneScript\(url\); \}\)/,
+    'multiplayer/identity.js': /script\.src = SELF \? new URL\('\.\.\/vendor\/firebase\/' \+ version \+ '\/' \+ file, SELF\)\.href : GSTATIC;/,
+    'class-pointer-prototype/activity-share.js': /load\(new URL\('vendor\/firebase\/12\.15\.0\/'\+file,root\)\.href\)\.catch\(\(\)=>load\('https:\/\/www\.gstatic\.com/,
+    'class-pointer-prototype/saved-work.js': /load\(LOCAL_SDK\+file\)\.catch\(\(\)=>load\(SDK\+file\)\)/
+  };
+  for (const [f, re] of Object.entries(order)) assert.match(fs.readFileSync(path.join(root, f), 'utf8'), re, f);
 });
 
 test('deferred Firebase scripts load our own copy, and every vendor file a page names exists', () => {
@@ -73,9 +84,9 @@ test('scripts that load Firebase later (student lock, class pointer sharing and 
   assert.match(read('class-pointer-prototype/activity-share.js'), /const loadFb=[^\n]*vendor\/firebase\/12\.15\.0/);
   assert.match(read('class-pointer-prototype/saved-work.js'), /LOCAL_SDK/);
   assert.doesNotMatch(read('class-pointer-prototype/saved-work.js'), /await load\(SDK\+/);
-  assert.match(read('multiplayer/identity.js'), /triedLocal/);
+  assert.match(read('multiplayer/identity.js'), /triedGstatic/);
   assert.match(read('teacher-global-bootstrap.js'), /vendor\/firebase\/12\.15\.0/);
-  assert.match(read('game-gate.js'), /vendor\/firebase\/12\.15\.0/);
+  assert.match(read('game-gate.js'), /"vendor\/firebase\/"\+m\[1\]/);
 });
 
 test('Shorashim does not crash half way when Firebase is missing (no "Cannot access db before initialization")', () => {

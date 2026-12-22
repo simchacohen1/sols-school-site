@@ -16,6 +16,9 @@ import { loadCredentials, chooseClassIfAsked } from './staging-common';
 //     teacher message naming the addresses, never the raw Firebase text.
 //  4. Teacher Sign In card, phone return: a saved raw network error from a redirect trip is shown
 //     as the teacher message.
+//  5. Boy (21 Dec 2026, sign-in relay): with ONLY Google's two addresses blocked, sign-in goes through our own
+//     function funTorahSignInRelay instead, he gets in, his login refreshes through it, and he stays signed in
+//     after a reload. Check 1 therefore blocks the relay too (a filter that blocks both).
 //
 //   FTT_SIGNINFILTER_PREVIEW=https://fun-torah-tools-staging--<channel>.web.app
 
@@ -26,6 +29,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 test.skip(!SITE, 'Needs FTT_SIGNINFILTER_PREVIEW.');
 
 const GOOGLE_SIGNIN = /^https:\/\/(identitytoolkit|securetoken)\.googleapis\.com\//;
+const RELAY = /^https:\/\/us-central1-fun-torah-tools-staging\.cloudfunctions\.net\/funTorahSignInRelay\//;
 const GOOGLE_TEACHER = /^https:\/\/((identitytoolkit|securetoken)\.googleapis\.com|apis\.google\.com|accounts\.google\.com|[a-z0-9-]+\.firebaseapp\.com\/__\/auth)\b/;
 
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
@@ -38,6 +42,7 @@ test('boy: blocked Google sign-in shows the exact addresses, then works once all
   let blocked = 0;
   const block = async (route: import('@playwright/test').Route) => { blocked++; await route.abort('connectionrefused'); };
   await page.context().route(GOOGLE_SIGNIN, block);
+  await page.context().route(RELAY, block); // a filter that blocks our relay too
 
   await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
@@ -60,10 +65,48 @@ test('boy: blocked Google sign-in shows the exact addresses, then works once all
 
   // Filter opened: the same sign-in now works.
   await page.context().unroute(GOOGLE_SIGNIN, block);
+  await page.context().unroute(RELAY, block);
   await page.locator('#studentSignInBtn').click();
   await chooseClassIfAsked(page, boy.classId);
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 60000 });
   await shot(page, '2-boy-signed-in-after-filter-allows');
+});
+
+test('boy: Google sign-in blocked by the filter, he still gets in through our relay and stays in', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const creds = loadCredentials();
+  test.skip(!creds?.studentAccounts?.length, 'No staging student credentials.');
+  const boy = creds!.studentAccounts[0];
+  let blockedGoogle = 0;
+  const relayed: string[] = [];
+  await page.context().route(GOOGLE_SIGNIN, async route => { blockedGoogle++; await route.abort('connectionrefused'); });
+  page.on('response', res => { if (RELAY.test(res.url())) relayed.push(res.url().replace(/\?.*$/, '').split('/').pop() + ' ' + res.status()); });
+
+  await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
+  await page.locator('#studentNameInput').fill(boy.name);
+  await page.locator('#classPinInput').fill(boy.passcode);
+  await page.locator('#studentSignInBtn').click();
+  await chooseClassIfAsked(page, boy.classId);
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('#loginMsg')).not.toContainText('cannot reach Google');
+  expect(blockedGoogle).toBeGreaterThan(0);
+  expect(relayed).toContain('accounts:signInWithCustomToken 200');
+  await shot(page, '5-boy-signed-in-through-relay');
+
+  // His login is refreshed through the relay too (Firebase does this every hour).
+  const fresh = await page.evaluate(async () => {
+    const user = (window as any).firebase?.auth?.().currentUser;
+    if (!user) return 'no user';
+    try { return (await user.getIdToken(true)) ? 'ok' : 'empty'; } catch (e) { return String((e as Error)?.message || e); }
+  });
+  expect(fresh).toBe('ok');
+  expect(relayed).toContain('token 200');
+
+  // After a reload he is still signed in (the saved login is checked through the relay).
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#studentBar')).toBeVisible({ timeout: 60000 });
+  await shot(page, '6-boy-still-signed-in-after-reload');
 });
 
 test('teacher card on a computer: blocked Google sign-in names the addresses', async ({ page }) => {

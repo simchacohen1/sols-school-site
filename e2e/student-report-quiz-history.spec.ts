@@ -74,6 +74,8 @@ async function openReport(page: any, access: any, query = '') {
   await page.route(/gstatic\.com/, (route: any) => route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(route.request().url()) ? fakeFirebase(DB) : '' }));
   await page.route('https://report.test/**', (route: any) => {
     const rel = new URL(route.request().url()).pathname;
+    // Pages load our own Firebase copy first (21 Dec 2026): it gets the same fake as gstatic.com.
+    if (rel.startsWith('/vendor/firebase/')) return route.fulfill({ contentType: 'text/javascript', body: /firebase-app-compat/.test(rel) ? fakeFirebase(DB) : '' });
     const stub: Record<string, string> = {
       '/firebase-config.js': 'window.B3_FIREBASE_CONFIG={};',
       '/site-settings.js': `window.B3SiteSettings={workspaceId:'b3-2026',signInWithGoogle(){},onAuthStateChanged(cb){setTimeout(()=>cb({uid:'synthetic_teacher',getIdToken:async()=>'x'},true,${JSON.stringify(access)}),0)}};`,

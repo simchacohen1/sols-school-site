@@ -15,7 +15,8 @@ import { overlapsAtEverySize } from './helpers/overlap-detector';
 const ROOT = path.join(__dirname, '..');
 const HOST = 'https://fun-torah-tools-staging.web.app';
 const DAY = 86400000;
-const STUB = /teacher-page-guard\.js|b3-loading\.js|domain-redirect\.js|guest-mode\.js|owner-teacher-view\.js|back-nav\.js/;
+// Our own Firebase copy (loaded first since 21 Dec 2026) is stubbed too, so the fake Firebase below stays in charge.
+const STUB = /teacher-page-guard\.js|b3-loading\.js|domain-redirect\.js|guest-mode\.js|owner-teacher-view\.js|back-nav\.js|\/vendor\/firebase\//;
 
 const SHOTS = process.env.FTT_HWWAIT_SHOTS;
 type Rec = Record<string, any>;

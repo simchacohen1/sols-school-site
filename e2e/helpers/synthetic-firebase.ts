@@ -73,7 +73,8 @@ export async function configureBrowser(page:Page,errors:string[],failed:string[]
 
   await page.context().route('**/*',async(route:Route)=>{
     const req=route.request(),url=new URL(req.url());
-    if(url.hostname==='www.gstatic.com'&&url.pathname.includes('/firebasejs/')){
+    // Pages load our own copy (vendor/firebase/<version>/) first since 21 Dec 2026; gstatic.com only as a fallback.
+    if((url.hostname==='www.gstatic.com'&&url.pathname.includes('/firebasejs/'))||/\/vendor\/firebase\/[\d.]+\/firebase-/.test(url.pathname)){
       const sdkFile=path.basename(url.pathname).replace(/^firebase-(app|auth|database|storage)\.js$/, 'firebase-$1-compat.js');
       const file=path.join(ROOT,'vendor/firebase/12.15.0',sdkFile);
       if(!fs.existsSync(file))throw Error('Missing Firebase SDK '+file);

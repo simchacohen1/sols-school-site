@@ -2945,6 +2945,7 @@ exports.studentLocks = require("./student-locks").studentLocks;
 exports.funTorahManageStudents = require("./student-management").funTorahManageStudents;
 // Server-side student sign-in (passcodes never reach the browser).
 exports.funTorahStudentAuth = require("./student-auth").funTorahStudentAuth;
+exports.funTorahSignInRelay = require("./signin-relay").funTorahSignInRelay;
 // Weekly Quiz student reads and scoring are server-authorized to keep answer keys private.
 exports.weeklyQuizStudent = require("./weekly-quiz-student").weeklyQuizStudent;
 exports.homeworkPortal = require("./homework").homeworkPortal;

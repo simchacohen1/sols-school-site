@@ -46,7 +46,7 @@ test('main staging landing links teachers to Homework @homework-ui', async ({ pa
 
 test('fictional teacher sees distinct workload states and simple screens @homework-ui', async ({ page }, testInfo) => {
   const watch = await watchPage(page);
-  await page.route('https://www.gstatic.com/firebasejs/**', route => route.abort());
+  await page.route('https://www.gstatic.com/firebasejs/**', route => route.abort()); await page.route('**/vendor/firebase/**', route => route.abort()); // pages load our own copy first now
   await page.addInitScript(() => {
     const user = {
       uid: 'fictional-ui-teacher',

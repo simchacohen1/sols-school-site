@@ -63,8 +63,8 @@
   // Tells the teacher which of Class Pointer's scripts could not load on this page. Called after loading and again each time the class connection
   // is admitted (a reconnect is a new connection), so the teacher always has the current answer.
   const reportScriptFailures=()=>{try{if(classPointerScriptFailures.length)window.ClassPointerBridge?.sendTeacher?.({type:'scripts-failed',scripts:classPointerScriptFailures.slice(0,8)})}catch{}};
-  // Firebase's own copy first; if gstatic.com cannot be reached, our own identical copy.
-  const loadFb=(file)=>load('https://www.gstatic.com/firebasejs/12.15.0/'+file).catch(()=>load(new URL('vendor/firebase/12.15.0/'+file,root).href));
+  // Our own identical copy first (home filters block gstatic.com, 21 Dec 2026); Firebase's own copy only if ours fails.
+  const loadFb=(file)=>load(new URL('vendor/firebase/12.15.0/'+file,root).href).catch(()=>load('https://www.gstatic.com/firebasejs/12.15.0/'+file));
   // Connection settings for the PeerJS server (our own server when healthy, else the free public one). Never blocks for long:
   // if the settings file cannot load or the check hangs, the page carries on with the default settings.
   const peerOptions=async(teacherSide)=>{

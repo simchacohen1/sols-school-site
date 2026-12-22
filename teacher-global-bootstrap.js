@@ -15,8 +15,9 @@
   }
   async function ensure(test, filename) {
     if (test()) return;
-    try { await add('https://www.gstatic.com/firebasejs/12.15.0/'+filename); }
-    catch (_) { await add(new URL('vendor/firebase/12.15.0/'+filename,base).href); }
+    // Our own identical copy first (home filters block gstatic.com, 21 Dec 2026); Firebase's own copy only if ours fails.
+    try { await add(new URL('vendor/firebase/12.15.0/'+filename,base).href); }
+    catch (_) { await add('https://www.gstatic.com/firebasejs/12.15.0/'+filename); }
   }
   async function start() {
     await ensure(function(){return !!window.firebase?.initializeApp;},'firebase-app-compat.js');

@@ -28,7 +28,7 @@ test('Sefer pictures keep correctly aligned fill after rapid date navigation (sy
   });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'www.gstatic.com' ||
+    if (url.hostname === 'www.gstatic.com' || url.pathname.includes('/vendor/firebase/') ||
         url.pathname.endsWith('/game-gate.js') ||
         url.pathname.endsWith('/firebase-config.js') ||
         url.pathname.endsWith('/gallery-share.js') ||

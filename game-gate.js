@@ -444,12 +444,12 @@
     });
   }
   // If gstatic.com is blocked (some school networks), fall back to the copy hosted on this site.
+  // Firebase scripts: our own identical copy (vendor/firebase/<version>/) first, because some home filters block
+  // gstatic.com (21 Dec 2026); Firebase's own copy only if ours cannot load (for example a version we do not keep).
   function loadAuthScript(url) {
-    var m=/gstatic\.com\/firebasejs\/12\.15\.0\/(firebase-[a-z]+-compat\.js)$/.exec(url);
-    return loadOneScript(url).catch(function(e){
-      if(!m) throw e;
-      return loadOneScript(new URL("vendor/firebase/12.15.0/"+m[1],rootBase).href);
-    });
+    var m=/gstatic\.com\/firebasejs\/([\d.]+)\/(firebase-[a-z]+(?:-compat)?\.js)$/.exec(url);
+    if(!m) return loadOneScript(url);
+    return loadOneScript(new URL("vendor/firebase/"+m[1]+"/"+m[2],rootBase).href).catch(function(){ return loadOneScript(url); });
   }
   function waitForFirebaseAuthState(auth) {
     if (auth && typeof auth.authStateReady === "function") return auth.authStateReady();

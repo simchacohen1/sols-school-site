@@ -381,7 +381,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
   if (!roomCode) throw new HttpsError('resource-exhausted', 'Could not open a game room. Try again.');
   await closeOwnOtherRooms(db, actor, roomCode);
   const computerOpponent = options.computerOpponent === true;
-  if (computerOpponent && (actor.actorRole !== 'student' || !core.supportsComputerOpponent(gameKey))) {
+  if (computerOpponent && !core.supportsComputerOpponent(gameKey)) {
     throw new HttpsError('invalid-argument', 'Computer opponents are available for Tic Tac Toe, Connect 4 and the Dreidel games.');
   }
   const computerId = computerOpponent ? `computer_${roomCode}` : '';
@@ -432,7 +432,7 @@ async function newRoom(db, actor, gameKey, options = {}) {
 }
 
 async function quickPlay(db, actor, gameKey) {
-  if (actor.actorRole !== 'student') throw new HttpsError('permission-denied', 'Quick Play is for students.');
+  // A teacher may start any game too, to show it to the class. Teachers never earn points (only role 'student' does).
   if (!core.gameConfig(gameKey)) throw new HttpsError('invalid-argument', 'Unknown game.');
   const base = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}`;
   const queuePath = `${base}/quickPlay/${gameKey}`;
@@ -494,7 +494,7 @@ async function updateInviteQueue(db, actor, gameKey, inviteId, targetId) {
 }
 
 async function cancelQuickPlay(db, actor, gameKey) {
-  if (actor.actorRole !== 'student' || !core.gameConfig(gameKey)) throw new HttpsError('permission-denied', 'Only a signed-in student can cancel Quick Play.');
+  if (!core.gameConfig(gameKey)) throw new HttpsError('invalid-argument', 'Unknown game.');
   const path = `b3Private/multiplayerGames/workspaces/${actor.workspaceId}/${scopeOf(actor)}/quickPlay/${gameKey}`;
   let result;
   const tx = await db.ref(path).transaction(entries => {

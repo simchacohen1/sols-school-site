@@ -25,7 +25,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="posuk-practice-scroll"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="posuk-practice-scroll"></script>
 <script>
 /* חידון (quiz) mode. The AI comprehension questions (tap the Hebrew words)
    live in their own home tile, which opens this same page with ?mode=quiz.
@@ -2737,6 +2737,7 @@ window.addEventListener('load', async () => {
   if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
     enableTeacherPreview();studentId='teacher_preview';studentName='Teacher Preview';enterApp();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const sharedId=sessionStorage.getItem('b3Games_studentId'),sharedName=sessionStorage.getItem('b3Games_studentName'),sharedPin=sessionStorage.getItem('b3Games_classPin');
   if(sharedId&&sharedName&&sharedPin){
     setNameGateMsg('Checking your existing sign-in…');

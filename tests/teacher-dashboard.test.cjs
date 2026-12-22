@@ -31,13 +31,14 @@ test('regular teacher receives icon tiles with selected-class links',async()=>{
  assert.ok(!c.sideItems['nigri-sync'],'owner-only tools never reach a teacher');
  assert.ok(c.sideItems['manage-class']&&c.sideItems.approvals&&c.sideItems['follow-teacher']&&c.sideItems['bug-reports']);
 });
-test('a tool the owner hid from everyone has no tile for a teacher, and comes back when it is ON',async()=>{
+test('a tool the owner hid from the boys keeps its tile for a teacher, marked hidden (he may show it to the class)',async()=>{
  const cls={name:'Mine',active:true,toolGrants:{chazara:true,'my-island':true}};
- for(const [value,shown] of [[false,false],[true,true],[undefined,true]]){
+ for(const [value,hidden] of [[false,true],[true,false],[undefined,false]]){
   const x=dashboard({'b3Games/workspaces/b3-2026/classes/mine':cls,'b3Games/siteSettings/games':{'my-island':value}});
   await x.run({authorized:true,role:'teacher',classIds:['mine']});
   const t=x.calls.at(-1).tiles;
-  assert.equal(!!t['my-island'],shown,'my-island = '+value);
+  assert.ok(t['my-island'],'my-island = '+value);
+  assert.equal(/\(hidden\)$/.test(t['my-island'].title),hidden,'my-island = '+value);
   assert.ok(t.chazara,'other tools are not touched');
  }
 });

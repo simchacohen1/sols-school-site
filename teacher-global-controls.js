@@ -595,6 +595,28 @@
     s.onload = go; s.onerror = function () { if (timerSlot) timerSlot.remove(); };
     document.head.appendChild(s);
   }
+  // On a tool's teacher page: "▶ Play" opens the boys' page of that tool for this class, as a teacher demo (nothing counts).
+  var playDemo = null;
+  function attachPlayDemo() {
+    if (!/\/teacher\.html$/.test(location.pathname)) return;
+    var go = function () {
+      var R = window.B3HomeToolRegistry, path = location.pathname, page = '';
+      if (/\/assignment-center\/teacher\.html$/.test(path)) page = 'assignment-center/student.html';
+      else if (R) R.groups.forEach(function (g) { g.tiles.forEach(function (t) {
+        var own = String(t.teacherHref || '').split('?')[0];
+        if (!page && own && own !== t.href.split('?')[0] && path.slice(-own.length - 1) === '/' + own) page = t.href;
+      }); });
+      if (!page || playDemo) return;
+      playDemo = el('a', '', '▶ Play'); playDemo.id = 'fttPlayDemo'; playDemo.target = '_blank'; playDemo.rel = 'noopener';
+      playDemo.title = 'Play this yourself to show the class. Nothing counts for any boy.';
+      playDemo.href = classUrl(page, currentClass());
+      playDemo.style.cssText = 'flex:none;padding:7px 12px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font:800 13px Arial,sans-serif;text-decoration:none;white-space:nowrap';
+      playDemo.addEventListener('click', function () { playDemo.href = classUrl(page, currentClass()); });
+      bar.appendChild(playDemo);
+    };
+    if (window.B3HomeToolRegistry) { go(); return; }
+    var s = el('script'); s.src = new URL('shared/home-tool-registry.js?v=20261221-chazara1', base).href; s.onload = go; document.head.appendChild(s);
+  }
   function setupUi() {
     if (bar) return;
     var style = el('style');
@@ -704,6 +726,7 @@
     window.addEventListener('b3-class-names', function(){ syncClassButton(); });
     timerSlot = el('span','ftt-timer-slot'); timerSlot.setAttribute('aria-hidden','true');
     bar.append(classBtn, lock, boysStatus, timerSlot, pointer);
+    attachPlayDemo();
     document.body.appendChild(classMenu);
     placeInStrip();
     setInterval(function () { dock(); placeInStrip(); syncPeekTag(); syncPeekOptions(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);

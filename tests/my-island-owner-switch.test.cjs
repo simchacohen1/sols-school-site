@@ -1,5 +1,5 @@
 'use strict';
-// The owner's "Tools ON / OFF" switch (Owner Admin): My Island hidden from every boy and teacher, still open for the owner.
+// The owner's "Tools ON / OFF" switch (Owner Admin): My Island hidden from every boy, still open for teachers and the owner.
 // The real game-gate.js runs in a sandbox; the panels and pages are checked for the same record (siteSettings.games.my-island).
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs');
 const policy = require('../arcade-open-policy.js');
@@ -11,7 +11,7 @@ const OPEN = { 'my-island': Date.now() + 3600000, 'word-bank': Date.now() + 3600
 function gate(tool, { classId = 'c1', teacher = null, pending = false } = {}) {
   const storage = new Map(Object.entries({ b3Games_studentId: 'child', b3Games_studentClass: classId }));
   const noop = () => {}, parts = {}, popups = [{ closed: 0, close() { this.closed++; } }];
-  const element = () => ({ style: {}, dataset: {}, parentNode: { removeChild: noop }, appendChild: noop, setAttribute: noop, contains: () => false, querySelector: s => (parts[s] = parts[s] || { textContent: '', style: {} }), remove: noop });
+  const element = () => ({ style: {}, dataset: {}, parentNode: { removeChild: noop }, appendChild: noop, setAttribute: noop, contains: () => false, addEventListener: noop, querySelector: s => (parts[s] = parts[s] || { textContent: '', style: {}, appendChild: noop }), remove: noop });
   const document = { currentScript: { src: 'https://example.test/game-gate.js', getAttribute: k => k === 'data-game-id' ? tool : null }, head: element(), documentElement: element(), body: element(), scripts: [], readyState: 'complete', createElement: element, getElementById: () => null, querySelector: () => null, querySelectorAll: s => s === 'dialog[open]' ? popups : [], addEventListener: noop };
   const firebase = { auth: () => ({ currentUser: { getIdToken: async () => 'synthetic-id-token' } }) };
   const data = {
@@ -46,9 +46,11 @@ test('OFF: a boy whose class has My Island open sees "Coming soon", in ET / WT a
     assert.ok(g.popups[0].closed > 0, 'a pop-up of the page cannot sit above the cover');
   }
 });
-test('OFF: a teacher sees "Coming soon", the owner gets in', () => {
+test('OFF: a teacher (in his own class) and the owner get in, to show it to the class', () => {
   const teacher = gate('my-island', { teacher: { authorized: true, role: 'teacher', classIds: ['c1'] } });
-  teacher.decide(OFF); assert.equal(teacher.title(), 'Coming soon');
+  teacher.decide(OFF); assert.equal(teacher.title(), 'open');
+  const other = gate('my-island', { classId: 'c2', teacher: { authorized: true, role: 'teacher', classIds: ['c1'] } });
+  other.decide(OFF); assert.equal(other.title(), 'Choose your class', 'never a class that is not his');
   const owner = gate('my-island', { teacher: { authorized: true, role: 'admin', classIds: ['*'] } });
   owner.decide(OFF); assert.equal(owner.title(), 'open');
 });

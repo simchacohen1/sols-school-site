@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
-// Owner Admin > Tools ON / OFF: the owner hides My Island from every boy and teacher and can still open it himself.
+// Owner Admin > Tools ON / OFF: the owner hides My Island from every boy. Teachers and the owner can still open it to show the class.
 // Run with the workflow and FRESH boys (students=5), fictional accounts only. The switch is one value for the whole staging
 // site, so it is OFF only while this test runs and is always put back the way it was.
 const SITE = String(process.env.FTT_ISLANDSWITCH_PREVIEW || '').replace(/\/$/, '');
@@ -93,7 +93,7 @@ async function openPrizeStore(page: Page) {
 }
 const islandTile = (page: Page) => page.locator('a[href*="my-island/index.html"]:visible');
 
-test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, nothing saved changes; ON brings it back', async ({ browser }) => {
+test('owner turns My Island OFF: boys lose it, teachers and the owner keep it (marked hidden), nothing saved changes; ON brings it back', async ({ browser }) => {
   test.setTimeout(10 * 60 * 1000);
   before = await db('GET', FLAG); touched = true;
   await db('PUT', FLAG, true);
@@ -168,11 +168,10 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await expect(boyPage.locator('#islandCoins')).toHaveCount(0);
   await shot(boyPage, 'boy-prize-store-no-island-coins');
 
-  // Teacher: no tile, not in the boys panel or the settings, "Coming soon".
+  // Teacher: the tile says "(hidden)" and still opens; not in the boys panel or the settings.
   await teacherHome(teacher);
-  await expect(islandTile(teacher)).toHaveCount(0);
-  await expect(teacher.locator('#thShell')).not.toContainText('My Island');
-  await shot(teacher, 'teacher-home-no-my-island');
+  await expect(islandTile(teacher).first()).toContainText('(hidden)', { timeout: 45000 });
+  await shot(teacher, 'teacher-home-my-island-hidden');
   await teacher.goto(`${SITE}/multiplayer/index.html?classId=${CLASS}&class=${CLASS}&view=panel`, { waitUntil: 'domcontentloaded' });
   await expect(teacher.locator('[data-switch="word-bank"]')).toBeVisible({ timeout: 60000 });
   await expect(teacher.locator('[data-switch="my-island"]')).toHaveCount(0);
@@ -181,8 +180,10 @@ test('owner turns My Island OFF: boys and teachers lose it, the owner keeps it, 
   await expect(teacher.locator('[data-item-row="word-bank"]')).toBeVisible({ timeout: 60000 });
   await teacher.waitForTimeout(2000);
   await expect(teacher.locator('[data-item-row="my-island"]')).toHaveCount(0);
-  await seesComingSoon(teacher);
-  await shot(teacher, 'teacher-opens-page-coming-soon');
+  await openIslandPage(teacher);
+  await expect(teacher.locator('#b3TeacherDemoTag')).toBeVisible({ timeout: 60000 });
+  await expect(teacher.locator('#b3GateTitle')).toHaveCount(0);
+  await shot(teacher, 'teacher-opens-hidden-my-island');
 
   // Owner: the page still opens.
   const island = await owner.context().newPage();

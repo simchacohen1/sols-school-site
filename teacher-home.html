@@ -108,7 +108,7 @@ const ownOnly=href=>ownerClasses.length?href+(href.includes('?')?'&':'?')+'own='
 // Class times (class-schedule.html): every teacher sets the meeting times of their own classes; the page shows the classes of whoever is signed in.
 const classTimesItem=id=>({title:'Class times',icon:'🕒',href:id?R.withClass('class-schedule.html',id):'class-schedule.html'});
 function isOwnerUser(user){return !previewActive&&!!(window.B3OwnerTeacherView&&B3OwnerTeacherView.isOwnerUser(user));}
-// Tools the owner hid from everyone (Owner Admin > Tools ON / OFF): no tile for teachers; the owner keeps it, marked "hidden".
+// Tools the owner hid from everyone (Owner Admin > Tools ON / OFF): the boys have no tile; teachers and the owner keep it, marked "hidden".
 let hiddenTools={};
 async function loadHiddenTools(){try{hiddenTools=(await db.ref('b3Games/siteSettings/games').once('value')).val()||{};}catch(e){console.warn('Hidden tools could not be checked.',e);}}
 function classCatalog(id,row,siteSettings,user){
@@ -120,7 +120,6 @@ function classCatalog(id,row,siteSettings,user){
  R.groups.forEach(g=>g.tiles.forEach(t=>{
   if(t.classes?!R.classHasTile(t.id,id):!isOn(t.id))return;
   const key=t.key||t.id,off=hiddenTools[t.id]===false;
-  if(off&&!owner)return;
   tiles[key]={title:(TITLE[key]||t.title)+(off?' (hidden)':''),icon:t.icon,iconKind:t.iconKind,href:previewActive?previewHref(t.id,id):R.withClass(t.teacherHref||t.href,id)};
  }));
  TEACHER_TILES.forEach(key=>{

@@ -52,6 +52,12 @@
       addSkip: style => { if (!/^[a-z0-9]{2,12}$/.test(String(style))) return Promise.resolve(); return ref('skips/' + style).transaction(n => Math.min(100000, (Number(n) || 0) + 1)); },
     };
   }
+  /* A teacher showing Shorashim to the class: the same calls as forStudent, but nothing is ever read from or written to any boy. */
+  function forDemo() {
+    const none = () => Promise.resolve();
+    return { paths: {}, load: async () => ({ profile: { start: 1, startBy: 'teacher', placedAt: Date.now() } }), saveWord: none, removeWord: none, saveWords: none, saveProfile: none,
+      saveSummary: none, saveDaily: none, savePoints: none, readUnlocked: async () => ({}), saveRetest: none, addSkip: none };
+  }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
   const updateSettings = (db, ws, classId, patch) => db.ref(paths(ws, classId).settings).update(clean(patch));   // changes only the named fields
@@ -77,5 +83,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

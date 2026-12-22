@@ -232,6 +232,8 @@
         if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
         if (result.awardError) showSaveProblem({ error: result.awardError });
         else if (result.pointsNotSetUp) showPointsNote();
+      } else if (result && result.demo) {
+        signedOut = false; lastReported = seconds; clearSaveProblem();
       } else if (result && (result.signedOut || result.needsSignIn)) {
         signedOut = true; showSignInProblem();
       } else {
@@ -242,6 +244,8 @@
       if (dirty) { dirty = false; reportNow(true); }
     }
   }
+  // A teacher's demo: no "Please sign in again" (its button would sign the teacher out).
+  window.addEventListener('b3-teacher-demo', () => { signedOut = false; clearSaveProblem(); });
   // The connection came back or the tab was woken up: save at once.
   window.addEventListener('online', () => reportNow(true));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reportNow(false); });
@@ -253,7 +257,8 @@
       server = result;
       if (meter && !result.paused) meter.adoptCountedSeconds(result.countedSeconds);
       if (result.pointsNotSetUp) showPointsNote();
-    } else if (result && (result.signedOut || result.needsSignIn)) { signedOut = true; showSignInProblem(); }
+    } else if (result && result.demo) { signedOut = false; clearSaveProblem(); }
+    else if (result && (result.signedOut || result.needsSignIn)) { if (window.__B3_TEACHER_DEMO__ === true) return clearSaveProblem(); signedOut = true; showSignInProblem(); }
     else showSaveProblem(result);
     paintLevel();
   }

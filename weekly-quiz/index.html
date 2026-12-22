@@ -26,7 +26,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="../game-gate.js?v=20261220-ol6" data-game-id="weekly-quiz"></script>
+  <script src="../game-gate.js?v=20261222-demo1" data-game-id="weekly-quiz"></script>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -197,7 +197,7 @@
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
 <script src="hebrew-speech.js?v=20261129-heb2"></script>
 <script src="question-ui.js?v=20261207-freetext"></script>
-<script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261213-slot1"></script>
+<script src="../teacher-account.js?v=20261222-demo1"></script><script defer src="../gallery-share.js?v=20261213-slot1"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="weekly-quiz"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#quizAuthLoading.hidden'></script></head>
 <body>
@@ -924,7 +924,7 @@ function renderAssigned(){
 function renderPreviewBar(){
   const bar=document.getElementById('previewBar');if(!bar||!teacherPreview)return;
   const link=c=>{const p=new URLSearchParams(location.search);p.set('class',c);p.delete('launch');return '?'+p.toString();};
-  bar.innerHTML='<b>Teacher preview</b> — this is exactly what '+esc(classLabel(myClassId))+' students see. Answers are not saved.'+
+  bar.innerHTML='<b>Teacher demo</b> — this is exactly what '+esc(classLabel(myClassId))+' students see. Answers are not saved.'+
     previewClassIds.filter(c=>c!==myClassId).map(c=>'<a href="'+esc(link(c))+'">Preview '+esc(classLabel(c))+'</a>').join('');
   bar.classList.remove('hidden');
 }
@@ -1052,7 +1052,7 @@ function questionState(i){const qs=(launchData&&launchData.questionStates)||{};r
 function responseFor(i){return myResponses[i]||myResponses[String(i)]||null;}
 function studentEffectiveQuestionState(i,mode){
   const st=questionState(i);
-  if(mode==='test')return {...st,open:true};
+  if(mode==='test'||teacherPreview)return {...st,open:true}; // a teacher showing the quiz may try every question
   const active=Math.max(0,Number(launchData&&launchData.activeQuestion)||0);
   if(i<active&&!responseFor(i)&&!(launchData&&launchData.strictLocks)){
     // A student who fell behind may always finish an earlier unanswered question.
@@ -1254,14 +1254,14 @@ function renderAnswer(q,resp,st){
     const wait=S.pacing==='teacher'?'Waiting for your teacher':'',edit=canChange?' (you can still change your answer)':'';
     if(kindNow==='pending'){
       status.classList.add('sent');
-      status.textContent='➤ Sent — your teacher will mark this one'+(wait?' · '+wait:'')+edit;
+      status.textContent=teacherPreview?'➤ Teacher demo — not sent. The teacher marks this kind of question.':'➤ Sent — your teacher will mark this one'+(wait?' · '+wait:'')+edit;
     }else if(S.showCorrect==='now'&&kindNow){
       status.classList.add(kindNow==='correct'?'good':(kindNow==='partial'?'part':'bad'));
       status.textContent=(flash?'➤ Sent — ':'')+(kindNow==='correct'?'✓ Right!':kindNow==='partial'?'◐ Partly right':'✗ Not right')+(wait?' · '+wait:'')+edit;
     }else{
       // Saved, not marked: blue arrow, never a green tick (a tick means "right").
       status.classList.add('sent');
-      status.textContent=(wait?'➤ Sent · '+wait:'➤ Sent — answer saved')+edit;
+      status.textContent=teacherPreview?'➤ Teacher demo — answer not saved':(wait?'➤ Sent · '+wait:'➤ Sent — answer saved')+edit;
     }
   }else if(up&&!resp){status.classList.remove('hidden');status.classList.add('bad');status.textContent="Time's up for this question.";}
   if(st.reveal){

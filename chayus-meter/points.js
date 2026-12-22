@@ -86,6 +86,8 @@
     } finally { clearTimeout(timer); }
   }
   async function call(body) {
+    // A teacher showing the meter to the class: nothing is sent, so nothing can count.
+    if (window.__B3_TEACHER_DEMO__ === true) return { ok: false, demo: true };
     const user = await currentUser();
     if (!user) return { ok: false, signedOut: true, error: 'Sign in from the home page to save your Chayus points.' };
     const tune = TUNING();

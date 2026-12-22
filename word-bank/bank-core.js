@@ -7,7 +7,8 @@
   const API = 'https://us-central1-b3-games.cloudfunctions.net/funTorahVocabularyBank';
   const clean = value => String(value || '').trim().replace(/\s+/g, ' ');
   function context() {
-    const studentId = clean(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId'));
+    // A teacher's demo never uses a boy's sign-in left in this tab.
+    const studentId = root.__B3_TEACHER_DEMO__ === true ? '' : clean(sessionStorage.getItem('b3Games_studentId') || sessionStorage.getItem('posukPractice_studentId'));
     const classId = clean(sessionStorage.getItem('b3Games_studentClass') || new URLSearchParams(location.search).get('class'));
     const workspaceId = clean(sessionStorage.getItem('b3Games_workspaceId')) || 'b3-2026';
     return { studentId, classId, workspaceId };
@@ -84,6 +85,14 @@
     if (!response.ok) throw new Error(result.error || 'Could not sync word bank.');
     return result;
   }
+  // The day's words are put away as the page opens, before the teacher's sign-in is confirmed. If a boy's sign-in was left in this tab
+  // they went to his list on this computer: in a teacher's demo they are taken out again and never sent.
+  const beforeCollect = new Map();
+  if (root.addEventListener) root.addEventListener('b3-teacher-demo', () => {
+    pendingCollections = []; pendingContext = null; clearTimeout(collectTimer);
+    for (const [key, was] of beforeCollect) try { was === null ? localStorage.removeItem(key) : localStorage.setItem(key, was); } catch (_) { }
+    beforeCollect.clear();
+  });
   let pendingCollections = [], pendingContext = null, collectTimer = 0;
   function collect(lesson, words, ctx = context()) {
     if (!ctx.studentId || !ctx.classId || sessionStorage.getItem('b3Games_guest') === '1' || root.B3_READ_ONLY_TEACHER_PREVIEW || /(?:teacherView=|teacher=1)/.test(location.search)) return { collected: 0, skipped: 'not-student' };
@@ -98,6 +107,7 @@
       if (lesson && !existing.lessons.some(item => item.id === lesson.id && item.source === word.source)) existing.lessons.push({ id: lesson.id, title: clean(lesson.title), source: word.source, openedAt: now });
       bank.words[word.id] = existing;
     }
+    if (!beforeCollect.has(storageKey(ctx))) try { beforeCollect.set(storageKey(ctx), localStorage.getItem(storageKey(ctx))); } catch (_) { }
     writeLocal(bank, ctx);
     // Keep the lesson opening immediate; sync is retried when the student opens
     // My Word Bank. The active student's Firebase token is validated server-side.

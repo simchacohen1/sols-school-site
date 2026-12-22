@@ -744,6 +744,7 @@
         document.querySelector('.who').insertBefore(a, document.querySelector('.who .back'));
       }
     }
+    if (!state.preview) window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
     $('studentName').textContent = state.name;
     if (!state.preview && !state.sid) { show('signedOut'); return; }
     paintAll();

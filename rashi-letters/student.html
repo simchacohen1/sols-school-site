@@ -26,7 +26,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="rashi-letters"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="rashi-letters"></script>
 <title>Rashi | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -811,6 +811,7 @@ let teacherPreview = false;
       } }
     msg.textContent='';updateRewardHud();gate.style.display='none';showModeGate();return;
   }
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   if(!id)return sendHome('Please sign in on Fun Torah Tools first.');
   msg.textContent='Signing you in…';
   try{

@@ -358,6 +358,8 @@
     // The server checks whose turn it is, knows the right answer and keeps the score.
     let sending=false;
     function sendTurn(body){
+      // A teacher's demo: his answer stays on his screen and never goes to the class game.
+      if(typeof teacherPreview!=="undefined"&&teacherPreview){document.getElementById("answerFeedback").textContent="Teacher demo: your answer shows only here and never scores.";return;}
       if(sending)return;
       sending=true;
       const feedback=document.getElementById("answerFeedback");

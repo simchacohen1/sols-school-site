@@ -40,7 +40,10 @@ async function openTeacherPreview(){
   if(!account.user||!account.authorized||window.B3SiteSettings.getActingStudent())return false;
   if(teacherPreview)return true;
   teacherPreview=true;
-  const [rewards,categories]=await Promise.all([db.ref(`${ROOT}/rewards`).once('value'),db.ref(`${ROOT}/categories`).once('value')]);
+  // Read the prizes with the teacher's own sign-in: "db" is the separate boys' app, where a teacher is not signed in, so it refuses him
+  // and the page stayed on "Signing you in" for ever. If a read still fails, the preview opens with an empty shop.
+  const own=C.ensureFirebase().db,read=path=>own.ref(`${ROOT}/${path}`).once('value').catch(()=>({val:()=>null}));
+  const [rewards,categories]=await Promise.all([read('rewards'),read('categories')]);
   state.studentId='teacher_preview';
   state.student={name:'Teacher Preview — sample points',initials:'TP',color:'#24344a',rewardBalance:100};
   state.serverRewardBalance=100;state.storeOpen=true;
@@ -191,6 +194,7 @@ async function login(ev){
 
 async function trySharedB3Login(){
   if(await openTeacherPreview())return;
+  window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
   const id=sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId')||'';
   const name=sessionStorage.getItem('b3Games_studentName')||sessionStorage.getItem('posukPractice_studentName')||'';
   const pin=sessionStorage.getItem('b3Games_classPin')||'';

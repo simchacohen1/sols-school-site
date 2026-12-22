@@ -235,7 +235,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
   .sent-back .fix-work textarea{min-height:60px;height:60px;resize:none}
 }
 @media(min-width:1000px) and (max-width:1359px) and (min-height:600px){.home-fold.sent-back{--fix-foot:54px}} /* room for Report a bug */
-</style><script src="../game-gate.js?v=20261220-ol6" data-game-id="homework" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261220-ol6" data-feature="homework"></script>
+</style><script src="../game-gate.js?v=20261222-demo1" data-game-id="homework" data-back-href="../index.html"></script><script defer src="../student-lock.js?v=20261220-ol6" data-feature="homework"></script>
 </head><body>
 <header><strong>📚 My Homework</strong><span><span id="who"></span> <a href="../index.html" data-b3-home>Back to games</a></span></header>
 <main>
@@ -244,11 +244,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <div id="list"></div>
 </main>
 <script src="../firebase-config.js"></script>
+<script src="../teacher-account.js?v=20261222-demo1"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
 <script src="homework-common.js?v=9a53e9cd"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
 <script src="homework-files.js?v=5aa8d1fc"></script>
+<script src="homework-demo.js?v=c65aa8d2"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,HI=window.HomeworkItems,HF=window.HomeworkFiles,el=H.el;
@@ -258,18 +260,30 @@ var activeFilters={subject:null,time:null,done:null};
 if(!H.isAllowedRuntime()){statusBox.textContent='Homework is not available on this site.';return}
 function ss(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}
 var auth={studentId:ss('b3Games_studentId'),studentName:ss('b3Games_studentName'),pin:ss('b3Games_classPin'),classId:ss('b3Games_studentClass')};
-if(!auth.studentId||!auth.pin){
+// A teacher sees sample homework to show the class (homework-demo.js): it stays on this page and is never sent anywhere.
+var demo=null,signedIn=!!(auth.studentId&&auth.pin);
+function startDemo(){
+  if(demo)return;
+  demo=window.HomeworkDemo.create();auth={studentId:'teacher-demo',studentName:'Teacher demo',pin:'',classId:''};
+  document.getElementById('who').textContent='Sample homework: nothing is sent';refresh();
+}
+// The lock (game-gate.js) checks the teacher's sign-in; this page's first answer can come before that sign-in is restored.
+window.addEventListener('b3-teacher-demo',startDemo);
+if(window.__B3_TEACHER_DEMO__)setTimeout(startDemo,0);
+(window.B3TeacherAccountReady||Promise.resolve({})).then(function(account){
+  var S=window.B3SiteSettings,acting=S&&S.getActingStudent&&S.getActingStudent();
+  if(account&&account.user&&account.authorized&&!acting)startDemo();
+  if(demo||signedIn)return;
   statusBox.textContent='';
   statusBox.append(el('strong','Please sign in first. '),el('a','Go to sign-in')); statusBox.lastChild.href='../index.html';
-  return;
-}
+});
 document.getElementById('who').textContent=auth.studentName;
 function say(box,msg,good){box.textContent=msg;box.className='msg '+(good?'good':'err')}
 function draftKey(id){return 'homeworkDraft_'+auth.studentId+'_'+id}
 function loadLocal(id){try{return sessionStorage.getItem(draftKey(id))||''}catch(e){return ''}}
 function saveLocal(id,v){try{sessionStorage.setItem(draftKey(id),v)}catch(e){}}
 function clearLocal(id){try{sessionStorage.removeItem(draftKey(id))}catch(e){}}
-function call(body){return H.call(Object.assign({},auth,body))}
+function call(body){return demo?demo(body):H.call(Object.assign({},auth,body))}
 
 var lastData=null,tabApi={},earlierOpen=false;
 // Filter chips: subject, due today / this week, done / not done. Chips combine; tap again to turn one off.
@@ -470,8 +484,8 @@ async function refresh(){
     else statusBox.textContent=e.message;
   }
 }
-refresh();
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&!listBox.querySelector('textarea:focus')&&!Msgs.isRecording()&&!cardRecording&&!HF.busy())refresh()});
+if(signedIn)refresh();
+document.addEventListener('visibilitychange',function(){if((signedIn||demo)&&!document.hidden&&!listBox.querySelector('textarea:focus')&&!Msgs.isRecording()&&!cardRecording&&!HF.busy())refresh()});
 })();
 </script><script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body></html>

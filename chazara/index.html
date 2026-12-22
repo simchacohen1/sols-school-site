@@ -35,7 +35,7 @@
 <script src="../firebase-config.js"></script>
 <script src="../private-media.js?v=20261015-private"></script>
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="chazara" data-back-href="../index.html"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="chazara" data-back-href="../index.html"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="chazara"></script>
 </head>
 <body>
@@ -390,6 +390,7 @@ if(guestPreview){
   attemptsRoot={'preview_1_1':{demo:{hebrewScore:100,translationTotal:1,translationChunkResults:[{verdict:'correct'}]}},'preview_1_2':{demo:{hebrewScore:100,translationTotal:1,translationChunkResults:[{verdict:'correct'}]}}};
   await db.ref('posukPractice/attempts/'+sid).set(attemptsRoot);
 }
+if(sid!=='teacher_preview'&&!guestPreview)window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
 if(!sid){$('studentNameTop').textContent='Not signed in';$('switchStudentBtn').classList.add('hidden');$('noStudent').classList.remove('hidden');return}$('studentNameTop').textContent=sname;$('app').classList.remove('hidden');try{
 // Firebase cost (#51): the attempts and Chazara events are read once here and then listened to
 // just below. Holding both paths open first makes that one download instead of two.

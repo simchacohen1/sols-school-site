@@ -42,7 +42,7 @@
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../guest-mode.js?v=20261011-guest"></script>
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="class-activities" data-back-href="../index.html"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="class-activities" data-back-href="../index.html"></script>
 <script src="common.js?v=20261203-activities5"></script>
 <script>
 (function () {
@@ -50,8 +50,13 @@
   var api = window.ClassActivitiesApi, el = api.el;
   var msg = document.getElementById('msg'), cards = document.getElementById('cards');
   function note(text) { msg.textContent = text; msg.hidden = false; cards.hidden = true; }
-  api.call({ action: 'list' }).then(function (data) {
-    document.getElementById('lockedBanner').hidden = !data.locked;
+  // A teacher showing the class names the class (?class=); the server uses it for teachers only, a boy's class comes from his sign-in.
+  var teacherClass = new URLSearchParams(location.search).get('class') || '', demo = false;
+  api.waitForUser().then(function (user) { return user ? user.getIdTokenResult() : null; }).then(function (t) {
+    demo = !!(teacherClass && t && !t.claims.b3StudentId);
+    return api.call(demo ? { action: 'list', classId: teacherClass } : { action: 'list' });
+  }).then(function (data) {
+    document.getElementById('lockedBanner').hidden = demo || !data.locked;
     var rows = data.activities || [];
     if (!rows.length) { note('Your teacher has not added any activities yet.'); return; }
     cards.textContent = '';
@@ -59,7 +64,7 @@
       var card = el('button', { 'class': 'card', type: 'button' });
       card.appendChild(el('span', { 'class': 'ic', 'aria-hidden': 'true' }, a.icon || '🧩'));
       card.appendChild(el('span', { 'class': 'nm' }, a.name));
-      card.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id); });
+      card.addEventListener('click', function () { location.href = 'view.html?id=' + encodeURIComponent(a.id) + (demo ? '&class=' + encodeURIComponent(teacherClass) + '&demo=1' : ''); });
       cards.appendChild(card);
     });
     msg.hidden = true; cards.hidden = false;

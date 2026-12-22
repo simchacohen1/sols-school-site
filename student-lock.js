@@ -138,7 +138,7 @@
   // It goes away by itself the moment the check works.
   var noticeEl = null, noticeClosed = false;
   function showCheckNotice() {
-    if (noticeClosed || !document.body) return;
+    if (noticeClosed || !document.body || window.__B3_TEACHER_DEMO__ === true) return; // a teacher has no "your teacher's locks"
     if (!noticeEl) {
       noticeEl = document.createElement('div'); noticeEl.id = 'b3LockCheckNotice'; noticeEl.setAttribute('role', 'status');
       noticeEl.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:100%;padding:4px 12px;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;font:600 13px/1.3 system-ui,Segoe UI,Arial,sans-serif';
@@ -155,6 +155,7 @@
     noticeClosed = false;
     if (noticeEl) { noticeEl.hidden = true; noticeEl.style.display = 'none'; }
   }
+  window.addEventListener('b3-teacher-demo', hideCheckNotice);
   if (feature === 'home') {
     // A locked tile does not open (capture phase: before the tile's own click handling).
     document.addEventListener('click', function (e) {

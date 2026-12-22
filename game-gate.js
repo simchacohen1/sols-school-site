@@ -209,8 +209,70 @@
     markFirstDecision();
     reveal();
     removeOverlay();
+    showTeacherDemoTag();
     updateTimeTag();
     recordUsage();
+  }
+
+  // "Teacher demo": a small tag for a teacher (or the owner) on a boys' page. It sits inside the teacher bar at the top, which has
+  // its own row; a page without that bar gets one thin row of its own, so the tag never covers anything.
+  var NOT_A_DEMO = { "class-pointer": true, "work-timer": true, "chavrusa": true, "class-gallery": true, "gallery": true };
+  var demoTag = null, demoTagTimer = null, demoTagTries = 0;
+  function isTeacherDemo() {
+    if (NOT_A_DEMO[gameId] || !(verifiedTeacherAccess && verifiedTeacherAccess.authorized) || window.self !== window.top) return false;
+    try { if (window.B3SiteSettings && window.B3SiteSettings.getActingStudent && window.B3SiteSettings.getActingStudent()) return false; } catch (e) {}
+    return true;
+  }
+  function placeTeacherDemoTag() {
+    if (!isTeacherDemo() || !document.body) {
+      if (demoTag) { var old = demoTag.parentNode; demoTag.remove(); if (old && old.id === "b3TeacherDemoRow") old.remove(); demoTag = null; }
+      return;
+    }
+    if (!demoTag) {
+      demoTag = document.createElement("span");
+      demoTag.id = "b3TeacherDemoTag"; demoTag.textContent = "Teacher demo";
+      demoTag.title = "You are playing as a teacher. Nothing you do here counts for any boy.";
+      demoTag.style.cssText = "display:inline-block;flex:none;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font:800 12px Arial,sans-serif;white-space:nowrap";
+    }
+    var bar = document.getElementById("fttTeacherQuickBar"), row = document.getElementById("b3TeacherDemoRow");
+    if (bar && !bar.hidden) {
+      if (demoTag.parentNode !== bar) bar.appendChild(demoTag);
+      if (row) row.remove();
+    } else if (++demoTagTries > 8) {   // no teacher bar on this page (it normally comes within a moment)
+      if (!row) {
+        row = document.createElement("div"); row.id = "b3TeacherDemoRow";
+        row.style.cssText = "display:flex;justify-content:center;box-sizing:border-box;width:100%;padding:4px;position:relative";
+        document.body.insertBefore(row, document.body.firstChild);
+      }
+      if (demoTag.parentNode !== row) row.appendChild(demoTag);
+    }
+  }
+  function showTeacherDemoTag() {
+    if (demoTagTimer || !isTeacherDemo()) return;
+    // Pages without their own teacher check (My Homework) start their demo on this.
+    window.__B3_TEACHER_DEMO__ = true;
+    try { window.dispatchEvent(new Event("b3-teacher-demo")); } catch (e) {}
+    placeTeacherDemoTag();
+    pageTookTeacherForBoy();
+    demoTagTimer = setInterval(function () { placeTeacherDemoTag(); pageTookTeacherForBoy(); }, 500);
+  }
+  // A tool that decided too early (before the teacher's sign-in was confirmed) goes on with the boy whose sign-in was left in this tab,
+  // and would save the teacher's play to him. Such a page says so (__B3_PAGE_AS_BOY__): it is opened again, now as the teacher. The
+  // second time the boy's old sign-in is also taken out of this tab. Never more than twice a minute, so it cannot go round and round.
+  function pageTookTeacherForBoy() {
+    if (window.__B3_PAGE_AS_BOY__ !== true || !isTeacherDemo()) return false;
+    var KEY = "b3DemoOpenAgain", now = Date.now(), seen = null;
+    try { seen = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!seen || seen.path !== location.pathname || now - seen.at > 60000) seen = { path: location.pathname, at: now, times: 0 };
+    if (seen.times >= 2) return false;
+    seen.times++;
+    try {
+      if (seen.times === 2) ["b3Games_studentId", "b3Games_studentName", "b3Games_classPin", "posukPractice_studentId", "posukPractice_studentName"].forEach(function (k) { sessionStorage.removeItem(k); });
+      sessionStorage.setItem(KEY, JSON.stringify(seen));
+    } catch (e) { return false; }
+    window.__B3_PAGE_AS_BOY__ = false;
+    location.reload();
+    return true;
   }
 
   // ── Time left today: a small countdown in the corner of a game with a daily limit, and a friendly warning at 1 minute left.
@@ -1119,6 +1181,17 @@
       return;
     }
 
+    // The lock never blocks a teacher (owner, 22 Dec 2026): in his own classes he opens every tool, also one that is switched
+    // off for the class or hidden for the whole school, to show it to the boys. What he plays there is a demo: nothing is saved.
+    if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
+      var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
+      if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
+        showTeacherClassChoices();return;
+      }
+      if(!teacherClassRecord||teacherClassRecord.active===false){showClosed("Teacher class access", "This class is not active.");return;}
+      showOpen();return;
+    }
+
     // Hidden by the owner for the whole school: beats every class setting, lesson, homework link and temporary unlock.
     if (hiddenByOwner(lastSettings)) {
       if (teacherCheckPending) return;   // it may be the owner: stay on the neutral loading state until the sign-in is known
@@ -1127,16 +1200,6 @@
       return;
     }
 
-    if(verifiedTeacherAccess&&verifiedTeacherAccess.authorized){
-      var selected=new URLSearchParams(location.search).get("class")||getStoredClass();
-      if(!(verifiedTeacherAccess.classIds||[]).includes(selected)){
-        showTeacherClassChoices();return;
-      }
-      // Tool grants are checked against the selected class, never another teacher's class.
-      var teacherGrantId=gameId==="class-gallery"?"gallery":gameId;
-      if(!teacherClassRecord||teacherClassRecord.active===false||(!arcadeOnlyItem()&&!window.B3StudentTools.granted(teacherClassRecord,teacherGrantId))){showClosed("Teacher class access", "This tool is not enabled for your assigned class.");return;}
-      showOpen();return;
-    }
     if(meetingMove){
       stopWaiting();
       showClosed("Your class is meeting now",meetingResult==="signin"?"Go back to Fun Torah Tools and sign in again to go into "+gateClassLabel(meetingMove,true)+".":"One moment, taking you into "+gateClassLabel(meetingMove,true)+"…",true,"waiting");

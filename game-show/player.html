@@ -28,7 +28,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<script src="../game-gate.js?v=20261220-ol6" data-game-id="game-show"></script>
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="game-show"></script>
 <title>Game Show | SOLS Tools</title>
 <script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.12.2/firebase-database-compat.js"></script>
@@ -201,7 +201,7 @@
     .buzz-btn, #gameArea > .panel:not(.scoreboard)::before { animation: none; }
   }
 </style>
-<script src="../teacher-account.js?v=20261008"></script><script defer src="../gallery-share.js?v=20261213-slot1"></script>
+<script src="../teacher-account.js?v=20261222-demo1"></script><script defer src="../gallery-share.js?v=20261213-slot1"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="game-show"></script>
 </head>
 <body>
@@ -293,12 +293,13 @@ async function loadStudentQuestions(){
     const token=await user.getIdToken();
     const response=await fetch(GAME_SHOW_QUESTIONS_URL,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     const data=await response.json().catch(()=>({}));
+    if(teacherPreview)return;
     if(!response.ok)throw new Error(data.error||'Could not load questions.');
     questions=window.GameShowTextEncoding.repairQuestions(data.questions||[]).questions;
     questionsReady=questions.length>0;
-  }catch(error){console.warn('Game Show questions unavailable:',error);questionsReady=false;}
+  }catch(error){if(teacherPreview)return;console.warn('Game Show questions unavailable:',error);questionsReady=false;}
 }
-gameShowAuth.onAuthStateChanged(user=>{if(user)loadStudentQuestions();else{questions=[];questionsReady=false;}});
+gameShowAuth.onAuthStateChanged(user=>{if(user&&!teacherPreview)loadStudentQuestions();else{questions=[];questionsReady=false;}});
 
 let myName = "";
 let myStudentId = "";
@@ -414,10 +415,15 @@ async function joinGame() {
 async function restoreSharedStudentLogin() {
 const account=await window.B3TeacherAccountReady;
 if(account.user&&account.authorized&&!window.B3SiteSettings.getActingStudent()){
-teacherPreview=true;myStudentId='teacher_preview';myName='Teacher Preview';masterBlocked=false;
-document.getElementById('signedInName').textContent='Teacher Preview - practice buzzer, no live game changes';applyMasterBlocked();
+teacherPreview=true;myStudentId='teacher_preview';myName='Teacher demo';masterBlocked=false;
+document.getElementById('signedInName').textContent='Teacher demo: your buzz shows only here and never scores';applyMasterBlocked();
+let set={};try{set=(await setRef.once('value')).val()||{};}catch(error){console.warn('Class questions unavailable, using a sample.',error);}
+let list=Array.isArray(set.questions)?set.questions:[];
+if(!list.length&&Array.isArray(set.posukData))list=set.posukData.flatMap(p=>(p.questions||[]).map(q=>({q:(q.heb?q.heb+'\n':'')+(q.en||'')})));
+questions=window.GameShowTextEncoding.repairQuestions(list.filter(Boolean)).questions;
 if(!questions.length)questions=[{q:'How many days are in a week?'}];questionsReady=true;
-renderGameSnapshot({val:()=>({qIndex:0,roundActive:true,hostSeenAt:Date.now(),scores:{'Teacher Preview':0}})});return;
+let live={};try{live=(await gameRef.once('value')).val()||{};}catch(error){}
+renderTeacherDemo(live);return;
 }
   const savedId=sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId');
   const savedName=sessionStorage.getItem('b3Games_studentName')||sessionStorage.getItem('posukPractice_studentName');
@@ -557,6 +563,23 @@ document.addEventListener('keydown', e => {
 
 function mustSitOut(data, name) { return false; }
 
+// Teacher demo: follows the class's live game when one is going, else a practice round. His buzz stays on this screen: it is never
+// written to the game, so it takes no boy's turn and earns no points. The buzzer opens again after a few seconds.
+let demoLive={},demoBuzzed=false,demoTimer=null;
+function renderTeacherDemo(data){
+  if(data)demoLive=data;
+  if(!questionsReady)return;
+  const real=gameIsLive(demoLive)&&demoLive.roundActive===true;
+  const shown=real?{...demoLive}:{qIndex:0,roundActive:true,hostSeenAt:serverNow(),scores:{},buzzSound:demoLive.buzzSound||'ding'};
+  if(demoBuzzed)shown.buzzedBy=myName;
+  renderGameSnapshot({val:()=>shown});
+}
+function teacherDemoBuzz(){
+  if(demoBuzzed||!lastData||lastData.buzzedBy||(lockedUntil&&serverNow()<lockedUntil))return;
+  demoBuzzed=true;playBuzzSound();renderTeacherDemo();
+  clearTimeout(demoTimer);demoTimer=setTimeout(()=>{demoBuzzed=false;renderTeacherDemo();},4000);
+}
+
 // Boys cannot write the live game; the signed-in server action does it for them.
 async function postGameShowAction(body) {
   const token = await gameShowAuth.currentUser.getIdToken();
@@ -566,7 +589,7 @@ async function postGameShowAction(body) {
 
 function buzzIn() {
   const pressedAt = serverNow(); // the server ranks buzzes by this, not by who arrives first
-  if(teacherPreview){renderGameSnapshot({val:()=>({...lastData,buzzedBy:myName})});playBuzzSound();return;}
+  if(teacherPreview){teacherDemoBuzz();return;}
   if (masterBlocked || !myName) return;
   if (!lastData || lastData.roundActive !== true) return;
   if (lockedUntil && serverNow() < lockedUntil) return;
@@ -672,7 +695,7 @@ function renderScoreboard(scores) {
   });
 }
 
-gameRef.on('value', snapshot => {if(!teacherPreview)renderGameSnapshot(snapshot);});
+gameRef.on('value', snapshot => {if(teacherPreview)renderTeacherDemo(snapshot.val()||{});else renderGameSnapshot(snapshot);},()=>{if(teacherPreview)renderTeacherDemo({});});
 function renderGameSnapshot(snapshot){
   const data = snapshot.val() || {};
   lastData = data;
@@ -722,7 +745,7 @@ function renderGameSnapshot(snapshot){
 }
 </script>
 
-<script src="team-modes.js?v=20261222-buzz-reveal1"></script>
+<script src="team-modes.js?v=20261222-buzz-reveal1-demo1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

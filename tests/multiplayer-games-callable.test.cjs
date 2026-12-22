@@ -102,6 +102,15 @@ test('callable quick play joins two fictional classmates to one room and shared 
   const defaults = await action({ auth: { uid: 'teacher1', token: { name: 'Teacher One' } }, data: { workspaceId: 'testSchool', classId: 'grade3', action: 'get-points-policy' } });
   assert.equal(defaults.isDefault, false);
 
+  // A teacher starts a game too: he waits in the line, plays the computer, and never earns a point (owner, 22 Dec 2026).
+  assert.equal((await requestTeacher({ action: 'quick-play', gameKey: 'connect-four' })).status, 'waiting');
+  assert.equal((await requestTeacher({ action: 'cancel-quick-play', gameKey: 'connect-four' })).status, 'cancelled');
+  const solo = await requestTeacher({ action: 'create', gameKey: 'connect-four', computerOpponent: true });
+  const soloRoom = database.read(`b3Private/multiplayerGames/workspaces/testSchool/classes/grade3/rooms/${solo.roomCode}`);
+  assert.equal(soloRoom.state, 'playing');
+  assert.equal(soloRoom.players.teacher_teacher1.role, 'teacher');
+  await requestTeacher({ action: 'leave', gameKey: 'connect-four', roomCode: solo.roomCode });
+
   const [aviSearch, bennySearch] = await Promise.all([
     request('avi', { action: 'quick-play', gameKey: 'tic-tac-toe' }),
     request('benny', { action: 'quick-play', gameKey: 'tic-tac-toe' }),

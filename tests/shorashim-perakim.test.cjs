@@ -54,3 +54,20 @@ test('the page: borrowed progress is never saved or counted as a second word, an
   assert.ok(app.includes("st.side = ''; markTabs();"), 'the page always opens on My Path');
   assert.ok(app.includes("if (tab === 'perek') return openPerakim()"));
 });
+
+test('View all words: every word of the perek once, mastered last, the rest in the order of the perek, three simple statuses', () => {
+  const b = L.perekBank(data, '23', bank.entries), ids = b.entries.map(e => e.id), w = s => Object.assign(E.newWord('2026-12-01'), { s });
+  const words = { [ids[0]]: w('mastered'), [ids[1]]: w('learning'), [ids[2]]: w('needs'), [ids[5]]: w('mastered') };
+  const list = L.perekList(b, words, E.statusOf);
+  assert.deepEqual(list.map(x => x.e.id), ids.filter((_, i) => i !== 0 && i !== 5).concat([ids[0], ids[5]]));
+  assert.deepEqual(list.slice(0, 3).map(x => x.status), ['learning', 'learning', 'new']);
+  assert.deepEqual(list.slice(-2).map(x => x.status), ['mastered', 'mastered']);
+  assert.equal(list.length, 74);
+});
+
+test('View all words: only for looking (nothing saved, nothing plays by itself) and only on a perek', () => {
+  const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), fn = app.slice(app.indexOf('function renderAllWords()'), app.indexOf('/* every word he ever answered'));
+  assert.ok(fn.length > 200 && !/speak\(|st\.store|save/.test(fn.replace('nothing is saved', '')), 'no saving, no sound by itself');
+  assert.ok(fn.includes('Hear it') && fn.includes('data-say'));
+  assert.ok(app.includes("$('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek')"));
+});

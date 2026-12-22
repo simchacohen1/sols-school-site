@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-perakim'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-perakim', 'v-allwords'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -68,6 +68,19 @@
       return '<button type="button" class="pkb' + (n === last ? ' last' : '') + (m === all ? ' full' : '') + '" data-perek="' + n + '" aria-label="Perek ' + n + ', ' + m + ' of ' + all + ' words mastered"><b>' + n + '</b><small>' + (m === all ? '✓ ' : '') + m + ' of ' + all + '</small><i style="width:' + Math.round(100 * m / all) + '%"></i></button>';
     }).join('');
     show('v-perakim');
+  }
+  /* View all words (owner 2026-12-21): every word of the perek he is on, in one list: Hebrew, English, picture, and mastered / learning / new.
+     Mastered words last, the rest in the order of the perek. Only for looking: nothing is saved, and sound only when he presses Hear it. */
+  function renderAllWords() {
+    const all = L.perekList(st.bank, st.words, E.statusOf), m = all.filter(x => x.status === 'mastered').length;
+    const TAG = { mastered: '<span class="ktag m">✓ Mastered</span>', learning: '<span class="ktag l">Learning</span>', new: '<span class="ktag w">New</span>' };
+    $('allTitle').textContent = 'Perek ' + st.side.slice(1) + ': all words';
+    $('allCount').textContent = m + ' of ' + all.length + ' mastered';
+    $('allBox').innerHTML = all.map(({ e, status: s }) => {
+      const pic = [e.id].concat(e.same || []).map(pictureOf).find(Boolean);   // the picture may be on his other card of the same word
+      return '<li class="allrow" data-id="' + esc(e.id) + '" data-status="' + s + '"><span class="wpic">' + (pic ? Pics.html(pic, '') : '') + '</span><span class="he" dir="rtl" lang="he">' + esc(e.he) + '</span><span class="en">' + esc(e.en) + '</span><button type="button" class="say hear" data-say="' + esc(e.en) + '" aria-label="Hear ' + esc(e.en) + '">🔊 Hear it</button>' + TAG[s] + '</li>';
+    }).join('');
+    show('v-allwords'); $('allBox').scrollTop = 0;
   }
   /* every word he ever answered, on any tab (st.words holds only the words of the tab he is on) */
   function keepWords() {
@@ -154,6 +167,7 @@
     const li = levelInfo(), lvl = li.n;
     $('lvlTag').textContent = 'Level ' + lvl;
     $('levelTitle').textContent = 'Level ' + lvl;
+    $('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek');
     const ids = li.ids, stat = id => E.statusOf(st.words[id]);
     const mastered = li.m;
     $('levelCount').textContent = li.text;
@@ -761,6 +775,7 @@
     document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
     $('perakimBox').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (b) useTab('perek', b.dataset.perek).catch(e => { console.error(e); status('Could not open that perek. Please try again.', true); }); };
     $('perakimBack').onclick = () => { if (!st.side && st.main.needTest) show('v-pintro'); else renderHome(); };
+    $('allWordsBtn').onclick = () => renderAllWords(); $('allBack').onclick = () => renderHome();
     $('tiles').onclick = ev => { if (ev.target.closest('[data-say]')) return; const t = ev.target.closest('.tile[data-id]'); if (t) wordHint(t.dataset.id); };
     $('tiles').onkeydown = ev => { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target.closest('.tile[data-id]'); if (t) { ev.preventDefault(); wordHint(t.dataset.id); } };
     $('sideChips').onclick = ev => { const c = ev.target.closest('.c10[data-id]'); if (c) wordHint(c.dataset.id); };

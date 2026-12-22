@@ -109,5 +109,11 @@
     return { words, borrowed };
   }
 
-  return { perekBank, perekWords, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
+  /* "View all words": the perek's words with a simple status (mastered, learning or new), mastered ones last, otherwise in the order of the perek */
+  function perekList(bank, words, statusOf) {
+    const list = bank.entries.map(e => { const s = words[e.id] ? statusOf(words[e.id]) : 'new'; return { e, status: s === 'mastered' || s === 'new' ? s : 'learning' }; });
+    return list.filter(x => x.status !== 'mastered').concat(list.filter(x => x.status === 'mastered'));
+  }
+
+  return { perekBank, perekWords, perekList, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
 });

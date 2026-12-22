@@ -516,6 +516,18 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .pkb:hover,.pkb.last{border-color:var(--primary)}.pkb.last{background:#fff4d6}.pkb.full{background:#e3f9e2}
 .pkb:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 @media (max-width:700px){.pkgrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pkb b{font-size:17px}.pkb small{font-size:11px}}
+/* View all words: one row a word, the list scrolls inside its own box */
+.levelhead:has(.allbtn:not(.hidden)){grid-template-columns:auto 1fr auto auto}
+.allbtn{font-size:15px;padding:5px 12px;min-height:0;white-space:nowrap}
+.allcard{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
+.allbox{list-style:none;margin:0;padding:2px;overflow:auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-content:start}
+.allrow{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.2fr) auto 92px;gap:10px;align-items:center;min-height:54px;padding:3px 10px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.allrow .he{font-size:28px;line-height:1.35;text-align:center}.allrow .en{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}
+body.boy .allrow .wpic{border:0;background:none}
+.allrow .hear{font-size:14px;font-weight:800;padding:6px 8px;min-width:0;white-space:nowrap}
+.allrow .ktag{justify-self:end;white-space:nowrap}.ktag.w{background:#eef2f7;color:#475569}
+@media (max-width:1100px){.allbox{grid-template-columns:1fr}.levelhead:has(.allbtn:not(.hidden)) .bar{display:none}.levelhead:has(.allbtn:not(.hidden)){grid-template-columns:auto 1fr auto}}
+@media (max-width:520px){.allrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto;gap:6px}.allrow .ktag{grid-column:1/-1;justify-self:start}.levelhead:has(.allbtn:not(.hidden)) .count{white-space:normal}}
 /* word pictures (owner-approved only): an emoji picture is big emoji text in the same spot an image would fill */
 .picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;white-space:nowrap}
 .picemoji>span{display:block}

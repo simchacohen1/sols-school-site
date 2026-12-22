@@ -29,7 +29,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261220-ol6" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261221-perakim">
+<link rel="stylesheet" href="style.css?v=20261221-allwords">
 <link rel="stylesheet" href="look.css?v=20261221-perakim">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -121,7 +121,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
-      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span></div>
+      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span><button class="btn ghost allbtn hidden" id="allWordsBtn" type="button">View all words</button></div>
       <div class="tiles" id="tiles"></div>
       <div class="lvmap" id="lvMap" aria-label="My levels"></div>
     </div>
@@ -228,6 +228,13 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     </div>
   </section>
 
+  <section id="v-allwords" class="view hidden">
+    <div class="card allcard">
+      <div class="rwhead"><h2 id="allTitle"></h2><span class="knowcount" id="allCount"></span><button class="btn ghost" id="allBack" type="button">&larr; Back</button></div>
+      <ul class="allbox" id="allBox" tabindex="0" aria-labelledby="allTitle"></ul>
+    </div>
+  </section>
+
   <section id="v-friends" class="view hidden">
     <div class="card friends">
       <div class="rwhead"><h2>👥 Play with Friends</h2><button class="btn ghost" id="friendsBack" type="button">← Back</button></div>
@@ -285,14 +292,14 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="quiz.js?v=20261213-avatar2"></script>
 <script src="store.js?v=20261216-retest"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
-<script src="lists.js?v=20261221-perakim"></script>
+<script src="lists.js?v=20261221-allwords"></script>
 <script src="rounds.js?v=20261213-avatar2"></script>
 <script src="rewards.js?v=20261213-avatar2"></script>
 <script src="ksav.js?v=20261213-avatar2"></script>
 <script src="games.js?v=20261220-choicepics"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
-<script src="app.js?v=20261221-perakim"></script>
+<script src="app.js?v=20261221-allwords"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

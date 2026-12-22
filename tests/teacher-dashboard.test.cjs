@@ -21,7 +21,7 @@ test('regular teacher receives icon tiles with selected-class links',async()=>{
  const x=dashboard({'b3Games/workspaces/b3-2026/classes/mine':{name:'Mine',active:true,toolGrants:{chazara:true,yiddish:true,'weekly-quiz':false}}});
  await x.run({authorized:true,role:'teacher',classIds:['mine']});
  const c=x.calls.at(-1),t=c.tiles;
- assert.equal(t.chazara.icon,'🔁');assert.equal(t.chazara.href,'chazara/teacher.html?class=mine');
+ assert.equal(t.chazara.icon,'🔁');assert.equal(t.chazara.href,'chazara-cycle/teacher.html?class=mine'); // the new Chazara class report (owner, 22 Dec 2026)
  assert.equal(t.yiddish.iconKind,'img');assert.match(t.yiddish.icon,/yiddish-icon-v2\.png/);
  assert.ok(!t['weekly-quiz'],'a tool the class does not have is never offered');
  assert.ok(t['class-activities']&&t['activity-history'],'tools every class has');

@@ -28,10 +28,12 @@
 *{box-sizing:border-box}body{font-family:'Nunito',Arial,sans-serif;margin:0;background:linear-gradient(180deg,#cfe6fb,#eef6fd);color:#12306b;min-height:100vh}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(180deg,#3f8ff0,#2b78e4);color:#fff;padding:10px 22px}
 header h1{margin:0;font-family:'Fredoka',sans-serif;font-weight:600;font-size:24px}header p{margin:2px 0 0;color:#dbeafe;font-size:13px;font-weight:700}
-header nav{display:flex;gap:16px;flex-wrap:wrap}header a{color:#fff;font-weight:800;text-decoration:none}header a:hover{text-decoration:underline}
+header nav{display:flex;gap:16px;flex-wrap:wrap;align-items:center}header nav .old-chart{font-size:13px;opacity:.9;font-weight:700}header a{color:#fff;font-weight:800;text-decoration:none}header a:hover{text-decoration:underline}
 main{max-width:1180px;margin:auto;padding:14px 20px}
 .status{padding:10px 14px;background:#fffaf0;border-radius:14px;margin-bottom:10px;font-weight:800}
-.classTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+/* One row of class buttons, scrolling sideways in its own strip, so many classes never push the page past one screen. */
+.classTabs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:10px;padding-bottom:4px;scrollbar-width:thin}
+.classTabs button{flex:none;white-space:nowrap}
 .classTabs button{border:2px solid #c9dcf3;background:#fff;color:#12306b;border-radius:999px;padding:6px 16px;font-weight:800;cursor:pointer;font-family:inherit}
 .classTabs button.on{background:#1f6fe5;color:#fff;border-color:#1f6fe5}
 .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -84,7 +86,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
 </head>
 <body>
 <header><div><h1>🔁 Chazara Cycle — Class Report</h1><p>Each boy's cycle (how many pesukim, where he is) and his Chazara minutes and points this week.</p></div>
-<nav><a href="index.html">👀 Student page</a><a href="../teacher-home.html">← Teacher Home</a></nav></header>
+<nav><a href="index.html">👀 Student page</a><a href="../chazara/teacher.html" id="oldChart" class="old-chart" title="The old Chazara Chart: recordings to approve and homework Chazara items">Old Chazara Chart ›</a><a href="../teacher-home.html">← Teacher Home</a></nav></header>
 <main>
  <div id="status" class="status">Checking teacher access…</div>
  <div id="classTabs" class="classTabs"></div>
@@ -124,6 +126,9 @@ async function classList(access){
 function drawTabs(){
  $("classTabs").innerHTML=classes.map(c=>'<button type="button" data-c="'+esc(c.id)+'" class="'+(c.id===current?"on":"")+'">'+esc(c.name)+'</button>').join("");
  $("classTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{current=b.dataset.c;drawTabs();loadClass()});
+ const on=$("classTabs").querySelector("button.on");if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest",inline:"nearest"});
+ // Teacher Home's Chazara tile opens this report (owner, 22 Dec 2026); the old Chazara Chart (recordings, homework items) stays one tap away, same class.
+ $("oldChart").href="../chazara/teacher.html"+(current?"?class="+encodeURIComponent(current):"");
 }
 const short=d=>{const p=d.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).toLocaleDateString(undefined,{weekday:"short",timeZone:"UTC"})};
 const long=d=>{const p=d.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).toLocaleDateString(undefined,{month:"short",day:"numeric",timeZone:"UTC"})};

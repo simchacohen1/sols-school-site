@@ -4,7 +4,8 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Switch-over: the boys' Chazara tile on the home page opens the NEW Chazara (chazara-cycle/index.html), not the old chart.
-// The teacher's Chazara tile on Teacher Home still opens the Chazara teacher dashboard (chazara/teacher.html).
+// The teacher's Chazara tile on Teacher Home opens the new Chazara class report (chazara-cycle/teacher.html, owner 22 Dec 2026),
+// which keeps a small "Old Chazara Chart" link to the old dashboard (chazara/teacher.html) for the same class.
 // Follow the Teacher's "send boys to Chazara" also lands on the new Chazara.
 // Staging preview, fictional accounts, the run's OWN temporary class (the workflow makes and deletes it).
 //   FTT_CHAZARA_SWITCH_PREVIEW = the preview address, FTT_CHAZARA_SWITCH_CLASS = the temporary class (TEST-...).
@@ -68,7 +69,7 @@ test('boy: the Chazara tile on his home page opens the new Chazara', async ({ br
   await shot(page, 'boy-tile-opened-new-chazara');
 });
 
-test('teacher: the Chazara tile on Teacher Home still opens the Chazara dashboard', async ({ browser }) => {
+test('teacher: the Chazara tile on Teacher Home opens the new class report, with a small link to the old Chazara Chart', async ({ browser }) => {
   test.skip(!teacherAccount, 'NOT VERIFIED: no fictional teacher account');
   const page = await newPage(browser);
   await signInAdult(page, teacherAccount!, SITE);
@@ -86,15 +87,30 @@ test('teacher: the Chazara tile on Teacher Home still opens the Chazara dashboar
   const tile = page.locator('a.th-tile[data-tool="chazara"]').first();
   await expect(tile).toBeVisible({ timeout: 45000 });
   const href = String(await tile.getAttribute('href'));
-  expect(href).toMatch(/(^|\/)chazara\/teacher\.html/);
-  expect(href).not.toMatch(/chazara-cycle/);
+  expect(href).toMatch(/(^|\/)chazara-cycle\/teacher\.html\?class=/);
   await tile.scrollIntoViewIfNeeded();
   await shot(page, 'teacher-home-chazara-tile');
-  await tile.click();
-  await expect(page).toHaveURL(/\/chazara\/teacher\.html/, { timeout: 30000 });
+  for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(SITE + '/' + href.replace(/^\//, ''), { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/chazara-cycle\/teacher\.html/);
+    // The class report for the run's class: the boys table and "Choose perakim".
+    await expect(page.locator('#classTabs button.on')).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('#choiceBtn')).toBeVisible({ timeout: 45000 });
+    const old = page.locator('#oldChart');
+    await expect(old).toBeVisible();
+    await expect(old).toHaveText('Old Chazara Chart ›');
+    await expect(old).toHaveAttribute('href', '../chazara/teacher.html?class=' + encodeURIComponent(CLASS));
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight), 'no page scrolling').toBeLessThanOrEqual(2);
+    await shot(page, `teacher-tile-opened-class-report-${w}x${h}`);
+  }
+  // The old Chazara Chart is one tap away, for the same class.
+  await page.locator('#oldChart').click();
+  await expect(page).toHaveURL(/\/chazara\/teacher\.html\?class=/, { timeout: 30000 });
   await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(3000);
-  await shot(page, 'teacher-tile-opened-chazara-dashboard');
+  await shot(page, 'old-chazara-chart-from-the-link');
 });
 
 test('Follow the Teacher: sending the boys to Chazara takes them to the new Chazara', async ({ browser }) => {

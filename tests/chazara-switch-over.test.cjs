@@ -15,12 +15,12 @@ function loadRegistry() {
   return sandbox.B3HomeToolRegistry;
 }
 
-test('the boys\' Chazara tile opens the new Chazara; teachers keep the Chazara dashboard', () => {
+test('the boys\' Chazara tile opens the new Chazara; the teacher\'s tile opens the new class report (owner, 22 Dec 2026)', () => {
   const reg = loadRegistry();
   const tiles = reg.groups.flatMap(g => g.tiles).filter(t => t.id === 'chazara');
   assert.equal(tiles.length, 1, 'one Chazara tile');
   assert.equal(tiles[0].href, 'chazara-cycle/index.html');
-  assert.equal(tiles[0].teacherHref, 'chazara/teacher.html');
+  assert.equal(tiles[0].teacherHref, 'chazara-cycle/teacher.html');
   assert.notEqual(tiles[0].studentHome, false, 'still on the boys\' home');
 });
 
@@ -66,4 +66,20 @@ test('Follow the Teacher: "send boys to Chazara" goes to the new Chazara', () =>
 test('homework Chazara items stay on the old chart (owner, 21 Dec 2026)', () => {
   assert.match(read('assignment-center/homework-items.js'), /chazara: \{ name: 'Chazara', icon: '🔁', url: '\.\.\/chazara\/index\.html' \}/);
   assert.match(read('assignment-center/homework-common.js'), /chazara: '\.\.\/chazara\/index\.html'/);
+});
+
+test('the new class report keeps the old Chazara Chart one tap away, for the same class (homework items still use it)', () => {
+  const html = read('chazara-cycle/teacher.html');
+  assert.match(html, /<a href="\.\.\/chazara\/teacher\.html" id="oldChart"[^>]*>Old Chazara Chart ›<\/a>/);
+  assert.match(html, /\$\("oldChart"\)\.href="\.\.\/chazara\/teacher\.html"\+\(current\?"\?class="\+encodeURIComponent\(current\):""\)/);
+  // The old chart stays on the owner's admin card and the Teacher Tools grant card.
+  const reg = read('shared/home-tool-registry.js');
+  assert.match(reg, /id:"chazara-dash"[^}]*href:"chazara\/teacher\.html"/);
+  assert.match(reg, /grant:"chazara",title:"Chazara recordings"[^}]*href:"chazara\/teacher\.html"/);
+});
+
+test('class report: the class buttons stay on one row (sideways scroll), so many classes never make the page scroll', () => {
+  const html = read('chazara-cycle/teacher.html');
+  assert.match(html, /\.classTabs\{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto/);
+  assert.match(html, /const on=\$\("classTabs"\)\.querySelector\("button\.on"\);if\(on&&on\.scrollIntoView\)/);
 });

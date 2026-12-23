@@ -97,13 +97,16 @@
   /* ---------- The tab ----------
      page: { students() {id:name}, sefer(), setSefer(name), seferOfParsha(name), parshiyos() [{name, slug, perakim}], perakim() [n],
              perekRange(n) {min,max}, slugFor(perek, posuk), letters(n), esc(v), load() {subs}, keysOf(sub), isPending(sub),
-             gradeOf(subOrReview), older(sid, column) -> {review, audio}|null, setSource(audio, path, url), openBoy(sid), isShown() } */
+             gradeOf(subOrReview), view() -> the Class Reports filters or null, olderKeys(inRange) -> [posukKey], older(sid, column) -> {review, audio}|null, setSource(audio, path, url), openBoy(sid), isShown() } */
   function create(page){
     const esc = page.esc, PLAY_WAIT_MS = 10000;
     const st = { range:null, sefer:'', subs:{}, newest:{}, columns:[], tally:null, pickedBoy:'', run:0 };
     let host = null, playing = null;   // playing: { sid, key, audio }
 
     /* ----- which pesukim ----- */
+    const view = () => (page.view && page.view()) || null;   // Class Reports' shared filters (shared/report-view.js), or null
+    // The boys to show. The rule above always counts the WHOLE class; the filters only leave rows out.
+    const shownRows = () => { const v = view(); return !v ? st.tally.rows : st.tally.rows.filter(r => v.keep(r.sid, r.name) && (!v.filters().problems || r.missing.length)); };
     const slugsOfSefer = () => new Set(page.parshiyos().map(p => p.slug));
     function latestPerek(){
       const mine = slugsOfSefer();
@@ -118,7 +121,35 @@
       const slugs = new Set(names.map(n => n.replace(/\s+/g, '')));
       return Object.values(st.newest).some(m => Object.keys(m).some(k => slugs.has(k.split('_')[0])));
     }
+    // Class Reports: a searched pasuk wins, then "this perek", then the dates. False = no such filter, start as usual.
+    function rangeFromView(v){
+      const f = v.filters(), key = JSON.stringify([f.time, f.from, f.to, f.item, page.sefer()]);
+      if(st.viewKey === key && st.range && !st.range.wantParsha) return true;   // the same filters: keep what he picked here since
+      const parsha = st.range && st.range.wantParsha, ref = v.ref();
+      st.viewKey = key;
+      if(parsha) return false;
+      if(ref) st.range = ref.pasuk ? { mode:'custom', from:{ perek:ref.perek, posuk:ref.pasuk }, to:{ perek:ref.perek, posuk:ref.pasuk } } : { mode:'perek', perek:ref.perek };
+      else if(f.perek) st.range = { mode:'perek', perek:latestPerek() || page.perakim()[0] };
+      else if(v.hasRange()) st.range = { mode:'days' };
+      else { st.range = null; return false; }
+      st.sefer = page.sefer(); st.pickedBoy = '';
+      return true;
+    }
+    // The pesukim anybody in the class recorded in the chosen days, in order.
+    function columnsOfDays(){
+      const v = view(), mine = slugsOfSefer(), out = {};
+      const add = key => {   // "Vayigash_44_18", or a few pesukim recorded together: "Vayigash_44_18-20"
+        const p = key.split('_'), perek = Number(p[1]), m = /^(\d+)(?:-(\d+))?$/.exec(p[2] || '');
+        if(!mine.has(p[0]) || !perek || !m) return;
+        for(let posuk = Number(m[1]); posuk <= Number(m[2] || m[1]); posuk++){ const k = p[0] + '_' + perek + '_' + posuk; out[k] = { key:k, slug:p[0], perek, posuk }; }
+      };
+      Object.keys(page.students()).forEach(sid => Object.values(st.subs[sid] || {}).forEach(s => { if(s && s.status !== 'deleted' && v.inRange(s.submittedAt)) page.keysOf(s).forEach(add); }));
+      if(page.olderKeys) page.olderKeys(v.inRange).forEach(add);
+      return Object.values(out).sort((a, b) => a.perek - b.perek || a.posuk - b.posuk);
+    }
     async function chooseRange(){
+      const v = view();
+      if(v && rangeFromView(v)) return;
       if(st.range && st.sefer === page.sefer()) return;
       const wanted = !!(st.range && st.range.wantParsha);
       const names = (await thisParsha()).filter(n => page.seferOfParsha(n) === page.sefer());
@@ -137,6 +168,7 @@
       return { min, max };
     }
     async function columnsFor(range){
+      if(range.mode === 'days') return columnsOfDays();
       let perakim, keep = () => true;
       if(range.mode === 'perek') perakim = [range.perek];
       else if(range.mode === 'parsha'){
@@ -162,6 +194,7 @@
       if(!r) return '';
       if(r.mode === 'parsha') return r.names.join('–');
       if(r.mode === 'perek') return 'Perek ' + r.perek;
+      if(r.mode === 'days') return view().text();
       return r.from.perek + ':' + r.from.posuk + ' – ' + r.to.perek + ':' + r.to.posuk;
     }
 
@@ -227,16 +260,17 @@
         (cell.wait ? '⏳' : '✓') + '</span>' + (small ? '<small>' + small + '</small>' : '') + '</button></td>';
     }
     function gridHtml(){
-      const t = st.tally, cols = st.columns, groups = [];
+      const t = st.tally, cols = st.columns, groups = [], rows = shownRows();
       if(!t.total) return '<div class="empty-msg">No students in this class yet.</div>';
-      if(!cols.length) return '<div class="empty-msg">No pesukim in this range.</div>';
+      if(!cols.length) return '<div class="empty-msg">' + (st.range.mode === 'days' ? 'Nobody recorded a pasuk in these days (' + esc(rangeLabel()) + ').' : 'No pesukim in this range.') + '</div>';
+      if(!rows.length) return '<div class="empty-msg">' + esc(view().emptyText()) + '</div>';
       cols.forEach(c => { const g = groups[groups.length - 1]; if(g && g.perek === c.perek) g.n++; else groups.push({ perek:c.perek, n:1 }); });
       const many = groups.length > 1;
       return '<table class="wdi-t' + (many ? ' many' : '') + '"><colgroup><col class="wdi-cn">' + cols.map(() => '<col class="wdi-cp">').join('') + '<col class="wdi-cm"></colgroup><thead>' +
         (many ? '<tr class="wdi-groups"><th class="wdi-n"></th>' + groups.map(g => '<th colspan="' + g.n + '"><span>' + (g.n > 1 ? 'Perek ' : '') + g.perek + '</span></th>').join('') + '<th class="wdi-m"></th></tr>' : '') +
         '<tr class="wdi-nums"><th class="wdi-n">Boy</th>' + cols.map(c => '<th title="' + esc(c.perek + ':' + c.posuk + ' · ' + t.recorded[c.key] + ' of ' + t.total + ' boys recorded it') + '"' + (t.due.has(c.key) ? ' class="due"' : '') + '>' + esc(page.letters(c.posuk)) + '</th>').join('') +
         '<th class="wdi-m">Missing</th></tr></thead><tbody>' +
-        t.rows.map(r => '<tr data-boy="' + esc(r.sid) + '"><th scope="row" class="wdi-n"><button type="button" data-boyname="' + esc(r.sid) + '" title="' + esc(r.name) + ': see his missing pesukim">' + esc(r.name) + '</button></th>' +
+        rows.map(r => '<tr data-boy="' + esc(r.sid) + '"><th scope="row" class="wdi-n"><button type="button" data-boyname="' + esc(r.sid) + '" title="' + esc(r.name) + ': see his missing pesukim">' + esc(r.name) + '</button></th>' +
           cols.map(c => cellHtml(r, c)).join('') +
           '<td class="wdi-m' + (r.missing.length ? ' bad' : '') + '">' + (r.missing.length ? 'Missing ' + r.missing.length : '✓') + '</td></tr>').join('') + '</tbody></table>';
     }
@@ -260,12 +294,12 @@
     function longestName(t){
       const b = t.querySelector('[data-boyname]'), pen = document.createElement('canvas').getContext('2d');
       pen.font = getComputedStyle(b).font;
-      return Math.ceil(Math.max(...st.tally.rows.map(r => pen.measureText(r.name).width))) + 20;
+      return Math.ceil(Math.max(...shownRows().map(r => pen.measureText(r.name).width))) + 20;
     }
     function layout(){
       const box = host && host.querySelector('.wdi-grid'), t = box && box.querySelector('table');
       if(!t) return;
-      const s = sizes(box.clientWidth, box.clientHeight, st.tally.rows.length, st.columns.length, st.range.mode === 'perek', t.tHead.offsetHeight, longestName(t));
+      const s = sizes(box.clientWidth, box.clientHeight, shownRows().length, st.columns.length, st.range.mode === 'perek', t.tHead.offsetHeight, longestName(t));
       t.style.width = s.width + 'px';
       t.querySelector('.wdi-cn').style.width = s.name + 'px'; t.querySelector('.wdi-cm').style.width = s.miss + 'px';
       t.querySelectorAll('.wdi-cp').forEach(c => { c.style.width = s.col + 'px'; });
@@ -374,6 +408,12 @@
 
     let timer = null;
     root.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if(page.isShown()) layout(); }, 80); });
+    // Class Reports' filters changed: count again and redraw, from what is already loaded.
+    if(view()) view().onChange(async () => {
+      if(!host || !st.tally || !page.isShown()) return;
+      stop(); st.pickedBoy = '';
+      if(await recount()) await draw();
+    });
     return { open, load, missingOf, rangeLabel, stop:() => stop() };
   }
 

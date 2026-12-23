@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class Reports | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-reports/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class Reports | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-signed-out="show"></script><script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Reports | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
+button,select,input{font:inherit}
+.tools h1{margin:0;font-size:19px;padding:4px 9px 8px;color:#172033;white-space:nowrap}
+.gate{text-align:center;padding:70px 20px;font-size:17px}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
+#app{display:flex;flex-direction:column;overflow:hidden}
+.bar{flex:none;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;background:#fff;border-bottom:1px solid #dbe3ee;padding:8px 12px}
+.bar select,.bar input,.pick>button,.clear{font-size:14px;height:36px;border:1px solid #b9c5d6;border-radius:9px;background:#fff;color:#1f2937;padding:0 10px}
+.bar label{font-size:13px;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:6px}
+#fText{width:178px}
+#fClass{max-width:190px}
+.seg{display:inline-flex;border:1px solid #b9c5d6;border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;height:34px;padding:0 10px;cursor:pointer;color:#334155;font-size:14px;border-left:1px solid #dbe3ee}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:#1d4ed8;color:#fff;font-weight:700}
+.seg button:disabled{color:#94a3b8;background:#f1f5f9;cursor:not-allowed;text-decoration:line-through}
+.seg button.kept:disabled{background:#dbeafe}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #60a5fa;outline-offset:1px}
+.clear{cursor:pointer;font-weight:700;color:#1d4ed8;border-color:transparent;padding:0 6px}
+.pick{position:relative}
+.pick>button{cursor:pointer;font-weight:700;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick>button.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.menu{position:absolute;left:0;top:42px;z-index:20;background:#fff;border:1px solid #b9c5d6;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.22);padding:10px;width:430px;max-width:90vw}
+.menu .top{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.menu .top button{border:0;background:#e2e8f0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer}
+.boys{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;max-height:50vh;overflow:auto}
+.boys label{font-weight:400;font-size:15px;color:#1f2937;padding:5px 4px;border-radius:7px;cursor:pointer}
+.boys label:hover{background:#f1f5f9}.boys input{height:auto}
+.now{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:6px 14px;font-size:14px;background:#f8fafc;border-bottom:1px solid #dbe3ee;min-height:33px}
+.now b{color:#0f172a}.now .skip{color:#92400e}.now .hint{color:#b42318;font-weight:700}
+.now button{border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:700;padding:4px 12px;cursor:pointer}
+.body{flex:1;min-height:0;display:flex}
+/* the bottom 52px stay empty: the site's "Report a bug" button sits there, so it never covers a report */
+.tools{flex:none;width:200px;display:flex;flex-direction:column;background:#fff;border-right:1px solid #dbe3ee;padding:8px 8px 52px}
+#tools{flex:1;min-height:0;overflow:auto}
+.tools button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:none;border-radius:9px;padding:8px 9px;font-size:15px;font-weight:700;color:#1f2937;cursor:pointer}
+.tools button:hover{background:#f1f5f9}
+.tools button[aria-current=true]{background:#dbeafe;color:#1e3a8a}
+.tools .ico{flex:none;width:24px;text-align:center;font-size:17px}
+.tools .more{color:#475569;font-size:14px;margin-top:4px;border-top:1px solid #e2e8f0;border-radius:0}
+#moreTools button{font-size:14px;padding:6px 9px;font-weight:600}
+.view{flex:1;min-width:0;display:flex}
+.view iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
+.view p{margin:auto;color:#475569;font-size:16px;padding:20px;text-align:center}
+@media(max-width:760px){.body{flex-direction:column}.tools{width:auto;flex-direction:row;padding:8px;overflow-x:auto;border-right:0;border-bottom:1px solid #dbe3ee}.tools button{width:auto;white-space:nowrap}#tools,#moreTools{display:flex}}
+</style>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
+<body>
+<div id="gate" class="gate">Checking your teacher account…</div>
+<div id="app" hidden>
+ <div class="bar" role="search" aria-label="Filters">
+  <label>Class <select id="fClass"></select></label>
+  <div class="pick" id="boyPick"><button type="button" id="boyBtn" aria-expanded="false" aria-controls="boyMenu">All boys ▾</button>
+   <div class="menu" id="boyMenu" hidden role="group" aria-label="Choose boys" data-overlap-ok="menu: only open while choosing boys"><div class="top"><button type="button" id="boyAll">All boys</button><button type="button" id="boyDone">Done</button></div><div class="boys" id="boyList"></div></div></div>
+  <div class="seg" id="fTime" role="group" aria-label="Time"></div>
+  <span id="dates" hidden><label>From <input type="date" id="fFrom"></label> <label>to <input type="date" id="fTo"></label></span>
+  <div class="seg" id="fStatus" role="group" aria-label="Status"><button type="button" data-s="all">Everything</button><button type="button" data-s="problems">Only problems</button></div>
+  <input type="search" id="fText" aria-label="Search" autocomplete="off">
+  <button type="button" class="clear" id="fClear">Clear filters</button>
+ </div>
+ <div class="now" id="now" role="status"></div>
+ <div class="body"><nav class="tools" aria-label="Tools"><h1>Class Reports</h1><div id="tools"></div></nav><div class="view" id="view"></div></div>
+</div>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261215-day1"></script>
+<script src="../class-confirm-gate.js?v=20261203-siteclass"></script>
+<script src="core.js?v=20261222-reports1"></script>
+<script>
+/* The tool list, the filter bar and one frame. The frame shows the tool's OWN page on its by-boy view; the page asks us for the
+   filters (window.B3ClassReports, read by shared/report-view.js). Nothing here writes to the database. */
+(function(){
+'use strict';
+if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
+const C=window.B3ReportsCore,G=window.B3ClassGate,api=window.B3SiteSettings,db=firebase.database(),ws=(api&&api.workspaceId)||'b3-2026',STORE='b3ClassReports';
+const $=id=>document.getElementById(id),SAFE=/^[A-Za-z0-9_-]{1,100}$/;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const params=new URLSearchParams(location.search);
+let state=C.clean(read()),classes={},classId='',roster={},frame=null,moreOpen=false,away=false,loadRun=0;
+if(C.tool(params.get('tool')))state.tool=params.get('tool');
+function read(){try{return JSON.parse(sessionStorage.getItem(STORE)||'null')}catch(e){return null}}   // kept for this tab, so a refresh keeps the filters
+function save(){try{sessionStorage.setItem(STORE,JSON.stringify(state))}catch(e){}}
+const today=()=>C.dayOf(Date.now());
+const filters=()=>C.resolve(state,state.tool,classId,roster,today());
+window.B3ClassReports={core:C,filters,away(on){if(on!==away){away=on;drawNow()}}};
+
+/* ---------- drawing ---------- */
+function drawTools(){
+ const list=C.toolsFor(classes[classId]),btn=t=>'<button type="button" data-tool="'+t.id+'"'+(t.id===state.tool?' aria-current="true"':'')+' title="'+esc(t.title+': '+t.view)+'"><span class="ico" aria-hidden="true">'+t.icon+'</span>'+esc(t.title)+'</button>';
+ const more=list.filter(t=>t.more),open=moreOpen||more.some(t=>t.id===state.tool);
+ $('tools').innerHTML=list.filter(t=>!t.more).map(btn).join('')+(more.length?'<button type="button" class="more" id="moreBtn" aria-expanded="'+open+'">'+(open?'▾':'▸')+' More tools</button><div id="moreTools"'+(open?'':' hidden')+'>'+more.map(btn).join('')+'</div>':'');
+}
+function drawBar(){
+ const t=C.tool(state.tool),picked=(state.boys[classId]||[]).filter(id=>roster[id]);
+ $('fTime').innerHTML=C.TIMES.map(([id,label])=>{const ok=t.times.includes(id);return '<button type="button" data-t="'+id+'" aria-pressed="'+(ok&&state.time===id)+'"'+(ok?'':' disabled class="'+(state.time===id?'kept':'')+'" title="'+esc(t.title+': '+(t.noTime||''))+'"')+'>'+label+'</button>'}).join('');
+ $('dates').hidden=state.time!=='custom'||!t.times.includes('custom');$('fFrom').value=state.from;$('fTo').value=state.to;
+ $('fStatus').querySelectorAll('button').forEach(b=>{const p=b.dataset.s==='problems';b.disabled=p&&!t.problems;b.title=p?(t.problems?'Only: '+t.problems:t.noProblems):'';b.setAttribute('aria-pressed',String(p===(state.problems&&!!t.problems)))});
+ $('fText').placeholder=t.item==='pasuk'?'Boy, or pasuk 41:3':t.item?'Boy or '+t.item+' name':'Boy’s name';
+ if(document.activeElement!==$('fText'))$('fText').value=state.text;
+ $('boyBtn').textContent=(picked.length===0?'All boys':picked.length===1?roster[picked[0]]:picked.length+' boys')+' ▾';$('boyBtn').classList.toggle('on',picked.length>0);
+}
+function drawBoys(){
+ const picked=state.boys[classId]||[];
+ $('boyList').innerHTML=Object.keys(roster).sort((a,b)=>roster[a].localeCompare(roster[b])).map(id=>'<label><input type="checkbox" value="'+esc(id)+'"'+(picked.includes(id)?' checked':'')+'> '+esc(roster[id])+'</label>').join('')||'No boys in this class yet.';
+}
+function drawNow(){
+ const t=C.tool(state.tool),f=filters(),d=C.describe(f,state);
+ $('now').innerHTML='<span><b>'+esc(t.title)+' · '+esc(t.view)+'</b></span><span>'+esc(d.text)+'</span>'+(d.skipped?'<span class="skip">'+esc(d.skipped)+'</span>':'')+(f.hint?'<span class="hint">'+esc(f.hint)+'</span>':'')+(away?'<button type="button" id="backAll">← Back to all boys</button>':'');
+}
+function openTool(){   // a new frame every time, so the browser's Back button leaves this page and does not step through tools
+ away=false;frame=document.createElement('iframe');frame.title=C.tool(state.tool).title+': '+C.tool(state.tool).view;frame.src=C.pageUrl(state.tool,classId);
+ $('view').replaceChildren(frame);
+}
+function readText(){clearTimeout(typing);state.text=$('fText').value}   // what is typed now, also when he clicks another filter right away
+function tell(){   // the filters changed: the tool redraws from what it already has
+ save();drawBar();drawNow();
+ try{const R=frame&&frame.contentWindow&&frame.contentWindow.B3Report;if(R)R.changed()}catch(e){console.warn('The report could not be told about the filters',e)}
+}
+function pickTool(id){state.tool=id;save();drawTools();drawBar();drawNow();openTool()}
+function fit(){if(!$('app').hidden)$('app').style.height=Math.max(320,window.innerHeight-Math.ceil($('app').getBoundingClientRect().top+window.scrollY))+'px'}
+window.addEventListener('resize',fit);
+if(window.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fit)).observe(document.body);
+
+/* ---------- the class ---------- */
+async function boysOf(row){
+ const out={};
+ await Promise.all(Object.entries(row.members||{}).filter(([id,m])=>SAFE.test(id)&&(!m||m.active!==false)).map(async([id,m])=>{
+  let name=String((m&&m.name)||'').trim();
+  if(!name)try{name=String((await db.ref('b3Games/students/'+id+'/profile/name').once('value')).val()||'').trim()}catch(e){}
+  out[id]=name||id;
+ }));
+ return out;
+}
+async function openClass(id){
+ const run=++loadRun,names=await boysOf(classes[id]);
+ if(run!==loadRun)return;
+ classId=id;roster=names;$('fClass').value=id;
+ const list=C.toolsFor(classes[id]);
+ if(!list.some(t=>t.id===state.tool))state.tool=list[0].id;
+ $('boyMenu').hidden=true;drawBoys();pickTool(state.tool);fit();
+}
+
+/* ---------- the filter bar ---------- */
+$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='moreBtn'){moreOpen=b.getAttribute('aria-expanded')!=='true';const m=$('moreTools');m.hidden=!moreOpen;b.setAttribute('aria-expanded',String(moreOpen));b.textContent=(moreOpen?'▾':'▸')+' More tools';return}readText();pickTool(b.dataset.tool)};
+$('fClass').onchange=()=>{const id=$('fClass').value;if(G&&G.setSite)G.setSite(id);openClass(id)};
+$('fTime').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;readText();state.time=b.dataset.t;if(state.time==='custom'&&!state.from&&!state.to){const r=C.range('week',today());state.from=r.from;state.to=today()}tell()};
+['fFrom','fTo'].forEach(id=>$(id).onchange=()=>{readText();state[id==='fFrom'?'from':'to']=$(id).value;tell()});
+$('fStatus').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;readText();state.problems=b.dataset.s==='problems';tell()};
+let typing=0;$('fText').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>{readText();tell()},250)};
+const menu=open=>{$('boyMenu').hidden=!open;$('boyBtn').setAttribute('aria-expanded',String(open))};
+$('boyBtn').onclick=()=>menu($('boyMenu').hidden);$('boyDone').onclick=()=>{menu(false);$('boyBtn').focus()};
+$('boyAll').onclick=()=>{readText();delete state.boys[classId];drawBoys();tell();menu(false)};
+$('boyList').onchange=()=>{readText();const ids=[...$('boyList').querySelectorAll('input:checked')].map(i=>i.value);if(ids.length)state.boys[classId]=ids;else delete state.boys[classId];tell()};
+document.addEventListener('click',e=>{if(!e.target.closest('#boyPick'))menu(false)});
+window.addEventListener('blur',()=>menu(false));   // a click inside the report itself
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+$('fClear').onclick=()=>{clearTimeout(typing);state=Object.assign(C.clean(null),{tool:state.tool});$('fText').value='';menu(false);drawBoys();tell()};
+$('now').onclick=e=>{if(e.target.id==='backAll'){openTool();drawNow()}};
+
+/* ---------- sign-in ---------- */
+let startedFor='';
+async function start(user,authorized,access){
+ if(!user||!authorized){
+  startedFor='';$('app').hidden=true;$('gate').hidden=false;$('view').replaceChildren();
+  if(access&&access.actingAsStudent){$('gate').textContent='You are viewing as a student. Exit student view to see Class Reports.';return}
+  $('gate').innerHTML='Sign in with your teacher Google account to see Class Reports.<br><button class="btn" id="login" style="margin-top:14px">Sign in with Google</button>';
+  $('login').onclick=()=>api.signInWithGoogle();return;
+ }
+ if(startedFor===user.uid)return;
+ startedFor=user.uid;
+ try{
+  const base='b3Games/workspaces/'+ws+'/classes';let all={};
+  if(access.role==='admin')all=(await db.ref(base).once('value')).val()||{};
+  else await Promise.all((access.classIds||[]).filter(id=>SAFE.test(id)).map(async id=>{try{const row=(await db.ref(base+'/'+id).once('value')).val();if(row)all[id]=row}catch(e){console.warn('Class not readable',id,e)}}));   // a teacher may read only his own classes
+  classes=Object.fromEntries(Object.entries(all).filter(([id,r])=>r&&r.active!==false&&SAFE.test(id)));
+  const ids=Object.keys(classes),names={};ids.forEach(id=>{names[id]=classes[id].name||id});
+  if(!ids.length){$('gate').textContent='No classes are assigned to this teacher account yet.';return}
+  await G.ready();
+  const chosen=await G.choose({ids,names}),offer=[...new Set([...G.pickable(ids),chosen])];
+  $('fClass').innerHTML=offer.map(id=>[id,G.label(id,names[id])]).sort((a,b)=>a[1].localeCompare(b[1])).map(([id,n])=>'<option value="'+esc(id)+'">'+esc(n)+'</option>').join('');
+  $('gate').hidden=true;$('app').hidden=false;
+  await openClass(chosen);
+ }catch(e){startedFor='';console.error(e);$('gate').hidden=false;$('app').hidden=true;$('gate').textContent='Could not load Class Reports: '+(e.message||e)}
+}
+window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(classes[id]&&classId&&id!==classId){if(![...$('fClass').options].some(o=>o.value===id))$('fClass').add(new Option(G.label(id,classes[id].name),id));openClass(id)}});
+if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
+else $('gate').textContent='Teacher access could not start. Please refresh the page.';
+})();
+</script>
+<script src="../back-nav.js" data-href="../teacher-home.html" data-label="← Teacher Home" data-mode="inline"></script>
+</body></html>

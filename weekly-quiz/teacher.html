@@ -32,7 +32,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Quiz Center Teacher | SOLS Tools</title>
-<script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.12.2/firebase-database-compat.js"></script>
 <script src="../vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
@@ -1374,6 +1374,7 @@ function attachQuizListeners(){
   db.ref(QROOT+'/settings/activeLaunchByClass').on('value',snap=>{activeLaunchByClass=snap.val()||{};if(typeof syncLive==='function')syncLive();renderLaunchHistory();});
   db.ref(QROOT+'/settings/studentAssignments').on('value',snap=>{studentAssignmentQueue=snap.val()||{};renderPendingAssignments();renderResults();if(typeof renderLiveGrid==='function')renderLiveGrid();});
   db.ref(QROOT+'/settings/studentActiveLaunch').on('value',snap=>{legacyStudentPointers=snap.val()||{};renderPendingAssignments();});
+  if(window.B3Report){window.B3ReportQuizLoaded=()=>quizHistoryLoadedAt>0;showTab('results');}   // inside Class Reports: straight to all boys × every quiz
 }
 
 // ---------- Built-in generator ----------

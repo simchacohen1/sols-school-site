@@ -399,7 +399,7 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   </div>
 </div>
 
-<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
@@ -446,7 +446,7 @@ async function loadDashboard(){
   const ids = Object.keys(teacherScope.students || {});
   const entries = await Promise.all(ids.map(async id => [id, (await db.ref('rashiLetters/progress/' + id).once('value')).val()]));
   const data = {};
-  entries.forEach(([id, rec]) => { if(rec) data[id] = { ...rec, name: teacherScope.students[id].name || rec.name }; });
+  entries.forEach(([id, rec]) => { if(rec || window.B3Report) data[id] = { ...rec, name: teacherScope.students[id].name || rec.name }; });
   window.rashiProgress = data; if(window.drawRashiHistory) window.drawRashiHistory();
   const rows = Object.keys(data).map(slug => {
     const rec = data[slug];
@@ -985,7 +985,7 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeach
   }
   function setServer(allRows,recent){
     serverRows=(allRows||[]).map(r=>readingFromServer(r,false)).concat((recent||[]).map(r=>readingFromServer(r,true)));
-    drawStrip(); drawEarlier();
+    drawStrip(); drawEarlier(); if(R) applyStudentFilter();
   }
   function practiceRows(){
     const out=[],p=window.rashiProgress||{};
@@ -998,18 +998,21 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeach
     });
     return out;
   }
+  /* Inside Class Reports (shared/report-view.js): its days replace Today / Yesterday / This week, and its filters leave boys out. */
+  const R=window.B3Report||null;
+  const recorded=()=>H.counts(readings(),R?R.msRange():H.range(stripPeriod,Date.now()));
+  if(R) R.onChange(()=>{ drawStrip(); applyStudentFilter(); });
   const inScope=sid=>!!(teacherScope&&teacherScope.students&&teacherScope.students[sid]);
   const readings=()=>H.mergeReadings(serverRows,historyRows).filter(r=>inScope(r.sid)).map(r=>Object.assign({},r,{name:nameOf(r.sid)}));
   const allRows=()=>readings().concat(practiceRows());
 
   /* ---------- strip ---------- */
   function drawStrip(){
-    const now=Date.now(),cnt=H.counts(readings(),H.range(stripPeriod,now));
-    const list=H.chips(names(),cnt),done=list.filter(c=>c.recorded).length;
-    const word={today:'today',yesterday:'yesterday',week:'this week'}[stripPeriod];
+    const list=H.chips(names(),recorded()).filter(c=>!R||(R.keep(c.sid,c.name)&&!(R.filters().problems&&c.recorded))),done=list.filter(c=>c.recorded).length;
+    const word={today:'today',yesterday:'yesterday',week:'this week'}[R?'':stripPeriod]||'('+(R?R.text():'')+')';
     const sw=[['today','Today'],['yesterday','Yesterday'],['week','This week']].map(([k,l])=>'<button type="button" data-period="'+k+'" aria-pressed="'+(stripPeriod===k)+'">'+l+'</button>').join('');
     strip.innerHTML='<div class="wr-head"><b>Who recorded</b><span class="wr-switch" role="group" aria-label="Period">'+sw+'</span><span>'+done+' of '+list.length+'</span></div>'+
-      '<div class="wr-chips">'+(list.length?list.map(c=>'<button type="button" class="wr-chip '+(c.recorded?'done':'none')+(selSid===c.sid?' sel':'')+'" data-wr-sid="'+esc(c.sid)+'" aria-pressed="'+(selSid===c.sid)+'" aria-label="'+esc(c.name+(c.recorded?': recorded '+c.count+(c.count===1?' time ':' times ')+word:': no recording '+word))+'">'+
+      '<div class="wr-chips">'+(R&&!list.length?'<span class="wr-empty">'+esc(R.emptyText())+'</span>':list.length?list.map(c=>'<button type="button" class="wr-chip '+(c.recorded?'done':'none')+(selSid===c.sid?' sel':'')+'" data-wr-sid="'+esc(c.sid)+'" aria-pressed="'+(selSid===c.sid)+'" aria-label="'+esc(c.name+(c.recorded?': recorded '+c.count+(c.count===1?' time ':' times ')+word:': no recording '+word))+'">'+
         (c.recorded?'<span class="wr-check" aria-hidden="true">✓</span> ':'')+esc(c.name)+(c.recorded?'<span class="wr-n">×'+c.count+'</span>':'')+'</button>').join(''):'<span class="wr-empty">No students in this class.</span>')+'</div>'+
       (selSid?'<div class="wr-pick">Showing only '+esc(nameOf(selSid))+'<button type="button" data-clear="1">Show everyone</button></div>':'');
     // The same "Showing only …" note sits in the top bar too, so it is seen on every tab (picking a boy filters all three).
@@ -1028,7 +1031,9 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeach
     selSid=sid; drawStrip(); drawRecTab(); drawEarlier(); applyStudentFilter();
   }
   window.applyStudentFilter=function(){
-    document.querySelectorAll('#letterHolder tr[data-sid],#tableHolder tr[data-sid]').forEach(tr=>{ tr.hidden=!!selSid&&tr.dataset.sid!==selSid; });
+    const cnt=R&&R.filters().problems?recorded():null;
+    document.querySelectorAll('#letterHolder tr[data-sid],#tableHolder tr[data-sid]').forEach(tr=>{ const sid=tr.dataset.sid;
+      tr.hidden=(!!selSid&&sid!==selSid)||(!!R&&!R.keep(sid,nameOf(sid)))||!!(cnt&&cnt[sid]); });
   };
 
   /* ---------- Earlier ---------- */
@@ -1076,7 +1081,7 @@ window.B3SiteSettings.onAuthStateChanged((user, authorized, access) => loadTeach
       });
       historyState='ok';
     }catch(e){ console.warn('Rashi history',e); historyState='failed'; }
-    drawStrip(); drawEarlier();
+    drawStrip(); drawEarlier(); if(R) applyStudentFilter();
   }
 
   const baseRender=renderRecordings;

@@ -606,7 +606,7 @@ body.reports-focused #mainContent>div:has(#reportGenerateBtn){justify-content:fl
   </div>
 </div>
 
-<script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-storage-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
@@ -850,7 +850,7 @@ B3SiteSettings.onAuthStateChanged(async(user,authorized,access)=>{
   if(allowed){
     allAttemptsCache=null;
     await loadStudents();
-    if(new URLSearchParams(location.search).get('review')!=='disputes') setTab('overview');
+    if(new URLSearchParams(location.search).get('review')!=='disputes') setTab(window.B3Report?'roster':'overview');
   }
 });
 

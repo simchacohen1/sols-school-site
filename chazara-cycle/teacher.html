@@ -79,7 +79,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
 .pactions button.go{background:#1f6fe5;color:#fff}
 .pmsg{min-height:18px;font-weight:800;font-size:13px;color:#8a3a3a}
 </style>
-<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
 <script src="cycle-core.js?v=20261222-grid1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
@@ -133,17 +133,32 @@ function drawTabs(){
 const short=d=>{const p=d.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).toLocaleDateString(undefined,{weekday:"short",timeZone:"UTC"})};
 const long=d=>{const p=d.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).toLocaleDateString(undefined,{month:"short",day:"numeric",timeZone:"UTC"})};
 function val(r){switch(sortKey){case"size":return r.cycleSize;case"place":return r.cycleSize?r.place/r.cycleSize:-1;case"minutes":return r.weekMinutes;case"points":return r.weekPoints;case"reviews":return (r.reviewsWeek||0)*1e6+(r.reviewsTotal||0);default:return r.name.toLowerCase()}}
+/* Inside Class Reports (shared/report-view.js): its filters leave boys out, every boy's pesukim are open, and only the pesukim of the
+   searched pasuk or of this perek are listed. "This perek" = the perek the class is learning now (the same rule as the boys' page),
+   or, when no perek is set for the class, the one most boys are up to. */
+const R=window.B3Report||null;
+function reportRef(){
+ if(!R)return null;
+ if(R.ref())return R.ref();
+ if(!R.filters().perek)return null;
+ const now=CC.classPerek(choice);if(now)return {sefer:now.sefer,perek:now.perek,pasuk:0};
+ const n={};rows.forEach(r=>{const p=CC.parseKey(r.next);if(p){const k=p.sefer+"_"+p.perek;n[k]=(n[k]||0)+1}});
+ const best=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];
+ return best?{sefer:best.split("_")[0],perek:Number(best.split("_")[1]),pasuk:0}:null;
+}
+const inReport=r=>!R||(R.keep(r.id,r.name)&&(!R.filters().problems||!(r.reviewsWeek||r.weekMinutes)));
+if(R)R.onChange(()=>{if(data)draw()});
 function draw(){
- const list=rows.slice().sort((a,b)=>{const x=val(a),y=val(b);return (x>y?1:x<y?-1:0)*sortDir});
+ const only=reportRef(),list=rows.filter(inReport).sort((a,b)=>{const x=val(a),y=val(b);return (x>y?1:x<y?-1:0)*sortDir});
  $("rows").innerHTML=list.map(r=>{
   const week=data.days.map(d=>{const x=r.days[d];return '<div class="wd'+(x?' has':'')+'" title="'+esc(long(d)+(x?': '+x.minutes+' min, '+x.points+' point'+(x.points===1?'':'s')+', '+x.sessions+' session'+(x.sessions===1?'':'s'):': no Chazara'))+'">'+esc(short(d))+'<b>'+(x?x.minutes:'—')+'</b></div>'}).join("");
   const place=r.cycleSize?'<span class="bar"><i style="width:'+Math.round(r.place/r.cycleSize*100)+'%"></i></span>'+r.place+' of '+r.cycleSize+' · next '+esc(CC.refLabel(r.next,true))+(r.round>1?' · round '+r.round:''):'<span class="muted">No pesukim yet</span>';
-  const counts=Object.entries(r.reviewCounts||{});
-  const chips=counts.length?'<div class="chips">'+counts.map(([k,n])=>'<span class="chip">'+esc(CC.hebRef(k,new Set(counts.map(([x])=>x.split("_")[0])).size>1))+'<i>×'+n+'</i></span>').join("")+'</div>':'<span class="muted">No pesukim reviewed yet.</span>';
-  const open=openRows.has(r.id);
+  const counts=Object.entries(r.reviewCounts||{}).filter(([k])=>{const p=only&&CC.parseKey(k);return !only||(p&&p.perek===only.perek&&(!only.pasuk||p.pasuk===only.pasuk)&&(!only.sefer||p.sefer===only.sefer))});
+  const chips=counts.length?'<div class="chips">'+counts.map(([k,n])=>'<span class="chip">'+esc(CC.hebRef(k,new Set(counts.map(([x])=>x.split("_")[0])).size>1))+'<i>×'+n+'</i></span>').join("")+'</div>':'<span class="muted">'+(only?'Nothing reviewed in '+only.perek+(only.pasuk?':'+only.pasuk:'')+' yet.':'No pesukim reviewed yet.')+'</span>';
+  const open=R?counts.length>0&&!openRows.has(r.id):openRows.has(r.id);
   return '<tr class="boy '+(r.cycleSize||r.weekMinutes||r.reviewsTotal?'':'none')+'" data-id="'+esc(r.id)+'" aria-expanded="'+open+'" title="Tap to see how many times he reviewed each pasuk"><td><b>'+(open?'▾ ':'▸ ')+esc(r.name)+'</b></td><td>'+r.cycleSize+'</td><td>'+place+'</td><td class="rv">'+(r.reviewsTotal==null?'<span title="The server does not send review counts yet">—</span>':'<b>'+(r.reviewsWeek||0)+'</b> <span>· '+r.reviewsTotal+'</span>')+'</td><td>'+r.weekMinutes+'</td><td>⭐ '+r.weekPoints+'</td><td><div class="week">'+week+'</div></td></tr>'+
    (open?'<tr class="detail" data-for="'+esc(r.id)+'"><td colspan="7">'+chips+'</td></tr>':'');
- }).join("")||'<tr><td colspan="7" class="muted">No students in this class yet.</td></tr>';
+ }).join("")||'<tr><td colspan="7" class="muted">'+(R&&rows.length?esc(R.emptyText()):'No students in this class yet.')+'</td></tr>';
  $("rows").querySelectorAll("tr.boy").forEach(tr=>tr.onclick=()=>{const id=tr.dataset.id;openRows.has(id)?openRows.delete(id):openRows.add(id);draw()});
 }
 function summary(){
@@ -162,6 +177,7 @@ async function loadChoice(){
  $("choiceBar").hidden=false;$("choiceLabel").textContent="…";
  try{choice=CC.perakimChoice((await db.ref(choicePath(current)).once("value")).val())}catch(e){console.error(e);choice=null}
  $("choiceLabel").textContent=choice?CC.perakimLabel(choice):"All perakim";
+ if(R&&data)draw();
 }
 function drawGrid(){
  const n=CC.seferInfo(draft.sefer).perakim;

@@ -54,6 +54,7 @@
     'multiplayer-center': rect(5, 14, 38, 22, PK, 11) + line('M15 20v10M10 25h10') + circ(32, 21, 2.500, W) + circ(37, 26, 2.500, W) + circ(27, 26, 2.500, W) + circ(32, 31, 2.500, W),
     /* --- reports --- */
     'class-dashboard': rect(6, 8, 36, 32, W, 4) + rect(12, 26, 6, 10, B, 1) + rect(21, 18, 6, 18, G, 1) + rect(30, 12, 6, 24, O, 1),
+    'class-reports': rect(8, 6, 32, 36, W, 4) + rect(12, 11, 7, 26, B, 2) + line('M23 15h12M23 23h12M23 31h8'),
     'activity-history': circ(24, 24, 17, W) + line('M24 13v11l8 5') + circ(24, 24, 1.500, K),
     /* --- section headers and the weekly-marks strip --- */
     'sec-live': circ(24, 26, 5, R) + line('M14 16a14 14 0 0 0 0 20M34 16a14 14 0 0 1 0 20M8 10a22 22 0 0 0 0 32M40 10a22 22 0 0 1 0 32'),
@@ -109,6 +110,7 @@
     'weekly-quiz': R2(8, 8, 28, 34, '#e3efff', 3) + R2(15, 5, 14, 7, '#3a6fd8', 2) + '<path d="M13 20h4M13 27h4M13 34h4" stroke="#3a6fd8" stroke-width="3" stroke-linecap="round"/><path d="M21 20h10M21 27h10M21 34h6" stroke="#9aa6bd" stroke-width="2.4" stroke-linecap="round"/>' + P2('M31 36l12-19 4 3-12 19-6 2z', '#ffc83a') + P2('M41 17l4 3 2-3-4-3z', '#ef476f', 1.4),
     'class-activities': R2(7, 9, 34, 24, '#2f6fd6', 3) + R2(10, 12, 28, 18, '#7cc0ff', 1.5, 0) + P2('M21 16l11 6-11 6z', '#ffffff', 1.5) + P2('M3 35h42l-4 6H7z', '#cfd8e6') + HI('M11 13h16l-6 16H11z'),
     'class-dashboard': R2(5, 7, 38, 27, '#1e5aa8', 3) + R2(8, 10, 32, 21, '#eaf4ff', 1.5, 0) + R2(12, 22, 5, 7, '#3a86ff', 1, 1.2) + R2(20, 17, 5, 12, '#2bb673', 1, 1.2) + R2(28, 13, 5, 16, '#ffc83a', 1, 1.2) + '<path d="M24 34v5M15 41h18" stroke="' + D + '" stroke-width="3" stroke-linecap="round"/>',
+    'class-reports': R2(6, 5, 36, 38, '#ffffff', 4) + R2(10, 9, 9, 30, '#3a6fd8', 2) + '<path d="M24 15h13M24 24h13M24 33h8" stroke="#2a9d5b" stroke-width="3.4" stroke-linecap="round"/>',
     'activity-history': R2(5, 9, 32, 30, '#ffffff', 4) + P2('M5 13a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v6H5z', '#e63946') + '<path d="M12 6v6M30 6v6" stroke="' + D + '" stroke-width="3" stroke-linecap="round"/><path d="M11 25h4M19 25h4M27 25h4M11 32h4M19 32h4" stroke="#9aa6bd" stroke-width="3" stroke-linecap="round"/>' + C2(36, 34, 9, '#ffffff') + '<path d="M36 28v6l4 2" fill="none" stroke="' + D + '" stroke-width="2.2" stroke-linecap="round"/>'
   };
   Object.keys(RICH).forEach(function (k) { ICONS[k] = RICH[k]; });

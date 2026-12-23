@@ -78,6 +78,7 @@
     {id:"chavrusa",icon:"👥",title:"Chavrusa of the Day",href:"chavrusa/index.html",grant:"chavrusa",audiences:["admin","teacher"]},
     {id:"name-picker",icon:"🎡",title:"Name Picker",href:"name-picker/index.html",grant:"name-picker",audiences:["admin","teacher"]},
     {id:"class-dashboard",icon:"📊",title:"Class Dashboard",href:"class-dashboard/index.html",audiences:["admin"]},
+    {id:"class-reports",icon:"📋",title:"Class Reports",href:"class-reports/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"activity-history",icon:"🕘",title:"Activity History",href:"activity-history/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"bug-reports",icon:"🐞",title:"Bug reports",href:"bug-reports/index.html",audiences:["admin","teacher"],noPreview:true},
     {id:"student-report",icon:"📈",title:"Student Report — All Tools",teacherTitle:"Student Report",href:"student-report/index.html",audiences:["admin","teacher"],previewTool:"student-report"},

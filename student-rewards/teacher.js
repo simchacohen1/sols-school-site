@@ -318,10 +318,11 @@ async function loadRoot(){
   if(!state.classId||!state.root.classes?.[state.classId]?.active){
     const list=activeClasses(),names={};list.forEach(c=>{names[c.id]=c.name});
     const wanted=requestedClassId();
+    if(globalThis.B3Report&&!wanted){state.classId="";return}   // Class Reports asked for a class with no points yet: never show another class
     state.classId=await B3ClassGate.choose({ids:list.map(c=>c.id),names,requested:wanted||"-"});
   }
   if(!state.draftDirty)prepareDraft();renderClassSelect();setHeader();buildNav();
-  setTimeout(()=>{sweepAutomaticPosukPoints()},0);
+  if(!globalThis.B3Report)setTimeout(()=>{sweepAutomaticPosukPoints()},0);   // a report only reads
 }
 async function ensureRewardModelV2(){
   if(state.root?.settings?.rewardModelV2Seeded===true)return false;
@@ -361,7 +362,7 @@ function prepareDraft(){
   }
 }
 function isSavedDay(){return roster().some(s=>state.root?.dailyAwards?.[s.id]?.[state.classId]?.[state.date])}
-function render(){if(!state.root||!state.user)return;setHeader();buildNav();document.querySelectorAll("#nav [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===state.tab));const p=$("#page");
+function render(){if(!state.root||!state.user)return;if(globalThis.B3Report){$("#page").innerHTML=reportGrid();return}setHeader();buildNav();document.querySelectorAll("#nav [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===state.tab));const p=$("#page");
   if(state.tab==="Today")p.innerHTML=todayPage();
   if(state.tab==="Students")p.innerHTML=studentsPage();
   if(state.tab==="Prize Store")p.innerHTML=prizeStorePage();
@@ -1150,6 +1151,22 @@ async function review(sid,key,decision,{quiet=false,reason=""}={}){
   await sdb().ref().update(updates);if(!quiet)toast(`Request ${status}`);return true
 }
 function reportRows(){const out=[];for(const s of roster()){const dates=new Set([...Object.keys(state.root.dailyAwards?.[s.id]?.[state.classId]||{}),...Object.keys(state.root.dailyAttendance?.[s.id]?.[state.classId]||{})]);for(const date of dates){const a=state.root.dailyAttendance?.[s.id]?.[state.classId]?.[date],aw=state.root.dailyAwards?.[s.id]?.[state.classId]?.[date];out.push({student:s.name,date,status:a?.status||"present",points:Number(aw?.points||0)})}}return out.sort((a,b)=>b.date.localeCompare(a.date)||a.student.localeCompare(b.student))}
+/* Class Reports (shared/report-view.js): the same daily history as a grid, boys down the side and days across, newest day first.
+   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up. */
+function reportGrid(){
+  const R=window.B3Report,points=R.tool==="points",days=new Set(),by={};
+  for(const s of roster()){by[s.id]={};for(const [date,a] of Object.entries(state.root.dailyAttendance?.[s.id]?.[state.classId]||{}))if(R.inDay(date)){days.add(date);(by[s.id][date]||={}).status=a?.status||"present"}
+    for(const [date,aw] of Object.entries(state.root.dailyAwards?.[s.id]?.[state.classId]||{}))if(R.inDay(date)){days.add(date);(by[s.id][date]||={}).points=Number(aw?.points||0)}}
+  const list=[...days].sort().reverse(),here=c=>c&&(c.status||"present")!=="absent";
+  const rows=roster().map(s=>{const c=by[s.id];return {s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>c[d]&&!here(c[d])).length,none:list.filter(d=>!(c[d]?.points>0)).length}})
+    .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name)&&(!R.filters().problems||(points?r.none:r.absent)>0));
+  const say=t=>`<div class="b3-report-empty">${esc(t)}</div>`;
+  if(!list.length)return say(`Nothing was saved in ${points?"Daily Points":"Attendance"} for these days (${R.text()}).`);
+  if(!rows.length)return say(R.emptyText());
+  const cell=c=>points?(c?.points>0?`<td>${c.points} ★</td>`:`<td class="rg-bad">${c&&!here(c)?"Absent":"—"}</td>`):!c?'<td class="rg-none">—</td>':here(c)?'<td class="rg-ok">✓</td>':'<td class="rg-bad">Absent</td>';
+  return `<div class="report-grid" data-report-grid="${points?"points":"attendance"}"><table><thead><tr><th scope="col">Boy</th><th scope="col">${points?"Total":"Absent"}</th>${list.map(d=>`<th scope="col">${esc(R.shortDay(d))}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r.s.name)}</th><td><b>${points?r.total+" ★":r.absent||"0"}</b></td>${list.map(d=>cell(r.c[d])).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+if(window.B3Report)window.B3Report.onChange(()=>render());
 function exportCSV(){const q=v=>`"${String(v).replaceAll('"','""')}"`;const csv=[["Student","Date","Attendance","Points"],...reportRows().map(r=>[r.student,r.date,r.status,r.points])].map(row=>row.map(q).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`brightpath-${state.classId}-${C.schoolDateString()}.csv`;a.click();URL.revokeObjectURL(a.href)}
 async function addStudent(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newStudentName").value.trim();if(!name)return;const id=`student-${crypto.randomUUID?crypto.randomUUID():Date.now()}`,ini=initials(name),colors=["#7c3aed","#2563eb","#0891b2","#059669","#d97706","#dc2626","#9333ea","#4f46e5"],color=colors[Math.floor(Math.random()*colors.length)];await db.ref().update({[`${ROOT}/students/${id}`]:{id,classId:state.classId,name,initials:ini,color,rewardBalance:0,active:true},[`${ROOT}/enrollments/${state.classId}/${id}`]:true});toast("Student added")}
 async function addClass(e){if(state.teacherMode){toast("Only the administrator can change this.","error");return}e.preventDefault();const name=$("#newClassName").value.trim();if(!name)return;const id=`class-${crypto.randomUUID?crypto.randomUUID():Date.now()}`;await db.ref(`${ROOT}/classes/${id}`).set({id,name,schoolYear:state.root.settings?.schoolYear||"2026–27",active:true});toast("Class added")}

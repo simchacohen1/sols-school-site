@@ -71,28 +71,38 @@
       const hist = all.slice(-5).reverse().map(x => x.day + ': ' + (x.to ? 'Level ' + x.from + ' to ' + x.to + ', ' : 'from Level ' + x.from + ', ') + moved(x)).join('\n');
       return `<span class="retested" title="${esc(hist)}">${t.up ? `<b>▲ ${moved(t)}</b>` : moved(t)}<small>${agoText(E.diffDays(day, t.day))}${t.up ? `: ${t.from} → ${t.to}` : ''}</small></span>`;
     };
+    /* Inside Class Reports (shared/report-view.js): the practice column adds up the chosen days, and its filters leave boys out. */
+    const R = window.B3Report || null;
+    const practiced = r => {
+      const daily = r.data.daily || {}; if (!R) return daily[day];
+      return Object.keys(daily).filter(R.inDay).reduce((t, k) => { const x = daily[k] || {}; return { right: (t ? t.right : 0) + (Number(x.right) || 0), done: (t ? t.done : 0) + (Number(x.done) || 0) }; }, null);
+    };
+    const shown = (r, start, needsWork) => !R || (R.keep(r.sid, r.name) && (!R.filters().problems || !start || needsWork > 0 || !practiced(r)));
     const renderBoys = () => {
+      if (R) $('practicedHead').textContent = R.hasRange() ? 'Practiced (' + R.text() + ')' : 'Practiced (all days)';
       $('boysBody').innerHTML = rows.map(r => {
         const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
         const note = r.data.teacher || {};
         // the level the teacher set counts at once, even before the boy has opened the page and picked it up
         const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = Number(eff.profile.start) ? E.updateProfile(bank, words, eff.profile).profile : eff.profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
         const sm = E.summary(bank, words, prof);
-        const d = (r.data.daily || {})[day];
+        const d = practiced(r);
         const last = prof.lastActive;
         const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
         const lastTxt = ago == null ? 'never' : agoText(ago);
         const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
         const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
+        if (!shown(r, start, sm.needsWork)) return '';
         const pending = !start ? E.readLevel(note.startLevel, bank) : 0;
         return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
-      }).join('') || '<tr><td colspan="10">No boys in this class yet.</td></tr>';
+      }).join('') || '<tr><td colspan="10">' + (R && rows.length ? esc(R.emptyText()) : 'No boys in this class yet.') + '</td></tr>';
     };
     rows.forEach(r => {
       const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
       Object.keys(words).forEach(id => { const w = words[id]; const wr = Object.values(w.wrong || {}).reduce((t, n) => t + (Number(n) || 0), 0); if (wr) { const o = missedTotals[id] || (missedTotals[id] = { wrong: 0, boys: 0 }); o.wrong += wr; o.boys++; } });
     });
     renderBoys();
+    if (R) R.onChange(renderBoys);
     // the teacher's note on a boy: his starting level, or a retake of the placement test. Only the teacher writes it; the boy picks it up when he opens the page.
     const writeNote = async (sid, patch) => {
       const r = rows.find(x => x.sid === sid); if (!r) return;

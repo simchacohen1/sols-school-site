@@ -922,7 +922,7 @@ td.wdi-x,i.wdi-x{background:#fecaca;color:#b91c1c;font-weight:800}
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="grading-queue.js"></script><script src="../rashi-letters/history-core.js?v=20261126-onepage"></script><script src="who-recorded.js?v=20261127-onepage"></script><script src="posuk-word-marks-core.js?v=20261122"></script>
-<script src="who-did-it.js?v=20261216"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="who-did-it.js?v=20261222-reports1"></script>
 <script src="posuk-smaller-parts.js?v=20261222-smaller"></script><script src="smaller-parts-editor.js?v=20261222-smaller"></script>
 
 <script>
@@ -1522,6 +1522,10 @@ function whoDidItTab(){
     },
     setSource: (audio, path, url) => B3PrivateMedia.setSource(audio, path, url),
     openBoy: sid => openStudentAt(sid, null, 'readtranslate'),
+    // Inside Class Reports: its shared filters, and the pesukim practiced (the older way) in the chosen dates.
+    view: () => window.B3Report || null,
+    olderKeys: inRange => Object.keys(studentsMap).flatMap(sid => Object.entries((allAttemptsCache && allAttemptsCache[sid]) || {})
+      .filter(([, tries]) => Object.values(tries || {}).some(a => a && attemptHasResult(a) && inRange(a.timestamp))).map(([key]) => key)),
     isShown: () => currentTeacherTab === 'who'
   });
   return whoDidIt;
@@ -1821,6 +1825,7 @@ async function refreshWaitingBadge(){
   return n;
 }
 async function openStartTab(){
+  if(globalThis.B3Report){ setTab(B3Report.tool === 'chidon' ? 'reports' : 'who'); return; }   // inside Class Reports: straight to the by-boy view
   if(markingViewRequested){ setTab('grade'); return; }
   let waiting = 1;   // if the count cannot be read, open Marking as before (it shows its own error)
   try{ waiting = await refreshWaitingBadge(); }catch(err){ console.warn('Could not count the waiting recordings', err); }
@@ -2848,6 +2853,7 @@ async function loadReportsTab(){
     // Show a report immediately with the default filters (All Students,
     // All Parshas, Flat List) instead of leaving the board blank until
     // something is clicked.
+    if(globalThis.B3Report) B3Report.prepare();   // Class Reports sets the dates, the comprehension scores and "By Student"
     renderReportResults();
   }catch(err){
     mainEl.innerHTML = '<div class="empty-msg">Could not load reports.</div>';

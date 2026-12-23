@@ -44,6 +44,7 @@
     { id: 'daily-points', section: 'class', hidden: true },
     { id: 'gallery', section: 'class', hidden: true },
     { id: 'tag', section: 'class', hidden: true },
+    { id: 'class-reports', section: 'reports' },
     { id: 'class-dashboard', section: 'reports' },
     { id: 'activity-history', section: 'reports' }
   ];

@@ -497,7 +497,7 @@ button.send-back-go:hover{background:#a04a00}
   <section class="screen" id="screenPreview" hidden aria-labelledby="previewHeading"><div class="screen-head"><button class="sec backHome">← Home</button><h1 id="previewHeading">Preview Student View</h1></div><div class="fake-banner"><strong>Fictional sample</strong><br>This is a read-only example. It does not use student records and cannot save or submit work.</div><div id="fakeStudent"></div></section>
 </div>
 </main>
-<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script>
@@ -798,7 +798,13 @@ function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,ca
 var BOY_LEVEL={behind:'Behind',some:'Some missing',all:'All done',none:'Nothing given yet'};
 // Absent / Excused for an assignment: not counted for him at all (not given, not missing).
 function boyState(a,s){var k=kindOf(a,s);return k==='excused'?'excused':k==='done'?'done':k==='handed'?'waiting':k==='returned'?'returned':'open'}
-function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}});
+// Inside Class Reports (shared/report-view.js) its filters leave out assignments and boys; everywhere else nothing is left out.
+// An assignment belongs to a time when it was open on one of those days: from the day it was given until it was due (or since).
+function inReport(a){var R=window.B3Report;if(!R)return true;var r=R.msRange(),given=givenAt(a)||0,end=a.dueAt!=null?Math.max(a.dueAt,given):Infinity;return R.hasItem(a.title)&&given<r[1]&&end>=r[0]}
+function boyInReport(m){var R=window.B3Report;return !R||(R.keep(m.id,m.name)&&(!R.filters().problems||m.missing.length>0))}
+if(window.B3Report){state.reportView='students';window.B3Report.onChange(function(){state.sel=null;if(state.data&&!$('screenAssignments').hidden)renderReports()})}
+function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'&&inReport(a)}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}}).filter(boyInReport);
+  if(!rows.length&&window.B3Report){box.append(el('div',window.B3Report.emptyText(),'card muted'));return}
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
   box.append(el('p','Worst first. Red: past due. Yellow: some missing. Green: all done. Tap a name for everything he has.','boy-key'));
   var list=el('div',null,'boy-rows');

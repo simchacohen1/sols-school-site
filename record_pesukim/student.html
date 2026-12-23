@@ -1332,22 +1332,37 @@ document.documentElement.classList.add('tool-' + window.POSUK_TOOL_MODE);
   .split-ctl .seal-btn{ width:58px; height:58px; font-size:1.5rem; }
   .split-ctl audio{ height:34px; max-width:100%; }
   .split-ctl .status-tag{ flex:1 1 100%; }
-  /* Smaller parts: many short pieces, so they sit two in a row, read from the right like the posuk. A piece not recorded yet
-     is one line (button and words side by side); once recorded, its player and buttons go under the words. */
+  /* Smaller parts: ONE column, top to bottom (never two side by side: boys then record in the wrong order). Every part is
+     one line: its big number on the left, its words and its own mic on the right. On a phone the player goes under the words. */
   #smallOnBtn{ margin-left:8px; }
-  #splitList.small{ display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; direction:rtl; }
-  #splitList.small .split-row{ direction:ltr; margin:0; padding:7px 10px; gap:4px 10px; grid-template-columns:30px auto minmax(0,1fr); align-items:center; }
-  #splitList.small .split-num{ grid-area:1 / 1; }
-  #splitList.small .split-ctl{ grid-area:1 / 2; gap:6px 10px; }
-  #splitList.small .split-he{ grid-area:1 / 3; line-height:1.5; }
-  #splitList.small .split-ctl .seal-btn{ width:46px; height:46px; font-size:1.2rem; }
-  #splitList.small .split-ctl audio{ flex:1 1 130px; min-width:0; width:130px; }
-  #splitList.small .split-ctl .status-tag{ flex:0 1 auto; max-width:150px; }
-  #splitList.small .split-ctl .status-tag:empty{ display:none; }
-  #splitList.small .split-row.recorded .split-ctl, #splitList.small .split-row.is-recording .split-ctl{ grid-area:2 / 1 / auto / -1; }
-  #splitList.small .split-row.recorded .split-he, #splitList.small .split-row.is-recording .split-he{ grid-area:1 / 2 / auto / -1; }
-  #splitList.small .split-row.recorded .status-tag, #splitList.small .split-row.is-recording .status-tag{ flex:1 1 100%; max-width:none; }
-  @media(max-width:640px){ #splitList.small{ grid-template-columns:minmax(0,1fr); } }
+  #splitList.small{ display:flex; flex-direction:column; width:100%; gap:5px; }
+  #splitList.small .split-row{ display:flex; align-items:center; gap:4px 10px; margin:0; padding:4px 10px; scroll-margin:14px 0; text-align:left; }
+  #splitList.small .split-row.current{ border-color:#1f3d73; background:#e8f0ff; box-shadow:inset 6px 0 0 #1f3d73; }
+  #splitList.small .split-row.is-recording{ border-color:#c0392b; background:#fff3f1; box-shadow:inset 6px 0 0 #c0392b; }
+  #splitList.small .split-ctl{ display:contents; }
+  #splitList.small .split-num{ flex:0 0 38px; width:38px; height:38px; font-size:1.35rem; }
+  #splitList.small .split-row.recorded .split-num{ background:#1e7d3c; }
+  #splitList.small .split-check{ order:1; flex:0 0 auto; font-size:1.2rem; line-height:1; }
+  #splitList.small .split-now{ order:2; flex:0 0 auto; padding:2px 10px; border-radius:999px; background:#1f3d73; color:#fff; font-weight:800; font-size:.85rem; white-space:nowrap; }
+  #splitList.small .status-tag{ order:3; flex:1 1 0; min-width:0; min-height:0; }
+  #splitList.small .mic-meter{ order:4; flex:0 0 60px; }
+  #splitList.small audio{ order:5; flex:0 0 120px; width:120px; min-width:0; height:34px; }
+  #splitList.small .ghost-delete{ order:6; flex:0 0 auto; padding:5px 9px; }
+  #splitList.small .teacher-audio-hint{ order:7; }
+  #splitList.small .split-he{ order:8; flex:0 1 auto; max-width:60%; line-height:1.5; }
+  #splitList.small .seal-btn{ order:9; flex:0 0 44px; width:44px; height:44px; font-size:1.2rem; }
+  /* While they are open, the posuk box and the Prev / Next buttons scroll away with the page: stuck on top they cover the parts. */
+  html.small-parts-open #scrollBox{ position:static; }
+  @media(max-width:959px){ html.small-parts-open .nav-arrow{ position:absolute; } }
+  @media(max-width:640px){
+    #splitList.small .split-row{ flex-wrap:wrap; gap:4px 8px; }
+    #splitList.small .split-he{ order:2; flex:1 1 calc(100% - 132px); max-width:none; }
+    #splitList.small .seal-btn{ order:2; }
+    #splitList.small .split-now{ order:3; }
+    #splitList.small .status-tag{ flex:1 1 120px; }
+    #splitList.small .status-tag:empty{ display:none; }
+    #splitList.small audio{ flex:1 1 120px; }
+  }
   #newGrades:empty{ display:none; }
   .ng-box{ margin:0 0 14px; padding:14px; border-radius:16px; background:#ecfdf3; border:3px solid #16a34a; }
   .ng-box h2{ margin:0 0 4px; font-size:1.4rem; color:#14532d; }
@@ -7649,6 +7664,7 @@ function applySplitUi(){
   combinedEl('smallOnBtn').classList.toggle('hidden', !canSmall);
   combinedEl('splitPanel').classList.toggle('hidden', combinedLocked || !splitOn);
   combinedEl('combinedRecordStage').classList.toggle('hidden', combinedLocked || splitOn);
+  document.documentElement.classList.toggle('small-parts-open', splitOn && !combinedLocked && splitLevel === 'small');
 }
 function refreshSplitSend(){
   const btn = combinedEl('combinedSubmitBtn');
@@ -7658,7 +7674,7 @@ function refreshSplitSend(){
 function splitRowEl(i){ return document.querySelector('#splitList .split-row[data-part="' + i + '"]'); }
 function drawSplitRow(i){
   const row = splitRowEl(i); if(!row) return;
-  const r = splitRecs[i], recording = splitRecIdx === i && splitRecorder && splitRecorder.state === 'recording';
+  const r = splitRecs[i], recording = splitRecIdx === i && splitRecorder && splitRecorder.state === 'recording', small = splitLevel === 'small';
   row.classList.toggle('recorded', !!r && !recording);
   row.classList.toggle('is-recording', !!recording);
   const btn = row.querySelector('.seal-btn');
@@ -7669,26 +7685,49 @@ function drawSplitRow(i){
   if(r && r.url){ if(audio.getAttribute('src') !== r.url) audio.src = r.url; audio.classList.remove('hidden'); }
   else{ audio.pause(); audio.removeAttribute('src'); audio.classList.add('hidden'); }
   del.classList.toggle('hidden', !r || !!recording);
-  if(recording) st.textContent = '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
+  if(recording) st.textContent = small ? '🎙️ Recording… read it, then say it in English. Tap ⏹️ at the end.' : '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
+  else if(r && small) st.textContent = Math.round((r.durationMs || 0) / 1000) + ' sec' + (r.saved ? ', recorded and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…');
   else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
-  else st.textContent = splitLevel === 'small' ? '' : 'Not recorded yet';
+  else st.textContent = small ? '' : 'Not recorded yet';
+  markCurrentSplitRow();
+}
+// The part to do now: the one being recorded, or else the first one from the top that has no recording yet (-1 = all done).
+function currentSplitPart(){ return splitRecIdx >= 0 ? splitRecIdx : splitRecs.findIndex(r => !r); }
+// Smaller parts only: highlights the current part and checks off the finished ones.
+function markCurrentSplitRow(){
+  if(splitLevel !== 'small') return;
+  const now = combinedLocked ? -1 : currentSplitPart();
+  document.querySelectorAll('#splitList .split-row').forEach(row => {
+    const i = Number(row.dataset.part), on = i === now;
+    row.classList.toggle('current', on);
+    if(on) row.setAttribute('aria-current', 'step'); else row.removeAttribute('aria-current');
+    row.querySelector('.split-now').classList.toggle('hidden', !on || splitRecIdx >= 0);
+    row.querySelector('.split-check').classList.toggle('hidden', !splitRecs[i] || splitRecIdx === i);
+  });
+}
+// After a part is recorded, the next one comes into view by itself.
+function showCurrentSplitPart(){
+  const row = splitLevel === 'small' ? splitRowEl(currentSplitPart()) : null;
+  if(row) row.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 function drawAllSplitRows(){ splitRecs.forEach((_r, n) => drawSplitRow(n)); }
 function renderSplitRows(){
   const list = combinedEl('splitList');
-  list.classList.toggle('small', splitLevel === 'small');
+  const small = splitLevel === 'small';
+  list.classList.toggle('small', small);
   list.innerHTML = splitTexts.map((text, i) =>
-    '<div class="split-row" data-part="' + i + '">' +
+    '<div class="split-row" data-part="' + i + '"' + (small ? ' data-bug-avoid' : '') + '>' +
       '<div class="split-num">' + (i + 1) + '</div>' +
+      (small ? '<span class="split-check hidden" role="img" aria-label="Done">✅</span><span class="split-now hidden">👉 Now</span>' : '') +
       '<div class="split-he" lang="he">' + safeHebrewHtml(text) + '</div>' +
       '<div class="split-ctl">' +
         '<button class="seal-btn" type="button" aria-label="Record part ' + (i + 1) + '">🎙️</button>' +
         '<div class="mic-meter hidden" id="split' + i + 'MicMeter"><div class="mic-meter-bar" id="split' + i + 'MicMeterBar"></div></div>' +
         '<audio controls class="hidden"></audio>' +
-        '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record this part again">🗑️ Record again</button>' +
+        '<button class="btn ghost-delete hidden" type="button" title="Throw this recording away and record this part again" aria-label="Throw away part ' + (i + 1) + ' and record it again">🗑️' + (small ? '' : ' Record again') + '</button>' +
         '<span class="status-tag">Not recorded yet</span>' +
       '</div></div>').join('');
-  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. Record one part at a time (read it, then say what it means in English). You can record any part again. Your parts are saved, and you send them all together at the end. Sending is free.';
+  combinedEl('splitHelp').textContent = 'This posuk is split into ' + splitTexts.length + ' parts. ' + (small ? 'Start at 1 and go down. Read each part, then say what it means in English.' : 'Record one part at a time (read it, then say what it means in English).') + ' You can record any part again. Your parts are saved, and you send them all together at the end. Sending is free.';
   list.querySelectorAll('.split-row').forEach(row => {
     const i = Number(row.dataset.part);
     row.querySelector('.seal-btn').onclick = () => toggleSplitRecording(i);
@@ -7811,6 +7850,7 @@ async function toggleSplitRecording(i){
       splitRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: elapsed, url: blobUrl, blobUrl, path: prev ? prev.path : '', saved: false };
       drawAllSplitRows();
       refreshSplitSend();
+      showCurrentSplitPart();
       saveSplitPart(i, key);
     };
     rec.start();

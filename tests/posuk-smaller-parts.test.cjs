@@ -78,6 +78,17 @@ test('the boys\' page: whole posuk first, both levels, and Split into parts is u
   assert.match(student, /texts\.length > B3SmallerParts\.MAX_PARTS/, 'saved smaller parts come back after leaving');
 });
 
+// Two side by side looked like it went down but went right to left, so boys recorded in the wrong order (23 Dec 2026).
+test('Smaller parts are one column, top to bottom, with the current part marked and finished parts checked off', () => {
+  const css = student.match(/ {2}#splitList\.small\{([^}]*)\}/)[1];
+  assert.match(css, /display:flex; flex-direction:column;/);
+  assert.doesNotMatch(student, /#splitList\.small\{[^}]*(grid-template-columns|direction:rtl|row-reverse|column-reverse)/);
+  assert.match(student, /splitRecIdx >= 0 \? splitRecIdx : splitRecs\.findIndex\(r => !r\)/);
+  assert.match(student, /classList\.toggle\('current', on\)/);
+  assert.match(student, /class="split-check hidden"/);
+  assert.match(student, /html\.small-parts-open #scrollBox\{ position:static; \}/, 'the posuk box must not stay on top of the parts');
+});
+
 // ---- the server ----
 function fakeDb(initial = {}){
   const root = structuredClone(initial), ks = p => p.split('/');

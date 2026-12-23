@@ -92,6 +92,16 @@ test.describe.serial('posuk practice: split into parts', () => {
       } catch (e: any) { return { ok: false, error: String(e?.message || e) }; }
     });
     expect(result).toEqual({ ok: true });
+    // Every tool starts closed for a class: open Posuk Practice with the teacher's own switch (it closes by itself at the end of the day).
+    const panel = await teacherPage.context().newPage();
+    await panel.goto(SITE + '/multiplayer/index.html?classId=TEST-ALEF&class=TEST-ALEF&view=panel', { waitUntil: 'domcontentloaded' });
+    const sw = panel.locator('[data-switch="posuk-practice-scroll"]');
+    await expect(sw).toBeVisible({ timeout: 60000 });
+    await panel.waitForTimeout(2000);
+    if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+    await expect(sw).toHaveAttribute('aria-checked', 'true', { timeout: 30000 });
+    await shot(panel, '00-teacher-opened-posuk-practice');
+    await panel.close();
   });
 
   test('normal one-recording way is still the default, with a Split button', async ({ browser }) => {

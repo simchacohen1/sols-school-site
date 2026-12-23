@@ -15,7 +15,8 @@
  *   gap         {type, q, text with ___ blanks, gapMode 'typed'|'dropdown', options[], answers[[accepted,...],...]}
  *   sorter      {type, q, items[] written in the CORRECT order}
  *   categorizer {type, q, categories[2-4], items[{t, c}]}              c = category position
- *   freetext    {type, q, modelAnswer? (teacher-only help for marking)}  the boy TYPES his answer; the teacher marks it
+ *   freetext    {type, q, modelAnswer? (teacher-only answer key)}  the boy TYPES his answer; the same as the key marks itself
+ *               correct (sameTyped), anything else waits for the teacher
  *
  * What a student is sent (publicQuestion) has no answer key until the teacher reveals
  * the answer or releases the score. Sorter / categorizer items are shuffled by a stable
@@ -64,6 +65,15 @@
   function norm(s) {
     return str(s).normalize('NFC').replace(/[֑-ׇ]/g, '').replace(/[־]/g, ' ')
       .replace(/[.,;:!?'"“”‘’״׳()\[\]{}]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  // A typed (free text) answer that IS the answer key: only capital letters, extra spaces and one final period may differ.
+  // Anything else (another word, other punctuation, a spelling slip) is not the same and waits for the teacher.
+  function plainTyped(s) {
+    return str(s).normalize('NFC').replace(/\s+/g, ' ').trim().replace(/ ?\.$/, '').toLowerCase();
+  }
+  function sameTyped(typed, key) {
+    var k = plainTyped(key);
+    return !!k && plainTyped(typed) === k;
   }
   // A pasuk split into tappable words. A lone sof-pasuk / punctuation joins the word before it.
   function tokenize(text) {
@@ -238,10 +248,11 @@
       return finish(t, { gaps: clean }, ok / nGaps);
     }
     if (t === 'freetext') {
-      // A typed answer has no key: it is saved WAITING for the teacher (pending) and counts 0 until the teacher marks it.
+      // The same as the answer key: right by itself. Otherwise it is saved WAITING for the teacher (pending) and counts 0 until marked.
       var typed = str(answer.text).replace(/\r\n?/g, '\n').trim();
       if (!typed) return bad('Type your answer first.');
       if (typed.length > LIMITS.freetextMax) return bad('That answer is too long (most ' + LIMITS.freetextMax + ' letters).');
+      if (sameTyped(typed, q.modelAnswer)) return { valid: true, answer: { text: typed }, fraction: 1, points: 1, correct: true, autoMarked: true };
       return { valid: true, answer: { text: typed }, fraction: 0, points: 0, correct: false, pending: true };
     }
     if (t === 'sorter') {
@@ -713,7 +724,7 @@
 
   return {
     TYPE_IDS: TYPE_IDS, LABELS: LABELS, HINTS: HINTS, ICONS: ICONS, PARTIAL: PARTIAL, LIMITS: LIMITS,
-    arr: arr, typeOf: typeOf, norm: norm, meaningScore: meaningScore, tokenize: tokenize, gapCount: gapCount, gapParts: gapParts,
+    arr: arr, typeOf: typeOf, norm: norm, sameTyped: sameTyped, meaningScore: meaningScore, tokenize: tokenize, gapCount: gapCount, gapParts: gapParts,
     permutation: permutation, publicQuestion: publicQuestion, grade: grade,
     pointsOf: pointsOf, answerOf: answerOf, status: status, fmtPoints: fmtPoints,
     keyText: keyText, answerText: answerText, questionLine: questionLine,

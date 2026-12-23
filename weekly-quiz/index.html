@@ -193,7 +193,7 @@
   }
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
-<script src="question-types.js?v=20261207-freetext"></script>
+<script src="question-types.js?v=20261223-automark"></script>
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
 <script src="hebrew-speech.js?v=20261129-heb2"></script>
 <script src="question-ui.js?v=20261207-freetext"></script>
@@ -434,6 +434,7 @@ async function directStudentQuiz(action,payload={}){
     const correct=graded.correct;
     const answer={type:WQTypes.typeOf(question),answer:graded.answer,choiceIndex:graded.answer.choiceIndex!==undefined?graded.answer.choiceIndex:-1,points:graded.points,originalPoints:graded.points,originalCorrect:correct,correct,adjusted:false,name:myName,submittedAt:firebase.database.ServerValue.TIMESTAMP};
     if(graded.pending===true)answer.pending=true;   // a typed answer waits for the teacher's mark
+    if(graded.autoMarked===true)answer.autoMarked=true;   // the same as the answer key: it marked itself
     const result=await db.ref(root+'/responses/'+launchId+'/'+sid+'/'+qi).transaction(current=>current===null?answer:undefined);
     if(!result.committed)throw quizError(409,'An answer is already saved for this question.');
     return {ok:true};

@@ -53,7 +53,7 @@ table.wq-grid{width:100%;border-collapse:separate;border-spacing:3px 2px;font-si
 .wq-grid th.qhead{background:#e8f0fb;border-radius:6px;cursor:pointer;min-width:46px}
 .wq-grid th.qhead:hover{background:#d6e5fa}
 .wq-grid th.qhead.qcurrent{background:#2f6bd8;color:#fff}
-.wq-grid th.stcol,.wq-grid td.stcol,.wq-grid td.stname{text-align:left;padding-left:8px;min-width:150px;max-width:260px;position:sticky;left:0;background:#fff;z-index:2;border-right:0}
+.wq-grid th.stcol,.wq-grid td.stcol,.wq-grid td.stname{text-align:left;padding-left:8px;padding-right:8px;min-width:150px;max-width:260px;position:sticky;left:3px;background:#fff;z-index:2;border-right:0}
 .wq-grid th.stcol{z-index:4;background:#fff;font-size:15px}
 .wq-grid td.stname{font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wq-grid td.stname:hover .stn{text-decoration:underline}
@@ -84,6 +84,15 @@ table.wq-grid{width:100%;border-collapse:separate;border-spacing:3px 2px;font-si
 .wq-switch input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
 .wq-switch input:checked{background:var(--blue)}
 .wq-switch input:checked::after{left:19px}
+
+/* Every question is in this one table. The names (left) and Score (right) stay put while it scrolls sideways; the white edges
+ * cover the gaps between boxes, so no answer shows through beside them. The 3px is the table's own gap (border-spacing):
+ * with 0 the two columns would slip 3px when the scrolling starts. */
+.wq-grid :is(th.stcol,td.stcol,td.stname){box-shadow:-4px 0 0 #fff,4px 0 0 #fff}
+.wq-grid :is(th.scorecol,td.live-mark,td.scorecol){position:sticky;right:3px;background:#fff;box-shadow:-4px 0 0 #fff,4px 0 0 #fff}
+.wq-grid td.live-mark{z-index:2}
+.wq-grid :is(th.scorecol,tfoot td.scorecol){z-index:4}
+.wq-grid tfoot td.scorecol{background:#eaf2fd}
 
 /* a boy's name opens this small menu */
 .boy-menu{position:fixed;z-index:60;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,80,.25);padding:12px;min-width:250px}

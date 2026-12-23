@@ -162,7 +162,7 @@ function attachLiveLaunch(id) {
   liveLaunchRef = db.ref(QROOT + '/launches/' + id); liveResponseRef = db.ref(QROOT + '/responses/' + id); liveCompletionRef = db.ref(QROOT + '/completions/' + id);
   const active = idv => byId(idv) && byId(idv).classList.contains('active');
   liveLaunchRef.on('value', s => { liveLaunch = s.val(); if (liveLaunch && liveLaunch.activeQuestion !== undefined && !liveQuestionPinned) currentQ = Number(liveLaunch.activeQuestion) || 0; renderLive(); renderLiveGrid(); });
-  liveResponseRef.on('value', s => { liveResponses = s.val() || {}; allResponses[id] = liveResponses; renderLiveGrid(); if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); });
+  liveResponseRef.on('value', s => { liveResponses = s.val() || {}; allResponses[id] = liveResponses; renderLiveGrid(); if (typeof renderMarkQuestion === 'function') { renderMarkQuestion(); autoMarkWaiting([id]); } if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); });
   liveCompletionRef.on('value', s => { completions[id] = s.val() || {}; if (active('panelResults')) renderResults(); if (active('panelProgress')) renderStudentProgress(); if (active('panelSetup')) renderPendingAssignments(); renderLiveGrid(); });
 }
 let liveQuestionPinned = false;
@@ -223,27 +223,56 @@ function renderLive() {
   if (typeof renderLiveExtras === 'function') renderLiveExtras();
   renderGridPager(qs.length);
 }
-/* ---- pages of 10 questions, and picking several questions at once (Open selected / Lock selected / Reveal answer) ----
- * The grid shows the page that holds the current question. Previous / Next move one question; the page buttons jump to the
- * first question of a page. With "Select questions" off, the buttons act on the current question, as before. */
+/* ---- quick jumps, and picking several questions at once (Open selected / Lock selected / Reveal answer) ----
+ * The grid is one table with EVERY question; it scrolls sideways under the fixed names and Score columns (owner, 23 Dec 2026).
+ * The Q1–Q10 / Q11–Q20 buttons only scroll it: they never change the current question. Previous / Next move the current
+ * question and bring its column into view. With "Select questions" off, the buttons act on the current question, as before. */
 const GRID_PAGE = 10;
 let gridSelect = false, gridSelected = new Set();
+let gridView = 0, gridJumpLeft = -1, gridShownFor = '';   // the group of 10 in view, where the last jump landed, and the question last scrolled to
 function gridPageOf(i) { return Math.floor(Math.max(0, i) / GRID_PAGE); }
 function gridPageRange(p, n) { const a = p * GRID_PAGE; return [a, Math.min(n, a + GRID_PAGE)]; }
 function gridPageName(p, n) { const r = gridPageRange(p, n); return r[1] - r[0] > 1 ? 'Q' + (r[0] + 1) + '\u2013Q' + r[1] : 'Q' + r[1]; }
-function goGridPage(p) { const n = liveQuestions().length; if (!n) return; goQuestion(Math.max(0, Math.min(Math.ceil(n / GRID_PAGE) - 1, p)) * GRID_PAGE); }
-function selectPageQuestions() { gridSelected.clear(); const r = gridPageRange(gridPageOf(currentQ), liveQuestions().length); for (let i = r[0]; i < r[1]; i++) gridSelected.add(i); }
+function gridParts(i) {   // the scrolling box, the two fixed headings and one question's heading (null in a page without a real table)
+  const table = byId('liveGrid'), wrap = table && table.parentElement; if (!wrap || !table.querySelectorAll) return null;
+  const heads = table.querySelectorAll('thead th.qhead'), name = table.querySelector('thead th.stcol'), score = table.querySelector('thead th.scorecol');
+  return heads.length && name && score ? { wrap, heads, th: heads[i], left: name.getBoundingClientRect().right + 4, right: score.getBoundingClientRect().left - 4 } : null;
+}
+// Bring a question's column between the fixed columns: at the start (a quick jump), or only as far as needed (Previous / Next).
+function scrollGridTo(i, toStart) {
+  const g = gridParts(i); if (!g || !g.th) return;
+  const b = g.th.getBoundingClientRect();
+  if (toStart || b.left < g.left) g.wrap.scrollLeft += b.left - g.left;
+  else if (b.right > g.right) g.wrap.scrollLeft += b.right - g.right;
+}
+function goGridPage(p) {
+  const n = liveQuestions().length; if (!n) return;
+  gridView = Math.max(0, Math.min(Math.ceil(n / GRID_PAGE) - 1, p));
+  scrollGridTo(gridView * GRID_PAGE, true);
+  const g = gridParts(0); gridJumpLeft = g ? g.wrap.scrollLeft : -1;
+  renderGridPager(n);
+}
+// Scrolling by hand: light the button of the group of 10 that is in view.
+function onGridScroll() {
+  const g = gridParts(0), n = liveQuestions().length; if (!g || !n || Math.abs(g.wrap.scrollLeft - gridJumpLeft) < 2) return;
+  gridJumpLeft = -1;
+  const max = g.wrap.scrollWidth - g.wrap.clientWidth;
+  let first = [...g.heads].findIndex(h => { const b = h.getBoundingClientRect(); return b.left + b.width / 2 >= g.left; });
+  if (first < 0 || (max > 2 && g.wrap.scrollLeft >= max - 2)) first = n - 1;
+  if (gridPageOf(first) !== gridView) { gridView = gridPageOf(first); renderGridPager(n); }
+}
+function selectPageQuestions() { gridSelected.clear(); const r = gridPageRange(gridView, liveQuestions().length); for (let i = r[0]; i < r[1]; i++) gridSelected.add(i); }
 function setGridSelect(on) { gridSelect = !!on; gridSelected.clear(); if (gridSelect) selectPageQuestions(); renderLive(); renderLiveGrid(true); }
 function toggleGridQuestion(i) { if (!gridSelect) return; if (gridSelected.has(i)) gridSelected.delete(i); else gridSelected.add(i); renderLive(); renderLiveGrid(true); }
 // The questions the buttons act on: the ticked ones, or the current question when nothing is ticked.
 function selectedQuestions() { const n = liveQuestions().length; const list = gridSelect ? [...gridSelected].filter(i => i < n).sort((a, b) => a - b) : []; return list.length ? list : (n ? [Math.max(0, Math.min(n - 1, currentQ))] : []); }
 function renderGridPager(n) {
   const strip = byId('questionStrip'); if (!strip) return; strip.innerHTML = '';
-  const pages = Math.ceil(n / GRID_PAGE), cur = gridPageOf(currentQ);
+  const pages = Math.ceil(n / GRID_PAGE), cur = gridView = Math.max(0, Math.min(pages - 1, gridView));
   for (let p = 0; p < pages; p++) {
     const r = gridPageRange(p, n); let open = 0; for (let i = r[0]; i < r[1]; i++) if (qState(i).open) open++;
     const b = document.createElement('button'); b.type = 'button'; b.textContent = gridPageName(p, n);
-    b.title = 'Show questions ' + (r[0] + 1) + ' to ' + r[1] + ' (' + open + ' of ' + (r[1] - r[0]) + ' open)';
+    b.title = 'Jump to questions ' + (r[0] + 1) + ' to ' + r[1] + ' (' + open + ' of ' + (r[1] - r[0]) + ' open)';
     b.classList.toggle('active', p === cur); b.setAttribute('aria-pressed', p === cur ? 'true' : 'false');
     b.classList.toggle('open', open > 0);
     b.onclick = () => goGridPage(p); strip.appendChild(b);
@@ -260,15 +289,7 @@ function goQuestion(i) { currentQ = i; liveQuestionPinned = true; renderLive(); 
 function prevQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.max(0, currentQ - 1)); }
 function nextQuestion() { const qs = liveQuestions(); if (qs.length) goQuestion(Math.min(qs.length - 1, currentQ + 1)); }
 function launchRef() { return db.ref(QROOT + '/launches/' + activeLaunchId); }
-async function setCurrentOpen(open) {
-  if (!activeLaunchId) return;
-  const u = { ['questionStates/' + currentQ + '/open']: !!open };
-  if (open && !qState(currentQ).open) u['questionStates/' + currentQ + '/openedAt'] = TS();
-  await launchRef().update(u);
-}
-async function toggleReveal() { if (activeLaunchId) await launchRef().child('questionStates/' + currentQ + '/reveal').set(!qState(currentQ).reveal); }
 // The strip's buttons: open, lock or reveal the ticked questions (or the current one when none are ticked).
-// (setCurrentOpen / toggleReveal stay for the Show on Zoom view, which always works on the question it shows.)
 async function setSelectedOpen(open) {
   if (!activeLaunchId) return; const list = selectedQuestions(); if (!list.length) return;
   if (!open && list.length > 1 && !confirm('Lock ' + list.length + ' questions? Students cannot answer them until you open them again.')) return;
@@ -373,9 +394,7 @@ function renderLiveGrid(force) {
   const stamp = byId('liveUpdated'); if (stamp) stamp.textContent = qs.length ? 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
   if (!qs.length) { table.innerHTML = '<tr><td>No quiz is out.</td></tr>'; byId('liveSummary').innerHTML = ''; return; }
   const cq = Math.max(0, Math.min(qs.length - 1, currentQ));
-  // Only the page of 10 questions that holds the current question is drawn (Previous / Next and the page buttons move it).
-  const range = typeof gridPageRange === 'function' ? gridPageRange(gridPageOf(cq), qs.length) : [0, qs.length], cols = [];
-  for (let i = range[0]; i < range[1]; i++) cols.push(i);
+  const cols = qs.map((_, i) => i);   // every question, in one table that scrolls sideways
   const pick = i => (typeof gridSelect !== 'undefined' && gridSelect) ? '<input type="checkbox" class="qsel" aria-label="Select question ' + (i + 1) + '"' + (gridSelected.has(i) ? ' checked' : '') + ' onclick="event.stopPropagation();toggleGridQuestion(' + i + ')" onkeydown="event.stopPropagation()"> ' : '';
   const headCell = i => '<th class="qhead' + (i === cq ? ' qcurrent' : '') + '" data-open="' + (qState(i).open ? '1' : '0') + '" tabindex="0" role="button" title="See question ' + (i + 1) + ' and its results' + (qState(i).open ? '' : ' (locked)') + '" onclick="openQuestionResults(' + i + ')" onkeydown="if(event.key===\'Enter\')openQuestionResults(' + i + ')">' + pick(i) + 'Q' + (i + 1) + '</th>';
   let html = '<thead><tr><th class="stcol">Student</th>' + cols.map(i => headCell(i)).join('') + '<th class="scorecol">Score</th></tr></thead><tbody>';
@@ -391,14 +410,21 @@ function renderLiveGrid(force) {
     cols.forEach(i => { html += liveAnswerCell(st.id, i, qs, cq); });
     html += '<td class="live-mark" data-final="' + (final ? '1' : '0') + '" data-pending="' + mk.pending + '"><b>' + WQTypes.fmtPoints(mk.points) + '/' + qs.length + '</b> <span class="pct">(' + mk.pct + '%)</span>' + (mk.pending ? ' <span class="chip" title="Waiting for you to mark ' + mk.pending + ' answer' + (mk.pending === 1 ? '' : 's') + '">' + mk.pending + ' pending</span>' : '') + (final ? '' : ' <span class="small">so far</span>') + '</td></tr>';
   });
-  html += '</tbody><tfoot><tr><td class="stcol">Correct (out of ' + students.length + ')</td>' + cols.map(i => '<td class="cor' + (i === cq ? ' qcur' : '') + '">' + students.filter(st => { const r = responseFor(st.id, i); return r && WQTypes.pointsOf(r) >= 1; }).length + '/' + students.length + '</td>').join('') + '<td></td></tr></tfoot>';
+  html += '</tbody><tfoot><tr><td class="stcol">Correct (out of ' + students.length + ')</td>' + cols.map(i => '<td class="cor' + (i === cq ? ' qcur' : '') + '">' + students.filter(st => { const r = responseFor(st.id, i); return r && WQTypes.pointsOf(r) >= 1; }).length + '/' + students.length + '</td>').join('') + '<td class="scorecol"></td></tr></tfoot>';
+  const wrap = table.parentElement, keep = wrap ? wrap.scrollLeft : 0;
   table.innerHTML = html;
+  if (wrap && wrap.addEventListener) {
+    wrap.scrollLeft = keep;   // new answers never move the table under the teacher's hand
+    if (!wrap.dataset.jumps) { wrap.dataset.jumps = '1'; wrap.addEventListener('scroll', onGridScroll, { passive: true }); }
+    // The current question changed (Previous / Next, or the quiz moved on): bring its column into view, once.
+    const shown = activeLaunchId + ':' + cq; if (shown !== gridShownFor && wrap.clientWidth) { gridShownFor = shown; scrollGridTo(cq); }
+  }
   let totalAnswered = 0, totalCorrect = 0; Object.values(liveResponses).forEach(sr => Object.values(sr || {}).forEach(r => { if (r) { totalAnswered++; totalCorrect += WQTypes.pointsOf(r); } }));
   const finished = students.filter(s => completions[activeLaunchId] && completions[activeLaunchId][s.id]).length;
   const toMark = WQMarks.pendingCount(qs.length, liveResponses);
   const tile = (label, value) => '<div class="summary"><div>' + label + '</div><b>' + value + '</b></div>';
   byId('liveSummary').innerHTML = tile('Total students', students.length) + tile('Finished', finished) + tile('Answers submitted', totalAnswered) + tile('Marks sent', marksSent) + tile('Points so far', WQTypes.fmtPoints(totalCorrect))
-    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Open a typed answer (a cell marked ...) and mark it. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
+    + (toMark ? '<div class="summary summary-mark" id="freeTextLeft" role="status" title="Click a question (Q1, Q2 ...) and then Mark this question, or a cell marked ... for one answer. The marks cannot be sent to Nigri until none are left.">&#9998; <b>' + toMark + '</b> <div>left to mark</div></div>' : '');
 }
 
 // A boy's name opens a small menu: move him to a question (Move him) or give him a retake.

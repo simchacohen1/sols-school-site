@@ -26,7 +26,7 @@ test.skip(!SITE || !CLASS || students.length < 2 || !teacherAccount, 'NOT VERIFI
 
 const QROOT = 'b3Quiz/classes/' + CLASS;
 const TITLE = 'Redesign test quiz';
-// 12 questions, so the live grid has two pages (Q1–Q10, Q11–Q12). Question 1: "2" is right.
+// 12 questions, so the live grid has two quick jumps (Q1–Q10, Q11–Q12). Question 1: "2" is right.
 const QUIZ = () => ({
   title: TITLE, skillType: 'shorashim', sourceLabel: '', createdAt: Date.now(), updatedAt: Date.now(), archived: false,
   questions: Array.from({ length: 12 }, (_, i) => i === 0
@@ -192,9 +192,9 @@ test('2. Give quiz (06): Choose → Edit → Give, Working on, the class or Only
   await expect(teacher.locator('#liveQuizTitle')).toContainText(TITLE);
 });
 
-test('3. Live grid (07): boys × questions, 10 at a time, ✓ / ✗ as answers come in, correct count, score per boy', async () => {
+test('3. Live grid (07): boys × every question in one table, ✓ / ✗ as answers come in, correct count, score per boy', async () => {
   await expect(teacher.locator('#liveGrid tbody tr')).toHaveCount(2, { timeout: 30000 });
-  expect(await headTexts()).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10']);
+  expect(await headTexts()).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10', 'Q11', 'Q12']);
   await expect(teacher.locator('#questionStrip button')).toHaveText(['Q1–Q10', 'Q11–Q12']);
   for (const b of boys) await b.goto(link, { waitUntil: 'domcontentloaded' });
   for (const b of boys) await expect(b.locator('#quizCard')).toBeVisible({ timeout: 45000 });
@@ -204,7 +204,7 @@ test('3. Live grid (07): boys × questions, 10 at a time, ✓ / ✗ as answers c
   await expect(liveRow(students[1].name).locator('td.cell.incorrect')).toHaveCount(1, { timeout: 10000 });
   await expect(teacher.locator('#liveGrid tfoot td.cor').first()).toHaveText('1/2');
   await expect(liveRow(students[0].name).locator('td.live-mark')).toContainText('1/12');
-  for (const name of ['Score & review', 'Make-up', 'Show on Zoom', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  for (const name of ['Score & review', 'Make-up', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
   for (const [w, h] of [[1366, 768], [1280, 720], [1366, 657]]) {
     await teacher.setViewportSize({ width: w, height: h }); await teacher.waitForTimeout(600);
     const f = await fitsAndNoOverlap(teacher, 'live ' + w + 'x' + h);
@@ -214,16 +214,19 @@ test('3. Live grid (07): boys × questions, 10 at a time, ✓ / ✗ as answers c
   await teacher.setViewportSize({ width: 1366, height: 768 });
 });
 
-test('4. pages of 10: the page button and Next move the grid; the boy page still follows', async () => {
+test('4. every question stays in the table; the quick jump keeps the current question, Previous / Next move it', async () => {
   await teacher.locator('#questionStrip button', { hasText: 'Q11' }).click();
-  expect(await headTexts()).toEqual(['Q11', 'Q12']);
+  await expect(teacher.locator('#questionStrip button', { hasText: 'Q11' })).toHaveClass(/active/);
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 12');
+  for (let i = 0; i < 10; i++) await teacher.locator('.wq-qstrip').getByRole('button', { name: /Next/ }).click();
   await expect(teacher.locator('#liveQShort')).toHaveText('Q11 of 12');
   await teacher.locator('.wq-qstrip').getByRole('button', { name: /Previous/ }).click();
   await expect(teacher.locator('#liveQShort')).toHaveText('Q10 of 12');
-  expect(await headTexts()).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10']);
+  expect(await headTexts()).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10', 'Q11', 'Q12']);
   await teacher.locator('.wq-qstrip').getByRole('button', { name: /Next/ }).click();
-  expect(await headTexts()).toEqual(['Q11', 'Q12']);
-  await shot(teacher, 'live-page-2-q11-q12');
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q11 of 12');
+  await teacher.locator('#questionStrip button', { hasText: 'Q11' }).click();   // the group "Select" ticks
+  await shot(teacher, 'live-all-12-questions-q11-current');
 });
 
 test('5. Select questions + Lock selected / Open selected / Reveal answer reach the boys', async () => {
@@ -234,13 +237,13 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await expect(teacher.locator('#lockBtn')).toHaveText(/Lock selected/);
   await shot(teacher, 'live-select-questions-ticked');
   await teacher.locator('#lockBtn').click();                                          // asks first (accepted), then locks Q11 and Q12
-  await expect(heads().nth(0)).toHaveAttribute('data-open', '0', { timeout: 15000 });
-  await expect(heads().nth(1)).toHaveAttribute('data-open', '0');
+  await expect(heads().nth(10)).toHaveAttribute('data-open', '0', { timeout: 15000 });
+  await expect(heads().nth(11)).toHaveAttribute('data-open', '0');
   await expect(nav(boys[0], 11)).toBeDisabled({ timeout: 20000 });
   await expect(nav(boys[0], 12)).toBeDisabled();
   await shot(boys[0], 'boy-questions-11-12-locked');
   await teacher.locator('#openBtn').click();
-  await expect(heads().nth(0)).toHaveAttribute('data-open', '1', { timeout: 15000 });
+  await expect(heads().nth(10)).toHaveAttribute('data-open', '1', { timeout: 15000 });
   await expect(nav(boys[1], 11)).toBeEnabled({ timeout: 20000 });
   await expect(nav(boys[0], 11)).toBeEnabled({ timeout: 20000 });
   await teacher.locator('#revealBtn').click();
@@ -249,11 +252,11 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await teacher.locator('#revealBtn').click();
   await expect.poll(() => teacher.evaluate('[10,11].map(i => !!(liveLaunch.questionStates[i] && liveLaunch.questionStates[i].reveal))'), { timeout: 15000 }).toEqual([false, false]);
   // untick one: only Q12 is locked
-  await teacher.locator('#liveGrid thead input.qsel').first().click();
+  await teacher.locator('#liveGrid thead input.qsel').nth(10).click();
   await expect(teacher.locator('#liveGrid thead input.qsel:checked')).toHaveCount(1);
   await teacher.locator('#lockBtn').click();
-  await expect(heads().nth(1)).toHaveAttribute('data-open', '0', { timeout: 15000 });
-  await expect(heads().nth(0)).toHaveAttribute('data-open', '1');
+  await expect(heads().nth(11)).toHaveAttribute('data-open', '0', { timeout: 15000 });
+  await expect(heads().nth(10)).toHaveAttribute('data-open', '1');
   await expect(nav(boys[0], 12)).toBeDisabled({ timeout: 20000 });
   await expect(nav(boys[0], 11)).toBeEnabled({ timeout: 20000 });
   // Select questions off: the buttons act on the current question again (Q11)
@@ -261,20 +264,18 @@ test('5. Select questions + Lock selected / Open selected / Reveal answer reach 
   await expect(teacher.locator('#liveGrid thead input.qsel')).toHaveCount(0);
   await expect(teacher.locator('#lockBtn')).toHaveText(/Lock Q11$/);
   await teacher.locator('#lockBtn').click();
-  await expect(heads().nth(0)).toHaveAttribute('data-open', '0', { timeout: 15000 });
+  await expect(heads().nth(10)).toHaveAttribute('data-open', '0', { timeout: 15000 });
   await expect(teacher.locator('#liveQState')).toHaveText('LOCKED');
   await teacher.locator('#openBtn').click();
   await expect(teacher.locator('#liveQState')).toHaveText('OPEN', { timeout: 15000 });
   await shot(teacher, 'live-after-lock-open-selected');
 });
 
-test('6. the bottom bar still works: Make-up opens, Show on Zoom opens, End quiz ends it', async () => {
+test('6. the bottom bar still works: Make-up opens, no Show on Zoom, End quiz ends it', async () => {
   await teacher.locator('#liveBar').getByRole('button', { name: /Make-up/ }).click();
   await expect(teacher.locator('#makeupModal')).toBeVisible();
   await teacher.locator('#makeupModal').getByRole('button', { name: 'Close' }).click();
-  await teacher.locator('#zoomBtn').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeVisible();
-  await teacher.locator('#zoomExit').click();
+  await expect(teacher.locator('#liveBar')).not.toContainText('Zoom'); await expect(teacher.locator('#zoomBtn, #zoomOverlay')).toHaveCount(0);
   const endedId = await teacher.evaluate('activeLaunchId') as string;
   await teacher.locator('#liveBar').getByRole('button', { name: 'End quiz' }).click();
   await teacher.waitForFunction(`allLaunches[${JSON.stringify(endedId)}] && allLaunches[${JSON.stringify(endedId)}].endedAt`, null, { timeout: 20000 });

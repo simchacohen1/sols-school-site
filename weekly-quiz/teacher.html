@@ -337,34 +337,8 @@
   .qr-stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
   .qr-stat{flex:1;min-width:100px;padding:10px;border-radius:12px;background:#f1f5f9;text-align:center;font-size:13px}
   .qr-stat b{display:block;font-size:28px}
-  .qr-stat.good{background:#e6f5ec;color:#17683d}.qr-stat.bad{background:#fbe9ea;color:#a3333a}.qr-stat.part{background:#fff3cf;color:#7a5200}
+  .qr-stat.good{background:#e6f5ec;color:#17683d}.qr-stat.bad{background:#fbe9ea;color:#a3333a}.qr-stat.part{background:#fff3cf;color:#7a5200}.qr-stat.wait{background:#fbe6b5;color:#7a5200}
   .qr-wrong{padding:10px 12px;border-radius:10px;background:#fff8e6;border:1px solid #f0d9a0;margin-bottom:8px}
-  #zoomOverlay{position:fixed;inset:0;z-index:200;background:#fff;overflow:auto;padding:9vh 5vw 3vh;display:block}
-  #zoomOverlay.hidden{display:none}
-  .zoom-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap;color:#55687b;font-size:clamp(16px,2vw,26px);font-weight:700}
-  .zoom-title{flex:1}
-  .zoom-timer{padding:6px 18px;border-radius:999px;background:#eef4fa;font-size:clamp(22px,3vw,40px);font-weight:800;font-variant-numeric:tabular-nums}
-  .zoom-timer.low{background:#fbe9ea;color:#a3333a}
-  .zoom-q{font-size:clamp(28px,4.4vw,64px);font-weight:800;line-height:1.25;margin:3vh 0;color:#18324a}
-  .zoom-choices{display:flex;flex-direction:column;gap:2vh}
-  .zoom-choice{padding:1.4vh 1.6vw;border:3px solid #dbe5ee;border-radius:18px}
-  .zoom-choice.key{border-color:#1faa59;background:#e6f5ec}
-  .zoom-choice-row{display:flex;align-items:center;gap:1.4vw;font-size:clamp(22px,3vw,44px);font-weight:700}
-  .zoom-letter{width:2em;height:2em;border-radius:50%;background:#2d6ea3;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.7em;flex:none}
-  .zoom-choice-text{flex:1}
-  .zoom-count{font-size:1.2em;font-weight:800;color:#2d6ea3}
-  .zoom-bar{height:12px;background:#eef2f6;border-radius:8px;margin-top:8px;overflow:hidden}
-  .zoom-bar span{display:block;height:100%;background:#2d6ea3;border-radius:8px;transition:width .4s}
-  .zoom-choice.key .zoom-bar span{background:#1faa59}
-  .zoom-keybox{font-size:clamp(24px,3.4vw,48px);padding:2vh 2vw;border:3px solid #1faa59;background:#e6f5ec;border-radius:18px}
-  .zoom-results{display:flex;gap:2vw;flex-wrap:wrap;margin:4vh 0 2vh}
-  .zoom-stat{flex:1;min-width:160px;padding:2vh 1vw;border-radius:18px;background:#f1f5f9;text-align:center;font-size:clamp(16px,2vw,28px);font-weight:700}
-  .zoom-stat b{display:block;font-size:clamp(36px,5.5vw,84px);line-height:1.1}
-  .zoom-stat.good{background:#e6f5ec;color:#17683d}.zoom-stat.bad{background:#fbe9ea;color:#a3333a}
-  .zoom-wrong{font-size:clamp(20px,2.6vw,38px);padding:2vh 2vw;border-radius:16px;background:#fff8e6;border:2px solid #f0d9a0}
-  .zoom-hint{font-size:clamp(16px,2vw,28px);color:#7a8b9b}
-  .zoom-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:5vh;opacity:.55}
-  .zoom-controls:hover,.zoom-controls:focus-within{opacity:1}
   .lock-overlay,.modal-overlay{position:fixed;inset:0;background:rgba(20,35,52,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}
   .lock-overlay{background:linear-gradient(160deg,#e9f1fb,#f5f7fa)}
   .lock-box,.modal-box{width:min(520px,94vw);background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;text-align:center;box-shadow:0 20px 60px rgba(16,40,70,.22)}
@@ -440,7 +414,7 @@
 </style>
 <script src="../paid-api.js?v=20261008-cost-controls"></script>
 <script src="quiz-assignments.js?v=20261026-376"></script>
-<script src="question-types.js?v=20261207-freetext"></script>
+<script src="question-types.js?v=20261223-automark"></script>
 <script src="live-marks.js?v=20261207-freetext"></script>
 <script src="xlsx-writer.js?v=20261129-xlsx"></script>
 <script src="hebrew-speech-fixes.js?v=20261129-heb2"></script>
@@ -450,8 +424,9 @@
 <script src="../student-report/quiz-history.js?v=20261201-livemarks"></script>
 <link rel="stylesheet" href="teacher-simple.css?v=20261128-home">
 <link rel="stylesheet" href="teacher-builder.css?v=20261207-freetext">
-<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261206-grid4">
+<link rel="stylesheet" href="teacher-live-dashboard.css?v=20261223-allq2">
 <link rel="stylesheet" href="teacher-redesign.css?v=20261222-big">
+<link rel="stylesheet" href="teacher-marking.css?v=20261223-markq2">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="page" data-until='#lockOverlay[style*="display: none"], #lockError:not(:empty)'></script></head>
 <body>
 <div class="lock-overlay" id="lockOverlay">
@@ -480,6 +455,34 @@
       <button class="danger" onclick="adjustCurrentAnswer(false)">Mark Incorrect</button>
       <button class="secondary" id="modalClearBtn" onclick="clearCurrentAnswer()">Clear for retry</button>
       <button class="secondary" onclick="closeAnswerModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="markQuestionModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="markQTitle" data-overlap-ok="a dialog opened on purpose from a question's Mark this question button">
+  <div class="modal-box mq-box" id="markQuestionBox" tabindex="-1">
+    <div class="mq-head"><h2 id="markQTitle"></h2><span id="markQCount" class="mq-count" role="status"></span><span id="markQMissing" class="mq-missing"></span><button type="button" class="secondary mq-close" onclick="closeMarkQuestion()">Close</button></div>
+    <div class="mq-body">
+      <div class="mq-part"><b class="mq-label">Question</b><div id="markQQuestion" dir="auto"></div></div>
+      <div class="mq-part mq-key"><b class="mq-label">Answer key</b><div id="markQKey" dir="auto"></div></div>
+      <div class="mq-boy">
+        <button type="button" class="secondary" id="markQPrev" onclick="stepMarkQuestion(-1)" aria-label="Previous boy" title="Previous boy (left arrow key)">←</button>
+        <div class="mq-who"><b id="markQBoy"></b><span id="markQPlace"></span></div>
+        <button type="button" class="secondary" id="markQNext" onclick="stepMarkQuestion(1)" aria-label="Next boy" title="Next boy (right arrow key)">→</button>
+      </div>
+      <div class="mq-part mq-answer"><b class="mq-label">His answer</b><div id="markQAnswer" dir="auto"></div><span id="markQResult" class="mq-result"></span></div>
+    </div>
+    <div class="mq-tools">
+      <div id="markQPointsRow" class="points-row hidden">
+        <label for="markQPoints" style="font-weight:700">Points (0 to 1)</label>
+        <input id="markQPoints" type="number" min="0" max="1" step="0.25" value="0.5" style="width:80px">
+        <button type="button" class="secondary" id="markQGive" onclick="giveMarkQuestionPoints()">Give these points</button>
+      </div>
+      <input id="markQNote" type="text" placeholder="Note (optional, teacher only)" aria-label="Note, optional, teacher only">
+    </div>
+    <div class="mq-actions"><span id="markQStatus" class="mq-status" role="status"></span>
+      <button type="button" class="good" id="markQRight" onclick="markQuestionAnswer(true)">Mark Correct</button>
+      <button type="button" class="danger" id="markQWrong" onclick="markQuestionAnswer(false)">Mark Incorrect</button>
     </div>
   </div>
 </div>
@@ -676,7 +679,7 @@
         </div>
         <div class="wq-qpages">
           <label class="wq-selq" title="Tick to pick several questions, then use Open selected / Lock selected / Reveal answer"><input type="checkbox" id="gridSelectBox" onchange="setGridSelect(this.checked)"> Select</label>
-          <div class="qstrip" id="questionStrip" role="group" aria-label="Pages of 10 questions" title="Show another page of 10 questions (green = some of them are open)"></div>
+          <div class="qstrip" id="questionStrip" role="group" aria-label="Quick jumps along the table" title="Jump along the table (green = some of these questions are open)"></div>
           <span class="small wq-pagelabel" id="gridPageLabel"></span>
         </div>
         <div class="live-timer hidden" id="liveCountdown"></div>
@@ -724,7 +727,6 @@
         <div class="wq-bar-buttons">
           <button id="scoreReleaseBtn" class="primary" onclick="toggleScoreRelease()">Score & review: hidden</button>
           <button class="secondary" onclick="openMakeupDialog()">&#9998; Make-up…</button>
-          <button class="secondary" id="zoomBtn" onclick="openZoomView()">&#128421; Show on Zoom</button>
           <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
           <button class="danger" onclick="stopLaunch()">&#9873; End quiz</button>
         </div>
@@ -1045,7 +1047,7 @@
           <div id="markLeftBanner" class="not-taken-banner hidden" role="status"></div>
           <div id="scoreHiddenBanner" class="not-taken-banner score-hidden-banner hidden" role="status"></div>
           <div class="grid-wrap"><table id="resultsTable"></table></div>
-          <div class="small" style="margin-top:10px">Click a ✓ or × to review or adjust that answer. Parents only see the final adjusted result; the change history stays teacher-only.</div>
+          <div class="small" style="margin-top:10px">Click a question (Q1, Q2…) to mark every boy's answer to it. Click a ✓ or × to review or adjust one answer. Parents only see the final adjusted result; the change history stays teacher-only.</div>
           <!-- Nigri, for this quiz (ended or older too): send, when it was last sent, and marks that changed since -->
           <div class="results-nigri-row" id="resultsNigriRow">
             <button type="button" class="good" id="resultsNigriBtn" onclick="sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
@@ -1202,6 +1204,7 @@ async function loadQuizHistoryData(){
     db.ref(QROOT+'/completions').once('value')
   ]).then(([responsesSnap,completionsSnap])=>{
     allResponses=responsesSnap.val()||{};completions=completionsSnap.val()||{};quizHistoryLoadedAt=Date.now();
+    if(typeof autoMarkWaiting==='function')autoMarkWaiting();   // typed answers from before that are the same as the key
   }).finally(()=>{quizHistoryRequest=null;});
   return quizHistoryRequest;
 }
@@ -1211,7 +1214,7 @@ async function refreshQuizLaunch(lid){
     db.ref(QROOT+'/completions/'+lid).once('value')
   ]);
   allResponses[lid]=responsesSnap.val()||{};completions[lid]=completionsSnap.val()||{};
-  renderLaunchHistory();renderResults();renderStudentProgress();
+  renderLaunchHistory();renderResults();renderStudentProgress();if(typeof renderMarkQuestion==='function')renderMarkQuestion();
 }
 function setupMsg(t){const el=document.getElementById('setupMsg');el.textContent=t||'';el.style.color='';}
 function launchMsg(t){document.getElementById('launchMsg').textContent=t||'';}
@@ -1357,7 +1360,7 @@ function attachQuizListeners(){
   // Load the School Library up front so its tab count is right on first load (it redraws the tabs when it arrives).
   if(window.WQLibrary&&typeof window.WQLibrary.ensure==='function')window.WQLibrary.ensure();
   db.ref(QROOT+'/launches').on('value',snap=>{
-    allLaunches=snap.val()||{};if(typeof syncLive==='function')syncLive();
+    allLaunches=snap.val()||{};if(typeof syncLive==='function')syncLive();if(typeof autoMarkWaiting==='function')autoMarkWaiting();
     // The "Given" tab count comes from the launches, so redraw the quiz tabs as soon as they arrive.
     if(typeof renderQuizList==='function')renderQuizList();
     // A new launch changes which history attempts belong together. Refresh the
@@ -1734,10 +1737,10 @@ function responsesByLaunch(id){return allResponses[id]||(id===activeLaunchId?liv
 function openAnswerModal(studentId,i,source,launchId){
   const lid=launchId||(source==='live'?activeLaunchId:resultsLaunchId),launch=launchById(lid),responses=responsesByLaunch(lid),r=responseFor(studentId,i,responses);if(!launch)return;
   const q=asArray(launch.quizSnapshot&&launch.quizSnapshot.questions)[i];if(!q)return;const chosen=responseText(q,r,lid),correct=questionKeyText(q,lid)||'(unknown)',st=roster[studentId]||{},pts=r?WQTypes.pointsOf(r):0;
-  modalContext={launchId:lid,studentId,i,response:r||null};document.getElementById('modalAdjustmentNote').value='';document.getElementById('modalAnswerInfo').innerHTML='<b>'+esc(st.name||(r&&r.name)||studentId)+'</b> — Question '+(i+1)+'<br><span class="small">'+esc(WQTypes.label(WQTypes.typeOf(q)))+'</span><br><br><b>Question:</b> <span dir="auto">'+esc(WQTypes.questionLine(viewOf(q,lid,true)))+'</span><br><b>Student answer:</b> <span dir="auto">'+esc(chosen)+'</span><br><b>Answer key:</b> <span dir="auto">'+esc(correct)+'</span><br><b>Current final result:</b> '+(r?(r.pending===true?'Waiting for you to mark it':pts>=1?'Correct':(pts>0?'Partial credit ('+WQTypes.fmtPoints(pts)+' of 1)':'Incorrect')):'Not answered')+(r&&r.adjusted?' <span class="audit-note">(teacher adjusted)</span>':'');document.getElementById('modalClearBtn').classList.toggle('hidden',!r);const typed=WQTypes.typeOf(q)==='freetext',pr=document.getElementById('modalPointsRow');pr.classList.toggle('hidden',!typed);if(typed)document.getElementById('modalPoints').value=r&&r.adjusted&&pts>0&&pts<1?String(pts):'0.5';document.getElementById('answerModal').classList.remove('hidden');
+  modalContext={launchId:lid,studentId,i,response:r||null};document.getElementById('modalAdjustmentNote').value='';document.getElementById('modalAnswerInfo').innerHTML='<b>'+esc(st.name||(r&&r.name)||studentId)+'</b> — Question '+(i+1)+'<br><span class="small">'+esc(WQTypes.label(WQTypes.typeOf(q)))+'</span><br><br><b>Question:</b> <span dir="auto">'+esc(WQTypes.questionLine(viewOf(q,lid,true)))+'</span><br><b>Student answer:</b> <span dir="auto">'+esc(chosen)+'</span><br><b>Answer key:</b> <span dir="auto">'+esc(correct)+'</span><br><b>Current final result:</b> '+(r?(r.pending===true?'Waiting for you to mark it':pts>=1?'Correct':(pts>0?'Partial credit ('+WQTypes.fmtPoints(pts)+' of 1)':'Incorrect')):'Not answered')+(r&&r.adjusted?' <span class="audit-note">(teacher adjusted)</span>':r&&r.autoMarked?' <span class="audit-note">(same as the answer key)</span>':'');document.getElementById('modalClearBtn').classList.toggle('hidden',!r);const typed=WQTypes.typeOf(q)==='freetext',pr=document.getElementById('modalPointsRow');pr.classList.toggle('hidden',!typed);if(typed)document.getElementById('modalPoints').value=r&&r.adjusted&&pts>0&&pts<1?String(pts):'0.5';document.getElementById('answerModal').classList.remove('hidden');
 }
 function closeAnswerModal(){document.getElementById('answerModal').classList.add('hidden');modalContext=null;}
-async function writeAudit(type,before,after,note,extra={}){if(!modalContext)return;const ref=db.ref(QROOT+'/audit/'+modalContext.launchId+'/'+modalContext.studentId).push();await ref.set({type,questionIndex:modalContext.i,before,after,note:note||'',at:firebase.database.ServerValue.TIMESTAMP,...extra});}
+async function writeAudit(type,before,after,note,extra={},ctx=modalContext){if(!ctx)return;const ref=db.ref(QROOT+'/audit/'+ctx.launchId+'/'+ctx.studentId).push();await ref.set({type,questionIndex:ctx.i,before,after,note:note||'',at:firebase.database.ServerValue.TIMESTAMP,...extra});}
 // Keeps the student's saved completion score in step with teacher changes
 // (the student's "past quizzes" list reads it). Only touches an existing completion.
 async function syncCompletionScore(launchId,studentId){
@@ -1751,25 +1754,33 @@ function giveCurrentPoints(){
   if(!isFinite(v)||v<0||v>1){alert('Give points from 0 to 1 (for example 0.5 for half).');return;}
   return adjustCurrentAnswer(Math.round(v*100)/100);
 }
-async function adjustCurrentAnswer(markCorrect){
-  if(!modalContext)return;const ctx=modalContext,note=document.getElementById('modalAdjustmentNote').value.trim(),r=ctx.response,ref=db.ref(QROOT+'/responses/'+ctx.launchId+'/'+ctx.studentId+'/'+ctx.i);
-  // true / false = full / no credit; a number from 0 to 1 = partial points (typed answers).
-  const afterPts0=typeof markCorrect==='number'?markCorrect:(markCorrect?1:0);
+// Saves one teacher mark (the Review answer window and "Mark this question" both use it).
+// true / false = full / no credit; a number from 0 to 1 = partial points (typed answers).
+// Returns 'saved', 'same' (nothing to change), 'raced' (he sent an answer meanwhile) or 'failed'.
+async function saveAnswerMark(ctx,markCorrect,note){
+  const r=ctx.response,ref=db.ref(QROOT+'/responses/'+ctx.launchId+'/'+ctx.studentId+'/'+ctx.i);
+  const afterPts=typeof markCorrect==='number'?markCorrect:(markCorrect?1:0);
   try{
     if(!r){
       // Unanswered: create a teacher-graded record, but never over a real answer that arrived meanwhile.
-      const st=roster[ctx.studentId]||{},rec={choiceIndex:-1,noAnswer:true,manual:true,originalCorrect:false,originalPoints:0,correct:afterPts0>=1,points:afterPts0,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||'',name:st.name||ctx.studentId};
+      const st=roster[ctx.studentId]||{},rec={choiceIndex:-1,noAnswer:true,manual:true,originalCorrect:false,originalPoints:0,correct:afterPts>=1,points:afterPts,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||'',name:st.name||ctx.studentId};
       const res=await ref.transaction(cur=>cur===null?rec:undefined);
-      if(!res.committed){alert('The student just submitted an answer for this question. Please click the box again to review it.');closeAnswerModal();return;}
-      await writeAudit('score_adjustment',null,afterPts0>=1,note,{wasUnanswered:true,originalCorrect:false});
+      if(!res.committed)return'raced';
+      await writeAudit('score_adjustment',null,afterPts>=1,note,{wasUnanswered:true,originalCorrect:false},ctx);
     }else{
-      const beforePts=WQTypes.pointsOf(r),afterPts=afterPts0,before=beforePts>=1;if(beforePts===afterPts&&!note&&r.pending!==true){closeAnswerModal();return;}
-      await writeAudit('score_adjustment',before,afterPts>=1,note,{wasPending:r.pending===true,originalCorrect:r.originalCorrect!==undefined?!!r.originalCorrect:before,beforePoints:beforePts,afterPoints:afterPts});
+      const beforePts=WQTypes.pointsOf(r),before=beforePts>=1;if(beforePts===afterPts&&!note&&r.pending!==true)return'same';
+      await writeAudit('score_adjustment',before,afterPts>=1,note,{wasPending:r.pending===true,originalCorrect:r.originalCorrect!==undefined?!!r.originalCorrect:before,beforePoints:beforePts,afterPoints:afterPts},ctx);
       await ref.update({correct:afterPts>=1,points:afterPts,pending:null,adjusted:true,adjustedAt:firebase.database.ServerValue.TIMESTAMP,adjustmentNote:note||''});
     }
     await syncCompletionScore(ctx.launchId,ctx.studentId);
-  }catch(e){console.error(e);alert('Could not save the change. Please check your connection and try again.');return;}
-  await refreshQuizLaunch(ctx.launchId).catch(error=>console.warn('Could not refresh this quiz after grading:',error));
+  }catch(e){console.error(e);return'failed';}
+  return'saved';
+}
+async function adjustCurrentAnswer(markCorrect){
+  if(!modalContext)return;const ctx=modalContext,how=await saveAnswerMark(ctx,markCorrect,document.getElementById('modalAdjustmentNote').value.trim());
+  if(how==='failed'){alert('Could not save the change. Please check your connection and try again.');return;}
+  if(how==='raced')alert('The student just submitted an answer for this question. Please click the box again to review it.');
+  if(how==='saved')await refreshQuizLaunch(ctx.launchId).catch(error=>console.warn('Could not refresh this quiz after grading:',error));
   closeAnswerModal();
 }
 async function clearCurrentAnswer(){
@@ -1945,7 +1956,7 @@ function renderMarkLeftBanner(){
   const box=document.getElementById('markLeftBanner');if(!box)return;
   const l=allLaunches[resultsLaunchId],n=l?WQMarks.pendingCount(launchQuestions(l).length,allResponses[resultsLaunchId]||{}):0;
   box.classList.toggle('hidden',!n);
-  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> Click a cell marked <b>&hellip;</b> to mark it. This quiz cannot be sent to Nigri until every typed answer is marked.</span>':'';
+  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> Click a question at the top (Q1, Q2…) to mark every boy, or a cell marked <b>&hellip;</b> for one. This quiz cannot be sent to Nigri until every typed answer is marked.</span>':'';
 }
 function renderResults(){
   populateResultsStudents();const studentId=document.getElementById('resultsStudentFilter')?.value||'';document.getElementById('notTakenBanner')?.classList.add('hidden');renderMarkLeftBanner();
@@ -1963,7 +1974,7 @@ function renderResults(){
   const missed=notTakenStudents(resultsLaunchId),banner=document.getElementById('notTakenBanner');
   if(banner){banner.classList.toggle('hidden',!missed.length);banner.innerHTML=missed.length?'<span><b>Not taken ('+missed.length+'):</b> '+missed.map(s=>esc(s.name)).join(', ')+'</span><button class="primary" onclick="openMakeupDialog(\''+esc(resultsLaunchId)+'\',['+missed.map(s=>"\'"+esc(s.id)+"\'").join(',')+'])">Make-up for these boys</button>':'';}
   if(!qs.length){table.innerHTML='<tr><td>No questions.</td></tr>';return;}
-  let html='<thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Completed</th>'+qs.map((_,i)=>'<th>Q'+(i+1)+'</th>').join('')+'<th>Retake</th></tr></thead><tbody>';
+  let html='<thead><tr><th>Student</th><th>Score</th><th>Percent</th><th>Completed</th>'+qs.map((_,i)=>{const left=markQuestionItems(resultsLaunchId,i,true).filter(x=>WQMarks.isPending(x.r)).length;return'<th class="mark-th"><button type="button" title="Mark this question: every boy\'s answer to question '+(i+1)+', one after another" aria-label="Mark question '+(i+1)+(left?', '+left+' left to mark':'')+'" onclick="openMarkQuestion('+i+',\'results\')">Q'+(i+1)+(left?' <span class="mark-left">'+left+'</span>':'')+'</button></th>';}).join('')+'<th>Retake</th></tr></thead><tbody>';
   students.forEach(st=>{
     const tk=launchIsEnded(l)?studentTakeStatus(resultsLaunchId,st.id):{state:'taken'};
     const display=studentDisplayAttempt(resultsLaunchId,st.id),showingOther=display.id!==resultsLaunchId,dqs=showingOther?launchQuestions(allLaunches[display.id]):qs,dr=allResponses[display.id]||{},dsr=dr[st.id]||{},score=launchScore(display.id,st.id),comp=completions[display.id]&&completions[display.id][st.id];
@@ -2127,13 +2138,13 @@ async function copyLaunchLink(id){
 populateProgressStudents();
 </script>
 <div id="qResultsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Question results"><div class="modal-box" id="qResultsBody"></div></div>
-<div id="zoomOverlay" class="hidden" role="dialog" aria-modal="true" aria-label="Show on Zoom"><div id="zoomBody"></div></div>
 <script src="quiz-draft.js?v=20261128-types"></script>
 <script src="quiz-subjects.js?v=20261214-qc3"></script>
-<script src="teacher-builder.js?v=20261218-qc4"></script>
+<script src="teacher-builder.js?v=20261223-automark"></script>
 <script src="school-library.js?v=20261207-freetext"></script>
-<script src="teacher-control.js?v=20261218-qc4"></script>
-<script src="teacher-live.js?v=20261206-grid1"></script>
+<script src="teacher-control.js?v=20261223-nozoom"></script>
+<script src="teacher-live.js?v=20261223-waiting"></script>
+<script src="teacher-marking.js?v=20261223-markq"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261218-wake"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261218-pdf2"></script>
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261206-ids"></script>

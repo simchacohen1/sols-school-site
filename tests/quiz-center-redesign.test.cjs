@@ -45,18 +45,24 @@ function pageWith(nQuestions, opts = {}) {
 const plain = x => JSON.parse(JSON.stringify(x));
 const heads = h => [...h.matchAll(/>(Q\d+)<\/th>/g)].map(m => m[1]);
 
-test('the live grid shows 10 questions at a time: the page that holds the current question', () => {
+const upTo = n => Array.from({ length: n }, (_, i) => 'Q' + (i + 1));
+test('the live grid is one table with every question, whatever the current question is', () => {
   const { ctx, byId } = pageWith(29);
   vm.runInContext('renderLiveGrid(true)', ctx);
-  assert.deepEqual(heads(byId('liveGrid').innerHTML), ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9', 'Q10']);
+  assert.deepEqual(heads(byId('liveGrid').innerHTML), upTo(29));
   vm.runInContext('currentQ = 12; renderLiveGrid(true)', ctx);
   const h = byId('liveGrid').innerHTML;
-  assert.deepEqual(heads(h), ['Q11', 'Q12', 'Q13', 'Q14', 'Q15', 'Q16', 'Q17', 'Q18', 'Q19', 'Q20']);
+  assert.deepEqual(heads(h), upTo(29));
   assert.match(h, /class="qhead qcurrent"[^>]*onclick="openQuestionResults\(12\)"/);
-  // the score at the end of each row still counts the whole quiz, not only this page
+  // the score at the end of each row counts the whole quiz
   assert.match(h, /class="live-mark"[^>]*><b>2\/29<\/b>/);
-  vm.runInContext('currentQ = 28; renderLiveGrid(true)', ctx);
-  assert.deepEqual(heads(byId('liveGrid').innerHTML), ['Q21', 'Q22', 'Q23', 'Q24', 'Q25', 'Q26', 'Q27', 'Q28', 'Q29']);
+  assert.match(h, /<td class="scorecol"><\/td><\/tr><\/tfoot>/, 'the Score column has a fixed cell in the bottom row too');
+});
+
+test('names on the left and Score on the right stay fixed while the table scrolls sideways', () => {
+  const grid = read('weekly-quiz/teacher-live-dashboard.css');
+  assert.match(grid, /td\.stname\{[^}]*position:sticky;left:3px/);
+  assert.match(grid, /th\.scorecol,td\.live-mark,td\.scorecol\)\{position:sticky;right:3px;background:#fff/);
 });
 
 test('a quiz with 10 or fewer questions shows them all; locked questions are marked on their heading', () => {
@@ -68,15 +74,15 @@ test('a quiz with 10 or fewer questions shows them all; locked questions are mar
   assert.match(h, /data-open="0"[^>]*onclick="openQuestionResults\(3\)"/);
 });
 
-test('page buttons: Q1–Q10, Q11–Q20, Q21–Q29; a page button jumps to its first question', () => {
+test('page buttons: Q1–Q10, Q11–Q20, Q21–Q29; a button only jumps along the table, the current question stays', () => {
   const { ctx, byId } = pageWith(29);
   vm.runInContext('renderGridPager(29)', ctx);
   const strip = byId('questionStrip');
   assert.deepEqual(plain(strip.children.map(b => b.textContent)), ['Q1\u2013Q10', 'Q11\u2013Q20', 'Q21\u2013Q29']);
   assert.ok(strip.children[0].classList.contains('active'));
   vm.runInContext('goGridPage(2)', ctx);
-  assert.equal(ctx.currentQ, 20);
-  assert.match(byId('liveQShort').textContent, /^Q21 of 29$/);
+  assert.equal(ctx.currentQ, 0, 'Open / Lock still act on the same question');
+  assert.ok(byId('questionStrip').children.at(-1).classList.contains('active'));
   assert.equal(byId('gridPageLabel').textContent, 'Q21 \u2013 Q29 of 29');
 });
 
@@ -91,9 +97,9 @@ test('with Select questions off, Open / Lock / Reveal act on the current questio
   assert.deepEqual(plain(writes.pop().u), { 'questionStates/4/reveal': true });
 });
 
-test('Select questions ticks the whole page; Open selected / Lock selected write every ticked question', async () => {
+test('Select questions ticks the group of 10 in view; Open selected / Lock selected write every ticked question', async () => {
   const { ctx, byId, writes } = pageWith(29);
-  vm.runInContext('currentQ = 12; setGridSelect(true)', ctx);
+  vm.runInContext('currentQ = 12; goGridPage(1); setGridSelect(true)', ctx);
   assert.deepEqual(plain(vm.runInContext('selectedQuestions()', ctx)), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
   assert.match(byId('openBtn').textContent, /Open selected$/);
   assert.match(byId('liveGrid').innerHTML, /class="qsel"[^>]*checked[^>]*toggleGridQuestion\(10\)/);
@@ -116,10 +122,8 @@ test('locking several questions asks first; cancelling writes nothing', async ()
   assert.equal(writes.length, 0);
 });
 
-test('Show on Zoom keeps working on the question it shows (setCurrentOpen / toggleReveal are unchanged)', () => {
-  assert.match(control, /async function setCurrentOpen\(open\) \{\n  if \(!activeLaunchId\) return;\n  const u = \{ \['questionStates\/' \+ currentQ \+ '\/open'\]: !!open \};/);
-  assert.match(control, /async function toggleReveal\(\) \{ if \(activeLaunchId\) await launchRef\(\)\.child\('questionStates\/' \+ currentQ \+ '\/reveal'\)/);
-  assert.match(read('weekly-quiz/teacher-live.js'), /setCurrentOpen\(false\)[\s\S]*toggleReveal\(\)/);
+test('Show on Zoom is gone, with everything only it used (owner, 23 Dec 2026)', () => {
+  for (const f of ['teacher.html', 'teacher-live.js', 'teacher-control.js']) assert.doesNotMatch(read('weekly-quiz/' + f), /show on zoom|zoomBtn|zoomOverlay|zoomOn|renderZoom|\.zoom-|setCurrentOpen|toggleReveal|perChoice/i, f);
 });
 
 test('the strip: Select questions, page buttons, Open selected, Lock selected, Reveal answer (ids kept)', () => {

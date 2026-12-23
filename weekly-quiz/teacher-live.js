@@ -1,4 +1,4 @@
-/* Weekly Quiz — teacher: quiz settings, teacher-paced "Next", per-question results and the "Show on Zoom" view.
+/* Weekly Quiz — teacher: quiz settings, teacher-paced "Next" and per-question results.
  * Loaded after teacher-control.js; uses the page's globals (db, QROOT, liveLaunch, liveResponses, completions, qState, rosterRowsForLaunch …). */
 
 /* =====================  QUIZ SETTINGS  ===================== */
@@ -95,7 +95,6 @@ function tickLiveTimer() {
     const i = Number(liveLaunch.activeQuestion) || 0, key = activeLaunchId + ':' + i + ':' + qState(i).openedAt;
     if (!autoLocked[key]) { autoLocked[key] = true; launchRef().child('questionStates/' + i + '/open').set(false).catch(() => { delete autoLocked[key]; }); }
   }
-  if (zoomOn()) renderZoom();
 }
 setInterval(tickLiveTimer, 1000);
 // The "in the quiz right now" dots age by the clock, so the table also redraws every 5 seconds (answers themselves arrive live).
@@ -105,22 +104,20 @@ function renderLiveExtras() {
   const s = liveSettings(), on = !!liveLaunch;
   const box = byId('liveSettings'); if (box) { if (!box.dataset.ready) { box.innerHTML = qsetFormHtml('live', 'saveLiveSettings()'); box.dataset.ready = '1'; } qsetWrite('live', s); box.classList.toggle('disabled', !on); }
   const next = byId('nextAllBtn'); if (next) { next.disabled = !on; next.textContent = 'Next question for everyone ▶'; }
-  const zb = byId('zoomBtn'); if (zb) zb.disabled = !on;
   const hint = byId('liveMoreHint'); if (hint) hint.textContent = on ? (s.pacing === 'teacher' ? 'Teacher-paced' : 'Self-paced') + ' · ' + (s.timerSec ? s.timerSec + ' s timer' : 'no timer') + ' · quiz settings, move everyone, one student' : 'Quiz settings, move everyone, one student';
   tickLiveTimer();
-  if (zoomOn()) renderZoom();
 }
 
 /* =====================  RESULTS FOR ONE QUESTION (click Q1, Q2 …)  ===================== */
 function questionTally(i) {
   const qs = liveQuestions(), q = qs[i]; if (!q) return null;
   const view = WQTypes.publicQuestion(q, { reveal: true, seed: activeLaunchId }), rows = rosterRowsForLaunch();
-  let right = 0, partial = 0, wrong = 0, none = 0; const wrongText = {}, perChoice = {};
+  let right = 0, partial = 0, wrong = 0, none = 0, waiting = 0; const wrongText = {};
   const t = WQTypes.typeOf(q);
   rows.forEach(st => {
     const r = responseFor(st.id, i); if (!r) { none++; return; }
+    if (WQMarks.isPending(r)) { waiting++; return; }   // a typed answer the teacher has not marked yet is not wrong
     const pt = WQTypes.pointsOf(r), a = WQTypes.answerOf(r);
-    if (t === 'mc' || t === 'truefalse') { const c = Number(r.choiceIndex !== undefined ? r.choiceIndex : (a && a.choiceIndex)); if (c >= 0) perChoice[c] = (perChoice[c] || 0) + 1; }
     if (pt >= 1) right++;
     else {
       if (pt > 0) partial++; else wrong++;
@@ -130,7 +127,7 @@ function questionTally(i) {
     }
   });
   const top = Object.entries(wrongText).sort((a, b) => b[1] - a[1])[0] || null;
-  return { i, q, view, type: t, total: rows.length, right, partial, wrong, none, topWrong: top ? { text: top[0], count: top[1] } : null, perChoice };
+  return { i, q, view, type: t, total: rows.length, right, partial, wrong, none, waiting, topWrong: top ? { text: top[0], count: top[1] } : null };
 }
 function openQuestionResults(i) {
   const r = questionTally(i); if (!r) return;
@@ -140,55 +137,15 @@ function openQuestionResults(i) {
     + '<div class="qr-stats"><div class="qr-stat good"><b>' + r.right + '</b>right (' + pct(r.right) + ')</div>'
     + '<div class="qr-stat bad"><b>' + r.wrong + '</b>wrong (' + pct(r.wrong) + ')</div>'
     + (r.partial ? '<div class="qr-stat part"><b>' + r.partial + '</b>partly right</div>' : '')
+    + (r.waiting ? '<div class="qr-stat wait"><b>' + r.waiting + '</b>waiting for you (' + pct(r.waiting) + ')</div>' : '')
     + '<div class="qr-stat"><b>' + r.none + '</b>no answer yet</div></div>';
   html += r.topWrong
     ? '<div class="qr-wrong">Most common wrong answer: <b dir="auto">' + esc(r.topWrong.text) + '</b> <span class="muted">(' + r.topWrong.count + ' boy' + (r.topWrong.count === 1 ? '' : 's') + ')</span></div>'
-    : '<div class="qr-wrong muted">' + (answered ? 'Nobody got it wrong.' : 'No answers yet.') + '</div>';
+    : '<div class="qr-wrong muted">' + (!answered ? 'No answers yet.' : r.waiting ? 'No answer is marked wrong so far.' : 'Nobody got it wrong.') + '</div>';
   html += '<div class="qr-key small">Correct answer: <b dir="auto">' + esc(questionKeyText(r.q, activeLaunchId)) + '</b></div>';
-  html += '<div class="modal-actions"><button class="secondary" onclick="byId(\'qResultsModal\').classList.add(\'hidden\')">Close</button></div>';
+  const left = markQuestionItems(activeLaunchId, i).filter(x => WQMarks.isPending(x.r)).length;
+  html += '<div class="modal-actions"><button class="primary" id="markQuestionBtn"' + (answered ? '' : ' disabled title="No answers yet"') + ' onclick="openMarkQuestion(' + i + ',\'live\')">✎ Mark this question' + (left ? ' (' + left + ' left)' : '') + '</button><button class="secondary" onclick="byId(\'qResultsModal\').classList.add(\'hidden\')">Close</button></div>';
   body.innerHTML = html; m.classList.remove('hidden');
-}
-
-/* =====================  SHOW ON ZOOM  ===================== */
-const zoomOn = () => { const z = byId('zoomOverlay'); return !!z && !z.classList.contains('hidden'); };
-function openZoomView() { if (!liveLaunch) return; byId('zoomOverlay').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderZoom(); const c = byId('zoomExit'); if (c) c.focus(); }
-function closeZoomView() { byId('zoomOverlay').classList.add('hidden'); document.body.style.overflow = ''; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && zoomOn()) closeZoomView(); });
-// A big, clean view for sharing the screen. It never shows a name (not even for a right answer), and it keeps the right answer
-// hidden until the question is locked or revealed, so boys watching the share cannot read it early.
-function renderZoom() {
-  const root = byId('zoomBody'); if (!root || !liveLaunch) return;
-  const qs = liveQuestions(); if (!qs.length) return;
-  const i = Math.max(0, Math.min(qs.length - 1, currentQ)), st = qState(i), t = questionTally(i); if (!t) return;
-  const showKey = !st.open || !!st.reveal, q = t.q, view = t.view, left = (i === (Number(liveLaunch.activeQuestion) || 0)) ? liveTimerLeftMs() : null;
-  const answered = t.total - t.none, maxCount = Math.max(1, ...Object.values(t.perChoice), 1);
-  const choices = (t.type === 'mc' || t.type === 'truefalse') ? asArray(q.choices) : [];
-  let html = '<div class="zoom-top"><div class="zoom-title">' + esc((liveLaunch.quizSnapshot && liveLaunch.quizSnapshot.title) || 'Quiz') + '</div>'
-    + '<div class="zoom-qnum">Question ' + (i + 1) + ' of ' + qs.length + '</div>'
-    + (left !== null ? '<div class="zoom-timer' + (left <= 10000 ? ' low' : '') + '">⏱ ' + (left <= 0 ? '0:00' : Math.floor(Math.ceil(left / 1000) / 60) + ':' + String(Math.ceil(left / 1000) % 60).padStart(2, '0')) + '</div>' : '') + '</div>';
-  html += '<div class="zoom-q" dir="auto">' + esc(t.type === 'mc' || t.type === 'truefalse' || t.type === 'checkbox' ? (q.q || '') : WQTypes.questionLine(view)) + '</div>';
-  if (choices.length) {
-    html += '<div class="zoom-choices">' + choices.map((c, ci) => {
-      const n = t.perChoice[ci] || 0, isKey = showKey && (ci === Number(q.correctIndex));
-      return '<div class="zoom-choice' + (isKey ? ' key' : '') + '"><div class="zoom-choice-row"><span class="zoom-letter">' + String.fromCharCode(65 + ci) + '</span><span class="zoom-choice-text" dir="auto">' + esc(c) + (isKey ? ' ✓' : '') + '</span><span class="zoom-count">' + n + '</span></div>'
-        + '<div class="zoom-bar"><span style="width:' + Math.round(n / maxCount * 100) + '%"></span></div></div>';
-    }).join('') + '</div>';
-  } else if (showKey) {
-    html += '<div class="zoom-keybox">Correct answer: <b dir="auto">' + esc(questionKeyText(q, activeLaunchId)) + '</b></div>';
-  }
-  html += '<div class="zoom-results">'
-    + '<div class="zoom-stat"><b>' + answered + ' / ' + t.total + '</b>answered</div>'
-    + (showKey ? '<div class="zoom-stat good"><b>' + t.right + '</b>right</div><div class="zoom-stat bad"><b>' + (t.wrong + t.partial) + '</b>not right</div>' : '')
-    + '</div>';
-  if (showKey && t.topWrong) html += '<div class="zoom-wrong">Most common wrong answer: <b dir="auto">' + esc(t.topWrong.text) + '</b></div>';
-  if (!showKey) html += '<div class="zoom-hint">The right answer shows when the question is locked.</div>';
-  html += '<div class="zoom-controls"><button class="secondary" onclick="prevQuestion();renderZoom()">← Previous</button>'
-    + (st.open ? '<button class="danger" onclick="setCurrentOpen(false)">Lock</button>' : '<button class="good" onclick="setCurrentOpen(true)">Open</button>')
-    + '<button class="gold" onclick="toggleReveal()">' + (st.reveal ? 'Hide answer from boys' : 'Reveal answer to boys') + '</button>'
-    + '<button class="primary" onclick="nextForEveryone()">Next for everyone ▶</button>'
-    + '<button class="secondary" onclick="nextQuestion();renderZoom()">Look at next →</button>'
-    + '<button class="secondary" id="zoomExit" onclick="closeZoomView()">Exit (Esc)</button></div>';
-  root.innerHTML = html;
 }
 
 // Quiz control fits the window: the three sections fill what is left under the page header, so the page itself never scrolls

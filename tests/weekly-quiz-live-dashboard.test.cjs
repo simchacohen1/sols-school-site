@@ -29,9 +29,9 @@ test('the question strip: Q of N, Previous/Next, Open this question, Lock this q
   for (const x of ['id="liveQtext"', 'id="liveQDetail"', 'id="liveAnswer"']) assert.ok(strip.includes(x), x);
 });
 
-test('the bottom action bar holds Score & review, Make-up, Show on Zoom, Send marks to Nigri and End quiz', () => {
+test('the bottom action bar holds Score & review, Make-up, Send marks to Nigri and End quiz', () => {
   const bar = live.slice(live.indexOf('id="liveBar"'));
-  for (const id of ['scoreReleaseBtn', 'zoomBtn', 'nigriMarksBtn']) assert.match(bar, new RegExp('id="' + id + '"'));
+  for (const id of ['scoreReleaseBtn', 'nigriMarksBtn']) assert.match(bar, new RegExp('id="' + id + '"'));
   assert.match(bar, /onclick="openMakeupDialog\(\)"/);
   assert.match(bar, /onclick="stopLaunch\(\)"/);
   assert.match(bar, /onclick="sendQuizMarksToNigri\(\)"/);
@@ -172,7 +172,7 @@ test('fit-the-window layout: a laptop window holds the whole page (only the grid
   const css = read('weekly-quiz/teacher-live-dashboard.css');
   assert.match(css, /@media\(min-width:1101px\)\{[\s\S]*\.wq-live\{display:grid;[^}]*grid-template-rows:auto auto minmax\(0,1fr\) auto;[^}]*height:calc\(100vh - var\(--wq-top/);
   assert.match(css, /\.wq-responses \.grid-wrap\{[^}]*overflow:auto/);
-  assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:0/);
+  assert.match(css, /\.wq-grid th\.stcol,[^{]*\{[^}]*position:sticky;left:3px/);
   assert.match(css, /\.wq-more-body\{position:absolute/);
   assert.match(css, /\.wq-bar\{display:flex/);
   assert.match(read('weekly-quiz/teacher-live.js'), /--wq-top/);

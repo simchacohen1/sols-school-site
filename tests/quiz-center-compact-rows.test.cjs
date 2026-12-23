@@ -131,7 +131,7 @@ test('room for the list: the empty note line above the list takes no space, and 
 
 test('the page loads the new builder and stylesheet (old copies are not served from the cache)', () => {
   assert.match(html, /teacher-redesign\.css\?v=20261222-big/);
-  assert.match(html, /teacher-builder\.js\?v=2026121[48]-qc[34]/);
+  assert.match(html, /teacher-builder\.js\?v=202612(?:1[48]-qc[34]|23-automark)/);
 });
 
 test('Home layout (owner mockup 2026-12-14): Create a Quiz is one row on top with its three ways side by side; tabs Ready to Give / Assigned / Archived beside the title', () => {

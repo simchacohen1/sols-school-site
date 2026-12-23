@@ -1,0 +1,43 @@
+/* "Mark this question": one boy's answer at a time. The window fits 1366x768; only a very long question or answer scrolls, inside its own box. */
+/* The class bar stays on screen above every window, so this one starts below it. */
+#markQuestionModal{padding:80px 16px 10px}
+.mq-box{width:min(780px,95vw);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:20px 24px;outline:none}
+.mq-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mq-head h2{margin:0}
+.mq-count{background:#fbe6b5;color:#7a5200;border-radius:999px;padding:5px 14px;font-weight:800;font-size:17px}
+.mq-count.all{background:var(--good-bg);color:#17683d}
+.mq-missing{color:var(--muted,#5b6b82);font-size:16px}
+.mq-head .mq-close{margin-left:auto}
+.mq-body{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.mq-part{border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:18px;line-height:1.4}
+.mq-part b.mq-label{display:block;font-size:16px;color:#4a5b7c;margin-bottom:2px}
+.mq-part div{unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere}
+.mq-key{background:var(--good-bg)}
+.mq-boy{display:flex;align-items:center;gap:12px}
+.mq-boy button{flex:none;min-width:58px;font-size:24px;line-height:1;padding:10px 14px}
+.mq-who{flex:1;min-width:0;text-align:center}
+.mq-who b{display:block;font-size:22px;overflow-wrap:anywhere}
+.mq-who span{font-size:16px;color:#4a5b7c}
+.mq-answer{border-width:2px;border-color:var(--blue)}
+.mq-answer #markQAnswer{font-size:22px;font-weight:600}
+.mq-result{display:inline-block;margin-top:8px;border-radius:8px;padding:3px 10px;font-size:16px;font-weight:700;background:var(--soft)}
+.mq-result:empty{display:none}
+.mq-result.pending{background:#fbe6b5;color:#7a5200}
+.mq-result.correct{background:var(--good-bg);color:#17683d}
+.mq-result.incorrect{background:var(--bad-bg);color:#a3333a}
+.mq-result.partial{background:#fff3cf;color:#7a5200}
+.mq-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mq-tools .points-row{margin:0}
+.mq-tools #markQNote{flex:1;min-width:200px}
+.mq-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mq-actions .mq-status{flex:1;min-width:180px;font-size:16px;min-height:24px}
+.mq-actions button{font-size:17px;padding:11px 20px}
+/* a short window (small Chromebook): question and answer key side by side, tighter rows */
+@media(max-height:720px) and (min-width:640px){
+  .mq-box{padding:12px 20px;gap:8px}
+  .mq-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .mq-body>.mq-boy,.mq-body>.mq-answer{grid-column:1/-1}
+  .mq-part{padding:8px 12px}
+}
+#resultsTable th.mark-th button{background:none;border:0;padding:4px 0;min-width:0;font:inherit;font-weight:800;color:var(--blue);text-decoration:underline;cursor:pointer;white-space:nowrap}
+#resultsTable th.mark-th .mark-left{display:block;width:max-content;margin:2px auto 0;background:#fbe6b5;color:#7a5200;border-radius:999px;padding:0 7px;text-decoration:none}

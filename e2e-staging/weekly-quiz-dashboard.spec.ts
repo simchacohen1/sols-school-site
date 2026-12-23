@@ -118,7 +118,7 @@ test('1. give the quiz, open Quiz control: slim top row, question strip, the gri
   await expect(teacher.locator('#liveStatus')).toContainText('Out');
   await expect(teacher.locator('#liveClassTag')).toContainText('Temp Test ' + CLASS.slice(5));   // the shared class, shown (no page-local class picker)
   await expect(teacher.locator('#liveClassSelect')).toHaveCount(0);
-  for (const name of ['Score & review', 'Make-up', 'Show on Zoom', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  for (const name of ['Score & review', 'Make-up', 'End quiz']) await expect(teacher.locator('#liveBar').getByRole('button', { name: new RegExp(name) })).toBeVisible();
   await expect(teacher.locator('#liveBar #nigriMarksBtn')).toBeVisible({ timeout: 20000 });
   // More is closed: its contents are not on screen until the teacher opens it.
   await expect(teacher.locator('#liveMore')).not.toHaveJSProperty('open', true);
@@ -213,10 +213,12 @@ test('5. the question strip, the grid clicks (box, heading, name) and Auto-refre
   await teacher.locator('.wq-qstrip').getByRole('button', { name: /Previous/ }).click();
   await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 2');
   await expect(teacher.locator('#liveGrid th.qcurrent')).toContainText('Q1');
-  await expect(liveRow(students[0].name).locator('td.cell')).toHaveCount(2);      // a short quiz shows every question (10 at a time)
+  await expect(liveRow(students[0].name).locator('td.cell')).toHaveCount(2);      // every question is in the table
   await teacher.locator('.wq-qstrip').getByRole('button', { name: /Next/ }).click();
   await expect(teacher.locator('#liveQShort')).toHaveText('Q2 of 2');
-  await teacher.locator('#questionStrip button').first().click();                 // the page button jumps to the first question of its page
+  await teacher.locator('#questionStrip button').first().click();                 // a quick jump: the current question stays
+  await expect(teacher.locator('#liveQShort')).toHaveText('Q2 of 2');
+  await teacher.locator('.wq-qstrip').getByRole('button', { name: /Previous/ }).click();
   await expect(teacher.locator('#liveQShort')).toHaveText('Q1 of 2');
   // a heading shows that question and its results; a box opens the answer review; a name opens Move him / Retake
   await teacher.locator('#liveGrid th.qhead').first().click();
@@ -249,7 +251,7 @@ test('5. the question strip, the grid clicks (box, heading, name) and Auto-refre
   await expect(teacher.locator('#liveRefreshNow')).toBeHidden();
 });
 
-test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 questions the grid shows 10 at a time with page buttons', async () => {
+test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 questions the table holds all of them and only it scrolls sideways', async () => {
   await teacher.setViewportSize({ width: 1366, height: 768 });
   await teacher.evaluate('window.scrollTo(0,0)');
   // Pretend the quiz has 10 questions and was given to 11 boys who are answering (page only, nothing is written to the database).
@@ -261,6 +263,9 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
       + " for (let i = 0; i < nq; i++) qst[i] = { open: i < 4 }; liveLaunch.targetStudents = t; liveLaunch.questionStates = qst; liveResponses = r; currentQ = 2; })(" + nq + ")");
     ev('renderLive(); renderLiveGrid(true)');
   }, nq);
+  // The staging-only notice bar takes 24px that teachers have on the real site.
+  await teacher.addStyleTag({ content: '.b3-staging-notice{display:none!important}' });
+  await teacher.evaluate(() => window.dispatchEvent(new Event('resize')));
   await fake(10);
   await teacher.waitForTimeout(700);
   const metrics = () => teacher.evaluate(() => {
@@ -289,20 +294,19 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
   expect(m.bar!.b, 'the bar is at the bottom of the window').toBeLessThanOrEqual(m.inner + 1);
   expect(m.wrapScrollW, '10 questions fit across without scrolling sideways').toBeLessThanOrEqual(m.wrapClientW + 1);
   expect(m.wrapScroll, 'all 11 boys fit without scrolling').toBeLessThanOrEqual(m.wrapClient + 1);
-  // many more questions: the grid shows 10 at a time (Quiz Center redesign), with page buttons; the page never scrolls
+  // many more questions: one table with all of them (quiz-all-questions.spec.ts has the details); the page never scrolls
   await fake(25);
   await teacher.waitForTimeout(500);
   const m2 = await metrics();
   console.log('TWENTYFIVE', JSON.stringify(m2));
-  expect(m2.cols, 'only the page of 10 questions is drawn').toBe(10);
+  expect(m2.cols, 'every question is in the table').toBe(25);
   await expect(teacher.locator('#questionStrip button')).toHaveText(['Q1\u2013Q10', 'Q11\u2013Q20', 'Q21\u2013Q25']);
-  expect(m2.wrapScrollW, '10 columns fit across').toBeLessThanOrEqual(m2.wrapClientW + 1);
+  expect(m2.wrapScrollW, 'the table scrolls sideways inside its box').toBeGreaterThan(m2.wrapClientW);
   expect(m2.pageW, 'the page itself does not scroll sideways').toBeLessThanOrEqual(m2.innerW + 1);
   expect(m2.pageH).toBeLessThanOrEqual(m2.inner + 1);
   await teacher.locator('#questionStrip button', { hasText: 'Q21' }).click();
-  await expect(teacher.locator('#liveGrid thead th.qhead')).toHaveCount(5);
-  await expect(teacher.locator('#liveGrid thead th.qhead').first()).toContainText('Q21');
-  await shot(teacher, 'teacher-1366x768-twenty-five-questions-page-3');
+  await expect(teacher.locator('#liveGrid thead th.qhead').nth(24)).toBeInViewport();
+  await shot(teacher, 'teacher-1366x768-twenty-five-questions-jumped-to-q21');
   // put the real quiz back
   await teacher.evaluate("(0, eval)('liveLaunch.quizSnapshot.questions = window.__sv.q; liveLaunch.targetStudents = window.__sv.t; liveResponses = window.__sv.r; currentQ = window.__sv.c; delete window.__sv; renderLive(); renderLiveGrid(true)')");
   // More opens as a panel over the page and fits on screen.
@@ -314,7 +318,7 @@ test('5b. 1366x768, 11 boys answering 10 questions: no page scrolling; with 25 q
   await teacher.locator('#liveMore > summary').click();
 });
 
-test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Nigri, End quiz', async () => {
+test('6. the bottom bar: Score & review, Make-up, Send marks to Nigri, End quiz', async () => {
   const before = await teacher.locator('#scoreReleaseBtn').innerText();
   await teacher.locator('#scoreReleaseBtn').click();
   await expect.poll(() => teacher.locator('#scoreReleaseBtn').innerText(), { timeout: 15000 }).not.toBe(before);
@@ -322,11 +326,7 @@ test('6. the bottom bar: Score & review, Make-up, Show on Zoom, Send marks to Ni
   await expect(teacher.locator('#makeupModal')).toBeVisible();
   await shot(teacher, 'teacher-make-up-dialog-from-the-bar');
   await teacher.locator('#makeupModal').getByRole('button', { name: 'Close' }).click();
-  await teacher.locator('#zoomBtn').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeVisible();
-  await shot(teacher, 'teacher-show-on-zoom-from-the-bar');
-  await teacher.locator('#zoomExit').click();
-  await expect(teacher.locator('#zoomOverlay')).toBeHidden();
+  await expect(teacher.locator('#zoomBtn, #zoomOverlay')).toHaveCount(0);
   // Send marks to Nigri (stand-in): the whole flow still sends the class's marks and the rows show it
   await teacher.locator('#nigriMarksBtn').click();
   await expect(teacher.locator('#nigriMarksStatus')).toContainText('Sent', { timeout: 25000 });

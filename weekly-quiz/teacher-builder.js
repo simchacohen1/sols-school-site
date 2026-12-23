@@ -582,8 +582,8 @@ function editGap(r, body) {
 // ----- free text
 function editFreetext(r, body) {
   body.appendChild(questionField(r, 'A question students answer in their own words, for example “Why did Avraham run to greet the guests?”', 'Question'));
-  body.appendChild(h('div', { class: 'ed-hint', text: 'Students type their answer (no microphone). You mark each answer right or wrong, or give points, on the marking screen. The quiz cannot be sent to Nigri until every typed answer is marked.' }));
-  body.appendChild(h('div', { class: 'ed-field' }, fieldLabel('Model answer', '(optional, only you see it while marking)'),
+  body.appendChild(h('div', { class: 'ed-hint', text: 'Students type their answer (no microphone). An answer that is the same as the answer key marks itself correct; you mark the rest right or wrong, or give points. The quiz cannot be sent to Nigri until every typed answer is marked.' }));
+  body.appendChild(h('div', { class: 'ed-field' }, fieldLabel('Model answer (answer key)', '(optional) the same answer marks itself correct; capitals, extra spaces and a final period do not matter'),
     h('textarea', { dir: 'auto', rows: 2, placeholder: 'What a good answer says…', value: r.modelAnswer || '', oninput: e => { r.modelAnswer = e.target.value; } })));
 }
 // ----- sorter
@@ -1045,7 +1045,7 @@ function questionDetailHtml(q, launchId) {
   }
   if (t === 'highlight') return '<div class="qd-text" dir="rtl">' + v.words.map((w, i) => '<span class="qd-word' + (v.correctWords.includes(i) ? ' qd-key' : '') + '">' + esc(w) + '</span>').join(' ') + '</div>';
   if (t === 'gap') { const parts = WQT.gapParts(v.text); return '<div class="qd-text" dir="auto">' + parts.map((p, k) => esc(p) + (k < v.answers.length ? '<span class="qd-gap">' + esc(v.answers[k].join(' / ')) + '</span>' : '')).join('') + '</div>' + (v.gapMode === 'dropdown' ? '<div class="small">Drop-down: ' + esc(v.options.join(' · ')) + '</div>' : '<div class="small">Students type the word.</div>'); }
-  if (t === 'freetext') return '<div class="small">Students type their own answer. You mark each one.</div>' + (v.modelAnswer ? '<div class="qd-text" dir="auto"><b>Model answer:</b> ' + esc(v.modelAnswer) + '</div>' : '');
+  if (t === 'freetext') return '<div class="small">Students type their own answer. The same as the model answer marks itself correct; you mark the rest.</div>' + (v.modelAnswer ? '<div class="qd-text" dir="auto"><b>Model answer:</b> ' + esc(v.modelAnswer) + '</div>' : '');
   if (t === 'sorter') return '<ol class="qd-list">' + v.solution.map(k => '<li class="qd-key">' + esc(v.items[k]) + '</li>').join('') + '</ol><div class="small">Students see these mixed up and drag them into order.</div>';
   if (t === 'categorizer') return '<div class="qd-cats">' + v.categories.map((c, ci) => '<div class="qd-cat"><b>' + esc(c) + '</b><ul>' + v.items.map((it, k) => v.solution[k] === ci ? '<li>' + esc(it.t) + '</li>' : '').join('') + '</ul></div>').join('') + '</div>';
   return '';

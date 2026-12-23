@@ -28,12 +28,12 @@ test('Free text is a real question type with a label, icon and hint', () => {
 });
 
 test('a typed answer is accepted but WAITS for the teacher: 0 points, pending', () => {
-  const g = WQT.grade(FREE, { text: '  He loved\r\nchesed  ' }, { seed: 'L1' });
+  const g = WQT.grade(FREE, { text: '  He loved\r\nkindness  ' }, { seed: 'L1' });
   assert.equal(g.valid, true);
   assert.equal(g.pending, true);
   assert.equal(g.points, 0);
   assert.equal(g.correct, false);
-  assert.deepEqual(g.answer, { text: 'He loved\nchesed' });
+  assert.deepEqual(g.answer, { text: 'He loved\nkindness' });
 });
 
 test('an empty or far too long typed answer is refused', () => {
@@ -108,11 +108,11 @@ for (const [name, core] of [['production', prodCore], ['staging', stagingCore]])
     const fx = fixture();
     const act = body => core.weeklyQuizStudentAction({ ...fx, decoded: student, body, now: 1700000000000 });
     await assert.rejects(act({ action: 'answer', launchId: 'quiz_free', questionIndex: 0, answer: { text: '  ' } }), { status: 400 });
-    await act({ action: 'answer', launchId: 'quiz_free', questionIndex: 0, answer: { text: 'He loved chesed' } });
+    await act({ action: 'answer', launchId: 'quiz_free', questionIndex: 0, answer: { text: 'He loved kindness' } });
     const saved = await fx.get('b3Quiz/classes/alpha/responses/quiz_free/student_a/0');
     assert.equal(saved.pending, true);
     assert.equal(saved.points, 0);
-    assert.deepEqual(saved.answer, { text: 'He loved chesed' });
+    assert.deepEqual(saved.answer, { text: 'He loved kindness' });
     await act({ action: 'answer', launchId: 'quiz_free', questionIndex: 1, choiceIndex: 1 });
     const done = await act({ action: 'complete', launchId: 'quiz_free' });
     assert.equal(done.ok, true);
@@ -373,7 +373,7 @@ test('the View window lists every question with its type and answer key', () => 
 });
 
 test('script versions were bumped so browsers load the new files', () => {
-  assert.match(teacher, /question-types\.js\?v=20261207-freetext/);
+  assert.match(teacher, /question-types\.js\?v=20261223-automark/);
   assert.match(teacher, /live-marks\.js\?v=20261207-freetext/);
   // teacher-builder.js: the free-text build or any newer one (the Quiz Center redesign bumped it to 20261210-qc1)
   const tb = teacher.match(/teacher-builder\.js\?v=(\d{8})-/); assert.ok(tb && Number(tb[1]) >= 20261207, 'teacher-builder.js version is the free-text build or newer');

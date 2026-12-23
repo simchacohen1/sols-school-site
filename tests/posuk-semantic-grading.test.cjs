@@ -41,3 +41,15 @@ test('browser does not save or count failed requests or older backend responses'
   const c=browser(async()=>response);await c.gradeCurrentQuestionAnswer();assert.equal(c.saved,undefined);assert.equal(Object.keys(c.comprehensionQResults).length,0);assert.equal(Object.keys(c.questionTryCounts).length,0);
  }
 });
+// Weak internet (23 Dec 2026): one lost request must not leave the boy with "Could not check your answer".
+const RIGHT={ok:true,status:200,json:async()=>({verdict:'correct',feedback:'Great!',answerWordSets:[[2]],gradingVersion:'semantic-v1'})};
+const slowBrowser=answers=>{let calls=0;const c=browser(async()=>{const a=answers[calls++];if(a instanceof Error)throw a;return a;});c.setTimeout=f=>{f();return 0;};c.clearTimeout=()=>{};return{c,calls:()=>calls};};
+test('a lost request or a server hiccup is tried again by itself and then counts once',async()=>{
+ const b=slowBrowser([Error('offline'),{ok:false,status:502},RIGHT]);await b.c.gradeCurrentQuestionAnswer();
+ assert.equal(b.calls(),3);assert.equal(b.c.comprehensionQResults[0].verdict,'correct');assert.equal(b.c.questionTryCounts[0],1);
+});
+test('it stops after three tries, counts nothing, and a real refusal is not repeated',async()=>{
+ const off=slowBrowser([Error('a'),Error('b'),Error('c')]);await off.c.gradeCurrentQuestionAnswer();
+ assert.equal(off.calls(),3);assert.equal(Object.keys(off.c.questionTryCounts).length,0);assert.equal(off.c.saved,undefined);
+ const no=slowBrowser([{ok:false,status:403}]);await no.c.gradeCurrentQuestionAnswer();assert.equal(no.calls(),1);
+});

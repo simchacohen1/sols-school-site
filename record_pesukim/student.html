@@ -5197,7 +5197,10 @@ async function showComprehensionResult(verdict, score, feedback, transcript){
    key" — see gradeQuestionAnswer on the backend) go along with the
    recording. Two-tier verdict (correct/incorrect), matching how a single
    factual question naturally grades. */
+// Weak internet: a lost request, no answer for 30 seconds, or a server hiccup (500 and up) is tried again by itself, twice. A real refusal is
+// not repeated, and nothing is counted as a try until an answer comes.
 async function gradeCurrentQuestionAnswer(){
+  const ANSWER_CHECK_WAITS=[1500,3000];
   const idx=comprehensionQIndex, current=comprehensionQuestions[idx];
   if(!current)return;
   const words=getQuestionPosukWords(current);
@@ -5210,18 +5213,27 @@ async function gradeCurrentQuestionAnswer(){
   check.disabled=true;gradingMsg.textContent='Checking your answer…';
   let grade;
   try{
-    const response=await B3PaidApi.fetch(GRADE_QUESTION_ANSWER_URL,{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question:current.question,expectedAnswer:current.expectedAnswer||'',
+    const body=JSON.stringify({question:current.question,expectedAnswer:current.expectedAnswer||'',
         posukText:words.join(' '),posukTranslation:(part&&part.translation)||currentPosukTranslation||'',selectionIndices:selected,
-        questionCacheKey:part?generatedQuestionCacheKey(part):''})
-    });
+        questionCacheKey:part?generatedQuestionCacheKey(part):''});
+    let response;
+    for(let attempt=0;;attempt++){
+      const stop=typeof AbortController==='function'?new AbortController():null,timer=stop&&setTimeout(()=>stop.abort(),30000);
+      response=null;
+      try{response=await B3PaidApi.fetch(GRADE_QUESTION_ANSWER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body,...(stop?{signal:stop.signal}:{})});}
+      catch(e){if(attempt>=ANSWER_CHECK_WAITS.length)throw e;}
+      finally{if(timer)clearTimeout(timer);}
+      if(response&&!(response.status>=500&&attempt<ANSWER_CHECK_WAITS.length))break;
+      gradingMsg.textContent='Still checking… Your internet may be slow.';
+      await new Promise(done=>setTimeout(done,ANSWER_CHECK_WAITS[attempt]));
+      if(comprehensionQIndex!==idx||comprehensionQuestions[idx]!==current)return;
+    }
     if(!response.ok)throw new Error('Grading unavailable');
     grade=await response.json();
     if(!['correct','incorrect'].includes(grade.verdict)||grade.gradingVersion!=='semantic-v1')throw new Error('Grading version unavailable');
     if(comprehensionQIndex!==idx||comprehensionQuestions[idx]!==current)return;
   }catch(err){
-    gradingMsg.textContent='Could not check your answer. Please try again.';
+    if(comprehensionQIndex===idx&&comprehensionQuestions[idx]===current)gradingMsg.textContent='Could not check your answer. Your words are still here: check your internet, then press Check again.';
     return;
   }finally{check.disabled=false;}
   const correct=grade.verdict==='correct';

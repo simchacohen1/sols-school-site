@@ -101,4 +101,22 @@ test('a boy taps words on a long posuk, goes to a shorter one, and his answer th
   await expect(page.locator('#comprehensionGradingMsg')).not.toContainText('Could not check');
   await page.locator('#comprehensionResult').scrollIntoViewIfNeeded();
   await shot(page, 'taps-3-short-posuk-answer-checked-got-it');
+
+  // Weak internet: on his next question the first check is lost and the second gets a server error. It tries again by itself.
+  await expect(page.locator('#questionText')).toHaveText('Test: when?', { timeout: 20000 });
+  let checks = 0;
+  await page.route(/gradequestionanswer/i, async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    checks += 1;
+    if (checks === 1) return route.abort('connectionreset');
+    if (checks === 2) return route.fulfill({ status: 502, headers: { 'access-control-allow-origin': new URL(SITE).origin }, json: { error: 'test' } });
+    return route.fallback();
+  });
+  await words.nth(0).click();
+  await page.locator('#checkWordSelectionBtn').click();
+  await expect(page.locator('#comprehensionGradingMsg')).toContainText('Still checking', { timeout: 10000 });
+  await shot(page, 'taps-4-weak-internet-still-checking');
+  await expect(page.locator('#comprehensionResult')).toContainText('Got it!', { timeout: 30000 });
+  expect(checks).toBe(3);
+  await shot(page, 'taps-5-weak-internet-got-it-without-pressing-again');
 });

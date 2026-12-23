@@ -69,10 +69,11 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="../game-gate.js?v=20261222-demo1" data-game-id="class-activities" data-back-href="index.html"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
-<script src="common.js?v=20261203-activities5"></script>
+<script src="common.js?v=20261223-reports1"></script>
 <script src="progress.js?v=20261208-progress1"></script>
+<script src="use.js?v=20261223-reports1"></script>
 <script src="../class-stop-all.js?v=20261215-stop1"></script>
-<script src="../shared/live-scores.js?v=20261222-live1"></script>
+<script src="../shared/live-scores.js?v=20261223-reports1"></script>
 <script src="../shared/live-leaderboard.js?v=20261222-live1"></script>
 <script>
 (function () {
@@ -83,10 +84,11 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var teacherClass = params.get('class') || '';
   function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
   var progress = null; // the save channel for the open activity (see progress.js)
+  var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
   $('back').addEventListener('click', function () {
     var go = function () { location.href = teacherClass ? (params.get('demo') === '1' ? 'index.html?class=' + encodeURIComponent(teacherClass) : 'teacher.html') : 'index.html'; };
     // Write the boy's last change before leaving, but never keep him waiting more than a moment.
-    if (progress) Promise.race([progress.flush(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go); else go();
+    if (progress || use) Promise.race([Promise.all([progress && progress.flush(), use && use.flush()]), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go); else go();
   });
   if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
   var id = params.get('id') || '';
@@ -102,6 +104,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       if (closed) return; closed = true;
       clearTimeout(timer);
       if (progress) { progress.detach(); progress = null; }
+      if (use) { use.detach(); use = null; }
       stopLive();
       if (frame.parentNode) frame.parentNode.removeChild(frame);
       frame.removeAttribute('src');
@@ -191,7 +194,10 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
         $('live').hidden = !on;
         panel.render(latest, usesScores || !waited ? undefined : false);
       };
-      live = L.teacher({ now: now, store: L.store(firebase, ws, teacherClass, id), onView: function (v) {
+      // Before a board is cleared the server keeps its scores for Class Reports.
+      var boards = L.store(firebase, ws, teacherClass, id);
+      boards.keep = function () { return api.call({ action: 'keepGame', id: id, classId: teacherClass }); };
+      live = L.teacher({ now: now, store: boards, onView: function (v) {
         var failed = v.error && v.phase === 'off' && !(latest && latest.error);
         latest = v; redraw(); link.tell(v);
         if (failed) alert('The competition could not be opened. Please try again.');
@@ -228,6 +234,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     $('msg').hidden = true;
     $('stage').appendChild(frame);
     progress = attachProgress(frame);
+    if (!teacherClass && window.ClassActivitiesUse) use = window.ClassActivitiesUse.attach({ frame: frame, win: window, send: function (u) { return api.call({ action: 'use', id: id, secs: u.secs, done: u.done === true }, true); } });
     startLive(frame);
     watchOpen(frame);
   }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });

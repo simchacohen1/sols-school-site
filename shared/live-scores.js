@@ -22,6 +22,7 @@
   var AWAY_MS = 60000;
   var MAX_SCORE = 100000, MAX_POINTS = 1000;
   var MAX_TRIES = 3;
+  var KEEP_WAIT_MS = 5000;     // clearing a board waits at most this long for its scores to be kept
   var HELPER_USED = /SolsLab\s*\.\s*(score|setScore|onStart)\b/;
 
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
@@ -150,7 +151,7 @@
 
   /* The teacher's side.
    * teacher({ store: { watchState(cb) -> off, watchBoard(cb) -> off, roster() -> Promise<{boy: name}>,
-   *           write(state, { clear, names }) -> Promise, hold(on) }, now(), onView(view) })
+   *           write(state, { clear, names }) -> Promise, hold(on), keep() -> Promise (optional: save the scores before they are cleared) }, now(), onView(view) })
    * view: { phase, seconds, show, rows, round, busy, error }  ->  { open(), start(), stop(), reset(), show(on), close(), end(), view() } */
   function teacher(o) {
     var t = timersOf(o), now = o.now || Date.now, onView = o.onView || noop;
@@ -170,12 +171,21 @@
       if (!on && offBoard) { offBoard(); offBoard = null; board = null; }
       onView(view());
     }
+    // Best effort: a competition can always be closed or started again, even when its scores could not be kept.
+    function keep() {
+      if (!o.store.keep) return Promise.resolve();
+      return new Promise(function (done) {
+        var timer = t.after(done, KEEP_WAIT_MS);
+        Promise.resolve().then(o.store.keep).catch(function (e) { try { console.warn('[Live competition] The scores were not kept: ' + (e && e.message || e)); } catch (x) { /* no console */ } }).then(function () { t.stop(timer); done(); });
+      });
+    }
     function write(change, extra) {
       if (busy || ended) return Promise.resolve(false);
       var next = Object.assign({ on: false, running: false, show: false, round: 1, startAt: 0, endedAt: 0 }, state, change);
       delete next.away;
+      var played = extra && extra.clear && state && state.startAt > 0;
       busy = true; error = ''; onView(view());
-      return Promise.resolve().then(function () { return o.store.write(next, extra || {}); }).then(function () { busy = false; refresh(); return true; }, function () {
+      return (played ? keep() : Promise.resolve()).then(function () { return o.store.write(next, extra || {}); }).then(function () { busy = false; refresh(); return true; }, function () {
         busy = false; error = 'That did not work. Check your connection and try again.'; refresh(); return false;
       });
     }

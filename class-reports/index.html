@@ -96,7 +96,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="../class-confirm-gate.js?v=20261203-siteclass"></script>
-<script src="core.js?v=20261223-oneday1"></script>
+<script src="core.js?v=20261223-activities2"></script>
 <script>
 /* The tool list, the filter bar and one frame. The frame shows the tool's OWN page on its by-boy view; the page asks us for the
    filters (window.B3ClassReports, read by shared/report-view.js). Nothing here writes to the database. */
@@ -117,7 +117,7 @@ window.B3ClassReports={core:C,filters,away(on){if(on!==away){away=on;drawNow()}}
 
 /* ---------- drawing ---------- */
 function drawTools(){
- const list=C.toolsFor(classes[classId]),btn=t=>'<button type="button" data-tool="'+t.id+'"'+(t.id===state.tool?' aria-current="true"':'')+' title="'+esc(t.title+': '+t.view)+'"><span class="ico" aria-hidden="true">'+t.icon+'</span>'+esc(t.title)+'</button>';
+ const list=C.toolsFor(classes[classId],classId),btn=t=>'<button type="button" data-tool="'+t.id+'"'+(t.id===state.tool?' aria-current="true"':'')+' title="'+esc(t.title+': '+t.view)+'"><span class="ico" aria-hidden="true">'+t.icon+'</span>'+esc(t.title)+'</button>';
  const more=list.filter(t=>t.more),open=moreOpen||more.some(t=>t.id===state.tool);
  $('tools').innerHTML=list.filter(t=>!t.more).map(btn).join('')+(more.length?'<button type="button" class="more" id="moreBtn" aria-expanded="'+open+'">'+(open?'▾':'▸')+' More tools</button><div id="moreTools"'+(open?'':' hidden')+'>'+more.map(btn).join('')+'</div>':'');
 }
@@ -166,7 +166,7 @@ async function openClass(id){
  const run=++loadRun,names=await boysOf(classes[id]);
  if(run!==loadRun)return;
  classId=id;roster=names;$('fClass').value=id;
- const list=C.toolsFor(classes[id]);
+ const list=C.toolsFor(classes[id],id);
  if(!list.some(t=>t.id===state.tool))state.tool=list[0].id;
  $('boyMenu').hidden=true;drawBoys();pickTool(state.tool);fit();
 }

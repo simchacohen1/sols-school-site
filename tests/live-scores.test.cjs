@@ -180,3 +180,14 @@ test('the pages, the ChatGPT text and the sample are wired', () => {
   assert.match(sample, /SolsLab\.score\(10\)/); assert.match(sample, /SolsLab\.onStart\(begin\)/); assert.doesNotMatch(sample, /https?:\/\//);
   for (const f of ['shared/live-leaderboard.js', 'shared/live-scores.js']) assert.doesNotMatch(read(f), /innerHTML/, f + ' shows names as text');
 });
+test('scores are kept before a board is cleared, once, and a failure never blocks the teacher', async () => {
+  const states = [], log = []; let cb, fail = false;
+  const store = { watchState: f => { cb = f; f(null); return () => {}; }, watchBoard: () => () => {}, roster: async () => ({}),
+    keep: async () => { log.push('keep'); if (fail) throw new Error('offline'); }, write: async (s, x) => { log.push(x.clear ? 'clear' : 'write'); cb({ ...s, endedAt: s.endedAt === 'now' ? 5 : s.endedAt }); } };
+  const t = L.teacher({ store, now: () => 1000, setTimeout: () => 1, clearTimeout() {}, onView: v => states.push(v) });
+  const warn = console.warn; console.warn = () => {};
+  try {
+    await t.open(); await t.start(); await t.stop(); await t.reset(); await t.start(); fail = true; assert.equal(await t.close(), true); await t.open();
+  } finally { console.warn = warn; }
+  assert.deepEqual(log, ['clear', 'write', 'write', 'keep', 'clear', 'write', 'keep', 'clear', 'clear']);
+});

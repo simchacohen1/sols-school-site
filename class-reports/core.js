@@ -19,6 +19,7 @@
     { id: 'chazara', title: 'Chazara', view: 'Class Report', icon: '🔁', grants: ['chazara'], page: 'chazara-cycle/teacher.html', times: ['week', 'perek', 'any'], fallback: 'week', noTime: 'Chazara only sends this week and all-time counts.', problems: 'nothing reviewed this week', item: 'pasuk' },
     { id: 'quiz', title: 'Quiz Center', view: 'All boys, every quiz', icon: '🧠', grants: ['weekly-quiz'], page: 'weekly-quiz/teacher.html', times: DATES, noTime: NO_PEREK, problems: 'not taken or not started', item: 'quiz' },
     { id: 'chidon', title: 'Chumash Chidon', view: 'By boy', icon: '🏆', grants: ['posuk-practice-scroll'], page: 'record_pesukim/teacher.html', times: DATES.concat('perek'), problems: 'not started', item: 'pasuk' },
+    { id: 'activities', title: 'Class Activities', view: 'Every boy in each activity', icon: '🧩', grants: ['class-activities'], firstClasses: true, page: 'class-activities/report.html', times: DATES, noTime: NO_PEREK, problems: 'did not open it, or did not finish', item: 'activity' },
     { id: 'points', title: 'Daily points', view: 'Day by day', icon: '⭐', grants: ['daily-points', 'student-rewards'], page: 'student-rewards/teacher.html?tab=Reports', times: DATES, noTime: NO_PEREK, problems: 'a day with no points', item: '' },
     { id: 'attendance', title: 'Attendance', view: 'Day by day', icon: '🗓️', grants: ['daily-points', 'student-rewards'], page: 'student-rewards/teacher.html?tab=Reports', times: DATES, noTime: NO_PEREK, problems: 'absent', item: '' },
     { id: 'checklist', title: 'Daily Checklist', view: 'One day', icon: '☑️', more: true, grants: ['daily-checklist'], page: 'daily-checklist/teacher.html', times: ['today', 'week', 'lastweek', 'custom'], fallback: 'today', oneDay: true, noTime: 'It shows one day at a time.', problems: 'something not answered', item: '' },
@@ -30,9 +31,10 @@
     { id: 'halacha', title: 'Halacha', view: 'Scrapbooks', icon: '📔', more: true, grants: ['halacha'], page: 'halacha/teacher.html', times: ['any'], noTime: TOTALS, problems: '', noProblems: 'It lists only boys who saved work.', item: '' }
   ];
   function tool(id) { for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i].id === id) return TOOLS[i]; return null; }
-  function toolsFor(row) {
+  // firstClasses: the two original classes (et, wt) have this tool without a grant, as on the server.
+  function toolsFor(row, classId) {
     var g = (row && row.toolGrants) || {};
-    return TOOLS.filter(function (t) { return !t.grants.length || t.grants.some(function (k) { return g[k] === true; }); });
+    return TOOLS.filter(function (t) { return !t.grants.length || (t.firstClasses && (classId === 'et' || classId === 'wt')) || t.grants.some(function (k) { return g[k] === true; }); });
   }
 
   /* ---------- days (always New York school days, 'YYYY-MM-DD') ---------- */

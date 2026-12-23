@@ -19,12 +19,13 @@
     });
   }
 
-  function call(body) {
+  // leaving: the page may be closing, so the browser must finish sending even after it is gone (small messages only).
+  function call(body, leaving) {
     return waitForUser().then(function (user) {
       if (!user) throw new Error('Please sign in first.');
       return user.getIdToken();
     }).then(function (token) {
-      return fetch(URL_, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
+      return fetch(URL_, { method: 'POST', cache: 'no-store', keepalive: leaving === true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
         .catch(function () { throw new Error('No internet connection. Please try again.'); });
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (data) {

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Class Activities report | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/report.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Class Activities report | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-signed-out="show"></script><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class Activities report | SOLS Tools</title>
+<style>
+/* Shown inside Class Reports. Activities on the left, the boys of the chosen one on the right; each list scrolls in its own box. */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;font:15px system-ui,Arial,sans-serif;color:#1f2937;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit}
+button:focus-visible{outline:3px solid #60a5fa;outline-offset:-3px}
+#msg{padding:40px 20px;text-align:center;color:#475569;font-weight:600}
+/* the report takes the height that is left, so a banner above it (as on staging) never pushes its bottom off the screen */
+#app{flex:1;min-height:0;display:flex}
+#acts{flex:none;width:270px;overflow:auto;border-right:1px solid #dbe3ee;background:#f8fafc;padding:8px}
+#acts button{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:10px;background:none;padding:8px 10px;margin-bottom:4px;cursor:pointer}
+#acts button:hover{background:#eef2f7}
+#acts button[aria-current=true]{background:#dbeafe;border-color:#93c5fd}
+#acts b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acts small{display:block;color:#475569;font-size:13px;margin-top:2px}
+#acts small.warn{color:#b42318;font-weight:700}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.head{flex:none;padding:8px 14px;border-bottom:1px solid #dbe3ee}
+.head h2{margin:0;font-size:17px}
+.head p{margin:2px 0 0;font-size:13px;color:#475569}
+.scroll{flex:1;min-height:0;overflow:auto}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:7px 12px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+#rows th,#rows thead th{white-space:nowrap}
+thead th{position:sticky;top:0;background:#f1f5f9;color:#334155;font-size:13px}
+#rows tbody tr{cursor:pointer}
+#rows tbody tr:hover{background:#f8fafc}
+#rows td small{color:#64748b}
+.name{border:0;background:none;padding:0;color:#1d4ed8;font-weight:700;cursor:pointer;text-align:left}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.tag.bad{background:#fee2e2;color:#991b1b}.tag.part{background:#fef3c7;color:#92400e}.tag.ok{background:#dcfce7;color:#166534}.tag.dim{background:#e2e8f0;color:#475569}
+/* one boy: takes the place of the table */
+.boyhead{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid #dbe3ee}
+.boyhead h2{margin:0;font-size:17px}
+.boyhead button{flex:none;border:0;border-radius:9px;background:#1d4ed8;color:#fff;font-weight:700;padding:7px 14px;cursor:pointer}
+.facts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+.facts div{border:1px solid #dbe3ee;border-radius:10px;padding:6px 12px;background:#f8fafc}
+.facts span{display:block;font-size:12px;color:#475569}
+.answers{padding:0 14px 60px}
+.answers h3{margin:6px 0;font-size:15px}
+.answers table{width:auto;min-width:50%;border:1px solid #dbe3ee;border-radius:8px}
+.answers thead th{position:static}
+.answers td,.answers li{overflow-wrap:anywhere;white-space:pre-wrap}
+.answers ol{margin:0;padding-left:22px}
+@media(max-width:700px){#app{flex-direction:column}#acts{width:auto;max-height:34%;border-right:0;border-bottom:1px solid #dbe3ee}}
+</style></head>
+<body>
+<p id="msg" role="status">Loading…</p>
+<div id="app" hidden>
+ <nav id="acts" aria-label="Activities"></nav>
+ <div class="main" id="tableView"><div class="head"><h2 id="title"></h2><p id="sub"></p></div><div class="scroll"><table id="rows"><thead></thead><tbody></tbody></table></div></div>
+ <div class="main" id="boyView" hidden><div class="boyhead"><button type="button" id="back">← Back</button><h2 id="boyTitle"></h2></div><div class="scroll"><div class="facts" id="facts"></div><div class="answers" id="answers"></div></div></div>
+</div>
+<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261215-day1"></script>
+<script src="common.js?v=20261223-reports1"></script>
+<script src="report-core.js?v=20261223-reports1"></script>
+<script>
+/* Only reads, through the classActivities server function (it checks that this is a teacher of the class).
+   Everything from the server is shown as text (textContent), never as HTML. */
+(function () {
+  'use strict';
+  var R = window.B3Report, C = window.ClassActivitiesReport, api = window.ClassActivitiesApi, el = api.el;
+  var $ = function (id) { return document.getElementById(id); };
+  var classId = new URLSearchParams(location.search).get('class') || '';
+  if (!R) { location.replace('../class-reports/index.html?tool=activities' + (classId ? '&class=' + encodeURIComponent(classId) : '')); return; }
+  var data = null, shown = [], chosen = '', open = null, asked = 0;
+  function when(ms, withTime) {
+    if (!ms) return '–';
+    var o = { timeZone: 'America/New_York', month: 'short', day: 'numeric' };
+    if (withTime) { o.hour = 'numeric'; o.minute = '2-digit'; }
+    return new Date(ms).toLocaleString('en-US', o);
+  }
+  function message(text) { $('msg').textContent = text; $('msg').hidden = !text; $('app').hidden = !!text; }
+  function tag(r) { var t = el('span', { 'class': 'tag ' + r.info.cls }, r.info.label); if (r.info.why) t.title = r.info.why; return t; }
+  function find(id) { return shown.filter(function (x) { return x.activity.id === id; })[0]; }
+  function oneBoy() { var b = R.filters().boys; return b && b.length === 1 ? b[0] : ''; }   // one boy chosen: his line in every activity, instead of one activity at a time
+
+  function draw() {
+    if (!data) return;
+    shown = C.build(data, R);
+    if (!shown.length) { open = null; message(data.length ? R.emptyText() : 'No activities were given to this class yet.'); return; }
+    message('');
+    var solo = oneBoy();
+    if (open && (!find(open.id) || !find(open.id).rows.some(function (r) { return r.boy === open.boy; }))) open = null;
+    if (!find(chosen)) chosen = shown[0].activity.id;
+    $('acts').hidden = !!solo;
+    $('tableView').hidden = !!open; $('boyView').hidden = !open;
+    drawActs();
+    if (solo) drawSolo(solo); else drawBoys(find(chosen));
+  }
+  function drawActs() {
+    var box = $('acts'); box.textContent = '';
+    shown.forEach(function (x) {
+      var a = x.activity, b = el('button', { type: 'button', 'data-activity': a.id, title: a.name });
+      if (a.id === chosen) b.setAttribute('aria-current', 'true');
+      b.appendChild(el('b', { dir: 'auto' }, a.icon + ' ' + a.name));
+      b.appendChild(el('small', {}, 'Given ' + when(a.given) + (a.hidden ? ' · hidden now' : '')));
+      b.appendChild(el('small', x.problems ? { 'class': 'warn' } : {}, x.opened + ' of ' + x.total + ' opened' + (a.tellsFinish ? ' · ' + x.finished + ' finished' : '')));
+      b.addEventListener('click', function () { chosen = a.id; open = null; draw(); });
+      box.appendChild(b);
+    });
+  }
+  function heads(first) { var tr = el('tr'); [first, 'Status', 'Opened', 'Time', 'Saved answers', 'Competition score'].forEach(function (h) { tr.appendChild(el('th', { scope: 'col' }, h)); }); $('rows').tHead.replaceChildren(tr); }
+  function line(x, r, label) {
+    var tr = el('tr', { 'data-boy': r.boy, 'data-status': r.status }), th = el('th', { scope: 'row' }), name = el('button', { type: 'button', 'class': 'name', dir: 'auto' }, label);
+    th.appendChild(name); tr.appendChild(th);
+    function td(node) { var d = el('td'); if (typeof node === 'string') d.textContent = node; else d.appendChild(node); tr.appendChild(d); return d; }
+    td(tag(r));
+    var o = td(when(r.first, true)); if (r.last && r.opens > 1) o.appendChild(el('small', {}, ' · last ' + when(r.last, true)));
+    td(C.time(r.secs));
+    td(r.savedAt ? 'See answers · ' + when(r.savedAt, true) : '–');
+    td(r.games.length ? r.games[0].points + ' points · ' + C.place(r.games[0].place) + ' of ' + r.games[0].of : '–');
+    tr.addEventListener('click', function () { openBoy(x, r); });
+    return tr;
+  }
+  function drawBoys(x) {
+    var a = x.activity;
+    $('title').textContent = a.icon + ' ' + a.name;
+    $('sub').textContent = 'Click a boy to see his full answers.' + (a.tellsFinish ? '' : ' This activity does not say when a boy has finished.') + (a.tracked ? '' : ' It is from before opens, time and scores were recorded, so earlier ones do not show.');
+    heads('Boy');
+    $('rows').tBodies[0].replaceChildren.apply($('rows').tBodies[0], x.rows.map(function (r) { return line(x, r, r.name); }));
+  }
+  function drawSolo(boy) {
+    $('title').textContent = R.filters().roster[boy];
+    $('sub').textContent = 'Every activity in these dates. Click one to see his full answers.';
+    heads('Activity');
+    $('rows').tBodies[0].replaceChildren.apply($('rows').tBodies[0], shown.map(function (x) { return line(x, x.rows[0], x.activity.icon + ' ' + x.activity.name); }));
+  }
+
+  // One boy in one activity: the facts, then everything the activity saved for him.
+  function fact(label, value) { var d = el('div'); d.appendChild(el('span', {}, label)); d.appendChild(typeof value === 'string' ? el('b', {}, value) : value); $('facts').appendChild(d); }
+  function node(v) {
+    if (v.text !== undefined) return el('span', { dir: 'auto' }, v.text);
+    if (v.list) { var ol = el('ol'); v.list.forEach(function (x) { var li = el('li'); li.appendChild(node(x)); ol.appendChild(li); }); return ol; }
+    var t = el('table'), body = el('tbody');
+    if (v.heads) { var th = el('thead'), hr = el('tr'); v.heads.forEach(function (h) { hr.appendChild(el('th', { scope: 'col', dir: 'auto' }, h)); }); th.appendChild(hr); t.appendChild(th); }
+    (v.table || v.pairs).forEach(function (cells) {
+      var tr = el('tr');
+      cells.forEach(function (c, i) { var d; if (typeof c === 'string') d = el('th', { scope: 'row', dir: 'auto' }, c); else { d = el(i ? 'td' : 'th'); d.appendChild(node(c)); } tr.appendChild(d); });
+      body.appendChild(tr);
+    });
+    t.appendChild(body); return t;
+  }
+  function openBoy(x, r) {
+    var run = ++asked, a = x.activity, box = $('answers');
+    open = { id: a.id, boy: r.boy };
+    $('tableView').hidden = true; $('boyView').hidden = false;
+    $('boyTitle').textContent = r.name + ' · ' + a.name;
+    $('facts').textContent = '';
+    fact('Status', tag(r));
+    fact('First opened', when(r.first, true));
+    if (r.opens > 1) fact('Last opened', when(r.last, true) + ' (' + r.opens + ' times)');
+    if (r.done) fact('Finished', when(r.done, true));
+    var days = Object.keys(r.days).sort().filter(function (d) { return r.days[d] > 0; });
+    fact('Time on screen', C.time(r.secs) + (days.length > 1 ? ' (' + days.slice(-5).map(function (d) { return R.shortDay(d) + ': ' + C.time(r.days[d]); }).join(', ') + ')' : ''));
+    r.games.slice(0, 5).forEach(function (g) { fact('Competition ' + when(g.at, true), g.points + ' points · ' + C.place(g.place) + ' of ' + g.of); });
+    box.replaceChildren(el('h3', {}, 'His answers'));
+    if (!r.savedAt) { box.appendChild(el('p', {}, 'Nothing is saved. ' + (r.status === 'none' ? 'He did not open this activity.' : 'He did not save anything, or this activity does not save.'))); $('back').focus(); return; }
+    var wait = el('p', {}, 'Loading his answers…'); box.appendChild(wait); $('back').focus();
+    api.call({ action: 'answers', classId: classId, id: a.id, studentId: r.boy }).then(function (d) {
+      if (run !== asked) return;
+      var state; try { state = JSON.parse(d.state); } catch (e) { state = null; }
+      box.replaceChildren(el('h3', {}, 'His answers, as the activity saved them (' + when(d.savedAt, true) + ')'), node(C.view(state)));
+    }).catch(function (e) { if (run === asked) wait.textContent = e.message || 'His answers could not be loaded. Please try again.'; });
+  }
+  $('back').addEventListener('click', function () { asked++; open = null; draw(); });
+  R.onChange(draw);
+  api.call({ action: 'report', classId: classId }).then(function (d) { data = d.activities || []; draw(); }).catch(function (e) { message(e.message || 'The report could not be loaded. Please refresh the page.'); });
+})();
+</script>
+</body></html>

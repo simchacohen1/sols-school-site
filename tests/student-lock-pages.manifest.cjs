@@ -72,6 +72,7 @@ const EXEMPT_PAGES = {
   "assignment-center/prototype.html": "design prototype",
   "assignment-center/teacher.html": "teacher",
   "chayus-meter/teacher.html": "teacher",
+  "class-activities/report.html": "teacher",
   "chazara-cycle/teacher.html": "teacher",
   "chayus-meter/teacher-preview.html": "fictional teacher layout preview, no student data",
   "chazara/teacher.html": "teacher",

@@ -180,6 +180,9 @@ The activity runs inside an iframe, so use only window.postMessage (no network, 
 3. Whenever the student's progress changes, save it: window.parent.postMessage({ type: "sols-save", state: myProgress }, "*");
    myProgress is a plain object or array (text, numbers, true/false only), at most 100 KB as JSON.
 
+4. When the student has finished the whole activity, tell the site once: window.parent.postMessage({ type: "sols-done" }, "*");
+The teacher reads myProgress in a report, so keep every answer in it with its question, for example: { answers: [{ question: "...", answer: "...", correct: true }] }.
+
 Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.
 
 PART 2: LIVE COMPETITION
@@ -204,10 +207,10 @@ The activity must also work normally when there is no competition.</pre>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
-<script src="common.js?v=20261203-activities5"></script>
+<script src="common.js?v=20261223-reports1"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
-<script src="../shared/live-scores.js?v=20261222-live1"></script>
+<script src="../shared/live-scores.js?v=20261223-reports1"></script>
 <script>
 (function () {
   'use strict';
@@ -396,7 +399,7 @@ The activity must also work normally when there is no competition.</pre>
     if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });
     else item('🗄️', 'Archive', function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); });
     item('🗑️', 'Delete', function () {
-      if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress in it is deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
+      if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress and report in it are deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
     }, 'danger');
     menu.hidden = false;
     var r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;

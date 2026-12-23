@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Report sample | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/e2e-staging/fixtures/class-activity-report.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Report sample | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<meta charset="utf-8"><title>Report sample | SOLS Tools</title></head>
+<body style="font-family:sans-serif;padding:20px">
+<h1>Report sample</h1><p id="q"></p>
+<button id="right" type="button">Right answer</button> <button id="wrong" type="button">Wrong answer</button>
+<p id="status">starting</p>
+<script>
+// Saves every answer with its question, tells the site when all three are done, and gives points in a competition.
+var QS = [['What is 2 + 3?', '5'], ['Who built the teivah?', 'Noach'], ['How many days in a week?', '7']], answers = [], loaded = false;
+function show() { document.getElementById('q').textContent = answers.length < QS.length ? QS[answers.length][0] : 'All done'; document.getElementById('status').textContent = 'Answered: ' + answers.length; }
+window.addEventListener('message', function (e) { if (!e.data || e.data.type !== 'sols-load') return; loaded = true; answers = (e.data.state && e.data.state.answers) || []; show(); });
+function answer(ok) {
+  if (window.SolsLab && SolsLab.score && ok) SolsLab.score(10);
+  if (!loaded || answers.length >= QS.length) return;
+  var q = QS[answers.length]; answers.push({ question: q[0], answer: ok ? q[1] : 'not sure', correct: ok }); show();
+  window.parent.postMessage({ type: 'sols-save', state: { answers: answers, rightAnswers: answers.filter(function (a) { return a.correct; }).length } }, '*');
+  if (answers.length === QS.length) window.parent.postMessage({ type: 'sols-done' }, '*');
+}
+document.getElementById('right').onclick = function () { answer(true); };
+document.getElementById('wrong').onclick = function () { answer(false); };
+window.parent.postMessage({ type: 'sols-ready' }, '*');
+</script>
+</body></html>

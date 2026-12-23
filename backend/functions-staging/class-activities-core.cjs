@@ -30,6 +30,14 @@ const PREVIEW_URL=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 // Each boy's saved progress inside an activity: classActivityProgress/<workspace>/<class>/<activity>/<student> = {state:'<json text>',size,at}.
 // The boy's own page reads and writes his one node (database rules, separate HIGH RISK change); everything else here uses the admin SDK.
 const PROGRESS=`classActivityProgress/${WS}/`;
+// What Class Reports shows for each activity in a class. Written and read ONLY here (admin SDK; browsers have no access at all):
+//   classActivityUse/<ws>/<class>/<activity>/given            when it was given to this class (not there for activities from before this existed)
+//   .../students/<boy>  {first,last,opens,secs,at,done,days:{'YYYY-MM-DD':secs}}   first / last open, seconds on his screen, when he finished
+//   .../games/g<start>  {at,scores:{<boy>:{s,p}}}             one live competition: points and place, kept before its board is cleared
+const USE=`classActivityUse/${WS}/`,LIVE=`liveScores/${WS}/`;
+const MAX_GAMES=40,MAX_USE_SECS=600,OPEN_AGAIN_MS=60000;
+const nyFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const nyDay=ms=>nyFormat.format(new Date(ms));
 const FEATURE='class-activities';
 const MAX_MB=25;
 const MAX_BYTES=MAX_MB*1024*1024;
@@ -122,13 +130,98 @@ async function pruneTokens({store,now}){
   for(const key of old)await store.remove(`${ROOT}tokens/${key}`);
 }
 
+const count=v=>Math.max(0,Number(v)||0);
+// A boy opened it. A refresh within a minute is the same open.
+async function recordOpen({store,classId,id,studentId,now}){
+  await store.transaction(`${USE}${classId}/${id}/students/${studentId}`,cur=>{
+    const c=cur&&typeof cur==='object'?cur:{},t=now(),day=nyDay(t),days={...(c.days||{})};
+    days[day]=count(days[day]);
+    return{...c,first:c.first||t,last:t,opens:count(c.opens)+(c.last&&t-c.last<OPEN_AGAIN_MS?0:1),secs:count(c.secs),at:t,days};
+  });
+}
+// His page says how many more seconds the activity was on his screen, and whether he finished. Never more time than really passed.
+async function recordUse({store,classId,id,studentId,secs,done,now}){
+  let known=false;
+  await store.transaction(`${USE}${classId}/${id}/students/${studentId}`,cur=>{
+    known=!!cur;
+    if(!cur)return null; // he never opened it (or this copy has not loaded yet: the database then asks again with the real value)
+    const t=now(),day=nyDay(t),passed=Math.max(0,(t-count(cur.at))/1000)+5;
+    const add=Math.round(Math.min(count(secs),passed,MAX_USE_SECS)),days={...(cur.days||{})};
+    days[day]=count(days[day])+add;
+    return{...cur,secs:count(cur.secs)+add,at:t,days,...(done&&!cur.done?{done:t}:{})};
+  });
+  return known;
+}
+// Reset progress: he starts again, so he has not finished any more (when he opened it and for how long stays).
+async function notDone(get,classId,id,only){
+  const node=`${USE}${classId}/${id}/students`,rows=await get(node)||{};
+  return Object.fromEntries(Object.keys(rows).filter(k=>rows[k]&&rows[k].done&&(!only||k===only)).map(k=>[`${node}/${k}/done`,null]));
+}
+// One competition's points and places, from its live board; null when nothing was played.
+function gameOf(board){
+  const st=board&&board.state,start=count(st&&st.startAt);
+  if(!start)return null;
+  const rows=Object.entries(board.scores||{}).filter(([k,v])=>validId(k)&&v&&Number(v.r)===Number(st.round)).map(([k,v])=>({k,s:count(v.s)})).sort((a,b)=>b.s-a.s);
+  if(!rows.some(r=>r.s>0))return null;
+  const scores={};
+  rows.forEach((r,i)=>{r.p=i&&rows[i-1].s===r.s?rows[i-1].p:i+1;scores[r.k]={s:r.s,p:r.p}});
+  return{key:'g'+Math.round(start),game:{at:start,scores}};
+}
+
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
-  // "check" is the open viewer asking every few seconds whether it must close; it is not logged (too many).
-  if(log&&action!=='check')log({action,uid:identity&&identity.uid});
+  // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
+  if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
+
+  // ---- Class Reports: what each boy did ----
+  if(action==='use'){
+    if(!student)throw fail('Only a student\'s work is counted.');
+    const {classId,studentId}=await authorizeStudent({get,identity}),id=body?.id;
+    if(!validAddonId(id))throw fail('Choose a valid activity.',400);
+    // Also right after the teacher closed it (the last minute still counts), but only for an activity of his class.
+    if(await get(`${ROOT}byClass/${classId}/${id}`)!==true)throw fail('That activity is not available.',404);
+    return{saved:await recordUse({store,classId,id,studentId,secs:body.secs,done:body.done===true,now})};
+  }
+  if(action==='keepGame'||action==='report'||action==='answers'){
+    const classId=body?.classId,id=body?.id;
+    if(student)throw fail('Only a teacher can do that.');
+    await authorize({get,identity,classId,ownerEmail,stagingPassword});
+    if(action!=='report'&&(!validAddonId(id)||await get(`${ROOT}byClass/${classId}/${id}`)!==true))throw fail('That activity is not in this class.',404);
+    if(action==='keepGame'){
+      const found=gameOf(await get(`${LIVE}${classId}/${id}`));
+      if(!found)return{kept:false};
+      const node=`${USE}${classId}/${id}/games`,updates={[`${node}/${found.key}`]:found.game};
+      const old=Object.keys(await get(node)||{}).filter(k=>k!==found.key).sort();
+      for(const k of old.slice(0,Math.max(0,old.length-(MAX_GAMES-1))))updates[`${node}/${k}`]=null;
+      await store.update(updates);
+      return{kept:true};
+    }
+    if(action==='answers'){
+      const studentId=body?.studentId;
+      await authorize({get,identity,classId,studentId,ownerEmail,stagingPassword});
+      const row=await get(`${PROGRESS}${classId}/${id}/${studentId}`);
+      return{state:row&&typeof row.state==='string'?row.state:null,savedAt:count(row&&row.at)};
+    }
+    const boys=(await roster({get,classId})).map(r=>r.id);
+    const rows=await Promise.all((await idsForClass(get,classId)).slice(0,MAX_PER_CLASS).map(async aid=>{
+      const [r,use,board]=await Promise.all([loadRecord({get,id:aid}),get(`${USE}${classId}/${aid}`),get(`${LIVE}${classId}/${aid}`)]);
+      if(!r||r.disabled)return null;
+      // Only when each boy last saved: the answers themselves can be big, so they are read one boy at a time (answers).
+      const saved=await Promise.all(boys.map(b=>get(`${PROGRESS}${classId}/${aid}/${b}/at`)));
+      const students={},games={...(use&&use.games||{})},playing=gameOf(board);
+      if(playing)games[playing.key]=playing.game;
+      boys.forEach((b,i)=>{
+        const u=use&&use.students&&use.students[b];
+        if(u||saved[i])students[b]={...(u?{first:count(u.first),last:count(u.last),opens:count(u.opens),secs:count(u.secs),done:count(u.done),days:u.days||{}}:{}),savedAt:count(saved[i])};
+      });
+      return{id:aid,name:r.profile.name,icon:r.profile.icon||'🧩',hidden:r.state.hidden===true,given:count(use&&use.given)||count(r.profile.createdAt),tracked:!!(use&&use.given),
+        tellsFinish:r.state.tellsFinish===true,students,games:Object.values(games).sort((a,b)=>b.at-a.at)};
+    }));
+    return{activities:rows.filter(Boolean).sort((a,b)=>b.given-a.given)};
+  }
 
   // ---- Student (and teacher preview) lists / opens / "still open?" checks ----
   if(action==='list'||action==='open'||action==='check'){
@@ -167,6 +260,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // The link is made for this student (or this teacher's preview), this class and this one activity, lasts a few minutes,
     // and works ONCE (serve takes it). The apps address has no sign-in, so serve re-checks all of this from the record.
     await store.set(`${ROOT}tokens/${token}`,{id,exp,classId,...(teacherView?{preview:true,uid:identity.uid}:{studentId,uid:identity.uid})});
+    // For Class Reports. Best effort: it never stops a boy from opening his activity.
+    if(student)await recordOpen({store,classId,id,studentId,now}).catch(e=>console.warn('classActivities: open not recorded',e&&e.message));
     return{url:`${host}/a/${id}/?t=${token}`,expiresInSeconds:TOKEN_SECONDS,name:r.profile.name,icon:r.profile.icon||'🧩'};
   }
 
@@ -257,14 +352,14 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       [`${ROOT}owners/${id}`]:ownerUid,
       [`${ROOT}byOwner/${ownerUid}/${id}`]:true,
       [`${ROOT}profile/${id}`]:{name,icon,classIds:Object.fromEntries(classIds.map(c=>[c,true])),version,createdAt:existing?existing.profile.createdAt||stamp:stamp,updatedAt:stamp},
-      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,uploadedAt:stamp,uploadedBy:identity.uid,...(existing&&existing.state.archived===true?{archived:true}:{}),...(existing&&typeof existing.state.folder==='string'&&existing.state.folder?{folder:existing.state.folder}:{})}
+      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,...(/sols-done/.test(body.html)?{tellsFinish:true}:{}),uploadedAt:stamp,uploadedBy:identity.uid,...(existing&&existing.state.archived===true?{archived:true}:{}),...(existing&&typeof existing.state.folder==='string'&&existing.state.folder?{folder:existing.state.folder}:{})}
     };
-    for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
+    for(const c of classIds){updates[`${ROOT}byClass/${c}/${id}`]=true;if(!oldClasses.includes(c))updates[`${USE}${c}/${id}/given`]=stamp}
     for(const c of oldClasses)if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
     // A replaced file gets a new picture (the teacher's browser sends it next); the old one would be wrong.
     if(existing)updates[PREVIEWS+id]=null;
     // Replacing the file keeps every boy's saved progress unless the teacher chose "Reset progress".
-    if(existing&&body.resetProgress===true)for(const c of new Set([...oldClasses,...classIds]))updates[`${PROGRESS}${c}/${id}`]=null;
+    if(existing&&body.resetProgress===true)for(const c of new Set([...oldClasses,...classIds])){updates[`${PROGRESS}${c}/${id}`]=null;Object.assign(updates,await notDone(get,c,id))}
     await store.update(updates);
     return{id,version,size,replaced:!!existing,progressReset:!!existing&&body.resetProgress===true};
   }
@@ -276,7 +371,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(!record||!await canManage({get,identity,record,ownerEmail,stagingPassword}))throw fail('You can only change your own activities.',404);
   if(action==='delete'){
     const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null,[PREVIEWS+id]:null};
-    for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null}
+    for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null;updates[`${USE}${c}/${id}`]=null}
     await store.update(updates);
     await bucket.file(`classActivities/${id}.html`).delete({ignoreNotFound:true}).catch(()=>{});
     return{deleted:true};
@@ -301,9 +396,9 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       return{students:rows,roster:[...names].map(([studentId,name])=>({studentId,name}))};
     }
     const studentId=body?.studentId;
-    if(studentId===undefined||studentId===null||studentId===''){await store.update({[node]:null});return{reset:true,scope:'class'}}
+    if(studentId===undefined||studentId===null||studentId===''){await store.update({[node]:null,...await notDone(get,classId,id)});return{reset:true,scope:'class'}}
     if(!validId(studentId))throw fail('Choose a valid student.',400);
-    await store.update({[`${node}/${studentId}`]:null});
+    await store.update({[`${node}/${studentId}`]:null,...await notDone(get,classId,id,studentId)});
     return{reset:true,scope:'student',studentId};
   }
   // update: any of name, hidden, classIds
@@ -322,7 +417,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     for(const c of classIds)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
     for(const c of classIds)if(!(profile.classIds&&profile.classIds[c])&&(await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
     for(const c of Object.keys(profile.classIds||{}))if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;
-    for(const c of classIds)updates[`${ROOT}byClass/${c}/${id}`]=true;
+    for(const c of classIds){updates[`${ROOT}byClass/${c}/${id}`]=true;if(!(profile.classIds&&profile.classIds[c]))updates[`${USE}${c}/${id}/given`]=now()}
     profile.classIds=Object.fromEntries(classIds.map(c=>[c,true]));
   }
   // Sorting into a folder or archiving is not a change to the activity itself, so it does not move it up the students' list.

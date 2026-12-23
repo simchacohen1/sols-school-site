@@ -111,7 +111,9 @@
   const companionSlow=id=>levels.get(id)?.slow===true;
   // A poll starts in this tab: any other tab of this class drops its own.
   function pollStarted(){pollTab='';post({t:'poll-here'})}
-  function ownerEnded(){if(companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
+  // Said to every tab, also one that has gone quiet: a tab in the background was no longer counted, so nobody told it that the lesson had ended
+  // and it went on showing the old boys (23 Dec 2026, B3 ET).
+  function ownerEnded(){if(isOwner()||companions.size)post({t:'owner-gone'});companions.clear();levels.clear()}
   if(typeof setInterval==='function')setInterval(()=>{
     const now=Date.now();
     for(const [k,at] of companions)if(now-at>GONE_MS)dropCompanion(k);
@@ -122,7 +124,7 @@
   // This tab takes the lesson (teach-here.js): it is no Student Screens window any more, and the copies of the other tab's boys go.
   function stopCompanion(){
     if(!companion)return;
-    post({t:'detach'});clearInterval(hb);hb=0;applyRoster([]);companion=false;
+    post({t:'detach'});clearInterval(hb);hb=0;applyRoster([]);goneAt=0;clearTiles(false);companion=false;
   }
   function proxyFor(row){
     let p=proxies.get(row.id);
@@ -168,18 +170,25 @@
   // The teaching tab closed or was refreshed. This tab keeps asking (every heartbeat): as soon as a lesson for this class is open again in
   // any tab, it answers with the boys' list and the tiles come back by themselves. Nobody has to refresh this tab.
   function ownerGone(){
+    if(!closed)goneAt=Date.now();
     lost=true;closed=true;
     applyRoster([]);
     const b=B();if(b)b.status('The tab that was teaching has closed. Press what you want to share here and the boys follow this tab. If you open the lesson again in another tab, this window reconnects by itself.');
   }
+  // The tiles of a lesson that is gone are not kept: a short gap (the lesson tab is refreshed) shows them as "Reconnecting", after that they go
+  // and the page says that no lesson is open. The next lesson fills it again by itself.
+  const CLEAR_MS=12000;
+  let goneAt=0,cleared=false;
+  function clearTiles(on){if(cleared===on)return;cleared=on;try{window.ClassPointerBoards?.lessonGone?.(on)}catch{}}
   let lost=false,closed=false,heardAt=0;   // closed: the teaching tab said it was closing, and no lesson was heard since
   function heard(){
-    heardAt=Date.now();if(!lost)return;
+    heardAt=Date.now();goneAt=0;clearTiles(false);if(!lost)return;
     lost=false;closed=false;const b=B();if(b)b.status('Student Screens window: connected to your lesson again.');
   }
   function beat(){
     if(!companion||leftIt)return;
-    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    if(!lost&&heardAt&&Date.now()-heardAt>GONE_MS&&!document.hidden){lost=true;applyRoster([]);clearTiles(true);const b=B();if(b)b.status('Your lesson tab is not answering. Reconnecting by itself…')}
+    if(goneAt&&Date.now()-goneAt>CLEAR_MS)clearTiles(true);
     post({t:'hb'});
   }
   // Back on this tab (it was hidden, asleep, or the browser kept it aside): ask for the list now. A browser slows a hidden tab's timers to

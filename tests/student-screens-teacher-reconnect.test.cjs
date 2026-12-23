@@ -13,11 +13,11 @@ function computer(){
   class FakeDate extends Date{static now(){return clock.now}}
   class Channel{constructor(name){this.name=name;channels.push(this)}postMessage(d){const copy=structuredClone(d);for(const c of channels)if(c!==this&&c.name===this.name&&!c.off)queueMicrotask(()=>c.onmessage?.({data:copy}))}}
   function tab(){
-    const presence=new Map(),members=new Map(),status=[],sent=[],mirror=[],timers=[],on={win:{},doc:{}};
+    const presence=new Map(),members=new Map(),status=[],gone=[],sent=[],mirror=[],timers=[],on={win:{},doc:{}};
     const listen=where=>(type,fn)=>{(on[where][type]=on[where][type]||[]).push(fn)};
     let started=false,mine;
     const document={hidden:false,dispatchEvent(){},addEventListener:listen('doc')};
-    const window={B3_APP_CONTEXT:{workspaceId:'ws'},addEventListener:listen('win'),ClassPointerLiveMirror:{fromStudent:(p,m)=>mirror.push([p.id,m.type])}};
+    const window={B3_APP_CONTEXT:{workspaceId:'ws'},addEventListener:listen('win'),ClassPointerLiveMirror:{fromStudent:(p,m)=>mirror.push([p.id,m.type])},ClassPointerBoards:{lessonGone:on=>gone.push(on)}};
     window.ClassPointerBridge={started:()=>started||window.ClassPointerTeacherTabs.isCompanion(),status:t=>status.push(t),presence:()=>presence,members:()=>members,send:(c,m)=>sent.push([c.peer,m.type,m.level])};
     const ctx={window,document,location:{href:'https://sols.tools/class-pointer-prototype/classroom.html?class=C1'},URL,BroadcastChannel:function(n){return mine=new Channel(n)},
       setTimeout,clearTimeout,setInterval:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearInterval(id){if(timers[id-1])timers[id-1].off=true},
@@ -29,7 +29,7 @@ function computer(){
     new Function('isTeacher','window','presence','members','setInterval','Date','peer','dropPresence','removeMember','links','isStarted',
       "let lastSweepAt=Date.now(),sweepDrops=0;const started=true;const teacherWoke=()=>{if(!isStarted())return;for(const m of presence.values())m.lastPing=m.lastPing?Date.now():0};const teacherReconnectNow=f=>links.push(f);"+roomSrc.slice(a,b))
       (true,window,presence,members,fn=>{sweep=fn},FakeDate,peer,m=>presence.delete(m.id),m=>members.delete(m.id),links,()=>started);
-    return{api:window.ClassPointerTeacherTabs,window,document,presence,status,sent,mirror,peer,links,sweep:()=>sweep(),
+    return{api:window.ClassPointerTeacherTabs,window,document,presence,status,gone,sent,mirror,peer,links,sweep:()=>sweep(),
       start(){started=true},stop(){started=false;mine.off=true},
       beat(){for(const t of timers)if(!t.off)t.fn()},
       fire(type,event={}){for(const fn of [...(on.win[type]||[]),...(on.doc[type]||[])])fn({type,...event})}};
@@ -117,4 +117,42 @@ test('the lesson tab repairs a dead link by itself, but leaves one that is being
   s.readyState=0;owner.sweep();owner.sweep();assert.equal(owner.links.length,0,'connecting');
   s.readyState=3;owner.sweep();assert.equal(owner.links.length,0,'one look is not enough');owner.sweep();assert.deepEqual(owner.links,[false]);
   s.readyState=1;owner.peer.disconnected=true;owner.sweep();owner.sweep();assert.equal(owner.links.length,2);
+});
+
+// 23 Dec 2026, live: a lesson ended while a second window showed Student Screens. The window kept its boys ("11 of 13 connected") and every tile
+// said "Reconnecting… 2-23 min ago" until the teacher refreshed it.
+test('the lesson ends while the window is in the background: it is told, and its old tiles go',async()=>{
+  const{pc,owner,win}=await twoTabs();win.document.hidden=true;
+  pc.clock.now+=20000;pings(pc,owner);owner.beat();assert.equal(owner.api.state().companions,0,'a window that went quiet is no longer counted');
+  owner.api.ownerEnded();owner.stop();await settle();
+  assert.equal(win.presence.size,0,'no boy of the ended lesson is left');assert.deepEqual(win.gone,[]);
+  pc.clock.now+=60000;win.document.hidden=false;win.fire('visibilitychange');await settle();
+  assert.deepEqual(win.gone,[true],'the old pictures go the moment he looks');
+  const again=pc.tab();again.start();again.presence.set('n',boy('n',pc.clock.now));win.beat();await settle();
+  assert.deepEqual(Array.from(win.presence.keys()),['n']);assert.deepEqual(win.gone,[true,false]);
+});
+
+test('the lesson tab crashed: after 15 quiet seconds no boy is called connected any more',async()=>{
+  const{pc,owner,win}=await twoTabs();owner.stop();
+  pc.clock.now+=14000;win.beat();assert.equal(win.presence.size,2);
+  pc.clock.now+=2000;win.beat();await settle();
+  assert.equal(win.presence.size,0);assert.deepEqual(win.gone,[true]);
+});
+
+test('a quick refresh of the lesson tab keeps the last pictures on show',async()=>{
+  const{pc,owner,win}=await twoTabs();owner.api.ownerEnded();owner.stop();await settle();
+  pc.clock.now+=6000;win.beat();const again=pc.tab();again.start();again.presence.set('n',boy('n',pc.clock.now));win.beat();await settle();
+  assert.deepEqual(win.gone,[]);assert.deepEqual(Array.from(win.presence.keys()),['n']);
+});
+
+test('a tab that runs no lesson cannot tell the window that the lesson is gone',async()=>{
+  const{pc,win}=await twoTabs();const stray=pc.tab();stray.api.ownerEnded();await settle();
+  assert.equal(win.presence.size,2);
+});
+
+test('Student Screens takes the pictures away and says why',()=>{
+  const src=read('student-boards.js');
+  assert.match(src,/lessonGone\(gone\)\{[^}]*noLesson=!!gone;\s*if\(noLesson\)for\(const t of tiles\.values\(\)\)t\.gone=true;\s*if\(on\)syncTiles\(\)/);
+  assert.match(src,/empty\.textContent=noLesson\?NO_LESSON:/);
+  assert.match(src,/view\.hidden\|\|noLesson\)\{/,'and the "N of N connected" bar is not shown');
 });

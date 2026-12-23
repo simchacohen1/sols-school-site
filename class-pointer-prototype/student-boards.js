@@ -1924,9 +1924,10 @@
   }
   // "Who has not started sharing?" Every boy on the class roster who may share his screen is either sharing (live
   // stream) or listed here. Boys who are connected to the class show in orange; boys not connected show in grey.
-  let waitingKey='';
+  let waitingKey='',noLesson=false;
+  const NO_LESSON='Your lesson is not open right now. Open Class Pointer for this class and your students appear here by themselves.';
   function renderWaiting(){
-    if(!on||mode!=='screens'||focusId||view.hidden){if(!waiting.hidden){waiting.hidden=true;waitingKey=''}return}
+    if(!on||mode!=='screens'||focusId||view.hidden||noLesson){if(!waiting.hidden){waiting.hidden=true;waitingKey=''}return}
     const present=admitted(),people=[];
     if(classStudents.length){
       for(const person of classStudents){
@@ -1966,7 +1967,8 @@
     const age=now-(away&&from===m.id&&m.lookedAt?m.lookedAt:tile.goodAt||now);
     if(!tile.goodAt)tile.goodAt=now;
     if(held&&m.leavingAt&&now-tile.heldAt<LEAVING_MS&&tile.heldAt-m.leavingAt<20000)return '➡️ Opening next page…';
-    if(held||quiet)return '🔄 Reconnecting…'+(age>=OLD_MS?' · '+agoText(age):'');
+    // (a page he left behind pings only once in a while: that is not a lost connection, he is simply somewhere else)
+    if(held||quiet&&!away)return '🔄 Reconnecting…'+(age>=OLD_MS?' · '+agoText(age):'');
     if(age<OLD_MS)return '';
     return (away?'👀 Left sols.tools · ':'🕒 Old picture · ')+agoText(age);
   }
@@ -2018,7 +2020,7 @@
     }
     const paused=list.filter(u=>isBlocked(u.rep)).length,grouped=list.some(u=>u.group),total=list.length+held.size;
     count.textContent=total?total+(grouped?(total===1?' board':' boards'):total===1?(mode==='screens'?' screen':' whiteboard'):(mode==='screens'?' screens':' whiteboards'))+(paused?' · '+paused+' paused':'')+(held.size?' · '+held.size+' reconnecting':''):'';
-    empty.textContent=mode==='screens'?'Waiting for students to share their screens…':'Waiting for students to join their whiteboards…';
+    empty.textContent=noLesson?NO_LESSON:mode==='screens'?'Waiting for students to share their screens…':'Waiting for students to join their whiteboards…';
     if(focusId&&!ids.has(focusId)&&!held.has(focusId)){setFocus(null);return}
     grid.hidden=!!focusId||!total;empty.hidden=!!focusId||!!total;
     showAges();
@@ -2664,6 +2666,12 @@
       call.answer();return true;
     },
     studentJoined(m){window.ClassPointerScreenMarks?.resend(m);clearDrafts(boardFor(m));renderPermissions();if(on){sendMode(m);syncTiles();syncMirror()}},
+    // The lesson this window was watching is gone (teacher-tabs.js): its last pictures are taken away, and the page says so. false: a lesson is here.
+    lessonGone(gone){
+      if(noLesson===!!gone)return;noLesson=!!gone;
+      if(noLesson)for(const t of tiles.values())t.gone=true;
+      if(on)syncTiles();
+    },
     // His page says which tab he is on: his tile follows at once, without waiting for the next housekeeping round.
     looked(){if(on){followTabs();syncMirror()}},
     studentLeft(m,removed){closeScreen(m);clearDrafts(boards.get(boardKeyOf(m)));if(removed)for(const t of tiles.values())if(t.heldKey&&t.heldKey===heldKeyOf(m))t.gone=true;if(on)syncTiles()},

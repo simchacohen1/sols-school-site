@@ -59,6 +59,7 @@
             "Poll: a boy on a closed page can now answer. Before, he saw the poll but pressing Yes or No did nothing.",
             "Student Screens are closer to real time: a boy's next page shows sooner, and slow Wi-Fi no longer leaves his screen far behind.",
             "Student Screens: a tile now says when it is a few seconds behind, when a boy is opening his next page, and when he left sols.tools.",
+            "Student Screens in a second tab: when your lesson ends, the old tiles go away and the page says so. The next lesson appears by itself, with no refresh.",
             "Interactive, Give control: a boy's tap now lands on the answer he tapped, also when you have scrolled down the page."
           ]
         },

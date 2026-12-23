@@ -70,3 +70,7 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 - The presenter sees "You are showing the class" instead of his own page. If the teacher's page goes quiet for 20 seconds, the boys' overlay closes by itself.
 - Limit: only boys on a sols.tools page connected to the lesson (the "presence" connection) can be shown. A boy who is only sharing his whole screen
   by video, or has the classroom page itself open, has no Show button.
+
+## When the lesson is gone (23 Dec 2026)
+
+A Student Screens window (second teacher tab) shows the boys of the lesson in the other tab. When that lesson ends, or its tab goes silent for 15 seconds, the window takes the old tiles away and says "Your lesson is not open right now". A quick refresh of the lesson tab (under 12 seconds) keeps the last pictures. The next lesson on the same computer fills the window by itself.

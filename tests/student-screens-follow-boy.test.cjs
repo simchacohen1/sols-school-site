@@ -77,6 +77,9 @@ test('an old picture says how old it is; a current one says nothing',()=>{
   assert.equal(age('old',tile,{...m,lastPing:now+125000},now+125000),'🕒 Old picture · 2 min ago');
   assert.equal(age('new',tile,{...m,lastPing:now+130000},now+130000),'','the new page came');
   assert.equal(age('new',tile,{...m,lastPing:now+250000,tabVisible:false,lookedAt:now+130000},now+250000),'👀 Left sols.tools · 2 min ago');
+  // His page is in the background and pings only now and then: he left, his connection is not lost (23 Dec 2026).
+  assert.equal(age('new',tile,{...m,lastPing:now+210000,tabVisible:false,lookedAt:now+130000},now+250000),'👀 Left sols.tools · 2 min ago');
+  assert.match(age('new',tile,{...m,lastPing:now+210000},now+250000),/^🔄 Reconnecting…/,'a page he is on that went silent');
   assert.match(age('new',{...tile,heldAt:now+130000},m,now+190000),/^🔄 Reconnecting… · 1 min ago$/);
 });
 

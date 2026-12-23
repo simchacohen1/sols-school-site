@@ -97,7 +97,7 @@ test('Nigri: Berel stays berel_raichik on the list (same as Weekly marks), and h
   const nigri = read('weekly-quiz/nigri-sync.js');
   const et = nigri.slice(nigri.indexOf('    et: ['), nigri.indexOf('\n', nigri.indexOf('    et: [')));
   assert.ok(et.includes("'berel_raichik'") && !et.includes(BEREL) && !et.includes(NISSAN));
-  assert.match(nigri, new RegExp("NIGRI_ACCOUNTS = \\{ berel_raichik: '" + BEREL + "' \\}"));
+  assert.match(nigri, new RegExp("NIGRI_ACCOUNTS = \\{ berel_raichik: '" + BEREL + "', sholom_levertov: 'student_314b354d2ed2417693d2747f871b116b' \\}"));
   assert.match(nigri, /const sc = rawScore\(lid, acct\(sid\)\)/);
   assert.match(nigri, new RegExp(BEREL + ": 'Raichik Berel'"));
 });

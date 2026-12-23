@@ -64,10 +64,19 @@ test('Nigri: the afternoon lists point to the same Nigri classes, and hold only 
   for (const [am, pm, section, title] of [['et', 'b3_et_afternoon', 'B3 ET', 'B3 ET Afternoon'], ['wt', 'b3_wt_afternoon', 'B3 WT', 'B3 WT Afternoon']]) {
     assert.equal(R.classSections[pm], section); assert.equal(R.classSections[am], section);
     assert.equal(R.classTitles[pm], title);
-    for (const id of R.rosters[pm]) { assert.ok(R.rosters[am].includes(id), id); assert.ok(R.names[id], id); }
+    for (const id of R.rosters[pm]) { assert.ok(R.rosters[am].includes(id) || id === 'nissan_eber', id); assert.ok(R.names[id], id); }
+    for (const id of R.rosters[am]) assert.ok(R.rosters[pm].includes(id), id);
   }
-  const shown = R.rosters.b3_et_afternoon.concat(R.rosters.b3_wt_afternoon).map(id => R.names[id]).join('|');
-  assert.doesNotMatch(shown, /Eber|Levertov/, 'no guessed Nigri names');
+  // The owner's spelling (23 Dec 2026), last name first like the rest. Nissan Eber is afternoon only: never on the morning list.
+  assert.equal(R.names.sholom_levertov, 'Levertov Sholom'); assert.equal(R.names.nissan_eber, 'Eber Nissan');
+  assert.ok(R.rosters.et.includes('sholom_levertov') && !R.rosters.et.includes('nissan_eber'));
+  assert.equal(R.rosters.b3_et_afternoon.length, 13); assert.equal(R.rosters.b3_wt_afternoon.length, 6);
+  // Their site names find these entries.
+  const NM = require('../sync-to-nigri/nigri-name-match.js');
+  assert.equal(NM.nameKey('Sholom Levertov'), NM.nameKey(R.names.sholom_levertov)); assert.equal(NM.nameKey('Nissan Eber'), NM.nameKey(R.names.nissan_eber));
+  const quiz = fs.readFileSync(__dirname + '/../weekly-quiz/nigri-sync.js', 'utf8');
+  assert.match(quiz, /student_314b354d2ed2417693d2747f871b116b: 'Levertov Sholom'/);
+  assert.doesNotMatch(quiz, /'Eber|nissan_eber|student_1940a6f7/, 'the morning quiz list never has the afternoon-only boy');
 });
 
 test('Sholom Levertov (morning and afternoon) is on the typed-in morning lists; Nissan Eber (afternoon only) is not', () => {

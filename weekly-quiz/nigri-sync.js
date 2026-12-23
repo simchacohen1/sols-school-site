@@ -22,7 +22,7 @@
   const Topic = window.B3NigriTopic;   // weekly-quiz/nigri-topic-memory.js
   const NIGRI_TOPICS = Topic.TOPICS;
   const NIGRI_ROSTERS = {
-    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
+    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'sholom_levertov'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf']
   };
   const NIGRI_NAMES = {
@@ -30,14 +30,14 @@
     moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel', berel_raichik: 'Raichik Berel',
     student_a01a530c7b964c89acc0395e83104410: 'Raichik Berel',
     moshe_raichman: 'Raichman Moshe Tuvia', avrohom_rosenfeld: 'Rosenfeld Avrohom', levi_rozmarin: 'Rozmarin Levi',
-    arik_traxler: 'Traxler Arik', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
+    arik_traxler: 'Traxler Arik', sholom_levertov: 'Levertov Sholom', student_314b354d2ed2417693d2747f871b116b: 'Levertov Sholom', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
     levi_schtroks: 'Schtroks Levi', yisroel_aryeh_simmonds: 'Simmonds Yisroel Aryeh', leibel_vogel: 'Vogel Leibel',
     leib_wolf: 'Wolf Yisroel Arye Leib'
   };
 
   // A boy on the list above whose quiz answers are saved under a different (real) account id. berel_raichik never existed
   // as an account: Berel Raichik answers as student_a01a… (18 Dec 2026), so without this his mark came out 0%.
-  const NIGRI_ACCOUNTS = { berel_raichik: 'student_a01a530c7b964c89acc0395e83104410' };
+  const NIGRI_ACCOUNTS = { berel_raichik: 'student_a01a530c7b964c89acc0395e83104410', sholom_levertov: 'student_314b354d2ed2417693d2747f871b116b' };
   const acct = (sid) => NIGRI_ACCOUNTS[sid] || sid;
 
   const skillTopic = Topic.skillTopic;   // the quiz's subject -> its Nigri topic

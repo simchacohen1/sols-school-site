@@ -3,12 +3,12 @@
    package can replace it with an empty stub (staging must not contain the real roster). */
 window.WEEKLY_NIGRI_ROSTER = {
   rosters: {
-    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
+    et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'sholom_levertov'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf'],
     // B3 ET / B3 WT Afternoon (Rabbi Hall, 23 Dec 2026): the same Nigri class as the morning ("B3 ET" / "B3 WT"). 'et' and 'wt' stay the
-    // morning classes. Not here until the owner confirms their Nigri names: Nissan Eber (afternoon only) and Sholom Levertov. A boy who is
-    // not on the list is named on the screen and not sent.
-    b3_et_afternoon: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
+    // morning classes. Sholom Levertov is in both; Nissan Eber is afternoon only, so never on 'et' (names from the owner, 23 Dec 2026).
+    // A boy who is not on the list is named on the screen and not sent.
+    b3_et_afternoon: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'sholom_levertov', 'nissan_eber'],
     b3_wt_afternoon: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf'],
     // B5 ET Morning (added 3 Dec 2026), from our B5 ET Morning class list. Names are written "Last First" like the B3 list; the owner
     // said these are the real boys. 'zev_rosenfeld_b5' is the B5 boy (the id has b5 only to tell him apart from the B3 WT boy).
@@ -170,7 +170,7 @@ window.WEEKLY_NIGRI_ROSTER = {
     chaim_chaikin: 'Chaikin Mayer Chaim', yossi_gourarie: 'Gourarie Yossi', sholom_huebner: 'Huebner Sholom DovBer',
     moshe_lapine: 'Lapine Moshe', kehos_notik: 'Notik Kehos', yisroel_oirechman: 'Oirechman Yisroel', berel_raichik: 'Raichik Berel',
     moshe_raichman: 'Raichman Moshe Tuvia', avrohom_rosenfeld: 'Rosenfeld Avrohom', levi_rozmarin: 'Rozmarin Levi',
-    arik_traxler: 'Traxler Arik', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
+    arik_traxler: 'Traxler Arik', sholom_levertov: 'Levertov Sholom', nissan_eber: 'Eber Nissan', ari_greenberg: 'Greenberg Ari', zev_rosenfeld: 'Rosenfeld Zev',
     levi_schtroks: 'Schtroks Levi', yisroel_aryeh_simmonds: 'Simmonds Yisroel Aryeh', leibel_vogel: 'Vogel Leibel',
     leib_wolf: 'Wolf Yisroel Arye Leib',
     // B5 ET Morning

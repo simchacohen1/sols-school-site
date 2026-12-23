@@ -20,7 +20,7 @@ test('B5 ET Afternoon is on the roster: same Nigri class "B5 ET" as the morning,
   for (const sid of a) assert.match(R.names[sid], /^\S+( \S+)+$/, sid);
   // B3 untouched.
   assert.equal(R.classSections.et, 'B3 ET'); assert.equal(R.classSections.wt, 'B3 WT');
-  assert.equal(R.rosters.et.length, 11); assert.equal(R.rosters.wt.length, 6);
+  assert.equal(R.rosters.et.length, 12); assert.equal(R.rosters.wt.length, 6);
 });
 
 test('the Weekly marks page shows the class title but still sends the Nigri class name', () => {

@@ -1,8 +1,13 @@
 'use strict';
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
-const {safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,recordBuzz,settleBuzz,answerChoice,chooseHelper}=require('./game-show-student-questions-core.cjs');
+const {safeQuestion,isActiveStudentAccess,openByOneLock,canAcceptStudentBuzz,BUZZ_WINDOW_MS,recordBuzz,settleBuzz,answerChoice,chooseHelper}=require('./game-show-student-questions-core.cjs');
 if(!admin.apps.length)admin.initializeApp();
+const WORKSPACE='b3-2026';
+const store={get:async path=>(await admin.database().ref(path).get()).val()};
+// The older class switch first (no extra reads); without it, the one lock is asked.
+const mayPlay=async(identity,cls,membership)=>isActiveStudentAccess(identity,cls,membership)
+  ||isActiveStudentAccess(identity,cls,membership,await openByOneLock(store,{workspaceId:WORKSPACE,classId:String(identity.b3ClassId),studentId:String(identity.b3StudentId)}));
 exports.safeQuestion=safeQuestion;
 exports.isActiveStudentAccess=isActiveStudentAccess;
 exports.canAcceptStudentBuzz=canAcceptStudentBuzz;
@@ -16,7 +21,7 @@ exports.gameShowStudentQuestions=onRequest({region:'us-central1',cors:['https://
     const identity=await admin.auth().verifyIdToken(token,true),sid=String(identity.b3StudentId||''),classId=String(identity.b3ClassId||'');
     if(identity.b3StudentRole!=='student'||!sid||!classId)return res.status(403).json({error:'Student sign-in required.'});
     const rtdb=admin.database(),membership=await rtdb.ref(`b3Games/workspaces/b3-2026/classes/${classId}/members/${sid}`).get(),cls=await rtdb.ref(`b3Games/workspaces/b3-2026/classes/${classId}`).get();
-    if(!isActiveStudentAccess(identity,cls,membership))return res.status(403).json({error:'Active Game Show class membership required.'});
+    if(!await mayPlay(identity,cls,membership))return res.status(403).json({error:'Active Game Show class membership required.'});
     // Add this student to the teacher's contestant list (score 0) as soon as
     // he opens the student page. An existing score is never changed.
     const playerName=String(identity.b3StudentName||'').replace(/[.#$\[\]]/g,'_').slice(0,80);
@@ -45,7 +50,7 @@ exports.gameShowStudentAction=onRequest({region:'us-central1',cors:['https://sim
     const identity=await admin.auth().verifyIdToken(token,true),sid=String(identity.b3StudentId||''),classId=String(identity.b3ClassId||''),name=String(identity.b3StudentName||'').replace(/[.#$\[\]]/g,'_').slice(0,80);
     if(identity.b3StudentRole!=='student'||!sid||!classId||!name)return res.status(403).json({error:'Student sign-in required.'});
     const rtdb=admin.database(),base=`b3Games/workspaces/b3-2026/classes/${classId}`,cls=await rtdb.ref(base).get(),membership=await rtdb.ref(`${base}/members/${sid}`).get();
-    if(!cls.exists()||cls.child('active').val()!==true||!membership.exists()||membership.child('active').val()!==true||cls.child('toolGrants/game-show').val()!==true)return res.status(403).json({error:'Active Game Show class membership required.'});
+    if(!await mayPlay(identity,cls,membership))return res.status(403).json({error:'Active Game Show class membership required.'});
     const action=req.body?.action;
     if(action==='answer'||action==='helper'){
       const live=rtdb.ref(`questionSets/classes/${classId}/live`);

@@ -1,4 +1,5 @@
 'use strict';
+const oneLockServer=require('./one-lock-server.cjs');
 
 function safeQuestion(q){
   if(typeof q==='string')return q;
@@ -9,15 +10,26 @@ function safeQuestion(q){
   return out;
 }
 
-function isActiveStudentAccess(identity,classSnap,memberSnap){
+// lockOpen = the one lock says Game Show is open for this boy right now (openByOneLock below).
+function isActiveStudentAccess(identity,classSnap,memberSnap,lockOpen=false){
   return identity?.b3StudentRole==='student'
     && Boolean(identity.b3StudentId)
     && Boolean(identity.b3ClassId)
     && classSnap?.exists?.()
     && classSnap.child('active').val()===true
-    && classSnap.child('toolGrants/game-show').val()===true
+    && (lockOpen===true||classSnap.child('toolGrants/game-show').val()===true)
     && memberSnap?.exists?.()
     && memberSnap.child('active').val()===true;
+}
+
+// "What's open, when" decides which boys see Game Show, but the server only looked at the older per-class tool switch
+// (toolGrants). 18 classes never had that switch, so their boys got the page and every question and buzz was refused
+// (bug reports, 22 Dec 2026). The old switch still counts too. The lock cannot be read: not open.
+async function openByOneLock(store,{workspaceId,classId,studentId,now=Date.now()}){
+  try{
+    if(!await oneLockServer.isOn(store,workspaceId,classId))return false;
+    return (await oneLockServer.forBoy(store,{workspaceId,studentId,classId,item:'game-show',now})).open===true;
+  }catch(error){console.warn('Game Show one lock',error?.message);return false;}
 }
 
 function canAcceptStudentBuzz(current,now){
@@ -131,4 +143,4 @@ function chooseHelper(current,name,claim){
   return current;
 }
 
-module.exports={safeQuestion,isActiveStudentAccess,canAcceptStudentBuzz,BUZZ_WINDOW_MS,creditedPressTime,recordBuzz,settleBuzz,answerChoice,chooseHelper};
+module.exports={safeQuestion,isActiveStudentAccess,openByOneLock,canAcceptStudentBuzz,BUZZ_WINDOW_MS,creditedPressTime,recordBuzz,settleBuzz,answerChoice,chooseHelper};

@@ -8,7 +8,7 @@ const EXPECT = {
   'Students & passcodes': { path: '/admin.html', own: /Class management|Add Student|Passcode/i },
   'Class Activities': { path: '/class-activities/teacher.html', own: /Class Activities/i },
   'Games & tools defaults': { path: '/admin.html', own: /games & tools defaults|Starts each day/i },
-  'School usage report': { path: '/school-usage-report/index.html', own: /Tools used|Active boys/i },
+  'School usage report': { path: '/school-usage-report/index.html', own: /Tools used|What was used|Boys active/i },
   'Bug reports': { path: '/bug-reports/index.html', own: /bug|report/i },
 };
 const flat = f => [f, ...((f && f.frames) || []).flatMap(flat)];

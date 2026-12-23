@@ -21,6 +21,7 @@ const ME = 'spec_me_' + CLASS.toLowerCase().replace(/[^a-z0-9]+/g, '_');
 test.skip(!SITE || !CLASS || !owner, 'NOT VERIFIED: set FTT_WHO_PREVIEW, FTT_WHO_CLASS and the fictional credentials');
 test.setTimeout(8 * 60 * 1000);
 
+const plain = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const read = (p: Page, at: string) => p.evaluate(async a => (await (window as any).firebase.database().ref(a).once('value')).val(), at);
 const write = (p: Page, at: string, v: unknown) => p.evaluate(async ([a, val]) => { await (window as any).firebase.database().ref(a as string).set(val); }, [at, v] as const);
 const logLesson = (p: Page, by: string, s: string) => p.evaluate(async ([c, b, id]) => {
@@ -54,27 +55,27 @@ test('lessons started by the owner and by a cover teacher show who taught them',
       await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
       await page.locator('#fSchool').selectOption('test_school');
       await expect(page.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
-      return page.locator(`#kpGrid .ccard[data-class="${CLASS}"]`);
+      await page.locator('#nav [data-page="teaching"]').click();
+      return page.locator('#table-teaching tbody tr', { has: page.locator(`.rowbtn[data-arg='"${CLASS}"']`) });
     };
     let card = await openReport();
     const ownerName = await page.evaluate(() => (window as any).B3SchoolScope.teacherDisplayName('', 'Me'));
-    await expect(card).toContainText('2 lessons this week');
-    await expect(card.locator('.tm', { hasText: ownerName })).toHaveCount(1);
-    await expect(card.locator('.tm', { hasText: invites[cover!].name })).toHaveCount(1);
-    await expect(card.locator('.nr')).toHaveCount(0);
-    await expect(page.locator('#kpSide .trow', { hasText: ownerName })).toHaveCount(1);
-    await expect(page.locator('#kpIdle .tc', { hasText: ownerName })).toHaveCount(0);
-    await card.scrollIntoViewIfNeeded();
+    const cover1 = invites[cover!].name, taught = (r: any) => r.locator('.clip').last();
+    await expect(taught(card)).toHaveAttribute('title', new RegExp(plain(ownerName) + ' \\(1\\)'));
+    await expect(taught(card)).toHaveAttribute('title', new RegExp(plain(cover1) + ' \\(1\\)'));
+    await expect(taught(card)).not.toHaveAttribute('title', /Not recorded/);
+    await expect(page.locator('#teacherList .leaderrow', { hasText: ownerName })).toHaveCount(1);
     await page.screenshot({ path: path.join(SHOTS, '2-report-names-owner-and-cover.png') });
-    await card.click();
-    await expect(page.locator('#kpSide .lsn', { hasText: ownerName })).toHaveCount(1);
-    await expect(page.locator('#kpSide .lsn', { hasText: invites[cover!].name })).toHaveCount(1);
+    await page.locator('#nav [data-page="activity"]').click();
+    await page.locator('#set-activityClass').selectOption(CLASS);
+    await expect(page.locator('#table-lessons tbody tr')).toHaveCount(2);
+    await expect(page.locator('#table-lessons tbody tr', { hasText: ownerName })).toHaveCount(1);
+    await expect(page.locator('#table-lessons tbody tr', { hasText: cover1 })).toHaveCount(1);
     await page.screenshot({ path: path.join(SHOTS, '3-class-lessons-name-each-teacher.png') });
 
     await logLesson(page, 'spec_unknown_teacher', 'spec_unknown');
     card = await openReport();
-    await expect(card).toContainText('3 lessons this week');
-    await expect(card.locator('.nr')).toContainText('+1 teacher not recorded');
+    await expect(taught(card)).toHaveAttribute('title', /Not recorded \(1\)/);
     expect(errors, errors.join('\n')).toEqual([]);
   } finally {
     await write(page, `${WS}/teacherInvites/${ME}`, null).catch(e => console.log('cleanup of the spec invitation failed: ' + e));

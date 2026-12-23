@@ -24,211 +24,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School usage report | SOLS Tools</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937}
-header{background:#172033;color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-body.embed header{display:none}
-h1{margin:0;font-size:23px}.sub{color:#b9c6da;font-size:13px;margin-top:4px}
-button,select,input{font:inherit}
-.btn{border:0;border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer;background:#334155;color:#fff}
-.btn.light{background:#fff;color:#1f2937;border:1px solid #cbd5e1}
-.btn.go{background:#166534}
-.wrap{max-width:1400px;margin:20px auto;padding:0 16px 40px}
-.gate{text-align:center;padding:60px 20px;font-size:17px}
-.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 18px rgba(15,23,42,.05)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
-.bar label{display:block;font-size:12px;font-weight:700;color:#475569}
-.bar select,.bar input{margin-top:3px;padding:8px 10px;border-radius:9px;border:1px solid #cbd5e1;background:#fff}
-.periods{display:flex;flex-wrap:wrap;gap:6px}
-.periods button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer}
-.periods button[aria-pressed=true]{background:#172033;color:#fff;border-color:#172033}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;border-bottom:2px solid #e2e8f0}
-.tabs button{border:0;background:none;padding:10px 16px;font-weight:700;color:#475569;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
-.tabs button[aria-selected=true]{color:#172033;border-bottom-color:#2563eb}
-.status{color:#64748b;font-size:14px;margin:6px 0 10px;min-height:20px}
-.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.note{font-size:13px;color:#64748b;margin:4px 0 10px}
-.tablebox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:9px 11px;text-align:left;border-bottom:1px solid #eef2f7;vertical-align:top}
-th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#64748b;white-space:nowrap}
-td.n,th.n{text-align:center}
-tr.none td{background:#fef2f2}
-.sec{margin:18px 0 8px;font-size:16px;color:#334155}
-.sec small{font-weight:400;color:#64748b}
-.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155;white-space:nowrap}
-.pill.g{background:#dcfce7;color:#166534}.pill.y{background:#fef3c7;color:#92400e}.pill.r{background:#fee2e2;color:#991b1b}.pill.b{background:#dbeafe;color:#1e40af}
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-.chart{padding:14px 16px}
-.chart h3{margin:0 0 10px;font-size:14px;color:#334155}
-.brow{display:grid;grid-template-columns:minmax(120px,190px) 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
-.brow .track{background:#e2e8f0;border-radius:6px;height:14px;overflow:hidden}
-.brow .fill{display:block;height:100%;background:#3b82f6;border-radius:6px}
-.brow .fill.warn{background:#f59e0b}
-.brow .v{text-align:right;font-weight:700}
-.alert{padding:12px 16px;margin-bottom:12px;border-left:5px solid #dc2626;background:#fef2f2;font-size:14px}
-.alert.ok{border-left-color:#16a34a;background:#f0fdf4}
-.alert ul{margin:6px 0 0;padding-left:20px}
-.cls{padding:14px 16px;margin-bottom:12px}
-.cls h3{margin:0 0 6px;font-size:16px}
-.cls .meta{font-size:13px;color:#64748b;margin-bottom:8px}
-.thin{background:#f8fafc;border:1px dashed #94a3b8;padding:10px 12px;border-radius:10px;font-size:13px;color:#475569;margin:8px 0}
-.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:#2563eb;padding:4px 0}
-.tr{font-weight:700;white-space:nowrap}.tr.up{color:#166534}.tr.down{color:#991b1b}.tr.flat{color:#64748b}
-.spark{display:inline-flex;gap:2px;align-items:flex-end;height:18px;vertical-align:middle;margin-left:6px}
-.spark i{display:block;width:6px;background:#93c5fd;border-radius:2px 2px 0 0}
-.flagrow td{background:#fff7ed}
-.ptwrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
-.ptbox{max-height:calc(100vh - 330px);min-height:140px;overflow:auto}
-.ptbox thead th{position:sticky;top:0;z-index:1}
-.ptwrap .sec{margin:0 0 6px}
-.gm{padding:8px 11px;border-bottom:1px solid #eef2f7;font-size:13px}.gm b{font-size:14px}
-@media(max-width:900px){.ptwrap{grid-template-columns:1fr}}
-@media(max-width:700px){.wrap{padding:0 10px 30px}header{padding:14px 12px}}
-/* ----- Redesign: compact top, tabs row with the status beside it ----- */
-header{background:linear-gradient(90deg,#1d4ed8,#2563eb);padding:10px 22px}
-h1{font-size:21px}.sub{color:#dbeafe;font-size:12px;margin-top:2px}
-.wrap{margin:10px auto;padding:0 14px 10px}
-.bar{margin-bottom:6px;gap:8px}
-.bar label{font-size:11px}.bar select,.bar input{padding:5px 8px;margin-top:2px}
-.periods button{padding:6px 13px}
-.periods button[aria-pressed=true]{background:#2563eb;border-color:#2563eb}
-.tabrow{display:flex;align-items:flex-end;gap:12px;border-bottom:2px solid #e2e8f0;margin:2px 0 10px}
-.tabrow .tabs{border-bottom:0;margin:0;flex:none}
-.tabs button{padding:8px 14px}
-.tabrow .status{flex:1;min-width:0;margin:0 0 8px;font-size:12px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
-/* ----- Usage tab ----- */
-.kpis{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
-.kpi{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:clamp(6px,1vw,12px);padding:10px clamp(8px,1vw,14px);border-radius:16px;border:1px solid;box-shadow:0 4px 14px rgba(15,23,42,.05)}
-.kpi .ki{font-size:clamp(22px,2.4vw,32px);line-height:1;flex:none}
-.kpi small{display:block;font-size:13px;font-weight:700;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:clamp(18px,1.9vw,26px);line-height:1.1;overflow:hidden;overflow-wrap:anywhere}
-.kpi.k1{background:#eff6ff;border-color:#bfdbfe}.kpi.k1 b{color:#1e3a8a}
-.kpi.k2{background:#f0fdf4;border-color:#bbf7d0}.kpi.k2 b{color:#14532d}
-.kpi.k3{background:#f5f3ff;border-color:#ddd6fe}.kpi.k3 b{color:#5b21b6}
-.kpi.k4{background:#fef2f2;border-color:#fecaca}.kpi.k4 b{color:#b91c1c}
-.kpi.k4.ok{background:#f0fdf4;border-color:#bbf7d0}.kpi.k4.ok b{color:#166534}
-.kpi{font:inherit;text-align:left;cursor:pointer;color:inherit}
-.kpi:hover{box-shadow:0 4px 14px rgba(15,23,42,.14)}
-.kpi[aria-pressed=true]{outline:3px solid #2563eb;outline-offset:-1px}
-.kpi.k5{background:#fff7ed;border-color:#fed7aa}.kpi.k5 b{color:#9a3412}
-.fchip{display:inline-flex;align-items:center;gap:6px;background:#dbeafe;color:#1e3a8a;border-radius:999px;padding:2px 4px 2px 10px;font-weight:700}
-.fchip button{border:0;background:#fff;color:#1e3a8a;border-radius:999px;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:20px;padding:0}
-.ccard .ct .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ccard .tm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border-radius:999px;padding:0 6px;line-height:16px}
-.ccard .cd{flex:none;font-size:12px;font-weight:700}
-.cd.up{color:#166534}.cd.down{color:#b91c1c}.cd.same{color:#64748b}
-.tgh{font-size:13px;margin:10px 0 2px;color:#334155;display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #e2e8f0;padding-bottom:2px}
-.tgh:first-of-type{margin-top:0}.tgh span{color:#64748b;font-weight:400}
-button.trow{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:8px;padding:4px 4px;grid-template-columns:26px minmax(0,1fr)}
-button.trow:hover{background:#f1f5f9}
-button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outline-offset:-2px}
-.tcls{font-size:12px;color:#334155;margin:0 0 6px 32px;padding:4px 8px;background:#f8fafc;border-radius:8px}
-.tcls b{color:#1f2937}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.dlb{flex:none;align-self:center;background:#fff;color:#1d4ed8;border:2px solid #2563eb;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
-.dlb:hover{background:#eff6ff}
-.uvmain{display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,25vw,340px);gap:12px;min-height:220px}
-.uvgrid{overflow:auto;padding:10px;min-height:0}
-.uvside{overflow:auto;padding:12px 14px;min-height:0}
-.grow{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
-.glabel{flex:none;width:clamp(96px,9vw,122px);overflow-wrap:anywhere;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#f8fafc;border-radius:12px}
-.glabel .gi{font-size:24px}
-.glabel b{display:block;font-size:16px}.glabel small{color:#64748b;font-size:12px}
-.gcards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
-.ccard{flex:1 1 150px;max-width:260px;min-width:0;text-align:left;border:1px solid;border-radius:12px;padding:7px 10px 8px;cursor:pointer;font:inherit;color:#1f2937;position:relative}
-.ccard .cn{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
-.ccard .ct{display:flex;gap:6px;align-items:center;font-size:12px;color:#374151;white-space:nowrap;overflow:hidden}
-.ccard .ca{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;font-size:13px;font-weight:700;margin:1px 0 4px}
-.ccard .cb{display:block;height:7px;border-radius:9px;background:rgba(148,163,184,.35);overflow:hidden}
-.ccard .cb i{display:block;height:100%;border-radius:9px}
-.ccard.green{background:#ecfdf3;border-color:#bbf7d0}.ccard.green .cb i{background:#16a34a}
-.ccard.yellow{background:#fefce8;border-color:#fde68a}.ccard.yellow .cb i{background:#eab308}
-.ccard.red{background:#fef2f2;border-color:#fecaca}.ccard.red .cb i{background:#dc2626}
-.ccard:hover{box-shadow:0 3px 10px rgba(15,23,42,.12)}
-.ccard[aria-pressed=true]{outline:3px solid #2563eb;outline-offset:-1px}
-.ccard .tick{position:absolute;top:6px;right:7px;width:16px;height:16px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;line-height:16px;text-align:center;display:none}
-.ccard[aria-pressed=true] .tick{display:block}
-.uvschool{font-size:15px;margin:2px 0 8px;color:#334155}
-.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#475569;margin:4px 0 6px}
-.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px}
-.uvside h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
-.trow{display:grid;grid-template-columns:22px 26px minmax(0,1fr);gap:6px;align-items:center;padding:5px 0}
-.trow .rk{width:22px;height:22px;border-radius:50%;background:#e2e8f0;color:#475569;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.trow .rk.r1{background:#facc15;color:#713f12}.trow .rk.r2{background:#cbd5e1;color:#1f2937}.trow .rk.r3{background:#fdba74;color:#7c2d12}
-.trow .ti{font-size:19px;text-align:center}
-.trow .tl{display:flex;justify-content:space-between;gap:6px;font-size:13px}
-.trow .tl b{min-width:0;overflow-wrap:anywhere}.trow .tl span{color:#475569;white-space:nowrap}
-.trow .tt{display:block;height:7px;border-radius:9px;background:#e2e8f0;overflow:hidden;margin-top:3px}
-.trow .tt i{display:block;height:100%;background:#2563eb;border-radius:9px}
-.unused{font-size:12px;color:#64748b;margin-top:8px}
-.cphead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.cphead h3{flex:1;min-width:0;margin:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cpx{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;font-size:16px;cursor:pointer;color:#334155}
-.cpx:hover{background:#f1f5f9}
-.cpstats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-.cpstat{border-radius:12px;padding:7px 10px;background:#eff6ff;min-width:0}
-.cpstat.g{background:#f0fdf4}.cpstat.y{background:#fefce8}.cpstat.r{background:#fef2f2}
-.cpstat small{display:block;font-size:12px;color:#475569}.cpstat b{display:block;font-size:15px;overflow-wrap:anywhere}
-.cpsec{font-size:14px;margin:8px 0 4px;color:#1f2937}
-.cptool{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px solid #f1f5f9}
-.cptool span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dchart{display:flex;align-items:flex-end;gap:3px;height:120px;padding-top:4px}
-.dcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-.dcol b{font-size:11px;color:#1f2937}
-.dcol .db{display:block;width:100%;max-width:30px;min-height:2px;background:#3b82f6;border-radius:4px 4px 0 0}
-.dcol.z .db{background:#e2e8f0}
-.dcol small{font-size:10px;color:#64748b;margin-top:2px;white-space:nowrap}
-.cplast{font-size:12px;color:#475569;margin-top:6px}
-/* ----- Class Pointer tab (first tab) ----- */
-.kpi.wide{flex:1.5 1 0}.kpi.wide small{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.kpi .kd{display:block;font-size:12px;font-weight:700;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpleft{display:flex;flex-direction:column;gap:8px;min-height:0}
-.kpleft .uvgrid{flex:1 1 auto}
-.kpidle{flex:none;max-height:92px;overflow:auto;padding:8px 12px;font-size:13px;background:#fff7ed;border-color:#fed7aa}
-.kpidle.ok{background:#f0fdf4;border-color:#bbf7d0}
-.kpidle b{color:#9a3412}.kpidle.ok b{color:#166534}
-.kpidle .tc{display:inline-block;background:#fff;border:1px solid #fed7aa;border-radius:999px;padding:1px 9px;margin:3px 4px 0 0;white-space:nowrap}
-.kpleft .ccard .ca>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ccard .cl{display:block;font-size:13px;font-weight:700;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ccard .ct .nr{flex:none;font-size:11px;color:#64748b}
-.lsn{padding:6px 2px;border-bottom:1px solid #f1f5f9;font-size:13px}
-.lsn b{display:block}.lsn span{color:#475569}
-@media(max-width:1200px){.glabel .gi{display:none}
- .bar{gap:6px}.periods{gap:4px}.periods button{padding:5px 9px;font-size:14px}.bar input[type=date]{width:128px}#refresh{padding:6px 9px}#refresh .rl{display:none}}
-@media(max-height:760px){header{padding:6px 18px}header .sub{display:none}h1{font-size:18px}.tabs button{padding:6px 12px}.kpi{padding:6px 10px}}
-@media(max-width:860px){.uvmain{grid-template-columns:1fr}.kpleft .uvgrid{flex:none}.kpis{flex-wrap:wrap}.kpi{flex:1 1 40%}}
-</style>
+<link rel="stylesheet" href="pages.css?v=20261222-pages">
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
-<header><div><h1>📊 School usage report</h1><div class="sub" id="who">Usage and progress for your school. Read only.</div></div></header>
-<div class="wrap">
+<header class="top"><div class="topleft" id="topLeft"><div class="brand"><span class="brandmark" aria-hidden="true">S</span>SOLS Tools <small>School usage report</small></div></div><div class="topright"><span id="who">Usage and progress for your school. Read only.</span><span class="avatar" id="avatar" aria-hidden="true"></span></div></header>
 <div id="gate" class="gate card">Checking your account…</div>
 <div id="app" style="display:none">
- <div class="bar">
-  <label id="schoolWrap" style="display:none">School<br><select id="fSchool"></select></label>
-  <div><div class="note" style="margin:0 0 3px;font-weight:700">Period</div>
-   <div class="periods" id="periods" role="group" aria-label="Period">
-    <button type="button" data-p="today">Today</button><button type="button" data-p="week">This week</button><button type="button" data-p="lastweek">Last week</button><button type="button" data-p="month">This month</button><button type="button" data-p="custom">Custom dates</button>
-   </div></div>
-  <label>From<br><input type="date" id="fFrom"></label>
-  <label>To<br><input type="date" id="fTo"></label>
-  <button class="btn light" id="refresh" type="button" title="Reload data" aria-label="Reload data">↻<span class="rl"> Reload data</span></button>
- </div>
- <div class="tabrow">
-  <div class="tabs" role="tablist">
-   <button type="button" role="tab" data-t="cp" aria-selected="true">1 · Class Pointer</button>
-   <button type="button" role="tab" data-t="usage" aria-selected="false">2 · Boys &amp; games</button>
-   <button type="button" role="tab" data-t="progress" aria-selected="false">3 · Progress</button>
-   <button type="button" role="tab" data-t="students" aria-selected="false">4 · Student detail</button>
-   <button type="button" role="tab" data-t="pointer" aria-selected="false">5 · Lesson list &amp; games</button>
+ <aside class="sidebar"><div class="navtitle">Usage report</div><nav class="nav" id="nav" aria-label="Report pages"></nav></aside>
+ <main class="main" id="main">
+  <div class="pagetitle"><div><h1 id="pageTitle">School usage report</h1><p id="pageSub"></p></div><div class="actions"><button type="button" class="btn" id="refresh" title="Load the newest data" aria-label="Load the newest data">↻ Reload</button><button type="button" class="btn primary" id="dl" title="Export what this page shows now (opens in Excel)" disabled>↓ Export CSV</button></div></div>
+  <div class="filterbar">
+   <label id="schoolWrap" style="display:none">School <select id="fSchool" class="input"></select></label>
+   <span class="field" id="schoolOne" style="display:none">School <b id="schoolName"></b></span>
+   <label>Period <select id="period" class="input"><option value="today">Today</option><option value="week">This week</option><option value="lastweek">Last week</option><option value="month">This month</option><option value="custom">Custom dates</option></select></label>
+   <span id="rangeText"></span>
+   <span class="field" id="customDates" style="display:none"><input type="date" id="fFrom" class="input" aria-label="From date"> – <input type="date" id="fTo" class="input" aria-label="To date"></span>
+   <span class="endbits"><button type="button" class="notebtn" id="noteBtn" data-act="notes" style="display:none"></button><span id="status" role="status"></span></span>
   </div>
-  <div class="status" id="status" role="status"></div>
- </div>
- <div id="panel"></div>
+  <div id="panel"></div>
+ </main>
 </div>
-</div>
+<div class="drawerback" id="drawerback" data-overlap-ok="class details open over the page until closed" hidden><div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -244,11 +60,12 @@ button.trow[aria-pressed=true]{background:#eff6ff;outline:2px solid #2563eb;outl
 <script src="../shorashim/chumash-vocab.js"></script>
 <script src="../activity-history/core.js?v=20261213-teacher-email"></script>
 <script src="../teacher-preview.js?v=20261206-school3"></script>
-<script src="core.js?v=20261215-who-taught"></script>
+<script src="core.js?v=20261222-pages"></script>
+<script src="pages.js?v=20261222-pages"></script>
 <script>
 (function(){
 'use strict';
-const H=window.ActivityHistoryCore,U=window.SchoolUsageCore;
+const H=window.ActivityHistoryCore,U=window.SchoolUsageCore,P=window.SchoolUsagePages;
 const api=window.B3SiteSettings,WS=(api&&api.workspaceId)||'b3-2026';
 const params=new URLSearchParams(location.search);
 if(params.get('embed')==='1')document.body.classList.add('embed');
@@ -258,12 +75,12 @@ if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 const db=firebase.database(),$=id=>document.getElementById(id);
 const LEGACY=['et','wt'];
 const obj=v=>v&&typeof v==='object'?v:{};
-const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const esc=P.esc;
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
 const WSP='b3Games/workspaces/'+WS;
 let user=null,access=null,isOwner=false,preview=null,schools={},classCatalog=[],teacherCatalog=[],staffPeople=[],rashiAdminAsked=false;
 let loaded={key:'',classes:[],students:[],rows:[],teachers:[],notes:[]};
-let period='week',tab='cp',cache={};
+let period='week',state=P.newState(),model=null,shown=null,panelView=null,lastFocus=null,loadNo=0;
 
 /* ---------- Who is this, and which school ---------- */
 /* "Me" in Owner Admin is the owner himself: show his name (B3 ET / B3 WT showed "Rabbi Akiva Hall, Me"). */
@@ -291,39 +108,46 @@ async function schoolsForPerson(){
  teacherCatalog=Object.keys(obj(access.supervisedTeachers)).map(id=>({id,name:teacherName(id,access.supervisedTeachers[id].name),uid:typeof signIns[id]==='string'?signIns[id]:'',email:String(access.supervisedTeachers[id].email||'').trim().toLowerCase(),schoolId:chk.schoolId,classIds:Object.keys(obj(access.supervisedTeachers[id].classIds)).filter(c=>access.supervisedTeachers[id].classIds[c]===true)}));
  return [{id:chk.schoolId,name:chk.schoolName||'My school'}];
 }
+let unreadClasses=0;
 async function classRecords(){
+ unreadClasses=0;
  /* Only the owner reads the whole classes node. A principal reads just the classes assigned to them, one by one. */
  let allRaw=isOwner?await get(WSP+'/classes'):undefined;
  if(allRaw===undefined){
-  allRaw={};await Promise.all((access.classIds||[]).filter(id=>id&&id!=='*').map(async id=>{const row=await get(WSP+'/classes/'+id);if(row)allRaw[id]=row}));
+  allRaw={};await Promise.all((access.classIds||[]).filter(id=>id&&id!=='*').map(async id=>{const row=await get(WSP+'/classes/'+id);if(row)allRaw[id]=row;else if(row===undefined)unreadClasses++}));
  }
  return obj(allRaw);
 }
 
 /* ---------- Loading (reads only, same sources as Activity History) ---------- */
-async function loadClass(c,classes,notes){
- const legacy=LEGACY.includes(c.id),rows=[],students=[];
+async function loadClass(c,classes,missing){
+ const miss=what=>{(missing[what]=missing[what]||[]).push(c.name)};
+ const legacy=LEGACY.includes(c.id),rows=[],students=[],unread=[],fail={log:false,boys:false};
  const ids=Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(([id])=>id);
  const shRoot=legacy?'posukPractice/shorashimLearning/students/':'posukPractice/shorashimLearning/classes/'+c.id+'/students/';
  const need=ids.length>0,classPeople={};
  const [catalog,quizRoot,chayus,pointer,usageLog]=await Promise.all([
   need?get(shRoot.replace(/students\/$/,'catalog')):null,
   need?(async()=>{const q=legacy?'b3Quiz':'b3Quiz/classes/'+c.id;const [launches,responses,completions]=await Promise.all([get(q+'/launches'),get(q+'/responses'),get(q+'/completions')]);return {launches,responses,completions}})():null,
-  (async()=>{try{if(!need||!user||!window.ChayusHistory||!window.B3StudentTools||!window.B3StudentTools.granted(c.rec,'chayus-meter'))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:120,projectId:firebase.app().options.projectId})}catch(e){return null}})(),
+  (async()=>{try{if(!need||!user||!window.ChayusHistory||!window.B3StudentTools||!window.B3StudentTools.granted(c.rec,'chayus-meter'))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:120,projectId:firebase.app().options.projectId})}catch(e){miss('Chayus Meter');return null}})(),
   get(WSP+'/classes/'+c.id+'/classPointerSessions'),
   get('b3UsageLog/'+WS+'/'+c.id)
  ]);
+ /* get() gives undefined when something could not be read (null = nothing there): that is never counted as "no activity". */
+ if(quizRoot&&Object.values(quizRoot).some(v=>v===undefined)){fail.boys=true;miss('Quiz Center')}
+ if(pointer===undefined||usageLog===undefined)fail.log=true;
  const lookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
  const sessionRows=[];
  Object.keys(obj(pointer)).forEach(k=>{const s=obj(pointer[k]),t=Number(s.createdAt);if(t>0)sessionRows.push({id:'pointer:'+c.id+':'+k,sid:'',student:'',classId:c.id,className:c.name,tool:'pointer',when:t,what:'Class Pointer lesson',result:'',status:'',teacherUid:typeof s.teacherUid==='string'?s.teacherUid:''})});
  /* Usage log: undefined = could not be read (its database rules are not live yet), null = nothing recorded yet. */
- if(usageLog===undefined&&!notes.some(n=>/usage log/.test(n)))notes.push('The usage log could not be read, so Class Activities opens and games are not counted (Class Pointer shows only lessons still saved).');
+ if(fail.log)miss('Class Pointer lessons, Class Activities and games');
  rows.push(...U.usageLogRows({events:usageLog,classId:c.id,className:c.name,studentIds:ids,sessionRows}));
  await Promise.all(ids.map(async id=>{
   const m=obj(c.members[id]);
   const [profile,att,chz,sh,rashiP]=await Promise.all([m.name?null:get('b3Games/students/'+id+'/profile'),get('posukPractice/attempts/'+id),get('posukPractice/chazara/events/'+id),get(shRoot+id),get('rashiLetters/progress/'+id)]);
   const name=String(m.name||(profile&&profile.name)||id),who={sid:id,name,classId:c.id,className:c.name};
   classPeople[id]={name,classId:c.id,className:c.name};
+  if([att,chz,sh,rashiP].some(v=>v===undefined)){unread.push({id,name,classId:c.id});return}
   students.push({id,name,classId:c.id,className:c.name,schoolName:c.schoolName});
   rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chz),...H.shorashimRows(who,sh,lookup),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
   if(quizRoot&&window.B3QuizHistory){try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0})))}catch(e){}}
@@ -334,8 +158,11 @@ async function loadClass(c,classes,notes){
    const list=await rashiList(c.id),known=new Set(classes.map(x=>x.id));
    rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,classId:c.id,className:c.name}));
   }
- }catch(e){notes.push('Rashi recordings could not be loaded for '+c.name+'.')}
- return {rows,students};
+ }catch(e){miss('Rashi recordings')}
+ /* A boy whose work could not be read is left out of every number (and named in the notes and on the Students page). */
+ const out=new Set(unread.map(b=>b.id));
+ if(ids.length&&out.size===ids.length)fail.boys=true;
+ return {rows:rows.filter(r=>!r.sid||!out.has(r.sid)),students,unread,fail};
 }
 async function rashiList(classId){
  const token=await user.getIdToken();
@@ -356,8 +183,8 @@ async function loadRewards(){
  return data.root||{};
 }
 async function loadSchool(schoolId){
- const key=schoolId;
- if(loaded.key===key&&!loaded.stale)return;
+ const key=schoolId,my=++loadNo;
+ if(loaded.key===key&&!loaded.stale)return true;
  rashiAdminAsked=false;
  const notes=[];$('status').textContent='Loading classes…';
  const all=await classRecords();
@@ -373,13 +200,14 @@ async function loadSchool(schoolId){
   c.grade=U.gradeOf({grade:rec.grade,name:c.name});
   return c;
  });
- const rows=[],students=[];let done=0;
+ if(unreadClasses)notes.push(unreadClasses+(unreadClasses===1?' class':' classes')+' could not be read and '+(unreadClasses===1?'is':'are')+' not in this report.');
+ const rows=[],students=[],unread=[],failed={},missing={};let done=0,rewardsFailed=false;
  const queue=classes.slice();
  await Promise.all([0,1,2].map(async()=>{
   while(queue.length){
    const c=queue.shift();
-   try{const r=await loadClass(c,classes,notes);rows.push(...r.rows);students.push(...r.students)}catch(e){console.error(e);notes.push('Could not load '+c.name+'.')}
-   done++;$('status').textContent='Loaded '+done+' of '+classes.length+' classes…';
+   try{const r=await loadClass(c,classes,missing);rows.push(...r.rows);students.push(...r.students);unread.push(...r.unread);failed[c.id]=r.fail}catch(e){console.error(e);failed[c.id]={log:true,boys:true};notes.push('Could not load '+c.name+'.')}
+   done++;if(my===loadNo)$('status').textContent='Loaded '+done+' of '+classes.length+' classes…';
   }
  }));
  try{
@@ -387,284 +215,84 @@ async function loadSchool(schoolId){
   const people={};students.forEach(s=>{people[s.id]={name:s.name,classId:s.classId,className:s.className,classNames:{}}});
   const classMap={};Object.entries(obj(root.classes)).forEach(([rid,rc])=>{classMap[rid]=(rc&&rc.b3ClassId)||rid});
   H.rewardRows(root,people).forEach(r=>{const b=classMap[r.classId]||r.classId;if(byId[b]){r.classId=b;r.className=byId[b].name}else{const p=people[r.sid];r.classId=p.classId;r.className=p.className}rows.push(r)});
- }catch(e){notes.push('Daily Points, Prize Store and Rashi recordings could not be loaded right now.')}
+ }catch(e){rewardsFailed=true;notes.push('Daily Points, Teacher Points and the Prize Store could not be loaded right now, so they are not counted.')}
+ Object.keys(missing).forEach(what=>notes.push(what+' could not be loaded for '+(missing[what].length===classes.length?'any class':missing[what].join(', '))+'.'));
  const prepared=U.prepare(H.dedupe(rows));
  const teachers=mine.map(t=>({id:t.id,name:t.name,uid:t.uid||'',email:t.email||'',classIds:t.classIds.filter(c=>classes.some(x=>x.id===c)),schoolName:(schools[t.schoolId]||{}).name||'No school set'}));
- loaded={key,classes,students,rows:prepared,teachers,notes,stale:false};
- cache={};
+ if(my!==loadNo)return false; /* another school was picked meanwhile */
+ loaded={key,classes,students,unread,rows:prepared,teachers,notes,failed,rewardsFailed,stale:false};
+ model=null;
+ return true;
 }
 
-/* ---------- Drawing ---------- */
-const fmtN=n=>(Math.round(n*10)/10).toLocaleString();
-const fmtD=t=>t?new Date(t).toLocaleDateString():'Never';
-const range=()=>{const r=U.periodRange(period,Date.now(),{from:$('fFrom').value,to:$('fTo').value});return r};
-const rangeLabel=()=>{const r=range();return ({today:'today',week:'this week',lastweek:'last week',month:'this month',custom:'the chosen dates'}[period])+' ('+(r.from||'start')+' to '+(r.to||'today')+')'};
+/* ---------- Drawing (the pages themselves are in pages.js) ---------- */
+const range=()=>U.periodRange(period,Date.now(),{from:$('fFrom').value,to:$('fTo').value});
 function setPeriod(p){
- period=p;
+ period=p;$('period').value=p;
  if(p!=='custom'){const r=U.periodRange(p);$('fFrom').value=r.from;$('fTo').value=r.to}
- document.querySelectorAll('#periods button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p?'true':'false'));
+ $('customDates').style.display=p==='custom'?'':'none';$('rangeText').style.display=p==='custom'?'none':'';
+ $('rangeText').textContent=P.rangeText(range());
+ model=null;
 }
-/* Icons for the tools list (pictures only; the names come from core.js). */
-const TOOL_ICON={posuk:'📜',chidon:'❓',quiz:'📝',rashi:'✒️',shorashim:'🌱',chazara:'🔁',chayus:'❤️',prize:'🎁',daily:'🏆',points:'⭐',pointer:'👆',activities:'✅',games:'🎮'};
-const GRADE_ICON=['📘','📗','📙','📕'];
-const periodWord=()=>({today:'today',week:'this week',lastweek:'last week',month:'this month',custom:'in these dates'}[period]);
-let selClass='';
-let gridFilter='';
-const cmpWord=()=>{const c=U.compareRange(range(),Date.now());return !c?'':c.weekly?'last week':'the period before'};
-function filterName(f){
- if(f==='active')return 'Classes active';if(f==='attention')return 'Need attention';if(f==='teachers')return 'Teacher used it';
- if(f.indexOf('tool:')===0){const t=U.TOOL_BY_ID[f.slice(5)];return t?'Used '+t.label:'';}
- return '';
-}
-function cardHtml(c){
- const st=U.classStatus(c),pct=c.total?Math.round(c.active/c.total*100):0,tn=c.teachers.join(', ')||'No teacher set',cw=cmpWord();
- const usedBy=new Set(c.teachersUsed.map(t=>t.name));
- let cd='';
- if(c.change!=null){const k=c.change>0?'up':c.change<0?'down':'same';cd='<span class="cd '+k+'" title="'+esc(c.prevActive+' boys active '+cw+' (now '+c.active+')')+'">'+(c.change>0?'▲'+c.change:c.change<0?'▼'+(-c.change):'=')+'<span class="sr"> vs '+esc(cw)+'</span></span>';}
- /* Only the teacher who actually used it gets the 👨‍🏫 mark; the class's other teachers stay plain. */
- const others=c.teachers.filter(n=>!usedBy.has(n));
- const tm=c.teachersUsed.map(t=>'<span class="tm" title="'+esc(t.name+' used it '+periodWord()+' ('+t.count+' time'+(t.count===1?'':'s')+': lessons, Class Activities, points)')+'">👨‍🏫 '+esc(t.name)+'</span>').join('');
- const tip=c.name+' · '+tn+(c.teachersUsed.length?' · used it: '+c.teachersUsed.map(t=>t.name).join(', '):'');
- return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===selClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ct">'+tm+(others.length||!tm?'<span class="tn">'+esc(others.join(', ')||tn)+'</span>':'')+'</span><span class="ca"><span>'+c.active+' / '+c.total+' boys active</span>'+cd+'</span><span class="cb"><i style="width:'+pct+'%"></i></span></button>';
-}
-/* ---------- Tab 1: Class Pointer (the whiteboard lessons). Counts only, no student names. ---------- */
-let kpFilter='',kpClass='';
-const lessonsWord=n=>n+' lesson'+(n===1?'':'s');
-function kpFilterName(f){return f==='with'?'Classes that had a lesson':f==='none'?'Classes with no lesson':f==='matched'?'Classes a teacher taught':''}
-function kpCardHtml(c){
- const st=U.pointerStatus(c),cw=cmpWord();
- let cd='';
- if(c.change!=null){const k=c.change>0?'up':c.change<0?'down':'same';cd='<span class="cd '+k+'" title="'+esc(lessonsWord(c.prevLessons)+' '+cw+' (now '+c.lessons+')')+'">'+(c.change>0?'▲'+c.change:c.change<0?'▼'+(-c.change):'=')+'<span class="sr"> vs '+esc(cw)+'</span></span>';}
- const tm=c.taughtBy.map(t=>'<span class="tm" title="'+esc(t.name+' taught '+lessonsWord(t.count)+' here '+periodWord())+'">👨‍🏫 '+esc(t.name)+(c.taughtBy.length>1||t.count!==c.lessons?' ('+t.count+')':'')+'</span>').join('');
- const nr=c.unmatched?'<span class="nr" title="The lesson could not be matched to one teacher">'+(tm?'+'+c.unmatched+' ':'')+'teacher not recorded</span>':'';
- const plain=!c.lessons?'<span class="tn">'+esc(c.teachers.join(', ')||'No teacher set')+'</span>':'';
- const tip=c.name+' · '+(c.teachers.join(', ')||'No teacher set')+' · '+lessonsWord(c.lessons)+' '+periodWord()+(c.minutes?' ('+c.minutes+' min)':'')+(c.taughtBy.length?' · taught by '+c.taughtBy.map(t=>t.name+' ('+t.count+')').join(', '):'');
- return '<button type="button" class="ccard '+st+'" data-class="'+esc(c.id)+'" aria-pressed="'+(c.id===kpClass)+'" title="'+esc(tip)+'"><span class="tick" aria-hidden="true">✓</span><span class="cn">'+esc(c.name)+'</span><span class="ca"><span>'+esc(lessonsWord(c.lessons))+' '+esc(periodWord())+'</span>'+cd+'</span><span class="ct">'+tm+nr+plain+'</span></button>';
-}
-function cpView(){
- const p=U.pointerUsage({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,people:staffPeople,range:range(),compare:U.compareRange(range(),Date.now())});
- const s=p.summary,cw=cmpWord(),pw=periodWord();
- if(kpClass&&!p.classes.some(c=>c.id===kpClass))kpClass='';
- const fp=f=>'aria-pressed="'+(kpFilter===f)+'"';
- let h='<div class="kpis">';
- h+='<button type="button" class="kpi k5 wide" id="kpTeachers" data-f="matched" '+fp('matched')+' title="A teacher counts when he himself taught at least one Class Pointer lesson '+esc(pw)+', matched by his sign-in. Click to show the classes a teacher taught."><span class="ki" aria-hidden="true">👨‍🏫</span><div><small>Teachers who used Class Pointer '+esc(pw)+'</small><b>'+s.teachersUsed+' / '+s.teachersTotal+'</b></div></button>';
- const ld=s.prevLessons==null?'':s.lessons-s.prevLessons;
- h+='<button type="button" class="kpi k1" id="kpLessons" data-f="" '+fp('')+' title="Every Class Pointer lesson taught '+esc(pw)+'. Click to show every class."><span class="ki" aria-hidden="true">👆</span><div><small>Class Pointer lessons</small><b>'+s.lessons+'</b>'+(ld===''?'':'<span class="kd">'+(ld>0?'▲'+ld:ld<0?'▼'+(-ld):'=')+' vs '+esc(cw)+'</span>')+'</div></button>';
- h+='<button type="button" class="kpi k2" id="kpClasses" data-f="with" '+fp('with')+' title="Classes that had at least one Class Pointer lesson. Click to show only them."><span class="ki" aria-hidden="true">🎓</span><div><small>Classes that had a lesson</small><b>'+s.classesWith+' / '+s.classesTotal+'</b></div></button>';
- const none=s.classesTotal-s.classesWith;
- h+='<button type="button" class="kpi k4'+(none?'':' ok')+'" id="kpNone" data-f="none" '+fp('none')+' title="Classes with no Class Pointer lesson '+esc(pw)+'. Click to show only them."><span class="ki" aria-hidden="true">'+(none?'⚠️':'✅')+'</span><div><small>No lesson</small><b>'+none+' class'+(none===1?'':'es')+'</b></div></button>';
- h+='<button type="button" class="dlb" id="dl" title="Opens in Excel">⬇ Download CSV</button></div>';
- h+='<div class="uvmain" id="kpMain"><div class="kpleft"><div class="card uvgrid" id="kpGrid">';
- const many=p.schools.length>1,shown=new Set(U.filterPointer(p.classes,kpFilter).map(c=>c.id));
- if(kpFilter)h+='<div class="legend"><span class="fchip" id="kpChip">Showing: '+esc(kpFilterName(kpFilter))+' ('+shown.size+')<button type="button" id="kpClear" aria-label="Show every class" title="Show every class">✕</button></span></div>';
- let drawn=0;
- p.schools.forEach(sc=>{
-  const grades=sc.grades.map(g=>({grade:g.grade,classes:g.classes.filter(c=>shown.has(c.id))})).filter(g=>g.classes.length);
-  if(!grades.length)return;
-  if(many)h+='<h2 class="uvschool">'+esc(sc.name)+'</h2>';
-  grades.forEach((g,gi)=>{
-   drawn+=g.classes.length;
-   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(kpCardHtml).join('')+'</div></div>';
-  });
- });
- if(!drawn)h+='<div class="note">No classes match “'+esc(kpFilterName(kpFilter))+'” '+esc(pw)+'.</div>';
- h+='<div class="legend"><span><i style="background:#16a34a"></i>2 or more lessons</span><span><i style="background:#eab308"></i>1 lesson</span><span><i style="background:#dc2626"></i>No lesson</span><span>👨‍🏫 = the teacher who taught it</span>'+(cw?'<span>▲ ▼ = lessons vs '+esc(cw)+'</span>':'')+'</div>';
- h+='<div class="note">Click a class to see its lessons. Class Pointer lessons are counted from the usage log (who, when and which class only). A lesson that cannot be matched to one teacher still counts for the class, as “teacher not recorded”.</div>';
- h+='</div>';
- const nu=p.notUsed;
- h+='<div class="card kpidle'+(nu.length||!p.teachers.length?'':' ok')+'" id="kpIdle"><b>'+(nu.length?'Teachers who did not use Class Pointer '+esc(pw)+' ('+nu.length+'):':!p.teachers.length?'No teachers are listed for this school yet.':'Every teacher used Class Pointer '+esc(pw)+'.')+'</b>'+(nu.length?' '+nu.map(t=>'<span class="tc" title="'+esc(t.classNames.join(', '))+'">'+esc(t.name)+'</span>').join(''):'')+'</div>';
- h+='</div><aside class="card uvside" id="kpSide" aria-live="polite"></aside></div>';
- cache.csv=()=>U.pointerCsv(p);cache.name='class-pointer';cache.p=p;
- return h;
-}
-function kpTeachersSide(p){
- const used=p.used,mx=Math.max(1,...used.map(t=>t.lessons));
- let h='<h3><span aria-hidden="true">👆</span> Lessons by teacher '+esc(periodWord())+'</h3>';
- if(!used.length)h+='<div class="note">No teacher taught a Class Pointer lesson '+esc(periodWord())+'.</div>';
- h+=used.map((t,i)=>'<div class="trow"><span class="rk'+(i<3?' r'+(i+1):'')+'">'+(i+1)+'</span><span class="ti" aria-hidden="true">👨‍🏫</span><div><div class="tl"><b>'+esc(t.name)+'</b><span>'+esc(lessonsWord(t.lessons))+'</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.lessons/mx*100))+'%"></i></span></div></div>').join('');
- if(p.summary.unmatched)h+='<div class="unused">Plus '+esc(lessonsWord(p.summary.unmatched))+' where the teacher was not recorded.</div>';
- return h;
-}
-function kpClassSide(c){
- const list=U.lessonList({rows:loaded.rows,classes:loaded.classes,teachers:loaded.teachers,people:staffPeople,range:range()}).filter(l=>l.classId===c.id);
- const st=U.pointerStatus(c);
- let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="kpClose" aria-label="Close class details">✕</button></div>';
- h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b></div><div class="cpstat '+st.charAt(0)+'"><small>Lessons '+esc(periodWord())+'</small><b>'+c.lessons+'</b>'+(c.minutes?'<small>'+c.minutes+' min in all</small>':'')+'</div></div>';
- h+='<h4 class="cpsec">Lessons</h4>'+(list.map(l=>{const d=new Date(l.when);return '<div class="lsn"><b>'+esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' · '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</b><span>'+esc((l.taughtBy||'Teacher not recorded')+(l.minutes==null?'':' · '+l.minutes+' min')+(l.joined==null?'':' · '+l.joined+' boys joined')+(l.features&&l.features.length?' · '+l.features.join(', '):''))+'</span></div>'}).join('')||'<div class="note">No Class Pointer lesson '+esc(periodWord())+'.</div>');
- return h;
-}
-function drawKpSide(){
- const side=$('kpSide');if(!side||!cache.p)return;
- const c=kpClass&&cache.p.classes.find(x=>x.id===kpClass);
- side.innerHTML=c?kpClassSide(c):kpTeachersSide(cache.p);
- document.querySelectorAll('#kpGrid .ccard').forEach(b=>b.setAttribute('aria-pressed',b.dataset.class===kpClass?'true':'false'));
- const x=$('kpClose');if(x)x.onclick=()=>{const was=kpClass;kpClass='';drawKpSide();const b=document.querySelector('#kpGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
-}
-function usageView(){
- const u=U.usage({rows:loaded.rows,classes:loaded.classes,students:loaded.students,teachers:loaded.teachers,people:staffPeople,range:range(),compare:U.compareRange(range(),Date.now())});
- const sum=U.usageSummary(u),all=U.allUsageClasses(u);
- if(selClass&&!all.some(c=>c.id===selClass))selClass='';
- const red=all.filter(c=>U.classStatus(c)==='red');
- let h='<div class="uv"><div class="kpis">';
- const fp=f=>'aria-pressed="'+(gridFilter===f)+'"',mostF=sum.mostUsed?'tool:'+sum.mostUsed.id:'tool:';
- h+='<button type="button" class="kpi k1" id="kBoys" data-f="" '+fp('')+' title="A boy is active when he did something himself in a tool. Points a teacher posts do not count. Click to show every class."><span class="ki" aria-hidden="true">👥</span><div><small>Boys active '+esc(periodWord())+'</small><b>'+sum.boysActive+' / '+sum.boysTotal+'</b></div></button>';
- h+='<button type="button" class="kpi k2" id="kClasses" data-f="active" '+fp('active')+' title="Classes where at least one boy was active. Click to show only them."><span class="ki" aria-hidden="true">🎓</span><div><small>Classes active</small><b>'+sum.classesActive+' / '+sum.classesTotal+'</b></div></button>';
- h+='<button type="button" class="kpi k5" id="kTeachers" data-f="teachers" '+fp('teachers')+' title="A teacher is active when he himself taught a Class Pointer lesson, opened Class Activities, or gave Daily Points or Teacher Points. Each teacher counts on his own, matched by his sign-in; an action that cannot be matched to one teacher is left out. Click to show the classes where a teacher used it."><span class="ki" aria-hidden="true">👨‍🏫</span><div><small>Teachers active</small><b>'+sum.teachersActive+' / '+sum.teachersTotal+'</b></div></button>';
- h+='<button type="button" class="kpi k3" id="kMost" data-f="'+esc(mostF)+'" '+fp(mostF)+(sum.mostUsed?'':' disabled')+' title="'+esc(sum.mostUsed?sum.mostUsed.label+' ('+sum.mostUsed.count+'). Click to show the classes that used it.':'Nothing used yet')+'"><span class="ki" aria-hidden="true">'+(sum.mostUsed?TOOL_ICON[sum.mostUsed.id]||'🧰':'🧰')+'</span><div><small>Most used</small><b>'+esc(sum.mostUsed?sum.mostUsed.label:'Nothing yet')+'</b></div></button>';
- h+='<button type="button" class="kpi k4'+(sum.attention?'':' ok')+'" id="kAttention" data-f="attention" '+fp('attention')+' title="'+esc(red.length?'No boys active: '+red.map(c=>c.name).join(', ')+'. Click to show only them.':'Every class had boys active')+'"><span class="ki" aria-hidden="true">'+(sum.attention?'⚠️':'✅')+'</span><div><small>Need attention</small><b>'+sum.attention+' class'+(sum.attention===1?'':'es')+'</b></div></button>';
- h+='<button type="button" class="dlb" id="dl" title="Opens in Excel">⬇ Download CSV</button></div>';
- h+='<div class="uvmain" id="uvMain"><div class="card uvgrid" id="uvGrid">';
- const many=u.schools.length>1,shown=new Set(U.filterClasses(all,gridFilter).map(c=>c.id));
- if(gridFilter)h+='<div class="legend"><span class="fchip" id="fChip">Showing: '+esc(filterName(gridFilter))+' ('+shown.size+')<button type="button" id="fClear" aria-label="Show every class" title="Show every class">✕</button></span></div>';
- let drawn=0;
- u.schools.forEach(s=>{
-  const grades=s.grades.map(g=>({grade:g.grade,classes:g.classes.filter(c=>shown.has(c.id))})).filter(g=>g.classes.length);
-  if(!grades.length)return;
-  if(many)h+='<h2 class="uvschool">'+esc(s.name)+'</h2>';
-  grades.forEach((g,gi)=>{
-   drawn+=g.classes.length;
-   h+='<div class="grow"><div class="glabel"><span class="gi" aria-hidden="true">'+GRADE_ICON[gi%GRADE_ICON.length]+'</span><div><b>'+esc(g.grade)+'</b><small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+'</small></div></div><div class="gcards">'+g.classes.map(cardHtml).join('')+'</div></div>';
-  });
- });
- if(!drawn)h+='<div class="note">No classes match “'+esc(filterName(gridFilter))+'” '+esc(periodWord())+'.</div>';
- const cw=cmpWord();
- h+='<div class="legend"><span><i style="background:#16a34a"></i>Half or more of the boys active</span><span><i style="background:#eab308"></i>Some boys active</span><span><i style="background:#dc2626"></i>No boys active</span><span>👨‍🏫 = that teacher used it (does not change the colour)</span>'+(cw?'<span>▲ ▼ = boys active vs '+esc(cw)+'</span>':'')+'</div>';
- const idle=u.teachers.filter(t=>!t.teacherActive);
- if(idle.length)h+='<div class="note"><b>Teachers who did not use anything themselves '+esc(periodWord())+':</b> '+idle.map(t=>esc(t.name)).join(', ')+'</div>';
- h+='<div class="note">Click a class to see its tools and day-by-day activity. Student names are not shown on this tab. Class Pointer lessons, Class Activities opens and games are counted from the usage log, which records only who, when and which class, and only from the day recording started. A teacher or boy opening Class Activities counts once for the class.</div>';
- h+='</div><aside class="card uvside" id="uvSide" aria-live="polite"></aside></div></div>';
- cache.csv=()=>U.usageCsv(u);cache.name='usage';cache.u=u;
- return h;
-}
-let selTool='';
-function toolsSide(u){
- const groups=U.toolGroups(u.toolTotals),mx=Math.max(1,...groups.map(g=>g.max));
- let h='<h3><span aria-hidden="true">📊</span> Tools used '+esc(periodWord())+'</h3>';
- if(!groups.some(g=>g.used.length))h+='<div class="note">No tools were used '+esc(periodWord())+'.</div>';
- groups.forEach(g=>{
-  h+='<h4 class="tgh">'+esc(g.label)+'<span>'+g.total.toLocaleString()+'</span></h4>';
-  h+=g.used.map(t=>{
-   const on=selTool===t.id;
-   let r='<button type="button" class="trow" data-tool="'+esc(t.id)+'" aria-pressed="'+on+'" title="Show which classes used '+esc(t.label)+'"><span class="ti" aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span><div><div class="tl"><b>'+esc(t.label)+'</b><span>'+t.count.toLocaleString()+'</span></div><span class="tt"><i style="width:'+Math.max(2,Math.round(t.count/mx*100))+'%"></i></span></div></button>';
-   if(on){const cl=U.toolClasses(u,t.id);r+='<div class="tcls" id="toolClasses"><b>Used by '+cl.length+' class'+(cl.length===1?'':'es')+':</b> '+cl.map(c=>esc(c.name)+' ('+c.count+')').join(', ')+'</div>';}
-   return r;
-  }).join('');
-  if(g.unused.length)h+='<div class="unused"><b>Not used:</b> '+g.unused.map(t=>esc(t.label)).join(', ')+'</div>';
- });
- return h;
-}
-function classSide(u,c){
- const d=U.classDetail({rows:loaded.rows,classId:c.id,range:range(),now:Date.now()});
- const st=U.classStatus(c),mx=Math.max(1,...d.days.map(x=>x.count)),short=d.days.length<=7;
- const lbl=x=>{const t=new Date(x.start);return x.week?t.toLocaleDateString(undefined,{month:'short',day:'numeric'}):short?t.toLocaleDateString(undefined,{weekday:'short'}):String(t.getDate())};
- let h='<div class="cphead"><span aria-hidden="true" style="font-size:22px">📖</span><h3 title="'+esc(c.name)+'">'+esc(c.name)+'</h3><button type="button" class="cpx" id="cpClose" aria-label="Close class details">✕</button></div>';
- const cw=cmpWord();
- h+='<div class="cpstats"><div class="cpstat"><small>Teacher</small><b>'+esc(c.teachers.join(', ')||'No teacher set')+'</b><small>'+(c.teachersUsed.length?'👨‍🏫 used it: '+c.teachersUsed.map(t=>esc(t.name)+' ('+t.count+')').join(', '):'No teacher activity '+esc(periodWord()))+'</small></div><div class="cpstat '+st.charAt(0)+'"><small>Active boys</small><b>'+c.active+' / '+c.total+' active</b>'+(c.change!=null?'<small>'+esc(c.prevActive+' '+cw)+(c.change?' ('+(c.change>0?'▲':'▼')+Math.abs(c.change)+')':'')+'</small>':'')+'</div></div>';
- h+='<h4 class="cpsec">Tools used '+esc(periodWord())+'</h4>'+(d.tools.map(t=>'<div class="cptool"><span><span aria-hidden="true">'+(TOOL_ICON[t.id]||'🧰')+'</span> '+esc(t.label)+'</span><b>'+t.count+'</b></div>').join('')||'<div class="note">No activity '+esc(periodWord())+'.</div>');
- h+='<h4 class="cpsec">'+(d.byWeek?'Weekly':'Daily')+' activity '+esc(periodWord())+'</h4><div class="dchart" role="img" aria-label="'+esc((d.byWeek?'Weekly':'Daily')+' activity: '+d.days.map(x=>lbl(x)+' '+x.count).join(', '))+'">'+d.days.map(x=>'<div class="dcol'+(x.count?'':' z')+'" title="'+esc(x.date+': '+x.count)+'">'+(d.days.length<=16||x.count===mx?'<b>'+(x.count||'')+'</b>':'')+'<span class="db" style="height:'+Math.round(x.count/mx*88)+'%"></span><small>'+esc(d.days.length<=16||x.weekday===0||x.week?lbl(x):'')+'</small></div>').join('')+'</div>';
- h+='<div class="cplast">'+(d.lastActive?'Last active: '+esc(new Date(d.lastActive).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'No activity '+esc(periodWord())+'.')+'</div>';
- return h;
-}
-function drawSide(){
- const side=$('uvSide');if(!side||!cache.u)return;
- const c=selClass&&U.allUsageClasses(cache.u).find(x=>x.id===selClass);
- side.innerHTML=c?classSide(cache.u,c):toolsSide(cache.u);
- side.querySelectorAll('button.trow').forEach(b=>b.onclick=()=>{const id=b.dataset.tool,on=selTool!==id;selTool=on?id:'';gridFilter=on?'tool:'+id:(gridFilter==='tool:'+id?'':gridFilter);redrawUsage()});
- document.querySelectorAll('#uvGrid .ccard').forEach(b=>b.setAttribute('aria-pressed',b.dataset.class===selClass?'true':'false'));
- const x=$('cpClose');if(x)x.onclick=()=>{const was=selClass;selClass='';drawSide();const b=document.querySelector('#uvGrid .ccard[data-class="'+CSS.escape(was)+'"]');if(b)b.focus()};
-}
-/* The Usage tab fits the window: only the class list and the side panel scroll inside their own boxes. */
-function fitUsage(){
- const m=$('uvMain')||$('kpMain');if(!m)return;
- if(innerWidth<=860){m.style.height='';return}
- const top=m.getBoundingClientRect().top+scrollY;
- /* 48px left free at the bottom: the floating 🐞 Report a bug button has its own room and never covers the panels. */
- m.style.height=Math.max(220,innerHeight-top-48)+'px';
-}
-addEventListener('resize',fitUsage);
-const trendHtml=(t,weeks)=>{
- const label={improving:'▲ improving',dropping:'▼ dropping',flat:'► flat',unknown:'· not enough weeks'}[t];
- const cls={improving:'up',dropping:'down',flat:'flat',unknown:'flat'}[t];
- const mx=Math.max(1,...weeks.map(w=>w.avg||0));
- return '<span class="tr '+cls+'">'+label+'</span><span class="spark" aria-hidden="true">'+weeks.map(w=>'<i style="height:'+Math.max(2,Math.round((w.avg||0)/mx*18))+'px;opacity:'+(w.n?1:.25)+'"></i>').join('')+'</span>';
-};
-const pctCell=(a,n)=>a===null?'<span title="'+(n?'Only '+n+' scored tries, not enough for an average':'No scored tries')+'" style="color:#94a3b8">'+(n?'few':'—')+'</span>':'<b>'+a+'%</b>';
-function progressView(){
- const p=U.progress({rows:loaded.rows,classes:loaded.classes,students:loaded.students,range:range(),now:Date.now()});
- const S=U.SCORED,L=U.TOOL_BY_ID,R=U.RULES;
- let h='<div class="toolbar"><div class="note">Scores '+esc(rangeLabel())+'. Trends compare the last '+R.trendWeeks+' weeks. A class is only judged with at least '+R.minClassScored+' scored tries and at least half the boys active, so a class that rarely uses the site is not shown as doing badly. A boy is flagged for low scores (under '+R.lowScore+'% with '+R.lowMinScored+'+ tries) or for no activity for '+R.inactiveDays+'+ days while his class is active. Shorashim shows cards learned (a count, not a %).</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
- p.grades.forEach(g=>{
-  h+='<h2 class="sec">'+esc(g.schoolName?g.schoolName+' · ':'')+esc(g.grade)+' <small>'+g.classes.length+' class'+(g.classes.length===1?'':'es')+' side by side</small></h2>';
-  h+='<div class="card tablebox" style="margin-bottom:10px"><table><thead><tr><th>Class</th><th class="n">Boys active</th><th class="n">Overall</th>'+S.map(id=>'<th>'+esc(L[id].label)+'</th>').join('')+'<th class="n">Shorashim cards</th></tr></thead><tbody>'+g.classes.map(c=>'<tr><td><b>'+esc(c.name)+'</b>'+(c.enough?'':'<br><span class="pill y">Too little data to judge</span>')+'</td><td class="n">'+c.active+' / '+c.total+'</td><td class="n">'+(c.enough?pctCell(c.overall,c.scored):'<span style="color:#94a3b8">—</span>')+'</td>'+S.map(id=>'<td>'+(c.enough?pctCell(c.tools[id].avg,c.tools[id].n)+'<br>'+trendHtml(c.tools[id].trend,c.tools[id].weeks):'<span style="color:#94a3b8">'+(c.tools[id].n+' tries')+'</span>')+'</td>').join('')+'<td class="n">'+c.cards+'</td></tr>').join('')+'</tbody></table></div>';
-  g.classes.forEach(c=>{
-   const flagged=c.students.filter(s=>s.flags.length);
-   h+='<details class="card cls"><summary>'+esc(c.name)+' · boys'+(flagged.length?' · <span class="pill r">'+flagged.length+' flagged</span>':'')+(c.enough?'':' · <span class="pill y">too little data</span>')+'</summary>';
-   if(!c.enough)h+='<div class="thin"><b>Too little data to judge this class.</b> '+esc(c.reason)+' Averages are shown for information only and no boy is marked for low scores.</div>';
-   h+='<div class="tablebox"><table><thead><tr><th>Boy</th><th class="n">Overall</th>'+S.map(id=>'<th class="n">'+esc(L[id].label)+'</th>').join('')+'<th class="n">Cards</th><th>Strengths</th><th>Weak spots</th><th>Flag</th></tr></thead><tbody>'+c.students.map(s=>'<tr class="'+(s.flags.length?'flagrow':'')+'"><td><b>'+esc(s.name)+'</b><br><small style="color:#94a3b8">last active '+esc(fmtD(s.lastActive))+'</small></td><td class="n">'+pctCell(s.overall,s.scored)+'</td>'+S.map(id=>'<td class="n">'+pctCell(s.avgs[id].avg,s.avgs[id].n)+'</td>').join('')+'<td class="n">'+s.cards+'</td><td>'+esc(s.strengths.join(', ')||'—')+'</td><td>'+esc(s.weak.join(', ')||'—')+'</td><td>'+(s.flags.map(f=>'<span class="pill r">'+esc(f)+'</span>').join(' ')||'')+'</td></tr>').join('')+'</tbody></table></div></details>';
-  });
- });
- if(!p.classes.length)h+='<div class="card gate">No classes to show.</div>';
- cache.csv=()=>U.progressCsv(p);cache.name='progress';
- return h;
-}
-function studentsView(){
- const list=U.studentDetail({rows:loaded.rows,students:loaded.students,range:range()});
- let h='<div class="toolbar"><div class="note">Activity '+esc(rangeLabel())+'. “Last active” is the most recent activity ever, not only in this period.</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div>';
- h+='<div class="card tablebox"><table><thead><tr><th>Student</th><th>Class</th><th>Tools used</th><th class="n">Activities</th><th>Last active</th></tr></thead><tbody>'+list.map(s=>'<tr class="'+(s.activities?'':'none')+'"><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.className)+'</td><td>'+(s.toolNames.map(n=>'<span class="pill b">'+esc(n)+'</span>').join(' ')||'<span class="pill r">None</span>')+'</td><td class="n">'+s.activities+'</td><td>'+esc(fmtD(s.lastActive))+'</td></tr>').join('')+'</tbody></table></div>';
- cache.csv=()=>U.studentsCsv(list);cache.name='students';
- return h;
-}
-function pointerView(){
- const r=range(),lessons=U.lessonList({rows:loaded.rows,classes:loaded.classes,range:r}),games=U.gameBreakdown({rows:loaded.rows,range:r});
- const fmtDay=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})},fmtTime=t=>{const d=new Date(t);return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})};
- let h='<div class="toolbar"><div class="note" style="margin:0">Class Pointer lessons and games '+esc(rangeLabel())+'. A “—” means that detail was not recorded for that lesson (it was taught before recording started, or the lesson was closed without ending).</div><button class="btn go" id="dl">⬇ Download CSV (opens in Excel)</button></div><div class="ptwrap">';
- h+='<div><h2 class="sec">Class Pointer lessons <small>'+lessons.length+' in this period</small></h2><div class="card tablebox ptbox"><table><thead><tr><th>Teacher</th><th>Class</th><th>Date</th><th>Start</th><th class="n">Length</th><th class="n">Boys</th><th>Features used</th></tr></thead><tbody>'
-  +(lessons.map(l=>'<tr><td>'+esc(l.teacher||'—')+'</td><td><b>'+esc(l.className)+'</b></td><td>'+esc(fmtDay(l.when))+'</td><td>'+esc(fmtTime(l.when))+'</td><td class="n">'+(l.minutes==null?'—':l.minutes+' min')+'</td><td class="n">'+(l.joined==null?'—':l.joined)+'</td><td>'+(l.features===null?'—':l.features.length?l.features.map(f=>'<span class="pill b">'+esc(f)+'</span>').join(' '):'<span class="pill">None</span>')+'</td></tr>').join('')||'<tr><td colspan="7">No Class Pointer lessons in this period.</td></tr>')+'</tbody></table></div></div>';
- h+='<div><h2 class="sec">Games played <small>who opened each game</small></h2><div class="card ptbox">'
-  +(games.map(g=>'<div class="gm"><b>'+esc(g.label)+'</b> · '+g.plays+' time'+(g.plays===1?'':'s')+' · '+g.boys+' boy'+(g.boys===1?'':'s')+'<br><span style="color:#64748b">'+g.classes.map(c=>esc(c.name)+' ('+c.count+')').join(', ')+'</span></div>').join('')||'<div class="gm">No games played in this period.</div>')+'</div></div></div>';
- cache.csv=()=>U.lessonsCsv(lessons,games);cache.name='class-pointer-and-games';
- return h;
-}
-/* Redraw the Usage or Class Pointer tab and keep the class list and the side panel where they were scrolled to. */
-function redrawUsage(){
- const g=$('uvGrid')||$('kpGrid'),sd=$('uvSide')||$('kpSide'),gt=g?g.scrollTop:0,st=sd?sd.scrollTop:0;
- draw();
- const g2=$('uvGrid')||$('kpGrid'),s2=$('uvSide')||$('kpSide');if(g2)g2.scrollTop=gt;if(s2)s2.scrollTop=st;
-}
+function drawNav(){$('nav').innerHTML=P.NAV.map(([id,icon,label])=>'<button type="button" data-page="'+id+'" class="'+(state.page===id?'active':'')+'"'+(state.page===id?' aria-current="page"':'')+' data-act="go" data-arg="'+esc(JSON.stringify({page:id}))+'"><span class="navicon" aria-hidden="true">'+icon+'</span>'+label+'</button>').join('')}
 function draw(){
- if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');$('status').title=$('status').textContent;return}
- $('panel').innerHTML=tab==='cp'?cpView():tab==='usage'?usageView():tab==='progress'?progressView():tab==='pointer'?pointerView():studentsView();
- if(tab==='usage'){
-  drawSide();
-  document.querySelectorAll('.kpis .kpi').forEach(b=>b.onclick=()=>{const f=b.dataset.f||'';gridFilter=gridFilter===f?'':f;selTool=gridFilter.indexOf('tool:')===0?gridFilter.slice(5):'';redrawUsage()});
-  const fc=$('fClear');if(fc)fc.onclick=()=>{gridFilter='';selTool='';redrawUsage()};
-  $('uvGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;selClass=selClass===b.dataset.class?'':b.dataset.class;drawSide();const s=$('uvSide');if(s)s.scrollTop=0});
-  fitUsage();
- }
- if(tab==='cp'){
-  drawKpSide();
-  document.querySelectorAll('.kpis .kpi').forEach(b=>b.onclick=()=>{const f=b.dataset.f||'';kpFilter=kpFilter===f?'':f;redrawUsage()});
-  const fc=$('kpClear');if(fc)fc.onclick=()=>{kpFilter='';redrawUsage()};
-  $('kpGrid').addEventListener('click',e=>{const b=e.target.closest('.ccard');if(!b)return;kpClass=kpClass===b.dataset.class?'':b.dataset.class;drawKpSide();const s=$('kpSide');if(s)s.scrollTop=0});
-  fitUsage();
- }
- const dl=$('dl');
- if(dl)dl.onclick=()=>{
-  const blob=new Blob([cache.csv()],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download='school-usage-'+cache.name+'-'+new Date().toISOString().slice(0,10)+'.csv';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
- };
- $('status').textContent=loaded.classes.length+' classes, '+loaded.students.length+' students'+(loaded.notes.length?' · '+loaded.notes.join(' '):'');
- $('status').title=$('status').textContent;
- if(tab==='usage'||tab==='cp')fitUsage();
+ drawNav();
+ $('dl').disabled=true;$('noteBtn').style.display='none';shown=null;
+ if(!loaded.classes.length){$('panel').innerHTML='<div class="card gate">No classes found for this school.</div>';$('status').textContent='0 classes, 0 students';if(loaded.notes.length)$('panel').innerHTML+='<div class="partial">'+esc(loaded.notes.join(' '))+'</div>';return}
+ const r=range();
+ if(r.from&&r.to&&r.from>r.to){$('panel').innerHTML='<div class="card gate">The “from” date is after the “to” date.</div>';return}
+ if(!model)model=P.model({...loaded,people:staffPeople,range:r,now:Date.now()});
+ shown=P.view(model,state);
+ $('pageTitle').textContent=shown.title;$('pageSub').textContent=shown.sub;
+ $('panel').className=shown.fit==='overview'?'scrolls':'';
+ $('panel').innerHTML=shown.html;
+ $('dl').disabled=false;
+ $('status').textContent=loaded.classes.length+' classes, '+new Set(loaded.students.concat(loaded.unread).map(s=>s.id)).size+' students';
+ const n=model.notes.length;$('noteBtn').style.display=n?'':'none';$('noteBtn').textContent='⚠ '+n+(n===1?' note':' notes')+' about this data';
 }
-document.querySelectorAll('#periods button').forEach(b=>b.addEventListener('click',()=>{setPeriod(b.dataset.p);draw()}));
+function go(o){state={...P.newState(),sort:state.sort,studentClass:state.studentClass,...o};closePanel();draw()}
+function openPanel(kind,id){
+ if(!model)return;
+ if($('drawerback').hidden)lastFocus=document.activeElement;
+ panelView=P.panel(model,kind,id);
+ $('drawer').className='drawer'+(panelView.wide?' wide':'');$('drawer').innerHTML=panelView.html;$('drawer').scrollTop=0;
+ $('drawerback').style.top=Math.max(0,$('app').getBoundingClientRect().top)+'px'; /* below the page's top bar, never over it */
+ $('drawerback').hidden=false;$('app').inert=true;$('drawerClose').focus();
+}
+function closePanel(){if($('drawerback').hidden)return;$('drawerback').hidden=true;$('app').inert=false;panelView=null;if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
+let toastTimer=0;
+function download(csv,name){
+ if(!csv)return;
+ const blob=new Blob([U.toCsv(csv.header,csv.lines)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a'),r=range();
+ a.href=URL.createObjectURL(blob);a.download='school-usage-'+name+'-'+(r.from||'start')+'-to-'+(r.to||'today')+'.csv';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ $('toast').textContent='Exported this view';$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true},2200);
+}
+const ACTIONS={
+ go,class:id=>openPanel('class',id),progress:id=>openPanel('progress',id),tools:()=>openPanel('tools'),notes:()=>openPanel('notes'),close:closePanel,
+ sort:([id,k])=>{const s=state.sort[id];state.sort={...state.sort,[id]:{k,d:s&&s.k===k?-s.d:1}};const order=()=>[...document.querySelectorAll('#table-'+id+' tbody tr')].map(r=>r.textContent).join('|'),was=order();draw();
+  if(!s&&order()===was){state.sort[id].d=-1;draw()} /* already in that order: the first click turns it around, so it is never a dead click */
+  const b=[...document.querySelectorAll('.thsort')].find(x=>x.dataset.arg===JSON.stringify([id,k]));if(b)b.focus()},
+ teachers:v=>{state.teacherList=v;draw()},tab:v=>{state.activityTab=v;state.query='';draw();const b=$('tab-'+v);if(b)b.focus()},game:id=>{state.gameOpen=state.gameOpen===id?'':id;draw()},
+ 'export-panel':()=>panelView&&download(panelView.csv,panelView.name)
+};
+document.addEventListener('click',e=>{
+ if(e.target===$('drawerback')){closePanel();return}
+ const b=e.target.closest('[data-act]');if(!b||!ACTIONS[b.dataset.act])return;
+ ACTIONS[b.dataset.act](b.dataset.arg?JSON.parse(b.dataset.arg):undefined);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()});
+$('panel').addEventListener('change',e=>{const k=e.target.dataset.set;if(!k)return;state[k]=e.target.value;draw();const x=$('set-'+k);if(x)x.focus()});
+$('panel').addEventListener('input',e=>{if(e.target.id!=='search')return;state.query=e.target.value;const at=e.target.selectionStart;draw();const x=$('search');if(x){x.focus();try{x.setSelectionRange(at,at)}catch(_){}}});
+$('period').addEventListener('change',()=>{setPeriod($('period').value);draw()});
 ['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',()=>{setPeriod('custom');draw()}));
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));draw()}));
+$('dl').onclick=()=>shown&&download(shown.csv,state.page);
 async function reload(){
- try{await loadSchool($('fSchool').value);draw()}catch(e){console.error(e);$('status').textContent='Could not load the report: '+(e.message||e)}
+ closePanel();$('dl').disabled=true;shown=null;$('noteBtn').style.display='none';
+ $('panel').className='';$('panel').innerHTML='<div class="card empty"><span class="b3-spinner" aria-hidden="true"></span><strong>Loading the report</strong>Large schools can take a minute.</div>';
+ try{if(await loadSchool($('fSchool').value))draw()}catch(e){console.error(e);$('panel').innerHTML='<div class="card empty"><strong>Could not load the report</strong>'+esc(e.message||e)+'</div>';$('status').textContent=''}
 }
-$('fSchool').addEventListener('change',reload);
+$('fSchool').addEventListener('change',()=>{state={...P.newState(),page:state.page};reload()});
 $('refresh').onclick=()=>{loaded.stale=true;reload()};
 
 async function start(u,authorized,acc){
@@ -693,6 +321,8 @@ async function start(u,authorized,acc){
   $('gate').style.display='none';$('app').style.display='';
   $('fSchool').innerHTML=list.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
   $('schoolWrap').style.display=isOwner&&list.length>1?'':'none';
+  $('schoolOne').style.display=isOwner&&list.length>1?'none':'';$('schoolName').textContent=list[0].name;
+  $('avatar').textContent=String((preview&&preview.name)||u.displayName||u.email||'').replace(/^rabbi\s+/i,'').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
   $('who').textContent=isOwner?'Owner view: pick a school. Read only.':(preview?'Viewing as '+preview.name+' (read only). ':'')+'Your school: '+list[0].name+'. Read only.';
   setPeriod('week');
   await reload();
@@ -702,5 +332,6 @@ if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start)
 else $('gate').textContent='Sign-in could not start. Please refresh the page.';
 })();
 </script>
-<script>if(new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"><\/script>')</script>
+<script>/* the back button sits in the header, not in a row of its own */if(new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"><\/script>')</script>
+<script>(function(){var b=document.getElementById('b3BackNavBar'),t=document.getElementById('topLeft');if(b&&t)t.insertBefore(b,t.firstChild)})()</script>
 </body></html>

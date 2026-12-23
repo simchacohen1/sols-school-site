@@ -60,14 +60,11 @@ test('the principal sees the owner named on the owner\'s lesson, not another tea
     await pp.goto(`${SITE}/school-usage-report/index.html?showTestClasses=1`, { waitUntil: 'domcontentloaded' });
     await expect(pp.locator('#app')).toBeVisible({ timeout: 90000 });
     await expect(pp.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 });
-    const card = pp.locator(`#kpGrid .ccard[data-class="${CLASS}"]`), ownerName = await pp.evaluate(() => (window as any).B3SchoolScope.OWNER_NAME);
-    await expect(card).toContainText('1 lesson this week');
-    await expect(card.locator('.tm')).toHaveCount(1);
-    await expect(card.locator('.tm')).toContainText(ownerName);
-    await expect(card.locator('.nr')).toHaveCount(0);
-    await expect(pp.locator('#kpSide .trow', { hasText: ownerName })).toHaveCount(1);
-    await expect(pp.locator('#kpSide .trow', { hasText: 'Test Other Teacher' })).toHaveCount(0);
-    await card.scrollIntoViewIfNeeded();
+    await pp.locator('#nav [data-page="teaching"]').click();
+    const card = pp.locator('#table-teaching tbody tr', { has: pp.locator(`.rowbtn[data-arg='"${CLASS}"']`) }), ownerName = await pp.evaluate(() => (window as any).B3SchoolScope.OWNER_NAME);
+    await expect(card.locator('.clip').last()).toHaveAttribute('title', ownerName + ' (1)');   // only the owner, and nobody "Not recorded"
+    await expect(pp.locator('#teacherList .leaderrow', { hasText: ownerName })).toHaveCount(1);
+    await expect(pp.locator('#teacherList .leaderrow', { hasText: 'Test Other Teacher' })).toHaveCount(0);
     await pp.screenshot({ path: path.join(SHOTS, '1-principal-sees-owner-name.png') });
   } finally {
     if (restore) await restore();

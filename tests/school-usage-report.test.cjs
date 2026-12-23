@@ -173,8 +173,8 @@ test('test classes and teachers are recognised (Testing, TEST-ALEF, YGoodman) bu
 });
 test('the report page filters test classes and teachers on load, and offers Today and the Class Pointer tab', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
-  assert.match(html, /data-p="today"/);
-  assert.match(html, /data-t="pointer"/);
+  assert.match(html, /<option value="today">Today</);
+  assert.match(html, /pages\.js/);
   assert.match(html, /filter\(t=>SHOW_TEST\|\|!U\.isTestTeacher\(t\)\)/, "test teachers hidden unless the staging-only switch is on");
   assert.match(html, /\(SHOW_TEST\|\|!U\.isTestClass\(\{id,name:all\[id\]\.name\}\)\)/, "test classes hidden unless the staging-only switch is on");
 });
@@ -357,14 +357,6 @@ test('class side panel: tools with counts and a day-by-day count, no names, neve
   assert.ok(year.byWeek && year.days.length <= 53, 'a long period is drawn by week');
   assert.equal(year.days.reduce((n, x) => n + x.count, 0), 4);
 });
-test('the Usage tab page: top cards, class cards, tools list and the class side panel without boy names', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
-  ['id="kBoys"', 'id="kClasses"', 'id="kTeachers"', 'id="kMost"', 'id="kAttention"', 'teacher used it', 'class="tgh"', 'data-tool=', 'id="fClear"', 'id="uvGrid"', 'id="uvSide"', 'class="ccard ', 'id="cpClose"', 'id="dl"'].forEach(s => assert.ok(html.includes(s), s));
-  ['data-p="today"', 'data-p="week"', 'data-p="lastweek"', 'data-p="month"', 'data-p="custom"', 'id="fFrom"', 'id="fTo"', 'data-t="progress"', 'data-t="students"', 'data-t="pointer"'].forEach(s => assert.ok(html.includes(s), s));
-  const side = html.slice(html.indexOf('function classSide('), html.indexOf('function drawSide('));
-  assert.ok(side.length > 100);
-  assert.ok(!/students|\.name\b(?!\))|s\.name/.test(side.replace(/c\.name/g, '')), 'the class panel never reads boy names');
-});
 test('B3 ET / B3 WT teacher: the report shows the owner\'s name, not "Me", in both the owner and the principal view', () => {
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /const teacherName=\(id,name\)=>B3SchoolScope\.teacherDisplayName\(id,name\)/);
@@ -439,21 +431,6 @@ test('Class Pointer card colour: green = 2 or more lessons, yellow = 1, red = no
   assert.equal(C.pointerStatus({ lessons: 0 }), 'red');
 });
 
-test('the report page opens on the Class Pointer tab; boys active and games are on a later tab; no boy names on it', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
-  assert.match(html, /data-t="cp" aria-selected="true">1 · Class Pointer</);
-  assert.match(html, /data-t="usage" aria-selected="false">2 · Boys &amp; games</);
-  assert.match(html, /tab='cp'/);
-  ['id="kpTeachers"', 'id="kpLessons"', 'id="kpClasses"', 'id="kpNone"', 'id="kpGrid"', 'id="kpSide"', 'id="kpIdle"', 'Teachers who did not use Class Pointer'].forEach(s => assert.ok(html.includes(s), s));
-  const tab = html.slice(html.indexOf('/* ---------- Tab 1: Class Pointer'), html.indexOf('function usageView('));
-  assert.ok(tab.length > 500);
-  assert.ok(!/loaded\.students|boysActive|\.active\b/.test(tab), 'the Class Pointer tab never reads boys or their names');
-  // The first tab's top numbers are about Class Pointer, not boys active or games.
-  const kpis = tab.slice(tab.indexOf("let h='<div class=\"kpis\">'"), tab.indexOf('id="kpMain"'));
-  assert.ok(!/Boys active|Games/i.test(kpis));
-  // A school with no teachers listed never says "Every teacher used Class Pointer".
-  assert.match(tab, /!p\.teachers\.length\?'No teachers are listed for this school yet\.'/);
-});
 
 /* ---------- Who taught: the owner, admins, principals and covers ("teacher not recorded", Dec 2026) ---------- */
 const whoInvites = {

@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
-// School usage report (owner + principal), on the session's own temporary class. Staging only.
+// School usage report (owner + principal): the six sidebar pages, on the run's own temporary class. Staging only.
+// Covers the period filter, cards, grades, Needs attention, class panel, search / filters / sorting, Export CSV of what is shown,
+// test classes hidden, one screen with nothing overlapping, a principal's own classes only, and a teacher refused.
 // Test classes are hidden in the report; the full-page steps open it with ?showTestClasses=1 (works on staging addresses only).
 //   node scripts/staging-test-class.mjs create --student test_student_alef --student test_student_alef2
 //   FTT_USAGE_PREVIEW=<preview url> FTT_USAGE_CLASS=<class id> FTT_STAGING_CREDENTIALS_FILE=<fictional creds> -> run this spec
@@ -61,141 +63,201 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await patch(Object.fromEntries([[madeInvite ? INVITE_ROOT : INVITE, null], [LESSON, null], ...keys.map(k => [attemptPath(k), null])])); });
 
-const open = async (page: Page, url: string) => { await page.goto(url, { waitUntil: 'domcontentloaded' }); };
+const PAGES = ['overview', 'classes', 'teaching', 'progress', 'students', 'activity'];
+const URL = `${SITE}/school-usage-report/index.html`;
+const go = (p: Page, id: string) => p.locator(`#nav [data-page="${id}"]`).click();
+const ready = async (p: Page) => { await expect(p.locator('#app')).toBeVisible({ timeout: 90000 }); await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); };
+const openReport = async (p: Page, q = '?showTestClasses=1') => { await p.goto(URL + q, { waitUntil: 'domcontentloaded' }); await ready(p); };
+const classBtn = (p: Page, act = 'class') => p.locator(`.rowbtn[data-act="${act}"][data-arg='"${CLASS}"']`);
+const csvOf = async (p: Page, button = '#dl') => { const [d] = await Promise.all([p.waitForEvent('download'), p.locator(button).click()]); return { name: d.suggestedFilename(), text: fs.readFileSync((await d.path())!, 'utf8').replace(/^\uFEFF/, '') }; };
+const dataLines = (t: string) => t.split(/\r?\n/).filter(Boolean).length - 1;
+/** Page scroll, side scroll, content cut off in a box, and any two visible controls or texts that cover each other. */
+const layoutProblems = (p: Page) => p.evaluate(() => {
+  const out: string[] = [], d = document.documentElement;
+  if (d.scrollHeight - innerHeight > 1) out.push('page scrolls ' + (d.scrollHeight - innerHeight));
+  if (d.scrollWidth - innerWidth > 1) out.push('page scrolls sideways');
+  document.querySelectorAll('#panel .tablewrap, #panel .leader').forEach(e => { if (e.scrollWidth - e.clientWidth > 1) out.push('table scrolls sideways ' + e.id + ' ' + (e.scrollWidth - e.clientWidth)); if (e.clientHeight < 100) out.push('table too short ' + e.id + ' ' + e.clientHeight); });
+  document.querySelectorAll('#panel .graderows, #panel .attention').forEach(e => { if (e.scrollHeight - e.clientHeight > 1) out.push('cut off ' + e.className); });
+  const shown = (e: Element) => { const r = e.getBoundingClientRect(); let l = r.left, t = r.top, rt = r.right, b = r.bottom;
+    for (let q = e.parentElement; q; q = q.parentElement) { const o = getComputedStyle(q); if (o.overflowX === 'visible' && o.overflowY === 'visible') continue; const z = q.getBoundingClientRect(); l = Math.max(l, z.left); t = Math.max(t, z.top); rt = Math.min(rt, z.right); b = Math.min(b, z.bottom); }
+    return rt - l > 1 && b - t > 1 ? { l, t, rt, b } : null; };
+  const els = Array.from(document.querySelectorAll('#b3-report-bug-root, .brand, #who, #avatar, #nav button, #pageTitle, #pageSub, .actions button, .filterbar label, .filterbar select, #schoolOne, #rangeText, #noteBtn, #status, #panel button, #panel select, #panel input, #panel .statvalue, #panel .stathint, #panel h2, #panel th, #panel td, #panel #countLabel'));
+  const vis = els.map(e => ({ e, r: shown(e) })).filter(x => x.r && getComputedStyle(x.e).position !== 'sticky');
+  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const a = vis[i], b = vis[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue; if ((a.e.closest('td') || b.e.closest('td')) && (a.e.closest('th') || b.e.closest('th'))) continue; /* a row under the fixed table heading */
+    if (a.r!.l < b.r!.rt - 1 && b.r!.l < a.r!.rt - 1 && a.r!.t < b.r!.b - 1 && b.r!.t < a.r!.b - 1) out.push((a.e.id || a.e.textContent || '').trim().slice(0, 30) + ' covers ' + (b.e.id || b.e.textContent || '').trim().slice(0, 30)); }
+  return out.slice(0, 10);
+});
 
-test('owner: school picker, three tabs, charts, flags and CSV downloads', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+test('owner: six pages, filters, class panel, scores, students, activity log and CSV of what is shown', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true });
+  const p = await ctx.newPage(), errors: string[] = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  try {
+    await signInAdult(p, owner!, SITE);
+    await openReport(p);
+    await p.locator('#fSchool').selectOption({ label: 'Test School' });
+    await ready(p);
+    await expect(p.locator('#period')).toHaveValue('week');
+    await expect(p.locator('#nav button')).toHaveCount(6);
+
+    // Overview
+    for (const id of ['stBoys', 'stClasses', 'stTeachers', 'stLessons']) await expect(p.locator('#' + id + ' .statvalue')).toHaveText(/\d|Not enough data/);
+    await expect(p.locator('#panel')).toContainText('Engagement by grade');
+    await expect(p.locator('#panel')).toContainText('Needs attention');
+    expect(await layoutProblems(p), 'overview').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '1-owner-overview.png') });
+    let f = await csvOf(p);
+    expect(f.name).toMatch(/^school-usage-overview-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/);
+
+    // Needs attention opens the matching, already filtered, list.
+    await p.locator('#atNoLesson').click();
+    await expect(p.locator('#nav [data-page="teaching"]')).toHaveAttribute('aria-current', 'page');
+    await expect(p.locator('#set-status')).toHaveValue('nolessons');
+    await expect(classBtn(p)).toHaveCount(0);   // the spec's own class has a lesson
+
+    // Class usage: search, filter, sorting; the CSV is what the table shows.
+    await go(p, 'classes');
+    const rows = p.locator('#table-classes tbody tr'), all = await rows.count();
+    await p.locator('#search').fill(CLASS.toLowerCase().includes('zz') ? CLASS : (await classBtn(p).innerText()).trim());
+    await expect(classBtn(p)).toBeVisible();
+    await expect(p.locator('#search')).toBeFocused();
+    const some = await rows.count(); expect(some).toBeLessThanOrEqual(all);
+    f = await csvOf(p); expect(dataLines(f.text), 'the CSV has the rows on screen').toBe(some);
+    await p.locator('#search').fill('');
+    await expect(rows).toHaveCount(all);
+    const names = () => p.locator('#table-classes tbody .rowbtn').allInnerTexts();
+    const before = await names();
+    await p.locator('#table-classes th button', { hasText: /^Class/ }).first().click();
+    if (all > 1) expect((await names()).join('|')).not.toBe(before.join('|'));
+    expect(await layoutProblems(p), 'class usage').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '2-class-usage.png') });
+
+    // Class panel: numbers only, no boy names; Escape closes it.
+    await classBtn(p).click();
+    await expect(p.locator('#drawerTitle')).toBeVisible();
+    await expect(p.locator('#dwLessons')).toContainText('1');
+    await expect(p.locator('#drawer')).toContainText('Posuk Practice');
+    await expect(p.locator('#drawer')).not.toContainText('Test Student');
+    await p.screenshot({ path: path.join(SHOTS, '3-class-panel.png') });
+    await p.keyboard.press('Escape');
+    await expect(p.locator('#drawerback')).toBeHidden();
+
+    // Class Pointer
+    await go(p, 'teaching');
+    await expect(p.locator('#table-teaching tr', { has: classBtn(p) })).toContainText('Lesson recorded');
+    await p.locator('#panel .seg button, #panel [role="tab"]').filter({ hasText: 'Did not' }).first().click();
+    await expect(p.locator('#teacherList')).toBeVisible();
+    expect(await layoutProblems(p), 'class pointer').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '4-class-pointer.png') });
+
+    // Learning progress: the ten seeded tries give a score to a class with half its boys active.
+    await go(p, 'progress');
+    await expect(p.locator('#table-progress tr', { has: classBtn(p, 'progress') })).toContainText(/%|Not enough data/);
+    expect(await layoutProblems(p), 'learning progress').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '5-learning-progress.png') });
+    await classBtn(p, 'progress').click();
+    await expect(p.locator('#drawer')).toContainText('Test Student A1');
+    await p.screenshot({ path: path.join(SHOTS, '6-class-scores-by-boy.png') });
+    await p.locator('#drawerClose').click();
+
+    // Students: one class at a time.
+    await go(p, 'students');
+    await p.locator('#set-studentClass').selectOption(CLASS);
+    const a1 = p.locator('#table-students tbody tr', { hasText: 'Test Student A1' });
+    await expect(a1).toContainText('Active'); await expect(a1).toContainText('Posuk Practice');
+    await p.locator('#search').fill('A1');
+    await expect(p.locator('#table-students tbody tr')).toHaveCount(1);
+    f = await csvOf(p); expect(f.text).toContain('Test Student A1'); expect(dataLines(f.text)).toBe(1);
+    expect(await layoutProblems(p), 'students').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '7-students.png') });
+
+    // Activity log
+    await go(p, 'activity');
+    await expect(p.locator('#table-lessons')).toBeVisible();
+    f = await csvOf(p); expect(f.name).toContain('school-usage-activity');
+    expect(await layoutProblems(p), 'activity log').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '8-activity-log.png') });
+    await p.locator('#tab-games').click();
+    await expect(p.locator('#table-games, #panel .empty').first()).toBeVisible();
+
+    // Periods. A period before anything was recorded says "Not enough data", never 0.
+    await go(p, 'overview');
+    for (const v of ['today', 'lastweek', 'month', 'week']) { await p.locator('#period').selectOption(v); await expect(p.locator('#stBoys')).toBeVisible(); await expect(p.locator('#rangeText')).toHaveText(/\d{4}/); }
+    await p.locator('#period').selectOption('custom');
+    await p.locator('#fFrom').fill('2026-11-01'); await p.locator('#fTo').fill('2026-11-07'); await p.locator('#fTo').dispatchEvent('change');
+    await expect(p.locator('#rangeText')).toContainText('Nov 1');
+    await expect(p.locator('#stLessons')).toContainText('Not enough data');
+    expect(await layoutProblems(p), 'custom dates').toEqual([]);
+    await p.screenshot({ path: path.join(SHOTS, '9-custom-dates-not-enough-data.png') });
+
+    // Without the staging-only switch every test class is hidden.
+    await openReport(p, '');
+    await go(p, 'classes');
+    await expect(classBtn(p)).toHaveCount(0);
+    expect(errors, 'page errors').toEqual([]);
+  } finally { await ctx.close(); }
+});
+
+test('owner: opens inside Teacher Home from the sidebar, with nothing covered', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await ctx.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(page, owner!, SITE);
-    // Reached from the Admin section of the owner's sidebar on Teacher Home.
-    await open(page, `${SITE}/teacher-home.html`);
+    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
     const link = page.locator('#thSide [data-admin="school-usage-report"]');
     await expect(link).toBeVisible({ timeout: 60000 });
     await link.click();
     const frame = page.frameLocator('#thPaneFrame');
     await expect(frame.locator('#app')).toBeVisible({ timeout: 90000 });
-    await expect(frame.locator('#fSchool option')).not.toHaveCount(0);
-    await expect(frame.locator('#panel .card').first()).toBeVisible({ timeout: 120000 });
-    await page.screenshot({ path: path.join(SHOTS, '1-owner-sidebar-opens-report.png') });
+    await expect(frame.locator('#stBoys')).toBeVisible({ timeout: 180000 });
+    await expect(frame.locator('#nav button')).toHaveCount(6);
+    await page.screenshot({ path: path.join(SHOTS, '10-inside-teacher-home.png') });
   } finally { await ctx.close(); }
-
-  // Full page, so the tabs can be driven directly.
-  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
-  const p = await ctx2.newPage();
-  p.on('pageerror', e => errors.push(String(e)));
-  try {
-    await signInAdult(p, owner!, SITE);
-    // The report hides every test class (TEST-..., "Temp Test"); this staging-only switch shows them, so the spec's own class appears.
-    await open(p, `${SITE}/school-usage-report/index.html?showTestClasses=1`);
-    await expect(p.locator('#app')).toBeVisible({ timeout: 90000 });
-    await p.locator('#fSchool').selectOption({ label: 'Test School' });
-    await p.locator('#periods button[data-p="month"]').click();
-    await expect(p.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-    // Tab 1 · Class Pointer opens first: the seeded lesson makes the spec's own class yellow (1 lesson), with who taught it.
-    await expect(p.locator('.tabs button[data-t="cp"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(p.locator('#kpTeachers')).toContainText(/Teachers who used Class Pointer this month\s*\d+ \/ \d+/);
-    await expect(p.locator('#kpLessons')).toContainText(/Class Pointer lessons\s*\d+/);
-    await expect(p.locator('#kpClasses')).toContainText(/\d+ \/ \d+/);
-    const cpCard = p.locator('#kpGrid .ccard', { hasText: 'Temp Test' });
-    await expect(cpCard).toContainText('1 lesson this month');
-    await expect(cpCard).toHaveClass(/\byellow\b/);
-    await expect(cpCard).toContainText(lessonMatched ? '👨‍🏫' : 'teacher not recorded');
-    await expect(p.locator('#kpIdle')).toBeVisible();
-    await cpCard.click();
-    await expect(p.locator('#kpSide .cphead h3')).toContainText('Temp Test');
-    await expect(p.locator('#kpSide')).toContainText('Lessons');
-    await expect(p.locator('#kpSide .lsn')).toHaveCount(1);
-    await expect(p.locator('#panel')).not.toContainText('Test Student');
-    await p.screenshot({ path: path.join(SHOTS, '2a-class-pointer-tab-own-class.png') });
-    // The Usage tab (redesigned, now 2 · Boys & games): tools grouped on the right, a card per class.
-    await p.locator('.tabs button[data-t="usage"]').click();
-    await expect(p.locator('#panel')).toContainText(/Tools used this month/);
-    await expect(p.locator('#uvSide .tgh').first()).toBeVisible();
-    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).toBeVisible();
-    // The seeded Posuk tries make the spec's own class active (a boy did something), so it is not red.
-    await expect(p.locator('#uvGrid .ccard', { hasText: 'Temp Test' })).not.toHaveClass(/\bred\b/);
-    // Usage tab has no student names.
-    await expect(p.locator('#panel')).not.toContainText('Test Student A1');
-    await p.screenshot({ path: path.join(SHOTS, '2-usage-tab-charts-and-tables.png'), fullPage: true });
-    let dl = p.waitForEvent('download');
-    await p.locator('#dl').click();
-    let file = await dl; expect(file.suggestedFilename()).toMatch(/^school-usage-usage-\d{4}-\d{2}-\d{2}\.csv$/);
-    expect(fs.readFileSync((await file.path())!, 'utf8')).toContain('Activities');
-
-    await p.locator('.tabs button[data-t="progress"]').click();
-    await expect(p.locator('#panel')).toContainText('side by side');
-    await expect(p.locator('#panel')).toContainText('Too little data to judge');
-    await p.locator('#panel details summary', { hasText: 'Temp Test' }).click();
-    await expect(p.locator('#panel')).toContainText('Test Student A2');
-    await p.screenshot({ path: path.join(SHOTS, '3-progress-tab-class-and-boys.png'), fullPage: true });
-    dl = p.waitForEvent('download'); await p.locator('#dl').click();
-    file = await dl; expect(file.suggestedFilename()).toContain('progress');
-
-    await p.locator('.tabs button[data-t="students"]').click();
-    const a1 = p.locator('#panel tbody tr', { hasText: 'Test Student A1' }).filter({ hasText: 'Temp Test' });
-    await expect(a1).toContainText('Posuk Practice');
-    // A1 has at least the 10 Posuk tries this spec seeded (Activities column). A2 is a shared fictional boy that other
-    // sessions' tests also use, so his row is only checked to be there, not to be empty.
-    expect(Number((await a1.locator('td.n').innerText()).trim()), 'A1 activities include the 10 seeded tries').toBeGreaterThanOrEqual(10);
-    await expect(p.locator('#panel tbody tr', { hasText: 'Test Student A2' }).filter({ hasText: 'Temp Test' })).toBeVisible();
-    await p.screenshot({ path: path.join(SHOTS, '4-student-detail-tab.png'), fullPage: true });
-    dl = p.waitForEvent('download'); await p.locator('#dl').click();
-    file = await dl; expect(file.suggestedFilename()).toContain('students');
-    expect(errors, 'page errors').toEqual([]);
-  } finally { await ctx2.close(); }
 });
 
-test('principal sees only his own school; teacher is refused', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await ctx.newPage();
+test('principal: own school and own classes only, all six pages; a teacher is refused', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const page = await ctx.newPage(), errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(page, principal!, SITE);
-    await open(page, `${SITE}/teacher-home.html`);
-    await expect(page.locator('#phUsage')).toBeVisible({ timeout: 60000 });   // Principal Home tile
-    await page.screenshot({ path: path.join(SHOTS, '5-principal-home-has-link.png') });
-    await open(page, `${SITE}/school-usage-report/index.html`);
-    await expect(page.locator('#app')).toBeVisible({ timeout: 90000 });
+    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#phUsage')).toBeVisible({ timeout: 60000 });
+    await openReport(page);
     await expect(page.locator('#schoolWrap')).toBeHidden();
-    await expect(page.locator('#who')).toContainText('Test School');
+    // The rules let only the owner read school names, so a principal's page may say "My school"; it never names another school.
+    await expect(page.locator('#who')).toContainText('Your school:');
     await expect(page.locator('#who')).not.toContainText('Test School Two');
-    await expect(page.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-    await page.screenshot({ path: path.join(SHOTS, '6-principal-own-school-only.png'), fullPage: true });
+    expect(await page.locator('#fSchool option').count()).toBe(1);
+    const mine: string[] = await page.evaluate(async () => { const fb = (window as any).firebase; const r = (await fb.database().ref('b3Games/workspaces/b3-2026/teachers/' + fb.auth().currentUser.uid).once('value')).val() || {}; return Object.keys(r.classIds || {}).filter(k => r.classIds[k]); });
+    await go(page, 'classes');
+    const seen = await page.locator('#table-classes .rowbtn').evaluateAll(els => els.map(e => JSON.parse((e as HTMLElement).dataset.arg!)));
+    expect(seen.filter(id => !mine.includes(id)), 'only classes assigned to this principal').toEqual([]);
+    for (const id of PAGES) { await go(page, id); expect(await layoutProblems(page), 'principal ' + id).toEqual([]); await page.screenshot({ path: path.join(SHOTS, `11-principal-${id}.png`) }); }
+    expect(errors, 'page errors').toEqual([]);
   } finally { await ctx.close(); }
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 700 } });
   const t = await ctx2.newPage();
   try {
     await signInAdult(t, teacher!, SITE);
-    await open(t, `${SITE}/school-usage-report/index.html`);
+    await t.goto(URL, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#gate')).toContainText('only for the owner and school principals', { timeout: 90000 });
     await expect(t.locator('#app')).toBeHidden();
-    await t.screenshot({ path: path.join(SHOTS, '7-teacher-refused.png') });
+    await t.screenshot({ path: path.join(SHOTS, '12-teacher-refused.png') });
   } finally { await ctx2.close(); }
 });
 
-test('small laptop and Chromebook sizes: nothing overlaps on the report', async ({ browser }) => {
-  for (const [w, h] of [[1280, 720], [1024, 640], [1366, 768]]) {
+test('small laptop and Chromebook: every page fits one screen with nothing overlapping', async ({ browser }) => {
+  for (const [w, h] of [[1280, 720], [1024, 640]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     const page = await ctx.newPage();
     try {
       await signInAdult(page, owner!, SITE);
-      await open(page, `${SITE}/school-usage-report/index.html`);
-      await expect(page.locator('#status')).toContainText(/classes, \d+ students/, { timeout: 180000 });
-      const overlap = await page.evaluate(() => {
-        const els = Array.from(document.querySelectorAll('header h1, .bar > *, .tabs button, #status, .toolbar > *, #panel .alert')) as HTMLElement[];
-        const vis = els.filter(e => e.offsetWidth && e.offsetHeight);
-        const hits: string[] = [];
-        for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
-          const a = vis[i].getBoundingClientRect(), b = vis[j].getBoundingClientRect();
-          if (vis[i].contains(vis[j]) || vis[j].contains(vis[i])) continue;
-          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(vis[i].tagName + ' x ' + vis[j].tagName);
-        }
-        return hits;
-      });
-      expect(overlap, `overlaps at ${w}x${h}`).toEqual([]);
-      if (w === 1024) await page.screenshot({ path: path.join(SHOTS, '8-small-laptop-no-overlap.png') });
+      await openReport(page);
+      await page.locator('#fSchool').selectOption({ label: 'Test School' }); await ready(page);
+      for (const id of PAGES) { await go(page, id); expect(await layoutProblems(page), `${id} at ${w}x${h}`).toEqual([]); }
+      await go(page, 'overview');
+      await page.screenshot({ path: path.join(SHOTS, `13-overview-${w}x${h}.png`) });
     } finally { await ctx.close(); }
   }
 });

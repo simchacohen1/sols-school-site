@@ -76,3 +76,24 @@ test('the tool list styling never touches the site-wide class bar, which is a na
   const css = /<style>([\s\S]*?)<\/style>/.exec(read('class-reports/index.html'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /(^|[\s{},])nav[\s{.,>]/);
 });
+test('Daily Checklist and Chayus Meter tell the report which days have something saved', () => {
+  for (const p of ['daily-checklist/teacher.html', 'chayus-meter/teacher.html']) assert.match(read(p), /window\.B3ReportDays=/, p);
+  assert.match(src, /C\.pickDay\(saved, x\.from, x\.to/);
+});
+test('Chumash Chidon: a pasuk learned last week stays in last week when it is graded or read again this week', () => {
+  const ready = [], given = [], els = {};
+  const f = filters({ from: '2026-12-13', to: '2026-12-19', problems: false });
+  const w = { location: { search: '?report=1&reportTool=chidon' }, URLSearchParams, console, setInterval() {}, CSS: { escape: x => x },
+    effComprehensionScore: a => (typeof a.score === 'number' ? a.score : null), effComprehensionVerdict: a => a.verdict || null,
+    getSelectedStudentIds: () => null, renderByStudentView() {}, renderReportResults() {}, buildReportRows: (all, reviews) => { given.push({ all, reviews }); return []; },
+    document: { documentElement: { classList: { add() {} } }, head: { appendChild() {} }, createElement: () => ({}), addEventListener: (_e, fn) => ready.push(fn), querySelector: s => (s === '#reportViewMode' ? null : els[s] || null) } };
+  w.window = w; w.parent = { B3ClassReports: { core: C, filters: () => f, away() {}, day() {} } };
+  vm.runInNewContext(src, w); ready.forEach(fn => fn());
+  const wed = Date.parse('2026-12-16T15:00:00Z'), sun = Date.parse('2026-12-20T15:00:00Z');
+  const all = { a: { V_44_1: { x: { timestamp: wed, score: 80 }, y: { timestamp: sun, reading: 95 } }, V_44_2: { z: { timestamp: sun, score: 90 } }, V_44_3: { q: { timestamp: wed, reading: 70 } }, V_44_4: { v: { timestamp: wed, verdict: 'correct' } } } };
+  const plain = x => JSON.parse(JSON.stringify(x));
+  w.buildReportRows(all, { a: { V_44_1: { gradedAt: sun } } });
+  assert.deepEqual(plain(given[0]), { all: { a: { V_44_1: { x: { timestamp: wed, score: 80 } }, V_44_4: { v: { timestamp: wed, verdict: 'correct' } } } }, reviews: {} });
+  f.from = '2026-12-20'; f.to = '2026-12-26'; w.buildReportRows(all, {});
+  assert.deepEqual(plain(given[1].all), { a: { V_44_2: { z: { timestamp: sun, score: 90 } } } }, 'and it does not show up this week');
+});

@@ -71,7 +71,7 @@ td.edit:focus{outline:2px solid #2d6ea3;outline-offset:-2px}
 .picker input{width:90px;font-size:22px;text-align:center}
 @media(max-width:600px){.erow{grid-template-columns:1fr auto}}
 </style>
-<script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../shared/report-view.js?v=20261223-oneday1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
@@ -161,6 +161,13 @@ async function loadRange(from,to){
   return v;
 }
 
+/* For Class Reports: which boys answered on which days. */
+window.B3ReportDays=async function(from,to){
+  var v=await loadRange(from||C.schoolDate(new Date(Date.parse(to+"T12:00:00Z")-60*86400000)),to),out={},ids={};
+  roster.forEach(function(p){ids[p.id]=1});
+  Object.keys(v).forEach(function(d){if(C.isDateKey(d))out[d]=Object.keys(v[d]||{}).filter(function(s){return ids[s]&&v[d][s]&&Object.keys(v[d][s].items||{}).length})});
+  return out;
+};
 /* ---------- table model (used by both the grid and the CSV) ----------
    Columns are item ids. The header is the name given in the most recent answer snapshot in range,
    falling back to the current configured name. Removed items only appear if someone answered them. */

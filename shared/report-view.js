@@ -69,6 +69,9 @@
   css.id = 'b3ReportStyle';
   css.textContent = (HIDE.all + (HIDE[tool] ? ',' + HIDE[tool] : '')).split(',').map(function (s) { return on + s; }).join(',') + '{display:none!important}' +
     (EXTRA[tool] || '').replace(/(^|})(?=[^}])/g, '$1' + on) + on + '[data-report-hidden]{display:none!important}' +
+    on + '.b3-report-days{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}' + on + '.b3-report-days[hidden]{display:none}' +
+    on + '.b3-report-days button{border:1px solid #cbd5e1;border-radius:8px;padding:6px 11px;background:#f8fafc;color:#64748b;font:600 14px system-ui,Arial,sans-serif;cursor:pointer}' +
+    on + '.b3-report-days button.has{background:#fff;color:#0f172a;border-color:#475569}' + on + '.b3-report-days button[aria-pressed=true]{background:#173b62;color:#fff;border-color:#173b62}' +
     on + '.b3-report-empty{padding:18px;text-align:center;color:#475569;font:600 15px system-ui,Arial,sans-serif}';
   (doc.head || doc.documentElement).appendChild(css);
   var $ = function (s) { return doc.querySelector(s); };
@@ -77,8 +80,8 @@
      rows: one per boy. name/id: who it is. problem: does this row need attention? Only hides rows; the tool draws them. */
   function words(el) { return el ? el.textContent.trim() : ''; }
   var ROWS = {
-    checklist: { box: '#grid', rows: '#grid tr', name: function (r) { return r.querySelector('td.nm') && words(r.querySelector('td.nm')); }, id: function (r) { var c = r.querySelector('[data-sid]'); return c ? c.dataset.sid : ''; }, problem: function (r) { return !!r.querySelector('td.b'); } },
-    chayus: { box: '#rows', rows: '#rows tr', name: cell, problem: function (r) { return r.classList.contains('none'); } },
+    checklist: { daysBefore: '#summary', box: '#grid', rows: '#grid tr', name: function (r) { return r.querySelector('td.nm') && words(r.querySelector('td.nm')); }, id: function (r) { var c = r.querySelector('[data-sid]'); return c ? c.dataset.sid : ''; }, problem: function (r) { return !!r.querySelector('td.b'); } },
+    chayus: { daysBefore: '#summary', box: '#rows', rows: '#rows tr', name: cell, problem: function (r) { return r.classList.contains('none'); } },
     gematria: { box: '#rows', rows: '#rows tr', name: cell, problem: function (r) { return r.classList.contains('none'); } },
     mishnayos: { box: '#mainContent', rows: 'tr.roster-row', name: function (r) { return words(r.querySelector('.rname')); }, id: function (r) { return r.dataset.id; }, problem: function (r) { var c = r.querySelector('[data-sort]'); return !c || !Number(c.dataset.sort); } },
     yiddish: { box: '#roster', rows: '#roster tr', name: function (r) { return words(r.querySelector('.student-name')); }, problem: function (r) { return words(r.lastElementChild) === 'Not started'; } },
@@ -105,12 +108,49 @@
   }
   function emptyText() { var x = f(); return x.hint || (x.problems ? 'No problems here: nobody matches “only problems” ✓' : 'Nothing matches these filters.'); }
   api.emptyText = emptyText;
+  /* Daily Checklist and Chayus Meter show one day at a time. The page tells which days have something saved
+     (window.B3ReportDays(from, to) -> {'YYYY-MM-DD': [boy ids]}); the newest such day opens, and the other days are one click away. */
+  function startDays(cfg) {
+    var key = '', saved = {}, days = [];
+    function show(day) {
+      var d = $('#day');
+      if (d.value !== day) { d.value = day; d.dispatchEvent(new Event('change')); }
+      host.day(d.value); draw();   // the page may keep fewer days than were asked for: say the day it really shows
+    }
+    function draw() {
+      var bar = doc.getElementById('b3ReportDays'), now = $('#day').value, x = f();
+      if (!bar) { bar = doc.createElement('div'); bar.id = 'b3ReportDays'; bar.className = 'b3-report-days'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Day'); $(cfg.daysBefore).before(bar); }
+      bar.hidden = days.length < 2;
+      bar.replaceChildren.apply(bar, days.length > 7 ? [picker(now)] : days.map(function (day) {
+        var b = doc.createElement('button'), has = (saved[day] || []).some(function (id) { return keep(id, x.roster[id]); });
+        b.type = 'button'; b.dataset.reportDay = day; b.textContent = C.shortDay(day); b.className = has ? 'has' : '';
+        b.title = has ? 'Something is saved on this day' : 'Nothing saved on this day'; b.setAttribute('aria-pressed', String(day === now));
+        b.onclick = function () { show(day); };
+        return b;
+      }));
+    }
+    function picker(now) {
+      var s = doc.createElement('select'); s.setAttribute('aria-label', 'Day');
+      days.slice().reverse().forEach(function (day) { s.add(new Option(C.shortDay(day), day, false, day === now)); });
+      s.onchange = function () { show(s.value); };
+      return s;
+    }
+    return async function () {
+      var x = f(), d = $('#day'), k = JSON.stringify([x.from, x.to, x.boys]);
+      if (!d || !d.value || !root.B3ReportDays || k === key) return;
+      key = k;
+      var got = {};
+      try { got = await root.B3ReportDays(x.from, x.to); } catch (e) { console.warn('Class Reports: the saved days could not be read', e); }
+      if (k !== key) return;   // the filters changed while it was reading
+      saved = got; days = C.daysToShow(saved, x.from, x.to);
+      show(C.pickDay(saved, x.from, x.to, function (id) { return keep(id, x.roster[id]); }));
+    };
+  }
   function startRows(cfg) {
-    var dayFor = '';
+    var openDay = cfg.daysBefore ? startDays(cfg) : null;
     function apply() {
       filterRows(cfg);
-      var d = $('#day'), want = f().to;
-      if ((tool === 'checklist' || tool === 'chayus') && d && d.value && dayFor !== want) { dayFor = want; if (d.value !== want) { d.value = want; d.dispatchEvent(new Event('change')); } }
+      if (openDay) openDay();
     }
     new MutationObserver(apply).observe($(cfg.box) || doc.body, { childList: true, subtree: true });
     listeners.push(apply); apply();
@@ -120,8 +160,24 @@
   function startChidon() {
     var baseIds = root.getSelectedStudentIds, baseRows = root.buildReportRows, baseView = root.renderByStudentView;
     root.getSelectedStudentIds = function () { var ids = kept(); return ids.length ? ids : baseIds(); };
-    root.buildReportRows = function () {
-      var rows = baseRows.apply(this, arguments), x = f(), r = ref();
+    // Only comprehension done in the chosen time counts. A pasuk has one line, dated by its newest work OR grade, so without this
+    // a pasuk learned last week and graded (or only read again) this week left last week's report.
+    function chidonOnly(all) {
+      var out = {};
+      Object.keys(all || {}).forEach(function (id) {
+        Object.keys(all[id] || {}).forEach(function (pasuk) {
+          var tries = all[id][pasuk] || {};
+          Object.keys(tries).forEach(function (k) {
+            var a = tries[k];
+            if (!a || (typeof root.effComprehensionScore(a) !== 'number' && !root.effComprehensionVerdict(a)) || !inRange(a.timestamp)) return;
+            var mine = out[id] || (out[id] = {}); (mine[pasuk] || (mine[pasuk] = {}))[k] = a;
+          });
+        });
+      });
+      return out;
+    }
+    root.buildReportRows = function (all) {
+      var rows = baseRows.call(this, chidonOnly(all), {}), x = f(), r = ref();   // {}: a teacher's grade is for the recording, not for the Chidon
       if (!r && x.perek) { var last = rows.filter(function (y) { return typeof y.comprehensionScore === 'number' && y.timestamp; }).sort(function (a, b) { return b.timestamp - a.timestamp; })[0]; if (last) r = { perek: last.perekNum, pasuk: 0 }; }
       return r ? rows.filter(function (y) { return y.perekNum === r.perek && (!r.pasuk || (y.isRange ? r.pasuk >= y.rangeStart && r.pasuk <= y.rangeEnd : y.posukNum === r.pasuk)); }) : rows;
     };

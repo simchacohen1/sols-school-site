@@ -112,14 +112,28 @@
       else { boys = []; hint = 'No boy is named “' + text + '”.' + (t.item === 'pasuk' ? ' For a pasuk type 41:3.' : ''); }
       if (boys && !boys.length && !hint) hint = 'None of the boys you picked is named “' + text + '”.';
     }
-    if (t.oneDay) { var d = r.to && r.to < today ? r.to : today; if (r.from && r.from > d) d = r.from; r = { from: d, to: d }; }
+    // One day at a time: the whole range goes to the page, which opens the newest day in it that has something saved. Never a day still to come.
+    if (t.oneDay) { var d = r.to && r.to < today ? r.to : today; if (r.from && r.from > d) d = r.from; r = { from: r.from, to: d }; }
     return { tool: toolId, classId: classId, time: time, from: r.from, to: r.to, perek: time === 'perek', problems: !!state.problems && !!t.problems, item: item, boys: boys, roster: roster, hint: hint, today: today };
+  }
+  /* Which day a one-day tool opens: the newest day from..to on which one of these boys has something saved; if none of them has,
+     the newest day any boy has; if nobody has, the last day of the range. saved: {'YYYY-MM-DD': [boy ids]}. */
+  function pickDay(saved, from, to, wanted) {
+    var days = Object.keys(saved || {}).filter(function (d) { return isDay(d) && saved[d].length && (!from || d >= from) && d <= to; }).sort().reverse();
+    return days.filter(function (d) { return saved[d].some(wanted); })[0] || days[0] || to;
+  }
+  // The days to choose from: every day of a week or less; for a longer time only the days with something saved (and the last day).
+  function daysToShow(saved, from, to) {
+    var out = [], d;
+    if (from && addDays(from, 6) >= to) { for (d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; }
+    out = Object.keys(saved || {}).filter(function (x) { return isDay(x) && saved[x].length && (!from || x >= from) && x < to; }).sort();
+    return out.concat(to);
   }
   // One plain line under the filters: what is on the screen now, and why a filter is not used here.
   function describe(f, state) {
     var t = tool(f.tool), out = [];
     out.push(f.boys ? (f.boys.length === 1 ? f.roster[f.boys[0]] : f.boys.length + ' boys') : 'All boys');
-    if (t.oneDay) out.push(shortDay(f.to));
+    if (t.oneDay) out.push(shortDay(f.day && f.day <= f.to && (!f.from || f.day >= f.from) ? f.day : f.to));
     else if (f.perek) out.push('this perek');
     else if (t.times.length > 1) out.push(f.time === 'today' || f.time === 'week' || f.time === 'lastweek' ? TIMES.filter(function (x) { return x[0] === f.time; })[0][1].toLowerCase() + ' (' + rangeText(f) + ')' : rangeText(f));
     if (f.problems) out.push('only: ' + t.problems);
@@ -139,6 +153,6 @@
       problems: s.problems === true, text: String(s.text || '').slice(0, 80), boys: boys };
   }
   var api = { TOOLS: TOOLS, TIMES: TIMES, DEFAULTS: DEFAULTS, tool: tool, toolsFor: toolsFor, dayOf: dayOf, startMs: startMs, addDays: addDays, range: range, rangeText: rangeText, shortDay: shortDay,
-    pasukRef: pasukRef, matchBoys: matchBoys, norm: norm, resolve: resolve, describe: describe, pageUrl: pageUrl, clean: clean };
+    pasukRef: pasukRef, matchBoys: matchBoys, norm: norm, resolve: resolve, pickDay: pickDay, daysToShow: daysToShow, describe: describe, pageUrl: pageUrl, clean: clean };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.B3ReportsCore = api;
 })(typeof self !== 'undefined' ? self : this);

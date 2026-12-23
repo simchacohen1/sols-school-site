@@ -66,9 +66,22 @@ test('a filter a tool cannot use is skipped there, said so, and still set for th
   const p = C.resolve(s, 'posuk', 'k', roster, TODAY);
   assert.deepEqual([p.from, p.to], ['2026-12-13', '2026-12-19']); assert.equal(C.describe(p, s).skipped, '');
 });
-test('one-day tools show the last day of the chosen time, never a day still to come', () => {
-  assert.equal(C.resolve(st({ time: 'week' }), 'checklist', 'k', roster, TODAY).to, TODAY);
-  assert.equal(C.resolve(st({ time: 'lastweek' }), 'chayus', 'k', roster, TODAY).to, '2026-12-19');
+test('one-day tools get the whole chosen time, never a day still to come', () => {
+  let f = C.resolve(st({ time: 'week' }), 'checklist', 'k', roster, TODAY); assert.deepEqual([f.from, f.to], ['2026-12-20', TODAY]);
+  f = C.resolve(st({ time: 'lastweek' }), 'chayus', 'k', roster, TODAY); assert.deepEqual([f.from, f.to], ['2026-12-13', '2026-12-19']);
+  f = C.resolve(st({ time: 'today' }), 'chayus', 'k', roster, TODAY); assert.deepEqual([f.from, f.to], [TODAY, TODAY]);
+});
+test('one-day tools open the newest day with something saved, not an empty Saturday', () => {
+  const saved = { '2026-12-14': ['a', 'b'], '2026-12-18': ['b'], '2026-12-19': [], '2026-12-21': ['a'] }, all = () => true;
+  assert.equal(C.pickDay(saved, '2026-12-13', '2026-12-19', all), '2026-12-18');
+  assert.equal(C.pickDay(saved, '2026-12-13', '2026-12-19', id => id === 'a'), '2026-12-14', 'the chosen boy');
+  assert.equal(C.pickDay(saved, '2026-12-13', '2026-12-19', id => id === 'c'), '2026-12-18', 'he has nothing: the class day');
+  assert.equal(C.pickDay({}, '2026-12-13', '2026-12-19', all), '2026-12-19');
+  assert.deepEqual(C.daysToShow(saved, '2026-12-20', TODAY), ['2026-12-20', '2026-12-21', TODAY]);
+  assert.deepEqual(C.daysToShow(saved, '2026-12-01', TODAY), ['2026-12-14', '2026-12-18', '2026-12-21', TODAY]);
+  const s = st({ time: 'lastweek' }), f = C.resolve(s, 'checklist', 'k', roster, TODAY);
+  assert.match(C.describe(Object.assign(f, { day: '2026-12-18' }), s).text, /Fri, Dec 18/);
+  assert.match(C.describe(Object.assign(f, { day: '2026-12-22' }), s).text, /Sat, Dec 19/, 'a day of the filters before is not shown');
 });
 test('damaged saved filters never break the page', () => {
   const s = C.clean({ tool: 'nope', time: 'x', from: 'bad', boys: { k: 'no', j: ['a', 4] }, problems: 'yes' });

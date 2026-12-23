@@ -83,7 +83,7 @@ button.up{min-height:42px;padding:0 18px;border:2px solid #fff;border-radius:14p
 #menu button:hover,#menu button:focus-visible{background:#eaf3fc;outline:none}
 #menu button.danger{color:var(--red)}
 .dlgback{position:fixed;inset:0;z-index:60;background:rgba(16,39,74,.45);display:flex;align-items:center;justify-content:center;padding:14px}
-.dlg{width:min(560px,100%);max-height:calc(100vh - 28px);display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.dlg{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .dlg>header{flex:none;display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e3ebf3}
 .dlg>header h2{margin:0;flex:1;font-size:21px}
 .dlg .x{min-height:36px;width:36px;border:0;border-radius:10px;background:#eef2f6;font:800 18px system-ui;cursor:pointer}
@@ -104,7 +104,7 @@ button.b[disabled]{opacity:.5;cursor:default}
 .rename{display:flex;gap:8px;margin-bottom:8px}
 details.how{margin:10px 0 0}
 details.how summary{cursor:pointer;font-weight:800}
-details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;overflow:auto;white-space:pre-wrap;margin:8px 0}
+details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:13px;overflow:auto;white-space:pre-wrap;margin:8px 0;max-height:190px}
 .reset .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .reset select,.dlg select{font:15px system-ui;padding:7px;border:1px solid #b9c7d6;border-radius:8px;max-width:100%}
 .reset .meta{color:var(--muted);font-size:13px;margin-bottom:8px}
@@ -167,9 +167,12 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
       <div class="classes" id="classes"></div>
       <p class="err" id="uploadErr" role="alert"></p>
       <details class="how" id="how">
-        <summary>How to make an activity save progress</summary>
-        <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it. Copy the text below and give it to ChatGPT together with your activity. Activities that do not do this work exactly as before.</p>
-        <pre id="howText">Make my HTML activity save each student's progress. The activity runs inside an iframe, so use only window.postMessage (no network, no localStorage). Use exactly these messages:
+        <summary>How to make an activity save progress and join a live competition (with ChatGPT)</summary>
+        <p class="note" style="margin:6px 0">An activity cannot save by itself (it runs in a locked box with no internet). It can ask this page to save for it, and to count points for a live competition with a leaderboard (open the activity and press 🏆 Competition). Copy the text below and give it to ChatGPT together with your activity. Activities that do not do this work exactly as before. To see one that works, <a href="samples/live-competition-sample.html" download>download the sample competition</a> and upload it.</p>
+        <pre id="howText">Make my HTML activity (one .html file, everything inside it) save each student's progress and send his points to a live class competition.
+
+PART 1: SAVED PROGRESS
+The activity runs inside an iframe, so use only window.postMessage (no network, no localStorage). Use exactly these messages:
 
 1. When the page has loaded, tell the parent page: window.parent.postMessage({ type: "sols-ready" }, "*");
 2. Listen for the saved progress: window.addEventListener("message", function (e) { if (e.data && e.data.type === "sols-load") { restore(e.data.state); } });
@@ -177,7 +180,16 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
 3. Whenever the student's progress changes, save it: window.parent.postMessage({ type: "sols-save", state: myProgress }, "*");
    myProgress is a plain object or array (text, numbers, true/false only), at most 100 KB as JSON.
 
-Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.</pre>
+Write a restore(state) function that puts the student back where they were, and a function that builds myProgress from the current state.
+
+PART 2: LIVE COMPETITION
+The site adds a small helper, SolsLab, by itself (do not add a script tag for it, and do not write your own). Always check first: if (window.SolsLab &amp;&amp; SolsLab.score) { ... }
+Every time the student gets something right, call SolsLab.score(points) once, at that moment. points is a whole number from 1 to 1000, for example 10. It is ADDED to his score.
+Only if my activity keeps its own total, call SolsLab.setScore(total) instead, each time the total changes. Never use both.
+Call SolsLab.onStart(function () { ... }) once when the page loads. The function must put the activity back to the first question with 0 points, ready to play. It runs when the teacher starts a competition.
+Never give points twice for the same answer, and give no points for wrong answers.
+Do not build a leaderboard, a start button, a countdown or a "time is up" screen for the competition: the site shows them.
+The activity must also work normally when there is no competition.</pre>
         <button class="b alt" id="copyHow" type="button">Copy this text</button>
       </details>
     </div>
@@ -195,6 +207,7 @@ Write a restore(state) function that puts the student back where they were, and 
 <script src="common.js?v=20261203-activities5"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
+<script src="../shared/live-scores.js?v=20261222-live1"></script>
 <script>
 (function () {
   'use strict';
@@ -404,7 +417,7 @@ Write a restore(state) function that puts the student back where they were, and 
     $('dlgTitle').textContent = title; var body = $('dlgBody'), foot = $('dlgFoot'); body.textContent = ''; foot.textContent = '';
     body.appendChild(bodyNode);
     (buttons || []).forEach(function (b) { foot.appendChild(b); });
-    $('dlg').hidden = false;
+    clearBar($('dlg')); $('dlg').hidden = false;
     var f = body.querySelector('input,select,button'); if (f) f.focus();
   }
   $('dlgX').addEventListener('click', closeDlg);
@@ -535,7 +548,9 @@ Write a restore(state) function that puts the student back where they were, and 
   });
 
   // ---- upload pop-up ----
-  function openUpload() { $('uploadErr').textContent = ''; $('uploadDlg').hidden = false; $('title').focus(); }
+  // Pop-ups open below the class bar at the top of the page, never under it.
+  function clearBar(back) { back.style.paddingTop = Math.max(14, Math.min(130, document.querySelector('header').getBoundingClientRect().top + 8)) + 'px'; }
+  function openUpload() { clearBar($('uploadDlg')); $('uploadErr').textContent = ''; $('uploadDlg').hidden = false; $('title').focus(); }
   function closeUpload() { $('uploadDlg').hidden = true; }
   $('openUpload').addEventListener('click', openUpload);
   $('closeUpload').addEventListener('click', closeUpload);
@@ -555,7 +570,14 @@ Write a restore(state) function that puts the student back where they were, and 
       if (!/\.html?$/i.test(file.name)) { reject(new Error('That is not an .html file.')); return; }
       if (file.size > maxBytes) { reject(new Error('That file is ' + (file.size / 1048576).toFixed(1) + ' MB, which is bigger than the ' + Math.round(maxBytes / 1048576) + ' MB limit. Make it smaller and try again.')); return; }
       file.text().then(resolve, function () { reject(new Error('That file could not be read.')); });
-    });
+    }).then(withScores);
+  }
+  // An activity that uses SolsLab.score gets the live score helper put inside it (shared/live-scores-helper.js). Others stay exactly as they are.
+  function withScores(html) {
+    var L = window.B3LiveScores;
+    if (!L || L.addHelper(html, '') === html) return html;
+    return fetch('../shared/live-scores-helper.js?v=20261222-live1').then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+      .then(function (helper) { return L.addHelper(html, helper); }, function () { throw new Error('The score helper could not load. Check your connection and try again.'); });
   }
 
   // The picture on the card: the teacher's own browser draws the file once in a hidden locked box and sends a small image.

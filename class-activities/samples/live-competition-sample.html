@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Gematria sprint | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/samples/live-competition-sample.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gematria sprint | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gematria sprint | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f0f9ff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;text-align:center}
+h1{margin:0;font-size:24px}
+#letter{font-size:min(30vh,180px);line-height:1.1;font-weight:800}
+#answers{display:grid;grid-template-columns:repeat(2,minmax(120px,200px));gap:12px}
+#answers button{min-height:64px;border:2px solid #0369a1;border-radius:14px;background:#fff;font:800 28px system-ui;cursor:pointer}
+#answers button.right{background:#bbf7d0}#answers button.wrong{background:#fecaca}
+p{margin:0;font-size:20px;min-height:28px}
+</style>
+</head>
+<body>
+<h1>What number is this letter?</h1>
+<div id="letter" lang="he" dir="rtl"></div>
+<div id="answers"></div>
+<p id="status" role="status"></p>
+<script>
+// A sample competition: every right answer is 10 points. It also works by itself, with no competition.
+var LETTERS = [['א',1],['ב',2],['ג',3],['ד',4],['ה',5],['ו',6],['ז',7],['ח',8],['ט',9],['י',10],['כ',20],['ל',30],['מ',40],['נ',50],['ס',60],['ע',70],['פ',80],['צ',90],['ק',100],['ר',200],['ש',300],['ת',400]];
+var right = 0, now = null, busy = false, game = 0;
+function $(id) { return document.getElementById(id); }
+function shuffle(list) { for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; } return list; }
+function ask() {
+  var last = now;
+  do { now = LETTERS[Math.floor(Math.random() * LETTERS.length)]; } while (now === last);
+  var others = shuffle(LETTERS.filter(function (x) { return x !== now; })).slice(0, 3);
+  busy = false;
+  $('letter').textContent = now[0];
+  $('letter').setAttribute('data-answer', now[1]);
+  $('answers').textContent = '';
+  shuffle(others.concat([now])).forEach(function (x) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = x[1];
+    b.onclick = function () { answer(b, x === now); };
+    $('answers').appendChild(b);
+  });
+}
+function answer(button, ok) {
+  if (busy) return;
+  busy = true;
+  button.className = ok ? 'right' : 'wrong';
+  if (ok) {
+    right++;
+    if (window.SolsLab && SolsLab.score) SolsLab.score(10); // tell the live competition
+  }
+  $('status').textContent = 'Right answers: ' + right;
+  var g = game;
+  setTimeout(function () { if (g === game) ask(); }, ok ? 300 : 1200); // a wrong answer waits longer, so guessing does not pay
+}
+function begin() { game++; right = 0; $('status').textContent = 'Right answers: 0'; ask(); }
+if (window.SolsLab && SolsLab.onStart) SolsLab.onStart(begin); // a new competition starts from the beginning
+begin();
+</script>
+</body>
+</html>

@@ -94,6 +94,10 @@ const ALLOWED_NEW = [
   // Class timer (PENDING OWNER REVIEW, HIGH RISK rules, 2026-12-14): classTimer/<ws>/<class> = one countdown record. Only a teacher of THAT
   // class (and the owner / admins) writes or removes it; the class's active boys and its teachers read it; nobody else. Fixed fields.
   ['classTimer'],
+  // Live competition scores (PENDING OWNER REVIEW, HIGH RISK rules, 2026-12-22): liveScores/<ws>/<class>/<board>. Only a teacher of THAT class (and the owner /
+  // admins) writes state and names and clears scores; an active boy writes only his own score, only between Start and Stop; boys read the
+  // others' scores only while the teacher shows them. Fixed fields.
+  ['liveScores'],
 ];
 
 const CHAZARA_STUDENT_WRITE = 'auth != null && auth.token.b3StudentId == $studentId';

@@ -16,6 +16,13 @@
           ]
         },
         {
+          "title": "Class Activities",
+          "icon": "🏆",
+          "items": [
+            "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample."
+          ]
+        },
+        {
           "title": "Posuk Practice",
           "icon": "📖",
           "items": [

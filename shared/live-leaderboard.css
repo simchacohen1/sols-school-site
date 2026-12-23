@@ -1,0 +1,35 @@
+/* Live competitions: the leaderboard panel beside an activity, the teacher's buttons and the boy's waiting screen. */
+.ls-panel{flex:none;width:300px;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:#fff;border-left:1px solid #cbd5e1;min-height:0;overflow:hidden}
+.ls-panel[hidden]{display:none}
+.ls-panel h2{margin:0;font-size:18px;line-height:1.25}
+.ls-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ls-class{font-size:16px;color:#475569}
+.ls-panel button{min-height:40px;padding:0 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033;font:800 16px system-ui;cursor:pointer;white-space:nowrap}
+.ls-panel button:disabled{opacity:.45;cursor:default}
+.ls-btns{display:flex;gap:6px}
+.ls-btns button{flex:1}
+.ls-panel .ls-go{background:#15803d;border-color:#15803d;color:#fff}
+.ls-panel .ls-stop{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.ls-show{display:flex;align-items:center;gap:8px;font-size:16px;cursor:pointer}
+.ls-show input{width:20px;height:20px;flex:none}
+.ls-status{margin:0;font-size:16px;color:#334155}
+.ls-status.ls-bad{color:#b91c1c;font-weight:700}
+.ls-list{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow-y:auto}
+.ls-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 8px;border-bottom:1px solid #e2e8f0;font-size:18px}
+.ls-top{background:#fffbeb;font-weight:800}
+.ls-me{background:#dbeafe;font-weight:800}
+.ls-place{width:30px;flex:none;text-align:center;color:#475569}
+.ls-top .ls-place{font-size:22px}
+.ls-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-score{flex:none;font-weight:800;font-variant-numeric:tabular-nums}
+.ls-wide{width:440px}
+.ls-many{display:grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px;align-content:start}
+.ls-many .ls-row{min-height:24px;padding:0 4px;gap:4px;font-size:16px;line-height:22px;border-bottom:0}
+.ls-many .ls-place{width:26px}
+.ls-many .ls-top .ls-place{font-size:16px}
+.ls-empty{padding:12px 4px;font-size:16px;color:#64748b}
+.ls-hold{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:#eef2ff}
+.ls-hold[hidden]{display:none}
+.ls-big{font-size:clamp(48px,11vw,120px);line-height:1.1;font-weight:900}
+.ls-line{margin:0;font-size:24px}
+@media(max-width:760px){.ls-panel{width:auto;max-height:45%;border-left:0;border-top:1px solid #cbd5e1}}

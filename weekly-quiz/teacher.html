@@ -1114,7 +1114,8 @@ if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG||fireb
 const CLASS_ROSTERS={
   // Morning B3 ET only. Berel Raichik's real account is student_a01a… (18 Dec 2026). Afternoon-only boys on the same class
   // record (Nissan Eber) are NOT on this list: they are never expected here and never sent to Nigri from these quizzes.
-  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','student_a01a530c7b964c89acc0395e83104410','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','simcha_cohen']},
+  // Sholom Levertov is student_314b… (23 Dec 2026, morning and afternoon; not on the Nigri list until his Nigri name is known).
+  et:{label:'B3 ET',students:['chaim_chaikin','yossi_gourarie','sholom_huebner','moshe_lapine','kehos_notik','yisroel_oirechman','student_a01a530c7b964c89acc0395e83104410','moshe_raichman','avrohom_rosenfeld','levi_rozmarin','arik_traxler','student_314b354d2ed2417693d2747f871b116b','simcha_cohen']},
   wt:{label:'B3 WT',students:['ari_greenberg','zev_rosenfeld','levi_schtroks','yisroel_aryeh_simmonds','leibel_vogel','leib_wolf','simcha_cohen']}
 };
 const SKILL_LABELS={general:'Any subject',shorashim:'Shoroshim',translation:'Chumash Translation',comprehension:'Chumash Comprehension',integrated:'Chumash',mixed:'Chumash'};
@@ -2137,7 +2138,7 @@ populateProgressStudents();
 <script src="../sync-to-nigri/nigri-school-gate.js?v=20261107" data-mode="panel"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261218-wake"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261218-pdf2"></script>
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261206-ids"></script>
 <script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261218-qc4"></script>
-<script src="../record_pesukim/weekly-nigri-roster.js?v=20261206-b4split"></script>
+<script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3pm"></script>
 <script src="nigri-quiz-marks.js?v=20261218-pdf3"></script>
 <script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>

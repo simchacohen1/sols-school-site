@@ -5,6 +5,11 @@ window.WEEKLY_NIGRI_ROSTER = {
   rosters: {
     et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf'],
+    // B3 ET / B3 WT Afternoon (Rabbi Hall, 23 Dec 2026): the same Nigri class as the morning ("B3 ET" / "B3 WT"). 'et' and 'wt' stay the
+    // morning classes. Not here until the owner confirms their Nigri names: Nissan Eber (afternoon only) and Sholom Levertov. A boy who is
+    // not on the list is named on the screen and not sent.
+    b3_et_afternoon: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler'],
+    b3_wt_afternoon: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf'],
     // B5 ET Morning (added 3 Dec 2026), from our B5 ET Morning class list. Names are written "Last First" like the B3 list; the owner
     // said these are the real boys. 'zev_rosenfeld_b5' is the B5 boy (the id has b5 only to tell him apart from the B3 WT boy).
     // Not on this list on purpose: two odd entries of the class (a single-name entry and a test entry).
@@ -252,7 +257,7 @@ window.WEEKLY_NIGRI_ROSTER = {
   // The text is also the class name Nigri knows. The Nigri class for B5 ET Morning is "B5 ET" (confirmed by the owner).
   // Both B5 ET classes are ONE class in Nigri, so both point at "B5 ET".
   classSections: {
-    et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET', b5_et_afternoon: 'B5 ET',
+    et: 'B3 ET', wt: 'B3 WT', b3_et_afternoon: 'B3 ET', b3_wt_afternoon: 'B3 WT', b5_et_morning: 'B5 ET', b5_et_afternoon: 'B5 ET',
     b2_et_morning: 'B2 ET', b2_et_afternoon: 'B2 ET', b2_wt_morning: 'B2 WT', b2_wt_afternoon: 'B2 WT', b4_et_1_morning: 'B4 ET 1',
     b4_et_2_morning: 'B4 ET 2', b4_wt_morning: 'B4 WT', b4_wt_afternoon: 'B4 WT', b5_wt_morning: 'B5 WT', b5_wt_afternoon: 'B5 WT',
     b6_et_2_morning: 'B6 ET 2', b6_et_2_afternoon: 'B6 ET 2', b6_et_1_morning: 'B6 ET 1', b6_et_1_afternoon: 'B6 ET 1', b6_wt_morning: 'B6 WT',
@@ -268,7 +273,7 @@ window.WEEKLY_NIGRI_ROSTER = {
   },
   // What the screens call each class (the two B5 ET classes must not look the same in a list). Not sent to Nigri.
   classTitles: {
-    et: 'B3 ET', wt: 'B3 WT', b5_et_morning: 'B5 ET Morning', b5_et_afternoon: 'B5 ET Afternoon',
+    et: 'B3 ET', wt: 'B3 WT', b3_et_afternoon: 'B3 ET Afternoon', b3_wt_afternoon: 'B3 WT Afternoon', b5_et_morning: 'B5 ET Morning', b5_et_afternoon: 'B5 ET Afternoon',
     b2_et_morning: 'B2 ET Morning', b2_et_afternoon: 'B2 ET Afternoon', b2_wt_morning: 'B2 WT Morning', b2_wt_afternoon: 'B2 WT Afternoon',
     b4_et_1_morning: 'B4 ET 1 Morning', b4_et_2_morning: 'B4 ET 2 Morning', b4_wt_morning: 'B4 WT Morning', b4_wt_afternoon: 'B4 WT Afternoon',
     b5_wt_morning: 'B5 WT Morning', b5_wt_afternoon: 'B5 WT Afternoon', b6_et_2_morning: 'B6 ET 2 Morning', b6_et_2_afternoon: 'B6 ET 2 Afternoon',

@@ -9,7 +9,7 @@
   // Real lists never go to staging: staging/prepare-site.cjs replaces the block between the two markers.
   var MORNING = /*morning-lists*/{
     et: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'student_a01a530c7b964c89acc0395e83104410',
-      'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'simcha_cohen'],
+      'moshe_raichman', 'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'student_314b354d2ed2417693d2747f871b116b', 'simcha_cohen'],
     wt: ['ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds', 'leibel_vogel', 'leib_wolf', 'simcha_cohen']
   }/*end-morning-lists*/;
 

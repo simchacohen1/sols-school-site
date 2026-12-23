@@ -171,6 +171,7 @@ function present(def, rec, now) {
 // The audio lives outside the definition so lists never carry it; it is read only through
 // instructionVoiceRead. Only the teacher who created the assignment can add, replace or remove it.
 const instructionVoicePath = (classId, aid) => base(classId) + '/instructionVoice/' + aid;
+const workbooksPath = classId => base(classId) + '/workbooks';
 const ownsAssignment = (def, actorId) => !!def.createdBy && def.createdBy === actorId;
 function instructionVoiceChange(body) {
   if (body.voiceDataURL != null) return { set: cleanVoiceData(body.voiceDataURL, NOTE_VOICE_BYTES) };
@@ -320,12 +321,28 @@ async function teacherDo(store, identity, body, now, newId) {
         publicationState: publicationState(def), createdAt: def.createdAt, publishedAt: def.publishedAt ?? null,
         items: hwItems.itemsOf(def), autoDone: def.autoDone === true, instructionVoice: !!def.instructionVoice, ownedByMe: ownsAssignment(def, actorId), counts, students });
     }
+    const workbooks = hwItems.workbookNames(await store.get(workbooksPath(classId)));
     const sids = Object.keys(members);
     const threads = await Promise.all(sids.map(sid => generalThread(store, generalPath(classId, sid), 'teacher')));
     const messages = {};
     sids.forEach((sid, i) => { messages[sid] = threads[i]; });
     // features tells the page this server supports recorded instructions (older servers leave it out).
-    return { ok: true, students: members, assignments: rows, messages, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true } };
+    return { ok: true, students: members, assignments: rows, messages, workbooks, features: { instructionVoice: true, simpleAssignments: true, files: true, sendBack: true, workbooks: true } };
+  }
+
+  // The class's workbook names, picked from on Create Assignment. Any teacher of the class can add or remove one.
+  // Homework that was already given keeps its workbook's name.
+  if (body.action === 'workbookSave') {
+    if ((body.add == null) === (body.remove == null)) fail(400, 'Write the name of the workbook.');
+    let names = null, problem = null;
+    const tx = await store.tx(workbooksPath(classId), cur => {
+      problem = null;
+      try { names = hwItems.changeWorkbooks(cur, body); } catch (e) { problem = e; return undefined; }
+      return { names, updatedAt: now, updatedBy: actorId };
+    });
+    if (problem) throw problem;
+    if (!tx || tx.committed === false) fail(409, 'Could not save. Please try again.');
+    return { ok: true, workbooks: names };
   }
 
   if (body.action === 'create') {
@@ -687,7 +704,7 @@ async function studentDo(store, body, now, ip, newId) {
   // Photos and files for this homework (pictures of the workbook, a PDF).
   const fileWhere = { path, classId, sid, aid: def.id };
   const earlier = rec => earlierWork(rec).files; // files of a hand-in that was sent back: kept for the teacher
-  if (body.action === 'fileAdd') return HF.addFile(store, { ...fileWhere, earlier }, body, now, newId, () => newRecord(def, now));
+  if (body.action === 'fileAdd') return HF.addFile(store, { ...fileWhere, earlier, slot: hwItems.fileSlot(def, body) }, body, now, newId, () => newRecord(def, now));
   if (body.action === 'fileRemove') return HF.removeFile(store, { ...fileWhere, earlier }, body, now);
   if (body.action === 'fileRead') return HF.readFile(store, fileWhere, body);
   if (body.action === 'itemDone') {
@@ -769,7 +786,7 @@ async function homeworkApi(store, auth, body, now = Date.now(), newId = () => cr
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return authorizedClasses(store, auth.identity);
   }
-  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete', 'markExcused'].includes(a)) {
+  if (['teacherList', 'create', 'delete', 'edit', 'publish', 'unpublish', 'archive', 'deletePermanently', 'approve', 'return', 'markDone', 'markComplete', 'markExcused', 'workbookSave'].includes(a)) {
     if (!auth || !auth.identity) fail(401, 'Teacher sign-in required.');
     return teacherDo(store, auth.identity, body, now, newId);
   }

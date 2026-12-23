@@ -180,9 +180,10 @@ test('the boy page has the upload button on every homework and the teacher page 
   assert.ok(js.includes("'Check before sending · '"), 'he sees them before sending');
   assert.ok(js.includes("data-files-unpick"), 'he can take one out before sending');
   const st = fs.readFileSync(path.join(root, 'assignment-center/student.html'), 'utf8');
-  assert.ok(st.includes('HF.uploader({key:a.id,files:now.files'));
+  assert.ok(st.includes('HF.uploader({key:a.id,files:loose,') && st.includes('loose=HW.otherFiles(a.items,now.files)'), 'everything that is not a workbook page');
   assert.ok(st.includes("canChange:true,handedIn:a.status==='submitted'||a.status==='approved',canRemove:a.status!=='approved'"), 'he can always send another photo');
-  assert.ok(st.includes('!HF.busy())refresh()'), 'the list does not redraw away photos he has not sent yet');
+  assert.ok(st.includes('!HF.busy()&&!HW.busy())refresh()'), 'the list does not redraw away photos he has not sent yet');
   const te = fs.readFileSync(path.join(root, 'assignment-center/teacher.html'), 'utf8');
-  assert.equal(te.split('HF.gallery({studentName:s.name').length - 1, 2, 'boy panel and Check Assignments both show files');
+  assert.equal(te.split('HF.gallery({studentName:s.name').length - 1, 1);
+  assert.equal(te.split('sentFiles(a,s,').length - 1, 3, 'boy panel and Check Assignments both show files (one function, used twice)');
 });

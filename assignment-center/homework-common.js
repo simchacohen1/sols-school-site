@@ -20,7 +20,7 @@
     : isLiveRuntime ? 'https://us-central1-' + LIVE_PROJECT + '.cloudfunctions.net/homeworkPortal' : '';
   var TYPES = {
     shorashim: 'Shorashim practice', weeklyQuiz: 'Quiz Center', rashiLetters: 'Rashi Letters',
-    posuk: 'Posuk Practice', chazara: 'Chazara', workbook: 'Workbook page',
+    posuk: 'Posuk Practice', chazara: 'Chazara', workbook: 'Workbook',
     audio: 'Audio recording', video: 'Video', other: 'Other'
   };
   var STATUS = {

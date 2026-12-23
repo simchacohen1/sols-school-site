@@ -125,6 +125,8 @@ test('hand in, send back with a note, hand in again, mark done; the teacher sees
     await tile().click();
     await expect(panel).toContainText('2nd hand-in. You sent it back before.');
     await expect(panel).toContainText('I added page 13.');
+    // Photos load when they come into view, and the photo is below the edge of the panel here: scroll to it, as a teacher does.
+    await panel.locator('.home-files.teacher [data-file-id]').first().scrollIntoViewIfNeeded();
     await expect(panel.locator('.home-files.teacher [data-file-id] img').first()).toBeVisible({ timeout: 30000 });
     expect(await fits(t)).toBe(true);
     await shot(t, '09-teacher-second-hand-in');

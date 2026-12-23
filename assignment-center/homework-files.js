@@ -373,6 +373,9 @@
     document.head.append(s);
   }
 
-  root.HomeworkFiles = { MAX_BYTES: MAX_BYTES, MAX_FILES: MAX_FILES, uploader: uploader, gallery: gallery, busy: busy, prepare: prepare, openViewer: openViewer };
+  // homework-workbook.js uses the same viewer, thumbnails and photo shrinking.
+  function remember(id, dataURL) { thumbs[id] = Promise.resolve(dataURL); }
+  root.HomeworkFiles = { ACCEPT: ACCEPT, addStyles: addStyles, thumbFor: thumbFor, remember: remember,
+    MAX_BYTES: MAX_BYTES, MAX_FILES: MAX_FILES, uploader: uploader, gallery: gallery, busy: busy, prepare: prepare, openViewer: openViewer };
   if (typeof module === 'object' && module.exports) module.exports = root.HomeworkFiles;
 })(typeof window !== 'undefined' ? window : globalThis);

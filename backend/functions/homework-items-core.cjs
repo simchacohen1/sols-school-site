@@ -13,6 +13,10 @@ const SEFORIM = ['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim'];
 const SKILLS = ['reading', 'translate', 'understand'];
 const RASHI_UNITS = ['zayin', 'bet', 'tsadi', 'alef', 'tsadisofit', 'memsofit', 'shin', 'samech', 'finalreview'];
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
+// Workbook: the workbook's name and its exact pages. The boy sends a photo or file of each page (see fileSlot).
+const WORKBOOK_PAGES_MAX = 20, WORKBOOK_NAME_MAX = 60, WORKBOOKS_MAX = 40;
+// What a class starts with until its teacher adds or removes a name.
+const STARTER_WORKBOOKS = ['B3 Chayei Sarah Workbook 1'];
 
 const bad = message => { throw Object.assign(new Error(message), { code: 400 }); };
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f<>]/g, '').trim().slice(0, n);
@@ -61,6 +65,14 @@ function cleanItem(raw, index) {
     const letters = Array.isArray(d.letters) ? [...new Set(d.letters)].filter(x => RASHI_UNITS.includes(x)) : [];
     if (!letters.length) bad(label + ': choose at least one Rashi letter.');
     details = { letters: RASHI_UNITS.filter(x => letters.includes(x)) };
+  } else if (raw.type === 'workbook' && (d.workbook != null || d.pages != null)) {
+    // Older "Workbook page" items had only a note and no pages: they stay as they were.
+    const workbook = clean(d.workbook, WORKBOOK_NAME_MAX);
+    if (!workbook) bad(label + ': choose a workbook.');
+    if (!Array.isArray(d.pages) || !d.pages.length) bad(label + ': choose the workbook pages.');
+    const pages = [...new Set(d.pages.map(p => int(p, 1, 999, label + ': page numbers must be 1 to 999.')))].sort((a, b) => a - b);
+    if (pages.length > WORKBOOK_PAGES_MAX) bad(label + ': choose ' + WORKBOOK_PAGES_MAX + ' pages or fewer.');
+    details = { workbook, pages };
   }
   const note = clean(raw.note, 200);
   return { id: typeof raw.id === 'string' && ID.test(raw.id) ? raw.id : '', type: raw.type, details, ...(note ? { note } : {}) };
@@ -98,6 +110,30 @@ function allDone(def, rec) {
   return items.every(item => done[item.id]);
 }
 
+// ---- workbook pages and names ------------------------------------------------
+const pagesOf = item => (item && item.type === 'workbook' && item.details && Array.isArray(item.details.pages) ? item.details.pages : []);
+// Which workbook page(s) a sent file is for. null when the file is not for a workbook page.
+function fileSlot(def, body) {
+  if (body.itemId == null && body.pages == null) return null;
+  const item = itemsOf(def).find(x => x.id === body.itemId), allowed = pagesOf(item);
+  if (!allowed.length) bad('That workbook is not part of this homework any more. Please refresh the page.');
+  const pages = Array.isArray(body.pages) ? [...new Set(body.pages)].sort((a, b) => a - b) : [];
+  if (!pages.length || !pages.every(p => allowed.includes(p))) bad('That page is not part of this homework any more. Please refresh the page.');
+  return { itemId: item.id, pages };
+}
+// The workbook names of one class. saved = { names: [...] }, or null until a teacher changes the list.
+const workbookNames = saved => (saved ? (Array.isArray(saved.names) ? saved.names.filter(x => typeof x === 'string' && x) : []) : STARTER_WORKBOOKS.slice());
+function changeWorkbooks(saved, change) {
+  const names = workbookNames(saved), same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  if (change.remove != null) return names.filter(x => !same(x, clean(change.remove, WORKBOOK_NAME_MAX)));
+  const name = clean(change.add, WORKBOOK_NAME_MAX).replace(/\s+/g, ' ');
+  if (!name) bad('Write the name of the workbook.');
+  if (names.some(x => same(x, name))) return names;
+  if (names.length >= WORKBOOKS_MAX) bad('This class already has ' + WORKBOOKS_MAX + ' workbooks. Remove one first.');
+  return [...names, name];
+}
+
 const teacherMarked = item => !!item && TEACHER_MARKED.includes(item.type);
 
-module.exports = { MAX_ITEMS, ITEM_TYPES, TEACHER_MARKED, teacherMarked, SEFORIM, SKILLS, RASHI_UNITS, cleanItem, cleanItems, itemsOf, doneMap, allDone };
+module.exports = { MAX_ITEMS, ITEM_TYPES, TEACHER_MARKED, teacherMarked, SEFORIM, SKILLS, RASHI_UNITS, cleanItem, cleanItems, itemsOf, doneMap, allDone,
+  WORKBOOK_PAGES_MAX, STARTER_WORKBOOKS, pagesOf, fileSlot, workbookNames, changeWorkbooks };

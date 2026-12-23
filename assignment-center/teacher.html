@@ -504,10 +504,11 @@ button.send-back-go:hover{background:#a04a00}
 <script src="staging-guard.js" data-b3-homework-guard></script>
 <script src="../class-confirm-gate.js"></script><script src="../owner-teacher-view.js?v=20261109-726"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
 <script src="../shared/chumash-parshiyos.js"></script>
-<script src="homework-common.js?v=9a53e9cd"></script>
+<script src="homework-common.js?v=16a23d4c"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
-<script src="homework-items.js?v=e1609ebf"></script>
-<script src="homework-files.js?v=0bea3da4"></script>
+<script src="homework-items.js?v=eafbd4c2"></script>
+<script src="homework-files.js?v=2fd442f3"></script>
+<script src="homework-workbook.js?v=40984ffd"></script>
 <script src="boy-progress.js?v=1145b50e"></script>
 <script>
 (function(){'use strict';
@@ -581,22 +582,28 @@ var dirty={title:false,details:false,subject:false};
 ['title','details','subject'].forEach(function(id){$(id).addEventListener('input',function(){dirty[id]=true;updatePreview()})});
 $('note').addEventListener('input',function(){updatePreview()});
 function updatePreview(){if(!$('autoName'))return;var t=HI.autoText(itemsBox.get(),$('note').value);
-  if(state.editing){$('autoName').textContent=$('title').value||t.title;return}
+  if(state.editing){
+    // A name and instructions that were filled in by themselves follow the parts (31–33 changed to 31–34); the teacher's own words stay.
+    var e=state.editAuto;if(e&&e.title&&!dirty.title)$('title').value=t.title;if(e&&e.details&&!dirty.details)$('details').value=(HI.autoText(itemsBox.get(),'').details+e.rest).slice(0,1200);
+    $('autoName').textContent=$('title').value||t.title;return}
   $('autoName').textContent=t.title||'Tap an activity to start.';
   if(!dirty.title)$('title').value=t.title;if(!dirty.details)$('details').value=t.details;if(!dirty.subject)$('subject').value=t.subject}
 function renderFictionalPreview(){var root=$('fakeStudent');root.replaceChildren();root.append(el('h2','Hi, Maya! Ready for homework?'));var tabs=el('div');['To Do','Handed In','Finished','Messages'].forEach(function(t){tabs.append(el('span',t,'badge'))});root.append(tabs);var c=el('div',null,'card');c.append(el('span','To Do','badge wait'),el('h3','Practice 5 minutes of Shorashim'),el('p','Read the words and practice saying each one. You still need to press Hand In when you finish.'));var b=el('button','Start Activity');b.disabled=true;b.setAttribute('aria-label','Sample only: Start Activity is disabled');c.append(b,el('button','Hand In','sec'));c.querySelectorAll('button').forEach(function(x){x.disabled=true});root.append(c,el('p','This example is only a picture of the student page. No real student information or homework is loaded.','muted'))}
 renderFictionalPreview();
 function syncEdit(){var e=!!state.editing;$('audBox').style.display=e?'none':'';$('noteField').style.display=e?'none':''}
 // Checklist items: one assignment can hold several specific parts (see homework-items.js).
-var HI=window.HomeworkItems,HF=window.HomeworkFiles;
+var HI=window.HomeworkItems,HF=window.HomeworkFiles,HW=window.HomeworkWorkbook;
 function fetchJson(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('load');return r.json()})}
 var loaders={
+  // The class's workbook names. They come with teacherList; adding or removing one saves it for the class.
+  workbooks:function(){return (state.data&&state.data.workbooks)||[]},
+  saveWorkbook:async function(change){var cid=state.classId,r=await api(Object.assign({action:'workbookSave'},change));if(state.data&&cid===state.classId)state.data.workbooks=r.workbooks||[];return r.workbooks||[]},
   mishnayos:function(){return fetchJson('../record-mishnayos/data/masechtos.json').then(function(a){return a.map(function(m){return {key:m.key,english:m.english,hebrew:m.hebrew}})})},
   mishnayosCounts:function(key){return fetchJson('../record-mishnayos/data/'+key+'.he.json').then(function(d){return d.perakim.map(function(p){return (p.mishnayos||[]).length})})},
   weeklyQuiz:function(){var cid=state.classId,root=(cid==='et'||cid==='wt')?'b3Quiz':'b3Quiz/classes/'+cid;
     return firebase.database().ref(root+'/quizzes').once('value').then(function(s){var v=s.val()||{};return Object.keys(v).filter(function(k){return v[k]&&v[k].draft!==true&&v[k].archived!==true}).map(function(k){return {id:k,title:v[k].title||k,at:v[k].updatedAt||v[k].createdAt||0}}).sort(function(a,b){return b.at-a.at})})}
 };
-var itemsBox=HI.builder($('itemsBuilder'),{chips:true,loaders:loaders,onChange:function(){updatePreview()}});
+var itemsBox=HI.builder($('itemsBuilder'),{chips:true,loaders:loaders,available:function(type){return type!=='workbook'||!!(state.data&&state.data.features&&state.data.features.workbooks)},onChange:function(){updatePreview()}});
 // Items are optional. The only check left is at Save: an item that is half filled in is never dropped silently.
 function itemsProblem(){return itemsBox.isEditing()?'Finish the part you are adding first: press Add, or Cancel.':''}
 
@@ -641,7 +648,7 @@ async function load(){
   if(classId!==state.classId)return; // the teacher switched class while this was loading
   state.data=data;loadedAt=Date.now();
   // Each part is drawn on its own: one part that fails can never leave the waiting count or list out of date.
-  [drawWaitingCount,buildPick,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
+  [drawWaitingCount,buildPick,itemsBox.refresh,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
   if($('pageNotice').classList.contains('err'))notice('')
 }
 function buildPick(){
@@ -788,7 +795,7 @@ function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,ca
   ids.sort(function(x,y){return String(a.students[x].name).localeCompare(String(a.students[y].name))}).forEach(function(id){
     var s=a.students[id],k=kindOf(a,s),late=isOverdue(a,s),open=sel&&state.sel.kind==='boy'&&state.sel.sid===id,tile=el('button',null,'track-tile k-'+k+(late?' overdue':'')+(open?' open':''));tile.type='button';tile.dataset.boy=id;
     var mark=k==='done'?'✓':k==='handed'?'⏳':k==='returned'?'↩':k==='excused'?'⊘':'',markCls=k==='handed'?'mk wait':'mk';var nm=el('span',s.name,'nm');tile.append(nm);
-    var sentNow=H.handIns(s).files.length;if(sentNow)tile.append(el('span','📎 '+sentNow,'mk'));if(H.unreadCount(s.messages,'teacher'))tile.append(el('span','💬','mk'));if(mark)tile.append(el('span',mark,markCls));
+    var sentNow=H.handIns(s).files.length,pg=HI.pagesSent(a.items,s.files);if(pg&&pg.sent)tile.append(el('span','📒 '+pg.sent+'/'+pg.total,'mk'));else if(sentNow)tile.append(el('span','📎 '+sentNow,'mk'));if(H.unreadCount(s.messages,'teacher'))tile.append(el('span','💬','mk'));if(mark)tile.append(el('span',mark,markCls));
     tile.title=s.name+': '+(k==='excused'?EXCUSE_TEXT[excusedOf(s)]+' · not counted':KIND_TEXT[k])+(late?' · overdue':'')+(s.teacherDone?' · marked done by you':'');tile.setAttribute('aria-label',s.name+': '+KIND_TEXT[k]+(late?', overdue':''));
     tile.onclick=function(){selectBoy(a.id,id)};grid.append(tile)});
   card.append(grid);return card}
@@ -835,7 +842,7 @@ $('viewAssignments').onclick=function(){state.reportView='assignments';renderRep
 $('viewStudents').onclick=function(){state.reportView='students';renderReports()};
 $('reportSort').onchange=function(){state.reportSort=$('reportSort').value;renderReports()};
 $('asgCreate').onclick=function(){resetForm();$('formMsg').textContent='';showScreen('screenCreate')};
-function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);dirty={title:true,details:true,subject:true};itemsBox.set(a.items||[]);resetVoice(a);syncEdit();updatePreview();showScreen('screenCreate')}
+function startEdit(a){var p=pubOf(a);resetForm();state.editing=a.id;state.editingPublication=p;$('formTitle').textContent='Change this assignment';$('publishNow').textContent='Save changes';$('cancelEdit').style.display='';$('title').value=a.title;$('details').value=a.details;$('subject').value=a.subject||'';$('due').value=H.inputFromDue(a.dueAt);var was=HI.autoText(a.items||[],'');state.editAuto=was.title?{title:a.title===was.title,details:(a.details||'').indexOf(was.details)===0,rest:(a.details||'').slice(was.details.length)}:null;dirty={title:false,details:false,subject:true};itemsBox.set(a.items||[]);resetVoice(a);syncEdit();updatePreview();showScreen('screenCreate')}
 // ---------- Side panel ----------
 function renderSide(){var side=$('sidePanel');side.replaceChildren();var sel=state.sel,a=sel&&findAssignment(sel.aid);
   try{
@@ -896,11 +903,15 @@ function excuseBox(a,id){var s=a.students[id],row=el('div',null,'excuse-row'),ms
       try{await api({action:'markExcused',assignmentId:a.id,studentId:id,why:on?'':x[0]});notice(on?s.name+' counts again on “'+a.title+'”.':'Marked '+s.name+' '+x[1]+' on “'+a.title+'” (not counted).',true);await load()}
       catch(e){say(msg,e.message);row.querySelectorAll('button').forEach(function(y){y.disabled=false})}};row.append(b)});
   row.append(msg);return row}
+// Everything he sent: his workbook pages, page by page (missing ones too), then any other photos and files.
+function sentFiles(a,s,sid,now){var read=function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:sid,fileId:fileId})};
+  return [HW.pagesView({studentName:s.name,items:a.items,files:s.files,earlier:HW.earlierIds(s),finished:s.status==='approved',read:read}),
+    HF.gallery({studentName:s.name,files:HW.otherFiles(a.items,now.files),read:read})].filter(Boolean)}
 // What he wrote, recorded and sent (photos, files).
 function workBox(a,id){var s=a.students[id],w=el('div'),now=H.handIns(s);
   if(s.answer&&s.status!=='returned')w.append(el('strong','What '+s.name+' wrote'),el('div',s.answer,'review-work'));
   var clips=H.recordings({role:'teacher',studentName:s.name,messages:now.messages,send:function(body){return api(Object.assign({assignmentId:a.id,studentId:id},body))}});if(clips)w.append(clips);
-  var pics=HF.gallery({studentName:s.name,files:now.files,read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:id,fileId:fileId})}});if(pics)w.append(pics);
+  sentFiles(a,s,id,now).forEach(function(x){w.append(x)});
   return w}
 // Mark done: the boy handed it in another way (on paper, in class). Stored as Done, so it counts as done everywhere.
 function markDoneBox(a,id,sendBack){var s=a.students[id],wrap=el('div',null,'mark-box'),msg=el('div',null,'msg');msg.setAttribute('role','status');
@@ -956,7 +967,7 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
   if(s.submittedAt)c.append(el('p','Handed in '+H.when(s.submittedAt),'count-detail'));
   c.append(el('strong','What '+s.name+' handed in'),el('div',s.answer||'No written answer was added.','review-work'+(s.answer?'':' empty')));
   var clips=H.recordings({role:'teacher',studentName:s.name,messages:now.messages,send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))}});if(clips)c.append(clips);
-  var pics=HF.gallery({studentName:s.name,files:now.files,read:function(fileId){return api({action:'fileRead',assignmentId:a.id,studentId:sid,fileId:fileId})}});if(pics)c.append(pics);
+  sentFiles(a,s,sid,now).forEach(function(x){c.append(x)});
   if(a.items&&a.items.length)c.append(HI.progressTag(a,s));
   if(a.targetUnit==='minutes'&&s.progress)c.append(el('p','Practice time: '+s.progress+' minutes','muted'));
   var grade=el('div',null,'review-grade'),fbWrap=el('div'),starWrap=el('div');

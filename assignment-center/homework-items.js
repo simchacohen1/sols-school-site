@@ -14,15 +14,50 @@
     chazara: { name: 'Chazara', icon: '🔁', url: '../chazara/index.html' },
     shorashim: { name: 'Shorashim', icon: '🌱', url: '../shorashim/revamp/index.html' },
     weeklyQuiz: { name: 'Quiz Center', icon: '❓', url: '../weekly-quiz/index.html' },
-    workbook: { name: 'Workbook page', icon: '📒', url: '' },
+    workbook: { name: 'Workbook', icon: '📒', url: '' },
     other: { name: 'Other', icon: '⭐', url: '' }
   };
-  // The order teachers see on Create Assignment. "Workbook page" is retired from the picker (old assignments still show it).
-  var ORDER = ['posuk', 'mishnayos', 'rashiLetters', 'shorashim', 'weeklyQuiz', 'chazara', 'other'];
+  // The order teachers see on Create Assignment.
+  var ORDER = ['posuk', 'mishnayos', 'workbook', 'rashiLetters', 'shorashim', 'weeklyQuiz', 'chazara', 'other'];
   var SEFORIM = [['Bereishis', 'בראשית'], ['Shemos', 'שמות'], ['Vayikra', 'ויקרא'], ['Bamidbar', 'במדבר'], ['Devarim', 'דברים']];
   var SKILLS = [['reading', 'Reading'], ['translate', 'Translate'], ['understand', 'Understand']];
   var RASHI = [['zayin', 'ז'], ['bet', 'בּ / ב'], ['tsadi', 'צ'], ['alef', 'א'], ['tsadisofit', 'ץ'], ['memsofit', 'ם'],
     ['shin', 'שׁ / שׂ'], ['samech', 'ס'], ['finalreview', 'שׁ / שׂ review']];
+
+  // ---- workbook pages: [31, 32, 33] <-> "31–33" ----
+  var WORKBOOK_PAGES_MAX = 20;
+  function parsePages(text) {
+    var out = [], parts = String(text || '').replace(/pages?|pg\.?/gi, ' ').replace(/\s*(?:[-\u2010-\u2015]|\bto\b)\s*/gi, '-').split(/[\s,;&+]+|\band\b/i).filter(Boolean);
+    if (!parts.length) throw new Error('Write the pages, for example 31-33.');
+    parts.forEach(function (p) {
+      var m = /^(\d{1,3})(?:-(\d{1,3}))?$/.exec(p);
+      if (!m || !Number(m[1])) throw new Error('Write the pages like this: 31-33, or 31, 35.');
+      var from = Number(m[1]), to = m[2] ? Number(m[2]) : from;
+      if (to < from) throw new Error('The last page must come after the first.');
+      for (var n = from; n <= to; n++) if (out.indexOf(n) === -1) out.push(n);
+    });
+    if (out.length > WORKBOOK_PAGES_MAX) throw new Error('Choose ' + WORKBOOK_PAGES_MAX + ' pages or fewer.');
+    return out.sort(function (a, b) { return a - b; });
+  }
+  function pagesText(pages) {
+    var runs = [];
+    (pages || []).forEach(function (n) { var r = runs[runs.length - 1]; if (r && r[1] === n - 1) r[1] = n; else runs.push([n, n]); });
+    return runs.map(function (r) { return r[0] === r[1] ? String(r[0]) : r[0] + '\u2013' + r[1]; }).join(', ');
+  }
+  function pagesLabel(pages) { return (pages.length === 1 ? 'page ' : 'pages ') + pagesText(pages); }
+  // The pages of a workbook item; empty for every other item and for old "Workbook page" items.
+  function pagesOf(item) { var d = item && item.type === 'workbook' && item.details; return d && Array.isArray(d.pages) ? d.pages : []; }
+  // The files sent for one page, newest first.
+  function pageFiles(files, itemId, page) {
+    return (files || []).filter(function (f) { return f.itemId === itemId && (f.pages || []).indexOf(page) !== -1; })
+      .sort(function (a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
+  }
+  // { sent, total } over every workbook page of an assignment, or null when it has none.
+  function pagesSent(items, files) {
+    var out = { sent: 0, total: 0 };
+    (items || []).forEach(function (item) { pagesOf(item).forEach(function (p) { out.total++; if (pageFiles(files, item.id, p).length) out.sent++; }); });
+    return out.total ? out : null;
+  }
 
   function el(tag, text, cls) {
     var n = document.createElement(tag);
@@ -54,6 +89,7 @@
     if (item.type === 'chazara' && d.perek) return rangeText(d) + ' · ' + (d.times > 1 ? d.times + ' times each' : 'once each');
     if (item.type === 'mishnayos' && d.perek) return d.masechta + ' · perek ' + d.perek + ' · ' + (d.to && d.to !== d.from ? 'mishnayos ' + d.from + '–' + d.to : 'mishna ' + d.from);
     if (item.type === 'weeklyQuiz' && d.quizTitle) return d.quizTitle;
+    if (pagesOf(item).length) return iso(d.workbook) + ' · ' + pagesLabel(d.pages);
     if (item.type === 'rashiLetters' && d.letters && d.letters.length) return 'Letters: ' + d.letters.map(function (l) { return iso(lookup(RASHI, l)); }).join('  ');
     return '';
   }
@@ -72,6 +108,7 @@
     if (item.type === 'mishnayos' && d.perek) return t + ': ' + d.masechta + ' ' + span(d);
     if (item.type === 'rashiLetters' && d.letters && d.letters.length) return t + ': ' + d.letters.map(function (l) { return lookup(RASHI, l); }).join(', ');
     if (item.type === 'weeklyQuiz' && d.quizTitle) return t + ': ' + d.quizTitle;
+    if (pagesOf(item).length) return t + ': ' + pagesLabel(d.pages);
     if (item.type === 'other' && item.note) return t + ': ' + item.note;
     return t;
   }
@@ -82,7 +119,8 @@
     var lines = list.map(shortLine), name = lines.length > 2 ? lines.slice(0, 2).join(' + ') + ' + ' + (lines.length - 2) + ' more' : lines.join(' + ');
     if (name.length > 120) name = name.slice(0, 117) + '\u2026';
     var subjects = []; list.forEach(function (i) { var s = SUBJECTS[i.type] || ''; if (subjects.indexOf(s) === -1) subjects.push(s); });
-    var details = lines.map(function (l) { return '\u2022 ' + l; }).join('\n');
+    // The name stays short; the instructions also say which workbook.
+    var details = list.map(function (i, n) { return '\u2022 ' + lines[n] + (pagesOf(i).length ? ' (' + i.details.workbook + ')' : ''); }).join('\n');
     if (note && note.trim()) details += (details ? '\n\n' : '') + note.trim();
     return { title: name, subject: subjects.length === 1 ? subjects[0] : '', details: details.slice(0, 1200) };
   }
@@ -122,6 +160,11 @@
       '.hwi-chip{margin:0!important;min-height:46px;padding:10px 16px!important;border-radius:999px!important;font-size:16px!important;background:#fff!important;color:#1a2744!important;border:2px solid #b8d8f7!important}',
       '.hwi-chip:hover{background:#e8f3fd!important;border-color:#4a9eed!important}',
       '.hwi-chip[hidden]{display:none}',
+      '.hwi-link{margin:6px 12px 0 0!important;padding:0!important;min-height:0!important;background:none!important;border:0!important;color:#1f5f9e!important;font-size:14px!important;font-weight:700;text-decoration:underline}',
+      '.hwi-addname{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}',
+      '.hwi-addname input{flex:1 1 200px;width:auto}',
+      '.hwi-addname button{margin:0!important}',
+      '.hwi-addname[hidden],.hwi-link[hidden]{display:none}',
       '.hwi-wait{color:#7b5700;font-size:14px;font-weight:700}',
       '.hwi-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}',
       '.hwi-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1.5px solid #d6e4f5;border-radius:12px;padding:10px 12px;background:#fff}',
@@ -136,6 +179,7 @@
       '.hwi-tools button{margin:0;padding:6px 10px;min-height:36px;font-size:14px}',
       '.hwi-editor{border:2px solid #7fb2ef;border-radius:14px;padding:14px;background:#f6faff;margin-top:10px;display:grid;gap:10px}',
       '.hwi-editor label{font-weight:700;margin:0}',
+      '.hwi-editor .hwi-grid label{margin-bottom:6px}', // room for the yellow ring around the box in use
       '.hwi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}',
       '.hwi-checks{display:flex;flex-wrap:wrap;gap:8px}',
       '.hwi-checks label{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d6e4f5;border-radius:10px;padding:6px 10px;background:#fff;font-weight:600;cursor:pointer}',
@@ -154,7 +198,9 @@
   // ---------- Teacher: build, edit, reorder and remove items ----------
   // options.chips: show one tap-to-add button per activity (the simple Create Assignment screen).
   // options.loaders: { mishnayos(): Promise<[{key, english, hebrew}]>, mishnayosCounts(key): Promise<[mishnayos per perek]>,
-  //                    weeklyQuiz(): Promise<[{id, title}]> }  (all optional)
+  //                    weeklyQuiz(): Promise<[{id, title}]>,
+  //                    workbooks(): [names], saveWorkbook({add|remove}): Promise<[names]> }  (all optional)
+  // options.available(type): false hides that activity's button (an older server that does not know it yet).
   function builder(container, options) {
     addStyles();
     options = options || {};
@@ -179,6 +225,7 @@
       chipRow.append(b);
     });
     function render() {
+      chipRow.querySelectorAll('[data-activity]').forEach(function (b) { b.hidden = !!options.available && !options.available(b.dataset.activity); });
       list.replaceChildren();
       if (!items.length) list.append(el('li', chipMode ? 'Tap an activity above to add it.' : 'No items yet. Add the first thing students should do.', 'hwi-empty'));
       items.forEach(function (item, i) {
@@ -318,6 +365,59 @@
             var q = quizzes.find(function (x) { return x.id === quizSel.value; });
             return { quizId: quizSel.value, quizTitle: (q && q.title) || '' };
           };
+        } else if (type.value === 'workbook') {
+          var names = (loaders.workbooks ? loaders.workbooks() : []).slice(), book = el('select'), pagesIn = el('input'), phint = el('small', '', 'muted');
+          if (d.workbook && names.indexOf(d.workbook) === -1) names.push(d.workbook);
+          var fillBooks = function (pick) {
+            book.replaceChildren();
+            if (!names.length) { var none = el('option', 'Add a workbook name first'); none.value = ''; book.append(none); }
+            names.forEach(function (n) { var o = el('option', n); o.value = n; book.append(o); });
+            book.value = names.indexOf(pick) !== -1 ? pick : names[0] || '';
+            dropName.hidden = !names.length;
+          };
+          var newName = el('input'), saveName = el('button', 'Save name', 'sec'), addRow = el('div', null, 'hwi-addname');
+          var showAdd = el('button', '＋ Add a workbook name', 'hwi-link'), dropName = el('button', 'Remove this name', 'hwi-link');
+          saveName.type = showAdd.type = dropName.type = 'button';
+          newName.maxLength = 60; newName.placeholder = 'e.g. B3 Vayeira Workbook 1'; newName.setAttribute('aria-label', 'New workbook name');
+          addRow.append(newName, saveName); addRow.hidden = true;
+          showAdd.hidden = !loaders.saveWorkbook;
+          showAdd.onclick = function () { addRow.hidden = !addRow.hidden; if (!addRow.hidden) newName.focus(); };
+          var changeNames = async function (change, button, pick) {
+            button.disabled = true; msg.textContent = '';
+            try { names = await loaders.saveWorkbook(change); fillBooks(pick); return true; }
+            catch (e) { msg.textContent = e.message; return false; }
+            finally { button.disabled = false; }
+          };
+          saveName.onclick = async function () {
+            var want = newName.value.trim().replace(/\s+/g, ' ');
+            if (!want) { msg.textContent = 'Write the name of the workbook.'; newName.focus(); return; }
+            if (!await changeNames({ add: want }, saveName, want)) return;
+            var kept = names.find(function (n) { return n.toLowerCase() === want.toLowerCase(); });
+            if (kept) book.value = kept;
+            newName.value = ''; addRow.hidden = true; pagesIn.focus();
+          };
+          newName.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveName.click(); } });
+          dropName.onclick = function () {
+            if (book.value && root.confirm('Take “' + book.value + '” off this class’s list? Homework you already gave stays as it is.')) changeNames({ remove: book.value }, dropName, '');
+          };
+          fillBooks(d.workbook);
+          if (!loaders.saveWorkbook) dropName.hidden = true;
+          pagesIn.placeholder = 'e.g. 31-33'; pagesIn.maxLength = 80; pagesIn.value = pagesText(d.pages);
+          var bookGrid = el('div', null, 'hwi-grid'); bookGrid.append(field('Workbook', book), field('Pages', pagesIn));
+          detailBox.append(bookGrid, showAdd, dropName, addRow, phint);
+          var pageHint = function () {
+            var list = [];
+            try { list = parsePages(pagesIn.value); } catch (e) { /* said when he presses Add */ }
+            phint.textContent = list.length ? 'Boys send a photo or file of ' + (list.length === 1 ? 'page ' + list[0] : 'each page: ' + list.join(', ')) + '. You check them.' : 'Boys send a photo or file of each page. You check them.';
+          };
+          pagesIn.addEventListener('input', pageHint); pageHint();
+          read = function () {
+            // An old "Workbook page" item (only a note) can be saved again as it was.
+            if (index >= 0 && start.type === 'workbook' && !pagesOf(start).length && !pagesIn.value.trim()) return {};
+            if (!addRow.hidden && newName.value.trim()) throw new Error('Press “Save name” first, so the new workbook is on your list.');
+            if (!book.value) throw new Error('Add the name of the workbook first.');
+            return { workbook: book.value, pages: parsePages(pagesIn.value) };
+          };
         } else if (type.value === 'rashiLetters') {
           var checks = el('div', null, 'hwi-checks'), have = d.letters || [];
           checks.setAttribute('role', 'group'); checks.setAttribute('aria-label', 'Which letters');
@@ -344,6 +444,7 @@
           var item = { id: index >= 0 ? items[index].id : '', type: type.value, details: read() };
           if (type.value === 'other' && !note.value.trim()) throw new Error('Say what he should do.');
           if (noteWrap && note.value.trim()) item.note = note.value.trim();
+          else if (!noteWrap && type.value === 'workbook' && start.note) item.note = start.note;
           if (!item.id) delete item.id;
           if (index >= 0) items[index] = item; else items.push(item);
           closeEditor(); changed();
@@ -359,7 +460,8 @@
     return {
       get: function () { return items.map(function (x) { return JSON.parse(JSON.stringify(x)); }); },
       set: function (next) { items = (next || []).map(function (x) { return JSON.parse(JSON.stringify(x)); }); closeEditor(); },
-      isEditing: function () { return editing !== -1; }
+      isEditing: function () { return editing !== -1; },
+      refresh: render
     };
   }
 
@@ -388,6 +490,9 @@
           a.setAttribute('data-homework-item', item.id);
           a.setAttribute('aria-label', (isDone ? 'Practice again: ' : 'Open: ') + title(item) + (line ? ', ' + line : ''));
           row.append(a);
+        } else if (!isDone && pagesOf(item).length) {
+          var sent = pagesSent([item], assignment.files);
+          row.append(el('span', sent.sent + ' of ' + sent.total + (sent.total === 1 ? ' page' : ' pages') + ' sent', 'hwi-wait'));
         } else if (!isDone && options.teacherMarks && (item.type === 'other' || item.type === 'workbook')) {
           row.append(el('span', 'Your teacher marks this one done', 'hwi-wait'));
         } else if (!isDone && options.markDone) {
@@ -404,11 +509,19 @@
   // Teacher table: "2/3 items".
   function progressTag(assignment, student) {
     var total = (assignment.items || []).length, n = doneCount(assignment.items, student && student.itemsDone);
+    // Only workbook pages: "2/3 pages" says more than "0/1 items".
+    var pages = n < total && assignment.items.every(function (i) { return pagesOf(i).length; }) ? pagesSent(assignment.items, student && student.files) : null;
+    if (pages) {
+      var pt = el('span', pages.sent + '/' + pages.total + ' pages', 'hwi-progress' + (pages.sent === pages.total ? ' all' : ''));
+      pt.title = pages.sent + ' of ' + pages.total + ' pages sent';
+      return pt;
+    }
     var tag = el('span', n + '/' + total + ' items', 'hwi-progress' + (n === total ? ' all' : ''));
     tag.title = n + ' of ' + total + ' checklist items done';
     return tag;
   }
 
   root.HomeworkItems = { MAX_ITEMS: MAX_ITEMS, TYPES: TYPES, describe: describe, title: title, shortLine: shortLine, autoText: autoText, itemUrl: itemUrl, hebNum: hebNum,
+    parsePages: parsePages, pagesText: pagesText, pagesLabel: pagesLabel, pagesOf: pagesOf, pageFiles: pageFiles, pagesSent: pagesSent,
     builder: builder, checklist: checklist, progressTag: progressTag, doneCount: doneCount, addStyles: addStyles };
 })(typeof window !== 'undefined' ? window : globalThis);

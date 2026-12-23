@@ -58,6 +58,7 @@
         case 'fileAdd':
           var type = (/^data:([^;,]+)/.exec(String(body.dataURL || '')) || [])[1] || '';
           var file = { id: nextId(), name: String(body.name || 'File'), type: type, size: Math.round(String(body.dataURL || '').length * 0.75), createdAt: now() };
+          if (body.itemId) { file.itemId = body.itemId; file.pages = body.pages; }
           blobs[file.id] = body.dataURL; a.files.push(file); return { ok: true, file: copy(file) };
         case 'fileRead': return blobs[body.fileId] ? { ok: true, dataURL: blobs[body.fileId] } : fail('That file is not part of the demo.');
         case 'fileRemove': a.files = a.files.filter(function (f) { return f.id !== body.fileId; }); delete blobs[body.fileId]; return { ok: true };

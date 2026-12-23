@@ -246,14 +246,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <script src="../firebase-config.js"></script>
 <script src="../teacher-account.js?v=20261222-demo1"></script>
 <script src="staging-guard.js" data-b3-homework-guard></script>
-<script src="homework-common.js?v=9a53e9cd"></script>
+<script src="homework-common.js?v=16a23d4c"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
-<script src="homework-items.js?v=e1609ebf"></script>
-<script src="homework-files.js?v=0bea3da4"></script>
-<script src="homework-demo.js?v=c65aa8d2"></script>
+<script src="homework-items.js?v=eafbd4c2"></script>
+<script src="homework-files.js?v=2fd442f3"></script>
+<script src="homework-workbook.js?v=40984ffd"></script>
+<script src="homework-demo.js?v=c52ba305"></script>
 <script>
 (function(){'use strict';
-var H=window.HomeworkCommon,HI=window.HomeworkItems,HF=window.HomeworkFiles,el=H.el;
+var H=window.HomeworkCommon,HI=window.HomeworkItems,HF=window.HomeworkFiles,HW=window.HomeworkWorkbook,el=H.el;
 var statusBox=document.getElementById('status'),listBox=document.getElementById('list');
 var filterBar=document.getElementById('filterBar');
 var activeFilters={subject:null,time:null,done:null};
@@ -400,7 +401,7 @@ function twoSides(body){
   var side=el('div',null,'fix-side'),work=el('div',null,'fix-work'),top=el('div',null,'fix-top'),answering=false;
   Array.prototype.slice.call(body.children).forEach(function(x){
     if(x.tagName==='LABEL')answering=true;
-    if(answering)work.append(x);else if(x.matches('[data-files-box]'))top.append(x);else if(x.matches('.note'))side.prepend(x);else side.append(x)});
+    if(answering)work.append(x);else if(x.matches('[data-files-box],[data-workbook-box]'))top.append(x);else if(x.matches('.note'))side.prepend(x);else side.append(x)});
   work.prepend(top);body.append(side,work);
 }
 function cardBody(a){
@@ -426,11 +427,14 @@ function cardBody(a){
   if(a.status==='returned'){var fix=el('div',null,'note');fix.append(el('strong','↩ Your teacher sent this back. '),document.createTextNode(a.feedback||'Listen to what to fix.'));
     if(last&&last.noteVoiceId)fix.append(H.instructionPlayer(function(){return send({action:'voiceRead',messageId:last.noteVoiceId})},{label:'🔊 Listen to your teacher’s note'}));
     fix.append(el('p','Fix it or send new photos, then press Hand In Again.','muted'));c.append(fix)}
+  // Workbook pages: one place for each page, above the microphone so he sees them first. The general photo box stays only when something else is asked too.
+  var pageItems=(a.items||[]).filter(function(i){return HI.pagesOf(i).length}),loose=HW.otherFiles(a.items,now.files);
+  if(pageItems.length)c.append(HW.pagesBox({key:a.id,items:pageItems,files:a.files,earlier:HW.earlierIds(a),canRemove:a.status!=='approved',send:send,onSent:refresh}));
   // Every homework always has a microphone (#755): the recording goes straight to the teacher, who hears it when checking the work.
   c.append(H.recordings({role:'student',key:a.id,messages:now.messages,send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onStart:function(){cardRecording=true},onEnd:function(){cardRecording=false}}));
   // Photos and files (pictures of the workbook, a PDF): chosen, checked, then sent to the teacher.
-  var filesBox=HF.uploader({key:a.id,files:now.files,canChange:true,handedIn:a.status==='submitted'||a.status==='approved',canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
+  var filesBox=pageItems.length&&pageItems.length===a.items.length&&!loose.length?null:HF.uploader({key:a.id,files:loose,canChange:true,handedIn:a.status==='submitted'||a.status==='approved',canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
   var before=H.handInHistory({role:'student',record:a,send:send});if(before)c.append(before);
   var hasRecording=now.messages.some(function(m){return m.voice&&m.role==='student'}),hasFiles=!!now.files.length;
   // Messages tab (#647): a message started here arrives tagged to this homework. It never hands anything in.
@@ -440,7 +444,7 @@ function cardBody(a){
     onRead:function(){var d=c.closest('details'),pane=c.closest('[role=tabpanel]');if(d){var t=d.querySelector('.fold-sum .new-msg');if(t)t.remove()}
       if(pane&&!pane.querySelector('.new-msg')){var tab=document.getElementById(pane.getAttribute('aria-labelledby'));var n=tab&&tab.querySelector('.tab-new');if(n)n.remove()}}}));
   // Simple assignments finish by themselves: nothing to hand in, no checking. Once sent back, he hands it in again.
-  if(a.autoDone&&a.status!=='returned'&&a.status!=='submitted'){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟 You can still send more photos.':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
+  if(a.autoDone&&a.status!=='returned'&&a.status!=='submitted'){c.append(el('p',a.status==='approved'?'All done! Your teacher can see it. 🌟 You can still send more photos.':pageItems.length?'Send every page. You do not need to hand it in: your teacher checks your pages.':'You do not need to hand this in. It is marked done by itself when you finish each part.','muted'));return c}
   function yourAnswer(){if(!a.answer)return;var y=el('div',null,'your-answer');y.append(el('strong','What you handed in'),document.createTextNode(a.answer));c.append(y)}
   if(a.status==='approved'){
     if(a.stars){var st=el('p','★'.repeat(a.stars)+'☆'.repeat(5-a.stars),'stars');st.setAttribute('aria-label',a.stars+' out of 5 stars');c.append(st)}
@@ -485,7 +489,7 @@ async function refresh(){
   }
 }
 if(signedIn)refresh();
-document.addEventListener('visibilitychange',function(){if((signedIn||demo)&&!document.hidden&&!listBox.querySelector('textarea:focus')&&!Msgs.isRecording()&&!cardRecording&&!HF.busy())refresh()});
+document.addEventListener('visibilitychange',function(){if((signedIn||demo)&&!document.hidden&&!listBox.querySelector('textarea:focus')&&!Msgs.isRecording()&&!cardRecording&&!HF.busy()&&!HW.busy())refresh()});
 })();
 </script><script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body></html>

@@ -136,6 +136,8 @@
   .subtabs button{font-size:13px;padding:4px 10px;background:#e2e8f0;color:var(--ink)}
   .subtabs button[aria-selected=true]{background:#334155;color:#fff}
   dialog{border:1px solid var(--line);border-radius:14px;padding:14px;width:min(760px,94vw);max-height:90vh}
+  .logrow{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid #e2e8f0}
+  .logrow span:first-child{color:var(--mut)}
   dialog h2{font-size:17px;margin:0 0 8px}
   dialog h3{font-size:14px;margin:10px 0 6px}
   dialog .chips{max-height:34vh;overflow:auto}
@@ -163,6 +165,7 @@
       <div id="rows" aria-label="Open or close a group"></div>
       <div class="links">
         <button type="button" id="pickOne">Open one game for some boys…</button>
+        <button type="button" id="logBtn">Who changed it</button>
         <a id="planLink" href="one-lock.html?page=plan">Schedules (set the plan)</a>
       </div>
     </div>
@@ -192,6 +195,11 @@
   <div class="actions" id="oneGo"></div>
   <div id="oneNow"></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261222-minutes1"></script>
+<dialog id="log" aria-labelledby="logTitle">
+  <h2 id="logTitle">Who opened or closed what</h2>
+  <div id="logList"></div>
+  <div class="actions"><button type="button" id="logClose">Done</button></div>
+</dialog>
+<script src="one-lock-editor.js?v=20261222-log1"></script>
 </body>
 </html>

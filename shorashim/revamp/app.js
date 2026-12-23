@@ -10,8 +10,29 @@
   const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
-  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
+  const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
+  /* Back (22 Dec 2026: the only way back was to the site's home page). Inside Shorashim the arrow at the top and the browser's own Back
+     go to his levels; from his levels they leave as before. The word check is left alone: leaving it in the middle loses it. */
+  const backLink = document.querySelector('header .back'), homeText = backLink.textContent;
+  let viewNow = '', inHistory = false;
+  const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
+  function markBack(v) {
+    viewNow = v; const inside = canGoBack();
+    backLink.textContent = inside ? '← Back to my levels' : homeText;
+    if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
+  }
+  function backToLevels() {
+    if (!canGoBack()) return false;
+    if (st.mode === 'speed') speedDone();             // each of these saves what he did so far
+    else if (st.mode === 'review') reviewEnd();
+    else if (st.round) finishRound();
+    if (viewNow === 'v-friends') window.ShorashimFriends.leave();
+    renderHome();
+    return true;
+  }
+  backLink.addEventListener('click', ev => { if (backToLevels()) ev.preventDefault(); });
+  window.addEventListener('popstate', () => { if (!inHistory) return; inHistory = false; if (!backToLevels()) history.back(); });
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500;   // a right answer: a quick celebration, then the next question on its own
@@ -732,7 +753,8 @@
   function levelUp(n) {
     const size = (st.bank.levels[n - 1] || { ids: [] }).ids.length, nextLv = levelInfo().n;
     $('luText').textContent = '🎉 Level ' + n + ' complete! 🎉';
-    $('luSub').textContent = 'You mastered all ' + size + ' words. +' + R.LEVEL_BONUS + ' ⭐';
+    const hard = (st.bank.levels[n - 1] || { ids: [] }).ids.filter(id => E.statusOf(st.words[id]) !== 'mastered').length;   // passed with his last hard words still open (engine: lastWords)
+    $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + ' ⭐';
     levelMap($('luMap'), 2);
     $('luGo').textContent = nextLv > n ? 'Start Level ' + nextLv + ' →' : 'Continue';
     $('luGo').onclick = () => next();

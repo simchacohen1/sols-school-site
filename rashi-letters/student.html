@@ -312,9 +312,10 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
   <header class="top"><div class="brand-icon" aria-hidden="true">א</div><div><div class="eyebrow">Discover • Practice • Master</div><h1>Rashi Quest</h1><p>Little letters. Big discoveries. <span lang="he" dir="rtl">אותיות רש״י</span></p></div></header>
 <div class="hud"><span id="welcome">Your letter adventure starts here</span><span id="sessionStars">★ 0 stars this visit</span><button id="soundBtn" aria-pressed="true">Sound on</button></div>
   <div class="card name-gate" id="nameGate">
-    <div class="finish-icon" aria-hidden="true">🔎</div><h2>Become a Rashi detective!</h2><p class="intro-copy">Discover the letters. Crack the words.<br>One small step at a time!</p><p>Sign in once on Fun Torah Tools, then open Rashi Quest.</p>
-    <div><a class="btn" href="../index.html">Go to Fun Torah Tools</a></div>
-    <div id="gateMsg"></div>
+    <div class="finish-icon" aria-hidden="true">🔎</div><h2 id="gateTitle">Checking your account…</h2>
+    <div id="gateSignIn" hidden><p class="intro-copy">Discover the letters. Crack the words.<br>One small step at a time!</p><p>Sign in once on Fun Torah Tools, then open Rashi Quest.</p>
+    <div><a class="btn" href="../index.html">Go to Fun Torah Tools</a></div></div>
+    <div id="gateMsg" role="status"></div>
   </div>
 
   <div class="card" id="modeGate" style="display:none;">
@@ -409,7 +410,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 
 <script src="../student-class.js?v=20261007-tab-login"></script>
 <script src="../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
-<script src="../b3-race.js?v=race-lock-20261130"></script>
+<script src="../b3-race.js?v=20261222-gone1"></script>
 <script src="rashi-letter-marks-core.js?v=20261122-student"></script>
 <script src="../shared/submission-open-core.js?v=20261129-ofs"></script>
 <script src="../shared/open-for-sending-ui.js?v=20261210-staleread"></script>
@@ -755,7 +756,7 @@ async function checkSavedAccess(id){
   let profile=profileSnap.val();
   if(!profile){
     const legacySnap=await db.ref('posukPractice/allowedStudents/'+id).once('value');
-    if(!legacySnap.exists())return {ok:false,reason:'Please sign in again on Fun Torah Tools.'};
+    if(!legacySnap.exists())return {ok:false,signin:true,reason:'Please sign in again on Fun Torah Tools.'};
     const legacy=legacySnap.val()||{};profile={name:legacy.name,active:legacy.active!==false};
   }
   if(profile.active===false)return {ok:false,reason:'Your student access is turned off. Ask your teacher.'};
@@ -766,14 +767,25 @@ let teacherPreview = false;
   const gate=document.getElementById('nameGate'),msg=document.getElementById('gateMsg');
   ['studentNameInput','classPinInput','startBtn'].forEach(id=>{const el=document.getElementById(id);if(el){el.style.display='none';const lab=gate.querySelector('label[for="'+id+'"]');if(lab)lab.style.display='none';}});
   const id=sessionStorage.getItem('b3Games_studentId')||sessionStorage.getItem('posukPractice_studentId')||'';
-  const sendHome=reason=>{msg.innerHTML='';msg.append(document.createTextNode(reason+' '));const a=document.createElement('a');a.href='../index.html';a.textContent='Go to Fun Torah Tools';msg.append(a);};
-  msg.textContent='Checking your account...';
+  const title=document.getElementById('gateTitle'),signIn=document.getElementById('gateSignIn');
+  // "Sign in once" shows only when he really is not signed in. While we look, or when the look-up failed, the card says that instead:
+  // boys who were signed in were told to sign in again (B3 WT, 22 Dec 2026).
+  const sendHome=(reason,kind)=>{
+    msg.replaceChildren(document.createTextNode(kind==='signin'?'':reason+' '));
+    signIn.hidden=kind!=='signin';
+    title.textContent=kind==='signin'?'Become a Rashi detective!':kind==='retry'?'We could not check your account':'Rashi is not open for you right now';
+    if(kind==='retry'){const b=el('button','btn','Try again');b.type='button';b.id='gateRetry';b.onclick=()=>location.reload();const p=document.createElement('p');p.append(b);msg.append(p);}
+    if(kind!=='signin'){const a=document.createElement('a');a.href='../index.html';a.textContent='Go to Fun Torah Tools';msg.append(a);}
+  };
   const guestPreview = !!(window.B3Guest && window.B3Guest.isGuest());
   const account = guestPreview ? {authorized:false} : await new Promise(resolve => {
     const deadline = Date.now() + 10000;
     const wait = () => {
       if(window.B3SiteSettings){
-        window.B3SiteSettings.onAuthStateChanged((user,authorized) => resolve({user,authorized}));
+        window.B3SiteSettings.onAuthStateChanged((user,authorized) => {
+          // The first answer can come before the sign-in is restored: with nobody known yet, keep looking.
+          if((user&&authorized)||id)resolve({user,authorized});
+        });
       }else if(Date.now() < deadline){setTimeout(wait,100);}
       else resolve({authorized:false});
     };
@@ -812,11 +824,15 @@ let teacherPreview = false;
     msg.textContent='';updateRewardHud();gate.style.display='none';showModeGate();return;
   }
   window.__B3_PAGE_AS_BOY__=true; // read by game-gate.js: a teacher found out only now gets the page again, as a teacher
-  if(!id)return sendHome('Please sign in on Fun Torah Tools first.');
-  msg.textContent='Signing you in…';
+  if(!id)return sendHome('','signin');
   try{
-    const result=await checkSavedAccess(id);
-    if(!result.ok)return sendHome(result.reason);
+    // A slow line, or a sign-in that is still being restored: try three times before giving up.
+    let result=null;
+    for(let turn=1;!result;turn++){
+      try{result=await Promise.race([checkSavedAccess(id),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),8000))]);}
+      catch(e){if(turn>=3)throw e;console.warn('Rashi: account check, try '+turn,e);await new Promise(r=>setTimeout(r,1500*turn));}
+    }
+    if(!result.ok)return sendHome(result.reason,result.signin?'signin':'closed');
     msg.textContent='';
     studentName=result.displayName;studentId=result.slug;
     sessionStorage.setItem('b3Games_studentName',studentName);
@@ -825,7 +841,7 @@ let teacherPreview = false;
     gate.style.display='none';
     showModeGate();
     openGradeAlertFromUrl();
-  }catch(e){console.error(e);sendHome('Something went wrong.');}
+  }catch(e){console.error(e);sendHome('Your internet may be slow.','retry');}
 })();
 // Opened from a grade alert on the home page (?gradeAlert=<section id>): show that graded reading with the teacher's marks.
 function openGradeAlertFromUrl(){
@@ -1491,7 +1507,13 @@ async function enterMultiplayer(msgText){
     if(rashiLocks&&rashiLocks.isLocked()){showRashiLocked();return;}
     if(!ROOMS_PATH){area.replaceChildren(el('p','prompt','Ask your teacher to add you to an active class before playing with friends.'));return;}
     const params=new URLSearchParams(location.search),roomCode=params.get('b3MultiplayerRoom'),mode=params.get('b3Multiplayer');
-    if(roomCode){const err=await joinRoom(roomCode,mode==='host');if(err){area.replaceChildren(el('p','prompt',err));const b=el('button','sim-small-btn','← Back to Multiplayer Center');b.onclick=()=>{clearRashiRoomUrl();location.href=multiplayerCenterHref();};area.appendChild(b);}return;}
+    if(roomCode){const err=await joinRoom(roomCode,mode==='host');if(err&&v===viewVersion){
+      // That race is gone. Forget its number (or every new try goes back to it), then offer a friend who is waiting, or a new game.
+      clearRashiRoomUrl();
+      const others=(await db.ref(ROOMS_PATH).once('value')).val()||{};if(v!==viewVersion)return;
+      if(openGames(others).length){watchGames();renderOffers(others,err);return;}
+      const fresh=el('button','btn','Start a new game');fresh.onclick=()=>{fresh.disabled=true;createRoom().catch(()=>enterMultiplayer());};
+      area.replaceChildren(el('p','prompt',err.replace(/ Try another one\.$/,'')),fresh);const b=el('button','sim-small-btn','← Back to Multiplayer Center');b.onclick=()=>{clearRashiRoomUrl();location.href=multiplayerCenterHref();};area.appendChild(b);}return;}
     if(mode==='start'){await createRoom();return;}
     const all=(await db.ref(ROOMS_PATH).once('value')).val()||{};
     if(v!==viewVersion) return;

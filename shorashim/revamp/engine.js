@@ -33,10 +33,12 @@
     practiceCap: 3,          // practice games (memory flip, tracing, flashcard) can bring a word up to this many steps, never all the way: the last needs a meaning game
     needActivities: 2,       // different MEANING question types with a right answer (tracing, flashcard and memory flip are practice, never one of them)
     minGap: 3,               // a right answer is "spaced" when at least this many other questions came since the word was last asked
-    wrongPenalty: 2,         // a wrong answer while learning takes this many spaced rights away
+    wrongPenalty: 1,         // a wrong answer while learning takes this many spaced rights away (was 2: a boy right 6 times out of 10 never finished a level, 22 Dec 2026)
     backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
     maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
     levelSize: 10,
+    lastWords: 2,            // a boy is not held in a level for ever by its last few words: with this many left or fewer...
+    lastWordsAsked: 20,      // ...each asked this many times or more, the level is passed. Those words are not mastered: they keep coming until they are.
     openNextAt: 1,           // a level is done only when ALL its words are mastered; only then do the next level's words start
     batchSize: 5,            // new words come in batches of this many, all met one after another, then played together (owner 2026-12-13)
     wellAlong: 3,            // the next batch comes once every word he is learning has at least this many spaced rights (needSpaced masters it)
@@ -172,15 +174,22 @@
 
   /* ---------- levels ---------- */
   const levelCounts = (bank, words) => bank.levels.map(l => ({ n: l.n, total: l.ids.length, mastered: l.ids.filter(id => statusOf(words[id]) === 'mastered').length }));
-  /* Updates the boy's level profile from his words. A level is complete when all of its words are mastered (a badge is never taken back
+  const timesAsked = w => [w.right, w.wrong].reduce((t, o) => t + Object.values(o || {}).reduce((s, n) => s + (Number(n) || 0), 0), 0);
+  /* All mastered, or only its last stubborn words are left and he really worked on them (RULES.lastWords). */
+  function levelPassed(level, words) {
+    const left = level.ids.filter(id => statusOf((words || {})[id]) !== 'mastered');
+    if (!left.length) return level.ids.length > 0;
+    return left.length <= RULES.lastWords && left.length < level.ids.length / 2 && left.every(id => { const w = normalizeWord((words || {})[id]); return !!w && timesAsked(w) >= RULES.lastWordsAsked; });
+  }
+  /* Updates the boy's level profile from his words. A level is complete when it is passed, see levelPassed (a badge is never taken back
      when a word slips). His working level is the first level from his starting level that is not complete. Returns a new profile plus the events to celebrate. */
   function updateProfile(bank, words, profile) {
     const p = Object.assign({ level: 1, start: 1, openLevels: [1], completed: [] }, clone(profile || {}));
     p.start = Math.max(1, Math.min(bank.levels.length, Number(p.start) || 1));
     p.completed = list(p.completed); p.openLevels = list(p.openLevels);
     const events = [];
-    for (const c of levelCounts(bank, words)) {
-      if (c.total && c.mastered >= c.total && !p.completed.includes(c.n)) { p.completed.push(c.n); events.push({ type: 'levelUp', level: c.n }); }
+    for (const l of bank.levels) {
+      if (!p.completed.includes(l.n) && levelPassed(l, words)) { p.completed.push(l.n); events.push({ type: 'levelUp', level: l.n }); }
     }
     p.completed.sort((a, b) => a - b);
     let lv = p.start;

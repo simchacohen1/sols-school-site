@@ -249,7 +249,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 <script src="homework-common.js?v=9a53e9cd"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
 <script src="homework-items.js?v=e1609ebf"></script>
-<script src="homework-files.js?v=5aa8d1fc"></script>
+<script src="homework-files.js?v=0bea3da4"></script>
 <script src="homework-demo.js?v=c65aa8d2"></script>
 <script>
 (function(){'use strict';
@@ -430,7 +430,7 @@ function cardBody(a){
   c.append(H.recordings({role:'student',key:a.id,messages:now.messages,send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh,
     onStart:function(){cardRecording=true},onEnd:function(){cardRecording=false}}));
   // Photos and files (pictures of the workbook, a PDF): chosen, checked, then sent to the teacher.
-  var filesBox=HF.uploader({key:a.id,files:now.files,canChange:true,canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
+  var filesBox=HF.uploader({key:a.id,files:now.files,canChange:true,handedIn:a.status==='submitted'||a.status==='approved',canRemove:a.status!=='approved',send:function(body){return call(Object.assign({assignmentId:a.id},body))},onSent:refresh});if(filesBox)c.append(filesBox);
   var before=H.handInHistory({role:'student',record:a,send:send});if(before)c.append(before);
   var hasRecording=now.messages.some(function(m){return m.voice&&m.role==='student'}),hasFiles=!!now.files.length;
   // Messages tab (#647): a message started here arrives tagged to this homework. It never hands anything in.
@@ -448,7 +448,7 @@ function cardBody(a){
     yourAnswer();
     return c;
   }
-  if(a.status==='submitted'){c.append(el('p','You handed it in! Your teacher will look at it.','muted'));yourAnswer();return c}
+  if(a.status==='submitted'){c.append(el('p','You handed it in! Your teacher will look at it. Forgot a page? You can still send more photos above.','muted'));yourAnswer();return c}
   var mins=null;
   if(a.targetUnit==='minutes'){
     c.append(el('label','Minutes I practiced'));

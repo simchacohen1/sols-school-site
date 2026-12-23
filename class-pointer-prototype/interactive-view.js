@@ -201,9 +201,38 @@
   function fit(v){
     const f=frameBox(v),wrapper=v.replayer&&v.replayer.wrapper;if(!f||!wrapper)return;
     const frame=v.replayer.iframe;
-    if(frame&&(frame.getAttribute('width')!==String(f.fw)||frame.getAttribute('height')!==String(f.fh))){frame.setAttribute('width',String(f.fw));frame.setAttribute('height',String(f.fh))}
+    if(frame&&(frame.getAttribute('width')!==String(f.fw)||frame.getAttribute('height')!==String(f.fh))){frame.setAttribute('width',String(f.fw));frame.setAttribute('height',String(f.fh));rescroll(v)}
     wrapper.style.transformOrigin='top left';
     wrapper.style.transform='translate('+Math.round(f.ox)+'px,'+Math.round(f.oy)+'px) scale('+f.scale+')';
+  }
+  // Where the teacher's page, and every box in it that scrolls, stands now. Watching, his taller copy cannot scroll as far down as the
+  // teacher's; when his turn began the copy took the teacher's exact size but stayed at the wrong place, so he saw other lines than the
+  // teacher and his taps landed beside what he meant (22 Dec 2026). So the places are kept, and set again whenever the size changes.
+  function noteScroll(v,events){
+    const spots=v.spots||(v.spots=new Map());
+    const walk=(n,depth)=>{
+      if(!n||typeof n!=='object'||depth>400)return;
+      const a=n.attributes;
+      if(a&&(a.rr_scrollTop||a.rr_scrollLeft))spots.set(n.id,{x:Number(a.rr_scrollLeft)||0,y:Number(a.rr_scrollTop)||0});
+      if(Array.isArray(n.childNodes))for(const c of n.childNodes)walk(c,depth+1);
+    };
+    for(const e of events){
+      const d=e&&e.data;if(!d)continue;
+      if(e.type===2&&d.node){
+        spots.clear();walk(d.node,0);
+        if(d.initialOffset)spots.set(d.node.id,{x:Number(d.initialOffset.left)||0,y:Number(d.initialOffset.top)||0});
+      }else if(e.type===3&&d.source===3)spots.set(d.id,{x:Number(d.x)||0,y:Number(d.y)||0});
+    }
+  }
+  function rescroll(v){
+    const r=v.replayer;if(!r||!v.spots||typeof r.getMirror!=='function')return;
+    const mirror=r.getMirror();
+    v.spots.forEach((p,id)=>{
+      try{
+        const n=mirror.getNode(id);if(!n)return;
+        (n.nodeType===9?n.defaultView:n).scrollTo({left:p.x,top:p.y,behavior:'instant'});
+      }catch(_){}
+    });
   }
   let lastTap=0;
   function tap(v,event){
@@ -288,10 +317,11 @@
     replayer.on('resize',size=>{if(v.replayer===replayer&&size&&size.width&&size.height){v.w=size.width;v.h=size.height;fit(v);setTimeout(()=>fit(v),0)}});
     for(const e of events){e.timestamp=base;replayer.addEvent(e)}
     const old=v.frameRoot;v.frameRoot=frameRoot;v.replayer=replayer;v.pics=null;
-    setTimeout(()=>{if(v.frameRoot===frameRoot){frameRoot.style.visibility='visible';v.waiting.style.display='none';fit(v);if(old)old.remove();v.shown=true;v.failed='';report(v,true)}else frameRoot.remove()},100);
+    setTimeout(()=>{if(v.frameRoot===frameRoot){frameRoot.style.visibility='visible';v.waiting.style.display='none';fit(v);rescroll(v);if(old)old.remove();v.shown=true;v.failed='';report(v,true)}else frameRoot.remove()},100);
   }
   function apply(v,events){
     if(!events.length)return;
+    noteScroll(v,events);
     const at=Core.lastFull(events);
     if(at>=0){v.awaitFull=false;rebuild(v,events.slice(at));return}
     if(v.awaitFull||!v.replayer)return;

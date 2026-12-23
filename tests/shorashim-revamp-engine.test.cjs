@@ -44,18 +44,18 @@ test('spaced right answers in only 1 meaning type are not enough, a second meani
   assert.equal(E.statusOf(w), 'mastered');
 });
 
-test('a wrong answer while learning takes 2 spaced rights away but keeps the counts', () => {
+test('a wrong answer while learning takes 1 spaced right away (2 until 22 Dec 2026: boys got stuck) but keeps the counts', () => {
   let w = null;
   for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb']) w = E.applyAnswer(w, A(a, true, D(0), 5));
   assert.equal(w.sp, 3);
   const rights = JSON.stringify(w.right);
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 1);
+  assert.equal(w.sp, 2);
   assert.equal(JSON.stringify(w.right), rights, 'right counts are untouched by a wrong answer');
   assert.equal(w.wrong.match, 1);
   assert.equal(E.statusOf(w), 'learning');
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 0);
+  assert.equal(w.sp, 1);
   assert.equal(E.statusOf(w), 'needs', 'two wrong among the last 3 = needs work');
 });
 

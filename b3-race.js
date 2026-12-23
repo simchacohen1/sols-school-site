@@ -190,9 +190,16 @@
         cleanup(all);
         if (options.roomCode) {
           var joinError = await join(String(options.roomCode), !!options.isHost);
-          if (joinError) showProblem(joinError);
+          if (joinError && v === view) {
+            // The game he came for is gone. Forget its number, or every new try (and a refresh) goes back to the same dead game.
+            clearRoomRoute();
+            var others = (await db.ref(path).once("value")).val() || {};
+            if (v !== view) return;
+            if (openGames(others).length) { startWatch(); renderOffers(others, joinError); } else showGone(joinError);
+          }
           return;
         }
+        if (msg && !openGames(all).length) { showGone(msg); return; }
         if (options.forceCreate || !openGames(all).length) { await createRoom(); return; }
         startWatch(); renderOffers(all, msg);
       } catch (e) { console.error(e); var w2 = draw(); w2.append(el("p", "b3r-prompt", "Could not reach the game server. Try again in a minute."), backBtn()); }
@@ -221,6 +228,18 @@
       w.append(el("h3", null, "Friends are waiting for you!"), found, el("p", "b3r-fb no", msg || ""), backBtn(), own);
     }
 
+    // The game he wanted is not there and nobody else is waiting: he can start one himself, not only read that it closed.
+    function showGone(msg) {
+      var w = draw(), own = el("button", "b3r-btn", "Start a new game"); own.type = "button";
+      own.onclick = function () { own.disabled = true; createRoom().catch(function (e) { console.error(e); showProblem(); }); };
+      w.append(el("p", "b3r-prompt", String(msg).replace(/ Try another one\.$/, "")), own);
+      if (opts.centerUrl) {
+        var browse = el("button", "b3r-small", "Browse other games"); browse.type = "button";
+        browse.onclick = function () { root.location.href = centerHref(); };
+        w.append(browse);
+      }
+      w.append(backBtn());
+    }
     function showProblem(msg) { var w = draw(); w.append(el("p", "b3r-prompt", msg || "Could not set up the race. Try again."), backBtn()); }
     async function createRoom() { if (creating) return; creating = true; try { await createInner(); } finally { creating = false; } }
     async function createInner() {

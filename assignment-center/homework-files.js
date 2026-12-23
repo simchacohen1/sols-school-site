@@ -181,7 +181,8 @@
   }
 
   // ---- the boy's box ----------------------------------------------------------
-  // options: { key, files (already sent), canChange (may send), canRemove (default: canChange), send(body) -> Promise, onSent(), studentName }
+  // options: { key, files (already sent), canChange (may send), canRemove (default: canChange), send(body) -> Promise, onSent(), studentName,
+  //            handedIn: he handed it in already, so the button says that he can still send more }
   function uploader(options) {
     addStyles();
     var key = String(options.key), sent = (options.files || []).slice();
@@ -202,7 +203,7 @@
       if (options.canChange) {
         var input = el('input'); input.type = 'file'; input.multiple = true; input.accept = ACCEPT; input.hidden = true;
         input.setAttribute('data-files-input', key);
-        var pick = el('button', '📎 Upload photos/files', 'hwf-pick'); pick.type = 'button'; pick.setAttribute('data-files-pick', key);
+        var pick = el('button', options.handedIn ? '📎 Forgot a page? Send more' : '📎 Upload photos/files', 'hwf-pick'); pick.type = 'button'; pick.setAttribute('data-files-pick', key);
         pick.onclick = function () { input.click(); };
         input.onchange = function () { add(input.files); input.value = ''; };
         head.append(pick, input);

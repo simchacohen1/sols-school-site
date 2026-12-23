@@ -423,3 +423,17 @@ test('"What\'s open, when" has the lock icon in the teacher bar, the sidebar and
   assert.match(of('whats-open'), /stroke="#dbe6f7".*rect\(8, 21, 32, 23, Y, 4\)/, 'a yellow padlock with a light hoop, seen on the dark sidebar');
   assert.match(read('one-lock-editor.js'), /'⚡ ' \+ Object\.keys\(n\.items/, 'an Open now keeps its bolt');
 });
+
+test('every change is written down: who, what and when; at most 20, and never a boy by name', async () => {
+  const s = world(), go = (body, at) => saveOneLock(s, teacher('t_am'), Object.assign({ classId: 'am' }, body), at, { ownerEmail: OWNER, ownerOnly: false });
+  const recessGames = require('../arcade-open-policy.js').ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === 'recess');
+  await go({ action: 'openNow', who: 'class', items: recessGames, on: false }, MON_1020);
+  assert.deepEqual(record(s).log.map(x => [x.did, x.what, x.by, x.at, x.who]), [['close', 'Recess games', 'Rabbi Am', MON_1020, 'class']]);
+  assert.ok(record(s).log[0].until > MON_1020);
+  const r = await go({ action: 'openNow', who: 'boys', boys: ['b1'], items: ['checkers'] }, LATER);
+  await go({ action: 'endNow', id: r.id }, LATER + 1000);
+  assert.deepEqual(record(s).log.map(x => x.did), ['end', 'open', 'close']);
+  assert.ok(!JSON.stringify(record(s).log).includes('b1'), 'no boy in the record');
+  for (let i = 0; i < 25; i++) await go({ action: 'openNow', who: 'class', items: ['checkers'], on: i % 2 === 0 }, LATER + 2000 + i);
+  assert.equal(record(s).log.length, 20); assert.equal(record(s).log[0].at, LATER + 2024, 'newest first');
+});

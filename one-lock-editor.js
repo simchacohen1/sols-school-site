@@ -388,8 +388,8 @@
     if (!cid) return;
     L.CATEGORIES.forEach(function (c) {
       var g = pic ? groupState(c.id) : { state: 'closed', until: 0 };
-      if (asking === c.id && g.state === 'open') asking = '';
-      if (asking === c.id) { box.appendChild(askRow(c.id)); return; }
+      if (asking === c.id && g.state === 'open' && !breakNow()) asking = '';
+      if (asking === c.id) { box.appendChild(g.state === 'open' ? closeRow(c.id) : askRow(c.id)); return; }
       var pill = !pic ? '…' : g.state === 'open' ? 'Open' : g.state === 'some' ? 'Partly open' : 'Closed';
       var until = g.state !== 'closed' && g.until ? 'until ' + when(g.until) : '';
       var b = el('button', { type: 'button', className: 'grow', 'data-cat': c.id, 'data-state': g.state, 'aria-label': nameOfCat(c.id) + ': ' + pill, disabled: saving || !pic },
@@ -408,8 +408,7 @@
   var MINUTES = [5, 10, 15, 20];
   function howLong(pick, off) {
     var now = Date.now(), ends = endsNow();
-    var m = minute(new Date(now).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
-    var slot = L.classSlotsOf(L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
+    var slot = slotNow();
     var text = slot ? 'Until this ' + (/^b/.test(slot.key) ? 'break' : 'class') + ' ends · ' + when(ends) : 'Until ' + when(ends);
     return [el('button', { type: 'button', className: 'toEnd', text: text, disabled: !!off, onclick: function () { pick(0); } })]
       .concat(MINUTES.filter(function (x) { return now + x * 60000 < ends; }).map(function (x) {
@@ -425,11 +424,27 @@
     row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
     return row;
   }
-  // A tap on an open group closes it at once; on a closed one it asks how long.
+  // The class time or break running now for this class, or undefined.
+  function slotNow() {
+    var now = Date.now(), m = minute(new Date(now).toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }));
+    return L.classSlotsOf(L.withTimes(rec || null, times || {}), now).filter(function (s) { return m >= s.start && m < s.end; })[0];
+  }
+  function breakNow() { var s = slotNow(); return !!s && /^b/.test(s.key || ''); }
+  // Closing during a break asks once more (22 Dec 2026: B3 ET was locked for the last minutes of its break).
+  function closeRow(cat) {
+    var stop = function () { asking = ''; drawNow(); var b = document.querySelector('#rows [data-cat=' + cat + ']'); if (b) b.focus(); };
+    var row = el('div', { className: 'grow asking', 'data-cat': cat, 'data-state': 'closing', role: 'group', 'aria-label': 'Close ' + nameOfCat(cat) + ' during the break?' },
+      [el('b', { text: 'It is break until ' + when(endsNow()) + '. Close ' + nameOfCat(cat) + ' now?' }),
+        el('button', { type: 'button', className: 'toEnd', text: 'Close it now', disabled: saving, onclick: function () { setGroup(cat, false, 0); } }),
+        el('button', { type: 'button', className: 'light', text: 'Keep it open', onclick: stop })]);
+    row.addEventListener('keydown', function (e) { if (e.key === 'Escape') stop(); });
+    return row;
+  }
+  // A tap on an open group closes it at once (during a break it asks first); on a closed one it asks how long.
   function tapGroup(cat, g) {
-    if (g.state === 'open') { setGroup(cat, false, 0); return; }
+    if (g.state === 'open' && !breakNow()) { setGroup(cat, false, 0); return; }
     asking = cat; drawNow();
-    var first = document.querySelector('#rows .asking .toEnd'); if (first) first.focus();
+    var first = document.querySelector(g.state === 'open' ? '#rows .asking .light' : '#rows .asking .toEnd'); if (first) first.focus();
   }
   // The whole group, for the whole class. The message says the end the server saved.
   function setGroup(cat, on, minutes) {
@@ -547,6 +562,19 @@
       saving = false; loadDrafts(true); say(liveOn ? 'Saved. Boys follow it now.' : 'Saved. Nothing follows it yet: boys see no change.'); if (forClass === cid) notes(heads); draw();
     }, function (e) { saving = false; say(/permission/i.test(String(e && (e.code || e.message))) ? 'Could not save: your account cannot change this class’s times.' : e.message, true); draw(); });
   });
+  // Who opened or closed what, newest first (the server keeps the last 20 for each class).
+  function drawLog() {
+    var list = $('logList'), log = rec && rec.log ? Object.keys(rec.log).map(function (k) { return rec.log[k]; }).filter(Boolean) : [];
+    list.textContent = '';
+    if (!log.length) { list.appendChild(el('p', { className: 'empty', text: 'No changes yet. From now on every change is kept here.' })); return; }
+    log.slice(0, 10).forEach(function (x) {
+      var day = new Date(Number(x.at)).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+      var did = x.did === 'plan' ? 'changed the schedule' : (x.did === 'open' ? 'opened ' : x.did === 'close' ? 'closed ' : 'ended ') + (x.what || 'an item') + (x.who === 'boys' ? ' for some boys' : '') + (x.until ? ' until ' + when(x.until) : '');
+      list.appendChild(el('div', { className: 'logrow' }, [el('span', { text: day + ', ' + when(x.at) }), el('span', { text: (x.by || 'Someone') + ' ' + did })]));
+    });
+  }
+  $('logBtn').addEventListener('click', function () { drawLog(); $('log').showModal(); });
+  $('logClose').addEventListener('click', function () { $('log').close(); });
   function showChanged() { $('changed').textContent = rec && rec.changed ? 'Last changed by ' + rec.changed.by + ', ' + when(rec.changed.at) : ''; }
 
   // ---------- classes ----------

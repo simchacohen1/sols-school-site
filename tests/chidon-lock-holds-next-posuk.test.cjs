@@ -9,10 +9,10 @@ test('the lock check exists and reads both the class gate and the tool lock',()=
   assert.match(body,/B3GameGate/);assert.match(body,/B3StudentLock/);
 });
 test('goToPosuk refuses first thing while locked',()=>{
-  assert.match(fn('goToPosuk'),/\{\s*if\(toolIsLockedNow\(\)\)return;/);
+  assert.match(fn('goToPosuk'),/\{\s*if\(toolIsLockedNow\(\)\)\{sayClosed\(\);return;\}/);
 });
 test('loading the selected pesukim refuses while locked',()=>{
-  assert.match(fn('loadSelectedPesukim'),/\{\s*if\(toolIsLockedNow\(\)\)\{\s*resetScroll\(\);\s*return;\s*\}/);
+  assert.match(fn('loadSelectedPesukim'),/\{\s*if\(toolIsLockedNow\(\)\)\{\s*resetScroll\(\);\s*sayClosed\(\);\s*return;\s*\}/);
 });
 test('the game gate exposes isLocked and the student lock exposes feature + isLocked',()=>{
   assert.match(fs.readFileSync('game-gate.js','utf8'),/window\.B3GameGate = \{[^}]*isLocked/);

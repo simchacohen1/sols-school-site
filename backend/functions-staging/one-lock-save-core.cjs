@@ -200,6 +200,24 @@ const dropEnded = (record, now) => {
   if (!Object.keys(record.now).length) delete record.now;
 };
 
+// Who opened or closed what, and when: the last LOG_MAX changes of this class, newest first (22 Dec 2026: a class was locked in the last
+// minutes of its break and nothing said by whom). Only the teacher's name and the items: never a boy's name (boys can read this record).
+const LOG_MAX = 20;
+const CATEGORY_LABEL = { davening: 'Davening', tools: 'Tools', learning: 'Learning games', recess: 'Recess games' };
+function logged(items) {
+  const left = new Set(items), names = [];
+  for (const c of CATEGORY_IDS) {
+    const all = policy.ITEMS.map(i => i.id).filter(id => oneLock.categoryOf(id, null, null) === c);
+    if (all.length > 1 && all.every(id => left.has(id))) { names.push(CATEGORY_LABEL[c] || c); all.forEach(id => left.delete(id)); }
+  }
+  const rest = [...left].map(itemName);
+  return names.concat(rest.length > 3 ? rest.slice(0, 3).concat(`${rest.length - 3} more`) : rest).join(', ').slice(0, 200);
+}
+function addLog(record, entry) {
+  const old = Array.isArray(record.log) ? record.log : isObject(record.log) ? Object.values(record.log) : [];
+  record.log = [entry].concat(old.filter(isObject)).slice(0, LOG_MAX);
+}
+
 // options: { ownerEmail: the owner's e-mail (required), ownerOnly: false only in the tests of the teacher rules }
 async function saveOneLock(store, identity, body, now = Date.now(), options = {}) {
   options = Object.assign({ ownerOnly: OWNER_ONLY }, options);
@@ -240,6 +258,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       if (value == null) { if (isObject(record[part])) { delete record[part][day]; if (!Object.keys(record[part]).length) delete record[part]; } }
       else record[part] = Object.assign(isObject(record[part]) ? record[part] : {}, { [day]: value });
       record.changed = { at: now, by: name };
+      addLog(record, { at: now, by: name, did: 'plan' });
       dropEnded(record, now);
       return { record };
     });
@@ -303,6 +322,7 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
       if (Object.keys(record.now).length >= MAX_NOW) return { problem: 'Too many Open now at once. End one first.' };
       const id = 'n' + now.toString(36) + Math.random().toString(36).slice(2, 6);
       record.now[id] = Object.assign({ who: boys ? 'boys' : 'class' }, boys ? { boys } : {}, { items: Object.fromEntries(items.map(i => [i, on])), at: now, until, by: name });
+      addLog(record, { at: now, by: name, did: on ? 'open' : 'close', what: logged(items), until, who: boys ? 'boys' : 'class' });
       return { record, id, until };
     });
     if (result.problem) fail(400, result.problem);
@@ -316,7 +336,8 @@ async function saveOneLock(store, identity, body, now = Date.now(), options = {}
   if (!/^n[0-9a-z]{1,20}$/.test(id)) fail(400, 'Choose which Open now to end.');
   const result = await store.change(pathOf(classId), current => {
     const record = isObject(current) ? current : {};
-    if (isObject(record.now)) delete record.now[id];
+    const ended = isObject(record.now) ? record.now[id] : null;
+    if (isObject(ended)) { addLog(record, { at: now, by: name, did: 'end', what: logged(Object.keys(isObject(ended.items) ? ended.items : {})), who: ended.who === 'boys' ? 'boys' : 'class' }); delete record.now[id]; }
     dropEnded(record, now);
     return { record };
   });

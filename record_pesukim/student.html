@@ -3133,7 +3133,7 @@ perekSelect.onchange = async () => {
 };
 
 async function loadSelectedPesukim(){
-  if(toolIsLockedNow()){ resetScroll(); return; }
+  if(toolIsLockedNow()){ resetScroll(); sayClosed(); return; }
   const perekNum = parseInt(perekSelect.value);
   const startPosuk = parseInt(posukSelect.value);
   if(!startPosuk){ resetScroll(); return; }
@@ -3350,8 +3350,18 @@ function toolIsLockedNow(){
     return !!(L&&L.feature&&L.isLocked(L.feature));
   }catch(_e){return false}
 }
+// Locked: say so. Before, a tap on a posuk did nothing at all and the boy thought the page was broken (B3 WT, 21 Dec 2026).
+function sayClosed(){
+  const line=document.getElementById('fetchMsg');if(!line)return;
+  // Big and red, in a tag of its own, so the next message on this line goes back to normal by itself.
+  const say=document.createElement('strong');
+  say.textContent='🔒 Posuk Practice is closed right now. Ask your teacher.';
+  say.style.cssText='display:inline-block;font-size:20px;color:#991b1b;background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:8px 16px';
+  line.replaceChildren(say);
+  line.scrollIntoView({block:'nearest'});
+}
 async function goToPosuk(direction){
-  if(toolIsLockedNow())return;
+  if(toolIsLockedNow()){sayClosed();return;}
   if(currentIsRange) return;
   const btn = document.getElementById(direction === 1 ? 'nextPosukBtn' : 'prevPosukBtn');
   btn.disabled = true;

@@ -1,5 +1,5 @@
 (function (root) {
-  // The icon and name of each item in "Open one game for some boys…" (one-lock.html): the SAME icon and name the boys see.
+  // The icon and name of each item in "Open one game…" (one-lock.html): the SAME icon and name the boys see.
   // 1. A tile on the boys' home page: its icon and name (the tool's own name: Chayus Meter, not the boys' "Davening", so the
   //    two Davening items can be told apart), from shared/home-tool-registry.js (the one source of those tiles).
   // 2. Otherwise an Arcade game: its icon and name on the Arcade's own tile. ARCADE is a copy of multiplayer/center.js GAMES;

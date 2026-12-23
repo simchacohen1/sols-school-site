@@ -84,7 +84,7 @@
   .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
   .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
   #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
-  /* Open one game for some boys: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
+  /* Open one game…: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
   #one{width:min(1180px,96vw)}
   #oneItems{display:flex;flex-wrap:wrap;gap:6px 22px}
   #oneItems .grp{min-width:0}
@@ -164,7 +164,7 @@
       <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><p class="preview" id="bannerPreview" hidden></p></div>
       <div id="rows" aria-label="Open or close a group"></div>
       <div class="links">
-        <button type="button" id="pickOne">Open one game for some boys…</button>
+        <button type="button" id="pickOne">Open one game…</button>
         <button type="button" id="logBtn">Who changed it</button>
         <a id="planLink" href="one-lock.html?page=plan">Schedules (set the plan)</a>
       </div>
@@ -187,7 +187,7 @@
   <div class="actions"><button type="button" id="exDone">Done</button></div>
 </dialog>
 <dialog id="one" aria-labelledby="oneTitle">
-  <h2 id="oneTitle">Open one game for some boys</h2>
+  <h2 id="oneTitle">Open one game…</h2>
   <div id="oneItems"></div>
   <h3>For whom</h3>
   <div class="choice" id="oneWho" role="radiogroup" aria-label="For whom"></div>
@@ -200,6 +200,6 @@
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261222-log1"></script>
+<script src="one-lock-editor.js?v=20261223-whole2"></script>
 </body>
 </html>

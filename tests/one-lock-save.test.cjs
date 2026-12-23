@@ -334,7 +334,7 @@ test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his
   // The main screen is one big answer, four rows and one small link; Schedules is its own page.
   assert.match(html, /<h2 id="bannerTitle">/);
   assert.match(html, /body:not\(\.plan\) #notYet\{display:none!important\}/, '"Not in use yet" once only on the main screen');
-  assert.match(html, /<button type="button" id="pickOne">Open one game for some boys…<\/button>/);
+  assert.match(html, /<button type="button" id="pickOne">Open one game…<\/button>/);
   assert.match(html, /<a id="planLink" href="one-lock\.html\?page=plan">/);
   assert.match(js, /'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now'/);
   assert.match(js, /var GROUP_NAME = \{ tools: 'Learning' \};/);

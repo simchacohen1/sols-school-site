@@ -4,7 +4,7 @@
    SIMPLE (owner, 20 Dec 2026: "Simplicity is the key"). The page opens on Right now: one line saying what is open, and four big
    buttons (Davening, Tools, Learning games, Recess games). A tap on a closed group asks how long: until this class or
    break ends (the big button), or 5, 10, 15 or 20 minutes (owner, 22 Dec 2026), and opens it for the whole class; one tap on an
-   open group closes it. One game, or some boys: "Open one game for some boys…", with the same choice of how long.
+   open group closes it. One game, for the class or some boys: "Open one game…", with the same choice of how long.
    "Set the plan" (Schedules) holds what repeats every day, all on one table: School days and Friday from the Class times page,
    then After school and Days off. No tabs and no More (owner, 21 Dec 2026).
    In each time a whole group opens with one tap, and "Just one item…" opens or locks one item unlike its group. Class times and
@@ -454,7 +454,7 @@
     send(body, function (j) { return nameOfCat(cat) + (on ? ' is open' : ' is closed') + ' until ' + when(j.until) + '.'; }, true);
   }
 
-  // ---------- Open one game for some boys… ----------
+  // ---------- Open one game… (starts on "The whole class"; "Some boys" is one tap: owner, 23 Dec 2026) ----------
   function drawOne() {
     // Every item on one screen, as the icon and name the boys see on their own tiles, under a small heading per group. No tabs, no search.
     var box = $('oneItems');
@@ -475,9 +475,9 @@
       box.appendChild(el('section', { className: 'grp', 'data-cat': c.id }, [el('h3', { text: nameOfCat(c.id) }), tiles]));
     });
     var picked = Object.keys(nowPick);
-    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game for some boys';
+    $('oneTitle').textContent = picked.length ? 'Open ' + picked.map(function (id) { return shown({ id: id, name: nameOf(id) }).name; }).join(', ') : 'Open one game…';
     var who = $('oneWho'); who.textContent = '';
-    [['boys', 'Some boys'], ['class', 'The whole class']].forEach(function (o) {
+    [['class', 'The whole class'], ['boys', 'Some boys']].forEach(function (o) {
       var r = el('input', { type: 'radio', name: 'who', value: o[0], checked: nowWho === o[0] });
       r.addEventListener('change', function () { nowWho = o[0]; if (o[0] === 'boys') loadBoys(); drawOne(); });
       who.appendChild(el('label', {}, [r, document.createTextNode(o[1])]));
@@ -525,7 +525,7 @@
     $('one').close();
     send(body, function (j) { return 'Opened until ' + when(j.until) + '.'; }, true).then(function (ok) { if (ok) { nowPick = {}; nowBoys = {}; } });
   }
-  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'boys'; loadBoys(); drawOne(); $('one').showModal(); });
+  $('pickOne').addEventListener('click', function () { nowPick = {}; nowBoys = {}; nowWho = 'class'; loadBoys(); drawOne(); $('one').showModal(); });
 
   // ---------- saving (only through the server) ----------
   function post(body) {

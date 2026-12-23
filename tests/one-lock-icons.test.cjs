@@ -1,5 +1,5 @@
 'use strict';
-// "Open one game for some boys…" shows every item as the icon and name the boys see (owner, 21 Dec 2026):
+// "Open one game…" shows every item as the icon and name the boys see (owner, 21 Dec 2026):
 // the boys' home tile if there is one, otherwise the Arcade tile. All on one screen, a small heading per group, no tabs, no search box.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -61,4 +61,11 @@ test('the picker: one screen of icon tiles under group headings, no tabs, no sea
   assert.match(draw, /className: 'tile'/);
   assert.match(draw, /el\('h3', \{ text: nameOfCat\(c\.id\) \}\)/);
   assert.doesNotMatch(draw, /subtabs\(|type: 'search'|<input/);
+});
+
+test('the picker starts on "The whole class", listed first; "Some boys" is one tap away (owner, 23 Dec 2026)', () => {
+  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
+  assert.match(js, /\$\('pickOne'\)\.addEventListener\('click', function \(\) \{ nowPick = \{\}; nowBoys = \{\}; nowWho = 'class'; loadBoys\(\);/);
+  assert.doesNotMatch(js + require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'one-lock.html'), 'utf8'), /one game for some boys/, 'it is called "Open one game…" now');
+  assert.match(js, /\[\['class', 'The whole class'\], \['boys', 'Some boys'\]\]/);
 });

@@ -40,8 +40,13 @@ test('the main tools use the filters in their own by-boy view', () => {
   for (const p of ['record_pesukim/teacher.html', 'assignment-center/teacher.html', 'rashi-letters/teacher.html', 'shorashim/revamp/teacher.js', 'chazara-cycle/teacher.html', 'student-rewards/teacher.js', 'weekly-quiz/teacher.html'])
     assert.match(read(p), /B3Report/, p);
 });
-test('Daily points and Attendance never show another class', () => {
-  assert.match(read('student-rewards/teacher.js'), /B3Report&&!wanted\)\{state\.classId="";return\}/);
+test('Daily points and Attendance take their days from every Student Rewards class of this class, and only this class', () => {
+  const js = read('student-rewards/teacher.js'), html = read('student-rewards/teacher.html');
+  const grid = js.slice(js.indexOf('function reportGrid()'), js.indexOf('function exportCSV()'));
+  assert.match(grid, /B3RewardsClassDays\.read\(state\.root,f\.classId,R\.inDay,onList\)/);
+  assert.doesNotMatch(grid, /state\.classId|roster\(\)/, 'never one Student Rewards class only: B3 ET has two, and the first one has no days');
+  assert.match(js, /if\(globalThis\.B3Report\)\{state\.classId=wanted;return\}/);
+  assert.ok(html.indexOf('class-days.js?v=') > 0 && html.indexOf('class-days.js?v=') < html.indexOf('"teacher.js?v='));
 });
 test('the page only reads, and is on Teacher Home', () => {
   const html = read('class-reports/index.html');

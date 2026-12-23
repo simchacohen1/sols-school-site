@@ -318,7 +318,7 @@ async function loadRoot(){
   if(!state.classId||!state.root.classes?.[state.classId]?.active){
     const list=activeClasses(),names={};list.forEach(c=>{names[c.id]=c.name});
     const wanted=requestedClassId();
-    if(globalThis.B3Report&&!wanted){state.classId="";return}   // Class Reports asked for a class with no points yet: never show another class
+    if(globalThis.B3Report){state.classId=wanted;return}   // Class Reports: the report finds the class itself (reportGrid), and never shows another one
     state.classId=await B3ClassGate.choose({ids:list.map(c=>c.id),names,requested:wanted||"-"});
   }
   if(!state.draftDirty)prepareDraft();renderClassSelect();setHeader();buildNav();
@@ -1152,14 +1152,14 @@ async function review(sid,key,decision,{quiet=false,reason=""}={}){
 }
 function reportRows(){const out=[];for(const s of roster()){const dates=new Set([...Object.keys(state.root.dailyAwards?.[s.id]?.[state.classId]||{}),...Object.keys(state.root.dailyAttendance?.[s.id]?.[state.classId]||{})]);for(const date of dates){const a=state.root.dailyAttendance?.[s.id]?.[state.classId]?.[date],aw=state.root.dailyAwards?.[s.id]?.[state.classId]?.[date];out.push({student:s.name,date,status:a?.status||"present",points:Number(aw?.points||0)})}}return out.sort((a,b)=>b.date.localeCompare(a.date)||a.student.localeCompare(b.student))}
 /* Class Reports (shared/report-view.js): the same daily history as a grid, boys down the side and days across, newest day first.
-   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up. */
+   Daily points show the points of each day; Attendance shows present or absent. Days come from what was saved, nothing is made up.
+   class-days.js puts together every Student Rewards class that is this site class (B3 ET and B3 WT each have two). */
 function reportGrid(){
-  const R=window.B3Report,points=R.tool==="points",days=new Set(),by={};
-  for(const s of roster()){by[s.id]={};for(const [date,a] of Object.entries(state.root.dailyAttendance?.[s.id]?.[state.classId]||{}))if(R.inDay(date)){days.add(date);(by[s.id][date]||={}).status=a?.status||"present"}
-    for(const [date,aw] of Object.entries(state.root.dailyAwards?.[s.id]?.[state.classId]||{}))if(R.inDay(date)){days.add(date);(by[s.id][date]||={}).points=Number(aw?.points||0)}}
+  const R=window.B3Report,points=R.tool==="points",f=R.filters(),onList=s=>s.b3StudentId?R.inClass(s.b3StudentId):Object.values(f.roster).some(n=>R.sameName(n,s.name));
+  const boys=window.B3RewardsClassDays.read(state.root,f.classId,R.inDay,onList).rows,days=new Set(boys.flatMap(b=>Object.keys(b.days)));
   const list=[...days].sort().reverse(),here=c=>c&&(c.status||"present")!=="absent";
-  const rows=roster().map(s=>{const c=by[s.id];return {s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>c[d]&&!here(c[d])).length,none:list.filter(d=>!(c[d]?.points>0)).length}})
-    .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name)&&(!R.filters().problems||(points?r.none:r.absent)>0));
+  const rows=boys.map(({s,days:c})=>({s,c,total:list.reduce((n,d)=>n+(c[d]?.points||0),0),absent:list.filter(d=>c[d]&&!here(c[d])).length,none:list.filter(d=>!(c[d]?.points>0)).length}))
+    .filter(r=>R.keep(r.s.b3StudentId||r.s.id,r.s.name)&&(!f.problems||(points?r.none:r.absent)>0));
   const say=t=>`<div class="b3-report-empty">${esc(t)}</div>`;
   if(!list.length)return say(`Nothing was saved in ${points?"Daily Points":"Attendance"} for these days (${R.text()}).`);
   if(!rows.length)return say(R.emptyText());

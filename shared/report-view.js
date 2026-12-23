@@ -21,6 +21,7 @@
     var n = C.norm(name);   // Student Rewards has its own ids: the name decides
     return !!n && x.boys.some(function (b) { return C.norm(x.roster[b]) === n; });
   }
+  function sameName(a, b) { return !!C.norm(a) && C.norm(a) === C.norm(b); }
   function inClass(id) { return !!f().roster[id]; }
   function inDay(day) { var x = f(); return !!day && (!x.from || day >= x.from) && (!x.to || day <= x.to); }
   function hasRange() { var x = f(); return !!(x.from || x.to); }
@@ -30,7 +31,7 @@
   function hasItem(text) { var i = f().item.toLowerCase(); return !i || String(text || '').toLowerCase().indexOf(i) >= 0; }
   function changed() { listeners.forEach(function (fn) { try { fn(f()); } catch (e) { console.error('Class Reports filter', e); } }); }
 
-  var api = root.B3Report = { tool: tool, filters: f, keep: keep, inClass: inClass, inDay: inDay, inRange: inRange, hasRange: hasRange, msRange: msRange, ref: ref, hasItem: hasItem,
+  var api = root.B3Report = { tool: tool, filters: f, keep: keep, inClass: inClass, sameName: sameName, inDay: inDay, inRange: inRange, hasRange: hasRange, msRange: msRange, ref: ref, hasItem: hasItem,
     text: function () { return C.rangeText(f()); }, shortDay: C.shortDay, onChange: function (fn) { listeners.push(fn); }, changed: changed, prepare: function () { if (prepare) prepare(); } };
 
   /* ---------- hiding what is not the by-boy view ---------- */

@@ -95,6 +95,13 @@
           "items": [
             "A boy who is signed in is no longer told to sign in again while the page checks his account."
           ]
+        },
+        {
+          "title": "Quiz Center",
+          "icon": "📝",
+          "items": [
+            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen."
+          ]
         }
       ]
     },

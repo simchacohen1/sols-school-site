@@ -1,5 +1,5 @@
 'use strict';
-// Quiz Center teacher page, 2026-12-14: (1) one thin row per quiz so 10-12 fit at 1366x768, (2) subject tags with an icon
+// Quiz Center teacher page, 2026-12-14: (1) one row per quiz (big and easy to read since 2026-12-22, owner), (2) subject tags with an icon
 // and a subject filter next to the search, (3) Given ("assigned") quizzes show "x of y boys finished", the class average and
 // a Results button, (4) Rename in the ⋯ menu (and a ✎ Rename next to names the page made up, like "Any subject – Dec 11").
 // Fails if a later session silently undoes any of it.
@@ -47,7 +47,7 @@ test('class average: only boys who finished count, rounded; nobody finished = no
   assert.equal(S.classAverage(['x'], () => undefined), null);
 });
 
-test('1. one thin row per quiz: subject tag, name, question count, Give / View / Edit and a ⋯ menu', () => {
+test('1. one row per quiz: subject tag, name, question count, Give / View / Edit and a ⋯ menu', () => {
   const list = between(builder, 'function renderQuizList()', '/* =====================  VIEW a quiz');
   for (const x of ["'quiz-item qrow subj-' + subject", 'subjectTagEl(subject)', "class: 'qrow-name'", "text: n + ' q'", "text: 'Give to class'", "text: 'View'", "text: 'Edit'", 'rowMenu(name, ['])
     assert.ok(list.includes(x), x);
@@ -61,7 +61,7 @@ test('1. one thin row per quiz: subject tag, name, question count, Give / View /
   assert.match(css, /\.home-quizzes \.qrow \.quiz-item-actions\{flex:none;flex-wrap:nowrap/);
   // the list still scrolls only inside its own box
   assert.match(css, /#stepLibrary \.home-quizzes #quizList\{[^}]*overflow:auto/);
-  // drafts use the same thin rows
+  // drafts use the same rows
   assert.match(builder, /class: 'quiz-item qrow draft'/);
 });
 
@@ -124,13 +124,13 @@ test('4. Rename: in the ⋯ menu, and a ✎ Rename right next to a made-up name;
   assert.match(save, /quizzes\[id\]\.title = old; renderQuizList\(\); pageNote\('Could not rename the quiz/);
 });
 
-test('room for 12 rows: the empty note line above the list takes no space, and done-notes close by themselves', () => {
+test('room for the list: the empty note line above the list takes no space, and done-notes close by themselves', () => {
   assert.match(css, /#libraryMsg:empty\{display:none\}/);
   assert.match(builder, /if \(el\.id === 'libraryMsg' && text && kind !== 'error'\) \{ clearTimeout\(pageNote\._t\); pageNote\._t = setTimeout\(/);
 });
 
 test('the page loads the new builder and stylesheet (old copies are not served from the cache)', () => {
-  assert.match(html, /teacher-redesign\.css\?v=2026121[48]-qc[34]/);
+  assert.match(html, /teacher-redesign\.css\?v=20261222-big/);
   assert.match(html, /teacher-builder\.js\?v=2026121[48]-qc[34]/);
 });
 
@@ -150,4 +150,21 @@ test('Home layout (owner mockup 2026-12-14): Create a Quiz is one row on top wit
   assert.match(css, /\.home-stack \.create-cards\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   // no teacher-facing text still calls the tabs Current / Given / Past
   for (const old of ["'Move to Past'", "'Move to Current'", 'Given list', 'No given ', 'in Current and', 'from Past']) assert.ok(!builder.includes(old), old);
+});
+
+test('owner 2026-12-22: big and easy to read, full width (no going back to thin lines and tiny text)', () => {
+  const big = css.slice(css.indexOf('/* ---------- Big and easy to read'));
+  assert.ok(big.length > 1000 && big.length < css.length, 'the big sizes are the last word in the stylesheet');
+  assert.match(big, /\.wrap,\.header-inner\{max-width:none\}/);
+  // no text in this part is under 16px (letter-spaced icons aside, every font-size here is 16px or more, except the tiny lock mark)
+  for (const m of big.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) assert.ok(Number(m[1]) >= 14, m[0]);
+  const px = (re, what) => { const m = big.match(re); assert.ok(m, what); return Number(m[1]); };
+  assert.ok(px(/#quizList>\.quiz-item\.qrow\{min-height:(\d+)px/, 'row height') >= 50);
+  assert.ok(px(/\.home-stack \.qrow \.quiz-item-title\{font-size:(\d+)px/, 'quiz name') >= 18);
+  assert.ok(px(/\.home-stack \.qrow \.quiz-item-actions button\{font-size:(\d+)px/, 'button text') >= 16);
+  assert.ok(px(/\.home-stack \.qrow \.quiz-item-actions button\{[^}]*min-height:(\d+)px/, 'button height') >= 40);
+  assert.ok(px(/\.home-stack \.quiz-tab\{[^}]*font-size:(\d+)px/, 'tabs') >= 16);
+  assert.ok(px(/\.wq-grid td\.stname\{font-size:(\d+)px/, 'Quiz control names') >= 17);
+  assert.match(big, /#panelResults table,#panelProgress table\{font-size:17px\}/);
+  assert.match(big, /@media\(min-width:1700px\)/);
 });

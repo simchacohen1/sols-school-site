@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // Quiz Center teacher page, 2026-12-14, on a staging PREVIEW channel with a teacher in a temporary class:
-//   1. one thin row per quiz: 12 quizzes show at 1366x768 with no scrolling (page or list)
+//   1. one row per quiz, big and easy to read (owner, 2026-12-22): at least 6 whole quizzes show at 1366x768, the rest scroll in the list
 //   2. subject tags with an icon, and the subject filter next to the search
 //   3. Given quizzes: "x of y boys finished", the class average and a Results button
 //   4. Rename from the ⋯ menu and from the ✎ Rename next to an "Any subject – <date>" name; change the subject from the ⋯ menu
@@ -133,7 +133,7 @@ test.afterAll(async () => {
   await teacher?.context().close().catch(() => undefined);
 });
 
-test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolling, each with its subject tag', async () => {
+test('1. one row per quiz, tall and easy to read, at least 6 on screen at 1366x768, each with its subject tag', async () => {
   for (const id of Object.keys(QUIZZES)) await expect(row(id)).toBeVisible();
   const m = await teacher.evaluate(() => {
     const list = document.getElementById('quizList')!, box = list.getBoundingClientRect();
@@ -142,10 +142,8 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   });
   console.log('ROWS', JSON.stringify(m));
   expect(m.count).toBeGreaterThanOrEqual(12);
-  expect(m.maxRowH, 'each row is one thin line').toBeLessThanOrEqual(40);
-  // the redesign spec may add one more quiz to the same class: at least 12 rows are fully on screen, the rest scroll in the list
-  expect(m.fullyShown, '12 quizzes show without scrolling').toBeGreaterThanOrEqual(12);
-  if (m.count === 12) expect(m.listScroll, 'the list does not need scrolling for 12 quizzes').toBeLessThanOrEqual(1);
+  expect(m.maxRowH, 'each quiz is still one line').toBeLessThanOrEqual(64);
+  expect(m.fullyShown, 'at least 6 whole quizzes show').toBeGreaterThanOrEqual(6);
   // subject tags: picked subject wins, otherwise it comes from the Topic
   await expect(row('qcc04').locator('.qrow-subj')).toHaveText(/📘\s*Mishnayos/);
   await expect(row('qcc05').locator('.qrow-subj')).toHaveText(/⚖️\s*Halacha/);
@@ -156,10 +154,10 @@ test('1. one thin line per quiz: all 12 quizzes show at 1366x768 without scrolli
   // the long name shrinks with … instead of making the row taller
   // (the list is full width since the 2026-12-14 layout, so the name may now fit; it must stay on one line and end in … when it does not)
   const t = await row('qcc09').locator('.quiz-item-title').evaluate(e => { const c = getComputedStyle(e); return { ws: c.whiteSpace, to: c.textOverflow, h: e.getBoundingClientRect().height }; });
-  expect(t.ws, 'the long name stays on one line').toBe('nowrap'); expect(t.to, 'a name that does not fit ends in …').toBe('ellipsis'); expect(t.h).toBeLessThan(26);
+  expect(t.ws, 'the long name stays on one line').toBe('nowrap'); expect(t.to, 'a name that does not fit ends in …').toBe('ellipsis'); expect(t.h).toBeLessThan(32);
   await fitsAndNoOverlap(teacher, 'current 1366x768');
   await rowsKeepControlsInside(teacher, 'current 1366x768');
-  await shot(teacher, 'my-quizzes-12-rows-1366x768');
+  await shot(teacher, 'my-quizzes-1366x768');
 });
 
 test('2. the subject filter next to the search shows only that subject (on Ready to Give and Assigned)', async () => {
@@ -242,7 +240,7 @@ test('5. Assigned: "x of y boys finished", the class average and a Results butto
   await expect(g.locator('.qrow-finished')).toHaveText(/^2 of \d+ boys finished$/, { timeout: 30000 });
   await expect(g.locator('.qrow-avg')).toHaveText('Avg 85%');
   await expect(g.getByRole('button', { name: /^Results/ })).toBeVisible();
-  expect((await g.boundingBox())!.height, 'the given row is one thin line').toBeLessThanOrEqual(40);
+  expect((await g.boundingBox())!.height, 'the given row is one line').toBeLessThanOrEqual(64);
   await fitsAndNoOverlap(teacher, 'given 1366x768');
   await rowsKeepControlsInside(teacher, 'given 1366x768 (long class name)');
   await teacher.waitForTimeout(500);
@@ -263,4 +261,81 @@ test('6. no page scrolling and nothing overlapping at laptop, small laptop and C
     await shot(teacher, 'given-' + w + 'x' + h);
   }
   await teacher.setViewportSize({ width: 1366, height: 768 });
+});
+
+// Owner, 2026-12-22: the page was too small. Big and easy to read on a normal laptop (1366x768) and on 1920x1080, on Home, Assigned,
+// Quiz control and Reports: every word at least 16px, tall rows, big buttons, and the full width of the window used.
+async function smallText(page: Page) {
+  return page.evaluate(() => {
+    const out = new Set<string>();
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const t = (walk.currentNode.textContent || '').trim(), e = walk.currentNode.parentElement;
+      if (!t || !e || !e.closest('#mainContent, header .header-inner') || !e.offsetParent || e.closest('[aria-hidden="true"], .sr-only, .wq-sr, option, script, style, details:not([open]) > :not(summary)')) continue;
+      const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+      const px = parseFloat(getComputedStyle(e).fontSize);
+      if (px < 16) out.add(px + 'px ' + e.tagName.toLowerCase() + '.' + String(e.className).slice(0, 30) + ': ' + t.slice(0, 40));
+    }
+    document.querySelectorAll('#mainContent input, #mainContent select').forEach(e => { if ((e as HTMLElement).offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16) out.add('control ' + e.id); });
+    return [...out];
+  });
+}
+test('7. big and easy to read, full width, on Home, Assigned, Quiz control, Results and Student Progress', async () => {
+  // a quiz that is still out, so Quiz control has a real grid: the same boys and answers as the ended one
+  await teacher.evaluate(async (root) => {
+    const db = (window as any).firebase.database();
+    const l = (await db.ref(root + '/launches/qccL1').once('value')).val(); delete l.endedAt; l.createdAt = Date.now(); l.started = true;
+    for (let i = Object.keys(l.expectedStudents).length; i < 11; i++) l.expectedStudents['qcc-boy-more-' + i] = true;   // a class of 11
+    const a = (await db.ref(root + '/responses/qccL1').once('value')).val();
+    await db.ref(root + '/launches/qccL2').set(l); await db.ref(root + '/responses/qccL2').set(a);
+  }, QROOT);
+  await teacher.waitForFunction(`!!(allLaunches && allLaunches.qccL2)`, null, { timeout: 30000 });
+  const screens: [string, string][] = [
+    ['home', `showTab('setup');showSetupStep('library');setQuizTab('current')`],
+    ['assigned', `showTab('setup');showSetupStep('library');setQuizTab('given')`],
+    ['quiz-control', `showTab('live');selectRunning('qccL2')`],
+    ['results', `showTab('results');openResultsLaunch('qccL1')`],
+    ['progress', `showTab('progress')`],
+    ['give', `showTab('setup');giveQuizToClass('qcc01')`],
+  ];
+  const problems: string[] = [];
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    await teacher.setViewportSize({ width: w, height: h });
+    for (const [name, js] of screens) {
+      await teacher.evaluate(js); await teacher.waitForTimeout(1200);
+      await shot(teacher, 'big-' + name + '-' + w + 'x' + h);
+      const where = name + ' ' + w + 'x' + h;
+      for (const s of await smallText(teacher)) problems.push(where + ': ' + s);
+      const m = await teacher.evaluate(() => {
+        const box = document.querySelector('.panel.active')!.getBoundingClientRect();
+        const rows = [...document.querySelectorAll('#quizList .quiz-item.qrow')].filter(r => (r as HTMLElement).offsetParent);
+        const btns = [...document.querySelectorAll('#quizList .quiz-item-actions button')].filter(b => (b as HTMLElement).offsetParent);
+        return { side: innerWidth - box.width, over: document.documentElement.scrollWidth - innerWidth, row: rows.length ? Math.min(...rows.map(r => r.getBoundingClientRect().height)) : 99, btn: btns.length ? Math.min(...btns.map(b => b.getBoundingClientRect().height)) : 99 };
+      });
+      if (m.side > 60) problems.push(where + ': ' + Math.round(m.side) + 'px of the width is empty');
+      if (m.over > 1) problems.push(where + ': the page scrolls sideways');
+      if (m.row < 48) problems.push(where + ': a quiz row is only ' + m.row + 'px tall');
+      if (m.btn < 36) problems.push(where + ': a row button is only ' + m.btn + 'px tall');
+      if (name === 'quiz-control') {
+        // without the staging-only notice bar, so the height is the one teachers get on the real site
+        await teacher.addStyleTag({ content: '.b3-staging-notice{display:none!important}' });
+        await teacher.evaluate(() => window.dispatchEvent(new Event('resize'))); await teacher.waitForTimeout(600);
+        const seen = await teacher.evaluate(() => {
+          const box = document.querySelector('.wq-responses .grid-wrap')!.getBoundingClientRect(), foot = document.querySelector('#liveGrid tfoot td')!.getBoundingClientRect();
+          const rows = [...document.querySelectorAll('#liveGrid tbody tr')].map(r => r.getBoundingClientRect());
+          return { rows: rows.length, seen: rows.filter(r => r.bottom <= Math.min(box.bottom, foot.top) + 2).length };
+        });
+        console.log('LIVE ROWS', where, JSON.stringify(seen));
+        await shot(teacher, 'live-class-of-11-' + w + 'x' + h);
+        if (seen.seen < Math.min(11, seen.rows)) problems.push(where + ': only ' + seen.seen + ' of ' + seen.rows + ' boys show without scrolling');
+      }
+      if (name === 'results' || name === 'progress') {
+        const cut = await teacher.evaluate(() => { return Math.max(...[...document.querySelectorAll('.panel.active .grid-wrap')].map(b => b.scrollWidth - b.clientWidth)); });
+        if (cut > 2) problems.push(where + ': a table is cut off by ' + cut + 'px');
+      }
+      if (name === 'home' || name === 'assigned') { await fitsAndNoOverlap(teacher, where); await rowsKeepControlsInside(teacher, where); }
+    }
+  }
+  await teacher.setViewportSize({ width: 1366, height: 768 });
+  expect(problems, 'everything is big and uses the whole width').toEqual([]);
 });

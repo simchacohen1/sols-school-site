@@ -140,7 +140,7 @@ test('normal practice is only about the meaning; the Shoresh games open after ma
 
     // ---- My Path: opens after his first finished level that has shoresh words
     await mine('clean'); await mine('master', bank.levels[0].ids); await open(); await expect(btn).toHaveText('🔒 Shoresh games 10 words to go');
-    await mine('master', bank.levels[1].ids); await open(); await expect(btn).toHaveText('🔍 Shoresh games'); await expect(s.locator('#levelTitle')).toHaveText('Level 3');
+    await mine('master', bank.levels[1].ids); await open(); await expect(btn).toHaveText('🔍 Shoresh games'); await expect(s.locator('#levelTitle')).toHaveText('Level 5');
     await fits('my-path-open-after-level-2');
     await btn.click(); const path2 = await play(s, 99); expect(path2.over).toBe(true); expect(path2.games).toEqual(['findshoresh', 'findshoresh', 'spotwords', 'spotwords']);   // Level 2 has 2 shoresh words
     expect(errors, 'no page errors').toEqual([]);

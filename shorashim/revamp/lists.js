@@ -8,7 +8,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function (Quiz) {
   'use strict';
   const ID_RE = /^[a-z0-9-]{3,40}$/;
-  const MIN = 6, MAX = 300, LEVEL = 10, MAX_HE = 60, MAX_EN = 80, MAX_NAME = 60;
+  const MIN = 6, MAX = 300, LEVEL = 10, SMALL = 5, MAX_HE = 60, MAX_EN = 80, MAX_NAME = 60;
   const HEB = /[֐-׿]/;
   const clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
@@ -48,7 +48,20 @@
     return { ok: !problems.length, problems: Array.from(new Set(problems)) };
   }
 
-  /* A list of words becomes a bank: levels of 10 in the list's own order (a last level of fewer than 5 words shares its words with the level before, so no level is tiny or over 10). */
+  /* Levels of 5 (owner 2026-12-22). The words are still laid out in tens, as the boys' saved progress knows them, and every level of 8 to 10 words is cut
+     in two; one of 5 to 7 stays whole. So an old level always begins at a new one: level.was = its old number (engine.js, "levels of 5"). Gives a new bank. */
+  function halves(bank) {
+    if (bank.levelSize === SMALL) return bank;
+    const levels = [], of = new Map();
+    bank.levels.forEach(l => {
+      const cut = l.ids.length >= 8 ? Math.ceil(l.ids.length / 2) : l.ids.length;
+      [l.ids.slice(0, cut), l.ids.slice(cut)].filter(ids => ids.length).forEach(ids => { levels.push({ n: levels.length + 1, ids, was: l.n }); ids.forEach(id => of.set(id, levels.length)); });
+    });
+    const out = Object.assign({}, bank, { levelSize: SMALL, levels, entries: bank.entries.map(e => Object.assign({}, e, { level: of.get(e.id) })) });
+    delete out._byId; delete out._qById; return out;
+  }
+
+  /* A list of words becomes a bank: first tens in the list's own order (a last level of fewer than 5 words shares its words with the level before, so no level is tiny or over 10), then halves(). */
   function toBank(entries, meta) {
     const list = (entries || []).map(e => ({ id: String(e.id), he: String(e.he), en: String(e.en) }));
     const chunks = [];
@@ -59,7 +72,7 @@
     }
     const out = [], levels = [];
     chunks.forEach((c, i) => { levels.push({ n: i + 1, ids: c.map(e => e.id) }); c.forEach(e => out.push(Object.assign({}, e, { level: i + 1 }))); });
-    return { key: meta && meta.key || '', name: meta && meta.name || '', levelSize: LEVEL, entries: out, levels };
+    return halves({ key: meta && meta.key || '', name: meta && meta.name || '', levelSize: LEVEL, entries: out, levels });
   }
 
   /* what a teacher's list looks like in the database: words keyed by id, with their order */
@@ -73,7 +86,7 @@
   function activeFor(o) {
     const settings = o.settings || {}, key = String(settings.listKey || 'vocab1');
     const meta = (o.builtin || []).find(l => l.key === key);
-    if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Levels 1-3', count: o.vocabBank.entries.length, bank: o.vocabBank };
+    if (key === 'vocab1') return { key, name: (meta && meta.name) || 'Vocab Levels 1-3', count: o.vocabBank.entries.length, bank: halves(o.vocabBank) };
     if (meta && meta.entries) return { key, name: meta.name, count: meta.entries.length, bank: toBank(meta.entries, { key, name: meta.name }) };
     if (/^c-[a-z0-9]{3,38}$/.test(key)) {
       const entries = fromStored(o.custom), v = validate(entries);
@@ -115,5 +128,5 @@
     return list.filter(x => x.status !== 'mastered').concat(list.filter(x => x.status === 'mastered'));
   }
 
-  return { perekBank, perekWords, perekList, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, toStored, fromStored, activeFor, hash8 };
+  return { perekBank, perekWords, perekList, ID_RE, MIN, MAX, LEVEL, MAX_NAME, hebKey: Quiz.hebKey, makeId, newListId, parseLines, validate, toBank, halves, toStored, fromStored, activeFor, hash8 };
 });

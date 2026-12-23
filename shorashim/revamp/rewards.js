@@ -54,7 +54,7 @@
   const unlockedGames = (s, saved) => GAMES.filter(g => (saved && saved[keyOf('game', g.key)]) || state(s).total >= g.at).map(g => g.key);
 
   /* Extra points on top of the answer itself: a word becoming mastered and a short run of right answers. */
-  const MASTERED_BONUS = 25, LEVEL_BONUS = 100, STREAK_BONUS = { 3: 3, 5: 5, 10: 10 };
+  const MASTERED_BONUS = 25, LEVEL_BONUS = 50 /* was 100 with levels of 10 words */, STREAK_BONUS = { 3: 3, 5: 5, 10: 10 };
   function extras(o) {
     let bonus = 0; const notes = [];
     if (o.ok && STREAK_BONUS[o.streak]) { bonus += STREAK_BONUS[o.streak]; notes.push('🔥 ' + o.streak + ' in a row!'); }

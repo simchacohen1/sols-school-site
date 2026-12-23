@@ -16,7 +16,7 @@
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
     const current = () => ctx.settings.listKey || 'vocab1';
 
-    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Levels 1-3', note: 'The main path: Vocab 1, then 2, then 3, 10 words to a level', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.note, count: l.count })));
+    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Levels 1-3', note: 'The main path: Vocab 1, then 2, then 3, 5 words to a level', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.note, count: l.count })));
     const nameOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
     const countOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
 

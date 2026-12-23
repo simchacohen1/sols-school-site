@@ -1,10 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
+import Lists from '../shorashim/revamp/lists.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
-// Shorashim "Test my level again" (owner 2026-12-16): a boy on level 10 asks for a new test, knows everything up to level 29 and moves to level 30.
-// He keeps what he mastered, can do it once a day, and the teacher sees when and how many levels. A boy who misses never moves down.
+// Shorashim "Test my level again" (owner 2026-12-16): a boy saved on Level 11 of the old levels of 10 is on Level 21 of the levels of 5
+// (owner 2026-12-22), asks for a new test, knows everything up to level 56 and moves to level 57.
+// He keeps what he mastered, can do it 3 times a day, and the teacher sees when and how many levels. A boy who misses never moves down.
 // Run it alone: the other Shorashim specs use the same two boys and clear their data.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -38,8 +40,8 @@ const overlaps = (p: Page) => p.evaluate(() => {
   }
   return bad;
 });
-async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls: string) {
-  await p.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls: string, site = SITE) {
+  await p.goto(site + '/', { waitUntil: 'domcontentloaded' });
   await p.locator('#studentNameInput').fill(acct.name);
   await p.locator('#classPinInput').fill(acct.passcode);
   await p.locator('#studentSignInBtn').click();
@@ -67,15 +69,15 @@ async function takeTest(p: Page, bank: any, below: number, shotName?: string) {
   return levels;
 }
 
-test('Test my level again: level 10 to level 30, once a day, nothing lost, never down; the teacher sees it', async ({ browser }) => {
+test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; nothing lost, never down; the teacher sees it', async ({ browser }) => {
   test.setTimeout(12 * 60 * 1000);
   const ownClass = !process.env.FTT_SHORASHIM_CLASS;
   if (ownClass) { try { tempClass('delete', 'TEST-SHORASHIM-RETEST'); } catch (_) { /* nothing left over */ } }
   const CLASS = process.env.FTT_SHORASHIM_CLASS || tempClass('create', '--name', 'shorashim-retest', '--student', A1, '--student', A2, '--teacher', teacherAccount.uid);
   const view = { width: 1366, height: 768 };
   const ctxs = await Promise.all([1, 2, 3, 4].map(() => browser.newContext({ viewport: view }))), [s1, s2, ownerCtx, tCtx] = ctxs;
-  const bank = await (await fetch(SITE + '/shorashim/revamp/bank.json?v=' + Date.now())).json();
-  const mastered = bank.levels.slice(0, 9).flatMap((l: any) => l.ids) as string[];   // levels 1 to 9 are mastered: he is on level 10
+  const bank = Lists.halves(await (await fetch(SITE + '/shorashim/revamp/bank.json?v=' + Date.now())).json());
+  const mastered = bank.levels.slice(0, 20).flatMap((l: any) => l.ids) as string[];   // old levels 1 to 10 are mastered: he was on level 11
   const o = await ownerCtx.newPage(); await signInAdult(o, ownerAccount, SITE); await o.goto(SITE + '/', { waitUntil: 'load' });
   await o.waitForFunction(() => !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 30000 }); await o.waitForTimeout(1000);
   const dbDo = (f: string, id: string, data?: any) => o.evaluate(async ([fn, p, d]: any) => { const r = (window as any).firebase.database().ref(p); if (fn === 'set') return void await r.set(d); if (fn === 'remove') return void await r.remove(); return JSON.parse(JSON.stringify((await r.once('value')).val())); }, [f, `shorashimPath/b3-2026/${CLASS}/students/${id}`, data] as any);
@@ -83,55 +85,64 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
   const seed = () => {
     const words: any = {}, later = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
     mastered.forEach(id => { words[id] = { s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, rightDays: ['2026-12-01'], sp: 4, recheck: 0, due: later, gap: 30, m: 3, first: '2026-12-01', last: '2026-12-01', lastAct: 'match', masteredOn: '2026-12-01', src: 'new' }; });
-    return { profile: { start: 1, startBy: 'test', placedAt: 1790000000000, level: 10, openLevels: [10], completed: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, points: { total: 120 }, words };
+    return { profile: { start: 1, startBy: 'test', placedAt: 1790000000000, level: 11, openLevels: [11], completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, points: { total: 120 }, words };
   };
   try {
     await dbDo('set', A1, seed()); await dbDo('set', A2, seed());
-    // ---- the boy on level 10
+    // ---- the teacher sees the new number at once, before the boy has opened the page
+    { const t0 = await tCtx.newPage(); await signInAdult(t0, teacherAccount, SITE); await t0.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await expect(t0.locator(`tr[data-sid="${A1}"] td`).nth(5)).toHaveText('21', { timeout: 60000 }); await t0.close(); }
+    // ---- before: the same boy on staging's main copy, if that still has the levels of 10
+    try { const old = await s1.newPage(), base = 'https://fun-torah-tools-staging.web.app'; await signInBoy(old, boyA1!, CLASS, base); await old.goto(base + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(old.locator('#lvlTag')).toHaveText('Level 11', { timeout: 45000 }); await old.waitForTimeout(500); await shot(old, 'before-the-change-level-11'); await old.close(); } catch (e) { console.warn('no before picture: ' + String(e).slice(0, 200)); }
+    // ---- after: Level 21
     const s = await s1.newPage(); await signInBoy(s, boyA1!, CLASS); await openShorashim(s);
-    await expect(s.locator('#lvlTag')).toHaveText('Level 10');
+    await expect(s.locator('#lvlTag')).toHaveText('Level 21'); await expect(s.locator('#levelCount')).toHaveText('0 of 5 mastered, 5 more to finish'); await expect(s.locator('#tiles .tile')).toHaveCount(5); await expect(s.locator('#lvMap .lvdone')).toContainText('20 levels done');
     await expect(s.locator('#retestBtn')).toHaveText(/Test my level again/); await expect(s.locator('#retestBtn')).toBeEnabled();
     for (const size of SIZES) { await s.setViewportSize(size); await s.waitForTimeout(400); await noScroll(s, `home ${size.width}x${size.height}`); expect(await overlaps(s), `home ${size.width}x${size.height}`).toEqual([]); }
-    await shot(s, 'boy-level-10-with-the-button');
+    await shot(s, 'after-the-change-the-same-boy-is-on-level-21');
     await s.locator('.tab[data-tab="booklet"]').click(); await expect(s.locator('.tab.on')).toContainText('Booklet'); await expect(s.locator('#retestBtn')).toBeHidden();
-    await s.locator('.tab[data-tab="vocab1"]').click(); await expect(s.locator('#lvlTag')).toHaveText('Level 10');
-    await s.locator('#retestBtn').click(); await expect(s.locator('#v-rintro')).toBeVisible(); await expect(s.locator('#rintroLvl')).toHaveText('Level 10');
+    await s.locator('.tab[data-tab="vocab1"]').click(); await expect(s.locator('#lvlTag')).toHaveText('Level 21');
+    await s.locator('#retestBtn').click(); await expect(s.locator('#v-rintro')).toBeVisible(); await expect(s.locator('#rintroLvl')).toHaveText('Level 21'); await expect(s.locator('#rintroRule')).toHaveText('You can take 3 more tests today. Once you start, finish it.'); await shot(s, 'three-tests-a-day');
     await noScroll(s, 'retest intro'); expect(await s.evaluate(() => document.querySelector('#rstartBtn')!.getBoundingClientRect().top - document.querySelector('#v-rintro .rule')!.getBoundingClientRect().bottom), 'room between the note and the button').toBeGreaterThanOrEqual(10); expect(await overlaps(s), 'retest intro').toEqual([]); await shot(s, 'boy-before-the-test');
-    await s.locator('#rbackBtn').click(); await expect(s.locator('#retestBtn')).toBeEnabled();   // looking at it does not use up the day
+    await s.locator('#rbackBtn').click(); await expect(s.locator('#retestBtn')).toBeEnabled();   // looking at it does not use up a test
     await s.locator('#retestBtn').click(); await s.locator('#rstartBtn').click();
-    const asked = await takeTest(s, bank, 30, 'boy-test-question');
-    expect(asked[0], 'the test starts at his level').toBe(10); expect(Math.min(...asked)).toBe(10); expect(Math.max(...asked)).toBeGreaterThanOrEqual(30);
+    const asked = await takeTest(s, bank, 57, 'boy-test-question');
+    expect(asked[0], 'the test starts at his level').toBe(21); expect(Math.min(...asked)).toBe(21); expect(Math.max(...asked)).toBeGreaterThanOrEqual(57);
     for (const L of new Set(asked)) expect(asked.filter(x => x === L).length, `level ${L} is decided on 5 to 8 words, never 2`).toBeGreaterThanOrEqual(5);
-    await expect(s.locator('#pdoneText')).toContainText('You moved up 20 levels!'); await expect(s.locator('#pdoneSub')).toContainText('From Level 10 to Level 30');
-    await noScroll(s, 'result'); await shot(s, 'boy-moved-up-20-levels');
+    await expect(s.locator('#pdoneText')).toContainText('You moved up 36 levels!'); await expect(s.locator('#pdoneSub')).toContainText('From Level 21 to Level 57');
+    await noScroll(s, 'result'); await shot(s, 'boy-moved-up-36-levels');
     await s.locator('#pgoBtn').click();
-    await expect(s.locator('#lvlTag')).toHaveText('Level 30'); await expect(s.locator('#retestBtn')).toHaveText(/You can test again tomorrow/); await expect(s.locator('#retestBtn')).toBeDisabled();
+    await expect(s.locator('#lvlTag')).toHaveText('Level 57'); await expect(s.locator('#retestBtn')).toHaveText(/Test my level again/); await expect(s.locator('#retestBtn')).toBeEnabled();
     for (const size of SIZES) { await s.setViewportSize(size); await s.waitForTimeout(400); await noScroll(s, `after ${size.width}x${size.height}`); expect(await overlaps(s), `after ${size.width}x${size.height}`).toEqual([]); }
-    await shot(s, 'boy-level-30-test-again-tomorrow');
+    await shot(s, 'boy-level-57-two-tests-left-today');
     // it is still so after he opens the page again, and everything he mastered is exactly as it was
-    await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Level 30'); await expect(s.locator('#retestBtn')).toBeDisabled();
+    await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Level 57'); await expect(s.locator('#retestBtn')).toBeEnabled();
     const after: any = await dbDo('get', A1), before: any = seed();
     for (const id of mastered) expect(after.words[id].s + after.words[id].sp + after.words[id].due, id).toBe(before.words[id].s + before.words[id].sp + before.words[id].due);
-    expect(after.profile.start, 'the saved start is not touched').toBe(1); expect(after.profile.level).toBe(30); expect(after.points.total).toBeGreaterThanOrEqual(120);
-    expect(Object.keys(after.points.unlocked)).toContain(`retest:${day}-10-30`);
-    // he plays on: the new words are from level 30
+    expect(after.profile.start, 'the saved start is not touched').toBe(1); expect(after.profile.level).toBe(57); expect(after.points.total).toBeGreaterThanOrEqual(120);
+    expect(Object.keys(after.points.unlocked)).toContain(`retestb:${day}-n1-21-57`);
+    // he plays on: the new words are from level 57
     await s.locator('#startBtn').click(); await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 });
-    const he = ((await s.locator('#meetHe').textContent()) || '').trim(); expect(bank.levels[29].ids).toContain(bank.entries.find((e: any) => e.he === he && bank.levels[29].ids.includes(e.id))?.id);
-    await shot(s, 'boy-first-new-word-from-level-30');
+    const he = ((await s.locator('#meetHe').textContent()) || '').trim(); expect(bank.levels[56].ids).toContain(bank.entries.find((e: any) => e.he === he && bank.levels[56].ids.includes(e.id))?.id);
+    await shot(s, 'boy-first-new-word-from-level-57');
 
-    // ---- a boy who misses everything stays on level 10 (never down), and quitting in the middle uses up the day too
+    // ---- a boy who misses everything stays on level 21 (never down); after his third test today the button waits for tomorrow
     const b = await s2.newPage(); await signInBoy(b, boyA2!, CLASS); await openShorashim(b);
-    await b.locator('#retestBtn').click(); await b.locator('#rstartBtn').click(); const missed = await takeTest(b, bank, 1);
-    expect(missed, 'even a boy who misses everything gets 5 words on his level').toEqual([10, 10, 10, 10, 10]);
-    await expect(b.locator('#pdoneText')).toHaveText('You stay on Level 10.'); await shot(b, 'second-boy-stays-on-level-10');
-    await b.locator('#pgoBtn').click(); await expect(b.locator('#lvlTag')).toHaveText('Level 10'); await expect(b.locator('#retestBtn')).toBeDisabled();
+    for (let k = 1; k <= 3; k++) {
+      await expect(b.locator('#retestBtn'), 'test ' + k).toBeEnabled(); await b.locator('#retestBtn').click();
+      await expect(b.locator('#rintroRule')).toContainText(k === 3 ? 'This is your last test for today.' : `You can take ${4 - k} more tests today.`);
+      await b.locator('#rstartBtn').click(); const missed = await takeTest(b, bank, 1);
+      expect(missed, 'even a boy who misses everything gets 5 words on his level').toEqual([21, 21, 21, 21, 21]);
+      await expect(b.locator('#pdoneText')).toHaveText('You stay on Level 21.'); await expect(b.locator('#pdoneSub')).toContainText(k === 3 ? 'test again tomorrow' : 'test again today'); if (k === 3) await shot(b, 'second-boy-stays-on-level-21');
+      await b.locator('#pgoBtn').click(); await expect(b.locator('#lvlTag')).toHaveText('Level 21');
+    }
+    await expect(b.locator('#retestBtn')).toBeDisabled(); await expect(b.locator('#retestBtn')).toHaveText(/You can test again tomorrow/); await noScroll(b, 'no test left'); await shot(b, 'three-tests-used-again-tomorrow');
 
     // ---- the teacher page
     const t = await tCtx.newPage(); await signInAdult(t, teacherAccount, SITE);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     const r1 = t.locator(`tr[data-sid="${A1}"]`), r2 = t.locator(`tr[data-sid="${A2}"]`);
-    await expect(r1.locator('.retested')).toContainText('Up 20 levels'); await expect(r1.locator('.retested')).toContainText('today: 10 → 30');
+    await expect(r1.locator('.retested')).toContainText('Up 36 levels'); await expect(r1.locator('.retested')).toContainText('today: 21 → 57');
     await expect(r2.locator('.retested')).toContainText('No change'); await expect(r2.locator('.retested')).toContainText('today');
     await expect(r2.locator('.startcell'), 'a test that did not move him up leaves his start as it was').toContainText('from the test'); await expect(r2.locator('.startsel')).toHaveValue('1');
     for (const size of SIZES) {
@@ -140,8 +151,9 @@ test('Test my level again: level 10 to level 30, once a day, nothing lost, never
     }
     await shot(t, 'teacher-sees-who-tested-again');
     // the teacher's own level still counts over the boy's test
-    await r1.locator('.startsel').selectOption('12'); await expect(t.locator('#status')).toContainText('Saved');
-    await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Level 12');
+    await r1.locator('.startsel').selectOption('60'); await expect(t.locator('#status')).toContainText('Saved');
+    await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Level 60');
+    expect((await dbDo('get', A1) as any).teacher.startLevel, 'saved as a level of the new kind').toBe(60.5);
   } finally {
     for (const id of [A1, A2]) await dbDo('remove', id).catch(e => console.warn('cleanup failed', e));
     try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }

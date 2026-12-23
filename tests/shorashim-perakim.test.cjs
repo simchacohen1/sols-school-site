@@ -22,12 +22,12 @@ test('related words count too (owner: "Include the 5 too")', () => {
   for (const w of ['אחזת', 'במבחר', 'המכפלה', 'שקל', 'למקנה']) assert.ok(ids.includes(w), w);
 });
 
-test('every perek is a playable list: enough different words, levels of at most 10, no word twice', () => {
+test('every perek is a playable list: enough different words, levels of 4 to 7, no word twice', () => {
   for (const n of Object.keys(data.perakim)) {
     const b = L.perekBank(data, n, bank.entries);
     assert.equal(b.entries.length, data.perakim[n].length, 'perek ' + n);
     assert.ok(L.validate(b.entries).ok, 'perek ' + n + ': ' + L.validate(b.entries).problems[0]);
-    assert.ok(b.levels.every(l => l.ids.length >= 5 && l.ids.length <= 10), 'perek ' + n);
+    assert.ok(b.levels.every(l => l.ids.length >= 4 && l.ids.length <= 7), 'perek ' + n);
   }
 });
 

@@ -46,7 +46,7 @@
     const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
     const custom = await S.readAllLists(db, ws, classId).catch(() => ({}));
     const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom: custom[settings.listKey] });
-    const bank = act.bank || vocab;   // a list that cannot be built shows the Vocab bank here; the card says so
+    const bank = act.bank || L.halves(vocab);   // a list that cannot be built shows the Vocab bank here; the card says so
     const ent = new Map(bank.entries.map(e => [e.id, e]));
     const members = Object.entries(cls.members || {}).filter(([id, m]) => SAFE.test(id) && m && m.active !== false);
 
@@ -67,7 +67,7 @@
     const moved = t => (!t.to ? 'Not finished' : (t.up ? 'Up ' + t.up + (t.up === 1 ? ' level' : ' levels') : 'No change'));
     /* "Test my level again": his last one (when, and how many levels he moved up); the earlier ones show when the mouse rests on it */
     const retestCell = data => {
-      const all = E.retests((data.points || {}).unlocked), t = all[all.length - 1]; if (!t) return '-';
+      const all = E.retests((data.points || {}).unlocked, bank), t = all[all.length - 1]; if (!t) return '-';
       const hist = all.slice(-5).reverse().map(x => x.day + ': ' + (x.to ? 'Level ' + x.from + ' to ' + x.to + ', ' : 'from Level ' + x.from + ', ') + moved(x)).join('\n');
       return `<span class="retested" title="${esc(hist)}">${t.up ? `<b>▲ ${moved(t)}</b>` : moved(t)}<small>${agoText(E.diffDays(day, t.day))}${t.up ? `: ${t.from} → ${t.to}` : ''}</small></span>`;
     };
@@ -76,7 +76,7 @@
         const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
         const note = r.data.teacher || {};
         // the level the teacher set counts at once, even before the boy has opened the page and picked it up
-        const eff = E.resolvePlacement(r.data.profile || {}, note, bank.levels.length, (r.data.points || {}).unlocked), prof = eff.profile;
+        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = Number(eff.profile.start) ? E.updateProfile(bank, words, eff.profile).profile : eff.profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
         const sm = E.summary(bank, words, prof);
         const d = (r.data.daily || {})[day];
         const last = prof.lastActive;
@@ -84,8 +84,8 @@
         const lastTxt = ago == null ? 'never' : agoText(ago);
         const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
         const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
-        const pending = !start && Number(note.startLevel) ? Number(note.startLevel) : 0;
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? (eff.changed ? start : Math.max(start, sm.level)) : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+        const pending = !start ? E.readLevel(note.startLevel, bank) : 0;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="10">No boys in this class yet.</td></tr>';
     };
     rows.forEach(r => {
@@ -106,8 +106,8 @@
       const sel = ev.target.closest('.startsel'); if (!sel || !sel.value) return;
       const sid = sel.closest('tr').dataset.sid, now = Date.now();
       const r = rows.find(x => x.sid === sid);
-      if (r) { r.data.profile = Object.assign({}, r.data.profile, { start: Number(sel.value), startBy: 'teacher', placedAt: now }); }
-      writeNote(sid, { startLevel: Number(sel.value), updatedAt: now });
+      if (r) { r.data.profile = Object.assign({}, r.data.profile, { start: E.savedLevel(Number(sel.value)), startBy: 'teacher', placedAt: now }); }
+      writeNote(sid, { startLevel: E.savedLevel(Number(sel.value)), updatedAt: now });
     };
     $('boysBody').onclick = ev => {
       const btn = ev.target.closest('.retake'); if (!btn) return;

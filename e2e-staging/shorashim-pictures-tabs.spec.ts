@@ -60,7 +60,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
   const sCtx = await browser.newContext({ viewport: view }), ownerCtx = await browser.newContext({ viewport: view });
   const bank = await (await fetch(SITE + '/shorashim/revamp/bank.json?v=' + Date.now())).json();
   const sug = await (await fetch(SITE + '/shorashim/revamp/picture-suggestions.json?v=' + Date.now())).json();
-  expect(bank.levels.length, 'the main path has 70 levels').toBe(70);
+  expect(bank.levels.length, 'the main path is stored as 70 levels of 10 (137 of 5 on the page)').toBe(70);
   expect(bank.entries.length).toBe(688);
   const lv25 = bank.levels[24].ids as string[];
   const house = bank.entries.find((e: any) => e.en === 'House');
@@ -140,7 +140,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await shot(o, 'owner-replaced-picture-approved');
     await o.close();
 
-    // ---- a boy: starts at level 25 (the first level of Vocab 2); the level-25 words get their pictures approved
+    // ---- a boy: saved at old level 25 (the first level of Vocab 2), which is Level 47 now; the level-25 words get their pictures approved
     const approveAll: Record<string, string> = {};
     for (const id of lv25) approveAll[id] = 'https://funtorahtools.com/shorashim/revamp/pics/emoji/' + Array.from(sug.words[id].p[0] as string).map(c => c.codePointAt(0)!.toString(16)).join('-');
     await ownerDb('approve', approveAll);
@@ -149,10 +149,10 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await signInBoy(s, boyA2!, CLASS);
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level 25');
-    await expect(s.locator('#tiles .tile')).toHaveCount(10);
+    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
+    await expect(s.locator('#tiles .tile')).toHaveCount(5);
     await expect(s.locator('.tab.on')).toHaveText('My Path');
-    await noScroll(s, 'boy home level 25'); await shot(s, 'boy-my-path-level-25-vocab-2-words');
+    await noScroll(s, 'boy home level 25'); await shot(s, 'boy-my-path-level-47-vocab-2-words');
     // Booklet tab: the booklet roots, from level 1
     await s.locator('.tab[data-tab="booklet"]').click();
     await expect(s.locator('.tab.on')).toContainText('Booklet');
@@ -169,7 +169,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await shot(s, 'boy-perakim-perek-19');
     // back to My Path: still level 25
     await s.locator('.tab[data-tab="vocab1"]').click();
-    await expect(s.locator('#lvlTag')).toHaveText('Level 25');
+    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
     await expect(s.locator('.tab[data-tab="perek"]')).not.toContainText('19');
     // play: the first new word is met on the Meet screen, with its approved picture
     await s.locator('#startBtn').click();

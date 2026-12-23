@@ -23,7 +23,7 @@
     const out = [], labels = new Set([labelOf(me)]);
     const add = e => { if (out.length >= n || !e || !ok(e)) return; const l = labelOf(e); if (labels.has(l)) return; labels.add(l); out.push(e); };
     if (sumRight(wordsState && wordsState[id]) >= 1) Engine.shuffle(me.look || [], rand).forEach(o => add(E.get(o)));
-    const lvl = bank.levels[me.level - 1].ids;
+    const mine = bank.levels[me.level - 1], lvl = mine.was ? bank.levels.filter(l => l.was === mine.was).reduce((a, l) => a.concat(l.ids), []) : mine.ids;   // both halves of its ten, so 5-word levels do not repeat the same 4 wrong answers
     Engine.shuffle(lvl, rand).forEach(o => add(E.get(o)));
     Engine.shuffle(bank.entries, rand).forEach(e => add(e));
     return out;

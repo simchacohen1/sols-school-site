@@ -29,19 +29,21 @@
 
   /* ---------- rules in one place (tuning = changing these numbers) ---------- */
   const RULES = Object.freeze({
-    needSpaced: 4,           // spaced steps needed for mastery (right answers in meaning games, plus practice credit up to practiceCap)
-    practiceCap: 3,          // practice games (memory flip, tracing, flashcard) can bring a word up to this many steps, never all the way: the last needs a meaning game
+    needSpaced: 3,           // (was 4; owner 2026-12-22: the boys want to go up faster) spaced steps needed for mastery (right answers in meaning games, plus practice credit up to practiceCap)
+    practiceCap: 2,          // practice games (memory flip, tracing, flashcard) can bring a word up to this many steps, never all the way: the last needs a meaning game
+    fastTrack: 2,            // a new word right the first 2 times he is asked, in 2 different meaning types, is mastered at once (owner 2026-12-22)
+    testsPerDay: 3,          // "Test my level again": this many tests a day (owner 2026-12-22; was 1)
     needActivities: 2,       // different MEANING question types with a right answer (tracing, flashcard and memory flip are practice, never one of them)
     minGap: 3,               // a right answer is "spaced" when at least this many other questions came since the word was last asked
     wrongPenalty: 1,         // a wrong answer while learning takes this many spaced rights away (was 2: a boy right 6 times out of 10 never finished a level, 22 Dec 2026)
-    backTo: 2,               // a mastered word that is missed returns to learning with this many spaced rights kept
+    backTo: 1,               // (was 2 when 4 were needed: still 2 more to come back) a mastered word that is missed returns to learning with this many spaced rights kept
     maintenanceGaps: [1, 3, 7, 14, 30, 45],   // days between reviews after mastery, the last gap repeats
-    levelSize: 10,
+    levelSize: 5,            // (was 10; owner 2026-12-22) lists.js halves() makes the levels; see "levels of 5" below for what was saved before
     lastWords: 2,            // a boy is not held in a level for ever by its last few words: with this many left or fewer...
     lastWordsAsked: 20,      // ...each asked this many times or more, the level is passed. Those words are not mastered: they keep coming until they are.
     openNextAt: 1,           // a level is done only when ALL its words are mastered; only then do the next level's words start
     batchSize: 5,            // new words come in batches of this many, all met one after another, then played together (owner 2026-12-13)
-    wellAlong: 3,            // the next batch comes once every word he is learning has at least this many spaced rights (needSpaced masters it)
+    wellAlong: 2,            // the next batch comes once every word he is learning has at least this many spaced rights (needSpaced masters it)
     stuckAfter: 10,          // ...or, for a boy who keeps missing, once each word still behind has been asked this many times
     poolMax: 5,              // (kept for old tests and reports) the size of a batch
     goodAccuracy: 0.7, accuracyWindow: 8,   // recent accuracy (reports); new words no longer wait for it
@@ -49,7 +51,7 @@
     gameEvery: 6,            // a quick match game about every this many questions
     keepRightDays: 12,
   });
-  const PLACEMENT = Object.freeze({ minPerLevel: 5, perLevel: 8, passShare: 0.75, jumpMax: 8, maxQuestions: 130 });   // maxQuestions is a safety stop only: no test can reach it, so it never decides a level
+  const PLACEMENT = Object.freeze({ minPerLevel: 5, perLevel: 8, passShare: 0.75, jumpMax: 16, maxQuestions: 130 });   // maxQuestions is a safety stop only: no test can reach it, so it never decides a level
 
   const ACTIVITIES = Object.freeze(['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb', 'spot_base', 'odd_one_out', 'match', 'word_family', 'fill_pasuk', 'shoresh', 'trace', 'flash']);   // hear_to_heb: old records only, no listening question is ever asked
   // practice only: tracing the word and turning its flashcard do not test the meaning. They are never a right or wrong answer; finishing one gives practice credit (see practice())
@@ -97,6 +99,10 @@
   function meetsMastery(w) {
     return !!w && w.sp >= RULES.needSpaced && meaningKinds(w.right) >= RULES.needActivities;   // an old record's trace/flash rights are not counted
   }
+
+  /* The first 2 times he was asked it he was right, in 2 different meaning types (practice games are not questions, so they do not matter here). */
+  const fastTracked = w => sum(w.wrong) === 0 && meaningKinds(w.right) === RULES.fastTrack
+    && Object.keys(w.right).reduce((t, k) => t + (PRACTICE_ONLY.includes(k) ? 0 : Number(w.right[k]) || 0), 0) === RULES.fastTrack;
 
   /* A word he already knew in the placement test: counts as mastered, but is reviewed once (tomorrow) to confirm. */
   function placedWord(day, activity) {
@@ -160,6 +166,7 @@
     w.recent = w.recent.concat(correct ? 1 : 0).slice(-3);
     if (correct) {
       if (spaced) w.sp = (w.sp || 0) + 1;     // a right answer straight after the last question about this word does not count
+      if (spaced && fastTracked(w)) w.sp = Math.max(w.sp, RULES.needSpaced);   // the second time must come after other questions, not straight after the first
       if (meetsMastery(w)) {
         w.s = 'mastered'; w.m = 0; w.gap = RULES.maintenanceGaps[0]; w.due = addDays(day, w.gap); w.recent = []; w.masteredOn = day;
         return w;
@@ -200,7 +207,7 @@
   }
 
   /* The last level whose NEW words may be started: from his start level, every level up to and including the first one that is not yet
-     fully mastered (10 of 10; a completed level counts as fully mastered). So he works on one level at a time. */
+     fully mastered (5 of 5; a completed level counts as fully mastered). So he works on one level at a time. */
   function reachLevel(bank, words, profile) {
     const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), done = list(profile && profile.completed);
     let n = start;
@@ -211,6 +218,13 @@
     return n;
   }
 
+  /* The last level new words may come from right now: reachLevel, and also the other half of its old ten, so 5-word levels never make him
+     wait with nothing new (pickNext still brings those words only when the ones he is learning are well along). */
+  function freshLevel(bank, words, profile) {
+    const n = reachLevel(bank, words, profile), l = bank.levels[n - 1], next = bank.levels[n];
+    return next && l.was && next.was === l.was ? n + 1 : n;
+  }
+
   function summary(bank, words, profile) {
     let mastered = 0, learning = 0, needsWork = 0;
     for (const id of Object.keys(words || {})) { const s = statusOf(words[id]); if (s === 'mastered') mastered++; else if (s === 'needs') needsWork++; else learning++; }
@@ -218,54 +232,85 @@
   }
 
   /* ---------- starting level: placement test ---------- */
+  /* ---------- levels of 5 (owner 2026-12-22) ----------
+     Levels used to have 10 words. Each was cut in two (a short one stayed whole), so every old level begins exactly at a new one (level.was = its old number)
+     and nobody goes down. What is SAVED says by itself which kind it is: a whole number is an old level of 10, and a number and a half (21.5) is level 21
+     of the new ones. It has to be so: the database rules never let a boy's saved start level change, and accept no new field.
+     Old retests are saved as "retest:", the new ones as "retestb:". In memory every level is a plain new number. */
+  const savedLevel = n => n + 0.5;
+  function readLevel(v, bank) {
+    const x = Number(v) || 0; if (x < 1) return 0;
+    if (x % 1) return Math.floor(x);
+    if (!bank) return x;
+    const l = bank.levels.find(y => y.was === x); return l ? l.n : (bank.levels.some(y => y.was) ? bank.levels.length + 1 : x);   // past the end of this list
+  }
+  const readCompleted = (done, bank) => Array.from(new Set(list(done).reduce((out, v) => out.concat(Number(v) % 1 ? [Math.floor(v)] : bank.levels.filter(l => (l.was || l.n) === Number(v)).map(l => l.n)), []))).filter(n => n >= 1 && n <= bank.levels.length).sort((a, b) => a - b);
+
   /* What the page should do with the boy's saved profile and the teacher's note (teacher = { startLevel, retakeAt, updatedAt }):
-     the teacher's level wins while it is newer than his last test, and a retake the teacher asked for is a test he still owes. */
-  function resolvePlacement(profile, teacher, maxLevel, unlocked) {
+     the teacher's level wins while it is newer than his last test, and a retake the teacher asked for is a test he still owes.
+     levels = the class's bank (what was saved with levels of 10 is read as levels of 5), or just the number of levels. */
+  function resolvePlacement(profile, teacher, levels, unlocked) {
+    const bank = levels && levels.levels ? levels : null, maxLevel = bank ? bank.levels.length : levels;
     const p = Object.assign({}, profile || {}), t = teacher || {};
     const placedAt = Number(p.placedAt) || 0;
     let changed = false;
-    const tl = Math.round(Number(t.startLevel) || 0), tu = Number(t.updatedAt) || 0;
-    if (tl >= 1 && tl <= (maxLevel || 500) && tu > placedAt) { if (p.start !== tl || p.startBy !== 'teacher' || p.placedAt !== tu) changed = true; p.start = tl; p.startBy = 'teacher'; p.placedAt = tu; }
+    const raw = Number(t.startLevel) || 0, tl = readLevel(raw, bank), tu = Number(t.updatedAt) || 0;
+    if (tl >= 1 && tl <= (maxLevel || 500) && tu > placedAt) { if (p.start !== raw || p.startBy !== 'teacher' || p.placedAt !== tu) changed = true; p.start = raw; p.startBy = 'teacher'; p.placedAt = tu; }
+    if (bank) {
+      p.by5 = 1;
+      if (Number(p.start) >= 1) { p.startRaw = p.start; p.start = Math.min(bank.levels.length, readLevel(p.start, bank)); }
+      p.completed = readCompleted(p.completed, bank);
+    }
     // a later test he asked for himself only ever moves him up; a newer level or retake from the teacher (a newer placedAt) counts over it
-    const up = retests(unlocked).filter(r => r.up > 0 && r.at > (Number(p.placedAt) || 0)).reduce((m, r) => Math.max(m, r.to), 0);
+    const up = retests(unlocked, bank).filter(r => r.up > 0 && r.at > (Number(p.placedAt) || 0)).reduce((m, r) => Math.max(m, r.to), 0);
     const needTest = !(Number(p.start) >= 1) || (Number(t.retakeAt) || 0) > (Number(p.placedAt) || 0);
     return { profile: raiseStart(p, Math.min(up, maxLevel || 500)), needTest, changed };
   }
 
   /* ---------- "Test my level again": the boy's own retest (owner 2026-12-16) ----------
-     It starts at his current level and goes up; it can only move him up, and it is once a day. The database rules let only the teacher change a
+     It starts at his current level and goes up; it can only move him up, up to RULES.testsPerDay times a day. The database rules let only the teacher change a
      saved start level, so his saved start stays as it is (startSaved) and the retest is kept as a dated entry next to his unlocked rewards:
-       points/unlocked/"retest:<day>-<from>"       he began a test that day (this alone uses up the day)
-       points/unlocked/"retest:<day>-<from>-<to>"  it finished: from level <from> to level <to>      (value = when) */
-  const RETEST_RE = /^retest:([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9]{1,3})(?:-([0-9]{1,3}))?$/;
-  const retestKey = (day, from, to) => 'retest:' + day + '-' + from + (to ? '-' + to : '');
-  /* His retests, oldest first, one a day: { day, from, to (0 = not finished), up (levels he moved), at }. */
-  function retests(unlocked) {
-    const byDay = {};
+       points/unlocked/"retestb:<day>-n<which>-<from>"       he began test number <which> of that day (this alone uses it up)
+       points/unlocked/"retestb:<day>-n<which>-<from>-<to>"  it finished: from level <from> to level <to>      (value = when)
+     Before 2026-12-22, with levels of 10 and one test a day: "retest:<day>-<from>" and "retest:<day>-<from>-<to>". */
+  const RETEST_RE = /^retest(b?):([0-9]{4}-[0-9]{2}-[0-9]{2})-(?:n([0-9]{1,2})-)?([0-9]{1,3})(?:-([0-9]{1,3}))?$/;
+  const retestKey = (day, which, from, to) => 'retestb:' + day + '-n' + which + '-' + from + (to ? '-' + to : '');
+  /* His retests, oldest first: { day, n (which one that day, 0 = an old one), from, to (0 = not finished), up (levels he moved), at }. */
+  function retests(unlocked, bank) {
+    const by = {};
     for (const k of Object.keys(unlocked || {})) {
-      const m = RETEST_RE.exec(k); if (!m) continue;
-      const r = { day: m[1], from: Number(m[2]), to: Number(m[3]) || 0, at: Number(unlocked[k]) || 0 }; r.up = r.to ? Math.max(0, r.to - r.from) : 0;
-      if (!byDay[r.day] || r.to > byDay[r.day].to) byDay[r.day] = r;
+      const m = RETEST_RE.exec(k); if (!m || !!m[1] !== !!m[3]) continue;
+      const lv = v => (!v ? 0 : (m[1] || !bank ? Number(v) : Math.min(bank.levels.length, readLevel(v, bank))));
+      const r = { day: m[2], n: Number(m[3]) || 0, from: lv(m[4]), to: lv(m[5]), at: Number(unlocked[k]) || 0 }; r.up = r.to ? Math.max(0, r.to - r.from) : 0;
+      const one = r.day + '#' + r.n; if (!by[one] || r.to > by[one].to) by[one] = r;
     }
-    return Object.values(byDay).sort((a, b) => (a.day < b.day ? -1 : 1));
+    return Object.values(by).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.n - b.n));
   }
-  /* Once a day. placedDay = the school day of his last placement test or teacher level: a first test he took today counts as today's. */
-  const testedToday = (profile, unlocked, day, placedDay) => retests(unlocked).some(r => r.day === day) || !!(profile && profile.startBy === 'test' && placedDay === day);
+  /* How many tests he may still take today. placedDay = the school day of his last placement test or teacher level: a first test he took today counts as one. */
+  const testsLeft = (profile, unlocked, day, placedDay) => Math.max(0, RULES.testsPerDay - retests(unlocked).filter(r => r.day === day).length - (profile && profile.startBy === 'test' && placedDay === day ? 1 : 0));
+  /* The number of his next test today, never one he already used. */
+  const nextTest = (unlocked, day) => retests(unlocked).filter(r => r.day === day).reduce((m, r) => Math.max(m, r.n), 0) + 1;
   /* Moves his working start up (never down) and remembers the saved one. */
   function raiseStart(profile, to) {
     const p = Object.assign({}, profile);
     if (to > (Number(p.start) || 0) && Number(p.start) >= 1) { if (!p.startSaved) p.startSaved = p.start; p.start = to; }
     return p;
   }
-  /* The profile as it is saved: the start level the test or the teacher gave him, never the raised one. */
-  function savedProfile(profile) { const p = Object.assign({}, profile); if (p.startSaved) p.start = p.startSaved; delete p.startSaved; return p; }
+  /* The profile as it is saved: the start level the test or the teacher gave him, never the raised one, in the words of "levels of 5" above. */
+  function savedProfile(profile) {
+    const p = Object.assign({}, profile); if (p.startSaved) p.start = p.startSaved;
+    if (p.by5) { if (p.startRaw) p.start = p.startRaw; else if (Number(p.start) >= 1) p.start = savedLevel(p.start); p.completed = list(p.completed).map(savedLevel); }
+    delete p.startSaved; delete p.startRaw; delete p.by5; return p;
+  }
 
   /* The test is a small state machine, so it can be run (and tested) without a page.
-     It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 4, 7, 11, ...), and when a level is missed
+     It starts easy and jumps ahead while he keeps getting words right (levels 1, 2, 5, 10, 17, ...), and when a level is missed
      it searches back between his last passed level and the missed one. "Not sure" counts as a miss.
      No level is ever decided on fewer than 5 words (owner 2026-12-17: 2 words were far too few to be fair), and nothing ends the test in the middle of a level.
      He starts at the first level where he does not know most (3 out of 4) of the words. */
-  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
+  /* A level's words for the test: its own first, then (only when 3 of 5 is too close to call) those of the other half of its old ten. */
+  function placementPool(bank, n) { const l = bank.levels[n - 1]; return l.was ? l.ids.concat(...bank.levels.filter(x => x.was === l.was && x !== l).map(x => x.ids)) : l.ids; }
+  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), half: bank.levels.map((l, i) => bank.levels.findIndex((x, k) => l.was && x.was === l.was && k !== i) + 1), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
   /* 5 words: 4 or 5 right = pass, 0 to 2 right = fail. 3 right is too close to call, so he gets up to 3 more words and needs 6 of 8.
      A level with fewer words is decided by what it has. */
   const passMark = n => Math.round(n * PLACEMENT.passShare);
@@ -279,25 +324,32 @@
   function placementNext(state, bank, rand, words) {
     if (state.done) return null;
     const asked = new Set(state.asked.map(a => a.id));
-    const pool = bank.levels[state.level - 1].ids.filter(id => !asked.has(id));
+    const own = bank.levels[state.level - 1].ids.filter(id => !asked.has(id));
+    const pool = own.length ? own : placementPool(bank, state.level).filter(id => !asked.has(id));
     if (!pool.length) return null;
     const open = words ? pool.filter(id => statusOf(words[id]) !== 'mastered') : pool;
     const id = shuffle(open.length ? open : pool, rand)[0];
-    return { id, level: state.level, activity: state.asked.length % 2 ? 'meaning_to_heb' : 'heb_to_meaning' };
+    const q = { id, level: state.level, activity: state.asked.length % 2 ? 'meaning_to_heb' : 'heb_to_meaning' };
+    if (!own.length) q.lent = state.half[state.level - 1];   // a word of the other half
+    return q;
   }
   function placementFinish(s, start) { s.done = true; s.start = Math.max(1, Math.min(s.max, start)); return s; }
   function placementAnswer(prev, q, ok) {
     const s = clone(prev);
-    s.asked.push({ id: q.id, level: q.level, ok: !!ok });
-    (s.results[q.level] = s.results[q.level] || []).push({ id: q.id, ok: !!ok });
+    s.asked.push(Object.assign({ id: q.id, level: q.level, ok: !!ok }, q.lent ? { lent: q.lent } : {}));
+    s.lent = s.lent || {};
+    (s.results[q.level] = s.results[q.level] || s.lent[q.level] || []).push({ id: q.id, ok: !!ok });
+    // a word lent by the other half counts there too if that level is tested later
+    if (q.lent) (s.lent[q.lent] = s.lent[q.lent] || []).push({ id: q.id, ok: !!ok });
+    const left = n => (n ? s.sizes[n - 1] - s.asked.filter(a => (a.lent || a.level) === n).length : 0);   // words of a level not asked yet
     if (s.asked.length >= PLACEMENT.maxQuestions) return placementFinish(s, s.lo + 1);   // the safe start: right after the last level he passed
-    const v = levelVerdict(s.results[s.level], s.sizes[s.level - 1]);
+    const v = levelVerdict(s.results[s.level], s.results[s.level].length + left(s.level) + left(s.half[s.level - 1]));
     if (!v) return s;
     if (v === 'pass') {
       s.lo = Math.max(s.lo, s.level);
       if (s.hi == null) {                                  // still climbing: jump ahead
         if (s.level >= s.max) return placementFinish(s, s.max);
-        s.level = Math.min(s.max, s.level + s.jump); s.jump = Math.min(PLACEMENT.jumpMax, s.jump + 1);
+        s.level = Math.min(s.max, s.level + s.jump); s.jump = Math.min(PLACEMENT.jumpMax, s.jump + 2);
         return s;
       }
     } else {
@@ -398,7 +450,7 @@
   function playCounts(bank, words, profile, day) {
     const E = entryMap(bank), ids = [];
     for (const id of Object.keys(words || {})) { const w = normalizeWord(words[id]); if (w && E.has(id) && (statusOf(w) !== 'mastered' || w.due <= day)) ids.push(id); }
-    const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = reachLevel(bank, words || {}, profile);
+    const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = freshLevel(bank, words || {}, profile);
     let fresh = 0;
     for (let n = start; n <= reach && fresh < RULES.batchSize; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= RULES.batchSize) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
     const out = {};
@@ -432,7 +484,7 @@
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
     const start = Math.max(1, (profile && Number(profile.start)) || 1);
     let fresh = null;
-    const reach = reachLevel(bank, words, profile);
+    const reach = freshLevel(bank, words, profile);
     // the next new word in order
     for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
     // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
@@ -524,5 +576,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testedToday, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

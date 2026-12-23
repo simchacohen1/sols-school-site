@@ -94,7 +94,7 @@ test('Shorashim: Back goes to his levels, and his last hard word no longer holds
   }, [step, id, CLASS]);
   try {
     await own('stuck'); await open();
-    await expect(s.locator('#levelTitle')).toHaveText('Level 12');
+    await expect(s.locator('#levelTitle')).toHaveText('Level 23');   // saved as Level 11 of the old levels of 10 (now 21 and 22)
     const back = s.locator('header .back');
     await expect(back).toHaveText(/Back to SOLS Tools/);
     await shot(s, '2-shorashim-past-level-11');

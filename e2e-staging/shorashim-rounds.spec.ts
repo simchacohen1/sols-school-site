@@ -151,7 +151,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await expect(s.locator('#tabs .tab.on')).toHaveText('My Path');
     // the level shows once on home (owner 2026-12-13): the level card, no side panel repeating it
     await expect(s.locator('#side')).toBeHidden();
-    await expect(s.locator('#levelCount')).toContainText('of 10 mastered');
+    await expect(s.locator('#levelCount')).toContainText('of 5 mastered');
     expect((await s.locator('#levelTitle').textContent())?.trim(), 'the level card shows the same level as the top').toBe((await s.locator('#lvlTag').textContent())?.trim());
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     await shot(s, 'home-tabs-and-side-panel');
@@ -232,18 +232,18 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await shot(s, 'my-rewards-games-themes-badges');
     await s.locator('#rwBack').click();
 
-    // ---- level rule: a level is done only at 10 of 10 (8 of 10 opens nothing), then a celebration (words written by the owner account for this fictional boy only)
+    // ---- level rule: a level is done only at 5 of 5 (3 of 5 opens nothing), then a celebration (words written by the owner account for this fictional boy only)
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());
     const ids: string[] = vocab.levels[0].ids;
     const mastered = (id: string) => ({ s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2099-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', masteredOn: '2026-12-08', sp: 4 });
-    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map((i, n) => [i, n < 8 ? mastered(i) : { ...mastered(i), s: 'learning', right: { heb_to_meaning: 1 }, due: '2020-01-01' }]))   /* the last 2 are set back to learning: the round just played may have mastered one */, profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
+    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map((i, n) => [i, n < 3 ? mastered(i) : { ...mastered(i), s: 'learning', right: { heb_to_meaning: 1 }, due: '2020-01-01' }]))   /* the others are set back to learning: the round just played may have mastered one */, profile: { start: 1.5, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#levelCount')).toHaveText('8 of 10 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveText('Level 1');
-    await expect(s.locator('#nextOpen')).toHaveText('');   // 8 of 10 no longer opens the next level
-    await expect(s.locator('#tiles .tile.m')).toHaveCount(8);
-    await noScroll(s, 'home at 8 of 10'); await shot(s, 'home-8-of-10-level-not-done-yet');
-    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { start: 1, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
+    await expect(s.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish'); await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await expect(s.locator('#nextOpen')).toHaveText('');   // 3 of 5 does not open the next level
+    await expect(s.locator('#tiles .tile.m')).toHaveCount(3);
+    await noScroll(s, 'home at 3 of 5'); await shot(s, 'home-3-of-5-level-not-done-yet');
+    await ownerDb('seed', { cls: CLASS, id: STUDENTS[0], words: Object.fromEntries(ids.slice(0, 10).map(i => [i, mastered(i)])), profile: { start: 1.5, startBy: 'test', level: 1, openLevels: [1], completed: [] } });
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await s.locator('#startBtn').click();

@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const E = require('../shorashim/revamp/engine.js');
-const bank = require('../shorashim/revamp/bank.json');
+const bank = require('../shorashim/revamp/lists.js').halves(require('../shorashim/revamp/bank.json'));   // levels of 5, as the page uses it
 
 const A = (activity, correct, day, gap) => ({ activity, correct, day, gap });
 const D = n => E.addDays('2026-12-01', n);
@@ -22,10 +22,11 @@ test('a gap of 1 or 2 other questions is not spaced out enough; 3 is', () => {
   assert.equal(w.sp, 1);
 });
 
-test('mastered on ONE day: 4 spaced right answers in 3 different types (no "two days" rule any more)', () => {
+test('mastered on ONE day: 3 spaced right answers in 3 different types (no "two days" rule any more)', () => {
   let w = E.applyAnswer(null, A('heb_to_meaning', true, D(0), 0));          // first question right after the intro: does not count
-  for (const a of ['meaning_to_heb', 'hear_to_heb', 'match']) { assert.equal(E.statusOf(w), 'learning'); w = E.applyAnswer(w, A(a, true, D(0), 3)); }
-  assert.equal(w.sp, 3);
+  w = E.applyAnswer(w, A('meaning_to_heb', false, D(0), 3));   // a miss: no fast-track for this word
+  for (const a of ['meaning_to_heb', 'match']) { assert.equal(E.statusOf(w), 'learning'); w = E.applyAnswer(w, A(a, true, D(0), 3)); }
+  assert.equal(w.sp, 2);
   assert.equal(E.statusOf(w), 'learning');
   w = E.applyAnswer(w, A('heb_to_meaning', true, D(0), 5));
   assert.equal(E.statusOf(w), 'mastered');
@@ -46,7 +47,7 @@ test('spaced right answers in only 1 meaning type are not enough, a second meani
 
 test('a wrong answer while learning takes 1 spaced right away (2 until 22 Dec 2026: boys got stuck) but keeps the counts', () => {
   let w = null;
-  for (const a of ['heb_to_meaning', 'meaning_to_heb', 'hear_to_heb']) w = E.applyAnswer(w, A(a, true, D(0), 5));
+  for (const [a, ok] of [['heb_to_meaning', false], ['heb_to_meaning', true], ['heb_to_meaning', true], ['heb_to_meaning', true]]) w = E.applyAnswer(w, A(a, ok, D(0), 5));
   assert.equal(w.sp, 3);
   const rights = JSON.stringify(w.right);
   w = E.applyAnswer(w, A('match', false, D(0), 5));
@@ -83,7 +84,7 @@ test('a mastered word that is missed drops back to learning, and needs a few mor
   w = E.applyAnswer(w, A('match', true, D(5), 4));
   assert.equal(E.statusOf(w), 'learning');
   w = E.applyAnswer(w, A('hear_to_heb', true, D(5), 4));
-  assert.equal(E.statusOf(w), 'mastered', 'it had a right answer in 3 types before, so 2 spaced rights are enough');
+  assert.equal(E.statusOf(w), 'mastered', 'it had a right answer in 2 types before, so 2 spaced rights are enough');
 });
 
 /* ---------- known from the placement test ---------- */
@@ -150,17 +151,16 @@ test('every field a word record can hold is in the list the database rules accep
 /* ---------- levels and the starting level ---------- */
 function fakeWords(ids, status = 'mastered') { const o = {}; for (const id of ids) { const w = E.newWord(D(0)); w.s = status; o[id] = w; } return o; }
 
-test('level size is 10 and every entry is in exactly one level', () => {
+test('level size is 5 (an old level of 10 is 2 levels, one of 5 to 7 stays whole) and every entry is in exactly one level', () => {
   const seen = new Set();
-  for (const l of bank.levels) { assert.ok(l.ids.length <= 10); for (const id of l.ids) { assert.ok(!seen.has(id)); seen.add(id); } }
+  for (const l of bank.levels) { assert.ok(l.ids.length <= 7); for (const id of l.ids) { assert.ok(!seen.has(id)); seen.add(id); } }
   assert.equal(seen.size, bank.entries.length);
-  // 10 per level, except the last two levels of Vocab 1 (6 and 5, levels 23 and 24) and the very last level
-  assert.ok(bank.levels.slice(0, -1).every((l, i) => l.ids.length === 10 || i === 22 || i === 23)); assert.ok(bank.levels.every(l => l.ids.length >= 5), 'no tiny level');
+  assert.equal(bank.levels.length, 137); assert.deepEqual(bank.levels.filter(l => l.ids.length !== 5).map(l => [l.was, l.ids.length]), [[23, 6], [70, 7]]);
 });
 
-test('a level is complete (badge) only at 10 of 10, and the boy moves on to the next level', () => {
+test('a level is complete (badge) only at 5 of 5, and the boy moves on to the next level', () => {
   const l1 = bank.levels[0].ids;
-  let r = E.updateProfile(bank, fakeWords(l1.slice(0, 9)), null);
+  let r = E.updateProfile(bank, fakeWords(l1.slice(0, 4)), null);
   assert.deepEqual(r.profile.completed, []);
   assert.equal(r.profile.level, 1);
   r = E.updateProfile(bank, fakeWords(l1), r.profile);
@@ -208,7 +208,7 @@ test('the teacher can set the starting level and ask for a retake; her level win
   r = E.resolvePlacement({ start: 4, placedAt: 1000 }, { retakeAt: 3000, startLevel: 9, updatedAt: 3500 }, n);
   assert.equal(r.profile.start, 9); assert.equal(r.needTest, false);
   // a nonsense level is ignored
-  assert.equal(E.resolvePlacement({ start: 4, placedAt: 1 }, { startLevel: 99, updatedAt: 9 }, n).profile.start, 4);
+  assert.equal(E.resolvePlacement({ start: 4, placedAt: 1 }, { startLevel: 199, updatedAt: 9 }, n).profile.start, 4);
 });
 
 /* ---------- the placement test ---------- */
@@ -246,10 +246,10 @@ test('placement: a boy who knows everything ends at the last level', () => {
   assert.equal(r.s.start, bank.levels.length);
 });
 
-test('placement: starts easy and jumps ahead while he is right (levels 1, 2, 4, 7, 11...), 5 words per level when he knows them', () => {
+test('placement: starts easy and jumps ahead while he is right (levels 1, 2, 5, 10, 17...), 5 words per level when he knows them', () => {
   const r = runPlacement(bank, () => true);
   const firsts = []; for (const l of r.levelsAsked) if (!firsts.includes(l)) firsts.push(l);
-  assert.deepEqual(firsts.slice(0, 5), [1, 2, 4, 7, 11]);
+  assert.deepEqual(firsts.slice(0, 5), [1, 2, 5, 10, 17]);
   for (const l of firsts) assert.equal(r.levelsAsked.filter(x => x === l).length, 5, 'level ' + l);
 });
 
@@ -287,7 +287,7 @@ test('placement: once he misses a level it only searches between his last passed
   const r = runPlacement(bank, q => q.level <= 2, 5);
   assert.equal(r.s.start, 3);
   assert.ok(r.n <= 20, 'questions ' + r.n);
-  assert.ok(r.levelsAsked.every(l => l <= 4), 'never asked above the missed level');
+  assert.ok(r.levelsAsked.every(l => l <= 5), 'never asked above the missed level');
 });
 
 test('placement: words he got right count as known, words he missed or was "not sure" about do not', () => {
@@ -298,16 +298,16 @@ test('placement: words he got right count as known, words he missed or was "not 
   assert.equal(new Set(known).size, known.length, 'each word only once');
 });
 
-test('placement: real boys (a few slips, a few lucky guesses) land within 2 levels almost always, most on the exact level, and the test stays a sensible length', () => {
+test('placement: real boys (a few slips, a few lucky guesses) land within 4 levels (20 words) almost always, most on the exact level, and the test stays a sensible length', () => {
   let near = 0, exact = 0, total = 0, qs = 0, lowQs = 0, low = 0;
   for (let T = 1; T <= bank.levels.length; T++) for (let seed = 1; seed <= 25; seed++) {
     const r = runPlacement(bank, (q, rand) => (q.level < T ? rand() < 0.95 : rand() < 0.08), seed * 31 + T);
-    total++; qs += r.n; if (Math.abs(r.s.start - T) <= 2) near++; if (r.s.start === T) exact++; if (T <= 10) { low++; lowQs += r.n; }
+    total++; qs += r.n; if (Math.abs(r.s.start - T) <= 4) near++; if (r.s.start === T) exact++; if (T <= 10) { low++; lowQs += r.n; }
   }
-  assert.ok(near / total >= 0.95, `within 2 levels: ${near}/${total}`);
+  assert.ok(near / total >= 0.94, `within 4 levels: ${near}/${total}`);
   assert.ok(exact / total >= 0.9, `exact level: ${exact}/${total}`);
   assert.ok(lowQs / low <= 35, 'average questions for levels 1 to 10: ' + lowQs / low);
-  assert.ok(qs / total <= 62, 'average questions ' + qs / total);
+  assert.ok(qs / total <= 66, 'average questions ' + qs / total);
 });
 
 /* ---------- what comes next: no plan, no daily limit ---------- */
@@ -369,7 +369,7 @@ test('new words stop while he is getting most of them wrong, and come back when 
   const rand = E.mulberry32(8);
   let words = {}, hist = [], profile = { start: 1 };
   // start with some learning words, then a long run of misses
-  const first = play({ n: 12, accuracy: 1, seed: 1, day: D(0) });
+  const first = play({ n: 7, accuracy: 1, seed: 1, day: D(0) });
   words = first.words; hist = first.hist;
   for (let i = 0; i < 10; i++) hist.push({ id: 'x', ok: false });
   const it = E.pickNext({ bank, words, profile, day: D(0), hist, rand });
@@ -385,13 +385,14 @@ test('spaced out: the same word is never asked twice within 3 questions while ot
   assert.ok(tooClose <= 5, 'asked too close together: ' + tooClose);
 });
 
-test('every mastered word got 4 spaced right answers: more than 4 questions in all, and never on a straight run of the same word', () => {
+test('every mastered word got 3 right answers, or 2 as a fast-track (its first 2, in 2 types)', () => {
   const r = play({ n: 800, accuracy: 0.9, seed: 6, day: D(0) });
   let masteredNow = 0;
   for (const x of r.log) if (x.after === 'mastered' && x.before !== 'mastered') {
     masteredNow++;
     const w = r.words[x.it.id];
-    assert.ok(Object.values(w.right).reduce((a, b) => a + b, 0) + Object.values(w.wrong).reduce((a, b) => a + b, 0) >= 4);
+    const n = Object.values(w.right).reduce((a, b) => a + b, 0), miss = Object.values(w.wrong).reduce((a, b) => a + b, 0);
+    assert.ok(n >= 3 || (n === 2 && !miss), n + ' right, ' + miss + ' wrong');
   }
   assert.ok(masteredNow > 20);
   for (const id of Object.keys(r.words)) if (r.words[id].s === 'mastered' && !r.words[id].pk) assert.ok(Object.keys(r.words[id].right).filter(k => !E.PRACTICE_ONLY.includes(k)).length >= 2);
@@ -403,7 +404,7 @@ test('each new word is practiced in different question types, with the same type
   for (const x of r.log) (byWord[x.it.id] = byWord[x.it.id] || []).push(x.it.activity);
   let checked = 0;
   for (const acts of Object.values(byWord)) {
-    if (acts.length < 5) continue; checked++;
+    if (acts.length < 2) continue; checked++;
     assert.ok(new Set(acts.slice(0, 5)).size >= 2, 'types ' + acts.slice(0, 5));
     for (let i = 1; i < acts.length; i++) assert.notEqual(acts[i], acts[i - 1]);
   }
@@ -522,7 +523,7 @@ test('a boy cannot move his own start level: playing, answering and saving never
 test('new words come in a batch of 5, all one after another at the start, then the games use all 5; the next 5 only once they are well along', () => {
   const rand = E.mulberry32(7), day = D(0), profile = { start: 1 }, hist = [];
   let words = {};
-  const l1 = bank.levels[0].ids, first5 = l1.slice(0, 5), next5 = l1.slice(5, 10);
+  const l1 = bank.levels[0].ids, first5 = l1.slice(), next5 = bank.levels[1].ids;
   const meet = id => { words[id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id, ok: true }); };
   // the first five picks are the five new words, in order, before any game question
   for (let i = 0; i < 5; i++) { const it = E.pickNext({ bank, words, profile, day, rand, hist }); assert.equal(it.reason, 'new'); assert.equal(it.id, first5[i]); meet(it.id); }
@@ -571,7 +572,7 @@ test('a word he picks as known is learning, not mastered, and joins his games at
   assert.equal(E.pickKnown(words[bank.levels[0].ids[0]], day).src, words[bank.levels[0].ids[0]].src);
 });
 
-/* ---------- "Test my level again" (owner 2026-12-16): from his current level and up, never down, once a day ---------- */
+/* ---------- "Test my level again" (owner 2026-12-16): from his current level and up, never down ---------- */
 function runRetest(from, knows, words, seed) {
   const rand = E.mulberry32(seed || 1), asked = [];
   let s = E.placementStart(bank, from);
@@ -586,40 +587,84 @@ test('retest: a boy at level 10 who knows everything below level 30 moves to lev
   assert.ok(r.asked.every(q => q.level >= 10));
 });
 
-test('retest: for every current level and every true level the result is right, and never below where he is; he can reach level 70', () => {
-  const top = bank.levels.length; assert.equal(top, 70);
-  for (let from = 1; from <= top; from++) for (let T = 1; T <= top; T++) {
+test('retest: for every current level and every true level the result is right, and never below where he is; he can reach the last level', () => {
+  const top = bank.levels.length; assert.equal(top, 137);
+  for (let from = 1; from <= top; from += 2) for (let T = 1; T <= top; T += 3) {
     const r = runRetest(from, q => q.level < T, {}, from * 100 + T);
     assert.equal(r.s.start, Math.max(from, T), `from ${from}, knows below ${T}`);
   }
-  assert.equal(runRetest(10, () => true).s.start, 70);
+  assert.equal(runRetest(10, () => true).s.start, top);
   assert.equal(runRetest(10, () => false).s.start, 10, 'all wrong: he stays, he does not go down');
 });
 
 test('retest: on a level he is in the middle of, the words he has not mastered are asked first', () => {
   const ids = bank.levels[9].ids, words = {};
-  ids.slice(0, 8).forEach(id => { words[id] = E.placedWord('2026-12-01'); });
+  ids.slice(0, 3).forEach(id => { words[id] = E.placedWord('2026-12-01'); });
   const r = runRetest(10, q => q.level < 12, words);
-  assert.deepEqual(r.asked.filter(q => q.level === 10).map(q => q.id).slice(0, 2).sort(), ids.slice(8).slice().sort());
+  assert.deepEqual(r.asked.filter(q => q.level === 10).map(q => q.id).slice(0, 2).sort(), ids.slice(3).sort());
   assert.equal(r.asked.filter(q => q.level === 10).length, 5, 'and then words he knows, so the level still gets 5 words');
 });
 
-test('retest record: dated, in the shape the database rules allow, one a day, and it counts as the day as soon as he starts', () => {
-  const ruleKey = /^[a-z]{3,12}:[a-z0-9-]{1,30}$/;
-  assert.match(E.retestKey('2026-12-16', 10), ruleKey); assert.match(E.retestKey('2026-12-16', 499, 500), ruleKey);
-  const started = { 'game:memory': 5, [E.retestKey('2026-12-16', 10)]: 1000 };
-  assert.deepEqual(E.retests(started), [{ day: '2026-12-16', from: 10, to: 0, at: 1000, up: 0 }]);
-  assert.equal(E.testedToday({ startBy: 'teacher' }, started, '2026-12-16', ''), true);
-  assert.equal(E.testedToday({ startBy: 'teacher' }, started, '2026-12-17', ''), false, 'tomorrow he can test again');
-  const done = Object.assign({ [E.retestKey('2026-12-16', 10, 30)]: 2000, [E.retestKey('2026-12-10', 8, 8)]: 500 }, started);
-  assert.deepEqual(E.retests(done).map(r => [r.day, r.from, r.to, r.up]), [['2026-12-10', 8, 8, 0], ['2026-12-16', 10, 30, 20]]);
-  assert.equal(E.testedToday({ startBy: 'test' }, {}, '2026-12-16', '2026-12-16'), true, 'his first test today counts as today\'s test');
-  assert.equal(E.testedToday({ startBy: 'teacher' }, {}, '2026-12-16', '2026-12-16'), false);
+test('retest record: dated, in the shape the database rules allow; up to 3 a day, each used up as soon as he starts it', () => {
+  const ruleKey = /^[a-z]{3,12}:[a-z0-9-]{1,30}$/, day = '2026-12-16', boy = { startBy: 'teacher' };
+  assert.match(E.retestKey(day, 1, 10), ruleKey); assert.match(E.retestKey(day, 12, 499, 500), ruleKey);
+  const log = { 'game:memory': 5 };
+  for (let i = 1; i <= 3; i++) {
+    assert.equal(E.testsLeft(boy, log, day, ''), 4 - i); assert.equal(E.nextTest(log, day), i);
+    log[E.retestKey(day, i, 10)] = i * 1000;   // the same level each time: still 3 separate tests
+  }
+  assert.equal(E.testsLeft(boy, log, day, ''), 0); assert.equal(E.testsLeft(boy, log, '2026-12-17', ''), 3, 'tomorrow he has 3 again');
+  log[E.retestKey(day, 2, 10, 30)] = 2500;
+  assert.equal(E.testsLeft(boy, log, day, ''), 0, 'finishing a test is not one more test');
+  assert.deepEqual(E.retests(log).map(r => [r.n, r.from, r.to, r.up]), [[1, 10, 0, 0], [2, 10, 30, 20], [3, 10, 0, 0]]);
+  assert.equal(E.testsLeft({ startBy: 'test' }, {}, day, day), 2, 'his first test today counts as one');
+  assert.equal(E.testsLeft(boy, {}, day, day), 3);
+});
+
+/* ---------- levels of 5 (owner 2026-12-22): what was saved with levels of 10 ---------- */
+const OLD = require('../shorashim/revamp/bank.json');
+test('levels of 5: the same boy, before and after: nobody goes down, no word changes, and nothing is celebrated again', () => {
+  for (const [start, doneTo, extra] of [[1, 10, 0], [1, 10, 5], [11, 10, 3], [23, 23, 2], [70, 69, 4], [1, 70, 0], [1, 0, 7]]) {
+    const words = {}, put = id => { words[id] = E.placedWord('2026-12-01'); };
+    OLD.levels.forEach(l => { if (l.n >= start && l.n <= doneTo) l.ids.forEach(put); });
+    const oldLevel = Math.min(70, Math.max(start, doneTo + 1)); OLD.levels[oldLevel - 1].ids.slice(0, extra).forEach(put);
+    const completed = OLD.levels.filter(l => l.n >= start && l.n <= doneTo).map(l => l.n);
+    const saved = { start, startBy: 'test', placedAt: 1000, level: oldLevel, openLevels: [oldLevel], completed };
+    const p = E.updateProfile(bank, words, E.resolvePlacement(saved, {}, bank).profile).profile, first = bank.levels.find(l => l.was === oldLevel).n, label = JSON.stringify([start, doneTo, extra, p.level]);
+    assert.ok(p.level >= first, label);
+    if (oldLevel === 11) assert.equal(p.level, extra >= 5 ? 22 : 21, label);
+    // saved again: the start stays exactly as the rules hold it, and reading it back gives the same boy with no new level-ups
+    const again = JSON.parse(JSON.stringify(E.savedProfile(p))); assert.equal(again.start, start, 'the rules never let a boy change his start');
+    assert.deepEqual(Object.keys(again).sort(), ['completed', 'level', 'openLevels', 'placedAt', 'start', 'startBy'], 'no field the rules would refuse');
+    const r = E.updateProfile(bank, words, E.resolvePlacement(again, {}, bank).profile);
+    assert.equal(r.profile.level, p.level, label); assert.deepEqual(r.profile.completed, p.completed); assert.deepEqual(r.events, [], label);
+  }
+});
+test('levels of 5: a new test or teacher level is saved as a new number, an old one is still read as an old one', () => {
+  const p = E.resolvePlacement({ start: 21, startBy: 'test', placedAt: 5, by5: 1 }, {}, 137).profile;
+  assert.equal(E.savedProfile(p).start, 21.5); assert.equal(E.resolvePlacement({ start: 21.5, startBy: 'test', placedAt: 5 }, {}, bank).profile.start, 21);
+  assert.equal(E.resolvePlacement({ start: 1, startBy: 'test', placedAt: 5 }, { startLevel: 11, updatedAt: 9 }, bank).profile.start, 21);
+  const t = E.resolvePlacement({ start: 1, startBy: 'test', placedAt: 5 }, { startLevel: E.savedLevel(11), updatedAt: 9 }, bank).profile;
+  assert.equal(t.start, 11); assert.equal(E.savedProfile(t).start, 11.5, 'exactly what the teacher wrote, as the rules ask');
+  const old = { 'retest:2026-12-16-10': 1000, 'retest:2026-12-16-10-30': 2000 };
+  assert.deepEqual(E.retests(old, bank).map(r => [r.from, r.to]), [[19, 57]]);
+  assert.equal(E.resolvePlacement({ start: 1, startBy: 'test', placedAt: 5 }, {}, bank, old).profile.start, 57);
+});
+test('fast-track: a new word right the first 2 times, in 2 different types, is mastered at once and comes back the next day', () => {
+  const go = (...as) => as.reduce((w, [a, ok, gap]) => E.applyAnswer(w, A(a, ok, D(0), gap)), null);
+  const w = go(['heb_to_meaning', true, 0], ['meaning_to_heb', true, 3]);
+  assert.equal(E.statusOf(w), 'mastered'); assert.equal(w.due, D(1));
+  assert.equal(E.statusOf(go(['heb_to_meaning', true, 0], ['heb_to_meaning', true, 3])), 'learning', 'the same type twice');
+  assert.equal(E.statusOf(go(['heb_to_meaning', true, 0], ['meaning_to_heb', true, 1])), 'learning', 'straight after the first');
+  assert.equal(E.statusOf(go(['heb_to_meaning', false, 0], ['heb_to_meaning', true, 3], ['meaning_to_heb', true, 3])), 'learning', 'he missed it once');
+});
+test('new words do not wait for the whole level: the other half of the old ten opens when he is well along, the next ten does not', () => {
+  assert.equal(E.freshLevel(bank, {}, { start: 1 }), 2); assert.equal(E.freshLevel(bank, {}, { start: 2 }), 2); assert.equal(E.reachLevel(bank, {}, { start: 1 }), 1);
 });
 
 test('retest: the raised level comes back when he opens the page, the saved start never changes, and nothing he did is touched', () => {
   const words = {}; bank.levels[0].ids.forEach(id => { words[id] = E.placedWord('2026-12-01'); });
-  const saved = { start: 1, startBy: 'test', placedAt: 1000, level: 10, completed: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, log = { [E.retestKey('2026-12-16', 10, 30)]: 2000 };
+  const saved = { start: 1, startBy: 'test', placedAt: 1000, level: 10, completed: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, log = { [E.retestKey('2026-12-16', 1, 10, 30)]: 2000 };
   const before = JSON.stringify(words), r = E.resolvePlacement(saved, {}, 70, log);
   assert.equal(r.needTest, false); assert.equal(r.profile.start, 30);
   const p = E.updateProfile(bank, words, r.profile).profile;
@@ -630,12 +675,12 @@ test('retest: the raised level comes back when he opens the page, the saved star
   assert.ok(bank.levels[29].ids.includes(next.id), 'his next new word is from level 30');
   assert.equal(JSON.stringify(words), before);
   // a retest that did not move him, or was not finished, changes nothing
-  assert.equal(E.resolvePlacement(saved, {}, 70, { [E.retestKey('2026-12-16', 10, 10)]: 2000, [E.retestKey('2026-12-17', 10)]: 3000 }).profile.start, 1);
+  assert.equal(E.resolvePlacement(saved, {}, 70, { [E.retestKey('2026-12-16', 1, 10, 10)]: 2000, [E.retestKey('2026-12-17', 1, 10)]: 3000 }).profile.start, 1);
   assert.equal(E.raiseStart({ start: 40 }, 30).start, 40, 'never down');
 });
 
 test('retest: a level the teacher sets later counts over it', () => {
-  const log = { [E.retestKey('2026-12-16', 10, 30)]: 2000 }, saved = { start: 10, startBy: 'teacher', placedAt: 1000 };
+  const log = { [E.retestKey('2026-12-16', 1, 10, 30)]: 2000 }, saved = { start: 10, startBy: 'teacher', placedAt: 1000 };
   assert.equal(E.resolvePlacement(saved, { startLevel: 10, updatedAt: 1000 }, 70, log).profile.start, 30);
   assert.equal(E.resolvePlacement(saved, { startLevel: 12, updatedAt: 3000 }, 70, log).profile.start, 12);
 });

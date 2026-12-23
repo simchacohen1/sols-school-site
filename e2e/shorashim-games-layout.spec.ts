@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import Lists from '../shorashim/revamp/lists.js';
 import { BASE, wire } from './helpers/synthetic-site';
 import { problems } from './helpers/shorashim-layout';
 
@@ -423,28 +424,28 @@ for (const game of ROUND_GAMES) {
 
 
 /* ---------- levels, Meet the shoresh, the round's new words, quick review (owner review 2026-12-13) ---------- */
-const BANK = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+const BANK = () => Lists.halves(JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')));   // levels of 5, as the page uses it
 const MASTERED = { s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2099-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', masteredOn: '2026-12-08', sp: 4 };
 const NEARLY = { s: 'learning', right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, wrong: {}, rightDays: ['2026-12-08'], recheck: 0, due: '2020-01-01', gap: 1, recent: [], first: '2026-12-08', last: '2026-12-08', lastAct: 'match', m: 0, src: 'new', sp: 3 };
 const hebOnly = (t: string) => !/[a-z]/i.test(t.replace(/New words this round/, ''));
 
 for (const size of SIZES) {
-  test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 10 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
+  test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 5 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
     const ids: string[] = BANK().levels[0].ids, ids2: string[] = BANK().levels[1].ids;
-    // 6 of Level 1's words and 2 more from Level 2: 8 mastered in all (the case the owner saw: "6 of 10" and "8 mastered", each shown twice)
-    await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 6).concat(ids2.slice(0, 2)).map(i => [i, MASTERED])) });
+    // 3 of Level 1's words and 4 more from Level 2: 7 mastered in all, each number shown once
+    await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 3).concat(ids2.slice(0, 4)).map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(400);
     await expect(page.locator('#levelTitle')).toHaveText('Level 1');
-    await expect(page.locator('#levelCount')).toHaveText('6 of 10 mastered, 4 more to finish');
+    await expect(page.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish');
     await expect(page.locator('#lvlTag')).toHaveText('Level 1');
     // the level progress shows ONCE on home (owner 2026-12-13): no side panel repeating it, no My journey repeating the mastered count
     await expect(page.locator('#side')).toBeHidden();
     const seen = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e: any) => e.offsetParent !== null && Array.from(e.childNodes).some((n: any) => n.nodeType === 3 && n.textContent.trim())).map((e: any) => e.textContent.trim()));
-    expect(seen.filter(t => /of 10 mastered/.test(t)), 'the level progress once: ' + seen.filter(t => /of 10 mastered/.test(t)).join(' | ')).toHaveLength(1);
-    expect(seen.filter(t => /\b8 mastered/.test(t)), 'the 8 words mastered (all levels) once').toHaveLength(1);
+    expect(seen.filter(t => /of 5 mastered/.test(t)), 'the level progress once: ' + seen.filter(t => /of 5 mastered/.test(t)).join(' | ')).toHaveLength(1);
+    expect(seen.filter(t => /\b7 mastered/.test(t)), 'the 7 words mastered (all levels) once').toHaveLength(1);
     expect(seen.join(' '), 'no My journey or streak card on home').not.toMatch(/My journey|Start a streak/);
-    await expect(page.locator('#counts')).toContainText('8 mastered'); await expect(page.locator('#homeStars')).toBeVisible();
+    await expect(page.locator('#counts')).toContainText('7 mastered'); await expect(page.locator('#homeStars')).toBeVisible();
     expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
     await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
@@ -453,11 +454,11 @@ for (const size of SIZES) {
 
   test(`level finished at ${size.width}x${size.height}: a big celebration with "Start Level 2"`, async ({ context, page }) => {
     test.setTimeout(120_000);
-    const ids: string[] = BANK().levels[0].ids, last = ids[9];
-    await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? NEARLY : MASTERED])) });
+    const ids: string[] = BANK().levels[0].ids, last = ids[4];
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? { ...NEARLY, sp: 2 } : MASTERED]).concat(BANK().levels[1].ids.map((i: string) => [i, { ...NEARLY, right: { heb_to_meaning: 3 } }]))) }   /* Level 2's words are met already, so the last word of Level 1 is asked first */);
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    await expect(page.locator('#levelCount')).toHaveText('9 of 10 mastered, 1 more to finish');
+    await expect(page.locator('#levelCount')).toHaveText('4 of 5 mastered, 1 more to finish');
     await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }]; });
     await page.locator('#startBtn').click();
     await page.locator(`#choices .choice[data-id="${last}"]`).click({ timeout: 20_000 });
@@ -516,7 +517,7 @@ for (const size of SIZES) {
     await page.locator('#v-q:not(.hidden)').waitFor({ timeout: 20_000 });
     await expect(page.locator('#sideNew')).toBeVisible();
     // in a game the side panel has My level (the only place the level shows then) and the new words: no streak or journey repeats
-    await expect(page.locator('#side .sidecard:visible')).toHaveCount(2); await expect(page.locator('#sideLvlSub')).toContainText('of 10 mastered');
+    await expect(page.locator('#side .sidecard:visible')).toHaveCount(2); await expect(page.locator('#sideLvlSub')).toContainText('of 5 mastered');
     const t = await page.locator('#sideNewWords').innerText(); expect(hebOnly(t), 'Hebrew only, never the meaning: ' + t).toBe(true);
     await expect(page.locator('#sideNewWords .he')).toHaveCount(5);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `new-words-side-${size.width}x${size.height}.png`) });
@@ -531,7 +532,7 @@ for (const size of SIZES) {
 
   test(`quick review at ${size.width}x${size.height}: every 3 rounds, one tap each, a miss keeps the word mastered, the time runs out by itself, then his round`, async ({ context, page }) => {
     test.setTimeout(120_000);
-    const ids: string[] = BANK().levels.slice(0, 2).flatMap((l: any) => l.ids).slice(0, 12), errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+    const ids: string[] = BANK().levels.slice(0, 3).flatMap((l: any) => l.ids).slice(0, 12), errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
     await page.setViewportSize(size); await setUp(page, context, 'intro', { rounds: 3, words: Object.fromEntries(ids.map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
@@ -574,7 +575,9 @@ for (const size of SIZES) {
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
     await page.locator('#knowBtn').click();
     await expect(page.locator('#v-know')).toBeVisible();
-    expect(await page.locator('#knowLv [data-lv]').count(), 'a level picker with every level').toBe(BANK().levels.length);
+    expect(await page.locator('#knowLv [data-lv]').count(), '20 levels at a time, and an arrow to the later ones').toBe(21);
+    await page.locator('#knowLv [aria-label="Later levels"]').click(); await expect(page.locator('#knowLv button.on')).toHaveText('21'); await expect(page.locator('#knowLv [data-lv]')).toHaveCount(22);
+    await page.locator('#knowLv [aria-label="Earlier levels"]').click();
     await page.locator('#knowLv [data-lv="3"]').click();
     await expect(page.locator('#knowBox .kcard')).toHaveCount(L3.length);
     expect(await page.locator('#knowBox .kpick .he').first().innerText(), 'Hebrew with nekudos').toMatch(/[\u05B0-\u05BC]/);

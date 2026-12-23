@@ -30,7 +30,7 @@
   async function main() {
     const get = async u => (await fetch(u)).json();
     const [vocab, lj, sug] = await Promise.all([get('bank.json?v=20261215-vocab3'), get('lists.json?v=20261215-vocab3'), get('picture-suggestions.json?v=20261215-vocab3')]);
-    const lists = [{ key: 'vocab1', name: 'Main path (Vocab 1-3)', bank: vocab }].concat((lj.lists || []).filter(l => l.entries).map(l => ({ key: l.key, name: l.name, bank: L.toBank(l.entries, { key: l.key, name: l.name }) })));
+    const lists = [{ key: 'vocab1', name: 'Main path (Vocab 1-3)', bank: L.halves(vocab) }].concat((lj.lists || []).filter(l => l.entries).map(l => ({ key: l.key, name: l.name, bank: L.toBank(l.entries, { key: l.key, name: l.name }) })));
     if (!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
     await owner();
     const db = firebase.database();

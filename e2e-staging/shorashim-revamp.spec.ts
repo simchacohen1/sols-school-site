@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import Lists from '../shorashim/revamp/lists.js';
 import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp, Level 1 pilot: the teacher switch, the placement test, a no-limit session, and the teacher view (start level, retake).
@@ -235,7 +236,7 @@ const readNode = (p: Page, cls: string, sub: string) => p.evaluate(async ([c, s]
 
 test('Shorashim Level 1: placement test, a no-limit session, teacher sets level and asks for a retake, boys cannot read each other', async ({ browser }) => {
   test.setTimeout(25 * 60 * 1000);
-  const bank = JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8'));
+  const bank = Lists.halves(JSON.parse(fs.readFileSync('shorashim/revamp/bank.json', 'utf8')));
   let CLASS = '';
   try { tempClass('delete', 'TEST-SHORASHIM-L1'); } catch (_) { /* nothing left over */ }
   CLASS = tempClass('create', '--name', 'shorashim-l1', ...STUDENTS.flatMap(s => ['--student', s]), '--teacher', teacherAccount.uid);
@@ -301,7 +302,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     expect(placed.length).toBe(b.sure);
     expect(placed.every(w => w.src === 'placed' && w.pk === 1 && w.s === 'mastered')).toBe(true);
     const bProf = await readNode(s2, CLASS, 'profile');
-    expect(bProf.start).toBe(6); expect(bProf.startBy).toBe('test');
+    expect(bProf.start, 'saved as a level of the new kind').toBe(6.5); expect(bProf.startBy).toBe('test');
     await s2.locator('#pgoBtn').click();
     await expect(s2.locator('#lvlTag')).toHaveText('Level 6');
     await noScroll(s2, 'boy B home after the test');

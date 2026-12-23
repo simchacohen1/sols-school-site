@@ -140,7 +140,7 @@
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
   const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = 'Level ' + levelInfo().n; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
-  /* His level, the same everywhere (top of the page, home, side): "Level 3: 6 of 10 mastered, 4 more to finish". A level is done only at 10 of 10. */
+  /* His level, the same everywhere (top of the page, home, side): "Level 3: 3 of 5 mastered, 2 more to finish". A level is done only at 5 of 5. */
   function levelInfo() {
     const n = Math.max(1, Math.min(st.profile.level || 1, st.bank.levels.length)), ids = st.bank.levels[n - 1].ids;
     const m = ids.filter(id => E.statusOf(st.words[id]) === 'mastered').length, left = ids.length - m;
@@ -228,7 +228,7 @@
     items.forEach(x => { st.shSeen[x.root] = (st.shSeen[x.root] || 0) + 1; });
     startRound(items.map(x => Object.assign({ activity: 'shoresh', reason: 'shoresh' }, x)), null);
   }
-  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.reachLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.freshLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
 
   /* ---------- Speed run: he picks 10, 25 or 50 of HIS OWN words (needs practice and learning first, then reviews) and taps the English, fast.
      The next word comes at once, there are no round breaks, and every answer is saved and counts toward mastery like any other. One finish screen at the end. ---------- */
@@ -297,13 +297,18 @@
   /* ---------- Words I know: a level picker, that level's words as cards (Hebrew with nekudos, 🔊). He taps the words he already knows:
      they are NOT mastered, they start learning at once and are mastered by right answers in the meaning games. Tap again to unpick.
      Each tap is saved to his account at once. ---------- */
+  /* Level buttons, 20 at a time with ‹ and › (there are 137 levels of 5: never a wall of buttons) */
+  function levelChips(ns, on, word) {
+    const at = Math.max(0, ns.indexOf(on)), from = Math.floor(at / 20) * 20, arrow = (i, t, name) => (ns[i] ? '<button type="button" class="lvgo" data-lv="' + ns[i] + '" aria-label="' + name + '">' + t + '</button>' : '');
+    return arrow(from - 1, '‹', 'Earlier levels') + ns.slice(from, from + 20).map(n => '<button type="button" data-lv="' + n + '" class="' + (n === on ? 'on' : '') + '"' + (n === on ? ' aria-current="true"' : '') + ' aria-label="Level ' + n + '">' + (word || '') + n + '</button>').join('') + arrow(from + 20, '›', 'Later levels');
+  }
   function renderKnow() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
     const L = st.bank.levels.length;
     if (!(st.knowLevel >= 1 && st.knowLevel <= L)) st.knowLevel = levelInfo().n;
     const picked = Object.keys(st.words).filter(id => E.isPicked(st.words[id])).length;
     $('knowCount').textContent = picked ? picked + (picked === 1 ? ' word picked' : ' words picked') : '';
-    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + st.bank.levels.map(l => '<button type="button" data-lv="' + l.n + '" class="' + (l.n === st.knowLevel ? 'on' : '') + '"' + (l.n === st.knowLevel ? ' aria-current="true"' : '') + ' aria-label="Level ' + l.n + '">' + l.n + '</button>').join('');
+    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + levelChips(st.bank.levels.map(l => l.n), st.knowLevel);
     $('knowLv').querySelectorAll('[data-lv]').forEach(b => { b.onclick = () => { st.knowLevel = Number(b.dataset.lv); renderKnow(); }; });
     $('knowBox').innerHTML = st.bank.levels[st.knowLevel - 1].ids.map(id => {
       const e = ent(id), w = st.words[id], s = E.statusOf(w), pk = E.isPicked(w);
@@ -329,7 +334,7 @@
     const all = E.wallWords(st.bank, st.words), levels = Array.from(new Set(all.map(x => x.level))).sort((a, b) => a - b);
     if (!levels.includes(st.wallLevel)) st.wallLevel = 0;
     $('wallCount').textContent = all.length + (all.length === 1 ? ' word' : ' words') + ' mastered!';
-    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].concat(levels.map(n => '<button type="button" data-lv="' + n + '" class="' + (st.wallLevel === n ? 'on' : '') + '">Level ' + n + '</button>')).join('') : '';
+    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].join('') + levelChips(levels, st.wallLevel, levels.length > 8 ? '' : 'Level ') : '';
     $('wallFilter').classList.toggle('hidden', levels.length < 2);
     const list = st.wallLevel ? all.filter(x => x.level === st.wallLevel) : all;
     $('wallBox').innerHTML = list.length ? list.map(x => {
@@ -811,7 +816,7 @@
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
     if (st.retest) return retestFinish(fresh, known.length);
-    delete st.profile.startSaved;   // a new first test (or the teacher's retake) gives a new start
+    delete st.profile.startSaved; delete st.profile.startRaw;   // a new first test (or the teacher's retake) gives a new start
     st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
     st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
@@ -825,15 +830,16 @@
 
   /* ---------- "Test my level again" (owner 2026-12-16): he asks for it himself. The same test, from his current level and up. Only moves him up,
      never down; nothing he mastered is touched. Once a day: starting it uses up the day, so it cannot be restarted until it goes well. ---------- */
-  const usedToday = () => E.testedToday(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
+  const testsLeft = () => E.testsLeft(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
   function renderRetestBtn() {
-    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && usedToday();   // My Path only, and not at the last level
+    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && !testsLeft();   // My Path only, and not at the last level
     b.classList.toggle('hidden', !here); $('knowBtn').classList.toggle('wide', !here);
     b.disabled = used; b.classList.toggle('used', used);
     $('retestTxt').textContent = used ? 'You can test again tomorrow' : 'Test my level again';
   }
   function retestIntro() {
-    if (st.side || usedToday()) return renderHome();
+    const left = testsLeft(); if (st.side || !left) return renderHome();
+    $('rintroRule').textContent = (left === 1 ? 'This is your last test for today.' : 'You can take ' + left + ' more tests today.') + ' Once you start, finish it.';
     $('rintroLvl').textContent = 'Level ' + levelInfo().n; $('rstartBtn').disabled = false;
     show('v-rintro');
   }
@@ -841,14 +847,14 @@
     const from = levelInfo().n, day = S.schoolDay(); $('rstartBtn').disabled = true;
     try {
       Object.assign(st.unlocked, await st.store.readUnlocked());   // he may have tested in another tab or on another computer
-      if (usedToday()) return renderHome();
-      const key = E.retestKey(day, from), at = Date.now();
+      if (!testsLeft()) return renderHome();
+      const which = st.retestNo = E.nextTest(st.unlocked, day), key = E.retestKey(day, which, from), at = Date.now();
       await st.store.saveRetest(key, at); st.unlocked[key] = at;
     } catch (e) { console.error(e); $('rstartBtn').disabled = false; return status('Could not start. Check your connection.', true); }
     st.retestDay = day; placeBegin(from);
   }
   function retestFinish(fresh, knew) {
-    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
+    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, st.retestNo, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
     st.retest = 0; st.unlocked[key] = at;
     if (to > from) st.profile = E.raiseStart(st.profile, to);
     st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
@@ -861,7 +867,7 @@
     const n = to - from;
     $('pdoneText').textContent = n ? '🎉 You moved up ' + n + (n === 1 ? ' level!' : ' levels!') : 'You stay on Level ' + from + '.';
     $('pdoneSub').textContent = n ? 'From Level ' + from + ' to Level ' + to + '. You keep every word you mastered.' + (knew ? ' The words you knew will come back once in review.' : '')
-      : 'Good try! You keep every word you mastered. Practice some more, and you can test again tomorrow.';
+      : 'Good try! You keep every word you mastered. Practice some more, and you can test again ' + (testsLeft() ? 'today.' : 'tomorrow.');
     show('v-pdone');
   }
 
@@ -945,7 +951,7 @@
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
-      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank.levels.length, (data.points || {}).unlocked);
+      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank, (data.points || {}).unlocked);
       st.profile = E.updateProfile(bank, st.words, res.profile).profile;
       st.main = { key, bank, profile: st.profile, needTest: res.needTest }; st.side = ''; markTabs();
       st.teacher = data.teacher || {};

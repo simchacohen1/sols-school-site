@@ -4,7 +4,7 @@ const E = require('../shorashim/revamp/engine.js');
 const Q = require('../shorashim/revamp/quiz.js');
 const R = require('../shorashim/revamp/rounds.js');
 const W = require('../shorashim/revamp/rewards.js');
-const bank = require('../shorashim/revamp/bank.json');
+const bank = require('../shorashim/revamp/lists.js').halves(require('../shorashim/revamp/bank.json'));   // levels of 5, as the page uses it
 const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8');
 const games = fs.readFileSync('shorashim/revamp/games.js', 'utf8');
 const html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
@@ -13,21 +13,21 @@ const store = fs.readFileSync('shorashim/revamp/store.js', 'utf8');
 const masteredWord = () => Object.assign(E.newWord('2026-12-01'), { s: 'mastered', sp: 4, right: { heb_to_meaning: 2, meaning_to_heb: 1, match: 1 }, due: '2099-01-01', masteredOn: '2026-12-01' });
 const withMastered = (n, lvl = 1) => { const w = {}; bank.levels[lvl - 1].ids.slice(0, n).forEach(id => { w[id] = masteredWord(); }); return w; };
 
-/* ---------- levels: 8 of 10 opens the next 10, 10 of 10 is the real level-up ---------- */
-test('reachLevel: a level is done only at 10 of 10; 8 or 9 of 10 keeps him on level 1 words', () => {
-  assert.equal(E.reachLevel(bank, withMastered(7), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(8), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(9), { start: 1 }), 1);
-  assert.equal(E.reachLevel(bank, withMastered(10), { start: 1 }), 2);
+/* ---------- levels: 5 of 5 is the level-up ---------- */
+test('reachLevel: a level is done only at 5 of 5; 3 or 4 of 5 keeps him on level 1', () => {
+  assert.equal(E.reachLevel(bank, withMastered(2), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(3), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(4), { start: 1 }), 1);
+  assert.equal(E.reachLevel(bank, withMastered(5), { start: 1 }), 2);
 });
 test('reachLevel: a completed level counts as fully mastered, and it never goes past the last level', () => {
   assert.equal(E.reachLevel(bank, {}, { start: 1, completed: [1] }), 2);
   assert.equal(E.reachLevel(bank, {}, { start: 1, completed: bank.levels.map((_, i) => i + 1) }), bank.levels.length);
   assert.equal(E.reachLevel(bank, {}, { start: 5 }), 5);
 });
-test('new words only come from the levels he has reached; with 7 of 10 level 2 words are not started', () => {
-  const words = withMastered(7);
-  const l1 = new Set(bank.levels[0].ids);
+test('new words only come from the levels he has reached; with 3 of 5, words past the other half of his ten are not started', () => {
+  const words = withMastered(3);
+  const l1 = new Set(bank.levels[0].ids.concat(bank.levels[1].ids));
   let fresh = 0;
   for (let s = 1; s < 40; s++) {
     const r = E.pickNext({ bank, words, profile: { start: 1 }, hist: [{ id: 'x', ok: true }, { id: 'y', ok: true }, { id: 'z', ok: true }], day: '2026-12-02', rand: E.mulberry32(s), recent: [] });

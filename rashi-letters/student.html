@@ -300,6 +300,24 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 .letter-pick-btn.words-tile span[dir]{font-size:30px}
 .letter-pick-btn span.start-here{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#f2be32;color:#4a3200;font:800 11px 'Quicksand',sans-serif;letter-spacing:1px;padding:4px 10px;border-radius:999px;white-space:nowrap}
 
+/* Letters I mix up */
+.mix-box{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;background:#fff6e5;border:2px solid #f3d18a;border-radius:18px;text-align:left}
+.mix-box[hidden]{display:none}
+.mix-box h3{margin:0;font-size:19px;color:#5b3d00;flex:1 1 150px}
+.mix-box h3 small{display:block;font-size:14px;font-weight:600;color:#6d5420}
+.mix-pairs{display:flex;gap:10px;flex-wrap:wrap}
+.mix-pair{background:#fff;border:2px solid #f0dcae;border-radius:14px;padding:6px 14px;text-align:center;min-width:92px}
+.mix-pair .r{display:block;font:44px/1.15 'Mekorot Rashi',serif;color:#342773;letter-spacing:10px;margin-right:-10px}
+.mix-pair .p{display:block;font:700 26px/1.15 'Frank Ruhl Libre',serif;color:#59617c;letter-spacing:16px;margin-right:-16px}
+.mix-pair small{font-weight:700;color:#6d5420}
+.mix-play{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin-top:10px}
+.mix-ask{display:flex;align-items:center;justify-content:center;gap:4px 20px;flex-wrap:wrap}.mix-ask>*{margin:0}
+.mix-foot{display:flex;align-items:center;justify-content:center;gap:8px 18px;flex-wrap:wrap;min-height:58px;margin-top:10px;font-size:19px;font-weight:700}
+#mixScreen .phase-row{margin-bottom:8px}#mixScreen{padding-top:20px;padding-bottom:14px}
+.mix-play .letter-box,.mix-play .choices{margin:0}
+#mixScreen .sim-done .mix-pairs{justify-content:center;margin:12px 0}
+@media(max-width:600px){.mix-play{grid-template-columns:1fr}}
+
 @media(min-width:800px){#app{max-width:760px;margin:auto}}
 @media(max-width:600px){.wrap{padding:18px 12px}.card{padding:20px;border-radius:22px}header.top h1{font-size:27px}.brand-icon{width:54px;height:54px}.letter-grid{grid-template-columns:repeat(3,1fr)}.unit-label{font-size:14px}.phase-row{gap:8px}.phase-pill{display:none}#rashiLetter.word-mode{font-size:62px}.choice-btn.word-btn{font-size:29px}.hud{font-size:13px;padding:10px}.letter-box{min-height:205px}.compare{gap:25px}.compare span{font-size:65px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
@@ -321,6 +339,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
   <div class="card" id="modeGate" style="display:none;">
     <div class="mode-gate-section">
       <button class="btn continue-btn" id="continueBtn">▶ Continue my quest</button>
+      <div class="mix-box" id="mixBox" hidden></div>
     </div>
     <div class="mode-gate-section">
       <h3>Choose any Rashi activity — all levels are open:</h3>
@@ -337,6 +356,11 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
     <div style="text-align:center;">
       <button class="btn hidden" id="startPracticeBtn">Start Practicing</button>
     </div>
+  </div>
+
+  <div class="card" id="mixScreen" style="display:none;">
+    <div class="phase-row"><div class="unit-label">🔀 Letters I mix up</div><button class="menu-link" id="mixMenuBtn">⬅ Menu</button></div>
+    <div id="mixArea"></div>
   </div>
 
   <div class="card" id="app">
@@ -416,6 +440,7 @@ input.morph{width:100%;accent-color:#6553d6;height:28px;margin:6px 0 12px}
 <script src="../shared/open-for-sending-ui.js?v=20261210-staleread"></script>
 <script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
+<script src="mixups-core.js?v=20261223-mixups"></script>
 <script src="recordings.js?v=20261122-student"></script>
 <script src="../vendor/firebase/8.10.1/firebase-app.js"></script>
 <script src="../vendor/firebase/8.10.1/firebase-database.js"></script>
@@ -859,6 +884,7 @@ async function loadProgress(){
   unitIndex = (typeof savedIndex === 'number' && savedIndex >= 0 && savedIndex <= UNITS.length) ? savedIndex : 0;
   phase = (rec.currentPhase === 'word') ? 'word' : 'letter';
   streak = 0; attemptsThisStep = 0; retryQuestion = null; guidedIndex = unitIndex; guidedPhase = phase;
+  mixups = rec.mixups || {};
   chainFlags = { alphabetDone:!!rec.alphabetDone, confusionDone:!!rec.confusionDone, similarDone:!!rec.similarDone, words2Done:!!rec.words2Done, words3Done:!!rec.words3Done, words4Done:!!rec.words4Done };
 }
 
@@ -1000,7 +1026,9 @@ function showModeGate(){
   const alphabetScreen = document.getElementById('alphabetLabScreen');
   if(alphabetScreen) alphabetScreen.style.display = 'none';
   if(typeof leaveRoom==='function') leaveRoom();
+  document.getElementById('mixScreen').style.display = 'none';
   document.getElementById('modeGate').style.display = 'block';
+  renderMixBox();
   renderLetterGrid();
   const launchParams=new URLSearchParams(location.search);
   if(studentId&&(launchParams.get('b3Multiplayer')==='start'||launchParams.get('b3Multiplayer')==='host'||launchParams.get('b3MultiplayerRoom'))){
@@ -1200,6 +1228,7 @@ async function handleAnswer(letter, btnEl){
     beep('correct');
   }else{
     btnEl.classList.add('incorrect');
+    if(answeredPhase==='letter') recordMixup(currentTarget, letter);
     document.querySelectorAll('.choice-btn').forEach(b=>{if(b.textContent===currentTarget)b.classList.add('correct');});
     fb.style.color='#865014';
     fb.textContent='Good try. The green answer is the match — you’ll see this one once more.';
@@ -1291,7 +1320,7 @@ if(window.RashiRecordings) window.RashiRecordings.init({
   teacherClassId:()=>window.B3OpenForSending?B3OpenForSending.pageClassId():'',
   onBack:()=>showModeGate(),
   hideOthers:()=>{
-    ['app','modeGate','similarScreen','practiceCompleteScreen'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
+    ['app','modeGate','similarScreen','practiceCompleteScreen','mixScreen'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display='none'; });
     const a=document.getElementById('alphabetLabScreen'); if(a) a.style.display='none';
     document.getElementById('completeScreen').classList.remove('show');
   }
@@ -1378,7 +1407,7 @@ function renderSimMatch(){
     const d=el('div','sim-done'); d.append(el('div','finish-icon',passed?'🏆':'💪'), el('h3',null,'You matched '+m.correct+' of '+m.order.length+'!'),
       el('p','sim-intro', passed ? 'Look-alike letters mastered! See? Rashi and regular letters are almost twins.' : 'Get '+MASTER_MATCH+' of '+m.order.length+' to unlock the next step. Try again!'));
     const again=el('button','btn','Play again'); again.onclick=startSimMatch; again.style.margin='10px 6px 0'; d.appendChild(again);
-    if(passed && window.RashiRecordings){ const rec=el('button','btn','🎤 Record Reading'); rec.style.margin='10px 6px 0'; rec.onclick=()=>window.RashiRecordings.open(wordsRecSection(g.level,g.order), ()=>showModeGate()); d.appendChild(rec); }
+    if(passed && window.RashiRecordings){ const rec=el('button','btn','🎤 Record Reading'); rec.style.margin='10px 6px 0'; rec.onclick=()=>window.RashiRecordings.openHub(allRecSections()); d.appendChild(rec); }
     if(passed && currentStep()>=0) d.appendChild(nextStepButton());
     area.appendChild(d); rewardBurst(d.querySelector('.finish-icon'),true); return;
   }
@@ -1396,7 +1425,7 @@ function renderSimMatch(){
       row.querySelectorAll('button').forEach(x=>x.disabled=true);
       const ok=ch===target;
       if(ok){ b.classList.add('correct'); m.correct++; starsThisVisit++; coinsThisVisit++; updateRewardHud(); rewardBurst(b); beep('correct'); fb.style.color='#176447'; fb.textContent='Same letter — just a different style!'; setTimeout(advance,1000); }
-      else { b.classList.add('incorrect'); row.querySelectorAll('button').forEach(x=>{ if(x.textContent===target) x.classList.add('correct'); }); beep('wrong'); fb.style.color='#865014'; fb.textContent='Look again — the green one is its twin.'; next.classList.remove('hidden'); }
+      else { b.classList.add('incorrect'); row.querySelectorAll('button').forEach(x=>{ if(x.textContent===target) x.classList.add('correct'); }); recordMixup(target,ch); beep('wrong'); fb.style.color='#865014'; fb.textContent='Look again — the green one is its twin.'; next.classList.remove('hidden'); }
       if(studentId) logAttempt('similar','letter',ok).catch(()=>{});
     };
     row.appendChild(b);
@@ -1735,7 +1764,7 @@ function renderMpQuestion(){
       row.querySelectorAll('button').forEach(x=>x.disabled=true);
       const ok=ch===q.t;
       if(ok){ b.classList.add('correct'); r.score++; coinsThisVisit++; updateRewardHud(); rewardBurst(b); beep('correct'); fb.style.color='#176447'; fb.textContent='Got it!'; }
-      else { b.classList.add('incorrect'); row.querySelectorAll('button').forEach(x=>{ if(x.textContent===q.t) x.classList.add('correct'); }); beep('wrong'); fb.style.color='#865014'; fb.textContent='The green one is its twin.'; }
+      else { b.classList.add('incorrect'); row.querySelectorAll('button').forEach(x=>{ if(x.textContent===q.t) x.classList.add('correct'); }); recordMixup(q.t,ch); beep('wrong'); fb.style.color='#865014'; fb.textContent='The green one is its twin.'; }
       r.qi++;
       const upd={score:r.score, q:r.qi};
       if(r.qi>=qs.length){ upd.finishedAt=firebase.database.ServerValue.TIMESTAMP; r.finished=true; r.ref.child('players/'+mpPlayerId).onDisconnect().cancel(); }
@@ -1859,6 +1888,85 @@ function renderWords(){
   area.append(el('div','sim-status','Word '+(g.round+1)+' of '+g.order.length+' · ★ '+g.correct), box, el('p','prompt','Which word is the same?'), row, fb, next);
 }
 
+/* ---------- Letters I mix up (counting: mixups-core.js) ---------- */
+let mixups = {};
+function saveMixup(key, change){
+  mixups[key] = change(mixups[key]);
+  if(teacherPreview || !studentId) return;
+  db.ref('rashiLetters/progress/'+studentId+'/mixups/'+key).transaction(change).catch(()=>{});
+}
+// He was shown the Rashi letter `shown` and tapped `picked`.
+function recordMixup(shown, picked){
+  const key = B3RashiMixups.pairKey(shown, picked);
+  if(!key || teacherPreview || !studentId) return;
+  const now = Date.now();
+  saveMixup(key, row => B3RashiMixups.addMixup(row, now));
+}
+function mixPairs(list){
+  const box = el('div','mix-pairs');
+  list.forEach(p => {
+    const c = el('div','mix-pair'), r = el('span','r',p.letters.join('')), g = el('span','p',p.letters.join(''));
+    [r,g].forEach(x => { x.lang='he'; x.dir='rtl'; });
+    c.append(r, g, el('small',null,p.open>=B3RashiMixups.SHOW_AT ? p.open+' times' : '✓ Fixed'));
+    box.appendChild(c);
+  });
+  return box;
+}
+function renderMixBox(){
+  const box = document.getElementById('mixBox'), list = B3RashiMixups.active(mixups).slice(0,B3RashiMixups.TOP);
+  box.replaceChildren(); box.hidden = !list.length;
+  if(!list.length) return;
+  const h = el('h3',null,'🔀 Letters I mix up'); h.appendChild(el('small',null,'Get a pair right '+B3RashiMixups.FIXED_AT+' times in a row to fix it.'));
+  const go = el('button','btn','Practice these'); go.type='button'; go.id='mixGo'; go.onclick=startMixPractice;
+  box.append(h, mixPairs(list), go);
+}
+let mixRound = null;
+function startMixPractice(){
+  const pairs = B3RashiMixups.active(mixups).slice(0,B3RashiMixups.TOP);
+  if(!pairs.length) return showModeGate();
+  clearTimeout(questionTimer); viewVersion++;
+  mixRound = { pairs, qs:B3RashiMixups.round(pairs, ALL_LETTERS, shuffle), i:0, right:0 };
+  document.getElementById('modeGate').style.display='none';
+  document.getElementById('mixScreen').style.display='block';
+  renderMixQuestion();
+}
+function renderMixQuestion(){
+  const m = mixRound, area = document.getElementById('mixArea'); area.replaceChildren();
+  if(m.i >= m.qs.length){
+    const now = new Map(B3RashiMixups.active(mixups).map(p => [p.key,p]));
+    const after = m.pairs.map(p => now.get(p.key) || {...p, open:0}), left = after.filter(p => p.open);
+    const d = el('div','sim-done');
+    d.append(el('h3',null,'You got '+m.right+' of '+m.qs.length+'!'), mixPairs(after),
+      el('p','sim-intro', left.length ? 'Keep going! A pair is fixed after '+B3RashiMixups.FIXED_AT+' right in a row.' : 'You fixed these letters. Great work!'));
+    if(now.size){ const again = el('button','btn','Practice again'); again.style.margin='10px 6px 0'; again.onclick=startMixPractice; d.appendChild(again); }
+    const back = el('button','btn','Back to menu'); back.style.margin='10px 6px 0'; back.onclick=()=>showModeGate(); d.appendChild(back);
+    area.appendChild(d); if(!left.length) rewardBurst(d.firstChild,true); return;
+  }
+  const q = m.qs[m.i], version = viewVersion;
+  const box = el('div','letter-box'); box.dir='rtl'; box.appendChild(el('span','sim-big',q.target));
+  const row = el('div','choices'), fb = el('div',null); fb.id='mixFeedback'; fb.setAttribute('role','status');
+  const next = el('button','btn hidden','Next →');
+  const advance = () => { if(version!==viewVersion || mixRound!==m) return; m.i++; renderMixQuestion(); };
+  next.onclick = advance;
+  q.choices.forEach(ch => {
+    const b = el('button','choice-btn',ch);
+    b.onclick = () => {
+      row.querySelectorAll('button').forEach(x => { x.disabled=true; if(x.textContent===q.target) x.classList.add('correct'); });
+      const ok = ch===q.target, now = Date.now();
+      saveMixup(q.key, r => B3RashiMixups.addPractice(r, ok, now));
+      if(ok){ m.right++; starsThisVisit++; coinsThisVisit++; updateRewardHud(); rewardBurst(b); beep('correct'); fb.style.color='#176447'; fb.textContent='Right! You can tell them apart.'; questionTimer=setTimeout(advance,1000); }
+      else { b.classList.add('incorrect'); recordMixup(q.target,ch); beep('wrong'); fb.style.color='#865014'; fb.textContent='Look again — the green one is the match.'; next.classList.remove('hidden'); }
+      if(studentId) logAttempt('similar','letter',ok).catch(()=>{});
+    };
+    row.appendChild(b);
+  });
+  const play = el('div','mix-play'); play.append(box,row);
+  const ask = el('div','mix-ask'), foot = el('div','mix-foot'); foot.append(fb,next);
+  ask.append(el('p','prompt','Which regular letter is the same?'), el('div','sim-status','Question '+(m.i+1)+' of '+m.qs.length+' · ★ '+m.right));
+  area.append(ask, play, foot);
+}
+document.getElementById('mixMenuBtn').onclick = () => showModeGate();
+
 async function logAttempt(unitId, ph, correct){
   if(teacherPreview || !studentId)return;
   const key = unitId + '_' + ph;
@@ -1873,7 +1981,7 @@ async function logAttempt(unitId, ph, correct){
   await db.ref('rashiLetters/progress/' + studentId + '/name').set(studentName);
 }
 </script>
-<script src="alphabet-lab.js?v=20261022-auto-advance"></script>
+<script src="alphabet-lab.js?v=20261223-mixups"></script>
 <script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script>
 /* Homework mode (#649): ?hw=…&hwLetters=alef,zayin shows only the assigned letter missions.

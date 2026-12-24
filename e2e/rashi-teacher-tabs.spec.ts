@@ -57,7 +57,10 @@ async function openPage(context: BrowserContext, query = '') {
     const w = window as any;
     const progress: any = {};
     sids.forEach((id: string, i: number) => { progress['rashiLetters/progress/' + id] = { currentUnitIndex: i % 9, currentPhase: i % 2 ? 'word' : 'letter', lastActive: Date.now() - i * 3600000,
-      units: { zayin_letter: { attempts: 10 + i, correct: 8 + (i % 3) }, bet_letter: { attempts: 6, correct: 5 } }, alphabetLab: { mastered: { a: true, b: true }, stats: {} } }; });
+      units: { zayin_letter: { attempts: 10 + i, correct: 8 + (i % 3) }, bet_letter: { attempts: 6, correct: 5 } }, alphabetLab: { mastered: { a: true, b: true }, stats: {} },
+      // boy1 has none, boy2 fixed his, the rest still mix letters up (Letter scores > Mix-ups)
+      ...(i === 0 ? {} : { mixups: i === 1 ? { 'םס': { n: 3, open: 0, streak: 0, last: 1, clearedAt: Date.now() } }
+        : Object.fromEntries(['םס', 'דר', 'הח', 'גנ', 'אצ', 'לצ', 'וז'].slice(0, i > 11 ? 7 : 1 + i % 4).map((k, j) => [k, { n: 9 - j, open: 8 - j, streak: 0, last: Date.now(), clearedAt: 0 }])) }) }; });
     // The synthetic site's stand-in Firebase is already in place: answer the progress paths from the made-up data.
     const fb = w.firebase, base = fb.database;
     const db = () => { const d = base(); const ref = d.ref; return { ...d, ref: (p: string) => { const r = ref(p); return p in progress ? { ...r, once: async () => ({ val: () => progress[p], exists: () => true }) } : r; } }; };
@@ -170,9 +173,25 @@ test('one Teacher/Student switch, no old lock checkbox; Boys and Letter scores t
   }
 });
 
+test('Letter scores > Mix-ups: one row per boy, worst pair first, fixed pairs ticked', async ({ context }) => {
+  const { page } = await openPage(context, '&tab=letters');
+  await page.locator('[data-ls="mix"]').click();
+  const rows = page.locator('#letterHolder table.ls-mix tbody tr');
+  await expect(rows).toHaveCount(13);
+  await expect(rows.filter({ hasText: NAMES[1] })).toContainText('All fixed');
+  await expect(rows.filter({ hasText: NAMES[1] }).locator('.ls-good')).toContainText('✓');
+  await expect(rows.filter({ hasText: NAMES[2] }).locator('.ls-chip').first()).toContainText('8 times');
+  await expect(rows.filter({ hasText: NAMES[13] })).toContainText('+2 more');
+  await expect(page.locator('#lsKey')).toBeHidden();
+  await shot(page, '7-letter-scores-mix-ups');
+  await page.locator('[data-ls="weak"]').click();
+  await expect(page.locator('#letterHolder table.ls-weak tbody tr')).toHaveCount(14);
+  await expect(page.locator('#lsKey')).toBeVisible();
+});
+
 test('nothing overlaps on any tab at any window size, and no tab scrolls the page', async ({ context }) => {
   const { page } = await openPage(context);
-  for (const [tab, extra] of [['#rtTabMark', ''], ['#rtTabBoys', ''], ['#rtTabBoys', '[data-boys="history"]'], ['#rtTabLetters', ''], ['#rtTabLetters', '[data-ls="all"]']]) {
+  for (const [tab, extra] of [['#rtTabMark', ''], ['#rtTabBoys', ''], ['#rtTabBoys', '[data-boys="history"]'], ['#rtTabLetters', ''], ['#rtTabLetters', '[data-ls="all"]'], ['#rtTabLetters', '[data-ls="mix"]']]) {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator(tab).click();
     if (extra) await page.locator(extra).click();

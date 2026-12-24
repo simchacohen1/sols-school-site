@@ -314,6 +314,9 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
   #letterHolder .ls-weak col.ls-c-name{ width:190px; }
   #letterHolder .ls-weak col.ls-c-n{ width:90px; }
   #letterHolder .ls-weak col.ls-c-avg{ width:90px; }
+  .ls-key[hidden]{ display:none; }
+  #letterHolder .ls-mix col.ls-c-fixed{ width:270px; }
+  #letterHolder .ls-more{ font-weight:700; color:var(--ink-soft); }
   #letterHolder .ls-weak td{ white-space:normal!important; text-align:left; }
   #letterHolder .ls-weak td.ls-num{ text-align:center; }
   .ls-chip{ display:inline-flex; align-items:baseline; gap:4px; margin:2px 3px; padding:2px 8px; border-radius:10px; font-weight:800; font-size:.82rem; }
@@ -390,10 +393,12 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
       <span class="ls-show" role="group" aria-label="Which letters">
         <button type="button" data-ls="weak" aria-pressed="true">Letters to work on</button>
         <button type="button" data-ls="all" aria-pressed="false">Show all letters</button>
+        <button type="button" data-ls="mix" aria-pressed="false">🔀 Mix-ups</button>
       </span>
-      <span class="ls-key"><i class="ls-low"></i> under 70% <i class="ls-mid"></i> 70–89% <i class="ls-good"></i> 90%+</span>
+      <span class="ls-key" id="lsKey"><i class="ls-low"></i> under 70% <i class="ls-mid"></i> 70–89% <i class="ls-good"></i> 90%+</span>
     </div>
-    <p class="rec-sub">For each boy: how often each letter was read correctly, over all his graded readings. Hover a number to see how many times the letter came up. The weekly Nigri Rashi mark is the average over all the letters he read that week.</p>
+    <p class="rec-sub" id="lsMixNote" hidden>Which two letters each boy mixes up when he practices, worst first. A pair shows after 2 mix-ups, and is fixed after 4 right answers in a row. Hover a pair for the last date.</p>
+    <p class="rec-sub" id="lsNote">For each boy: how often each letter was read correctly, over all his graded readings. Hover a number to see how many times the letter came up. The weekly Nigri Rashi mark is the average over all the letters he read that week.</p>
     <div id="letterHolder" class="rt-fit"><div class="empty">Loading…</div></div>
   </section>
   </div>
@@ -408,6 +413,7 @@ body{background:radial-gradient(ellipse at 5% 5%,#e0dcff,transparent 45%),radial
 <script src="../shared/one-audio-at-a-time.js?v=20261124"></script>
 <script src="../shared/redo-teacher.js?v=20261202-redo"></script><script src="../shared/waiting-rules.js?v=20261215-waitall"></script>
 <script src="./rashi-letter-marks-core.js?v=20261122"></script>
+<script src="./mixups-core.js?v=20261223-mixups"></script>
 <script src="./history-core.js?v=20261126-onepage"></script>
 <script>
 if(!firebase.apps.length) firebase.initializeApp(window.B3_FIREBASE_CONFIG);
@@ -447,7 +453,7 @@ async function loadDashboard(){
   const entries = await Promise.all(ids.map(async id => [id, (await db.ref('rashiLetters/progress/' + id).once('value')).val()]));
   const data = {};
   entries.forEach(([id, rec]) => { if(rec || window.B3Report) data[id] = { ...rec, name: teacherScope.students[id].name || rec.name }; });
-  window.rashiProgress = data; if(window.drawRashiHistory) window.drawRashiHistory();
+  window.rashiProgress = data; if(letterView==='mix') drawLetterScores(); if(window.drawRashiHistory) window.drawRashiHistory();
   const rows = Object.keys(data).map(slug => {
     const rec = data[slug];
     const units = rec.units || {};
@@ -825,11 +831,15 @@ function wireRashiCard(card,r){
 /* Two views, both fit the screen with no side-scrolling: "Letters to work on" (default) lists only each boy's letters under
    90%, weakest first; "Show all letters" is the full grid of all 27 letters, sized to fit. */
 let letterTimer=null,letterData=null,letterView='weak';
+let letterMsg='Loading…';   // what the readings views say while there are no letter scores to show
 const lsClass=pct=>pct>=90?'ls-good':pct>=70?'ls-mid':'ls-low';
 function drawLetterScores(){
   const holder=document.getElementById('letterHolder');
   document.querySelectorAll('[data-ls]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ls===letterView)));
-  if(!letterData) return;
+  const mix=letterView==='mix';
+  document.getElementById('lsKey').hidden=mix; document.getElementById('lsNote').hidden=mix; document.getElementById('lsMixNote').hidden=!mix;
+  if(mix){ drawMixups(holder); return; }
+  if(!letterData){ holder.innerHTML='<div class="empty">'+escapeHtml(letterMsg)+'</div>'; return; }
   const {boys,names,students}=letterData;
   let html;
   if(letterView==='all'){
@@ -856,22 +866,37 @@ function drawLetterScores(){
   holder.innerHTML=html+'</tbody></table>';
   if(window.applyStudentFilter) window.applyStudentFilter();
 }
+// "Mix-ups": the same pairs each boy sees in his "Letters I mix up" box (mixups-core.js), from his practice.
+function drawMixups(holder){
+  const MX=window.B3RashiMixups,data=window.rashiProgress;
+  if(!data){ holder.innerHTML='<div class="empty">Loading…</div>'; return; }
+  const day=t=>t?new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+  const rows=Object.keys(data).map(id=>({id,name:data[id].name||id,now:MX.active(data[id].mixups),done:MX.fixed(data[id].mixups)}))
+    .filter(r=>r.now.length||r.done.length).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!rows.length){ holder.innerHTML='<div class="empty">No mix-ups yet. They show here once a boy mixes up the same two letters twice in practice.</div>'; return; }
+  const more=(list,max)=>list.length>max?' <span class="ls-more" title="'+list.slice(max).map(p=>p.letters.join('/')).join(' · ')+'">+'+(list.length-max)+' more</span>':'';
+  holder.innerHTML='<table class="ls-weak ls-mix"><colgroup><col class="ls-c-name"><col><col class="ls-c-fixed"></colgroup><thead><tr><th>Boy</th><th>Mixes up now (worst first)</th><th>Fixed</th></tr></thead><tbody>'+rows.map(r=>
+    '<tr data-sid="'+escapeHtml(r.id)+'"><td>'+escapeHtml(r.name)+'</td><td>'+
+      (r.now.length?r.now.slice(0,5).map(p=>'<span class="ls-chip '+(p.open>=5?'ls-low':'ls-mid')+'" title="Last mixed up '+day(p.last)+' · '+p.n+' in all"><b dir="rtl">'+p.letters.join('/')+'</b>'+p.open+' times</span>').join('')+more(r.now,5):'<span class="ls-ok">✓ All fixed</span>')+'</td><td>'+
+      r.done.slice(0,3).map(p=>'<span class="ls-chip ls-good" title="Fixed '+day(p.clearedAt)+' · '+p.n+' mix-ups in all"><b dir="rtl">'+p.letters.join('/')+'</b>✓</span>').join('')+more(r.done,3)+'</td></tr>').join('')+'</tbody></table>';
+  if(window.applyStudentFilter) window.applyStudentFilter();
+}
 document.querySelector('.ls-show').addEventListener('click',e=>{ const b=e.target.closest('[data-ls]'); if(b&&b.dataset.ls!==letterView){ letterView=b.dataset.ls; drawLetterScores(); } });
 function scheduleLetterScores(){ clearTimeout(letterTimer); letterTimer=setTimeout(loadLetterScores,1500); }
 async function loadLetterScores(){
-  const holder=document.getElementById('letterHolder');
-  if(!teacherScope){ holder.innerHTML=''; return; }
+  const say=text=>{ letterData=null; letterMsg=text; drawLetterScores(); };
+  if(!teacherScope){ say(''); return; }
   const ids=Object.keys(teacherScope.students||{});
-  if(!ids.length){ holder.innerHTML='<div class="empty">No students in this class.</div>'; return; }
+  if(!ids.length){ say('No students in this class.'); return; }
   try{
     const out=await rashiApi('rashi-letter-stats',{studentIds:ids});
     const names=id=>(teacherScope.students[id]&&teacherScope.students[id].name)||id;
     const boys=ids.filter(id=>out.students&&out.students[id]&&out.students[id].readings>0).sort((a,b)=>names(a).localeCompare(names(b)));
-    if(!boys.length){ holder.innerHTML='<div class="empty">No graded readings yet.</div>'; return; }
+    if(!boys.length){ say('No graded readings yet.'); return; }
     letterData={boys,names,students:out.students};
     drawLetterScores();
     if(window.applyStudentFilter) window.applyStudentFilter();
-  }catch(error){ holder.innerHTML='<div class="empty">'+escapeHtml(error.message||'Could not load letter scores.')+'</div>'; }
+  }catch(error){ say(error.message||'Could not load letter scores.'); }
 }
 
 document.getElementById('approveLegacyAllBtn').addEventListener('click',async e=>{

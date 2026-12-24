@@ -211,6 +211,7 @@
           beep('correct');
         } else {
           b.classList.add('incorrect');
+          if(typeof recordMixup==='function') recordMixup(q.ch,opt);
           feedback.textContent='Look closely at the green answer. You can practice this letter again.';
           beep('wrong');
         }

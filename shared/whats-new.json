@@ -108,6 +108,8 @@
           "title": "Multiplayer",
           "icon": "🎮",
           "items": [
+            "Manhunt is fairer: both sides see only what is near and not behind things, and nobody shows on the map. Boys hear steps nearby, and 👣 shows the side.",
+            "Manhunt: a bush hides only a boy who stands still. In the last 30 seconds the hiders flash on the seekers' map.",
             "When a race a boy taps has already closed, he can start a new game right there or join a friend who is waiting."
           ]
         },

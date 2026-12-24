@@ -22,7 +22,10 @@
   var HANDOFF = { tag: { safeMs: 2000, backMs: 1200 }, reverse: { safeMs: 3000, backMs: 3000 } };
   var BASE_W = 54, BASE_H = 36;
   var W = BASE_W, H = BASE_H, SC = 1;   // the real size of the map for this round (see buildWorld)
-  var PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, SIGHT = 8, CLOSE_SIGHT = 1.9;
+  var PR = 0.45, SPEED = 6.2, YS = 0.78, TAG_DIST = 1.05, CLOSE_SIGHT = 1.9;
+  // Manhunt, the same rules for both sides (owner, 23 Dec 2026): how far each side sees the other, how far steps are heard, how
+  // long a boy must stand still before a bush hides him, and the last part of the round when hiders flash on the seekers' map.
+  var SIGHT = { s: 11, h: 9 }, HEAR = 14, STILL_MS = 500, FLASH = { lastMs: 30000, everyMs: 6000, showMs: 1200 };
   // Network. While a boy moves he sends his spot every 60 ms (up to 4 players), 75 ms (up to 8) or 90 ms (9 to 12), plus at once
   // when he starts, stops or turns sharply. Every other screen moves him on from his last spot by his speed and direction (at
   // most PREDICT_S ahead), so he glides instead of jumping and is drawn where he really is now, not where he was a moment ago.
@@ -173,7 +176,7 @@
       state: function () {
         if (!L) return { inRound: false, room: !!roomRef, me: me.id };
         var o = []; P.forEach(function (p) { if (inRound(p)) o.push({ id: p.id, n: p.n, x: r2(p.rx), y: r2(p.ry), it: !!p.it, tm: p.tm, ia: p.ia }); });
-        return { inRound: true, me: me.id, world: WORLD.id, map: [W, H, OBJECTS.length], mode: L.mode, view: view, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
+        return { inRound: true, me: me.id, world: WORLD.id, map: [W, H, OBJECTS.length], mode: L.mode, view: view, phase: L.phase, over: L.over, it: L.it, ia: L.ia, tm: L.tm, sees: o.filter(function (q) { return canSee(P.get(q.id)); }).map(function (q) { return q.id; }), steps: heardSteps(), flash: hidersFlash(now()), left: Math.round(L.startedAt + L.roundMs - now()), bushes: BUSHES.map(function (b) { return [r2(b.x), r2(b.y), b.r]; }), sound: audio ? audio.state : '', stun: L.stun, x: r2(L.x), y: r2(L.y), t: Math.round(now()), others: o };
       }
     };
   }
@@ -636,7 +639,7 @@
     show('pgRoom', false); show('pgGame', true); show('pgResult', false);
     $('pgResult').replaceChildren(); resultKey = '';
     $('pgHudMode').textContent = MODES[roomMode].icon + ' ' + MODES[roomMode].name;
-    view = pickView(); setupCanvas(); startLoop(); applyViewButtons();
+    view = pickView(); setupCanvas(); startLoop(); applyViewButtons(); soundButton(); wakeAudio();
     keys.up = keys.down = keys.left = keys.right = keys.rotl = keys.rotr = 0;
     try { canvas.focus({ preventScroll: true }); $('pgGame').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
   }
@@ -697,13 +700,64 @@
     }
     return true;
   }
+  // A bush hides a boy only while he stands still in it. While he moves the bush shakes and he can be seen.
+  function stillInBush(x, y, movedAt, t) { return t - (movedAt || 0) >= STILL_MS && inBush(x, y, 0); }
   function canSee(p) {
-    // Manhunt: seekers cannot see hiders who are far away, behind objects, or tucked into a bush.
-    if (L.mode !== 'manhunt' || L.tm !== 's' || p.tm !== 'h') return true;
+    // Manhunt: neither side sees the other far away, behind objects, or standing still in a bush. Boys on the same side see each other.
+    if (L.mode !== 'manhunt' || p.tm === L.tm) return true;
     var d = dist(L.x, L.y, p.rx, p.ry);
     if (d <= CLOSE_SIGHT) return true;
-    if (d > SIGHT || inBush(p.rx, p.ry, 0)) return false;
+    if (d > SIGHT[L.tm] || stillInBush(p.rx, p.ry, p.movedAt, now())) return false;
     return !sightBlocked(L.x, L.y, p.rx, p.ry);
+  }
+
+  // The other side's runners he can hear: moving, near enough. near = 0 (far) to 1 (right here). Standing still is silent.
+  function heardSteps() {
+    if (!L || L.mode !== 'manhunt' || L.phase !== 'play' || L.over) return [];
+    var out = [];
+    P.forEach(function (p) {
+      if (!inRound(p) || p.tm === L.tm || !p.v) return;
+      var dx = p.rx - L.x, dy = p.ry - L.y, d = Math.hypot(dx, dy);
+      if (d < HEAR) out.push({ id: p.id, tm: p.tm, dx: dx, dy: dy, near: 1 - d / HEAR, seen: canSee(p) });
+    });
+    return out.sort(function (a, b) { return b.near - a.near; }).slice(0, 3);
+  }
+  // Where a runner is on this screen, seen from the middle of it: right = 0, down = a quarter turn. One of 8 directions, never the exact spot.
+  function stepAngle(s) {
+    var x = s.dx, y = s.dy * YS;
+    if (view === '3d') { x = s.dx * Math.cos(camYaw) + s.dy * Math.sin(camYaw); y = -(s.dx * Math.sin(camYaw) - s.dy * Math.cos(camYaw)); }
+    return Math.round(Math.atan2(y, x) / (Math.PI / 4)) * (Math.PI / 4);
+  }
+  // The last 30 seconds: every 6 seconds the hiders' spots show on the seekers' map for a moment, so a round never stalls.
+  function hidersFlash(t) {
+    if (!L || L.mode !== 'manhunt' || L.phase !== 'play' || L.over) return false;
+    var left = L.startedAt + L.roundMs - t;
+    return left > 0 && left < FLASH.lastMs && (FLASH.lastMs - left) % FLASH.everyMs < FLASH.showMs;
+  }
+
+  // ---------- the sound of steps (Manhunt) ----------
+  var SOUND_KEY = 'pgStepsSoundV1', soundOn = true, audio = null, nextStep = 0;
+  try { soundOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) {}
+  function wakeAudio() {   // a browser lets a page make sound only after a key or a click
+    if (!soundOn || !L || L.mode !== 'manhunt') return;
+    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; }
+  }
+  function playSteps(t) {
+    if (t < nextStep) return; nextStep = t + 290;
+    if (!soundOn || !audio || audio.state !== 'running') return;
+    heardSteps().slice(0, 2).forEach(function (s, i) {
+      try {
+        var at = audio.currentTime + i * 0.09, o = audio.createOscillator(), g = audio.createGain(), pan = audio.createStereoPanner ? audio.createStereoPanner() : null;
+        o.type = 'triangle'; o.frequency.setValueAtTime(s.tm === 's' ? 130 : 190, at); o.frequency.exponentialRampToValueAtTime(55, at + 0.09);
+        g.gain.setValueAtTime(0.03 + 0.4 * s.near * s.near, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.11);
+        o.connect(g); if (pan) { pan.pan.value = Math.cos(stepAngle(s)) * 0.8; g.connect(pan); pan.connect(audio.destination); } else g.connect(audio.destination);
+        o.start(at); o.stop(at + 0.13);
+      } catch (e) {}
+    });
+  }
+  function soundButton() {
+    var b = $('pgSound'); if (!b) return;
+    b.hidden = !L || L.mode !== 'manhunt'; b.textContent = soundOn ? '🔊 Steps' : '🔇 Steps'; b.setAttribute('aria-pressed', String(soundOn));
   }
 
   // ---------- simulation ----------
@@ -711,6 +765,7 @@
     var t = now();
     P.forEach(function (p) {
       if (p.id === me.id) return;
+      if (p.v) p.movedAt = t;
       // Where he is now: his last spot, moved on by his speed for as long as that spot has been on its way (at most PREDICT_S).
       var tx = p.x, ty = p.y, moving = p.v && p.st && (p.vx || p.vy), ox = p.rx, oy = p.ry;
       if (moving) {
@@ -747,7 +802,11 @@
       if (dt > 0) { L.vx = (r.x - L.x) / dt; L.vy = (r.y - L.y) / dt; }   // his real speed, after sliding along anything in the way
       L.x = r.x; L.y = r.y; L.d = Math.atan2(dy, dx);
     }
-    if (!moving) { L.vx = 0; L.vy = 0; }
+    if (moving) L.movedAt = t; else { L.vx = 0; L.vy = 0; }
+    if (L.mode === 'manhunt') {
+      playSteps(t);
+      if (phase === 'play' && !L.lastPart && L.startedAt + L.roundMs - t < FLASH.lastMs) { L.lastPart = true; toast(L.tm === 's' ? 'Last 30 seconds! Hiders flash on your map.' : 'Last 30 seconds! Your spot flashes on the seekers’ map.'); }
+    }
     L.v = moving ? 1 : 0;
     // game rules
     if (phase === 'play') {
@@ -1031,6 +1090,9 @@
     window.addEventListener('focus', function () { setTimeout(grabFocus, 0); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(grabFocus, 0); });
     window.addEventListener('blur', function () { keys.up = keys.down = keys.left = keys.right = keys.rotl = keys.rotr = 0; });
+    var sb = $('pgSound');
+    if (sb) sb.addEventListener('click', function () { soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (e) {} soundButton(); wakeAudio(); try { canvas.focus(); } catch (e) {} });
+    window.addEventListener('keydown', wakeAudio, true); window.addEventListener('pointerdown', wakeAudio, true);
     var vb = $('pgView');
     if (vb) vb.addEventListener('click', function () { setView(view === '3d' ? '2d' : '3d', true); try { canvas.focus(); } catch (e) {} });
     [['pgRotL', 'rotl'], ['pgRotR', 'rotr']].forEach(function (pair) {
@@ -1154,7 +1216,7 @@
   function colorOf(av) { return AVATARS[av] || AVATARS.sprout; }
   function render(time) {
     if (view === '3d') render3d(time); else render2d(time);
-    drawMinimap();
+    drawSteps(); drawMinimap();
   }
   function safeNow(isIt, ia) { return L.mode === 'reverse' && isIt && now() - ia < HANDOFF.reverse.safeMs; }
   function render2d(time) {
@@ -1184,10 +1246,10 @@
     var fy = sy(H - 0.4); if (fy < ch + 40) { var gx = cw / 2 - camX * scale; ctx.save(); ctx.translate(gx, 0); fenceRow(ctx, 0, fy + 4, W * scale, scale * 0.9, true); ctx.restore(); }
     if (WORLD.overlay) WORLD.overlay(ctx, cw, ch, time);
     // hiders in a bush get a hint ring for themselves
-    if (L.tm === 'h' && inBush(L.x, L.y, 0)) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WORLD.hidden, sx(L.x), sy(L.y) - scale * 2.1); }
-    // seekers: a soft vignette so the limited view reads clearly
-    if (L.mode === 'manhunt' && L.tm === 's' && !L.over) {
-      var g = ctx.createRadialGradient(cw / 2, ch / 2, scale * SIGHT * .55, cw / 2, ch / 2, scale * SIGHT * 1.25);
+    if (L.tm === 'h' && stillInBush(L.x, L.y, L.movedAt, t)) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '700 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(WORLD.hidden, sx(L.x), sy(L.y) - scale * 2.65); }
+    // Manhunt: a soft vignette so the limited view reads clearly
+    if (L.mode === 'manhunt' && !L.over) {
+      var g = ctx.createRadialGradient(cw / 2, ch / 2, scale * SIGHT[L.tm] * .55, cw / 2, ch / 2, scale * SIGHT[L.tm] * 1.25);
       g.addColorStop(0, 'rgba(20,10,50,0)'); g.addColorStop(1, 'rgba(20,10,50,.34)'); ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
     }
     drawArrowToIt(function (wx, wy) { return [sx(wx), sy(wy)]; });
@@ -1304,28 +1366,53 @@
       if (q.depth < CAM.near) return [hx + (q.b >= 0 ? 1 : -1) * cw, ch + 120];
       var p = scr(q); return [p[0], p[1]];
     });
-    // seekers: the same soft vignette as in 2D
-    if (L.mode === 'manhunt' && L.tm === 's' && !L.over) {
+    // Manhunt: the same soft vignette as in 2D
+    if (L.mode === 'manhunt' && !L.over) {
       var g = c.createRadialGradient(hx, hy, ch * 0.28, hx, hy, ch * 0.75); g.addColorStop(0, 'rgba(20,10,50,0)'); g.addColorStop(1, 'rgba(20,10,50,.34)'); c.fillStyle = g; c.fillRect(0, 0, cw, ch);
     }
   }
+  // Steps he hears from a runner he cannot see: a footprint on that side of the screen, bigger as the runner gets closer.
+  function drawSteps() {
+    var list = heardSteps().filter(function (s) { return !s.seen; }); if (!list.length) return;
+    var c = ctx, R = Math.min(cw, ch) * 0.3;
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle';
+    list.forEach(function (s) {
+      var a = stepAngle(s), x = cw / 2 + Math.cos(a) * R * 1.35, y = ch / 2 + Math.sin(a) * R, r = 15 + 13 * s.near;
+      c.globalAlpha = 0.75 + 0.25 * s.near;
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.lineWidth = 3; c.strokeStyle = s.tm === 's' ? '#dc2626' : '#16a34a'; c.stroke();
+      c.fillStyle = '#1e293b'; c.font = Math.round(r * 1.1) + 'px system-ui,sans-serif'; c.fillText('👣', x, y + 1);
+    });
+    c.restore();
+  }
   // A small map in the corner: where you are, where IT is, and the equipment. Needed now that the playground is bigger.
+  // Manhunt: only you and the equipment, for both sides; the hiders' spots flash on the seekers' map in the last 30 seconds.
   function drawMinimap() {
     var mw = Math.max(90, Math.min(150, cw * 0.2)), mh = mw * H / W, x0 = 8, y0 = ch - mh - 26, k = mw / W, c = ctx;
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.globalAlpha = 0.9; c.fillStyle = WORLD.mini; c.fillRect(x0, y0, mw, mh); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.strokeRect(x0, y0, mw, mh);
     c.fillStyle = 'rgba(255,255,255,.35)';
     SOLIDS.forEach(function (sd) { if (!sd.c) c.fillRect(x0 + (sd.x - sd.w / 2) * k, y0 + (sd.y - sd.d / 2) * k, Math.max(1.5, sd.w * k), Math.max(1.5, sd.d * k)); });
+    var flash = L.tm === 's' && hidersFlash(now());
     var dot = function (x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x0 + x * k, y0 + y * k, r, 0, 7); c.fill(); };
     P.forEach(function (p) {
-      if (p.id === me.id || p.r !== L.round || !active(p) || !canSee(p)) return;
+      if (p.id === me.id || p.r !== L.round || !active(p)) return;
+      if (L.mode === 'manhunt') { if (flash && p.tm === 'h') dot(p.rx, p.ry, 5, '#facc15'); return; }
       dot(p.rx, p.ry, p.it ? 4.2 : 2.6, p.it ? '#ef4444' : p.tm === 's' ? '#8b5cf6' : '#fde68a');
     });
     dot(L.x, L.y, 3.6, L.it ? '#ef4444' : '#ffffff'); c.strokeStyle = '#1e293b'; c.lineWidth = 1; c.beginPath(); c.arc(x0 + L.x * k, y0 + L.y * k, 3.6, 0, 7); c.stroke();
     c.restore();
   }
 
+  // A bush shakes while a boy he can see (or he himself) moves in it.
+  function bushShakes(o) {
+    if (L.mode !== 'manhunt' || !o.hide) return false;
+    var t = now(), hit = function (x, y, movedAt) { return t - (movedAt || 0) < STILL_MS && dist(x, y, o.x, o.y) < o.r; };
+    if (hit(L.x, L.y, L.movedAt)) return true;
+    var any = false; P.forEach(function (p) { if (!any && inRound(p) && hit(p.rx, p.ry, p.movedAt) && canSee(p)) any = true; });
+    return any;
+  }
   function drawObject(o, x, y, time) {
+    if (bushShakes(o)) x += Math.sin(time * 38) * scale * 0.09;
     var u = scale, v = scale * YS, c = ctx;
     var shadow = function (w, h) { c.fillStyle = 'rgba(30,60,20,.22)'; c.beginPath(); c.ellipse(x + u * 0.25, y + v * 0.15, w, h, 0, 0, 7); c.fill(); };
     var own = WORLD.draw && WORLD.draw[o.k];
@@ -1391,7 +1478,7 @@
   function drawAvatar(p, x, y, time) {
     var cfg = colorOf(p.a), u = scale, c = ctx, bob = p.v ? Math.abs(Math.sin(time * 13)) * u * .12 : 0, sway = p.v ? Math.sin(time * 13) : 0;
     var bw = cfg.shape === 'squat' ? .5 : cfg.shape === 'tall' ? .4 : .45, bh = cfg.shape === 'squat' ? .85 : cfg.shape === 'tall' ? 1.25 : 1.05;
-    var body = hex(cfg.body), acc = hex(cfg.accent), hidden = p.self && L.tm === 'h' && inBush(p.x, p.y, 0), alpha = hidden ? .5 : 1;
+    var body = hex(cfg.body), acc = hex(cfg.accent), hidden = p.self && L.tm === 'h' && stillInBush(p.x, p.y, L.movedAt, now()), alpha = hidden ? .5 : 1;
     c.globalAlpha = alpha;
     // ring: IT is red, seekers purple, you get a white ring
     var ring = p.it ? (p.safe ? '#fbbf24' : '#ef4444') : p.tm === 's' ? '#8b5cf6' : (p.self ? '#ffffff' : null);

@@ -26,7 +26,7 @@
 <meta name="theme-color" content="#d9f2c4">
 <title>Playground Games | SOLS Tools</title>
 <link rel="stylesheet" href="center.css">
-<link rel="stylesheet" href="playground.css?v=playground-20261215-worlds5">
+<link rel="stylesheet" href="playground.css?v=playground-20261223-fair1">
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -36,7 +36,7 @@
 <script src="../student-class.js"></script>
 <script src="identity.js?v=siteclass-20261203"></script>
 <script defer src="playground-worlds.js?v=playground-20261215-worlds5"></script>
-<script defer src="playground.js?v=playground-20261217-pause-all"></script>
+<script defer src="playground.js?v=playground-20261223-fair1"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="multiplayer-center"></script>
 </head>
 <body class="pg-body">
@@ -60,7 +60,7 @@
       </button>
       <button type="button" class="pg-mode" data-mode="manhunt" role="radio" aria-checked="false">
         <span class="pg-mode-icon">🔍</span><strong>Manhunt</strong>
-        <span>Seekers hunt, hiders hide behind the slide, trees and bushes. Every hider that gets tagged joins the seekers!</span>
+        <span>Seekers hunt, hiders hide behind the slide, trees and bushes. Both see only what is near. Listen for steps 👣, and stand still in a bush to stay hidden. Every hider that gets tagged joins the seekers!</span>
       </button>
     </div>
     <div class="pg-worldrow"><strong id="pgWorldLabel">World:</strong><div id="pgWorlds" class="pg-worlds" role="radiogroup" aria-labelledby="pgWorldLabel"></div></div>
@@ -101,6 +101,7 @@
       <button type="button" id="pgView" class="pg-viewbtn" aria-label="Switch between the 2D and the 3D view">View: 2D</button>
       <button type="button" id="pgRotL" class="pg-viewbtn pg-rot" aria-label="Turn the camera left" title="Turn the camera left (Q)" hidden>⟲</button>
       <button type="button" id="pgRotR" class="pg-viewbtn pg-rot" aria-label="Turn the camera right" title="Turn the camera right (E)" hidden>⟳</button>
+      <button type="button" id="pgSound" class="pg-viewbtn" aria-label="Sound of steps" title="The sound of steps near you" hidden>🔊 Steps</button>
     </div>
     <div id="pgToasts" class="pg-toasts" aria-live="polite"></div>
     <div id="pgCountdown" class="pg-countdown" hidden></div>

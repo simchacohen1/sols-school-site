@@ -46,7 +46,7 @@
 .pg-viewbtn[hidden]{display:none}
 .pg-role.it,.pg-role.seeker{background:#dc2626;color:#fff}
 .pg-role.hider,.pg-role.free{background:#16a34a;color:#fff}
-.pg-toasts{position:absolute;top:52px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+.pg-toasts{position:absolute;top:84px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
 .pg-toast{background:#1e293bdd;color:#fff;padding:6px 16px;border-radius:999px;font-weight:700;font-size:15px;animation:pgfade 3.2s forwards}
 @keyframes pgfade{0%{opacity:0;transform:translateY(-6px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 .pg-countdown{position:absolute;inset:0;display:grid;place-items:center;font-size:min(22vw,150px);font-weight:1000;color:#fff;text-shadow:0 5px 0 #0003,0 0 24px #0006;pointer-events:none;z-index:4}

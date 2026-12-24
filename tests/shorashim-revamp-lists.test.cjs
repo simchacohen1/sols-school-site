@@ -104,7 +104,7 @@ test('every question, the placement test and the games use only the words of the
 
 test('the student page and the teacher page are wired to the list', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), t = fs.readFileSync('shorashim/revamp/teacher.js', 'utf8'), tl = fs.readFileSync('shorashim/revamp/teacher-lists.js', 'utf8');
-  assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = act\.bank/);
+  assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = weekly \? await bookletBank\(\) : act\.bank/);
   assert.doesNotMatch(app, /st\.bank = (vocab|bank)\b(?!\s*=)/, 'the page must use the list\'s bank, never the Vocab bank directly');
   assert.match(app, /completed: \[\], start: st\.pl\.start/, 'a new test starts the levels again for the new list');
   assert.match(t, /L\.activeFor\(/); assert.doesNotMatch(t, /enabled:/, 'no on/off switch on the teacher page (2026-12-14): the usual open/close decides');
@@ -126,12 +126,12 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
 test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perakim opens any perek of Bereishis, My Path is the class list; nothing new is saved', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
   assert.ok(app.includes("const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : '')"));
-  assert.ok(app.includes('(await loadBuiltin()).find(l => l.key === want);'));
+  assert.ok(app.includes("(await loadBuiltin()).find(l => l.key === 'booklet')"));
   assert.equal((html.match(/data-tab="perek"/g) || []).length, 1, 'one Perakim button');
   assert.ok(/data-tab="perek">&#9635; Perakim</.test(html) && html.includes('id="perakimBox"') && !html.includes('perekPick'));
   // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
   const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
-  assert.ok(sp.indexOf('if (st.side)') < sp.indexOf('saveSummary'), 'the summary is only written on My Path');
+  assert.ok(sp.includes('if (st.side || byWeek()) {') && sp.indexOf('if (st.side || byWeek())') < sp.indexOf('saveSummary') && sp.includes('if (!st.side) { const s = E.summary'), 'a side tab never writes the summary');
   const built = require('../shorashim/revamp/lists.json').lists;
   const g = {}; new Function('window', fs.readFileSync('shorashim/booklet-3rd-grade.js', 'utf8'))(g);
   assert.equal(built.find(l => l.key === 'booklet').entries.length, g.FTT_BOOKLET_SHORASHIM.filter(x => !x.hidden).length);

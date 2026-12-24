@@ -194,7 +194,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await expect(t.locator('#pickUse')).toBeDisabled();
     await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click();
     await expect(t.locator('#pickUse')).toBeEnabled();
-    await expect(t.locator('#pickWarn')).toContainText('word check again');
+    await expect(t.locator('#pickWarn')).toContainText('goes by week');
     await dialogFits(t, '#pickModal .mbox', 'list picker');
     await noScroll(t, 'list picker open');
     await shot(t, 'teacher-chooses-a-built-in-list');
@@ -210,12 +210,11 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const bookletSet = new Set<string>(); booklet.forEach(e => { bookletSet.add(e.he); bookletSet.add(e.en); });
     const bookletPairs = new Map(booklet.map(e => [e.he, e.en] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await takeTest(s, bookletSet, 'booklet');
-    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13); the tab says which list
+    await expect(s.locator('#levelTitle')).toHaveText('Week 1', { timeout: 45000 });   // the booklet goes by week (2026-12-23): no word check
     await expect(s.locator('.tab.on')).toContainText('Booklet');
     await noScroll(s, 'boy home on the booklet');
     const tile = await s.locator('#tiles .tile .he').allTextContents();
-    expect(tile.length).toBe(10);
+    expect(tile.length).toBe(6);
     await shot(s, 'boy-home-on-the-booklet-list');
     await s.locator('#startBtn').click();
     const pb = await practice(s, bookletSet, bookletPairs, 22, 'booklet');

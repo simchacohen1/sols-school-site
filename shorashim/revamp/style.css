@@ -128,6 +128,11 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .tstudents{grid-row:1/4}
 .tlist{grid-column:1;display:grid;gap:6px}
 .tmissed{grid-column:1;overflow:auto}
+/* the booklet week the teacher sets: one row above the boys */
+.weekbox{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}.weekbox p{margin:0}
+.weekbox select{font:inherit;font-weight:800;font-size:17px;padding:5px 8px;border-radius:10px;border:2px solid var(--line)}.weekbox label{font-weight:700;font-size:14px}
+#weekNote.warn{color:#b45309;font-weight:800}
+.weekwords{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px}.weekwords:empty{display:none}.weekwords .he{font-size:17px}
 .tswitch{gap:6px}
 .listname{margin:0;font-size:20px;font-weight:800;overflow-wrap:anywhere}
 .modal{position:fixed;inset:0;background:#0f172a88;display:grid;place-items:center;padding:64px 16px 16px;z-index:50}
@@ -387,7 +392,7 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 .friendsbox .b3r-big.he{font-size:clamp(40px,8vh,64px);direction:rtl;line-height:1.5}.friendsbox .b3r-choices button{font-size:20px}
 
 /* skip button, teacher skip list, clickable cards */
-.tstudents{grid-template-rows:auto minmax(0,1fr) auto}
+.tstudents{grid-template-rows:auto auto minmax(0,1fr) auto}
 .skiprow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .skiprow h3{margin:0;font-size:16px}
 .skiprow ol{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
@@ -537,6 +542,12 @@ body.boy .allrow .wpic{border:0;background:none}
 .allrow .ktag{justify-self:end;white-space:nowrap}.ktag.w{background:#eef2f7;color:#475569}
 @media (max-width:1100px){.allbox{grid-template-columns:1fr}.levelhead:has(.allbtn:not(.hidden)) .bar{display:none}.home .lvmap{flex-wrap:wrap;height:38px;row-gap:12px;overflow:hidden}}
 @media (max-width:520px){.allrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto;gap:6px}.allrow .ktag{grid-column:1/-1;justify-self:start}.levelhead:has(.allbtn:not(.hidden)) .count{white-space:normal}}
+/* the Booklet's weeks: one small button a week, with how many of its words he mastered */
+.tiles.weeks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home .lvmap.weeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px;height:auto;overflow:visible}.lvmap.weeks .lvlabel{grid-column:1/-1}
+.weekbtn{font:inherit;display:grid;justify-items:center;line-height:1.1;padding:3px 2px;border:2px solid #b9d9ff;border-radius:10px;background:#f4f9ff;color:#13286b;cursor:pointer;min-width:0}
+.weekbtn b{font-size:15px;font-weight:900}.weekbtn small{font-size:12px;font-weight:800;white-space:nowrap}
+.weekbtn.ok{background:#d8f7c6;border-color:#6ed15a}.weekbtn.now{background:#2f7de0;border-color:#1c5cb0;color:#fff}.weekbtn.on{outline:3px solid #f59e0b;outline-offset:-1px}
 /* word pictures (owner-approved only): an emoji picture is big emoji text in the same spot an image would fill */
 .picemoji{display:grid;place-items:center;width:100%;height:100%;line-height:1;font-family:"Noto Color Emoji","Segoe UI Emoji","Apple Color Emoji",sans-serif;white-space:nowrap}
 .picemoji>span{display:block}

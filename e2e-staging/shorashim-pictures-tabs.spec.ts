@@ -156,7 +156,7 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     // Booklet tab: the booklet roots, from level 1
     await s.locator('.tab[data-tab="booklet"]').click();
     await expect(s.locator('.tab.on')).toContainText('Booklet');
-    await expect(s.locator('#lvlTag')).toHaveText('Level 1');
+    await expect(s.locator('#lvlTag')).toHaveText('Week 1');
     await expect(s.locator('#tiles .tile .he').first()).toHaveText('א.כ.ל');
     await noScroll(s, 'booklet tab'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
     await shot(s, 'boy-booklet-tab-3rd-grade-booklet-roots');

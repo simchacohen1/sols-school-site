@@ -19,7 +19,7 @@
   const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
   function markBack(v) {
     viewNow = v; const inside = canGoBack();
-    backLink.textContent = inside ? '← Back to my levels' : homeText;
+    backLink.textContent = inside ? '← Back to my ' + (byWeek() ? 'weeks' : 'levels') : homeText;
     if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
   }
   function backToLevels() {
@@ -60,7 +60,7 @@
   }
   const TAB_NAME = { vocab1: 'My Path', booklet: 'Booklet', perek: 'Perakim' };
   /* The tabs (owner 2026-12-15): My Path is the class list (the main path, Vocab 1 to 3, unless the teacher chose another list);
-     Booklet is the 3rd grade booklet's roots; Perakim (owner 2026-12-21) is any perek of Bereishis he picks: the words of our lists that are in it. Each has its own levels, worked out from
+     Booklet is the 3rd grade booklet's roots, by WEEK and not by level (owner 2026-12-23, lists.js weekBank): the week the teacher set, then all the earlier ones; Perakim (owner 2026-12-21) is any perek of Bereishis he picks: the words of our lists that are in it. Each has its own levels, worked out from
      the words he mastered in it, so nothing new is saved for them: his words, points and day are the same as on My Path.
      The placement test and the level the teacher sees are for My Path only. */
   const tabOfKey = key => key === 'booklet' ? 'booklet' : (/^b\d+$/.test(key) ? 'perek' : 'vocab1');
@@ -73,6 +73,18 @@
     if (b.classList.contains('on')) { if (!$('v-home').classList.contains('hidden')) return status('📍 You are on ' + name + '. Your words are below.', false, 4000); return renderHome(); }
     useTab(tab).catch(e => { console.error(e); status('Could not open ' + name + '. Please try again.', true); });
   }
+  /* A step of the list he is on: "Level 3", or in the Booklet "Week 3" */
+  const byWeek = () => !!(st.bank && st.bank.week), lvWord = () => (byWeek() ? 'Week' : 'Level');
+  const lvNum = n => (byWeek() ? (st.bank.levels[n - 1] || {}).week : n), lvName = n => lvWord() + ' ' + lvNum(n);
+  const inOrder = ns => ns.slice().sort((a, b) => lvNum(a) - lvNum(b));
+  const tagRoots = bank => { if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; }); return bank; };   // words that have a shoresh in the shoresh bank (the Shoresh mode)
+  /* the booklet up to the week his class is in now */
+  async function bookletBank() {
+    const entries = (await loadBuiltin()).find(l => l.key === 'booklet').entries, w = L.weekNow(await st.readWeek(), S.schoolDay(), L.weekBank(entries, 1).weeks);
+    st.weekSet = w.set; return tagRoots(L.weekBank(entries, w.week));
+  }
+  /* the words practice may use now: in the Booklet this week's first */
+  const practiceWords = () => (byWeek() ? L.weekWords(st.bank, st.words, { done: ((st.profile && st.profile.completed) || []).includes(1), day: st.day }) : st.words);
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
   let perakimData = null;
@@ -86,7 +98,7 @@
     keepWords();
     const on = st.side ? st.side.slice(1) : '', last = on || lastPerek();
     $('perakimBox').innerHTML = Object.keys(data.perakim).map(n => {
-      const bank = L.perekBank(data, n, st.main.bank.entries), w = L.perekWords(bank, st.allWords, rank).words, all = bank.entries.length, m = bank.entries.filter(e => E.statusOf(w[e.id]) === 'mastered').length;
+      const bank = L.perekBank(data, n, st.main.full), w = L.perekWords(bank, st.allWords, rank).words, all = bank.entries.length, m = bank.entries.filter(e => E.statusOf(w[e.id]) === 'mastered').length;
       return '<button type="button" class="pkb' + (n === last ? ' last' : '') + (m === all ? ' full' : '') + '" data-perek="' + n + '" aria-label="Perek ' + n + ', ' + m + ' of ' + all + ' words mastered"><b>' + n + '</b><small>' + (m === all ? '✓ ' : '') + m + ' of ' + all + '</small><i style="width:' + Math.round(100 * m / all) + '%"></i></button>';
     }).join('');
     show('v-perakim');
@@ -123,31 +135,31 @@
     if (!want || st.main.key === want) {   // back to the class list
       st.side = ''; st.bank = st.main.bank; st.words = wordsOf(st.bank); st.profile = st.main.profile;
     } else {
-      const meta = perakim ? null : (await loadBuiltin()).find(l => l.key === want);
-      if (!perakim && (!meta || !meta.entries)) throw new Error('no list ' + want);
-      const sideBank = perakim ? L.perekBank(perakim, perek, st.main.bank.entries) : L.toBank(meta.entries, { key: want, name: meta.name });
-      if (B) sideBank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });
+      const sideBank = perakim ? tagRoots(L.perekBank(perakim, perek, st.main.full)) : await bookletBank();
       st.side = want; st.bank = sideBank; if (perakim) { const pw = L.perekWords(sideBank, st.allWords, rank); st.words = pw.words; st.borrowed = pw.borrowed; } else st.words = wordsOf(sideBank);
       st.profile = E.updateProfile(sideBank, st.words, { start: 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     }
     if (tab === 'perek' && perek) { try { localStorage.setItem('shorashimPerek', perek); } catch (e) { /* no storage */ } }
-    st.hist = []; st.levelQueue = []; st.wallLevel = 0;
+    st.hist = []; st.levelQueue = []; st.wallLevel = 0; st.knowLevel = 0; st.weekShown = 0;
     markTabs();
     if (!st.side && st.main.needTest) { show('v-pintro'); return; }
     renderHome();
   }
 
   /* ---------- points, streak, theme (inside Shorashim only) ---------- */
-  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = 'Level ' + levelInfo().n; if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
+  const hud = () => { $('hud').classList.toggle('hidden', st.mode === 'place'); $('hudPts').textContent = '⭐ ' + st.pointsTotal; $('hudStreak').textContent = R.streakText(st.streak); $('topPts').textContent = '⭐ ' + st.pointsTotal; $('topStreak').textContent = '🔥 ' + st.streak; if (st.bank && st.profile) $('lvlTag').textContent = topName(); if (st.bank && st.profile && !$('side').classList.contains('hidden')) renderSide(); };
+  const topName = () => (byWeek() ? 'Week ' + st.bank.week : 'Level ' + levelInfo().n);   // the Booklet always shows the week his class is in
   const STAR_AT = [1, 10, 25, 50, 100];   // words mastered (all levels) for 1..5 stars under My words on home
   /* His level, the same everywhere (top of the page, home, side): "Level 3: 3 of 5 mastered, 2 more to finish". A level is done only at 5 of 5. */
-  function levelInfo() {
-    const n = Math.max(1, Math.min(st.profile.level || 1, st.bank.levels.length)), ids = st.bank.levels[n - 1].ids;
+  function levelInfo(at) {
+    const n = Math.max(1, Math.min(at || st.profile.level || 1, st.bank.levels.length)), ids = st.bank.levels[n - 1].ids;
     const m = ids.filter(id => E.statusOf(st.words[id]) === 'mastered').length, left = ids.length - m;
-    return { n, ids, m, total: ids.length, left, text: m + ' of ' + ids.length + ' mastered' + (left ? ', ' + left + ' more to finish' : '. Level done!') };
+    return { n, ids, m, total: ids.length, left, text: m + ' of ' + ids.length + ' mastered' + (left ? ', ' + left + ' more to finish' : '. ' + lvWord() + ' done!') };
   }
   /* A short map of his levels: done (✓), where he is now, the next few, and the last. Never a long list. */
   function levelMap(box, ahead) {
+    box.classList.toggle('weeks', byWeek() && !ahead); box.setAttribute('aria-label', byWeek() ? 'The weeks of the booklet' : 'My levels');
+    if (byWeek()) return weekMap(box, !!ahead);
     const L = st.bank.levels.length, cur = levelInfo().n, done = n => ((st.profile && st.profile.completed) || []).includes(n) || n < (st.profile.start || 1);
     const doneCount = st.bank.levels.filter(l => done(l.n)).length, to = Math.min(L, cur + (ahead || 4)), out = [];
     if (doneCount) out.push('<span class="lvdone" title="Levels done">✓ ' + doneCount + ' ' + (doneCount === 1 ? 'level' : 'levels') + ' done</span>');
@@ -155,11 +167,24 @@
     if (to < L) out.push('<span class="lvmore">… ' + L + '</span>');
     box.innerHTML = '<span class="lvlabel">My levels</span>' + out.join('<i class="lvline" aria-hidden="true"></i>');
   }
+  /* The Booklet: every week up to now, each with how many of its words he mastered. Tapping one shows its words. short = one line, for the "Week complete" card. */
+  function weekMap(box, short) {
+    const weeks = inOrder(st.bank.levels.map(l => l.n)).map(n => levelInfo(n)), shown = st.weekShown || 1, full = weeks.filter(w => !w.left).length;
+    if (short) { box.innerHTML = '<span class="lvdone">✓ ' + full + ' of ' + weeks.length + (weeks.length === 1 ? ' week' : ' weeks') + ' done</span>'; return; }
+    box.innerHTML = '<span class="lvlabel">Words mastered in each week</span>' + weeks.map(w => '<button type="button" class="weekbtn' + (w.left ? '' : ' ok') + (w.n === 1 ? ' now' : '') + (w.n === shown ? ' on' : '') + '" data-week="' + w.n + '"' + (w.n === shown ? ' aria-current="true"' : '')
+      + ' aria-label="' + lvName(w.n) + (w.n === 1 ? ', this week' : '') + ', ' + w.m + ' of ' + w.total + ' mastered"><b>' + lvNum(w.n) + '</b><small>' + (w.left ? '' : '✓ ') + w.m + '/' + w.total + '</small></button>').join('');
+  }
+  function weekText() {
+    if (!st.weekSet) return 'Your teacher has not set the week yet, so you start with Week 1.';
+    const done = (st.profile.completed || []).includes(1), left = st.bank.entries.some(e => E.statusOf(st.words[e.id]) !== 'mastered');
+    if (!done) return st.bank.week > 1 ? "This week's words first, then all the earlier weeks." : "These are this week's words.";
+    return left ? 'This week is done! Now the words of the earlier weeks.' : "You know every word so far. Keep reviewing for Friday's test!";
+  }
   function renderSide() {
     const li = levelInfo(), lvl = li.n, ids = li.ids, m = li.m;
     const done = id => E.statusOf(st.words[id]) === 'mastered';
     // the same level number as the top of the page, with how many of ITS words he has mastered
-    $('sideLvl').textContent = 'Level ' + lvl; $('sideLvlSub').textContent = li.text; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
+    $('sideLvl').textContent = lvName(lvl); $('sideLvlSub').textContent = li.text; $('sideBar').style.width = Math.round(100 * m / ids.length) + '%';
     renderSideNew();
     $('sideChips').innerHTML = ids.map((id, i) => done(id) ? '<button type="button" class="c10 on" data-id="' + esc(id) + '" title="mastered" aria-label="Word ' + (i + 1) + ', mastered">✓</button>' : '<button type="button" class="c10" data-id="' + esc(id) + '" aria-label="Word ' + (i + 1) + '">' + (i + 1) + '</button>').join('');
   }
@@ -186,9 +211,10 @@
   /* ---------- home ---------- */
   function renderHome() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
-    const li = levelInfo(), lvl = li.n;
-    $('lvlTag').textContent = 'Level ' + lvl;
-    $('levelTitle').textContent = 'Level ' + lvl;
+    const li = levelInfo(byWeek() ? st.weekShown || 1 : 0);   // the Booklet opens on this week; tapping another week shows its words
+    $('lvlTag').textContent = topName();
+    $('levelTitle').textContent = lvName(li.n); $('tiles').classList.toggle('weeks', byWeek());
+    document.querySelector('.mwhead small').textContent = byWeek() ? (st.bank.week > 1 ? '(weeks 1 to ' + st.bank.week + ')' : '(week 1)') : '(all levels)';
     $('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek');
     renderShoreshBtn();
     const ids = li.ids, stat = id => E.statusOf(st.words[id]);
@@ -206,7 +232,7 @@
     levelMap($('lvMap'));
     $('nextOpen').textContent = '';
     const next = pick();
-    $('planText').textContent = Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
+    $('planText').textContent = byWeek() ? weekText() : Q.homeText({ reviews: E.reviewsDue(st.words, st.day), hasNew: !!next && next.reason === 'new' || hasFresh(), allDone: !next });
     $('startBtn').disabled = !next;
     renderRetestBtn();
     hud(); applyTheme(st.profile.theme);
@@ -283,7 +309,7 @@
     if (!sp || !sp.answered) return renderHome();
     tick(); saveProfile(); if (!st.readOnly) { savePoints(); saveDaily(); }
     const lines = [];
-    st.levelQueue.splice(0).forEach(l => lines.push('<li>🏅 Level ' + l + ' complete!</li>'));
+    st.levelQueue.splice(0).forEach(l => lines.push('<li>🏅 ' + lvName(l) + ' complete!</li>'));
     sp.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
     $('speedTitle').textContent = 'You knew ' + sp.right + ' of ' + sp.answered + '!';
     $('spK').textContent = sp.right + '/' + sp.answered; $('spP').textContent = '+' + (st.pointsTotal - sp.startPts); $('spM').textContent = sp.mastered;
@@ -300,7 +326,7 @@
   /* Level buttons, 20 at a time with ‹ and › (there are 137 levels of 5: never a wall of buttons) */
   function levelChips(ns, on, word) {
     const at = Math.max(0, ns.indexOf(on)), from = Math.floor(at / 20) * 20, arrow = (i, t, name) => (ns[i] ? '<button type="button" class="lvgo" data-lv="' + ns[i] + '" aria-label="' + name + '">' + t + '</button>' : '');
-    return arrow(from - 1, '‹', 'Earlier levels') + ns.slice(from, from + 20).map(n => '<button type="button" data-lv="' + n + '" class="' + (n === on ? 'on' : '') + '"' + (n === on ? ' aria-current="true"' : '') + ' aria-label="Level ' + n + '">' + (word || '') + n + '</button>').join('') + arrow(from + 20, '›', 'Later levels');
+    return arrow(from - 1, '‹', 'Earlier ' + lvWord().toLowerCase() + 's') + ns.slice(from, from + 20).map(n => '<button type="button" data-lv="' + n + '" class="' + (n === on ? 'on' : '') + '"' + (n === on ? ' aria-current="true"' : '') + ' aria-label="' + lvName(n) + '">' + (word || '') + lvNum(n) + '</button>').join('') + arrow(from + 20, '›', 'Later ' + lvWord().toLowerCase() + 's');
   }
   function renderKnow() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
@@ -308,7 +334,7 @@
     if (!(st.knowLevel >= 1 && st.knowLevel <= L)) st.knowLevel = levelInfo().n;
     const picked = Object.keys(st.words).filter(id => E.isPicked(st.words[id])).length;
     $('knowCount').textContent = picked ? picked + (picked === 1 ? ' word picked' : ' words picked') : '';
-    $('knowLv').innerHTML = '<span class="lvlabel">Level</span>' + levelChips(st.bank.levels.map(l => l.n), st.knowLevel);
+    $('knowLv').innerHTML = '<span class="lvlabel">' + lvWord() + '</span>' + levelChips(inOrder(st.bank.levels.map(l => l.n)), st.knowLevel);
     $('knowLv').querySelectorAll('[data-lv]').forEach(b => { b.onclick = () => { st.knowLevel = Number(b.dataset.lv); renderKnow(); }; });
     $('knowBox').innerHTML = st.bank.levels[st.knowLevel - 1].ids.map(id => {
       const e = ent(id), w = st.words[id], s = E.statusOf(w), pk = E.isPicked(w);
@@ -331,10 +357,10 @@
 
   function renderWall() {
     st.mode = 'learn'; clearTimeout(st.autoTimer);
-    const all = E.wallWords(st.bank, st.words), levels = Array.from(new Set(all.map(x => x.level))).sort((a, b) => a - b);
+    const all = E.wallWords(st.bank, st.words), levels = inOrder(Array.from(new Set(all.map(x => x.level))));
     if (!levels.includes(st.wallLevel)) st.wallLevel = 0;
     $('wallCount').textContent = all.length + (all.length === 1 ? ' word' : ' words') + ' mastered!';
-    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].join('') + levelChips(levels, st.wallLevel, levels.length > 8 ? '' : 'Level ') : '';
+    $('wallFilter').innerHTML = levels.length > 1 ? ['<button type="button" data-lv="0" class="' + (st.wallLevel === 0 ? 'on' : '') + '">All</button>'].join('') + levelChips(levels, st.wallLevel, levels.length > 8 ? '' : lvWord() + ' ') : '';
     $('wallFilter').classList.toggle('hidden', levels.length < 2);
     const list = st.wallLevel ? all.filter(x => x.level === st.wallLevel) : all;
     $('wallBox').innerHTML = list.length ? list.map(x => {
@@ -362,7 +388,7 @@
 
   /* ---------- a round: about 9 questions, each a different game ---------- */
   const styleNow = () => { const b = st.round && st.round.plan && Rd.blockAt(st.round.plan, st.round.n + 1); return b ? b.game : ''; };   // the game style this question of the round is played in
-  const pick = () => E.pickNext({ bank: st.bank, words: st.words, profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()], skipIds: st.round ? st.round.skipIds : [] });
+  const pick = () => E.pickNext({ bank: st.bank, words: practiceWords(), profile: st.profile, day: st.day, rand: Math.random, hist: st.hist, sinceMaint: st.sinceMaint, sinceGame: st.sinceGame, allowed: Rd.STYLE_ACTIVITIES[styleNow()], skipIds: st.round ? st.round.skipIds : [] });
 
   /* ---------- Quick review (owner 2026-12-22): after every 3 rounds, before the next one, 10 to 15 of his OLD words come fast: Hebrew, one tap on the
      meaning, a 5 second bar per word, no Next. Answers count like in a speed run, but one wrong tap on a mastered word only brings it back sooner
@@ -450,7 +476,7 @@
 
   function begin() {
     if (reviewDue()) return review(() => begin());
-    startRound(null, Rd.planRound({ total: st.pointsTotal, last: st.lastStyle, counts: E.playCounts(st.bank, st.words, st.profile, st.day) }));
+    startRound(null, Rd.planRound({ total: st.pointsTotal, last: st.lastStyle, counts: E.playCounts(st.bank, practiceWords(), st.profile, st.day) }));
   }
   /* sh = the questions of a Shoresh mode round (his words are never changed in it), or null for a normal round played by plan */
   function startRound(sh, plan) {
@@ -665,7 +691,7 @@
     endGame();
     R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
     if (R0.sh) { R0.sh = Rd.skipShoresh(R0.sh, R0.n); R0.plan = Rd.planOf(R0.sh); R0.size = R0.sh.length; }
-    else R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, avoid: R0.skipped, counts: E.playCounts(st.bank, st.words, st.profile, st.day) });
+    else R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, avoid: R0.skipped, counts: E.playCounts(st.bank, practiceWords(), st.profile, st.day) });
     R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length (a Shoresh round goes on to its other game, or ends)
     if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
     status('⏭ Skipped. Let\'s try something different.', false, 2500);
@@ -741,10 +767,12 @@
     up.events.forEach(ev => { if (ev.type === 'levelUp') { st.levelQueue.push(ev.level); st.pointsTotal += R.LEVEL_BONUS; st.points += R.LEVEL_BONUS; st.tot.points += R.LEVEL_BONUS; if (st.round) st.round.levelUps.push(ev.level); } });
     if (up.events.length) { checkUnlocks(); hud(); savePoints(); }
     if (st.readOnly) return;
-    if (st.side) {   // Booklet / Perakim: their levels come from the words he mastered, nothing of My Path changes but the theme and his time
-      const main = st.main.profile = Object.assign({}, st.main.profile, { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
+    if (st.side || byWeek()) {   // Booklet / Perakim: their steps come from the words he mastered, nothing of My Path changes but the theme and his time
+      const at = st.main.saved ? 'saved' : 'profile';   // the Booklet as the class's own list: what was saved from its old levels stays as it is
+      const main = st.main[at] = Object.assign({}, st.main[at], { theme: st.profile.theme, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds });
       const keep = E.savedProfile(main); if (keep.startBy !== 'test' && keep.startBy !== 'teacher') { delete keep.start; delete keep.startBy; delete keep.placedAt; }
       st.store.saveProfile(keep).catch(() => status('Could not save.', true));
+      if (!st.side) { const s = E.summary(st.bank, st.words, st.profile); st.store.saveSummary({ mastered: s.mastered, learning: s.learning, needsWork: s.needsWork, level: st.bank.week, lastActive: st.profile.lastActive, totalActiveSeconds: st.profile.totalActiveSeconds }).catch(() => {}); }
       return;
     }
     st.main.profile = st.profile;
@@ -757,11 +785,11 @@
 
   function levelUp(n) {
     const size = (st.bank.levels[n - 1] || { ids: [] }).ids.length, nextLv = levelInfo().n;
-    $('luText').textContent = '🎉 Level ' + n + ' complete! 🎉';
+    $('luText').textContent = '🎉 ' + lvName(n) + ' complete! 🎉';
     const hard = (st.bank.levels[n - 1] || { ids: [] }).ids.filter(id => E.statusOf(st.words[id]) !== 'mastered').length;   // passed with his last hard words still open (engine: lastWords)
     $('luSub').textContent = (hard ? 'You worked hard! ' + (hard === 1 ? '1 word' : hard + ' words') + ' will keep coming until you know ' + (hard === 1 ? 'it' : 'them') + '.' : 'You mastered all ' + size + ' words.') + ' +' + R.LEVEL_BONUS + ' ⭐';
     levelMap($('luMap'), 2);
-    $('luGo').textContent = nextLv > n ? 'Start Level ' + nextLv + ' →' : 'Continue';
+    $('luGo').textContent = (byWeek() ? !(st.profile.completed || []).includes(nextLv) : nextLv > n) ? (byWeek() ? 'On to ' : 'Start ') + lvName(nextLv) + ' →' : 'Continue';
     $('luGo').onclick = () => next();
     show('v-levelup');
   }
@@ -782,7 +810,7 @@
     const lines = [];
     if (R0.newWords) lines.push('<li>🌱 ' + esc(Rd.newWordsText(R0.newWords)) + '</li>');
         if (R0.best >= 3) lines.push('<li>🔥 Best streak: ' + R0.best + ' in a row</li>');
-    R0.levelUps.forEach(l => lines.push('<li>🏅 Level ' + l + ' complete!</li>'));
+    R0.levelUps.forEach(l => lines.push('<li>🏅 ' + lvName(l) + ' complete!</li>'));
     R0.unlocks.forEach(u => lines.push('<li>🎁 New ' + esc(u.kind) + ': ' + esc(u.name) + '</li>'));
     // at most 4 lines, so the card always fits on one screen (owner 2026-12-13)
     const MAXL = 4, shown = lines.length > MAXL ? lines.slice(0, MAXL - 1).concat('<li class="evmore">🎁 + ' + (lines.length - MAXL + 1) + ' more prizes: see My rewards</li>') : lines;
@@ -832,7 +860,7 @@
      never down; nothing he mastered is touched. Once a day: starting it uses up the day, so it cannot be restarted until it goes well. ---------- */
   const testsLeft = () => E.testsLeft(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
   function renderRetestBtn() {
-    const b = $('retestBtn'), here = !st.side && levelInfo().n < st.bank.levels.length, used = here && !testsLeft();   // My Path only, and not at the last level
+    const b = $('retestBtn'), here = !st.side && !byWeek() && levelInfo().n < st.bank.levels.length, used = here && !testsLeft();   // My Path only, and not at the last level
     b.classList.toggle('hidden', !here); $('knowBtn').classList.toggle('wide', !here);
     b.disabled = used; b.classList.toggle('used', used);
     $('retestTxt').textContent = used ? 'You can test again tomorrow' : 'Test my level again';
@@ -889,6 +917,7 @@
     $('unsureBtn').onclick = () => unsure();
     $('skipBtn').onclick = () => skip();
     document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); });
+    $('lvMap').onclick = ev => { const b = ev.target.closest('[data-week]'); if (b) { st.weekShown = Number(b.dataset.week); renderHome(); } };
     $('perakimBox').onclick = ev => { const b = ev.target.closest('[data-perek]'); if (b) useTab('perek', b.dataset.perek).catch(e => { console.error(e); status('Could not open that perek. Please try again.', true); }); };
     $('perakimBack').onclick = () => { if (!st.side && st.main.needTest) show('v-pintro'); else renderHome(); };
     $('allWordsBtn').onclick = () => renderAllWords(); $('allBack').onclick = () => renderHome();
@@ -944,16 +973,18 @@
       const custom = /^c-/.test(key) ? await S.readList(db, info.workspaceId, info.classId, key).catch(() => null) : null;
       const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom });
       if (act.error) return block(act.error + ' Ask your teacher.');
-      st.list = act; st.listKey = key; const bank = st.bank = act.bank;
-      if (B) bank.entries.forEach(e => { const r = B.rootOfItem({ front: e.he, english: e.en }); if (r) e.root = r.id; });   // words that have a shoresh in the shoresh bank (the Shoresh mode)
+      st.readWeek = () => S.readList(db, info.workspaceId, info.classId, L.WEEK_ID);
+      const weekly = key === 'booklet';   // the class's own list is the Booklet: it goes by week too, with no word check and no levels
+      st.list = act; st.listKey = key; tagRoots(act.bank); const bank = st.bank = weekly ? await bookletBank() : act.bank;
       st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
       st.words = wordsOf(bank);
-      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, bank, (data.points || {}).unlocked);
-      st.profile = E.updateProfile(bank, st.words, res.profile).profile;
-      st.main = { key, bank, profile: st.profile, needTest: res.needTest }; st.side = ''; markTabs();
+      const res = E.resolvePlacement(data.profile || {}, data.teacher || {}, act.bank, (data.points || {}).unlocked);
+      if (weekly) res.needTest = false;
+      st.profile = E.updateProfile(bank, st.words, weekly ? { start: 1, theme: res.profile.theme, totalActiveSeconds: res.profile.totalActiveSeconds } : res.profile).profile;
+      st.main = { key, bank, full: act.bank.entries, profile: st.profile, saved: weekly ? res.profile : null, needTest: res.needTest }; st.side = ''; markTabs();
       st.teacher = data.teacher || {};
       st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       const td = (data.daily || {})[st.day];

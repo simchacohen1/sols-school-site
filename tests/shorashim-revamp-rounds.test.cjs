@@ -457,7 +457,7 @@ test('a round plans only styles enough of his words can play (odd one out, the s
   }
   assert.equal(R.playable('odd', { odd_one_out: R.MIN_PLAYERS }), true);
   assert.ok(R.skipBlock([{ game: 'mc', n: 6 }, { game: 'race', n: 6 }], 2, { total: 9999, counts, rand: E.mulberry32(4) }).every(b => !/^(odd|findshoresh|spotwords)$/.test(b.game)));
-  assert.match(app, /counts: E\.playCounts\(st\.bank, st\.words, st\.profile, st\.day\)/);
+  assert.match(app, /counts: E\.playCounts\(st\.bank, practiceWords\(\), st\.profile, st\.day\)/);
 });
 test('in a real sitting one game runs about 6 questions in a row, rarely switching for a word that cannot play it', () => {
   let stretches = [], off = 0, all = 0;
@@ -496,7 +496,7 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
 
 test('My level shows the same level number as the top of the page (Level N, then "m of 10 mastered, k more to finish")', () => {
   const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
-  assert.match(app, /\$\('sideLvl'\)\.textContent = 'Level ' \+ lvl/);
+  assert.match(app, /\$\('sideLvl'\)\.textContent = lvName\(lvl\)/);
   assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
   assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
 });

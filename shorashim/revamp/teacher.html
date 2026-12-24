@@ -24,7 +24,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim · Teacher view | SOLS Tools</title>
-<link rel="stylesheet" href="style.css?v=20261216-retest">
+<link rel="stylesheet" href="style.css?v=20261223-weeks3">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -56,6 +56,7 @@
       <button class="btn ghost" id="changeList" type="button">Change the list</button>
     </div>
     <div class="card tstudents">
+      <div class="weekbox" id="weekBox"><p class="eyebrow">3rd grade booklet</p><select id="weekSel" aria-label="The booklet week of this class"></select><label><input type="checkbox" id="weekAuto"> Move up every Sunday</label><p class="rule" id="weekNote"></p><p class="weekwords" id="weekWords"></p></div>
       <h2>Boys</h2>
       <div class="scrollbox"><table id="boys"><thead><tr><th>Name</th><th>Starts at</th><th>Mastered</th><th>Learning</th><th>Needs work</th><th>Now on</th><th title="The boy pressed Test my level again">Tested again</th><th id="practicedHead">Today</th><th>Last on</th><th></th></tr></thead><tbody id="boysBody"></tbody></table></div>
       <div class="skiprow"><h3>Games the boys skip most</h3><ol id="skipped"></ol><span class="rule" id="skippedNote"></span></div>
@@ -105,11 +106,11 @@
 </div>
 <script src="engine.js?v=20261223-five1"></script>
 <script src="quiz.js?v=20261223-five1"></script>
-<script src="lists.js?v=20261223-five1"></script>
+<script src="lists.js?v=20261223-weeks3"></script>
 <script src="rounds.js?v=20261208-skip"></script>
 <script src="store.js?v=20261222-demo1"></script>
-<script src="teacher-lists.js?v=20261223-five1"></script>
-<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261223-reports1"></script>
+<script src="teacher-lists.js?v=20261223-weeks3"></script>
+<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261223-weeks3"></script>
 <script defer src="../../back-nav.js" data-mode="inline" data-href="../../teacher-home.html" data-label="← Teacher Home"></script>
 </body>
 </html>

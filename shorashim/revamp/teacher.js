@@ -45,6 +45,7 @@
     // the list this class uses (the words of every game and test), and the teacher's own lists
     const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
     const custom = await S.readAllLists(db, ws, classId).catch(() => ({}));
+    const week = custom[L.WEEK_ID] || null; delete custom[L.WEEK_ID];   // the booklet week is kept beside the lists, but it is not a list
     const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom: custom[settings.listKey] });
     const bank = act.bank || L.halves(vocab);   // a list that cannot be built shows the Vocab bank here; the card says so
     const ent = new Map(bank.entries.map(e => [e.id, e]));
@@ -52,6 +53,7 @@
 
     // the boys: names from their profile, progress from the new node (never the old Shorashim node)
     const day = S.schoolDay();
+    const weekly = act.key === 'booklet'; let weekN = L.weekNow(week, day, 30).week;   // the class's list is the Booklet: weeks, no start level and no test
     const rows = await Promise.all(members.map(async ([sid, m]) => {
       let name = String(m.name || '').trim();
       try { const p = (await db.ref('b3Games/students/' + sid + '/profile').once('value')).val(); if (p && p.name) name = String(p.name).trim(); } catch (e) { /* the class record's name is used */ }
@@ -90,11 +92,11 @@
         const last = prof.lastActive;
         const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
         const lastTxt = ago == null ? 'never' : agoText(ago);
-        const start = Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
+        const start = weekly ? 1 : Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
         const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
         if (!shown(r, start, sm.needsWork)) return '';
         const pending = !start ? E.readLevel(note.startLevel, bank) : 0;
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell"><select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${start ? sm.level : '-'}</td><td>${retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell">${weekly ? '-' : `<select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}`}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${weekly ? 'Week ' + weekN : (start ? sm.level : '-')}</td><td>${weekly ? '-' : retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${weekly ? '' : retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="10">' + (R && rows.length ? esc(R.emptyText()) : 'No boys in this class yet.') + '</td></tr>';
     };
     rows.forEach(r => {
@@ -139,7 +141,7 @@
     const link = new URL('index.html', location.href); link.search = '';
     $('studentLink').value = link.href;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
-    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
+    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, week, onWeek: n => { weekN = n; if (weekly) renderBoys(); }, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
     if (act.error) $('listNote').textContent = act.error;
     $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');
   }

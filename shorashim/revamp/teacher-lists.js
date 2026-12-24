@@ -9,6 +9,7 @@
   /* ctx: { db, ws, classId, uid, S, L, vocab, builtin, settings, custom (map id -> stored), members: [sid], status(text, err), reload() } */
   function init(ctx) {
     const { db, ws, classId, S, L } = ctx;
+    let weekRec = ctx.week || null;   // the booklet week of this class (lists.js weekNow)
     let chosen = ctx.settings.listKey || 'vocab1';
     let editing = null;          // { id|null, name, entries: [] }
     let sources = null;          // [{ key, label, entries }]
@@ -16,7 +17,7 @@
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
     const current = () => ctx.settings.listKey || 'vocab1';
 
-    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Levels 1-3', note: 'The main path: Vocab 1, then 2, then 3, 5 words to a level', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.note, count: l.count })));
+    const builtinMeta = () => [{ key: 'vocab1', name: 'Vocab Levels 1-3', note: 'The main path: Vocab 1, then 2, then 3, 5 words to a level', count: ctx.vocab.entries.length }].concat(ctx.builtin.filter(l => l.key !== 'vocab1').map(l => ({ key: l.key, name: l.name, note: l.key === 'booklet' ? 'The 180 roots of the booklet. It goes by week: no word check and no levels' : l.note, count: l.count })));
     const nameOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.name; const c = ctx.custom[key]; return c ? c.name : 'My list'; };
     const countOf = key => { const b = builtinMeta().find(x => x.key === key); if (b) return b.count; const c = ctx.custom[key]; return c ? Object.keys(c.words || {}).length : 0; };
 
@@ -27,6 +28,26 @@
       $('listNote').textContent = /^c-/.test(key) ? 'Your own list.' : ((builtinMeta().find(x => x.key === key) || {}).note || '');
     }
 
+    /* ----- the week of the 3rd grade booklet (the boys' Booklet tab) ----- */
+    const bookletWords = (ctx.builtin.find(l => l.key === 'booklet') || {}).entries || [], WEEKS = L.weekBank(bookletWords, 1).weeks;
+    const dayText = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    function paintWeek() {
+      const w = L.weekNow(weekRec, S.schoolDay(), WEEKS);
+      $('weekSel').innerHTML = (w.set ? '' : '<option value="">Choose the week</option>') + Array.from({ length: WEEKS }, (_, i) => '<option value="' + (i + 1) + '"' + (w.set && w.week === i + 1 ? ' selected' : '') + '>Week ' + (i + 1) + '</option>').join('');
+      $('weekAuto').checked = w.auto;
+      $('weekNote').textContent = !w.set ? 'Not set yet, so the boys see Week 1.' : (w.next ? 'Week ' + (w.week + 1) + ' starts ' + dayText(w.next) + '.' : (w.week >= WEEKS ? 'This is the last week.' : 'Stays on Week ' + w.week + ' until you change it.'));
+      $('weekNote').classList.toggle('warn', !w.set);
+      $('weekWords').innerHTML = w.set ? L.weekBank(bookletWords, w.week).entries.filter(e => e.level === 1).map(e => '<span><b class="he" dir="rtl" lang="he">' + esc(e.he) + '</b> ' + esc(e.en) + '</span>').join('') : '';
+    }
+    async function saveWeek(week, auto) {
+      const before = weekRec; weekRec = L.weekStored(week, auto, S.schoolDay()); paintWeek();
+      try { await S.writeList(db, ws, classId, L.WEEK_ID, weekRec); ctx.status('Saved: Week ' + week); if (ctx.onWeek) ctx.onWeek(week); }
+      catch (e) { console.error(e); weekRec = before; paintWeek(); ctx.status('Could not save the week.', true); }
+    }
+    $('weekSel').onchange = () => { const n = Number($('weekSel').value); if (n) saveWeek(n, $('weekAuto').checked); };
+    $('weekAuto').onchange = () => { const w = L.weekNow(weekRec, S.schoolDay(), WEEKS); if (w.set) saveWeek(w.week, $('weekAuto').checked); };   // stays on the week it is now
+    paintWeek();
+
     /* ----- choose a list ----- */
     function paintPick() {
       const row = (key, name, sub, own) => `<label class="rowitem${chosen === key ? ' on' : ''}" data-key="${esc(key)}"><input type="radio" name="listpick" value="${esc(key)}"${chosen === key ? ' checked' : ''}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span>${own ? `<span class="row"><button type="button" class="btn ghost small ed" data-id="${esc(key)}">Edit</button><button type="button" class="btn ghost small del" data-id="${esc(key)}">Delete</button></span>` : '<span></span>'}</label>`;
@@ -34,7 +55,7 @@
       const mine = Object.keys(ctx.custom).sort((a, b) => (ctx.custom[b].updatedAt || 0) - (ctx.custom[a].updatedAt || 0));
       $('mineRows').innerHTML = mine.map(id => row(id, ctx.custom[id].name, countOf(id) + ' words', true)).join('') || '<p class="rule">You have no lists of your own yet.</p>';
       $('pickUse').disabled = chosen === current();
-      $('pickWarn').textContent = chosen === current() ? '' : 'The boys keep their progress. Each boy takes a quick word check again, for the new list, the next time he opens Shorashim.';
+      $('pickWarn').textContent = chosen === current() ? '' : chosen === 'booklet' ? 'The boys keep their progress. The booklet goes by week: they start with the week you set on this page.' : 'The boys keep their progress. Each boy takes a quick word check again, for the new list, the next time he opens Shorashim.';
     }
     function openPick() { chosen = current(); paintPick(); show('pickModal', true); }
     $('changeList').onclick = openPick;
@@ -53,7 +74,7 @@
         const now = Date.now();
         await S.updateSettings(db, ws, classId, { listKey: key, listName: nameOf(key).slice(0, 60), updatedAt: now });
         // every boy takes the word check again, for the new list (the same teacher note the Retake button writes)
-        await Promise.all(ctx.members.map(sid => S.writeTeacherNote(db, ws, classId, sid, { retakeAt: now, updatedAt: now }).catch(() => null)));
+        if (key !== 'booklet') await Promise.all(ctx.members.map(sid => S.writeTeacherNote(db, ws, classId, sid, { retakeAt: now, updatedAt: now }).catch(() => null)));
         ctx.settings.listKey = key; ctx.settings.listName = nameOf(key);
         ctx.status('Saved'); show('pickModal', false); paintCard(); ctx.reload();
       } catch (e) { console.error(e); ctx.status('Could not save the list.', true); $('pickUse').disabled = false; }

@@ -28,7 +28,7 @@
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
 <script src="posuk-smaller-parts.js?v=20261222-smaller"></script>
-<script src="../shared/grade-alerts-core.js?v=20261203-grades"></script>
+<script src="../shared/grade-alerts-core.js?v=20261223-comment"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
 <script src="../game-gate.js?v=20261222-demo1" data-game-id="posuk-practice-scroll"></script>
@@ -8027,7 +8027,8 @@ async function loadCombinedState(keepMessage){
   }else if(state.kind === 'gold'){
     box.className = 'combined-state gold';
     const which = state.partial ? ' (Posuk ' + state.key.split('_').pop() + ')' : '';
-    box.textContent = '🏅 Gold standard' + which + '! It is locked until ' + combinedDate(state.row.lockedUntil) + '. Pick a different posuk to practice.';
+    box.textContent = '🏅 Gold standard' + which + '! It is locked until ' + combinedDate(state.row.lockedUntil) + '. Pick a different posuk to practice.' +
+      (mine[0] && mine[0].status === 'gold' && mine[0].teacherNote ? ' Your teacher wrote: “' + mine[0].teacherNote + '”' : '');
     setCombinedLocked(true);
   }else if(keys.some(k => reviews[k] && reviews[k].redo === true)){
     // The teacher graded it (the grade and points count) and asked him to record it again. It is open for him even if it was gold.
@@ -8044,7 +8045,8 @@ async function loadCombinedState(keepMessage){
       ')' + (mine[0].teacherNote ? ' — “' + mine[0].teacherNote + '”' : '') + '. Record it again to try for 10/10 gold standard!';
   }else if(mine[0] && mine[0].status === 'gold'){
     box.className = 'combined-state gold';
-    box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.';
+    box.textContent = '🏅 You got gold standard on this on ' + combinedDate(mine[0].gradedAt) + '. You may practice it again.' +
+      (mine[0] && mine[0].status === 'gold' && mine[0].teacherNote ? ' Your teacher wrote: “' + mine[0].teacherNote + '”' : '');
   }else{
     box.className = 'combined-state hidden';
   }

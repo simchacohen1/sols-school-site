@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
 
 // Posuk Practice "Redo" (teacher gives a grade AND asks for a redo). Feature test on a staging preview channel.
 // Fictional staging accounts only, in YOUR OWN temporary test class (never TEST-ALEF / TEST-BEIS):
@@ -104,6 +104,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   const sctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const sp = await sctx.newPage();
   await signInStudent(sp, student());
+  await takeBackWaitingRecordings(sp);
   await recordAndSend(sp, POSUK);
   await shot(sp, 'redo-1-boy-sent-posuk-waiting-for-teacher');
   await sp.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
@@ -118,7 +119,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.addScriptTag({ content: "window.__gv = gradeView; window.__rr = gradeRerender;" });   // the page's own marking state (top-level const)
   await tp.evaluate(async () => { (window as any).__gv.sid = 'test_student_alef'; await (window as any).__rr(); });   // only this boy
   await tp.waitForTimeout(4000);   // the list finishes its own re-draw first
-  await tp.locator('#gradeStartBtn').click();
+  await tp.locator('#gradeBoyStart').click();
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
   await expect(tp.locator('.gm-mark-keys')).toContainText('R = redo (press R, then a grade');
@@ -128,7 +129,7 @@ test('teacher grades 10 AND asks for a redo: points count, he is notified live, 
   await tp.keyboard.press('g');
   await expect(tp.locator('#gradeMarkingLast')).toContainText(/Saved .* 10\/10/, { timeout: 40000 });
   await tp.locator('[data-mback]').first().click();
-  await expect(tp.locator('#gradeEarlier .gm-chip.redo').first()).toContainText('Redo requested', { timeout: 30000 });
+  await expect(tp.locator('#gradeBoyList .gm-chip.redo').first()).toContainText('Redo requested', { timeout: 30000 });
   await shot(tp, 'redo-3-teacher-list-shows-redo-requested');
 
   // ---- the boy, still on the home page: small notice at once and a red "redo" badge on the Posuk Practice tile

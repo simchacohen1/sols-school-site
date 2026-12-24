@@ -41,6 +41,8 @@ const LOCK_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RANGE = 40;
 const MAX_MISTAKES = 100;
 const REDO_NOTE_MAX = 300;
+// A teacher's short note as it is saved: one line, no angle brackets, at most 300 characters.
+const cleanNote = text => [...String(text == null ? '' : text)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX);
 const SOURCES = Object.freeze({ submit: 'posuk-submit', gold: 'posuk-gold', refund: 'posuk-refund' });
 
 const validKey = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -237,7 +239,8 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
 
   // points: a whole number 0-10. Can be called again to change the grade.
   // (Old cached pages that send gold + mistakes still work.)
-  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes, redo, redoNote, noMark }){
+  // comment: the teacher's optional words, shown to the boy with his grade (any grade, not only a redo). Left out (an older page) = keep it.
+  async function grade({ teacherEmail, scope, studentId, submissionId, points: picked, gold, mistakes, redo, redoNote, noMark, comment }){
     // A redo with no mark: only when the teacher asks for it on purpose (noMark) together with a redo and no number.
     const markless = noMark === true && redo === true && (picked === undefined || picked === null);
     let score = null;
@@ -253,7 +256,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     }
     const t = now();
     const wantRedo = redo === true;
-    const note = wantRedo ? [...String(redoNote == null ? '' : redoNote)].filter(c => c >= ' ' && c !== '<' && c !== '>').join('').trim().slice(0, REDO_NOTE_MAX) : '';
+    const note = wantRedo ? cleanNote(redoNote) : '';
     const { ref, before } = await loadForTeacher({ scope, studentId, submissionId });
     if(before.status === 'deleted') fail('This recording was deleted.', 409);
     if(markless && before.status !== 'pending' && before.status !== 'redo') fail('This recording already has a mark. Give a mark with the redo instead.', 409);
@@ -291,7 +294,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
       seq = (Number(cur.gradeSeq) || 0) + 1;
       const sameRedo = cur.redo === true && (cur.redoNote || '') === note && !cur.redoResolvedAt;
       return { ...cur, status, score, mistakes: 0, bonus: 0, pointsAwarded: target, pointsPaid: target, priorPoints: prior, gradeSeq: seq,
-        gradedAt: t, gradedBy: String(teacherEmail || '').slice(0, 200), lockedUntil: status === 'gold' && !wantRedo ? t + LOCK_MS : null, teacherNote: null,
+        gradedAt: t, gradedBy: String(teacherEmail || '').slice(0, 200), lockedUntil: status === 'gold' && !wantRedo ? t + LOCK_MS : null, teacherNote: comment === undefined ? (cur.teacherNote || null) : (cleanNote(comment) || null),
         redo: wantRedo, redoNote: wantRedo && note ? note : null, redoAt: wantRedo ? (sameRedo && cur.redoAt ? cur.redoAt : t) : null, redoResolvedAt: null };
     });
     if(!tx.committed){
@@ -331,6 +334,20 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     }
     return { ok: true, submission: { ...sub, pointsPosted: delta !== 0 ? !!award.ok : null }, points: delta, pointsTotal: target,
       pointsPosted: !!award.ok, score, priorPoints: prior, status, redo: wantRedo };
+  }
+
+  // The teacher adds, changes or clears the comment on a recording he already graded. Only the comment: the grade, the points and the
+  // lock stay exactly as they are. commentedAt makes the boy's "new grade" alert show again, so clearing a comment does not touch it.
+  async function saveComment({ scope, studentId, submissionId, comment }){
+    const { ref } = await loadForTeacher({ scope, studentId, submissionId });
+    const note = cleanNote(comment), t = now();
+    const tx = await ref.transaction(cur => {
+      if(cur === null) return null;
+      if(cur.status === 'pending' || cur.status === 'deleted') return;
+      return { ...cur, teacherNote: note || null, ...(note && note !== cur.teacherNote ? { commentedAt: t } : {}) };
+    });
+    if(!tx.committed) fail('Give this recording a grade first. The comment goes with it.', 409);
+    return { ok: true, submission: tx.snapshot.val() };
   }
 
   // The teacher deletes a waiting recording without grading it. The record is
@@ -490,7 +507,7 @@ function createPosukReview({ rtdb, now = () => Date.now(), SR_ROOT = 'studentRew
     return { ok: true, entry };
   }
 
-  return { submit, grade, discard, postPoints, saveWordMarks, hasRedo, excuse, excuseMissed, listExcusals, saveSmallerParts };
+  return { submit, grade, saveComment, discard, postPoints, saveWordMarks, hasRedo, excuse, excuseMissed, listExcusals, saveSmallerParts };
 }
 
 module.exports = { createPosukReview, EXCUSE_WHY, posukKeysForSelection, pointsForGrade, statusForScore, blockedReason, validSelectionKey,

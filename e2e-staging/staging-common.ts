@@ -184,3 +184,18 @@ export async function readClassRecord(page: Page, classId: string) {
     }
   }, classId);
 }
+
+/** Takes back every Posuk Practice recording of the signed-in fictional boy that still waits for a teacher. Recordings are saved under
+ *  the boy, not the class, so one failed test leaves some behind and the next test (in its own class) cannot grade them ("belongs to
+ *  another class"). The page's own Delete button has no server address on staging, so this asks the staging function directly. */
+export async function takeBackWaitingRecordings(page: Page) {
+  const left = await page.evaluate(async fn => {
+    const fb = (window as any).firebase, user = fb.auth().currentUser;
+    const token = await user.getIdToken(), sid = (await user.getIdTokenResult()).claims.b3StudentId;
+    const ref = fb.database().ref('posukPractice/submissions/' + sid);
+    const waiting = async () => Object.entries((await ref.once('value')).val() || {}).filter(([, s]: any) => s && s.status === 'pending').map(([id]) => id);
+    for (const submissionId of await waiting()) await fetch(fn, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'posuk-student-delete', submissionId }) });
+    return waiting();
+  }, `https://us-central1-${STAGING_PROJECT}.cloudfunctions.net/studentRewardsAutoAward`);
+  expect(left, 'recordings still waiting from an earlier test').toEqual([]);
+}

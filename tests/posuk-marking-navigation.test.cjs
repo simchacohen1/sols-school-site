@@ -86,10 +86,62 @@ test("waiting recordings are clean cards with Play and Grade; earlier is grouped
   ctx.__d2 = {items: more, roster, scope: ["et", "wt"], openConfigs: {}}; vm.runInContext("gradeData = __d2; renderGradeList()", ctx);
   const e2 = el("gradeEarlier").innerHTML;
   assert.ok(e2.indexOf("Yesterday") < e2.indexOf("Sunday"));
+  // one boy picked: his own list takes the place of the two lists
   vm.runInContext("gradeView.sid='b'; renderGradeList()", ctx);
-  assert.match(el("gradeWaiting").innerHTML, /Fictional Ben/);
-  assert.doesNotMatch(el("gradeWaiting").innerHTML, /Fictional Aaron/);
-  assert.doesNotMatch(list.innerHTML, /Fictional Aaron/);
+  assert.equal(el("gradeList").className, "boy");
+  assert.equal(el("gradeBoyName").textContent, "Fictional Ben");
+  assert.equal(list.innerHTML.trim(), "");
+  assert.deepEqual(vm.runInContext("[...gradeBoyKeys]", ctx).join(), "b|2,b|5");
+  vm.runInContext("gradeView.sid=''; renderGradeList()", ctx);
+  assert.equal(el("gradeList").className, "");
+  assert.match(el("gradeWaiting").innerHTML, /Fictional Aaron/);
+});
+
+test("one boy: all his recordings newest first with posuk, date, length and grade; tabs for waiting and earlier", () => {
+  const {ctx, el} = load(noon);
+  ctx.__d = {items: items.map(s => s.id === "3" ? {...s, durationMs: 42000} : s), roster, scope: ["et", "wt"], openConfigs: {}};
+  vm.runInContext("gradeData = __d; gradeView.sid='a'; gradeView.range='today'; renderGradeList()", ctx);   // the period buttons never hide his recordings here
+  const keys = () => vm.runInContext("gradeBoyKeys.join()", ctx), html1 = el("gradeBoyList").innerHTML;
+  assert.equal(keys(), "a|1,a|3,a|4");
+  assert.match(html1, /<span>Posuk<\/span><span>Date<\/span><span>Length<\/span><span>Grade<\/span>/);
+  assert.match(html1, /Perek 1 · Posuk 3<\/b><span>Nov 24[^<]*<\/span><span class="gb-len">42s<\/span><span class="gm-chip">🏅 10\/10/);
+  assert.match(el("gradeBoyTabs").innerHTML, /All \(3\).*Waiting to mark \(2\).*Earlier recordings \(1\)/);
+  vm.runInContext("gradeView.show='waiting'; renderGradeList()", ctx); assert.equal(keys(), "a|1,a|4");
+  vm.runInContext("gradeView.show='earlier'; renderGradeList()", ctx); assert.equal(keys(), "a|3");
+});
+
+test("one boy: Previous / Next and the arrow keys go through the list, 3 of 3 at the end, never past it; typing is left alone", async () => {
+  const {ctx, el} = load(noon);
+  const opened = [];
+  let handler;
+  ctx.document.addEventListener = (type, fn) => { if (type === "keydown") handler = fn; };
+  Object.assign(ctx, {currentTeacherTab: "grade", closeGradeOpen: async () => {}, wireGradeCard: (_c, s) => opened.push(s.id), wirePlayer() {}, B3PrivateMedia: {attach() {}}, gradeCardHtml: () => "<card>"});
+  const c = vm.createContext({...ctx});
+  vm.runInContext(html.slice(start, end), c);
+  c.__d = {items, roster, scope: ["et"], openConfigs: {}};
+  vm.runInContext("gradeData = __d; gradeView.sid='a'; renderGradeList()", c);
+  el("gradeBoyOne").firstElementChild = {};
+  const settle1 = () => new Promise(r => setImmediate(r));
+  const press = (key, target = {tagName: "BODY"}) => { let stopped = false; handler({key, target, preventDefault() { stopped = true; }}); return stopped; };
+  assert.equal(press("ArrowRight"), false, "nothing is open yet");
+  await vm.runInContext("openBoyItem('a|1')", c);
+  assert.equal(el("gradeBoyPos").textContent, "1 of 3");
+  assert.equal(el("gradeBoyPrev").disabled, true); assert.equal(el("gradeBoyNext").disabled, false);
+  assert.equal(press("ArrowRight"), true); await settle1();
+  assert.equal(el("gradeBoyPos").textContent, "2 of 3");
+  assert.equal(press("ArrowRight", {tagName: "INPUT", type: "text"}), false); await settle1();
+  assert.equal(el("gradeBoyPos").textContent, "2 of 3");
+  vm.runInContext("stepGradeBoy(1)", c); await settle1();
+  assert.equal(el("gradeBoyPos").textContent, "3 of 3"); assert.equal(el("gradeBoyNext").disabled, true);
+  press("ArrowRight"); await settle1();
+  assert.equal(el("gradeBoyPos").textContent, "3 of 3");
+  press("ArrowLeft"); await settle1();
+  assert.equal(el("gradeBoyPos").textContent, "2 of 3");
+  assert.deepEqual(opened, ["1", "3", "4", "3"]);
+  // only the waiting ones
+  vm.runInContext("gradeView.show='waiting'; renderGradeList()", c);
+  await vm.runInContext("openBoyItem('a|1')", c);
+  assert.equal(el("gradeBoyPos").textContent, "1 of 2");
 });
 
 test("the pill is one link to the marking view for all of my classes", () => {

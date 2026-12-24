@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { loadCredentials, signInAdult } from './staging-common';
+import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
 
 // Pasuk Practice grading, two changes (feature test on a staging preview channel, fictional accounts, own temporary class):
 //  1) teacher: Redo toggles; with Redo on a "Send redo (no mark)" button appears; pressing it saves the redo with no mark and
@@ -103,6 +103,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   sp.on('response', async r => { if (r.status() >= 400 && /cloudfunctions|run\.app/.test(r.url())) log('BOY HTTP ' + r.status() + ' ' + r.url().slice(0, 90) + ' req=' + (r.request().postData() || '').slice(0, 80) + ' body=' + (await r.text().catch(() => '')).slice(0, 150)); });
   sp.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('BOY CONSOLE', m.type(), m.text().slice(0, 250)); });
   await signInStudent(sp);
+  await takeBackWaitingRecordings(sp);
   for (const n of POSUKIM) await recordAndSend(sp, n);
 
   // ---- teacher: Start marking (only this boy)
@@ -112,7 +113,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   await tp.addScriptTag({ content: 'window.__gv = gradeView; window.__rr = gradeRerender;' });
   await tp.evaluate(async () => { (window as any).__gv.sid = 'test_student_alef'; await (window as any).__rr(); });
   await tp.waitForTimeout(4000);
-  await tp.locator('#gradeStartBtn').click();
+  await tp.locator('#gradeBoyStart').click()   // one boy is picked: his own list and button;
   const card = tp.locator('#gradeCard_mark');
   await expect(card).toBeVisible({ timeout: 30000 });
   const noMark = card.locator('[data-redonomark]');
@@ -154,7 +155,7 @@ test('teacher: Send redo (no mark), redo with a mark, plain mark; boy: banner, n
   await tp.keyboard.press('9');
   await expect(tp.locator('#gradeMarkingLast')).toContainText(/Saved .*Posuk 19.* 9\/10/, { timeout: 40000 });
   await tp.locator('[data-mback]').first().click();
-  const chip = (n: number) => tp.locator('#gradeEarlier .gm-item').filter({ hasText: 'Posuk ' + n }).first().locator('.gm-chip');
+  const chip = (n: number) => tp.locator('#gradeBoyList .gb-row').filter({ hasText: 'Posuk ' + n }).first().locator('.gm-chip');
   await expect(chip(15)).toContainText('Redo requested · no mark', { timeout: 30000 });
   await expect(chip(16)).toContainText('Redo requested · 7/10');
   await expect(chip(19)).toHaveText('9/10');

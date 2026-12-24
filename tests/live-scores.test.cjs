@@ -31,7 +31,7 @@ function world() {
   const store = me => ({
     watchState: cb => { stateFns.add(cb); cb(db.state && { ...db.state }); return () => stateFns.delete(cb); },
     watchBoard: cb => { db.boardReaders++; boardFns.add(cb); cb({ scores: { ...db.scores }, names: { ...db.names } }); return () => { db.boardReaders--; boardFns.delete(cb); }; },
-    readMine: async () => { if (db.unread > 0) { db.unread--; throw new Error('offline'); } return db.scores[me] || null; },
+    readMine: async () => db.scores[me] || null,
     writeMine: async (s, r) => { if (db.refuse > 0) { db.refuse--; throw new Error('refused'); } db.writes.push({ me, s, r, at: time }); db.scores[me] = { s, r, at: time }; tellBoard(); },
     roster: async () => ({ a: 'Avi', b: 'Berel', c: 'Chaim' }),
     write: async (s, x) => { if (db.refuse > 0) { db.refuse--; throw new Error('refused'); } if (x.clear) db.scores = {}; if (x.names !== undefined) db.names = x.names || {}; setState({ ...s, endedAt: s.endedAt === 'now' ? time : s.endedAt }); tellBoard(); }
@@ -95,17 +95,6 @@ test('a boy who refreshes keeps his score; setScore sets the total; silly points
   again.score('add', -50); assert.equal(again.view().score, 0);
   again.score('add', 1e9); assert.equal(again.view().score, 1000);
   assert.equal(again.score('add', NaN), false);
-});
-
-test('weak internet: a saved score that cannot be read is asked for again, never replaced by 0', async () => {
-  const w = world(), t = w.make('teacher'), a = w.make('student', 'a');
-  await t.open(); await t.start(); await w.clock.pass(L.COUNTDOWN_MS); a.score('add', 40); await w.clock.pass(1000); a.stop();
-  w.db.unread = 2; const before = w.db.writes.length;
-  const again = w.make('student', 'a'); again.score('add', 5);
-  await w.clock.pass(1500);
-  assert.equal(w.db.writes.length, before, 'nothing is sent while his saved score is unknown'); assert.equal(w.db.scores.a.s, 40);
-  await w.clock.pass(6000);
-  assert.equal(again.view().score, 45); assert.equal(w.db.scores.a.s, 45);
 });
 
 test('boys read the other scores only while the teacher shows the board', async () => {

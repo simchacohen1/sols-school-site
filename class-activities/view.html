@@ -42,19 +42,12 @@ main{flex:1;min-width:0;min-height:0;position:relative}
 .bar .chip[hidden],.bar button[hidden]{display:none}
 main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .msg{max-width:520px;margin:12vh auto;padding:18px 20px;border-radius:14px;background:#fff;border:1px solid #cbd5e1;text-align:center;font-size:17px}
-.wait{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:#f1f5f9;font-size:20px;font-weight:700;text-align:center;color:#334155}
-.wait[hidden]{display:none}
-.wait i{width:34px;height:34px;border:4px solid #cbd5e1;border-top-color:#2359a8;border-radius:50%;animation:wait-spin .8s linear infinite}
-.wait button{padding:12px 26px;border:0;border-radius:12px;background:#2359a8;color:#fff;font:700 18px system-ui;cursor:pointer}
-.wait button[hidden]{display:none}
-@keyframes wait-spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.bar .note{display:none}}
 @media(max-width:760px){.room{flex-direction:column}}
 </style>
 <link rel="stylesheet" href="../shared/live-leaderboard.css?v=20261222-live1">
 </head>
 <body>
-<script>window.B3SlowLoad&&B3SlowLoad.show();</script>
 <header class="bar">
   <button id="back" type="button">← Back</button>
   <span id="icon" aria-hidden="true"></span>
@@ -64,7 +57,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   <button id="compete" type="button" hidden>🏆 Competition</button>
 </header>
 <div class="room">
-  <main id="stage"><p class="msg" id="msg">Opening…</p><div class="wait" id="wait" role="status" hidden data-overlap-ok="the loading screen; the activity behind it is not shown yet"><i aria-hidden="true"></i><span id="waitText"></span><button id="waitAgain" type="button" hidden>Try again</button></div><div class="ls-hold" id="hold" hidden data-overlap-ok="the waiting screen; the activity behind it is hidden"></div></main>
+  <main id="stage"><p class="msg" id="msg">Opening…</p><div class="ls-hold" id="hold" hidden data-overlap-ok="the waiting screen; the activity behind it is hidden"></div></main>
   <aside class="ls-panel" id="live" aria-label="Competition" hidden></aside>
 </div>
 <script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
@@ -80,7 +73,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="progress.js?v=20261208-progress1"></script>
 <script src="use.js?v=20261223-reports1"></script>
 <script src="../class-stop-all.js?v=20261215-stop1"></script>
-<script src="../shared/live-scores.js?v=20261223-keep1"></script>
+<script src="../shared/live-scores.js?v=20261223-reports1"></script>
 <script src="../shared/live-leaderboard.js?v=20261222-live1"></script>
 <script>
 (function () {
@@ -89,33 +82,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var params = new URLSearchParams(location.search);
   var $ = function (id) { return document.getElementById(id); };
   var teacherClass = params.get('class') || '';
-  function message(text) { waiting(''); $('msg').textContent = text; $('msg').hidden = false; }
-  // "Loading…" over the activity while its file downloads (it can be several MB: on slow internet the box used to stay white), and over it
-  // when the connection drops. Try again opens this page again, which asks for a new pass.
-  var waitTimers = [];
-  function waiting(text, button) {
-    waitTimers.splice(0).forEach(clearTimeout);
-    $('wait').hidden = !text; $('waitText').textContent = text || ''; $('waitAgain').hidden = !button;
-  }
-  $('waitAgain').addEventListener('click', function () { location.reload(); });
-  function waitForFrame(frame) {
-    waiting('Loading…');
-    waitTimers.push(setTimeout(function () { $('waitText').textContent = 'Loading… Your internet is slow, please wait.'; }, 6000));
-    waitTimers.push(setTimeout(function () { $('waitText').textContent = 'Still loading… This is a big activity and your internet is slow.'; $('waitAgain').hidden = false; }, 45000));
-    frame.addEventListener('load', function () { waiting(''); arrived(0); }, { once: true });
-  }
-  // The browser also says "loaded" when the download failed, and then the box is only white. So ask the server once: no answer = the
-  // internet is down, so cover it, and as soon as the server answers open the page again by itself (at most twice in ten minutes).
-  function arrived(failed) {
-    var body = { action: 'check', id: id };
-    if (teacherClass) body.classId = teacherClass;
-    api.call(body).then(function () { return true; }, function (e) { return !!(e && e.status >= 400 && e.status < 500); }).then(function (answered) {
-      if (!answered) { waiting('Loading… Your internet is not answering. It keeps trying by itself.', true); setTimeout(function () { arrived(failed + 1); }, 3000); return; }
-      if (!failed) return;
-      waiting('');
-      if (window.B3SlowLoad && window.B3SlowLoad.retry) window.B3SlowLoad.retry();
-    });
-  }
+  function message(text) { $('msg').textContent = text; $('msg').hidden = false; }
   var progress = null; // the save channel for the open activity (see progress.js)
   var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
   $('back').addEventListener('click', function () {
@@ -129,17 +96,10 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 
   // While the activity is open this page asks the server every few seconds (and when the tab is shown again) whether it must
   // close: hidden, deleted, switched off, class or site locked, or this student no longer in the class. If so the frame is
-  // removed at once. A definite "no" (the server answered) closes it; a lost connection covers it after several tries, until an answer comes.
+  // removed at once. A definite "no" (the server answered) closes it; a lost connection closes it only after several tries.
   var CHECK_MS = 4000, MAX_LOST = 5;
   function watchOpen(frame) {
-    var lost = 0, timer = null, closed = false, covered = false;
-    // After several lost tries the activity is covered (nothing can be used without an answer), but it stays in the page: when the
-    // connection comes back he goes on where he was, with his points, instead of being thrown out.
-    function cover(on) {
-      if (covered === on) return; covered = on;
-      if (on) { frame.setAttribute('inert', ''); waiting('Connection lost. Trying to reconnect…', true); try { frame.blur(); } catch (e) { /* fine */ } }
-      else { frame.removeAttribute('inert'); waiting(''); }
-    }
+    var lost = 0, timer = null, closed = false;
     function close(text) {
       if (closed) return; closed = true;
       clearTimeout(timer);
@@ -157,12 +117,11 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       if (teacherClass) chk.classId = teacherClass;
       api.call(chk).then(function (d) {
         lost = 0;
-        if (d && d.open === false) { close('Your teacher closed this activity'); return; }
-        cover(false);
+        if (d && d.open === false) close('Your teacher closed this activity');
       }).catch(function (e) {
         if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) { close('Your teacher closed this activity'); return; }
         lost += 1;
-        if (lost >= MAX_LOST) cover(true);
+        if (lost >= MAX_LOST) close('This activity was closed because the connection was lost. Go back and open it again.');
       }).then(function () { if (!closed) timer = setTimeout(check, CHECK_MS); });
     }
     timer = setTimeout(check, CHECK_MS);
@@ -271,7 +230,6 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.setAttribute('allow', '');
     frame.setAttribute('title', $('title').textContent);
-    waitForFrame(frame);
     frame.src = u.href;
     $('msg').hidden = true;
     $('stage').appendChild(frame);

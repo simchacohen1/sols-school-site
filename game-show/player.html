@@ -23,14 +23,19 @@
 <script src="/domain-redirect.js"></script>
 
 <meta charset="UTF-8">
+<script src="text-encoding.js?v=20261013-1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+<script src="../game-gate.js?v=20261222-demo1" data-game-id="game-show"></script>
 <title>Game Show | SOLS Tools</title>
+<script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/10.12.2/firebase-database-compat.js"></script>
+<script src="../vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg1: #123566; --bg2: #040b19;
@@ -196,17 +201,10 @@
     .buzz-btn, #gameArea > .panel:not(.scoreboard)::before { animation: none; }
   }
 </style>
-</head>
-<body>
-<script>window.B3SlowLoad&&B3SlowLoad.show();</script><!-- "Loading…" at once: the scripts below must stay in <body>, in <head> they keep the screen white until all have arrived -->
-<script src="text-encoding.js?v=20261013-1"></script>
-<script src="../game-gate.js?v=20261222-demo1" data-game-id="game-show"></script>
-<script src="../vendor/firebase/10.12.2/firebase-app-compat.js"></script>
-<script src="../vendor/firebase/10.12.2/firebase-database-compat.js"></script>
-<script src="../vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="../teacher-account.js?v=20261222-demo1"></script><script defer src="../gallery-share.js?v=20261213-slot1"></script>
 <script defer src="../student-lock.js?v=20261220-ol6" data-feature="game-show"></script>
-<script defer src="/fresh-page.js?v=20261223-once1" data-once="1"></script>
+</head>
+<body>
 
 <h1><span class="star">★</span> Game Show <span class="star">★</span></h1>
 <div class="subtitle">Get ready to play!</div>

@@ -5550,6 +5550,14 @@ async function classPosukPlay(btn, posukKey){
   .gm-speed button{ font:800 .85rem system-ui,sans-serif; min-width:46px; padding:7px 10px; border:2px solid #d9cba6; border-radius:10px; background:#fff; color:var(--ink); cursor:pointer; }
   .gm-speed button.on{ background:var(--navy); border-color:var(--navy); color:#fff; }
   .gm-scrub{ display:block; width:100%; height:44px; margin:6px 0 0; cursor:pointer; accent-color:var(--navy); }
+  /* Earlier recordings: a recording sent in parts, ONE column, one row per part (number, length, words, its own play button). */
+  .gm-parts{ display:flex; flex-direction:column; gap:4px; margin:8px 0 4px; }
+  .gm-part{ display:flex; align-items:center; gap:10px; padding:3px 8px; border:2px solid #dbe4f0; border-radius:12px; background:#fff; }
+  .gm-part.is-playing{ border-color:#1d4ed8; background:#e8f0ff; }
+  .gm-part-n{ flex:0 0 30px; height:30px; border-radius:50%; background:#1f3d73; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+  .gm-part-len{ flex:0 0 auto; font-variant-numeric:tabular-nums; font-size:.85rem; font-weight:700; color:var(--ink-soft); }
+  .gm-part-he{ flex:1 1 0; min-width:0; direction:rtl; text-align:right; font-family:'Noto Serif Hebrew','Frank Ruhl Libre',serif; font-size:1.3rem; line-height:1.5; }
+  .gm-part-play{ flex:0 0 36px; width:36px; height:36px; border-radius:50%; border:0; background:var(--navy); color:#fff; font-size:1rem; cursor:pointer; }
   .gp-section{ margin:0 0 22px; }
   .gp-section>h2{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; font-size:1.25rem; margin:0 0 4px; }
   .gp-section>h2 .gp-n{ font-size:.9rem; font-family:'Quicksand',sans-serif; font-weight:800; background:var(--rimon); color:#fff; border-radius:999px; padding:1px 10px; }
@@ -6117,6 +6125,14 @@ async function openRecordingFromProgress(sid, posukKey){
 /* The player: one big scrubber the width of the posuk, play/pause, and 1x / 1.5x / 2x. The sound itself still comes from
    a plain <audio> element, so the "one recording at a time" rule (shared/one-audio-at-a-time.js) keeps working. */
 let gradeSpeed = 1;
+function gradePartRowsHtml(s){
+  const texts = Array.isArray(s.partTexts) ? s.partTexts : [];
+  return '<div class="gm-parts" role="list" aria-label="Parts">' + s.partAudio.map((p, i) => {
+    const n = Number(p.part) || i + 1, ms = Number(p.durationMs) || 0;
+    return `<div class="gm-part" role="listitem" data-bug-avoid data-partrow="${i}"><span class="gm-part-n">${n}</span><span class="gm-part-len">${ms ? formatDuration(ms / 1000) : ''}</span>` +
+      `<span class="gm-part-he" lang="he">${escapeHtml(texts[n - 1] || '')}</span><button type="button" class="gm-part-play" data-partplay="${i}" aria-label="Play part ${n}">▶</button></div>`;
+  }).join('') + '</div>';
+}
 function gradePlayerHtml(s){
   // Mishnayos Practice: one recording per line, all sent together. Each line gets its own player.
   if(s.unit === 'mishnah' && Array.isArray(s.lineAudio) && s.lineAudio.length){
@@ -6125,12 +6141,12 @@ function gradePlayerHtml(s){
   }
   // Posuk Practice "Split into parts": one recording per part, all sent together. They play in order like one recording.
   if(Array.isArray(s.partAudio) && s.partAudio.length > 1){
-    const n = s.partAudio.length;
+    const n = s.partAudio.length, rows = !B3PosukGradingQueue.isPending(s);   // Earlier recordings: every part has its own row too
     return `<div class="gm-player" data-player="1" data-parts="${n}">${s.partAudio.map(p => B3PrivateMedia.audioMarkup(p.path, '').replace(' controls', '')).join('')}
-    <div class="grade-hint">Sent in ${n} parts. They play one after the other, like one recording.</div>
+    <div class="grade-hint">Sent in ${n} parts. They play one after the other, like one recording.${rows ? ' Or play one part below.' : ''}</div>
     <div class="gm-player-bar"><button type="button" class="gm-play" data-play="1" aria-label="Play">▶</button><span class="gm-clock" data-clock="1">0:00 / 0:00</span><span class="gm-part-label" data-partlabel="1">Part 1 of ${n}</span>
       <span class="gm-speed" role="group" aria-label="Speed">${[1, 1.5, 2].map(v => `<button type="button" data-speed="${v}" aria-pressed="false">${v}x</button>`).join('')}</span></div>
-    <input type="range" class="gm-scrub" data-scrub="1" min="0" max="1000" step="1" value="0" aria-label="Recording position — click anywhere to jump"></div>`;
+    <input type="range" class="gm-scrub" data-scrub="1" min="0" max="1000" step="1" value="0" aria-label="Recording position — click anywhere to jump">${rows ? gradePartRowsHtml(s) : ''}</div>`;
   }
   const audio = B3PrivateMedia.audioMarkup(s.audioStoragePath, '').replace(' controls', '');
   if(!audio) return '<div class="grade-hint">No recording was saved for this one.</div>';
@@ -6149,7 +6165,7 @@ function wireChainedPlayer(card, s, box){
   const offset = i => audios.slice(0, i).reduce((t, _a, j) => t + dur(j), 0);
   const total = () => audios.reduce((t, _a, j) => t + dur(j), 0);
   const fmt = sec => formatDuration(Math.max(0, sec || 0));
-  let cur = 0, dragging = false;
+  let cur = 0, dragging = false, onlyOne = false;   // onlyOne = one part's own play button was tapped: stop at the end of that part
   const now = () => offset(cur) + audios[cur].currentTime;
   const paint = () => {
     const t = total(), at = now();
@@ -6159,6 +6175,12 @@ function wireChainedPlayer(card, s, box){
     play.textContent = playing ? '⏸' : '▶';
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     if(label) label.textContent = 'Part ' + (cur + 1) + ' of ' + audios.length;
+    box.querySelectorAll('[data-partrow]').forEach((row, i) => {
+      const on = playing && i === cur, b = row.querySelector('[data-partplay]');
+      row.classList.toggle('is-playing', on);
+      b.textContent = on ? '⏸' : '▶';
+      b.setAttribute('aria-label', (on ? 'Pause part ' : 'Play part ') + row.querySelector('.gm-part-n').textContent);
+    });
   };
   const rate = v => audios.forEach(a => { a.playbackRate = v; });
   const setSpeed = v => {
@@ -6171,7 +6193,8 @@ function wireChainedPlayer(card, s, box){
     a.addEventListener('loadedmetadata', () => { a.playbackRate = gradeSpeed; });
     a.addEventListener('ended', () => {
       if(!card.isConnected) return;
-      if(i < audios.length - 1){ cur = i + 1; audios[cur].currentTime = 0; start(); }
+      if(onlyOne){ onlyOne = false; audios[i].currentTime = 0; cur = 0; audios[0].currentTime = 0; }   // the big ▶ starts from part 1 again
+      else if(i < audios.length - 1){ cur = i + 1; audios[cur].currentTime = 0; start(); }
       else { cur = 0; audios[0].currentTime = 0; }
       paint();
     });
@@ -6185,7 +6208,17 @@ function wireChainedPlayer(card, s, box){
     if(wasPlaying) start();
     paint();
   };
+  box.querySelectorAll('[data-partplay]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.partplay);
+    if(i === cur && !audios[cur].paused){ cancelGradePlayWait(); audios[cur].pause(); return; }
+    if(i !== cur){ audios[cur].pause(); cur = i; audios[cur].currentTime = 0; }
+    onlyOne = true;
+    if(audios[cur].getAttribute('src')) start();
+    else playWhenLoaded(card, audios[cur], start, paint);
+    paint();
+  });
   play.onclick = () => {
+    onlyOne = false;
     if(!audios[cur].paused){ cancelGradePlayWait(); audios[cur].pause(); }
     else if(audios[cur].getAttribute('src')) start();
     else playWhenLoaded(card, audios[cur], start, paint);   // the sound link has not arrived yet

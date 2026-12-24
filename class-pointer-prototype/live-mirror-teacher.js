@@ -202,6 +202,15 @@
     for(const f of Array.from(doc.querySelectorAll('iframe')))try{const d=f.contentDocument;if(d)out.push(...Array.from(d.querySelectorAll('canvas')))}catch{}
     return out;
   }
+  // In the replay of an activity no scripts may run, and a browser then lays a <canvas> out as if it were empty text: 0 wide, so the game's
+  // picture had no room and the tile was white. This gives such a canvas its own size back. The rule is as weak as a rule can be
+  // (:where), so any size the activity itself sets still wins.
+  function roomFor(c){
+    const doc=c.ownerDocument,w=c.width,h=c.height;if(!doc||!doc.head||!(w>0&&h>0))return;
+    const size=w+'x'+h;if(c.__b3size===size)return;c.__b3size=size;c.setAttribute('data-b3-canvas',size);
+    const style=doc.createElement('style');style.textContent=':where(canvas[data-b3-canvas="'+size+'"]){display:inline-block;width:'+w+'px;height:auto;aspect-ratio:'+w+'/'+h+'}';
+    doc.head.insertBefore(style,doc.head.firstChild);
+  }
   function applyPics(s){
     if(!s.pics)return;
     try{
@@ -209,6 +218,7 @@
         const list=canvasesOf(s,fr),pics=s.pics[fr];
         for(const i of Object.keys(pics)){
           const c=list[Number(i)];if(!c||!c.style)continue;
+          if(fr===1)roomFor(c);
           if(c.__b3pic===pics[i]&&c.style.backgroundImage)continue;
           c.__b3pic=pics[i];c.style.backgroundImage='url("'+pics[i]+'")';c.style.backgroundSize='100% 100%';c.style.backgroundRepeat='no-repeat';
         }

@@ -83,7 +83,7 @@ function parentContext(frames){
     querySelectorAll:()=>frames,addEventListener(t,f){docListeners[t]=f},removeEventListener(t){delete docListeners[t]}};
   const ctx={window,document,URL,JSON,Blob,Response,CompressionStream,setTimeout,clearTimeout,setInterval,clearInterval,console,Promise,Uint8Array};
   vm.createContext(ctx);vm.runInContext(read('class-pointer-prototype/live-mirror-student.js'),ctx);
-  return{window,records,stops,api:window.ClassPointerLiveMirrorStudent,docListeners};
+  return{ctx,window,records,stops,api:window.ClassPointerLiveMirrorStudent,docListeners};
 }
 test('the boy\'s page records cross-origin frames, asks every frame to record, and tells them to stop',async()=>{
   const got=[],frame={contentWindow:{postMessage:(m,origin)=>got.push({m,origin})}};
@@ -108,7 +108,7 @@ test('the boy\'s page is not changed for an in-frame page whose parent is not th
 
 test('wiring: the Class Activities page, and My files (worksheets, PDFs, whiteboard files), run the mirror; a fresh version is requested',()=>{
   assert.match(read('class-activities/view.html'),/activity-share\.js\?v=20261215-parts1/);
-  assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261222-\w+/);
+  assert.match(read('class-pointer-prototype/activity-share.js'),/live-mirror-student\.js\?v=20261224-\w+/);
   assert.match(read('class-pointer-prototype/my-files.html'),/<script defer src="activity-share\.js\?v=[^"]+"><\/script>/,'My files joins the lesson so its tile shows');
   assert.match(read('class-pointer-prototype/student-view.html'),/activity-share\.js/);
 });
@@ -146,4 +146,37 @@ test('teacher: the replay of a Class Activity frame is not sandboxed shut, so th
   assert.doesNotMatch(text,/allow-scripts|allow-forms|allow-modals/,'the recorded sandbox (no same-origin) is not kept in the replay');
   assert.equal((text.match(/"sandbox":"allow-same-origin"/g)||[]).length,2,'both the first picture and a later added frame get the one permission a static replay needs');
   assert.match(text,/"title":"Quiz"/,'nothing else about the frame changed');
+});
+test('a fresh picture of the boy\'s page asks the activity for its own picture again, and both are sent together (24 Dec 2026: white tiles)',async()=>{
+  const got=[],frame={contentDocument:null,contentWindow:{postMessage:m=>got.push(m)}};
+  const p=parentContext([frame]),sent=[];let clock=1e12,full=0;
+  p.ctx.Date={now:()=>clock};
+  const page=()=>{p.records[0].emit({type:4,timestamp:1,data:{}});p.records[0].emit({type:2,timestamp:1,data:{node:{}}})};
+  const game=u=>p.records[0].emit({type:5,timestamp:1,data:{tag:'b3-canvas',payload:{fr:1,pics:[{i:0,w:1,h:1,u}]}}});
+  p.window.rrweb.record.takeFullSnapshot=()=>{full++;page()};
+  await p.api.ask('light',m=>sent.push(m));
+  page();await sleep(120);
+  assert.equal(sent.length,1,'the first picture is still sent at once');
+  got.length=0;clock+=46000;p.records[0].emit({type:3,timestamp:1,data:{source:0}});await sleep(100);
+  assert.equal(full,1,'the page took a fresh picture');
+  assert.equal(JSON.stringify(got),JSON.stringify([{type:'b3-mirror-ask',level:'light',restart:true}]),'the activity must send its picture again');
+  game('older');await sleep(100);
+  assert.equal(sent.length,1,'the picture with the empty activity is not sent alone');
+  p.records[0].emit({type:3,timestamp:1,data:{source:0,isAttachIframe:true}});game('new');await sleep(120);
+  assert.equal(sent.length,2);assert.deepEqual(JSON.parse(sent[1].d).map(e=>e.type),[4,2,3,5]);
+  // An activity without a canvas never sends a game picture: the page's picture goes after a moment all the same.
+  clock+=46000;p.records[0].emit({type:3,timestamp:1,data:{source:0}});await sleep(1000);
+  assert.equal(full,2);assert.equal(sent.length,3,'it does not wait for ever');
+  p.api.off();
+});
+test('teacher: a game canvas in a replayed activity gets its own size back (a page without scripts lays it out 0 wide), as weakly as possible',()=>{
+  const src=read('class-pointer-prototype/live-mirror-teacher.js').replace(/\r\n/g,'\n');
+  const a=src.indexOf('  function roomFor(c){'),b=src.indexOf('  function applyPics(s){');assert.ok(a>0&&b>a);
+  const roomFor=new Function(src.slice(a,b)+';return roomFor')(),styles=[],attrs={};
+  const doc={head:{firstChild:null,insertBefore:x=>styles.push(x.textContent)},createElement:()=>({})},c={ownerDocument:doc,width:600,height:300,setAttribute:(k,v)=>{attrs[k]=v}};
+  roomFor(c);roomFor(c);
+  assert.deepEqual(styles,[':where(canvas[data-b3-canvas="600x300"]){display:inline-block;width:600px;height:auto;aspect-ratio:600/300}'],'once for each size');
+  assert.equal(attrs['data-b3-canvas'],'600x300');
+  assert.match(src,/if\(fr===1\)roomFor\(c\)/);
+  assert.match(src,/attributes\.sandbox='allow-same-origin'/,'scripts stay off in the replay');
 });

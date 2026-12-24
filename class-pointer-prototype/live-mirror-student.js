@@ -7,7 +7,7 @@
 (function(){
   if(window.ClassPointerLiveMirrorStudent)return;
   const here=document.currentScript?.src||'';
-  const FLUSH_MS={light:500,full:60},SLOW_MS=3000,STALE_MS=20000,CHECKOUT_MS=45000,BIG_CHECKOUT_MS=180000;
+  const FLUSH_MS={light:500,full:60},SLOW_MS=3000,STALE_MS=20000,CHECKOUT_MS=45000,BIG_CHECKOUT_MS=180000,FRAME_WAIT_MS=700;
   // MAX_BUFFERED_BYTES is for a backlog of CHANGES only. The page's full picture is never counted in it: a big page (Halacha is about
   // 6 MB before it is compressed to about 0.6 MB) used to go over this limit at once, start over, and go over it again for ever, so
   // nothing was ever sent and the teacher's tile stayed on the boy's previous page (16 Dec 2026).
@@ -19,7 +19,7 @@
   const BLOCK='.rr-block,[data-private-block],#cpMirrorNote,#loginCard,#loginView,#loginGate,#login,#classPinInput,#passcodeInput,#managedStudentPasscode,#password,#adminPasswordInput';
   const MASK_TEXT='[data-private],.rr-mask,[data-passcode],.student-passcode';
   const SENSITIVE=/pass|secret|ssn|social|card|cvv|e-?mail|phone|address|birth|token|key|(?:^|[^a-z])pin(?:[^a-z]|$)/i,CAMEL_PIN=/[a-z]Pin(?:[^a-z]|$)/;
-  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0,slow=false,since=0;
+  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0,slow=false,since=0,holding=false,framed=false;
 
   function sensitive(el){
     try{
@@ -82,7 +82,7 @@
     return out.reverse();
   }
   async function flush(){
-    timer=0;
+    timer=0;holding=false;
     if(flushing||level==='off'||!buf.length||!send)return;
     // The connection is backed up: keep collecting and send later. A very long backlog starts over from a fresh picture instead.
     if(clogged()){schedule();return}
@@ -119,9 +119,12 @@
       const last=buf[buf.length-1],pics=buf.filter(e=>e.type===5);
       buf=last&&last.type===4?[last,event,...pics]:[event,...pics];bytes=0;
       // A whole picture (he just opened this page, or the teacher just started looking) goes at once, not with the next round.
-      clearTimeout(timer);timer=setTimeout(flush,20);return;
+      clearTimeout(timer);timer=setTimeout(flush,holding?FRAME_WAIT_MS:20);return;
     }
     buf.push(event);
+    // The activity's own page and then its game picture are here too: send everything together, now.
+    if(holding&&event.type===3&&event.data&&event.data.isAttachIframe)framed=true;
+    else if(holding&&framed&&event.type===5&&event.data&&event.data.payload&&event.data.payload.fr===1){holding=false;clearTimeout(timer);timer=setTimeout(flush,20)}
     try{bytes+=event.type===3&&event.data&&event.data.source===9?JSON.stringify(event).length:80}catch{}
     if(event.type===3)freshLater();
     schedule();
@@ -129,7 +132,18 @@
   // A fresh full picture now and then while the page is changing (a big page less often: it costs his computer more).
   function freshLater(){
     if(fullTimer||!fullAt||Date.now()-fullAt<(fullSize>BIG_PAGE?BIG_CHECKOUT_MS:CHECKOUT_MS))return;
-    fullTimer=setTimeout(()=>{fullTimer=0;try{if(stopFn&&level!=='off')window.rrweb.record.takeFullSnapshot(true)}catch{}},0);
+    fullTimer=setTimeout(()=>{fullTimer=0;if(stopFn&&level!=='off')freshPicture()},0);
+  }
+  // A full picture of this page always holds an EMPTY activity frame (the page cannot see inside it), so every activity must send its own
+  // picture again right after it, and every canvas too. Without this the tile was white until the activity happened to start over by itself
+  // (24 Dec 2026: 5 of 11 tiles). The page's picture waits a moment for the activity's, so the tile does not flash white in between.
+  function freshPicture(){
+    holding=sealedFrames();framed=false;
+    try{window.rrweb.record.takeFullSnapshot(true)}catch{}
+    askFrames(true);picsStart();
+  }
+  function sealedFrames(){
+    try{return Array.from(document.querySelectorAll('iframe')).some(f=>{try{return !f.contentDocument}catch{return true}})}catch{return false}
   }
   // Class Activity frames (sandboxed, so this page cannot see inside) record themselves when asked and send their changes up here
   // by postMessage, where rrweb merges them into this stream. The ask carries only the level; '*' because a sandboxed frame has no origin.
@@ -272,7 +286,7 @@
     clearInterval(frameTimer);frameTimer=0;
     try{document.removeEventListener('load',onFrameLoad,true)}catch{}
     listen(false);
-    stopFn=null;buf=[];bytes=0;since=0;fullAt=0;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
+    stopFn=null;buf=[];bytes=0;since=0;fullAt=0;holding=false;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
   function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}

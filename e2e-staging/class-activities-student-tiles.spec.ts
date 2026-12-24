@@ -64,7 +64,9 @@ test('teacher sees the boy\'s Class Activity, and then his My files page, on his
   await expect(open).toBeVisible({ timeout: 60000 });
   await open.click();
   await expect(t.locator('.cp-status')).toContainText('OPEN', { timeout: 30000 });
-  const html = fs.readFileSync(FIXTURE, 'utf8').replace('Sample activity is running', 'TILE-ACTIVITY-MARK is running');
+  const html = fs.readFileSync(FIXTURE, 'utf8').replace('Sample activity is running', 'TILE-ACTIVITY-MARK is running')
+    // A small canvas game that stands still, like a game waiting for the boy: its picture must stay on the tile.
+    .replace(/<body([^>]*)>/, `<body$1><canvas id="game" width="300" height="80"></canvas><script>{const x=document.getElementById('game').getContext('2d');x.fillStyle='#1d4ed8';x.fillRect(0,0,300,80);x.fillStyle='#fbbf24';for(let i=0;i<5;i++)x.fillRect(10+i*58,14,48,18)}</script>`);
   const up = await call({ action: 'upload', name: 'Tile test activity', classIds: [CLASS], html });
   expect(up.status, JSON.stringify(up.data)).toBe(200);
   const activityId = up.data.id || up.data.activity?.id;
@@ -102,6 +104,25 @@ test('teacher sees the boy\'s Class Activity, and then his My files page, on his
     await frame.locator('#count').click(); await frame.locator('#count').click(); await frame.locator('#count').click();
     await expect.poll(tileText, { timeout: 30000 }).toContain('Clicks: 3');
     await shot(t, 'teacher-tile-follows-clicks-in-activity');
+
+    // White tiles (24 Dec 2026): every 45 seconds the boy's page sends a fresh picture of itself. The activity and its game must stay on the tile.
+    const whole = () => t.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.board-tile .board-mirror .lm-root')).some(root => {
+      if (root.style.visibility !== 'visible') return false;
+      return Array.from(root.querySelector('iframe')?.contentDocument?.querySelectorAll('iframe') || []).some(f => {
+        const doc = (f as HTMLIFrameElement).contentDocument, c = doc?.querySelector('canvas'), box = c?.getBoundingClientRect();
+        return /TILE-ACTIVITY-MARK/.test(doc?.body?.textContent || '') && !!c!.style.backgroundImage && Math.round(box!.width) === 300 && Math.round(box!.height) === 80;
+      });
+    }));
+    await expect.poll(whole, { timeout: 30000, message: 'the tile shows the game in the activity' }).toBe(true);
+    let looks = 0, white = 0; const until = Date.now() + 100000;
+    while (Date.now() < until) {
+      if (looks % 8 === 0) await s.mouse.move(300 + (looks % 5) * 40, 400);   // the boy is there: his page changes a little
+      looks++; if (!(await whole())) white++;
+      await t.waitForTimeout(250);
+    }
+    console.log(`Class Activity tile over 100 seconds: ${white} of ${looks} looks were white`);
+    await shot(t, 'teacher-tile-still-shows-the-game-after-100-seconds');
+    expect(white, 'looks at a white tile').toBeLessThanOrEqual(2);
 
     // Large view too.
     await t.locator('.board-tile').first().click();

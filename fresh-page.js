@@ -27,6 +27,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
     .filter(url => /[?&]v=/.test(url) && !/^https?:/i.test(url));
   const mine = versionedUrls(document);
   let checking = false;
+  // Game pages (data-once): look only when the page opens. A boy who already started playing is never reloaded; his browser just gets the new
+  // files, so the next page he opens is up to date without Ctrl+F5.
+  const me = document.currentScript;
+  const once = !!(me && me.getAttribute && me.getAttribute('data-once'));
+  const openedAt = Date.now(), ONCE_RELOAD_MS = 8000;
+  let touched = false;
+  if (once) ['pointerdown', 'keydown'].forEach(type => window.addEventListener(type, () => { touched = true; }, { capture: true, once: true }));
+  // Past the browser's saved copies, also for scripts without a version number.
+  const absolute = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]')).map(el => new URL(el.getAttribute('src') || el.getAttribute('href'), location.href).href);
 
   function busy() { try { return typeof window.__chayusMicOn === 'function' && window.__chayusMicOn(); } catch (_) { return false; } }
   function banner() {
@@ -46,18 +55,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
     try {
       const response = await fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' });
       if (!response.ok) return;
-      const published = versionedUrls(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const published = versionedUrls(page);
       if (!freshPageIsOutdated(mine, published)) return;
+      if (window.B3SlowLoad && window.B3SlowLoad.refreshFiles) await window.B3SlowLoad.refreshFiles(absolute(page));
+      if (once && (touched || Date.now() - openedAt > ONCE_RELOAD_MS)) return;
       const fresh = published.sort().join('\n');
       if (busy()) { banner(); setTimeout(check, BUSY_RETRY_MS); return; } // mic on: wait, then update as soon as it is off (not after another 5 minutes)
       let already = null;
       try { already = sessionStorage.getItem(KEY); } catch (_) { /* optional */ }
-      if (already === fresh) { banner(); return; } // reloaded once and still different: do not loop
+      if (already === fresh) { if (!once) banner(); return; } // reloaded once and still different: do not loop
       try { sessionStorage.setItem(KEY, fresh); } catch (_) { /* optional */ }
       location.reload();
     } catch (_) { /* offline or blocked: try again later */ } finally { checking = false; }
   }
-  setTimeout(check, 1500);
+  setTimeout(check, once ? 300 : 1500);
+  if (once) return;
   setInterval(check, EVERY_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   if (window.addEventListener) window.addEventListener('pageshow', () => check());

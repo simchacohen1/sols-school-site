@@ -22,6 +22,7 @@
   var AWAY_MS = 60000;
   var MAX_SCORE = 100000, MAX_POINTS = 1000;
   var MAX_TRIES = 3;
+  var READ_AGAIN_MS = 2000;    // his saved score could not be read (weak internet): ask again after this long
   var KEEP_WAIT_MS = 5000;     // clearing a board waits at most this long for its scores to be kept
   var HELPER_USED = /SolsLab\s*\.\s*(score|setScore|onStart)\b/;
 
@@ -69,7 +70,7 @@
   function student(o) {
     var t = timersOf(o), now = o.now || Date.now, onView = o.onView || noop;
     var state = null, round = 0, total = 0, loading = false, early = [], dirty = false, tries = 0, lastSent = -Infinity;
-    var sendTimer = null, tick = null, last = 'off', board = null, offBoard = null, stopped = false;
+    var sendTimer = null, readTimer = null, tick = null, last = 'off', board = null, offBoard = null, stopped = false;
 
     function view() {
       var p = phaseOf(state, now());
@@ -102,12 +103,21 @@
       var r = round;
       loading = true; dirty = false; early = []; total = 0; tries = 0; lastSent = -Infinity;
       if (sendTimer) { t.stop(sendTimer); sendTimer = null; }
-      Promise.resolve().then(function () { return o.store.readMine(); }).catch(function () { return null; }).then(function (mine) {
+      if (readTimer) { t.stop(readTimer); readTimer = null; }
+      read(r);
+    }
+    // A failed read is not "no score yet": taking it for 0 wiped a boy's points when his internet blinked (23 Dec 2026). Until the answer
+    // comes nothing is sent, and what he earns meanwhile waits in `early` and is added to his saved score.
+    function read(r) {
+      Promise.resolve().then(function () { return o.store.readMine(); }).then(function (mine) {
         if (stopped || r !== round) return;
         loading = false;
         if (mine && num(mine.r) === r) total = clamp(num(mine.s), 0, MAX_SCORE); else dirty = true; // listed on the board with 0
         early.forEach(function (x) { apply(x[0], x[1]); }); early = [];
         flush(); refresh();
+      }, function () {
+        if (stopped || r !== round) return;
+        readTimer = t.after(function () { readTimer = null; read(r); }, READ_AGAIN_MS);
       });
     }
     function watchBoard() {
@@ -143,7 +153,7 @@
       stop: function () {
         if (stopped) return;
         flush(); stopped = true;
-        if (tick) t.stop(tick); if (sendTimer) t.stop(sendTimer);
+        if (tick) t.stop(tick); if (sendTimer) t.stop(sendTimer); if (readTimer) t.stop(readTimer);
         if (offState) offState(); if (offBoard) offBoard();
       }
     };

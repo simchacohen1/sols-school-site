@@ -1548,6 +1548,7 @@
     refresh();
     setInterval(refresh, 1500);
   }
-  if (document.body) setupHomeButton();
+  // Wait for the whole page, not just <body>: game pages load this file at the top of <body>, and the row belongs after everything.
+  if (document.readyState !== "loading") setupHomeButton();
   else document.addEventListener("DOMContentLoaded", setupHomeButton);
 })();

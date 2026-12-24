@@ -277,6 +277,7 @@
     btn.textContent = next.compact ? '🐞' : '🐞 Report a bug';
     root_.style.visibility = '';
   }
+  var SETTLE_EVERY_MS = 200, SETTLE_MS = 8000;
   var placeDue = 0;
   // A check that is due sooner is never pushed back: other changes on the page must not leave the button
   // sitting on something after the window was resized.
@@ -492,8 +493,11 @@
     win.addEventListener('resize', function () { schedulePlace(100); });
     doc.addEventListener('scroll', function () { schedulePlace(40); }, { capture: true, passive: true });
     try { new win.MutationObserver(function (list) { for (var i = 0; i < list.length; i++) if (!inside(list[i].target)) { schedulePlace(300); return; } }).observe(doc.body, { childList: true, subtree: true, characterData: true }); } catch (e) { /* ignore */ }
-    win.setTimeout(place, 1500);
-    win.setTimeout(place, 5000);
+    // While a page is settling, things move without being added (a font arrives, a row opens): look again often, then stop.
+    // Game Show, 23 Dec 2026: the button sat on the home button until the check at 5 seconds.
+    for (var at = SETTLE_EVERY_MS; at <= SETTLE_MS; at += SETTLE_EVERY_MS) win.setTimeout(place, at);
+    try { new win.ResizeObserver(function () { schedulePlace(60); }).observe(doc.body); } catch (e) { /* older browser: the checks above */ }
+    try { doc.fonts.addEventListener('loadingdone', function () { schedulePlace(30); }); } catch (e) { /* ignore */ }
     // A keyboard way in for a page where there is no free corner: Alt+Shift+B.
     doc.addEventListener('keydown', function (ev) { if (ev.altKey && ev.shiftKey && (ev.key === 'B' || ev.key === 'b')) { ev.preventDefault(); openDialog(); } });
   }

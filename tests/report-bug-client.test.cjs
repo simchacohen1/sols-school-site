@@ -147,3 +147,10 @@ test('REGRESSION: while the access check hides the page, the button picks no spo
   place(); assert.deepEqual([again.length, picked.length], [1, 0]);
   visibility = 'visible'; place(); assert.deepEqual([again.length, picked.length], [1, 1]);
 });
+test('while a page is settling the button looks for a free corner again at least four times a second', () => {
+  const s = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'report-bug.js'), 'utf8');
+  const every = Number(/SETTLE_EVERY_MS = (\d+)/.exec(s)[1]), until = Number(/SETTLE_MS = (\d+)/.exec(s)[1]);
+  assert.ok(every <= 250); assert.ok(until >= 5000);
+  assert.match(s, /at <= SETTLE_MS; at \+= SETTLE_EVERY_MS\) win\.setTimeout\(place, at\)/);
+  assert.match(s, /ResizeObserver\(function \(\) \{ schedulePlace/);
+});

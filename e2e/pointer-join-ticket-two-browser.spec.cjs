@@ -374,6 +374,8 @@ test('both directions: student points on the teacher lesson, teacher draws on th
   await t.page.evaluate(() => document.getElementById('shareScreen').click());
   const lesson = s.locator('#fttTeacherLessonOverlay video');
   await expect.poll(() => lesson.evaluate(v => v.videoWidth), { timeout: 40000 }).toBeGreaterThan(0);
+  // It opens small beside his activity (since 23 Dec 2026); to point on it he makes it big.
+  await s.getByRole('button', { name: 'Make it big' }).click();
   await expect(s.locator('#fttLessonDrawTools')).toContainText('👀 Watch only');
   // The teacher lets him point; his toolbar says so and his pointer reaches the teacher, with his name.
   await t.page.evaluate(() => window.ClassPointerRoster.setLevelForName('Avi Synthetic', 'point'));

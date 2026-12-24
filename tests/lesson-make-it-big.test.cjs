@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prototype', 'activity-share.js'), 'utf8');
-const fn = src.slice(src.indexOf('function applySmall(on){'), src.indexOf('function setShareIdleOffer'));
+const fn = src.slice(src.indexOf('function applySmall(on,hide){'), src.indexOf('function setShareIdleOffer'));
 
 // A style object that behaves like CSSStyleDeclaration for the 'inset' shorthand.
 function makeStyle() {
@@ -21,13 +21,13 @@ function makeStyle() {
 }
 
 test('Make it small then Make it big leaves the overlay pinned to all four window edges', () => {
-  const lessonOverlay = { style: makeStyle() };
+  const lessonOverlay = { style: makeStyle(), toggleAttribute() {} };
   const mk = () => ({ style: makeStyle() });
   const lessonToolbar = mk(), lessonStage = mk(), drawTools = mk(), lessonStatus = mk(), hitLayer = mk();
   const body = { firstChild: {}, insertBefore() {}, appendChild() {} };
-  const run = new Function('lessonOverlay', 'lessonToolbar', 'lessonStage', 'drawTools', 'lessonStatus', 'hitLayer', 'lessonVideo', 'document', 'syncIdleButtons', 'redrawToolbar',
-    'let smallMode=false;' + fn + ';return applySmall;');
-  const applySmall = run(lessonOverlay, lessonToolbar, lessonStage, drawTools, lessonStatus, hitLayer, {}, { body }, () => {}, () => {});
+  const run = new Function('lessonOverlay', 'lessonToolbar', 'lessonStage', 'drawTools', 'lessonStatus', 'hitLayer', 'lessonVideo', 'document', 'syncIdleButtons', 'redrawToolbar', 'hideShareBtn', 'lessonWaitTitle', 'lessonWaitNote', 'lessonWait', 'sideFits', 'sideStyles',
+    'let smallMode=false,lessonHidden=false,sideMode=false;' + fn + ';return applySmall;');
+  const applySmall = run(lessonOverlay, lessonToolbar, lessonStage, drawTools, lessonStatus, hitLayer, {}, { body }, () => {}, () => {}, mk(), mk(), mk(), mk(), () => false, () => {});
   applySmall(true);
   assert.equal(lessonOverlay.style.position, 'relative');
   assert.equal(lessonOverlay.style.height, '132px');

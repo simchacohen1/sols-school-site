@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'class-pointer-prototype', 'activity-share.js'), 'utf8');
-const body = src.slice(src.indexOf('function applySmall(on){'), src.indexOf('function setShareIdleOffer'));
+const body = src.slice(src.indexOf('function applySmall(on,hide){'), src.indexOf('function setShareIdleOffer'));
 test('small mode is an in-flow row at the top of the page', () => {
   assert.match(body, /s\.position='relative'/);
   assert.match(body, /insertBefore\(lessonOverlay,document\.body\.firstChild\)/);

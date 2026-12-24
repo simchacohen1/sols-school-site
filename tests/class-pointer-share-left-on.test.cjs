@@ -30,10 +30,10 @@ test('student page: Close appears only with the flag, Make it small is always th
   assert.match(src, /function syncIdleButtons\(\)\{shrinkBtn\.hidden=followingPresentation\(\)&&!idleOffer;closeShareBtn\.hidden=!idleOffer/);
   // While the teacher is actively sharing the presentation lock still re-opens the picture; once dismissed under the flag it does not.
   assert.match(src, /followingPresentation\(\) && lessonActive && !\(idleOffer&&\(smallMode\|\|idleDismissed\)\)/);
-  // Flag cleared (teacher kept sharing / pushed something): the picture is big and in front again.
-  assert.match(src, /if\(!on\)\{idleDismissed=false;if\(smallMode\)applySmall\(false\)\}/);
-  // A new lesson id re-opens the overlay big, even after the student closed it.
-  assert.match(src, /userClosed=false;idleDismissed=false;if\(smallMode\)applySmall\(false\)/);
+  // Flag cleared (teacher kept sharing / pushed something): back to how the boy has the lesson on this page.
+  assert.match(src, /if\(!on\)\{idleDismissed=false;applyView\(\)\}/);
+  // A new lesson id opens again even after the student closed it: large, or small on a game or an activity.
+  assert.match(src, /userClosed=false;idleDismissed=false;applyView\(\)/);
   // Closing does not leave the class: no sign-out, no class change.
   const close = src.slice(src.indexOf("closeShareBtn.addEventListener('click'"), src.indexOf("let overlayShownAt=0"));
   assert.doesNotMatch(close, /signOut|classId|location\./);

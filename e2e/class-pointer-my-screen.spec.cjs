@@ -33,16 +33,22 @@ async function setup(page,{activity='/shorashim/',classId='et',joinAuthorized=tr
 }
 async function announce(page,id,active=true){await page.evaluate(({id,active})=>window.connection.emit('data',{type:'lesson-presentation',id,active}),{id,active})}
 
-test('teacher canvas fills the webpage without navigating or discarding activity work; dismiss, reopen and next presentation',async({page,browserName})=>{
+// Since 23 Dec 2026 a lesson opens small beside an activity (it used to cover it); he can make it big, hide it and bring it back.
+test('teacher canvas opens beside the activity without navigating or discarding activity work; big, hide, reopen and next presentation',async({page,browserName})=>{
   test.skip(browserName!=='chromium');await setup(page);
   await page.evaluate(()=>window.connection.emit('data',{type:'present'}));await announce(page,'one');await page.evaluate(()=>window.deliver('one'));
   const overlay=page.locator('#fttTeacherLessonOverlay');await expect(overlay).toBeVisible();
   await expect.poll(()=>overlay.locator('video').evaluate(v=>v.videoWidth)).toBe(320);
   await expect(overlay).toHaveCSS('position','fixed');await expect(page.locator('#answer')).toHaveValue('unfinished answer');
   expect(page.url()).toBe('https://lesson.test/shorashim/');expect(await page.evaluate(()=>window.captureCount)).toBe(0);
-  await page.getByRole('button',{name:'Back to Activity'}).click();await expect(overlay).toBeHidden();
-  await page.locator('#answer').fill('still here');await page.getByRole('button',{name:'Show Lesson'}).click();await expect(overlay).toBeVisible();
-  await page.getByRole('button',{name:'Back to Activity'}).click();await announce(page,'two');await expect(overlay).toBeVisible();
+  const width=()=>overlay.evaluate(o=>Math.round(o.getBoundingClientRect().width)),full=await page.evaluate(()=>document.documentElement.clientWidth);
+  expect(await width()).toBe(250);expect(await page.evaluate(()=>document.body.getBoundingClientRect().right)).toBeLessThanOrEqual(full-250);
+  await page.getByRole('button',{name:'Make it big'}).click();await expect.poll(width).toBe(full);
+  await page.getByRole('button',{name:'Back to Activity'}).click();await expect.poll(width).toBeLessThanOrEqual(250);
+  await page.locator('#answer').fill('still here');
+  if(await width()===250)await page.getByRole('button',{name:'Hide',exact:true}).click();await expect.poll(width).toBe(46);
+  await page.getByRole('button',{name:/Show lesson/}).click();await expect.poll(width).toBe(250);
+  await announce(page,'two');await expect(overlay).toBeVisible();expect(await width()).toBe(250);
   await page.evaluate(()=>window.deliver('two'));await announce(page,'two',false);await expect(overlay).toBeHidden();
   await expect(page.locator('#answer')).toHaveValue('still here');expect(await page.evaluate(()=>window.calls.every(c=>c.closed))).toBe(true);
 });

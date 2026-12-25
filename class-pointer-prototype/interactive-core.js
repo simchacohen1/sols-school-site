@@ -88,6 +88,18 @@
     if(!state||!state.controller)return state;
     return (present||[]).some(p=>p.key===state.controller)?state:{...state,controller:''};
   }
+  // What he tapped (interactive-view.js tapped()): plain numbers and a few letters that are only compared, never put into the page.
+  // Anything odd is left out, and then only the spot is used.
+  const round4=v=>Math.round(v*10000)/10000;
+  function cleanWhat(m){
+    const n=m.n,fx=m.fx,fy=m.fy;
+    if(!Number.isInteger(n)||n<1||n>1e7||typeof m.w!=='string'||m.w.length>40)return {};
+    if(![fx,fy].every(v=>typeof v==='number'&&v>=0&&v<=1))return {};
+    const what={n,fx:round4(fx),fy:round4(fy),w:m.w};
+    if(m.s===undefined&&m.e===undefined)return what;
+    if(![m.s,m.e].every(v=>Number.isInteger(v)&&v>=0&&v<=1e6)||m.e<=m.s||m.e-m.s>200)return {};
+    return {...what,s:m.s,e:m.e};
+  }
   // A tap is used only when Interactive is open, it belongs to this activity, it comes from the ONE boy holding control, and it
   // is a position inside the picture. Nothing else a boy's computer sends is ever passed into the teacher's frame.
   function cleanTap(state,member,message,now,rate){
@@ -101,7 +113,7 @@
       if(rate.times.length>=TAPS_PER_10S)return null;
       rate.times.push(now);rate.last=now;
     }
-    return {x:Math.round(x*10000)/10000,y:Math.round(y*10000)/10000};
+    return {x:round4(x),y:round4(y),...cleanWhat(message)};
   }
   // Typing and scrolling from the boy holding control (B3 ET 16 Dec 2026: he could click but not type; B3 WT 17 Dec: he could not
   // turn the workbook pages). The same rule as a tap: only while Interactive is open, only this activity, only the ONE boy with

@@ -93,7 +93,7 @@ test('inside the frame: typing goes into the box he tapped, keys and the wheel a
   assert.match(agent,/el\.setRangeText\(text,el\.selectionStart,end,'end'\)/);
   assert.match(agent,/el\.dispatchEvent\(new InputEvent\('input'/,"the activity hears the typing (its own 'input' handlers run)");
   // The agent's copy is new, so the teacher's browser must not keep an old cached one.
-  assert.match(mode,/interactive-agent\.js\?v=20261218-ctl1/);
+  assert.match(mode,/interactive-agent\.js\?v=20261223-word1/);
 });
 
 test("boy: while it is his turn his keys go to the teacher's activity; not his shortcuts, not while watching",()=>{

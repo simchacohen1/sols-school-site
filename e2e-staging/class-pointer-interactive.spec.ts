@@ -33,9 +33,12 @@ const OWN_CLASS = !CI_BOYS && !RUN_CLASS;
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const contexts: BrowserContext[] = [];
+let teacherPage: Page | null = null;
 const helper = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim();
 test.beforeAll(() => { if (!OWN_CLASS) return; CLASS = helper('create', '--name', 'interactive', '--teacher', teacher.uid, ...boys.slice(0, 2).flatMap(b => ['--student', b.id])).split(/\s+/).pop()!; });
 test.afterAll(async () => {
+  // this run's own file goes even when the test failed: a full My files keeps no new activity, and the next run would fail for that
+  if (teacherPage) await clearOld(teacherPage, 0, STAMP).catch(e => console.warn('could not clear', STAMP, e));
   for (const c of contexts) await c.close().catch(() => undefined);
   if (CLASS && OWN_CLASS) { try { helper('delete', CLASS); } catch { console.error('Could not delete the temporary class ' + CLASS); } }
 });
@@ -48,8 +51,15 @@ body{font:24px system-ui,sans-serif;margin:30px;background:#fffbea}button{font:7
 #result{font-weight:900;color:#1d4ed8;min-height:40px}#sec{font-size:14px;color:#555}</style></head><body>
 <h1>Question: which letter is Beis?</h1>
 <button id="a" onclick="pick('Alef')">Alef</button><button id="b" onclick="pick('Beis')">Beis</button><button id="c" onclick="pick('Gimmel')">Gimmel</button>
+<p id="posuk" dir="rtl" style="margin:6px 0;line-height:1.5"></p><p id="plain" dir="rtl" style="margin:6px 0;line-height:1.5"></p><p id="word" style="margin:0;font-size:18px">No word yet</p>
 <p id="result">No answer yet</p><p id="sec">checking…</p>
 <script>
+// "Find the word": the same words twice, each word its own box (posuk) and one line of plain text (plain)
+const WORDS=Array.from({length:44},(_,i)=>'מלה'+(i+1));
+document.getElementById('posuk').innerHTML=WORDS.map((w,i)=>'<span id="w'+(i+1)+'" onclick="found(\\'box '+(i+1)+'\\')">'+w+'</span>').join(' ');
+const plain=document.getElementById('plain');plain.textContent=WORDS.join(' ');
+plain.onclick=e=>{const c=document.caretRangeFromPoint(e.clientX,e.clientY),t=c.startContainer.data;let s=c.startOffset,x=s;while(s>0&&t[s-1]!==' ')s--;while(x<t.length&&t[x]!==' ')x++;found('text '+t.slice(s,x).replace(/[^0-9]/g,''))};
+function found(x){document.getElementById('word').textContent='Found '+x}
 let taps=0;function pick(x){taps++;document.getElementById('result').textContent='Picked '+x+' ('+taps+')';if(x==='Beis')alert('Correct!')}
 const sec=[];
 try{localStorage.setItem('x','1');sec.push('storage OPEN')}catch(e){sec.push('storage blocked')}
@@ -96,6 +106,10 @@ async function relayStorageDownloads(page: Page) {
     await route.fulfill({ response: res, headers: { ...res.headers(), ...cors } });
   });
 }
+const clearOld = (t: Page, olderThanMs: number, only = 'IA test ') => t.evaluate(async ({ age, only }) => {
+  const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid), found = await fb.storage().ref(prefix).listAll();
+  await Promise.all(found.items.filter((r: any) => r.name.endsWith('.json')).map(async (ref: any) => { const m = await ref.getMetadata().catch(() => null); if (m?.customMetadata?.kind === 'interactive' && String(m.customMetadata.displayName || '').startsWith(only) && Date.now() - Date.parse(m.timeCreated) >= age) await ref.delete().catch(() => undefined); }));
+}, { age: olderThanMs, only });
 const watchMode = async (p: Page) => { const d = p.locator('#cpiaChoose'); await expect(d).toBeVisible({ timeout: 30000 }); await d.locator('[data-mode="watch"]').click(); await expect(d).toHaveCount(0); };
 const pageScrolls = (p: Page) => p.evaluate(() => document.scrollingElement!.scrollHeight > innerHeight + 2);
 
@@ -103,7 +117,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   const mkCtx = async () => { const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(ctx); return ctx; };
   const newPage = async (ctx: BrowserContext) => { const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
 
-  const t = await newPage(await mkCtx());
+  const t = await newPage(await mkCtx()); teacherPage = t;
   await relayStorageDownloads(t);
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -112,6 +126,7 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(t.locator('[data-source="openWhiteboard"]')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.evaluate(() => (window as any).ClassPointerBridge?.started?.()), { timeout: 180000 }).toBe(true);
   // The class may have Class Pointer closed for the boys: the "open it?" dialog (class-pointer-open-check.js) asks; open it.
+  await clearOld(t, 20 * 60000);   // leftovers of runs that stopped half way: a full My files keeps no new activity
   { const open = t.locator('#cpOpenCheckOpen'); if (await open.isVisible({ timeout: 8000 }).catch(() => false)) await open.click(); }
 
   const signIn = async (p: Page, boy: { name: string; passcode: string }) => {
@@ -199,6 +214,23 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await shot(a, 'boy-A-Your-turn-banner');
   await shot(b, 'boy-B-still-watching');
   await shot(t, 'teacher-bar-Control-boy-A');
+  // 4b. Find the word (Posuk Practice, 23 Dec 2026): his lines wrap differently from the teacher's; the word he taps is the word that counts.
+  await a.evaluate(() => { const d = (document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument!; const s = d.createElement('style'); s.textContent = '#posuk,#plain{font-size:20px!important}'; d.head.append(s); });
+  const plainWord = (p: Page, n: number) => p.evaluate(n => {
+    const frame = document.querySelector('#cpIaView iframe') as HTMLIFrameElement, doc = frame.contentDocument!, t = doc.querySelector('#plain')!.firstChild as Text, w = 'מלה' + n + ' ', i = t.data.indexOf(w), g = doc.createRange(); g.setStart(t, i); g.setEnd(t, i + w.length - 1);
+    const r = frame.getBoundingClientRect(), scale = r.width / (frame.offsetWidth || r.width), e = g.getClientRects()[0]; return { x: r.left + (e.left + e.width / 2) * scale, y: r.top + (e.top + e.height / 2) * scale };
+  }, n);
+  const rows = (d: Document) => Array.from(d.querySelectorAll('#posuk span')).map(e => Math.round(e.getBoundingClientRect().top));
+  const mine = await a.evaluate(f => { const g = new Function('return ' + f)(); return g((document.querySelector('#cpIaView iframe') as HTMLIFrameElement).contentDocument); }, rows.toString()), his = await frame.locator('body').evaluate((b, f) => new Function('return ' + f)()(b.ownerDocument), rows.toString());
+  const breaks = (l: number[]) => l.flatMap((y, i) => (i && y !== l[i - 1] ? [i] : [])).join();
+  expect(breaks(mine as number[]), 'the lines really wrap differently').not.toBe(breaks(his as number[]));
+  for (const k of [14, 27, 41]) {
+    const box = await replayPoint(a, '#w' + k); await a.waitForTimeout(400); await a.mouse.click(box!.x, box!.y); await expect(frame.locator('#word')).toHaveText('Found box ' + k, { timeout: 20000 });
+    const text = await plainWord(a, k); await a.waitForTimeout(400); await a.mouse.click(text.x, text.y); await expect(frame.locator('#word')).toHaveText('Found text ' + k, { timeout: 20000 });
+  }
+  // (smaller letters: other line breaks, and every word still on his screen)
+  await shot(a, 'boy-A-tapped-word-41-his-lines-wrap-differently'); await shot(t, 'teacher-has-the-same-word-41');
+  await a.waitForTimeout(600);   // a second tap within 0.15 s is taken for a double tap and left out (interactive-view.js tap())
   const beis = await replayPoint(a, '#b');
   await a.mouse.click(beis!.x, beis!.y);
   await expect(frame.locator('#result')).toHaveText('Picked Beis (2)', { timeout: 20000 });
@@ -254,9 +286,5 @@ test('Interactive: boys see it live, only the chosen boy can tap, Take back and 
   await expect(a.locator('#cpIaView')).toHaveCount(0, { timeout: 20000 });
 
   // Clean up: remove the test activities from the teacher's My files.
-  await t.evaluate(async (stamp) => {
-    const fb = (window as any).firebase, uid = fb.auth().currentUser.uid, prefix = (window as any).FTTSavedWorkCore.teacherPrefix(uid);
-    const found = await fb.storage().ref(prefix).listAll();
-    for (const ref of found.items) { if (!ref.name.endsWith('.json')) continue; const m = await ref.getMetadata(); if (m.customMetadata?.kind === 'interactive' && String(m.customMetadata?.displayName || '').startsWith(stamp)) await ref.delete(); }
-  }, 'IA test '); // this run's file, and any left by an earlier run that stopped half way
+  await clearOld(t, 0, STAMP);
 });

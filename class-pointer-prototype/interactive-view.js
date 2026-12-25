@@ -38,7 +38,7 @@
   }
   function loadCore(){
     if(window.ClassPointerInteractiveCore)return Promise.resolve(window.ClassPointerInteractiveCore);
-    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261218-ctl1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
+    return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('interactive-core.js?v=20261223-word1',here).href;s.onload=()=>resolve(window.ClassPointerInteractiveCore);s.onerror=reject;document.head.appendChild(s)});
   }
   async function unpackText(message){
     if(message.c===1&&message.d){
@@ -234,6 +234,32 @@
       }catch(_){}
     });
   }
+  // WHAT he tapped, not only where (Posuk Practice "find the word", 23 Dec 2026): lines can wrap differently on the teacher's screen, so
+  // the same spot there can be the word below. n = the recorder's number of the thing he tapped (the same number on the teacher's page),
+  // fx/fy = where inside it; for a word in a line of plain text also s/e = its letters. w = its first letters, so the teacher's page
+  // can check it is still the same thing; if not, only the spot is used, as before.
+  const WORD=/[^\s\u05BE]/;
+  function tapped(v,px,py){
+    try{
+      const r=v.replayer,doc=r&&r.iframe&&r.iframe.contentDocument;if(!doc||typeof r.getMirror!=='function')return {};
+      const mirror=r.getMirror(),el=doc.elementFromPoint(px,py);if(!el)return {};
+      const inside=b=>b.width>0&&b.height>0&&px>=b.left&&px<=b.right&&py>=b.top&&py<=b.bottom;
+      const part=(b,o)=>({...o,fx:(px-b.left)/b.width,fy:(py-b.top)/b.height});
+      const c=doc.caretRangeFromPoint?doc.caretRangeFromPoint(px,py):null,t=c&&c.startContainer;
+      if(t&&t.nodeType===3&&el.contains(t)){
+        const text=t.data;let s=c.startOffset,e=s;
+        while(s>0&&WORD.test(text[s-1]))s--;while(e<text.length&&WORD.test(text[e]))e++;
+        if(e>s){
+          const range=doc.createRange();range.setStart(t,s);range.setEnd(t,e);
+          const b=Array.from(range.getClientRects()).find(inside),n=mirror.getId(t);
+          if(b&&n>0)return part(b,{n,s,e,w:text.slice(s,e).slice(0,40)});
+        }
+      }
+      const n=mirror.getId(el),b=el.getBoundingClientRect();
+      if(!(n>0)||!inside(b)||el===doc.body||el===doc.documentElement)return {};
+      return part(b,{n,w:String(el.textContent||'').trim().slice(0,40)});
+    }catch(_){return {}}
+  }
   let lastTap=0;
   function tap(v,event){
     if(!v.control||view!==v)return;
@@ -242,7 +268,7 @@
     const r=v.host.getBoundingClientRect();
     const x=(event.clientX-r.left-f.ox)/f.w,y=(event.clientY-r.top-f.oy)/f.h;
     if(!(x>=0&&x<=1&&y>=0&&y<=1))return;
-    sendTeacher({type:'ia-tap',id:v.id,x,y});
+    sendTeacher({type:'ia-tap',id:v.id,x,y,...tapped(v,x*f.fw,y*f.fh)});
     try{v.catcher.focus({preventScroll:true})}catch(_){}
     // A quick ring where he tapped, on his own screen, until the teacher's copy shows the result.
     const d=document.createElement('div');d.setAttribute('aria-hidden','true');

@@ -393,7 +393,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
   async function code(){
     if(!libText||!agentText){
       const get=async path=>{const r=await fetch(new URL(path,here).href,{cache:'force-cache'});if(!r.ok)throw Error('load');return r.text()};
-      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261218-ctl1')]);
+      [libText,agentText]=await Promise.all([get('vendor/rrweb.umd.min.js?v=20261208-tiles1'),get('interactive-agent.js?v=20261223-word1')]);
     }
   }
   // Own copies use the Teacher Labs helper (put inside the frame), its bridge and Follow me (on this page).
@@ -789,7 +789,7 @@ body.cp-ia-inline #cpModeSwitch,body.cp-ia-inline #cpStopBtn,body.cp-ia-inline #
     let rate=rates.get(key);if(!rate){rate={};rates.set(key,rate)}
     const tap=Core.cleanTap(state,member,message,Date.now(),rate);
     if(!tap||!frame)return;
-    try{frame.contentWindow.postMessage({type:'b3-ia-tap',session:state.id,x:tap.x,y:tap.y},'*')}catch(_){}
+    try{frame.contentWindow.postMessage({...tap,type:'b3-ia-tap',session:state.id},'*')}catch(_){}
   }
 
   // ---------- Own copies ----------

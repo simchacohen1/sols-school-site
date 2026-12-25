@@ -85,9 +85,30 @@
     try{event=Ctor==='pointer'&&typeof PointerEvent==='function'?new PointerEvent(type,{...init,pointerId:1,pointerType:'mouse',isPrimary:true}):new MouseEvent(type,init)}catch(_){event=new MouseEvent(type,init)}
     target.dispatchEvent(event);
   }
-  function tap(fx,fy){
-    const x=Math.max(0,Math.min(innerWidth-1,fx*innerWidth)),y=Math.max(0,Math.min(innerHeight-1,fy*innerHeight));
-    let target=document.elementFromPoint(x,y);
+  // The very word or thing he tapped, wherever it stands on this screen (lines can wrap differently here than on his). Only when it is
+  // still the same one (same first letters) and nothing covers it; otherwise null, and the spot he tapped is used.
+  function sameThing(d){
+    try{
+      if(!Number.isInteger(d.n)||!Number.isFinite(d.fx)||!Number.isFinite(d.fy)||typeof d.w!=='string')return null;
+      const node=window.rrweb.record.mirror.getNode(d.n);if(!node||!node.isConnected)return null;
+      const word=node.nodeType===3,el=word?node.parentElement:node;if(!el||el.nodeType!==1)return null;
+      if(word!==Number.isInteger(d.s))return null;
+      if(word?node.data.slice(d.s,d.e).slice(0,40)!==d.w:String(el.textContent||'').trim().slice(0,40)!==d.w)return null;
+      const place=()=>{
+        let b;if(word){const r=document.createRange();r.setStart(node,d.s);r.setEnd(node,d.e);b=r.getClientRects()[0]}else b=el.getBoundingClientRect();
+        return b&&b.width>0&&b.height>0?{x:b.left+d.fx*b.width,y:b.top+d.fy*b.height}:null;
+      };
+      const out=p=>p.x<0||p.y<0||p.x>=innerWidth||p.y>=innerHeight;
+      let p=place();if(!p)return null;
+      if(out(p)){el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});p=place();if(!p||out(p))return null}
+      const hit=document.elementFromPoint(p.x,p.y);
+      return hit&&(hit===el||el.contains(hit)||hit.contains(el))?{x:p.x,y:p.y,target:hit}:null;
+    }catch(_){return null}
+  }
+  function tap(d){
+    const same=sameThing(d);
+    const x=same?same.x:Math.max(0,Math.min(innerWidth-1,d.x*innerWidth)),y=same?same.y:Math.max(0,Math.min(innerHeight-1,d.y*innerHeight));
+    let target=same?same.target:document.elementFromPoint(x,y);
     ring(x,y);
     if(!target)return;
     try{
@@ -203,7 +224,7 @@
   window.addEventListener('message',event=>{
     const data=event.data;
     if(event.source!==parentWin||!data||typeof data!=='object'||data.session!==session)return;
-    if(data.type==='b3-ia-tap'&&Number.isFinite(data.x)&&Number.isFinite(data.y)&&data.x>=0&&data.x<=1&&data.y>=0&&data.y<=1){tap(data.x,data.y);return}
+    if(data.type==='b3-ia-tap'&&Number.isFinite(data.x)&&Number.isFinite(data.y)&&data.x>=0&&data.x<=1&&data.y>=0&&data.y<=1){tap(data);return}
     if(data.type==='b3-ia-text'&&typeof data.text==='string'&&data.text.length<=40){typeText(data.text);return}
     if(data.type==='b3-ia-key'&&typeof data.key==='string'&&/^(Backspace|Delete|Enter|Tab|Escape|Arrow(Left|Right|Up|Down)|Home|End|Page(Up|Down))$/.test(data.key)){pressKey(data.key,data.shift===true);return}
     if(data.type==='b3-ia-wheel'&&[data.x,data.y,data.dx,data.dy].every(Number.isFinite)&&data.x>=0&&data.x<=1&&data.y>=0&&data.y<=1){wheel(data.x,data.y,Math.max(-3000,Math.min(3000,data.dx)),Math.max(-3000,Math.min(3000,data.dy)));return}

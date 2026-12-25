@@ -42,8 +42,7 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
 
 /* The page speaks English words with the browser voice: this records what it was asked to say, so the test can answer "listen" questions. */
 const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
-  const O = (window as any).SpeechSynthesisUtterance;
-  if (O) (window as any).SpeechSynthesisUtterance = function (t: string) { (window as any).__spoken = t; return new O(t); };
+  document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken = e.detail.text; });
 });
 
 /* Every English word on screen must have its own 🔊 (for boys who cannot read it), and tapping it must ask the browser voice to say exactly that word. */

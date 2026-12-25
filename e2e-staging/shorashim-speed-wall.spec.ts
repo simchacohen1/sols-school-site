@@ -96,7 +96,7 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
     for (const p of [t, s]) p.on('dialog', d => d.accept().catch(() => undefined));
     await s.addInitScript(() => {
       (window as any).__spoken = [];
-      try { window.speechSynthesis.speak = (u: any) => { (window as any).__spoken.push(u.text); }; } catch (_) { /* no speech */ }
+      document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken.push(e.detail.text); });
     });
     await signInAdult(t, teacherAccount, SITE);
     await signInBoy(s, alef[0], CLASS);

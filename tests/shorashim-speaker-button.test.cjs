@@ -7,17 +7,14 @@ const source = fs.readFileSync('shorashim/app.js', 'utf8');
 const html = fs.readFileSync('shorashim/index.html', 'utf8');
 const fn = name => { const i = source.indexOf(`function ${name}(`); return source.slice(i, source.indexOf('\n', i)); };
 
-test('speakEnglish uses browser speech and tolerates missing support', () => {
-  const spoken = [];
-  class Utt { constructor(t) { this.text = t; } }
-  const window = { speechSynthesis: { cancel() {}, speak(u) { spoken.push(u); } } };
-  const ctx = vm.createContext({ window, SpeechSynthesisUtterance: Utt });
+test('speakEnglish uses the natural voice (never the browser default) and tolerates missing support', () => {
+  const spoken = [], document = { querySelectorAll: () => [] };
+  const ctx = vm.createContext({ document, window: { SolsVoice: { speak(t) { spoken.push(t); } } } });
   vm.runInContext(fn('speakEnglish'), ctx);
   assert.equal(ctx.speakEnglish('saw / appeared'), true);
-  assert.equal(spoken[0].text, 'saw, appeared');
-  assert.equal(spoken[0].lang, 'en-US');
+  assert.deepEqual(spoken, ['saw / appeared']); // natural-voice.js reads "/" as a pause (see natural-voice.test.cjs)
   assert.equal(ctx.speakEnglish(''), false);
-  const none = vm.createContext({ window: {}, SpeechSynthesisUtterance: undefined });
+  const none = vm.createContext({ document, window: {} });
   vm.runInContext(fn('speakEnglish'), none);
   assert.equal(none.speakEnglish('tent'), false);
 });

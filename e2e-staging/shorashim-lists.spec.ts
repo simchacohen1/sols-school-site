@@ -71,8 +71,7 @@ async function onlyListWords(p: Page, allowed: Set<string>, what: string) {
   return texts.length;
 }
 const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
-  const O = (window as any).SpeechSynthesisUtterance;
-  if (O) (window as any).SpeechSynthesisUtterance = function (t: string) { (window as any).__spoken = t; return new O(t); };
+  document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken = e.detail.text; });
 });
 
 /* the placement test with "Not sure" every time (it ends after one level: 5 words), checking every question */

@@ -39,13 +39,10 @@
 
   const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
-  function speak(text) {
-    try {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = .9; window.speechSynthesis.speak(u);
-    } catch (e) { /* no voice: the page still works */ }
-  }
+  /* the natural voice (shared/natural-voice.js) */
+  function hush() { sayTurn++; if (window.SolsVoice) window.SolsVoice.stop(); try { window.speechSynthesis.cancel(); } catch (_) { /* no browser voice */ } }   // the English clip and the browser's Hebrew never talk at once
+  function speak(text) { hush(); if (window.SolsVoice) window.SolsVoice.speak(text, { buttons: [...document.querySelectorAll('[data-say]')].filter(b => b.dataset.say === text) }); }
+  if (window.SolsVoice) window.SolsVoice.warm();
   /* Every English word on the page has its own 🔊 that reads it aloud, and only when he presses it. */
   const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-say]'); if (b && b.dataset.sayhe) sayWord(b.dataset.sayhe, b.dataset.say); else if (b && b.dataset.say) speak(b.dataset.say); });
@@ -53,7 +50,7 @@
      computer that has a Hebrew voice; without one, the translation alone (an English voice would read the Hebrew wrong). */
   let sayTurn = 0;
   function sayWord(he, en) {
-    const turn = ++sayTurn;
+    hush(); const turn = sayTurn;
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return speak(en);   // the translation always goes through speak(), whatever voice that uses
       const voice = (window.speechSynthesis.getVoices() || []).find(v => /^(he|iw)([-_]|$)/i.test(v.lang || ''));

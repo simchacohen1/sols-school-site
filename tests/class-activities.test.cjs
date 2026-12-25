@@ -148,7 +148,7 @@ test('the live and staging copies match, functions are exported, hosting routes 
   assert.equal(read('backend/functions/multiplayer-lock-policy.cjs'),read('backend/functions-staging/multiplayer-lock-policy.cjs'));
   for(const f of ['backend/functions/index.js','backend/functions-staging/index.js']){
     assert.match(read(f),/exports\.classActivities\s*=\s*require\('\.\/class-activities'\)\.classActivities;/);
-    assert.match(read(f),/exports\.classActivityServe\s*=\s*require\('\.\/class-activities'\)\.classActivityServe;/);
+    assert.match(read(f),/exports\.classActivityServe\s*=\s*require\('\.\/class-activity-serve'\).classActivityServe;/);
   }
   for(const f of ['firebase.apps-staging.json','firebase.apps-live.json']){
     const j=JSON.parse(read(f));

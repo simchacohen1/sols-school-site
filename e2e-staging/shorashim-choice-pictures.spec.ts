@@ -100,7 +100,7 @@ async function boyContext(browser: any, map: any): Promise<BrowserContext> {
   await ctx.addInitScript((pics: any) => {
     let real: any;
     Object.defineProperty(window, 'ShorashimStore', { configurable: true, get: () => real, set: v => { real = Object.assign({}, v, { readPictures: async () => pics }); } });
-    (window as any).__spoken = []; try { window.speechSynthesis.speak = (u: any) => { (window as any).__spoken.push(u.text); }; } catch (_) { /* no speech */ }
+    (window as any).__spoken = []; document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken.push(e.detail.text); });
   }, map);
   return ctx;
 }

@@ -535,10 +535,10 @@ function toggleSwitchListMenu(){const m=document.getElementById('switchListMenu'
 function updateLearnListTag(){const tag=document.getElementById('learnListTag'),head=document.getElementById('learnHeading');if(!tag)return;const isShorashim=currentTrack==='shorashim';tag.classList.toggle('hidden',!isShorashim);if(head)head.classList.toggle('hidden',isShorashim);if(!isShorashim)return;const isBooklet=learningPerek==='booklet',unit=currentLearningUnit(),label=isBooklet?'3rd Grade Booklet':(String(unit).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(unit,unitLabels()):`${window.B3ShorashimUnits.unitLabel(unit,unitLabels())} Shorashim`),s=student(),list=learningCatalog('shorashim'),n=list.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length;tag.innerHTML=`${escapeHTML(label)} <span class="lt-count">${n} of ${list.length}</span>`;}
 function renderLearningScreen(){const isShorashim=currentTrack==='shorashim',isBooklet=isShorashim&&learningPerek==='booklet',label=isBooklet?'3rd Grade Booklet':isShorashim?(String(currentLearningUnit()).startsWith('list:Chumash Vocab')?window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels()):`${window.B3ShorashimUnits.unitLabel(currentLearningUnit(),unitLabels())} Shorashim`):labelTrack(currentTrack);document.getElementById('learnHeading').textContent=`Learn & Edit ${label}`;document.getElementById('pathTitle').textContent=`Your ${label}`;document.getElementById('changeLearningPerekBtn')?.classList.toggle('hidden',!isShorashim);const list=learningCatalog(currentTrack);if(selectedItemKey&&!list.some(item=>keyFor(currentTrack,item.id)===selectedItemKey))selectedItemKey=null;renderSession();renderWordList();updateLearnListTag();if(!selectedItemKey){const next=nextLearningUncreated(currentTrack);if(next)loadEditorItem(keyFor(currentTrack,next.id));else{const learned=list.filter(item=>student().cards[keyFor(currentTrack,item.id)]?.learnedAt);if(learned.length)loadEditorItem(keyFor(currentTrack,learned[learned.length-1].id));else showNoMoreItems();}}}
 function renderSession(){document.getElementById('startSessionPanel')?.classList.add('hidden');document.getElementById('learnWorkspace')?.classList.remove('hidden');const status=document.getElementById('sessionStatus');if(status)status.textContent='Cards save as you go';const footer=document.querySelector('#learnWorkspace .session-footer');if(footer)footer.classList.add('hidden');}
-/* Speaker button: reads the English meaning aloud with the browser's built-in speech. No progress, points or recordings are touched. */
-function speakEnglish(text){try{const t=String(text||'').trim();if(!t||!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return false;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/\s*\/\s*/g,', '));u.lang='en-US';u.rate=.85;window.speechSynthesis.speak(u);return true;}catch(e){return false;}}
+/* Speaker button: reads the English meaning aloud with the natural voice (shared/natural-voice.js). No progress, points or recordings are touched. */
+function speakEnglish(text){const t=String(text||'').trim();if(!t||!window.SolsVoice)return false;window.SolsVoice.speak(t,{buttons:[...document.querySelectorAll('[data-speak]')].filter(b=>b.dataset.speak===text)});return true;}
 function speakButtonHTML(text){return `<span class="speak-btn" role="button" tabindex="0" data-speak="${escapeHTML(text||'')}" aria-label="Hear the English meaning" title="Hear it">🔊</span>`;}
-function setSpeakButton(id,text){const b=document.getElementById(id);if(!b)return;b.dataset.speak=text||'';b.classList.toggle('hidden',!text);try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}}
+function setSpeakButton(id,text){const b=document.getElementById(id);if(!b)return;b.dataset.speak=text||'';b.classList.toggle('hidden',!text);if(window.SolsVoice)window.SolsVoice.stop();}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-speak]');if(!b)return;e.preventDefault();e.stopPropagation();speakEnglish(b.dataset.speak);},true);
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target.closest&&e.target.closest('.speak-btn[data-speak]');if(!b)return;e.preventDefault();e.stopPropagation();speakEnglish(b.dataset.speak);},true);
 function renderWordList(){const box=document.getElementById('wordList'),s=student(),list=learningCatalog(currentTrack),created=list.filter(i=>s.cards[keyFor(currentTrack,i.id)]?.learnedAt).length;{const all=(typeof activeScreenId==='undefined'||typeof visibleCatalog==='undefined'||activeScreenId==='learnScreen')?null:visibleCatalog('shorashim'),n=all?all.filter(i=>s.cards[keyFor('shorashim',i.id)]?.learnedAt).length:created;document.getElementById('availableCount').textContent=`${n} / ${all?all.length:list.length} learned`;}box.innerHTML='';let lastWeek=null,scrollEl=null,nextEl=null;list.forEach(item=>{if(item.bookletWeek&&item.bookletWeek!==lastWeek){lastWeek=item.bookletWeek;const h=document.createElement('div');h.className='booklet-week-divider';h.setAttribute('role','heading');h.setAttribute('aria-level','4');h.textContent=`Week ${item.bookletWeek}`;box.appendChild(h);}const key=keyFor(currentTrack,item.id),c=s.cards[key],b=document.createElement('button');b.type='button';let cls='word-row',status='Choose • Learn';if(c?.learnedAt){cls+=' learned';status='Learned • Edit';}else{cls+=' available';}if(selectedItemKey===key)cls+=' active';b.className=cls;b.innerHTML=`<div class="hebrew">${escapeHTML(item.front)}</div><div class="meta"><span>${escapeHTML(item.english)}${speakButtonHTML(item.english)}${currentTrack==='shorashim'?` <em class="perek-badge${item.bookletWeek?' week-tag':''}">${reviewFilterLabel(item)}</em>`:''}</span><span>${status}</span></div>`;b.onclick=()=>loadEditorItem(key);box.appendChild(b);if(selectedItemKey===key)scrollEl=b;else if(!nextEl&&!c)nextEl=b;});const target=scrollEl||nextEl;if(target&&list[0]?.bookletWeek){const t=target;requestAnimationFrame(()=>{const top=t.offsetTop-box.offsetTop;box.scrollTop=Math.max(0,top-(box.clientHeight-t.offsetHeight)/2);});}try{updateLearnListTag();}catch(e){}}
@@ -1043,53 +1043,8 @@ startMasterToggleWatcher();
 bindCloudLogin();
 
 
-/* Shared: pick the best-sounding available system voice for spoken instructions,
-   so the fallback "computer voice" is as natural as the browser/OS allows. */
-(function(){
-  let voiceCache=[];
-  function refreshVoices(){ try{ voiceCache=speechSynthesis.getVoices()||[]; }catch(e){} }
-  refreshVoices();
-  try{ if('onvoiceschanged' in speechSynthesis) speechSynthesis.onvoiceschanged=refreshVoices; }catch(e){}
-
-  // Known higher-quality / natural-sounding voices across common browsers & OSes.
-  const PREFERRED=[
-    'Google US English',
-    'Microsoft Aria Online (Natural) - English (United States)',
-    'Microsoft Jenny Online (Natural) - English (United States)',
-    'Microsoft Ana Online (Natural) - English (United States)',
-    'Microsoft Guy Online (Natural) - English (United States)',
-    'Samantha',
-    'Karen',
-    'Moira'
-  ];
-
-  function pickBestVoice(){
-    if(!voiceCache.length) refreshVoices();
-    for(const name of PREFERRED){
-      const v=voiceCache.find(v=>v.name===name);
-      if(v) return v;
-    }
-    const enVoices=voiceCache.filter(v=>/^en/i.test(v.lang));
-    const natural=enVoices.find(v=>/natural|neural|enhanced|premium/i.test(v.name));
-    if(natural) return natural;
-    const nonCompact=enVoices.find(v=>!/compact/i.test(v.name));
-    return nonCompact||enVoices[0]||voiceCache[0]||null;
-  }
-
-  window.__speakNatural=function(text,opts){
-    opts=opts||{};
-    const rate=typeof opts.rate==='number'?opts.rate:.92;
-    const pitch=typeof opts.pitch==='number'?opts.pitch:1.0;
-    try{
-      speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(text);
-      const v=pickBestVoice();
-      if(v) u.voice=v;
-      u.rate=rate; u.pitch=pitch;
-      speechSynthesis.speak(u);
-    }catch(e){}
-  };
-})();
+/* Spoken instructions use the same natural voice. */
+window.__speakNatural=function(text){if(window.SolsVoice)window.SolsVoice.speak(text);};
 
 
 /* Third-grade quick review controls */

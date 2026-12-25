@@ -99,7 +99,7 @@ test('every button and card on the boy home and game screens does something; Ski
     // record every spoken word and every message in the top bar, so "it did something" can be checked
     await s.addInitScript(() => {
       (window as any).__spoken = []; (window as any).__statusHits = 0;
-      try { window.speechSynthesis.speak = (u: any) => { (window as any).__spoken.push(u.text); }; } catch (_) { /* no speech */ }
+      document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken.push(e.detail.text); });
       document.addEventListener('DOMContentLoaded', () => { const st = document.getElementById('status'); if (st) new MutationObserver(() => { (window as any).__statusHits++; }).observe(st, { childList: true, characterData: true, subtree: true }); });
     });
     await signInAdult(t, teacherAccount, SITE);

@@ -79,6 +79,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="common.js?v=20261223-reports1"></script>
 <script src="progress.js?v=20261208-progress1"></script>
 <script src="use.js?v=20261223-reports1"></script>
+<script src="../shared/natural-voice.js?v=20261223-voice1"></script>
+<script src="voice.js?v=20261223-voice1"></script>
 <script src="../class-stop-all.js?v=20261215-stop1"></script>
 <script src="../shared/live-scores.js?v=20261223-keep1"></script>
 <script src="../shared/live-leaderboard.js?v=20261223-race1"></script>
@@ -118,6 +120,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   }
   var progress = null; // the save channel for the open activity (see progress.js)
   var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
+  var voice = null; // the natural voice for what the activity reads aloud (see voice.js)
   $('back').addEventListener('click', function () {
     var go = function () { location.href = teacherClass ? (params.get('demo') === '1' ? 'index.html?class=' + encodeURIComponent(teacherClass) : 'teacher.html') : 'index.html'; };
     // Write the boy's last change before leaving, but never keep him waiting more than a moment.
@@ -146,6 +149,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       if (progress) { progress.detach(); progress = null; }
       if (use) { use.detach(); use = null; }
       stopLive();
+      if (voice) { voice.detach(); voice = null; }
       if (frame.parentNode) frame.parentNode.removeChild(frame);
       frame.removeAttribute('src');
       message(text);
@@ -275,6 +279,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     frame.src = u.href;
     $('msg').hidden = true;
     $('stage').appendChild(frame);
+    if (window.ClassActivitiesVoice && window.SolsVoice) voice = window.ClassActivitiesVoice.attach({ frame: frame, win: window, voice: window.SolsVoice });
     progress = attachProgress(frame);
     if (!teacherClass && window.ClassActivitiesUse) use = window.ClassActivitiesUse.attach({ frame: frame, win: window, send: function (u) { return api.call({ action: 'use', id: id, secs: u.secs, done: u.done === true }, true); } });
     startLive(frame);

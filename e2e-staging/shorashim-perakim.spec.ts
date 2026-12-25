@@ -142,7 +142,7 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     // ---- View all words: the whole perek in one list, mastered last, sound only from Hear it, nothing saved
     // his sound is counted, not heard; pictures are given to the page in the browser, so the shared staging list is never changed
     const before = await mine('words');
-    await s.evaluate(() => { (window as any).__said = []; window.speechSynthesis.speak = (u: any) => { (window as any).__said.push(u.text); }; });
+    await s.evaluate(() => { (window as any).__said = []; document.addEventListener('sols-voice', (e: any) => { (window as any).__said.push(e.detail.text); }); });
     await s.locator('#allWordsBtn').click();
     const rows = s.locator('#allBox .allrow');
     await expect(rows).toHaveCount(74);

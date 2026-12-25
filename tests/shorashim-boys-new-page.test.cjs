@@ -120,5 +120,5 @@ test('the old page is for teachers only: anyone else is sent to the new page wit
   assert.equal(url({ search: '?b3Multiplayer=start', hash: '' }), 'revamp/index.html?b3Multiplayer=start');
   assert.equal(new URL(url({ search: '', hash: '' }), 'https://sols.tools/shorashim/index.html').pathname, '/shorashim/revamp/index.html');
   assert.equal(new URL(url({ search: '', hash: '' }), 'https://sols.tools/shorashim/').pathname, '/shorashim/revamp/index.html');
-  assert.match(read('shorashim/index.html'), /<script src="app\.js\?v=20261214-teachers-only"><\/script>/);
+  assert.match(read('shorashim/index.html'), /<script src="app\.js\?v=20261223-voice1"><\/script>/);
 });

@@ -118,7 +118,7 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     const t = await tCtx.newPage(), s = await sCtx.newPage();
     for (const p of [t, s]) p.on('dialog', d => d.accept().catch(() => undefined));
     // record every spoken word: nothing may be spoken until the boy taps a speaker
-    await s.addInitScript(() => { (window as any).__spoken = []; try { window.speechSynthesis.speak = (u: any) => { (window as any).__spoken.push(u.text); }; } catch (_) { /* no speech */ } });
+    await s.addInitScript(() => { (window as any).__spoken = []; document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken.push(e.detail.text); }); });
     await signInAdult(t, teacherAccount, SITE);
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });

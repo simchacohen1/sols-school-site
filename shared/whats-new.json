@@ -46,6 +46,7 @@
           "title": "Class Activities",
           "icon": "🏆",
           "items": [
+            "Shorashim and Class Activities now read English aloud in a natural man's voice instead of the robotic one. Press 🔊 to hear it.",
             "Live competitions: open an activity and press 🏆 Competition. The boys all start together, with a live leaderboard. Upload activity has the text for ChatGPT and a sample.",
             "Class Reports now has Class Activities: for each activity, see who opened it, when, for how long, his answers and his competition score. Click a boy to see all his answers.",
             "The text for ChatGPT now asks for games that wait for Next and fit on one screen. Before a competition, boys see that everyone begins with 0 points."

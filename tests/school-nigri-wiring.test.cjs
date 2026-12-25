@@ -73,11 +73,11 @@ test('School Marks pages show the Connect box and send through NigriConnect (own
   for (const page of MARKS_PAGES) {
     const html = read(page);
     assert.match(html, /<div data-nigri-connect hidden><\/div>/, page);
-    assert.match(html, /nigri-auth\.js(\?v=[\w-]+)?"><\/script><script src="[^"]*nigri-connect\.js\?v=\d+"><\/script>/, page);
+    assert.match(html, /nigri-auth\.js(\?v=[\w-]+)?"><\/script><script src="[^"]*nigri-connect\.js\?v=[\w-]+"><\/script>/, page);
     // Helper missing: a teacher is stopped before anything is sent; the owner (or a page without the gate) keeps the old path.
     assert.match(html, /await \(window\.NigriConnect\?window\.NigriConnect\.cannotSync\(\):\(window\.B3NigriGate&&\(window\.B3NigriGate\.result\|\|\{\}\)\.reason!=='owner'\?'The Nigri sync helper did not load\. Refresh the page\.':null\)\)/, page);
     // The shared-key fetch appears only as the owner's path: handed to sendMarks, or used when the helper is missing.
-    assert.match(html, /\(window\.NigriConnect\?\(await window\.NigriConnect\.sendMarks\(body,\(\)=>fetch\(SYNC_URL,\{[^\n]*?\)\)\)\.response:await fetch\(SYNC_URL,/, page);
+    assert.match(html, /\(window\.NigriConnect\?\(await window\.NigriConnect\.sendMarks\(body,\(\)=>\{const init=\{[^\n]*?\},go=\(\)=>fetch\(SYNC_URL,init\);return window\.NigriAuth&&window\.NigriAuth\.track\?window\.NigriAuth\.track\('\/sync-marks',init,go\):go\(\)\}\)\)\.response:await fetch\(SYNC_URL,/, page);
     assert.equal((html.match(/fetch\(SYNC_URL,/g) || []).length, 2, page);
   }
   assert.match(read('sync-to-nigri/index.html'), /<h1>Sync to Nigri<\/h1>\s+<div data-nigri-connect hidden><\/div>/);

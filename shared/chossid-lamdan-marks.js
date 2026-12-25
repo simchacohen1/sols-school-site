@@ -100,6 +100,26 @@
     return c;
   }
 
+  // A draft that was not sent yet, brought up to date with this week's ratings (they keep coming in after the draft was first made).
+  // fresh = the same week built again now: { key: row }. unread = keys whose ratings could not be read just now: those rows stay as they are.
+  // A boy the teacher changed keeps the teacher's mark and comment; only his ratings columns move. A boy new on the class list is added.
+  // Nobody is taken out. Returns { students, changed: [names whose mark or comment is new], touched: true when anything differs }.
+  function refreshStudents(students, fresh, unread) {
+    const out = Object.assign({}, students), changed = [], skip = new Set(unread || []); let touched = false;
+    const same = (a, b) => (a == null ? null : a) === (b == null ? null : b);
+    Object.keys(fresh || {}).forEach(k => {
+      if (skip.has(k) && out[k]) return;
+      const old = out[k], now = fresh[k];
+      if (!old) { out[k] = now; changed.push(now.name); touched = true; return; }
+      const next = Object.assign({}, old, { learning: now.learning, participation: now.participation, noRatings: now.noRatings });
+      if (!old.edited) { next.mark = now.mark; next.comment = now.comment; }
+      const newMark = String(next.mark) !== String(old.mark) || next.comment !== old.comment;
+      if (newMark) changed.push(old.name);
+      if (newMark || !same(old.learning, next.learning) || !same(old.participation, next.participation) || !!old.noRatings !== !!next.noRatings) { out[k] = next; touched = true; }
+    });
+    return { students: out, changed, touched };
+  }
+
   // Hebcal titles ("Parshas Vayeshev") for the Shabbos after the Friday; the page fetches it, this only tidies the text.
   function parshaName(title) {
     const t = String(title || '').replace(/^\s*(Parashat|Parshas|Parashah|Parsha)\s+/i, '').trim();
@@ -109,5 +129,5 @@
   function draftId(fridayIso) { return String(fridayIso); }
   function keyOfName(name) { return String(name || '').replace(/[.#$\/\[\]]/g, '_').trim(); }
 
-  return { addDays, sundayOf, fridayOf, weekDates, nyToday, markFromPoints, summarize, commentFor, parshaName, weekLabel, draftId, keyOfName, DEFAULT_MARK, RATING_POINTS };
+  return { addDays, sundayOf, fridayOf, weekDates, nyToday, markFromPoints, summarize, commentFor, refreshStudents, parshaName, weekLabel, draftId, keyOfName, DEFAULT_MARK, RATING_POINTS };
 });

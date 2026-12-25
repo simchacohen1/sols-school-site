@@ -877,6 +877,58 @@
           }
         }
       },
+      "nigriFailedSends": {
+        ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true)",
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true",
+          "$id": {
+            ".write": "auth != null && auth.uid == $uid && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true) && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['at', 'action', 'result', 'reason']) && newData.child('result').val().matches(/^(refused|partial|unknown)$/)",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 600000"
+            },
+            "action": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "result": {
+              ".validate": "newData.isString()"
+            },
+            "reason": {
+              ".validate": "newData.isString() && newData.val().length <= 600"
+            },
+            "status": {
+              ".validate": "newData.isNumber()"
+            },
+            "boys": {
+              ".validate": "newData.isNumber()"
+            },
+            "page": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "section": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "topic": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "date": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "testId": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "who": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
       "chossidLamdan": {
         "$classId": {
           ".read": "auth != null && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/classIds/' + $classId).val() == true)",

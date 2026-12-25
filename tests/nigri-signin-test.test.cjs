@@ -65,7 +65,10 @@ test('button asks you to sign in first, and survives a network failure',async()=
 });
 test('the Classtime page, its review script and the helper contain no Nigri write route or key',()=>{
   const review=fs.readFileSync(__dirname+'/../sync-to-nigri/classtime-review.js','utf8');
-  for(const text of [page,helperSource,review])assert.doesNotMatch(text,/sync-marks|sync-points/);
+  // The helper names the two write routes in ONE place only: to label a send that did not go through (24 Dec 2026). It never calls them itself.
+  const label=/  const KIND = path => [\s\S]*?;\n/,helper=helperSource.replace(/\r\n/g,'\n');
+  assert.match(helper,label);
+  for(const text of [page,helper.replace(label,''),review])assert.doesNotMatch(text,/sync-marks|sync-points/);
   for(const text of [page,review])assert.doesNotMatch(text,/X-Sync-Key/);
   assert.match(page,/<script src="\.\/classtime-review\.js"><\/script>/);
 });

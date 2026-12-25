@@ -98,6 +98,9 @@ const ALLOWED_NEW = [
   // admins) writes state and names and clears scores; an active boy writes only his own score, only between Start and Stop; boys read the
   // others' scores only while the teacher shows them. Fixed fields.
   ['liveScores'],
+  // Failed Nigri sends (#1549, HIGH RISK rules, PENDING OWNER REVIEW, not deployed): b3Quiz/nigriFailedSends/<teacher>/<id>. An active
+  // teacher adds and reads only his own; owner/admins read all. Add only (no edit or delete), fixed fields. Nothing existing changes.
+  ['b3Quiz', 'nigriFailedSends'],
   // SOLS Shoroshim & Shas Milim (HIGH RISK rules, owner deploys, 2026-12-23): solsShoroshim/<ws>/week (one school week: signed-in users
   // read; the owner, admins and teachers the owner ticked write), editors (owner and admins only) and scores/<class>/<boy>/<game> (a boy
   // writes only his own while an active member; his class teachers read). Brand-new node, no points anywhere, nothing existing changes.

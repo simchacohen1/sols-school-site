@@ -235,14 +235,15 @@
     if (!token) throw new Error('Please sign in with your teacher Google account first.');
     // Teacher: his sign-in only, never the old shared key. Same server as his login box.
     // Waits for the service to wake and retries only when the marks surely never arrived (never a blind resend).
-    const init = {
+    const A = window.NigriAuth;
+    let init = {
       method: 'POST', cache: 'no-store', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(body)
     };
-    const response = window.NigriAuth && window.NigriAuth.fetchWhenAwake
-      ? await window.NigriAuth.fetchWhenAwake(base() + path, init, onWaiting)
-      : await fetch(base() + path, init);
+    if (A.withNigriClass) init = A.withNigriClass(init);      // "B3 ET · Afternoon" is "B3 ET" in Nigri
+    const go = () => (A.fetchWhenAwake ? A.fetchWhenAwake(base() + path, init, onWaiting) : fetch(base() + path, init));
+    const response = A.track ? await A.track(path, init, go) : await go();   // a send that fails is kept (Sync to Nigri page)
     return { response, via: 'teacher' };
   }
 

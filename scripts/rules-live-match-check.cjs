@@ -20,7 +20,9 @@ const FILE = path.join(__dirname, '..', 'firebase-rules.json');
 // absent from live: when it goes live, this check fails until the entry is removed, so the list can never go stale.
 // teacherAddons went live with the hardened rules on 2026-12-10 (#1133), so nothing is pending now.
 // labWork (Teacher Labs saved work, #1319) went live on 2026-12-11 (deployed by the owner), so nothing is pending now.
-const PENDING_NOT_LIVE = [];
+const PENDING_NOT_LIVE = [
+  { path: ['b3Quiz', 'nigriFailedSends'] }, // #1549: merged first; its live rules deploy waits for the owner's separate OK
+];
 
 function diff(a, b, p, out) {
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') { if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ path: p, kind: 'CHANGED', live: a, main: b }); return out; }

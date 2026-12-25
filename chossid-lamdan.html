@@ -20,7 +20,7 @@
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
 <link rel="image_src" href="https://sols.tools/sols-share-image.png">
-<script src="/domain-redirect.js"></script><script src="guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="sync-to-nigri/nigri-auth.js"></script><script src="sync-to-nigri/nigri-connect.js?v=20261108"></script>
+<script src="/domain-redirect.js"></script><script src="guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="sync-to-nigri/nigri-auth.js?v=20261224-failed"></script><script src="sync-to-nigri/nigri-connect.js?v=20261224-failed"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Weekly Marks | SOLS Tools</title>
@@ -110,7 +110,7 @@ async function syncClass(id,btn){
  if(!confirm('Save '+cls.label+' A Chossid is a Lamdan marks to Nigri?'))return;
  btn.disabled=true;status.textContent='Syncing…';
  try{
-  const res=(window.NigriConnect?(await window.NigriConnect.sendMarks(body,()=>fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)}))).response:await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)}));
+  const res=(window.NigriConnect?(await window.NigriConnect.sendMarks(body,()=>{const init={method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)},go=()=>fetch(SYNC_URL,init);return window.NigriAuth&&window.NigriAuth.track?window.NigriAuth.track('/sync-marks',init,go):go()})).response:await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'application/json','X-Sync-Key':SYNC_KEY},body:JSON.stringify(body)}));
   const out=await res.json().catch(()=>({}));
   status.textContent=res.ok&&out.status==='success'?'Saved to Nigri'+(out.test_id?' (mark #'+out.test_id+')':''):'Not saved: '+(out.detail||out.error||res.status);
  }catch(e){status.textContent='Could not reach Nigri sync: '+e.message}finally{btn.disabled=false}

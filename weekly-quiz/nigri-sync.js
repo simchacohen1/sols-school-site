@@ -47,7 +47,7 @@
   const $ = (id) => document.getElementById(id);
   const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const arr = (v) => (typeof asArray === 'function' ? asArray(v) : (Array.isArray(v) ? v : []));
-  const gradeLabel = (c) => (c === 'wt' ? 'B3 WT' : 'B3 ET');
+  const gradeLabel = (c) => (/^(b3_)?wt(_|$)/.test(String(c)) ? 'B3 WT' : 'B3 ET');   // b3_wt_afternoon is B3 WT too
   function isoDate(ts) { const d = ts ? new Date(Number(ts)) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function displayName(id) { return (roster[id] && roster[id].name) || id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()); }
   function questionsOf(l) { return arr(l && l.quizSnapshot && l.quizSnapshot.questions); }

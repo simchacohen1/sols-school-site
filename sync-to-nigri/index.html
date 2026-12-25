@@ -20,7 +20,7 @@
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
 <link rel="image_src" href="https://sols.tools/sols-share-image.png">
-<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script><script src="../sync-to-nigri/nigri-auth.js"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261206-ids"></script>
+<script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script><script src="../sync-to-nigri/nigri-school-gate.js?v=20261107"></script><script src="../teacher-signin.js?v=20261122-one-signin"></script><script src="../sync-to-nigri/nigri-auth.js?v=20261224-failed"></script><script src="../sync-to-nigri/nigri-connect.js?v=20261224-failed"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Nigri Sync | SOLS Tools</title>
@@ -280,6 +280,7 @@
     <h1>Sync to Nigri</h1>
     <div data-nigri-connect hidden></div>
     <div data-nigri-ids hidden></div>
+    <div data-nigri-failed hidden></div>
     <div class="sub">What would you like to sync?</div>
     <div class="mode-choice-grid">
       <button class="mode-choice" type="button" id="attendanceChoice" hidden onclick="openAttendance()">
@@ -360,7 +361,7 @@
   </div>
 </div>
 
-<script src="nigri-name-match.js?v=20261129-match"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
+<script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script><script src="nigri-failed-sends.js?v=20261224-failed"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
@@ -533,15 +534,21 @@ function nigriRoster() {
   const v = classSelect.value;
   if (ROSTERS[v]) return ROSTERS[v];
   const c = dp.teacherClasses.find(x => x.id === v);
-  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
-  return ROSTERS[section] || null;
+  // An afternoon class has its own list of Nigri names (a boy can be in the afternoon only); its Nigri class is the morning's.
+  const W = window.WEEKLY_NIGRI_ROSTER, own = c && /_afternoon$/.test(c.b3ClassId || "") && W && W.rosters[c.b3ClassId];
+  if (own) return own.map(id => W.names[id]);
+  return ROSTERS[classSectionOf(c)] || null;
 }
 function sectionLabel() {
   const v = classSelect.value;
   if (ROSTERS[v]) return v;
-  const c = dp.teacherClasses.find(x => x.id === v);
-  const section = c && c.b3ClassId ? "B3 " + String(c.b3ClassId).toUpperCase() : "";
-  return ROSTERS[section] ? section : ((c && c.name) || v);
+  return classSectionOf(dp.teacherClasses.find(x => x.id === v)) || v;
+}
+// The Nigri class of a teacher's class: "B3 ET · Afternoon" (b3_et_afternoon) is "B3 ET" in Nigri.
+function classSectionOf(c) {
+  if (!c) return "";
+  const byId = window.NigriAuth.nigriClass(c.b3ClassId || "");
+  return /^B\d /.test(byId) ? byId : window.NigriAuth.nigriClass(c.name || "");
 }
 
 // A teacher's own Student Rewards classes (from the studentRewardsTeacher function) instead of the fixed list.

@@ -50,7 +50,7 @@ export async function wire(context: BrowserContext, role: 'teacher' | 'admin' | 
       orderByChild: () => ref(p), orderByKey: () => ref(p), orderByValue: () => ref(p), equalTo: () => ref(p), limitToLast: () => ref(p), limitToFirst: () => ref(p), startAt: () => ref(p), endAt: () => ref(p),
       onDisconnect: () => ({ remove: async () => {}, set: async () => {}, update: async () => {}, cancel: async () => {} }), key: 'x', toString: () => p,
     });
-    const user = { uid: 'synthetic-teacher', email: 'teacher@example.test', displayName: 'Synthetic Teacher', getIdToken: async () => 'synthetic', getIdTokenResult: async () => ({ claims: {} }) };
+    const user = { uid: 'synthetic-teacher', email: 'teacher@example.test', displayName: 'Synthetic Teacher', getIdToken: async () => 'synthetic', getIdTokenResult: async () => ({ claims: role === 'student' ? { b3StudentRole: 'student' } : {} }) };
     const auth: any = { currentUser: user, onAuthStateChanged: (cb: Function) => { setTimeout(() => cb(user), 0); return noop; }, onIdTokenChanged: (cb: Function) => { setTimeout(() => cb(user), 0); return noop; }, signOut: async () => {}, setPersistence: async () => {}, useDeviceLanguage: noop };
     const authFn: any = Object.assign(() => auth, { GoogleAuthProvider: function () { return { setCustomParameters: noop, addScope: noop }; }, Auth: { Persistence: { LOCAL: 'local', SESSION: 'session', NONE: 'none' } } });
     const database: any = Object.assign(() => ({ ref: (p?: string) => ref(p || ''), goOffline: noop, goOnline: noop }), { ServerValue: { TIMESTAMP: 0, increment: () => 0 } });

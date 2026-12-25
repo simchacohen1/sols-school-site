@@ -15,6 +15,9 @@
  * passive listeners, and does nothing else until the button is tapped. The screenshot code is downloaded only then.
  * Never runs in frames, in print, in Guest Mode, or on a page that sets <html data-no-report-bug>.
  *
+ * Boys also get "Suggest an idea" next to it (suggest-idea.js, downloaded only when tapped). It shares this file's corner,
+ * screenshot and sign-in check, and the same server function.
+ *
  * Saved by the server function bugReport (no database rules involved). Failures here are harmless and silent.
  */
 (function (root, factory) {
@@ -193,8 +196,11 @@
   }
 
   // ---- the button, parked in a free spot
-  var root_, btn, spot = null, dialogOpen = false, placeTimer = 0;
+  var root_, btn, ideaBtn, student = false, seenUser = null, spot = null, dialogOpen = false, placeTimer = 0;
   var SIZES = [{ w: 120, h: 26 }, { w: 30, h: 30, compact: true }];
+  // For a boy: both buttons side by side, then both as icons, then only the bug button (its box also leads to "Suggest an idea").
+  var PAIR = 264, PAIR_COMPACT = 66;
+  var STUDENT_SIZES = [{ w: PAIR, h: 26 }, { w: PAIR_COMPACT, h: 30, compact: true }].concat(SIZES);
 
   function el(tag, attrs, text) {
     var n = doc.createElement(tag);
@@ -252,6 +258,22 @@
     return true;
   }
 
+  // Is a boy signed in here? Only decides whether the idea button shows; the server checks again who is sending.
+  // It only LOOKS at who is signed in (while the page settles and when it changes). It never subscribes to the page's sign-in,
+  // so it cannot get in the way of it. The page's own Firebase may load after this file.
+  function watchSignIn() {
+    try {
+      var fb = win.firebase;
+      if (!fb || !fb.auth || !fb.apps || !fb.apps.length) return;
+      var user = fb.auth().currentUser || null;
+      if (user === seenUser) return;
+      seenUser = user;
+      var set = function (is) { if (user !== seenUser || is === student) return; student = is; spot = null; schedulePlace(0); };
+      if (!user || !user.getIdTokenResult) { set(false); return; }
+      user.getIdTokenResult().then(function (r) { set(!!(r.claims && r.claims.b3StudentRole === 'student')); }, function () { set(false); });
+    } catch (e) { /* not ready yet */ }
+  }
+
   function place() {
     placeTimer = 0;
     if (!root_ || dialogOpen || !allowed()) return;
@@ -266,14 +288,17 @@
       root_.style.visibility = 'hidden'; // our own box must not count as "something in the way"
       if (isFree(spot.x, spot.y, spot.w, spot.h) && spot.x + spot.w <= vw && spot.y + spot.h <= vh) keep = spot;
     } else root_.style.visibility = 'hidden';
-    var next = keep || pickSpot(vw, vh, SIZES, isFree);
+    var next = keep || pickSpot(vw, vh, student ? STUDENT_SIZES : SIZES, isFree);
     textRectCache = null;
     if (!next) { spot = null; root_.style.display = 'none'; root_.style.visibility = ''; return; }
     spot = next;
-    root_.style.display = 'block';
+    root_.style.display = 'flex';
     root_.style.left = next.x + 'px'; root_.style.top = next.y + 'px';
     root_.style.width = next.w + 'px'; root_.style.height = next.h + 'px';
-    btn.className = next.compact ? 'b3rb-btn b3rb-compact' : 'b3rb-btn';
+    btn.className = 'b3rb-btn b3rb-bug' + (next.compact ? ' b3rb-compact' : '');
+    ideaBtn.className = 'b3rb-btn b3rb-idea' + (next.compact ? ' b3rb-compact' : '');
+    ideaBtn.textContent = next.compact ? '💡' : '💡 Suggest an idea';
+    ideaBtn.style.display = student && (next.w === PAIR || next.w === PAIR_COMPACT) ? 'block' : 'none';
     btn.textContent = next.compact ? '🐞' : '🐞 Report a bug';
     root_.style.visibility = '';
   }
@@ -288,9 +313,9 @@
     placeTimer = win.setTimeout(place, delay);
   }
 
-  var CSS = '#b3-report-bug-root{all:initial;position:fixed;z-index:2147483000;display:none;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}' +
+  var CSS = '#b3-report-bug-root{all:initial;position:fixed;z-index:2147483000;display:none;gap:6px;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}' +
     '#b3-report-bug-root *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}' +
-    '#b3-report-bug-root .b3rb-btn{display:block;width:100%;height:100%;margin:0;padding:0 8px;border:1px solid rgba(100,116,139,.55);border-radius:999px;background:rgba(255,255,255,.88);color:#334155;font-size:12px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;opacity:.7}' +
+    '#b3-report-bug-root .b3rb-btn{display:block;flex:1 1 auto;min-width:0;height:100%;margin:0;padding:0 8px;border:1px solid rgba(100,116,139,.55);border-radius:999px;background:rgba(255,255,255,.88);color:#334155;font-size:12px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;opacity:.7}' +
     '#b3-report-bug-root .b3rb-btn:hover,#b3-report-bug-root .b3rb-btn:focus-visible{opacity:1;outline:2px solid #2563eb;outline-offset:1px}' +
     '#b3-report-bug-root .b3rb-compact{padding:0;font-size:15px}' +
     '#b3-report-bug-dialog{all:initial;position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);font-family:Arial,Helvetica,sans-serif}' +
@@ -337,7 +362,7 @@
   // The screenshot, taken in the browser. Resolves '' (never rejects) when it cannot be taken.
   function takeShot() {
     var done = function (v) { return typeof v === 'string' && v.indexOf('data:image/jpeg') === 0 ? v : ''; };
-    var run = function () { return Promise.resolve(win.B3ReportBugShot.capture({ ignore: '#b3-report-bug-root,#b3-report-bug-dialog' })).then(done, function () { return ''; }); };
+    var run = function () { return Promise.resolve(win.B3ReportBugShot.capture({ ignore: '#b3-report-bug-root,#b3-report-bug-dialog,#b3-idea-dialog' })).then(done, function () { return ''; }); };
     if (win.B3ReportBugShot) return run();
     return loadScript(scriptBase() + 'report-bug-shot.js?v=20261206-1').then(run, function () { return ''; });
   }
@@ -445,8 +470,18 @@
     }, recorder ? 400 : 0);
   }
 
+  // "Suggest an idea": its box is in suggest-idea.js, downloaded only when a boy taps it.
+  function openIdea() {
+    if (dialogOpen || !allowed()) return;
+    dialogOpen = true;
+    var closed = function () { dialogOpen = false; try { ideaBtn.focus(); } catch (e) { /* ignore */ } schedulePlace(50); };
+    (win.B3SuggestIdea ? Promise.resolve() : loadScript(scriptBase() + 'suggest-idea.js?v=20261224-1')).then(function () {
+      win.B3SuggestIdea.open({ el: el, takeShot: takeShot, getToken: getToken, url: FUNCTION_URL, page: { path: cleanUrl(win.location.href, 200), title: clip(doc.title, 100) }, onClose: closed });
+    }).catch(closed);
+  }
+
   function openDialog() {
-    if (dialog || !allowed()) return;
+    if (dialog || dialogOpen || !allowed()) return;
     dialogOpen = true; sending = false; audioValue = ''; shotValue = '';
     // The screenshot is taken now, of the page as it is (our own box is left out of it).
     shotPromise = takeShot().then(function (v) { shotValue = v; return v; });
@@ -470,6 +505,11 @@
     cancel.addEventListener('click', closeDialog);
     row2.appendChild(mic); row2.appendChild(go); row2.appendChild(cancel);
     card.appendChild(row2);
+    if (student) {
+      var idea = el('button', { type: 'button', class: 'b3rb-to-idea' }, '💡 Suggest an idea instead');
+      idea.addEventListener('click', function () { if (sending) return; closeDialog(); openIdea(); });
+      card.appendChild(idea);
+    }
     card.appendChild(el('div', { class: 'b3rb-status', 'aria-live': 'polite' }));
     dialog.appendChild(card);
     dialog.addEventListener('click', function (ev) { if (ev.target === dialog && !sending) closeDialog(); });
@@ -484,18 +524,23 @@
     style.textContent = CSS;
     (doc.head || doc.documentElement).appendChild(style);
     root_ = el('div', { id: 'b3-report-bug-root' });
-    btn = el('button', { type: 'button', class: 'b3rb-btn', 'aria-label': 'Report a bug', title: 'Report a bug' }, '🐞 Report a bug');
+    btn = el('button', { type: 'button', class: 'b3rb-btn b3rb-bug', 'aria-label': 'Report a bug', title: 'Report a bug' }, '🐞 Report a bug');
     btn.addEventListener('click', openDialog);
     root_.appendChild(btn);
+    ideaBtn = el('button', { type: 'button', class: 'b3rb-btn b3rb-idea', 'aria-label': 'Suggest an idea', title: 'Suggest an idea', style: 'display:none' }, '💡 Suggest an idea');
+    ideaBtn.addEventListener('click', openIdea);
+    root_.appendChild(ideaBtn);
     doc.body.appendChild(root_);
+    watchSignIn();
     place();
     // Keep out of the way when the page changes: resize, scroll, content changes (all debounced, all cheap).
     win.addEventListener('resize', function () { schedulePlace(100); });
     doc.addEventListener('scroll', function () { schedulePlace(40); }, { capture: true, passive: true });
-    try { new win.MutationObserver(function (list) { for (var i = 0; i < list.length; i++) if (!inside(list[i].target)) { schedulePlace(300); return; } }).observe(doc.body, { childList: true, subtree: true, characterData: true }); } catch (e) { /* ignore */ }
+    try { new win.MutationObserver(function (list) { watchSignIn(); for (var i = 0; i < list.length; i++) if (!inside(list[i].target)) { schedulePlace(300); return; } }).observe(doc.body, { childList: true, subtree: true, characterData: true }); } catch (e) { /* ignore */ }
     // While a page is settling, things move without being added (a font arrives, a row opens): look again often, then stop.
     // Game Show, 23 Dec 2026: the button sat on the home button until the check at 5 seconds.
     for (var at = SETTLE_EVERY_MS; at <= SETTLE_MS; at += SETTLE_EVERY_MS) win.setTimeout(place, at);
+    for (at = 0; at <= SETTLE_MS; at += 2 * SETTLE_EVERY_MS) win.setTimeout(watchSignIn, at); // the page's Firebase may still be loading
     try { new win.ResizeObserver(function () { schedulePlace(60); }).observe(doc.body); } catch (e) { /* older browser: the checks above */ }
     try { doc.fonts.addEventListener('loadingdone', function () { schedulePlace(30); }); } catch (e) { /* ignore */ }
     // A keyboard way in for a page where there is no free corner: Alt+Shift+B.

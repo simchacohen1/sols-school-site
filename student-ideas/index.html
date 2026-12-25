@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/report.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Student ideas | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/student-ideas/">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Student ideas | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="/domain-redirect.js"></script>
+<script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student ideas | SOLS Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1f2937;display:flex;flex-direction:column}
+header{background:#172033;color:#fff;padding:12px 20px;flex:0 0 auto}
+body.embed header{display:none}
+h1{margin:0;font-size:21px}.sub{color:#b9c6da;font-size:13px;margin-top:3px}
+button,select{font:inherit}
+.btn{border:1px solid #cbd5e1;border-radius:10px;padding:7px 12px;font-weight:700;cursor:pointer;background:#fff;color:#1f2937}
+.gate{text-align:center;padding:50px 20px;font-size:17px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;margin:16px}
+main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:10px 14px 12px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 8px;flex:0 0 auto;align-items:center}
+.filters label{font-size:13px;color:#475569;font-weight:700}
+.filters select{border:1px solid #cbd5e1;border-radius:10px;background:#fff;padding:6px 8px;margin-left:5px;max-width:230px}
+.tabs{display:flex;gap:6px}
+.tabs button{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#172033;color:#fff;border-color:#172033}
+.status{color:#64748b;font-size:13px}.err{color:#b91c1c}
+.split{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(260px,42%) 1fr;gap:10px}
+.box{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:auto;min-height:0}
+button.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eef2f7;background:#fff;padding:9px 12px;cursor:pointer}
+button.row:hover,button.row:focus-visible{background:#f0f9ff;outline:none}
+button.row[aria-current=true]{background:#e0f2fe}
+.row .say{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;overflow-wrap:anywhere}
+.row.new .say{font-weight:700}
+.row small{display:block;color:#64748b;font-size:12px;margin-top:3px}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;background:#dbeafe;color:#1e40af;margin-right:4px}
+.empty{padding:30px 16px;color:#64748b;text-align:center}
+.detail{padding:14px 16px}
+.idea{font-size:18px;line-height:1.45;margin:0 0 10px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:0 0 12px}
+.facts dt{color:#64748b}.facts dd{margin:0;overflow-wrap:anywhere}
+.shot{max-width:100%;max-height:46vh;border:1px solid #cbd5e1;border-radius:8px;display:block;margin:0 0 12px}
+@media(max-width:760px){.split{grid-template-columns:1fr;grid-template-rows:45% 1fr}}
+</style>
+<script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
+<header><h1>💡 Student ideas</h1><div class="sub">Ideas boys sent with the Suggest an idea button. Boys cannot see this page.</div></header>
+<div id="gate" class="gate">Checking your account…</div>
+<main id="app" style="display:none">
+ <div class="filters">
+  <div class="tabs" id="tabs" role="group" aria-label="New or read"></div>
+  <label>Class<select id="classPick"></select></label>
+  <label>Page<select id="pagePick"></select></label>
+  <button type="button" class="btn" id="reload">↻ Reload</button><span class="status" id="status" role="status"></span>
+ </div>
+ <div class="split">
+  <div class="box" id="list" aria-label="Ideas"></div>
+  <div class="box" id="detail" aria-live="polite"></div>
+ </div>
+</main>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261215-day1"></script>
+<script>
+(function(){
+'use strict';
+const URL_='https://us-central1-b3-games.cloudfunctions.net/bugReport';
+const api=window.B3SiteSettings,$=id=>document.getElementById(id);
+if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('embed');
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const PICK='<div class="empty">Pick an idea to read all of it.</div>';
+let ideas=[],show='new',openId='';
+
+async function call(body){
+  const u=firebase.auth().currentUser;
+  if(!u)throw new Error('Sign in first.');
+  const res=await fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await u.getIdToken()},body:JSON.stringify(body),cache:'no-store'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||'Could not load the ideas.');
+  return data;
+}
+function say(text,isError){$('status').textContent=text||'';$('status').className='status'+(isError?' err':'')}
+const when=ms=>{const d=new Date(ms);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
+const pageKey=i=>i.page&&i.page.path||'';
+const pageName=i=>(i.page&&i.page.title||'').split(' · ')[0]||pageKey(i)||'Unknown page';
+const picked=()=>ideas.filter(i=>(!$('classPick').value||i.classId===$('classPick').value)&&(!$('pagePick').value||pageKey(i)===$('pagePick').value));
+const inTab=(i,tab)=>tab==='all'||(tab==='read')===i.read;
+
+function fillPick(id,all,key,name){
+  const box=$(id),was=box.value,seen=new Map();
+  ideas.forEach(i=>{if(key(i)&&!seen.has(key(i)))seen.set(key(i),name(i))});
+  box.innerHTML='<option value="">'+all+'</option>'+[...seen].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>'<option value="'+esc(k)+'">'+esc(n)+'</option>').join('');
+  if(seen.has(was))box.value=was;
+}
+function draw(){
+  const rows=picked();
+  $('tabs').innerHTML=[['new','New'],['read','Read'],['all','All']].map(([k,l])=>'<button type="button" data-k="'+k+'" aria-pressed="'+(show===k)+'">'+l+' ('+rows.filter(i=>inTab(i,k)).length+')</button>').join('');
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{show=b.dataset.k;openId='';$('detail').innerHTML=PICK;draw()});
+  // The idea that is open stays in the list after it turns to "read", so the list does not jump while reading.
+  const shown=rows.filter(i=>inTab(i,show)||i.id===openId);
+  $('list').innerHTML=shown.length?shown.map(i=>'<button type="button" class="row'+(i.read?'':' new')+'" data-id="'+esc(i.id)+'" aria-current="'+(i.id===openId)+'"><span class="say" dir="auto">'+esc(i.text)+'</span><small>'+(i.read?'':'<span class="pill">New</span>')+esc(i.studentName)+' · '+esc(i.className||i.classId)+' · '+esc(when(i.at))+'</small><small>'+esc(pageName(i))+(i.hasShot?' · 📷':'')+'</small></button>').join('')
+    :'<div class="empty">'+(!ideas.length?'No ideas yet.':show==='new'?'No new ideas here.':'No ideas here.')+'</div>';
+  $('list').querySelectorAll('button.row').forEach(b=>b.onclick=()=>openIdea(b.dataset.id));
+}
+async function mark(idea,read){
+  await call({action:read?'idea-read':'idea-unread',id:idea.id});
+  idea.read=read;
+}
+async function openIdea(id){
+  const idea=ideas.find(i=>i.id===id);
+  openId=id;draw();
+  $('detail').innerHTML='<div class="detail"><p class="idea" dir="auto">'+esc(idea.text)+'</p><dl class="facts"><dt>From</dt><dd>'+esc(idea.studentName)+'</dd><dt>Class</dt><dd>'+esc(idea.className||idea.classId)+'</dd><dt>Page</dt><dd>'+esc(pageName(idea))+' <small>'+esc(pageKey(idea))+'</small></dd><dt>When</dt><dd>'+esc(when(idea.at))+'</dd></dl><div id="pic">'+(idea.hasShot?'Loading the picture…':'')+'</div><button type="button" class="btn" id="unread">Mark as new</button></div>';
+  $('unread').onclick=async()=>{try{await mark(idea,false);openId='';$('detail').innerHTML=PICK;draw()}catch(e){say(e.message,true)}};
+  try{
+    say('');
+    const [d]=await Promise.all([idea.hasShot?call({action:'idea-get',id}):null,idea.read?null:mark(idea,true)]);
+    if(openId!==id)return;
+    if(d)$('pic').innerHTML=d.screenshot?'<img class="shot" alt="The page when the idea was sent" src="'+esc(d.screenshot)+'">':'';
+    draw();
+  }catch(e){if(openId===id&&$('pic'))$('pic').textContent='';say(e.message,true)}
+}
+async function load(){
+  ideas=(await call({action:'idea-list'})).ideas||[];
+  fillPick('classPick','All classes',i=>i.classId,i=>i.className||i.classId);
+  fillPick('pagePick','All pages',pageKey,pageName);
+  openId='';$('detail').innerHTML=PICK;
+  draw();
+}
+$('classPick').onchange=$('pagePick').onchange=()=>{openId='';$('detail').innerHTML=PICK;draw()};
+$('reload').onclick=async()=>{say('Loading…');try{await load();say('')}catch(e){say(e.message,true)}};
+
+function gate(html){$('app').style.display='none';$('gate').style.display='';$('gate').innerHTML=html}
+async function start(u){
+  if(!u){
+    gate('Sign in with your Google account to see the ideas.<br><button class="btn" id="login" style="margin-top:14px" type="button">Sign in with Google</button>');
+    $('login').onclick=()=>{if(api&&api.signInWithGoogle)api.signInWithGoogle();else firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())};
+    return;
+  }
+  try{await load();$('gate').style.display='none';$('app').style.display=''}
+  catch(e){gate(esc(e.message||'Could not open the ideas.'))}
+}
+/* The server decides who may read ideas (the owner, or a teacher for his own classes); this page only asks. */
+if(window.firebase&&firebase.auth){if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);firebase.auth().onAuthStateChanged(start)}
+else $('gate').textContent='Sign-in could not start. Please refresh the page.';
+})();
+</script>
+</body></html>

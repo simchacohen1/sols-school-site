@@ -31,7 +31,7 @@ async function open(context: BrowserContext, role: 'student' | 'teacher', url = 
   await page.waitForLoadState('load');
   return { page, sent };
 }
-const button = (page: Page) => page.locator('#b3-report-bug-root button');
+const button = (page: Page) => page.locator('#b3-report-bug-root .b3rb-bug');
 
 test('the button is there, small, and never covers anything (at three window sizes)', async ({ context }) => {
   const { page } = await open(context, 'student');
@@ -200,4 +200,59 @@ test('the button is on real site pages as a student and as a teacher', async ({ 
     await expect(page.locator('#b3-report-bug-root'), `${role} ${rel}`).toHaveCount(1);
     await c.close();
   }
+});
+
+// ---- "Suggest an idea" (suggest-idea.js), boys only
+const ideaButton = (page: Page) => page.locator('#b3-report-bug-root .b3rb-idea');
+
+test('a boy has "Suggest an idea" next to the bug button, over nothing at three window sizes; a teacher does not have it', async ({ context, browser }) => {
+  const { page } = await open(context, 'student');
+  await expect(ideaButton(page)).toBeVisible();
+  const a = (await button(page).boundingBox())!, b = (await ideaButton(page).boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+  expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+  const problems = await overlapsAtEverySize(page);
+  expect(problems, problems.join('\n')).toEqual([]);
+  const other = await browser.newContext();
+  const teacher = (await open(other, 'teacher')).page;
+  await expect(button(teacher)).toBeVisible();
+  await teacher.waitForTimeout(600);
+  await expect(ideaButton(teacher)).toBeHidden();
+  await other.close();
+});
+
+test('an idea is typed and sent with the page and the picture he added; the page underneath never gets his keys', async ({ context }) => {
+  const { page, sent } = await open(context, 'student');
+  await page.evaluate(() => { (window as any).keysSeen = 0; document.addEventListener('keydown', () => { (window as any).keysSeen += 1; }); });
+  await ideaButton(page).click();
+  const box = page.locator('#b3-idea-dialog');
+  await box.getByRole('button', { name: 'Send my idea' }).click();
+  await expect(box).toContainText('Please type your idea first.');
+  await box.locator('textarea').pressSequentially('A timer please');
+  await page.keyboard.press('Escape'); // words he typed are not thrown away
+  expect(await page.evaluate(() => (window as any).keysSeen)).toBe(0);
+  await box.getByRole('button', { name: 'Add a picture of this page' }).click();
+  await expect(box.locator('img')).toBeVisible({ timeout: 15000 });
+  await box.getByRole('button', { name: 'Send my idea' }).click();
+  await expect(box).toContainText('Your idea was sent.', { timeout: 15000 });
+  expect(sent).toHaveLength(1);
+  expect(sent[0].headers.authorization).toBe('Bearer tok-student');
+  const { screenshot, ...rest } = sent[0].body;
+  expect(rest).toEqual({ action: 'idea-submit', text: 'A timer please', page: { path: '/e2e/fixtures/report-bug-page.html', title: 'Report bug fixture' } });
+  expect(screenshot.startsWith('data:image/jpeg;base64,')).toBe(true);
+  await box.getByRole('button', { name: 'Close' }).click();
+  await expect(ideaButton(page)).toBeVisible();
+});
+
+test('the bug box leads a boy to "Suggest an idea" (for a page with room for one button only), and no picture is sent unless he adds it', async ({ context }) => {
+  const { page, sent } = await open(context, 'student');
+  await expect(ideaButton(page)).toBeVisible();
+  await button(page).click();
+  await page.locator('#b3-report-bug-dialog').getByRole('button', { name: 'Suggest an idea instead' }).click();
+  const box = page.locator('#b3-idea-dialog');
+  await expect(page.locator('#b3-report-bug-dialog')).toHaveCount(0);
+  await box.locator('textarea').fill('More games');
+  await box.getByRole('button', { name: 'Send my idea' }).click();
+  await expect(box).toContainText('Your idea was sent.', { timeout: 15000 });
+  expect(sent[0].body.screenshot).toBe('');
 });

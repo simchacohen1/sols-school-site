@@ -18,8 +18,14 @@ Never captured: password fields or any field named like a password/passcode/PIN/
 - A student's report goes to their teacher first (`pending_teacher`). The teacher opens **Bug reports** (teacher home, or `bug-reports/index.html`), sees a list and can **Forward to the owner** or **Dismiss**. A teacher's, principal's or signed-out visitor's report goes straight to the owner. The owner (a site admin) has one inbox with every report and can resolve, dismiss or reopen.
 - A teacher only reaches reports of students of classes assigned to them. Limits: a boy can send one report every 2 minutes and at most 3 an hour (counted by his student id, so a second device does not help); he is told "We already got your report, thank you." and nothing more is saved. Other signed-in people: 12 an hour. Signed-out visitors: 40 an hour. (Chosen from the first day's 91 reports: one boy sent 7 in 2.5 minutes, and 14 of 31 boys sent 3 or more.)
 
+## Suggest an idea (boys)
+- A signed-in boy also gets **💡 Suggest an idea** next to the bug button (`suggest-idea.js`, downloaded when tapped). In a tight spot both become icons; when only the bug button fits, its box has "Suggest an idea instead".
+- He types the idea and may add a picture of the page. The same function `bugReport` saves it (actions `idea-*`, checks in `student-ideas-core.cjs`) under `b3StudentIdeas/`, with his name and class from his sign-in, the page and the date. **No database or storage rules change.** Limits: one every 30 seconds, 5 an hour.
+- Read on `student-ideas/index.html` (owner sidebar, and a link on Bug reports): the owner sees every idea, a teacher only those of classes assigned to them, boys none. New/read is kept for each reader apart.
+- `scripts/student-ideas-week.cjs` prints one week of ideas without names, for the owner's Sunday evening summary. It only reads.
+
 ## Deploying
 The live function is deployed from `main` by the existing Action (`deploy-functions-from-main.yml`), never by hand. Staging copy: `backend/functions-staging`.
 
 ## Tests
-`tests/bug-report-core.test.cjs`, `tests/report-bug-client.test.cjs`, `e2e/report-bug-button.spec.ts` (run with `playwright.reportbug.config.ts`), `e2e-staging/report-bug-button.spec.ts`, and the site-wide `e2e/no-overlap-every-page.spec.ts`.
+`tests/bug-report-core.test.cjs`, `tests/report-bug-client.test.cjs`, `e2e/report-bug-button.spec.ts` (run with `playwright.reportbug.config.ts`), `e2e-staging/report-bug-button.spec.ts`, `tests/student-ideas.test.cjs`, `e2e-staging/suggest-idea.spec.ts`, and the site-wide `e2e/no-overlap-every-page.spec.ts`.

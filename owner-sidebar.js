@@ -29,7 +29,8 @@
     // The school-wide games & tools defaults (starts open or closed, daily minutes, Learning/Recess category). Owner only.
     { id: 'games-defaults', icon: '🎮', title: 'Games & tools defaults', href: 'admin.html?tab=activities&panel=1' },
     { id: 'school-usage-report', icon: '📊', title: 'School usage report', href: 'school-usage-report/index.html?embed=1' },
-    { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' }
+    { id: 'bug-reports', icon: '🐞', title: 'Bug reports', href: 'bug-reports/index.html?embed=1' },
+    { id: 'student-ideas', icon: '💡', title: 'Student ideas', href: 'student-ideas/index.html?embed=1' }
   ];
 
   // One entry per page: "Tool access overview" is a section INSIDE Owner Admin (its own menu has the button), so it has no

@@ -2,6 +2,7 @@
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const core=require('./bug-report-core.cjs');
+const ideas=require('./student-ideas-core.cjs'); // "Suggest an idea": the same sign-in check and saving, its own private place (b3StudentIdeas/)
 if(!admin.apps.length)admin.initializeApp();
 // STAGING COPY of backend/functions/bug-report.js (fun-torah-tools-staging only).
 // Differences: the staging owner, and only the staging site and its preview addresses may call it.
@@ -32,13 +33,14 @@ function makeStore(){
 exports.bugReport=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInstances:10,memory:'256MiB'},async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.method!=='POST')return res.status(405).json({error:'Use POST.'});
+  const isIdea=String(req.body&&req.body.action||'').startsWith('idea-');
   try{
     const token=String(req.headers.authorization||'').replace(/^Bearer /,'');
     let identity=null;
     if(token){
       try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
     }
-    const result=await core.handle({
+    const result=await (isIdea?ideas:core).handle({
       body:req.body,identity,store:makeStore(),ownerEmail:OWNER_EMAIL,
       newId:()=>admin.database().ref().push().key,
       log:entry=>console.info('bugReport',JSON.stringify(entry))
@@ -47,6 +49,6 @@ exports.bugReport=onRequest({region:'us-central1',cors:STAGING_ORIGINS,maxInstan
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('bugReport',error);
-    return res.status(code).json({error:code===500?'The report could not be saved.':error.message,...(error.already?{already:true}:{})});
+    return res.status(code).json({error:code===500?(isIdea?'The idea could not be saved.':'The report could not be saved.'):error.message,...(error.already?{already:true}:{})});
   }
 });

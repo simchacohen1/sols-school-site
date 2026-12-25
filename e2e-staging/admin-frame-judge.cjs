@@ -10,6 +10,7 @@ const EXPECT = {
   'Games & tools defaults': { path: '/admin.html', own: /games & tools defaults|Starts each day/i },
   'School usage report': { path: '/school-usage-report/index.html', own: /Tools used|What was used|Boys active/i },
   'Bug reports': { path: '/bug-reports/index.html', own: /bug|report/i },
+  'Student ideas': { path: '/student-ideas/index.html', own: /idea/i },
 };
 const flat = f => [f, ...((f && f.frames) || []).flatMap(flat)];
 function judgeAdminItem(title, frames, sidebars) {

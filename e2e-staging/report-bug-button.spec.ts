@@ -68,7 +68,7 @@ async function fakeMic(page: Page) {
     };
   });
 }
-const bugButton = (page: Page) => page.locator('#b3-report-bug-root button');
+const bugButton = (page: Page) => page.locator('#b3-report-bug-root .b3rb-bug');
 async function openInbox(page: Page) {
   await page.goto(SITE + '/bug-reports/index.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#app')).toBeVisible({ timeout: 60000 });

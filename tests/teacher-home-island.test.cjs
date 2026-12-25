@@ -19,7 +19,7 @@ test('a teacher with Posuk Practice gets Chumash חידון and both Mishnayos t
  const t=R.renderMap({audience:'teacher',isOn:id=>id==='posuk-practice-scroll',hrefFor:x=>x.href});
  for(const name of ['Chumash חידון','Mishnayos Practice','Mishnayos חידון'])assert.ok(t.includes(name),name);
  const st=R.renderMap({audience:'student'});
- for(const name of ['Chumash חידון','Mishnayos Practice','Mishnayos חידון'])assert.ok(st.includes(name),name);
+ for(const name of ['Chumash חידון','Mishnayos','Mishnayos חידון'])assert.ok(st.includes(name),name);
  assert.ok(!R.renderMap({audience:'teacher',isOn:()=>false}).includes('Chumash'));
 });
 test('owner-only Teacher Tools never reach a teacher; grants still gate shared ones',()=>{

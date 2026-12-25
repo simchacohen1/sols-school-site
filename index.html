@@ -211,9 +211,6 @@
 .game-group-grid .yiddish-icon{width:clamp(36px,10vw,74px);height:clamp(36px,10vw,74px)}
 .game-group-grid .student-card-shell>.game-card{padding-right:clamp(3px,1vw,12px);padding-top:clamp(30px,6vw,24px)}
 .game-group-grid .card-lock{width:clamp(26px,5vw,42px);height:clamp(26px,5vw,42px);font-size:clamp(14px,2.8vw,24px);right:clamp(3px,.8vw,7px);top:clamp(3px,.8vw,7px)}
-/* Chumash Cheder has five tiles: each Practice tile sits next to its חידון tile, two per row, with Chazara across the bottom. */
-.game-group[data-game-group="learn"] .game-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row}
-.game-group[data-game-group="learn"] .game-group-grid>[data-game-id="chazara"],.game-group[data-game-group="learn"] .game-group-grid>:has(>[data-game-id="chazara"]){grid-column:1/-1}
 @media(min-width:760px){
  .game-group-grid .game-card{min-height:64px;padding:10px 8px;gap:clamp(6px,.9vw,10px);flex-direction:row}
  .game-group-grid .card-title{font-size:clamp(14px,1.6vw,18px);text-align:left}
@@ -260,7 +257,6 @@ body{background:linear-gradient(180deg,#d9f4ff 0%,#eaf9fd 32%,#f4fbf4 100%);padd
 .island-roots .game-group-grid{grid-template-columns:minmax(0,1fr);max-width:280px;margin:auto}
 .island-roots .game-card{min-height:182px}
 .island-place .game-card:focus-visible{outline:4px solid #1d6cc7;outline-offset:3px}
-@media(min-width:850px){.island-place[data-game-group="skills"]{grid-column:1}.island-place[data-game-group="more-learning"]{grid-column:2}}
 @media(max-width:750px){.island-map{grid-template-columns:1fr;border-radius:34px;padding:14px;gap:16px;border-width:6px}.island-intro{padding:15px}.island-place{padding:16px}.island-place .game-group-grid{gap:10px}.island-place .game-card{min-height:130px}.island-main .game-card{min-height:150px}}
 @media(max-width:380px){.island-place .game-group-grid{grid-template-columns:1fr}.island-place .game-group-icon{font-size:42px}}
 @media(prefers-reduced-motion:reduce){.island-place .game-card{transition:none}}
@@ -350,12 +346,9 @@ body > .subtitle::after {
 .game-group.island-place::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 8px; background: var(--c); }
 .game-group.island-place:hover { transform: translateY(-3px); }
 
-.island-map > .game-group:nth-of-type(1) { --c: #f59e0b; --soft: #fef3c7; --deep: #78350f; } /* Chumash Cheder */
-.island-map > .game-group:nth-of-type(2) { --c: #22c55e; --soft: #dcfce7; --deep: #14532d; } /* Shorashim Grove */
-.island-map > .game-group:nth-of-type(3) { --c: #ec4899; --soft: #fce7f3; --deep: #831843; } /* Skills Library */
-.island-map > .game-group:nth-of-type(4) { --c: #6366f1; --soft: #e0e7ff; --deep: #312e81; } /* Beis Midrash */
-.island-map > .game-group:nth-of-type(5) { --c: #f97316; --soft: #ffedd5; --deep: #7c2d12; } /* Class Village */
-.island-map > .game-group:nth-of-type(6) { --c: #0ea5e9; --soft: #e0f2fe; --deep: #0c4a6e; } /* Challenge Playground */
+.island-map > .game-group[data-game-group="learning"] { --c: #22c55e; --soft: #dcfce7; --deep: #14532d; } /* same colours as Teacher Home */
+.island-map > .game-group[data-game-group="class"] { --c: #ec4899; --soft: #fce7f3; --deep: #831843; }
+.island-map > .game-group[data-game-group="labs"] { --c: #6366f1; --soft: #e0e7ff; --deep: #312e81; }
 
 .game-group .game-group-head { align-items: center !important; gap: 14px !important; margin-bottom: 16px !important; }
 .game-group .game-group-icon {
@@ -387,6 +380,44 @@ body > .subtitle::after {
 .game-group .game-card:active { transform: translateY(2px) !important; box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 45%, transparent) !important; }
 .game-group .card-icon { font-size: 44px !important; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .12)); }
 .game-group .card-title { font-family: 'Fredoka', sans-serif !important; font-size: 19px !important; font-weight: 600 !important; color: var(--deep) !important; line-height: 1.2 !important; overflow-wrap: normal; word-break: normal; }
+/* Two big groups across the page, tiles in rows: nothing squeezed, and a hidden tool leaves no gap. */
+.game-container.island-map { grid-template-columns: minmax(0, 1fr) !important; }
+.island-map > .game-group[data-game-group] .game-group-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)) !important; grid-auto-flow: row !important; grid-auto-columns: auto; }
+.game-group-grid > .student-card-shell:not(:has(> .game-card:not(.hidden):not(.tile-locked-out))) { display: none; }
+.island-map .game-group-grid .student-card-shell > .game-card { padding: 14px 8px 12px !important; min-height: 134px; }
+.game-group .card-art { display: block; width: 64px; height: 64px; font-size: 0 !important; }
+.game-group .card-art svg, .game-group .card-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.game-group .game-group-icon svg { width: 44px; height: 44px; }
+/* The rows of tiles are wide, so these two stay at the top of the page instead of floating over the tiles when it scrolls. */
+body:has(#gamesArea:not(.hidden)) > .admin-button, body:has(#gamesArea:not(.hidden)) > .approval-button { position: absolute; }
+/* Once the tiles are showing on a laptop, the sky header and headings get shorter so the tools fit on one screen. */
+@media (min-width: 900px) {
+  body:has(#gamesArea:not(.hidden)) > h1 { font-size: 34px !important; padding-top: 24px !important; }
+  body:has(#gamesArea:not(.hidden)) > .subtitle { font-size: 15px !important; padding-bottom: 34px !important; }
+  body:has(#gamesArea:not(.hidden)) > .subtitle::after { height: 24px; }
+  body:has(#gamesArea:not(.hidden)) { padding-bottom: 16px; }
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { margin-top: 2px !important; padding-block: 6px !important; }
+  /* Name, class and My files on one line. */
+  body:has(#gamesArea:not(.hidden)) #studentBar.student-bar { max-width: min(1000px, 94vw) !important; width: fit-content; flex-wrap: wrap; }
+  #studentBar.student-bar > div:first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
+  #studentBar.student-bar > div:first-child > br { display: none; }
+  #studentBar.student-bar .student-saved-files, #studentBar.student-bar #changeClassWrap { margin-top: 0 !important; }
+  body:has(#gamesArea:not(.hidden)) .sign-in-cards { margin-block: 0; }
+  #gamesArea { max-width: 1320px; }
+  .island-intro { margin: 0 auto 6px !important; padding: 0 !important; }
+  .island-intro > div { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+  .island-intro h2 { font-size: 26px !important; }
+  .island-intro p { font-size: 16px !important; margin: 0 !important; }
+  .game-container.island-map { max-width: none !important; gap: 18px !important; padding: 0 12px 20px !important; }
+  .game-group.island-place { padding: 16px 18px 14px !important; }
+  .game-group .game-group-head { margin-bottom: 8px !important; }
+  .game-group .game-group-icon { width: 40px !important; height: 40px !important; min-width: 40px; border-radius: 12px; }
+  .game-group .game-group-icon svg { width: 32px; height: 32px; }
+  .game-group .game-group-title { font-size: 23px !important; }
+  .island-map > .game-group[data-game-group] .game-group-grid { gap: 12px !important; }
+  .island-map .game-group-grid .student-card-shell > .game-card { padding: 9px 6px 8px !important; min-height: 116px; gap: 6px !important; }
+  .island-map .game-group-grid .card-title { font-size: 18px !important; }
+}
 .game-group .game-card.activity-closed { background: #f1f5f9 !important; box-shadow: none !important; border: 2px dashed #cbd5e1 !important; }
 
 /* ---- Teacher Tools ---- */
@@ -458,7 +489,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261223-sols1"></script>
+<script src="shared/teacher-home-icons.js?v=20261223-sols1"></script><script src="shared/home-tool-registry.js?v=20261224-tiles3"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -510,7 +541,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   <div id="gamesArea" class="hidden">
     <div id="specialAccessNote" class="special-access-note hidden">Special access from Rabbi Cohen: while Fun Torah Tools is locked, only the activity or activities shown below are available to you.</div>
-    <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Choose a place to explore.</p></div></div>
+    <div class="island-intro"><div><h2>Welcome to Learning Island!</h2><p>Tap a picture to start.</p></div></div>
     <div class="game-container island-map" id="islandMap" aria-label="Learning Island destinations"></div>
     <script>document.getElementById("islandMap").innerHTML=B3HomeToolRegistry.renderMap({audience:"student"});</script>
     <p id="disabledMessage" class="disabled-note hidden">No activities are available right now.</p>
@@ -1678,10 +1709,8 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function startGuestTour(){
     window.B3Guest.tour([
-      {selector:'[data-game-group="learn"]',title:"Learn & Practice",text:"Daily practice: record pesukim, keep a chazara chart, and learn shorashim."},
-      {selector:'[data-game-group="more-learning"]',title:"More Learning",text:"Rashi letters, Yiddish stories and words, Halacha, and Gematria."},
-      {selector:'[data-game-group="class"]',title:"My Class",text:"The Class Gallery shows the class's work, and Student Rewards shows points earned. In Guest Mode these show sample students."},
-      {selector:'[data-game-group="challenge"]',title:"Tests & Challenges",text:"Quiz Center, practice quizzes, and the live Game Show."},
+      {selector:'[data-game-group="learning"]',title:"Learning",text:"Daily practice: record pesukim, review with Chazara, and learn Rashi letters, Shorashim, Yiddish, Halacha and Gematria."},
+      {selector:'[data-game-group="class"]',title:"Class",text:"The daily checklist, rewards, quizzes, the Class Gallery and games. In Guest Mode these show sample students."},
       {selector:'#teacherToolsSection',title:"Teacher Tools",text:"What teachers use: a live class pointer, dashboards, a name picker, and more. Guests can look, but these open only for signed-in teachers."}
     ]);
   }

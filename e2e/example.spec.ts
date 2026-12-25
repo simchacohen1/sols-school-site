@@ -50,7 +50,7 @@ test('verify every tool page can navigate back to the dashboard', async ({ page,
   await expect(page.locator('#studentNameLabel')).toHaveText('Guest', { timeout: 30000 });
 
   const dashboardItems = [
-    'Posuk Practice Scroll',
+    'Posuk Practice',
     'Chazara Chart',
     'Shorashim',
     'Rashi Letters',
@@ -76,6 +76,8 @@ test('verify every tool page can navigate back to the dashboard', async ({ page,
     await itemButton.click();
     // Some items open a tool (same tab or new tab); guest-locked items only show a "Sign in" popup.
     await page.waitForURL(url => !isHome(url), { timeout: 3000 }).catch(() => {});
+    const keepExploring = page.locator('#b3GuestUnlock').getByRole('button', { name: 'Keep exploring' });
+    if (await keepExploring.isVisible()) await keepExploring.click();
 
     const pagesAfter = context.pages();
 

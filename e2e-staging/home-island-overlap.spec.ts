@@ -36,6 +36,8 @@ async function signIn(page: Page) {
 async function headingClashes(page: Page) {
   return page.evaluate(() => {
     const box = (e: Element) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height }; };
+    // Side by side on one line is fine; written on top of each other is not.
+    const sameColumn = (a: Element, b: Element) => { const x = document.createRange(), y = document.createRange(); x.selectNodeContents(a); y.selectNodeContents(b); const p = x.getBoundingClientRect(), q = y.getBoundingClientRect(); return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1; };
     const pairs: [Element | null, Element | null, string][] = [];
     const intro = document.querySelector('.island-intro');
     pairs.push([intro?.querySelector('h2') || null, intro?.querySelector('p') || null, 'Welcome to Learning Island!']);
@@ -43,7 +45,7 @@ async function headingClashes(page: Page) {
       const t = head.querySelector('.game-group-title'), s = head.querySelector('.game-group-subtitle');
       pairs.push([t, s, (t?.textContent || '').trim()]);
     });
-    return pairs.filter(([t, s]) => t && s && box(t).h > 0 && box(s).h > 0 && box(t).bottom > box(s).top + 1)
+    return pairs.filter(([t, s]) => t && s && box(t).h > 0 && box(s).h > 0 && sameColumn(t, s) && box(t).bottom > box(s).top + 1)
       .map(([t, s, name]) => name + ' (title bottom ' + Math.round(box(t!).bottom) + ', subtitle top ' + Math.round(box(s!).top) + ')');
   });
 }

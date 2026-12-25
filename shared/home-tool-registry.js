@@ -34,7 +34,7 @@
     {id:"more-learning",icon:"🕍",title:"Learning Beis Midrash",subtitle:"Halacha and Sefer HaMitzvos",teacherSubtitle:"Halacha, Sefer HaMitzvos, and Mishnayos",extra:"",tiles:[
       {id:"halacha",title:"Halacha",icon:"📔",href:"halacha/index.html?v=20261007-teacher-sync",teacherHref:"halacha/teacher.html"},
       {id:"sefer-hamitzvos",title:"Sefer HaMitzvos",icon:"📖",href:"sefer-hamitzvos/index.html"},
-      {id:"chayus-meter",title:"Chayus Meter",studentTitle:"Davening",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"}},
+      {id:"chayus-meter",title:"Chayus Meter",icon:"🔥",href:"chayus-meter/index.html",teacherHref:"chayus-meter/teacher.html",classHref:{et:"davening_student_app_et/index.html",wt:"davening_student_app_wt/index.html"}},
       {id:"lab-shaklavtarya",key:"shakla-vtarya",classes:SHAKLA_CLASSES,title:"Shakla v'Tarya",icon:"📜",href:"shakla/index.html"},
       {id:"mishnayos-practice",title:"Mishnayos Practice (classic)",icon:"🕍",href:"mishnayos/student.html",teacherHref:"mishnayos/teacher.html",studentHome:false}]},
     {id:"class",icon:"🏡",title:"Class Village",subtitle:"Your gallery and rewards",extra:"",tiles:[
@@ -50,6 +50,14 @@
       {id:"weekly-quiz",title:"Quiz Center",icon:"📝",href:"weekly-quiz/index.html",teacherHref:"weekly-quiz/teacher.html"},
       {id:"game-show",title:"Game Show",icon:"🏆",href:"game-show/player.html",teacherHref:"game-show/teacher.html"},
       {id:"multiplayer-center",title:"Multiplayer Center",icon:"🎲",href:"multiplayer/index.html"}]}
+  ];
+  // Names the tiles carry on BOTH home pages (Teacher Home and the boys' home page), where they differ from the tool's own title.
+  var HOME_NAMES={"class-pointer":"Class Pointer","chavrusa":"Chavrusa of the Day","posuk-practice-scroll":"Posuk Practice","record-mishnayos":"Mishnayos","weekly-quiz":"Quiz Center","davening":"Davening Player","chayus-meter":"Chayus Meter"};
+  // The boys' home page: the same two groups and the same order as Teacher Home (shared/teacher-home-layout.js; a test keeps them
+  // in step). Each חידון sits next to its practice tile. Game Show is under "Teach Live" there; here it is with the class games.
+  var studentGroups=[
+    {id:"learning",art:"sec-learning",icon:"📚",title:"Learning",keys:["posuk-practice-scroll","chumash-quiz","record-mishnayos","record-mishnayos-quiz","rashi-letters","shorashim","sols-shoroshim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","chayus-meter","shakla-vtarya"]},
+    {id:"class",art:"sec-class",icon:"🏡",title:"Class",keys:["daily-checklist","student-rewards","weekly-quiz","class-activities","my-island","class-gallery","game-show","multiplayer-center"]}
   ];
   // Teacher Tools cards. audiences: who sees it. grant: a teacher needs this
   // class grant (the owner admin sees it regardless). previewTool: key used by
@@ -119,17 +127,37 @@
     return withClass(base,classId);
   }
   function withClass(href,classId){return classId?href+(href.indexOf("?")>=0?"&":"?")+"class="+encodeURIComponent(classId):href;}
+  // Teacher Home's own tile pictures (its standard "Playful" set). Tools without a picture there keep the drawn icon it uses.
+  var PICTURES=["posuk-practice-scroll","record-mishnayos","rashi-letters","shorashim","chazara","gematria","halacha","yiddish","sefer-hamitzvos","chayus-meter","daily-checklist","student-rewards","weekly-quiz","class-activities","class-gallery","game-show","multiplayer-center"];
+  function picture(key){return PICTURES.indexOf(key)>=0?'<img src="assets/teacher-icons/'+key+'.webp" alt="" width="256" height="256" decoding="async">':art(key);}
+  // The drawn icon Teacher Home uses (shared/teacher-home-icons.js), when that file is on the page.
+  function art(key){var I=root.B3TeacherHomeIcons;return I&&I.markup(key)||"";}
+  function studentMap(){
+    var left={},order=[];
+    groups.forEach(function(g){g.tiles.forEach(function(t){if(t.studentHome!==false){left[t.key||t.id]=t;order.push(t.key||t.id);}});});
+    return studentGroups.map(function(g,i){
+      var keys=g.keys.filter(function(k){return left[k];});
+      // A tool nobody placed yet still gets its tile, at the end.
+      if(i===studentGroups.length-1)keys=keys.concat(order.filter(function(k){return !studentGroups.some(function(x){return x.keys.indexOf(k)>=0;});}));
+      var cards=keys.map(function(k){
+        var t=left[k],pic=picture(k);
+        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(t.href)+'">'+(pic?'<span class="card-icon card-art" aria-hidden="true">'+pic+'</span>':iconHtml(t,"student"))+'<span class="card-title">'+esc(HOME_NAMES[k]||t.title)+'</span></a>';
+      }).join("\n");
+      return '<section class="game-group island-place" data-game-group="'+g.id+'"><div class="game-group-head"><span class="game-group-icon" aria-hidden="true">'+(art(g.art)||g.icon)+'</span><div><div class="game-group-title">'+esc(g.title)+'</div></div></div><div class="game-group-grid">'+cards+'</div></section>';
+    }).join("\n");
+  }
   // Tile grid. opts.audience "student" (index.html) or "teacher" (teacher-home).
   // Teacher: opts.isOn(grantId) decides which tiles show, opts.hrefFor(tile) the link.
   function renderMap(opts){
     opts=opts||{};
     var teacher=opts.audience==="teacher",html="";
+    if(!teacher)return studentMap();
     groups.forEach(function(g){
       var tiles=g.tiles.filter(function(t){return teacher?(t.classes?classHasTile(t.id,opts.classId):t.everyClass===true||opts.isOn(t.id)):t.studentHome!==false;});
       if(!tiles.length)return;
       var cards=tiles.map(function(t){
         var href=opts.hrefFor?opts.hrefFor(t):t.href;
-        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(!teacher&&t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc((!teacher&&t.studentTitle)||t.title)+'</span></a>';
+        return '<a class="game-card" data-game-id="'+esc(t.id)+'"'+(t.key?' data-tile-key="'+esc(t.key)+'"':'')+(t.companion?' data-companion-of="'+esc(t.id)+'"':'')+(!teacher&&t.classHref?' data-class-href-et="'+esc(t.classHref.et)+'" data-class-href-wt="'+esc(t.classHref.wt)+'"':'')+' href="'+esc(href)+'">'+iconHtml(t,teacher?"teacher":"student")+'<span class="card-title">'+esc(t.title)+'</span></a>';
       }).join("\n");
       html+='<section class="game-group island-place'+g.extra+'" data-game-group="'+g.id+'"><div class="game-group-head"><span class="game-group-icon" aria-hidden="true">'+g.icon+'</span><div><div class="game-group-title">'+esc(g.title)+'</div><div class="game-group-subtitle">'+esc((teacher&&g.teacherSubtitle)||g.subtitle)+'</div></div></div><div class="game-group-grid">'+cards+'</div></section>';
     });
@@ -168,5 +196,5 @@
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
-  root.B3HomeToolRegistry=Object.freeze({SHAKLA_SITE:SHAKLA_SITE,classTile:classTile,everyClass:everyClass,classHasTile:classHasTile,classItems:classItems,groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
+  root.B3HomeToolRegistry=Object.freeze({HOME_NAMES:HOME_NAMES,studentGroups:studentGroups,SHAKLA_SITE:SHAKLA_SITE,classTile:classTile,everyClass:everyClass,classHasTile:classHasTile,classItems:classItems,groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
 })(typeof window!=="undefined"?window:globalThis);

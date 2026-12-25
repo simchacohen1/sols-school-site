@@ -80,6 +80,53 @@
 })(typeof window !== 'undefined' ? window : null);
 
 /*
+ * "Is he in the middle of something?" (24 Dec 2026): one answer for every script that loads a page again or moves a boy to another
+ * page by itself (class change, new version, sols.tools view change, slow-load retry, Firebase retry, Follow Teacher, the lesson card).
+ * While B3UnsavedWork.busy() is true they wait and look again later; none of them may skip this.
+ * Busy = a microphone recording is running or ended a moment ago (its upload is starting), something on the page is marked
+ * data-ftt-unsaved="true", or the page itself says no to the event ftt:before-follow-navigation (its own unsaved work).
+ * If something OUTSIDE the site refreshes the browser during a recording, the browser asks first (beforeunload).
+ */
+(function (root) {
+  'use strict';
+  var AFTER_MS = 5000, MARKS = '.record-bar.recording, .rec-panel, [data-ftt-unsaved="true"], [data-follow-unsaved="true"]';
+  if (!root || !root.document || root.B3UnsavedWork) return;
+  var live = [], endedAt = 0;
+  function recording() {
+    var before = live.length;
+    live = live.filter(function (r) { return r.state !== 'inactive'; });
+    if (live.length < before) endedAt = Date.now();
+    return live.length > 0;
+  }
+  function busy() {
+    try {
+      if (recording() || Date.now() - endedAt < AFTER_MS) return true;
+      if (root.document.querySelector && root.document.querySelector(MARKS)) return true;
+      if (typeof root.CustomEvent !== 'function' || typeof root.dispatchEvent !== 'function') return false;
+      return root.dispatchEvent(new root.CustomEvent('ftt:before-follow-navigation', { cancelable: true, detail: { check: true } })) === false;
+    } catch (e) { return false; }
+  }
+  // Runs go() now, or as soon as he is done.
+  function whenFree(go) {
+    if (!busy()) { go(); return; }
+    var timer = root.setInterval(function () { if (!busy()) { root.clearInterval(timer); go(); } }, 2000);
+  }
+  var proto = root.MediaRecorder && root.MediaRecorder.prototype, start = proto && proto.start;
+  if (typeof start === 'function') proto.start = function () {
+    var rec = this, out = start.apply(rec, arguments);
+    try {   // keeping track must never get in the way of the recording itself
+      if (live.indexOf(rec) < 0) {
+        live.push(rec);
+        rec.addEventListener('stop', function () { live = live.filter(function (r) { return r !== rec; }); endedAt = Date.now(); }, { once: true });
+      }
+    } catch (e) {}
+    return out;
+  };
+  if (root.addEventListener) root.addEventListener('beforeunload', function (e) { if (recording()) { e.preventDefault(); e.returnValue = ''; } });
+  root.B3UnsavedWork = { recording: recording, busy: busy, whenFree: whenFree };
+})(typeof window !== 'undefined' ? window : null);
+
+/*
  * Slow internet (23 Dec 2026): boys saw a plain white page while a game page downloaded, and while the open/closed check
  * (game-gate.js hides the page until it knows) was waiting. It lives in this file because this is the first script on every
  * page, so it needs no extra download. While the page is blank it shows a "Loading…" screen, then says the internet is slow,
@@ -121,7 +168,7 @@
     if (retrying) return;
     var saved = null, now = Date.now();
     try { saved = JSON.parse(root.sessionStorage.getItem(KEY) || 'null'); } catch (e) { /* none */ }
-    if (!byHand && !mayRetry(saved, now)) return;
+    if (!byHand && (!mayRetry(saved, now) || (root.B3UnsavedWork && root.B3UnsavedWork.busy()))) return;
     retrying = true;
     try { root.sessionStorage.setItem(KEY, JSON.stringify(byHand ? { n: 0, at: now } : { n: (saved && now - saved.at < WINDOW_MS ? saved.n : 0) + 1, at: now })); } catch (e) { if (!byHand) { retrying = false; return; } }
     api.asked = true; draw();
@@ -196,7 +243,7 @@
   try {
     if (window.top !== window.self || window.__b3FirebaseRecoverStarted) return;
     var s = document.createElement("script");
-    s.src = "/firebase-recover.js?v=20261207-1";
+    s.src = "/firebase-recover.js?v=20261224-hold1";
     s.async = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}

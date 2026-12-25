@@ -238,9 +238,10 @@ test('Posuk work guard protects active microphone, unsaved captured audio, redo 
   const ready={mediaRecorder:null,translationRecorder:null,chunkFixRecorder:null,wordFixRecorder:null,
     translationSessionActive:false,translationPillPhase:'idle',currentAudio:{},attemptSaved:{},
     translationSegments:{},translationGradedResults:{},comprehensionQResults:{},
-    document:{querySelectorAll:()=>[],querySelector:()=>null}};
+    combinedWorkUnsaved:()=>false,document:{querySelectorAll:()=>[],querySelector:()=>null}};
   const file='record_pesukim/student.html';
   assert.equal(workGuard(file,ready),false);
+  assert.equal(workGuard(file,{...ready,combinedWorkUnsaved:()=>true}),true);
   assert.equal(workGuard(file,{...ready,mediaRecorder:{state:'recording'}}),true);
   assert.equal(workGuard(file,{...ready,currentAudio:{hebrew:{}}}),true);
   assert.equal(workGuard(file,{...ready,currentAudio:{hebrew:{}},attemptSaved:{hebrew:true}}),false);

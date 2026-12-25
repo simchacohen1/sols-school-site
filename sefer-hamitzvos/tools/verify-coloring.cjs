@@ -11,7 +11,7 @@ function fixture(local=new Map(),remote=new Map()){
  const els=new Map(),session=new Map([['b3Games_studentId','synthetic-only'],['b3Games_studentClass','synthetic-class']]);let scale=1;
  function element(type='div'){
   const e=type==='canvas'?createCanvas(300,150):type==='image'?new Picture():{};
-  Object.assign(e,{style:{},dataset:{},children:[],events:{},textContent:'',value:'20',classList:{toggle(){},add(){},remove(){}},setAttribute(){},appendChild(child){this.children.push(child)},replaceChildren(){this.children=[]},addEventListener(name,fn){this.events[name]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:10,top:20,width:this.width*scale,height:this.height*scale}}});return e;
+  Object.assign(e,{style:{},dataset:{},children:[],events:{},textContent:'',value:'20',classList:{toggle(){},add(){},remove(){}},setAttribute(){},removeAttribute(k){delete this[k];if(k==='src')this.requestedSrc=undefined},appendChild(child){this.children.push(child)},replaceChildren(){this.children=[]},addEventListener(name,fn){this.events[name]=fn},setPointerCapture(){},getBoundingClientRect(){return {left:10,top:20,width:this.width*scale,height:this.height*scale}}});return e;
  }
  const document={getElementById(id){if(!els.has(id))els.set(id,element(['paint','fillPaint'].includes(id)?'canvas':id==='outline'?'image':'div'));return els.get(id)},createElement(type){return element(type)},querySelectorAll(selector){return selector==='#dayCards button'?els.get('dayCards')?.children||[]:[]}};
  const api=map=>({getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,String(v))});
@@ -35,7 +35,9 @@ function fixture(local=new Map(),remote=new Map()){
   f.local.set(key,value);f.remote.set(path,{strokes:JSON.parse(value),updatedAt:1});replacedOldRecords.set(n,{key,path,value});
  }
  await f.ready(484);
- for(const n of [1,475,484,487,495,496,497,498,499,500,501,502,503,613]){
+ // Cards 1 and 613 only have the older company picture: none is shown (owner, 24 Dec 2026).
+ for(const n of [1,613]){f.run(`load(${n})`);await new Promise(r=>setTimeout(r,200));assert.equal(f.els.get('outline').src,undefined,`card ${n} shows no picture`);assert.equal(f.run('paintLoading'),false);}
+ for(const n of [475,484,487,495,496,497,498,499,500,501,502,503,576]){
   await f.ready(n);
   if(n===502||n===503){assert.equal(f.run('strokes.length'),0,`card ${n} does not replay old artwork strokes`);const old=replacedOldRecords.get(n);assert.equal(f.local.get(old.key),old.value,`card ${n} keeps its historical local coloring`);}
   const seeds=f.run(`(()=>{const d=regionMask.labels,w=cv.width,counts=new Map(),seeds=new Map();for(let i=0;i<d.length;i++){const id=d[i];if(id){counts.set(id,(counts.get(id)||0)+1);seeds.set(id,i)}}return [...counts].filter(([,n])=>n>=9).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([id])=>{const i=seeds.get(id);return[i%w,Math.floor(i/w)]})})()`);

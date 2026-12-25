@@ -75,7 +75,7 @@ test('the boys\' page: whole posuk first, both levels, and Split into parts is u
   assert.match(student, /id="splitOnBtn"[^>]*>✂️ Split into parts</);
   assert.match(student, /id="smallOnBtn"[^>]*>🧩 Smaller parts</);
   assert.match(student, /const parts = B3PosukSplit\.splitPosuk\(currentPosukText\);/);
-  assert.match(student, /texts\.length > B3SmallerParts\.MAX_PARTS/, 'saved smaller parts come back after leaving');
+  assert.match(student, /t\.length <= B3SmallerParts\.MAX_PARTS/, 'saved smaller parts come back after leaving');
 });
 
 // Two side by side looked like it went down but went right to left, so boys recorded in the wrong order (23 Dec 2026).

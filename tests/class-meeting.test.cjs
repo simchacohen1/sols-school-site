@@ -114,7 +114,7 @@ test('the gate works out the meeting class before it opens anything, and says wh
   const gate = read('game-gate.js');
   const at = gate.indexOf('window.B3ClassMeeting.current({'), open = gate.indexOf('    studentActive=true;\n');
   assert.ok(at > 0 && at < open, 'asked before he counts as let in');
-  assert.match(gate, /if\(meeting&&meeting!==studentClassId\)\{\n\s+meetingMove=meeting;studentClassId="";/);
+  assert.match(gate, /if\(meeting&&meeting!==studentClassId&&!\(window\.B3ClassMeeting\.busy&&window\.B3ClassMeeting\.busy\(\)\)\)\{\n\s+meetingMove=meeting;studentClassId="";/);
   assert.ok(gate.indexOf('if(meetingMove){') < gate.indexOf('if(!studentActive){\n      // A missing'), 'checked before every "open" rule');
 });
 test('home: no "Change class" while a class of his is meeting, and a pick cannot keep him out of it', () => {

@@ -173,7 +173,7 @@
     meetingBusy = true;
     try {
       if (!window.B3ClassDay) await load(new URL('class-day.js?v=20261215-day1', base).href);
-      if (!window.B3ClassMeeting) await load(new URL('class-meeting.js?v=20261215-day1', base).href);
+      if (!window.B3ClassMeeting) await load(new URL('class-meeting.js?v=20261224-hold1', base).href);
       meetingOn = await window.B3ClassMeeting.isBoy(studentId);
       if (meetingOn) { await window.B3ClassMeeting.refresh(myClassIds); evaluate(); }
     } catch (e) { /* no answer: what is known stays, and it is asked again */ }

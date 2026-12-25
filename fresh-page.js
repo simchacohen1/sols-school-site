@@ -37,7 +37,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { freshPag
   // Past the browser's saved copies, also for scripts without a version number.
   const absolute = doc => Array.from(doc.querySelectorAll('script[src], link[rel="stylesheet"][href]')).map(el => new URL(el.getAttribute('src') || el.getAttribute('href'), location.href).href);
 
-  function busy() { try { return typeof window.__chayusMicOn === 'function' && window.__chayusMicOn(); } catch (_) { return false; } }
+  function busy() { try { return (typeof window.__chayusMicOn === 'function' && window.__chayusMicOn()) || !!(window.B3UnsavedWork && window.B3UnsavedWork.busy()); } catch (_) { return false; } }
   function banner() {
     if (document.getElementById('freshPageBanner')) return;
     const bar = document.createElement('div');

@@ -218,6 +218,8 @@
     // new user a moment BEFORE the page has saved who signed in, so reloading now would wipe the form and make the student type
     // everything again. Wait: the check runs again every 1.5 seconds and reloads once the sign-in has finished.
     if (root.__b3SignInBusy) return;
+    // Never while he is recording or has unsaved work (B3UnsavedWork in domain-redirect.js): the same check runs again in 1.5 seconds.
+    if (root.B3UnsavedWork && root.B3UnsavedWork.busy()) return;
     // The view changes: remember it and load the page again in the new view.
     writeFull(wantFull);
     full = wantFull;

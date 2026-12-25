@@ -64,7 +64,8 @@
     if (verdict === 'reload') {
       writeTries(root.sessionStorage, tries + 1, now);
       showBar(doc, 'Part of this page did not load. Trying again…', false);
-      root.setTimeout(function () { root.location.reload(); }, 1500);
+      // Never while he is recording or has unsaved work (B3UnsavedWork in domain-redirect.js): it waits until he is done.
+      root.setTimeout(function () { var again = function () { root.location.reload(); }; if (root.B3UnsavedWork) root.B3UnsavedWork.whenFree(again); else again(); }, 1500);
     } else {
       showBar(doc, 'Part of this page did not load (the internet may be slow).', true);
     }

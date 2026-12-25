@@ -124,6 +124,17 @@ test("a shared screen stays beside a boy's game, can be hidden, and opens large 
   expect((await where(other)).width).toBe(1366);
   await shot(other, 'boy-on-home-page-lesson-is-large');
 
+  // 24 Dec 2026: he presses Back to Activity on Home. It stays closed when his page loads again, and he can open it himself.
+  await other.locator('#fttTeacherLessonOverlay button').filter({ hasText: 'Back to Activity' }).first().click();
+  await expect(overlay(other)).toBeHidden();
+  await other.reload({ waitUntil: 'domcontentloaded' }); await linked(other);
+  const openAgain = other.locator('#fttShowTeacherLesson');
+  await expect(openAgain).toBeVisible({ timeout: 60000 });
+  await other.waitForTimeout(6000);
+  await expect(overlay(other), 'still closed after the page loaded again').toBeHidden();
+  await shot(other, 'boy-on-home-page-closed-lesson-stays-closed-after-reload');
+  await openAgain.click(); await expect(overlay(other)).toBeVisible();
+
   // Every game and activity: beside the page, nothing under it, nothing overlapping.
   for (const [name, url] of GAMES) {
     await boy.goto(SITE + url.replace('CLASS', CLASS), { waitUntil: 'domcontentloaded' });

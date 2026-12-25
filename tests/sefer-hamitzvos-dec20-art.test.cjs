@@ -5,7 +5,7 @@ test('Dec 20–26 selects the eight approved artwork files without changing the 
  const m=cal.cardMap(days);
  const html=fs.readFileSync('sefer-hamitzvos/index.html','utf8');
  const bank=new Map(),storage=new Map();
- const el=()=>({style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},appendChild(child){this.children.push(child);},replaceChildren(){this.children=[];},children:[],addEventListener(){},getContext(){return {clearRect(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}});
+ const el=()=>({style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},removeAttribute(k){delete this[k];},appendChild(child){this.children.push(child);},replaceChildren(){this.children=[];},children:[],addEventListener(){},getContext(){return {clearRect(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}});
  const doc={getElementById(id){if(!bank.has(id))bank.set(id,el());return bank.get(id);},querySelectorAll(){return bank.get('dayCards')?.children||[];},createElement:el};
  const store={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
  const Date2=class extends Date{constructor(...v){super(...(v.length?v:['2026-12-20T14:00:00Z']));}};
@@ -32,5 +32,5 @@ test('Dec 20–26 selects the eight approved artwork files without changing the 
   if(i<expected.length-1)bank.get('tomorrow').onclick();
  }
  bank.get('today').onclick();bank.get('yesterday').onclick();
- assert.doesNotMatch(bank.get('outline').src,/20261220-vayechi/);
+ assert.equal(bank.get('outline').src,undefined,'Dec 19 has no drawing of our own: no picture (24 Dec 2026)');
 });

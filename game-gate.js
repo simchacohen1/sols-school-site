@@ -1048,11 +1048,12 @@
     meetingMove="";meetingNow="";
     if(valid.length>1){
       if(!window.B3ClassDay)await loadOneScript(new URL("class-day.js?v=20261215-day1",rootBase).href);
-      if(!window.B3ClassMeeting)await loadOneScript(new URL("class-meeting.js?v=20261215-day1",rootBase).href);
+      if(!window.B3ClassMeeting)await loadOneScript(new URL("class-meeting.js?v=20261224-hold1",rootBase).href);
       await authReadyPromise;
       var meeting=await window.B3ClassMeeting.current({studentId:studentId,signedIn:studentClassId,classIds:valid.map(function(m){return String(m.classId);}).filter(function(id,i,all){return all.indexOf(id)===i;}),
         read:function(id,path){return fetchJson(databaseUrl()+"/"+path+".json");}});
-      if(meeting&&meeting!==studentClassId){
+      // Recording or unsaved work: he stays in this class until he is done (asked again at the next check).
+      if(meeting&&meeting!==studentClassId&&!(window.B3ClassMeeting.busy&&window.B3ClassMeeting.busy())){
         meetingMove=meeting;studentClassId="";
         void window.B3ClassMeeting.move(meeting).then(function(result){meetingResult=result;if(meetingMove&&lastSettings)decide(lastSettings);});
         return "";

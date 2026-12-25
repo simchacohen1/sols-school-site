@@ -171,6 +171,8 @@ try{
   };
  }
 }catch(error){console.warn('Sefer mask worker unsupported',error);maskWorker=null;}
+// Owner, 24 Dec 2026: only our own drawings are shown, never the older company pictures.
+function ownPicture(card){return newArt.has(Number(card))||weeklyArt.has(Number(card));}
 function load(n){
  if(!canBrowseDates){
   const today=calendar.studyToday(new Date(),window.FTTSunTimes);
@@ -180,7 +182,7 @@ function load(n){
  }
  // Finish an interrupted brush stroke against the OLD card, never the new one.
  if(active){active=null;persist();}
- $('workspace').classList.toggle('hidden',false);$('colorControls').classList.toggle('hidden',false);
+ $('workspace').classList.toggle('hidden',false);
  num=Math.max(1,Math.min(613,Number(n)||1));
  $('card').value=num;active=null;
  $('mitzvahDescription').textContent=window.FTT_MITZVAH_DESCRIPTIONS?.[refByCard[num]]||'';
@@ -190,17 +192,24 @@ function load(n){
  document.querySelectorAll('#dayCards button').forEach(b=>{
   const on=Number(b.dataset.card)===num;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',String(on));
  });
- const img=$('outline'),loadRevision=++artLoadRevision,loadedCard=num;
+ const img=$('outline'),loadRevision=++artLoadRevision,loadedCard=num,hasPicture=ownPicture(num);
+ $('colorControls').classList.toggle('hidden',!hasPicture);if(cv.parentElement)cv.parentElement.hidden=!hasPicture;
  paintLoading=true;regionMask=null;sourcePixels=null;
  $('workspace').classList.add('picture-loading');
  clearTimeout(navigationTimer);
  img.onload=null;img.onerror=null;
- $('notice').textContent='Opening picture…';
+ $('notice').textContent=hasPicture?'Opening picture…':'';
  // Rapid Previous/Next clicks render only the final picture. Avoid decoding
  // and segmenting every intermediate card, which previously froze the page.
  navigationTimer=setTimeout(()=>{
   if(loadRevision!==artLoadRevision)return;
   window.FTTSeferWordActivity&&window.FTTSeferWordActivity.open(refByCard[loadedCard],loadedCard);
+  if(!hasPicture){ // No drawing of our own yet: no picture at all. His earlier coloring of this card stays saved, untouched.
+   img.removeAttribute('src');strokes=[];redoStack=[];paintRevision++;paintLoading=false;
+   $('workspace').classList.remove('picture-loading');saveStatus('');
+   $('notice').textContent='The coloring picture for this mitzvah is coming soon.';
+   return;
+  }
   img.onload=()=>{
    if(loadRevision!==artLoadRevision)return;
    cv.width=img.naturalWidth;cv.height=img.naturalHeight;

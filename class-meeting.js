@@ -124,9 +124,12 @@
     return changed ? url.href : '';
   }
   var moving = null;
-  // -> 'moved' (the page is loading again), 'signin' (he has to sign in again) or 'failed' (tried again later)
+  // He is recording or has unsaved work (B3UnsavedWork in domain-redirect.js): not now. The callers ask again by themselves.
+  function busy() { return !!(root.B3UnsavedWork && root.B3UnsavedWork.busy()); }
+  // -> 'moved' (the page is loading again), 'signin' (he has to sign in again), 'busy' or 'failed' (both: tried again later)
   function move(classId) {
     if (moving) return moving;
+    if (busy()) return Promise.resolve('busy');
     moving = (async function () {
       var from = store('b3Games_studentClass'), pin = store('b3Games_classPin').trim(), name = store('b3Games_studentName');
       if (!pin || !name) return 'signin';
@@ -137,6 +140,7 @@
       if (r.status === 401 || r.status === 403) return 'signin';
       var data = r.ok ? await r.json() : null;
       if (!data || !data.customToken || data.classId !== classId) return 'failed';
+      if (busy()) return 'busy';   // he began to record while the class was being looked up
       var auth = root.firebase.auth();
       await auth.setPersistence(root.firebase.auth.Auth.Persistence.SESSION);
       await auth.signInWithCustomToken(data.customToken);
@@ -151,7 +155,7 @@
     return moving;
   }
 
-  var api = { meetingOf: meetingOf, usualHours: usualHours, pick: pick, refresh: refresh, known: known, current: current, isBoy: isBoy, move: move, address: address,
+  var api = { meetingOf: meetingOf, usualHours: usualHours, pick: pick, refresh: refresh, known: known, current: current, isBoy: isBoy, move: move, busy: busy, address: address,
     reset: function () { saved = {}; moving = null; } };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.B3ClassMeeting = api;

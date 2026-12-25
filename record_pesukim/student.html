@@ -2333,7 +2333,7 @@ let activeRecordingType = null; // 'hebrew' | 'translate' | 'comprehension'
 window.addEventListener('ftt:before-follow-navigation',event=>{
   const recorders=[mediaRecorder,translationRecorder,chunkFixRecorder,wordFixRecorder];
   const statuses=[...document.querySelectorAll('[id$="Status"], [id$="status"]')];
-  if(recorders.some(r=>r&&r.state!=='inactive') || document.querySelector('[title="Checking…"]') || translationSessionActive ||
+  if(combinedWorkUnsaved() || recorders.some(r=>r&&r.state!=='inactive') || document.querySelector('[title="Checking…"]') || translationSessionActive ||
      translationPillPhase!=='idle' ||
      Object.entries(currentAudio).some(([task,blob])=>blob&&!attemptSaved[task]) ||
      Object.entries(translationSegments).some(([idx,segment])=>segment?.blob&&translationGradedResults[idx]?.evidenceSaved!==true) ||
@@ -2749,8 +2749,28 @@ function enterApp(){
 /* ---------- Deep link from My Progress ----------
    Lets a tile on progress.html link straight to a specific perek/posuk
    here, as if the student had picked it from the dropdowns themselves. */
+// The page was loaded again (by him, the computer or the site): the posuk he was on opens again, so his saved parts are right there.
+const OPEN_POSUK_KEY = 'posukPractice_openPosuk';
+function rememberOpenPosuk(sefer, perek, from, to){
+  if(teacherPreview || !studentId) return;
+  try{ sessionStorage.setItem(OPEN_POSUK_KEY, JSON.stringify({ studentId, sefer, perek, from, to })); }catch(_e){}
+}
+let openPosukUsed = false;
+function posukBeforeReload(){
+  if(teacherPreview || !studentId || openPosukUsed) return null;
+  openPosukUsed = true;
+  try{
+    const nav = performance.getEntriesByType('navigation')[0], was = JSON.parse(sessionStorage.getItem(OPEN_POSUK_KEY) || 'null');
+    return nav && nav.type === 'reload' && was && was.studentId === studentId && was.perek && was.from ? was : null;
+  }catch(_e){ return null; }
+}
 function applyDeepLinkFromURL(){
   const params = new URLSearchParams(window.location.search);
+  const was = posukBeforeReload();
+  if(was){
+    params.set('sefer', was.sefer); params.set('perek', was.perek); params.set('posuk', was.from);
+    if(was.to) params.set('endPosuk', was.to); else params.delete('endPosuk');
+  }
   const perekParam = parseInt(params.get('perek'));
   const posukParam = parseInt(params.get('posuk'));
   const endPosukParam = parseInt(params.get('endPosuk'));
@@ -3953,6 +3973,7 @@ function showPosuk(parsha, perekNum, posukNum, text, translation, endPosukNum = 
   currentPosukTranslation = translation || "";
   currentIsRange = isRange;
   currentParshaName = parsha;
+  rememberOpenPosuk(selectedSefer, perekNum, posukNum, isRange ? endPosukNum : 0);
   currentSelectionParts = Array.isArray(selectionParts) && selectionParts.length
     ? selectionParts.map(p => ({ ...p, text: stripMeteg(p.text || '') }))
     : [{ posukNum, text, translation: translation || '', key: parsha.replace(/\s+/g,'') + '_' + perekNum + '_' + posukNum }];
@@ -7633,6 +7654,12 @@ let splitRecorder = null, splitRecIdx = -1, splitStream = null, splitChunks = []
 function splitRecordedCount(){ return splitRecs.filter(Boolean).length; }
 function splitAllRecorded(){ return splitOn && splitRecs.length >= 2 && splitRecs.every(Boolean); }
 function splitAllSaved(){ return splitRecs.every(r => r && r.saved); }
+// A part or the whole posuk is being recorded, or is recorded and not saved yet: nothing may load the page again (see B3UnsavedWork).
+function combinedWorkUnsaved(){
+  if(teacherPreview) return false;
+  return combinedBusy || !!combinedRecorder || splitRecIdx >= 0 || !!(combinedBlob && !combinedUploaded) || splitRecs.some(r => r && r.blob && !r.saved);
+}
+window.addEventListener('beforeunload', e => { if(combinedWorkUnsaved()){ e.preventDefault(); e.returnValue = ''; } });
 function wholeRecordingExists(){ return !!(combinedBlob || combinedUploaded || combinedRecorder); }
 function canSendNow(){ return splitOn ? splitAllRecorded() : hasCombinedRecording(); }
 /* Smaller parts of what is on screen: { key, texts }, or null while loading and when the posuk has no stored list. */
@@ -7657,7 +7684,7 @@ async function loadSmallerParts(){
 // Shows the Split buttons, or the sections, or the normal single recorder, whichever fits right now.
 function applySplitUi(){
   const S = window.B3PosukSplit;
-  const free = !combinedLocked && !splitOn && !!currentPosukKey && !wholeRecordingExists();
+  const free = !combinedLocked && !savedCheckOn && !splitOn && !!currentPosukKey && !wholeRecordingExists();
   const canSplit = free && !!S && S.canSplit(currentPosukText), canSmall = free && !!smallerTexts();
   combinedEl('splitToggleRow').classList.toggle('hidden', !canSplit && !canSmall);
   combinedEl('splitOnBtn').classList.toggle('hidden', !canSplit);
@@ -7878,33 +7905,62 @@ async function deleteSplitPart(i){
 }
 
 // Brings back parts that were saved earlier but never sent (and turns the Split view back on for them).
+// 24 Dec 2026: a boy who tapped "Smaller parts" before this finished got an empty list and recorded everything again. Now an open list
+// is filled in too: whatever he has not recorded yet comes from what is saved, also when it was saved over more than one visit.
 async function restoreSplitDraft(key, subs, token){
-  if(teacherPreview || !studentId || splitOn || wholeRecordingExists()) return;
+  if(teacherPreview || !studentId || wholeRecordingExists()) return;
   let tries;
   try{ tries = (await db.ref('posukPractice/attempts/' + studentId + '/' + key).once('value')).val() || {}; }
   catch(err){ console.warn('Could not look for saved parts', err); return; }
-  const drafts = Object.entries(tries).filter(([id, a]) => a && a.partAudio && a.combinedSubmitted !== true && !a.combinedDiscarded && !(subs && subs[id]))
+  const norm = t => String(t || '').trim().split(/\s+/).join(' ');
+  const textsOf = a => Array.isArray(a.partTexts) ? a.partTexts.map(t => String(t || '')) : [];
+  const drafts = Object.entries(tries).filter(([id, a]) => a && a.partAudio && a.combinedSubmitted !== true && !a.combinedDiscarded && !(subs && subs[id]) && !(splitDraft && splitDraft.id === id))
+    .filter(([, a]) => { const t = textsOf(a); return t.length >= 2 && t.length <= B3SmallerParts.MAX_PARTS && norm(t.join(' ')) === norm(currentPosukText); })   // still this posuk's text
     .sort((x, y) => (Number(y[1].timestamp) || 0) - (Number(x[1].timestamp) || 0));
   if(!drafts.length) return;
-  const [id, a] = drafts[0];
-  const texts = Array.isArray(a.partTexts) ? a.partTexts.map(t => String(t || '')) : [];
-  const norm = t => String(t || '').trim().split(/\s+/).join(' ');
-  if(texts.length < 2 || texts.length > B3SmallerParts.MAX_PARTS || norm(texts.join(' ')) !== norm(currentPosukText)) return;   // not this posuk's text any more
-  const restored = [];
-  for(const [n, v] of Object.entries(a.partAudio || {})){
-    const idx = Number(n) - 1;
-    if(!v || !v.path || !(idx >= 0 && idx < texts.length)) continue;
-    try{ restored.push([idx, v, await storage.ref(v.path).getDownloadURL()]); }
-    catch(err){ console.warn('Saved part recording not available', err); }
+  const begun = () => splitOn && (splitRecIdx >= 0 || splitRecordedCount() > 0 || !!splitDraft || !!splitDraftPromise);
+  const same = (texts, level) => ([, a]) => (a.splitLevel === 'small' ? 'small' : '') === level && textsOf(a).join('|') === texts.join('|');
+  const texts = begun() ? splitTexts.slice() : textsOf(drafts[0][1]), level = begun() ? splitLevel : (drafts[0][1].splitLevel === 'small' ? 'small' : '');
+  const mine = drafts.filter(same(texts, level));
+  const found = [], broken = {};   // part -> its newest saved recording
+  for(const [id, a] of mine){
+    for(const [n, v] of Object.entries(a.partAudio || {})){
+      const idx = Number(n) - 1;
+      if(!v || !v.path || !(idx >= 0 && idx < texts.length) || found[idx]) continue;
+      try{ found[idx] = { id, v, url: await storage.ref(v.path).getDownloadURL() }; }
+      catch(err){ broken[id] = true; console.warn('Saved part recording not available', err); }
+    }
   }
-  if(token !== combinedLoadToken || key !== currentPosukKey || splitOn || wholeRecordingExists() || combinedLocked) return;
-  if(!restored.length) return;
-  splitOn = true; splitLevel = a.splitLevel === 'small' ? 'small' : ''; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
-  splitDraft = { key, id, ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id) };
-  restored.forEach(([idx, v, url]) => { splitRecs[idx] = { blob: null, mime: v.mime || '', ext: mimeTypeToExtension(v.mime || 'audio/webm'), durationMs: Number(v.durationMs) || 0, url, path: v.path, saved: true }; });
-  renderSplitRows(); applySplitUi();
-  combinedEl('combinedMsg').textContent = '✓ Your saved parts from ' + combinedDate(a.timestamp) + ' are back. They are NOT SENT to your teacher yet.';
+  if(token !== combinedLoadToken || key !== currentPosukKey || wholeRecordingExists() || combinedLocked) return;
+  if(!found.some(Boolean)) return;
+  if(begun()){ if(splitTexts.join('|') !== texts.join('|') || splitLevel !== level) return; }
+  else{
+    splitOn = true; splitLevel = level; splitKey = key; splitTexts = texts; splitRecs = texts.map(() => null);
+    splitDraft = { key, id: mine[0][0], ref: db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + mine[0][0]) };
+    renderSplitRows(); applySplitUi();
+  }
+  const added = [];
+  found.forEach((f, idx) => {
+    if(!f || splitRecs[idx] || splitRecIdx === idx) return;
+    splitRecs[idx] = { blob: null, mime: f.v.mime || '', ext: mimeTypeToExtension(f.v.mime || 'audio/webm'), durationMs: Number(f.v.durationMs) || 0, url: f.url, path: f.v.path, saved: true };
+    added.push([idx, f]);
+  });
+  drawAllSplitRows();
+  if(added.length) combinedEl('combinedMsg').textContent = '✓ Your saved parts from ' + combinedDate(mine[0][1].timestamp) + ' are back. They are NOT SENT to your teacher yet.';
   refreshSplitSend();
+  // Parts saved in another visit are joined into the one draft that gets sent. Nothing is deleted.
+  try{
+    const draft = await ensureSplitDraft(key);
+    for(const [idx, f] of added){
+      if(f.id === draft.id) continue;
+      if(key !== splitKey || !splitRecs[idx] || splitRecs[idx].path !== f.v.path) return;
+      await draft.ref.child('partAudio/' + (idx + 1)).set(f.v);
+    }
+    for(const [id] of mine){ if(id !== draft.id && !broken[id]) await db.ref('posukPractice/attempts/' + studentId + '/' + key + '/' + id).update({ combinedDiscarded: true, combinedDiscardedAt: Date.now(), joinedInto: draft.id }); }
+  }catch(err){
+    console.warn('Could not join the saved parts', err);
+    added.forEach(([idx, f]) => { if(key === splitKey && splitRecs[idx] && splitRecs[idx].path === f.v.path && !(splitDraft && f.id === splitDraft.id)) splitRecs[idx].notJoined = f.v; });
+  }
 }
 
 async function submitSplitParts(){
@@ -7917,6 +7973,7 @@ async function submitSplitParts(){
   try{
     // Any part that is not saved yet is saved now, so the teacher gets every part.
     for(let i = 0; i < splitRecs.length; i++){ if(splitRecs[i] && !splitRecs[i].saved && splitRecs[i].blob) await saveSplitPart(i, key); }
+    for(let i = 0; i < splitRecs.length; i++){ const r = splitRecs[i]; if(r && r.notJoined && splitDraft){ await splitDraft.ref.child('partAudio/' + (i + 1)).set(r.notJoined); r.notJoined = null; } }
     const draft = splitDraft;
     if(!splitAllSaved() || !draft || draft.key !== key) throw new Error('Some recordings could not be saved. Check your internet, then tap Send again.');
     const user = window.firebase && firebase.auth && firebase.auth().currentUser;
@@ -7944,7 +8001,7 @@ async function submitSplitParts(){
 function setCombinedLocked(locked){
   combinedLocked = !!locked;
   updateCombinedUnsent();
-  combinedEl('combinedRecordBtn').disabled = combinedLocked;
+  combinedEl('combinedRecordBtn').disabled = combinedLocked || savedCheckOn;
   if(combinedLocked){ combinedEl('combinedSubmitBtn').classList.add('hidden'); combinedEl('combinedPracticeOnlyTag').classList.add('hidden'); }
   applySplitUi();
   if(splitOn) drawAllSplitRows();
@@ -7994,7 +8051,25 @@ function combinedStatusLabel(s){
   return '';
 }
 
+// While his saved recordings are being looked up he cannot start over by accident. Never longer than 8 seconds (slow internet).
+let savedCheckOn = false;
+function savedCheck(on){
+  if(savedCheckOn === on) return;
+  savedCheckOn = on;
+  combinedEl('combinedRecordBtn').disabled = combinedLocked || on;
+  const st = combinedEl('combinedStatus'), looking = 'Looking for your saved recordings…';
+  if(on) st.textContent = looking; else if(st.textContent === looking) st.textContent = 'Not recorded yet';
+  applySplitUi();
+}
 async function loadCombinedState(keepMessage){
+  const work = loadCombinedStateNow(keepMessage), token = combinedLoadToken;
+  if(!keepMessage && currentPosukKey && !teacherPreview){
+    savedCheck(true);
+    setTimeout(() => { if(token === combinedLoadToken) savedCheck(false); }, 8000);
+  }
+  try{ await work; } finally{ if(token === combinedLoadToken) savedCheck(false); }
+}
+async function loadCombinedStateNow(keepMessage){
   const token = ++combinedLoadToken, key = currentPosukKey;
   const box = combinedEl('combinedStateBox'), hist = combinedEl('combinedHistory');
   if(!keepMessage) combinedEl('combinedMsg').textContent = '';
@@ -8055,7 +8130,8 @@ async function loadCombinedState(keepMessage){
   // Opening a graded posuk counts as seeing its grades: clear their badge on the home page.
   if(window.B3GradeSeen && window.B3GradeAlerts) B3GradeSeen.markOpened(studentId, mine.map(x => B3GradeAlerts.posukSeen(x, Date.now())));
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
-  if(state.kind === 'open' && !hasCombinedRecording()) await restoreSplitDraft(key, subs, token);
+  // Also when he already recorded a part while we were looking (slow internet): his earlier parts are added to his list.
+  if(state.kind === 'open' && !wholeRecordingExists()) await restoreSplitDraft(key, subs, token);
   if(mine.length){
     // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
     const wantId = combinedMarksWanted;

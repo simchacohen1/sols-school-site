@@ -75,7 +75,7 @@
       o.hold.hidden = !wait;
       if (o.frame) { o.frame.style.visibility = wait ? 'hidden' : ''; if (wait) o.frame.setAttribute('inert', ''); else o.frame.removeAttribute('inert'); }
       big.textContent = v.phase === 'ready' ? '🏁 Get ready!' : v.phase === 'countdown' ? String(Math.min(3, v.seconds)) : v.phase === 'ended' ? '⏱️ Stop!' : '';
-      line.textContent = v.phase === 'ready' ? 'Your teacher will start the competition.' : v.phase === 'countdown' ? 'Get ready!' : v.phase === 'ended' ? 'Your score: ' + v.score : '';
+      line.textContent = v.phase === 'ready' ? 'Your teacher will start the competition. Everyone begins at question 1 with 0 points.' : v.phase === 'countdown' ? 'Get ready!' : v.phase === 'ended' ? 'Your score: ' + v.score : '';
       o.chip.hidden = v.phase === 'off';
       o.chip.textContent = '⭐ ' + v.score;
       o.aside.hidden = !v.show;

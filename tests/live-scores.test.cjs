@@ -202,3 +202,10 @@ test('scores are kept before a board is cleared, once, and a failure never block
   } finally { console.warn = warn; }
   assert.deepEqual(log, ['clear', 'write', 'write', 'keep', 'clear', 'write', 'keep', 'clear', 'clear']);
 });
+
+/* Owner 2026-12-23: in a race, questions moved on by themselves, the answer boxes needed scrolling, and boys thought they had lost the points from before. */
+test('the ChatGPT text asks for a Next button and one screen, and a waiting boy is told that everyone begins at 0', () => {
+  const teacher = read('class-activities/teacher.html'), how = teacher.slice(teacher.indexOf('id="howText"'), teacher.indexOf('</pre>'));
+  assert.match(how, /Never move to the next question by itself, not even in a competition/); assert.match(how, /fit on one screen without scrolling/); assert.match(how, /Never take points away/);
+  assert.match(read('shared/live-leaderboard.js'), /Everyone begins at question 1 with 0 points/);
+});

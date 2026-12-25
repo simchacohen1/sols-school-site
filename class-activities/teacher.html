@@ -192,7 +192,12 @@ Only if my activity keeps its own total, call SolsLab.setScore(total) instead, e
 Call SolsLab.onStart(function () { ... }) once when the page loads. The function must put the activity back to the first question with 0 points, ready to play. It runs when the teacher starts a competition.
 Never give points twice for the same answer, and give no points for wrong answers.
 Do not build a leaderboard, a start button, a countdown or a "time is up" screen for the competition: the site shows them.
-The activity must also work normally when there is no competition.</pre>
+The activity must also work normally when there is no competition.
+
+PART 3: FAIR AND EASY TO PLAY
+Never move to the next question by itself, not even in a competition. After an answer, show if it was right and wait until the student presses a big Next button (the Enter key too).
+Everything must fit on one screen without scrolling: the question, all the answers and the Next button. The space can be as small as 960 by 540, because the leaderboard may sit beside the activity. Keep the answer boxes small enough for that; pictures must shrink with the height of the window.
+Never take points away.</pre>
         <button class="b alt" id="copyHow" type="button">Copy this text</button>
       </details>
     </div>

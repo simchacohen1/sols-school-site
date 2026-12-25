@@ -3,7 +3,6 @@
 [hidden]{display:none!important}
 .top{padding:8px 18px;justify-content:flex-start;flex-wrap:wrap}
 .top h1{margin:0;font-size:1.1rem;color:var(--ink)}
-.home{color:var(--blue);font-weight:800;font-size:.85rem;text-decoration:none;white-space:nowrap}
 #status{margin-left:auto;font-size:.85rem;font-weight:800;color:var(--right)}#status.bad{color:var(--wrong)}
 #who{font-size:.85rem;font-weight:700;color:var(--muted)}
 main{padding:12px 16px 48px}

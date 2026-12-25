@@ -82,7 +82,7 @@ test('teacher and student pages fit phone and half-screen widths', async ({ brow
       const box = await s.locator('iframe').boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(size.width - 2);   // the activity fills the width
       expect(box!.height).toBeGreaterThan(size.height * 0.7);      // and most of the height
-      await expect(s.locator('#back')).toBeVisible();
+      await expect(s.locator('#b3NavBack')).toBeVisible();
       await s.screenshot({ path: path.join(SHOTS, `student-viewer-${size.name}.png`) });
     }
   } finally {

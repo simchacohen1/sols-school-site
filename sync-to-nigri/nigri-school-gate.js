@@ -41,7 +41,7 @@
         b.onclick = () => window.B3TeacherSignIn().catch(() => {});
         box.appendChild(b);
       } else {
-        const a = document.createElement('a'); a.href = new URL('index.html', base).href; a.textContent = 'Back to Fun Torah Tools'; box.appendChild(a);
+        const a = document.createElement('a'); a.href = new URL('index.html', base).href; a.textContent = '🏠 Home'; box.appendChild(a);
       }
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });

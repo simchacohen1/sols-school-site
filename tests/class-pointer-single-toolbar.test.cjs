@@ -487,7 +487,7 @@ test('layout: no floating pencil, one class picker, a one-line top bar with labe
   assert.match(css,/#pdfNav:not\(\.near-selection\)\{display:none!important\}/,'the text controls only show near a selection');
   const dash=read('class-pointer-prototype/teacher-dashboard.js');
   for(const id of ['cpShareScreenBtn','cpTopMenuBtn'])assert.ok(dash.includes(id),id);
-  for(const text of ['SOLS Tools','Help','Settings','Exit'])assert.ok(dash.includes(text),text);
+  for(const text of ['back-nav.js','Help','Settings','Exit'])assert.ok(dash.includes(text),text);
 });
 
 test('layout: moved items sit where they belong: Insert (Paste), Pointer (Spotlight), Text (Edit latest text), Share (Copy board), Zoom, Lock, Groups, Full screen',()=>{

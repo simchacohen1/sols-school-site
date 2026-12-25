@@ -180,5 +180,5 @@ test('the boy’s page: a sent-back homework opens as one screen (note beside Ha
   assert.ok(s.includes("'fold-note'));twoSides(body)}"));
   assert.match(s, /\.home-fold\.sent-back\[open\] \.fold-body\{display:grid;[^}]*height:calc\(100vh/);
   assert.ok(s.includes('onlyOne(d)'));
-  assert.ok(s.includes('data-b3-home>Back to games'), 'the header link is the way home, so no extra row makes the page taller');
+  assert.ok(s.includes('<header><span data-b3-nav></span>'), 'the header link is the way home, so no extra row makes the page taller');
 });

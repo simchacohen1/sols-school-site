@@ -91,7 +91,7 @@ test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 sc
   const readerOver = await pageScrolls(page);
   // Nothing sits on top of anything at the bottom: Report a bug, the home pill and the picture numbers.
   const boxes = [];
-  for (const loc of [page.getByRole('button', { name: 'Report a bug' }), page.locator('#b3HomeButton'), page.locator('#thumbs')]) {
+  for (const loc of [page.getByRole('button', { name: 'Report a bug' }), page.locator('#b3BackNav'), page.locator('#thumbs')]) {
     const b = await loc.first().isVisible().catch(() => false) ? await loc.first().boundingBox() : null;
     if (b) boxes.push(b);
   }

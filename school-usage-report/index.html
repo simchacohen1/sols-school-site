@@ -332,6 +332,6 @@ if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start)
 else $('gate').textContent='Sign-in could not start. Please refresh the page.';
 })();
 </script>
-<script>/* the back button sits in the header, not in a row of its own */if(new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"><\/script>')</script>
+<script>/* the back button sits in the header, not in a row of its own */if(new URLSearchParams(location.search).get('embed')!=='1')document.write('<script src="../back-nav.js"><\/script>')</script>
 <script>(function(){var b=document.getElementById('b3BackNavBar'),t=document.getElementById('topLeft');if(b&&t)t.insertBefore(b,t.firstChild)})()</script>
 </body></html>

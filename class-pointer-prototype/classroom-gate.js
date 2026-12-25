@@ -19,7 +19,7 @@
   main.style.cssText='max-width:520px;margin:12vh auto;padding:2rem;background:#fff;border-radius:16px;box-shadow:0 8px 28px #0f172a22;font:1rem/1.5 system-ui,sans-serif;text-align:center';
   const h=document.createElement('h1');h.textContent='Open Class Pointer from Fun Torah Tools';h.style.cssText='font-size:1.4rem;margin:0 0 .6rem';
   const p=document.createElement('p');p.textContent='This page needs a link from the dashboard, so it can tell which class you are in. Your link may be old or incomplete. Please go back and open Class Pointer again.';
-  const go=document.createElement('a');go.href='../index.html';go.textContent='Go to Fun Torah Tools dashboard';
+  const go=document.createElement('a');go.href='../index.html';go.textContent='🏠 Home';
   go.style.cssText='display:inline-block;margin-top:.8rem;padding:12px 20px;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none';
   const t=document.createElement('p');t.style.cssText='margin:1.2rem 0 0;font-size:.9rem';
   const tl=document.createElement('a');tl.href='dashboard.html?teacher=1';tl.textContent='Teachers: open Class Pointer';

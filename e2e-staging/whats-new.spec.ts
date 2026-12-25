@@ -88,7 +88,7 @@ test('small laptop and Chromebook sizes: nothing cut off, page still readable', 
     await page.goto(SITE + '/whats-new/index.html', { waitUntil: 'domcontentloaded' });
     await pickClassIfAsked(page);
     await expect(page.locator('#latestWeek')).toBeVisible({ timeout: 45000 });
-    await expect(page.locator('#back')).toBeVisible();
+    await expect(page.locator('#b3NavBack')).toBeVisible();
     await shot(page, 'whats-new-page-' + w + 'x' + h);
   }
 });

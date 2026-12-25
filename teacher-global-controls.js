@@ -11,6 +11,12 @@
 
   var loader = document.currentScript;
   var base = new URL('./', loader && loader.src || location.href);
+  // "← Back" and "🏠 Home" (back-nav.js): the same pair on every page. It sits in this bar's strip.
+  if (!window.B3BackNav && !document.querySelector('script[src*="back-nav.js"]')) {
+    var navScript = document.createElement('script'); navScript.src = new URL('back-nav.js?v=20261224-pair3', base).href;
+    (document.head || document.documentElement).appendChild(navScript);
+  }
+  function navTeacher(on) { if (window.B3BackNav) window.B3BackNav.setTeacher(on); }
   var API = null, bar = null, classBtn = null, classMenu = null, select = null, lock = null, follow = null, pointer = null;
   var homeFollow = null, homePointer = null, modal = null, modalTitle = null, modalClassSelect = null;
   var accessFrame = null, followFrame = null, boysFrame = null, activePanel = '';
@@ -561,9 +567,8 @@
     if (!strip) { strip = el('div'); strip.id = 'fttTeacherQuickStrip'; }
     if (bar.parentNode !== strip) strip.appendChild(bar);
     if (strip.parentNode !== document.body || document.body.firstChild !== strip) document.body.insertBefore(strip, document.body.firstChild);
-    // The page's own Back button shares this one row (at the left, inside the strip's reserved side space).
-    var back = document.getElementById('b3BackNav');
-    if (back && back.parentNode !== strip) strip.insertBefore(back, strip.firstChild);
+    // ← Back and 🏠 Home share this one row (back-nav.js puts them at its left).
+    if (window.B3BackNav) window.B3BackNav.place();
   }
   function dock() {
     if (!bar || location.pathname.slice(-38)!=='class-pointer-prototype/classroom.html') return;
@@ -621,10 +626,10 @@
     if (bar) return;
     var style = el('style');
     style.textContent = [
-      '#fttTeacherQuickStrip{display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:100%;min-height:52px;padding:6px 190px;position:relative;z-index:99980;pointer-events:none}',
+      '#fttTeacherQuickStrip{display:flex;justify-content:center;align-items:center;box-sizing:border-box;width:100%;min-height:52px;padding:6px 200px;position:relative;z-index:99980;pointer-events:none}',
       '#fttTeacherQuickStrip>*{pointer-events:auto}',
       '#fttTeacherQuickStrip:has(#fttTeacherQuickBar[hidden]){display:none}',
-      '#fttTeacherQuickStrip #b3BackNav{position:absolute;left:10px;top:50%;transform:translateY(-50%);max-width:170px}',
+      '#fttTeacherQuickStrip #b3BackNav{position:absolute;left:10px;top:50%;transform:translateY(-50%)}',
       '@media print{#fttTeacherQuickStrip{display:none!important}}',
       '#fttTeacherQuickBar{position:static;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbe3ef;padding:5px 8px 5px 10px;border-radius:999px;box-shadow:0 2px 8px #0f172a1f;font:700 14px Arial,sans-serif;color:#1e293b;max-width:100%}',
       '#fttTeacherQuickBar[hidden],#fttTeacherQuickModal[hidden]{display:none!important}',
@@ -699,7 +704,7 @@
       '#fttTeacherQuickModal .ftt-quick-classes{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:640px;margin:0 auto}',
       '#fttTeacherQuickModal .ftt-quick-classes button{min-width:150px;padding:14px 18px;border:2px solid #1d4ed8;border-radius:12px;background:#fff;color:#1d4ed8;font:700 17px Arial,sans-serif;cursor:pointer}',
       '#fttTeacherQuickModal .ftt-quick-classes button:hover,#fttTeacherQuickModal .ftt-quick-classes button:focus-visible{background:#1d4ed8;color:#fff}',
-      '@media(max-width:900px){#fttTeacherQuickStrip{padding-left:12px;padding-right:12px;justify-content:flex-end}}@media(max-width:620px){#fttTeacherQuickBar label{display:block}#fttTeacherQuickBar select{min-width:100px}#fttTeacherQuickBar button{padding:0;font-size:18px}#fttTeacherQuickModal{padding:0}#fttTeacherQuickModal .ftt-quick-card{width:100%;height:100%;border-radius:0}}'
+      '@media(max-width:900px){#fttTeacherQuickStrip{padding-left:12px;padding-right:12px;justify-content:flex-end;flex-wrap:wrap;gap:6px}#fttTeacherQuickStrip #b3BackNav{position:static;transform:none;margin-right:auto}}@media(max-width:620px){#fttTeacherQuickBar label{display:block}#fttTeacherQuickBar select{min-width:100px}#fttTeacherQuickBar button{padding:0;font-size:18px}#fttTeacherQuickModal{padding:0}#fttTeacherQuickModal .ftt-quick-card{width:100%;height:100%;border-radius:0}}'
     ].join('\n');
     document.head.appendChild(style);
 
@@ -729,7 +734,7 @@
     attachPlayDemo();
     document.body.appendChild(classMenu);
     placeInStrip();
-    setInterval(function () { dock(); placeInStrip(); syncPeekTag(); syncPeekOptions(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
+    setInterval(function () { dock(); placeInStrip(); navTeacher(authorized); syncPeekTag(); syncPeekOptions(); followAfterLesson(); }, 500); dock(); setInterval(syncBoysWatch, 500);
     select.addEventListener('change', function () { updatePanelClass(select.value); });
     lock.addEventListener('click', function(){ act('boys'); });
     follow.addEventListener('click', function(){ act('follow'); });
@@ -832,6 +837,7 @@
   // No floating drawing (pencil) button on ordinary pages. Drawing lives inside Class Pointer and the whiteboard,
   // which load their own drawing toolbar.
   function reset() {
+    navTeacher(false);
     authorized = false; identity++; classes = []; selected = ''; preview = null; boysItems = [];
     if (bar) bar.hidden = true;
     closeClassMenu(); syncPeekTag(); syncPeekOptions();

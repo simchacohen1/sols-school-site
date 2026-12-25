@@ -137,9 +137,9 @@ html = f'''<!doctype html>
 <body>
   <header>
     <div class="wrap">
+      <span data-b3-nav></span>
       <h1>All Pages</h1>
       <p>This list updates automatically whenever an HTML file is uploaded, renamed, or deleted.</p>
-      <a class="home" href="index.html">← Main site</a>
     </div>
   </header>
   <main>

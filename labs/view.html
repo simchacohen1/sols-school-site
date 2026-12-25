@@ -63,7 +63,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <body>
 <script>window.B3SlowLoad&&B3SlowLoad.show();</script>
 <header class="bar">
-  <button id="back" type="button">← Back</button>
+  <span data-b3-nav></span>
   <span id="icon" aria-hidden="true"></span>
   <span class="name" id="title">Lab tool</span>
   <span class="follow" id="follow" hidden><button id="followBtn" type="button" aria-pressed="false">Follow me: Off</button><span class="fcount" id="followCount" role="status" aria-live="polite"></span></span>
@@ -121,7 +121,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       if (window.B3SlowLoad && window.B3SlowLoad.retry) window.B3SlowLoad.retry();
     });
   }
-  $('back').addEventListener('click', function () { stopFollow(); location.href = api && api.LAB.test(lab) ? api.labUrl(lab) : '../index.html'; });
+  window.B3BeforeLeave = stopFollow;   // ← Back and 🏠 Home (back-nav.js)
   if (!core || !api || !Bridge) { message('This page could not start. Please go back and try again.'); return; }
   if (!api.TOOL.test(id)) { message('This tool could not be opened. Please go back and choose it again.'); return; }
 

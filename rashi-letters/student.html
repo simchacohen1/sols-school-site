@@ -832,8 +832,7 @@ let teacherPreview = false;
     studentId=''; studentName='Teacher Preview';
     const banner=document.createElement('p');
     banner.textContent='Teacher preview - no student progress is saved. ';
-    const home=document.createElement('a');home.href='../index.html';home.textContent='Back to Fun Torah Tools';
-    banner.append(home);document.querySelector('header').append(banner);
+    document.querySelector('header').append(banner);
     { const cid=window.B3OpenForSending?B3OpenForSending.pageClassId():'';
       if(!cid){
         const hint=document.createElement('div');hint.setAttribute('data-ofs-noclass','');

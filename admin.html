@@ -131,7 +131,6 @@ html.panelmode .workspace{height:100vh!important}
   </nav>
   <button id="viewAsTeacher" class="nav-btn" type="button" style="display:none;margin-top:18px">👀 View as Teacher<small>Preview another teacher's account</small></button>
   <button id="teacherCenterSignOut" class="nav-btn" type="button" style="display:none">Sign out</button>
-  <a class="back" id="backToTools" href="index.html">← Back to Fun Torah Tools</a>
 </div>
 </aside>
 <main>
@@ -162,14 +161,6 @@ if(currentTab==="settings"||currentTab==="special")currentTab="access";
 if(!tabs[currentTab])currentTab="access";
 const frame=document.getElementById("adminFrame");
 document.getElementById('teacherCenterSignOut').onclick=()=>frame.contentWindow.B3SiteSettings.signOut().then(()=>location.href='index.html');
-const backToTools=document.getElementById("backToTools");
-backToTools.addEventListener("click",e=>{
-  e.preventDefault();
-  try{
-    // Everyone, owner included, goes back to their own Teacher Home (the owner's has the admin sidebar).
-    location.href="teacher-home.html";
-  }catch(err){location.href="teacher-home.html";}
-});
 
 function findHeading(d,text){
   return [...d.querySelectorAll("#adminControls > h3")].find(h=>h.textContent.trim()===text);

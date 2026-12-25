@@ -107,8 +107,8 @@ test('2. one boy finishes, one stops in the middle, one never opens it', async (
   await expect(game(boys[0]).locator('#q')).toHaveText('All done');
   await game(boys[1]).locator('#wrong').click();
   await shot(boys[0], 'boy-finished-activity');
-  await Promise.all([boys[0], boys[1]].map(b => b.locator('#back').click()));
-  await Promise.all([boys[0], boys[1]].map(b => expect(b).toHaveURL(/class-activities\/(index\.html)?($|\?)/, { timeout: 15000 })));
+  await Promise.all([boys[0], boys[1]].map(b => b.locator('#b3NavBack').click()));
+  await Promise.all([boys[0], boys[1]].map(b => expect(b).not.toHaveURL(/view\.html/, { timeout: 15000 })));
   const a = (await call(teacher, { action: 'report', classId: CLASS })).data.activities.find((x: any) => x.id === ids.main), one = a.students[boyIds[0]], two = a.students[boyIds[1]];
   expect(one.secs).toBeGreaterThanOrEqual(10); expect(one.secs).toBeLessThan(120);
   expect(one.done).toBeGreaterThan(0); expect(two.done).toBeFalsy(); expect(two.secs).toBeGreaterThanOrEqual(10); expect(a.students[boyIds[2]]).toBeUndefined();

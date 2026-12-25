@@ -397,7 +397,7 @@ async function enterTeacherPreview(user,access){
     catalog:normalizeCatalogUnits(catalogSnap.val()||(classSpaceId?emptyCatalog():clone(DEFAULT_CATALOG))),
     settings:{minReviewMs:500,studentSiteOpen:true,...(settingsSnap.val()||{})}};
   document.getElementById('signedInStudentName').textContent='Teacher Preview';
-  document.getElementById('switchStudentBtn').textContent='Back to Fun Torah Tools';
+  document.getElementById('switchStudentBtn').style.display='none';   // ← Back and 🏠 Home are at the top
   setCloudStatus('Preview — no student points');
   applyStudentSiteOpen(true);
   if(!appStarted){init();appStarted=true;}
@@ -413,7 +413,7 @@ function enterGuestPreview(){
   currentStudent='Guest';
   db={students:{[currentStudent]:blankStudent()},currentStudent,catalog:normalizeCatalogUnits(sample),settings:{minReviewMs:500,studentSiteOpen:true}};
   document.getElementById('signedInStudentName').textContent='Guest';
-  document.getElementById('switchStudentBtn').textContent='Back to Fun Torah Tools';
+  document.getElementById('switchStudentBtn').style.display='none';   // ← Back and 🏠 Home are at the top
   setCloudStatus('Guest preview — nothing is saved');
   applyStudentSiteOpen(true);
   if(!appStarted){init();appStarted=true;}

@@ -230,9 +230,9 @@ test.describe('Multiplayer Center staging journeys @multiplayer @auth', () => {
       // Signed out: the arcade shows its sign-in gate; the way back goes to the sign-in page.
       await expect(page.getByText('Please sign in again')).toBeVisible({ timeout: 45000 });
       // The game gate (game-gate.js) covers the page with its own way back when it is up; use the one that is on top.
-      const gateBack = page.locator('#b3-gate-overlay a', { hasText: 'Back to Fun Torah Tools' });
+      const gateBack = page.locator('#b3-gate-overlay a', { hasText: '🏠 Home' });
       if (await gateBack.isVisible().catch(() => false)) await gateBack.click({ timeout: 30000 });
-      else await page.getByRole('link', { name: /Back to Fun Torah Tools/ }).or(page.getByRole('button', { name: /Back to Fun Torah Tools/ })).first().click({ timeout: 30000 });
+      else await page.locator('#b3NavHome').click({ timeout: 30000 });
       mark('clicked the way back');
       await expect(page.locator('#studentSignInBtn')).toBeVisible({ timeout: 30000 });
 

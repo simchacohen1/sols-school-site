@@ -1182,7 +1182,7 @@
       render();
       maybeCelebrate();
     } catch (e) {
-      $('loading').innerHTML = esc(e.message || 'Could not open My Island.') + '<br><a href="../index.html">Back to Fun Torah Tools</a>';
+      $('loading').innerHTML = esc(e.message || 'Could not open My Island.') + '<br><a href="../index.html">🏠 Home</a>';
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

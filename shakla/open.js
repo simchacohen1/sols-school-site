@@ -17,6 +17,5 @@
     clearInterval(timer);
     if (answer === 'go') { root.location.replace(root.B3HomeToolRegistry.SHAKLA_SITE); return; }
     document.getElementById('msg').textContent = 'This tool is only for B5 ET Morning.';
-    document.getElementById('home').hidden = false;
   }, 100);
 })(typeof window !== 'undefined' ? window : globalThis);

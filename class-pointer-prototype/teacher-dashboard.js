@@ -56,8 +56,8 @@ function init(){
  const title=el('div','cp-topbar-title');
  const logo=el('span','cp-topbar-logo');logo.append(icon('pointer',28,'#F5B800'));
  const h1=header?.querySelector('h1')||el('h1',null,'Class Pointer');
- const brand=el('a','cp-topbar-brand');brand.href='../index.html';brand.title='Back to SOLS Tools';
- brand.append(logo,el('span','cp-topbar-brandname','SOLS Tools'));
+ const brand=el('span','cp-topbar-brand');
+ brand.append(logo);   // ← Back and 🏠 Home (back-nav.js) come first in this bar
  title.append(brand,h1);
  topbar.append(title);
  const picker=controls.querySelector('.pointer-class-picker');if(picker)topbar.append(picker);
@@ -151,7 +151,7 @@ function init(){
  let seenGuide=true;try{seenGuide=localStorage.getItem(GUIDE_KEY)==='1'}catch{}
  // Automated browser tests (navigator.webdriver) open it themselves, so it does not cover the page they test.
  if(!seenGuide&&!navigator.webdriver)setTimeout(openGuide,400);
- const back=header?.querySelector('a[href]');
+ const back=header?.querySelector('a[href]:not(.b3-nav-btn)'); // never the shared Home button, which can get here first
  if(back){back.classList.add('cp-topbar-back');holder.append(back)}
  /* The ... menu: settings, Help and Exit. */
  const menuBtn=el('button','cp-topbar-btn cp-topmenu-btn','\u22EF');menuBtn.type='button';menuBtn.id='cpTopMenuBtn';

@@ -85,8 +85,8 @@ test('activities and lab tools: "Loading…" until the file is there; a lost con
     assert.match(t, /d\.open === false\) \{ close\(/, f + ': the teacher closing it still closes it');
   }
 });
-test('the home button waits for the whole page, so it stays at the bottom although the scripts are in <body>', () => {
-  const g = read('game-gate.js');
-  assert.match(g, /if \(document\.readyState !== "loading"\) setupHomeButton\(\);/);
-  assert.doesNotMatch(g, /if \(document\.body\) setupHomeButton/);
+test('Back and Home wait for the whole page, although the scripts are in <body>', () => {
+  const g = read('back-nav.js');
+  assert.match(g, /if \(document\.readyState !== 'loading'\) start\(\);/);
+  assert.match(read('game-gate.js'), /back-nav\.js/);
 });

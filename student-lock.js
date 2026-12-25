@@ -80,7 +80,7 @@
       var hint = document.createElement('div'); hint.id = 'b3StudentLockHint'; hint.style.cssText = 'font-size:18px;max-width:34em';
       cover.append(lock, title, by, hint);
       if (feature !== 'home') {
-        var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = 'Back to home';
+        var back = document.createElement('a'); back.href = new URL('index.html', base).href; back.textContent = '🏠 Home';
         back.style.cssText = 'margin-top:10px;padding:14px 26px;border-radius:14px;background:#fff;color:#1e3a8a;font-weight:800;font-size:20px;text-decoration:none';
         cover.append(back);
       }

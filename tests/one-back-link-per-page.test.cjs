@@ -19,7 +19,7 @@ test('the fallback "Fun Torah Tools" button is dropped once the page shows its o
 });
 test('Chazara student page: one "Fun Torah Tools" link, not a second inside the sign-in panel', () => {
   const h = read('chazara/index.html');
-  assert.equal((h.match(/← Fun Torah Tools/g) || []).length, 1);
+  assert.equal((h.match(/← Fun Torah Tools/g) || []).length, 0, 'the shared Back and Home pair is the only way back');
 });
 test('Class Pointer dashboard menu no longer repeats Class Activities (the Teacher Tools card has it)', () => {
   assert.doesNotMatch(read('class-pointer-prototype/teacher-dashboard.js'), /menuItem\('Class Activities'/);

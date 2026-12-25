@@ -14,12 +14,13 @@
   const status = (t, err, ms) => { const s = $('status'); s.textContent = t || ''; s.title = t || ''; s.classList.toggle('err', !!err); if (t && !err) setTimeout(() => { if (s.textContent === t) { s.textContent = ''; s.title = ''; } }, ms || 2500); };
   /* Back (22 Dec 2026: the only way back was to the site's home page). Inside Shorashim the arrow at the top and the browser's own Back
      go to his levels; from his levels they leave as before. The word check is left alone: leaving it in the middle loses it. */
-  const backLink = document.querySelector('header .back'), homeText = backLink.textContent;
+  const backLink = document.querySelector('header .back');
   let viewNow = '', inHistory = false;
   const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
   function markBack(v) {
     viewNow = v; const inside = canGoBack();
-    backLink.textContent = inside ? '← Back to my ' + (byWeek() ? 'weeks' : 'levels') : homeText;
+    backLink.hidden = !inside;
+    if (inside) backLink.textContent = '← Back to my ' + (byWeek() ? 'weeks' : 'levels');
     if (inside && !inHistory) { inHistory = true; try { history.pushState({ shorashim: 1 }, ''); } catch (e) { inHistory = false; } }
   }
   function backToLevels() {
@@ -31,7 +32,7 @@
     renderHome();
     return true;
   }
-  backLink.addEventListener('click', ev => { if (backToLevels()) ev.preventDefault(); });
+  backLink.addEventListener('click', ev => { ev.preventDefault(); backToLevels(); });
   window.addEventListener('popstate', () => { if (!inHistory) return; inHistory = false; if (!backToLevels()) history.back(); });
   const block = msg => { $('blockedMsg').textContent = msg; show('v-blocked'); };
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised

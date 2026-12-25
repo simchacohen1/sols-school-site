@@ -173,7 +173,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await expect(page.locator('#completeCard')).toBeVisible();
   await expect(page.locator('#completeScore')).toContainText('100%');
   await expect(page.locator('#pastQuizList')).toContainText('Fictional Pilot Quiz');
-  await page.getByRole('link',{name:/Fun Torah Tools/}).first().click();
+  await page.locator('#b3NavHome').click();
   await expect(page.locator('#studentNameLabel')).toHaveText('Ari Example');
 
   // A second real learning page saves a completed letter step, then reloads it.
@@ -192,7 +192,7 @@ test('new teacher claims one assigned class, enrolls three students, and a stude
   await expect(page.locator('#modeGate')).toBeVisible();
   await page.getByRole('button',{name:/Step 6:/}).click();
   await expect(page.locator('#phasePill')).toHaveText('Word');
-  await page.getByRole('link',{name:/Fun Torah Tools/}).first().click();
+  await page.locator('#b3NavHome').click();
   await expect(page.locator('#studentNameLabel')).toHaveText('Ari Example');
   // Synthetic microphone input and deterministic grader responses keep the
   // journey local. Auth, application interactions, rules, uploads, and

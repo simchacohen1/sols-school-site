@@ -618,12 +618,8 @@ async function cancelRequest(requestId){
 function showBlocked(){$('#blockedView').classList.remove('hidden');$('#loginView').classList.add('hidden');$('#portalView').classList.add('hidden')}
 
 if($('#loginForm'))$('#loginForm').addEventListener('submit',login);
-$('#logoutBtn').onclick=async()=>{
-  if(teacherPreview){location.href='../index.html';return;}
-  // Leave Student Rewards only; the Fun Torah Tools login stays active.
-  await auth.signOut();
-  location.href='../index.html';
-};
+// Back or Home leaves Student Rewards only; the Fun Torah Tools login stays active.
+window.B3BeforeLeave=()=>teacherPreview?null:auth.signOut();
 
 auth.onAuthStateChanged(async user=>{
   try{

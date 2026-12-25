@@ -122,7 +122,7 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   await page.locator('#changeStart').click();
   await expect(page.locator('#chooseTitle')).toHaveText('Where do you want to start?');
   await check(page, '04b-change-start');
-  await expect(page.locator('#b3HomeRow')).toBeHidden();
+  await expect(page.locator('#b3HomeRow')).toBeHidden(); await expect(page.locator('.who a[data-b3-home], .who a[href="../index.html"]')).toHaveCount(0);   // the shared Back and Home pair is the only way back
   await page.locator('#chooseList .pbox').nth(1).click();
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 1 of 8');

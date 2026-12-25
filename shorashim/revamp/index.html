@@ -65,7 +65,8 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
   </symbol>
 </defs></svg>
 <header class="top">
-  <a class="back" href="../../index.html">&larr; Back to SOLS Tools</a>
+  <span data-b3-nav></span>
+  <a class="back" href="#" hidden>&larr; Back to my levels</a>
   <h1><svg class="logo" aria-hidden="true"><use href="#s-sprout"/></svg>Shorashim <span class="lvl" id="lvlTag"></span></h1>
   <span class="who" id="who"></span>
   <span class="topstat pts" id="topPts" title="My points">&#11088; 0</span><span class="topstat fire" id="topStreak" title="Answers right in a row">&#128293; 0</span>
@@ -75,12 +76,12 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
   <button type="button" class="tab" data-tab="vocab1">My Path</button>
   <button type="button" class="tab" data-tab="booklet">&#9636; Booklet</button>
   <button type="button" class="tab" data-tab="perek">&#9635; Perakim<span id="perekNow"></span></button>
-  <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg><a class="tabhome" href="../../index.html">&#8962; Home</a>
+  <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg>
 </nav>
 <main id="stage"><div id="viewcol">
   <section id="v-load" class="view center"><p class="big-note" id="loadMsg">Loading your words&hellip;</p></section>
 
-  <section id="v-blocked" class="view center hidden"><div class="card narrow"><p class="big-note" id="blockedMsg"></p><a class="btn ghost" href="../../index.html">Back to SOLS Tools</a></div></section>
+  <section id="v-blocked" class="view center hidden"><div class="card narrow"><p class="big-note" id="blockedMsg"></p></div></section>
 
   <section id="v-pintro" class="view center hidden">
     <div class="card narrow">

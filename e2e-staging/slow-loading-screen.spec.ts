@@ -102,24 +102,24 @@ for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['manhunt-and-
     expect(s.loading).toBeGreaterThan(0); expect(s.loading).toBeLessThan(6000);
     expect(s.loading, 'Loading comes well before the page itself').toBeLessThan(s.page);
     await expect(page.locator('#b3-slow-load')).toHaveCount(0);
-    // The home button's row belongs after everything on the page. Moving the scripts into <body> once put it at the top (23 Dec 2026).
+    // Back and Home are at the top of every page (owner, 24 Dec 2026; before that one home button sat under the page).
     const place = await page.evaluate(() => {
-      const row = document.getElementById('b3HomeRow'), content = document.querySelector('main, .wrap, #app, .stage, h1');
-      return { row: !!row, after: !!row && !!content && !!(content.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) };
+      const nav = document.getElementById('b3BackNav')?.getBoundingClientRect();
+      return !!nav && nav.height > 0 && nav.bottom < 140;
     });
-    expect(place, 'the home button row comes after the page').toEqual({ row: true, after: true });
+    expect(place, 'Back and Home are at the top of the page').toBe(true);
     await shot(page, name + '-ready');
   });
 }
 
-test('finished pages: the home button is under the page, never above it', async () => {
+test('finished pages: Back and Home are at the top, and nothing covers them', async () => {
   for (const [name, url] of [['arcade', '/multiplayer/index.html'], ['playground', '/multiplayer/playground.html'], ['board-games', '/multiplayer/game.html'], ['dreidel-on-ice', '/multiplayer/ice.html'], ['game-show', '/game-show/player.html']]) {
     await boy.goto(SITE + url, { waitUntil: 'commit' });
     // From the first moment: how long "Report a bug" sits on the home button without a break (both really visible).
     await boy.evaluate(() => {
       const w = window as any; w.__cover = { longest: 0, total: 0, both: 0 }; let since = 0, last = performance.now();
       setInterval(() => {
-        const now = performance.now(), A = document.getElementById('b3HomeButton'), B = document.getElementById('b3-report-bug-root');
+        const now = performance.now(), A = document.getElementById('b3BackNav'), B = document.getElementById('b3-report-bug-root');
         const a = A?.getBoundingClientRect(), b = B?.getBoundingClientRect();
         const up = !!a && !!b && a.height > 0 && b.height > 0 && getComputedStyle(A!).visibility === 'visible' && getComputedStyle(B!).visibility === 'visible' && !document.getElementById('b3-slow-load');
         const on = up && a!.left < b!.right && b!.left < a!.right && a!.top < b!.bottom && b!.top < a!.bottom;
@@ -134,7 +134,7 @@ test('finished pages: the home button is under the page, never above it', async 
     await boy.waitForTimeout(3000);
     await shot(boy, 'finished-' + name);
     const at = await boy.evaluate(() => {
-      const row = document.getElementById('b3HomeRow'), title = Array.from(document.querySelectorAll('h1')).find(h => h.getBoundingClientRect().height > 0);
+      const row = document.getElementById('b3BackNav'), title = Array.from(document.querySelectorAll('h1')).find(h => h.getBoundingClientRect().height > 0);
       return { shown: !!row && row.getBoundingClientRect().height > 0, row: row ? row.getBoundingClientRect().top : null, title: title ? title.getBoundingClientRect().bottom : null };
     });
     console.log('finished', name, new URL(boy.url()).pathname, JSON.stringify(at));
@@ -143,7 +143,7 @@ test('finished pages: the home button is under the page, never above it', async 
     let covered = true;
     for (let i = 0; i < 16; i++) {
       covered = await boy.evaluate(() => {
-        const a = document.getElementById('b3HomeButton')?.getBoundingClientRect(), b = document.getElementById('b3-report-bug-root')?.getBoundingClientRect();
+        const a = document.getElementById('b3BackNav')?.getBoundingClientRect(), b = document.getElementById('b3-report-bug-root')?.getBoundingClientRect();
         return !!a && !!b && a.height > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       });
       times.push((await boy.evaluate(() => Math.round(performance.now()))) + (covered ? ' covered' : ' clear'));
@@ -155,7 +155,8 @@ test('finished pages: the home button is under the page, never above it', async 
     expect(cover.longest, name + ': Report a bug leaves the home button at once').toBeLessThan(500);
     await shot(boy, 'settled-' + name);
     expect(covered, name + ': Report a bug does not stay on the home button').toBe(false);
-    if (at.shown && at.title !== null) expect(at.row!, name + ': the home button is below the title').toBeGreaterThan(at.title);
+    expect(at.shown, name + ': Back and Home are on the page').toBe(true);
+    expect(at.row!, name + ': at the top').toBeLessThan(140);
   }
 });
 

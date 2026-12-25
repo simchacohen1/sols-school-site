@@ -582,7 +582,7 @@
   function pageLinks() {
     var q = cid ? '?class=' + encodeURIComponent(cid) : '';
     $('planLink').href = 'one-lock.html' + (q ? q + '&' : '?') + 'page=plan';
-    if (view === 'plan') { $('backLink').href = 'one-lock.html' + q; $('backLink').textContent = "← What's open now"; $('title').textContent = '🗓 Schedules'; document.title = 'Schedules · What\'s open, when'; }
+    if (view === 'plan') { $('backLink').href = 'one-lock.html' + q; $('backLink').hidden = false; $('title').textContent = '🗓 Schedules'; document.title = 'Schedules · What\'s open, when'; }
   }
   function drawList() {
     pageLinks();

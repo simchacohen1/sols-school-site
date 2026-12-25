@@ -56,7 +56,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <body>
 <script>window.B3SlowLoad&&B3SlowLoad.show();</script>
 <header class="bar">
-  <button id="back" type="button">← Back</button>
+  <span data-b3-nav></span>
   <span id="icon" aria-hidden="true"></span>
   <span class="name" id="title">Class Activity</span>
   <span class="note">This activity runs in a locked box inside Shluchim Online School</span>
@@ -121,11 +121,8 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   var progress = null; // the save channel for the open activity (see progress.js)
   var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
   var voice = null; // the natural voice for what the activity reads aloud (see voice.js)
-  $('back').addEventListener('click', function () {
-    var go = function () { location.href = teacherClass ? (params.get('demo') === '1' ? 'index.html?class=' + encodeURIComponent(teacherClass) : 'teacher.html') : 'index.html'; };
-    // Write the boy's last change before leaving, but never keep him waiting more than a moment.
-    if (progress || use) Promise.race([Promise.all([progress && progress.flush(), use && use.flush()]), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go); else go();
-  });
+  // ← Back and 🏠 Home (back-nav.js): write the boy's last change first, but never keep him waiting more than a moment.
+  window.B3BeforeLeave = function () { return Promise.all([progress && progress.flush(), use && use.flush()]); };
   if (!core || !api) { message('This page could not start. Please go back and try again.'); return; }
   var id = params.get('id') || '';
   if (!core.validId(id)) { message('This activity could not be opened. Please go back and choose it again.'); return; }

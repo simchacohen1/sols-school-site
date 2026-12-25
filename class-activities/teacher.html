@@ -124,7 +124,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
 <script src="../site-class.js?v=20261203"></script><script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <header class="top">
-  <a href="../teacher-home.html" id="home">← Teacher Home</a>
+  <span data-b3-nav></span>
   <h1>Class Activities</h1>
   <select id="classPick" aria-label="Class"></select>
   <input type="search" id="q" placeholder="Search activities" aria-label="Search activities" autocomplete="off">
@@ -219,8 +219,6 @@ Never take points away.</pre>
 <script>
 (function () {
   'use strict';
-  // Inside the owner sidebar panel the sidebar already has "Teacher Home", so the page's own link is hidden there.
-  try { if (window.top !== window.self) document.getElementById('home').style.display = 'none'; } catch (e) { /* cross-origin frame: leave it */ }
   var api = window.ClassActivitiesApi, el = api.el;
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';

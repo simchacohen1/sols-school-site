@@ -416,7 +416,7 @@
           '<h1 id="b3GateTitle" style="margin:0 0 12px;font-size:32px"></h1>' +
           '<p id="b3GateMessage" style="margin:0 0 24px;font-size:18px;line-height:1.5;color:#4b5563"></p>' +
           '<p id="b3GateClass" style="display:none;margin:-10px 0 24px;font-size:18px;line-height:1.5;font-weight:700;color:#1f2937"></p>' +
-          '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">Back to Fun Torah Tools</a>' +
+          '<a href="' + String(backHref).replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#1f2937;color:white;text-decoration:none;font-weight:700">🏠 Home</a>' +
           '<a id="b3GateHub" style="display:none;margin-left:10px;padding:12px 20px;border-radius:12px;background:#2563eb;color:white;text-decoration:none;font-weight:700">Back to the games</a>' +
         '</div>';
       (document.body || document.documentElement).appendChild(overlay);
@@ -1427,6 +1427,8 @@
     document.addEventListener(type,function(event){
       if(!overlay||overlay.contains(event.target))return;
       if(window.B3PointerAssignedUI?.allowsEvent(event.target))return;
+      // The lock screen (student-lock.js) can lie on top of this cover: its 🏠 Home must work, or the boy is stuck.
+      if(event.target?.closest?.('#b3StudentLockCover'))return;
       if(event.target?.closest?.('#b3ClassTimerStrip'))return; // the class timer's 🔔/🔕 still works on a closed page
       event.preventDefault();event.stopImmediatePropagation();
     },true);
@@ -1507,49 +1509,12 @@
   }, 10000);
   window.addEventListener("ftt:follow-policy-changed", checkNow);
 
-  // ---- "← Fun Torah Tools" home button -------------------------------------------
-  // Every student page loads this gate, so it is the one place that can make
-  // sure students always have a way back to the Fun Torah Tools home page. Pages that
-  // already show their own visible home link keep it, and this pill stays hidden.
-  function setupHomeButton() {
-    if (window.top !== window || document.getElementById("b3HomeButton")) return;
-    var homePath = new URL("index.html", rootBase).pathname;
-    var btn = document.createElement("a");
-    btn.id = "b3HomeButton";
-    btn.href = new URL("index.html", rootBase).href;
-    btn.textContent = "← Fun Torah Tools";
-    btn.setAttribute("aria-label", "Back to Fun Torah Tools home");
-    btn.style.cssText = [
-      "display:inline-block", "padding:7px 13px", "border-radius:999px", "background:rgba(31,41,55,.88)",
-      "color:#fff", "font:700 13px/1.2 system-ui,-apple-system,Segoe UI,sans-serif",
-      "text-decoration:none", "box-shadow:0 2px 8px rgba(0,0,0,.25)",
-      "-webkit-tap-highlight-color:transparent"
-    ].join(";");
-    // In its own row at the end of the page (never floating over the page's content).
-    var homeRow = document.createElement("div");
-    homeRow.id = "b3HomeRow";
-    homeRow.style.cssText = "padding:10px;text-align:left";
-    homeRow.appendChild(btn);
-    document.body.appendChild(homeRow);
-
-    function pageHasOwnHomeLink() {
-      var links = document.querySelectorAll("a[href],[data-b3-home]");
-      for (var i = 0; i < links.length; i++) {
-        var el = links[i];
-        if (el === btn || !el.offsetParent) continue;
-        if (el.hasAttribute("data-b3-home")) return true;
-        try {
-          if (new URL(el.getAttribute("href"), location.href).pathname === homePath &&
-              /B3 Games|Fun Torah Tools|Home/i.test(el.textContent)) return true;
-        } catch (e) {}
-      }
-      return false;
-    }
-    function refresh() { homeRow.style.display = pageHasOwnHomeLink() ? "none" : ""; }
-    refresh();
-    setInterval(refresh, 1500);
+  // ---- "← Back" and "🏠 Home" -------------------------------------------
+  // Every student page loads this gate, so it is the one place that makes sure a boy always has a way back.
+  // back-nav.js is the same pair of buttons on every page of the site.
+  if (window.top === window && !window.B3BackNav && !document.querySelector('script[src*="back-nav.js"]')) {
+    var navScript = document.createElement("script");
+    navScript.src = new URL("back-nav.js?v=20261224-pair3", rootBase).href;
+    (document.head || document.documentElement).appendChild(navScript);
   }
-  // Wait for the whole page, not just <body>: game pages load this file at the top of <body>, and the row belongs after everything.
-  if (document.readyState !== "loading") setupHomeButton();
-  else document.addEventListener("DOMContentLoaded", setupHomeButton);
 })();

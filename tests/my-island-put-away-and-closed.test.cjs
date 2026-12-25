@@ -53,6 +53,3 @@ test('no pop-up of the island opens on top of the closed page', () => {
   assert.match(js, /function maybeCelebrate\(\) \{\n    if \(pageCovered\(\)\) return;/);
 });
 
-test('Add to Gallery can not float over the island: outside the shop header it does not show', () => {
-  assert.match(read('my-island/island.css'), /#fttGalleryShareButton:not\(\.ftt-gallery-inline\)\{display:none!important\}/);
-});

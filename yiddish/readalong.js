@@ -354,7 +354,7 @@
  
   /* ---------- layout: fit the book into the window ---------- */
   const main = document.querySelector('main');
-  const BOTTOM_GAP = 60;   // room for the floating "Fun Torah Tools" / "Add to Gallery" buttons
+  const BOTTOM_GAP = 60;   // room for the floating buttons at the bottom
   function fit() {
     const notice = document.querySelector('header + p');
     if (notice) {

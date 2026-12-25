@@ -73,9 +73,8 @@ body.cp-simple.teacher-view:not(.cp-is-live):not(.boards-on) #teacherDock:not(.f
 .cp-source-link{background:none;border:0;padding:6px;color:var(--cp-blue);font-weight:500;text-decoration:underline;margin:0}
 #stage:has(.cp-source-picker:not([hidden])) #placeholder{visibility:hidden}
 
-/* Helper bubble now lives in the Students drawer; floating Gallery button moves off the stage corner. */
+/* Helper bubble now lives in the Students drawer. */
 body.cp-simple #activityScreenHelp,body.cp-simple #stage>a[href="../index.html"]{display:none!important}
-body.cp-simple.teacher-view #fttGalleryShareButton{right:auto;left:18px}
 
 /* ---------- Toolbar: fewer choices in the normal view (full screen keeps everything) ---------- */
 body.cp-simple #teacherDock:not(.floating) .tb-move-handle,

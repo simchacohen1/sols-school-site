@@ -788,11 +788,6 @@ test('shop: a locked item still shows its price, with the lock reason under it',
   assert.match(js, /'Costs ' \+ price \+ ' 🪙\. ' \+ lock\(it, 'buy'\)/);
 });
 
-test('Add to Gallery has its own place in the shop header on My Island (never floating over the shop buttons)', () => {
-  assert.match(read('my-island/index.html'), /<div class="shop-head">[^\n]*data-gallery-slot/);
-  assert.match(read('gallery-share.js'), /querySelector\('\[data-gallery-slot\]'\)/);
-});
-
 // ---------- returning unused coins ----------
 // A boy with the 500 free coins who trades `points` points (10 coins each).
 async function traded(points, balanceStart = 100, rate) {

@@ -1,6 +1,6 @@
 /* Halacha -> Class Gallery.
    Students send their finished lesson work through the authenticated
-   classGallerySubmit Cloud Function (the same API used by gallery-share.js).
+   classGallerySubmit Cloud Function.
    The server verifies the student's name, individual passcode and class,
    chooses the ET/WT or class gallery, stores the picture and creates a
    *pending* post for teacher approval.
@@ -208,19 +208,6 @@
     }
     throw new Error('Your pages are too large to send. Please try again.');
   }
-
-  function currentLessonId() {
-    const section = document.querySelector('#sections > .section.on');
-    return section && typeof lessons !== 'undefined' && lessons.some(l => l.id === section.id) ? section.id : '';
-  }
-
-  // The site-wide "Add to Gallery" button uses this hook, so it sends the
-  // same complete lesson picture instead of a screenshot of the window.
-  window.FTTGalleryCaptureImage = async () => {
-    const id = currentLessonId();
-    if (!id) throw new Error('Open a Halacha lesson first, then tap Add to Gallery.');
-    return buildLessonPicture(id);
-  };
 
   // ---------- Dialog ----------
   const style = document.createElement('style');

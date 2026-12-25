@@ -76,8 +76,8 @@ window.B3_DATA_MODEL = Object.freeze({
 });
 
 
-// Load the shared student-only Add to Gallery button in every activity that
-// already loads Firebase configuration. Button waits for a live verified API.
+// Load the shared teacher toolbar in every activity that already loads Firebase
+// configuration (gallery-share.js only loads the toolbar; its Gallery button is gone).
 (function () {
   if (typeof document === 'undefined' || window.__fttGalleryShareLoading) return;
   window.__fttGalleryShareLoading = true;

@@ -1122,7 +1122,7 @@
     var was = pageCovered();
     setInterval(function () {
       var now = pageCovered();
-      if (now) [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { if (d.id !== 'fttGalleryShareDialog') d.close(''); });
+      if (now) [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(''); });
       else if (was && $('loading').hidden) maybeCelebrate();
       was = now;
     }, 400);

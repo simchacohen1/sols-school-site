@@ -19,6 +19,7 @@ const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner');
 test.skip(!SITE || !teacherAccount || !ownerAccount, 'NOT VERIFIED: needs FTT_NIGRIPM_PREVIEW and the fictional staging credentials');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(4 * 60 * 1000);
+const STARTED = Date.now() - 1000;
 const MARK = 'Parshas Test ' + Date.now().toString(36);
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, name + '.png') });
 
@@ -97,7 +98,7 @@ test.afterAll(async ({ browser }) => {
   if (token && teacherUid) {
     const base = 'https://fun-torah-tools-staging-default-rtdb.firebaseio.com/b3Quiz/nigriFailedSends/' + teacherUid;
     const all: any = await fetch(base + '.json', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json()).catch(() => null);
-    for (const [k, v] of Object.entries(all || {}) as any) if (v.name === MARK || /^Test refusal/.test(v.reason || '') || v.action === 'Attendance') await fetch(base + '/' + k + '.json', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    for (const [k, v] of Object.entries(all || {}) as any) if (v.at >= STARTED) await fetch(base + '/' + k + '.json', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
   }
   for (const c of contexts) await c.close().catch(() => undefined);
 });
@@ -159,15 +160,27 @@ test('Attendance: both afternoon classes go to Nigri\'s B3 ET / B3 WT with the a
   await shot(teacher, '04-attendance-afternoon-class');
 });
 
-test('the failed sends are saved under the real database rules and listed for the teacher, with the reason', async () => {
+test('the failed sends are saved under the real database rules as codes and counts, and listed for the teacher in plain words', async () => {
   await teacher.goto(SITE + '/sync-to-nigri/index.html', { waitUntil: 'domcontentloaded' });
   const btn = teacher.locator('#nigriFailedBtn'); await expect(btn).toContainText('did not go through', { timeout: 60000 });
   await btn.click();
   const rows = teacher.locator('.nigri-failed-row');
-  const refused = rows.filter({ hasText: MARK }).filter({ hasText: 'Test refusal' }), half = rows.filter({ hasText: MARK }).filter({ hasText: 'Saved partly' });
-  await expect(refused).toHaveCount(1); await expect(refused).toContainText('B3 ET'); await expect(refused).toContainText('3 boys');
-  await expect(half).toHaveCount(1); await expect(half).toContainText('B3 WT');
+  const refused = rows.filter({ hasText: 'Not saved · Marks · B3 ET' }).first(), half = rows.filter({ hasText: 'Saved partly · Marks · B3 WT' }).first();
+  await expect(refused).toContainText('3 boys'); await expect(refused).toContainText('Nigri could not find the topic.');
+  await expect(half).toContainText('1 not saved'); await expect(half).toContainText('Some boys were not saved. Open the mark in Nigri');
   await expect(rows.filter({ hasText: 'Attendance' }).first()).toBeVisible();
+  // Nobody's name and nothing Nigri wrote is on the page, in the database or in this browser.
+  const LEAK = new RegExp([...BOYS.flatMap(b => [b[1], b[2]]), MARK, 'Test refusal', 'childID', 'FAILED'].join('|'));
+  const saved = await teacher.evaluate(([uid, from]) => (window as any).firebase.database().ref('b3Quiz/nigriFailedSends/' + uid).once('value').then((s: any) => Object.values(s.val() || {}).filter((x: any) => x.at >= from)), [teacherUid, STARTED] as const) as any[];
+  expect(saved.length).toBe(4);
+  expect(JSON.stringify(saved)).not.toMatch(LEAK); expect(await teacher.locator('#nigriFailedList').innerText()).not.toMatch(LEAK);
+  expect(await teacher.evaluate(() => localStorage.getItem('nigriFailedSends-v1') || '')).not.toMatch(LEAK);
+  for (const x of saved) for (const k of Object.keys(x)) expect(['at', 'action', 'result', 'reason', 'boys', 'failed', 'status', 'section', 'date', 'testId']).toContain(k);
+  // The real rules refuse a name or an extra field even when a page tries.
+  const tries = await teacher.evaluate(uid => { const ref = (window as any).firebase.database().ref('b3Quiz/nigriFailedSends/' + uid), ok = { at: Date.now(), action: 'marks', result: 'refused', reason: 'other', boys: 1, status: 500 };
+    return Promise.all([{ reason: 'Testone Ploni: FAILED' }, { name: 'Testone Ploni' }, { section: 'Testone Ploni' }, { failed: 2 }].map(x => ref.push({ ...ok, ...x }).then(() => 'saved', () => 'refused'))); }, teacherUid);
+  expect(tries).toEqual(['refused', 'refused', 'refused', 'refused']);
+  expect(await overlapsAtEverySize(teacher)).toEqual([]);
   // Saved centrally, not only in this browser.
   await expect(refused).not.toContainText('this browser only'); await expect(half).not.toContainText('this browser only');
   await shot(teacher, '05-sync-to-nigri-list-of-failed-sends');
@@ -180,7 +193,10 @@ test('the owner sees every teacher\'s failed sends, with the name; another teach
   await signInAdult(owner, ownerAccount!, SITE);
   await owner.goto(SITE + '/sync-to-nigri/index.html', { waitUntil: 'domcontentloaded' });
   await owner.locator('#nigriFailedBtn').click({ timeout: 60000 });
-  await expect(owner.locator('.nigri-failed-row', { hasText: MARK })).toHaveCount(2);
+  const ownerRows = owner.locator('.nigri-failed-row');
+  await expect(ownerRows.filter({ hasText: 'Not saved · Marks · B3 ET' }).first()).toBeVisible(); await expect(ownerRows.filter({ hasText: 'Saved partly · Marks · B3 WT' }).first()).toBeVisible();
+  const who = await owner.evaluate(uid => (window as any).firebase.database().ref('b3Games/workspaces/b3-2026/teachers/' + uid).once('value').then((s: any) => { const t = s.val() || {}; return t.displayName || t.name || t.email || ''; }), teacherUid);
+  expect(who).not.toBe(''); await expect(ownerRows.first()).toContainText(who);
   await shot(owner, '06-owner-sees-all-teachers-failed-sends');
 });
 

@@ -883,45 +883,36 @@
           ".read": "auth != null && auth.uid == $uid && root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true",
           "$id": {
             ".write": "auth != null && auth.uid == $uid && (auth.token.email == 'simcha5770@gmail.com' && auth.token.email_verified == true || root.child('b3Games/admins/' + auth.uid + '/active').val() == true || root.child('b3Games/workspaces/b3-2026/teachers/' + auth.uid + '/active').val() == true) && !data.exists() && newData.exists()",
-            ".validate": "newData.hasChildren(['at', 'action', 'result', 'reason']) && newData.child('result').val().matches(/^(refused|partial|unknown)$/)",
+            ".validate": "$id.matches(/^[-_0-9A-Za-z]{20}$/) && newData.hasChildren(['at', 'action', 'result', 'reason', 'boys'])",
             "at": {
-              ".validate": "newData.isNumber() && newData.val() <= now + 600000"
+              ".validate": "newData.isNumber() && newData.val() >= 1700000000000 && newData.val() % 1 == 0 && newData.val() <= now + 600000"
             },
             "action": {
-              ".validate": "newData.isString() && newData.val().length <= 40"
+              ".validate": "newData.isString() && newData.val().matches(/^(marks|attendance|reports|classtime)(-check)?$/)"
             },
             "result": {
-              ".validate": "newData.isString()"
+              ".validate": "newData.isString() && newData.val().matches(/^(refused|partial|unknown)$/)"
             },
             "reason": {
-              ".validate": "newData.isString() && newData.val().length <= 600"
+              ".validate": "newData.isString() && newData.val().matches(/^(signed-out|asleep|no-answer|not-allowed|nigri-login|class|topic|period|form|some-boys|not-finished|server|rejected|other)$/)"
             },
             "status": {
-              ".validate": "newData.isNumber()"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0 && newData.val() <= 599"
             },
             "boys": {
-              ".validate": "newData.isNumber()"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0 && newData.val() <= 200"
             },
-            "page": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
+            "failed": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0 && newData.val() <= newData.parent().child('boys').val()"
             },
             "section": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
-            },
-            "topic": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
-            },
-            "name": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
+              ".validate": "newData.isString() && newData.val().matches(/^B[2-8] (ET|WT)( [12])?$/)"
             },
             "date": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
             },
             "testId": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
-            },
-            "who": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,12}$/)"
             },
             "$other": {
               ".validate": false

@@ -6,10 +6,10 @@ const read = f => fs.readFileSync(__dirname + '/../' + f, 'utf8').replace(/\r\n/
 const SECTIONS = JSON.parse(read('shared/nigri-class-sections.json')).sections;
 const tick = () => new Promise(r => setTimeout(r, 20));
 
-function load({ answer, cloud = 'ok', user = { uid: 't1', displayName: 'Test Teacher', getIdToken: async () => 'tok' }, connect } = {}) {
-  const sent = [], pushed = [], store = {};
+function load({ answer, cloud = 'ok', kept, user = { uid: 't1', displayName: 'Test Teacher', getIdToken: async () => 'tok' }, connect } = {}) {
+  const sent = [], pushed = [], store = kept ? { 'nigriFailedSends-v1': JSON.stringify(kept) } : {};
   const ref = p => ({ push: async v => { if (cloud !== 'ok') throw new Error('PERMISSION_DENIED'); pushed.push({ p, v }); }, limitToLast() { return this; },
-    once: async () => ({ val: () => { if (cloud !== 'ok') throw new Error('PERMISSION_DENIED'); const mine = {}; pushed.forEach((x, i) => { mine['k' + i] = x.v; }); return p.endsWith('nigriFailedSends') ? { t1: mine } : mine; } }) });
+    once: async () => ({ val: () => { if (cloud !== 'ok') throw new Error('PERMISSION_DENIED'); const mine = {}; pushed.forEach((x, i) => { mine['k' + i] = x.v; }); return /\/teachers\//.test(p) ? { displayName: 'Test Teacher' } : p.endsWith('nigriFailedSends') ? { t1: mine } : mine; } }) });
   const auth = { currentUser: user, onAuthStateChanged: cb => { setTimeout(() => cb(user), 0); return () => {}; } };
   const app = { auth: () => auth, database: () => ({ ref }) };
   const window = { location: { pathname: '/sync-to-nigri/x.html' }, firebase: { apps: [app], app: () => app, auth: () => auth, database: () => ({ ref }) } };
@@ -47,26 +47,48 @@ test('teacher route (his own Nigri login): the afternoon class is sent as B3 WT,
   await tick(); assert.equal(w.sent[0].body.class_section, 'B3 WT'); assert.equal(w.pushed.length, 1); assert.equal(w.pushed[0].v.section, 'B3 WT');
 });
 
-test('a refused send is kept with the reason and without marks, comments or boys\' names', async () => {
+test('a refused send is kept as codes and counts only', async () => {
   const w = load({ answer: reply({ status: 'error', detail: 'Topic never appeared' }, 500) });
   await w.A.request('/sync-marks', post(BODY)); await tick();
   assert.equal(w.pushed.length, 1); const { p, v } = w.pushed[0];
   assert.equal(p, 'b3Quiz/nigriFailedSends/t1');
-  assert.deepEqual([v.result, v.reason, v.section, v.name, v.boys, v.status, v.who], ['refused', 'Topic never appeared', 'B3 ET', 'Parshas Test', 1, 500, 'Test Teacher']);
-  assert.doesNotMatch(JSON.stringify({ ...v, at: 0 }), /secret comment|Test One|97/); assert.equal(w.local().length, 0);
+  assert.deepEqual({ ...v, at: 0 }, { at: 0, action: 'marks', result: 'refused', reason: 'topic', boys: 1, failed: 1, status: 500, section: 'B3 ET', date: '2026-12-25' }); assert.equal(w.local().length, 0);
 });
 test('saved partly: some boys failed, or Nigri broke after the mark was made', async () => {
   let w = load({ answer: reply({ status: 'success', test_id: 5, results: ['Mark created (testID=5)', 'Test Two: FAILED - No known childID'] }) });
   await w.A.request('/sync-marks', post(BODY)); await tick();
-  assert.deepEqual([w.pushed[0].v.result, w.pushed[0].v.testId], ['partial', '5']); assert.match(w.pushed[0].v.reason, /Test Two: FAILED/);
+  assert.deepEqual([w.pushed[0].v.result, w.pushed[0].v.testId, w.pushed[0].v.reason, w.pushed[0].v.failed], ['partial', '5', 'some-boys', 1]); assert.doesNotMatch(JSON.stringify(w.pushed), /Test Two|childID/);
   w = load({ answer: reply({ status: 'error', detail: 'Save failed', completed_before_failure: ['Mark created (testID=77)'] }, 500) });
   await w.A.request('/sync-marks', post(BODY)); await tick();
-  assert.deepEqual([w.pushed[0].v.result, w.pushed[0].v.testId], ['partial', '77']);
+  assert.deepEqual([w.pushed[0].v.result, w.pushed[0].v.testId], ['partial', '77']); assert.equal('failed' in w.pushed[0].v, false, 'how many boys is not known, so it is not guessed');
+});
+test('no name, comment, mark or Nigri text is ever kept, whatever Nigri answers', async () => {
+  const NAME = 'Zztest Ploni', body = { ...BODY, class_section: 'Class of ' + NAME, topic: NAME, test_name: 'Makeup for ' + NAME, date: NAME, students: [{ name: NAME, mark: 97, comment: 'secret comment' }, { name: 'Two', mark: 5 }] };
+  const answers = [
+    [{ status: 'success', test_id: NAME, results: [NAME + ': FAILED - locator.fill("97") secret comment', 'Two: filled'] }, 200, 'some-boys', 1],
+    [{ status: 'success', test_id: 5, results: ["Could not set 'Marking done': " + NAME] }, 200, 'not-finished', 0],
+    [{ status: 'error', detail: NAME + ' secret comment', completed_before_failure: ['Mark created (testID=7)', NAME + ': filled', 'Two: POINTS FAILED - ' + NAME] }, 500, 'server', 1],
+    [{ status: 'error', detail: "Could not select grade 'B3 ET': " + NAME }, 500, 'class', 2], [{ detail: "Failed during period 'x': " + NAME }, 500, 'period', 2],
+    [{ error: NAME }, 403, 'not-allowed', 2], [{ detail: 'Could not submit: ' + NAME }, 500, 'form', 2], [{ detail: { x: NAME } }, 422, 'rejected', 2], [{ detail: 'Nigri login failed ' + NAME }, 500, 'nigri-login', 2] ];
+  for (const cloud of ['ok', 'denied']) for (const [data, status, reason, failed] of answers) {
+    const w = load({ cloud, answer: reply(data, status) }); await w.A.request('/sync-marks', post(body)); await tick();
+    const kept = cloud === 'ok' ? w.pushed.map(x => x.v) : w.local(); assert.equal(kept.length, 1, reason); assert.deepEqual([kept[0].reason, kept[0].failed, kept[0].boys], [reason, failed, 2]);
+    assert.doesNotMatch(JSON.stringify(kept), /Zztest|Ploni|secret|Teacher|"97"|Makeup/);
+    for (const k of Object.keys(kept[0])) assert.ok(['at', 'action', 'result', 'reason', 'boys', 'failed', 'status', 'section', 'date', 'testId', 'id', 'uid'].includes(k), k);
+  }
+});
+test('records this browser kept earlier lose names and free text as soon as the page opens, and old shared ones are never shown raw', async () => {
+  const old = { id: 'l1', uid: 't1', at: 1766600000000, action: 'Marks (check only)', page: '/x', section: 'B3 ET', topic: 'T', name: 'Makeup for Ploni', date: '2026-12-24', boys: 3, result: 'partial', reason: 'Ploni Test: FAILED - No known childID', status: 200, testId: '12', who: 'Test Teacher' };
+  const w = load({ kept: [old], cloud: 'denied', answer: reply({}) });
+  assert.deepEqual(w.local(), [{ at: old.at, action: 'marks-check', result: 'partial', reason: 'some-boys', boys: 3, status: 200, section: 'B3 ET', date: '2026-12-24', testId: '12', id: 'l1', uid: 't1' }]);
+  const { id, uid, ...shared } = old, s = load({ answer: reply({}) }); s.pushed.push({ p: 'x', v: shared });
+  const all = (await s.A.failedSends(true)).list; assert.equal(all.length, 1); assert.doesNotMatch(JSON.stringify(all), /Ploni|childID/); assert.equal(all[0].who, 'Test Teacher', 'the owner still sees whose send it was');
+  assert.equal('who' in (await s.A.failedSends(false)).list[0], false);
 });
 test('a broken connection is kept as "not sure" and the page still gets the error', async () => {
   const w = load({ answer: async () => { throw new TypeError('Failed to fetch'); } });
   await assert.rejects(w.A.request('/sync-marks', post(BODY)), /may or may not have reached Nigri/); await tick();
-  assert.equal(w.sent.length, 1, 'never sent twice'); assert.equal(w.pushed[0].v.result, 'unknown');
+  assert.equal(w.sent.length, 1, 'never sent twice'); assert.deepEqual([w.pushed[0].v.result, w.pushed[0].v.reason], ['unknown', 'no-answer']);
 });
 test('sign-in refused but the old key worked: that is not a failure', async () => {
   const w = load({ answer: async init => new Response(JSON.stringify({ status: 'success' }), { status: init.headers['X-Sync-Key'] ? 200 : 401 }) });
@@ -142,5 +164,11 @@ test('rules: a teacher adds and reads only his own failed sends, nobody changes 
     const r = JSON.parse(read(f)).rules.b3Quiz.nigriFailedSends;
     assert.match(r.$uid['.read'], /auth\.uid == \$uid/); assert.match(r.$uid.$id['.write'], /auth\.uid == \$uid.*!data\.exists\(\) && newData\.exists\(\)/);
     assert.doesNotMatch(r['.read'], /teachers/); assert.equal(r.$uid.$id.$other['.validate'], false);
+    // The page, the list and the rules know the same codes, and the rules take no free text.
+    const codes = /const REASONS = \[(.*?)\]/.exec(read('sync-to-nigri/nigri-auth.js'))[1].replace(/'/g, '').split(', ');
+    assert.ok(r.$uid.$id.reason['.validate'].includes('/^(' + codes.join('|') + ')$/'), f);
+    const list = read('sync-to-nigri/nigri-failed-sends.js'); for (const c of codes) assert.ok(list.includes("'" + c + "': '"), c);
+    assert.deepEqual(Object.keys(r.$uid.$id).filter(k => !/^[.$]/.test(k)).sort(), ['action', 'at', 'boys', 'date', 'failed', 'reason', 'result', 'section', 'status', 'testId']);
+    for (const [k, v] of Object.entries(r.$uid.$id)) if (!/^[.$]/.test(k)) assert.match(v['.validate'], /matches\(|isNumber\(\)/, k);
   }
 });

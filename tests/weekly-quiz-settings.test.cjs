@@ -128,3 +128,17 @@ test('staging copy of the student function matches the live one apart from the c
   const strip = s => s.replace(/const \{readClassForStudent\}[^\n]*\n/, '').replace(/\n\s*\/\/ Active flag[\s\S]*?readClassForStudent\(get,classId,studentId\)/, '\n    CLASS').replace(/\n\s*get\(`b3Games\/workspaces\/b3-2026\/classes\/\$\{classId\}`\)/, '\n    CLASS');
   assert.equal(strip(live), strip(stg));
 });
+
+test('giving a quiz: boys can change answers until they hand in, unless the teacher says no; "Right away" turns it off', () => {
+  const vm = require('node:vm'), src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'weekly-quiz', 'teacher-live.js'), 'utf8');
+  const part = src.slice(src.indexOf('const QSET_DEFAULT'), src.indexOf('function liveSettings()'));
+  const els = { giveShow: { value: 'reveal' }, giveChange: { value: 'finish', dataset: {} } }, ctx = { esc: s => String(s), byId: id => els[id], document: {} };
+  vm.createContext(ctx); vm.runInContext(part, ctx);
+  const html = ctx.qsetFormHtml('give', '');
+  assert.match(html, /<option value="finish" selected>Until he presses Finish/);
+  assert.match(html, /<select id="giveShow" onchange="qsetShowPicked\('give'\)">/);
+  assert.equal(ctx.qsetNormalize({}).changeAnswers, 'no', 'an older quiz without settings shows what the server really does');
+  ctx.qsetShowPicked('give'); assert.equal(els.giveChange.value, 'finish');
+  els.giveShow.value = 'now'; ctx.qsetShowPicked('give'); assert.equal(els.giveChange.value, 'no');
+  els.giveChange.value = 'finish'; els.giveChange.dataset.picked = '1'; ctx.qsetShowPicked('give'); assert.equal(els.giveChange.value, 'finish', 'his own choice stays');
+});

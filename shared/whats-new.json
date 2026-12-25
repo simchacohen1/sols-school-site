@@ -147,7 +147,8 @@
           "title": "Quiz Center",
           "icon": "📝",
           "items": [
-            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen."
+            "The Quiz Center teacher pages are bigger and easier to read: larger words, taller rows and bigger buttons, using the whole width of your screen.",
+            "Boys can now change an answer until they press Finish. To stop that, set “Boys can change answers” to No when you give the quiz."
           ]
         }
       ]

@@ -2,7 +2,8 @@
  * Loaded after teacher-control.js; uses the page's globals (db, QROOT, liveLaunch, liveResponses, completions, qState, rosterRowsForLaunch …). */
 
 /* =====================  QUIZ SETTINGS  ===================== */
-const QSET_DEFAULT = { changeAnswers: 'no', showCorrect: 'reveal', pacing: 'self', timerSec: 0 };
+// Boys may change an answer until they hand in, unless the teacher says no (owner 2026-12-23). An older quiz without settings stays "no" (qsetNormalize), as the server treats it.
+const QSET_DEFAULT = { changeAnswers: 'finish', showCorrect: 'reveal', pacing: 'self', timerSec: 0 };
 const QSET_CHANGE = [['no', 'No'], ['finish', 'Until he presses Finish'], ['lock', 'Until the teacher locks the question']];
 const QSET_SHOW = [['now', 'Right away (green ✓ / red ✗)'], ['end', 'At the end'], ['reveal', 'When the teacher reveals']];
 const QSET_PACING = [['teacher', 'Teacher-paced (everyone moves on my Next)'], ['self', 'Self-paced (each boy at his own speed)']];
@@ -17,17 +18,22 @@ function qsetNormalize(s) {
     timerSec: Math.max(0, Math.min(3600, Math.floor(Number(s.timerSec) || 0)))
   };
 }
-function qsetSelect(id, label, opts, value) {
-  return '<label class="qset-field">' + esc(label) + '<select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+function qsetSelect(id, label, opts, value, attr) {
+  return '<label class="qset-field">' + esc(label) + '<select id="' + id + '"' + (attr || '') + '>' + opts.map(o => '<option value="' + o[0] + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
 }
 function qsetFormHtml(idp, onchange) {
   const s = QSET_DEFAULT, oc = onchange ? ' onchange="' + onchange + '"' : '';
   return '<div class="qset-grid"' + oc + '>'
     + qsetSelect(idp + 'Pacing', 'Pacing', QSET_PACING, s.pacing)
-    + qsetSelect(idp + 'Change', 'Boys can change answers', QSET_CHANGE, s.changeAnswers)
-    + qsetSelect(idp + 'Show', 'Show boys if they\'re right', QSET_SHOW, s.showCorrect)
+    + qsetSelect(idp + 'Change', 'Boys can change answers', QSET_CHANGE, s.changeAnswers, ' onchange="this.dataset.picked=1"')
+    + qsetSelect(idp + 'Show', 'Show boys if they\'re right', QSET_SHOW, s.showCorrect, ' onchange="qsetShowPicked(\'' + idp + '\')"')
     + qsetSelect(idp + 'Timer', 'Timer per question', QSET_TIMER, s.timerSec)
     + '</div>';
+}
+// "Right away" shows him the red ✗ at once, so then an answer stays as it is, unless the teacher chose the changing himself.
+function qsetShowPicked(idp) {
+  const show = byId(idp + 'Show'), change = byId(idp + 'Change');
+  if (show && change && show.value === 'now' && !change.dataset.picked) change.value = 'no';
 }
 function qsetRead(idp) {
   const v = id => (byId(idp + id) || {}).value;

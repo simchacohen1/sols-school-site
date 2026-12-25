@@ -87,6 +87,7 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
 
 const teacherEval = <T,>(fn: (a: any) => T | Promise<T>, arg?: any) => teacher.evaluate(fn as any, arg) as Promise<T>;
 // Give a quiz through the teacher page: pick the quiz, choose the settings in the form, press "Give quiz".
+let defaultSeen = false;
 async function giveQuiz(quizId: string, s: { pacing: string; change: string; show: string; timer: number }) {
   // currentQuizId is a page-level `let`, so it is set from the page's own scope (a string is evaluated there).
   await teacher.waitForFunction(`!!(quizzes && quizzes[${JSON.stringify(quizId)}])`, null, { timeout: 30000 });
@@ -94,6 +95,7 @@ async function giveQuiz(quizId: string, s: { pacing: string; change: string; sho
   await expect(teacher.locator('#giveClassPicker .class-choice.active')).toBeVisible({ timeout: 30000 });   // the class list loads first
   await expect(teacher.locator('#giveBtn')).toBeEnabled({ timeout: 20000 });
   await expect(teacher.locator('#giveStudents label')).toHaveCount(3, { timeout: 30000 });
+  if (!defaultSeen) { defaultSeen = true; await expect(teacher.locator('#giveChange'), 'boys can change answers by default (owner 2026-12-23)').toHaveValue('finish'); await teacher.locator('#giveShow').selectOption('now'); await expect(teacher.locator('#giveChange'), 'not when he sees right or wrong at once').toHaveValue('no'); await teacher.locator('#giveShow').selectOption('reveal'); }
   await teacher.locator('#givePacing').selectOption(s.pacing);
   await teacher.locator('#giveChange').selectOption(s.change);
   await teacher.locator('#giveShow').selectOption(s.show);

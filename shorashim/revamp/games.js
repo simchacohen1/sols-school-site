@@ -8,7 +8,9 @@
   const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
   const NIKUD = /[֑-ׇ]/g;
   const timers = () => { const t = { ids: [], raf: 0, on: true }; t.set = (f, ms) => { const id = setTimeout(() => { if (t.on) f(); }, ms); t.ids.push(id); return id; }; t.stop = () => { t.on = false; t.ids.forEach(clearTimeout); cancelAnimationFrame(t.raf); }; return t; };
-  const prompt = (q, o) => q.prompt.he ? `<div class="gprompt he" dir="rtl" lang="he">${esc(q.prompt.he)}</div>` : `<div class="gprompt"><span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button></div>`;
+  /* the picture of a Hebrew word, or '' (app.js decides: only while the word is new) */
+  const hpic = (o, id) => (o.heb ? o.heb(id) : ''), withPic = p => (p ? ' hepic' : '');
+  const prompt = (q, o) => q.prompt.he ? `<div class="gprompt he" dir="rtl" lang="he">${esc(q.prompt.he)}${hpic(o, q.target)}</div>` : `<div class="gprompt"><span class="en">${esc(q.prompt.en)}</span><button type="button" class="btn ghost speak" data-say="${esc(q.prompt.en)}" aria-label="Hear ${esc(q.prompt.en)}">🔊 Hear it</button></div>`;
 
   /* ----- Memory flip: 6 numbered cards face down. For fun only: a wrong flip means he forgot where the card was, not the word,
      so it ends with points (more for fewer wrong flips) and practice credit, never a right or wrong. ----- */
@@ -17,7 +19,7 @@
     const paint = () => {
       box.innerHTML = '<div class="mgrid">' + q.cards.map(c => {
         const p = q.pairs.find(x => x.id === c.id), up = matched.has(c.n) || open.includes(c.n);
-        const face = c.side === 'he' ? `<button type="button" class="mc up he${matched.has(c.n) ? ' ok' : ''}" dir="rtl" lang="he" disabled>${esc(p.he)}</button>`
+        const face = c.side === 'he' ? `<button type="button" class="mc up he${withPic(hpic(o, p.id))}${matched.has(c.n) ? ' ok' : ''}" dir="rtl" lang="he" disabled>${esc(p.he)}${hpic(o, p.id)}</button>`
           : `<button type="button" class="mc up${matched.has(c.n) ? ' ok' : ''}" disabled>${esc(p.en)}</button>` + o.say(p.en, 'tiny');
         return `<div class="mcell${up ? ' faceup' : ''}">` + (up ? face : `<button type="button" class="mc down" data-n="${c.n}" aria-label="Card ${c.n}"><span class="mnum">${c.n}</span></button>`) + '</div>';
       }).join('') + '</div>';
@@ -37,13 +39,64 @@
     return T.stop;
   }
 
+  /* ----- Drag and drop (owner 2026-12-23): he drags each of 5 Hebrew words onto its English meaning. Right: it snaps in with a green check and the word is read.
+     Wrong: it goes back to its place, and that is a miss for that word. It ends when all 5 are in. Mouse, finger and pen alike; he can also tap a word and
+     then its meaning (and the same with the keyboard). ----- */
+  function drag(box, q, o) {
+    const T = timers(), get = id => q.pairs.find(p => p.id === id), missed = new Set(), placed = new Set(); let held = null, picked = null, done = false;
+    box.innerHTML = '<div class="dd"><div class="ddrow ddhe">' + q.hebOrder.map(id => `<div class="ddhome"><button type="button" class="ddword he${withPic(hpic(o, id))}" data-id="${esc(id)}" dir="rtl" lang="he"><span>${esc(get(id).he)}</span>${hpic(o, id)}</button></div>`).join('')
+      + '</div><div class="ddrow dden">' + q.enOrder.map(id => `<div class="ddslot" data-id="${esc(id)}"><button type="button" class="ddplace" aria-label="Put the word on: ${esc(get(id).en)}"><span class="dddrop"></span><span class="ddmean">${esc(get(id).en)}</span></button>${o.say(get(id).en, 'tiny')}</div>`).join('')
+      + '</div><p class="tfmsg" aria-live="polite"></p></div>';
+    const msg = box.querySelector('.tfmsg'), slots = Array.from(box.querySelectorAll('.ddslot')), wordsEl = Array.from(box.querySelectorAll('.ddword'));
+    const pick = b => { if (picked) picked.classList.remove('sel'); picked = b; if (b) b.classList.add('sel'); };
+    const home = b => { b.classList.remove('held'); b.classList.add('back'); b.style.transform = ''; T.set(() => b.classList.remove('back'), 320); };
+    const drop = (b, slot) => {
+      if (done || placed.has(b.dataset.id) || slot.classList.contains('ok')) return home(b);
+      pick(null);
+      if (slot.dataset.id !== b.dataset.id) {
+        missed.add(b.dataset.id); home(b); msg.textContent = '✗ Not that one. Try another meaning.';
+        [b, slot].forEach(x => x.classList.add('miss')); T.set(() => [b, slot].forEach(x => x.classList.remove('miss')), 600); return;
+      }
+      placed.add(b.dataset.id); slot.classList.add('ok'); slot.querySelector('.ddplace').disabled = true;
+      slot.querySelector('.dddrop').innerHTML = '<b class="ddcheck" aria-label="Right">✓</b><span class="he" dir="rtl" lang="he">' + esc(get(b.dataset.id).he) + '</span>';
+      b.classList.remove('held'); b.style.transform = ''; b.disabled = true; b.classList.add('gone');
+      msg.textContent = '✓ Right!'; if (o.play) o.play(b.dataset.id);
+      if (placed.size === q.pairs.length) { done = true; T.set(() => o.onDone({ ok: !missed.has(q.target), pairs: q.pairs.map(p => ({ id: p.id, ok: !missed.has(p.id) })) }), 900); }
+    };
+    // the meaning under the pointer, else the one the word covers most: he does not have to be exact
+    const under = (b, x, y) => {
+      const open = slots.filter(s => !s.classList.contains('ok')), r = b.getBoundingClientRect(), at = open.find(s => { const t = s.getBoundingClientRect(); return x >= t.left && x <= t.right && y >= t.top && y <= t.bottom; });
+      if (at) return at;
+      const cover = s => { const t = s.getBoundingClientRect(); return Math.max(0, Math.min(r.right, t.right) - Math.max(r.left, t.left)) * Math.max(0, Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top)); };
+      const best = open.slice().sort((a, c) => cover(c) - cover(a))[0]; return best && cover(best) > r.width * r.height * 0.2 ? best : null;
+    };
+    const light = s => slots.forEach(x => x.classList.toggle('over', x === s));
+    wordsEl.forEach(b => {
+      b.onpointerdown = e => { if (done || held || b.disabled || e.button > 0) return; held = { b, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; try { b.setPointerCapture(e.pointerId); } catch (x) { /* an old browser */ } };
+      b.onpointermove = e => {
+        if (!held || held.b !== b || held.id !== e.pointerId) return; const dx = e.clientX - held.x, dy = e.clientY - held.y;
+        if (!held.moved && Math.hypot(dx, dy) < 7) return;
+        if (!held.moved) { held.moved = true; pick(null); b.classList.remove('back'); b.classList.add('held'); b.setAttribute('data-overlap-ok', 'the word he is dragging'); }
+        b.style.transform = `translate(${dx}px,${dy}px) scale(1.05)`; light(under(b, e.clientX, e.clientY)); e.preventDefault();
+      };
+      const end = (e, cancelled) => {
+        if (!held || held.b !== b || held.id !== e.pointerId) return; const was = held; held = null; light(null); if (!was.moved) return;
+        b.dataset.dragged = String(Date.now()); const s = cancelled ? null : under(b, e.clientX, e.clientY); b.removeAttribute('data-overlap-ok'); if (s) drop(b, s); else home(b);
+      };
+      b.onpointerup = e => end(e, false); b.onpointercancel = e => end(e, true);
+      b.onclick = () => { if (done || b.disabled || Date.now() - Number(b.dataset.dragged || 0) < 300) return; pick(picked === b ? null : b); if (picked) msg.textContent = 'Now tap its meaning.'; };
+    });
+    slots.forEach(s => { s.querySelector('.ddplace').onclick = () => { if (picked) drop(picked, s); }; });
+    return () => { done = true; held = null; T.stop(); };
+  }
+
   /* ----- True or false: "does this Hebrew word mean this?" ----- */
   function truefalse(box, q, o) {
     let i = 0, wrong = 0, locked = false; const T = timers();
     const show = () => {
       const r = q.rounds[i];
       box.innerHTML = `<div class="tfround"><p class="tfcount">${i + 1} of ${q.rounds.length}</p>`
-        + `<div class="tfpair"><span class="he" dir="rtl" lang="he">${esc(r.he)}</span><span class="tfeq">means</span><span class="en">${esc(r.en)}</span>${o.say(r.en, 'big')}</div>`
+        + `<div class="tfpair"><span class="he" dir="rtl" lang="he">${esc(r.he)}</span>${hpic(o, r.id)}<span class="tfeq">means</span><span class="en">${esc(r.en)}</span>${o.say(r.en, 'big')}</div>`
         + '<div class="row"><button type="button" class="btn tfyes" data-a="1">✓ Yes</button><button type="button" class="btn tfno" data-a="0">✗ No</button></div><p class="tfmsg" aria-live="polite"></p></div>';
       locked = false; box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => answer(b.dataset.a === '1'));
     };
@@ -61,9 +114,9 @@
   /* ----- Word race: answer before the robot finishes (either direction). A right answer is right even when the robot wins. ----- */
   function race(box, q, o) {
     const he = q.type === 'meaning_to_heb', T = timers(); let mistakes = 0, done = false; const t0 = Date.now(), LIMIT = 9000;
-    const pics = !he && o.choicePics ? o.choicePics(q) : null;   // English answers: each with its own word's picture, or none at all (app.js)
+    const pics = !he && o.choicePics ? o.choicePics(q) : null, hp = he && o.hebPics ? o.hebPics(q) : null;   // English answers: each with its own word's picture, or none at all (app.js)
     box.innerHTML = `${prompt(q, o)}<div class="racetrack"><div class="lane"><span class="racer you" id="rcYou">🏎️</span></div><div class="lane"><span class="racer bot" id="rcBot">🤖</span></div></div>`
-      + '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
+      + '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}${withPic(hp && hp[c.id])}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}${(hp && hp[c.id]) || ''}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
     if (!he && o.markPics) o.markPics(box.querySelector('.choices.rc'), pics);
     const bot = box.querySelector('#rcBot'), you = box.querySelector('#rcYou'), msg = box.querySelector('.tfmsg');
     const frame = () => { if (done) return; const p = Math.min(1, (Date.now() - t0) / LIMIT); bot.style.left = (1 + p * 86) + '%'; if (p < 1) T.raf = requestAnimationFrame(frame); else msg.textContent = 'The robot is at the finish, but you can still answer.'; };
@@ -86,8 +139,8 @@
 
   /* moving or popping Hebrew words (English meaning shown above with Hear it): shared answer handling */
   function hebTargets(box, q, o, cls, layout) {
-    const T = timers(); let mistakes = 0, done = false;
-    box.innerHTML = `${prompt(q, o)}<div class="arena ${cls}" id="arena">` + q.choices.map(c => `<button type="button" class="target he" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}</button>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
+    const T = timers(), hp = (o.hebPics && o.hebPics(q)) || {}; let mistakes = 0, done = false;
+    box.innerHTML = `${prompt(q, o)}<div class="arena ${cls}" id="arena">` + q.choices.map(c => `<button type="button" class="target he${withPic(hp[c.id])}" data-id="${esc(c.id)}" dir="rtl" lang="he">${esc(c.label)}${hp[c.id] || ''}</button>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
     const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), items = Array.from(arena.querySelectorAll('.target'));
     items.forEach(b => b.onclick = () => {
       if (done || b.disabled) return;
@@ -137,9 +190,10 @@
     if (!words.some(c => c.id === q.answer)) words[0] = q.choices.find(c => c.id === q.answer);
     const spots = shuffle(Array.from({ length: WHACK.holes }, (_, i) => i)), at = new Array(WHACK.holes).fill(null);
     words.forEach((c, i) => { at[spots[i]] = c; });   // shuffled once, for this question only
+    const hp = (o.hebPics && o.hebPics(q)) || {};
     const pts = typeof o.points === 'function' ? Number(o.points()) || 0 : 0;
     const hearts = () => Array.from({ length: 3 }, (_, i) => `<i class="${i < lives ? 'on' : 'off'}">${i < lives ? '❤️' : '🤍'}</i>`).join('');
-    box.innerHTML = '<div class="wk"><div class="arena whack wkfield" id="arena">' + at.map((c, i) => `<div class="hole r${i < 3 ? 1 : 2} c${(i % 3) + 1}" data-h="${i}" data-overlap-ok="a sign pops in and out of its own hole"><span class="slot">` + (c ? `<span class="pop"><button type="button" class="target he sign" data-id="${esc(c.id)}" dir="rtl" lang="he" tabindex="-1" style="--k:${signSize(c.label)}">${esc(c.label)}</button></span>` : '') + '</span><span class="lip"></span></div>').join('')
+    box.innerHTML = '<div class="wk"><div class="arena whack wkfield" id="arena">' + at.map((c, i) => `<div class="hole r${i < 3 ? 1 : 2} c${(i % 3) + 1}" data-h="${i}" data-overlap-ok="a sign pops in and out of its own hole"><span class="slot">` + (c ? `<span class="pop"><button type="button" class="target he sign${withPic(hp[c.id])}" data-id="${esc(c.id)}" dir="rtl" lang="he" tabindex="-1" style="--k:${signSize(c.label)}">${esc(c.label)}${hp[c.id] || ''}</button></span>` : '') + '</span><span class="lip"></span></div>').join('')
       + `<div class="wktop"><div class="wkscore" aria-label="Score">🏆<span>Score<b>${pts.toLocaleString('en-US')}</b></span></div>`
       + `<div class="wkbanner gprompt">${o.say(q.prompt.en, 'wksay')}<span class="wklabel">Whack the word:</span><span class="en">${esc(String(q.prompt.en).toUpperCase())}</span></div>`
       + `<div class="wkside"><div class="wklives" aria-label="Wrong whacks left">${hearts()}</div><div class="wktime" aria-label="Time for a bonus"><span>⏱</span><div class="wkbar"><i id="wkBar"></i></div></div></div></div>`
@@ -194,11 +248,10 @@
   /* ----- Catch the falling word: three Hebrew words fall; tap the right one. A word that lands stays on the ground and can still be tapped:
      being slow is not a miss, only tapping a wrong word is. ----- */
   function catchGame(box, q, o) {
-    const T = timers(); let mistakes = 0, done = false; const t0 = Date.now();
-    box.innerHTML = `${prompt(q, o)}<div class="arena fall" id="arena">` + q.choices.slice(0, 3).map((c, i) => `<button type="button" class="target he" data-id="${esc(c.id)}" dir="rtl" lang="he" style="left:${4 + i * 33}%">${esc(c.label)}</button>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
+    const T = timers(), hp = (o.hebPics && o.hebPics(q)) || {}, three = q.choices.slice(0, 3); let mistakes = 0, done = false; const t0 = Date.now();
+    if (!three.some(c => c.id === q.answer)) three[0] = q.choices.find(c => c.id === q.answer);   // the right word is always among the three
+    box.innerHTML = `${prompt(q, o)}<div class="arena fall" id="arena">` + three.map((c, i) => `<button type="button" class="target he${withPic(hp[c.id])}" data-id="${esc(c.id)}" dir="rtl" lang="he" style="left:${4 + i * 33}%">${esc(c.label)}${hp[c.id] || ''}</button>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
     const arena = box.querySelector('#arena'), msg = box.querySelector('.tfmsg'), items = Array.from(arena.querySelectorAll('.target'));
-    // make sure the right word is among the three
-    if (!items.some(b => b.dataset.id === q.answer)) { const c = q.choices.find(x => x.id === q.answer); items[0].dataset.id = c.id; items[0].textContent = c.label; }
     const dur = items.map((_, i) => 8000 + i * 1600 + Math.random() * 800);
     const frame = () => {
       if (done) return; const H = arena.clientHeight; let falling = 0;
@@ -257,7 +310,7 @@
     let dead = false, finished = false;
     const parts = K ? K.marksOf(d.he).filter(p => K.LETTERS[p.l]) : [];
     box.innerHTML = '<p class="qsub">Trace every letter. Start at 1 and follow the arrow.</p>'
-      + `<div class="trword he" dir="rtl" lang="he">${esc(d.he)}</div>`
+      + `<div class="trword he" dir="rtl" lang="he">${esc(d.he)}${d.pic || ''}</div>`
       + `<div class="tracewrap"><canvas id="trBase" width="${W}" height="${H}"></canvas><canvas id="trInk" width="${W}" height="${H}"></canvas></div>`
       + `<div class="row"><span class="en">${esc(d.en)}</span>${o.say(d.en, 'big')}<button type="button" class="btn ghost" id="trClear">Clear</button></div><p class="tfmsg" id="trMsg" aria-live="polite">Start on the first letter (right side) at the number 1.</p>`;
     const stop = () => { dead = true; T.stop(); if (root.__shorashimTrace) root.__shorashimTrace = null; };
@@ -365,5 +418,5 @@
     return () => {};
   }
 
-  root.ShorashimGames = { WHACK_GRACE, WHACK, tapTooSoon, memory, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
+  root.ShorashimGames = { WHACK_GRACE, WHACK, tapTooSoon, memory, drag, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
 })(typeof window !== 'undefined' ? window : globalThis);

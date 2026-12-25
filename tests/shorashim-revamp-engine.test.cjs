@@ -51,12 +51,12 @@ test('a wrong answer while learning takes 1 spaced right away (2 until 22 Dec 20
   assert.equal(w.sp, 3);
   const rights = JSON.stringify(w.right);
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 2);
+  assert.equal(w.sp, 1, 'one right answer away counts as 2: straight after a miss a word is never mastered by the next answer (its picture is back, owner 2026-12-23)');
   assert.equal(JSON.stringify(w.right), rights, 'right counts are untouched by a wrong answer');
   assert.equal(w.wrong.match, 1);
   assert.equal(E.statusOf(w), 'learning');
   w = E.applyAnswer(w, A('match', false, D(0), 5));
-  assert.equal(w.sp, 1);
+  assert.equal(w.sp, 0);
   assert.equal(E.statusOf(w), 'needs', 'two wrong among the last 3 = needs work');
 });
 

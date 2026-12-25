@@ -172,11 +172,22 @@
         return w;
       }
     } else {
-      w.sp = Math.max(0, (w.sp || 0) - RULES.wrongPenalty);
+      w.sp = Math.max(0, Math.min(w.sp || 0, RULES.needSpaced - 1) - RULES.wrongPenalty);   // never one right answer away straight after a miss: his next question has its picture again (needsPicture)
     }
     w.s = w.recent.filter(x => !x).length >= 2 ? 'needs' : 'learning';
     w.due = day;
     return w;
+  }
+
+  /* The picture on a Hebrew word is a help while the word is new (owner 2026-12-23). It goes away for the one question that would master the word, so he
+     proves he knows it; a miss there takes a step away, so the picture is back the next time. A word is never mastered on a question that showed its picture.
+     activity, gap = the question he is about to get, the same as for applyAnswer. */
+  function needsPicture(word, activity, gap) {
+    if (!word) return true;
+    const w = normalizeWord(word);
+    if (w.s === 'mastered') return false;
+    if (PRACTICE_ONLY.includes(activity)) return (w.sp || 0) < RULES.needSpaced - 1;   // tracing and the flashcard never master a word: the picture goes when he is one step away
+    return applyAnswer(w, { activity, correct: true, day: DAY.test(w.last || '') ? w.last : '2026-01-01', gap }).s !== 'mastered';
   }
 
   /* ---------- levels ---------- */
@@ -592,5 +603,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

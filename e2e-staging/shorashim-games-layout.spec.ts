@@ -22,7 +22,7 @@ test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VER
 
 const STUDENT = 'test_student_alef';
 const SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
-const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'drag', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 const ROOT = path.resolve(__dirname, '..');
 
 function seedIds(game: string): string[] {

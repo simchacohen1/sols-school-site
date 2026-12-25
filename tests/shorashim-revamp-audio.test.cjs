@@ -9,15 +9,21 @@ test('every place that prints an English word also has its 🔊 button', () => {
   for (const [name, src] of [['app', app], ['games', games]]) {
     const printers = src.split('\n').filter(l => /esc\((get\(id\)\.en|e\.en|q\.prompt\.en|c\.label|p\.en|r\.en|d\.en)\)/.test(l));
     assert.ok(printers.length >= 3, name);
-    for (const l of printers.filter(x => !/fben|class="arena|class="choice he" data-id="\$\{esc\(c\.id\)\}" dir="rtl"/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
+    for (const l of printers.filter(x => !/fben|class="arena|class="choice he[^`]*data-id="\$\{esc\(c\.id\)\}" dir="rtl"/.test(x))) assert.match(l, /say\(|data-say/, 'English printed without 🔊 in ' + name + ': ' + l.trim().slice(0, 90));
   }
   assert.ok(app.includes("say(e.en, 'tiny')"), 'the feedback after an answer has its Hear it button');
   assert.match(app, /closest\('\[data-say\]'\)[\s\S]{0,120}speak\(b\.dataset\.say\)/, 'one handler speaks what a button carries');
 });
 
+test('the word itself is read (sayWord) only from a new word\'s 🔊 and when he put a word in its right place in drag and drop (owner 2026-12-23)', () => {
+  const calls = (app + games).split('\n').filter(l => /\bsayWord\(|\bo\.play\(/.test(l) && !/function sayWord/.test(l));
+  assert.equal(calls.length, 3); assert.ok(calls.some(l => /dataset\.sayhe/.test(l))); assert.ok(calls.some(l => /play: id => sayWord/.test(l))); assert.ok(calls.some(l => /✓ Right!/.test(l) && /if \(o\.play\) o\.play/.test(l)));
+  assert.match(app, /if \(!voice\) return speak\(en\);/, 'Hebrew is read only by a Hebrew voice');
+});
+
 test('nothing is ever spoken by itself: speak() is only called from the 🔊 click handler', () => {
   for (const src of [app, games]) {
-    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speechSynthesis\.speak/.test(l));
+    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speak\(en\);/.test(l) && !/speechSynthesis\.speak/.test(l));
     for (const l of calls) assert.match(l, /dataset\.say/, 'auto speech: ' + l.trim().slice(0, 100));
   }
   assert.ok(!/hear_to_heb/.test(games), 'no listening game');

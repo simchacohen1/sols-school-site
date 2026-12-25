@@ -73,8 +73,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
     await signInBoy(s, alef[0], CLASS);
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await t.locator('.slider').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
+    // (the switch that was here is gone: the class's open/close on Teacher Home decides, and the temporary class is open)
 
     // his own word bank: level 1 has 6 mastered, 3 learning, 1 needing practice and the rest new; level 2 has 4 mastered
     const vocab = JSON.parse(await (await s.request.get(SITE + '/shorashim/revamp/bank.json')).text());
@@ -137,6 +136,7 @@ test('Shorashim boy screens: screenshots of every screen, one screen each', asyn
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const board = document.querySelector('#gameBoard:not(.hidden)'); const click = (e: Element | undefined) => { if (e) (e as HTMLElement).click(); return !!e; };
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const bi = Array.from(board.querySelectorAll('[data-bi]')).filter(vis); if (click(bi[0])) return;
           if (click(Array.from(board.querySelectorAll('.tfyes, .tfno')).filter(vis)[0])) return;
           const down = Array.from(board.querySelectorAll('.mc.down')).filter(vis); if (down.length) { click(down[Math.floor(Math.random() * down.length)]); return; }

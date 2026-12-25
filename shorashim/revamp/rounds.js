@@ -5,7 +5,7 @@
      heb_to_meaning  Hebrew shown, pick the meaning          multiple choice, word race, true or false
      meaning_to_heb  English meaning shown (with Hear it), pick the Hebrew   multiple choice, target shoot, whack-a-word, catch the falling word, word race
      odd_one_out     look-alike words, pick the right one      odd one out
-     match           pairs of words                            match, memory flip
+     match           pairs of words                            match, drag and drop (memory flip only from Extra games)
    The shoresh games (find the shoresh, spot the words) are never in a normal round: only in the Shoresh mode he opens himself (planShoresh).
    Only games that test the MEANING give right or wrong answers. Three are PRACTICE: memory flip (a wrong flip means he forgot where a card was),
    tracing (copying letters is not the meaning) and the flashcard ("I knew it" is only his own word). Finishing one gives points and practice credit
@@ -19,7 +19,7 @@
   /* A round has 2 game STYLES, each played for 5 to 8 questions in a row, then it switches (10 to 16 questions in all). */
   const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 5 });   // owner: a game runs 5 questions in a row at most, then switches
   /* a board of pairs: one board is that game's whole turn (owner 2026-12-23: 5 boards in a row were far too slow), and every pair on it counts */
-  const BOARDS = Object.freeze(['match', 'memory']), turn = (game, n) => (BOARDS.includes(game) ? 1 : n);
+  const BOARDS = Object.freeze(['match', 'memory', 'drag']), turn = (game, n) => (BOARDS.includes(game) ? 1 : n);
   const ROUND_SIZE = 10;   // a round: 2 games of 5 questions
 
   /* every game: where it comes from, and which engine activity it counts as. `unlock` = points needed (0 = always there). */
@@ -28,6 +28,7 @@
     mc2:        { name: 'Pick the Hebrew', icon: '🔤', from: 'live', unlock: 0 },
     odd:        { name: 'Odd one out', icon: '🧐', from: 'new', unlock: 0 },
     match:      { name: 'Match', icon: '🔗', from: 'live', unlock: 0 },
+    drag:       { name: 'Drag and drop', icon: '✋', from: 'new', unlock: 0 },
     shoot:      { name: 'Target shoot', icon: '🎯', from: 'live', unlock: 0 },
     whack:      { name: 'Whack-a-word', icon: '🔨', from: 'live', unlock: 0 },
     race:       { name: 'Word race', icon: '🏎️', from: 'live', unlock: 0 },
@@ -43,17 +44,19 @@
     heb_to_meaning: ['mc', 'race', 'truefalse'],
     meaning_to_heb: ['mc2', 'shoot', 'whack', 'catch', 'race'],
     odd_one_out: ['odd'],
-    match: ['match', 'memory'],
+    match: ['match', 'drag'],
     trace: ['trace'],
     flash: ['flash'],
   });
   /* the engine activity a game is planned as (memory, trace and flash are points only: see POINTS_ONLY) */
-  const ACTIVITY_OF = Object.freeze({ mc: 'heb_to_meaning', truefalse: 'heb_to_meaning', mc2: 'meaning_to_heb', shoot: 'meaning_to_heb', whack: 'meaning_to_heb', catch: 'meaning_to_heb', odd: 'odd_one_out', match: 'match', memory: 'match', findshoresh: 'shoresh', spotwords: 'shoresh', trace: 'trace', flash: 'flash' });
+  const ACTIVITY_OF = Object.freeze({ mc: 'heb_to_meaning', truefalse: 'heb_to_meaning', mc2: 'meaning_to_heb', shoot: 'meaning_to_heb', whack: 'meaning_to_heb', catch: 'meaning_to_heb', odd: 'odd_one_out', match: 'match', drag: 'match', memory: 'match', findshoresh: 'shoresh', spotwords: 'shoresh', trace: 'trace', flash: 'flash' });
   /* the question types each game style can play (a race goes either way) */
-  const STYLE_ACTIVITIES = Object.freeze({ mc: ['heb_to_meaning'], mc2: ['meaning_to_heb'], race: ['heb_to_meaning', 'meaning_to_heb'], truefalse: ['heb_to_meaning'], shoot: ['meaning_to_heb'], whack: ['meaning_to_heb'], catch: ['meaning_to_heb'], odd: ['odd_one_out'], match: ['match'], memory: ['match'], trace: ['trace'], flash: ['flash'] });
+  const STYLE_ACTIVITIES = Object.freeze({ mc: ['heb_to_meaning'], mc2: ['meaning_to_heb'], race: ['heb_to_meaning', 'meaning_to_heb'], truefalse: ['heb_to_meaning'], shoot: ['meaning_to_heb'], whack: ['meaning_to_heb'], catch: ['meaning_to_heb'], odd: ['odd_one_out'], match: ['match'], drag: ['match'], memory: ['match'], trace: ['trace'], flash: ['flash'] });
   /* the games of the Shoresh mode, never part of a normal round or a skip */
   const SHORESH_GAMES = Object.freeze(['findshoresh', 'spotwords']);
-  const NORMAL = Object.freeze(Object.keys(GAMES).filter(g => !SHORESH_GAMES.includes(g)));
+  /* extra games (owner 2026-12-23): never in a round or a skip, and never needed to master a word or finish a level. He opens them himself, with "Extra games". */
+  const EXTRA_GAMES = Object.freeze(['trace', 'memory']);
+  const NORMAL = Object.freeze(Object.keys(GAMES).filter(g => !SHORESH_GAMES.includes(g) && !EXTRA_GAMES.includes(g)));
   /* practice games: points and practice credit, never a right or wrong answer (countsTowardMastery = gives right/wrong answers) */
   const POINTS_ONLY = Object.freeze(['memory', 'trace', 'flash']);
   const countsTowardMastery = game => !POINTS_ONLY.includes(game);
@@ -92,6 +95,11 @@
       families.add(STYLE_ACTIVITIES[g][0]); left = left.filter(x => x !== g);
     }
     return blocks;
+  }
+  /* A round of one extra game, with words he already met (ids, best first): 5 tracings or 3 memory boards. The questions in order: [{ id, activity, reason, game }]. */
+  function planExtra(game, ids) {
+    if (!EXTRA_GAMES.includes(game)) return [];
+    return ids.slice(0, game === 'memory' ? 3 : BLOCKS.perMax).map(id => ({ id, activity: ACTIVITY_OF[game], reason: 'extra', game }));
   }
   const planSize = plan => plan.reduce((t, b) => t + b.n, 0);
   /* the block question number n (1-based) belongs to, or null past the end */
@@ -144,5 +152,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, BOARDS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, BOARDS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, EXTRA_GAMES, planExtra, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

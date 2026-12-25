@@ -15,7 +15,7 @@ import { problems } from './helpers/shorashim-layout';
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this layout sweep');
 
 const SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
-const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+const GAMES = ['intro', 'mc', 'mc2', 'odd', 'match', 'drag', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 const SHOTS = process.env.FTT_SHORASHIM_SHOTS || path.join('staging-results', 'shorashim-games-shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(__dirname, '..');
@@ -36,7 +36,13 @@ function seedWords(game: string): string[] {
   return bank.levels[0].ids.slice(0, 8);
 }
 
-async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[] } = {}) {
+/* a picture for every word: the first suggestion of the owner's picture page, as if he had approved it */
+function allPics() {
+  const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')), sug = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'picture-suggestions.json'), 'utf8')).words, P = require(path.join(ROOT, 'shorashim', 'revamp', 'pics.js'));
+  return Object.fromEntries(bank.entries.map((e: any) => [e.id, { url: P.emojiUrl((sug[e.id]?.p || [])[0]) || P.emojiUrl('⭐'), at: 1 }]));
+}
+
+async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[]; pics?: boolean } = {}) {
   const seeds = seedWords(game);
   if (isShoresh(game)) opts = { ...opts, words: { ...masteredLevels(4), ...(opts.words || {}) } };
   await wire(context, 'student');
@@ -46,12 +52,13 @@ async function setUp(page: Page, context: any, game = '', opts: { words?: Record
   // the teacher's open/close gate and the screen-share script need the real server: here the tool is simply open
   await page.route('**/game-gate.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.route('**/activity-share.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-  await page.addInitScript(({ ids, words, rounds, met }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null }) => {
+  await page.addInitScript(({ ids, words, rounds, met, pics }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null; pics: Record<string, any> | null }) => {
     const w = window as any, mem: Record<string, any> = {};
     localStorage.setItem('shorashimRounds:s1', String(rounds || 0)); if (met) localStorage.setItem('shorashimMet:s1', JSON.stringify(met));
     mem['shorashimPath/b3-2026/tc/settings'] = { enabled: true, listKey: 'vocab1' };
     mem['shorashimPath/b3-2026/tc/students/s1/profile'] = { start: 1, startBy: 'test', placedAt: 1 };
     mem['shorashimPath/b3-2026/tc/students/s1/points'] = { total: 9999, unlocked: {} };
+    if (pics) mem['shorashimPictures/approved'] = pics;
     ids.forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = { s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' }; });
     Object.keys(words || {}).forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = words[id]; });   // after the plain seeds, so these win
     const get = (p: string) => p.split('/').filter(Boolean).reduce((o: any, k: string) => (o == null ? o : o[k]), (() => { const t: any = {}; Object.keys(mem).forEach(k => { let o = t; const ps = k.split('/'); ps.forEach((s, i) => { if (i === ps.length - 1) o[s] = mem[k]; else o = o[s] = o[s] || {}; }); }); return t; })());
@@ -61,7 +68,7 @@ async function setUp(page: Page, context: any, game = '', opts: { words?: Record
     const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
     db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
     sessionStorage.setItem('b3Games_studentId', 's1'); sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentClass', 'tc');
-  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null });
+  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null, pics: opts.pics ? allPics() : null });
 }
 
 
@@ -382,7 +389,7 @@ test('whack-a-word: the whole sign and room around it is the hit area; a right w
 
 /* Every game type, played through question 5 of 5, must go on to the next game (bug: Spot the words stopped after
    question 5 of 5 and never went on to Game 2). Plan: this game x5, then multiple choice x5. */
-const ROUND_GAMES = ['mc', 'mc2', 'odd', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
+const ROUND_GAMES = ['mc', 'mc2', 'odd', 'match', 'drag', 'shoot', 'whack', 'race', 'findshoresh', 'flash', 'trace', 'memory', 'catch', 'truefalse'];
 for (const game of ROUND_GAMES) {
   test(`after question 5 of 5 of ${game}, it goes on to Game 2`, async ({ context, page }) => {
     test.setTimeout(240_000);
@@ -412,7 +419,7 @@ for (const game of ROUND_GAMES) {
       }
       await page.evaluate(() => {   // answer anything (random taps finish every game, right or wrong), then Next
         const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) { b.click(); return; }
-        const all = Array.from(document.querySelectorAll('#choices .choice:not([disabled]), #matchBoard .choice:not(.done):not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled]), #gameBoard .tfyes, #gameBoard [data-bi], #gameBoard .mc.down, #gameBoard #spotCheck:not([disabled])')) as HTMLElement[];
+        const all = Array.from(document.querySelectorAll('#choices .choice:not([disabled]), #matchBoard .choice:not(.done):not([disabled]), #gameBoard .choice:not([disabled]), #gameBoard .target:not([disabled]), #gameBoard .tfyes, #gameBoard [data-bi], #gameBoard .mc.down, #gameBoard .ddword:not(.gone), #gameBoard .ddslot:not(.ok) .ddplace, #gameBoard #spotCheck:not([disabled])')) as HTMLElement[];
         if (all.length) all[Math.floor(Math.random() * all.length)].click();
       });
     }
@@ -506,8 +513,8 @@ for (const size of SIZES) {
     const met: string[] = [];
     for (let k = 1; k <= 5; k++) {
       await page.locator('#v-meet:not(.hidden)').waitFor({ timeout: 20_000 });
-      await expect(page.locator('#meetHead')).toContainText('new word ' + k + ' of 5');
-      await expect(page.locator('#meetGo')).toHaveText(k < 5 ? 'Next new word →' : "Got it, let's play");
+      await expect(page.locator('#meetHead')).toContainText('New word ' + k + ' of 5');
+      await expect(page.locator('#meetGo')).toHaveText('I said it 3 times ✓');
       expect(await page.locator('#meetHe').innerText(), 'Hebrew with nekudos').toMatch(/[\u05B0-\u05BC]/);
       met.push((await page.locator('#meetHe').innerText()).trim());
       if (k === 2) { const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `meet-batch-2-of-5-${size.width}x${size.height}.png`) }); expect(bad, bad.join('\n')).toEqual([]); }
@@ -686,4 +693,67 @@ test('a Shoresh round only gives points: right or wrong, his words stay exactly 
   if (await page.locator('#v-meet').isVisible()) await page.locator('#meetGo').click();
   await expect(page.locator('#v-q')).toHaveAttribute('data-game', 'findshoresh');
   expect(errors).toEqual([]);
+});
+
+/* ---------- owner 2026-12-23: drag and drop, the picture help, say it 3 times, extra games ---------- */
+const FIT = [{ width: 1366, height: 768 }, { width: 1366, height: 650 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 1093, height: 526 }];
+const place = async (page: Page, id: string, slotId: string) => {
+  const a = (await page.locator(`.ddword[data-id="${id}"]`).boundingBox())!, b = (await page.locator(`.ddslot[data-id="${slotId}"]`).boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 }); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 }); await page.mouse.up();
+};
+for (const pics of [true, false]) test('drag and drop ' + (pics ? 'with' : 'without') + ' pictures: fits every window, a wrong drop goes back and is a miss for that word, 5 right ones finish it', async ({ context, page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize(FIT[0]); await setUp(page, context, 'drag', { pics }); await toGame(page, 'drag', FIT[0]);
+  for (const size of FIT) { await page.setViewportSize(size); await page.waitForTimeout(400); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `drag-${pics ? 'pics' : 'plain'}-${size.width}x${size.height}.png`) }); expect.soft(bad, `drag ${size.width}x${size.height}: ` + bad.join(' | ')).toEqual([]); expect.soft(await page.locator('.ddword').evaluateAll(els => Math.min(...els.map(e => Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width)))), 'big enough to grab').toBeGreaterThanOrEqual(56); }
+  await page.setViewportSize(FIT[0]); await page.waitForTimeout(300);
+  expect(await page.locator('.ddword .hpic').count()).toBe(pics ? 5 : 0);
+  const ids = await page.locator('.ddword').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.id!)); expect(ids.length).toBe(5);
+  await place(page, ids[0], ids[1]); await expect(page.locator('.tfmsg')).toContainText('Not that one'); await page.waitForTimeout(700);
+  await expect(page.locator(`.ddword[data-id="${ids[0]}"]`)).toBeVisible(); await expect(page.locator('.ddslot.ok')).toHaveCount(0);
+  await place(page, ids[1], ids[1]); await expect(page.locator(`.ddslot[data-id="${ids[1]}"].ok .ddcheck`)).toBeVisible(); await page.screenshot({ path: path.join(SHOTS, `drag-${pics ? 'pics' : 'plain'}-one-right.png`) });
+  for (const id of ids.filter(x => x !== ids[1])) await place(page, id, id);
+  await expect(page.locator('.ddslot.ok')).toHaveCount(5); await page.waitForTimeout(1200);
+  const saved: Record<string, any> = await page.evaluate(() => { const o: any = {}, m = (window as any).__mem; Object.keys(m).forEach(k => { const x = /students\/s1\/words\/([^/]+)$/.exec(k); if (x) o[x[1]] = m[k]; }); return o; });
+  expect(saved[ids[0]]?.wrong?.match, 'the miss is counted for the word he put in the wrong place').toBe(1); expect(saved[ids[1]]?.right?.match).toBe(1); expect(saved[ids[1]]?.wrong?.match).toBeUndefined();
+});
+test('drag and drop with a finger', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1024, height: 768 } }), page = await context.newPage();
+  await setUp(page, context, 'drag', { pics: true }); await toGame(page, 'drag', { width: 1024, height: 768 });
+  const id = (await page.locator('.ddword').first().getAttribute('data-id'))!, a = (await page.locator(`.ddword[data-id="${id}"]`).boundingBox())!, b = (await page.locator(`.ddslot[data-id="${id}"]`).boundingBox())!, cdp = await context.newCDPSession(page);
+  const from = { x: a.x + a.width / 2, y: a.y + a.height / 2 }, to = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 }] });
+  await page.screenshot({ path: path.join(SHOTS, 'drag-finger-on-the-way.png') });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator(`.ddslot[data-id="${id}"].ok`)).toBeVisible(); await context.close();
+});
+const learning = (sp: number, right: Record<string, number>) => ({ s: 'learning', right, wrong: {}, rightDays: ['2026-12-01'], recheck: 0, sp, due: '2020-01-01', gap: 1, recent: [1], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
+for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'truefalse', 'flash', 'trace', 'memory']) test('the picture on a new word in ' + game + ', and none in its last round', async ({ context, page }) => {
+  test.setTimeout(90_000);
+  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' ? 999 : 2).flatMap((l: any) => l.ids);
+  for (const last of [false, true]) {
+    const p = last ? await context.newPage() : page; await p.setViewportSize(FIT[1]);
+    // last round: a right answer now would master the word (2 steps done, 2 kinds of question)
+    await setUp(p, context, game, { pics: true, words: Object.fromEntries(ids.map((id: string) => [id, last ? learning(2, { heb_to_meaning: 1, meaning_to_heb: 1 }) : learning(0, {})])) });
+    await toGame(p, game, FIT[1]); await p.waitForTimeout(game === 'trace' ? 2300 : 900);
+    // memory flip: count at the moment a Hebrew card is face up (two cards that do not match turn back by themselves)
+    const up = game !== 'memory' ? -1 : await p.evaluate(async () => { for (let i = 0; i < 40; i++) { const h = document.querySelector('.mc.up.he'); if (h) return h.querySelectorAll('.hpic').length; const d = Array.from(document.querySelectorAll('.mc.down')) as HTMLElement[]; d[i % d.length]?.click(); await new Promise(r => setTimeout(r, 250)); } return -2; });
+    expect(up, 'a Hebrew card was turned over').not.toBe(-2);
+    await p.screenshot({ path: path.join(SHOTS, `picture-${game}-${last ? 'last-round-none' : 'new'}.png`) });
+    const n = up >= 0 ? up : await p.locator('#v-q .hpic, #fcPic:not(.hidden)').count();
+    if (last) expect(n, game + ': no picture in the last round').toBe(0); else expect(n, game + ': picture while new').toBeGreaterThan(0);
+    const bad = await problems(p); expect.soft(bad, game + ' ' + last + ': ' + bad.join(' | ')).toEqual([]);
+  }
+});
+test('say it 3 times, and the extra games menu', async ({ context, page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(FIT[0]); await setUp(page, context, 'intro', { pics: true });
+  await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await page.locator('#startBtn').click();
+  await expect(page.locator('#meet3')).toHaveText('Say the word and its translation out loud 3 times.'); await expect(page.locator('#meetGo')).toHaveText('I said it 3 times ✓'); await expect(page.locator('#meetPic')).toBeVisible(); await expect(page.locator('#meetSay button')).toHaveCount(1); await expect(page.locator('#meetForms')).toBeHidden();
+  for (const size of FIT) { await page.setViewportSize(size); await page.waitForTimeout(300); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `say-it-${size.width}x${size.height}.png`) }); expect.soft(bad, 'say it ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  const p = await context.newPage(); await setUp(p, context, 'mc', { pics: true }); await p.setViewportSize(FIT[0]); await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
+  await expect(p.locator('#extraBtn')).toBeVisible(); for (const size of FIT) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'home ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  await p.setViewportSize(FIT[0]); await p.screenshot({ path: path.join(SHOTS, 'home-extra-games.png') });
+  for (const g of ['trace', 'memory']) { await p.locator('#extraBtn').click(); await expect(p.locator('#v-extra')).toBeVisible(); if (g === 'trace') await p.screenshot({ path: path.join(SHOTS, 'extra-games.png') });
+    await p.locator(`.extrag[data-g="${g}"]`).click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); const n = await p.locator('#qCount').textContent(); await p.locator('#skipBtn').click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); void n; await p.locator('#stopBtn').click(); if (await p.locator('#v-done:not(.hidden)').count()) await p.locator('#finishBtn').click(); await expect(p.locator('#v-home')).toBeVisible(); }
 });

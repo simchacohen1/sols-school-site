@@ -43,14 +43,14 @@ test('choicePicHTML: decorative and without text, so the answer text and its spo
 });
 
 /* the answer renderer of app.js, run on its own with a tiny fake page */
-function appHelpers(pictures) {
+function appHelpers(pictures, help) {   // help = the question's Hebrew word still shows its picture (a new word)
   const start = app.indexOf('  function choicePics(q)'), end = app.indexOf('  /* turning the flashcard');
   const line = app.slice(app.indexOf('  const hebChoice'), app.indexOf('\n', app.indexOf('  const choiceHTML')));
   assert.ok(start > 0 && end > start && line.length > 20, 'helpers found in app.js');
   const body = app.slice(start, end) + '\n' + line;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const say = (text, cls) => `<button type="button" class="say${cls ? ' ' + cls : ''}" data-say="${esc(text)}" aria-label="Hear ${esc(text)}">🔊</button>`;
-  const ctx = { Pics: P, st: { pictures }, esc, say, out: {} };
+  const ctx = { Pics: P, helpPic: () => (help ? 'x' : ''), hebPics: () => null, hebPicHTML: () => '', st: { pictures }, esc, say, out: {} };
   vm.runInNewContext(body + '\nout.choicePics = choicePics; out.enChoice = enChoice; out.markPics = markPics; out.choiceHTML = choiceHTML;', ctx);
   return ctx.out;
 }
@@ -74,6 +74,10 @@ test('app.js: every English answer shows its own picture, the same box on each, 
   assert.equal((out.match(/class="cpic/g) || []).length, 4, 'the same picture box on every answer');
 });
 
+test('app.js: while the picture is on the Hebrew word, the English answers show none (owner 2026-12-23), so he still has to read them', () => {
+  assert.equal(appHelpers(approved, true).choicePics(q4), null);
+});
+
 test('app.js: one answer without a picture: no picture on any answer, the English and the 🔊 stay as before', () => {
   const { d, ...three } = approved, h = appHelpers(three);
   assert.equal(h.choicePics(q4), null);
@@ -83,7 +87,7 @@ test('app.js: one answer without a picture: no picture on any answer, the Englis
   assert.equal(out, q4.choices.map(c => `<div class="cw hasSay"><button type="button" class="choice" data-id="${c.id}">${c.label}</button><button type="button" class="say" data-say="${c.label}" aria-label="Hear ${c.label}">🔊</button></div>`).join(''), 'exactly the answers of before');
 });
 
-test('app.js: only Hebrew-to-English questions get pictures (Hebrew answers never do)', () => {
+test('app.js: only Hebrew-to-English questions get pictures on English answers; Hebrew answers have none unless the word is new', () => {
   const h = appHelpers(approved);
   for (const type of ['meaning_to_heb', 'odd_one_out', 'match', undefined]) assert.equal(h.choicePics(Object.assign({}, q4, { type })), null, String(type));
   const heb = Object.assign({}, q4, { type: 'meaning_to_heb' }), out = h.choiceHTML(heb, null);
@@ -131,13 +135,13 @@ test('every Hebrew-to-English multiple choice uses the picture answers: word che
   assert.match(sp, /markPics\(\$\('speedChoices'\), pics\)/);
   assert.match(app, /const gameCtx = onDone => \(\{[^}]*choicePics, enChoice, markPics \}\);/);
   const race = games.slice(games.indexOf('function race('), games.indexOf('const WHACK_GRACE'));
-  assert.match(race, /const pics = !he && o\.choicePics \? o\.choicePics\(q\) : null;/);
+  assert.match(race, /const pics = !he && o\.choicePics \? o\.choicePics\(q\) : null, hp = /);
   assert.match(race, /o\.enChoice\(c, pics\)/);
   assert.match(race, /o\.markPics\(box\.querySelector\('\.choices\.rc'\), pics\)/);
 });
 
 test('the 🔊 only speaks: the page-wide speaker click never answers, and answers are wired to .choice only', () => {
-  assert.match(app, /document\.addEventListener\('click', ev => \{ const b = ev\.target\.closest && ev\.target\.closest\('\[data-say\]'\); if \(b && b\.dataset\.say\) speak\(b\.dataset\.say\); \}\);/);
+  assert.match(app, /document\.addEventListener\('click', ev => \{ const b = ev\.target\.closest && ev\.target\.closest\('\[data-say\]'\); if \(b && b\.dataset\.sayhe\) sayWord\(b\.dataset\.sayhe, b\.dataset\.say\); else if \(b && b\.dataset\.say\) speak\(b\.dataset\.say\); \}\);/);
   assert.match(app, /\$\('choices'\)\.querySelectorAll\('\.choice'\)\.forEach\(b => b\.onclick = \(\) => choose\(b\.dataset\.id\)\)/);
   assert.match(app, /\$\('speedChoices'\)\.querySelectorAll\('\.choice'\)\.forEach\(b => \{ b\.onclick = \(\) => speedAnswer\(b\.dataset\.id\); \}\)/);
 });

@@ -121,7 +121,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <p class="nextopen" id="nextOpen"></p>
     </div>
     <div class="card levelcard">
-      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span><span class="headbtns"><button class="btn ghost allbtn shbtn hidden" id="shoreshBtn" type="button"></button><button class="btn ghost allbtn hidden" id="allWordsBtn" type="button">View all words</button></span></div>
+      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span><span class="headbtns"><button class="btn ghost allbtn shbtn hidden" id="shoreshBtn" type="button"></button><button class="btn ghost allbtn" id="extraBtn" type="button">🎲 Extra games</button><button class="btn ghost allbtn hidden" id="allWordsBtn" type="button">View all words</button></span></div>
       <div class="tiles" id="tiles"></div>
       <div class="lvmap" id="lvMap" aria-label="My levels"></div>
     </div>
@@ -134,6 +134,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
         <div class="meetword"><span class="he" dir="rtl" lang="he" id="meetHe"></span><p class="meetroot" id="meetRootLine">Shoresh <b class="he" dir="rtl" lang="he" id="meetRoot"></b></p><p class="meeten"><span id="meetEn"></span> <span id="meetSay"></span></p></div>
         <div class="meetpic hidden" id="meetPic"></div>
       </div>
+      <p class="meet3 hidden" id="meet3">Say the word and its translation out loud <b>3 times</b>.</p>
       <p class="eyebrow" id="meetFormsHead">Words built from it</p>
       <div class="meetforms" id="meetForms"></div>
       <div class="row"><button class="btn primary huge" id="meetGo" type="button">Got it, let's play</button></div>
@@ -176,6 +177,16 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <div class="match hidden" id="matchBoard"><div class="col" id="matchHe"></div><div class="col" id="matchEn"></div></div>
       <div class="feedback" id="feedback" aria-live="polite"></div>
       <div class="row"><button class="btn ghost" id="unsureBtn" type="button">Not sure</button><button class="btn primary hidden" id="nextBtn" type="button">Next</button><button class="btn ghost" id="skipBtn" type="button" title="Try a different kind of game. This question does not count right or wrong.">Skip this activity</button><button class="btn ghost" id="stopBtn" type="button">I'm done for now</button></div>
+    </div>
+  </section>
+
+  <section id="v-extra" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Extra games</p>
+      <h2>Which game?</h2>
+      <div class="row"><button class="btn primary huge extrag" type="button" data-g="trace">✍️ Tracing <small></small></button><button class="btn primary huge extrag" type="button" data-g="memory">🧠 Memory flip <small></small></button></div>
+      <p class="rule" id="extraNote"></p>
+      <div class="row"><button class="btn ghost" id="extraBack" type="button">← Back</button></div>
     </div>
   </section>
 
@@ -297,18 +308,18 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=20261222-gone1"></script>
-<script src="engine.js?v=20261223-path1"></script>
-<script src="quiz.js?v=20261223-five1"></script>
+<script src="engine.js?v=20261223-drag1"></script>
+<script src="quiz.js?v=20261223-drag1"></script>
 <script src="store.js?v=20261222-demo1"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
 <script src="lists.js?v=20261223-weeks3"></script>
-<script src="rounds.js?v=20261223-path1"></script>
+<script src="rounds.js?v=20261223-drag1"></script>
 <script src="rewards.js?v=20261223-five1"></script>
 <script src="ksav.js?v=20261223-path1"></script>
-<script src="games.js?v=20261223-path1"></script>
+<script src="games.js?v=20261223-drag1"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
-<script src="app.js?v=20261223-path1"></script>
+<script src="app.js?v=20261223-drag1"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

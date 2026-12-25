@@ -31,8 +31,9 @@ test('stars and streak show in the top bar, filled in by the same hud() that fil
   assert.match(app, /\$\('topStreak'\)\.textContent = '🔥 ' \+ st\.streak/);
 });
 
-test('no listening or saying-aloud screens came in with the look', () => {
-  for (const [name, txt] of [['index.html', html], ['look.css', css]]) assert.ok(!/listening|pronunc|microphone|say the word|say it out loud|waveform/i.test(txt), name + ' mentions listening/speaking');
+test('no listening or microphone screens; the one saying-aloud line is the new word screen the owner asked for (2026-12-23)', () => {
+  assert.equal((html.match(/say the word/gi) || []).length, 1); assert.match(html, /id="meet3">Say the word and its translation out loud <b>3 times<\/b>\./);
+  for (const [name, txt] of [['index.html', html], ['look.css', css]]) assert.ok(!/listening|pronunc|microphone|say it out loud|waveform/i.test(txt), name + ' mentions listening/speaking');
 });
 
 test('Hebrew in the boy page always has nekudos', () => {

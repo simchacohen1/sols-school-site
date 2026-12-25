@@ -134,7 +134,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     if (await p.locator('#v-levelup:not(.hidden)').count()) { await p.locator('#luGo').click().catch(() => undefined); continue; }
     if (await p.locator('#v-meet:not(.hidden)').count()) {   // a new word is met here (the batch of 5, one after another); also a new shoresh before its game
       stats.meets = (stats.meets || 0) + 1;
-      if (/new word \d+ of \d+/.test((await p.locator('#meetHead').textContent().catch(() => '')) || '')) {
+      if (/new word \d+ of \d+/i.test((await p.locator('#meetHead').textContent().catch(() => '')) || '')) {
         const plain = (t: string) => t.replace(/[\u0591-\u05C7]/g, '').trim();
         const raw = ((await p.locator('#meetHe').textContent().catch(() => '')) || '').trim(), he = plain(raw);
         const e = byHe.get(raw) || bank.entries.find((x: any) => plain(x.he) === he);
@@ -157,7 +157,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
     if (key !== lastKey) {
       lastKey = key; stats.asked++;
       await noScroll(p, 'question (' + game + ')');
-      if (['match', 'memory'].includes(game)) stats.games++;
+      if (['match', 'memory', 'drag'].includes(game)) stats.games++;
       if (['mc', 'mc2', 'odd'].includes(game)) await assertAudio(p, 'session question ' + stats.asked);
     }
     if (await p.evaluate(() => { const b = document.querySelector('#nextBtn:not(.hidden)') as HTMLElement | null; if (b) b.click(); return !!b; })) { await p.waitForTimeout(200); continue; }
@@ -187,6 +187,7 @@ async function playSitting(p: Page, bank: any, count: number, wrongOn: number[],
         // a boy who knows the words: answer the meaning games right (only tracing, flashcards and memory are practice now, so guessing would never master a word)
         const t = (el: Element | null) => ((el && el.textContent) || '').trim(), board = document.querySelector('#gameBoard:not(.hidden)');
         if (board) {
+          const dd = board?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (board!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
           const tf = board.querySelector('.tfpair');
           if (tf) { const yes = map[t(tf.querySelector('.he'))] === t(tf.querySelector('.en')); const b = q(yes ? '#gameBoard .tfyes' : '#gameBoard .tfno'); if (b) { b.click(); return; } }
           const en = t(board.querySelector('.gprompt .en')), he = t(board.querySelector('.gprompt.he'));
@@ -355,7 +356,9 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(rowA).toContainText('from the test');
     await noScroll(t, 'teacher page with data');
     await shot(t, 'teacher-view-starting-levels-and-progress');
-    await rowA.locator('.startsel').selectOption('4');
+    // a level he has not reached yet: levels he already finished stay finished, so a lower start would not move him
+    const newStart = String(Math.floor(Number((await readNode(s, CLASS, 'profile')).level)) + 2); expect(Number(newStart)).toBeGreaterThan(2);
+    await rowA.locator('.startsel').selectOption(newStart);
     await expect(t.locator('#status')).toHaveText('Saved');
     await expect(rowA).toContainText('set by you');
     await rowB.locator('.retake').click();
@@ -364,16 +367,16 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await noScroll(t, 'teacher page after changes');
     await shot(t, 'teacher-changed-a-level-and-asked-for-a-retake');
     await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue('4');
+    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue(newStart);
     await expect(t.locator('#boysBody tr', { hasText: nameB })).toContainText('retake asked');
 
-    // 8. Boy A opens the page: his level is now 4 (no test). Boy B must take the test again.
+    // 8. Boy A opens the page: his level is now the one the teacher set (no test). Boy B must take the test again.
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 8');
     await s.reload({ waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level 4');
-    await shot(s, 'boy-A-now-on-level-4-set-by-teacher');
+    await expect(s.locator('#lvlTag')).toHaveText('Level ' + newStart);
+    await shot(s, 'boy-A-now-on-the-level-the-teacher-set');
     await s2.reload({ waitUntil: 'domcontentloaded' });
     const b2 = await takePlacement(s2, bank, 3, false);
     expect(b2.asked).toBeLessThanOrEqual(20);

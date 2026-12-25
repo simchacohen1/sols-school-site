@@ -82,7 +82,7 @@ test('inside a block the engine is asked for the types that style plays (so the 
 });
 test('every engine activity maps to games that exist, and every game maps back to an activity (or is an effort game)', () => {
   for (const [act, gs] of Object.entries(R.GAME_FOR)) for (const g of gs) { assert.ok(R.GAMES[g], g); assert.ok(R.ACTIVITY_OF[g] || g === 'race', g); }
-  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
+  for (const g of Object.keys(R.GAMES)) if (!R.GAMES[g].effort && !R.SHORESH_GAMES.includes(g) && !R.EXTRA_GAMES.includes(g)) assert.ok(Object.values(R.GAME_FOR).some(l => l.includes(g)), 'unused game ' + g);
 });
 test('all the games of the live tool are brought over: flashcard, tracing, multiple choice, match, target shoot, whack, race, find the shoresh, spot the words', () => {
   for (const g of ['flash', 'trace', 'mc', 'mc2', 'match', 'shoot', 'whack', 'race', 'findshoresh', 'spotwords']) { assert.ok(R.GAMES[g] && R.GAMES[g].from === 'live', g); assert.match(games + app, new RegExp('\\b' + g + '\\b'), g); }
@@ -105,7 +105,7 @@ test('locked games are never chosen until his points reach them', () => {
   }
   const seen = new Set();
   for (let s = 1; s < 200; s++) seen.add(R.chooseGame({ activity: 'match', used: [], total: 60, hasRoot: false, rand: E.mulberry32(s) }));
-  assert.ok(seen.has('memory'));
+  assert.deepEqual([...seen].sort(), ['drag', 'match'], 'memory flip is only in Extra games (owner 2026-12-23)');
 });
 test('a shoresh question without a shoresh for that word falls back to a normal game', () => {
   const g = R.chooseGame({ activity: 'shoresh', used: [], total: 0, hasRoot: false, rand: E.mulberry32(1) });
@@ -409,7 +409,7 @@ test('whack-a-word: each word pops up and down in its OWN hole, Hebrew only on t
   assert.equal((body.match(/at\[spots\[i\]\] = c/g) || []).length, 1);
   assert.ok(!/gridColumn|gridRow|T\.set\(place/.test(body), 'signs never move to another hole');
   // signs: Hebrew (with nekudos, the label as given), never the English; the English is on the banner with a speaker
-  assert.match(body, /class="target he sign"[^`]*\$\{esc\(c\.label\)\}/);
+  assert.match(body, /class="target he sign[^`]*\$\{esc\(c\.label\)\}/);
   assert.match(body, /wkbanner gprompt">\$\{o\.say\(q\.prompt\.en/);
   assert.ok(!/c\.en|prompt\.he/.test(body));
   // fair: only a sign fully up, before it goes down; the tap check comes before a miss is counted

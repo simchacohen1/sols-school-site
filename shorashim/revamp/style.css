@@ -620,3 +620,43 @@ body.boy .allrow .wpic{border:0;background:none}
 .home .btn.huge{max-width:100%;white-space:nowrap}
 @media (max-width:700px){.home{grid-template-columns:1fr;grid-template-rows:auto auto}}
 @media (min-width:701px) and (max-width:900px){.home{grid-template-columns:minmax(280px,2fr) 3fr;gap:14px}}
+
+/* the picture on a Hebrew word while it is new (owner 2026-12-23): beside the word, never on it */
+.hpic.cpic{flex:none;width:1.25em;height:1.25em;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.hpic.picemoji::before{font-size:.86em}.hpic.picemoji.n2::before{font-size:.5em}.hpic.picemoji.n3::before{font-size:.36em}
+.prompt:has(>.hpic){display:flex;justify-content:center;align-items:center;gap:22px}.prompt>.hpic{font-size:clamp(48px,min(8vw,9vh),72px)}
+.gprompt.he .hpic{font-size:.8em}
+.choice.hepic,.target.hepic,.mc.hepic{display:inline-flex;align-items:center;justify-content:center;gap:.35em;flex-wrap:wrap}.choice.hepic{display:flex}
+.choice.hepic::after{flex-basis:100%}
+.tfpair .hpic{font-size:52px}.trword{display:flex;justify-content:center;align-items:center;gap:14px}.trword .hpic{font-size:.9em}
+.wk .wkfield .target.sign.hepic{display:flex;flex-wrap:nowrap;gap:3cqw;font-size:calc(var(--k, 1) * 21cqw)}.sign .hpic.cpic{width:24cqw;height:24cqw;font-size:19cqw;border-radius:6cqw}
+
+/* drag and drop: 5 words over 5 meanings */
+#v-q[data-game="drag"] .gamebox{display:grid}
+.dd{display:grid;grid-template-rows:minmax(84px,17vh) minmax(120px,25vh) auto;gap:14px;width:100%;min-height:0}
+.ddrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-height:0}.ddhe{direction:rtl}
+.ddhome{border:3px dashed #a8d0ff;border-radius:20px;display:grid;min-width:0;min-height:0}
+.ddword{display:flex;align-items:center;justify-content:center;gap:.3em;min-width:0;min-height:0;padding:4px 6px;border:3px solid #2f7de0;border-radius:18px;background:linear-gradient(#fff,#e3f0ff);color:#13286b;box-shadow:0 5px 0 #1f55c4;
+  font-size:clamp(26px,min(3.2vw,6vh),44px);line-height:1.25;font-weight:900;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:relative}
+.ddword.hepic{flex-direction:column;gap:2px}.ddword .hpic{font-size:.95em}.ddword .hpic img{pointer-events:none;-webkit-user-drag:none}
+.ddword.sel{border-color:#f08a0a;background:linear-gradient(#fff6e0,#ffd98a);box-shadow:0 5px 0 #cc7a00}
+.ddword.held{z-index:20;cursor:grabbing;box-shadow:0 14px 24px #13286b55}.ddword.back{transition:transform .28s ease-out;z-index:20}
+.ddword.miss{border-color:#e0453f;background:linear-gradient(#ffe6e4,#ffb3ad);box-shadow:0 5px 0 #b02a25}.ddword.gone{visibility:hidden}
+.ddslot{display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:4px;min-width:0;min-height:0;padding:4px 4px 6px;border:3px solid #a8d0ff;border-radius:20px;background:#f4f9ff}
+.ddplace{width:100%;min-width:0;min-height:0;border:0;background:transparent;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:4px;padding:2px;font:inherit;color:#13286b;cursor:pointer}
+.dddrop{border:3px dashed #a8d0ff;border-radius:14px;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:clamp(20px,min(2.4vw,4.4vh),32px);line-height:1.2}
+.ddmean{font-size:clamp(15px,min(1.6vw,2.8vh),21px);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
+.ddslot.over{border-color:#f08a0a;background:#fff3d6}.ddslot.over .dddrop{border-color:#f08a0a}
+.ddslot.miss{border-color:#e0453f;background:#ffe6e4}.ddslot.ok{border-color:#2fae3b;background:#e6ffd9}.ddslot.ok .dddrop{border:3px solid #2fae3b;background:#fff;font-weight:900;color:#13286b}
+.ddcheck{flex:none;width:1.2em;height:1.2em;border-radius:50%;background:#2fae3b;color:#fff;display:grid;place-items:center;font-size:.8em}
+@media (max-width:700px){.dd{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:1fr 1.4fr;gap:10px}.ddrow{grid-template-columns:1fr;grid-auto-rows:minmax(58px,1fr);gap:8px}.dd .tfmsg{grid-column:1/-1}
+  .ddslot{grid-template-rows:none;grid-template-columns:minmax(0,1fr) auto;align-items:center}.ddplace{grid-template-rows:none;grid-template-columns:1fr 1fr;align-items:center}.ddword.hepic{flex-direction:row}.ddword{font-size:24px}}
+@media (max-height:600px) and (min-width:701px){.dd{grid-template-rows:62px 100px auto;gap:9px}.ddword.hepic{flex-direction:row}.ddword{font-size:26px}.ddslot{gap:2px;padding:2px 4px}.dddrop{min-height:30px}.dd .tfmsg{min-height:18px;font-size:14px;line-height:18px}}
+@media (max-width:900px){.headbtns{gap:6px}.allbtn{font-size:13px;padding:5px 8px}.shbtn small{display:none}}   /* three buttons on one line in Perakim; tapping the lock says how many words are left */
+#v-extra .extrag{margin-bottom:16px}
+@media (prefers-reduced-motion:reduce){.ddword.back{transition:none}}
+
+/* a new word: say it 3 times */
+.meet3{margin:4px 0;text-align:center;font-size:24px;line-height:1.3;font-weight:800;color:#13286b;background:linear-gradient(#fff6d2,#ffe9a8);border:3px solid #f0c14a;border-radius:18px;padding:8px 14px}.meet3.hidden{display:none}
+.newword .meetword>.he{font-size:84px}.newword .meeten{font-size:32px}.newword .meetmain{justify-content:center;grid-template-columns:auto auto;gap:36px}.newword .meetmain:has(.meetpic.hidden){grid-template-columns:1fr}
+.extrag small{font-size:15px}

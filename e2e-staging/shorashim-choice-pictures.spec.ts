@@ -124,6 +124,8 @@ async function checkRule(p: Page, box: string, bank: any, want: Record<string, s
     expect(a.say, what + ': every answer keeps its own 🔊').toBe(byId.get(a.id).en);
     expect(a.sayInside, what + ': the 🔊 is not part of the answer button').toBe(false);
   }
+  // a new word shows its picture on the Hebrew word itself (owner 2026-12-23); then no answer shows one, so he still has to read
+  if (await p.locator('#v-q:not(.hidden) .hpic, #v-speed:not(.hidden) .hpic').count()) { expect(r.pics, what + ': the picture is on the Hebrew word, not on the answers').not.toBe('on'); expect(r.answers.every(a => !a.pic), what).toBe(true); return 'hebrew'; }
   if (allOk) {
     expect(r.pics, what + ': every answer has a picture, so they show').toBe('on');
     for (const a of r.answers) expect(a.pic, what + ': ' + a.id + ' shows the picture of its own word').toBe(want[a.id]);
@@ -229,7 +231,7 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
       if (game === 'mc' && await s.locator('#choices .choice:not(:disabled)').count() === 4) {
         mc++;
         await expect(s.locator('#qPrompt .he'), 'the Hebrew word stays at the top').toBeVisible();
-        expect(await checkRule(s, '#choices', bank, all.want, 'round question ' + mc)).toBe('on');
+        expect(await checkRule(s, '#choices', bank, all.want, 'round question ' + mc)).toMatch(/^(on|hebrew)$/);
         if (!spoke) {
           await speakersOnly(s, '#choices'); spoke = true;
           for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) { await s.setViewportSize(size); await s.waitForTimeout(300); await noScroll(s, `round question ${size.width}x${size.height}`); expect(await overlaps(s, '#choices'), `round question ${size.width}x${size.height}`).toEqual([]); await shot(s, `all-round-question-pictures-on-${size.width}x${size.height}`); }
@@ -243,7 +245,7 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
       }
       if (game === 'race' && await s.locator('#gameBoard .choices.rc .cw.hasSay').count() === 4) {
         race++;
-        expect(await checkRule(s, '#gameBoard .choices.rc', bank, all.want, 'word race ' + race)).toBe('on');
+        expect(await checkRule(s, '#gameBoard .choices.rc', bank, all.want, 'word race ' + race)).toMatch(/^(on|hebrew)$/);
         if (race === 1) await shot(s, 'all-word-race-pictures-on');
       }
       // any other game: skip it (a different game comes in its place), or play it the simple way
@@ -251,6 +253,7 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
       await s.evaluate(() => {
         const vis = (e: Element) => { const r = (e as HTMLElement).getBoundingClientRect(); return r.width > 2 && r.height > 2 && !(e as HTMLButtonElement).disabled; };
         const q = (sel: string) => Array.from(document.querySelectorAll(sel)).filter(vis)[0] as HTMLElement | undefined;
+        const dd = document.querySelector('#gameBoard:not(.hidden)')?.querySelector('.ddword:not(.gone)') as HTMLElement | null; if (dd) { const w = (window as any).__spoken, n = Array.isArray(w) ? w.length : 0; dd.click(); (document.querySelector('#gameBoard:not(.hidden)')!.querySelector('.ddslot[data-id="' + dd.dataset.id + '"] .ddplace') as HTMLElement).click(); if (Array.isArray(w)) w.length = n; return; }   // drag and drop: it says the word he placed (the owner asked for that)
         (q('#gameBoard:not(.hidden) [data-bi]') || q('#gameBoard:not(.hidden) .tfyes') || q('#gameBoard:not(.hidden) .mc.down') || q('#gameBoard:not(.hidden) #spotCheck') || q('#gameBoard:not(.hidden) .target:not(.right):not(.wrong)') || q('#gameBoard:not(.hidden) .choice') || q('#matchHe .choice:not(.done)') || q('#matchEn .choice:not(.done)') || q('#choices .choice'))?.click();
       });
     }
@@ -265,7 +268,7 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
     await expect(s.locator('#v-done')).toBeVisible({ timeout: 15000 }); await s.locator('#finishBtn').click();
     await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="10"]').click();
     await expect(s.locator('#v-speed')).toBeVisible();
-    expect(await checkRule(s, '#speedChoices', bank, all.want, 'speed run')).toBe('on');
+    expect(await checkRule(s, '#speedChoices', bank, all.want, 'speed run')).toMatch(/^(on|hebrew)$/);
     await speakersOnly(s, '#speedChoices');
     await shot(s, 'all-speed-run-pictures-on');
     await s.locator('#speedStop').click();

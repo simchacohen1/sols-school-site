@@ -46,8 +46,32 @@
     return data.buzzedBy === name;
   }
 
+  // What a boy needs to know in team mode: his team, who is up now, and when his own turn comes. (Owner 2026-12-23: "What team am I on?", "There's no buzzer!")
+  // Returns null outside team mode, else { team, up, line, why }: line is always shown; why says why he cannot buzz ("" when he can).
+  function turnInfo(data, name) {
+    if (!data || !data.teamMode) return null;
+    const team = teamFor(name, data), c = data.contestants || {}, live = data.roundActive === true && !!(c.A && c.B);
+    const inRound = live && !!team && c[team] === name;
+    const mine = team ? "You are on Team " + team + ". " : "";
+    if (!live) return { team, up: false, line: mine + "Waiting for the next question.", why: "" };
+    const versus = c.A + " (Team A) vs " + c.B + " (Team B)";
+    if (data.answerState) return { team, up: false, line: mine + "This round was " + versus + ".", why: "" };
+    if (data.stealTeam) {
+      const who = c[data.stealTeam], my = who === name;
+      return { team, up: my, line: my ? "Steal! " + mine + "It is your turn." : mine + "Steal: it is " + who + "'s turn, for Team " + data.stealTeam + ".",
+        why: my ? "" : "Only " + who + " can buzz now." };
+    }
+    if (inRound) return { team, up: true, line: "Your turn! " + mine + "You play against " + c[team === "A" ? "B" : "A"] + ".", why: "" };
+    let wait = -1; const from = Number(data.teamRoundCount) || 0, most = Math.ceil(rosterOf(data).length / 2);
+    for (let k = 0; k < most && wait < 0; k++) { const next = contestantsFor(data, from + k); if (next.A === name || next.B === name) wait = k; }
+    return { team, up: false, line: mine + "This round: " + versus + ".",
+      why: "Only " + c.A + " and " + c.B + " can buzz now." + (wait === 0 ? " You are next!" : wait > 0 ? " Your turn is in " + (wait + 1) + " rounds." : "") };
+  }
+  // In multiple choice the server gives the points for an answer. The teacher's button would give them a second time (15 instead of 10, 2026-12-23).
+  function alreadyScored(data) { return !!(data && data.teamMode && data.multipleChoice && (data.answerState || data.lastAnswerState)); }
+
   // Expose pure helpers for regression tests and diagnostics.
-  window.GameShowTeamModeLogic = { teamsFor, teamFor, contestantsFor, canAnswerChoice, choiceColors, choiceLabel, spokenQuestion, spokenChoices, choicesOpen };
+  window.GameShowTeamModeLogic = { turnInfo, alreadyScored, teamsFor, teamFor, contestantsFor, canAnswerChoice, choiceColors, choiceLabel, spokenQuestion, spokenChoices, choicesOpen };
   function questionAt(data) {
     return Array.isArray(questions) ? questions[Number(data?.qIndex)||0] : null;
   }
@@ -302,8 +326,9 @@
       const team=teamFor(selected,data);
       if(!team){alert("Select a contestant on a team first.");return;}
       const amount=delta>0?10:-5;
+      if(alreadyScored(data)&&!confirm("The points for this answer were already added by themselves.\n\nGive Team "+team+" "+(amount>0?"another +":"another ")+amount+"?"))return;
       gameRef.child("teamScores/"+team).transaction(n=>(Number(n)||0)+amount);
-      document.getElementById("soundStatus").textContent=team+" gets "+(amount>0?"+":"")+amount+" points.";
+      document.getElementById("soundStatus").textContent="Team "+team+" gets "+(amount>0?"+":"")+amount+" points.";
     };
     gameRef.on("value",snap=>{
       const data=snap.val()||{};
@@ -318,6 +343,8 @@
       if(jingle)jingle.checked=!!data.regularJingle;
       renderTeacherChoices(data);
       followBuzz(data);
+      // In team mode the two buttons give 10 and take 5, so that is what they say.
+      document.querySelectorAll(".score-btn").forEach((b,i)=>{b.textContent=data.teamMode?(i?"−5":"+10"):(i?"−1":"+1");b.setAttribute("aria-label",data.teamMode?(i?"Take 5 points from the team":"Give the team 10 points"):(i?"Subtract one point":"Add one point"));});
       const summary=document.getElementById("teamModeSummary");
       if(summary){
         if(data.teamMode){
@@ -325,6 +352,7 @@
           summary.textContent="Team A ("+(data.teamScores?.A||0)+"): "+(teams.A.join(", ")||"waiting")+
             " · Team B ("+(data.teamScores?.B||0)+"): "+(teams.B.join(", ")||"waiting");
           if(data.contestants)summary.textContent+=" · This round: "+(data.contestants.A||"—")+" vs "+(data.contestants.B||"—");
+          if(alreadyScored(data))summary.textContent+=" · Points were added by themselves.";
         }else summary.textContent="";
       }
     });
@@ -338,7 +366,11 @@
       style.textContent="#answerChoiceArea{margin-top:16px;padding:14px;border:2px solid #7ec8ff;border-radius:16px;background:#09203c}#answerChoiceArea[hidden],[hidden]{display:none!important}#answerChoiceArea button,#answerChoiceArea select{font:700 16px Arial,sans-serif;margin:5px;padding:10px 14px;border-radius:10px;cursor:pointer}#answerChoiceArea #choiceButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#answerChoiceArea #choiceButtons button{width:100%;margin:0;padding:14px;font-size:18px;overflow-wrap:anywhere;text-align:left;background:#f4f9ff;color:#10243d;border:2px solid #7ec8ff}.team-label{font-weight:800;margin-bottom:8px}#answerFeedback{font-weight:800;margin-top:8px}"+
         // All four choices must fit without scrolling: the buzzer steps aside once it is used, and shrinks during a steal.
         ".choices-open .buzz-wrap{width:112px;height:112px}.choices-open .buzz-btn{font-size:17px;inset:10px}.choices-open .key-hint,.choices-open.buzz-taken .buzz-wrap{display:none}";
+      style.textContent+="#turnLine{margin:8px 0 0;padding:7px 12px;border-radius:10px;background:#12345a;color:#fff;font:700 17px/1.35 Arial,sans-serif;overflow-wrap:anywhere}#turnLine.up{background:#ffd76a;color:#3a2500}#turnLine[hidden]{display:none}@media(max-height:760px){#answerChoiceArea{margin-top:6px;padding:8px}#answerChoiceArea #choiceButtons{gap:7px}#answerChoiceArea #choiceButtons button{padding:8px 12px}#turnLine{margin-top:4px;padding:5px 12px;font-size:16px}#answerFeedback{margin-top:4px}}";
       document.head.appendChild(style);panel.appendChild(area);
+      // Whose turn it is, right under the question, for every boy, all the time.
+      const turn=document.createElement("div");turn.id="turnLine";turn.hidden=true;turn.setAttribute("aria-live","polite");
+      const under=document.getElementById("qtext");if(under)under.insertAdjacentElement("afterend",turn);else panel.prepend(turn);
       document.getElementById("askHelperBtn").addEventListener("click",()=>{
         const helper=document.getElementById("helperSelect").value;
         if(helper)sendTurn({action:"helper",helper});
@@ -375,13 +407,15 @@
       const eligibleContestant=!!(data.contestants&&data.contestants[team]===myName);
       const isHelper=data.helperName===myName;
       const myTeamLabel=document.getElementById("myTeamLabel");
-      myTeamLabel.textContent=data.teamMode?(team?"You are on Team "+team+".":"Waiting for team assignment."):"";
+      myTeamLabel.textContent=data.teamMode&&!team?"Waiting for team assignment.":"";   // his team is in the turn line
+      const info=turnInfo(data,myName),turn=document.getElementById("turnLine");
+      if(turn){turn.hidden=!info;turn.textContent=info?info.line:"";turn.classList.toggle("up",!!(info&&info.up));}
       const choiceActor=canAnswerChoice(data,myName);
       const choicesShown=choicesOpen(data)&&!!q?.choices?.length;
       document.body.classList.toggle("choices-open",choicesShown);
       document.body.classList.toggle("buzz-taken",!!data.buzzedBy);
-      // Before a buzz only the team name may show here, never the choices.
-      area.hidden=!(choicesShown||(data.teamMode&&data.multipleChoice&&data.roundActive&&q?.choices?.length));
+      // Before a buzz nothing shows here, never the choices.
+      area.hidden=!(choicesShown||!!myTeamLabel.textContent);
       if(!choicesShown){
         document.getElementById("choiceButtons").replaceChildren();
         document.getElementById("helperPicker").hidden=true;
@@ -430,7 +464,7 @@
       if(data.teamMode){
         const team=teamFor(myName,data);
         const eligible=!!(data.contestants&&data.contestants[team]===myName&&(!data.stealTeam||data.stealTeam===team));
-        if(!eligible){const b=document.getElementById("buzzBtn");b.disabled=true;document.getElementById("countdown").textContent="";}
+        if(!eligible){const b=document.getElementById("buzzBtn");b.disabled=true;const info=turnInfo(data,myName);document.getElementById("countdown").textContent=data.buzzedBy?"":(info?info.why:"");}
       }
     };
   }

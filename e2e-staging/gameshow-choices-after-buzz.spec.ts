@@ -90,7 +90,7 @@ const COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
     await expect(t.locator('#teamModeToggle')).toBeChecked();
     await t.getByRole('button', { name: 'Next ▶' }).click();
     await hiddenEverywhere(Q[1]);
-    await expect(b1.locator('#myTeamLabel')).toContainText('Team A');
+    await expect(b1.locator('#turnLine')).toContainText('Team A');
     const contestants = (await dbOp(t, 'get', show.live)).contestants;
     const inA = contestants.A === A1 ? b1 : b3, mateA = inA === b1 ? b3 : b1, mateName = inA === b1 ? A3 : A1;
     await inA.waitForTimeout(600);

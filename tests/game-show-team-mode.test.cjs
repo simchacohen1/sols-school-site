@@ -134,3 +134,28 @@ test('choices open only after a buzz, and stay open for a steal', () => {
   assert.equal(choicesOpen({ ...round, roundActive: false, buzzedBy: 'Ari' }), false);
   assert.equal((teamSource.match(/choicesOpen\(data\)/g) || []).length >= 3, true, 'teacher board, boys and reader all use it');
 });
+
+/* Owner 2026-12-23: boys did not know whose turn it was, some thought the buzzer was missing, and a right answer gave 15. */
+test('every boy is told his team, who is up, and when his own turn comes', () => {
+  const L = loadTeamLogic(), names = ['Ari', 'Benny', 'Chaim', 'Dovid', 'Eli', 'Feivel'];
+  const base = { teamMode: true, roundActive: true, teamRoundCount: 1, scores: Object.fromEntries(names.map(n => [n, 0])), contestants: { A: 'Ari', B: 'Benny' } };
+  const say = (n, more) => JSON.parse(JSON.stringify(L.turnInfo({ ...base, ...more }, n)));
+  assert.deepEqual(say('Ari'), { team: 'A', up: true, line: 'Your turn! You are on Team A. You play against Benny.', why: '' });
+  assert.deepEqual(say('Chaim'), { team: 'A', up: false, line: 'You are on Team A. This round: Ari (Team A) vs Benny (Team B).', why: 'Only Ari and Benny can buzz now. You are next!' });
+  assert.match(say('Feivel').why, /Your turn is in 2 rounds\./);
+  assert.match(say('Ari', { stealTeam: 'B' }).why, /Only Benny can buzz now/); assert.equal(say('Benny', { stealTeam: 'B' }).up, true);
+  assert.match(say('Eli', { roundActive: false }).line, /Team A\. Waiting for the next question/);
+  assert.equal(L.turnInfo({ ...base, teamMode: false }, 'Ari'), null);
+  for (const n of names) for (const more of [{}, { stealTeam: 'A' }, { stealTeam: 'B' }]) { const i = say(n, more); assert.ok(i.up || i.why, n + ' cannot buzz and is told why'); }
+});
+test('the waiting boy really is up in the round he was told', () => {
+  const L = loadTeamLogic(), names = ['Ari', 'Benny', 'Chaim', 'Dovid', 'Eli'], scores = Object.fromEntries(names.map(n => [n, 0]));
+  for (let round = 0; round < 12; round++) { const c = L.contestantsFor({ scores }, round), data = { teamMode: true, roundActive: true, scores, contestants: c, teamRoundCount: round + 1 };
+    for (const n of names) { const i = L.turnInfo(data, n); if (i.up) continue; const k = /next!/.test(i.why) ? 1 : Number((/in (\d+) rounds/.exec(i.why) || [])[1]); assert.ok(k >= 1, n + ': ' + i.why); const then = L.contestantsFor({ scores }, round + k); assert.ok(then.A === n || then.B === n, n + ' round ' + round); } }
+});
+test('an answer the server scored is never scored again without asking the teacher', () => {
+  const L = loadTeamLogic(), mc = { teamMode: true, multipleChoice: true };
+  assert.equal(L.alreadyScored({ ...mc, answerState: { outcome: 'correct' } }), true); assert.equal(L.alreadyScored({ ...mc, lastAnswerState: { outcome: 'incorrect' } }), true);
+  assert.equal(L.alreadyScored(mc), false); assert.equal(L.alreadyScored({ teamMode: true, answerState: {} }), false);
+  assert.match(teamSource, /if\(alreadyScored\(data\)&&!confirm\(/);
+});

@@ -142,7 +142,7 @@ test('function: a boy record is kept under b3Private/classPointerIaLog/<day> wit
   const rows = stored(f); assert.equal(rows.length, 1);
   assert.match(rows[0][0], /^b3Private\/classPointerIaLog\/\d{8}\//);
   assert.deepEqual(Object.keys(rows[0][1]).sort(), ['anon', 'at', 'cls', 'mode', 'ms', 'v', 'who', 'why']);
-  assert.equal(JSON.stringify(rows).match(/Avi|1111/), null);
+  assert.equal(JSON.stringify(rows).match(/Avi|(?<!\d)1111(?!\d)/), null);   // a whole number: the day in the path is 20271111 on 11 November
   assert.equal([...f.rows.keys()].some(k => k.startsWith('b3Private/classPointerLinkLog/')), false, 'not mixed into the joining log');
 });
 

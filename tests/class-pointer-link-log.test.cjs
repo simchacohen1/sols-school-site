@@ -104,8 +104,10 @@ test('page: logging is optional, never blocks the page, never runs in the sharin
 });
 
 // ---------- the function ----------
-function fixture() {
+// now: an optional fixed server clock, so a stored time is the same on every run
+function fixture(now) {
   const rows = new Map(); let handler;
+  const Clock = now === undefined ? Date : class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } };
   const ref = path => ({
     once: async () => ({ val: () => (rows.has(path) ? JSON.parse(JSON.stringify(rows.get(path))) : null) }),
     push: async value => { const k = path + '/' + (rows.size + 1); rows.set(k, JSON.parse(JSON.stringify(value))); },
@@ -125,7 +127,7 @@ function fixture() {
     if (name === './student-locks-core.cjs') return { featureLockedForClass: async () => ({ locked: false }) };
     if (name === './student-passcodes.cjs') return { readPasscode: async () => ({}), key: s => typeof s === 'string' && /^[a-z0-9_-]+$/i.test(s), equal: () => false };
     throw Error(name);
-  }, Buffer, Date, console };
+  }, Buffer, Date: Clock, console };
   vm.runInNewContext(source, sandbox);
   async function post(body, ip = '10.0.0.1') {
     const result = { statusCode: 200, body: null };
@@ -148,14 +150,21 @@ test('function: a valid record is stored under b3Private with a server time, and
   assert.deepEqual(stored[0][1].reasons, { joining: 10000, 'relay-unreachable': 30000 });
 });
 
+// A passcode is looked for as a whole number: the limit row stores a 13-digit time that can contain "2222" by chance.
+const PERSONAL = /Avi|(?<!\d)(?:1111|2222)(?!\d)|example\.com|secret/;
+
 test('function: stores only the known fields; junk, extra fields and personal data are dropped', async () => {
-  const f = fixture();
+  // This clock makes the stored limit time 1798222231392, which failed the check on main on 25 Dec 2026.
+  const f = fixture(1798222231392 - 3600000);
   await f.post({ ...good, name: 'Avi Synthetic', studentId: 'avi', pin: '1111', passcode: '2222', contact: 'someone', url: 'https://example.com/?q=1', reasons: { joining: 5, 'bad<script>': 9, 'relay-unreachable': 'abc' }, cls: 'has spaces!', v: 'v<b>1', ua: 'Mozilla/5.0 secret' });
   const stored = [...f.rows.values()].find(v => v && v.out);
   assert.deepEqual(Object.keys(stored).sort(), ['anon', 'at', 'cls', 'ep', 'first', 'last', 'mobile', 'ms', 'out', 'reasons', 'ua', 'v']);
   assert.equal(stored.cls, 'unknown'); assert.equal(stored.ua, 'other'); assert.equal(stored.v, 'vb1');
   assert.deepEqual(stored.reasons, { joining: 5 });
-  assert.equal(JSON.stringify([...f.rows.values()]).match(/Avi|1111|2222|example\.com|secret/), null);
+  const saved = JSON.stringify([...f.rows.values()]);
+  assert.ok(saved.includes('1798222231392'), 'the time that contains 2222 really is stored');
+  assert.equal(saved.match(PERSONAL), null);
+  for (const leak of ['1111', '2222', 1111, 2222, 'pin 2222.']) assert.match(JSON.stringify([{ ...stored, leak }]), PERSONAL, 'a stored passcode is still caught');
 });
 
 test('function: invalid records are refused, and one address cannot write without limit', async () => {

@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261216-follow1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261224-posuk1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -257,9 +257,9 @@
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261223-word1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261123-tiles2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261224-posuk1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261223-gone1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261224-posuk1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});

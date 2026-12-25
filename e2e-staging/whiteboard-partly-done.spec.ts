@@ -18,7 +18,7 @@ const CLASS = 'TEST-ALEF';
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === CLASS);
 const studentAccount = credentials?.studentAccounts.find(a => a.classId === CLASS && a.name === 'Test Student A1');
 test.skip(!SITE || !teacherAccount || !studentAccount, 'Needs FTT_WB_PREVIEW and the fictional staging credentials file.');
-test.describe.configure({ mode: 'serial' });
+test.use({ actionTimeout: 30000 });
 test.setTimeout(240000);
 
 let n = 0;
@@ -48,6 +48,9 @@ async function newPage(browser: Browser, width = 1400, height = 900) {
   return page;
 }
 
+// The Whiteboard card on the start screen. By its own mark, not its name: the switch at the top has a "Whiteboard" button too.
+const whiteboardCard = (page: Page) => page.locator('.cp-source-tile[data-source="openWhiteboard"]');
+
 async function openTeacherClassroom(page: Page) {
   await page.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -55,7 +58,7 @@ async function openTeacherClassroom(page: Page) {
     await (window as any).firebase.auth().signInWithEmailAndPassword(email, password);
   }, { email: teacherAccount!.email, password: teacherAccount!.password });
   await page.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+  await expect(whiteboardCard(page)).toBeVisible({ timeout: 60000 });
 }
 
 async function signInStudent(page: Page) {
@@ -85,23 +88,28 @@ const fileRow = (page: Page, name: string) => dialogText(page).locator('.ftt-sav
 const wholeRow = (page: Page, name: string) => dialogText(page).locator('.ftt-saved-row').filter({ has: page.locator('.ftt-saved-name', { hasText: nameLike(name) }) });
 const dialogText = (page: Page) => page.locator('dialog.ftt-saved-dialog');
 async function openMyFiles(page: Page, tab: 'My whiteboards' | 'Class folders' | 'Student files') {
-  await page.locator('[data-action=quick-files]').click();
+  await page.locator('#cpMyFilesBtn').click();
   // My files is the File Explorer window now; the teacher's tools for the class are two links at the bottom of its left side.
   if (tab === 'Class folders') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Class folders for students' }).click();
   else if (tab === 'Student files') await page.locator('#fttTeacherFiles .tf-nav-item', { hasText: 'Student files' }).click();
   else await page.evaluate(() => (window as any).FTTSavedWork.openLegacy({ legacy: true }));
   const dialog = dialogText(page);
   await expect(dialog).toBeVisible({ timeout: 30000 });
-  await dialog.getByText(tab, { exact: true }).click();
+  // The two links open their own tab. Clicking that tab again would load it twice and clear the student just picked.
+  if (tab === 'My whiteboards') await dialog.getByText(tab, { exact: true }).click();
   return dialog;
 }
 
 const stamp = new Date().toISOString().replace(/\D/g, '').slice(4, 12);
 
+// These three build on each other. The shapes and word box tests below stand alone, so a failure here does not skip them.
+test.describe('class folders', () => {
+test.describe.configure({ mode: 'serial' });
+
 test('shared class folders: an ordinary teacher can make, keep and use them (no "not turned on yet")', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   const folderName = 'E2E ' + stamp;
   const subName = 'E2E sub ' + stamp;
 
@@ -125,8 +133,8 @@ test('shared class folders: an ordinary teacher can make, keep and use them (no 
 
   // They are kept: reload the page and look again.
   await teacher.reload({ waitUntil: 'domcontentloaded' });
-  await expect(teacher.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await expect(whiteboardCard(teacher)).toBeVisible({ timeout: 60000 });
+  await whiteboardCard(teacher).click();
   dialog = await openMyFiles(teacher, 'Class folders');
   await expect(dialog.getByText('📁 ' + folderName)).toBeVisible({ timeout: 30000 });
   await expect(dialog.getByText('📁 ' + subName)).toBeVisible();
@@ -177,9 +185,8 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
   await shot(teacher, 'teacher-sees-student-saved-work');
 
   // Tidy up: the student deletes what this test saved (the page's own confirmation box is answered Yes).
-  await teacher.waitForTimeout(5000);
-  await student.locator('dialog.ftt-saved-dialog button[aria-label=Close]').click().catch(() => undefined);
-  await student.getByRole('button', { name: /My files/ }).first().click();
+  // His My files list is still open from before.
+  await expect(wholeRow(student, savedName).first()).toBeVisible();
   for (let i = 0; i < 6; i += 1) {
     const mine = wholeRow(student, savedName).first();
     if (!(await mine.count())) break;
@@ -187,12 +194,13 @@ test('a student saves into the folder the teacher pointed to, and the teacher se
     await student.locator('dialog[aria-label="Please confirm"] button').first().click();
     await student.waitForTimeout(1500);
   }
+  await expect(wholeRow(student, savedName)).toHaveCount(0);
 });
 
 test('cleanup: remove the test folders and put the previous save-to folder back', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   const dialog = await openMyFiles(teacher, 'Class folders');
   // Delete every test folder of this kind (a folder takes the folders inside it along; the page asks with the browser's own box, answered Yes).
   for (let i = 0; i < 12; i += 1) {
@@ -211,10 +219,12 @@ test('cleanup: remove the test folders and put the previous save-to folder back'
   await expect(dialog.getByText(/📁 E2E/)).toHaveCount(0);
 });
 
+});
+
 test('shapes: draw, move, resize and recolor a rectangle on the teacher whiteboard', async ({ browser }) => {
   const teacher = await newPage(browser);
   await openTeacherClassroom(teacher);
-  await teacher.getByRole('button', { name: /^Whiteboard/ }).click();
+  await whiteboardCard(teacher).click();
   await teacher.getByRole('button', { name: /Shapes/ }).click();
   await teacher.getByText('Rectangle', { exact: true }).click();
   const dragBy = async (x0: number, y0: number, x1: number, y1: number) => {
@@ -281,6 +291,7 @@ test('word boxes: a student drags a Hebrew word tile into a box and the teacher 
   await signInStudent(student);
   await studentBoardOpen(teacher, student);
   await teacher.getByRole('button', { name: /Hebrew tiles/ }).click();
+  await teacher.getByRole('button', { name: /Paste or type/ }).click();
   await teacher.getByLabel('Hebrew words').fill('בְּרֵאשִׁית בָּרָא אֱלֹהִים');
   await teacher.getByLabel('Box names').fill('one, two, three');
   await teacher.getByRole('button', { name: /Send to all boards/ }).click();

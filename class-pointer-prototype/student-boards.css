@@ -41,6 +41,32 @@
 .board-name{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:7px;background:#172033d9;color:#fff;font-size:12px;font-weight:700;pointer-events:none}
 .board-tile.drawing{border-color:#2e9d57}
 .board-tile.drawing .board-name::after{content:' ✏️'}
+/* Hebrew tiles: every word is in its right box. In the name tag, so it never sits on the board or a button. Teacher's page only. */
+.board-tile.all-right{border-color:#15803d}
+.board-tile.all-right .board-name{background:#15803d}
+.board-tile.all-right .board-name::before{content:'✓ ';font-size:15px;font-weight:900}
+/* Hebrew tiles window: pick a posuk, then an activity. */
+.boards-tiles-head{display:flex;align-items:center;gap:14px}.boards-tiles-head h3{margin:0}.boards-tiles-head .boards-tiles-close{margin-left:auto}
+.boards-tiles-pick,.boards-tiles-paste,.boards-tiles-activities,.boards-tiles-editor,.boards-tiles-ready{display:grid;gap:10px;min-width:0}
+.boards-tiles-pick[hidden],.boards-tiles-paste[hidden],.boards-tiles-editor[hidden],.boards-tiles-cards[hidden]{display:none}
+.boards-tiles-ready{border-top:1px solid #cfd9ea;padding-top:10px}
+.boards-tiles-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.boards-tiles-row select{font-size:17px;padding:6px 8px;border:2px solid #94a3b8;border-radius:8px;background:#fff;color:#142642}
+.boards-tiles-pesukim{display:flex;flex-wrap:wrap;gap:5px;direction:rtl;max-height:190px;overflow:auto}
+.boards-tiles-pesukim button{min-width:46px;min-height:32px;padding:3px 6px;font-size:16px}
+.boards-tiles-pesukim button[aria-pressed="true"]{background:#3268e8;color:#fff;border-color:#3268e8}
+.boards-tiles-posuk{margin:0;min-height:1.5em;max-height:132px;overflow:auto;font:400 25px/1.6 "David Libre","Frank Ruehl CLM","Times New Roman",serif}
+.boards-tiles-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.boards-tiles-card{display:grid;gap:5px;justify-items:center;align-content:start}
+.boards-tiles-card button:first-child{width:100%;min-height:52px;font-size:17px;font-weight:800}
+.boards-tiles-count,.boards-tiles-note{margin:0;color:#475569;font-size:14px;font-weight:650}
+.boards-tiles-note:empty{display:none}
+.boards-tiles-words{display:grid;direction:rtl;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 12px;max-height:230px;overflow:auto}
+.boards-tiles-word{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);align-items:center;gap:6px;font-size:20px}
+.boards-tiles-word input{width:100%;box-sizing:border-box;padding:4px 6px;font-size:14px;border:1px solid #94a3b8;border-radius:7px}
+.boards-tiles-own{display:grid;grid-template-columns:1fr 1.6fr 1.4fr;gap:10px}
+.boards-tiles-card .boards-tiles-row button{padding:4px 10px;font-size:14px}
+@media(max-width:640px){.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
 .boards-empty{margin:auto;padding:20px;color:#5d6b82;font-weight:650;text-align:center}
 
 /* One large board (student's own board, or the teacher's enlarged view). */

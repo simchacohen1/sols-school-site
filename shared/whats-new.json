@@ -9,6 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Shorashim: a new extra game, Timed matching. A boy matches Hebrew words to their meanings against the clock, and his best time is saved. It does not change his level.",
             "Every page now has the same two buttons at the top: ← Back (the page before) and 🏠 Home (Teacher Home for you, the boys' home for a boy).",
             "Recording: the page no longer moves or refreshes by itself while a boy is recording or his recording is still being saved. If the computer tries to refresh it, the boy is asked first.",
             "Posuk Practice: after a refresh the same posuk opens by itself, with every part the boy already recorded.",

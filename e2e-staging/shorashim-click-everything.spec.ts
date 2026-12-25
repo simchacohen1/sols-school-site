@@ -122,6 +122,7 @@ test('every button and card on the boy home and game screens does something; Ski
 
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#b3-slow-load'), 'the Loading screen goes away').toHaveCount(0);   // it is taken off up to 0.15 seconds after the page is there
     await expect(s.locator('#side')).toBeHidden();   // the level shows once on home: the level card, no side panel
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     expect(await unreachable(s), 'home: every button and card must be reachable').toEqual([]);
@@ -173,7 +174,7 @@ test('every button and card on the boy home and game screens does something; Ski
     const left = await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
       const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
     }).map((e: any) => e.id || e.className || e.tagName));
-    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['back', 'extraBtn', 'friendsBtn', 'knowBtn', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'startBtn', 'tabhome', 'wallBtn']);
+    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'extraBtn', 'friendsBtn', 'knowBtn', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'startBtn', 'wallBtn']);
 
     // ---- Extra games (tracing and memory flip, his own choice), Words I know, Test my level again: each opens its screen and comes back
     for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
@@ -196,8 +197,8 @@ test('every button and card on the boy home and game screens does something; Ski
     expect(await unreachable(s), 'friends: every button reachable').toEqual([]);
     await noScroll(s, 'friends'); await shot(s, 'play-with-friends-screen');
     await s.locator('#friendsBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await expect(s.locator('.tabhome')).toHaveAttribute('href', /index\.html$/);
-    await expect(s.locator('#stage .back, header .back')).toHaveAttribute('href', /index\.html$/);
+    await expect(s.locator('#b3NavHome')).toHaveAttribute('href', /index\.html$/); await expect(s.locator('#b3NavBack')).toBeVisible();   // the shared Back and Home pair
+    await expect(s.locator('header .back'), 'the arrow to his levels shows only inside a game or list').toBeHidden();
 
     // ---- a round: every button on every game screen is reachable, speakers speak, and Skip this activity moves to another style
     await s.locator('#startBtn').click();
@@ -298,7 +299,7 @@ test('every button and card on the boy home and game screens does something; Ski
     expect(sumCounts(JSON.parse(await ownerDb('read', { cls: CLASS, id: STUDENTS[0], node: 'words' }) as string)), 'right and wrong counts only grow from answers, never from skips').toBeGreaterThanOrEqual(countsBefore);
 
     // ---- the Home link takes him out of Shorashim
-    await s.locator('.tabhome').click();
+    await s.locator('#b3NavHome').click();
     await expect(s).not.toHaveURL(/\/shorashim\/revamp\//, { timeout: 20000 });
 
     // ---- the teacher sees which games the boys skip most

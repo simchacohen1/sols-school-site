@@ -29,7 +29,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261222-demo1" data-game-id="shorashim"></script>
 <title>Shorashim Level 1 | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261223-path1">
+<link rel="stylesheet" href="style.css?v=20261224-match1">
 <link rel="stylesheet" href="look.css?v=20261222-shoresh">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -185,9 +185,40 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card narrow">
       <p class="eyebrow">Extra games</p>
       <h2>Which game?</h2>
-      <div class="row"><button class="btn primary huge extrag" type="button" data-g="trace">✍️ Tracing <small></small></button><button class="btn primary huge extrag" type="button" data-g="memory">🧠 Memory flip <small></small></button></div>
+      <div class="row"><button class="btn primary huge extrag" type="button" data-g="trace">✍️ Tracing <small></small></button><button class="btn primary huge extrag" type="button" data-g="memory">🧠 Memory flip <small></small></button><button class="btn primary huge" id="pairsBtn" type="button">⏱️ Timed matching</button></div>
       <p class="rule" id="extraNote"></p>
       <div class="row"><button class="btn ghost" id="extraBack" type="button">← Back</button></div>
+    </div>
+  </section>
+
+  <section id="v-matchpick" class="view center hidden">
+    <div class="card narrow">
+      <p class="eyebrow">Timed matching</p>
+      <h2>How many pairs?</h2>
+      <p class="big-note">Tap a Hebrew word and its meaning, as fast as you can.</p>
+      <div class="row pairsizes" id="pairSizes"></div>
+      <p class="rule" id="pairNote"></p>
+      <div class="row"><button class="btn ghost" id="pairPickBack" type="button">← Back</button></div>
+    </div>
+  </section>
+
+  <section id="v-match" class="view qview hidden">
+    <div class="card pairq">
+      <div class="pairtop"><span class="count" id="pairCount" role="status"></span><span class="pairclock" id="pairClock" role="timer" aria-label="Time"></span><button class="btn ghost" id="pairStop" type="button">Stop</button></div>
+      <div class="pairboard" id="pairBoard"></div>
+    </div>
+  </section>
+
+  <section id="v-matchdone" class="view center hidden">
+    <div class="card narrow done">
+      <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
+      <h2 id="pairTitle"></h2>
+      <p class="pairtime" id="pairTime"></p>
+      <p class="big-note" id="pairText"></p>
+      <p class="rule" id="pairBest"></p>
+      <button class="btn primary wide" id="pairAgain" type="button">⏱️ Play again</button>
+      <button class="btn ghost wide" id="pairOther" type="button">Choose how many pairs</button>
+      <button class="btn ghost wide" id="pairHome" type="button">Back home</button>
     </div>
   </section>
 
@@ -311,7 +342,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../b3-race.js?v=20261222-gone1"></script>
 <script src="engine.js?v=20261223-drag1"></script>
 <script src="quiz.js?v=20261223-drag1"></script>
-<script src="store.js?v=20261222-demo1"></script>
+<script src="store.js?v=20261224-match1"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
 <script src="lists.js?v=20261223-weeks3"></script>
 <script src="rounds.js?v=20261223-drag1"></script>
@@ -321,7 +352,8 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
 <script src="../../shared/natural-voice.js?v=20261223-voice1"></script>
-<script src="app.js?v=20261224-voice2"></script>
+<script src="match.js?v=20261224-match1"></script>
+<script src="app.js?v=20261225-match4"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, R = window.ShorashimRewards, Rd = window.ShorashimRounds, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-extra'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-review', 'v-rvdone', 'v-perakim', 'v-allwords', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone'];
   // not on home: home's level card already shows the level, so the side panel would only repeat it (owner 2026-12-13: show the level once)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); const side = SIDE_VIEWS.includes(v) && st.mode !== 'place' && !!st.bank; $('side').classList.toggle('hidden', !side); document.body.classList.toggle('has-side', side); if (side) renderSide(); };
@@ -27,6 +27,7 @@
     if (!canGoBack()) return false;
     if (st.mode === 'speed') speedDone();             // each of these saves what he did so far
     else if (st.mode === 'review') reviewEnd();
+    else if (st.mode === 'pairs') pairsEnd();
     else if (st.round) finishRound();
     if (viewNow === 'v-friends') window.ShorashimFriends.leave();
     renderHome();
@@ -221,7 +222,7 @@
 
   /* ---------- home ---------- */
   function renderHome() {
-    st.mode = 'learn'; clearTimeout(st.autoTimer);
+    pairsEnd(); st.mode = 'learn'; clearTimeout(st.autoTimer);
     const li = levelInfo(byWeek() ? st.weekShown || 1 : 0);   // the Booklet opens on this week; tapping another week shows its words
     $('lvlTag').textContent = topName();
     $('levelTitle').textContent = lvName(li.n); $('tiles').classList.toggle('weeks', byWeek());
@@ -272,12 +273,81 @@
     st.mode = 'learn'; clearTimeout(st.autoTimer);
     const n = extraIds().length;
     document.querySelectorAll('.extrag').forEach(b => { const g = Rd.GAMES[b.dataset.g], shut = !Rd.available(b.dataset.g, st.pointsTotal); b.disabled = !n || shut; b.querySelector('small').textContent = shut ? '🔒 ' + g.unlock + ' ⭐' : ''; });
+    $('pairsBtn').disabled = !n;
     $('extraNote').textContent = n ? 'Just for fun and practice. You do not need these games to go up a level.' : 'Play a round first, so you have words to play with.';
     hud(); show('v-extra');
   }
   function extraBegin(game) {
     const items = Rd.planExtra(game, extraIds()); if (!items.length) return extraPick();
     startRound(items, null, game);
+  }
+
+  /* ---------- Timed Matching (match.js): tap a Hebrew word and its meaning, against the clock. An extra game: no answers, points or mastery. ---------- */
+  const TM = window.ShorashimMatch;
+  const pairWords = () => {   // his own words that have a meaning to show: [the ones he is learning, his review words]
+    const all = extraIds().map(id => ({ id, he: ent(id).he, en: ent(id).en })), known = w => E.statusOf(st.words[w.id]) === 'mastered';
+    return [all.filter(w => !known(w)), all.filter(known)];
+  };
+  function pairsPick() {
+    pairsEnd(); st.mode = 'learn'; clearTimeout(st.autoTimer);
+    const [learning, review] = pairWords(), have = TM.distinct(learning.concat(review)).length;
+    $('pairSizes').innerHTML = TM.sizes(have).map(s => { const best = TM.bestOf(st.unlocked, s.n);
+      return '<button class="btn primary pairn" type="button" data-n="' + s.n + '"' + (s.more ? ' disabled' : '') + '><b>' + s.n + '</b> pairs<small>' + (s.more ? '🔒 ' + s.more + ' more ' + (s.more === 1 ? 'word' : 'words') : best ? '🏆 ' + TM.clock(best) : 'No time yet') + '</small></button>'; }).join('');
+    $('pairSizes').querySelectorAll('.pairn').forEach(b => { b.onclick = () => pairsBegin(Number(b.dataset.n)); });
+    $('pairNote').textContent = 'You have ' + have + ' ' + (have === 1 ? 'word' : 'words') + ' to play with. This game is just for fun and practice.';
+    hud(); show('v-matchpick');
+  }
+  function pairsBegin(n) {
+    const words = TM.pick(...pairWords(), n); if (words.length < n) return pairsPick();
+    pairsEnd(); st.mode = 'pairs'; st.round = null; clock.reset();
+    const g = st.pairs = { n, cards: TM.cards(words), left: n, first: null, at: 0, timer: 0 };
+    $('pairBoard').className = 'pairboard n' + n;
+    $('pairBoard').innerHTML = g.cards.map((c, i) => '<button class="paircard ' + c.lang + '" type="button" data-i="' + i + '"' + (c.lang === 'he' ? ' lang="he" dir="rtl"' : '') + '><span>' + esc(c.text).replace(/\//g, '/<wbr>') + '</span></button>').join('');   // a long "a/b/c" may go to a new line after each /
+    $('pairBoard').querySelectorAll('.paircard').forEach(b => { b.onclick = () => pairsTap(Number(b.dataset.i)); });
+    $('pairClock').textContent = TM.clock(0); $('pairCount').textContent = '0 of ' + n + ' matched';
+    hud(); show('v-match'); pairsFit();
+    g.at = Date.now(); g.timer = setInterval(() => { $('pairClock').textContent = TM.clock(pairsTime(g)); }, 100);
+  }
+  const pairsTime = g => Math.max(1, Math.floor((Date.now() - g.at) / 100));
+  function pairsFit() {   // a long meaning gets smaller letters, so every card shows all of its words
+    document.querySelectorAll('#pairBoard .paircard').forEach(b => { const s = b.firstElementChild; b.style.fontSize = ''; let px = parseFloat(getComputedStyle(b).fontSize);
+      while (px > 12 && (s.scrollWidth > b.clientWidth - 8 || s.offsetHeight > b.clientHeight - 4)) { px -= 1; b.style.fontSize = px + 'px'; } });
+  }
+  function pairsTap(i) {
+    const g = st.pairs; if (!g) return;
+    const at = k => $('pairBoard').children[k], card = at(i);
+    $('pairBoard').querySelectorAll('.no').forEach(b => b.classList.remove('no'));
+    if (g.first === i) { g.first = null; card.classList.remove('on'); return card.removeAttribute('aria-pressed'); }
+    const a = g.first === null ? null : g.cards[g.first], b = g.cards[i];
+    if (!a || a.lang === b.lang) {   // the first of a pair, or he changes his mind to another card of the same language
+      if (a) { at(g.first).classList.remove('on'); at(g.first).removeAttribute('aria-pressed'); }
+      g.first = i; card.classList.add('on'); return card.setAttribute('aria-pressed', 'true');
+    }
+    const other = at(g.first); g.first = null; other.classList.remove('on'); other.removeAttribute('aria-pressed');
+    if (!TM.isMatch(a, b)) return [card, other].forEach(x => x.classList.add('no'));
+    [card, other].forEach(x => { x.classList.add('gone'); x.disabled = true; });
+    g.left--; $('pairCount').textContent = (g.n - g.left) + ' of ' + g.n + ' matched';
+    if (!g.left) pairsDone(g, pairsTime(g));
+  }
+  /* stops the clock; the time he practised is kept, nothing else */
+  function pairsEnd() {
+    const g = st.pairs; if (!g) return; st.pairs = null; clearInterval(g.timer);
+    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take()); if (!st.readOnly) saveDaily();
+  }
+  function pairsDone(g, time) {
+    pairsEnd(); st.mode = 'learn';
+    const key = TM.bestKey(g.n), before = TM.bestOf(st.unlocked, g.n), demo = st.demo || st.readOnly, record = !demo && TM.beats(time, before);   // a teacher's demo keeps no time
+    if (record) st.unlocked[key] = time;
+    const say = (isRecord, best) => {
+      $('pairTitle').textContent = isRecord ? '🏆 New record!' : 'Nice work!';
+      $('pairBest').textContent = demo ? 'This is a demo: no time is saved.' : isRecord ? (before ? 'Your old best time was ' + TM.clock(before) + '.' : 'This is your first time for ' + g.n + ' pairs. Try to beat it!') : 'Your best time: ' + TM.clock(best);
+    };
+    $('pairTime').textContent = TM.clock(time); $('pairText').textContent = 'You matched all ' + g.n + ' pairs.'; say(record, before);
+    $('pairAgain').onclick = () => pairsBegin(g.n);
+    hud(); show('v-matchdone'); $('v-matchdone').dataset.run = ''; const run = $('v-matchdone').dataset.run = String(Date.now());
+    if (record) st.store.saveBest(key, time).then(best => {   // he may have a faster time from another computer
+      if (best >= time) return; st.unlocked[key] = best; if ($('v-matchdone').dataset.run === run) say(false, best);
+    }).catch(() => status('Could not save. Check your connection.', true));
   }
   const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.freshLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
 
@@ -1023,6 +1093,7 @@
     $('moreBtn').onclick = () => (st.again || begin)();
     $('shoreshBtn').onclick = () => beginShoresh();
     $('extraBtn').onclick = () => extraPick(); $('extraBack').onclick = () => renderHome(); document.querySelectorAll('.extrag').forEach(b => { b.onclick = () => extraBegin(b.dataset.g); });
+    $('pairsBtn').onclick = () => pairsPick(); $('pairPickBack').onclick = () => extraPick(); $('pairStop').onclick = () => pairsPick(); $('pairOther').onclick = () => pairsPick(); $('pairHome').onclick = () => renderHome(); window.addEventListener('resize', () => { if (st.pairs) pairsFit(); });
     $('finishBtn').onclick = () => renderHome();
     $('pstartBtn').onclick = () => placeBegin();
     $('retestBtn').onclick = () => retestIntro(); $('rstartBtn').onclick = () => retestBegin(); $('rbackBtn').onclick = () => renderHome();

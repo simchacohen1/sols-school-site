@@ -63,7 +63,7 @@ async function setUp(page: Page, context: any, game = '', opts: { words?: Record
     Object.keys(words || {}).forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = words[id]; });   // after the plain seeds, so these win
     const get = (p: string) => p.split('/').filter(Boolean).reduce((o: any, k: string) => (o == null ? o : o[k]), (() => { const t: any = {}; Object.keys(mem).forEach(k => { let o = t; const ps = k.split('/'); ps.forEach((s, i) => { if (i === ps.length - 1) o[s] = mem[k]; else o = o[s] = o[s] || {}; }); }); return t; })());
     const snap = (v: any) => ({ val: () => (v === undefined ? null : v), exists: () => v != null, forEach() {}, numChildren: () => 0 });
-    const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { mem[p + '/' + k] = JSON.parse(JSON.stringify(v[k])); }); }, remove: async () => { delete mem[p]; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
+    const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { mem[p + '/' + k] = JSON.parse(JSON.stringify(v[k])); }); }, remove: async () => { delete mem[p]; }, transaction: async (fn: any) => { const v = fn(get(p) ?? null); if (v !== undefined) mem[p] = v; return { committed: v !== undefined, snapshot: snap(get(p)) }; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
     w.__mem = mem;   // the in-memory database, for tests that check what was saved
     const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
     db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
@@ -756,4 +756,57 @@ test('say it 3 times, and the extra games menu', async ({ context, page }) => {
   await p.setViewportSize(FIT[0]); await p.screenshot({ path: path.join(SHOTS, 'home-extra-games.png') });
   for (const g of ['trace', 'memory']) { await p.locator('#extraBtn').click(); await expect(p.locator('#v-extra')).toBeVisible(); if (g === 'trace') await p.screenshot({ path: path.join(SHOTS, 'extra-games.png') });
     await p.locator(`.extrag[data-g="${g}"]`).click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); const n = await p.locator('#qCount').textContent(); await p.locator('#skipBtn').click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); void n; await p.locator('#stopBtn').click(); if (await p.locator('#v-done:not(.hidden)').count()) await p.locator('#finishBtn').click(); await expect(p.locator('#v-home')).toBeVisible(); }
+});
+
+/* ---------- owner 2026-12-24: timed matching, an extra game (6, 9 or 12 pairs against the clock) ---------- */
+const PHONE = { width: 390, height: 844 };
+/* the 14 longest meanings of the list (the hardest to fit), all words he already met */
+const longWords = () => Object.fromEntries((BANK().entries as any[]).filter(e => e.en).sort((a, b) => b.en.length - a.en.length).slice(0, 14).map((e, i) => [e.id, i % 3 ? NEARLY : MASTERED]));
+const cutOff = (p: Page) => p.evaluate(() => Array.from(document.querySelectorAll('#pairBoard .paircard')).filter(b => { const r = b.getBoundingClientRect(), s = b.firstElementChild!.getBoundingClientRect(); return s.width > r.width || s.height > r.height || (b.firstElementChild as HTMLElement).scrollWidth > b.clientWidth + 1; }).map(b => b.textContent + ' ' + getComputedStyle(b).fontSize));
+async function matchAll(p: Page) {
+  const meaning: Record<string, string> = Object.fromEntries((BANK().entries as any[]).map(e => [e.he, String(e.en).trim().toLowerCase()]));
+  for (;;) {
+    const he = p.locator('#pairBoard .paircard.he:not(.gone)').first(); if (!await he.count()) return;
+    const want = await he.textContent(), texts = await p.locator('#pairBoard .paircard.en').evaluateAll(els => els.map(e => e.classList.contains('gone') ? '' : e.textContent!.trim().toLowerCase()));
+    await he.click(); await p.locator('#pairBoard .paircard.en').nth(texts.indexOf(meaning[want!])).click();
+  }
+}
+test('timed matching: every size fits every screen, a wrong pair costs nothing, and only a faster time is a record', async ({ context, page: p }) => {
+  test.setTimeout(120_000);
+  await p.setViewportSize(FIT[0]); await setUp(p, context, 'intro', { words: longWords() });
+  await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(p.locator('#v-home')).toBeVisible({ timeout: 20_000 });
+  const saved = () => p.evaluate(() => { const m = (window as any).__mem, base = 'shorashimPath/b3-2026/tc/students/s1/'; return { best: m[base + 'points/unlocked/best:match-12'] || 0, rest: JSON.stringify(Object.keys(m).filter(k => k.startsWith(base) && !/best:|\/daily/.test(k)).sort().map(k => [k, m[k]])).replace(/"best:match-\d+":\d+/g, '') }; });
+  const before = await saved();
+  await p.locator('#extraBtn').click(); await expect(p.locator('#pairsBtn')).toBeVisible(); await p.screenshot({ path: path.join(SHOTS, 'matching-1-extra-games.png') });
+  for (const size of [...FIT, PHONE]) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'extra games ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  await p.locator('#pairsBtn').click();
+  for (const size of [...FIT, PHONE]) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'sizes ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  for (const n of [6, 9, 12]) {
+    await p.locator(`.pairn[data-n="${n}"]`).click(); await expect(p.locator('#pairBoard .paircard')).toHaveCount(n * 2);
+    for (const size of [...FIT, PHONE]) {
+      await p.setViewportSize(size); await p.waitForTimeout(250); await p.screenshot({ path: path.join(SHOTS, `matching-${n}-pairs-${size.width}x${size.height}.png`) });
+      const bad = await problems(p); expect.soft(bad, `${n} pairs ${size.width}x${size.height}: ` + bad.join(' | ')).toEqual([]); expect.soft(await cutOff(p), `${n} pairs ${size.width}x${size.height}: words cut off`).toEqual([]);
+    }
+    await p.setViewportSize(FIT[0]); if (n < 12) await p.locator('#pairStop').click();
+  }
+  // a wrong pair turns red, and the board stays as it was
+  const meaning = (BANK().entries as any[]), he = p.locator('#pairBoard .paircard.he').first();
+  const heText = await he.textContent(), en = await p.locator('#pairBoard .paircard.en').evaluateAll(els => els.map(x => x.textContent!)), right = meaning.filter(x => x.he === heText).map(x => x.en);
+  await he.click(); await expect(he).toHaveClass(/on/); await p.locator('#pairBoard .paircard.en').nth(en.findIndex(t => !right.includes(t))).click(); await expect(p.locator('#pairBoard .no')).toHaveCount(2); await expect(p.locator('#pairCount')).toHaveText('0 of 12 matched');
+  await matchAll(p); await expect(p.locator('#pairTitle')).toHaveText('🏆 New record!'); await expect(p.locator('#pairBest')).toContainText('first time for 12 pairs');
+  for (const size of [...FIT, PHONE]) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'finished ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  await p.setViewportSize(FIT[0]); await p.screenshot({ path: path.join(SHOTS, 'matching-new-record.png') });
+  const after = await saved(); expect(after.best).toBeGreaterThan(0); expect(after.rest, 'no word, point, level or reward changed').toBe(before.rest);
+  // a faster time was saved on another computer meanwhile: it wins, and stays
+  await p.evaluate(() => { (window as any).__mem['shorashimPath/b3-2026/tc/students/s1/points/unlocked/best:match-12'] = 1; });
+  await p.locator('#pairAgain').click(); await matchAll(p); await expect(p.locator('#v-matchdone')).toBeVisible();
+  expect((await saved()).best).toBe(1); await p.locator('#pairOther').click(); await expect(p.locator('#v-matchpick')).toBeVisible(); await p.screenshot({ path: path.join(SHOTS, 'matching-2-how-many-pairs.png') });
+  // the arrow at the top goes back to his levels in the middle of a game
+  await p.locator('.pairn[data-n="6"]').click(); await p.locator('header .back').click(); await expect(p.locator('#v-home')).toBeVisible();
+});
+test('timed matching: only the sizes he has enough words for are open', async ({ context, page: p }) => {
+  await p.setViewportSize(FIT[0]); await setUp(p, context, 'mc');   // 8 words
+  await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click();
+  await expect(p.locator('.pairn[data-n="6"]')).toBeEnabled(); await expect(p.locator('.pairn[data-n="9"]')).toBeDisabled(); await expect(p.locator('.pairn[data-n="9"]')).toContainText('1 more word'); await expect(p.locator('.pairn[data-n="12"]')).toContainText('4 more words');
+  await p.screenshot({ path: path.join(SHOTS, 'matching-some-sizes-locked.png') });
 });

@@ -44,10 +44,12 @@
       saveProfile: p => ref('profile').set(clean(p)),
       saveSummary: s => ref('summary').set(clean(s)),
       saveDaily: (day, d) => ref('daily/' + day).set(clean(d)),
-      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked) */
-      savePoints: p => { const u = { total: p.total }; Object.keys(p.unlocked || {}).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return ref('points').update(clean(u)); },
+      /* field by field: a second tab with an older list never takes away a reward or a retest (both are kept under unlocked). Best times are left out: this tab may hold an older, slower one (saveBest) */
+      savePoints: p => { const u = { total: p.total }; Object.keys(p.unlocked || {}).filter(k => !/^best:/.test(k)).forEach(k => { u['unlocked/' + k] = p.unlocked[k]; }); return ref('points').update(clean(u)); },
       readUnlocked: async () => (await ref('points/unlocked').once('value')).val() || {},
       saveRetest: (key, at) => ref('points/unlocked/' + key).set(at),   // "Test my level again": see engine.js retests()
+      /* A best time (tenths of a second), written only when it is faster than the one saved, whichever tab or computer that came from. Returns the best one. */
+      saveBest: async (key, time) => { const res = await ref('points/unlocked/' + key).transaction(was => (Number(was) > 0 && Number(was) <= time ? undefined : time)); return Number(res.snapshot.val()) || time; },
       /* one more "Skip this activity" for a game style: skips/<style> is a plain count, added to atomically (two tabs cannot lose one) */
       addSkip: style => { if (!/^[a-z0-9]{2,12}$/.test(String(style))) return Promise.resolve(); return ref('skips/' + style).transaction(n => Math.min(100000, (Number(n) || 0) + 1)); },
     };
@@ -56,7 +58,7 @@
   function forDemo() {
     const none = () => Promise.resolve();
     return { paths: {}, load: async () => ({ profile: { start: 1, startBy: 'teacher', placedAt: Date.now() } }), saveWord: none, removeWord: none, saveWords: none, saveProfile: none,
-      saveSummary: none, saveDaily: none, savePoints: none, readUnlocked: async () => ({}), saveRetest: none, addSkip: none };
+      saveSummary: none, saveDaily: none, savePoints: none, readUnlocked: async () => ({}), saveRetest: none, saveBest: none, addSkip: none };
   }
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));

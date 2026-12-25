@@ -40,6 +40,7 @@
     { id: 'mishnayos-practice', label: 'Mishnayos Practice (classic)', icon: '📖', group: 'learning' },
     { id: 'chazara', label: 'Chazara', icon: '🔁', group: 'learning' },
     { id: 'shorashim', label: 'Shorashim', icon: '🌱', group: 'learning' },
+    { id: 'sols-shoroshim', label: 'SOLS Shoroshim & Shas Milim', icon: '🗓️', group: 'learning' },
     { id: 'rashi-letters', label: 'Rashi Letters', icon: '✍️', group: 'learning' },
     { id: 'yiddish', label: 'Yiddish', icon: '🗣️', group: 'learning' },
     { id: 'gematria', label: 'Gematria', icon: '🔢', group: 'learning' },

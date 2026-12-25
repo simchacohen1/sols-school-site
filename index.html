@@ -458,7 +458,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 });
 </script>
-<script src="shared/home-tool-registry.js?v=20261222-reports1"></script>
+<script src="shared/home-tool-registry.js?v=20261223-sols1"></script>
 <script src="approval-queue.js?v=20261021-approvals" defer></script>
 <script src="student-roster-csv.js?v=20261118-roster1" defer></script>
 <script src="record_pesukim/grading-queue.js" defer></script>
@@ -1617,6 +1617,8 @@ document.addEventListener("DOMContentLoaded",function(){
     "halacha/index.html":"Teachers teach a Halacha lesson together with the class.",
     "halacha/teacher.html":"Teachers review the Halacha work students handed in.",
     "chavrusa/index.html":"Teachers pick a chavrusa (learning partner) for each student each day.",
+    "sols-shoroshim/index.html":"Rabbi Kosofsky's weekly word lists for B2–B8, with Matching, Multiple Choice and Flashcards.",
+    "sols-shoroshim/teacher.html":"Teacher page: the school's current week and each boy's best scores.",
     "my-island/index.html":"Boys grow their own island with their Student Rewards points: land, buildings and upgrades.",
     "name-picker/index.html":"Teachers spin a wheel to pick a student fairly."
   };
@@ -1850,7 +1852,7 @@ document.addEventListener("DOMContentLoaded",function(){
       }
       const grants=myClassRecord?.toolGrants||{};
       // A tile for one class only (Shakla v'Tarya) goes by the class itself, not by a tool grant.
-      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):window.B3StudentTools.granted(myClassRecord,id);
+      const hasTool=id=>B3HomeToolRegistry.classTile(id)?B3HomeToolRegistry.classHasTile(id,myClassId):B3HomeToolRegistry.everyClass(id)||window.B3StudentTools.granted(myClassRecord,id);
       let visible=0;
       gameDefinitions.forEach(game=>{
         const show=!hiddenByOwner(game.id)&&(allowTile(game.id)||(window.B3StudentTools.allowed(myClassRecord,myStudentId,game.id)&&hasTool(game.id)&&(openNow(game.id)||familyStar(game.id))));

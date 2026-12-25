@@ -1,0 +1,3210 @@
+{
+  "type": "sols-shas-milim",
+  "title": "SOLS Shas Milim",
+  "titleHebrew": "שס מילים",
+  "source": "rabbimkosofsky-droid/school-games src/data/shasMillim.js at commit 2e39a59",
+  "grades": [
+    "B7",
+    "B8"
+  ],
+  "lists": {
+    "B7": {
+      "weeks": [
+        {
+          "week": 1,
+          "words": [
+            {
+              "id": "b7w1_1",
+              "hebrew": "אַגַב אוּרְחֵיה",
+              "english": "by the way"
+            },
+            {
+              "id": "b7w1_2",
+              "hebrew": "אַדְרַבָּא",
+              "english": "just the opposite"
+            },
+            {
+              "id": "b7w1_3",
+              "hebrew": "אַהַייָא",
+              "english": "on which"
+            },
+            {
+              "id": "b7w1_4",
+              "hebrew": "אַזָל",
+              "english": "he went"
+            },
+            {
+              "id": "b7w1_5",
+              "hebrew": "אַחַר כַּךְ",
+              "english": "afterwards"
+            },
+            {
+              "id": "b7w1_6",
+              "hebrew": "אָטוּ",
+              "english": "is it so / because of"
+            },
+            {
+              "id": "b7w1_7",
+              "hebrew": "אוֹ דִלְמָא",
+              "english": "or maybe"
+            },
+            {
+              "id": "b7w1_8",
+              "hebrew": "אִי אֶפְשַׁר",
+              "english": "not possible"
+            },
+            {
+              "id": "b7w1_9",
+              "hebrew": "אִי בָּעִית אֵימָא",
+              "english": "if you want I'll say"
+            },
+            {
+              "id": "b7w1_10",
+              "hebrew": "אִיבָּעֲיָא לְהוּ",
+              "english": "they asked a question"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/837611933/sols-gemara-milim-week-1-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": null
+          }
+        },
+        {
+          "week": 2,
+          "words": [
+            {
+              "id": "b7w2_1",
+              "hebrew": "אִידָךְ",
+              "english": "the other one"
+            },
+            {
+              "id": "b7w2_2",
+              "hebrew": "אַיְידִי",
+              "english": "since"
+            },
+            {
+              "id": "b7w2_3",
+              "hebrew": "אִיכָּא / אִית",
+              "english": "there is"
+            },
+            {
+              "id": "b7w2_4",
+              "hebrew": "אִילֵימָא",
+              "english": "if you want to say"
+            },
+            {
+              "id": "b7w2_5",
+              "hebrew": "אִין",
+              "english": "yes"
+            },
+            {
+              "id": "b7w2_6",
+              "hebrew": "אִין הָכִי נַמִי",
+              "english": "yes, so it is"
+            },
+            {
+              "id": "b7w2_7",
+              "hebrew": "אֵין לִי אֶלָא",
+              "english": "I only know"
+            },
+            {
+              "id": "b7w2_8",
+              "hebrew": "אֵינִי",
+              "english": "is it so?"
+            },
+            {
+              "id": "b7w2_9",
+              "hebrew": "אִיפְּכָא",
+              "english": "the opposite"
+            },
+            {
+              "id": "b7w2_10",
+              "hebrew": "אִיתֵּימָא",
+              "english": "maybe it was said"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/944314164/sols-gemara-milim-b7-week-2-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/840094763/sols-gemara-milim-weeks-1-2-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 3,
+          "words": [
+            {
+              "id": "b7w3_1",
+              "hebrew": "אִיתְּמַר",
+              "english": "we learned"
+            },
+            {
+              "id": "b7w3_2",
+              "hebrew": "אַלִיבָּא",
+              "english": "according to"
+            },
+            {
+              "id": "b7w3_3",
+              "hebrew": "אַלְמָא",
+              "english": "we see"
+            },
+            {
+              "id": "b7w3_4",
+              "hebrew": "אַלָמָה / אַמַאי",
+              "english": "why"
+            },
+            {
+              "id": "b7w3_5",
+              "hebrew": "אִם תִּמְצָא לוֹמַר",
+              "english": "if you want you could say"
+            },
+            {
+              "id": "b7w3_6",
+              "hebrew": "אִמְרִינָן",
+              "english": "we say"
+            },
+            {
+              "id": "b7w3_7",
+              "hebrew": "אֲנַן",
+              "english": "we"
+            },
+            {
+              "id": "b7w3_8",
+              "hebrew": "אַף עַל גַב / אַף עַל פִּי",
+              "english": "even though"
+            },
+            {
+              "id": "b7w3_9",
+              "hebrew": "אַרְעָא",
+              "english": "land"
+            },
+            {
+              "id": "b7w3_10",
+              "hebrew": "אַשְׁכַּח",
+              "english": "we find"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/946898655/sols-gemara-milim-b7-week-3-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/843154063/sols-gemara-milim-week-3-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 4,
+          "words": [
+            {
+              "id": "b7w4_1",
+              "hebrew": "אָתָא",
+              "english": "comes"
+            },
+            {
+              "id": "b7w4_2",
+              "hebrew": "אַתְרָא",
+              "english": "place"
+            },
+            {
+              "id": "b7w4_3",
+              "hebrew": "בְּהֶדְיָא",
+              "english": "clearly"
+            },
+            {
+              "id": "b7w4_4",
+              "hebrew": "בַּמֶה דְבָרִים אֲמוּרִים",
+              "english": "when are these words said"
+            },
+            {
+              "id": "b7w4_5",
+              "hebrew": "בָּעֵי",
+              "english": "ask / need / want"
+            },
+            {
+              "id": "b7w4_6",
+              "hebrew": "בְּעַל כָּרְחָךְ",
+              "english": "against your will"
+            },
+            {
+              "id": "b7w4_7",
+              "hebrew": "בְּעַלְמָא",
+              "english": "merely / generally / anywhere"
+            },
+            {
+              "id": "b7w4_8",
+              "hebrew": "בָּצִיר",
+              "english": "less"
+            },
+            {
+              "id": "b7w4_9",
+              "hebrew": "בָּרִי",
+              "english": "for sure"
+            },
+            {
+              "id": "b7w4_10",
+              "hebrew": "בִּשְׁלָמָא",
+              "english": "all is well"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/950687754/sols-gemara-milim-b7-week-4-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/845743347/sols-gemara-milim-week-4-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 5,
+          "words": [
+            {
+              "id": "b7w5_1",
+              "hebrew": "בִּתְּמִיָה",
+              "english": "it's a wonder"
+            },
+            {
+              "id": "b7w5_2",
+              "hebrew": "בָּתַר",
+              "english": "after / later"
+            },
+            {
+              "id": "b7w5_3",
+              "hebrew": "גַבְרָא",
+              "english": "a man"
+            },
+            {
+              "id": "b7w5_4",
+              "hebrew": "גוּפָא",
+              "english": "it itself / the text itself stated"
+            },
+            {
+              "id": "b7w5_5",
+              "hebrew": "גַרְסִינָן",
+              "english": "we have this version"
+            },
+            {
+              "id": "b7w5_6",
+              "hebrew": "ד / שׁ",
+              "english": "that"
+            },
+            {
+              "id": "b7w5_7",
+              "hebrew": "דְבֵי",
+              "english": "the house / Yeshiva of"
+            },
+            {
+              "id": "b7w5_8",
+              "hebrew": "דוּכְתָּא",
+              "english": "place"
+            },
+            {
+              "id": "b7w5_9",
+              "hebrew": "דוּמְיא",
+              "english": "similar"
+            },
+            {
+              "id": "b7w5_10",
+              "hebrew": "דַוְקָא",
+              "english": "specifically"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/964330177/sols-gemara-milim-b7-week-5-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/848545183/sols-gemara-milim-week-5-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 6,
+          "words": [
+            {
+              "id": "b7w6_1",
+              "hebrew": "דַיוֹ",
+              "english": "it's enough"
+            },
+            {
+              "id": "b7w6_2",
+              "hebrew": "דַיְקָא נַמִי",
+              "english": "also derive it"
+            },
+            {
+              "id": "b7w6_3",
+              "hebrew": "הָא",
+              "english": "this / but / behold"
+            },
+            {
+              "id": "b7w6_4",
+              "hebrew": "הָדַר",
+              "english": "return"
+            },
+            {
+              "id": "b7w6_5",
+              "hebrew": "הוּא הַדִין",
+              "english": "the same Din applies"
+            },
+            {
+              "id": "b7w6_6",
+              "hebrew": "הוֹאִיל",
+              "english": "since"
+            },
+            {
+              "id": "b7w6_7",
+              "hebrew": "הַוָה",
+              "english": "was"
+            },
+            {
+              "id": "b7w6_8",
+              "hebrew": "הַוָה אַמִינָא",
+              "english": "I would have thought"
+            },
+            {
+              "id": "b7w6_9",
+              "hebrew": "הוֹי",
+              "english": "it is"
+            },
+            {
+              "id": "b7w6_10",
+              "hebrew": "הַיְינוּ",
+              "english": "this is / this means"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/966514092/sols-gemara-milim-b7-week-6-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/854369694/sols-gemara-mililm-week-6-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 7,
+          "words": [
+            {
+              "id": "b7w7_1",
+              "hebrew": "הֵיכָא",
+              "english": "where"
+            },
+            {
+              "id": "b7w7_2",
+              "hebrew": "הֵיכִי",
+              "english": "how"
+            },
+            {
+              "id": "b7w7_3",
+              "hebrew": "הֵיכִי דָמִי",
+              "english": "how is it like / what is this case"
+            },
+            {
+              "id": "b7w7_4",
+              "hebrew": "הָכָא",
+              "english": "here"
+            },
+            {
+              "id": "b7w7_5",
+              "hebrew": "הָכָא בְּמַאי עַסְקִינָן",
+              "english": "with what are we dealing"
+            },
+            {
+              "id": "b7w7_6",
+              "hebrew": "הָכִי",
+              "english": "like this"
+            },
+            {
+              "id": "b7w7_7",
+              "hebrew": "הָכִי קָתָנֵי",
+              "english": "this is what it means to say"
+            },
+            {
+              "id": "b7w7_8",
+              "hebrew": "הִלְכָּךְ",
+              "english": "therefore"
+            },
+            {
+              "id": "b7w7_9",
+              "hebrew": "הַנִי מִילִי",
+              "english": "these words"
+            },
+            {
+              "id": "b7w7_10",
+              "hebrew": "הָנִיחָא",
+              "english": "it makes sense"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/865889528/sols-gemara-milim-week-7-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/856405174/sols-gemara-milim-weeks-1-7-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 8,
+          "words": [
+            {
+              "id": "b7w8_1",
+              "hebrew": "הַשְׁתָּא",
+              "english": "now"
+            },
+            {
+              "id": "b7w8_2",
+              "hebrew": "הָתָם",
+              "english": "there"
+            },
+            {
+              "id": "b7w8_3",
+              "hebrew": "וְאִם אִיתָא",
+              "english": "and if it is so"
+            },
+            {
+              "id": "b7w8_4",
+              "hebrew": "וְכִי",
+              "english": "and can it be / and when"
+            },
+            {
+              "id": "b7w8_5",
+              "hebrew": "וְכִי תֵּימָא",
+              "english": "and if you'll say"
+            },
+            {
+              "id": "b7w8_6",
+              "hebrew": "וּלְטַעֲמֵיך",
+              "english": "and according to your reasoning"
+            },
+            {
+              "id": "b7w8_7",
+              "hebrew": "וּרְמִינְהוּ",
+              "english": "and we'll ask a contradiction"
+            },
+            {
+              "id": "b7w8_8",
+              "hebrew": "זָבִין",
+              "english": "sell"
+            },
+            {
+              "id": "b7w8_9",
+              "hebrew": "זִיל",
+              "english": "go"
+            },
+            {
+              "id": "b7w8_10",
+              "hebrew": "זִימְנָא",
+              "english": "time"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/865889796/sols-gemara-milim-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/865890200/sols-gemara-milim-weeks-1-8-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 9,
+          "words": [
+            {
+              "id": "b7w9_1",
+              "hebrew": "חַדְתָּא",
+              "english": "new"
+            },
+            {
+              "id": "b7w9_2",
+              "hebrew": "חַזִי",
+              "english": "see"
+            },
+            {
+              "id": "b7w9_3",
+              "hebrew": "חַיְישִׁנין",
+              "english": "we suspect"
+            },
+            {
+              "id": "b7w9_4",
+              "hebrew": "חַסוּרֵי מֵחַסְרָא",
+              "english": "it is missing"
+            },
+            {
+              "id": "b7w9_5",
+              "hebrew": "טוּבָא",
+              "english": "a lot"
+            },
+            {
+              "id": "b7w9_6",
+              "hebrew": "טְפֵי",
+              "english": "more"
+            },
+            {
+              "id": "b7w9_7",
+              "hebrew": "יוֹכִיחַ",
+              "english": "it will prove"
+            },
+            {
+              "id": "b7w9_8",
+              "hebrew": "יָכוֹל",
+              "english": "it is possible to think"
+            },
+            {
+              "id": "b7w9_9",
+              "hebrew": "יָלִיף",
+              "english": "to learn out"
+            },
+            {
+              "id": "b7w9_10",
+              "hebrew": "כְּגוֹן",
+              "english": "for example"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/866694390/sols-gemara-milim-week-9-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/866694450/sols-gemara-milim-weeks-1-9-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 10,
+          "words": [
+            {
+              "id": "b7w10_1",
+              "hebrew": "כְּדֵי",
+              "english": "in order"
+            },
+            {
+              "id": "b7w10_2",
+              "hebrew": "כַּוָותֵיךְ",
+              "english": "like you / according to you"
+            },
+            {
+              "id": "b7w10_3",
+              "hebrew": "כּוּלֵי עָלְמָא",
+              "english": "the entire world / everyone"
+            },
+            {
+              "id": "b7w10_4",
+              "hebrew": "כְּמַאן",
+              "english": "like who"
+            },
+            {
+              "id": "b7w10_5",
+              "hebrew": "לַאו",
+              "english": "not / is it not?"
+            },
+            {
+              "id": "b7w10_6",
+              "hebrew": "לְאַפּוּקֵי",
+              "english": "to exclude"
+            },
+            {
+              "id": "b7w10_7",
+              "hebrew": "לְאַתוּיֵי",
+              "english": "to include"
+            },
+            {
+              "id": "b7w10_8",
+              "hebrew": "לֹא צְרִיכָא אֶלָא",
+              "english": "it is not necessary, only"
+            },
+            {
+              "id": "b7w10_9",
+              "hebrew": "לְבַר",
+              "english": "besides"
+            },
+            {
+              "id": "b7w10_10",
+              "hebrew": "לְהַלָן",
+              "english": "later on"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/867930037/sols-gemara-milim-week-10-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/867930162/sols-gemara-milim-wees-1-10-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 11,
+          "words": [
+            {
+              "id": "b7w11_1",
+              "hebrew": "לְחוּד",
+              "english": "alone"
+            },
+            {
+              "id": "b7w11_2",
+              "hebrew": "לֵיכָּא / לֵית",
+              "english": "there isn't"
+            },
+            {
+              "id": "b7w11_3",
+              "hebrew": "לֵימָא",
+              "english": "let us say"
+            },
+            {
+              "id": "b7w11_4",
+              "hebrew": "לְמֵימַר",
+              "english": "to say"
+            },
+            {
+              "id": "b7w11_5",
+              "hebrew": "לְמַעוּטֵי",
+              "english": "to exclude"
+            },
+            {
+              "id": "b7w11_6",
+              "hebrew": "לְעוֹלָם",
+              "english": "forever / really"
+            },
+            {
+              "id": "b7w11_7",
+              "hebrew": "לְעֵיל",
+              "english": "earlier"
+            },
+            {
+              "id": "b7w11_8",
+              "hebrew": "מַאי בֵּינַיְיהוּ",
+              "english": "what's the difference between them"
+            },
+            {
+              "id": "b7w11_9",
+              "hebrew": "מַאי שְׁנָא",
+              "english": "what's the difference"
+            },
+            {
+              "id": "b7w11_10",
+              "hebrew": "מַאן דְאָמַר",
+              "english": "the one that says"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/869505135/sols-gemara-milim-week-11-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/873916176/sols-gemara-milim-weeks-1-11-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 12,
+          "words": [
+            {
+              "id": "b7w12_1",
+              "hebrew": "מַה",
+              "english": "what / just like"
+            },
+            {
+              "id": "b7w12_2",
+              "hebrew": "מַהוּ דְתֵימָא",
+              "english": "what would you have said"
+            },
+            {
+              "id": "b7w12_3",
+              "hebrew": "מוֹדֶה",
+              "english": "admits"
+            },
+            {
+              "id": "b7w12_4",
+              "hebrew": "מַחֲמַת",
+              "english": "because of"
+            },
+            {
+              "id": "b7w12_5",
+              "hebrew": "מָטֵי",
+              "english": "reaches"
+            },
+            {
+              "id": "b7w12_6",
+              "hebrew": "מִי",
+              "english": "who / is it so?"
+            },
+            {
+              "id": "b7w12_7",
+              "hebrew": "מִיגוּ",
+              "english": "since"
+            },
+            {
+              "id": "b7w12_8",
+              "hebrew": "מִיהוּ",
+              "english": "however"
+            },
+            {
+              "id": "b7w12_9",
+              "hebrew": "מִילְתָא",
+              "english": "word / something"
+            },
+            {
+              "id": "b7w12_10",
+              "hebrew": "מֵיתֵיבֵי",
+              "english": "objection"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/871805167/sols-gemara-milim-week-12-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/873915682/sols-gemara-milim-weeks-1-12-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 13,
+          "words": [
+            {
+              "id": "b7w13_1",
+              "hebrew": "מִכְּדִי",
+              "english": "let us see"
+            },
+            {
+              "id": "b7w13_2",
+              "hebrew": "מְסַיֵיעַ",
+              "english": "helps"
+            },
+            {
+              "id": "b7w13_3",
+              "hebrew": "מִסְתַּבְּרָא",
+              "english": "it makes sense"
+            },
+            {
+              "id": "b7w13_4",
+              "hebrew": "מֵעִיקָרָא",
+              "english": "from the onset"
+            },
+            {
+              "id": "b7w13_5",
+              "hebrew": "מַקִישׁ",
+              "english": "compares"
+            },
+            {
+              "id": "b7w13_6",
+              "hebrew": "מִשׁוּם",
+              "english": "because of / in the name of"
+            },
+            {
+              "id": "b7w13_7",
+              "hebrew": "מַשְׁכַּחַת",
+              "english": "we find"
+            },
+            {
+              "id": "b7w13_8",
+              "hebrew": "נִיחָא",
+              "english": "it's good"
+            },
+            {
+              "id": "b7w13_9",
+              "hebrew": "נַמִי",
+              "english": "also"
+            },
+            {
+              "id": "b7w13_10",
+              "hebrew": "נָפַק",
+              "english": "went out / learned out"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/879761046/sols-gemara-milim-week-13-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/879784172/sols-gemara-milim-weeks-1-13-flash-cards/?i=3esre7&x=1qqt"
+          }
+        },
+        {
+          "week": 14,
+          "words": [
+            {
+              "id": "b7w14_1",
+              "hebrew": "נַפְקָא מִינָה",
+              "english": "practical difference"
+            },
+            {
+              "id": "b7w14_2",
+              "hebrew": "סָבַר",
+              "english": "holds"
+            },
+            {
+              "id": "b7w14_3",
+              "hebrew": "סַגִי",
+              "english": "enough"
+            },
+            {
+              "id": "b7w14_4",
+              "hebrew": "סַלְקָא דַעֲתָּךְ אֲמִינָא",
+              "english": "you might have thought to say"
+            },
+            {
+              "id": "b7w14_5",
+              "hebrew": "עָיֵיל",
+              "english": "he went up"
+            },
+            {
+              "id": "b7w14_6",
+              "hebrew": "עַל מְנַת",
+              "english": "on condition"
+            },
+            {
+              "id": "b7w14_7",
+              "hebrew": "פִּירְכָא",
+              "english": "refutation"
+            },
+            {
+              "id": "b7w14_8",
+              "hebrew": "פַלְגָא",
+              "english": "half"
+            },
+            {
+              "id": "b7w14_9",
+              "hebrew": "פְּלִיגֵי",
+              "english": "argue"
+            },
+            {
+              "id": "b7w14_10",
+              "hebrew": "פְּרַט",
+              "english": "detail / excluding"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/885247810/sols-gemara-milim-week-14-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/885680528/sols-gemara-milim-weeks-1-14-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 15,
+          "words": [
+            {
+              "id": "b7w15_1",
+              "hebrew": "פְּשִׁיטָא",
+              "english": "it's obvious"
+            },
+            {
+              "id": "b7w15_2",
+              "hebrew": "צְרִיכָא",
+              "english": "it's needed"
+            },
+            {
+              "id": "b7w15_3",
+              "hebrew": "קָא",
+              "english": "he / (no translation)"
+            },
+            {
+              "id": "b7w15_4",
+              "hebrew": "קָא מַשְׁמַע לָן",
+              "english": "comes to teach us"
+            },
+            {
+              "id": "b7w15_5",
+              "hebrew": "קָאֵי",
+              "english": "referring to"
+            },
+            {
+              "id": "b7w15_6",
+              "hebrew": "קַיְימָא לָן",
+              "english": "we establish"
+            },
+            {
+              "id": "b7w15_7",
+              "hebrew": "רַחֲמָנָא",
+              "english": "Hashem / the Torah"
+            },
+            {
+              "id": "b7w15_8",
+              "hebrew": "שַׁאֲנִי",
+              "english": "different"
+            },
+            {
+              "id": "b7w15_9",
+              "hebrew": "שְׁכִיחַ",
+              "english": "common"
+            },
+            {
+              "id": "b7w15_10",
+              "hebrew": "שֶׁמָא",
+              "english": "maybe"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/887193959/sols-gemara-milim-week-15-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/887194875/sols-gemara-mlim-weeks-1-15-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 16,
+          "words": [
+            {
+              "id": "b7w16_1",
+              "hebrew": "שְמַע מִינָה",
+              "english": "we learn from it"
+            },
+            {
+              "id": "b7w16_2",
+              "hebrew": "שַׁמְעִינָן",
+              "english": "we learn"
+            },
+            {
+              "id": "b7w16_3",
+              "hebrew": "שָׁרֵי",
+              "english": "allowed"
+            },
+            {
+              "id": "b7w16_4",
+              "hebrew": "תָּא שְׁמַע",
+              "english": "come and hear"
+            },
+            {
+              "id": "b7w16_5",
+              "hebrew": "תְּיוּבְתָּא",
+              "english": "it's refuted"
+            },
+            {
+              "id": "b7w16_6",
+              "hebrew": "תֵּיפּוֹק לֵיה",
+              "english": "learned it out"
+            },
+            {
+              "id": "b7w16_7",
+              "hebrew": "תַּנָא",
+              "english": "scholar from time of Mishna / we learned"
+            },
+            {
+              "id": "b7w16_8",
+              "hebrew": "תַּנָאֵי",
+              "english": "condition"
+            },
+            {
+              "id": "b7w16_9",
+              "hebrew": "תָּנוּ רַבָּנָן / תַּנְיָא",
+              "english": "we learned in a Beraisa"
+            },
+            {
+              "id": "b7w16_10",
+              "hebrew": "תְּנִינָא / תְּנַן",
+              "english": "we learned in a Mishna"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/890086296/gemara-milim-week-16-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/890086573/sols-gemara-milim-weeks-1-16-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 17,
+          "words": [
+            {
+              "id": "b7w17_1",
+              "hebrew": "חַד",
+              "english": "1"
+            },
+            {
+              "id": "b7w17_2",
+              "hebrew": "תְּרֵי",
+              "english": "2"
+            },
+            {
+              "id": "b7w17_3",
+              "hebrew": "תְּלָתָא",
+              "english": "3"
+            },
+            {
+              "id": "b7w17_4",
+              "hebrew": "שִׁיתָא",
+              "english": "6"
+            },
+            {
+              "id": "b7w17_5",
+              "hebrew": "שִׁבְעָא",
+              "english": "7"
+            },
+            {
+              "id": "b7w17_6",
+              "hebrew": "תְּמָנְיָא",
+              "english": "8"
+            },
+            {
+              "id": "b7w17_7",
+              "hebrew": "עֶשְׂרִין",
+              "english": "10"
+            },
+            {
+              "id": "b7w17_8",
+              "hebrew": "מָאְתָן",
+              "english": "200"
+            },
+            {
+              "id": "b7w17_9",
+              "hebrew": "סֵיפָא",
+              "english": "end"
+            },
+            {
+              "id": "b7w17_10",
+              "hebrew": "רֵישָׁא",
+              "english": "beginning"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/894171911/sols-gemara-milim-week-17-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/894172537/sols-gemara-mlim-weeks-1-17-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 18,
+          "words": [
+            {
+              "id": "b7w18_1",
+              "hebrew": "דִידִי",
+              "english": "mine"
+            },
+            {
+              "id": "b7w18_2",
+              "hebrew": "דִידָךְ",
+              "english": "yours"
+            },
+            {
+              "id": "b7w18_3",
+              "hebrew": "דִידֵיה",
+              "english": "his"
+            },
+            {
+              "id": "b7w18_4",
+              "hebrew": "דִידָה",
+              "english": "hers"
+            },
+            {
+              "id": "b7w18_5",
+              "hebrew": "דִידָן",
+              "english": "ours"
+            },
+            {
+              "id": "b7w18_6",
+              "hebrew": "דִידְהוּ",
+              "english": "theirs"
+            },
+            {
+              "id": "b7w18_7",
+              "hebrew": "אוּרְתָּא",
+              "english": "night"
+            },
+            {
+              "id": "b7w18_8",
+              "hebrew": "צַפְרָא",
+              "english": "morning"
+            },
+            {
+              "id": "b7w18_9",
+              "hebrew": "אֲסִירָא",
+              "english": "prohibited"
+            },
+            {
+              "id": "b7w18_10",
+              "hebrew": "שָׁרָא",
+              "english": "permitted"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1014379373/sols-gemara-milim-b7-week-18-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/900938202/sols-gemara-milim-weeks-1-18-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 19,
+          "words": [
+            {
+              "id": "b7w19_1",
+              "hebrew": "אַנָא",
+              "english": "I"
+            },
+            {
+              "id": "b7w19_2",
+              "hebrew": "אַנְתְּ / אַתּ",
+              "english": "you"
+            },
+            {
+              "id": "b7w19_3",
+              "hebrew": "אִיהוּ",
+              "english": "he"
+            },
+            {
+              "id": "b7w19_4",
+              "hebrew": "אִיהִי",
+              "english": "she"
+            },
+            {
+              "id": "b7w19_5",
+              "hebrew": "אֲנַן / אַנַחְנָא",
+              "english": "we"
+            },
+            {
+              "id": "b7w19_6",
+              "hebrew": "אַתּוּן / אַתִּין",
+              "english": "you (plural)"
+            },
+            {
+              "id": "b7w19_7",
+              "hebrew": "אִינְהוּ / אִינְהִי",
+              "english": "they"
+            },
+            {
+              "id": "b7w19_8",
+              "hebrew": "לָן",
+              "english": "us"
+            },
+            {
+              "id": "b7w19_9",
+              "hebrew": "לְכוֹן",
+              "english": "to you"
+            },
+            {
+              "id": "b7w19_10",
+              "hebrew": "לְהוֹן",
+              "english": "to them"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/900930150/sols-gemara-milim-week-19-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/900937477/sols-gemara-milim-week-1-19-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 20,
+          "words": [
+            {
+              "id": "b7w20_1",
+              "hebrew": "עִילָאֵי",
+              "english": "high"
+            },
+            {
+              "id": "b7w20_2",
+              "hebrew": "תַּתָּאֵי",
+              "english": "low"
+            },
+            {
+              "id": "b7w20_3",
+              "hebrew": "בַּתְרָא",
+              "english": "last"
+            },
+            {
+              "id": "b7w20_4",
+              "hebrew": "קַמָא",
+              "english": "first"
+            },
+            {
+              "id": "b7w20_5",
+              "hebrew": "בַּתְרַיְיתָא",
+              "english": "last one"
+            },
+            {
+              "id": "b7w20_6",
+              "hebrew": "קָמַיְיתָא",
+              "english": "first one"
+            },
+            {
+              "id": "b7w20_7",
+              "hebrew": "חוּמְרָא",
+              "english": "strict"
+            },
+            {
+              "id": "b7w20_8",
+              "hebrew": "קוּלָא",
+              "english": "lenient"
+            },
+            {
+              "id": "b7w20_9",
+              "hebrew": "תַּרְוַויְיהוּ",
+              "english": "both of them"
+            },
+            {
+              "id": "b7w20_10",
+              "hebrew": "זִימְנִין",
+              "english": "sometimes; on another occasion"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/902448516/sols-gemara-milim-week-20-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/902450776/sols-gemara-milim-weeks-1-20-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 21,
+          "words": [
+            {
+              "id": "b7w21_1",
+              "hebrew": "אַדְהָכִי",
+              "english": "meanwhile"
+            },
+            {
+              "id": "b7w21_2",
+              "hebrew": "אַדְמִפְלְגִי",
+              "english": "instead of (their) disagreeing"
+            },
+            {
+              "id": "b7w21_3",
+              "hebrew": "אַדְתָּנִי",
+              "english": "instead of (the Tanna's) stating"
+            },
+            {
+              "id": "b7w21_4",
+              "hebrew": "אַהָא",
+              "english": "on this"
+            },
+            {
+              "id": "b7w21_5",
+              "hebrew": "אַהֲדָדֵי",
+              "english": "upon each other"
+            },
+            {
+              "id": "b7w21_6",
+              "hebrew": "אוּקִי",
+              "english": "establish"
+            },
+            {
+              "id": "b7w21_7",
+              "hebrew": "אוֹרַיְיתָא",
+              "english": "Torah"
+            },
+            {
+              "id": "b7w21_8",
+              "hebrew": "אַחֲרִינָא",
+              "english": "another"
+            },
+            {
+              "id": "b7w21_9",
+              "hebrew": "אִי",
+              "english": "if"
+            },
+            {
+              "id": "b7w21_10",
+              "hebrew": "אִידִי וְאִידִי",
+              "english": "this and that; both"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1037383677/sosl-gemara-milim-b7-week-21-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1037614231/sols-gemara-milim-b7-weeks-1-21-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 22,
+          "words": [
+            {
+              "id": "b7w22_1",
+              "hebrew": "חֲמְרָא",
+              "english": "wine"
+            },
+            {
+              "id": "b7w22_2",
+              "hebrew": "אֵימַת",
+              "english": "when"
+            },
+            {
+              "id": "b7w22_3",
+              "hebrew": "אֶינִישׁ",
+              "english": "man, person"
+            },
+            {
+              "id": "b7w22_4",
+              "hebrew": "אֵיפוּךְ",
+              "english": "reverse!"
+            },
+            {
+              "id": "b7w22_5",
+              "hebrew": "אִיפְּכָא מִסְתַּבְּרָא",
+              "english": "the opposite is logical"
+            },
+            {
+              "id": "b7w22_6",
+              "hebrew": "אִיצְטְרִיךְ",
+              "english": "it is necessary"
+            },
+            {
+              "id": "b7w22_7",
+              "hebrew": "אִישְׁתַּכַּח",
+              "english": "it was found"
+            },
+            {
+              "id": "b7w22_8",
+              "hebrew": "אִיתְּקִשׁ",
+              "english": "it was compared"
+            },
+            {
+              "id": "b7w22_9",
+              "hebrew": "אַכַּתִּי",
+              "english": "still"
+            },
+            {
+              "id": "b7w22_10",
+              "hebrew": "אַיְירִי",
+              "english": "he was dealing (with)"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1041279863/sols-gemara-milim-b7-week-22-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1041280444/sols-gemara-milim-b7-weeks-1-22-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 23,
+          "words": [
+            {
+              "id": "b7w23_1",
+              "hebrew": "אִיכָּא דְאָמְרִי",
+              "english": "there are some who say"
+            },
+            {
+              "id": "b7w23_2",
+              "hebrew": "אַשְׁמְעִינָן",
+              "english": "\"he let us hear\""
+            },
+            {
+              "id": "b7w23_3",
+              "hebrew": "בֵּי דִינָא",
+              "english": "court"
+            },
+            {
+              "id": "b7w23_4",
+              "hebrew": "בֵּי תְּרֵי",
+              "english": "a pair"
+            },
+            {
+              "id": "b7w23_5",
+              "hebrew": "בַּר",
+              "english": "son of"
+            },
+            {
+              "id": "b7w23_6",
+              "hebrew": "גָזְרִינַן",
+              "english": "we decreed"
+            },
+            {
+              "id": "b7w23_7",
+              "hebrew": "גִיסָא",
+              "english": "side, direction"
+            },
+            {
+              "id": "b7w23_8",
+              "hebrew": "גְלִימָא",
+              "english": "garment"
+            },
+            {
+              "id": "b7w23_9",
+              "hebrew": "גְמִירִי / גְמָרָא",
+              "english": "learning"
+            },
+            {
+              "id": "b7w23_10",
+              "hebrew": "גְרֵידָא",
+              "english": "mere, only"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1046437541/sols-gemara-milim-b7-week-23-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1046438054/sols-gemara-milim-b7-weeks-1-23-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 24,
+          "words": [
+            {
+              "id": "b7w24_1",
+              "hebrew": "דֵין / דֵן",
+              "english": "this (one)"
+            },
+            {
+              "id": "b7w24_2",
+              "hebrew": "דַל!",
+              "english": "eliminate!"
+            },
+            {
+              "id": "b7w24_3",
+              "hebrew": "הָא גוּפָא קַשְׁיָא",
+              "english": "this (text) itself is difficult"
+            },
+            {
+              "id": "b7w24_4",
+              "hebrew": "הָא כֵּיצַד",
+              "english": "how (would) this (situation be)?"
+            },
+            {
+              "id": "b7w24_5",
+              "hebrew": "הַב!",
+              "english": "give!"
+            },
+            {
+              "id": "b7w24_6",
+              "hebrew": "הֵי?",
+              "english": "which?"
+            },
+            {
+              "id": "b7w24_7",
+              "hebrew": "הֵיאַךְ?",
+              "english": "how? how can it be?"
+            },
+            {
+              "id": "b7w24_8",
+              "hebrew": "הֵיכִי מַשְׁכַּחַת לָהּ?",
+              "english": "how (do) you find this (case)?"
+            },
+            {
+              "id": "b7w24_9",
+              "hebrew": "הֶיקֵשׁ",
+              "english": "comparison (based on pesukim)"
+            },
+            {
+              "id": "b7w24_10",
+              "hebrew": "הַךְ",
+              "english": "that (one)"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1046438696/sols-gemara-milim-b7-week-24-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1046439084/sols-gemara-milim-b7-weeks-1-24-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 25,
+          "words": [
+            {
+              "id": "b7w25_1",
+              "hebrew": "הָכִי קָאָמַר",
+              "english": "this (is what) he is really saying"
+            },
+            {
+              "id": "b7w25_2",
+              "hebrew": "הַלָה",
+              "english": "this/that one, the other"
+            },
+            {
+              "id": "b7w25_3",
+              "hebrew": "הִילְכְתָא",
+              "english": "the halacha is"
+            },
+            {
+              "id": "b7w25_4",
+              "hebrew": "הַנְהוּ",
+              "english": "those"
+            },
+            {
+              "id": "b7w25_5",
+              "hebrew": "הַנֵי",
+              "english": "these"
+            },
+            {
+              "id": "b7w25_6",
+              "hebrew": "וְתוּ לֹא",
+              "english": "and no more?"
+            },
+            {
+              "id": "b7w25_7",
+              "hebrew": "וְתִסְבְּרָא?!",
+              "english": "but do you think so?!"
+            },
+            {
+              "id": "b7w25_8",
+              "hebrew": "חֲלַשׁ",
+              "english": "he became weak"
+            },
+            {
+              "id": "b7w25_9",
+              "hebrew": "טַעְמָא",
+              "english": "taste, reason, opinion"
+            },
+            {
+              "id": "b7w25_10",
+              "hebrew": "יַרְחָא",
+              "english": "month"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1048430218/sols-gemara-milim-b7-week-25-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1048430368/sols-gemara-milim-b7-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+          }
+        }
+      ]
+    },
+    "B8": {
+      "weeks": [
+        {
+          "week": 1,
+          "words": [
+            {
+              "id": "b8w1_1",
+              "hebrew": "אַגַב אוּרְחֵיה",
+              "english": "by the way"
+            },
+            {
+              "id": "b8w1_2",
+              "hebrew": "אַדְרַבָּא",
+              "english": "just the opposite"
+            },
+            {
+              "id": "b8w1_3",
+              "hebrew": "אַהַייָא",
+              "english": "on which?"
+            },
+            {
+              "id": "b8w1_4",
+              "hebrew": "אוֹ דִלְמָא",
+              "english": "or maybe"
+            },
+            {
+              "id": "b8w1_5",
+              "hebrew": "אוּרְחָא",
+              "english": "path, way"
+            },
+            {
+              "id": "b8w1_6",
+              "hebrew": "אָזַל",
+              "english": "he went"
+            },
+            {
+              "id": "b8w1_7",
+              "hebrew": "אַחַר כַּךְ",
+              "english": "afterwards"
+            },
+            {
+              "id": "b8w1_8",
+              "hebrew": "אָטוּ",
+              "english": "is it so? / because of"
+            },
+            {
+              "id": "b8w1_9",
+              "hebrew": "אִי אֶפְשַׁר",
+              "english": "impossible"
+            },
+            {
+              "id": "b8w1_10",
+              "hebrew": "אִידָךְ",
+              "english": "the other one / another"
+            },
+            {
+              "id": "b8w1_11",
+              "hebrew": "גמ'",
+              "english": "Gemara"
+            },
+            {
+              "id": "b8w1_12",
+              "hebrew": "אִתְּמַר",
+              "english": "it was said in the Beis Medrash"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/939032824/sols-gemara-milim-b8-week-1-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": null
+          }
+        },
+        {
+          "week": 2,
+          "words": [
+            {
+              "id": "b8w2_1",
+              "hebrew": "אַיְידִי",
+              "english": "since"
+            },
+            {
+              "id": "b8w2_2",
+              "hebrew": "אִיכָּא / אִית",
+              "english": "there is"
+            },
+            {
+              "id": "b8w2_3",
+              "hebrew": "אִילֵימָא",
+              "english": "if we say"
+            },
+            {
+              "id": "b8w2_4",
+              "hebrew": "אִין",
+              "english": "yes"
+            },
+            {
+              "id": "b8w2_5",
+              "hebrew": "אִין הָכִי נַמִי",
+              "english": "yes, so it is"
+            },
+            {
+              "id": "b8w2_6",
+              "hebrew": "אֵין לִי אֶלָא",
+              "english": "I only know"
+            },
+            {
+              "id": "b8w2_7",
+              "hebrew": "אֵינִי",
+              "english": "is it so? / can it be?"
+            },
+            {
+              "id": "b8w2_8",
+              "hebrew": "אִיפְּכָא",
+              "english": "the opposite"
+            },
+            {
+              "id": "b8w2_9",
+              "hebrew": "אִיתֵּימָא",
+              "english": "some say"
+            },
+            {
+              "id": "b8w2_10",
+              "hebrew": "אַלִיבָּא",
+              "english": "according to"
+            },
+            {
+              "id": "b8w2_11",
+              "hebrew": "הֵיכִי דָמִי",
+              "english": "how does it make sense?"
+            },
+            {
+              "id": "b8w2_12",
+              "hebrew": "אָמַר",
+              "english": "said"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/944315503/sols-gemara-milim-b8-week-2-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/944341436/sols-gemara-milim-b8-weeks-1-2-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 3,
+          "words": [
+            {
+              "id": "b8w3_1",
+              "hebrew": "אַלְמָא",
+              "english": "we see"
+            },
+            {
+              "id": "b8w3_2",
+              "hebrew": "אַלָמָה / אַמַאי",
+              "english": "why"
+            },
+            {
+              "id": "b8w3_3",
+              "hebrew": "אִם תִּמְצָא לוֹמַר",
+              "english": "if you want you could say"
+            },
+            {
+              "id": "b8w3_4",
+              "hebrew": "אֲמוֹרָא",
+              "english": "a scholar from the time of the Gemara"
+            },
+            {
+              "id": "b8w3_5",
+              "hebrew": "אִמְרִינָן",
+              "english": "we say"
+            },
+            {
+              "id": "b8w3_6",
+              "hebrew": "אֲנַן",
+              "english": "we"
+            },
+            {
+              "id": "b8w3_7",
+              "hebrew": "אַף עַל גַב / אַף עַל פִּי",
+              "english": "even though"
+            },
+            {
+              "id": "b8w3_8",
+              "hebrew": "אַרְעָא",
+              "english": "land"
+            },
+            {
+              "id": "b8w3_9",
+              "hebrew": "אַשְׁכַּח",
+              "english": "found"
+            },
+            {
+              "id": "b8w3_10",
+              "hebrew": "אָתָא",
+              "english": "came"
+            },
+            {
+              "id": "b8w3_11",
+              "hebrew": "תָּנוּ רַבָּנָן",
+              "english": "the חכמים taught in a ברייתא"
+            },
+            {
+              "id": "b8w3_12",
+              "hebrew": "שַׁאֲנִי הָתָם",
+              "english": "there it is different"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/946896737/sols-gemara-milim-b8-week-3-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/947258651/sols-gemara-milim-b8-weeks-1-3-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 4,
+          "words": [
+            {
+              "id": "b8w4_1",
+              "hebrew": "אַתְרָא",
+              "english": "place"
+            },
+            {
+              "id": "b8w4_2",
+              "hebrew": "בַּהַדֵי",
+              "english": "together with"
+            },
+            {
+              "id": "b8w4_3",
+              "hebrew": "בְּהֶדְיָא",
+              "english": "clearly"
+            },
+            {
+              "id": "b8w4_4",
+              "hebrew": "בַּמֶה דְבָרִים אֲמוּרִים",
+              "english": "when were these words said"
+            },
+            {
+              "id": "b8w4_5",
+              "hebrew": "בָּעֵי",
+              "english": "ask / need / want"
+            },
+            {
+              "id": "b8w4_6",
+              "hebrew": "בְּעַל כָּרְחָךְ",
+              "english": "against your will"
+            },
+            {
+              "id": "b8w4_7",
+              "hebrew": "בְּעַלְמָא",
+              "english": "generally / anywhere"
+            },
+            {
+              "id": "b8w4_8",
+              "hebrew": "בָּצִיר",
+              "english": "less"
+            },
+            {
+              "id": "b8w4_9",
+              "hebrew": "בָּרִי",
+              "english": "for sure"
+            },
+            {
+              "id": "b8w4_10",
+              "hebrew": "בִּתְּמִיָה",
+              "english": "it's a wonder"
+            },
+            {
+              "id": "b8w4_11",
+              "hebrew": "מַאי",
+              "english": "what…?"
+            },
+            {
+              "id": "b8w4_12",
+              "hebrew": "אֶלָא אָמַר",
+              "english": "rather (Rav__) says…"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/950689071/sols-gemara-milim-b8-week-4-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/950689681/sols-gemara-milim-b8-weeks-1-4-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 5,
+          "words": [
+            {
+              "id": "b8w5_1",
+              "hebrew": "בָּתַר",
+              "english": "after"
+            },
+            {
+              "id": "b8w5_2",
+              "hebrew": "גַבְרָא",
+              "english": "a man"
+            },
+            {
+              "id": "b8w5_3",
+              "hebrew": "גוּפָא",
+              "english": "it itself / the text itself stated"
+            },
+            {
+              "id": "b8w5_4",
+              "hebrew": "גַרְסִינָן",
+              "english": "we have this version"
+            },
+            {
+              "id": "b8w5_5",
+              "hebrew": "ד / שׁ",
+              "english": "that"
+            },
+            {
+              "id": "b8w5_6",
+              "hebrew": "דְבֵי",
+              "english": "the house / Yeshiva of"
+            },
+            {
+              "id": "b8w5_7",
+              "hebrew": "דְהָא",
+              "english": "because / that this"
+            },
+            {
+              "id": "b8w5_8",
+              "hebrew": "דוּכְתָּא",
+              "english": "place"
+            },
+            {
+              "id": "b8w5_9",
+              "hebrew": "דוּמְיא",
+              "english": "similar"
+            },
+            {
+              "id": "b8w5_10",
+              "hebrew": "דַוְקָא",
+              "english": "specifically"
+            },
+            {
+              "id": "b8w5_11",
+              "hebrew": "אַמַאי",
+              "english": "why?"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/964330923/sols-gemara-milim-b8-week-5-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/964331325/sols-gemara-milim-b8-weeks-1-5-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 6,
+          "words": [
+            {
+              "id": "b8w6_1",
+              "hebrew": "דַיוֹ",
+              "english": "it's enough"
+            },
+            {
+              "id": "b8w6_2",
+              "hebrew": "דַיְקָא נַמִי",
+              "english": "also derive it"
+            },
+            {
+              "id": "b8w6_3",
+              "hebrew": "הָא",
+              "english": "this / but"
+            },
+            {
+              "id": "b8w6_4",
+              "hebrew": "הָאִידְנָא",
+              "english": "now, at this time"
+            },
+            {
+              "id": "b8w6_5",
+              "hebrew": "הָדַר",
+              "english": "return"
+            },
+            {
+              "id": "b8w6_6",
+              "hebrew": "הוּא הַדִין",
+              "english": "the same Din applies"
+            },
+            {
+              "id": "b8w6_7",
+              "hebrew": "הוֹאִיל",
+              "english": "since"
+            },
+            {
+              "id": "b8w6_8",
+              "hebrew": "הַוָה",
+              "english": "was"
+            },
+            {
+              "id": "b8w6_9",
+              "hebrew": "הַוָה אַמִינָא",
+              "english": "I would have thought"
+            },
+            {
+              "id": "b8w6_10",
+              "hebrew": "הֲוֵי",
+              "english": "it is"
+            },
+            {
+              "id": "b8w6_11",
+              "hebrew": "אִי הָכִי",
+              "english": "if so…?"
+            },
+            {
+              "id": "b8w6_12",
+              "hebrew": "אִיבָּעֲיָא לְהוּ",
+              "english": "they asked a question…?"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/966515441/sols-gemara-milim-b8-week-6-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/966522506/sols-gemara-milim-b8-weeks-1-6-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 7,
+          "words": [
+            {
+              "id": "b8w7_1",
+              "hebrew": "הַיְינוּ",
+              "english": "this is / this means"
+            },
+            {
+              "id": "b8w7_2",
+              "hebrew": "הֵיכָא",
+              "english": "where"
+            },
+            {
+              "id": "b8w7_3",
+              "hebrew": "הֵיכִי",
+              "english": "how"
+            },
+            {
+              "id": "b8w7_4",
+              "hebrew": "הָכָא",
+              "english": "here"
+            },
+            {
+              "id": "b8w7_5",
+              "hebrew": "הָכִי",
+              "english": "so / this"
+            },
+            {
+              "id": "b8w7_6",
+              "hebrew": "הָכִי קָתָנֵי",
+              "english": "this we learned / this is what it is really teaching"
+            },
+            {
+              "id": "b8w7_7",
+              "hebrew": "הִלְכָּךְ",
+              "english": "therefore"
+            },
+            {
+              "id": "b8w7_8",
+              "hebrew": "הַנִי מִילִי",
+              "english": "these words"
+            },
+            {
+              "id": "b8w7_9",
+              "hebrew": "הָנִיחָא",
+              "english": "it makes sense / it is appropriate"
+            },
+            {
+              "id": "b8w7_10",
+              "hebrew": "הַשְׁתָּא",
+              "english": "now"
+            },
+            {
+              "id": "b8w7_11",
+              "hebrew": "וּרְמִינְהוּ",
+              "english": "and we have a contradiction…?"
+            },
+            {
+              "id": "b8w7_12",
+              "hebrew": "פְּשִׁיטָא",
+              "english": "it's obvious!"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/969736776/sols-gemara-milim-b8-week-7-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/969737416/sols-gemara-milim-b8-weeks-1-7-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 8,
+          "words": [
+            {
+              "id": "b8w8_1",
+              "hebrew": "הָתָם",
+              "english": "there"
+            },
+            {
+              "id": "b8w8_2",
+              "hebrew": "וְאִם אִיתָא",
+              "english": "and if it is so"
+            },
+            {
+              "id": "b8w8_3",
+              "hebrew": "וְכִי",
+              "english": "and can it be? / and when"
+            },
+            {
+              "id": "b8w8_4",
+              "hebrew": "וְכִי תֵּימָא",
+              "english": "and if you'll say"
+            },
+            {
+              "id": "b8w8_5",
+              "hebrew": "וּלְטַעֲמֵיך",
+              "english": "and according to your reasoning"
+            },
+            {
+              "id": "b8w8_6",
+              "hebrew": "זָבִין",
+              "english": "sell"
+            },
+            {
+              "id": "b8w8_7",
+              "hebrew": "זִיל",
+              "english": "go"
+            },
+            {
+              "id": "b8w8_8",
+              "hebrew": "זִימְנָא",
+              "english": "time"
+            },
+            {
+              "id": "b8w8_9",
+              "hebrew": "חַדְתָּא",
+              "english": "new"
+            },
+            {
+              "id": "b8w8_10",
+              "hebrew": "חַזִי",
+              "english": "see"
+            },
+            {
+              "id": "b8w8_11",
+              "hebrew": "וְהָא",
+              "english": "and but…"
+            },
+            {
+              "id": "b8w8_12",
+              "hebrew": "וְהָתְּנַן / וְהָתַּנְיָא",
+              "english": "and but didn't we learn in a Mishna/Braisa"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/973047913/sols-gemara-milim-b8-week-8-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/973048719/sols-gmear-milim-b8-weeks-1-8-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 9,
+          "words": [
+            {
+              "id": "b8w9_1",
+              "hebrew": "חַיְישִׁנין",
+              "english": "we suspect"
+            },
+            {
+              "id": "b8w9_2",
+              "hebrew": "חַסוּרֵי מֵחַסְרָא",
+              "english": "(the text) is missing"
+            },
+            {
+              "id": "b8w9_3",
+              "hebrew": "טוּבָא",
+              "english": "a lot"
+            },
+            {
+              "id": "b8w9_4",
+              "hebrew": "טְפֵי",
+              "english": "more"
+            },
+            {
+              "id": "b8w9_5",
+              "hebrew": "יוֹכִיחַ",
+              "english": "it will prove"
+            },
+            {
+              "id": "b8w9_6",
+              "hebrew": "יָכוֹל",
+              "english": "it is possible to think"
+            },
+            {
+              "id": "b8w9_7",
+              "hebrew": "יָלִיף",
+              "english": "to learn out"
+            },
+            {
+              "id": "b8w9_8",
+              "hebrew": "כְּגוֹן",
+              "english": "for example"
+            },
+            {
+              "id": "b8w9_9",
+              "hebrew": "כְּדֵי",
+              "english": "in order"
+            },
+            {
+              "id": "b8w9_10",
+              "hebrew": "כַּוָותֵיךְ",
+              "english": "like you / according to you"
+            },
+            {
+              "id": "b8w9_11",
+              "hebrew": "הָכָא בְּמַאי עַסְקִינָן",
+              "english": "here, what are we dealing with"
+            },
+            {
+              "id": "b8w9_12",
+              "hebrew": "תּ״שׁ",
+              "english": "come & listen"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/979233658/sols-gemara-milim-b8-week-9-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/979235417/sols-gemara-milim-b8-weeks-1-9-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 10,
+          "words": [
+            {
+              "id": "b8w10_1",
+              "hebrew": "כּוּלֵי עָלְמָא",
+              "english": "the whole world"
+            },
+            {
+              "id": "b8w10_2",
+              "hebrew": "כְּמַאן",
+              "english": "like who"
+            },
+            {
+              "id": "b8w10_3",
+              "hebrew": "אִי נַמִי",
+              "english": "or else"
+            },
+            {
+              "id": "b8w10_4",
+              "hebrew": "לַאו",
+              "english": "not / is it not?"
+            },
+            {
+              "id": "b8w10_5",
+              "hebrew": "לְאַפּוּקֵי",
+              "english": "to exclude"
+            },
+            {
+              "id": "b8w10_6",
+              "hebrew": "לְאַתוּיֵי",
+              "english": "to include"
+            },
+            {
+              "id": "b8w10_7",
+              "hebrew": "לְבַר",
+              "english": "besides"
+            },
+            {
+              "id": "b8w10_8",
+              "hebrew": "לְהַלָן",
+              "english": "later on"
+            },
+            {
+              "id": "b8w10_9",
+              "hebrew": "לְחוּד",
+              "english": "alone"
+            },
+            {
+              "id": "b8w10_10",
+              "hebrew": "לֵיכָּא / לֵית",
+              "english": "there isn't"
+            },
+            {
+              "id": "b8w10_11",
+              "hebrew": "מַהוּ",
+              "english": "what is the Din?"
+            },
+            {
+              "id": "b8w10_12",
+              "hebrew": "אָמַר מַר",
+              "english": "master said…"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/983366497/sols-gemara-milim-b8-week-10-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/983367832/sols-gemara-milim-b8-weeks-1-10-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 11,
+          "words": [
+            {
+              "id": "b8w11_1",
+              "hebrew": "לֵימָא",
+              "english": "let us say"
+            },
+            {
+              "id": "b8w11_2",
+              "hebrew": "לְמֵימַר",
+              "english": "to say"
+            },
+            {
+              "id": "b8w11_3",
+              "hebrew": "לְמַעוּטֵי",
+              "english": "to exclude"
+            },
+            {
+              "id": "b8w11_4",
+              "hebrew": "לְעֵיל",
+              "english": "earlier"
+            },
+            {
+              "id": "b8w11_5",
+              "hebrew": "מַאי בֵּינַיְיהוּ",
+              "english": "what's the difference between them"
+            },
+            {
+              "id": "b8w11_6",
+              "hebrew": "מַאי שְׁנָא",
+              "english": "what's the difference"
+            },
+            {
+              "id": "b8w11_7",
+              "hebrew": "מַאן דְאָמַר",
+              "english": "the one that says"
+            },
+            {
+              "id": "b8w11_8",
+              "hebrew": "מַה",
+              "english": "what / just like"
+            },
+            {
+              "id": "b8w11_9",
+              "hebrew": "מַהוּ דְתֵימָא",
+              "english": "what would you have said"
+            },
+            {
+              "id": "b8w11_10",
+              "hebrew": "מוֹדֶה",
+              "english": "admits"
+            },
+            {
+              "id": "b8w11_11",
+              "hebrew": "תְּיוּבְתָּא... תְּיוּבְתָּא",
+              "english": "is he shlugged up? he is shlugged up!"
+            },
+            {
+              "id": "b8w11_12",
+              "hebrew": "וְאִי בָּעִית אֵימָא",
+              "english": "and if you want you can say…"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/987459120/sols-gemara-milim-b8-week-11-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/987459426/sols-gemara-milim-b8-weeks-1-11-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 12,
+          "words": [
+            {
+              "id": "b8w12_1",
+              "hebrew": "מַחֲמַת",
+              "english": "because of"
+            },
+            {
+              "id": "b8w12_2",
+              "hebrew": "מָטֵי",
+              "english": "reaches"
+            },
+            {
+              "id": "b8w12_3",
+              "hebrew": "מִי",
+              "english": "who / is it so?"
+            },
+            {
+              "id": "b8w12_4",
+              "hebrew": "מִיגוּ",
+              "english": "since"
+            },
+            {
+              "id": "b8w12_5",
+              "hebrew": "מִיהוּ",
+              "english": "however / but"
+            },
+            {
+              "id": "b8w12_6",
+              "hebrew": "מִילְתָא",
+              "english": "word / something"
+            },
+            {
+              "id": "b8w12_7",
+              "hebrew": "מַשְׁמַע",
+              "english": "implies"
+            },
+            {
+              "id": "b8w12_8",
+              "hebrew": "מִכְּדִי",
+              "english": "let us see"
+            },
+            {
+              "id": "b8w12_9",
+              "hebrew": "מְסַיֵיעַ",
+              "english": "it helps / supports"
+            },
+            {
+              "id": "b8w12_10",
+              "hebrew": "מַסְקָנָא",
+              "english": "conclusion"
+            },
+            {
+              "id": "b8w12_11",
+              "hebrew": "לְעוֹלָם",
+              "english": "really…"
+            },
+            {
+              "id": "b8w12_12",
+              "hebrew": "לֹא קַשְׁיָא",
+              "english": "not a question…"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/988192941/sols-gemara-milim-b8-week-12-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/988192979/sols-gemara-milim-b8-weeks-1-12-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 13,
+          "words": [
+            {
+              "id": "b8w13_1",
+              "hebrew": "מִסְתַּבְּרָא",
+              "english": "it makes sense"
+            },
+            {
+              "id": "b8w13_2",
+              "hebrew": "מֵעִיקָרָא",
+              "english": "from the beginning"
+            },
+            {
+              "id": "b8w13_3",
+              "hebrew": "מַקִישׁ",
+              "english": "compares"
+            },
+            {
+              "id": "b8w13_4",
+              "hebrew": "מַקְשָׁן",
+              "english": "the questioner"
+            },
+            {
+              "id": "b8w13_5",
+              "hebrew": "מִשׁוּם",
+              "english": "because of / in the name of"
+            },
+            {
+              "id": "b8w13_6",
+              "hebrew": "מַשְׁכַּחַת",
+              "english": "we find"
+            },
+            {
+              "id": "b8w13_7",
+              "hebrew": "מָתָא",
+              "english": "city, place"
+            },
+            {
+              "id": "b8w13_8",
+              "hebrew": "נִיחָא",
+              "english": "it's good"
+            },
+            {
+              "id": "b8w13_9",
+              "hebrew": "נַמִי",
+              "english": "also"
+            },
+            {
+              "id": "b8w13_10",
+              "hebrew": "נָפַק",
+              "english": "went out / learned out"
+            },
+            {
+              "id": "b8w13_11",
+              "hebrew": "מֵיתֵיבֵי / מָתִיב",
+              "english": "we have an objection…"
+            },
+            {
+              "id": "b8w13_12",
+              "hebrew": "מַתְקִיף",
+              "english": "asks a (logical) question…"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/993657523/sols-gemara-milim-b8-week-13-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/993658082/sols-gemara-milim-b8-weeks-1-13-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 14,
+          "words": [
+            {
+              "id": "b8w14_1",
+              "hebrew": "נַפְקָא מִינָה",
+              "english": "practical difference"
+            },
+            {
+              "id": "b8w14_2",
+              "hebrew": "נַפְשֵׁיה / נַפְשָׁה",
+              "english": "itself / himself / herself"
+            },
+            {
+              "id": "b8w14_3",
+              "hebrew": "סָבַר",
+              "english": "holds"
+            },
+            {
+              "id": "b8w14_4",
+              "hebrew": "סַגִי",
+              "english": "enough"
+            },
+            {
+              "id": "b8w14_5",
+              "hebrew": "סַלְקָא דַעֲתָּךְ אֲמִינָא",
+              "english": "you might have thought"
+            },
+            {
+              "id": "b8w14_6",
+              "hebrew": "עָיֵיל",
+              "english": "he went up"
+            },
+            {
+              "id": "b8w14_7",
+              "hebrew": "עַל מְנַת",
+              "english": "on condition"
+            },
+            {
+              "id": "b8w14_8",
+              "hebrew": "פִּירְכָא",
+              "english": "refutation"
+            },
+            {
+              "id": "b8w14_9",
+              "hebrew": "פַלְגָא",
+              "english": "half"
+            },
+            {
+              "id": "b8w14_10",
+              "hebrew": "פְּלִיגֵי",
+              "english": "argue"
+            },
+            {
+              "id": "b8w14_11",
+              "hebrew": "בִּשְׁלָמָא",
+              "english": "it works out well for X, but for Y…"
+            },
+            {
+              "id": "b8w14_12",
+              "hebrew": "לֹא צְרִיכָא",
+              "english": "no…it is necessary"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1000843637/sols-gemara-milim-b8-week-14-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1000844218/sols-gemara-milim-b8-weeks-1-14-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 15,
+          "words": [
+            {
+              "id": "b8w15_1",
+              "hebrew": "פְּרַט",
+              "english": "detail / excluding"
+            },
+            {
+              "id": "b8w15_2",
+              "hebrew": "צְרִיכָא",
+              "english": "it's needed"
+            },
+            {
+              "id": "b8w15_3",
+              "hebrew": "קָא",
+              "english": "he / (no translation)"
+            },
+            {
+              "id": "b8w15_4",
+              "hebrew": "קָא מַשְׁמַע לָן",
+              "english": "comes to teach us"
+            },
+            {
+              "id": "b8w15_5",
+              "hebrew": "קָאֵי",
+              "english": "referring to"
+            },
+            {
+              "id": "b8w15_6",
+              "hebrew": "קַיְימָא לָן",
+              "english": "we establish"
+            },
+            {
+              "id": "b8w15_7",
+              "hebrew": "רַחֲמָנָא",
+              "english": "Hashem / the Torah"
+            },
+            {
+              "id": "b8w15_8",
+              "hebrew": "שַׁאֲנִי",
+              "english": "different"
+            },
+            {
+              "id": "b8w15_9",
+              "hebrew": "שְׁכִיחַ",
+              "english": "common"
+            },
+            {
+              "id": "b8w15_10",
+              "hebrew": "שֶׁמָא",
+              "english": "maybe"
+            },
+            {
+              "id": "b8w15_11",
+              "hebrew": "בְּכָל דְהוּ",
+              "english": "a little bit / as is"
+            },
+            {
+              "id": "b8w15_12",
+              "hebrew": "בַּהַדֵי הָדָדֵי",
+              "english": "with each other / together"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1005171970/sols-gemara-milim-b8-week-15-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1005174085/sols-gemara-milim-b8-weeks-1-15-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 16,
+          "words": [
+            {
+              "id": "b8w16_1",
+              "hebrew": "שְמַע מִינָה",
+              "english": "we learn from it"
+            },
+            {
+              "id": "b8w16_2",
+              "hebrew": "שַׁמְעִינָן",
+              "english": "we learn"
+            },
+            {
+              "id": "b8w16_3",
+              "hebrew": "תַּנְיָא",
+              "english": "we learned in a Braisa"
+            },
+            {
+              "id": "b8w16_4",
+              "hebrew": "תֵּיפּוֹק לֵיה",
+              "english": "learned it out"
+            },
+            {
+              "id": "b8w16_5",
+              "hebrew": "תִּירוּץ",
+              "english": "answer"
+            },
+            {
+              "id": "b8w16_6",
+              "hebrew": "תַּנָא",
+              "english": "scholar from time of Mishna / we learned"
+            },
+            {
+              "id": "b8w16_7",
+              "hebrew": "תַּנָאֵי",
+              "english": "condition"
+            },
+            {
+              "id": "b8w16_8",
+              "hebrew": "תְּנִינָא / תְּנַן",
+              "english": "we learned in a Mishna"
+            },
+            {
+              "id": "b8w16_9",
+              "hebrew": "תַּרְצָן",
+              "english": "the answerer"
+            },
+            {
+              "id": "b8w16_10",
+              "hebrew": "לִישְׁנָא",
+              "english": "version, language"
+            },
+            {
+              "id": "b8w16_11",
+              "hebrew": "מָמוֹנָא",
+              "english": "money"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1006997264/sols-gemara-milim-b8-week-16-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1006997767/sols-gemara-milim-b8-weeks-1-16-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 17,
+          "words": [
+            {
+              "id": "b8w17_1",
+              "hebrew": "חַד",
+              "english": "1"
+            },
+            {
+              "id": "b8w17_2",
+              "hebrew": "תְּרֵי",
+              "english": "2"
+            },
+            {
+              "id": "b8w17_3",
+              "hebrew": "תְּלָתָא",
+              "english": "3"
+            },
+            {
+              "id": "b8w17_4",
+              "hebrew": "שִׁיתָא",
+              "english": "6"
+            },
+            {
+              "id": "b8w17_5",
+              "hebrew": "שִׁבְעָא",
+              "english": "7"
+            },
+            {
+              "id": "b8w17_6",
+              "hebrew": "תְּמָנְיָא",
+              "english": "8"
+            },
+            {
+              "id": "b8w17_7",
+              "hebrew": "עֶשְׂרִין",
+              "english": "10"
+            },
+            {
+              "id": "b8w17_8",
+              "hebrew": "חַמְשִׁין",
+              "english": "50"
+            },
+            {
+              "id": "b8w17_9",
+              "hebrew": "מָאְתָן",
+              "english": "200"
+            },
+            {
+              "id": "b8w17_10",
+              "hebrew": "אַלְפָא",
+              "english": "1000"
+            },
+            {
+              "id": "b8w17_11",
+              "hebrew": "סֵיפָא",
+              "english": "end"
+            },
+            {
+              "id": "b8w17_12",
+              "hebrew": "רֵישָׁא",
+              "english": "beginning"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1010265626/sols-gemara-milim-b8-week-17-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1010269586/sols-gemara-milim-b8-weeks-1-17-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 18,
+          "words": [
+            {
+              "id": "b8w18_1",
+              "hebrew": "דִידִי",
+              "english": "mine"
+            },
+            {
+              "id": "b8w18_2",
+              "hebrew": "דִידָךְ",
+              "english": "yours"
+            },
+            {
+              "id": "b8w18_3",
+              "hebrew": "דִידֵיה",
+              "english": "his"
+            },
+            {
+              "id": "b8w18_4",
+              "hebrew": "דִידָה",
+              "english": "hers"
+            },
+            {
+              "id": "b8w18_5",
+              "hebrew": "דִידָן",
+              "english": "ours"
+            },
+            {
+              "id": "b8w18_6",
+              "hebrew": "דִידְהוּ",
+              "english": "theirs"
+            },
+            {
+              "id": "b8w18_7",
+              "hebrew": "דִידְכוּ",
+              "english": "yours (plural)"
+            },
+            {
+              "id": "b8w18_8",
+              "hebrew": "שָׁקַל",
+              "english": "take"
+            },
+            {
+              "id": "b8w18_9",
+              "hebrew": "יָהֵב",
+              "english": "give"
+            },
+            {
+              "id": "b8w18_10",
+              "hebrew": "צַפְרָא",
+              "english": "morning"
+            },
+            {
+              "id": "b8w18_11",
+              "hebrew": "אֲסִירָא",
+              "english": "prohibited"
+            },
+            {
+              "id": "b8w18_12",
+              "hebrew": "שָׁרָא",
+              "english": "permitted"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1014380384/sols-gemara-milim-b8-week-18-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1014380867/sols-gemara-milim-b8-weeks-1-18-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 19,
+          "words": [
+            {
+              "id": "b8w19_1",
+              "hebrew": "אַנָא",
+              "english": "I"
+            },
+            {
+              "id": "b8w19_2",
+              "hebrew": "אַנְתְּ / אַתּ",
+              "english": "you"
+            },
+            {
+              "id": "b8w19_3",
+              "hebrew": "אִיהוּ",
+              "english": "he / it"
+            },
+            {
+              "id": "b8w19_4",
+              "hebrew": "אִיהִי",
+              "english": "she"
+            },
+            {
+              "id": "b8w19_5",
+              "hebrew": "אֲנַן / אַנַחְנָא",
+              "english": "we"
+            },
+            {
+              "id": "b8w19_6",
+              "hebrew": "אַתּוּן / אַתִּין",
+              "english": "you (plural)"
+            },
+            {
+              "id": "b8w19_7",
+              "hebrew": "אִינְהוּ / אִינְהִי",
+              "english": "they"
+            },
+            {
+              "id": "b8w19_8",
+              "hebrew": "לָן",
+              "english": "us"
+            },
+            {
+              "id": "b8w19_9",
+              "hebrew": "לְכוֹן",
+              "english": "to you"
+            },
+            {
+              "id": "b8w19_10",
+              "hebrew": "לְהוֹן",
+              "english": "to them"
+            },
+            {
+              "id": "b8w19_11",
+              "hebrew": "לֵיה",
+              "english": "to him"
+            },
+            {
+              "id": "b8w19_12",
+              "hebrew": "אַפוּקָא",
+              "english": "going out"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1020020804/sols-gemara-milm-b8-week-19-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1020021536/sols-gemara-milim-b8-weeks-1-19-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 20,
+          "words": [
+            {
+              "id": "b8w20_1",
+              "hebrew": "עִילָאֵי",
+              "english": "high"
+            },
+            {
+              "id": "b8w20_2",
+              "hebrew": "תַּתָּאֵי",
+              "english": "low"
+            },
+            {
+              "id": "b8w20_3",
+              "hebrew": "בַּתְרָא",
+              "english": "last"
+            },
+            {
+              "id": "b8w20_4",
+              "hebrew": "קַמָא",
+              "english": "first"
+            },
+            {
+              "id": "b8w20_5",
+              "hebrew": "בַּתְרַיְיתָא",
+              "english": "last one"
+            },
+            {
+              "id": "b8w20_6",
+              "hebrew": "קָמַיְיתָא",
+              "english": "first one"
+            },
+            {
+              "id": "b8w20_7",
+              "hebrew": "חוּמְרָא",
+              "english": "strict"
+            },
+            {
+              "id": "b8w20_8",
+              "hebrew": "קוּלָא",
+              "english": "lenient"
+            },
+            {
+              "id": "b8w20_9",
+              "hebrew": "תַּרְוַויְיהוּ",
+              "english": "both of them"
+            },
+            {
+              "id": "b8w20_10",
+              "hebrew": "זִימְנִין",
+              "english": "sometimes; on another occasion"
+            },
+            {
+              "id": "b8w20_11",
+              "hebrew": "קְבִיעִי",
+              "english": "fixed"
+            },
+            {
+              "id": "b8w20_12",
+              "hebrew": "נַיידִי",
+              "english": "moving"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1022753771/sols-gemara-milim-b8-week-20-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1022754627/sols-gemara-milim-b8-weeks-1-20-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 21,
+          "words": [
+            {
+              "id": "b8w21_1",
+              "hebrew": "אַדְהָכִי",
+              "english": "meanwhile"
+            },
+            {
+              "id": "b8w21_2",
+              "hebrew": "אַדְמִפְלְגִי",
+              "english": "instead of (their) disagreeing"
+            },
+            {
+              "id": "b8w21_3",
+              "hebrew": "אַדְתָּנִי",
+              "english": "instead of (the Tanna's) stating"
+            },
+            {
+              "id": "b8w21_4",
+              "hebrew": "אַהָא",
+              "english": "on this"
+            },
+            {
+              "id": "b8w21_5",
+              "hebrew": "אַהֲדָדֵי",
+              "english": "upon each other"
+            },
+            {
+              "id": "b8w21_6",
+              "hebrew": "אוּקִי",
+              "english": "establish"
+            },
+            {
+              "id": "b8w21_7",
+              "hebrew": "אוֹרַיְיתָא",
+              "english": "Torah"
+            },
+            {
+              "id": "b8w21_8",
+              "hebrew": "אַחֲרִינָא",
+              "english": "another"
+            },
+            {
+              "id": "b8w21_9",
+              "hebrew": "אִי",
+              "english": "if"
+            },
+            {
+              "id": "b8w21_10",
+              "hebrew": "אִידִי וְאִידִי",
+              "english": "this and that; both"
+            },
+            {
+              "id": "b8w21_11",
+              "hebrew": "אִילְמָלֵא",
+              "english": "if not for"
+            },
+            {
+              "id": "b8w21_12",
+              "hebrew": "אֵימָא",
+              "english": "I would say"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1037382024/sols-gemara-milim-b8-week-21-flash-cards/?i=3esre7&x=1qqt",
+            "cumulative": "https://quizlet.com/1037612979/sols-gemara-milim-b8-weeks-1-21-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 22,
+          "words": [
+            {
+              "id": "b8w22_1",
+              "hebrew": "חֲמְרָא",
+              "english": "wine"
+            },
+            {
+              "id": "b8w22_2",
+              "hebrew": "אֵימַת",
+              "english": "when"
+            },
+            {
+              "id": "b8w22_3",
+              "hebrew": "אֶינִישׁ",
+              "english": "man, person"
+            },
+            {
+              "id": "b8w22_4",
+              "hebrew": "אֵיפוּךְ",
+              "english": "reverse!"
+            },
+            {
+              "id": "b8w22_5",
+              "hebrew": "אִיפְּכָא מִסְתַּבְּרָא",
+              "english": "the opposite is logical"
+            },
+            {
+              "id": "b8w22_6",
+              "hebrew": "אִיצְטְרִיךְ",
+              "english": "it is necessary"
+            },
+            {
+              "id": "b8w22_7",
+              "hebrew": "אִישְׁתַּכַּח",
+              "english": "it was found"
+            },
+            {
+              "id": "b8w22_8",
+              "hebrew": "אִיתְּקִשׁ",
+              "english": "it was compared"
+            },
+            {
+              "id": "b8w22_9",
+              "hebrew": "אַכַּתִּי",
+              "english": "still"
+            },
+            {
+              "id": "b8w22_10",
+              "hebrew": "אַיְירִי",
+              "english": "he was dealing (with)"
+            },
+            {
+              "id": "b8w22_11",
+              "hebrew": "אַיְיתִי",
+              "english": "bring"
+            },
+            {
+              "id": "b8w22_12",
+              "hebrew": "אִיכָּא בֵּינַיְיהוּ",
+              "english": "there's a difference between them"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1041281464/sols-gemara-milim-b8-week-22-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1041282009/sols-gemara-milim-b8-weeks-1-22-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 23,
+          "words": [
+            {
+              "id": "b8w23_1",
+              "hebrew": "אִיכָּא דְאָמְרִי",
+              "english": "there are some who say"
+            },
+            {
+              "id": "b8w23_2",
+              "hebrew": "אַשְׁמְעִינָן",
+              "english": "\"he let us hear\""
+            },
+            {
+              "id": "b8w23_3",
+              "hebrew": "בֵּי דִינָא",
+              "english": "court"
+            },
+            {
+              "id": "b8w23_4",
+              "hebrew": "בֵּי תְּרֵי",
+              "english": "a pair"
+            },
+            {
+              "id": "b8w23_5",
+              "hebrew": "בַּר",
+              "english": "son of"
+            },
+            {
+              "id": "b8w23_6",
+              "hebrew": "גָזְרִינַן",
+              "english": "we decreed"
+            },
+            {
+              "id": "b8w23_7",
+              "hebrew": "גִיסָא",
+              "english": "side, direction"
+            },
+            {
+              "id": "b8w23_8",
+              "hebrew": "גְלִימָא",
+              "english": "garment"
+            },
+            {
+              "id": "b8w23_9",
+              "hebrew": "גְמִירִי / גְמָרָא",
+              "english": "learning"
+            },
+            {
+              "id": "b8w23_10",
+              "hebrew": "גְרֵידָא",
+              "english": "mere, only"
+            },
+            {
+              "id": "b8w23_11",
+              "hebrew": "גְרֵמָא",
+              "english": "cause"
+            },
+            {
+              "id": "b8w23_12",
+              "hebrew": "דַיֵיק",
+              "english": "examining carefully; deducing"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1046356128/sols-gemara-milim-b8-week-23-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1046432199/sols-gemara-milim-weeks-1-23-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 24,
+          "words": [
+            {
+              "id": "b8w24_1",
+              "hebrew": "דֵין / דֵן",
+              "english": "this (one)"
+            },
+            {
+              "id": "b8w24_2",
+              "hebrew": "דַל!",
+              "english": "eliminate!"
+            },
+            {
+              "id": "b8w24_3",
+              "hebrew": "הָא גוּפָא קַשְׁיָא",
+              "english": "this (text) itself is difficult"
+            },
+            {
+              "id": "b8w24_4",
+              "hebrew": "הָא כֵּיצַד",
+              "english": "how (would) this (situation be)?"
+            },
+            {
+              "id": "b8w24_5",
+              "hebrew": "הַב!",
+              "english": "give!"
+            },
+            {
+              "id": "b8w24_6",
+              "hebrew": "הֵי?",
+              "english": "which?"
+            },
+            {
+              "id": "b8w24_7",
+              "hebrew": "הֵיאַךְ?",
+              "english": "how? how can it be?"
+            },
+            {
+              "id": "b8w24_8",
+              "hebrew": "הֵיכִי מַשְׁכַּחַת לָהּ?",
+              "english": "how (do) you find this (case)?"
+            },
+            {
+              "id": "b8w24_9",
+              "hebrew": "הֶיקֵשׁ",
+              "english": "comparison (based on pesukim)"
+            },
+            {
+              "id": "b8w24_10",
+              "hebrew": "הַךְ",
+              "english": "that (one)"
+            },
+            {
+              "id": "b8w24_11",
+              "hebrew": "הָכִי הַשְׁתָּא!?",
+              "english": "now (is it really) so?!"
+            },
+            {
+              "id": "b8w24_12",
+              "hebrew": "הָכִי נַמִי מִסְתַּבְּרָא",
+              "english": "this, also is logical"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1046432965/sols-gemara-milim-b8-week-24-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1046433439/sols-gemara-milim-b8-weeks-1-24-flash-cards/?i=3esre7&x=1jqt"
+          }
+        },
+        {
+          "week": 25,
+          "words": [
+            {
+              "id": "b8w25_1",
+              "hebrew": "הָכִי קָאָמַר",
+              "english": "this (is what) he is really saying"
+            },
+            {
+              "id": "b8w25_2",
+              "hebrew": "הַלָה",
+              "english": "this/that one, the other"
+            },
+            {
+              "id": "b8w25_3",
+              "hebrew": "הִילְכְתָא",
+              "english": "the halacha is"
+            },
+            {
+              "id": "b8w25_4",
+              "hebrew": "הַנְהוּ",
+              "english": "those"
+            },
+            {
+              "id": "b8w25_5",
+              "hebrew": "הַנֵי",
+              "english": "these"
+            },
+            {
+              "id": "b8w25_6",
+              "hebrew": "וְתוּ לֹא",
+              "english": "and no more?"
+            },
+            {
+              "id": "b8w25_7",
+              "hebrew": "וְתִסְבְּרָא?!",
+              "english": "but do you think so?!"
+            },
+            {
+              "id": "b8w25_8",
+              "hebrew": "חֲלַשׁ",
+              "english": "he became weak"
+            },
+            {
+              "id": "b8w25_9",
+              "hebrew": "טַעְמָא",
+              "english": "taste, reason, opinion"
+            },
+            {
+              "id": "b8w25_10",
+              "hebrew": "יַרְחָא",
+              "english": "month"
+            },
+            {
+              "id": "b8w25_11",
+              "hebrew": "יָתִיב",
+              "english": "he sat, he lived"
+            },
+            {
+              "id": "b8w25_12",
+              "hebrew": "יְתֵירָא",
+              "english": "more, extra"
+            }
+          ],
+          "quizlet": {
+            "single": "https://quizlet.com/1048427512/sols-gemara-milim-b8-week-25-flash-cards/?i=3esre7&x=1jqt",
+            "cumulative": "https://quizlet.com/1048429591/sols-gemara-milim-b8-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,2985 @@
+{
+  "type": "sols-shoroshim",
+  "title": "SOLS Shoroshim",
+  "titleHebrew": "שורשים",
+  "source": "rabbimkosofsky-droid/school-games src/data/shoroshim.js at commit 2e39a59",
+  "grades": [
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6"
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "words": [
+        {
+          "id": "w1_1",
+          "hebrew": "א.כ.ל",
+          "english": "eat",
+          "grade": 2
+        },
+        {
+          "id": "w1_2",
+          "hebrew": "א.מ.ר",
+          "english": "say",
+          "grade": 2
+        },
+        {
+          "id": "w1_3",
+          "hebrew": "א.ה.ב",
+          "english": "love",
+          "grade": 2
+        },
+        {
+          "id": "w1_4",
+          "hebrew": "בּ.נ.ה",
+          "english": "build",
+          "grade": 2
+        },
+        {
+          "id": "w1_5",
+          "hebrew": "בּ.ק.שׁ",
+          "english": "ask, seek",
+          "grade": 3
+        },
+        {
+          "id": "w1_6",
+          "hebrew": "נ.ג.ד",
+          "english": "tell",
+          "grade": 3
+        },
+        {
+          "id": "w1_7",
+          "hebrew": "א.מ.נ",
+          "english": "believe",
+          "grade": 4
+        },
+        {
+          "id": "w1_8",
+          "hebrew": "א.ס.פ",
+          "english": "gather",
+          "grade": 4
+        },
+        {
+          "id": "w1_9",
+          "hebrew": "ג.ד.ל",
+          "english": "be great, grow",
+          "grade": 5
+        },
+        {
+          "id": "w1_10",
+          "hebrew": "א.ב.ד",
+          "english": "1) destroy, 2) lose",
+          "grade": 5
+        },
+        {
+          "id": "w1_11",
+          "hebrew": "ג.ל.ה",
+          "english": "reveal",
+          "grade": 6
+        },
+        {
+          "id": "w1_12",
+          "hebrew": "י.ט.ב",
+          "english": "be good",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/837601624/sols-shoroshim-b2-week-1-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": null
+        },
+        "B3": {
+          "single": "https://quizlet.com/737303985/sols-shoroshim-b3-week-1-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": null
+        },
+        "B4": {
+          "single": "https://quizlet.com/737304727/sols-shoroshim-b4-week-1-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": null
+        },
+        "B5": {
+          "single": "https://quizlet.com/737305342/sols-shoroshim-b5-week-1-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": null
+        },
+        "B6": {
+          "single": "https://quizlet.com/938950589/sols-shoroshim-b6-week-1-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": null
+        }
+      }
+    },
+    {
+      "week": 2,
+      "words": [
+        {
+          "id": "w2_1",
+          "hebrew": "בּ.ו.א",
+          "english": "come, bring",
+          "grade": 2
+        },
+        {
+          "id": "w2_2",
+          "hebrew": "ד.ב.ר",
+          "english": "speak",
+          "grade": 2
+        },
+        {
+          "id": "w2_3",
+          "hebrew": "בּ.ר.כ",
+          "english": "bless",
+          "grade": 2
+        },
+        {
+          "id": "w2_4",
+          "hebrew": "נ.כ.ה",
+          "english": "hit",
+          "grade": 2
+        },
+        {
+          "id": "w2_5",
+          "hebrew": "ז.כ.ר",
+          "english": "remember",
+          "grade": 3
+        },
+        {
+          "id": "w2_6",
+          "hebrew": "ח.ז.ק",
+          "english": "be strong",
+          "grade": 3
+        },
+        {
+          "id": "w2_7",
+          "hebrew": "בּ.ט.ח",
+          "english": "trust",
+          "grade": 4
+        },
+        {
+          "id": "w2_8",
+          "hebrew": "בּ.כ.ה",
+          "english": "cry",
+          "grade": 4
+        },
+        {
+          "id": "w2_9",
+          "hebrew": "בּ.י.נ",
+          "english": "understand",
+          "grade": 5
+        },
+        {
+          "id": "w2_10",
+          "hebrew": "ד.ר.שׁ",
+          "english": "seek",
+          "grade": 5
+        },
+        {
+          "id": "w2_11",
+          "hebrew": "י.ת.ר",
+          "english": "be left over",
+          "grade": 6
+        },
+        {
+          "id": "w2_12",
+          "hebrew": "נ.ט.ה",
+          "english": "stretch out",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/737306375/sols-shoroshim-b2-week-2-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/943142720/sols-shoroshim-b2-weeks-1-2-flash-cards/?i=3esre7&x=1qqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/944293923/sols-shoroshim-b3-week-2-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": null
+        },
+        "B4": {
+          "single": "https://quizlet.com/944305665/sols-shoroshim-b4-week-2-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": null
+        },
+        "B5": {
+          "single": "https://quizlet.com/944306671/sols-shoroshim-b5-week-2-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": null
+        },
+        "B6": {
+          "single": "https://quizlet.com/944310880/sols-shoroshim-b6-week-2-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/944311676/sols-shoroshim-b6-weeks-1-2-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 3,
+      "words": [
+        {
+          "id": "w3_1",
+          "hebrew": "ה.י.ה",
+          "english": "was, to be",
+          "grade": 2
+        },
+        {
+          "id": "w3_2",
+          "hebrew": "ה.ל.כ",
+          "english": "go, walk",
+          "grade": 2
+        },
+        {
+          "id": "w3_3",
+          "hebrew": "ח.י.ה",
+          "english": "live",
+          "grade": 2
+        },
+        {
+          "id": "w3_4",
+          "hebrew": "י.ר.א",
+          "english": "to fear",
+          "grade": 2
+        },
+        {
+          "id": "w3_5",
+          "hebrew": "ח.ט.א",
+          "english": "sin",
+          "grade": 3
+        },
+        {
+          "id": "w3_6",
+          "hebrew": "י.כ.ל",
+          "english": "be able",
+          "grade": 3
+        },
+        {
+          "id": "w3_7",
+          "hebrew": "ג.א.ל",
+          "english": "redeem",
+          "grade": 4
+        },
+        {
+          "id": "w3_8",
+          "hebrew": "ג.ו.ר",
+          "english": "live, dwell",
+          "grade": 4
+        },
+        {
+          "id": "w3_9",
+          "hebrew": "ל.ח.מ",
+          "english": "fight",
+          "grade": 5
+        },
+        {
+          "id": "w3_10",
+          "hebrew": "נ.ב.א",
+          "english": "prophesy",
+          "grade": 5
+        },
+        {
+          "id": "w3_11",
+          "hebrew": "פּ.נ.ה",
+          "english": "turn",
+          "grade": 6
+        },
+        {
+          "id": "w3_12",
+          "hebrew": "שׁ.ב.ע",
+          "english": "swear",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/946839250/sols-shoroshim-b2-week-3-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/737307587/sols-shoroshim-b2-week-3-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/946849317/sols-shoroshim-b3-week-3-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/737315293/sols-shoroshim-b3-week-3-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B4": {
+          "single": "https://quizlet.com/946850957/sols-shoroshim-b4-week-3-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/737316582/sols-shoroshim-b4-week-3-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B5": {
+          "single": "https://quizlet.com/946852678/sols-shoroshim-b5-week-3-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/737317904/sols-shoroshim-b5-week-3-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B6": {
+          "single": "https://quizlet.com/946853184/sols-shoroshim-b6-week-3-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/946853849/sols-shoroshim-b6-weeks-1-3-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 4,
+      "words": [
+        {
+          "id": "w4_1",
+          "hebrew": "י.ד.ע",
+          "english": "know",
+          "grade": 2
+        },
+        {
+          "id": "w4_2",
+          "hebrew": "י.ל.ד",
+          "english": "give birth",
+          "grade": 2
+        },
+        {
+          "id": "w4_3",
+          "hebrew": "י.ר.ד",
+          "english": "go down",
+          "grade": 2
+        },
+        {
+          "id": "w4_4",
+          "hebrew": "י.ר.שׁ",
+          "english": "inherit",
+          "grade": 2
+        },
+        {
+          "id": "w4_5",
+          "hebrew": "י.ס.פ",
+          "english": "add",
+          "grade": 3
+        },
+        {
+          "id": "w4_6",
+          "hebrew": "י.שׁ.ע",
+          "english": "to save, deliver",
+          "grade": 3
+        },
+        {
+          "id": "w4_7",
+          "hebrew": "ה.ר.ג",
+          "english": "kill",
+          "grade": 4
+        },
+        {
+          "id": "w4_8",
+          "hebrew": "ח.שׁ.ב",
+          "english": "think, calculate",
+          "grade": 4
+        },
+        {
+          "id": "w4_9",
+          "hebrew": "נ.ג.ע",
+          "english": "1) smite 2) touch",
+          "grade": 5
+        },
+        {
+          "id": "w4_10",
+          "hebrew": "נ.ג.שׁ",
+          "english": "approach",
+          "grade": 5
+        },
+        {
+          "id": "w4_11",
+          "hebrew": "שׁ.ח.ת",
+          "english": "destroy",
+          "grade": 6
+        },
+        {
+          "id": "w4_12",
+          "hebrew": "שׁ.כ.נ",
+          "english": "dwell",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/949015108/sols-shoroshim-b2-week-4-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_ccen03?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/949016836/sols-shorohsim-b3-week-4-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ccejvm?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/950683219/sols-shoroshim-b5-week-4-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cbu5t4?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/950683219/sols-shoroshim-b5-week-4-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cbu3qs?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/950685185/sols-shoroshim-b6-week-4-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/950685767/sols-shoroshim-b6-weeks-1-4-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 5,
+      "words": [
+        {
+          "id": "w5_1",
+          "hebrew": "י.צ.א",
+          "english": "go out",
+          "grade": 2
+        },
+        {
+          "id": "w5_2",
+          "hebrew": "י.שׁ.ב",
+          "english": "sit, dwell",
+          "grade": 2
+        },
+        {
+          "id": "w5_3",
+          "hebrew": "כּ.ל.ה",
+          "english": "finish",
+          "grade": 2
+        },
+        {
+          "id": "w5_4",
+          "hebrew": "מ.ו.ת",
+          "english": "die",
+          "grade": 2
+        },
+        {
+          "id": "w5_5",
+          "hebrew": "כּ.ו.נ",
+          "english": "prepare",
+          "grade": 3
+        },
+        {
+          "id": "w5_6",
+          "hebrew": "כּ.ר.ת",
+          "english": "1) cut off 2) make a treaty",
+          "grade": 3
+        },
+        {
+          "id": "w5_7",
+          "hebrew": "ט.מ.א",
+          "english": "make impure",
+          "grade": 4
+        },
+        {
+          "id": "w5_8",
+          "hebrew": "כּ.ב.ד",
+          "english": "honor, be heavy",
+          "grade": 4
+        },
+        {
+          "id": "w5_9",
+          "hebrew": "נ.ו.ס",
+          "english": "run away",
+          "grade": 5
+        },
+        {
+          "id": "w5_10",
+          "hebrew": "ס.ב.ב",
+          "english": "surround",
+          "grade": 5
+        },
+        {
+          "id": "w5_11",
+          "hebrew": "שׁ.ל.כ",
+          "english": "throw",
+          "grade": 6
+        },
+        {
+          "id": "w5_12",
+          "hebrew": "שׁ.ל.מ",
+          "english": "1) complete, 2) pay",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/964050377/sols-shoroshim-b2-week-5-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cecnzu?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/964051552/sols-shoroshim-b3-week-5-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cecngi?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/964052808/sols-shoroshim-b4-week-5-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cecmxu?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/964058324/sols-shoroshim-b5-week-5-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cecml2?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/964064104/sols-shoroshim-b6-week-5-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/964064877/sols-shoroshim-b6-weeks-1-5-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 6,
+      "words": [
+        {
+          "id": "w6_1",
+          "hebrew": "ל.ק.ח",
+          "english": "take",
+          "grade": 2
+        },
+        {
+          "id": "w6_2",
+          "hebrew": "נ.ת.נ",
+          "english": "give",
+          "grade": 2
+        },
+        {
+          "id": "w6_3",
+          "hebrew": "מ.ל.כ",
+          "english": "rule",
+          "grade": 2
+        },
+        {
+          "id": "w6_4",
+          "hebrew": "נ.פ.ל",
+          "english": "fall",
+          "grade": 2
+        },
+        {
+          "id": "w6_5",
+          "hebrew": "כּ.ת.ב",
+          "english": "write",
+          "grade": 3
+        },
+        {
+          "id": "w6_6",
+          "hebrew": "מ.ל.א",
+          "english": "fill",
+          "grade": 3
+        },
+        {
+          "id": "w6_7",
+          "hebrew": "ל.ב.שׁ",
+          "english": "to wear",
+          "grade": 4
+        },
+        {
+          "id": "w6_8",
+          "hebrew": "נ.ס.ע",
+          "english": "travel",
+          "grade": 4
+        },
+        {
+          "id": "w6_9",
+          "hebrew": "שׁ.א.ר",
+          "english": "remain",
+          "grade": 5
+        },
+        {
+          "id": "w6_10",
+          "hebrew": "כּ.פ.ר",
+          "english": "1) atone 2) deny",
+          "grade": 5
+        },
+        {
+          "id": "w6_11",
+          "hebrew": "שׁ.ר.ת",
+          "english": "serve",
+          "grade": 6
+        },
+        {
+          "id": "w6_12",
+          "hebrew": "אָב",
+          "english": "father",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cgs11v?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/966480687/sols-shoroshim-b2-weeks-1-6-flash-cards/?i=3esre7&x=1qqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/966481759/sols-shoroshim-b3-week-6-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cgrxgw?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/966492202/sols-shoroshim-b4-week-6-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cgrwwo?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/966509613/sols-shoroshim-b5-week-6-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cgrvxs?x=1qqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/966510943/sols-shoroshim-b6-week-6-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/966512097/sols-shoroshim-b6-weeks-1-6-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 7,
+      "words": [
+        {
+          "id": "w7_1",
+          "hebrew": "ע.ב.ר",
+          "english": "1) pass over 2) transgress",
+          "grade": 2
+        },
+        {
+          "id": "w7_2",
+          "hebrew": "ע.ל.ה",
+          "english": "go up",
+          "grade": 2
+        },
+        {
+          "id": "w7_3",
+          "hebrew": "נ.שׂ.א",
+          "english": "lift up, carry",
+          "grade": 2
+        },
+        {
+          "id": "w7_4",
+          "hebrew": "ע.נ.ה",
+          "english": "answer",
+          "grade": 2
+        },
+        {
+          "id": "w7_5",
+          "hebrew": "ש.ב.ת",
+          "english": "rest",
+          "grade": 3
+        },
+        {
+          "id": "w7_6",
+          "hebrew": "נ.צ.ל",
+          "english": "save",
+          "grade": 3
+        },
+        {
+          "id": "w7_7",
+          "hebrew": "ס.פ.ר",
+          "english": "1) tell 2) count",
+          "grade": 4
+        },
+        {
+          "id": "w7_8",
+          "hebrew": "ק.ב.ר",
+          "english": "bury",
+          "grade": 4
+        },
+        {
+          "id": "w7_9",
+          "hebrew": "ע.ז.ב",
+          "english": "leave, abandon",
+          "grade": 5
+        },
+        {
+          "id": "w7_10",
+          "hebrew": "ק.ב.צ",
+          "english": "gather together",
+          "grade": 5
+        },
+        {
+          "id": "w7_11",
+          "hebrew": "אֶבֶן",
+          "english": "stone",
+          "grade": 6
+        },
+        {
+          "id": "w7_12",
+          "hebrew": "אָדוֹן",
+          "english": "master",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/856403767/sols-shoroshim-b2-week-7-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ci8nfr?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/856401584/sols-shoroshim-b3-week-7-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ci8ltq?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/856400514/sols-shoroshim-b4-week-7-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ci8kwg?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/856399737/sols-shoroshim-b5-week-7-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ci8joc?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/969735058/sols-shoroshim-b6-week-7-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/973045606/sols-shoroshim-b6-weeks-1-8-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 8,
+      "words": [
+        {
+          "id": "w8_1",
+          "hebrew": "ע.מ.ד",
+          "english": "stand",
+          "grade": 2
+        },
+        {
+          "id": "w8_2",
+          "hebrew": "ע.שׂ.ה",
+          "english": "do, make",
+          "grade": 2
+        },
+        {
+          "id": "w8_3",
+          "hebrew": "צ.ו.ה",
+          "english": "command",
+          "grade": 2
+        },
+        {
+          "id": "w8_4",
+          "hebrew": "ק.ו.מ",
+          "english": "rise, get up",
+          "grade": 2
+        },
+        {
+          "id": "w8_5",
+          "hebrew": "ס.ו.ר",
+          "english": "turn aside",
+          "grade": 3
+        },
+        {
+          "id": "w8_6",
+          "hebrew": "ק.ד.שׁ",
+          "english": "make holy",
+          "grade": 3
+        },
+        {
+          "id": "w8_7",
+          "hebrew": "פ.ק.ד",
+          "english": "remember, count",
+          "grade": 4
+        },
+        {
+          "id": "w8_8",
+          "hebrew": "ק.ר.ב",
+          "english": "draw close",
+          "grade": 4
+        },
+        {
+          "id": "w8_9",
+          "hebrew": "שׁ.כ.ח",
+          "english": "forget",
+          "grade": 5
+        },
+        {
+          "id": "w8_10",
+          "hebrew": "ר.ד.פ",
+          "english": "chase",
+          "grade": 5
+        },
+        {
+          "id": "w8_11",
+          "hebrew": "אָדָם",
+          "english": "man",
+          "grade": 6
+        },
+        {
+          "id": "w8_12",
+          "hebrew": "אֹהֶל",
+          "english": "tent",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/865881058/sols-shoroshim-b2-week-8-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_ck6oef?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/865881572/sols-shoroshim-b3-week-8-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ck6oc4?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/865881782/sols-shoroshim-b4-week-8-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ck6o9q?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/865882009/sols-shoroshim-b5-week-8-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ck6kyd?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/973043914/sols-shoroshim-b6-week-8-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/973045606/sols-shoroshim-b6-weeks-1-8-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 9,
+      "words": [
+        {
+          "id": "w9_1",
+          "hebrew": "ק.ר.א",
+          "english": "1) call 2) read",
+          "grade": 2
+        },
+        {
+          "id": "w9_2",
+          "hebrew": "ר.א.ה",
+          "english": "see",
+          "grade": 2
+        },
+        {
+          "id": "w9_3",
+          "hebrew": "ר.ב.ה",
+          "english": "multiply",
+          "grade": 2
+        },
+        {
+          "id": "w9_4",
+          "hebrew": "שׂ.י.מ",
+          "english": "put",
+          "grade": 2
+        },
+        {
+          "id": "w9_5",
+          "hebrew": "ר.ו.צ",
+          "english": "run",
+          "grade": 3
+        },
+        {
+          "id": "w9_6",
+          "hebrew": "שׁ.כ.ב",
+          "english": "lie down",
+          "grade": 3
+        },
+        {
+          "id": "w9_7",
+          "hebrew": "ר.ו.מ",
+          "english": "be high",
+          "grade": 4
+        },
+        {
+          "id": "w9_8",
+          "hebrew": "ר.ע.ה",
+          "english": "tend, pasture",
+          "grade": 4
+        },
+        {
+          "id": "w9_9",
+          "hebrew": "שׂ.ר.פ",
+          "english": "burn",
+          "grade": 5
+        },
+        {
+          "id": "w9_10",
+          "hebrew": "שׁ.ב.ר",
+          "english": "break",
+          "grade": 5
+        },
+        {
+          "id": "w9_11",
+          "hebrew": "אוֹר",
+          "english": "light",
+          "grade": 6
+        },
+        {
+          "id": "w9_12",
+          "hebrew": "אָחוֹת",
+          "english": "sister",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/866694189/sols-shoroshim-b2-week-9-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ckkx2t?x=1qqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/866694102/sols-shoroshim-b3-week-9-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ckkxa3?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/866693975/sols-shoroshim-b4-week-9-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ckkxgz?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/866693721/sols-shoroshim-week-9-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_ckf4rp?x=1qqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/979216200/sols-shoroshim-b6-week-9-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/979218086/sols-shoroshim-b6-weeks-1-9-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 10,
+      "words": [
+        {
+          "id": "w10_1",
+          "hebrew": "שׁ.ל.ח",
+          "english": "send",
+          "grade": 2
+        },
+        {
+          "id": "w10_2",
+          "hebrew": "שׁ.מ.ע",
+          "english": "hear",
+          "grade": 2
+        },
+        {
+          "id": "w10_3",
+          "hebrew": "שׁ.ו.ב",
+          "english": "return",
+          "grade": 2
+        },
+        {
+          "id": "w10_4",
+          "hebrew": "שׁ.ת.ה",
+          "english": "drink",
+          "grade": 2
+        },
+        {
+          "id": "w10_5",
+          "hebrew": "שׁ.מ.ר",
+          "english": "guard",
+          "grade": 3
+        },
+        {
+          "id": "w10_6",
+          "hebrew": "שׁ.פ.ט",
+          "english": "judge",
+          "grade": 3
+        },
+        {
+          "id": "w10_7",
+          "hebrew": "שׂ.מ.ח",
+          "english": "be happy",
+          "grade": 4
+        },
+        {
+          "id": "w10_8",
+          "hebrew": "שׁ.א.ל",
+          "english": "1) ask 2) borrow",
+          "grade": 4
+        },
+        {
+          "id": "w10_9",
+          "hebrew": "שׂ.נ.א",
+          "english": "hate",
+          "grade": 5
+        },
+        {
+          "id": "w10_10",
+          "hebrew": "שׁ.ח.ה",
+          "english": "bow down",
+          "grade": 5
+        },
+        {
+          "id": "w10_11",
+          "hebrew": "אַחֵר",
+          "english": "another",
+          "grade": 6
+        },
+        {
+          "id": "w10_12",
+          "hebrew": "אֵּצֶל",
+          "english": "near",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/867929699/sols-shoroshim-b2-week-10-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/761793677/sols-shoroshim-b2-weeks-1-10-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/867929478/sols-shoroshim-b3-week-10-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cljvck?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/867929188/sols-shoroshim-b4-week-10-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cljuvo?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/867928788/sols-shoroshim-b5-week-10-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cljufl?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/983362337/sols-shoroshim-b6-week-10-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/983362950/sols-shoroshim-b6-weeks-1-10-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 11,
+      "words": [
+        {
+          "id": "w11_1",
+          "hebrew": "בֵּין",
+          "english": "between",
+          "grade": 2
+        },
+        {
+          "id": "w11_2",
+          "hebrew": "אֶל",
+          "english": "to",
+          "grade": 2
+        },
+        {
+          "id": "w11_3",
+          "hebrew": "עַל",
+          "english": "on",
+          "grade": 2
+        },
+        {
+          "id": "w11_4",
+          "hebrew": "תַּחַת",
+          "english": "under",
+          "grade": 2
+        },
+        {
+          "id": "w11_5",
+          "hebrew": "כֶּרֶם",
+          "english": "vineyard",
+          "grade": 3
+        },
+        {
+          "id": "w11_6",
+          "hebrew": "לָמָה",
+          "english": "why",
+          "grade": 3
+        },
+        {
+          "id": "w11_7",
+          "hebrew": "אַךְ",
+          "english": "however, only",
+          "grade": 4
+        },
+        {
+          "id": "w11_8",
+          "hebrew": "אֲבָל",
+          "english": "but",
+          "grade": 4
+        },
+        {
+          "id": "w11_9",
+          "hebrew": "בִּלְּתִּי",
+          "english": "without",
+          "grade": 5
+        },
+        {
+          "id": "w11_10",
+          "hebrew": "חוּץ",
+          "english": "outside",
+          "grade": 5
+        },
+        {
+          "id": "w11_11",
+          "hebrew": "בְּתוֹך",
+          "english": "within",
+          "grade": 6
+        },
+        {
+          "id": "w11_12",
+          "hebrew": "תָּמִיד",
+          "english": "always",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/869499334/sols-shoroshim-b2-week-11-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cppb7q?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/869500150/sols-shoroshim-b3-week-11-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cppask?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/869500550/sols-shoroshim-b4-week-11-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cppad0?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/869501034/sols-shoroshim-b5-week-11-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cp50ag?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/987246206/sols-shoroshim-b6-week-11-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/987246937/sols-shoroshim-b6-weeks-1-11-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 12,
+      "words": [
+        {
+          "id": "w12_1",
+          "hebrew": "אָח",
+          "english": "brother",
+          "grade": 2
+        },
+        {
+          "id": "w12_2",
+          "hebrew": "אֶחָד",
+          "english": "one",
+          "grade": 2
+        },
+        {
+          "id": "w12_3",
+          "hebrew": "אֶלֶף",
+          "english": "thousand",
+          "grade": 2
+        },
+        {
+          "id": "w12_4",
+          "hebrew": "אֵם",
+          "english": "mother",
+          "grade": 2
+        },
+        {
+          "id": "w12_5",
+          "hebrew": "אֲדָמָה",
+          "english": "ground, earth",
+          "grade": 3
+        },
+        {
+          "id": "w12_6",
+          "hebrew": "אַיִל",
+          "english": "ram",
+          "grade": 3
+        },
+        {
+          "id": "w12_7",
+          "hebrew": "אֹזֶן",
+          "english": "ear",
+          "grade": 4
+        },
+        {
+          "id": "w12_8",
+          "hebrew": "אַרְבָּעִים",
+          "english": "forty",
+          "grade": 4
+        },
+        {
+          "id": "w12_9",
+          "hebrew": "אוּלַי",
+          "english": "maybe",
+          "grade": 5
+        },
+        {
+          "id": "w12_10",
+          "hebrew": "אִם",
+          "english": "if",
+          "grade": 5
+        },
+        {
+          "id": "w12_11",
+          "hebrew": "חֻקָה",
+          "english": "statute",
+          "grade": 6
+        },
+        {
+          "id": "w12_12",
+          "hebrew": "טֶרֶם",
+          "english": "before",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/871803178/sols-shoroshim-b2-week-12-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr27ge?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/871803736/sols-shoroshim-b3-week-12-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr2452?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/871804055/sols-shoroshim-b4-week-12-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr215z?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/871804389/sols-shoroshim-week-12-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr1yqv?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/988193097/sols-shoroshim-b6-week-12-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/988193148/sols-shoroshim-b6-weeks-1-12-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 13,
+      "words": [
+        {
+          "id": "w13_1",
+          "hebrew": "אַחַר",
+          "english": "after",
+          "grade": 2
+        },
+        {
+          "id": "w13_2",
+          "hebrew": "אִישׁ",
+          "english": "man",
+          "grade": 2
+        },
+        {
+          "id": "w13_3",
+          "hebrew": "אַרְבָּעָה",
+          "english": "four",
+          "grade": 2
+        },
+        {
+          "id": "w13_4",
+          "hebrew": "אִשָׁה",
+          "english": "woman",
+          "grade": 2
+        },
+        {
+          "id": "w13_5",
+          "hebrew": "אַמָה",
+          "english": "cubit",
+          "grade": 3
+        },
+        {
+          "id": "w13_6",
+          "hebrew": "אַף",
+          "english": "even, nose, anger",
+          "grade": 3
+        },
+        {
+          "id": "w13_7",
+          "hebrew": "בְּכוֹר",
+          "english": "firstborn",
+          "grade": 4
+        },
+        {
+          "id": "w13_8",
+          "hebrew": "בָּקָר",
+          "english": "cattle",
+          "grade": 4
+        },
+        {
+          "id": "w13_9",
+          "hebrew": "אֵּצֶל",
+          "english": "near",
+          "grade": 5
+        },
+        {
+          "id": "w13_10",
+          "hebrew": "אָז",
+          "english": "then",
+          "grade": 5
+        },
+        {
+          "id": "w13_11",
+          "hebrew": "שֶׁמֶשׁ",
+          "english": "sun",
+          "grade": 6
+        },
+        {
+          "id": "w13_12",
+          "hebrew": "לוּ",
+          "english": "if only",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/879263175/sols-shorohsim-b2-week-13-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cr27ih?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/879269596/sols-shoroshim-b3-week-13-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr2476?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/879270300/sols-shoroshim-b4-week-13-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr217m?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/879577123/sols-shoroshim-b5-week-13-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr1z78?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/993655871/sols-shoroshim-b6-week-13-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/993656197/sols-shoroshim-b6-weeks-1-13-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 14,
+      "words": [
+        {
+          "id": "w14_1",
+          "hebrew": "אֱנוֹשׁ",
+          "english": "Human, man, mankind",
+          "grade": 2
+        },
+        {
+          "id": "w14_2",
+          "hebrew": "אֶרֶץ",
+          "english": "land, earth",
+          "grade": 2
+        },
+        {
+          "id": "w14_3",
+          "hebrew": "בְּהֵמָה",
+          "english": "animal",
+          "grade": 2
+        },
+        {
+          "id": "w14_4",
+          "hebrew": "בֹקֶר",
+          "english": "morning",
+          "grade": 2
+        },
+        {
+          "id": "w14_5",
+          "hebrew": "אָרוֹן",
+          "english": "box, ark",
+          "grade": 3
+        },
+        {
+          "id": "w14_6",
+          "hebrew": "בֶּגֶד",
+          "english": "garment",
+          "grade": 3
+        },
+        {
+          "id": "w14_7",
+          "hebrew": "גִבּוֹר",
+          "english": "strong, mighty",
+          "grade": 4
+        },
+        {
+          "id": "w14_8",
+          "hebrew": "זָקֵן",
+          "english": "old man, elder",
+          "grade": 4
+        },
+        {
+          "id": "w14_9",
+          "hebrew": "אֶפֶס",
+          "english": "nothing",
+          "grade": 5
+        },
+        {
+          "id": "w14_10",
+          "hebrew": "אֶתְמוֹל",
+          "english": "yesterday",
+          "grade": 5
+        },
+        {
+          "id": "w14_11",
+          "hebrew": "לִפְנוֹת",
+          "english": "towards",
+          "grade": 6
+        },
+        {
+          "id": "w14_12",
+          "hebrew": "לִקרַאת",
+          "english": "towards",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/882620329/sols-b2-week-14-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cr27jo?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/882622320/sols-b3-shoroshim-week-14-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr248h?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/882651031/sols-shoroshim-b4-week-14-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr219r?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/883028128/sols-shoroshim-b5-week-14-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr1zfp?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1000773702/sols-shorossim-b6-week-14-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1000774300/sols-shoroshim-b6-weeks-1-14-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 15,
+      "words": [
+        {
+          "id": "w15_1",
+          "hebrew": "מֵאַיִן",
+          "english": "from where?",
+          "grade": 2
+        },
+        {
+          "id": "w15_2",
+          "hebrew": "בַּיִת",
+          "english": "house",
+          "grade": 2
+        },
+        {
+          "id": "w15_3",
+          "hebrew": "בַּת",
+          "english": "daughter",
+          "grade": 2
+        },
+        {
+          "id": "w15_4",
+          "hebrew": "גוֹי",
+          "english": "nation",
+          "grade": 2
+        },
+        {
+          "id": "w15_5",
+          "hebrew": "בְּרִית",
+          "english": "covenant",
+          "grade": 3
+        },
+        {
+          "id": "w15_6",
+          "hebrew": "בָּשָׂר",
+          "english": "flesh, meat",
+          "grade": 3
+        },
+        {
+          "id": "w15_7",
+          "hebrew": "חָכָם",
+          "english": "wise",
+          "grade": 4
+        },
+        {
+          "id": "w15_8",
+          "hebrew": "חָכְמָה",
+          "english": "wisdom",
+          "grade": 4
+        },
+        {
+          "id": "w15_9",
+          "hebrew": "בֶּטֶן",
+          "english": "stomach",
+          "grade": 5
+        },
+        {
+          "id": "w15_10",
+          "hebrew": "בְּקֶרֶב",
+          "english": "within",
+          "grade": 5
+        },
+        {
+          "id": "w15_11",
+          "hebrew": "מַהֵר",
+          "english": "quickly",
+          "grade": 6
+        },
+        {
+          "id": "w15_12",
+          "hebrew": "מְעַט",
+          "english": "a little",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/885242844/sols-shoroshim-b2-week-15-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_cr27kp?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/885243965/sols-shoroshim-b3-week-15-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr24a6?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/885683428/sols-shorhsim-b4-week-15-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr21b6?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/885684278/sols-shoroshim-b5-week-15-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/_cr1zn6?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1005160887/sols-shoroshim-b6-week-15-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1005161552/sols-shoroshim-b6-weeks-1-15-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 16,
+      "words": [
+        {
+          "id": "w16_1",
+          "hebrew": "בֵּן",
+          "english": "son",
+          "grade": 2
+        },
+        {
+          "id": "w16_2",
+          "hebrew": "גָדוֹל",
+          "english": "great, big",
+          "grade": 2
+        },
+        {
+          "id": "w16_3",
+          "hebrew": "דָם",
+          "english": "blood",
+          "grade": 2
+        },
+        {
+          "id": "w16_4",
+          "hebrew": "זָהָב",
+          "english": "gold",
+          "grade": 2
+        },
+        {
+          "id": "w16_5",
+          "hebrew": "גְבוּל",
+          "english": "boundary",
+          "grade": 3
+        },
+        {
+          "id": "w16_6",
+          "hebrew": "זֶרַע",
+          "english": "seed, children",
+          "grade": 3
+        },
+        {
+          "id": "w16_7",
+          "hebrew": "חֲמִשִׁים",
+          "english": "fifty",
+          "grade": 4
+        },
+        {
+          "id": "w16_8",
+          "hebrew": "חֲצִי",
+          "english": "half",
+          "grade": 4
+        },
+        {
+          "id": "w16_9",
+          "hebrew": "גַם",
+          "english": "also",
+          "grade": 5
+        },
+        {
+          "id": "w16_10",
+          "hebrew": "דוֹר",
+          "english": "generation",
+          "grade": 5
+        },
+        {
+          "id": "w16_11",
+          "hebrew": "נָבִיא",
+          "english": "prophet",
+          "grade": 6
+        },
+        {
+          "id": "w16_12",
+          "hebrew": "נָשִׂיא",
+          "english": "prince, leader",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cxjpev?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjq5y?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_cxjlod?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjlwh?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_cxje0a?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjeah?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_cxjaoo?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjayu?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/974480541/sols-shoroshim-b6-week-16-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1006993421/sols-shorohsim-b6-weeks-1-16-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 17,
+      "words": [
+        {
+          "id": "w17_1",
+          "hebrew": "דָבָר",
+          "english": "thing",
+          "grade": 2
+        },
+        {
+          "id": "w17_2",
+          "hebrew": "דֶרֶךְ",
+          "english": "way",
+          "grade": 2
+        },
+        {
+          "id": "w17_3",
+          "hebrew": "חֲמִשָׁה",
+          "english": "five",
+          "grade": 2
+        },
+        {
+          "id": "w17_4",
+          "hebrew": "חֶרֶב",
+          "english": "sword",
+          "grade": 2
+        },
+        {
+          "id": "w17_5",
+          "hebrew": "חַטָאת",
+          "english": "sin",
+          "grade": 3
+        },
+        {
+          "id": "w17_6",
+          "hebrew": "חַיִל",
+          "english": "valor, army",
+          "grade": 3
+        },
+        {
+          "id": "w17_7",
+          "hebrew": "יַחַד",
+          "english": "together, alike",
+          "grade": 4
+        },
+        {
+          "id": "w17_8",
+          "hebrew": "יַיִן",
+          "english": "wine",
+          "grade": 4
+        },
+        {
+          "id": "w17_9",
+          "hebrew": "חַיִים",
+          "english": "life",
+          "grade": 5
+        },
+        {
+          "id": "w17_10",
+          "hebrew": "חָצֵר",
+          "english": "courtyard",
+          "grade": 5
+        },
+        {
+          "id": "w17_11",
+          "hebrew": "סוּס",
+          "english": "horse",
+          "grade": 6
+        },
+        {
+          "id": "w17_12",
+          "hebrew": "עַד",
+          "english": "until",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cxjqee?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjqyn?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_cxjmbc?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjmgp?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_cxjeik?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjeqo?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_cxj7nj?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxj7x0?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1010261353/sols-shoroshim-b6-week-17-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1010261831/sols-shoroshim-b6-weeks-1-17-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 18,
+      "words": [
+        {
+          "id": "w18_1",
+          "hebrew": "הַר",
+          "english": "mountain",
+          "grade": 2
+        },
+        {
+          "id": "w18_2",
+          "hebrew": "חֹדֶשׁ",
+          "english": "month",
+          "grade": 2
+        },
+        {
+          "id": "w18_3",
+          "hebrew": "יָם",
+          "english": "sea",
+          "grade": 2
+        },
+        {
+          "id": "w18_4",
+          "hebrew": "כָּבוֹד",
+          "english": "honor, glory",
+          "grade": 2
+        },
+        {
+          "id": "w18_5",
+          "hebrew": "חֶסֶד",
+          "english": "kindness",
+          "grade": 3
+        },
+        {
+          "id": "w18_6",
+          "hebrew": "כֹּחַ",
+          "english": "strength, power",
+          "grade": 3
+        },
+        {
+          "id": "w18_7",
+          "hebrew": "יָמִין",
+          "english": "right",
+          "grade": 4
+        },
+        {
+          "id": "w18_8",
+          "hebrew": "יֵשׁ",
+          "english": "there is",
+          "grade": 4
+        },
+        {
+          "id": "w18_9",
+          "hebrew": "אֵיךְ",
+          "english": "how?",
+          "grade": 5
+        },
+        {
+          "id": "w18_10",
+          "hebrew": "אֵיפֹה",
+          "english": "where is?",
+          "grade": 5
+        },
+        {
+          "id": "w18_11",
+          "hebrew": "עֵדָה",
+          "english": "congregation",
+          "grade": 6
+        },
+        {
+          "id": "w18_12",
+          "hebrew": "שַׂר",
+          "english": "officer",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cxjqpq?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjrgc?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_cxjmpd?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjmtq?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_cxjezl?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjf6j?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_cxj82h?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxj8b0?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1014376508/sols-shoroshim-b6-week-18-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1014377088/sols-shoroshim-b6-weeks-1-18-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 19,
+      "words": [
+        {
+          "id": "w19_1",
+          "hebrew": "חַי",
+          "english": "living, life",
+          "grade": 2
+        },
+        {
+          "id": "w19_2",
+          "hebrew": "טוֹב",
+          "english": "good",
+          "grade": 2
+        },
+        {
+          "id": "w19_3",
+          "hebrew": "כְּלִי",
+          "english": "article, vessel",
+          "grade": 2
+        },
+        {
+          "id": "w19_4",
+          "hebrew": "כֶּסֶף",
+          "english": "silver",
+          "grade": 2
+        },
+        {
+          "id": "w19_5",
+          "hebrew": "כַּף",
+          "english": "palm of hand, sole, spoon",
+          "grade": 3
+        },
+        {
+          "id": "w19_6",
+          "hebrew": "נַחַל",
+          "english": "brook, stream",
+          "grade": 3
+        },
+        {
+          "id": "w19_7",
+          "hebrew": "כִּסֵא",
+          "english": "throne, chair, seat",
+          "grade": 4
+        },
+        {
+          "id": "w19_8",
+          "hebrew": "לָשׁוֹן",
+          "english": "tongue, language",
+          "grade": 4
+        },
+        {
+          "id": "w19_9",
+          "hebrew": "יָשָׁר",
+          "english": "straight",
+          "grade": 5
+        },
+        {
+          "id": "w19_10",
+          "hebrew": "כַּמָה",
+          "english": "how many",
+          "grade": 5
+        },
+        {
+          "id": "w19_11",
+          "hebrew": "צָר",
+          "english": "narrow, enemy",
+          "grade": 6
+        },
+        {
+          "id": "w19_12",
+          "hebrew": "עִם",
+          "english": "with",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cxjr74?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjs12?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_cxjn4r?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjn9o?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_cxjbzy?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjc53?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_cxj8la?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxj8rc?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1020019311/sols-shoroshim-b6-week-19-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1020019743/sols-shoroshim-b6-weeks-1-19-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 20,
+      "words": [
+        {
+          "id": "w20_1",
+          "hebrew": "יָד",
+          "english": "hand",
+          "grade": 2
+        },
+        {
+          "id": "w20_2",
+          "hebrew": "יוֹם",
+          "english": "day",
+          "grade": 2
+        },
+        {
+          "id": "w20_3",
+          "hebrew": "לֶחֶם",
+          "english": "meal, bread",
+          "grade": 2
+        },
+        {
+          "id": "w20_4",
+          "hebrew": "מִזְבֵּחַ",
+          "english": "altar",
+          "grade": 2
+        },
+        {
+          "id": "w20_5",
+          "hebrew": "לַיְלָה",
+          "english": "night",
+          "grade": 3
+        },
+        {
+          "id": "w20_6",
+          "hebrew": "מְאֹד",
+          "english": "a lot, very much",
+          "grade": 3
+        },
+        {
+          "id": "w20_7",
+          "hebrew": "מָוֶת",
+          "english": "death",
+          "grade": 4
+        },
+        {
+          "id": "w20_8",
+          "hebrew": "מְלָאכָה",
+          "english": "work",
+          "grade": 4
+        },
+        {
+          "id": "w20_9",
+          "hebrew": "כַּאֲשֵׁר",
+          "english": "when",
+          "grade": 5
+        },
+        {
+          "id": "w20_10",
+          "hebrew": "כֶּבֶשׂ",
+          "english": "lamb, sheep",
+          "grade": 5
+        },
+        {
+          "id": "w20_11",
+          "hebrew": "עַמוּד",
+          "english": "pillar",
+          "grade": 6
+        },
+        {
+          "id": "w20_12",
+          "hebrew": "עַתָּה",
+          "english": "now",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_cxjrrw?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjs98?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_cxjngv?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjnmk?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_cxjcdv?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxjcjj?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_cxj8xq?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_cxj945?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1022748839/sols-shoroshim-b6-week-20-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1022749392/sols-shoroshim-b6-weeks-1-20-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 21,
+      "words": [
+        {
+          "id": "w21_1",
+          "hebrew": "כֹּהֵן",
+          "english": "priest, serves",
+          "grade": 2
+        },
+        {
+          "id": "w21_2",
+          "hebrew": "כֹּל",
+          "english": "all, every",
+          "grade": 2
+        },
+        {
+          "id": "w21_3",
+          "hebrew": "מִלְחָמָה",
+          "english": "war",
+          "grade": 2
+        },
+        {
+          "id": "w21_4",
+          "hebrew": "מָקוֹם",
+          "english": "place",
+          "grade": 2
+        },
+        {
+          "id": "w21_5",
+          "hebrew": "מוֹעֵד",
+          "english": "appointed time, place",
+          "grade": 3
+        },
+        {
+          "id": "w21_6",
+          "hebrew": "מַחֲנֶה",
+          "english": "camp",
+          "grade": 3
+        },
+        {
+          "id": "w21_7",
+          "hebrew": "מַמְלָכָה",
+          "english": "kingdom",
+          "grade": 4
+        },
+        {
+          "id": "w21_8",
+          "hebrew": "מִסְפָּר",
+          "english": "number, amount",
+          "grade": 4
+        },
+        {
+          "id": "w21_9",
+          "hebrew": "כְּמוֹ",
+          "english": "just like",
+          "grade": 5
+        },
+        {
+          "id": "w21_10",
+          "hebrew": "לָכֵן",
+          "english": "therefore",
+          "grade": 5
+        },
+        {
+          "id": "w21_11",
+          "hebrew": "פַּעַם",
+          "english": "time",
+          "grade": 6
+        },
+        {
+          "id": "w21_12",
+          "hebrew": "פָּר",
+          "english": "bullock",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_d99ey0?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d99f4p?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_d99egf?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d99ela?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/903744185/sols-shoroshim-b5-week-21-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/_d9yqyy?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_d99c0p?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d99b8n?x=1qqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1026803133/sols-shoroshm-b6-week-21-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1026803797/sols-shoroshim-b6-weeks-1-21-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 22,
+      "words": [
+        {
+          "id": "w22_1",
+          "hebrew": "לֵב",
+          "english": "heart",
+          "grade": 2
+        },
+        {
+          "id": "w22_2",
+          "hebrew": "מֵאָה",
+          "english": "hundred",
+          "grade": 2
+        },
+        {
+          "id": "w22_3",
+          "hebrew": "מִשְׁפָּט",
+          "english": "judgment, law",
+          "grade": 2
+        },
+        {
+          "id": "w22_4",
+          "hebrew": "נָבִיא",
+          "english": "prophet",
+          "grade": 2
+        },
+        {
+          "id": "w22_5",
+          "hebrew": "מִצְוָה",
+          "english": "commandment",
+          "grade": 3
+        },
+        {
+          "id": "w22_6",
+          "hebrew": "מַלְאָךְ",
+          "english": "messenger, angel",
+          "grade": 3
+        },
+        {
+          "id": "w22_7",
+          "hebrew": "מֵעַל",
+          "english": "above",
+          "grade": 4
+        },
+        {
+          "id": "w22_8",
+          "hebrew": "מַטֶה",
+          "english": "rod, tribe",
+          "grade": 4
+        },
+        {
+          "id": "w22_9",
+          "hebrew": "שֶׁקֶר",
+          "english": "a lie",
+          "grade": 5
+        },
+        {
+          "id": "w22_10",
+          "hebrew": "לְמַעַן",
+          "english": "in order",
+          "grade": 5
+        },
+        {
+          "id": "w22_11",
+          "hebrew": "צְדָקָה",
+          "english": "charity",
+          "grade": 6
+        },
+        {
+          "id": "w22_12",
+          "hebrew": "צָפוֹן",
+          "english": "north",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_d9yw8z?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d9ywlh?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_d9yv70?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d9yvm4?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_d9yot1?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d9yp6c?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_d9yakh?x=1qqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_d9yb1q?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1035034009/sols-shoroshim-b6-week-22-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1035034715/sols-shoroshim-b6-weeks-1-22-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 23,
+      "words": [
+        {
+          "id": "w23_1",
+          "hebrew": "מַיִם",
+          "english": "water",
+          "grade": 2
+        },
+        {
+          "id": "w23_2",
+          "hebrew": "מֶלֶךְ",
+          "english": "king",
+          "grade": 2
+        },
+        {
+          "id": "w23_3",
+          "hebrew": "סָבִיב",
+          "english": "around",
+          "grade": 2
+        },
+        {
+          "id": "w23_4",
+          "hebrew": "מִשְׁכָּן",
+          "english": "dwelling, tabernacle",
+          "grade": 2
+        },
+        {
+          "id": "w23_5",
+          "hebrew": "מִנְחָה",
+          "english": "offering, present",
+          "grade": 3
+        },
+        {
+          "id": "w23_6",
+          "hebrew": "מַעֲשֶׂה",
+          "english": "work (of)",
+          "grade": 3
+        },
+        {
+          "id": "w23_7",
+          "hebrew": "מַרְאֶה",
+          "english": "appearance, looks",
+          "grade": 4
+        },
+        {
+          "id": "w23_8",
+          "hebrew": "קָרְבָּן עוֹלָה",
+          "english": "burnt offering",
+          "grade": 4
+        },
+        {
+          "id": "w23_9",
+          "hebrew": "לְעוֹלָם",
+          "english": "forever",
+          "grade": 5
+        },
+        {
+          "id": "w23_10",
+          "hebrew": "לְפִי",
+          "english": "since, according to",
+          "grade": 5
+        },
+        {
+          "id": "w23_11",
+          "hebrew": "קֹדֶשׁ",
+          "english": "holy",
+          "grade": 6
+        },
+        {
+          "id": "w23_12",
+          "hebrew": "קוֹל",
+          "english": "voice",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_db5y0o?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/804813924/sols-shorohsim-b2-weeks-1-23-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_db5xab?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_db5xkn?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_db5uzs?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_db5vez?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_db5sv4?x=1qqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_db5tjv?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1037609031/sols-shoroshim-b6-week-23-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1037612047/sols-shoroshim-b6-weeks-1-23-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 24,
+      "words": [
+        {
+          "id": "w24_1",
+          "hebrew": "נֶפֶשׁ",
+          "english": "soul, person",
+          "grade": 2
+        },
+        {
+          "id": "w24_2",
+          "hebrew": "עֶבֶד",
+          "english": "servant, slave",
+          "grade": 2
+        },
+        {
+          "id": "w24_3",
+          "hebrew": "עוֹלָם",
+          "english": "world",
+          "grade": 2
+        },
+        {
+          "id": "w24_4",
+          "hebrew": "עֵץ",
+          "english": "wood, tree",
+          "grade": 2
+        },
+        {
+          "id": "w24_5",
+          "hebrew": "מִשְׁפָּחָה",
+          "english": "family",
+          "grade": 3
+        },
+        {
+          "id": "w24_6",
+          "hebrew": "נְאֻם",
+          "english": "utterance, speak",
+          "grade": 3
+        },
+        {
+          "id": "w24_7",
+          "hebrew": "סֵפֶר",
+          "english": "book",
+          "grade": 4
+        },
+        {
+          "id": "w24_8",
+          "hebrew": "עֲבוֹדָה",
+          "english": "service",
+          "grade": 4
+        },
+        {
+          "id": "w24_9",
+          "hebrew": "לִפנֵי",
+          "english": "before",
+          "grade": 5
+        },
+        {
+          "id": "w24_10",
+          "hebrew": "מָתַי",
+          "english": "when?",
+          "grade": 5
+        },
+        {
+          "id": "w24_11",
+          "hebrew": "רֹאשׁ",
+          "english": "head, beginning",
+          "grade": 6
+        },
+        {
+          "id": "w24_12",
+          "hebrew": "רֹב",
+          "english": "majority",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/_dd5ofu?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_dd5ok1?x=1jqt&i=3esre7"
+        },
+        "B3": {
+          "single": "https://quizlet.com/_dd5nvw?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_dd5o0w?x=1jqt&i=3esre7"
+        },
+        "B4": {
+          "single": "https://quizlet.com/_dbfw9h?x=1jqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_dbgb7d?x=1jqt&i=3esre7"
+        },
+        "B5": {
+          "single": "https://quizlet.com/_dbftji?x=1qqt&i=3esre7",
+          "cumulative": "https://quizlet.com/_dbftp6?x=1jqt&i=3esre7"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1041277148/sols-shoroshim-b6-week-24-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1041277785/sols-shoroshim-b6-weeks-1-24-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 25,
+      "words": [
+        {
+          "id": "w25_1",
+          "hebrew": "עַיִן",
+          "english": "eye, fountain",
+          "grade": 2
+        },
+        {
+          "id": "w25_2",
+          "hebrew": "עִיר",
+          "english": "city",
+          "grade": 2
+        },
+        {
+          "id": "w25_3",
+          "hebrew": "עַשָׁרָה",
+          "english": "ten",
+          "grade": 2
+        },
+        {
+          "id": "w25_4",
+          "hebrew": "עֶשְׁרִים",
+          "english": "twenty",
+          "grade": 2
+        },
+        {
+          "id": "w25_5",
+          "hebrew": "נַחֲלָה",
+          "english": "inheritance",
+          "grade": 3
+        },
+        {
+          "id": "w25_6",
+          "hebrew": "נַעַר",
+          "english": "young boy, servant",
+          "grade": 3
+        },
+        {
+          "id": "w25_7",
+          "hebrew": "עָפָר",
+          "english": "dust, earth, sand",
+          "grade": 4
+        },
+        {
+          "id": "w25_8",
+          "hebrew": "עֶרֶב",
+          "english": "evening",
+          "grade": 4
+        },
+        {
+          "id": "w25_9",
+          "hebrew": "נֶגֶב",
+          "english": "south",
+          "grade": 5
+        },
+        {
+          "id": "w25_10",
+          "hebrew": "נֶגֶד",
+          "english": "opposite, before",
+          "grade": 5
+        },
+        {
+          "id": "w25_11",
+          "hebrew": "רֶגֶל",
+          "english": "foot, holiday",
+          "grade": 6
+        },
+        {
+          "id": "w25_12",
+          "hebrew": "רוּחַ",
+          "english": "spirit, wind",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/919699860/sols-shoroshim-b2-week-25-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/919700488/sols-shoroshim-b2-weeks-1-25-flash-cards/?i=3esre7&x=1qqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/919702441/sols-shoroshim-b3-week-25-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/919702636/sols-shorohsim-b3-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B4": {
+          "single": "https://quizlet.com/919714481/sols-shoroshim-week-25-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/919714813/sols-shoroshim-b4-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B5": {
+          "single": "https://quizlet.com/919715144/sols-shoroshim-b5-week-25-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/919715336/sols-shoroshim-b5-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1046439681/sols-shoroshim-b6-week-25-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1046445960/sols-shoroshim-b6-weeks-1-25-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 26,
+      "words": [
+        {
+          "id": "w26_1",
+          "hebrew": "עַם",
+          "english": "people, nation",
+          "grade": 2
+        },
+        {
+          "id": "w26_2",
+          "hebrew": "פָּנִים",
+          "english": "face",
+          "grade": 2
+        },
+        {
+          "id": "w26_3",
+          "hebrew": "עֵת",
+          "english": "time",
+          "grade": 2
+        },
+        {
+          "id": "w26_4",
+          "hebrew": "פֶּה",
+          "english": "mouth",
+          "grade": 2
+        },
+        {
+          "id": "w26_5",
+          "hebrew": "עָוֹן",
+          "english": "sin",
+          "grade": 3
+        },
+        {
+          "id": "w26_6",
+          "hebrew": "צֹאן",
+          "english": "sheep, flock",
+          "grade": 3
+        },
+        {
+          "id": "w26_7",
+          "hebrew": "פְּרִי",
+          "english": "fruit",
+          "grade": 4
+        },
+        {
+          "id": "w26_8",
+          "hebrew": "פֶּתַח",
+          "english": "opening, doorway",
+          "grade": 4
+        },
+        {
+          "id": "w26_9",
+          "hebrew": "נָהָר",
+          "english": "river",
+          "grade": 5
+        },
+        {
+          "id": "w26_10",
+          "hebrew": "נְחשֶׁת",
+          "english": "copper",
+          "grade": 5
+        },
+        {
+          "id": "w26_11",
+          "hebrew": "רוֹחַב",
+          "english": "width",
+          "grade": 6
+        },
+        {
+          "id": "w26_12",
+          "hebrew": "רֶכֶב",
+          "english": "chariot",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/921614279/sols-shoroshim-b2-week-26-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/921614516/sols-shoroshim-b2-weeks-1-26-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/921490485/sols-shoroshim-b3-week-26-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/921590504/sols-shoroshim-b3-weeks-1-26-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B4": {
+          "single": "https://quizlet.com/921488008/sols-shoroshim-b4-week-26-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/921488294/sols-shoroshim-b4-weeks-1-26-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B5": {
+          "single": "https://quizlet.com/921464111/sols-shoroshim-b5-week-26-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/921464386/sols-shoroshim-b5-weeks-1-26-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1046446379/sols-shoroshim-b6-week-26-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1046446937/sols-shorshim-b6-weeks-1-26-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 27,
+      "words": [
+        {
+          "id": "w27_1",
+          "hebrew": "קוֹל",
+          "english": "voice, sound",
+          "grade": 2
+        },
+        {
+          "id": "w27_2",
+          "hebrew": "קֹדֶשׁ",
+          "english": "holy",
+          "grade": 2
+        },
+        {
+          "id": "w27_3",
+          "hebrew": "צָבָא",
+          "english": "host, army",
+          "grade": 2
+        },
+        {
+          "id": "w27_4",
+          "hebrew": "רַב",
+          "english": "a lot, many",
+          "grade": 2
+        },
+        {
+          "id": "w27_5",
+          "hebrew": "קֵץ",
+          "english": "end",
+          "grade": 3
+        },
+        {
+          "id": "w27_6",
+          "hebrew": "קֶרֶב",
+          "english": "middle, bowels",
+          "grade": 3
+        },
+        {
+          "id": "w27_7",
+          "hebrew": "צֶדֶק",
+          "english": "righteous",
+          "grade": 4
+        },
+        {
+          "id": "w27_8",
+          "hebrew": "צְדָקָה",
+          "english": "righteousness, charity",
+          "grade": 4
+        },
+        {
+          "id": "w27_9",
+          "hebrew": "עַד",
+          "english": "until",
+          "grade": 5
+        },
+        {
+          "id": "w27_10",
+          "hebrew": "תָּמִיד",
+          "english": "always",
+          "grade": 5
+        },
+        {
+          "id": "w27_11",
+          "hebrew": "רָעָב",
+          "english": "hunger",
+          "grade": 6
+        },
+        {
+          "id": "w27_12",
+          "hebrew": "רַק",
+          "english": "only",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/1048426936/sols-shoroshim-b2-week-27-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1048427144/sols-shoroshim-b2-weeks-1-27-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/1048426325/sols-shoroshim-b3-week-27-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1048426598/sols-shoroshim-b3-weeks-1-27-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B4": {
+          "single": "https://quizlet.com/1048395265/sols-shoroshim-b4-week-27-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1048395642/sols-shoroshim-b4-weeks-1-27-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B5": {
+          "single": "https://quizlet.com/1048394004/sols-shoroshim-b5-week-27-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1048394368/sols-shoroshim-b5-weeks-1-27-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1048388308/sols-shorohsim-b6-week-27-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1048392464/sols-shoroshim-b6-weeks-1-27-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 28,
+      "words": [
+        {
+          "id": "w28_1",
+          "hebrew": "רֹאשׁ",
+          "english": "head, top, beginning",
+          "grade": 2
+        },
+        {
+          "id": "w28_2",
+          "hebrew": "שִׁבְעָה",
+          "english": "seven",
+          "grade": 2
+        },
+        {
+          "id": "w28_3",
+          "hebrew": "רוּחַ",
+          "english": "spirit, wind",
+          "grade": 2
+        },
+        {
+          "id": "w28_4",
+          "hebrew": "שָׂדֶה",
+          "english": "field",
+          "grade": 2
+        },
+        {
+          "id": "w28_5",
+          "hebrew": "רֶגֶל",
+          "english": "foot, leg, holiday",
+          "grade": 3
+        },
+        {
+          "id": "w28_6",
+          "hebrew": "רֵעַ",
+          "english": "friend",
+          "grade": 3
+        },
+        {
+          "id": "w28_7",
+          "hebrew": "רִאשׁוֹן",
+          "english": "first",
+          "grade": 4
+        },
+        {
+          "id": "w28_8",
+          "hebrew": "טֶרֶם",
+          "english": "before",
+          "grade": 4
+        },
+        {
+          "id": "w28_9",
+          "hebrew": "עִם",
+          "english": "with",
+          "grade": 5
+        },
+        {
+          "id": "w28_10",
+          "hebrew": "עַתָּה",
+          "english": "now",
+          "grade": 5
+        },
+        {
+          "id": "w28_11",
+          "hebrew": "רָשָׁע",
+          "english": "evil man",
+          "grade": 6
+        },
+        {
+          "id": "w28_12",
+          "hebrew": "שֵׁבֶט",
+          "english": "rod, tribe",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": "https://quizlet.com/1053778825/sols-shoroshim-b2-week-28-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1053779165/sols-shoroshim-b2-weeks-1-28-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B3": {
+          "single": "https://quizlet.com/1053777712/sols-shoroshim-b3-week-28-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1053778118/sols-shoroshim-b3-weeks-1-28-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B4": {
+          "single": "https://quizlet.com/1053773731/sols-shoroshim-b4-week-28-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1053777256/sols-shoroshim-b4-weeks-1-28-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B5": {
+          "single": "https://quizlet.com/1053772941/sols-shoroshim-b5-week-28-flash-cards/?i=3esre7&x=1jqt",
+          "cumulative": "https://quizlet.com/1053773297/sols-shoroshim-b5-weeks-1-28-flash-cards/?i=3esre7&x=1jqt"
+        },
+        "B6": {
+          "single": "https://quizlet.com/1053771600/sols-shoroshim-b6-week-25-flash-cards/?i=3esre7&x=1qqt",
+          "cumulative": "https://quizlet.com/1053772402/sols-shoroshim-b6-weeks-1-28-flash-cards/?i=3esre7&x=1jqt"
+        }
+      }
+    },
+    {
+      "week": 29,
+      "words": [
+        {
+          "id": "w29_1",
+          "hebrew": "שֵׁם",
+          "english": "name",
+          "grade": 2
+        },
+        {
+          "id": "w29_2",
+          "hebrew": "שָׁמַיִם",
+          "english": "heaven, sky",
+          "grade": 2
+        },
+        {
+          "id": "w29_3",
+          "hebrew": "שַׁבָּת",
+          "english": "rest, Sabbath",
+          "grade": 2
+        },
+        {
+          "id": "w29_4",
+          "hebrew": "שְׁלשָׁה",
+          "english": "three",
+          "grade": 2
+        },
+        {
+          "id": "w29_5",
+          "hebrew": "רָשָׁע",
+          "english": "evil man",
+          "grade": 3
+        },
+        {
+          "id": "w29_6",
+          "hebrew": "שָׁלוֹם",
+          "english": "peace",
+          "grade": 3
+        },
+        {
+          "id": "w29_7",
+          "hebrew": "רָעָב",
+          "english": "famine, hunger",
+          "grade": 4
+        },
+        {
+          "id": "w29_8",
+          "hebrew": "שַׂר",
+          "english": "ruler, leader, minister",
+          "grade": 4
+        },
+        {
+          "id": "w29_9",
+          "hebrew": "פֹּה",
+          "english": "here",
+          "grade": 5
+        },
+        {
+          "id": "w29_10",
+          "hebrew": "רֹב",
+          "english": "majority",
+          "grade": 5
+        },
+        {
+          "id": "w29_11",
+          "hebrew": "שָׁלוֹם",
+          "english": "peace",
+          "grade": 6
+        },
+        {
+          "id": "w29_12",
+          "hebrew": "שָׁמָה",
+          "english": "there",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": null,
+          "cumulative": null
+        },
+        "B3": {
+          "single": null,
+          "cumulative": null
+        },
+        "B4": {
+          "single": null,
+          "cumulative": null
+        },
+        "B5": {
+          "single": null,
+          "cumulative": null
+        },
+        "B6": {
+          "single": null,
+          "cumulative": null
+        }
+      }
+    },
+    {
+      "week": 30,
+      "words": [
+        {
+          "id": "w30_1",
+          "hebrew": "שְׁנַיִם",
+          "english": "two",
+          "grade": 2
+        },
+        {
+          "id": "w30_2",
+          "hebrew": "שָׁנָה",
+          "english": "year",
+          "grade": 2
+        },
+        {
+          "id": "w30_3",
+          "hebrew": "שַׁעַר",
+          "english": "gate",
+          "grade": 2
+        },
+        {
+          "id": "w30_4",
+          "hebrew": "תָּוֶךְ",
+          "english": "midst",
+          "grade": 2
+        },
+        {
+          "id": "w30_5",
+          "hebrew": "שִׁשָׁה",
+          "english": "six",
+          "grade": 3
+        },
+        {
+          "id": "w30_6",
+          "hebrew": "תּוֹרָה",
+          "english": "law, lesson",
+          "grade": 3
+        },
+        {
+          "id": "w30_7",
+          "hebrew": "שְׁלִישִׁי",
+          "english": "third",
+          "grade": 4
+        },
+        {
+          "id": "w30_8",
+          "hebrew": "שֶׁמֶשׁ",
+          "english": "sun",
+          "grade": 4
+        },
+        {
+          "id": "w30_9",
+          "hebrew": "רָחוֹק",
+          "english": "distant",
+          "grade": 5
+        },
+        {
+          "id": "w30_10",
+          "hebrew": "רַק",
+          "english": "only",
+          "grade": 5
+        },
+        {
+          "id": "w30_11",
+          "hebrew": "שֵׁם",
+          "english": "name",
+          "grade": 6
+        },
+        {
+          "id": "w30_12",
+          "hebrew": "כִּמעַט",
+          "english": "almost",
+          "grade": 6
+        }
+      ],
+      "quizlet": {
+        "B2": {
+          "single": null,
+          "cumulative": null
+        },
+        "B3": {
+          "single": null,
+          "cumulative": null
+        },
+        "B4": {
+          "single": null,
+          "cumulative": null
+        },
+        "B5": {
+          "single": null,
+          "cumulative": null
+        },
+        "B6": {
+          "single": null,
+          "cumulative": null
+        }
+      }
+    }
+  ]
+}

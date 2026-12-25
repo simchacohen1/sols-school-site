@@ -23,7 +23,7 @@ const ICONS = {
   dashboard: ['#1d4ed8', 'Db', 14], gallery: ['#db2777', 'W', 19], nigri: ['#7e22ce', 'Ni', 14],
   sefer: ['#854d0e', 'Sf', 14], kriah: ['#0f766e', 'K', 19], report: ['#334155', 'Sr', 14],
   wordbank: ['#a21caf', 'Wb', 14], log: ['#6b7280', 'Cl', 14], lab: ['#6d28d9', 'Hr', 14],
-  shakla: ['#0f766e', 'Sv', 14],
+  shakla: ['#0f766e', 'Sv', 14], 'sols-shoroshim': ['#1a3ed4', 'Ss', 14],
   misc: ['#6b7280', '≡', 19], missing: ['#6b7280', '?', 19],
 };
 
@@ -77,6 +77,8 @@ const PAGES = {
   'multiplayer/index.html': ['Arcade', 'arcade'],
   'name-picker/index.html': ['Name Picker', 'names'],
   'rashi-letters/student.html': ['Rashi', 'rashi'],
+  'sols-shoroshim/index.html': ['SOLS Shoroshim &amp; Shas Milim', 'sols-shoroshim'],
+  'sols-shoroshim/teacher.html': ['SOLS Shoroshim Teacher', 'sols-shoroshim' + T],
   'rashi-letters/teacher.html': ['Rashi Teacher', 'rashi' + T],
   'record-mishnayos/progress.html': ['Mishnayos Progress', 'mishnayos'],
   'record-mishnayos/student.html': ['Mishnayos', 'mishnayos'],

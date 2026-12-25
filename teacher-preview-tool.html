@@ -41,7 +41,7 @@
 <script src="vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="site-settings.js?v=20261215-day1"></script>
-<script src="teacher-preview.js?v=20261206-school3"></script><script src="shared/home-tool-registry.js?v=20261222-reports1"></script>
+<script src="teacher-preview.js?v=20261206-school3"></script><script src="shared/home-tool-registry.js?v=20261223-sols1"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head>
 <body>
 <header><strong id="heading">Teacher Tool Preview</strong><a id="back" href="admin.html">← Back to teacher view</a></header>
@@ -86,6 +86,7 @@
     "mishnayos-practice":["Mishnayos Practice","mishnayos/teacher.html"],
     "class-activities":["Class Activities","class-activities/teacher.html"],
     "my-island":["My Island","my-island/index.html"],
+    "sols-shoroshim":["SOLS Shoroshim & Shas Milim","sols-shoroshim/teacher.html"],
     // The live arcade needs the teacher's own class sign-in, so the preview shows a read-only summary of its settings.
     "multiplayer-center":["Multiplayer Center",null],
     "lab-shaklavtarya":["Shakla v'Tarya",null],
@@ -228,7 +229,7 @@
         const site = (await db.ref("b3Games/siteSettings").once("value")).val() || {};
         arcadeOn = site.games?.["multiplayer-center"] !== false && site.classGames?.[classId]?.["multiplayer-center"] !== false;
       }
-      const permitted = ["manage-class","student-report","class-activities","my-island"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
+      const permitted = ["manage-class","student-report","class-activities","my-island","sols-shoroshim"].includes(toolId) || cls.toolGrants?.[toolId] === true ||
         (toolId === "multiplayer-center" && arcadeOn) ||
         (toolId === "lab-shaklavtarya" && !!window.B3HomeToolRegistry && B3HomeToolRegistry.classHasTile(toolId, classId)) ||
         (toolId === "daily-points" && cls.toolGrants?.["student-rewards"] === true);

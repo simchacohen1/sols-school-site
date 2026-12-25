@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<link rel="icon" type="image/svg+xml" href="/assets/favicons/sols-shoroshim-teacher.svg">
+<script src="/sols-brand.js"></script>
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="SOLS Shoroshim Teacher | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/sols-shoroshim/teacher.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SOLS Shoroshim Teacher | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-signed-out="show"></script><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLS Shoroshim Teacher | SOLS Tools</title>
+<link rel="stylesheet" href="teacher.css?v=20261223-2">
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
+</head>
+<body>
+<header><h1>SOLS Shoroshim &amp; Shas Milim</h1><span id="status" role="status" aria-live="polite">Checking teacher access…</span></header>
+<main hidden id="main">
+  <section class="card week" aria-labelledby="weekTitle">
+    <h2 id="weekTitle">The school's week</h2>
+    <p class="big" id="weekNow"></p>
+    <p class="note" id="weekNote"></p>
+    <div id="weekEdit" hidden>
+      <label>Change to <select id="weekSel" aria-label="The school's current week"></select></label>
+      <label class="tick"><input type="checkbox" id="weekAuto"> Move up every Saturday night</label>
+      <button type="button" id="weekSave">Save for the whole school</button>
+    </div>
+    <details id="editorsBox" hidden><summary>Who can change the week</summary><p class="note">You always can. Tick a teacher to allow it.</p><div id="editors"></div></details>
+  </section>
+  <section class="card scores" aria-labelledby="scoresTitle">
+    <div class="bar"><h2 id="scoresTitle">Best scores</h2>
+      <label>Class <select id="cls"></select></label>
+      <label>Grade <select id="grade"></select></label>
+      <label>Week <select id="wk"></select></label>
+      <label>Words <select id="mode"><option value="week">This week only</option><option value="cumulative">All weeks so far</option></select></label>
+      <button type="button" id="refresh">Refresh</button></div>
+    <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+    <p class="note" id="scoreNote"></p>
+  </section>
+</main>
+<script type="module" src="teacher.mjs?v=20261223-2"></script>
+<script src="../back-nav.js" data-mode="inline" data-href="../teacher-home.html" data-label="← Teacher Home"></script>
+</body></html>

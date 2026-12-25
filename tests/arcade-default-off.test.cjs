@@ -206,7 +206,7 @@ test('game categories: every game is Learning or Recess, with the suggested star
   const learning = policy.idsInGroup('learning'), recess = policy.idsInGroup('recess');
   assert.deepEqual([...learning, ...recess].sort(), [...gameIds].sort()); // every game exactly once; tools (Class Activities included) are never in a game category
   assert.equal(learning.filter(id => recess.includes(id)).length, 0);
-  assert.deepEqual(learning.sort(), ['game-show', 'gematria', 'math-race', 'rashi-letters', 'shorashim', 'weekly-quiz', 'yiddish']);
+  assert.deepEqual(learning.sort(), ['game-show', 'gematria', 'math-race', 'rashi-letters', 'shorashim', 'sols-shoroshim', 'weekly-quiz', 'yiddish']);
   assert.ok(!policy.idsInGroup('learning').includes('chazara')); // tools are never in a game category
 });
 

@@ -25,7 +25,8 @@
       {id:"posuk-practice-scroll",key:"record-mishnayos-quiz",companion:true,title:"Mishnayos חידון",icon:"🧠",href:"record-mishnayos/student.html?mode=quiz"},
       {id:"chazara",title:"Chazara Chart",icon:"🔁",href:"chazara-cycle/index.html",teacherHref:"chazara-cycle/teacher.html"}]},
     {id:"roots",icon:"🌳",title:"Shorashim Grove",subtitle:"Grow your Hebrew word skills",extra:" island-main island-roots",tiles:[
-      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"}]},
+      {id:"shorashim",title:"Shorashim",icon:"🌳",href:"shorashim/revamp/index.html",teacherHref:"shorashim/revamp/teacher.html"},
+      {id:"sols-shoroshim",title:"SOLS Shoroshim & Shas Milim",icon:"🗓️",href:"sols-shoroshim/index.html",teacherHref:"sols-shoroshim/teacher.html",everyClass:true}]},
     {id:"skills",icon:"📚",title:"Skills Library",subtitle:"Rashi letters, Yiddish, and Gematria",extra:"",tiles:[
       {id:"rashi-letters",title:"Rashi Letters",icon:"אב",iconKind:"rashi",href:"rashi-letters/student.html",teacherHref:"rashi-letters/teacher.html"},
       {id:"yiddish",title:"Yiddish",icon:YIDDISH,iconKind:"img",href:"yiddish/index.html",teacherHref:"yiddish/teacher.html"},
@@ -90,6 +91,8 @@
   ];
   function classTile(id){var hit=null;groups.forEach(function(g){g.tiles.forEach(function(t){if(t.id===id&&t.classes)hit=t;});});return hit;}
   // May this class see this tile? Always true for a normal tile (its tool grant decides); a one-class tile only for its own classes.
+  // Tools for every class with no tool switch of their own (SOLS Shoroshim & Shas Milim): only the lock decides.
+  function everyClass(id){return groups.some(function(g){return g.tiles.some(function(t){return t.id===id&&t.everyClass===true;});});}
   function classHasTile(id,classId){
     var t=classTile(id);classId=String(classId||"");
     return !t||t.classes.some(function(c){return typeof c==="string"?c===classId:c.test(classId);});
@@ -122,7 +125,7 @@
     opts=opts||{};
     var teacher=opts.audience==="teacher",html="";
     groups.forEach(function(g){
-      var tiles=g.tiles.filter(function(t){return teacher?(t.classes?classHasTile(t.id,opts.classId):opts.isOn(t.id)):t.studentHome!==false;});
+      var tiles=g.tiles.filter(function(t){return teacher?(t.classes?classHasTile(t.id,opts.classId):t.everyClass===true||opts.isOn(t.id)):t.studentHome!==false;});
       if(!tiles.length)return;
       var cards=tiles.map(function(t){
         var href=opts.hrefFor?opts.hrefFor(t):t.href;
@@ -165,5 +168,5 @@
     {grant:"student-rewards",title:"Point requests & prize purchases",icon:"🌟",href:"student-rewards/teacher.html"},
     {grant:"homework",title:"Homework to review",icon:"📚",href:"assignment-center/teacher.html"}
   ];
-  root.B3HomeToolRegistry=Object.freeze({SHAKLA_SITE:SHAKLA_SITE,classTile:classTile,classHasTile:classHasTile,classItems:classItems,groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
+  root.B3HomeToolRegistry=Object.freeze({SHAKLA_SITE:SHAKLA_SITE,classTile:classTile,everyClass:everyClass,classHasTile:classHasTile,classItems:classItems,groups:groups,teacherTools:teacherTools,approvalLinks:approvalLinks,renderMap:renderMap,renderTeacherTools:renderTeacherTools,withClass:withClass,classKind:classKind,teacherTileHref:teacherTileHref,esc:esc});
 })(typeof window!=="undefined"?window:globalThis);

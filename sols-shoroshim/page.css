@@ -1,0 +1,30 @@
+/* sols.tools page around Rabbi Kosofsky's screen (sols.css is his, unchanged): one compact top bar, and his three panels kept inside one
+   window, so the page itself does not scroll at 1366x768. */
+[hidden]{display:none!important}
+.top{padding:8px 18px;justify-content:flex-start;flex-wrap:wrap}
+.top h1{margin:0;font-size:1.1rem;color:var(--ink)}
+.home{color:var(--blue);font-weight:800;font-size:.85rem;text-decoration:none;white-space:nowrap}
+#status{margin-left:auto;font-size:.85rem;font-weight:800;color:var(--right)}#status.bad{color:var(--wrong)}
+#who{font-size:.85rem;font-weight:700;color:var(--muted)}
+main{padding:12px 16px 48px}
+@media (min-width:1101px) and (min-height:520px){
+  /* The page is exactly one window high; only the word list scrolls, inside its own box. */
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .top{flex:none}
+  /* 40px at the bottom belongs to the site's "Report a bug" button, so it never covers the page. */
+  main{flex:1;min-height:0;width:100%;overflow:auto;padding:8px 16px 40px}
+  main:has(.sols-layout){display:flex;flex-direction:column;overflow:hidden}
+  #sols:has(.sols-layout){flex:1;min-height:0}
+  .sols-layout{height:100%;grid-template-rows:minmax(0,1fr)}
+  .sols-side,.sols-main,.sols-practice{position:static;max-height:100%;min-height:0;padding:10px 16px}
+  .sols-side,.sols-practice{overflow:auto}
+  .sols-main{height:100%;display:flex;flex-direction:column}
+  .sols-main-head{flex:none;margin-bottom:8px}
+  .sols-words{flex:0 1 auto;min-height:0;max-height:none}
+  .sols-side .sols-head{margin-bottom:8px;padding-bottom:8px}
+  .sols-side .sols-icon{width:40px;height:40px;line-height:40px}
+  .sols-side .sols-yours,.sols-side .sols-othergrades,.sols-side .sols-modes{margin-bottom:9px}
+  .sols-side .sols-label{margin-bottom:5px}
+  .sols-side .sols-modes button{padding:5px 14px}
+  .sols-side .sols-week{height:32px}
+}

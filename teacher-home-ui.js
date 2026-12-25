@@ -126,6 +126,7 @@
         foot.appendChild(h('button', { class: 'th-btn th-edit-btn', type: 'button', id: 'thEditBtn', 'aria-pressed': st.edit ? 'true' : 'false', onclick: toggleEdit,
           text: st.edit ? '✔ Done editing' : '✏️ Edit home' }));
       }
+      if (o.boysHref) foot.appendChild(h('a', { class: 'th-boys-link', id: 'thBoysHome', href: o.boysHref, text: 'See the boys’ home page' }));
       o.side.append(scroll, foot);
       if (st.pendingPane) { var it = st.admin && st.admin.items.filter(function (i) { return i.id === st.pendingPane.panel; })[0]; if (it) openPane(Object.assign({}, it, { hash: st.pendingPane.hash || '' }), it.__btn); st.pendingPane = null; }
     }

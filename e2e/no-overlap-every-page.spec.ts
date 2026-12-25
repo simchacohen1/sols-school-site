@@ -10,7 +10,7 @@ import { overlapsAtEverySize } from './helpers/overlap-detector';
 test.skip(({ browserName }) => browserName !== 'chromium', 'One browser is enough for this page sweep');
 
 // Pages that open only from a link that names the class or a session.
-const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
+const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher', 'index.html': '?boys=1' }; // ?boys=1: a teacher stays on the boys' home page
 // Pages that need an outside 3D/PDF library the sweep blocks, so they show only their own error screen here.
 const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
 

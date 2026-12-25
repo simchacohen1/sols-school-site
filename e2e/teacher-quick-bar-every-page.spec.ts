@@ -188,7 +188,7 @@ const NOT_TESTABLE_HERE = new Set(['class-gallery/index.html']);
 const OWN_BUTTONS = new Set(['class-pointer-prototype/classroom.html']);
 // Teacher Home (redesign) has its own top bar with Lock and Student Screens, and does not load the floating quick bar at all.
 const OWN_TOP_BAR = new Set(['teacher-home.html']);
-const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher' };
+const LINK: Record<string, string> = { 'class-pointer-prototype/classroom.html': '?class=et&dashboard=teacher', 'index.html': '?boys=1' }; // ?boys=1: a teacher stays on the boys' home page
 
 test.describe('teacher: What can the boys use?, Follow and Class Pointer buttons work on every page that shows them', () => {
   test.describe.configure({ mode: 'parallel' });

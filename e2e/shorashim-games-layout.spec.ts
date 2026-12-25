@@ -443,9 +443,9 @@ for (const size of SIZES) {
     await expect(page.locator('#side')).toBeHidden();
     const seen = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e: any) => e.offsetParent !== null && Array.from(e.childNodes).some((n: any) => n.nodeType === 3 && n.textContent.trim())).map((e: any) => e.textContent.trim()));
     expect(seen.filter(t => /of 5 mastered/.test(t)), 'the level progress once: ' + seen.filter(t => /of 5 mastered/.test(t)).join(' | ')).toHaveLength(1);
-    expect(seen.filter(t => /\b7 mastered/.test(t)), 'the 7 words mastered (all levels) once').toHaveLength(1);
+    expect(seen.filter(t => /\b7 words mastered/.test(t)), 'the 7 words mastered (all levels) once').toHaveLength(1);
     expect(seen.join(' '), 'no My journey or streak card on home').not.toMatch(/My journey|Start a streak/);
-    await expect(page.locator('#counts')).toContainText('7 mastered'); await expect(page.locator('#homeStars')).toBeVisible();
+    await expect(page.locator('#mwTotal')).toHaveText('7 words mastered in all'); await expect(page.locator('#homeStars')).toBeVisible();
     expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
     await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
@@ -599,7 +599,7 @@ for (const size of SIZES) {
     await page.locator('#knowLv [data-lv="3"]').click(); await expect(page.locator('#knowBox .kcard.picked')).toHaveCount(1);
     // back home: the picked word is learning, not mastered
     await page.locator('#knowBack').click(); await expect(page.locator('#v-home')).toBeVisible();
-    await expect(page.locator('#counts')).not.toContainText(/[1-9]\d* mastered/);
+    await expect(page.locator('#mwTotal')).not.toContainText(/[1-9]\d* words? mastered/);
   });
 }
 

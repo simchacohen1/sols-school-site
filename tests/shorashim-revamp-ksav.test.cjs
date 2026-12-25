@@ -64,3 +64,30 @@ test('every arrow runs right along its letter (on the stroke line itself), for e
     });
   });
 });
+
+/* The trace that refused every boy (owner 2026-12-23): it says "start at 1", and starting on the printed 1 was refused. */
+test('a boy who starts on the printed number is accepted, on every stroke of every word in the list', () => {
+  const bank = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'shorashim', 'revamp', 'bank.json'), 'utf8'));
+  let n = 0;
+  bank.entries.forEach(e => {
+    const L = K.layout(e.he, 900, 300), tol = Math.max(16, L.u * 1.15), off = Math.max(12, L.u * 0.95);
+    L.letters.forEach(lt => K.guide(lt, off).strokes.forEach(st => {
+      n++; const f = K.follow(st.path, [st.badge].concat(st.path.slice(st.path.findIndex(p => Math.hypot(p.x - st.badge.x, p.y - st.badge.y) < 1))), tol);
+      assert.ok(f.start && f.reach >= 0.85 && f.near >= 0.85, e.he + ' ' + lt.l + ' number ' + st.n + ' ' + JSON.stringify(f));
+      assert.ok(st.path.some(p => Math.hypot(p.x - st.badge.x, p.y - st.badge.y) < 1), 'the number is on the line');
+    }));
+  });
+  assert.ok(n > 2000, 'strokes checked: ' + n);
+});
+test('the numbers of one letter never sit on top of each other', () => {
+  ALL.forEach(l => { const L = K.layout(l + 'ב', 900, 300), g = K.guide(L.letters[0], Math.max(12, L.u * 0.95)).strokes.map(s => s.badge);
+    g.forEach((a, i) => g.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 26, l + ': ' + Math.hypot(a.x - b.x, a.y - b.y)))); });
+});
+test('a shaky hand is accepted, a stroke the wrong way round is still refused', () => {
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7); let ok = 0, all = 0, back = 0;
+  ALL.forEach(l => { const L = K.layout('ב' + l + 'ד', 900, 300), tol = L.u * 1.15;
+    L.letters[1].strokes.forEach(s => { for (let r = 0; r < 20; r++) { all++; const dx = (rnd() - 0.5) * tol, dy = (rnd() - 0.5) * tol;
+      const f = K.follow(s, s.filter((q, i) => i % 3 === 0 || i === s.length - 1).map(p => ({ x: p.x + dx + (rnd() - 0.5) * tol * 0.7, y: p.y + dy + (rnd() - 0.5) * tol * 0.7 })), tol); if (f.ok) ok++; }
+      if (K.follow(s, s.slice().reverse(), tol).ok) back++; }); });
+  assert.ok(ok / all > 0.97, 'accepted ' + ok + ' of ' + all); assert.equal(back, 0);
+});

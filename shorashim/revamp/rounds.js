@@ -18,6 +18,8 @@
   'use strict';
   /* A round has 2 game STYLES, each played for 5 to 8 questions in a row, then it switches (10 to 16 questions in all). */
   const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 5 });   // owner: a game runs 5 questions in a row at most, then switches
+  /* a board of pairs: one board is that game's whole turn (owner 2026-12-23: 5 boards in a row were far too slow), and every pair on it counts */
+  const BOARDS = Object.freeze(['match', 'memory']), turn = (game, n) => (BOARDS.includes(game) ? 1 : n);
   const ROUND_SIZE = 10;   // a round: 2 games of 5 questions
 
   /* every game: where it comes from, and which engine activity it counts as. `unlock` = points needed (0 = always there). */
@@ -72,7 +74,7 @@
     const list = fresh.length ? fresh : (notLast.length ? notLast : cands);
     return list[Math.floor(rand() * list.length)];
   }
-  /* The plan of one round: [{ game, n }], 2 different styles, each for 5 questions in a row (Skip ends one early). Two styles are never the same game.
+  /* The plan of one round: [{ game, n }], 2 different styles, each for 5 questions in a row, or one board of pairs (Skip ends one early). Two styles are never the same game.
      o = { total: his points, rand, last: the style the previous round ended on,
            counts: (optional) engine playCounts, so only styles enough of his words can play are planned } */
   function planRound(o) {
@@ -85,7 +87,7 @@
       // different families first (so a round has real variety), then anything left
       const fresh = left.filter(g => !families.has(STYLE_ACTIVITIES[g][0]));
       const from = fresh.length ? fresh : left, g = from[Math.floor(rand() * from.length)];
-      blocks.push({ game: g, n: BLOCKS.perMin + Math.floor(rand() * (BLOCKS.perMax - BLOCKS.perMin + 1)) });
+      blocks.push({ game: g, n: turn(g, BLOCKS.perMin + Math.floor(rand() * (BLOCKS.perMax - BLOCKS.perMin + 1))) });
       if (g === 'flash' || g === 'trace') { blocks[blocks.length - 1].n = BLOCKS.perMin; left = left.filter(x => x !== 'flash' && x !== 'trace'); }   // the quiet styles: one per round, the shortest stretch
       families.add(STYLE_ACTIVITIES[g][0]); left = left.filter(x => x !== g);
     }
@@ -105,7 +107,7 @@
     let start = 0, idx = -1;
     for (let i = 0; i < plan.length; i++) { if (n <= start + plan[i].n) { idx = i; break; } start += plan[i].n; }
     if (idx < 0) return plan.map(b => Object.assign({}, b));
-    const cur = plan[idx], done = Math.max(0, n - 1 - start), rest = cur.n - done;
+    const cur = plan[idx], done = Math.max(0, n - 1 - start), rest = BOARDS.includes(cur.game) ? BLOCKS.perMin : cur.n - done;   // a skipped board gives a whole turn of the other game
     const quiet = g => g === 'flash' || g === 'trace';
     const inPlan = new Set(plan.map(b => b.game));
     const ok = (g, strict) => available(g, total) && g !== cur.game && !quiet(g) && (!strict || (!inPlan.has(g) && !avoid.includes(g) && playable(g, o.counts)));
@@ -114,7 +116,7 @@
     const game = from[Math.floor(rand() * from.length)];
     const out = plan.slice(0, idx).map(b => Object.assign({}, b));
     if (done > 0) out.push({ game: cur.game, n: done });
-    out.push({ game, n: rest });
+    out.push({ game, n: turn(game, rest) });
     return out.concat(plan.slice(idx + 1).map(b => Object.assign({}, b)));
   }
   /* The game for a question: the block's style when it can play the question's type, else the nearest game that can. */
@@ -142,5 +144,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { ROUND_SIZE, BLOCKS, BOARDS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

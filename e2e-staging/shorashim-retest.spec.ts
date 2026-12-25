@@ -131,7 +131,7 @@ test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; not
       await expect(b.locator('#retestBtn'), 'test ' + k).toBeEnabled(); await b.locator('#retestBtn').click();
       await expect(b.locator('#rintroRule')).toContainText(k === 3 ? 'This is your last test for today.' : `You can take ${4 - k} more tests today.`);
       await b.locator('#rstartBtn').click(); const missed = await takeTest(b, bank, 1);
-      expect(missed, 'even a boy who misses everything gets 5 words on his level').toEqual([21, 21, 21, 21, 21]);
+      expect(missed, 'a boy who misses his own level gets one more chance a little further on, then the test ends').toEqual([21, 21, 21, 21, 21, 23, 23, 23, 23, 23]);
       await expect(b.locator('#pdoneText')).toHaveText('You stay on Level 21.'); await expect(b.locator('#pdoneSub')).toContainText(k === 3 ? 'test again tomorrow' : 'test again today'); if (k === 3) await shot(b, 'second-boy-stays-on-level-21');
       await b.locator('#pgoBtn').click(); await expect(b.locator('#lvlTag')).toHaveText('Level 21');
     }

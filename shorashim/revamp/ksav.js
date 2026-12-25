@@ -118,12 +118,13 @@
   }
 
   /* The guide for one placed letter: an arrow that runs right along every stroke (on its centre-line, so it always
-     follows the letter), and a number just outside each stroke's start. The dots (dagesh, shin / sin dot) are shown
+     follows the letter), and a number right on each stroke's start, so a boy who starts on the number is on the line
+     (it used to sit beside the line, where starting on it was refused: owner 2026-12-23). Two strokes that start together: the second number moves along its own line. The dots (dagesh, shin / sin dot) are shown
      but are not strokes: no number, nothing to trace. `off`: how far the numbers sit from the line. */
   function guide(letter, off) {
     const b = letter.box, cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, badges = [];
     const free = (p, near) => badges.every(q => dist(q, p) >= near);
-    const place = (p, dx, dy) => { let q = p; for (let k = 0; k < 8 && !free(q, off * 1.5); k++) q = { x: q.x + dx * off * 0.6, y: q.y + dy * off * 0.6 }; badges.push(q); return q; };
+    const place = path => { const q = path.slice(0, Math.max(1, Math.ceil(path.length * 0.4))).find(p => free(p, off * 1.5)) || path[0]; badges.push(q); return { x: q.x, y: q.y }; };
     const strokes = letter.strokes.map((path, i) => {
       const lens = [0]; for (let k = 1; k < path.length; k++) lens.push(lens[k - 1] + dist(path[k - 1], path[k]));
       const total = lens[lens.length - 1] || 1;
@@ -133,9 +134,7 @@
       const arrow = path.filter((q, k) => { const t = lens[k] / total; return t >= a0 && t <= a1; }).map(q => ({ x: q.x, y: q.y }));   // on the line itself
       if (arrow.length < 2) arrow.splice(0, arrow.length, { x: path[0].x, y: path[0].y }, { x: path[path.length - 1].x, y: path[path.length - 1].y });
       const tip = arrow[arrow.length - 1], back = arrow[Math.max(0, arrow.length - 4)], L = dist(back, tip) || 1;
-      const n0 = norm(0), c = path[Math.min(path.length - 1, 3)], L0 = dist(path[0], c) || 1, d0 = { x: (c.x - path[0].x) / L0, y: (c.y - path[0].y) / L0 };
-      const start = { x: path[0].x + n0.x * off * 1.9 * sg - d0.x * off * 0.5, y: path[0].y + n0.y * off * 1.9 * sg - d0.y * off * 0.5 };
-      return { n: i + 1, path, arrow, head: { x: tip.x, y: tip.y, ux: (tip.x - back.x) / L, uy: (tip.y - back.y) / L }, badge: place(start, n0.x * sg, n0.y * sg) };
+      return { n: i + 1, path, arrow, head: { x: tip.x, y: tip.y, ux: (tip.x - back.x) / L, uy: (tip.y - back.y) / L }, badge: place(path) };
     });
     const dots = letter.dots.map(d => ({ x: d.x, y: d.y, r: d.r }));   // shown, never numbered or traced
     return { strokes, dots };
@@ -150,7 +149,8 @@
       const a = pen[i]; pts.push(a); const b = pen[i + 1]; if (!b) break;
       const n = Math.floor(dist(a, b) / (tol / 3)); for (let k = 1; k < n; k++) pts.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
     }
-    const start = dist(pts[0], path[0]) <= tol * 1.6;
+    // he may start a little before or beside the number, or a little way along the line (its first fifth)
+    const start = dist(pts[0], path[0]) <= tol * 2 || path.slice(0, Math.ceil(path.length * 0.2)).some(q => dist(pts[0], q) <= tol * 1.4);
     let step = 1; if (path.length > 1) { let t = 0; for (let k = 1; k < path.length; k++) t += dist(path[k - 1], path[k]); step = t / (path.length - 1) || 1; }
     const jump = Math.max(3, Math.ceil((tol * 2.2) / step));
     let k = 0, near = 0;

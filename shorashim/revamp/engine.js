@@ -310,7 +310,7 @@
      He starts at the first level where he does not know most (3 out of 4) of the words. */
   /* A level's words for the test: its own first, then (only when 3 of 5 is too close to call) those of the other half of its old ten. */
   function placementPool(bank, n) { const l = bank.levels[n - 1]; return l.was ? l.ids.concat(...bank.levels.filter(x => x.was === l.was && x !== l).map(x => x.ids)) : l.ids; }
-  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), half: bank.levels.map((l, i) => bank.levels.findIndex((x, k) => l.was && x.was === l.was && k !== i) + 1), from: f, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it
+  function placementStart(bank, from) { const f = Math.max(1, Math.min(bank.levels.length, Number(from) || 1)); return { max: bank.levels.length, sizes: bank.levels.map(l => l.ids.length), half: bank.levels.map((l, i) => bank.levels.findIndex((x, k) => l.was && x.was === l.was && k !== i) + 1), from: f, again: from ? 1 : 0, level: f, lo: f - 1, hi: null, jump: 1, results: {}, asked: [], done: false, start: f, cur: null }; }   // from = his current level in a retest: the result is never below it. again: he may miss his very first level once, see placementAnswer
   /* 5 words: 4 or 5 right = pass, 0 to 2 right = fail. 3 right is too close to call, so he gets up to 3 more words and needs 6 of 8.
      A level with fewer words is decided by what it has. */
   const passMark = n => Math.round(n * PLACEMENT.passShare);
@@ -352,6 +352,11 @@
         s.level = Math.min(s.max, s.level + s.jump); s.jump = Math.min(PLACEMENT.jumpMax, s.jump + 2);
         return s;
       }
+    } else if (s.again && s.level === s.from && s.from < s.max) {
+      // a retest: his own level holds the very words he is still learning, so missing it does not end the test. He gets one level a little further on (owner 2026-12-23).
+      s.again = 0; s.level = Math.min(s.max, s.from + 2); return s;
+    } else if (s.lo < s.from && s.level > s.from) {
+      return placementFinish(s, s.from);   // the second chance was missed too: he stays where he is
     } else {
       s.hi = s.hi == null ? s.level : Math.min(s.hi, s.level);
     }
@@ -362,6 +367,17 @@
     if (s.results[s.level] && s.hi - s.lo > 1) return placementFinish(s, s.lo + 1);
     return s;
   }
+  /* "Check what I know" on a perek (owner 2026-12-23): kept like a retest, next to his rewards: points/unlocked/"perek:<perek>-<level>" = when.
+     The highest one is where he starts in that perek. Nothing of My Path changes. */
+  const PEREK_RE = /^perek:([0-9]{1,2})-([0-9]{1,3})$/;
+  const perekKey = (perek, level) => 'perek:' + perek + '-' + level;
+  function perekCheck(unlocked, perek) {
+    return Object.keys(unlocked || {}).reduce((o, k) => { const m = PEREK_RE.exec(k); if (!m || m[1] !== String(perek)) return o; return { start: Math.max(o.start, Number(m[2])), at: Math.max(o.at, Number(unlocked[k]) || 0) }; }, { start: 1, at: 0 });
+  }
+
+  /* tells one list from another, so a kept test is never carried on with other words */
+  const placementTag = bank => bank.levels.reduce((h, l) => l.ids.reduce((x, id) => { for (let i = 0; i < id.length; i++) x = (x * 31 + id.charCodeAt(i)) >>> 0; return x; }, (h * 31 + 7) >>> 0), 7).toString(36);
+
   /* The words he got right in the test, as records of known words (to be confirmed by one review). */
   function placementKnown(state) { return state.asked.filter(a => a.ok).map(a => a.id); }
 
@@ -576,5 +592,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

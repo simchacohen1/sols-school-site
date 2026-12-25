@@ -46,14 +46,14 @@ test('no listening question is ever offered, even for an old record that has hea
 });
 
 /* ---------- rounds ---------- */
-test('a round is 2 game styles, each a stretch of 5 questions in a row (never more), all different', () => {
+test('a round is 2 game styles, each a stretch of 5 questions in a row (one board for match and memory flip), all different', () => {
   for (let seed = 1; seed < 300; seed++) {
     const plan = R.planRound({ total: seed % 2 ? 9999 : 0, rand: E.mulberry32(seed) });
     assert.equal(plan.length, 2, 'styles: ' + plan.length);
     assert.equal(new Set(plan.map(b => b.game)).size, plan.length, 'a style repeats');
-    for (const b of plan) { assert.ok(b.n === 5, b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
+    for (const b of plan) { assert.ok(b.n === (R.BOARDS.includes(b.game) ? 1 : 5), b.game + ' ' + b.n); assert.ok(R.available(b.game, seed % 2 ? 9999 : 0), b.game + ' is locked'); }
     assert.ok(plan.filter(b => b.game === 'flash' || b.game === 'trace').length <= 1, 'one quiet style per round');
-    const size = R.planSize(plan); assert.equal(size, 10, 'size ' + size);
+    const size = R.planSize(plan); assert.equal(size, plan.reduce((t, b) => t + (R.BOARDS.includes(b.game) ? 1 : 5), 0), 'size ' + size);
     for (let n = 1; n <= size; n++) assert.ok(R.blockAt(plan, n));
     assert.equal(R.blockAt(plan, size + 1), null);
     assert.ok(!plan.some(b => /^(findshoresh|spotwords)$/.test(b.game)), 'the shoresh games are only in the Shoresh mode');
@@ -258,11 +258,14 @@ test('skipBlock: the style of that question ends, the rest of the block becomes 
       const before = JSON.stringify(plan), cur = R.blockAt(plan, n).game;
       const out = R.skipBlock(plan, n, { total: 500, hasShoresh: true, rand: E.mulberry32(seed + n) });
       assert.equal(JSON.stringify(plan), before, 'the old plan is not changed');
-      assert.equal(R.planSize(out), size, 'same number of questions');
       const now = R.blockAt(out, n).game;
+      // a board is one question: skipping one gives 5 of the other game, and a board taken instead of 5 questions is just one
+      if (!R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size, 'same number of questions');
+      if (R.BOARDS.includes(cur) && !R.BOARDS.includes(now)) assert.equal(R.planSize(out), size + 4);
+      assert.ok(out.every(b => !R.BOARDS.includes(b.game) || b.n === 1), 'never two boards in a row');
       assert.notEqual(now, cur, 'question ' + n + ' moves to a different style than ' + cur);
       for (let k = 1; k < n; k++) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'questions already played keep their style');
-      for (let k = n; k <= size; k++) if (R.blockAt(plan, k).game !== cur) assert.equal(R.blockAt(out, k).game, R.blockAt(plan, k).game, 'later blocks stay');
+      const tail = plan.slice(plan.findIndex(b => b.game === cur) + 1); if (tail.length) assert.deepEqual(out.slice(-tail.length), tail, 'later blocks stay');
     }
   }
 });
@@ -472,7 +475,7 @@ test('in a real sitting one game runs about 6 questions in a row, rarely switchi
       if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); n--; q--; continue; }
       const game = R.gameFor({ style, activity: it.activity, total: 300, hasRoot: !!bank.entries.find(e => e.id === it.id).root, rand });
       all++; if (game !== style) off++;
-      if (game === cur) len++; else { if (cur) stretches.push(len); cur = game; len = 1; }
+      if (game === cur) len++; else { if (cur && !R.BOARDS.includes(cur)) stretches.push(len);   /* a board is one question by design */ cur = game; len = 1; }
       const gap = E.gapSince(hist, it.id);
       words[it.id] = R.countsTowardMastery(game) ? E.applyAnswer(words[it.id], { activity: game === 'race' ? R.raceActivity(it.activity) : R.ACTIVITY_OF[game], correct: true, day, gap }) : E.practice(words[it.id], { activity: R.ACTIVITY_OF[game], day, gap });
       hist.push({ id: it.id, ok: true }); sinceGame = it.activity === 'match' ? 0 : sinceGame + 1;

@@ -164,7 +164,7 @@ test('every button and card on the boy home and game screens does something; Ski
     await mark('#tiles .say');
 
     // ---- My words (all levels) on the left: one summary, with its stars; the level squares and side cards are only in a game now
-    await expect(s.locator('#counts')).toContainText('mastered'); await expect(s.locator('#homeStars')).toBeVisible();
+    await expect(s.locator('#mwTotal')).toContainText('mastered in all'); await expect(s.locator('#homeStars')).toBeVisible();
     await shot(s, 'home-after-clicking-cards-and-tabs');
 
     // ---- nothing on the home screen was left unclicked (a new dead button would show up here)

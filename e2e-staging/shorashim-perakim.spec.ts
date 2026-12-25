@@ -133,7 +133,7 @@ test('Perakim: pick a perek, practice its words, one progress with My Path', asy
     await expect(s.locator('#v-home')).toBeVisible();
     await expect(s.locator('.tab.on')).toContainText('Perakim: 23');
     await expect(s.locator('#lvlTag')).toHaveText('Level 1');
-    expect(await s.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(data.perakim['23'].slice(0, 10));
+    expect(await s.locator('#tiles .tile[data-id]').evaluateAll(l => l.map(x => (x as HTMLElement).dataset.id))).toEqual(data.perakim['23'].slice(0, 5));
     await noScroll(s, 'perek 23'); expect(await overlaps(s), 'nothing overlaps in perek 23').toEqual([]);
     await shot(s, 'perek-23-its-own-words');
     const learningId = data.perakim['23'].find((id: string) => id !== onPath && id !== twin);   // one word he is still learning

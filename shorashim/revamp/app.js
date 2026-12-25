@@ -137,7 +137,7 @@
     } else {
       const sideBank = perakim ? tagRoots(L.perekBank(perakim, perek, st.main.full)) : await bookletBank();
       st.side = want; st.bank = sideBank; if (perakim) { const pw = L.perekWords(sideBank, st.allWords, rank); st.words = pw.words; st.borrowed = pw.borrowed; } else st.words = wordsOf(sideBank);
-      st.profile = E.updateProfile(sideBank, st.words, { start: 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
+      st.profile = E.updateProfile(sideBank, st.words, { start: perakim ? E.perekCheck(st.unlocked, perek).start : 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     }
     if (tab === 'perek' && perek) { try { localStorage.setItem('shorashimPerek', perek); } catch (e) { /* no storage */ } }
     st.hist = []; st.levelQueue = []; st.wallLevel = 0; st.knowLevel = 0; st.weekShown = 0;
@@ -214,7 +214,6 @@
     const li = levelInfo(byWeek() ? st.weekShown || 1 : 0);   // the Booklet opens on this week; tapping another week shows its words
     $('lvlTag').textContent = topName();
     $('levelTitle').textContent = lvName(li.n); $('tiles').classList.toggle('weeks', byWeek());
-    document.querySelector('.mwhead small').textContent = byWeek() ? (st.bank.week > 1 ? '(weeks 1 to ' + st.bank.week + ')' : '(week 1)') : '(all levels)';
     $('allWordsBtn').classList.toggle('hidden', tabOfKey(st.side) !== 'perek');
     renderShoreshBtn();
     const ids = li.ids, stat = id => E.statusOf(st.words[id]);
@@ -226,7 +225,9 @@
       return `<div class="tile ${cls}" data-id="${esc(id)}" tabindex="0"><span class="he" dir="rtl" lang="he">${esc(e.he)}</span><span class="en">${s === 'new' ? '&nbsp;' : esc(e.en) + say(e.en, 'tiny')}</span></div>`;
     }).join('');
     const sm = E.summary(st.bank, st.words, st.profile);
-    $('counts').innerHTML = `<span class="chip m"><b>${sm.mastered}</b> mastered</span><span class="chip l"><b>${sm.learning}</b> learning</span>` + (sm.needsWork ? `<span class="chip n"><b>${sm.needsWork}</b> need work</span>` : '');
+    // said in words, never a bare "75 mastered": a boy on level 106 took that for his level (owner 2026-12-23)
+    $('mwTotal').innerHTML = `<b>${sm.mastered}</b> ${sm.mastered === 1 ? 'word' : 'words'} mastered in all` + (byWeek() ? ' <small>' + (st.bank.week > 1 ? '(weeks 1 to ' + st.bank.week + ')' : '(week 1)') + '</small>' : '');
+    $('counts').innerHTML = `<span class="chip l"><b>${sm.learning}</b> learning</span>` + (sm.needsWork ? `<span class="chip n"><b>${sm.needsWork}</b> need work</span>` : '');
     const stars = STAR_AT.filter(x => sm.mastered >= x).length;
     $('homeStars').textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars); $('homeStars').setAttribute('aria-label', stars + ' of 5 stars');
     levelMap($('lvMap'));
@@ -574,7 +575,7 @@
       // counted per game: "Question 2 of 5" inside "Game 1 of 2", never the whole round, so a game is never more than 5 in a row
       const bp = (R0.plan && Rd.blockPos(R0.plan, R0.n)) || { i: 0, of: 1, q: R0.n, n: R0.size }, first = R0.n - bp.q;   // first: questions before this game
       $('roundNo').textContent = 'Round ' + (((st.summary && st.summary.sessions) || 0) + 1) + (bp.of > 1 ? ' · Game ' + (bp.i + 1) + ' of ' + bp.of : '');
-      $('qCount').textContent = 'Question ' + bp.q + ' of ' + bp.n; $('qCount').dataset.n = String(R0.n);
+      $('qCount').textContent = bp.n === 1 && Rd.BOARDS.includes(bp.game) ? 'One board' : 'Question ' + bp.q + ' of ' + bp.n; $('qCount').dataset.n = String(R0.n);
       $('segs').innerHTML = Array.from({ length: bp.n }, (_, k) => { const i = first + k; return '<i class="' + (i < R0.n - 1 ? (R0.marks[i] === false ? 'miss' : 'ok') : (i === R0.n - 1 ? 'cur' : '')) + '"></i>'; }).join('');
     }
     const total = st.pointsTotal, styleNow2 = () => { const b = R0.plan && Rd.blockAt(R0.plan, R0.n); return b ? b.game : ''; };   // R0.n is already this question's number
@@ -658,7 +659,7 @@
     const get = id => q.pairs.find(p => p.id === id);
     $('matchHe').innerHTML = q.hebOrder.map(id => `<button type="button" class="choice he" data-k="${esc(id)}" dir="rtl" lang="he">${esc(get(id).he)}</button>`).join('');
     $('matchEn').innerHTML = q.enOrder.map(id => `<div class="cw hasSay"><button type="button" class="choice" data-k="${esc(id)}">${esc(get(id).en)}</button>${say(get(id).en)}</div>`).join('');
-    let sel = null, left = q.pairs.length, wrong = false;
+    let sel = null, left = q.pairs.length, wrong = false; const missed = new Set();
     const all = () => $('matchBoard').querySelectorAll('.choice');
     all().forEach(b => b.onclick = () => {
       if (b.classList.contains('done')) return;
@@ -667,10 +668,29 @@
       const a = isHe ? b : sel, e = isHe ? sel : b;
       sel.classList.remove('sel');
       if (a.dataset.k === e.dataset.k) { a.classList.add('done'); e.classList.add('done'); left--; }
-      else { if (a.dataset.k === q.target || e.dataset.k === q.target) wrong = true; [a, e].forEach(x => x.classList.add('wrong')); setTimeout(() => [a, e].forEach(x => x.classList.remove('wrong')), 500); }
+      else { missed.add(a.dataset.k); if (a.dataset.k === q.target || e.dataset.k === q.target) wrong = true; [a, e].forEach(x => x.classList.add('wrong')); setTimeout(() => [a, e].forEach(x => x.classList.remove('wrong')), 500); }
       sel = null;
-      if (!left) { st.locked = true; result({ ok: !wrong }); }
+      if (!left) { st.locked = true; result({ ok: !wrong, pairs: q.pairs.map(p => ({ id: p.id, ok: !missed.has(p.id) })) }); }
     });
+  }
+
+  /* The other pairs of a finished board count too (owner 2026-12-23), each like its own answer. Only words he has already met: a new word is always
+     introduced first. scored = Match (right or wrong); memory flip gives practice credit only. Returns { points, mastered }. */
+  function creditPairs(pairs, scored) {
+    const out = { points: 0, mastered: 0 }, R0 = st.round, saved = {};
+    const rows = (pairs || []).filter(p => p.id !== st.item.id && st.words[p.id]).map(p => Object.assign({ gap: E.gapSince(st.hist, p.id) }, p));   // every gap as it was before this board
+    rows.forEach(p => {
+      const before = st.words[p.id];
+      const w = scored ? E.applyAnswer(before, { activity: 'match', correct: p.ok, day: st.day, gap: p.gap }) : E.practice(before, { activity: 'match', day: st.day, gap: p.gap });
+      st.words[p.id] = saved[p.id] = w; st.hist.push({ id: p.id, ok: scored ? p.ok : true });
+      if (!scored) return;
+      out.points += E.questionPoints(p.ok, 1, 'review');
+      st.answered++; st.tot.planned++; st.tot.done++; R0.asked++;
+      if (p.ok) { st.right++; st.tot.right++; R0.right++; }
+      if (E.statusOf(before) !== 'mastered' && w.s === 'mastered') { st.masteredNow++; out.mastered++; R0.mastered.push(p.id); }
+    });
+    if (!st.readOnly && rows.length) st.store.saveWords(saved).catch(() => status('Could not save. Check your connection.', true));
+    return out;
   }
 
   /* every game ends here: placement goes on by itself; a round question is recorded, celebrated and (right) goes on by itself or (wrong) waits for Next */
@@ -692,6 +712,7 @@
     R0.skipIds.push(item.id); R0.skipped.push(style); R0.skips++;
     if (R0.sh) { R0.sh = Rd.skipShoresh(R0.sh, R0.n); R0.plan = Rd.planOf(R0.sh); R0.size = R0.sh.length; }
     else R0.plan = Rd.skipBlock(R0.plan, R0.n, { total: st.pointsTotal, avoid: R0.skipped, counts: E.playCounts(st.bank, practiceWords(), st.profile, st.day) });
+    if (!R0.sh) R0.size = Rd.planSize(R0.plan);   // a board is one question, another game five
     R0.n--;   // the skipped slot is played again with another word and style, so the round keeps its length (a Shoresh round goes on to its other game, or ends)
     if (!st.readOnly && Rd.GAMES[style]) st.store.addSkip(style).catch(() => {});
     status('⏭ Skipped. Let\'s try something different.', false, 2500);
@@ -705,6 +726,7 @@
       const w = E.practice(st.words[item.id] || null, { activity: E.ACTIVITIES.includes(st.act) ? st.act : undefined, day: st.day, gap: E.gapSince(st.hist, item.id) });
       st.words[item.id] = w;
       if (!st.readOnly) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true));
+      creditPairs(res && res.pairs, false);
     }
     st.hist.push({ id: item.id, ok: true }); st.sinceMaint++; st.sinceGame = (g && g.from === 'new') ? 0 : st.sinceGame + 1;   // a fun game resets the "quick game" count, as a scored one does
     st.points += pts; st.pointsTotal += pts; st.tot.points += pts; tick();
@@ -722,6 +744,7 @@
     const gap = (!before && item.reason === 'new') ? 0 : E.gapSince(st.hist, item.id);
     const w = R0.sh ? before : E.applyAnswer(before || null, { activity: act, correct: ok, day: st.day, gap });   // the Shoresh mode never changes his words
     if (!R0.sh) st.words[item.id] = w;
+    const more = R0.sh ? { points: 0, mastered: 0 } : creditPairs(res && res.pairs, true);
     st.hist.push({ id: item.id, ok });
     const lastGame = Rd.GAMES[R0.used[R0.used.length - 1]];
     st.sinceMaint = (item.reason === 'review' || item.reason === 'filler') ? 0 : st.sinceMaint + 1;
@@ -729,11 +752,12 @@
     st.streak = ok ? st.streak + 1 : 0; st.bestStreak = Math.max(st.bestStreak, st.streak); R0.best = Math.max(R0.best, st.streak);
     const nowMastered = !R0.sh && E.statusOf(before) !== 'mastered' && w.s === 'mastered';
     const ex = R.extras({ ok, streak: st.streak, nowMastered });
-    const pts = E.questionPoints(ok, 1, R0.sh ? 'review' : item.reason) + ex.bonus + ((res && res.bonus) || 0);
+    const pts = E.questionPoints(ok, 1, R0.sh ? 'review' : item.reason) + ex.bonus + ((res && res.bonus) || 0) + more.points;
     st.answered++; st.tot.planned++; st.tot.done++; st.points += pts; st.pointsTotal += pts; st.tot.points += pts; R0.asked++;
     R0.marks = R0.marks || []; R0.marks[R0.n - 1] = !!ok;
     if (ok) { st.right++; st.tot.right++; R0.right++; }
-    if (nowMastered) { st.masteredNow++; R0.mastered.push(item.id); saveProfile(); }   // a level can be completed right now, so it is checked right now
+    if (nowMastered) { st.masteredNow++; R0.mastered.push(item.id); }
+    if (nowMastered || more.mastered) saveProfile();   // a level can be completed right now, so it is checked right now
     tick();
     const e = ent(item.id), fresh = checkUnlocks();
     const trMsg = document.getElementById('trMsg'); if (trMsg) trMsg.classList.add('hidden');   // the answer line below says it; both together do not fit a small window
@@ -743,7 +767,7 @@
     $('feedback').className = 'feedback ' + (ok ? 'right celebrate' : 'wrong');
     hud();
     if (!st.readOnly) { if (!R0.sh) st.store.saveWord(item.id, w).catch(() => status('Could not save. Check your connection.', true)); savePoints(); saveDaily(); }
-    if (st.answered % 10 === 0) saveProfile();
+    if (st.answered % 10 < 1 + (more.points ? 3 : 0)) saveProfile();
     if (ok) st.autoTimer = setTimeout(next, nowMastered || fresh.length || st.levelQueue.length ? BIG_PAUSE : RIGHT_PAUSE);   // no Next button after a right answer
     else { $('nextBtn').classList.remove('hidden'); $('nextBtn').disabled = false; $('nextBtn').focus(); }   // a wrong answer stays on screen until he presses Next
   }
@@ -821,8 +845,8 @@
   }
 
   /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
-  function placeBegin(from) {
-    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = E.placementStart(st.bank, from); clock.reset(); st.round = null;
+  function placeBegin(from, resume) {
+    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = resume || E.placementStart(st.bank, from); clock.reset(); st.round = null;
     $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
@@ -831,13 +855,13 @@
     if (!q) { st.pl.done = true; return placeFinish(); }
     st.plQ = q;
     $('qBarWrap').classList.remove('hidden'); $('segs').classList.add('hidden'); $('roundNo').textContent = '';
-    const n = st.pl.asked.length;
+    const n = st.pl.asked.length; if (st.retest) keepTest();
     $('qBar').style.width = Math.min(95, Math.round(100 * n / (n + 15))) + '%';   // how long the test is depends on him, so the bar slows down and never looks finished too early
     $('qCount').textContent = 'Word check: word ' + (n + 1);
     ask({ id: q.id, activity: q.activity, reason: 'place' });
   }
   function placeAnswered(ok) {
-    st.pl = E.placementAnswer(st.pl, st.plQ, ok);
+    st.pl = E.placementAnswer(st.pl, st.plQ, ok); if (st.retest) keepTest();
     setTimeout(() => (st.pl.done ? placeFinish() : placeNext()), 350);
   }
   function placeFinish() {
@@ -856,35 +880,61 @@
     show('v-pdone');
   }
 
+  /* An unfinished test is kept on this computer after every answer, so a boy whose page closed goes on where he stopped, and it does not cost him
+     another try (owner 2026-12-23). For the same day, list and tab only; it cannot be started over. */
+  const testKey = () => 'shorashimTest:' + String(sessionStorage.getItem('b3Games_studentId') || '') + ':' + (st.side || 'main');
+  const bankTag = () => st.bank.entries.length + '-' + st.bank.levels.length + '-' + E.placementTag(st.bank);
+  function keepTest() { if (st.readOnly) return; try { localStorage.setItem(testKey(), JSON.stringify({ day: st.retestDay, no: st.retestNo || 0, from: st.retest, bank: bankTag(), pl: st.pl })); } catch (e) { /* no storage */ } }
+  function dropTest() { try { localStorage.removeItem(testKey()); } catch (e) { /* no storage */ } }
+  function keptTest() {
+    if (st.readOnly) return null;
+    try {
+      const t = JSON.parse(localStorage.getItem(testKey()) || 'null');
+      if (!t || !t.pl || t.day !== S.schoolDay() || t.bank !== bankTag() || !(t.from >= 1)) return null;
+      if (!onPerek() && E.retests(st.unlocked).some(r => r.day === t.day && r.n === t.no && r.to)) return null;   // he finished it on another computer
+      return t;
+    } catch (e) { return null; }
+  }
+  const onPerek = () => /^b\d+$/.test(st.side), perekNo = () => st.side.slice(1);
+  const checkedToday = () => { const at = E.perekCheck(st.unlocked, perekNo()).at; return !!at && S.schoolDay(new Date(at)) === S.schoolDay(); };
+
   /* ---------- "Test my level again" (owner 2026-12-16): he asks for it himself. The same test, from his current level and up. Only moves him up,
      never down; nothing he mastered is touched. Once a day: starting it uses up the day, so it cannot be restarted until it goes well. ---------- */
   const testsLeft = () => E.testsLeft(st.main.profile, st.unlocked, S.schoolDay(), st.main.profile.placedAt ? S.schoolDay(new Date(st.main.profile.placedAt)) : '');
   function renderRetestBtn() {
-    const b = $('retestBtn'), here = !st.side && !byWeek() && levelInfo().n < st.bank.levels.length, used = here && !testsLeft();   // My Path only, and not at the last level
+    const b = $('retestBtn'), here = (!st.side || onPerek()) && !byWeek() && levelInfo().n < st.bank.levels.length, open = here && !!keptTest();   // My Path and each perek, and not at the last level
+    const used = here && !open && (onPerek() ? checkedToday() : !testsLeft());
     b.classList.toggle('hidden', !here); $('knowBtn').classList.toggle('wide', !here);
     b.disabled = used; b.classList.toggle('used', used);
-    $('retestTxt').textContent = used ? 'You can test again tomorrow' : 'Test my level again';
+    $('retestTxt').textContent = open ? 'Finish my test' : used ? (onPerek() ? 'Checked today' : 'You can test again tomorrow') : (onPerek() ? 'Check what I know' : 'Test my level again');
   }
   function retestIntro() {
-    const left = testsLeft(); if (st.side || !left) return renderHome();
-    $('rintroRule').textContent = (left === 1 ? 'This is your last test for today.' : 'You can take ' + left + ' more tests today.') + ' Once you start, finish it.';
+    const kept = keptTest(), left = onPerek() ? (checkedToday() ? 0 : 1) : testsLeft(); if ((st.side && !onPerek()) || (!left && !kept)) return renderHome();
+    $('rintroTitle').textContent = kept ? 'Finish my test' : onPerek() ? 'Check what I know in Perek ' + perekNo() : 'Test my level again';
+    $('rstartBtn').textContent = kept ? 'Go on with my test' : 'Start the test';
+    $('rintroRule').textContent = kept ? 'You already answered ' + kept.pl.asked.length + (kept.pl.asked.length === 1 ? ' word.' : ' words.') + ' You go on from there, and it is still the same test.' : onPerek() ? 'You can do this once a day in each perek. Words you know are skipped.' : (left === 1 ? 'This is your last test for today.' : 'You can take ' + left + ' more tests today.') + ' Once you start, finish it.';
     $('rintroLvl').textContent = 'Level ' + levelInfo().n; $('rstartBtn').disabled = false;
     show('v-rintro');
   }
   async function retestBegin() {
-    const from = levelInfo().n, day = S.schoolDay(); $('rstartBtn').disabled = true;
+    const from = levelInfo().n, day = S.schoolDay(), kept = keptTest(); $('rstartBtn').disabled = true;
+    st.retestDay = day;
+    if (kept) { st.retestNo = kept.no; return placeBegin(kept.from, kept.pl); }
+    if (onPerek()) { st.retestNo = 0; return placeBegin(from); }
     try {
       Object.assign(st.unlocked, await st.store.readUnlocked());   // he may have tested in another tab or on another computer
       if (!testsLeft()) return renderHome();
       const which = st.retestNo = E.nextTest(st.unlocked, day), key = E.retestKey(day, which, from), at = Date.now();
       await st.store.saveRetest(key, at); st.unlocked[key] = at;
     } catch (e) { console.error(e); $('rstartBtn').disabled = false; return status('Could not start. Check your connection.', true); }
-    st.retestDay = day; placeBegin(from);
+    placeBegin(from);
   }
   function retestFinish(fresh, knew) {
-    const from = st.retest, to = Math.max(from, st.pl.start), key = E.retestKey(st.retestDay, st.retestNo, from, to), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
+    const perek = onPerek(), began = st.retest, to = Math.max(began, st.pl.start), at = Math.max(Date.now(), (Number(st.profile.placedAt) || 0) + 1);
+    const key = perek ? E.perekKey(perekNo(), to) : E.retestKey(st.retestDay, st.retestNo, began, to), from = Math.max(began, levelInfo().n);   // he may have moved up since he began it
+    dropTest();
     st.retest = 0; st.unlocked[key] = at;
-    if (to > from) st.profile = E.raiseStart(st.profile, to);
+    if (to > from) st.profile = perek ? Object.assign({}, st.profile, { start: to }) : E.raiseStart(st.profile, to);
     st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
     if (!st.readOnly) {
       st.store.saveRetest(key, at).catch(() => status('Could not save. Check your connection.', true));
@@ -892,10 +942,10 @@
     }
     st.mode = 'learn';
     saveProfile();
-    const n = to - from;
+    const n = Math.max(0, to - from);
     $('pdoneText').textContent = n ? '🎉 You moved up ' + n + (n === 1 ? ' level!' : ' levels!') : 'You stay on Level ' + from + '.';
     $('pdoneSub').textContent = n ? 'From Level ' + from + ' to Level ' + to + '. You keep every word you mastered.' + (knew ? ' The words you knew will come back once in review.' : '')
-      : 'Good try! You keep every word you mastered. Practice some more, and you can test again ' + (testsLeft() ? 'today.' : 'tomorrow.');
+      : 'Good try! You keep every word you mastered. Practice some more, and you can test again ' + (!perek && testsLeft() ? 'today.' : 'tomorrow.');
     show('v-pdone');
   }
 

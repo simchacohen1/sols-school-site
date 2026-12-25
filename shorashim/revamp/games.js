@@ -30,7 +30,7 @@
       const [a, b] = open.map(k => q.cards.find(c => c.n === k));
       if (a.id === b.id && a.side !== b.side) {
         open.forEach(k => matched.add(k)); open = []; paint();
-        if (matched.size === q.cards.length) { done = true; T.set(() => o.onDone({ effort: true, points: mistakes <= 2 ? 6 : 4 }), 700); }
+        if (matched.size === q.cards.length) { done = true; T.set(() => o.onDone({ effort: true, points: mistakes <= 2 ? 6 : 4, pairs: q.pairs.map(p => ({ id: p.id })) }), 700); }
       } else { mistakes++; busy = true; T.set(() => { open = []; busy = false; paint(); }, 1100); }
     };
     paint();
@@ -313,7 +313,7 @@
       const n = guides.filter((g, i) => letterDone(i)).length, cur = current();
       if (!cur && !finished) { finished = true; msg('✓ Traced every letter!', 'right'); T.set(() => o.onDone({ effort: true, points: 5 }), 1100); return; }   // practice: points, never right or wrong
       const nm = 'number ' + guides[cur.i].strokes[cur.k].n;
-      if (r === 'start') msg(`Start at ${nm} on the glowing line.`, 'wrong');
+      if (r === 'start') msg(`Start on ${nm}, on the glowing line.`, 'wrong');
       else if (r === 'off') msg('Stay on the line and follow the arrow. Try again.', 'wrong');
       else if (r === 'more') msg('Keep going along the arrow.');
       else msg(`${n} of ${guides.length} letters traced. Now ${nm}.`);

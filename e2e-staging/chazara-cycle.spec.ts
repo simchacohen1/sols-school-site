@@ -5,7 +5,7 @@ import { loadCredentials, signInAdult } from './staging-common';
 
 // The new Chazara (cycle) page, chazara-cycle/index.html, on a staging preview with fictional accounts and the run's OWN temporary class.
 // Two boys each build their own cycle in My pesukim (any order, kept in Torah order), run a short live session with a fake
-// microphone, then tick "Which pesukim did you review?": ticking the next pasuk moves the place, anything else is extra practice;
+// microphone, then "Which pesukim did you review?" (first and last pasuk, prefilled): saving from his place moves the place;
 // at the end of the cycle it starts again. The teacher report lists each boy. The tool is closed when the class has no grant.
 // Run the workflow with -f students=3: boy 1 is Test Student A3, so the run's class needs three boys (A1, A2, A3).
 //   FTT_CHAZARA_CYCLE_PREVIEW = the preview address, FTT_CHAZARA_CYCLE_CLASS = the temporary class (TEST-...).
@@ -172,20 +172,21 @@ test('boy 1: mic check, live session with the next pasuk large, points by the se
   await expect(boy1.locator('#sumSoundText')).toHaveText('Sound detected');
 });
 
-test('boy 1: ticking the next pasuk moves his place; another pasuk is extra practice', async () => {
+test('boy 1: first and last pasuk are prefilled; saving his one pasuk moves his place', async () => {
   await expect(boy1.locator('#reviewList .pbox')).toHaveCount(3);
   await expect(boy1.locator('#reviewList .pbox').first().locator('.pbox-num')).toHaveText('א׳');
-  await boy1.locator('#reviewList .pbox').nth(0).click();
-  await boy1.locator('#reviewList .pbox').nth(2).click();
+  await expect(boy1.locator('#rangeFirstRef')).toHaveText('פרק א׳ פסוק א׳');
+  await expect(boy1.locator('#rangeLastRef')).toHaveText('פרק א׳ פסוק א׳');
+  await expect(boy1.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
   expect(await boy1.evaluate(() => document.querySelector('.save-row + .muted')!.getBoundingClientRect().top - document.getElementById('saveReviewed')!.getBoundingClientRect().bottom), 'gap under Save').toBeGreaterThanOrEqual(6);
-  await shot(boy1, 'boy1-which-pesukim-ticked-1-and-3');
+  await shot(boy1, 'boy1-which-pesukim-first-and-last-prefilled');
   await boy1.locator('#saveReviewed').click();
   await expect(boy1.locator('#start')).toBeVisible();
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
   await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
   await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
-  // Both ticked pesukim count as reviewed (cycle and extra practice): his totals at the top of the page.
-  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
+  // One pasuk counted once: his totals at the top of the page.
+  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 1 this week · 1 all-time');
   expect(await boy1.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
   await shot(boy1, 'boy1-start-place-moved-1-of-3');
   const saved = await readCycle(boy1);
@@ -216,7 +217,7 @@ test('boy 2: his own cycle; at the end of the cycle it starts again', async () =
   await boy2.waitForTimeout(3000);
   await boy2.locator('#finishBtn').click();
   await expect(boy2.locator('#after')).toBeVisible();
-  await boy2.locator('#reviewList .pbox').nth(0).click();
+  await expect(boy2.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
   await boy2.locator('#saveReviewed').click();
   await expect(boy2.locator('#notice')).toContainText(/start|again|round/i);
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
@@ -238,7 +239,8 @@ test('boy 2: the mic is on but he says nothing for a whole minute: no points, hi
   await expect(boy2.locator('#sumSoundText')).toHaveText('No sound detected');
   await expect(boy2.locator('#sumPoints')).toHaveText('0 points earned');
   await shot(boy2, 'boy2-silent-minute-no-points');
-  await boy2.locator('#saveReviewed').click();
+  // He reviewed nothing: "I didn't review any" saves no pasuk (nothing is counted just from the prefilled pasuk).
+  await boy2.locator('#noneReviewed').click();
   await boy2.locator('#confirmYes').click();
   await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
 });
@@ -276,13 +278,12 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   if ((await row1.locator('td').nth(3).innerText()).trim() === '—') {
     test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report review counts: the staging function does not send them yet (needs the updated studentRewardsAutoAward on staging).' });
   } else {
-  await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');      // pesukim reviewed: this week · all-time
+  await expect(row1.locator('td').nth(3)).toHaveText('1 · 1');      // pesukim reviewed: this week · all-time (first = last = א׳)
   // Tap the boy: how many times he reviewed each pasuk.
   await row1.click();
   const detail = teacher.locator('#rows tr.detail');
   await expect(detail).toContainText('פרק א׳ פסוק א׳');
-  await expect(detail).toContainText('פרק א׳ פסוק ג׳');
-  await expect(detail.locator('.chip')).toHaveCount(2);
+  await expect(detail.locator('.chip')).toHaveCount(1);
   await expect(detail.locator('.chip i').first()).toHaveText('×1');
   await shot(teacher, 'teacher-report-review-counts');
   }
@@ -311,10 +312,10 @@ test('teacher report: each boy\'s cycle size, place, minutes and points this wee
   await expect(boy1.locator('#perekPick')).toBeHidden();
   await boy1.locator('#perekChips .perek-tab', { hasText: 'א׳' }).click();
   await expect(boy1.locator('#pesukimList .prow').nth(20)).toBeAttached({ timeout: 45000 });
-  // "×1" on the two pesukim he reviewed, nothing on the one he did not.
+  // "×1" on the one pasuk he reviewed (first = last = א׳), nothing on the others: nothing counts just from being shown.
   await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
   await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();
-  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toHaveText('×1');
+  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toBeHidden();
   const aBox = await boy1.locator('#perekChips .perek-tab').nth(0).boundingBox(), bBox = await boy1.locator('#perekChips .perek-tab').nth(1).boundingBox();
   expect(aBox!.x, 'פרק א׳ is to the right of פרק ב׳ (right to left)').toBeGreaterThan(bBox!.x);
   await shot(boy1, 'boy1-my-pesukim-teacher-perakim');

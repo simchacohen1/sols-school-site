@@ -259,3 +259,33 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 #reviewList .pbox{min-height:74px}
 #pesukim .perek-chips .perek-tab{font-size:18px;padding:3px 16px}
 @media (max-height:720px){.pbox{min-height:70px}.pbox-num{font-size:28px}}
+
+/* Live: One pasuk / Many pesukim (owner, 25 Dec 2026). Only what is shown changes. */
+.view-toggle{display:inline-flex;border:2px solid var(--line);border-radius:999px;background:#fff;padding:2px;gap:2px}
+.view-toggle .vt{border:0;background:transparent;border-radius:999px;padding:5px 16px;font:800 15px 'Nunito',Arial,sans-serif;color:var(--navy);cursor:pointer;white-space:nowrap}
+.view-toggle .vt.on{background:linear-gradient(180deg,#2f86f3,var(--blue-d));color:#fff}
+.view-toggle .vt:focus-visible,.rchip:focus-visible{outline:3px solid #f5b301;outline-offset:2px}
+.many-list{width:100%;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 6px 2px 2px}
+.mrow{border-bottom:1px solid #e3ecf7;padding:4px 6px 8px}
+.mrow:last-child{border-bottom:0}
+.mref{font:800 14px 'Nunito',Arial,sans-serif;color:#4b5b73;text-align:center}
+.mrow .hebrew{font-size:clamp(24px,2.4vw,32px);text-align:right;line-height:1.55}
+
+/* After: first and last pasuk, or the whole round. */
+.range-row{display:flex;align-items:stretch;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
+.rchip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:190px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:4px 16px;cursor:pointer;font:inherit;color:var(--navy)}
+.rchip span{font:800 14px 'Nunito',Arial,sans-serif;color:#4b5b73}
+.rchip b{font:700 21px 'Noto Serif Hebrew','Times New Roman',serif}
+.rchip.all b{font:700 14px 'Nunito',Arial,sans-serif}
+.rchip.on{border-color:var(--blue-d);box-shadow:0 0 0 3px #bcd6f5;background:#f5f9ff}
+.rchip.all.on{border-color:var(--green);box-shadow:0 0 0 3px #9edcaf;background:var(--green-s)}
+.rchip.dim{opacity:.5}
+.range-to{align-self:center;font-weight:800;color:#4b5b73}
+.pbox.inrange{border-color:#9edcaf;background:var(--green-s)}
+.pbox.first,.pbox.last{border-color:var(--green);background:#c9efd3;box-shadow:0 0 0 3px #9edcaf}
+.pbox.first .pbox-tag,.pbox.last .pbox-tag{color:#16723a}
+.save-row{gap:14px;flex-wrap:wrap}
+.save-row #noneReviewed{min-width:0;font-size:18px}
+.many-list[hidden],.range-row[hidden],.pasuk-head[hidden],.save-row .btn[hidden]{display:none}
+/* The Many box scrolls: a thin line and a little room under it, so its cut-off last line never looks like it runs into the note. */
+.many-list{border-bottom:2px solid #dbe6f4;margin-bottom:4px;padding-bottom:6px}

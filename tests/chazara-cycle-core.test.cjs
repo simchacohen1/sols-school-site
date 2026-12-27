@@ -273,7 +273,7 @@ test('the page: Hebrew pickers and numbers, empty cycle cannot start, review lis
   assert.match(html, /id="changeStart"/);
   assert.match(html, /Add pesukim to your cycle first/);
   assert.match(app, /\$\('startBtn'\)\.hidden = !pos\.size; \$\('emptyStart'\)\.hidden = !!pos\.size;/);
-  assert.match(app, /There are no pesukim to tick/);
+  assert.match(app, /There are no pesukim to choose/);
   assert.match(app, /keys: live\.keys\.slice\(\)/, 'the review list uses the pesukim shown during the session');
   assert.doesNotMatch(html + app, /Short pauses are okay/i);
 });
@@ -494,8 +494,8 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /#pesukim \.prow \.hebrew\{font-size:21px;line-height:1\.45\}/);
   // The list itself still fills the tall card and is the only thing that scrolls.
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
-  assert.match(html, /chazara-cycle\.css\?v=20261222-grid1/);
-  assert.match(html, /app\.js\?v=20261222-grid1/);
+  assert.match(html, /chazara-cycle\.css\?v=20261226-range2/);
+  assert.match(html, /app\.js\?v=20261226-range1/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {
@@ -518,13 +518,54 @@ test('tap grid: pesukim grouped by perek in Torah order, opening on the class pe
 test('tap grid: every place a boy picks a pasuk uses it (start, extra practice, which pesukim), no long lists of rows', () => {
   const app = read('chazara-cycle/app.js'), html = read('chazara-cycle/index.html'), css = read('chazara-cycle/chazara-cycle.css');
   assert.match(app, /function pasukGrid\(box, keys, opts\)/);
-  assert.match(app, /reviewGrid = pasukGrid\(list, keys, \{ multi: true/);
-  assert.match(app, /const ticked = reviewGrid \? reviewGrid\.picked\(\) : \[\];/);
+  // Which pesukim: the same grid, but he taps the first and last pasuk (no tick per pasuk any more, 25 Dec 2026).
+  assert.match(app, /reviewGrid = pasukGrid\(list, keys, \{ preferKey: first, extraKey: state\.extraKey, mark: rangeMark, onPick: pickRangeEnd \}\)/);
+  assert.match(app, /const ticked = rangeKeys\(\);/);
   assert.match(app, /if \(keys\.length\) pasukGrid\(list, keys, \{\s*preferKey: next, here: next,/);
   assert.ok(!/className = 'row'/.test(app), 'no more long rows to pick from');
   // My pesukim: perek buttons instead of the drop-downs when the teacher opened a few perakim.
   assert.match(html, /id="perekChips"/);
   assert.match(app, /useChips = !!c && perakim\.length <= 12/);
   assert.match(css, /\.pgrid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(150px,1fr\)\)/);
-  assert.match(html, /app\.js\?v=20261222-grid1/);
+  assert.match(html, /app\.js\?v=20261226-range1/);
+});
+
+test('Finish review: first and last pasuk, wrapping past the end, same = one, All = the whole round once (owner, 25 Dec 2026)', () => {
+  const keys = [k(2, 3), k(2, 1), k(2, 2), k(3, 1), k(2, 2), 'not a key'];
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(3, 1)), [k(2, 2), k(2, 3), k(3, 1)], 'partial range, Torah order');
+  assert.deepEqual(CC.reviewRange(keys, k(3, 1), k(2, 2)), [k(3, 1), k(2, 1), k(2, 2)], 'wraps from the end back to the start');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(2, 2)), [k(2, 2)], 'same first and last: one pasuk');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 2), k(2, 2), true), [k(2, 1), k(2, 2), k(2, 3), k(3, 1)], 'All pesukim: each once');
+  assert.deepEqual(CC.reviewRange(keys, k(9, 9), k(2, 2)), [], 'a first pasuk not in his cycle: nothing');
+  assert.deepEqual(CC.reviewRange(keys, k(2, 1), k(9, 9)), [k(2, 1)], 'an unknown last pasuk: only the first');
+  assert.deepEqual(CC.reviewRange([], k(2, 1), k(2, 2), true), []);
+  // Counting: the existing save moves his place and counts each pasuk once, a whole round starts round 2.
+  let c = CC.normalize(null);
+  [k(2, 1), k(2, 2), k(2, 3), k(3, 1)].forEach(x => { c = CC.add(c, x, 1); });
+  const all = CC.applyReviewed(c, CC.reviewRange(Object.keys(c.items), k(2, 1), k(2, 1), true), 5);
+  assert.equal(all.moved.length, 4); assert.equal(all.newRound, true); assert.equal(all.cycle.next, k(2, 1)); assert.equal(all.cycle.log.total, 4);
+  const part = CC.applyReviewed(c, CC.reviewRange(Object.keys(c.items), k(2, 1), k(2, 2)), 5);
+  assert.deepEqual(part.moved, [k(2, 1), k(2, 2)]); assert.equal(part.cycle.next, k(2, 3)); assert.equal(part.cycle.log.total, 2);
+});
+
+test('Live session: Next and Previous go round the cycle, One pasuk / Many pesukim only change what is shown', () => {
+  const app = read('chazara-cycle/app.js'), html = read('chazara-cycle/index.html');
+  assert.match(app, /live\.index = \(\(Math\.trunc\(i\) % n\) \+ n\) % n;/);
+  assert.match(app, /\$\('prevPasuk'\)\.disabled = n < 2;/);
+  assert.match(app, /\$\('nextPasuk'\)\.disabled = n < 2;/);
+  assert.ok(!/live\.index >= live\.keys\.length - 1/.test(app), 'Next is never stuck on the last pasuk');
+  assert.match(html, /id="viewOne"[^>]*>One pasuk<\/button><button type="button" id="viewMany"[^>]*>Many pesukim<\/button>/);
+  assert.match(html, /<div class="many-list" id="liveMany" hidden><\/div>/);
+  // setView touches only what is shown: no timer, meter, points or report calls inside it.
+  const setView = app.slice(app.indexOf('function setView('), app.indexOf("$('viewOne').onclick"));
+  assert.ok(setView.length > 200);
+  assert.ok(!/report\(|finishLive|tickLive|speak\.|meter\.|points|server\(/.test(setView), 'the view switch never touches timer, mic or points');
+  // Moving between pesukim never saves anything as reviewed: only the Save button on the review screen does.
+  const showPasuk = app.slice(app.indexOf('function showPasuk('), app.indexOf('function setView('));
+  assert.ok(!/applyReviewed|changeCycle|server\(/.test(showPasuk));
+  assert.equal((app.match(/CC\.applyReviewed\(/g) || []).length, 1);
+  // The last pasuk on screen only prefills "Last pasuk"; he sees it and taps Save.
+  assert.match(app, /shown: state\.view === 'one' \? live\.keys\[live\.index\] : null/);
+  assert.match(html, /id="rangeFirst"[\s\S]*id="rangeLast"[\s\S]*id="rangeAll"/);
+  assert.match(html, /id="noneReviewed"/);
 });

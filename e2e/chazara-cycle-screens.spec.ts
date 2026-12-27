@@ -150,7 +150,24 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   expect(timerSize, 'timer font').toBeLessThanOrEqual(22);
   expect(timerSize * 1.4, 'timer much smaller than the pasuk').toBeLessThan(pasukSize);
   await check(page, '05-live');
+  // Round and round (owner, 25 Dec 2026): Previous on his first pasuk goes to the last one, Next goes on past the end.
+  await expect(page.locator('#prevPasuk')).toBeEnabled();
+  await page.locator('#prevPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ב׳');
   await page.locator('#nextPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
+  await page.locator('#nextPasuk').click();
+  await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
+  // Many pesukim: his whole cycle in order from his place, in one box; the timer keeps going.
+  await page.locator('#viewMany').click();
+  await expect(page.locator('#liveHebrew')).toBeHidden();
+  await expect(page.locator('#liveMany .mrow')).toHaveCount(8);
+  await expect(page.locator('#liveMany .mref').first()).toContainText('פרק א׳ פסוק ג׳');
+  await expect(page.locator('#liveMany .mref').last()).toContainText('פרק א׳ פסוק ב׳');
+  const tMany = await page.locator('#timer').textContent();
+  await expect(page.locator('#timer')).not.toHaveText(tMany || '', { timeout: 4000 });
+  await check(page, '05b-live-many-pesukim');
+  await page.locator('#viewOne').click();
   await expect(page.locator('#liveRef')).toContainText('פרק א׳ פסוק ד׳');
   await page.locator('#pauseBtn').click();
   await expect(page.locator('#listen')).toHaveAttribute('data-state', 'paused');
@@ -164,29 +181,42 @@ test('new Chazara: Start, My pesukim, Choose, Live, Which pesukim, back to Start
   // Which pesukim did you review?
   await expect(page.locator('#after')).toBeVisible();
   await expect(page.locator('#sumSoundText')).toHaveText('Sound detected');
-  // A tap grid (owner, 22 Dec 2026): one box per pasuk in order, its number big; a tap ticks it, a second tap unticks it.
-  await expect(page.locator('#reviewList .perek-tab.on')).toHaveText('פרק א׳');
+  // First and last pasuk (owner, 25 Dec 2026): prefilled with where he started and the pasuk on screen; no tick per pasuk.
+  const box = (i: number) => page.locator('#reviewList .pbox').nth(i);
+  await expect(page.locator('#reviewList .perek-tab.on')).toHaveText(/פרק א׳/);
   await expect(page.locator('#reviewList .pbox')).toHaveCount(8);
   await expect(page.locator('#reviewList .pbox .pbox-num')).toHaveText(['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳']);
-  await expect(page.locator('#reviewList .pbox').first().locator('.pbox-words')).toHaveText('בְּרֵאשִׁית בָּרָא אֱלֹהִים…');
-  await page.locator('#reviewList .pbox').nth(0).click();
-  await expect(page.locator('#reviewList .pbox').nth(0)).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#reviewList .pbox').nth(0).click();
-  await expect(page.locator('#reviewList .pbox').nth(0)).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('#reviewList .pbox').nth(2).click();
-  await page.locator('#reviewList .pbox').nth(3).click();
-  await page.locator('#reviewList .pbox').nth(6).click();
-  await expect(page.locator('#reviewList .perek-tab.on')).toContainText('3 ✓');
+  await expect(box(0).locator('.pbox-words')).toHaveText('בְּרֵאשִׁית בָּרָא אֱלֹהִים…');
+  await expect(page.locator('#rangeFirstRef')).toHaveText('פרק א׳ פסוק ג׳');
+  await expect(page.locator('#rangeLastRef')).toHaveText('פרק א׳ פסוק ד׳');
+  await expect(page.locator('#saveReviewed')).toHaveText('Save 2 pesukim ›');
+  await expect(box(2)).toHaveClass(/first/); await expect(box(3)).toHaveClass(/last/);
+  // All pesukim: the whole round, each pasuk once.
+  await page.locator('#rangeAll').click();
+  await expect(page.locator('#saveReviewed')).toHaveText('Save 8 pesukim ›');
+  await expect(page.locator('#reviewList .pbox.inrange')).toHaveCount(8);
+  // One pasuk: a tap sets first and last to it.
+  await box(6).click();
+  await expect(page.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
+  await expect(box(6)).toHaveClass(/first/);
+  // Wrapping: from ז׳ round the end to ב׳ is 4 pesukim.
+  await page.locator('#rangeLast').click(); await box(1).click();
+  await expect(page.locator('#saveReviewed')).toHaveText('Save 4 pesukim ›');
+  await expect(page.locator('#reviewList .pbox.inrange')).toHaveCount(2);
+  // Back to ג׳ to ד׳.
+  await page.locator('#rangeFirst').click(); await box(2).click(); await box(3).click();
+  await expect(page.locator('#saveReviewed')).toHaveText('Save 2 pesukim ›');
+  await expect(page.locator('#reviewList .perek-tab.on')).toContainText('2 ✓');
   // The note under Save is clear of the button and its 4 px lower edge.
   expect(await page.evaluate(() => { const b = document.getElementById('saveReviewed')!.getBoundingClientRect(), n = document.querySelector('.save-row + .muted')!.getBoundingClientRect(); return n.top - b.bottom; }), 'gap under Save').toBeGreaterThanOrEqual(6);
   await check(page, '06-which-pesukim');
   await page.locator('#saveReviewed').click();
   await expect(page.locator('#start')).toBeVisible();
-  // Pasuk 3 and 4 moved him on; Pasuk 7 was extra practice.
+  // Pasuk 3 and 4 moved him on.
   await expect(page.locator('#startPlace')).toHaveText('My cycle · 4 of 8');
   await expect(page.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ה׳');
   await expect(page.locator('#notice')).toContainText('moved forward 2 pesukim');
-  await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 3 this week · 3 all-time');
+  await expect(page.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
   // "Pesukim reviewed" stays inside its own column, left of the divider (it used to run through it).
   expect(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
   await check(page, '07-start-after-save');

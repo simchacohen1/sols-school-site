@@ -44,6 +44,7 @@
     };
     document.querySelectorAll('.card.tall').forEach(card => fit(card, 380, 'height'));
     fit($('reviewList'), 110, 'maxHeight');
+    fit($('liveMany'), 150, 'maxHeight');
   }
   window.addEventListener('resize', () => fitScreen());
   let noticeTimer = 0;
@@ -304,6 +305,7 @@
     $('pauseBtn').textContent = '⏸ Pause';
     paintLiveCycle(); showPasuk(0);
     show('live');
+    setView(state.view);
     live.sampler = setInterval(sampleLive, 200);
     live.ticker = setInterval(tickLive, 250);
     tickLive();
@@ -325,14 +327,44 @@
   }
   function showPasuk(i) {
     const live = state.live; if (!live || !live.keys.length) return;
-    live.index = Math.max(0, Math.min(live.keys.length - 1, i));
+    // Round and round (owner, 25 Dec 2026): Next on his last pasuk goes back to the first, Previous on the first goes to
+    // the last. Moving never ends the session, never touches the timer or points, and never counts a pasuk as reviewed.
+    const n = live.keys.length;
+    live.index = ((Math.trunc(i) % n) + n) % n;
     const key = live.keys[live.index];
     live.viewed.add(key);
     $('liveRef').textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
     fillHebrew($('liveHebrew'), key);
-    $('prevPasuk').disabled = live.index === 0;
-    $('nextPasuk').disabled = live.index >= live.keys.length - 1;
+    $('prevPasuk').disabled = n < 2;
+    $('nextPasuk').disabled = n < 2;
   }
+  // One pasuk or Many pesukim (owner, 25 Dec 2026). Only what is shown changes: the timer, mic and points go on as they were.
+  state.view = (() => { try { return localStorage.getItem('chazaraCycle_view') === 'many' ? 'many' : 'one'; } catch (_) { return 'one'; } })();
+  function setView(view) {
+    state.view = view === 'many' ? 'many' : 'one';
+    try { localStorage.setItem('chazaraCycle_view', state.view); } catch (_) {}
+    const many = state.view === 'many', live = state.live;
+    [['viewOne', !many], ['viewMany', many]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('live').dataset.view = state.view;
+    document.querySelector('#live .pasuk-head').hidden = many;
+    $('liveHebrew').hidden = many;
+    $('liveMany').hidden = !many;
+    $('liveHint').textContent = many ? 'Read and translate these pesukim aloud, in order.' : 'Read and translate this pasuk aloud.';
+    if (many && live && live.manyFor !== live.sessionId) {
+      live.manyFor = live.sessionId;
+      const box = $('liveMany'); box.innerHTML = '';
+      live.keys.forEach(key => {
+        const row = document.createElement('div'); row.className = 'mrow'; row.dataset.key = key;
+        row.innerHTML = '<div class="mref"></div><p class="hebrew" lang="he" dir="rtl"></p>';
+        row.firstChild.textContent = refFor(key) + (key === state.extraKey ? ' · extra practice' : '');
+        fillHebrew(row.lastChild, key);
+        box.appendChild(row);
+      });
+    }
+    fitScreen();
+  }
+  $('viewOne').onclick = () => setView('one');
+  $('viewMany').onclick = () => setView('many');
   $('prevPasuk').onclick = () => state.live && showPasuk(state.live.index - 1);
   $('nextPasuk').onclick = () => state.live && showPasuk(state.live.index + 1);
   function sampleLive() {
@@ -376,7 +408,7 @@
   }
   function paintLiveFoot() {
     const live = state.live; if (!live) return;
-    $('liveFoot').textContent = live.serverMessage || "You'll choose the pesukim you reviewed after you finish.";
+    $('liveFoot').textContent = live.serverMessage || "After you finish, you'll pick the first and last pasuk you reviewed.";
   }
   async function report() {
     const live = state.live;
@@ -460,7 +492,7 @@
       }
     }
     $('finishBtn').disabled = false;
-    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), timeUp: why === 'time' };
+    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), shown: state.view === 'one' ? live.keys[live.index] : null, timeUp: why === 'time' };
     state.live = null;
     openAfter();
   }
@@ -483,19 +515,67 @@
     // The pesukim he had in front of him during the session (still listed if his cycle changed on another computer meanwhile).
     const keys = (s.keys && s.keys.length ? s.keys : viewKeys()).filter(k => CC.parseKey(k));
     if (!keys.length) {
-      // Never a blank box: say why there is nothing to tick.
-      list.innerHTML = '<div class="empty">There are no pesukim to tick: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
+      // Never a blank box: say why there is nothing to choose.
+      list.innerHTML = '<div class="empty">There are no pesukim to choose: your cycle is empty right now (it may have been changed on another computer). Your time is still saved. Add pesukim in My pesukim, then start again.</div>';
     }
-    if (keys.length) reviewGrid = pasukGrid(list, keys, { multi: true, preferKey: keys[0], extraKey: state.extraKey });
-    else reviewGrid = null;
+    // First = where this session started (his place, or his extra-practice pasuk). Last = the pasuk on screen when he
+    // finished, only as a suggestion he checks: nothing counts until he taps Save.
+    reviewRange = null; reviewGrid = null;
+    if (keys.length) {
+      const order = CC.reviewRange(keys, null, null, true);
+      const first = keys[0], last = s.shown && order.includes(s.shown) ? s.shown : first;
+      reviewRange = { keys, first, last, all: false, editing: 'last' };
+      reviewGrid = pasukGrid(list, keys, { preferKey: first, extraKey: state.extraKey, mark: rangeMark, onPick: pickRangeEnd });
+    }
+    $('rangeRow').hidden = !keys.length; $('rangeHint').hidden = !keys.length; $('noneReviewed').hidden = !keys.length;
+    paintRange();
     $('saveReviewed').disabled = false;
-    $('saveReviewed').textContent = keys.length ? 'Save reviewed pesukim ›' : 'Back to Start ›';
     show('after');
     if (s.timeUp) notice('⏰ Time is up. Great Chazara!');
   }
+  // ---------- First and last pasuk he reviewed ----------
+  let reviewRange = null;
+  const rangeKeys = () => reviewRange ? CC.reviewRange(reviewRange.keys, reviewRange.first, reviewRange.last, reviewRange.all) : [];
+  function rangeMark(key) {
+    const r = reviewRange; if (!r) return null;
+    if (r.all) return { cls: 'inrange' };
+    if (key === r.first && key === r.last) return { cls: 'first', tag: 'First and last' };
+    if (key === r.first) return { cls: 'first', tag: 'First' };
+    if (key === r.last) return { cls: 'last', tag: 'Last' };
+    return r.sel && r.sel.has(key) ? { cls: 'inrange' } : null;
+  }
+  function pickRangeEnd(key) {
+    const r = reviewRange; if (!r) return;
+    if (r.all) { r.all = false; r.first = key; r.last = key; r.editing = 'last'; }
+    else if (r.editing === 'first') { r.first = key; r.editing = 'last'; }
+    else r.last = key;
+    paintRange();
+  }
+  function paintRange() {
+    const r = reviewRange;
+    if (!r) { $('saveReviewed').textContent = 'Back to Start ›'; return; }
+    const keys = rangeKeys(); r.sel = new Set(keys);
+    $('rangeFirstRef').textContent = CC.hebRef(r.first);
+    $('rangeLastRef').textContent = CC.hebRef(r.last);
+    $('rangeFirst').classList.toggle('on', !r.all && r.editing === 'first');
+    $('rangeLast').classList.toggle('on', !r.all && r.editing === 'last');
+    $('rangeFirst').classList.toggle('dim', r.all); $('rangeLast').classList.toggle('dim', r.all);
+    $('rangeAll').classList.toggle('on', r.all); $('rangeAll').setAttribute('aria-pressed', r.all ? 'true' : 'false');
+    $('rangeHint').textContent = r.all ? 'Every pasuk in your cycle, once. To choose first and last instead, tap a pasuk.'
+      : (r.editing === 'first' ? 'Tap the first pasuk you reviewed.' : 'Tap the last pasuk you reviewed.') + ' · ' + plural(keys.length, 'pasuk', 'pesukim');
+    $('saveReviewed').textContent = 'Save ' + plural(keys.length, 'pasuk', 'pesukim') + ' ›';
+    if (reviewGrid) reviewGrid.refresh();
+  }
+  $('rangeFirst').onclick = () => { if (!reviewRange) return; reviewRange.all = false; reviewRange.editing = 'first'; reviewGrid && reviewGrid.showKey(reviewRange.first); paintRange(); };
+  $('rangeLast').onclick = () => { if (!reviewRange) return; reviewRange.all = false; reviewRange.editing = 'last'; reviewGrid && reviewGrid.showKey(reviewRange.last); paintRange(); };
+  $('rangeAll').onclick = () => { if (!reviewRange) return; reviewRange.all = !reviewRange.all; paintRange(); };
+  $('noneReviewed').onclick = async () => {
+    if (!(await confirmBox('Go back without saving any pasuk? Your review time is still saved.'))) return;
+    state.extraKey = null; paintAll(); show('start');
+  };
   $('saveReviewed').onclick = async () => {
-    const ticked = reviewGrid ? reviewGrid.picked() : [];
-    if (!ticked.length && !(await confirmBox("You didn't tick any pasuk. Go back without saving?"))) return;
+    const ticked = rangeKeys();
+    if (!ticked.length && !(await confirmBox("You didn't choose any pasuk. Go back without saving?"))) return;
     $('saveReviewed').disabled = true;
     try {
       let result = null;
@@ -517,7 +597,7 @@
   // here, so only the ones his teacher opened), then one big box per pasuk with its number and first words. One tap picks it.
   // multi: each tap ticks or unticks a box (Which pesukim did you review?). Returns picked() for the ticked keys.
   function pasukGrid(box, keys, opts) {
-    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null } = opts || {};
+    const { multi = false, preferKey = null, here = null, extraKey = null, onPick = null, mark = null } = opts || {};
     const { groups, start } = CC.gridGroups(keys, state.choice, preferKey);
     const picked = new Set(), many = new Set(groups.map(g => g.sefer)).size > 1;
     box.innerHTML = '';
@@ -526,8 +606,8 @@
     let shown = -1;
     const paintTabs = () => [...tabs.children].forEach((t, i) => {
       t.classList.toggle('on', i === shown); t.setAttribute('aria-selected', i === shown ? 'true' : 'false');
-      const n = groups[i].keys.filter(k => picked.has(k)).length;
-      t.querySelector('.ticks').textContent = multi && n ? ' · ' + n + ' ✓' : '';
+      const n = groups[i].keys.filter(k => mark ? !!(mark(k) || {}).cls : picked.has(k)).length;
+      t.querySelector('.ticks').textContent = (multi || mark) && n ? ' · ' + n + ' ✓' : '';
     });
     function showGroup(i) {
       shown = i; grid.innerHTML = '';
@@ -542,7 +622,16 @@
         b.setAttribute('aria-label', refFor(key) + (tag ? ' (' + tag + ')' : ''));
         const words = b.querySelector('.pbox-words');
         pasukText(key).then(t => { words.textContent = CC.firstWords(t); }).catch(() => { words.textContent = ''; });
-        const paint = () => { b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false'); };
+        const tagEl = b.querySelector('.pbox-tag');
+        // mark(key) -> { cls: 'first' | 'last' | 'inrange', tag } paints the first-to-last range on the review screen.
+        const paint = () => {
+          b.classList.toggle('on', picked.has(key)); if (multi) b.setAttribute('aria-pressed', picked.has(key) ? 'true' : 'false');
+          if (!mark) return;
+          const m = mark(key) || {};
+          ['first', 'last', 'inrange'].forEach(c => b.classList.toggle(c, m.cls === c));
+          tagEl.textContent = m.tag || tag;
+        };
+        b._paint = paint;
         paint();
         b.onclick = () => {
           if (!multi) { if (onPick) onPick(key); return; }
@@ -562,7 +651,11 @@
     });
     box.append(tabs, grid);
     if (groups.length) showGroup(start);
-    return { picked: () => [...picked].sort(CC.compareKeys) };
+    return {
+      picked: () => [...picked].sort(CC.compareKeys),
+      refresh: () => { [...grid.children].forEach(b => b._paint && b._paint()); if (shown >= 0) paintTabs(); },
+      showKey: key => { const i = groups.findIndex(g => g.keys.includes(key)); if (i >= 0 && i !== shown) showGroup(i); }
+    };
   }
 
   // ---------- My pesukim ----------

@@ -110,6 +110,19 @@
     return keys.slice(i).concat(keys.slice(0, i));
   }
 
+  // Finish review (owner, 25 Dec 2026): the boy names the first and last pasuk he reviewed, not a tick per pasuk. Every
+  // pasuk of his cycle from first to last counts once, in Torah order, wrapping past the end of the cycle back to its start.
+  // Same first and last = one pasuk; the whole round only when he chose "All pesukim". Unknown first = nothing.
+  function reviewRange(keys, first, last, wholeRound) {
+    const order = [...new Set((Array.isArray(keys) ? keys : []).map(k => parseKey(k)?.key).filter(Boolean))].sort(compareKeys);
+    if (!order.length) return [];
+    if (wholeRound) return order;
+    const i = order.indexOf(parseKey(first)?.key), j = order.indexOf(parseKey(last)?.key);
+    if (i < 0) return [];
+    if (j < 0) return [order[i]];
+    return i <= j ? order.slice(i, j + 1) : order.slice(i).concat(order.slice(0, j + 1));
+  }
+
   function add(cycle, key, nowMs = Date.now()) {
     const c = normalize(cycle), p = parseKey(key);
     if (!p) throw new Error('Not a pasuk: ' + key);
@@ -344,5 +357,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, reviewRange, add, remove, applyReviewed, refLabel, hebNum, hebRef, setPlace, perakimChoice, perakimRecord, perakimLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

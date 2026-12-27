@@ -61,6 +61,11 @@ const clearCycle = (page: Page) => page.evaluate(async base => {
   const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
   await fb.database().ref(base + sid + '/cycle').remove();
 }, cycleBase);
+const readCycle = (page: Page) => page.evaluate(async base => {
+  const fb = (window as any).firebase;
+  const sid = (await fb.auth().currentUser.getIdTokenResult()).claims.b3StudentId;
+  return (await fb.database().ref(base + sid + '/cycle').once('value')).val();
+}, cycleBase);
 async function openStart(page: Page) {
   await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
@@ -151,7 +156,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
     await expect(boyPage.locator('#startAtRef')).toHaveText('פרק ג׳ פסוק ד׳');
   });
 
-  test(`${w}x${h}: Which pesukim did you review? is a tap grid; a tap ticks, a second tap unticks`, async () => {
+  test(`${w}x${h}: live Next/Previous go round, Many pesukim view, Finish review by first and last pasuk`, async () => {
     await boyPage.setViewportSize({ width: w, height: h });
     await openStart(boyPage);
     await boyPage.locator('#micTitle').click();
@@ -159,19 +164,71 @@ for (const [w, h] of [[1366, 768], [1920, 1080]] as const) {
     await boyPage.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
     await boyPage.locator('#startBtn').click();
     await expect(boyPage.locator('#live')).toBeVisible();
-    await boyPage.waitForTimeout(4000);
+    if (await boyPage.locator('#viewOne').getAttribute('aria-pressed') !== 'true') await boyPage.locator('#viewOne').click();
+    await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ד׳');
+    // Previous on his first pasuk goes round to the last one in his cycle (פרק ג׳ פסוק ג׳), Next comes back.
+    await boyPage.locator('#prevPasuk').click();
+    await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ג׳');
+    await boyPage.locator('#nextPasuk').click();
+    await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ד׳');
+    await shot(boyPage, `live-one-pasuk-${w}x${h}`);
+    // Many pesukim: his 14 pesukim in order from his place, large Hebrew, one box that scrolls. The timer keeps going.
+    await boyPage.locator('#viewMany').click();
+    await expect(boyPage.locator('#liveMany .mrow')).toHaveCount(14);
+    await expect(boyPage.locator('#liveMany .mref').first()).toContainText('פרק ג׳ פסוק ד׳');
+    await expect(boyPage.locator('#liveMany .mrow .hebrew').first()).not.toHaveText('…', { timeout: 20000 });
+    const t0 = await boyPage.locator('#timer').textContent();
+    await expect(boyPage.locator('#timer')).not.toHaveText(t0 || '', { timeout: 5000 });
+    const shownAtOnce = await boyPage.evaluate(() => { const box = document.getElementById('liveMany')!.getBoundingClientRect(); return [...document.querySelectorAll('#liveMany .mrow')].filter(r => { const b = r.getBoundingClientRect(); return b.top >= box.top - 1 && b.bottom <= box.bottom + 1; }).length; });
+    test.info().annotations.push({ type: 'Many pesukim', description: `${w}x${h}: ${shownAtOnce} pesukim fully visible at once` });
+    expect(shownAtOnce, 'several pesukim at once').toBeGreaterThanOrEqual(2);
+    expect(await noPageScroll(boyPage), 'no page scrolling').toBeLessThanOrEqual(2);
+    await shot(boyPage, `live-many-pesukim-${w}x${h}`);
+    await boyPage.locator('#viewOne').click();
+    await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ד׳');
+    await boyPage.locator('#nextPasuk').click(); await boyPage.locator('#nextPasuk').click();
+    await expect(boyPage.locator('#liveRef')).toContainText('פרק ג׳ פסוק ו׳');
     await boyPage.locator('#finishBtn').click();
     await expect(boyPage.locator('#after')).toBeVisible({ timeout: 20000 });
-    await expect(boyPage.locator('#reviewList .perek-tab.on')).toHaveText('פרק ג׳');
+    // Prefilled: first = where he started, last = the pasuk on screen. He checks it.
     const box = (i: number) => boyPage.locator('#reviewList .pbox').nth(i);
-    await expect(boyPage.locator('#reviewList .pbox .pbox-num').first()).toHaveText('א׳');
-    await box(3).click(); await box(4).click(); await box(5).click();
-    await box(5).click(); // changed his mind
-    await expect(box(5)).toHaveAttribute('aria-pressed', 'false');
-    await expect(box(3)).toHaveAttribute('aria-pressed', 'true');
-    await expect(boyPage.locator('#reviewList .perek-tab.on')).toContainText('2 ✓');
+    await expect(boyPage.locator('#reviewList .perek-tab.on')).toContainText('פרק ג׳');
+    await expect(boyPage.locator('#rangeFirstRef')).toHaveText('פרק ג׳ פסוק ד׳');
+    await expect(boyPage.locator('#rangeLastRef')).toHaveText('פרק ג׳ פסוק ו׳');
+    await expect(boyPage.locator('#saveReviewed')).toHaveText('Save 3 pesukim ›');
+    await shot(boyPage, `finish-review-${w}x${h}-prefilled-3`);
+    // Same first and last: one pasuk.
+    await boyPage.locator('#rangeLast').click(); await box(3).click();
+    await expect(boyPage.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
+    await expect(boyPage.locator('#reviewList .pbox-tag', { hasText: 'First and last' })).toHaveCount(1);
+    // Wrapping: first פרק ג׳ פסוק ז׳, last פרק ב׳ פסוק ב׳ (round the end of his cycle) = ז׳, ח׳, then ב׳ א׳, ב׳ ב׳.
+    await boyPage.locator('#rangeFirst').click(); await box(6).click();
+    await boyPage.locator('#reviewList .perek-tab', { hasText: 'ב׳' }).click(); await box(1).click();
+    await expect(boyPage.locator('#saveReviewed')).toHaveText('Save 4 pesukim ›');
+    await expect(boyPage.locator('#reviewList .perek-tab', { hasText: 'ב׳' })).toContainText('2 ✓');
+    await expect(boyPage.locator('#reviewList .perek-tab', { hasText: 'ג׳' })).toContainText('2 ✓');
+    await shot(boyPage, `finish-review-${w}x${h}-wraps-4`);
+    // All pesukim: the whole round, each pasuk once.
+    await boyPage.locator('#rangeAll').click();
+    await expect(boyPage.locator('#saveReviewed')).toHaveText('Save 14 pesukim ›');
+    await shot(boyPage, `finish-review-${w}x${h}-all-pesukim-14`);
     expect(await noPageScroll(boyPage), 'no page scrolling').toBeLessThanOrEqual(2);
-    await shot(boyPage, `which-pesukim-${w}x${h}-ticked-2`);
+    if (w === 1920) {
+      // A full round: every pasuk counted once, his place comes back round to where he was, round 2 begins.
+      await boyPage.locator('#saveReviewed').click();
+      await expect(boyPage.locator('#start')).toBeVisible();
+      await expect(boyPage.locator('#notice')).toContainText('whole cycle');
+      await expect(boyPage.locator('#startAtRef')).toHaveText('פרק ג׳ פסוק ד׳');
+      const c = await readCycle(boyPage);
+      expect(c.round, 'round 2').toBe(2);
+      expect(c.log.total, 'each pasuk once (14) on top of the 1366 run (2)').toBe(16);
+      return;
+    }
+    // Partial: back to פרק ג׳ פסוק ד׳ to ה׳, then save: his place moves on 2.
+    await boyPage.locator('#rangeFirst').click();
+    await boyPage.locator('#reviewList .perek-tab', { hasText: 'ג׳' }).click();
+    await box(3).click(); await box(4).click();
+    await expect(boyPage.locator('#saveReviewed')).toHaveText('Save 2 pesukim ›');
     await boyPage.locator('#saveReviewed').click();
     await expect(boyPage.locator('#start')).toBeVisible();
     await expect(boyPage.locator('#notice')).toContainText('moved forward 2 pesukim');
